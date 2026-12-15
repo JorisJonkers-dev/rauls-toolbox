@@ -220,12 +220,6 @@ jobs:
         with:
           tools: ${{ env.NEXTEST }}
           cache-key: ${{ matrix.workspace }}
-      # The merge queue runs clippy on these systems. Code behind a platform gate is seen only here, so
-      # without this step a warning in it shows first in the queue, after the pull request was green.
-      - name: Clippy
-        if: env.AFFECTED == 'true'
-        working-directory: ${{ env.DIR }}
-        run: cargo clippy --workspace --all-targets --profile ci -- -D warnings
       - name: Tests of the affected crates
         if: env.AFFECTED == 'true'
         working-directory: ${{ env.DIR }}
