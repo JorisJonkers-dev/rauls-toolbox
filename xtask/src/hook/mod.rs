@@ -31,6 +31,9 @@ const DEFAULT_CACHE: &str = "~/.cache/raul/upstream";
 /// The file in a worktree that holds its claim.
 pub const CLAIM_FILE: &str = ".claim.json";
 
+/// The file in a worktree's git folder that marks it for a small fix with no Task.
+pub const NO_TASK_MARKER: &str = "no-task";
+
 /// Arguments of `cargo xtask hook`.
 #[derive(Debug, Args)]
 pub struct HookArgs {
@@ -48,6 +51,11 @@ enum Command {
     GuardGit,
     /// Decide whether the session may end.
     StopHandoff,
+    /// The git `pre-commit` check: the branch is the claim's. Reads no event.
+    GitPreCommit,
+    /// The git `pre-push` check: the branch is the claim's and the claim is live on GitHub.
+    /// Reads no event.
+    GitPrePush,
 }
 
 /// One agent tool event, in the shape `.agents/hooks/README.md` defines.
@@ -159,9 +167,34 @@ fn unpushed_commits(root: &Path) -> usize {
         .unwrap_or(0)
 }
 
+/// Whether the worktree at `root` is marked for a small fix that needs no Task.
+fn no_task_marked(root: &Path) -> bool {
+    git_text(root, &["rev-parse", "--absolute-git-dir"])
+        .is_some_and(|dir| Path::new(&dir).join(NO_TASK_MARKER).is_file())
+}
+
 fn decide(command: Command, root: &Path, event: &Event) -> Result<Result<(), String>> {
     let claim = load_claim(root)?;
     Ok(match command {
+        Command::GitPreCommit => {
+            let branch = git_text(root, &["rev-parse", "--abbrev-ref", "HEAD"]);
+            decide::pre_commit(claim.as_ref(), branch.as_deref())
+        }
+        Command::GitPrePush => {
+            let branch = git_text(root, &["rev-parse", "--abbrev-ref", "HEAD"]);
+            let lookup = match claim.as_ref() {
+                Some(claim) => crate::claim::lookup(
+                    &crate::claim::Gh,
+                    claim.issue,
+                    &claim.branch,
+                    &crate::claim::now_iso(),
+                ),
+                None => crate::claim::Lookup::Live,
+            };
+            let offline_ok =
+                std::env::var(decide::OFFLINE_OVERRIDE).is_ok_and(|value| value == "1");
+            decide::pre_push(claim.as_ref(), branch.as_deref(), &lookup, offline_ok)
+        }
         Command::GuardGit => {
             let branch = git_text(root, &["rev-parse", "--abbrev-ref", "HEAD"]);
             decide::guard_git(
@@ -188,6 +221,7 @@ fn decide(command: Command, root: &Path, event: &Event) -> Result<Result<(), Str
                 profile: &profile,
                 claim: claim.as_ref(),
                 limits: &limits,
+                no_task: no_task_marked(root),
             };
             if matches!(command, Command::GuardRead) {
                 decide::guard_read(&session, path)
@@ -201,9 +235,12 @@ fn decide(command: Command, root: &Path, event: &Event) -> Result<Result<(), Str
 /// Reads one event from standard input and decides it.
 pub fn run(args: &HookArgs) -> Result<()> {
     let mut text = String::new();
-    std::io::stdin()
-        .read_to_string(&mut text)
-        .context("cannot read the hook event")?;
+    // The git hooks get ref lines, not an event, and need none.
+    if !matches!(args.command, Command::GitPreCommit | Command::GitPrePush) {
+        std::io::stdin()
+            .read_to_string(&mut text)
+            .context("cannot read the hook event")?;
+    }
     let event = parse_event(&text)?;
     let root = git::root()?;
     match decide(args.command, &root, &event)? {

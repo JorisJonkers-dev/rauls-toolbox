@@ -13,7 +13,7 @@ use crate::{agents, git};
 
 /// The git hooks this repository installs. Each calls the script of the same name in
 /// `.agents/hooks/`.
-const GIT_HOOKS: [&str; 2] = ["pre-commit", "commit-msg"];
+const GIT_HOOKS: [&str; 3] = ["pre-commit", "commit-msg", "pre-push"];
 /// The comment that marks a hook file as ours.
 const MARKER: &str = "installed by `cargo xtask dev setup`";
 

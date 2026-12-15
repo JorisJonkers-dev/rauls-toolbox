@@ -17,14 +17,16 @@ Load the `copyright-rules` skill first. Its stop conditions apply to every step 
 
 1. Pick a Task whose Lane is `agent`, with no open blockers and no live claim: `gh issue list --label good-first-task --state open` or the Project's table by Area.
 2. Read the Task form: Goal, Area, Paths, Done when, Blocked by, Sources and provenance, Out of scope.
-3. Comment the claim: `gh issue comment <n> --body "/claim branch=<type>/<n>-<slug> agent=<id>"`.
-4. Wait for the bot's reply. Work starts only after the reply. If the reply refuses the claim, pick another Task.
-5. Create the worktree and branch: `cargo xtask agent new <slug> --base origin/main --issue <n> --paths '<glob>'`, with one `--paths` for each of the Task's Paths. It writes `.claim.json` with the issue number, branch and path globs.
+3. Run `cargo xtask claim <n> --agent <id>` (leave out `--agent` for a person; `--type` sets the branch type, default `feat`). It posts `/claim branch=<type>/<n>-<slug> agent=<id>`, waits for the bot's answer in its status comment, and on a thumbs up creates the worktree with `.claim.json` (the issue number, branch and the Task's Paths, read from the issue).
+4. On a refusal the command prints the bot's reason and exits non-zero. Work starts only after the thumbs up. Pick another Task, or wait. The bot also refuses a claim whose Paths overlap those of another live claim and names that issue.
+5. The worktree is `.claude/worktrees/<name>`. Work only there. Without `.claim.json` (and without the `no-task` mark from `cargo xtask agent new <name> --no-task`, for a fix of at most 25 lines in one area with no new file) the write hook refuses every edit.
 6. Open a draft pull request with `Fixes #<n>` within two hours: `gh pr create --draft`.
 7. Push at least once a day. Each push extends the expiry by 24 hours.
 
 ## Rules
 
+- Whoever starts workers (a person or an orchestrating session) opens and claims one Task per worker first, then hands each worker its worktree. A worker never claims for another and never posts `/claim` itself when it was handed a worktree.
+- The git `pre-commit` hook refuses a commit on a branch other than the claim's. The `pre-push` hook asks GitHub whether the claim is still live and refuses the push when it is not. With no network it refuses too; only the owner sets `RAUL_ALLOW_OFFLINE_PUSH=1` to push anyway.
 - An agent holds one claim at a time. A person may hold three.
 - A claim lasts 24 hours for an agent and 7 days for a person.
 - Stay inside the Task's Paths. `cargo xtask claim-scope` in CI fails a pull request that leaves them, that links no Task, or whose author does not hold the claim.
