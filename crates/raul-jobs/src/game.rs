@@ -177,7 +177,7 @@ mod tests {
         use nvplay_install::{Places, Platform};
         let temp = tempfile::tempdir().unwrap();
         let home = temp.path().join("home");
-        let _ = InstallTree::new(home.join("Games/Fallout New Vegas")).write();
+        let _ = InstallTree::new(home.join("Games").join("Fallout New Vegas")).write();
         let job = find(vec![], Some(Places::new(Platform::Linux, &home))).unwrap();
         let Outcome::Completed(done) = run(job.as_ref(), json!({})) else {
             panic!("did not complete");
@@ -185,7 +185,7 @@ mod tests {
         assert_eq!(done.verdict, Verdict::Clean);
         assert_eq!(
             done.value["installs"][0]["root"],
-            json!(home.join("Games/Fallout New Vegas"))
+            json!(home.join("Games").join("Fallout New Vegas"))
         );
         assert_eq!(done.value["installs"][0]["store"], "folder");
         let empty = tempfile::tempdir().unwrap();

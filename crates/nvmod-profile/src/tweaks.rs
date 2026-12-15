@@ -190,9 +190,11 @@ mod tests {
     fn tweak_files_are_taken_in_name_order_ignoring_case_and_only_ini_files() {
         let (dir, _) = instance();
         let m = dir.path().join("mods/M");
+        // One folder whose name differs in case from `INI Tweaks`: a case-sensitive file system
+        // would hold two folders if the test wrote two spellings.
         write_file(&m, "ini tweaks/b.INI", b"[S]\nk=b\n");
-        write_file(&m, "INI Tweaks/A.ini", b"[S]\nk=a\n");
-        write_file(&m, "INI Tweaks/c.txt", b"[S]\nk=c\n");
+        write_file(&m, "ini tweaks/A.ini", b"[S]\nk=a\n");
+        write_file(&m, "ini tweaks/c.txt", b"[S]\nk=c\n");
         let names: Vec<String> = tweak_files(&m)
             .iter()
             .map(|p| {
