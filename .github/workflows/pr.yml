@@ -196,11 +196,12 @@ jobs:
   check-os:
     name: Tests (${{ matrix.workspace }}, ${{ matrix.os }})
     needs: plan
-    # Only for platform-sensitive crates, or when the pull request carries the label `all-os`.
+    # Only when the pull request carries the label `all-os`. Nearly every crate is platform-sensitive
+    # (docs/ci.md), so the plan's answer would start these jobs on nearly every pull request; the merge
+    # queue runs them for every change before it lands.
     if: >
       needs.plan.outputs.rust == 'true' &&
-      (needs.plan.outputs.all_os == 'true' ||
-       contains(github.event.pull_request.labels.*.name, 'all-os'))
+      contains(github.event.pull_request.labels.*.name, 'all-os')
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false

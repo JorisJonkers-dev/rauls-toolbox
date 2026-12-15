@@ -38,10 +38,9 @@ described with them.
    lock-file rule, the one-area rule and the title.
 3. **Format, Clippy and tests.** Only when `rust` is true, and per workspace only when that
    workspace is affected. Tests run through nextest with the filterset from the plan.
-4. **macOS and Windows.** Only when the plan says the change touches a platform-sensitive
-   crate, or when the pull request carries the label `all-os` (then every affected crate). The
-   job then runs nextest on the affected sensitive crates of its workspace, and the step is
-   skipped when that filter is empty, so an empty selection never reaches nextest.
+4. **macOS and Windows.** Only when the pull request carries the label `all-os`; the job then
+   runs nextest on every affected crate of its workspace. Without the label a pull request is
+   tested on Linux only, and the merge queue is where the other two systems run.
 5. **Fuzz targets.** Only when `fuzz` is true: a file under `fuzz/` or `crates/<package>/fuzz/`
    changed, or a crate that a fuzz workspace depends on is affected. `cargo xtask fuzz check`
    runs `cargo check --locked` over every fuzz workspace with the pinned toolchain and names the
@@ -137,9 +136,12 @@ and its steps are skipped inside the job, which still succeeds.
 
 ### Pull requests
 
-`pr.yml` runs the macOS and Windows jobs only when an affected crate is platform-sensitive, or
-when the label `all-os` is set (then every affected crate). Their filter is the affected
-sensitive crates of the workspace (the `*_os_filter` outputs of the plan).
+`pr.yml` runs the macOS and Windows jobs only when the label `all-os` is set, on every affected
+crate. The rule is not the trigger: 93 of 100 crates are sensitive, so it would start both systems
+on nearly every pull request. The cost is that a failure only macOS or Windows shows is first seen
+in the merge queue; set the label on a change that is likely to behave differently there. The
+plan still writes the `*_os_filter` outputs, and `cargo xtask affected --platforms` reports the
+rule's answer.
 
 ### Nightly is the net
 
@@ -315,7 +317,7 @@ files.
 | --- | --- |
 | A pull request touching one `raul` crate tests that crate and its dependents only | `pr.yml` |
 | A documents-only pull request runs no Rust job | `pr.yml` |
-| A pull request touching only an agnostic crate runs no macOS or Windows job; with the label `all-os` it runs them on the affected crates | `pr.yml`, `check-os` |
+| A pull request without the label `all-os` runs no macOS or Windows job; with the label it runs them on the affected crates | `pr.yml`, `check-os` |
 | The merge queue's macOS and Windows test jobs run the platform-sensitive crates of their workspace, and the one with none succeeds with its notice | `merge-queue.yml` |
 | A second run of an unchanged pull request is at least twice as fast as the first | `actions/setup` |
 | A pull request touching `Cargo.lock` without the label `deps` fails | `pr.yml`, Guard |
