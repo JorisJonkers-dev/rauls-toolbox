@@ -81,7 +81,7 @@ paths = ["crates/ttwright-*/", "catalogue/ttwright/", "fuzz/ttwright/"]
 
 [[area]]
 name = "tally"
-paths = ["crates/tally/", "crates/tally-*/", "catalogue/tally/", "notices/tally/"]
+paths = ["crates/tally/", "crates/tally-*/", "catalogue/tally/", "catalogue/tracks.toml", "notices/tally/"]
 
 [[area]]
 name = "nvmod"
@@ -94,6 +94,10 @@ paths = ["crates/raul/", "crates/raul-*/", "catalogue/raul/"]
 [[area]]
 name = "nvdev"
 paths = ["crates/nvdev-*/"]
+
+[[area]]
+name = "nvengine"
+paths = ["catalogue/nvengine/"]
 
 [[area]]
 name = "engine-app"
