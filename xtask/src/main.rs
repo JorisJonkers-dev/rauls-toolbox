@@ -72,7 +72,8 @@ enum Task {
     Areas(areas::AreasArgs),
     /// Write `.github/CODEOWNERS` from `areas.toml`; with `--check`, only compare.
     Codeowners(areas::CodeownersArgs),
-    /// Print which crates a change can affect, as nextest filtersets and job flags.
+    /// Print which crates a change can affect, as nextest filtersets and job flags; with
+    /// `--platforms`, which crates are platform-sensitive and why.
     Affected(affected::AffectedArgs),
     /// Check that a pull request title is a conventional commit with a crate or area scope.
     Title(pull_request::TitleArgs),

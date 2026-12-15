@@ -7,13 +7,14 @@
 //! marked too, across the workspace boundary. Some paths mark everything, and some mark
 //! nothing.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write as _;
+use std::path::Path;
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 use clap::Args;
 
-use crate::{fuzz, git, meta};
+use crate::{fuzz, git, meta, roles};
 
 /// Path prefixes whose change can affect every crate.
 const EVERYTHING: &[&str] = &[
@@ -24,17 +25,6 @@ const EVERYTHING: &[&str] = &[
     "mise.toml",
     "Cargo.toml",
     "xtask/",
-];
-
-/// Folders whose crates behave differently per operating system, so their tests run on all
-/// three.
-const PLATFORM_SENSITIVE: &[&str] = &["nvbase-paths", "nvbase-process", "nvplay-install"];
-const PLATFORM_SENSITIVE_PREFIXES: &[&str] = &[
-    "raul-store-",
-    "raul-gui",
-    "nvengine-render",
-    "nvengine-audio",
-    "nvengine-input",
 ];
 
 /// What a change affects.
@@ -149,29 +139,326 @@ pub fn fast_path(changed: &[String], result: &Affected) -> bool {
         })
 }
 
-fn platform_sensitive(name: &str) -> bool {
-    PLATFORM_SENSITIVE.contains(&name)
-        || PLATFORM_SENSITIVE_PREFIXES
+/// One crate as the platform rule reads it: its manifest, and the text of its Rust files under
+/// `src/`, `tests/` and `benches/` (paths relative to the crate folder).
+pub struct Subject {
+    /// The crate's settings. A workspace member whose manifest cannot be read is a plain
+    /// `seeded` crate, which the rule treats as sensitive.
+    pub krate: roles::Crate,
+    /// The source, test and benchmark files, with their text.
+    pub files: Vec<(String, String)>,
+}
+
+/// The crates of this repository that depend on `krate` among the names in `names`, in any
+/// dependency table (dev-dependencies and build dependencies included).
+fn internal_dependencies<'a>(
+    krate: &'a roles::Crate,
+    names: &'a BTreeSet<&str>,
+) -> impl Iterator<Item = &'a str> {
+    krate
+        .dependencies
+        .iter()
+        .chain(&krate.build_dependencies)
+        .chain(&krate.dev_dependencies)
+        .map(String::as_str)
+        .filter(|name| names.contains(name) && *name != krate.name)
+}
+
+/// The reasons one crate is platform-sensitive on its own, before the crates it depends on are
+/// counted. Empty when the crate is platform-agnostic so far.
+fn own_reasons(subject: &Subject, names: &BTreeSet<&str>) -> Vec<String> {
+    let krate = &subject.krate;
+    let mut reasons = Vec::new();
+    if !matches!(krate.role, roles::Role::Domain | roles::Role::Contract) {
+        reasons.push(format!(
+            "its role is {:?}, not domain or contract",
+            krate.role
+        ));
+    }
+    for edge in &krate.edge {
+        reasons.push(format!("it names the edge file `{edge}`"));
+    }
+    if krate.build_script {
+        reasons.push("it has a build script or names a native library".to_owned());
+    }
+    let systems: BTreeSet<&str> = krate
+        .dependencies
+        .iter()
+        .chain(&krate.build_dependencies)
+        .chain(&krate.dev_dependencies)
+        .map(String::as_str)
+        .filter(|name| !names.contains(name) && roles::is_system_package(name))
+        .collect();
+    for system in systems {
+        reasons.push(format!(
+            "it depends on `{system}`, which binds a system or builds native code"
+        ));
+    }
+    for (path, text) in &subject.files {
+        for (line, mark) in roles::platform_marks(text) {
+            reasons.push(format!("{path}:{line} uses `{mark}`"));
+        }
+    }
+    reasons
+}
+
+/// Why each platform-sensitive crate is sensitive, by name. A crate that is not in the map is
+/// platform-agnostic: its role is domain or contract, it names no edge file, it has no build
+/// script, it depends on no system package, its own files show no path, system type or
+/// platform gate, and every crate of the repository it depends on is agnostic too.
+#[must_use]
+pub fn sensitive(subjects: &[Subject]) -> BTreeMap<String, Vec<String>> {
+    let names: BTreeSet<&str> = subjects
+        .iter()
+        .map(|subject| subject.krate.name.as_str())
+        .collect();
+    let mut reasons: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for subject in subjects {
+        let own = own_reasons(subject, &names);
+        if !own.is_empty() {
+            reasons.insert(subject.krate.name.clone(), own);
+        }
+    }
+    // A crate that depends on a sensitive crate is sensitive too; repeat until nothing changes.
+    loop {
+        let mut added = Vec::new();
+        for subject in subjects {
+            if reasons.contains_key(&subject.krate.name) {
+                continue;
+            }
+            let via: Vec<String> = internal_dependencies(&subject.krate, &names)
+                .filter(|name| reasons.contains_key(*name))
+                .map(|name| format!("it depends on platform-sensitive `{name}`"))
+                .collect();
+            if !via.is_empty() {
+                added.push((subject.krate.name.clone(), via));
+            }
+        }
+        if added.is_empty() {
+            break;
+        }
+        reasons.extend(added);
+    }
+    reasons
+}
+
+/// Reads the platform settings of every crate of both workspaces. The workspace-hack crate
+/// holds no code and is left out. A member whose manifest cannot be read is sensitive.
+pub fn subjects(root: &Path, workspaces: &[meta::Workspace]) -> Result<Vec<Subject>> {
+    let (found, _problems) = roles::load(root, workspaces);
+    let tracked = git::tracked_paths(root)?;
+    let mut subjects = Vec::new();
+    for member in workspaces.iter().flat_map(|workspace| &workspace.members) {
+        if member.name == "workspace-hack" {
+            continue;
+        }
+        let krate = found
             .iter()
-            .any(|prefix| name.starts_with(prefix))
+            .find(|(krate, _)| krate.name == member.name)
+            .map_or_else(
+                || roles::Crate::plain(&member.name, roles::Role::Seeded),
+                |(krate, _)| krate.clone(),
+            );
+        let prefix = if member.dir.is_empty() {
+            String::new()
+        } else {
+            format!("{}/", member.dir)
+        };
+        let mut files = Vec::new();
+        for path in &tracked {
+            let Some(rest) = path.strip_prefix(prefix.as_str()) else {
+                continue;
+            };
+            let in_source = ["src/", "tests/", "benches/"]
+                .iter()
+                .any(|folder| rest.starts_with(folder));
+            if in_source
+                && Path::new(rest)
+                    .extension()
+                    .is_some_and(|extension| extension == "rs")
+                && let Ok(text) = std::fs::read_to_string(root.join(path))
+            {
+                files.push((rest.to_owned(), text));
+            }
+        }
+        subjects.push(Subject { krate, files });
+    }
+    Ok(subjects)
+}
+
+/// The platform split of one workspace: its sensitive crates with their reasons, and the rest.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Split {
+    /// `root` for the root workspace, else its folder (`engine`).
+    pub label: String,
+    /// The platform-sensitive crates and why each one is.
+    pub sensitive: Vec<(String, Vec<String>)>,
+    /// The platform-agnostic crates.
+    pub agnostic: Vec<String>,
+}
+
+impl Split {
+    /// The nextest filterset that selects the sensitive crates, or `None` when there are none.
+    #[must_use]
+    pub fn filter(&self) -> Option<String> {
+        name_filter(self.sensitive.iter().map(|(name, _)| name.as_str()))
+    }
+}
+
+/// The nextest filterset `package(a) | package(b)` of the given names, or `None` when empty.
+fn name_filter<'a>(names: impl Iterator<Item = &'a str>) -> Option<String> {
+    let parts: Vec<String> = names.map(|name| format!("package({name})")).collect();
+    (!parts.is_empty()).then(|| parts.join(" | "))
+}
+
+/// Splits every member of every workspace (workspace-hack excepted) by the sensitivity map.
+#[must_use]
+pub fn split(
+    workspaces: &[meta::Workspace],
+    reasons: &BTreeMap<String, Vec<String>>,
+) -> Vec<Split> {
+    workspaces
+        .iter()
+        .map(|workspace| {
+            let mut names: Vec<&str> = workspace
+                .members
+                .iter()
+                .map(|member| member.name.as_str())
+                .filter(|name| *name != "workspace-hack")
+                .collect();
+            names.sort_unstable();
+            let mut result = Split {
+                label: if workspace.dir.is_empty() {
+                    "root".to_owned()
+                } else {
+                    workspace.dir.to_owned()
+                },
+                sensitive: Vec::new(),
+                agnostic: Vec::new(),
+            };
+            for name in names {
+                match reasons.get(name) {
+                    Some(why) => result.sensitive.push((name.to_owned(), why.clone())),
+                    None => result.agnostic.push(name.to_owned()),
+                }
+            }
+            result
+        })
+        .collect()
+}
+
+/// The filterset of the platform-sensitive crates among the affected ones of one workspace.
+fn affected_platform_filter(
+    workspace: &meta::Workspace,
+    affected: &Affected,
+    reasons: &BTreeMap<String, Vec<String>>,
+) -> Option<String> {
+    name_filter(
+        workspace
+            .members
+            .iter()
+            .map(|member| member.name.as_str())
+            .filter(|name| reasons.contains_key(*name) && affected.crates.contains(*name))
+            .collect::<BTreeSet<_>>()
+            .into_iter(),
+    )
 }
 
 /// Arguments of `cargo xtask affected`.
 #[derive(Debug, Args)]
 pub struct AffectedArgs {
-    /// Compare with the merge base of this revision.
-    #[arg(long, value_name = "REV")]
-    base: String,
-    /// Append the result to the file named by `GITHUB_OUTPUT`, as `key=value` lines.
+    /// Compare with the merge base of this revision. Not needed with `--platforms`.
+    #[arg(long, value_name = "REV", required_unless_present = "platforms")]
+    base: Option<String>,
+    /// Append the result to the file named by `GITHUB_OUTPUT`, as `key=value` lines. With
+    /// `--platforms`, writes the filter and the package list of `--workspace`.
     #[arg(long)]
     github_output: bool,
+    /// Print the platform-sensitive and platform-agnostic crates of each workspace, with the
+    /// reason for each sensitive one. Reads the whole repository; no base is compared.
+    #[arg(long)]
+    platforms: bool,
+    /// With `--platforms`: print only this workspace, `root` or `engine`.
+    #[arg(long, value_name = "WORKSPACE", requires = "platforms")]
+    workspace: Option<String>,
+    /// With `--platforms`: print JSON instead of text.
+    #[arg(long, requires = "platforms")]
+    json: bool,
+}
+
+/// Prints the platform split, as text, JSON, or `GITHUB_OUTPUT` keys for one workspace.
+fn run_platforms(
+    args: &AffectedArgs,
+    workspaces: &[meta::Workspace],
+    reasons: &BTreeMap<String, Vec<String>>,
+) -> Result<()> {
+    let mut splits = split(workspaces, reasons);
+    if let Some(only) = &args.workspace {
+        splits.retain(|split| split.label == *only);
+        if splits.is_empty() {
+            bail!("no workspace `{only}`: name `root` or `engine`");
+        }
+    }
+    if args.github_output {
+        let [split] = splits.as_slice() else {
+            bail!("--github-output with --platforms needs --workspace");
+        };
+        let path = std::env::var_os("GITHUB_OUTPUT").context("GITHUB_OUTPUT is not set")?;
+        let mut file = std::fs::OpenOptions::new()
+            .append(true)
+            .create(true)
+            .open(path)?;
+        let packages: Vec<&str> = split
+            .sensitive
+            .iter()
+            .map(|(name, _)| name.as_str())
+            .collect();
+        writeln!(
+            file,
+            "platform_filter={}",
+            split.filter().unwrap_or_default()
+        )?;
+        writeln!(file, "platform_packages={}", packages.join(" "))?;
+        writeln!(file, "platform_count={}", packages.len())?;
+    }
+    if args.json {
+        let value = serde_json::json!(splits.iter().map(|split| serde_json::json!({
+            "workspace": split.label,
+            "filter": split.filter(),
+            "sensitive": split.sensitive.iter().map(|(name, why)| serde_json::json!({"name": name, "reasons": why})).collect::<Vec<_>>(),
+            "agnostic": split.agnostic,
+        })).collect::<Vec<_>>());
+        println!("{}", serde_json::to_string_pretty(&value)?);
+        return Ok(());
+    }
+    for split in &splits {
+        println!(
+            "{}: {} platform-sensitive, {} platform-agnostic",
+            split.label,
+            split.sensitive.len(),
+            split.agnostic.len()
+        );
+        for (name, why) in &split.sensitive {
+            println!("  sensitive {name}: {}", why.join("; "));
+        }
+        for name in &split.agnostic {
+            println!("  agnostic  {name}");
+        }
+        println!("  filter: {}", split.filter().unwrap_or_default());
+    }
+    Ok(())
 }
 
 /// Prints what a change affects.
 pub fn run(args: &AffectedArgs) -> Result<()> {
     let root = git::root()?;
     let workspaces = meta::load_all(&root)?;
-    let changed = git::all_changed_paths(&root, &args.base)?;
+    let reasons = sensitive(&subjects(&root, &workspaces)?);
+    if args.platforms {
+        return run_platforms(args, &workspaces, &reasons);
+    }
+    let base = args.base.as_deref().context("--base is required")?;
+    let changed = git::all_changed_paths(&root, base)?;
     let result = affected(&workspaces, &changed);
     let filter = |dir: &str| {
         workspaces
@@ -179,9 +466,17 @@ pub fn run(args: &AffectedArgs) -> Result<()> {
             .find(|workspace| workspace.dir == dir)
             .and_then(|workspace| filterset(workspace, &result))
     };
+    let os_filter = |dir: &str| {
+        workspaces
+            .iter()
+            .find(|workspace| workspace.dir == dir)
+            .and_then(|workspace| affected_platform_filter(workspace, &result, &reasons))
+    };
     let (root_filter, engine_filter) = (filter(""), filter("engine"));
+    let (root_os, engine_os) = (os_filter(""), os_filter("engine"));
     let fuzz = fuzz_affected(&fuzz::all_fuzzed_crates(&root)?, &changed, &result);
-    let all_os = result.everything || result.crates.iter().any(|name| platform_sensitive(name));
+    // The macOS and Windows jobs run only when an affected crate is platform-sensitive.
+    let all_os = root_os.is_some() || engine_os.is_some();
     let fast = fast_path(&changed, &result);
     let lines = [
         format!("fast_path={fast}"),
@@ -190,6 +485,8 @@ pub fn run(args: &AffectedArgs) -> Result<()> {
         format!("engine={}", engine_filter.is_some()),
         format!("root_filter={}", root_filter.unwrap_or_default()),
         format!("engine_filter={}", engine_filter.unwrap_or_default()),
+        format!("root_os_filter={}", root_os.unwrap_or_default()),
+        format!("engine_os_filter={}", engine_os.unwrap_or_default()),
         format!("all_os={all_os}"),
         format!("deny={}", result.deny),
         format!("fuzz={fuzz}"),
@@ -386,5 +683,168 @@ mod tests {
         let result = affected(&workspaces(), &["engine/Cargo.lock".to_owned()]);
         assert!(!result.everything && result.deny);
         assert_eq!(names(&result), ["nvengine"]);
+    }
+
+    /// A plain, agnostic domain crate with one source file that is a parser.
+    fn agnostic(name: &str, deps: &[&str]) -> Subject {
+        Subject {
+            krate: roles::Crate {
+                dependencies: deps.iter().map(|dep| (*dep).to_owned()).collect(),
+                ..roles::Crate::plain(name, roles::Role::Domain)
+            },
+            files: vec![(
+                "src/lib.rs".to_owned(),
+                "/// Parses a pathology report.\npub fn parse(text: &str) -> usize {\n    text.len()\n}\n"
+                    .to_owned(),
+            )],
+        }
+    }
+
+    fn only_sensitive(subject: Subject) -> bool {
+        sensitive(&[subject]).contains_key("c")
+    }
+
+    fn named(name: &str, change: impl FnOnce(&mut Subject)) -> Subject {
+        let mut subject = agnostic(name, &[]);
+        change(&mut subject);
+        subject
+    }
+
+    #[test]
+    fn a_plain_parser_crate_is_platform_agnostic() {
+        assert!(sensitive(&[agnostic("c", &[])]).is_empty());
+    }
+
+    #[test]
+    fn each_condition_alone_makes_a_crate_sensitive() {
+        let cases: Vec<Subject> = vec![
+            named("c", |s| s.krate.role = roles::Role::Service),
+            named("c", |s| s.krate.role = roles::Role::Adapter),
+            named("c", |s| s.krate.role = roles::Role::Seeded),
+            named("c", |s| s.krate.edge = vec!["src/io.rs".to_owned()]),
+            named("c", |s| s.krate.build_script = true),
+            named("c", |s| {
+                s.krate.dependencies.push("tokio".to_owned());
+            }),
+            named("c", |s| {
+                s.krate.build_dependencies.push("cc".to_owned());
+            }),
+            named("c", |s| {
+                s.krate.dev_dependencies.push("libsqlite3-sys".to_owned());
+            }),
+            named("c", |s| {
+                s.files
+                    .push(("src/a.rs".to_owned(), "use std::path::Path;\n".to_owned()));
+            }),
+            named("c", |s| {
+                s.files.push((
+                    "tests/t.rs".to_owned(),
+                    "#[cfg(windows)]\nfn t() {}\n".to_owned(),
+                ));
+            }),
+            named("c", |s| {
+                s.files.push((
+                    "benches/b.rs".to_owned(),
+                    "let x = std::env::var(\"A\");\n".to_owned(),
+                ));
+            }),
+        ];
+        for case in cases {
+            assert!(only_sensitive(case));
+        }
+    }
+
+    #[test]
+    fn a_sensitive_crate_spreads_to_the_crates_that_depend_on_it() {
+        let subjects = [
+            named("c", |s| {
+                s.files.push((
+                    "src/a.rs".to_owned(),
+                    "use std::path::PathBuf;\n".to_owned(),
+                ));
+            }),
+            Subject {
+                krate: roles::Crate {
+                    dependencies: vec!["c".to_owned()],
+                    ..roles::Crate::plain("b", roles::Role::Domain)
+                },
+                files: Vec::new(),
+            },
+            Subject {
+                krate: roles::Crate {
+                    dev_dependencies: vec!["b".to_owned()],
+                    ..roles::Crate::plain("a", roles::Role::Contract)
+                },
+                files: Vec::new(),
+            },
+            agnostic("d", &[]),
+        ];
+        let map = sensitive(&subjects);
+        assert_eq!(
+            map.keys().map(String::as_str).collect::<Vec<_>>(),
+            ["a", "b", "c"]
+        );
+        assert!(map["b"][0].contains('c'));
+    }
+
+    #[test]
+    fn a_crate_that_depends_only_on_agnostic_crates_stays_agnostic() {
+        let subjects = [agnostic("base", &[]), agnostic("c", &["base"])];
+        assert!(sensitive(&subjects).is_empty());
+    }
+
+    #[test]
+    fn a_missing_manifest_is_sensitive_and_its_dependents_too() {
+        let subjects = [
+            Subject {
+                krate: roles::Crate::plain("broken", roles::Role::Seeded),
+                files: Vec::new(),
+            },
+            agnostic("c", &["broken"]),
+        ];
+        let map = sensitive(&subjects);
+        assert_eq!(
+            map.keys().map(String::as_str).collect::<Vec<_>>(),
+            ["broken", "c"]
+        );
+    }
+
+    #[test]
+    fn the_split_and_the_filters_follow_the_map() {
+        let all = workspaces();
+        let map = BTreeMap::from([("raul-cli".to_owned(), vec!["why".to_owned()])]);
+        let splits = split(&all, &map);
+        assert_eq!(splits[0].label, "root");
+        assert_eq!(splits[0].filter().as_deref(), Some("package(raul-cli)"));
+        assert_eq!(
+            splits[0].agnostic,
+            ["nvbase-schema", "nvplay-contract", "raul"]
+        );
+        assert_eq!(splits[1].label, "engine");
+        assert_eq!(splits[1].filter(), None);
+        assert_eq!(splits[1].agnostic, ["nvengine"]);
+    }
+
+    #[test]
+    fn the_platform_filter_keeps_only_the_affected_sensitive_crates() {
+        let all = workspaces();
+        let map = BTreeMap::from([
+            ("raul-cli".to_owned(), vec!["why".to_owned()]),
+            ("nvbase-schema".to_owned(), vec!["why".to_owned()]),
+        ]);
+        // A change to raul-cli affects raul-cli and its dependent raul; only raul-cli is sensitive.
+        let touches_cli = affected(&all, &["crates/raul/raul-cli/src/lib.rs".to_owned()]);
+        assert_eq!(
+            affected_platform_filter(&all[0], &touches_cli, &map).as_deref(),
+            Some("package(raul-cli)")
+        );
+        // A change to raul alone affects no sensitive crate.
+        let touches_raul = affected(&all, &["crates/raul/raul/src/lib.rs".to_owned()]);
+        assert_eq!(affected_platform_filter(&all[0], &touches_raul, &map), None);
+        let docs_only = affected(&all, &["docs/PLAN.md".to_owned()]);
+        assert_eq!(affected_platform_filter(&all[0], &docs_only, &map), None);
+        // A root change reaches the engine, but the engine has no sensitive crate.
+        let root_change = affected(&all, &["crates/base/nvbase-schema/src/lib.rs".to_owned()]);
+        assert_eq!(affected_platform_filter(&all[1], &root_change, &map), None);
     }
 }

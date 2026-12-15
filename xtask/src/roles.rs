@@ -188,8 +188,129 @@ const IO_MARKS: &[&str] = &[
     "Command::new",
 ];
 
+/// Paths, system types and platform names that make a crate platform-sensitive. Each matches
+/// only as a whole token (`Path` does not match `Pathology`), in any line of a source file,
+/// tests and benches included.
+const PLATFORM_MARKS: &[&str] = &[
+    "std::path",
+    "Path",
+    "PathBuf",
+    "OsStr",
+    "OsString",
+    "std::os",
+    "std::env",
+    "target_os",
+    "target_family",
+];
+
+/// Words that name a platform on a line with `cfg`: `cfg(windows)`, `cfg(any(unix, ..))`,
+/// `cfg!(target_os = ..)`. Any target setting counts, since a test may branch on it.
+const CFG_PLATFORM_TOKENS: &[&str] = &[
+    "windows",
+    "unix",
+    "target_os",
+    "target_family",
+    "target_env",
+    "target_arch",
+    "target_vendor",
+    "target_pointer_width",
+    "target_endian",
+];
+
+/// Packages that bind a system or build native code, besides `OUTSIDE`. A crate that depends
+/// on one may behave differently per system. Names ending in `-sys` count too.
+const SYSTEM: &[&str] = &[
+    "cc",
+    "cmake",
+    "bindgen",
+    "pkg-config",
+    "vcpkg",
+    "libc",
+    "nix",
+    "rustix",
+    "windows",
+    "windows-sys",
+    "dirs",
+    "dirs-sys",
+    "directories",
+    "home",
+    "tempfile",
+    "getrandom",
+    "libloading",
+    "memmap2",
+    "mio",
+    "socket2",
+    "signal-hook",
+    "sysinfo",
+    "which",
+    "same-file",
+    "filetime",
+    "notify",
+];
+
+/// Whether a package outside the workspace binds a system or builds native code.
+#[must_use]
+pub fn is_system_package(name: &str) -> bool {
+    OUTSIDE.contains(&name) || SYSTEM.contains(&name) || name.ends_with("-sys")
+}
+
+/// Whether `mark` occurs in `line` as whole tokens: a side of the mark that is a letter, digit
+/// or underscore must not touch another such character in the line.
+fn has_token(line: &str, mark: &str) -> bool {
+    let is_word = |c: char| c.is_alphanumeric() || c == '_';
+    let starts_word = mark.chars().next().is_some_and(is_word);
+    let ends_word = mark.chars().last().is_some_and(is_word);
+    line.match_indices(mark).any(|(at, _)| {
+        let before = line[..at].chars().next_back();
+        let after = line[at + mark.len()..].chars().next();
+        (!starts_word || before.is_none_or(|c| !is_word(c)))
+            && (!ends_word || after.is_none_or(|c| !is_word(c)))
+    })
+}
+
+/// The lines of a source file that show a path, a system type, a platform gate or input and
+/// output, with the mark each one shows. Comment lines are skipped; the whole file is read,
+/// test modules included.
+#[must_use]
+pub fn platform_marks(text: &str) -> Vec<(usize, String)> {
+    let mut found = Vec::new();
+    for (index, line) in text.lines().enumerate() {
+        let trimmed = line.trim();
+        if trimmed.starts_with("//") {
+            continue;
+        }
+        let mark = PLATFORM_MARKS
+            .iter()
+            .chain(IO_MARKS)
+            .find(|mark| has_token(trimmed, mark))
+            .map(|mark| (*mark).to_owned())
+            .or_else(|| {
+                has_token(trimmed, "cfg")
+                    .then(|| {
+                        CFG_PLATFORM_TOKENS
+                            .iter()
+                            .find(|token| has_token(trimmed, token))
+                    })
+                    .flatten()
+                    .map(|token| format!("cfg({token})"))
+            });
+        if let Some(mark) = mark {
+            found.push((index + 1, mark));
+        }
+    }
+    found
+}
+
+#[derive(Deserialize, Default)]
+struct PackageTable {
+    build: Option<toml::Value>,
+    links: Option<toml::Value>,
+}
+
 #[derive(Deserialize)]
 struct Manifest {
+    #[serde(default)]
+    package: PackageTable,
     #[serde(default)]
     dependencies: BTreeMap<String, toml::Value>,
     #[serde(default, rename = "build-dependencies")]
@@ -230,6 +351,10 @@ pub struct Crate {
     pub dependencies: Vec<String>,
     /// The names under `[build-dependencies]`.
     pub build_dependencies: Vec<String>,
+    /// The names under `[dev-dependencies]`.
+    pub dev_dependencies: Vec<String>,
+    /// Whether the crate has a build script, or names a native library with `links`.
+    pub build_script: bool,
     /// The names under `[dependencies]` that are `optional = true`.
     pub optional: Vec<String>,
     /// The `[features]` table.
@@ -271,7 +396,31 @@ pub fn read(name: &str, manifest: &str) -> Result<Crate, String> {
         features: parsed.features,
         dependencies: parsed.dependencies.into_keys().collect(),
         build_dependencies: parsed.build_dependencies.into_keys().collect(),
+        dev_dependencies: parsed.dev_dependencies.into_keys().collect(),
+        build_script: match parsed.package.build {
+            Some(toml::Value::Boolean(false)) | None => parsed.package.links.is_some(),
+            Some(_) => true,
+        },
     })
+}
+
+impl Crate {
+    /// A crate with no manifest settings: the given name and role, no edge and no dependency.
+    #[must_use]
+    pub fn plain(name: &str, role: Role) -> Self {
+        Self {
+            name: name.to_owned(),
+            role,
+            edge: Vec::new(),
+            dependencies: Vec::new(),
+            build_dependencies: Vec::new(),
+            dev_dependencies: Vec::new(),
+            build_script: false,
+            optional: Vec::new(),
+            features: BTreeMap::new(),
+            asks_lab_of: Vec::new(),
+        }
+    }
 }
 
 /// Checks the direction and dependency rules over all crates of the repository.
@@ -403,7 +552,11 @@ pub fn load(root: &Path, workspaces: &[meta::Workspace]) -> (Vec<(Crate, String)
             .map_err(|error| error.to_string())
             .and_then(|text| read(&member.name, &text))
         {
-            Ok(found) => crates.push((found, member.dir.clone())),
+            Ok(mut found) => {
+                // A `build.rs` next to the manifest is a build script even when the manifest says nothing.
+                found.build_script |= root.join(&member.dir).join("build.rs").is_file();
+                crates.push((found, member.dir.clone()));
+            }
             Err(problem) => problems.push(problem),
         }
     }
@@ -464,14 +617,8 @@ mod tests {
 
     fn member(name: &str, role: Role, dependencies: &[&str]) -> Crate {
         Crate {
-            name: name.to_owned(),
-            role,
-            edge: Vec::new(),
             dependencies: dependencies.iter().map(|&name| name.to_owned()).collect(),
-            build_dependencies: Vec::new(),
-            optional: Vec::new(),
-            features: BTreeMap::new(),
-            asks_lab_of: Vec::new(),
+            ..Crate::plain(name, role)
         }
     }
 
@@ -654,6 +801,59 @@ mod tests {
         let mut rules = member("rules", Role::Domain, &[]);
         rules.edge = vec!["src/io.rs".to_owned()];
         assert_eq!(check_crates(&[rules]).len(), 1);
+    }
+
+    fn marks(text: &str) -> Vec<(usize, String)> {
+        platform_marks(text)
+    }
+
+    #[test]
+    fn a_path_or_system_type_marks_a_line_as_a_whole_token() {
+        assert_eq!(
+            marks("use std::path::Path;\n"),
+            [(1, "std::path".to_owned())]
+        );
+        assert_eq!(marks("fn f(p: &PathBuf) {}\n"), [(1, "PathBuf".to_owned())]);
+        assert_eq!(marks("let s: &OsStr = x;\n"), [(1, "OsStr".to_owned())]);
+        assert_eq!(marks("let v = std::env::var(\"X\");\n").len(), 1);
+        // A word that only contains a mark does not count.
+        assert_eq!(
+            marks("let pathology = Pathology::new();\nstruct MyPath;\n"),
+            []
+        );
+        assert_eq!(marks("let x = std::pathology::thing;\n"), []);
+    }
+
+    #[test]
+    fn a_platform_gate_marks_a_line_only_on_a_cfg_line() {
+        assert_eq!(marks("#[cfg(windows)]\n"), [(1, "cfg(windows)".to_owned())]);
+        assert_eq!(
+            marks("#[cfg(any(unix, feature = \"x\"))]\n"),
+            [(1, "cfg(unix)".to_owned())]
+        );
+        assert_eq!(
+            marks("#[cfg(target_os = \"macos\")]\n"),
+            [(1, "target_os".to_owned())]
+        );
+        assert_eq!(marks("if cfg!(target_family = \"unix\") {}\n").len(), 1);
+        // The word alone, in a string, is not a gate.
+        assert_eq!(marks("let name = \"windows\";\n"), []);
+    }
+
+    #[test]
+    fn a_comment_line_marks_nothing_and_a_test_module_counts() {
+        assert_eq!(marks("// uses std::path::Path\n/// Path docs\n"), []);
+        let text = "fn a() {}\n#[cfg(test)]\nmod tests { use std::fs; }\n";
+        assert_eq!(marks(text), [(3, "std::fs".to_owned())]);
+    }
+
+    #[test]
+    fn a_system_package_is_one_that_binds_a_system_or_builds_native_code() {
+        assert!(is_system_package("tokio"));
+        assert!(is_system_package("libc"));
+        assert!(is_system_package("libsqlite3-sys"));
+        assert!(!is_system_package("serde"));
+        assert!(!is_system_package("serde_json"));
     }
 
     #[test]
