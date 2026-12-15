@@ -379,6 +379,34 @@ pub mod testdir {
     use std::path::{Path, PathBuf};
     use std::sync::atomic::{AtomicU32, Ordering};
 
+    /// `path` without the verbatim prefix `\\?\` that `canonicalize` adds on Windows, when the rest is a
+    /// plain drive path (`C:\...`). Git cannot take the verbatim form as a work tree, and the plain path
+    /// names the same folder. Other paths, and UNC paths, are returned unchanged.
+    pub fn plain(path: &Path) -> PathBuf {
+        let text = path.to_string_lossy();
+        match text.strip_prefix(r"\\?\") {
+            Some(rest)
+                if rest.len() >= 3
+                    && rest.as_bytes()[0].is_ascii_alphabetic()
+                    && rest[1..].starts_with(r":\") =>
+            {
+                PathBuf::from(rest)
+            }
+            _ => path.to_path_buf(),
+        }
+    }
+
+    /// A `file://` URL for a local folder that git accepts on every system: `file:///C:/...` on Windows,
+    /// `file:///tmp/...` on Unix. A Windows path cannot follow `file://` directly.
+    pub fn file_url(path: &Path) -> String {
+        let text = path.to_string_lossy().replace('\\', "/");
+        if text.starts_with('/') {
+            format!("file://{text}")
+        } else {
+            format!("file:///{text}")
+        }
+    }
+
     /// A folder in the system's temporary folder, removed when dropped.
     pub struct TestDir(PathBuf);
 
@@ -392,7 +420,7 @@ pub mod testdir {
             );
             let dir = std::env::temp_dir().join(unique);
             std::fs::create_dir_all(&dir).unwrap();
-            Self(dir.canonicalize().unwrap())
+            Self(plain(&dir.canonicalize().unwrap()))
         }
 
         pub fn path(&self) -> &Path {
@@ -416,7 +444,7 @@ pub mod testdir {
 #[cfg(test)]
 mod tests {
     use super::sources::tests::sample;
-    use super::testdir::TestDir;
+    use super::testdir::{TestDir, file_url};
     use super::*;
 
     /// Runs git with settings that keep the developer's own configuration and hooks out.
@@ -516,7 +544,7 @@ mod tests {
         upstream.write("src/moved.rs", "fn moved() {}\n");
         let first = commit_all(upstream.path(), "first");
 
-        let source = Source::for_test("owned", &format!("file://{}", upstream.path().display()));
+        let source = Source::for_test("owned", &file_url(upstream.path()));
         assert_eq!(fetch(cache.path(), &source).unwrap(), first);
         let clone = clone_of(cache.path(), &source).unwrap();
         assert_eq!(
@@ -536,6 +564,22 @@ mod tests {
             Vec::<String>::new()
         );
         assert!(changed_upstream(&clone, "--output=x", &["src"]).is_err());
+    }
+
+    #[test]
+    fn local_paths_reach_git_as_plain_paths_and_file_urls() {
+        use super::testdir::plain;
+        assert_eq!(
+            plain(Path::new(r"\\?\C:\Users\a")),
+            PathBuf::from(r"C:\Users\a")
+        );
+        assert_eq!(
+            plain(Path::new(r"\\?\UNC\server\share")),
+            PathBuf::from(r"\\?\UNC\server\share")
+        );
+        assert_eq!(plain(Path::new("/tmp/a")), PathBuf::from("/tmp/a"));
+        assert_eq!(file_url(Path::new(r"C:\a\b")), "file:///C:/a/b");
+        assert_eq!(file_url(Path::new("/tmp/a")), "file:///tmp/a");
     }
 
     #[test]

@@ -151,7 +151,8 @@ fn a_run_that_outlasts_its_timeout_is_stopped_and_leaves_the_mod_alone() {
     let f = Fixture::new("raul-lodtimeout");
     let before = f.state();
     let mut request = f.request();
-    request.timeout = Duration::from_millis(1);
+    // No time at all: the run is stopped before it starts, however fast the machine is.
+    request.timeout = Duration::ZERO;
     let outcome = lod::generate_with_cancel(&request, &CancelToken::new(), &mut |_| {});
     assert_eq!(outcome.exit_code, 4, "{:?}", outcome.result);
     assert_eq!(outcome.result.status, Status::Failed);

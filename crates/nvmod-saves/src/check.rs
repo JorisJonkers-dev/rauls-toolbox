@@ -254,7 +254,9 @@ mod tests {
         let Err(Error::Refused(why)) = run(&fs) else {
             panic!("not refused");
         };
-        assert!(why.starts_with("/p/A/plugins.txt: "), "{why}");
+        // The file is named with `Path::display`, so its path is built with `join`, not written with `/`.
+        let list = Path::new("/p/A").join("plugins.txt");
+        assert!(why.starts_with(&format!("{}: ", list.display())), "{why}");
     }
 
     #[test]
