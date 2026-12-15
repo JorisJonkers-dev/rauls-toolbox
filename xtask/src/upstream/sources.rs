@@ -547,28 +547,36 @@ pub mod tests {
 
     #[test]
     fn the_cache_must_be_absolute_and_outside_the_repository() {
+        // Absolute on every system: `/work` and `/home` have no drive on Windows, so the fixtures
+        // are built under the temporary folder, which is absolute everywhere.
         let sources = sample();
-        let root = Path::new("/work/repo");
-        let home = Path::new("/home/someone");
+        let base = std::env::temp_dir().join("made-up-cache-test");
+        let root = base.join("work").join("repo");
+        let home = base.join("home").join("someone");
+        let cache = base.join("tmp").join("cache");
         assert_eq!(
-            sources.cache_dir(root, None, Some(home)).unwrap(),
-            Path::new("/home/someone/.cache/made-up/upstream")
+            sources.cache_dir(&root, None, Some(&home)).unwrap(),
+            home.join(".cache").join("made-up").join("upstream")
         );
         assert_eq!(
-            sources.cache_dir(root, Some("/tmp/cache"), None).unwrap(),
-            Path::new("/tmp/cache")
+            sources.cache_dir(&root, cache.to_str(), None).unwrap(),
+            cache
         );
-        assert!(sources.cache_dir(root, None, None).is_err());
+        assert!(sources.cache_dir(&root, None, None).is_err());
         assert!(
             sources
-                .cache_dir(root, Some("relative/cache"), Some(home))
+                .cache_dir(&root, Some("relative/cache"), Some(&home))
                 .is_err()
         );
         assert!(
             sources
-                .cache_dir(root, Some("/work/repo/cache"), Some(home))
+                .cache_dir(&root, root.join("cache").to_str(), Some(&home))
                 .is_err()
         );
-        assert!(sources.cache_dir(root, Some("/work"), Some(home)).is_err());
+        assert!(
+            sources
+                .cache_dir(&root, base.join("work").to_str(), Some(&home))
+                .is_err()
+        );
     }
 }

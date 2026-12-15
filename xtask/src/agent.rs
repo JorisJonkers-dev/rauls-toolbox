@@ -112,7 +112,9 @@ fn env_agent(scheduled: bool, cores: usize, agents: usize) -> String {
 
 /// The entries of a `.worktreeinclude` file: one relative path per line, `#` starts a comment.
 ///
-/// An entry that could leave the repository is an error.
+/// An entry that could leave the repository is an error: a rooted path (`/etc/hosts`, which is not
+/// absolute on Windows), a path with a drive or a server prefix (`C:x`, `\\server\share`), or one that
+/// climbs with `..`.
 fn include_entries(text: &str) -> Result<Vec<&str>> {
     let mut entries = Vec::new();
     for line in text
@@ -121,10 +123,13 @@ fn include_entries(text: &str) -> Result<Vec<&str>> {
         .filter(|line| !line.is_empty() && !line.starts_with('#'))
     {
         let path = Path::new(line);
-        if path.is_absolute()
-            || path
-                .components()
-                .any(|part| matches!(part, std::path::Component::ParentDir))
+        if path.has_root()
+            || path.components().any(|part| {
+                matches!(
+                    part,
+                    std::path::Component::Prefix(_) | std::path::Component::ParentDir
+                )
+            })
         {
             bail!("{INCLUDE_FILE}: `{line}` must be a path inside the repository");
         }
