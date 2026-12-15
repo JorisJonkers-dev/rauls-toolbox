@@ -1,6 +1,6 @@
 # 0016: Progress is tracked with tally and rendered to GitHub Pages
 
-- Status: Accepted; the part that was open (typed ids for several catalogues; the source field) is closed by [0033](0033-tally-ids-from-the-family-testkit.md). Partly superseded by [0057](0057-progress-tracks-capabilities-and-stages.md): the bars per kind of work and per source in the Decision (the `ported_from` field stays, see 0033). Its history storage is confirmed by 0057, not superseded.
+- Status: Accepted; the part that was open (typed ids for several catalogues; the source field) is closed by [0033](0033-tally-ids-from-the-family-testkit.md). Partly superseded by [0057](0057-progress-tracks-capabilities-and-stages.md): the bars per kind of work and per source in the Decision (the `ported_from` field stays, see 0033). Its history storage is confirmed by 0057, not superseded. [0058](0058-one-site-on-two-hosts-with-roadmap-and-releases.md) confirms the rule that nothing is committed and no bot pushes to `main`, and the README embedding pictures by URL (three track bars). It extends the deploy rule: the site is one build of the Vue package, published to GitHub Pages and later to the estate host, and the Vue pages read the JSON that tally writes.
 - Date: 2026-12-13
 - Plan: decisions 4 and 28; section 15
 
