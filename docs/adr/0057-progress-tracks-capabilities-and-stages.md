@@ -21,7 +21,7 @@ The readers of the site are players and mod authors. They ask what Raul can do f
 
 1. **Reader levels.** Track, then Capability, then Feature set, then Feature. A reader never sees a file, crate or function name.
 2. **Three tracks:** Raul, Engine and Foundations. Project tooling (tally, nvdev and xtask) is linked from the foot of the site only and is not a track.
-3. **Catalogue names.** A catalogue names its track and its reader name in its `tally.toml`. `catalogue/tracks.toml` lists the tracks, their titles and their order.
+3. **Catalogue names.** A catalogue names its track and its reader name in its `tally.toml`. `catalogue/tracks.toml` lists the tracks, their titles and their order, and belongs to the `tally` area. `catalogue/nvengine/` gets its own area, `nvengine`, in `areas.toml`. A separate small pull request makes that change; this record does not edit `areas.toml`.
 4. **Raul capabilities are player jobs:** Find the game, Set up, Manage mods, Sort load order, Keep the game folder safe, Build LOD, Install TTW, Play, Diagnose, Benchmark and Update Raul. The features of loot, lodwright, ttwright, nvmod and nvdiag appear under these jobs. Tool names are not a reader level.
 5. **Engine capabilities** are the sixteen of the engine feature map (Task #68), Co-op included, in this order with these ids: rendering, world_streaming, distant_lod, physics, animation, actors_ai, gameplay, ui_menus, audio_video, scripting, saves, input, modding, platform, tools, coop.
 6. **Foundations** is `nvdata`, split by kind of data: Plugins and records, Archives, Meshes, Textures, Collision data, Animations, Saves, Scripts and Data loading.
@@ -35,7 +35,9 @@ The readers of the site are players and mod authors. They ask what Raul can do f
    | Tested | tagged, or passing on some systems |
    | Proven on Linux, Windows and macOS | covered |
 
-9. **The total** is every feature known when the picture is drawn, without those not needed and those retired. Deferred and needs-the-game features stay in the total as not proven. n/a and retired features leave the total. Pictures show "n of m".
+   Deferred features show in Not built and are marked "later" in the feature table. Features that can only be tested with the game present (tally's `gated` state) show in the highest stage they reached, Built or Tested. A bar carries a small footnote "n need the game to prove". A result recorded by the lab may lift them to Proven later. Until such a result exists, they are never Proven.
+
+9. **The total** is every feature known when the picture is drawn, without those not needed and those retired. Deferred and needs-the-game features stay in the total. n/a and retired features leave the total. Pictures show "n of m".
 10. **One picture answers one question.** A picture has at most two dimensions and no ids inside it.
     - README: one bar per track.
     - Track page: one bar per capability.
@@ -47,7 +49,8 @@ The readers of the site are players and mod authors. They ask what Raul can do f
 ## Consequences
 
 - tally's six-segment combined picture is replaced by the four stages and the pictures of point 10.
-- Features that are deferred now count in the total as not proven. Today tally leaves them out of the count, so the numbers on the site will change.
+- Features that are deferred now count in the total, in Not built. Today tally leaves them out of the count, so the numbers on the site will change.
+- Features that need the game stay in the total and are never Proven until a lab result lifts them.
 - Titles of features that name only an id, a file, a crate or a function are refused by `tally check`.
 - Pictures are still drawn in CI and not committed. 0016 keeps that rule, and no pull request edits a progress picture.
 
@@ -63,12 +66,9 @@ The readers of the site are players and mod authors. They ask what Raul can do f
 
 These points are not decided here. None is chosen in this record.
 
-1. **Tracks file and areas.** `catalogue/tracks.toml` and `catalogue/nvengine/` belong to no area in `areas.toml` yet. Not solved here.
-2. **Catalogue areas to Capabilities.** Point 4 says the features of loot, lodwright, ttwright, nvmod and nvdiag show under Raul's jobs. How a tool catalogue's own areas (its first id segment) map to those jobs is not decided.
-3. **Stage of deferred features.** They stay in the total as not proven. Which of Not built, Built or Tested they show in is not decided.
-4. **Needs-the-game features.** Whether this is the same set as tally's `gated` state is not confirmed. If it is, the stage of an implemented gated feature follows the mapping in point 8 (Built, or Tested when tagged), and Proven is never reached. The owner has not confirmed that.
-5. **Reader names and titles per catalogue.** The reader name each catalogue gives in its `tally.toml` is not decided.
-6. **Order.** The order of capabilities on a track page, of feature sets on a capability page, and of features in a table is not decided. The order of tracks is set by `catalogue/tracks.toml`, which does not exist yet.
-7. **Existing titles.** Whether existing feature titles in the catalogues pass the rule of point 7 is not checked here.
-8. **Footnote for works another way.** Its wording and place in a picture are not decided.
-9. **Look and pages.** The palette, the page layout and the page addresses are not decided.
+1. **Catalogue areas to Capabilities.** Point 4 says the features of loot, lodwright, ttwright, nvmod and nvdiag show under Raul's jobs. How a tool catalogue's own areas (its first id segment) map to those jobs is not decided.
+2. **Reader names and titles per catalogue.** The reader name each catalogue gives in its `tally.toml` is not decided.
+3. **Order.** The order of capabilities on a track page, of feature sets on a capability page, and of features in a table is not decided. The order of tracks is set by `catalogue/tracks.toml`, which does not exist yet.
+4. **Existing titles.** Whether existing feature titles in the catalogues pass the rule of point 7 is not checked here.
+5. **Footnote for works another way.** Its wording and place in a picture are not decided.
+6. **Look and pages.** The palette, the page layout and the page addresses are not decided.
