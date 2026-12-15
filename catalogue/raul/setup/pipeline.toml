@@ -59,3 +59,9 @@ status = "implemented"
 id = "typed_request"
 title = "The setup options make a typed request"
 status = "implemented"
+
+[[item]]
+id = "mount_plan"
+title = "Mount mod folders for the built-in engine instead of staging files"
+status = "missing"
+notes = "Not built. The stage step still runs for every engine."

@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Feature catalogue of raul (docs/acceptance/old-toolbox-features.md). Job: manage mods.
+[group]
+id = "mods.downloads"
+title = "Match downloads to mods"
+origin = "ours"
+
+[[item]]
+id = "by_name"
+title = "Match an archive to its mod by name, ignoring case and browser copies"
+status = "implemented"
+
+[[item]]
+id = "by_md5"
+title = "Match an archive of an unknown name by its MD5"
+status = "implemented"
+
+[[item]]
+id = "no_guess"
+title = "Refuse to guess when a size is shared by two entries or two files"
+status = "implemented"
+
+[[item]]
+id = "wrong_checksum"
+title = "Refuse a name match whose size or MD5 is wrong"
+status = "implemented"
+
+[[item]]
+id = "nexus_link"
+title = "Read a Nexus mod page link into its game and mod id"
+status = "implemented"

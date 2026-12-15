@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Feature catalogue of raul (docs/acceptance/old-toolbox-features.md). Job: set up the game (import an existing MO2 setup).
+[group]
+id = "setup.import"
+title = "Import a Mod Organizer 2 instance"
+origin = "ours"
+
+[[item]]
+id = "mo2"
+title = "Import a Mod Organizer 2 instance into a new Instance"
+status = "implemented"
+
+[[item]]
+id = "order"
+title = "Keep the imported mod list, enabled mods and load order"
+status = "implemented"
+
+[[item]]
+id = "review"
+title = "Review Profile files that disagree before anything is applied"
+status = "implemented"
+
+[[item]]
+id = "missing_folder"
+title = "See the cause when the Mod Organizer 2 folder is missing"
+status = "implemented"
+
+[[item]]
+id = "unmapped_drive"
+title = "Name an unmapped drive before anything is written"
+status = "implemented"
+
+[[item]]
+id = "from_window"
+title = "Import from the window, in its own process, with no command line"
+status = "implemented"
+
+[[item]]
+id = "raul_job"
+title = "Import a Mod Organizer 2 instance from the raul command line"
+status = "partial"
+notes = "The import runs in nvmod-mo2 and the window service. The raul program has no import job yet."

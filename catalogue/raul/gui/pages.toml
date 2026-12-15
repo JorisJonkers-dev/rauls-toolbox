@@ -44,3 +44,34 @@ status = "implemented"
 id = "actions_are_commands"
 title = "Every action of the window is a command of the command line"
 status = "implemented"
+
+[[item]]
+id = "home_page"
+title = "Open the Home page and see the Instance and the next step"
+status = "implemented"
+
+[[item]]
+id = "settings_page"
+title = "Set the game folders and the update check on the Settings page"
+status = "implemented"
+
+[[item]]
+id = "load_order_page"
+title = "Sort the load order from the Load order page"
+status = "implemented"
+
+[[item]]
+id = "lod_settings_page"
+title = "Set each LOD option on the LOD settings page"
+status = "implemented"
+
+[[item]]
+id = "mod_install_page"
+title = "Install a mod from the Mods install page"
+status = "implemented"
+
+[[item]]
+id = "window_built"
+title = "Open the window program"
+status = "missing"
+notes = "No window toolkit crate is in this repository yet. The view model and the service are built and tested."

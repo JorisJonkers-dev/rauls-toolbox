@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Feature catalogue of raul (docs/acceptance/old-toolbox-features.md). Job: manage mods.
+[group]
+id = "mods.install"
+title = "Install mods"
+origin = "ours"
+
+[[item]]
+id = "from_downloads"
+title = "Install a mod whose archive is in the downloads folder into the Profile"
+status = "implemented"
+
+[[item]]
+id = "preview"
+title = "Preview an install and write nothing"
+status = "implemented"
+
+[[item]]
+id = "plan_apply"
+title = "Plan an install, review it, then apply it"
+status = "implemented"
+
+[[item]]
+id = "missing_archive"
+title = "Refuse an install whose archive is missing, before anything is written"
+status = "implemented"
+
+[[item]]
+id = "archive_path"
+title = "Refuse an archive entry whose path leaves the mod folder"
+status = "implemented"

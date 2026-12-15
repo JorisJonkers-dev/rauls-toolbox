@@ -6,7 +6,7 @@
 
 #![cfg(unix)]
 
-use raul_testkit as _;
+use raul_testkit::{covers, ids};
 
 use nvmod_api::{ErrorKind, Event, JobError};
 use raul_core::instance_lock::InstanceGuard;
@@ -36,6 +36,7 @@ fn service() -> CliService<Never> {
 
 #[test]
 fn a_rollback_refuses_when_there_is_nothing_to_undo() {
+    covers(&[ids::backup::snapshot::NOTHING_TO_UNDO]);
     let inst = Instance::new();
     let ServiceError::Failed(e) = service()
         .rollback(&RollbackRequest {
@@ -55,6 +56,7 @@ fn a_rollback_refuses_when_there_is_nothing_to_undo() {
 
 #[test]
 fn a_rollback_undoes_the_last_install() {
+    covers(&[ids::backup::snapshot::UNDO_INSTALL]);
     let inst = Instance::new();
     install_plain(&inst);
     let undone = service()
@@ -116,6 +118,7 @@ fn a_direct_rollback_tells_its_events_and_leaves_the_json_the_page_reads() {
 
 #[test]
 fn a_held_instance_lock_refuses_the_job_and_changes_nothing() {
+    covers(&[ids::backup::snapshot::HELD]);
     let inst = Instance::new();
     install_plain(&inst);
     let held = InstanceGuard::acquire(&inst.root(), "stage").unwrap();

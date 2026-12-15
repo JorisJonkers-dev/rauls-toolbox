@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Feature catalogue of raul (docs/acceptance/old-toolbox-features.md). Job: manage mods.
+[group]
+id = "mods.watch"
+title = "Watch the downloads folder"
+origin = "ours"
+
+[[item]]
+id = "ready"
+title = "Take a new archive once its size has stopped changing"
+status = "implemented"
+
+[[item]]
+id = "partial"
+title = "Skip empty and partly written files"
+status = "implemented"
+
+[[item]]
+id = "kinds"
+title = "Tell archives apart from partial and hidden files"
+status = "implemented"
+
+[[item]]
+id = "folders"
+title = "Find the download folders in the XDG file, then the home folder, then the Instance"
+status = "implemented"
+
+[[item]]
+id = "wanted"
+title = "Pick the files wanted from enabled, missing mods that have a file source"
+status = "implemented"
+
+[[item]]
+id = "https"
+title = "Fetch only a direct HTTPS archive address, without a person"
+status = "implemented"

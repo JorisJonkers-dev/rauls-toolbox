@@ -6,7 +6,7 @@
 
 #![cfg(unix)]
 
-use raul_testkit as _;
+use raul_testkit::{covers, ids};
 
 mod common;
 
@@ -55,6 +55,7 @@ fn assert_same(direct: &Output, cli: &Output) {
 
 #[test]
 fn conflicts_prints_what_the_command_line_prints() {
+    covers(&[ids::mods::conflicts::VIEW]);
     let inst = Instance::new();
     install_plain(&inst);
     let root = s(&inst.root());
@@ -73,6 +74,7 @@ fn conflicts_prints_what_the_command_line_prints() {
 
 #[test]
 fn doctor_prints_what_the_command_line_prints() {
+    covers(&[ids::diagnose::doctor::RUN]);
     let inst = Instance::new();
     install_plain(&inst);
     let root = s(&inst.root());

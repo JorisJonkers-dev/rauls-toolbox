@@ -45,3 +45,9 @@ id = "real_game"
 title = "Playing the game on the built-in engine"
 status = "implemented"
 gated = "needs the player's game data"
+
+[[item]]
+id = "engine_adapter"
+title = "Start the game through an engine adapter, with no free-form program"
+status = "missing"
+notes = "raul play is not available yet in the raul program. The --viewer option of raul-legacy still takes a free-form program."

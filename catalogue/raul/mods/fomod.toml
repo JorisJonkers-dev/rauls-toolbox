@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Feature catalogue of raul (docs/acceptance/old-toolbox-features.md). Job: manage mods.
+[group]
+id = "mods.fomod"
+title = "Install FOMOD mods"
+origin = "ours"
+
+[[item]]
+id = "recommended"
+title = "Install the recommended choices of a FOMOD without asking"
+status = "implemented"
+
+[[item]]
+id = "questions"
+title = "Answer a FOMOD's questions page by page, and let the answers decide the install"
+status = "implemented"
+
+[[item]]
+id = "unanswered"
+title = "Leave every FOMOD for the person to choose when no answers are given"
+status = "implemented"
+
+[[item]]
+id = "stale"
+title = "Ask the person about a stale option while the rest still installs"
+status = "implemented"
+
+[[item]]
+id = "choices"
+title = "List the installer's mods and options, with what is chosen and why"
+status = "implemented"
+
+[[item]]
+id = "edit"
+title = "Edit a FOMOD choice, which saves it and reinstalls the mod"
+status = "implemented"

@@ -6,7 +6,7 @@
 
 #![cfg(unix)]
 
-use raul_testkit as _;
+use raul_testkit::{covers, ids};
 
 mod common;
 
@@ -46,6 +46,7 @@ fn file_list(root: &Path) -> Vec<String> {
 
 #[test]
 fn init_makes_the_same_instance_as_the_command_line() {
+    covers(&[ids::setup::instance::CREATE]);
     let base_dir = TempDir::new("rc-init-base");
     let base = s(&base_copy(&base_dir));
     let direct_dir = TempDir::new("rc-init-direct");
@@ -84,6 +85,7 @@ fn init_makes_the_same_instance_as_the_command_line() {
 
 #[test]
 fn init_refuses_a_missing_base_with_one_line_and_no_command_line() {
+    covers(&[ids::setup::instance::BASE_REFUSED]);
     let dir = TempDir::new("rc-init-missing");
     let base = s(&dir.path().join("no-such-base"));
     let inst = s(&dir.path().join("i"));

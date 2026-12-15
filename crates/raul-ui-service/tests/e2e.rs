@@ -5,7 +5,7 @@
 #![cfg(unix)]
 #![allow(clippy::assert_is_empty)]
 
-use raul_testkit as _;
+use raul_testkit::{covers, ids};
 
 use nvdata_testkit::{TempDir, write_file};
 use nvmod_testkit::{BaseBuilder, ZipBuilder};
@@ -190,6 +190,7 @@ fn mo2(dir: &std::path::Path, loadorder: &[u8]) {
 
 #[test]
 fn import_creates_an_instance_and_a_disagreement_comes_back_as_rows() {
+    covers(&[ids::setup::import::MO2, ids::setup::import::REVIEW]);
     let base = TempDir::new("svc-imp-base");
     BaseBuilder::steam().write(base.path());
     let good = TempDir::new("svc-imp-good");
@@ -238,6 +239,7 @@ fn import_creates_an_instance_and_a_disagreement_comes_back_as_rows() {
 
 #[test]
 fn import_with_a_missing_mo2_folder_is_a_failure_with_the_cause() {
+    covers(&[ids::setup::import::MISSING_FOLDER]);
     let base = TempDir::new("svc-imp-base2");
     BaseBuilder::steam().write(base.path());
     let out = TempDir::new("svc-imp-out2");
@@ -260,6 +262,7 @@ fn import_with_a_missing_mo2_folder_is_a_failure_with_the_cause() {
 
 #[test]
 fn doctor_findings_are_a_report_not_an_error() {
+    covers(&[ids::diagnose::doctor::FINDING]);
     let inst = Instance::new();
     let report = service()
         .doctor(&DoctorRequest {
@@ -341,6 +344,10 @@ fn sort_proposes_without_writing_and_apply_writes_the_order() {
 
 #[test]
 fn rollback_undoes_the_last_install_and_refuses_when_there_is_nothing() {
+    covers(&[
+        ids::backup::snapshot::UNDO_INSTALL,
+        ids::backup::snapshot::NOTHING_TO_UNDO,
+    ]);
     let inst = Instance::new();
     let svc = service();
     let req = RollbackRequest {

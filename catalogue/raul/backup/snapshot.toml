@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Feature catalogue of raul (docs/acceptance/old-toolbox-features.md). Job: back up and restore.
+[group]
+id = "backup.snapshot"
+title = "Back up and restore"
+origin = "ours"
+
+[[item]]
+id = "take"
+title = "Take a snapshot of the Instance and list it"
+status = "implemented"
+
+[[item]]
+id = "automatic"
+title = "Take a snapshot before an install or a sort, and none before a preview"
+status = "implemented"
+
+[[item]]
+id = "undo_install"
+title = "Undo the last install with a rollback"
+status = "implemented"
+
+[[item]]
+id = "nothing_to_undo"
+title = "Refuse a rollback when there is nothing to undo"
+status = "implemented"
+
+[[item]]
+id = "held"
+title = "Refuse a rollback while another job holds the Instance"
+status = "implemented"
+
+[[item]]
+id = "pin"
+title = "Pin a snapshot so that pruning keeps it"
+status = "implemented"
+
+[[item]]
+id = "prune"
+title = "Prune old snapshots by the retention rule"
+status = "implemented"
+
+[[item]]
+id = "saves"
+title = "Back up and restore save files, checked before a transfer"
+status = "implemented"
+
+[[item]]
+id = "running"
+title = "Refuse to restore while the game runs"
+status = "implemented"
+notes = "Snapshots and rollback run in nvmod-backup and the window service. The raul program has no rollback job yet."

@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Feature catalogue of raul (docs/acceptance/old-toolbox-features.md). Job: update.
+[group]
+id = "update.engine"
+title = "Choose an engine channel"
+origin = "ours"
+
+[[item]]
+id = "stable"
+title = "Get only engine builds that were tested and listed, on Stable"
+status = "implemented"
+
+[[item]]
+id = "rolling"
+title = "Get the newest engine build, on Rolling"
+status = "implemented"
+
+[[item]]
+id = "command"
+title = "List and set engine builds with raul-legacy engine"
+status = "partial"
+notes = "The engine command exists in raul-legacy. The raul program has no engine job yet (engine list, install and use are planned in PLAN 8.5)."
+
+[[item]]
+id = "versions_page"
+title = "See the engine builds on a Versions page"
+status = "missing"
+notes = "No engine Versions page in the view model yet."
+
+[[item]]
+id = "one_unit"
+title = "Update Raul and its packages together, as one unit"
+status = "partial"
+notes = "Raul updates its own release through raul-core selfupdate. Updating its packages with it is not built."

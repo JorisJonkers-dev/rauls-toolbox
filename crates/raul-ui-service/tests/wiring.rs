@@ -4,7 +4,7 @@
 
 #![allow(clippy::assert_is_empty)]
 
-use raul_testkit as _;
+use raul_testkit::{covers, ids};
 
 use raul_ui_model::error::{ExitClass, Retry, ViewError};
 use raul_ui_model::job::Outcome;
@@ -54,6 +54,7 @@ fn question() -> FomodQuestion {
 
 #[test]
 fn the_default_profile_is_made_for_an_instance_that_has_none() {
+    covers(&[ids::setup::instance::DEFAULT_PROFILE]);
     let svc = FakeService::new();
     svc.on_profile_create(Ok(()));
     svc.profile_create(&ProfileRequest::default_for("/inst"))
@@ -68,6 +69,7 @@ fn the_default_profile_is_made_for_an_instance_that_has_none() {
 
 #[test]
 fn a_plain_install_plans_with_a_dry_run_and_applies_after_review() {
+    covers(&[ids::mods::install::PLAN_APPLY]);
     let svc = FakeService::new();
     svc.on_install(Ok(InstallResult::Report(sample::install(
         true,
@@ -96,6 +98,7 @@ fn a_plain_install_plans_with_a_dry_run_and_applies_after_review() {
 
 #[test]
 fn a_fomod_hands_over_to_the_question_wizard_and_sends_the_answers_back() {
+    covers(&[ids::mods::fomod::QUESTIONS]);
     let svc = FakeService::new();
     svc.on_install(Ok(InstallResult::Questions(vec![question()])));
     svc.on_install(Ok(InstallResult::Report(sample::install(true, &["s.txt"]))));
@@ -166,6 +169,7 @@ fn import_ctx() -> ImportContext {
 
 #[test]
 fn an_import_creates_the_instance_with_the_wizards_choices() {
+    covers(&[ids::setup::import::MO2]);
     let svc = FakeService::new();
     svc.on_import(Ok(sample::import()));
     let mut w = mo2_ready();
@@ -180,6 +184,7 @@ fn an_import_creates_the_instance_with_the_wizards_choices() {
 
 #[test]
 fn an_import_whose_profile_files_disagree_returns_to_the_review_with_blockers() {
+    covers(&[ids::setup::import::REVIEW]);
     let svc = FakeService::new();
     svc.on_import(Err(ServiceError::Disagree(vec![Finding {
         code: "import.list-missing".into(),

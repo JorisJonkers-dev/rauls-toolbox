@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Feature catalogue of raul (docs/acceptance/old-toolbox-features.md). Job: manage mods.
+[group]
+id = "mods.collections"
+title = "Install Nexus collections"
+origin = "ours"
+
+[[item]]
+id = "read_link"
+title = "Read a collection link into a mod list"
+status = "implemented"
+
+[[item]]
+id = "new_profile"
+title = "Put a collection on a new Profile named after it, when the Instance has none"
+status = "implemented"
+
+[[item]]
+id = "ttw_refused"
+title = "Refuse a collection that needs TTW, in plain words, when the Instance lacks it"
+status = "implemented"
+
+[[item]]
+id = "ttw_enabled"
+title = "Enable TTW in the Profile a collection goes onto"
+status = "implemented"
