@@ -50,6 +50,8 @@ and where to download it. A visitor's browser should not need to call GitHub to 
     project file under `deploy/`, a publish workflow, and an entry in the estate's participants list.
 13. **Own design and text.** The site's design and text are the project's own. Nothing is copied
     from another project's site.
+14. **Folder of the Vue package.** The front end package is `apps/raul-ui/`, as Task #62 names it
+    and pull request #105 adds it.
 
 ## Consequences
 
@@ -80,8 +82,5 @@ These points are not decided here. None is chosen in this record.
    the files that tally writes for the site are not decided.
 6. **Form of the Features field.** How the Features field is written in a Task issue (template,
    separator, id format) is not decided.
-7. **Location of the Vue package.** The folder of the front end package (`apps/raul-ui/` in pull
-   request #105, a candidate in [0052](0052-raul-desktop-app-with-a-shared-web-front-end.md)) is left
-   to the spike that 0052 names.
-8. **Look and page addresses.** The palette, the page layout and the page addresses are open as
+7. **Look and page addresses.** The palette, the page layout and the page addresses are open as
    [0057](0057-progress-tracks-capabilities-and-stages.md) point 6 says.
