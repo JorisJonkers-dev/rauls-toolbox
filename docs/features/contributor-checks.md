@@ -20,6 +20,7 @@ cargo xtask check                           # no name: list the components and t
 cargo xtask check nvmod --only test         # one component; steps: fmt, clippy, test, rules
 cargo xtask check --changed --base main     # exactly the crates a change affects, in the right workspace
 cargo xtask guard --base main               # game data, images, file size, sign-off since main
+cargo xtask affected --platforms            # which crates run their tests on macOS and Windows, and why
 cargo xtask lint && cargo xtask deps && cargo xtask sync-workspace --check
 cargo xtask areas --base main --one         # the change stays inside one area
 cargo xtask title "fix(nvmod-deploy): keep the old tree on a failed step"
@@ -32,7 +33,8 @@ cargo xtask title "fix(nvmod-deploy): keep the old tree on a failed step"
 | `deps` | The dependency rules between crate families; Bevy only in the engine |
 | `sync-workspace --check` | The two workspaces agree on shared settings and every crate inherits `version`, `edition`, `rust-version` and, with exceptions, `license` |
 | `areas --base <rev> [--one] [--cross-cutting]` | Prints the areas of `areas.toml` the change touches; `--one` fails on more than one |
-| `affected --base <rev> [--github-output]` | Which crates a change can affect, as nextest filtersets and job flags |
+| `affected --base <rev> [--github-output]` | Which crates a change can affect, as nextest filtersets and job flags, including the platform-sensitive ones for macOS and Windows |
+| `affected --platforms [--workspace root\|engine] [--json] [--github-output]` | Which crates behave differently per system: each workspace's platform-sensitive crates with the reason for each, and the platform-agnostic ones. Reads the whole repository, no base. `--json` prints it for a tool; `--github-output` with `--workspace` writes the filter and the package list the merge queue uses |
 | `title "<title>"` | A conventional commit title; a `feat`, `fix`, `perf`, `refactor` or `test` title must name a crate or an area |
 | `lock-diff --base <rev> [--deps-label]` | Lock files change only in a dependency change |
 | `claim-scope` | A pull request links a Task its author has claimed, or is a small `no-task` fix |

@@ -12,8 +12,8 @@ reasons are in section 11 of [PLAN.md](PLAN.md).
 | File | Runs on | Does |
 | --- | --- | --- |
 | `workflows/pr.yml` | Every pull request | Plans what the change affects, runs the guards, then formats, lints and tests only the affected crates |
-| `workflows/merge-queue.yml` | The merge queue | Both workspaces in full, test levels T0 to T2, on Linux, macOS and Windows |
-| `workflows/nightly.yml` | Nightly, or by hand | Full tests on three platforms, fuzzing, mutation testing, unused dependencies |
+| `workflows/merge-queue.yml` | The merge queue | Both workspaces in full on Linux; on macOS and Windows, clippy and tests of the platform-sensitive crates only ([below](#platform-sensitive-crates)) |
+| `workflows/nightly.yml` | Nightly, or by hand | Every crate's tests on three platforms, fuzzing, mutation testing, unused dependencies. The net under the platform rule |
 | `workflows/advisories.yml` | Daily, or by hand | `cargo deny check advisories` on both lock files; its own workflow so that a new advisory does not hold back the Pages deploy |
 | `workflows/pages.yml` | A push to `main`, daily at 05:17 UTC, or by hand | Renders the tally reports from the results of the latest green nightly run (looked up with `gh run list`; none yet means the reports show nothing as passing) and deploys the progress site. It no longer uses `workflow_run`, which zizmor refuses. |
 | `workflows/release.yml` | Weekly, or by hand | Opens one combined release pull request |
@@ -29,7 +29,9 @@ described with them.
 
 1. **Plan.** `cargo xtask affected --base <rev> --github-output` compares the pull request with
    its base and writes job flags: `rust`, `root`, `engine`, `root_filter`, `engine_filter`,
-   `all_os`, `deny` and `fuzz`.
+   `root_os_filter`, `engine_os_filter`, `all_os`, `deny` and `fuzz`. The two `*_os_filter`
+   values are the nextest filtersets of the affected platform-sensitive crates per workspace;
+   `all_os` is true when either is set.
 2. **Guard.** Always runs. It holds every check that protects the rules: game data and images,
    the sign-off, the upstream scan of the diff, the ledger, naming and file rules, the family
    dependency rules, the two workspaces staying in step, CODEOWNERS, the feature page index, the agent projections, the
@@ -37,7 +39,9 @@ described with them.
 3. **Format, Clippy and tests.** Only when `rust` is true, and per workspace only when that
    workspace is affected. Tests run through nextest with the filterset from the plan.
 4. **macOS and Windows.** Only when the plan says the change touches a platform-sensitive
-   crate, or when the pull request carries the label `all-os`.
+   crate, or when the pull request carries the label `all-os` (then every affected crate). The
+   job then runs nextest on the affected sensitive crates of its workspace, and the step is
+   skipped when that filter is empty, so an empty selection never reaches nextest.
 5. **Fuzz targets.** Only when `fuzz` is true: a file under `fuzz/` or `crates/<package>/fuzz/`
    changed, or a crate that a fuzz workspace depends on is affected. `cargo xtask fuzz check`
    runs `cargo check --locked` over every fuzz workspace with the pinned toolchain and names the
@@ -59,6 +63,92 @@ job.
 
 The pull request title and labels are untrusted text. They reach the scripts through
 environment variables and are never written into a script by `${{ }}`.
+
+## Platform-sensitive crates
+
+`cargo xtask affected --platforms` decides which crates run their tests on macOS and Windows.
+The decision is read from the sources, so it cannot go stale: `xtask/src/affected.rs` (`sensitive`)
+and `xtask/src/roles.rs` (`platform_marks`, `is_system_package`). Run `cargo xtask affected --platforms`
+for the list with the reason for each sensitive crate; `--json` for a machine-readable form; and
+`--platforms --workspace root|engine --github-output` writes `platform_filter`, `platform_packages`
+and `platform_count` for one workspace, which the merge queue reads.
+
+A crate is **platform-agnostic** only when every one of these holds. Otherwise it is
+**platform-sensitive**, and the reason is printed:
+
+1. Its role is `domain` or `contract`, and it names no edge file.
+2. No `.rs` file under its `src/`, `tests/` or `benches/` shows, outside a comment line, a whole
+   token of `std::path`, `Path`, `PathBuf`, `OsStr`, `OsString`, `std::os`, `std::env`,
+   `target_os`, `target_family`, or any input and output mark of the purity rule (`std::fs`,
+   `std::net`, `std::process`, `SystemTime::now`, `Instant::now`, `File::open`, `Command::new`
+   and the rest of `IO_MARKS`). A line with `cfg` that names `windows`, `unix` or a `target_*`
+   setting counts too. The whole file is read, test modules included.
+3. It has no build script (`build.rs`, a `build` key, or a `links` key).
+4. It depends, in `[dependencies]`, `[build-dependencies]` or `[dev-dependencies]`, on no package
+   outside the workspace that binds a system or builds native code: the packages of
+   `OUTSIDE` (`tokio`, `clap`, `bevy`, `winit` …) and of `SYSTEM` (`libc`, `windows-sys`,
+   `tempfile`, `dirs`, `sysinfo`, `rusqlite` through `OUTSIDE` …), and any name ending in `-sys`.
+5. Every workspace crate it depends on, in any table, is platform-agnostic too. This is
+   repeated until nothing changes, so sensitivity reaches the dependents.
+
+Two choices the rule leaves open, and what they do:
+
+- Rule 4 looks at the packages a crate names itself, not at what those packages pull in.
+  `cargo metadata` would give the whole graph, but the xtask does not read it. A crate that
+  reaches `libc` only through a dependency of a dependency is agnostic here; nightly is the net.
+- A workspace member whose manifest cannot be read is `seeded` and therefore sensitive. The
+  `workspace-hack` crate holds no code and is left out of both lists.
+
+### What the rule finds today
+
+Counted on 2026-12-15 from the tree of this change. Tests are counted with
+`cargo nextest list --workspace --tests` (default profile, one line per test; ignored tests are
+listed too) and grouped by the package in front of `::` in each line.
+
+| Workspace | Platform-sensitive | Platform-agnostic | Tests sensitive | Tests agnostic |
+| --- | --- | --- | --- | --- |
+| root | 88 | 6 | 7267 of 7313 | 46 |
+| engine | 5 | 1 | 31 of 33 | 2 |
+| both | 93 | 7 | 7298 of 7346 (99.3 %) | 48 (0.7 %) |
+
+The agnostic crates are `nvbase-digest`, `nvbase-jobs`, `nvbase-schema`, `nvdev-testctl-proto`,
+`nvplay-ownership` and `ttwright-contract` (root) and `nvengine-modsdk` (engine). Most sensitive
+crates are sensitive for their role alone: every `service`, `app`, `adapter`, `driver`,
+`support`, `testkit` and `seeded` crate is, and so is a `domain` or `contract` crate whose tests
+use `std::fs` or `Instant::now`. The macOS and Windows jobs therefore run almost the whole test
+suite for almost any change. The rule does what the issue states; narrowing it (for example,
+treating a service without an edge as agnostic, or a test that only reads a file as agnostic)
+is a decision for the owner, not for this rule.
+
+The crates that failed on Windows in pull request #98 (`nvbase-files`, `nvmod-saves`,
+`nvmod-deploy`, `raul-jobs`, `raul-cli`, `ttwright-store`, `nvdev-systest`, `xtask`) are all
+sensitive. Of the crates on the old hand-written list, none is agnostic now (`nvbase-paths`,
+`nvbase-process` and `nvplay-install` are sensitive; the prefixes `raul-store-`, `raul-gui`,
+`nvengine-render`, `nvengine-audio` and `nvengine-input` match no crate today), so no mark had to
+be widened for an old entry.
+
+### The merge queue
+
+`merge-queue.yml` runs every job on the required check, so no job is skipped. On Linux both
+workspaces run clippy and nextest in full, as before. On macOS and Windows the `test` job
+reads the platform split of its workspace: clippy runs with `-p` for each sensitive crate, and
+nextest runs with the sensitive filterset. A workspace with no sensitive crate prints a notice
+and its steps are skipped inside the job, which still succeeds.
+
+### Pull requests
+
+`pr.yml` runs the macOS and Windows jobs only when an affected crate is platform-sensitive, or
+when the label `all-os` is set (then every affected crate). Their filter is the affected
+sensitive crates of the workspace (the `*_os_filter` outputs of the plan).
+
+### Nightly is the net
+
+`nightly.yml` runs every crate's tests on all three systems, without the rule. It is the check
+that the rule has no hole. When nightly fails on macOS or Windows in a crate the rule calls
+agnostic, the rule has a hole: do not skip the crate. Find the construct the rule missed (the
+platform-specific path, the system type, the native dependency reached through a package the
+rule does not name), add its mark or its package to `roles.rs` with a unit test in the same
+change, and check that the crate is now sensitive with `cargo xtask affected --platforms`.
 
 ## Running the pull request jobs locally with act
 
@@ -144,6 +234,23 @@ out written beside it.
 - **Compiler cache:** sccache as `RUSTC_WRAPPER`, backed by the GitHub Actions cache.
 - **Cargo cache:** `Swatinem/rust-cache`, keyed per job and workspace, saved only from `main`
   and the merge queue so that pull requests cannot fill it with one-off entries.
+  - **Checked on 2026-12-15 (no run yet on GitHub).** rust-cache puts the GitHub job id into
+    its key by default (`add-job-id-key`, README), so a cache is shared only by jobs with the
+    same id, the same `cache-key` input and the same runner. The jobs that share the key
+    `root` and `engine` are `check` and `check-os` in `pr.yml`, `test` in `merge-queue.yml` and
+    `test` in `nightly.yml`. Pull requests read the caches of `main` only, and `main` runs
+    `nightly.yml`, which saves under job `test`. So the merge queue's `test` job can restore
+    the cache that nightly saves on `main`, but not the one `check` would use: the two never
+    meet. Nothing on `main` saves under `check`, so pull requests restore nothing from the Cargo
+    cache and rely on sccache alone.
+  - **Merge-queue saves are wasted.** `save-if` in `actions/setup` is true for `merge_group`.
+    A queue run's ref is `refs/heads/gh-readonly-queue/...`, which the next queue run does not
+    read (it reads `main` and its own ref only), so that save feeds nothing. Fix in
+    `actions/setup/action.yml`, which this Task does not own: save only when
+    `github.ref == 'refs/heads/main'`. Whether `check` should share one cache with nightly is a
+    separate question, answered by the same job-id setting and not changed here.
+  - The merge queue's key is not changed in this Task: the key is already the same as the one
+    `pr.yml` and `nightly.yml` use, and the mismatch is in the job id and in the setup action.
 - The local build cache (mr-boxington) is not installed in CI. Whether its action replaces
   sccache and rust-cache is step 6 of the rollout in section 12.6 of the plan. Never save the
   same data with two actions.
@@ -208,6 +315,8 @@ files.
 | --- | --- |
 | A pull request touching one `raul` crate tests that crate and its dependents only | `pr.yml` |
 | A documents-only pull request runs no Rust job | `pr.yml` |
+| A pull request touching only an agnostic crate runs no macOS or Windows job; with the label `all-os` it runs them on the affected crates | `pr.yml`, `check-os` |
+| The merge queue's macOS and Windows test jobs run the platform-sensitive crates of their workspace, and the one with none succeeds with its notice | `merge-queue.yml` |
 | A second run of an unchanged pull request is at least twice as fast as the first | `actions/setup` |
 | A pull request touching `Cargo.lock` without the label `deps` fails | `pr.yml`, Guard |
 | A pull request that changes two areas without the label `cross-cutting` fails | `pr.yml`, Guard |
