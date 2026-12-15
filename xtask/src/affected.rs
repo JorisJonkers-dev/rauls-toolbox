@@ -133,6 +133,22 @@ pub fn fuzz_affected(fuzzed: &BTreeSet<String>, changed: &[String], affected: &A
         || affected.crates.iter().any(|name| fuzzed.contains(name))
 }
 
+/// Folders whose change never takes the fast path even though no crate owns them: the catalogues
+/// are checked by `tally` in CI, and `workspace-hack/` changes what every build resolves.
+const NEVER_FAST: &[&str] = &["catalogue/", "workspace-hack/"];
+
+/// Whether a pull request takes the fast path: no crate, no manifest, no lock file, no workflow
+/// or tooling file and no fuzz folder is affected, so only the guard and the documentation checks
+/// need to run. The `Pipeline Complete` check counts the jobs the plan skips as passed.
+pub fn fast_path(changed: &[String], result: &Affected) -> bool {
+    !result.everything
+        && !result.deny
+        && result.crates.is_empty()
+        && !changed.iter().any(|path| {
+            fuzz::is_fuzz_path(path) || NEVER_FAST.iter().any(|prefix| path.starts_with(prefix))
+        })
+}
+
 fn platform_sensitive(name: &str) -> bool {
     PLATFORM_SENSITIVE.contains(&name)
         || PLATFORM_SENSITIVE_PREFIXES
@@ -166,7 +182,9 @@ pub fn run(args: &AffectedArgs) -> Result<()> {
     let (root_filter, engine_filter) = (filter(""), filter("engine"));
     let fuzz = fuzz_affected(&fuzz::all_fuzzed_crates(&root)?, &changed, &result);
     let all_os = result.everything || result.crates.iter().any(|name| platform_sensitive(name));
+    let fast = fast_path(&changed, &result);
     let lines = [
+        format!("fast_path={fast}"),
         format!("rust={}", root_filter.is_some() || engine_filter.is_some()),
         format!("root={}", root_filter.is_some()),
         format!("engine={}", engine_filter.is_some()),
@@ -288,6 +306,76 @@ mod tests {
         assert!(run(&["crates/raul-cli/fuzz/fuzz_targets/a.rs"]));
         // A workflow change affects everything, fuzzing included.
         assert!(run(&[".github/workflows/pr.yml"]));
+    }
+
+    fn takes_fast_path(changed: &[&str]) -> bool {
+        let changed: Vec<String> = changed.iter().map(|path| (*path).to_owned()).collect();
+        let result = affected(&workspaces(), &changed);
+        fast_path(&changed, &result)
+    }
+
+    #[test]
+    fn a_docs_or_specs_change_takes_the_fast_path() {
+        assert!(takes_fast_path(&["docs/PLAN.md", "README.md"]));
+        assert!(takes_fast_path(&[
+            "specs/loot/spec.md",
+            "docs/features/INDEX.md"
+        ]));
+        assert!(takes_fast_path(&["GLOSSARY.md"]));
+        assert!(takes_fast_path(&[]));
+    }
+
+    #[test]
+    fn a_crate_change_never_takes_the_fast_path() {
+        assert!(!takes_fast_path(&["crates/raul/raul-cli/src/lib.rs"]));
+        assert!(!takes_fast_path(&[
+            "docs/PLAN.md",
+            "crates/base/nvbase-schema/src/lib.rs"
+        ]));
+        // A crate's own manifest changes its crate.
+        assert!(!takes_fast_path(&["crates/raul/raul-cli/Cargo.toml"]));
+    }
+
+    #[test]
+    fn a_workflow_or_xtask_change_never_takes_the_fast_path() {
+        assert!(!takes_fast_path(&[".github/workflows/pr.yml"]));
+        assert!(!takes_fast_path(&[".github/ISSUE_TEMPLATE/task.yml"]));
+        assert!(!takes_fast_path(&["xtask/src/affected.rs"]));
+    }
+
+    #[test]
+    fn a_manifest_or_tooling_change_never_takes_the_fast_path() {
+        assert!(!takes_fast_path(&["Cargo.toml"]));
+        assert!(!takes_fast_path(&["engine/Cargo.toml"]));
+        assert!(!takes_fast_path(&["mise.toml"]));
+        assert!(!takes_fast_path(&["rust-toolchain.toml"]));
+        assert!(!takes_fast_path(&[".config/nextest.toml"]));
+        assert!(!takes_fast_path(&[".cargo/config.toml"]));
+    }
+
+    #[test]
+    fn a_lock_or_deny_change_never_takes_the_fast_path() {
+        assert!(!takes_fast_path(&["Cargo.lock"]));
+        assert!(!takes_fast_path(&["engine/Cargo.lock"]));
+        assert!(!takes_fast_path(&["deny.toml"]));
+    }
+
+    #[test]
+    fn a_fuzz_change_never_takes_the_fast_path() {
+        assert!(!takes_fast_path(&["fuzz/loot/seeds/condition/00"]));
+        assert!(!takes_fast_path(&[
+            "crates/raul-cli/fuzz/fuzz_targets/a.rs"
+        ]));
+    }
+
+    #[test]
+    fn a_catalogue_or_workspace_hack_change_never_takes_the_fast_path() {
+        assert!(!takes_fast_path(&["catalogue/loot/ref/condition.tsv"]));
+        assert!(!takes_fast_path(&[
+            "docs/PLAN.md",
+            "catalogue/nvdata/rows.toml"
+        ]));
+        assert!(!takes_fast_path(&["workspace-hack/Cargo.toml"]));
     }
 
     #[test]
