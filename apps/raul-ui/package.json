@@ -1,0 +1,35 @@
+{
+  "name": "raul-ui",
+  "type": "module",
+  "private": true,
+  "description": "The Vue front end of Raul's Toolbox: one component set, built three ways (the desktop app, the clickable demo with mock data, the site)",
+  "license": "GPL-3.0-only",
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --noEmit && vite build && vite build --mode judge && vite build --mode gallery",
+    "lint": "eslint . --max-warnings 0",
+    "lint:fix": "eslint . --fix",
+    "typecheck": "vue-tsc --noEmit",
+    "verify": "pnpm lint && pnpm lint:css && pnpm check && pnpm typecheck && pnpm build",
+    "lint:css": "stylelint \"src/**/*.{css,vue}\" --max-warnings 0",
+    "check": "node scripts/check-components.ts"
+  },
+  "devDependencies": {
+    "@antfu/eslint-config": "10.0.0",
+    "@types/node": "26.6.11",
+    "@vitejs/plugin-vue": "6.1.1",
+    "eslint": "10.16.0",
+    "jiti": "2.7.0",
+    "postcss-html": "2.0.1",
+    "stylelint": "18.2.0",
+    "stylelint-config-recommended-vue": "2.0.0",
+    "stylelint-config-standard": "41.1.0",
+    "typescript": "6.0.3",
+    "vite": "8.4.1",
+    "vue": "3.5.47",
+    "vue-tsc": "3.4.1"
+  }
+}
