@@ -32,6 +32,7 @@ jobs:
       all_os: ${{ steps.affected.outputs.all_os }}
       deny: ${{ steps.affected.outputs.deny }}
       fuzz: ${{ steps.affected.outputs.fuzz }}
+      fast_path: ${{ steps.affected.outputs.fast_path }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -303,6 +304,9 @@ jobs:
 
   tally:
     name: Catalogue ids
+    needs: plan
+    # The fast path (a change that touches no crate, no catalogue and no tooling) skips it.
+    if: needs.plan.outputs.fast_path != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
