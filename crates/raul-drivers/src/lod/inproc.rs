@@ -115,6 +115,12 @@ pub(crate) fn generate_with_events(
     // The one place the reason is recorded: only the watcher writes it, once.
     let fired = AtomicU8::new(RUNNING);
     let started = Instant::now();
+    // A timeout that has already passed stops the call before it starts, on this thread: a short run could
+    // otherwise end before the watcher thread reads the clock for the first time.
+    if !stop.requested() && started.elapsed() >= timeout {
+        fired.store(TIMED_OUT, Ordering::SeqCst);
+        cancel.cancel();
+    }
 
     std::thread::scope(|scope| {
         // The channels live in this closure, so that a panic here drops the acknowledgement sender before the scope

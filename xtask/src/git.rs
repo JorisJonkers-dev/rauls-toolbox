@@ -101,13 +101,16 @@ pub fn working_tree_changed_paths(root: &Path, base: &str) -> Result<Vec<String>
     Ok(found)
 }
 
-/// The short id and full message of each commit after `base`, oldest first.
+/// The short id and full message of each commit after `base`, oldest first. Merge commits are
+/// left out: a pull request is checked out as a merge commit that GitHub writes, and it carries
+/// no sign-off of its own.
 pub fn commit_messages(root: &Path, base: &str) -> Result<Vec<(String, String)>> {
     let output = git(
         root,
         &[
             "log",
             "--reverse",
+            "--no-merges",
             "--format=%h%x1f%B%x1e",
             &format!("{base}..HEAD"),
         ],

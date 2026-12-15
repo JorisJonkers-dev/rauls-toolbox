@@ -447,7 +447,12 @@ mod tests {
                 if path == Path::new("/r/locked") && source.kind() == ErrorKind::PermissionDenied),
             "{err:?}"
         );
-        assert!(err.to_string().starts_with("/r/locked: "));
+        // The folder is shown as `Path::display` writes it: `\` between parts on Windows.
+        let locked = Path::new("/r").join("locked");
+        assert!(
+            err.to_string()
+                .starts_with(&format!("{}: ", locked.display()))
+        );
         assert!(std::error::Error::source(&err).is_some());
     }
 
