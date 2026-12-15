@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "platform.features"
+title = "Platform features"
+origin = "ours"
+notes = "Tags, sources and Foundations dependencies per row: docs/research/engine-feature-map-2026-12-15.md, section Platform."
+
+[[item]]
+id = "native_builds"
+title = "Runs natively on Windows, macOS and Linux, without Wine or Proton"
+status = "missing"
+notes = "[documented] docs/PLAN.md sections 1 and 6"
+
+[[item]]
+id = "ownership"
+title = "Checks the player's ownership at each start; valid 30 days offline"
+status = "missing"
+notes = "[documented] docs/PLAN.md section 7, decision 52"
+
+[[item]]
+id = "launch_plan"
+title = "Starts from a launch plan and answers checks on it"
+status = "missing"
+notes = "[documented] docs/PLAN.md 8.5"
+
+[[item]]
+id = "crash_reports"
+title = "Writes crash reports and offers safe-mode start after a crash"
+status = "missing"
+notes = "[documented] docs/PLAN.md 8.5"
+
+[[item]]
+id = "job_scheduling"
+title = "Runs background jobs within a frame budget"
+status = "missing"
+notes = "[hypothesis] general engine knowledge"
+
+[[item]]
+id = "run_log"
+title = "Run log with redaction and retention"
+status = "missing"
+notes = "[documented] docs/PLAN.md 8.3 (logging)"

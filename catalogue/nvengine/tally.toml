@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The feature catalogue of the nvengine component: what a New Vegas engine must do, first level only.
+# Read by tally (docs/FORMAT.md in crates/tally). Research and tags: docs/research/engine-feature-map-2026-12-15.md.
+[repo]
+name = "nvengine"
+
+[scan]
+paths = ["catalogue/nvengine"]
+
+[ids]
+generator = ""
+
+# Titles of the capabilities: tally reads the first id segment as a capability (Product > Capability > Feature set > Feature).
+[areas]
+rendering = "Rendering"
+world_streaming = "World and streaming"
+distant_lod = "Distant land and LOD"
+physics = "Collision and physics"
+animation = "Animation"
+actors_ai = "Actors and AI"
+gameplay = "Gameplay systems"
+ui_menus = "UI and menus"
+audio_video = "Audio and video"
+scripting = "Scripting and extenders"
+saves = "Saves"
+input = "Input"
+modding = "Modding interface"
+platform = "Platform"
+tools = "Tools"

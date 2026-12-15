@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "gameplay.features"
+title = "Gameplay systems features"
+origin = "ours"
+notes = "Tags, sources and Foundations dependencies per row: docs/research/engine-feature-map-2026-12-15.md, section Gameplay systems."
+
+[[item]]
+id = "game_time"
+title = "Game clock and calendar that other systems read"
+status = "missing"
+notes = "[documented] docs/PLAN.md 8.3 nvsim-time"
+
+[[item]]
+id = "inventory"
+title = "Items, containers, equipping and weight"
+status = "missing"
+notes = "[documented] docs/PLAN.md 8.3 nvsim-inventory"
+
+[[item]]
+id = "combat"
+title = "Damage, hit results and death"
+status = "missing"
+notes = "[documented] docs/PLAN.md 8.3 nvsim-combat"
+
+[[item]]
+id = "quests"
+title = "Quests with stages and objectives"
+status = "missing"
+notes = "[documented] docs/PLAN.md 8.3 nvsim-quests"
+
+[[item]]
+id = "dialogue"
+title = "Dialogue topics and responses"
+status = "missing"
+notes = "[documented] docs/PLAN.md 8.3 nvsim-dialogue"
+
+[[item]]
+id = "leveling"
+title = "Experience, level-up and perks"
+status = "missing"
+notes = "[hypothesis] named as a future system in docs/PLAN.md 8.3"
+
+[[item]]
+id = "factions"
+title = "Faction standing and reputation changes"
+status = "missing"
+notes = "[hypothesis] named as a future system in docs/PLAN.md 8.3"
+
+[[item]]
+id = "co_op"
+title = "Several players share one story: transport, sync, relay and lobby"
+status = "missing"
+notes = "[documented] docs/PLAN.md 8.8; area open, see research note"

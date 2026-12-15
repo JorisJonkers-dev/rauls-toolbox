@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "rendering.features"
+title = "Rendering features"
+origin = "ours"
+notes = "Tags, sources and Foundations dependencies per row: docs/research/engine-feature-map-2026-12-15.md, section Rendering."
+
+[[item]]
+id = "frame_drawing"
+title = "Draws the scene every frame from the world state"
+status = "missing"
+notes = "[documented] docs/PLAN.md 8.7"
+
+[[item]]
+id = "static_meshes"
+title = "Draws static world meshes with their textures"
+status = "missing"
+notes = "[hypothesis] general engine knowledge; Foundations: meshes and textures"
+
+[[item]]
+id = "lighting"
+title = "Lights the scene from engine lights, the sun and local lights"
+status = "missing"
+notes = "[hypothesis] general engine knowledge"
+
+[[item]]
+id = "sky_weather"
+title = "Draws sky, clouds and weather; the sun follows game time"
+status = "missing"
+notes = "[documented] docs/PLAN.md 8.7"
+
+[[item]]
+id = "water"
+title = "Draws water surfaces with reflection and refraction"
+status = "missing"
+notes = "[hypothesis] general engine knowledge"
+
+[[item]]
+id = "effects"
+title = "Draws particles and visual effects"
+status = "missing"
+notes = "[hypothesis] general engine knowledge"
+
+[[item]]
+id = "graphics_settings"
+title = "Every graphics addition is a setting that starts off"
+status = "missing"
+notes = "[documented] docs/PLAN.md 8.7"
+
+[[item]]
+id = "raytraced_backend"
+title = "Optional Windows backend that draws through a third-party raytracing runtime"
+status = "missing"
+notes = "[documented] docs/PLAN.md 8.7 (Windows only)"
