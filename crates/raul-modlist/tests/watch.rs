@@ -3,7 +3,7 @@
 //! Downloaded archives as the folder watcher sees them: the md5 of a file, the poller, the folder list and what a list
 //! wants. Which file is which entry is the matcher's (`tests/matcher.rs`). Synthetic files only.
 
-use raul_testkit as _;
+use raul_testkit::{covers, ids};
 
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -32,6 +32,7 @@ fn entry(name: &str, size: u64) -> Entry {
 
 #[test]
 fn archives_are_told_from_partial_and_hidden_files() {
+    covers(&[ids::mods::watch::KINDS]);
     assert!(is_archive("A.7z") && is_archive("a.ZIP") && is_archive("a.rar"));
     for no in [
         "a.7z.part",
@@ -47,6 +48,7 @@ fn archives_are_told_from_partial_and_hidden_files() {
 
 #[test]
 fn a_new_archive_is_ready_once_its_size_has_settled() {
+    covers(&[ids::mods::watch::READY]);
     let mut p = Poller::new();
     p.baseline(&[entry("old.7z", 5)]);
     assert_eq!(
@@ -69,6 +71,7 @@ fn a_new_archive_is_ready_once_its_size_has_settled() {
 
 #[test]
 fn empty_and_partial_files_are_never_ready() {
+    covers(&[ids::mods::watch::PARTIAL]);
     let mut p = Poller::new();
     let l = [
         entry("z.7z", 0),
@@ -89,6 +92,7 @@ fn a_single_scan_takes_every_archive_without_waiting() {
 
 #[test]
 fn download_folders_follow_the_xdg_file_then_home_then_the_instance() {
+    covers(&[ids::mods::watch::FOLDERS]);
     let env = |k: &str| (k == "HOME").then(|| "/home/u".to_owned());
     let dirs = download_dirs(
         &env,
@@ -111,6 +115,7 @@ fn download_folders_follow_the_xdg_file_then_home_then_the_instance() {
 
 #[test]
 fn wanted_files_come_from_enabled_missing_mods_with_a_file_source() {
+    covers(&[ids::mods::watch::WANTED]);
     let list = ModList::parse(
         r#"
 schema = "raul-modlist/1"
@@ -152,6 +157,7 @@ source = { type = "generated", tool = "lodwright-rs" }
 
 #[test]
 fn only_a_direct_https_address_to_an_archive_is_fetched_without_a_person() {
+    covers(&[ids::mods::watch::HTTPS]);
     assert!(is_direct(
         "https://github.com/o/r/releases/download/v1/x.7z"
     ));

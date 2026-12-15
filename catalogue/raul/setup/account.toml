@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Feature catalogue of raul (docs/acceptance/old-toolbox-features.md). Job: set up the game (sign in to Nexus).
+[group]
+id = "setup.account"
+title = "Sign in to Nexus"
+origin = "ours"
+
+[[item]]
+id = "keyring"
+title = "Keep the Nexus API key in the operating system keyring"
+status = "partial"
+notes = "A keyring store exists in raul-core. On Linux this build keeps tokens out of a secret store; see the raul-core README."
+
+[[item]]
+id = "redacted"
+title = "Keep the key out of every log line"
+status = "implemented"
+
+[[item]]
+id = "rate_limit"
+title = "Read the Nexus rate limit from the response and report it"
+status = "implemented"

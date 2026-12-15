@@ -2,7 +2,7 @@
 // Ported-From: rauls-trusty-toolbox/raul-cli-legacy
 //! `raul modlist install` on a synthetic Instance and a synthetic list. No game or mod data is used.
 #![allow(clippy::disallowed_methods)] // the tests run the built binary
-use raul_testkit as _;
+use raul_testkit::{covers, ids};
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -141,6 +141,7 @@ fn modlist_txt(f: &Fixture) -> String {
 
 #[test]
 fn install_puts_the_mod_whose_archive_is_in_the_downloads_folder_into_the_profile() {
+    covers(&[ids::mods::install::FROM_DOWNLOADS]);
     let f = Fixture::new("modlist-install-one");
     make_7z(&f.path("Downloads/Beta.7z"), &[("Beta.esp", b"x")]);
     let out = install(&f, &[]);
@@ -154,6 +155,7 @@ fn install_puts_the_mod_whose_archive_is_in_the_downloads_folder_into_the_profil
 
 #[test]
 fn a_dry_run_says_what_would_be_installed_and_writes_nothing() {
+    covers(&[ids::mods::install::PREVIEW]);
     let f = Fixture::new("modlist-install-dry");
     make_7z(&f.path("Downloads/Beta.7z"), &[("Beta.esp", b"x")]);
     let before = modlist_txt(&f);
@@ -258,6 +260,7 @@ fn bare(label: &str) -> Fixture {
 
 #[test]
 fn a_collection_goes_onto_a_new_profile_named_after_it_when_the_instance_has_none() {
+    covers(&[ids::mods::collections::NEW_PROFILE]);
     let f = bare("modlist-install-new-profile");
     make_7z(&f.path("Downloads/Beta.7z"), &[("Beta.esp", b"x")]);
     let out = install(&f, &[]);
@@ -269,6 +272,7 @@ fn a_collection_goes_onto_a_new_profile_named_after_it_when_the_instance_has_non
 
 #[test]
 fn a_collection_that_needs_ttw_is_refused_plainly_when_the_instance_lacks_ttw() {
+    covers(&[ids::mods::collections::TTW_REFUSED]);
     let f = bare("modlist-install-needs-ttw");
     std::fs::write(f.path("ttw.toml"), TTW_LIST).unwrap();
     let out = f.raul(&[
@@ -297,6 +301,7 @@ fn a_collection_that_needs_ttw_is_refused_plainly_when_the_instance_lacks_ttw() 
 
 #[test]
 fn ttw_installed_in_the_instance_is_enabled_in_the_profile_the_collection_goes_onto() {
+    covers(&[ids::mods::collections::TTW_ENABLED]);
     let f = bare("modlist-install-ttw-enable");
     f.ok(&["profile", "create", "--instance", s(&f.path("instance"))]);
     write_file(

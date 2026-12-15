@@ -5,7 +5,7 @@
 
 #![cfg(unix)]
 
-use raul_testkit as _;
+use raul_testkit::{covers, ids};
 
 mod common;
 
@@ -262,6 +262,7 @@ fn a_held_instance_lock_refuses_a_target_change_and_changes_nothing() {
 
 #[test]
 fn profile_create_makes_the_profile_in_process_and_a_held_lock_refuses_it() {
+    covers(&[ids::mods::profile::CREATE]);
     let inst = Instance::new();
     let root = s(&inst.root());
     let request = ProfileRequest {

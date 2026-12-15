@@ -9,11 +9,13 @@ origin = "ours"
 id = "lod_pair"
 title = "A profile with a generated LOD gets the pair and the difference"
 status = "implemented"
+gated = "needs the engine's scene library, which is not in this repository; its tests are behind the scene feature"
 
 [[item]]
 id = "soak_and_bench"
 title = "A soak and a bench start once over the staging tree"
 status = "implemented"
+gated = "needs the engine's scene library, which is not in this repository; its tests are behind the scene feature"
 
 [[item]]
 id = "compare"
@@ -24,3 +26,4 @@ status = "implemented"
 id = "place_files"
 title = "The place files raul carries are written and never overwritten"
 status = "implemented"
+gated = "needs the engine's scene library, which is not in this repository; its tests are behind the scene feature"

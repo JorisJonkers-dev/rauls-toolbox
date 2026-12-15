@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Feature catalogue of raul (docs/acceptance/old-toolbox-features.md). Job: manage mods.
+[group]
+id = "mods.conflicts"
+title = "See mod conflicts"
+origin = "ours"
+
+[[item]]
+id = "view"
+title = "See the conflicts the window shows, the same as the command line prints them"
+status = "implemented"
+
+[[item]]
+id = "winner"
+title = "See the winner of each contested file and the mods that lose it"
+status = "implemented"
+
+[[item]]
+id = "archives"
+title = "Audit conflicts between files inside archives"
+status = "implemented"
+
+[[item]]
+id = "engine_winners"
+title = "Check that the view names the same winners as the engine"
+status = "partial"
+notes = "nvmod-conflicts reads nvdata-vfs and nvdata-resolve. That the view and the engine always agree is not yet tested."

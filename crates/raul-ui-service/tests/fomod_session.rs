@@ -3,7 +3,7 @@
 //! The session of a FOMOD dialog on a synthetic Instance: every page is asked with the answers of the pages that
 //! are shown, the engine's own defaults do not hide a choice, and closing lets go of the extracted archive.
 
-use raul_testkit as _;
+use raul_testkit::{covers, ids};
 
 mod common;
 
@@ -60,6 +60,7 @@ fn scratch_folders() -> usize {
 #[test]
 fn one_session_asks_the_page_the_author_settled_and_the_answer_decides_the_plan_and_closing_lets_go()
  {
+    covers(&[ids::mods::fomod::QUESTIONS]);
     let inst = Instance::new();
     let file = inst.root().join("Vanity.zip");
     archive(&file);

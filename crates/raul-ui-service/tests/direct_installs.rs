@@ -6,7 +6,7 @@
 
 #![cfg(unix)]
 
-use raul_testkit as _;
+use raul_testkit::{covers, ids};
 
 mod common;
 
@@ -134,6 +134,7 @@ fn an_install_is_the_same_through_the_service_and_the_command_line() {
 
 #[test]
 fn a_missing_archive_is_a_refusal() {
+    covers(&[ids::mods::install::MISSING_ARCHIVE]);
     let inst = Instance::new();
     let missing = s(&inst.work.path().join("missing.zip"));
     let err = service()
@@ -163,6 +164,7 @@ fn a_held_instance_lock_refuses_an_install() {
 
 #[test]
 fn an_import_through_the_service_makes_the_instance_in_process() {
+    covers(&[ids::setup::import::FROM_WINDOW]);
     let base = TempDir::new("direct-imp-base");
     BaseBuilder::steam().write(base.path());
     let mo2_dir = TempDir::new("direct-imp-mo2");
@@ -187,6 +189,7 @@ fn an_import_through_the_service_makes_the_instance_in_process() {
 
 #[test]
 fn profile_files_that_disagree_are_blockers() {
+    covers(&[ids::setup::import::REVIEW]);
     let base = TempDir::new("direct-dis-base");
     BaseBuilder::steam().write(base.path());
     let mo2_dir = TempDir::new("direct-dis-mo2");
@@ -218,6 +221,7 @@ fn profile_files_that_disagree_are_blockers() {
 
 #[test]
 fn an_install_takes_an_automatic_snapshot_and_a_failed_one_puts_it_away() {
+    covers(&[ids::backup::snapshot::AUTOMATIC]);
     let inst = Instance::new();
     let root = s(&inst.root());
     let request = |archive: String| InstallRequest {
@@ -259,6 +263,7 @@ fn page_install(rest: &[&str]) -> Output {
 
 #[test]
 fn the_pages_install_command_plans_then_installs_a_synthetic_archive() {
+    covers(&[ids::gui::pages::MOD_INSTALL_PAGE]);
     let inst = Instance::new();
     let zip = plain_archive(&inst);
     let archive = s(&zip);

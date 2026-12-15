@@ -6,7 +6,7 @@
 
 #![cfg(unix)]
 
-use raul_testkit as _;
+use raul_testkit::{covers, ids};
 
 mod common;
 
@@ -129,6 +129,7 @@ fn an_apply_writes_the_order_and_prints_what_the_command_line_prints() {
 
 #[test]
 fn the_service_sorts_and_applies_with_no_command_line_and_the_apply_can_be_undone() {
+    covers(&[ids::mods::sort::PREVIEW_APPLY_UNDO]);
     let (inst, masterlist) = staged();
     let mut request = SortRequest {
         instance: s(&inst.root()),
@@ -203,6 +204,7 @@ fn a_sort_without_an_instance_or_a_masterlist_source_is_a_usage_error() {
 
 #[test]
 fn an_apply_takes_an_automatic_snapshot_and_a_preview_does_not() {
+    covers(&[ids::backup::snapshot::AUTOMATIC]);
     let (inst, masterlist) = staged();
     let mut request = SortRequest {
         instance: s(&inst.root()),

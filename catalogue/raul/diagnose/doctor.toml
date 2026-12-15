@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Feature catalogue of raul (docs/acceptance/old-toolbox-features.md). Job: diagnose.
+[group]
+id = "diagnose.doctor"
+title = "Diagnose the Instance"
+origin = "ours"
+
+[[item]]
+id = "run"
+title = "Run raul doctor on the Instance and print a report"
+status = "implemented"
+
+[[item]]
+id = "finding"
+title = "Read a finding as a report with an exit code, not as an error that stops the command"
+status = "implemented"
+
+[[item]]
+id = "executable"
+title = "Check the game executable's version against the supported versions"
+status = "implemented"
+
+[[item]]
+id = "plugins"
+title = "Check each plugin file"
+status = "implemented"
+
+[[item]]
+id = "capabilities"
+title = "Find the engine capabilities that the setup wrote"
+status = "implemented"
+
+[[item]]
+id = "readiness"
+title = "See what each command can run on this Instance"
+status = "implemented"
+
+[[item]]
+id = "extenders"
+title = "See the extender coverage of an nv-rs build"
+status = "implemented"
+
+[[item]]
+id = "disk_space"
+title = "Check free disk space in the doctor"
+status = "partial"
+notes = "raul space reports the free space of a folder. The doctor does not check it yet."

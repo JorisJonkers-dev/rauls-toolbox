@@ -227,6 +227,7 @@ fn a_mod_that_is_present_or_off_needs_nothing() {
 #[test]
 fn a_nexus_mod_page_gives_its_game_and_id() {
     use raul_modlist::plan::nexus_mod_of_url;
+    covers(&[ids::mods::downloads::NEXUS_LINK]);
     assert_eq!(
         nexus_mod_of_url("https://www.nexusmods.com/newvegas/mods/43135?tab=files"),
         Some(("newvegas".to_owned(), 43135))

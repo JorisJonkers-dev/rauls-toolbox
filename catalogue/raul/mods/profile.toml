@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Feature catalogue of raul (docs/acceptance/old-toolbox-features.md). Job: manage mods.
+[group]
+id = "mods.profile"
+title = "Manage Profiles"
+origin = "ours"
+
+[[item]]
+id = "create"
+title = "Create a Profile with its own mod list and load order"
+status = "implemented"
+
+[[item]]
+id = "shared_folder"
+title = "Share one Mods folder between Profiles, each with its own enabled list"
+status = "implemented"
+
+[[item]]
+id = "active"
+title = "Choose the active Profile by name"
+status = "implemented"

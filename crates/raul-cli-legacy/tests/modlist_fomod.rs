@@ -3,7 +3,7 @@
 //! `raul modlist install` with a collection's FOMOD choices (ADR-0034), on a synthetic Instance, a synthetic list and a
 //! synthetic FOMOD archive. No game or mod data is used.
 #![allow(clippy::disallowed_methods)] // the tests run the built binary
-use raul_testkit as _;
+use raul_testkit::{covers, ids};
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -205,6 +205,7 @@ fn step<'a>(doc: &'a Value, id: &str) -> &'a Value {
 
 #[test]
 fn the_recommended_choices_install_the_files_they_pick_without_asking() {
+    covers(&[ids::mods::fomod::RECOMMENDED]);
     let f = Fixture::new("fomod-recommended", "Fancy");
     let (out, doc) = f.install(&[]);
     assert!(out.status.success(), "{out:?}");
@@ -232,6 +233,7 @@ fn the_recommended_choices_install_the_files_they_pick_without_asking() {
 
 #[test]
 fn a_stale_option_asks_the_person_says_why_and_the_rest_installs() {
+    covers(&[ids::mods::fomod::STALE]);
     let f = Fixture::new("fomod-stale", "Shiny");
     let (out, doc) = f.install(&[]);
     assert!(
@@ -258,6 +260,7 @@ fn a_stale_option_asks_the_person_says_why_and_the_rest_installs() {
 
 #[test]
 fn ask_leaves_every_fomod_for_the_person_and_only_with_answers_installs_one_as_custom() {
+    covers(&[ids::mods::fomod::UNANSWERED]);
     let f = Fixture::new("fomod-ask", "Fancy");
     let (out, doc) = f.install(&["--fomod", "ask"]);
     assert!(out.status.success(), "{out:?}");
@@ -362,6 +365,7 @@ impl Fixture {
 
 #[test]
 fn choices_lists_the_installer_mods_with_their_source_and_check_flags_a_missing_option() {
+    covers(&[ids::mods::fomod::CHOICES]);
     let f = Fixture::new("choices-list", "Shiny");
     let (out, doc) = f.choices(&[]);
     assert!(out.status.success(), "{out:?}");
@@ -384,6 +388,7 @@ fn choices_lists_the_installer_mods_with_their_source_and_check_flags_a_missing_
 
 #[test]
 fn a_mods_steps_show_every_option_with_what_is_chosen_and_why() {
+    covers(&[ids::mods::fomod::CHOICES]);
     let f = Fixture::new("choices-steps", "Fancy");
     let (out, doc) = f.choices(&["--mod", "chooser"]);
     assert!(out.status.success(), "{out:?}");
@@ -406,6 +411,7 @@ fn a_mods_steps_show_every_option_with_what_is_chosen_and_why() {
 
 #[test]
 fn an_edit_saves_the_profiles_choice_marks_the_mod_custom_and_installs_and_reinstalls_with_it() {
+    covers(&[ids::mods::fomod::EDIT]);
     let f = Fixture::new("choices-set", "Fancy");
     let before = std::fs::read_to_string(f.path("picks.toml")).unwrap();
     let answers = f.path("mine.json");

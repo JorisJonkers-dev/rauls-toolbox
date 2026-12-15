@@ -2,7 +2,7 @@
 // Ported-From: rauls-trusty-toolbox/raul-modlist
 //! The one matcher for downloaded archives: every rule of it, on synthetic names and sizes (no game data).
 
-use raul_testkit as _;
+use raul_testkit::{covers, ids};
 
 use std::cell::Cell;
 use std::collections::BTreeMap;
@@ -65,6 +65,7 @@ fn got<'a>(o: &Outcome, files: &'a [Candidate], id: &str) -> Option<(&'a str, By
 
 #[test]
 fn a_file_name_wins_and_ignores_case_spaces_and_browser_copies() {
+    covers(&[ids::mods::downloads::BY_NAME]);
     let ws = [w("a", Some("Alpha Mod-1-0.7z"), None, None)];
     for name in [
         "alpha mod-1-0.7Z",
@@ -91,6 +92,7 @@ fn the_very_spelling_beats_a_copy_of_it() {
 
 #[test]
 fn a_name_match_with_the_wrong_size_or_md5_is_refused_not_taken() {
+    covers(&[ids::mods::downloads::WRONG_CHECKSUM]);
     let ws = [w("a", Some("A.7z"), Some(10), None)];
     let files = [f("A.7z", 11)];
     let o = run(&ws, &files, &[]);
@@ -121,6 +123,7 @@ fn a_wrong_file_of_the_name_does_not_stop_a_good_one_of_another_name() {
 
 #[test]
 fn md5_beats_the_name_and_reads_only_files_of_the_listed_size() {
+    covers(&[ids::mods::downloads::BY_MD5]);
     let ws = [w("a", Some("A.7z"), Some(10), Some("aa"))];
     let files = [f("A.7z", 10), f("other.7z", 10), f("big.7z", 99)];
     let reads = Cell::new(0);
@@ -175,6 +178,7 @@ fn a_renamed_file_is_found_by_a_size_only_one_entry_has() {
 
 #[test]
 fn a_size_shared_by_two_entries_or_two_files_is_not_guessed() {
+    covers(&[ids::mods::downloads::NO_GUESS]);
     let ws = [
         w("a", Some("A.7z"), Some(10), None),
         w("b", Some("B.7z"), Some(10), None),

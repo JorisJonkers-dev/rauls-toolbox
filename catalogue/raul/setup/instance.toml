@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Feature catalogue of raul (docs/acceptance/old-toolbox-features.md). Job: set up the game.
+[group]
+id = "setup.instance"
+title = "Set up an Instance"
+origin = "ours"
+
+[[item]]
+id = "create"
+title = "Create an Instance with its folders and settings, from the window or the command line"
+status = "implemented"
+
+[[item]]
+id = "base_refused"
+title = "Refuse a base folder that does not exist, in one line"
+status = "implemented"
+
+[[item]]
+id = "default_profile"
+title = "Get a default Profile when the Instance has none"
+status = "implemented"
+
+[[item]]
+id = "read_only"
+title = "Open an Instance read only, so that checks change nothing"
+status = "implemented"
+
+[[item]]
+id = "by_name"
+title = "Pick an Instance or Profile by name, and see a refusal for a name that is not there"
+status = "implemented"

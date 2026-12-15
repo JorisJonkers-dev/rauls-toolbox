@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Feature catalogue of raul: what the old Toolbox did that the rebuild drops or moves, by decision
+# (docs/acceptance/old-toolbox-features.md). Items out of the count stay listed with their reason.
+[group]
+id = "decisions.dropped"
+title = "Dropped or moved by decision"
+origin = "ours"
+
+[[item]]
+id = "no_compat_launch"
+title = "No launch through Proton, Wine or CrossOver for the player"
+status = "n/a"
+reason = "Decision 10; old ADR-0006. The flags --via-proton and --proton still exist in raul-legacy and go."
+
+[[item]]
+id = "no_submodules"
+title = "No components as git submodules with a pin file, and no packages on a container registry"
+status = "n/a"
+reason = "Decision 3: one monorepo. Old ADR-0008, 0017 and 0018."
+
+[[item]]
+id = "one_workspace"
+title = "One workspace for the raul binary"
+status = "n/a"
+reason = "ADR 0010: the GUI joins the root workspace. Old ADR-0004."
+
+[[item]]
+id = "no_bot_progress"
+title = "No progress pictures or status pages committed by a bot"
+status = "n/a"
+reason = "Decision 28: rendered in CI and deployed to Pages."
+
+[[item]]
+id = "no_game_screenshots"
+title = "No screenshots of the game in documentation"
+status = "n/a"
+reason = "Rule 1 of LEGAL.md. Images of Raul's own windows without game content may return through the allow-list in guard.toml."
+
+[[item]]
+id = "scene_runs_to_lab"
+title = "Scene runs for developers move to the lab"
+status = "deferred"
+reason = "Lab tooling, not a Raul feature. Players keep the benchmark and the stability test."

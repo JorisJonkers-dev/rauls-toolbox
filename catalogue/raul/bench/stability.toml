@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Feature catalogue of raul (docs/acceptance/old-toolbox-features.md). Job: benchmark.
+[group]
+id = "bench.stability"
+title = "Run the stability test"
+origin = "ours"
+
+[[item]]
+id = "sweep"
+title = "Run the stability sweep over the Instance's places"
+status = "implemented"
+gated = "needs the engine's scene library, which is not in this repository"
+
+[[item]]
+id = "hang"
+title = "Record a place that stops or hangs, and go on with the sweep"
+status = "implemented"
+gated = "needs the engine's scene library, which is not in this repository"
+
+[[item]]
+id = "pictures"
+title = "Keep location pictures on the player's machine, never uploaded"
+status = "implemented"
+gated = "needs the engine's scene library, which is not in this repository"

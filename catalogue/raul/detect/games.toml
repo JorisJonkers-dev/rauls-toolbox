@@ -49,3 +49,13 @@ status = "implemented"
 id = "picked_folder"
 title = "Detect on a picked folder reports the copy as JSON"
 status = "implemented"
+
+[[item]]
+id = "find_command"
+title = "Find the game folders with raul game find, or one folder given"
+status = "implemented"
+
+[[item]]
+id = "proton_prefix_read"
+title = "Read a Proton prefix to find the game's files, and nothing else"
+status = "implemented"
