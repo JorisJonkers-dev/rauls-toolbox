@@ -35,6 +35,7 @@ cargo xtask title "fix(nvmod-deploy): keep the old tree on a failed step"
 | `affected --base <rev> [--github-output]` | Which crates a change can affect, as nextest filtersets and job flags |
 | `title "<title>"` | A conventional commit title; a `feat`, `fix`, `perf`, `refactor` or `test` title must name a crate or an area |
 | `lock-diff --base <rev> [--deps-label]` | Lock files change only in a dependency change |
+| `claim <issue> [--agent <id>] [--type <type>] [--name <name>] [--base <rev>]` | Not a check: posts `/claim` for the Task, waits for the bot's answer, and on a thumbs up makes the worktree with its claim file (Paths read from the issue). On a refusal it prints the bot's reason and exits non-zero |
 | `claim-scope` | A pull request links a Task its author has claimed, or is a small `no-task` fix |
 | `bench [--quick] [--mods N] [--files N] [--paths N] [--iterations N]` | Not a check: times the conflict view and the staging plan on a large synthetic mod set (default 100 mods of 2,000 files over 20,000 paths) in a release build, and prints the median of each in milliseconds. The world is made by code (`crates/nvdev-systest/examples/bench`) in the temporary folder; no game file is used. Numbers compare only on one machine; nothing is tuned yet |
 | `fuzz check` / `fuzz replay` | Every fuzz target compiles; every committed seed runs through its target and a panic fails |
@@ -52,15 +53,24 @@ cargo xtask title "fix(nvmod-deploy): keep the old tree on a failed step"
   engine workspace. Words after `--` go to nextest.
 - `check --changed` takes the crates from `affected` for the working tree (committed, staged, unstaged and new files) and
   does nothing when none is affected. Some paths (such as `.github/` and `xtask/`) affect everything, and some affect nothing.
-- `dev setup` installs the pinned tools through `mise`, the two git hooks and the projections. A hook of your own is kept
+- `dev setup` installs the pinned tools through `mise`, the three git hooks (`pre-commit`, `commit-msg`, `pre-push`) and the projections. A hook of your own is kept
   as `<name>.local` and runs first. `dev` has no other command.
 - `areas` fails a change in two areas unless it carries the label `cross-cutting`.
 - `fuzz replay` needs neither `cargo-fuzz` nor a nightly toolchain.
 - The `agent` commands (`new`, `list`, `rm`, `doctor`, `handoff`) make and remove a worktree with its own branch, build
-  output and, for a claimed Task, its claim file; `new` names the branch `task/<issue>-<name>` with a claim.
+  output and, for a claimed Task, its claim file; `new` names the branch `task/<issue>-<name>` with a claim. `new`
+  needs `--issue` with `--paths`, or `--no-task` for a fix of at most 25 lines in one area with no new file.
+- No work without a live claim: the agent write hook refuses an edit in a worktree with neither a claim file nor the
+  `no-task` mark; the git `pre-commit` hook refuses a commit on a branch other than the claim's; the git `pre-push`
+  hook asks GitHub with `gh` whether the claim is live and refuses the push when it is not, or when GitHub cannot be
+  reached. Only the owner sets `RAUL_ALLOW_OFFLINE_PUSH=1` to push without the network check.
+- The claim bot refuses a claim whose Paths overlap those of another live claim and names that issue.
 
 ## Limits and known faults
 
+- The `pre-push` check needs `gh` signed in; a worktree with no `.claim.json` is not checked.
+- The `no-task` mark is checked by the write hook only as present or absent; the 25-line, one-area and no-new-file limits
+  are enforced by `claim-scope` in CI.
 - `guard` and `lint` read tracked files, so a file you have not added is not seen until it is staged.
 - `lint` only warns about a crate marked `seeded` and about Rust files over 800 lines.
 - The checks see files, not meaning: they cannot tell that a name is a real game asset.

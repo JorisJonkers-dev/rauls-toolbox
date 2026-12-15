@@ -55,6 +55,52 @@ function formSection(body, heading) {
   return out.join('\n').trim();
 }
 
+/** The globs of a Task's `### Paths` section: one per line, list marks and code fences dropped. */
+function taskPaths(body) {
+  return (formSection(body, 'Paths') || '')
+    .split('\n')
+    .map((line) => line.trim().replace(/^[-*]\s*/, '').replace(/`/g, '').trim())
+    .filter((line) => line && !line.startsWith('```'));
+}
+
+const GLOB_CHARS = /[*?[{]/;
+
+/**
+ * Splits a path glob into its fixed part and whether it can match more than one path. A glob
+ * ending in `/` is a folder and stands for everything below it.
+ */
+function globShape(glob) {
+  const text = glob.trim().replace(/^\.\//, '');
+  const at = text.search(GLOB_CHARS);
+  if (at >= 0) return { fixed: text.slice(0, at), open: true };
+  return { fixed: text, open: text.endsWith('/') };
+}
+
+/**
+ * Whether two path globs could match a common path. This compares the fixed parts: it can
+ * report an overlap that no real path has, and never misses one.
+ */
+function globsOverlap(a, b) {
+  const left = globShape(a);
+  const right = globShape(b);
+  if (left.open && right.open) {
+    return left.fixed.startsWith(right.fixed) || right.fixed.startsWith(left.fixed);
+  }
+  if (left.open) return right.fixed.startsWith(left.fixed);
+  if (right.open) return left.fixed.startsWith(right.fixed);
+  return left.fixed === right.fixed;
+}
+
+/** The first pair of globs, one from each list, that overlap; null when none does. */
+function firstOverlap(mine, theirs) {
+  for (const a of mine) {
+    for (const b of theirs) {
+      if (globsOverlap(a, b)) return { mine: a, theirs: b };
+    }
+  }
+  return null;
+}
+
 /**
  * Makes a hand-off note safe to store and show: no comment markers, which could end the state
  * line early, and no mentions, so the bot never notifies anyone. Nothing reads a note as a
@@ -234,6 +280,23 @@ module.exports = async ({ github, context, core }) => {
       const limit = agent ? AGENT_LIMIT : PERSON_LIMIT;
       if (held >= limit) return refuse(`the claimant already holds ${held} open claim(s).`);
 
+      // Two live claims never overlap: compare this Task's Paths with those of every other
+      // live claim, naming the issue that is in the way.
+      const mine = taskPaths(issue.body);
+      if (mine.length > 0) {
+        for (const other of await claimedIssues()) {
+          if (other.number === issue.number || other.pull_request) continue;
+          const otherState = readState((await statusComment(other.number) || {}).body);
+          if (!isLive(otherState)) continue;
+          const clash = firstOverlap(mine, taskPaths(other.body));
+          if (clash) {
+            return refuse(
+              `its Paths overlap those of #${other.number} (\`${clash.mine}\` and \`${clash.theirs}\`), which has a live claim.`,
+            );
+          }
+        }
+      }
+
       const next = {
         claimant: login,
         agent: agent || null,
@@ -343,4 +406,7 @@ module.exports.formSection = formSection;
 module.exports.readState = readState;
 module.exports.renderStatus = renderStatus;
 module.exports.cleanNote = cleanNote;
+module.exports.taskPaths = taskPaths;
+module.exports.globsOverlap = globsOverlap;
+module.exports.firstOverlap = firstOverlap;
 module.exports.BRANCH_PATTERN = BRANCH_PATTERN;

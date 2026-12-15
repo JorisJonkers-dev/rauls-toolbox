@@ -25,18 +25,22 @@ shape needs a translation in its projection.
 
 The session's profile is `.agents/profiles/<name>.toml`, chosen by the environment variable
 `RAUL_PROFILE`. The default is `build`. When the worktree has a `.claim.json`, the hooks also
-hold the session to that claim. Without the file there is no claim, and nothing is held to one:
-claims are optional for people.
+hold the session to that claim. A worktree with neither a `.claim.json` nor the `no-task` mark
+(the file `no-task` in the worktree's git folder, written by `cargo xtask agent new --no-task`)
+has no standing to work: `guard-write` refuses every edit of a path inside the repository.
+Paths outside the repository are not affected.
 
 ## Scripts
 
 | Script | Runs | Refuses |
 | --- | --- | --- |
 | `guard-read` | `xtask hook guard-read` | Reading the upstream cache with any profile but `porter`, and every path in the profile's `deny_read` (the lab's private store, the analysis repository) |
-| `guard-write` | `xtask hook guard-write` | Writing game file types and images off the allow-list, edits inside the upstream cache, a path outside the profile's `write` globs or inside its `deny_write`, a path outside the claim's globs in `.claim.json`, generated files |
+| `guard-write` | `xtask hook guard-write` | An edit in a worktree with no claim and no `no-task` mark, writing game file types and images off the allow-list, edits inside the upstream cache, a path outside the profile's `write` globs or inside its `deny_write`, a path outside the claim's globs in `.claim.json`, generated files |
 | `guard-git` | `xtask hook guard-git` | `git merge main` and `git merge origin/main` for everyone; with a `.claim.json`: `git commit`, `git push` or `gh pr create` on a branch other than the claim's |
 | `stop-handoff` | `xtask hook stop-handoff` | Ending a session whose `.claim.json` has no hand-off note while commits are not pushed. `cargo xtask agent handoff "<note>"` writes the note. |
 | `pre-commit` (git) | `xtask guard --staged` | Game data, images off the allow-list, oversized files |
+| `pre-commit` (git, second step) | `xtask hook git-pre-commit` | A commit on a branch other than the one `.claim.json` names |
+| `pre-push` (git) | `xtask hook git-pre-push` | A push when the claim in `.claim.json` is not live on GitHub (released, expired or on another branch), or when GitHub cannot be asked. Needs `gh`. The owner may set `RAUL_ALLOW_OFFLINE_PUSH=1` to push when GitHub cannot be reached; it never lets through a claim known not to be live, and nothing sets it automatically. A worktree with no `.claim.json` is not checked. |
 | `commit-msg` (git) | `xtask guard --commit-msg <file>` | A commit message without a `Signed-off-by` line |
 
 No hook reads, requires, adds or removes attribution trailers.
@@ -45,7 +49,7 @@ The upstream scan does not store its results yet. Until it does, `guard-read` ca
 clear upstream file from an excluded one, so it opens the whole cache to the `porter` profile
 and closes it to every other profile. This is a placeholder.
 
-`cargo xtask dev setup` installs the two git hooks into the repository's own hooks folder, the
+`cargo xtask dev setup` installs the three git hooks into the repository's own hooks folder, the
 `hooks` folder of the shared git folder. A hook that is already there is kept as
 `<name>.local` and runs first. The setup never changes `core.hooksPath`. If that setting points
 somewhere else, the hooks there must call the repository's own hooks, or these do not run.
