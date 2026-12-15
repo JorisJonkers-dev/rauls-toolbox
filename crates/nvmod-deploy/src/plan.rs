@@ -354,6 +354,7 @@ mod tests {
         assert_eq!(mod_files(&dir.path().join("nope")), []);
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_symbolic_link_is_not_a_file_of_the_mod() {
         let dir = TempDir::new("plan-symlink");

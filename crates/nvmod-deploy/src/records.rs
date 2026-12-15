@@ -181,7 +181,8 @@ mod tests {
     #[test]
     fn nanoseconds_count_from_the_epoch() {
         assert_eq!(nanos(UNIX_EPOCH), 0);
-        assert_eq!(nanos(UNIX_EPOCH + Duration::new(2, 5)), 2_000_000_005);
+        // 500 ns, not 5 ns: Windows file times step in 100 ns, so a 5 ns part of a time cannot be stored there.
+        assert_eq!(nanos(UNIX_EPOCH + Duration::new(2, 500)), 2_000_000_500);
     }
 
     #[test]

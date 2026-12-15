@@ -97,7 +97,7 @@ mod platform {
 
 #[cfg(windows)]
 mod platform {
-    use super::{PidCheck, ProcessEntry};
+    use super::{PidCheck, ProcessEntry, listed_state};
     use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System};
 
     pub(super) fn snapshot() -> Option<Vec<ProcessEntry>> {

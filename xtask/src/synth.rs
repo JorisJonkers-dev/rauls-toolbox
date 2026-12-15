@@ -166,7 +166,7 @@ pub fn run(args: &SynthArgs) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use std::path::{Path, PathBuf};
+    use std::path::PathBuf;
     use std::process::Command;
 
     use super::{DEFAULT_FOLDER, check_target, target};
@@ -194,12 +194,15 @@ mod tests {
 
     #[test]
     fn the_default_folder_is_named_by_preset_and_seed() {
-        let root = Path::new("/r");
-        assert_eq!(target(root, "tiny", 7, None), Path::new("/r/.synth/tiny-7"));
+        // `/r` is not absolute on Windows (it has no drive), so the fixtures come from the temporary folder.
+        let base = std::env::temp_dir().join("xtask-synth-default");
+        let root = base.join("r");
         assert_eq!(
-            target(root, "tiny", 7, Some(Path::new("/elsewhere"))),
-            Path::new("/elsewhere")
+            target(&root, "tiny", 7, None),
+            root.join(DEFAULT_FOLDER).join("tiny-7")
         );
+        let elsewhere = base.join("elsewhere");
+        assert_eq!(target(&root, "tiny", 7, Some(&elsewhere)), elsewhere);
     }
 
     #[test]
