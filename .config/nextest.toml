@@ -41,6 +41,13 @@ retries = 1
 filter = "test(=exe_version::tests::every_single_byte_flip_of_the_version_block_is_survived)"
 slow-timeout = { period = "60s", terminate-after = 10 }
 
+# This one starts `cargo run -p xtask -- guard`. When the build cache is cold, as in the merge queue, that
+# compiles `xtask` and what it depends on inside the test: over 180 s on the macOS and Windows runners,
+# seconds when the cache is warm. More periods, not a retry.
+[[profile.default.overrides]]
+filter = "test(=a_world_in_the_default_folder_leaves_git_clean_and_the_guard_green_and_the_guard_refuses_it_when_forced_in)"
+slow-timeout = { period = "60s", terminate-after = 15 }
+
 # CI: run everything, report everything. tally reads the JUnit file per platform; skipped
 # tests are reported so that they can never count as covered.
 [profile.ci]

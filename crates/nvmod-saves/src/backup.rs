@@ -553,10 +553,13 @@ mod tests {
     #[test]
     fn a_manifest_that_is_missing_or_not_json_is_corrupt() {
         let fs = MemFs::new().file_bytes("/b/manifest.json", "{ nope");
+        // The manifest path is shown with `Path::display`, so it is built with `join`, not written with `/`.
+        let manifest_of = |dir: &str| Path::new(dir).join("manifest.json").display().to_string();
         assert!(
-            corrupt(read_manifest(&fs, Path::new("/none"))).starts_with("/none/manifest.json: ")
+            corrupt(read_manifest(&fs, Path::new("/none")))
+                .starts_with(&format!("{}: ", manifest_of("/none")))
         );
-        assert!(corrupt(read_manifest(&fs, Path::new("/b"))).contains("/b/manifest.json"));
+        assert!(corrupt(read_manifest(&fs, Path::new("/b"))).contains(&manifest_of("/b")));
     }
 
     #[test]
@@ -602,13 +605,13 @@ mod tests {
 
     #[test]
     fn a_save_with_a_name_a_restore_would_refuse_stops_the_backup_before_anything_is_made() {
-        for bad in [
-            "nul.fos",
-            "a/CON.fos",
-            "a:b.fos",
-            "back\\slash.fos",
-            "bell\u{7}.fos",
-        ] {
+        let mut bad = vec!["nul.fos", "a/CON.fos", "a:b.fos", "bell\u{7}.fos"];
+        // On Windows a `\` is a separator, so `back\slash.fos` there is a folder `back` holding `slash.fos`, a
+        // good name that is backed up. A file name cannot hold a `\` there, so this case exists on Unix only.
+        if cfg!(unix) {
+            bad.push("back\\slash.fos");
+        }
+        for bad in bad {
             let fs = MemFs::new()
                 .file_bytes("/s/fine.fos", "1")
                 .file_bytes(format!("/s/{bad}"), "2");
@@ -633,7 +636,7 @@ mod tests {
             report,
             BackupReport {
                 id: id.clone(),
-                dir: format!("{ROOT}/{id}"),
+                dir: Path::new(ROOT).join(&id).display().to_string(),
                 files: 2,
                 bytes: 3,
                 skipped_links: 1

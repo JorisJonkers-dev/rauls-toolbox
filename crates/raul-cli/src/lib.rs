@@ -330,8 +330,11 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let known = nvplay_testkit::InstallTree::new(temp.path().join("known")).write();
         let home = temp.path().join("home");
+        // The places build each folder as `parent.join(name)`; the test builds it the same way, so the
+        // separators match on every platform.
         let usual =
-            nvplay_testkit::InstallTree::new(home.join("GOG Games/Fallout New Vegas")).write();
+            nvplay_testkit::InstallTree::new(home.join("GOG Games").join("Fallout New Vegas"))
+                .write();
         let env = raul_jobs::Env {
             known_game_folders: vec![known.root.clone()],
             places: Some(Places::new(Platform::Linux, &home)),

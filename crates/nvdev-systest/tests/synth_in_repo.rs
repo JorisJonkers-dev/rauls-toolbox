@@ -33,11 +33,25 @@ fn git(dir: &Path, args: &[&str]) -> String {
     String::from_utf8_lossy(&out.stdout).into_owned()
 }
 
+/// The Cargo profile this test was built with, when the folder of the test program (`target/<folder>/deps/`)
+/// names one: `release`, or a profile the root manifest defines, such as `ci`. The guard is then built with the
+/// same one, so that it uses what the test run has already compiled; with another profile the test compiles
+/// `xtask` and all it depends on again, which outlasts the time a test may take on a slow machine. Any other
+/// folder (`debug`, or the folder of a build cache) leaves Cargo's own choice.
+fn profile() -> Option<String> {
+    let exe = std::env::current_exe().ok()?;
+    let folder = exe.parent()?.parent()?.file_name()?.to_str()?.to_owned();
+    let manifest = std::fs::read_to_string(repo_root().join("Cargo.toml")).ok()?;
+    (folder == "release" || manifest.contains(&format!("[profile.{folder}]"))).then_some(folder)
+}
+
 fn guard(dir: &Path, args: &[&str]) -> bool {
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     Command::new(cargo)
         .current_dir(dir)
-        .args(["run", "--quiet", "--offline", "--manifest-path"])
+        .args(["run", "--quiet", "--offline"])
+        .args(profile().iter().flat_map(|p| ["--profile", p.as_str()]))
+        .arg("--manifest-path")
         .arg(repo_root().join("Cargo.toml"))
         .args(["-p", "xtask", "--", "guard"])
         .args(args)
