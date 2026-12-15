@@ -17,6 +17,7 @@ A component is the set of crates that share a name prefix ([ADR 0047](../adr/004
 | [raul](raul.md) | `raul`, `raul-*` | The Raul app: its program and its command line. | New |
 | [nvdev](nvdev.md) | `nvdev-*` | The lab, its MCP server, the test-control wire types and the cross-family tests. Nothing here is shipped. | New |
 | [nvengine](nvengine.md) | `nvengine`, `nvengine-*` | The engine, in its own workspace in `engine/`. | New |
+| [raul-ui](raul-ui.md) | `apps/raul-ui/` | The Vue front end of Raul: one package, three builds (demo, judge, gallery). Not a crate. | New |
 
 Which pieces of other projects go into which crate, and in which order: [port-map.md](../port-map.md).
 

@@ -34,6 +34,7 @@ One line per page, sorted by title.
 - [Setting up an Instance in one run](setup-pipeline.md): turn a base copy into a modded, checked Instance with `raul-legacy setup`, resumable after an interruption.
 - [Staging a profile](staging.md): build the merged `Data` folder of a Profile with `nvmod stage`.
 - [Synthetic worlds](synthetic-worlds.md): write a made-up game install, mod archives and an installer package to try the programs on by hand.
+- [The clickable design demo](front-end-demo.md): the Vue front end of Raul, built as a clickable demo with mock data: every page and dialog of the design is shown, and the sidebar, the dialogs and the gallery work, but the actions only partly do what the real app does.
 - [The conflicts view and the virtual Data tree](mod-conflicts-view.md): see which Mod wins each contested file of a Profile, and which Mod provides each path of the Data folder.
 - [The Doctor](doctor.md): check a base copy or an Instance for what is wrong, read only, and say it as findings with a severity and an id (`raul doctor`, also `nvmod doctor`).
 - [The downloads library](downloads.md): list the archives in the downloads folder with their Mod Organizer 2 state, match them to Mods, install and tidy them.

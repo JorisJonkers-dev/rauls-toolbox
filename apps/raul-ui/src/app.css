@@ -1,0 +1,74 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* The one thing the app still gets from the legacy files: the window the legacy body draws (#win, with its title bar).
+   Everything inside the window is a Vue component with its own style. These hooks are the legacy body's own classes. */
+.desk {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 40%, var(--ui-desk-lit) 0, var(--ui-win-bar) 70%);
+}
+
+.win {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  width: 1280px;
+  height: 720px;
+  overflow: hidden;
+  border-radius: var(--ui-r-win);
+  background: var(--bg);
+  box-shadow: var(--ui-shadow-win);
+  transform: translate(-50%, -50%) scale(var(--ws, 1));
+  transform-origin: center;
+}
+
+.tbar {
+  display: flex;
+  flex: none;
+  gap: var(--ui-gap-m);
+  align-items: center;
+  height: 34px;
+  padding: 0 4px 0 var(--ui-gap-l);
+  background: var(--ui-win-bar);
+  color: var(--muted);
+  font-size: 0.84rem;
+  font-weight: 600;
+  user-select: none;
+
+  .tsp {
+    flex: 1;
+  }
+}
+
+.tbi {
+  display: inline-flex;
+  color: var(--brand);
+}
+
+.wbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 28px;
+  border-radius: var(--ui-r-wbtn);
+  color: var(--muted);
+
+  &:hover {
+    background: var(--raise2);
+    color: var(--text);
+  }
+
+  &.close:hover {
+    background: var(--ui-win-close);
+    color: var(--ui-on-danger);
+  }
+}
+
+/* the icon of the title bar sits on the text line */
+.tbi > .i {
+  flex: none;
+  vertical-align: -3px;
+}

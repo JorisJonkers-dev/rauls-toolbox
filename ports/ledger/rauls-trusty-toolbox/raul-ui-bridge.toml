@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id = "raul-ui-bridge"
+source = "rauls-trusty-toolbox"
+upstream_path = "docs/design/demo-vue/src/bridge.ts"
+upstream_commit = "b9f5efe95b2781fa88ba80212bcecb7f43c3e3cb"
+home = "apps/raul-ui/src/bridge.ts"
+kind = "reimplementation"
+scan = "clear"
+license = "GPL-3.0-only"
+notices = ["LICENSE"]
+reason = "New code, not a port: the names the components import (G, tick, act, inp, afterRender, listen) now read a reactive mock state and run thin actions. The old bridge read the state of the legacy demo through globals the legacy script defined, which this package does not carry. Task #63 replaces this file with the typed service interface."
+reviewed_by = ""
