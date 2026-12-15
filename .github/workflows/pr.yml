@@ -29,6 +29,8 @@ jobs:
       engine: ${{ steps.affected.outputs.engine }}
       root_filter: ${{ steps.affected.outputs.root_filter }}
       engine_filter: ${{ steps.affected.outputs.engine_filter }}
+      root_os_filter: ${{ steps.affected.outputs.root_os_filter }}
+      engine_os_filter: ${{ steps.affected.outputs.engine_os_filter }}
       all_os: ${{ steps.affected.outputs.all_os }}
       deny: ${{ steps.affected.outputs.deny }}
       fuzz: ${{ steps.affected.outputs.fuzz }}
@@ -207,8 +209,14 @@ jobs:
         workspace: [root, engine]
     env:
       AFFECTED: ${{ matrix.workspace == 'root' && needs.plan.outputs.root || needs.plan.outputs.engine }}
-      FILTER: ${{ matrix.workspace == 'root' && needs.plan.outputs.root_filter || needs.plan.outputs.engine_filter }}
       DIR: ${{ matrix.workspace == 'root' && '.' || 'engine' }}
+      # The plan's filters are read as plain strings and chosen in a script: an empty string is
+      # falsy in an expression, so `a && b || c` would fall through to the other workspace.
+      ALL_OS_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'all-os') }}
+      ROOT_FILTER: ${{ needs.plan.outputs.root_filter }}
+      ENGINE_FILTER: ${{ needs.plan.outputs.engine_filter }}
+      ROOT_OS_FILTER: ${{ needs.plan.outputs.root_os_filter }}
+      ENGINE_OS_FILTER: ${{ needs.plan.outputs.engine_os_filter }}
     defaults:
       run:
         shell: bash
@@ -221,15 +229,32 @@ jobs:
         with:
           tools: ${{ env.NEXTEST }}
           cache-key: ${{ matrix.workspace }}
-      - name: Tests of the affected crates
+      # The platform-sensitive affected crates of this workspace; with the label `all-os`, every
+      # affected crate. Empty when none is sensitive, and then the tests step does not run.
+      - name: Choose the crates for this system
+        id: select
         if: env.AFFECTED == 'true'
+        env:
+          WORKSPACE: ${{ matrix.workspace }}
+        run: |
+          if [ "$WORKSPACE" = root ]; then
+            everything="$ROOT_FILTER"; sensitive="$ROOT_OS_FILTER"
+          else
+            everything="$ENGINE_FILTER"; sensitive="$ENGINE_OS_FILTER"
+          fi
+          if [ "$ALL_OS_LABEL" = true ]; then filter="$everything"; else filter="$sensitive"; fi
+          echo "filter=$filter" >> "$GITHUB_OUTPUT"
+      - name: Tests of the platform-sensitive affected crates
+        if: env.AFFECTED == 'true' && steps.select.outputs.filter != ''
         working-directory: ${{ env.DIR }}
+        env:
+          FILTER: ${{ steps.select.outputs.filter }}
         run: >
           cargo nextest run --workspace --tests --cargo-profile ci --profile ci
           --config-file "$GITHUB_WORKSPACE/.config/nextest.toml"
           --no-tests=pass -E "$FILTER"
       - name: Upload test results (numbers only)
-        if: always() && env.AFFECTED == 'true'
+        if: always() && env.AFFECTED == 'true' && steps.select.outputs.filter != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: junit-${{ matrix.workspace }}-${{ matrix.os }}

@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-only
 #
-# The merge queue: both workspaces, test levels T0 to T2, on all three platforms. Nothing is
-# skipped here; the pull request run is the fast one.
+# The merge queue: both workspaces in full on Linux; on macOS and Windows, clippy and tests of the
+# platform-sensitive crates of each workspace only (docs/ci.md). Nothing is skipped here: a
+# workspace with no such crate says so in its step and succeeds. Nightly runs every crate on all
+# three systems.
 name: Merge queue
 
 on:
@@ -58,13 +60,47 @@ jobs:
           tools: aqua:nextest-rs/nextest/cargo-nextest
           cache-key: ${{ matrix.workspace }}
       - name: Clippy
+        if: runner.os == 'Linux'
         working-directory: ${{ env.DIR }}
         run: cargo clippy --workspace --all-targets --profile ci -- -D warnings
       - name: Tests
+        if: runner.os == 'Linux'
         working-directory: ${{ env.DIR }}
         run: >
           cargo nextest run --workspace --tests --cargo-profile ci --profile ci
           --config-file "$GITHUB_WORKSPACE/.config/nextest.toml"
+
+      # macOS and Windows: only the platform-sensitive crates of this workspace, as the rule of
+      # `cargo xtask affected --platforms` finds them. The step prints the list it found.
+      - name: Platform-sensitive crates of this workspace
+        id: platforms
+        if: runner.os != 'Linux'
+        env:
+          WORKSPACE: ${{ matrix.workspace }}
+        run: cargo xtask affected --platforms --workspace "$WORKSPACE" --github-output
+      - name: No platform-sensitive crate here
+        if: runner.os != 'Linux' && steps.platforms.outputs.platform_count == '0'
+        env:
+          WORKSPACE: ${{ matrix.workspace }}
+        run: echo "::notice title=Platform-sensitive crates::the $WORKSPACE workspace has none; nothing to test on ${{ runner.os }}"
+      - name: Clippy (platform-sensitive crates)
+        if: runner.os != 'Linux' && steps.platforms.outputs.platform_count != '0'
+        working-directory: ${{ env.DIR }}
+        env:
+          PACKAGES: ${{ steps.platforms.outputs.platform_packages }}
+        run: |
+          args=()
+          for package in $PACKAGES; do args+=(-p "$package"); done
+          cargo clippy "${args[@]}" --all-targets --profile ci -- -D warnings
+      - name: Tests (platform-sensitive crates)
+        if: runner.os != 'Linux' && steps.platforms.outputs.platform_count != '0'
+        working-directory: ${{ env.DIR }}
+        env:
+          FILTER: ${{ steps.platforms.outputs.platform_filter }}
+        run: >
+          cargo nextest run --workspace --tests --cargo-profile ci --profile ci
+          --config-file "$GITHUB_WORKSPACE/.config/nextest.toml"
+          --no-tests=pass -E "$FILTER"
 
   complete:
     # The same name as in pr.yml, so one required check covers both events.
