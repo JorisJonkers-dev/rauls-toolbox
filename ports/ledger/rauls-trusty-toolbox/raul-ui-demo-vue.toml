@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id = "raul-ui-demo-vue"
+source = "rauls-trusty-toolbox"
+upstream_path = "docs/design/demo-vue"
+upstream_commit = "b9f5efe95b2781fa88ba80212bcecb7f43c3e3cb"
+home = "apps/raul-ui"
+kind = "adapted"
+scan = "clear"
+license = "GPL-3.0-only"
+notices = ["LICENSE"]
+reason = "The Vue component set of the design demo (ui, parts, dialogs, pages, setup, gallery, judge, the app shell) as the front end of Raul (ADR 0052). Unchanged: all of src/ui, src/parts, src/dialogs, src/pages, src/setup, src/gallery except main.ts, src/judge except main.ts, src/App.vue, src/app.css, src/legacy.ts (comment only changed: see the port report), src/shell.ts, eslint.config.ts, stylelint.config.mjs, tsconfig.json, env.d.ts, pnpm-lock.yaml, pnpm-workspace.yaml, .npmrc, .gitignore. Changed: package.json (name raul-ui, engines matched to Vite 8), index.html, gallery.html, judge.html (legacy placeholders removed, #app added), vite.config.ts (no legacy inlining, Vite 8 rolldownOptions input), scripts/check-components.ts (no legacy sheet budget), src/main.ts, src/judge/main.ts, src/gallery/main.ts (install calls replaced by listen), src/tour.ts (reads the mock state through bridge G). Removed: mise.toml (nested Node pin), bridge.ts replaced (see raul-ui-bridge). Not ported: the legacy demo folder docs/design/demo."
+reviewed_by = ""

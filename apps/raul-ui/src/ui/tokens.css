@@ -1,0 +1,118 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* The colours, fonts and sizes of the whole demo. The values are the final ones of the legacy sheet (docs/design/demo/src/style.css),
+   so the components look the same with and without it. */
+
+/* The sizes the Vue components share, so that a corner, a card padding or a gap is changed in one place. */
+:root {
+  --bg: #101215;
+  --raise: #181C22;
+  --raise2: #222831;
+  --sel: #2A3240;
+  --hover: #29303B;
+  --line: #2F353F;
+  --ctl: #7A848F;
+  --text: #E6E8EB;
+  --muted: #A3ACB7;
+  --accent: #3DD6C6;
+  --on-accent: #0B1513;
+  --brand: #F59E3B;
+  --ok: #4CC38A;
+  --warn: #FF9A4D;
+  --err: #FF7A7A;
+  --info: #A3ADB8;
+  --sunk: #0C0E10;
+  --choice: #B79CFF;
+  --font: 'Inter', system-ui, -apple-system, 'Segoe UI', roboto, sans-serif;
+  --mono: ui-monospace, 'SF Mono', 'DejaVu Sans Mono', menlo, consolas, monospace;
+  --fs: 13px;
+  --pad: 16px;
+  --gap: 12px;
+  --cpad: 14px;
+  --rgap: 4px;
+  --h: 32px;
+  --hsm: 28px;
+  --btn-r: 8px;
+  --btn-h: 32px;
+  --btn-hs: 28px;
+  --btn-px: 14px;
+  --btn-pxs: 10px;
+  --btn-ig: 6px;
+  --ui-desk: #07080A;
+  --ui-win-bar: #0B0D10;
+  --ui-desk-lit: #1A1F27;
+  --ui-win-close: #C4403A;
+  --ui-focus: rgb(61 214 198 / 75%);
+  --ui-mark: rgb(61 214 198 / 30%);
+  --ui-r-mark: 3px;
+  --ui-r-tag: 13px;
+  --ui-r-check: 7px;
+  --ui-r-dash: 1px;
+  --ui-tint-ok: rgb(76 195 138 / 14%);
+  --ui-tint-warn: rgb(255 154 77 / 14%);
+  --ui-tint-err: rgb(255 122 122 / 14%);
+  --ui-tint-spark: rgb(61 214 198 / 12%);
+  --ui-tint-choice: color-mix(in srgb, var(--accent) 8%, var(--raise2));
+  --ui-tint-acc: rgb(61 214 198 / 14%);
+  --ui-tint-acc-strong: rgb(61 214 198 / 30%);
+  --ui-accent-hover: #5DE3D5;
+  --ui-shadow-press: inset 0 -3px 0 rgb(0 0 0 / 18%);
+
+  color-scheme: dark;
+
+  --ui-r-row: 6px;
+  --ui-r-top: 14px;
+  --ui-r-win: 12px;
+  --ui-r-wbtn: 7px;
+  --ui-r-thumb: 5px;
+  --ui-r-tile: 12px;
+  --ui-r-pbi: 9px;
+  --ui-r-card: 10px;
+  /* a larger block: the stepper of Setup, a catalog card */
+  --ui-r-block: 16px;
+  --ui-r-hero: 20px;
+  --ui-r-empty: 12px;
+  --ui-underline: rgb(255 255 255 / 22%);
+  --ui-r-bar: 4px;
+  --ui-r-rail: 2px;
+  --ui-r-jcard-icon: 8px;
+  --ui-r-toast: 14px;
+  --ui-scrim: rgb(0 0 0 / 55%);
+  --ui-shadow-dlg: 0 20px 60px rgb(0 0 0 / 60%);
+  --ui-shadow-toast: 0 10px 30px rgb(0 0 0 / 50%);
+  --ui-shadow-win: 0 30px 80px rgb(0 0 0 / 65%), 0 0 0 1px rgb(255 255 255 / 7%);
+  --ui-shadow-bar: 0 10px 30px rgb(0 0 0 / 50%), 0 0 0 1px rgb(255 255 255 / 5%);
+  --ui-shadow-drag: 0 12px 30px rgb(0 0 0 / 60%);
+  --ui-shadow-tip: 0 4px 14px rgb(0 0 0 / 35%);
+  --ui-pad-card: 14px;
+  --ui-gap-l: 12px;
+  --ui-gap-m: 8px;
+  --ui-gap-s: 4px;
+  --ui-row-h: 52px;
+  --ui-row-h-compact: 34px;
+  --ui-row-h-tall: 68px;
+  --ui-head-h: 44px;
+  --ui-tint: color-mix(in srgb, var(--accent) 10%, transparent);
+  --ui-tint-line: color-mix(in srgb, var(--accent) 45%, transparent);
+  /* text on the danger button */
+  --ui-on-danger: #fff;
+  /* what floats over the page: menus, lists */
+  --ui-shadow-float: 0 14px 40px color-mix(in srgb, var(--sunk) 90%, transparent);
+}
+
+[data-hc="1"] {
+  --bg: #000;
+  --raise: #000;
+  --raise2: #000;
+  --sel: #111;
+  --hover: #151515;
+  --line: #B8B8B8;
+  --ctl: #fff;
+  --text: #fff;
+  --muted: #E0E0E0;
+  --accent: #5CF2E2;
+  --ok: #6FE8A6;
+  --warn: #FFB066;
+  --err: #FF8A8A;
+  --info: #8DBBFF;
+  --sunk: #000;
+}

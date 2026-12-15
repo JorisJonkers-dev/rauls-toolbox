@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id = "raul-ui-mock"
+source = "rauls-trusty-toolbox"
+upstream_path = "docs/design/demo-vue/src/legacy.ts"
+upstream_commit = "b9f5efe95b2781fa88ba80212bcecb7f43c3e3cb"
+home = "apps/raul-ui/src/mock.ts"
+kind = "reimplementation"
+scan = "clear"
+license = "GPL-3.0-only"
+notices = ["LICENSE"]
+reason = "New code, not a port: plain mock data for the Legacy shape of legacy.ts (one profile of invented mods, one collection, a finished setup), typed against that shape. It contains no text or data of the legacy demo or of any game. Task #63 replaces it with the service's values."
+reviewed_by = ""

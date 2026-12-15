@@ -1,0 +1,102 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* What every page and component starts from: the box model, the page, the text cursor and the focus ring. It sits in the
+   lowest layer, so the legacy sheet (layer `legacy`) and every component rule beat it, as they always did. */
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+
+  html,
+  body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  body {
+    background: var(--ui-desk);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: var(--fs);
+    line-height: 1.35;
+    cursor: default;
+    user-select: none;
+  }
+
+  button,
+  input,
+  select {
+    font: inherit;
+    color: inherit;
+  }
+
+  button {
+    cursor: pointer;
+    background: none;
+    border: 0;
+    padding: 0;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  select,
+  summary,
+  a[href],
+  [role="button"] {
+    cursor: pointer;
+  }
+
+  input,
+  textarea {
+    cursor: text;
+    user-select: text;
+  }
+
+  :focus {
+    outline: none;
+  }
+
+  :focus-visible {
+    outline: 1px solid var(--ui-focus);
+    outline-offset: 1px;
+  }
+
+  /* text fields: the caret is the only focus sign */
+  input:focus,
+  input:focus-visible,
+  textarea:focus,
+  textarea:focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
+
+  mark {
+    background: var(--ui-mark);
+    color: inherit;
+    border-radius: var(--ui-r-mark);
+  }
+}
+
+/* Reduced motion, for the whole app at once: no animation or transition runs its course, whichever component declares
+   it. Icons are left out, because a spinner turns into a slow pulse instead (UiIcon, UiButton). This is the one place
+   that needs `!important`: it has to win over every component's own rule. */
+/* stylelint-disable declaration-no-important */
+@media (prefers-reduced-motion: reduce) {
+  *:not(svg),
+  *:not(svg)::before,
+  *:not(svg)::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+:root[data-motion="0"] *:not(svg),
+:root[data-motion="0"] *:not(svg)::before,
+:root[data-motion="0"] *:not(svg)::after {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+}
+/* stylelint-enable declaration-no-important */

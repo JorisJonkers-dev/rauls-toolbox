@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Packages must be at least 7 days old before they install (10080 minutes).
+minimumReleaseAge: 10080
+minimumReleaseAgeExcludePrune: true
+trustPolicy: no-downgrade
+shellEmulator: true
