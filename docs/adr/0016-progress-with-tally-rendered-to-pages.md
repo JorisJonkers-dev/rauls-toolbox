@@ -1,6 +1,6 @@
 # 0016: Progress is tracked with tally and rendered to GitHub Pages
 
-- Status: Accepted; the part that was open (typed ids for several catalogues; the source field) is closed by [0033](0033-tally-ids-from-the-family-testkit.md). Partly superseded by [0057](0057-progress-tracks-capabilities-and-stages.md): the bars per kind of work and per source in the Decision (the `ported_from` field stays, see 0033) and the history form in the Consequences.
+- Status: Accepted; the part that was open (typed ids for several catalogues; the source field) is closed by [0033](0033-tally-ids-from-the-family-testkit.md). Partly superseded by [0057](0057-progress-tracks-capabilities-and-stages.md): the bars per kind of work and per source in the Decision (the `ported_from` field stays, see 0033). Its history storage is confirmed by 0057, not superseded.
 - Date: 2026-12-13
 - Plan: decisions 4 and 28; section 15
 

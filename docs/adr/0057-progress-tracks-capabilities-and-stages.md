@@ -1,6 +1,6 @@
 # 0057: Progress is shown by track, capability and feature, in four stages, one picture per question
 
-- Status: Accepted. Partly supersedes [0016](0016-progress-with-tally-rendered-to-pages.md): the bars in its Decision and the history form in its Consequences. The rest of 0016 stands.
+- Status: Accepted. Partly supersedes [0016](0016-progress-with-tally-rendered-to-pages.md): the bars per kind of work and per source in its Decision. The rest of 0016 stands, including its history storage.
 - Date: 2026-12-15
 - Plan: decision 4 (its bars per source project move to a later page); section 15. This record does not change the plan; Task #89 does.
 - Related: [0016](0016-progress-with-tally-rendered-to-pages.md), [0033](0033-tally-ids-from-the-family-testkit.md), [0056](0056-one-interface-raul.md)
@@ -23,9 +23,9 @@ The readers of the site are players and mod authors. They ask what Raul can do f
 2. **Three tracks:** Raul, Engine and Foundations. Project tooling (tally, nvdev and xtask) is linked from the foot of the site only and is not a track.
 3. **Catalogue names.** A catalogue names its track and its reader name in its `tally.toml`. `catalogue/tracks.toml` lists the tracks, their titles and their order.
 4. **Raul capabilities are player jobs:** Find the game, Set up, Manage mods, Sort load order, Keep the game folder safe, Build LOD, Install TTW, Play, Diagnose, Benchmark and Update Raul. The features of loot, lodwright, ttwright, nvmod and nvdiag appear under these jobs. Tool names are not a reader level.
-5. **Engine capabilities** are the sixteen of the engine feature map, Co-op included.
+5. **Engine capabilities** are the sixteen of the engine feature map (Task #68), Co-op included, in this order with these ids: rendering, world_streaming, distant_lod, physics, animation, actors_ai, gameplay, ui_menus, audio_video, scripting, saves, input, modding, platform, tools, coop.
 6. **Foundations** is `nvdata`, split by kind of data: Plugins and records, Archives, Meshes, Textures, Collision data, Animations, Saves, Scripts and Data loading.
-7. **Feature titles** start with a verb and say what a player can do. An id is a short, stable noun. `tally check` refuses a title that is only the id, or that names a file, crate or function.
+7. **Feature titles** start with a verb and say what a player can do. An id is a short, stable noun. `tally check` refuses a title that is only the id, or that names a file, crate or function. The verb-first form is a writing rule, checked in review, not by the tool.
 8. **Four reader stages**, from tally's computed states:
 
    | Reader stage | tally state |
@@ -40,7 +40,7 @@ The readers of the site are players and mod authors. They ask what Raul can do f
     - README: one bar per track.
     - Track page: one bar per capability.
     - Capability page: one bar per feature set, then a table of the features, those not built first.
-11. **History** stores counts per stage, never percentages. The trend picture divides every past point by the total of the day it is drawn. It is a picture of its own and appears on the site only.
+11. **History** is the JSON series kept with the site deployment and appended on each deploy, as 0016 says. It stores counts per stage, never percentages. The trend picture divides every past point by the total of the day it is drawn. It is a picture of its own and appears on the site only.
 12. **Look.** Pictures are neutral and come in a light and a dark variant.
 13. **Source projects.** Bars per source project move to a later page of their own.
 
@@ -67,11 +67,8 @@ These points are not decided here. None is chosen in this record.
 2. **Catalogue areas to Capabilities.** Point 4 says the features of loot, lodwright, ttwright, nvmod and nvdiag show under Raul's jobs. How a tool catalogue's own areas (its first id segment) map to those jobs is not decided.
 3. **Stage of deferred features.** They stay in the total as not proven. Which of Not built, Built or Tested they show in is not decided.
 4. **Needs-the-game features.** Whether this is the same set as tally's `gated` state is not confirmed. If it is, the stage of an implemented gated feature follows the mapping in point 8 (Built, or Tested when tagged), and Proven is never reached. The owner has not confirmed that.
-5. **Names of the sixteen engine capabilities.** This record does not list them. They come from the engine feature map. Their titles and order are not decided here.
-6. **Reader names and titles per catalogue.** The reader name each catalogue gives in its `tally.toml` is not decided.
-7. **Order.** The order of capabilities on a track page, of feature sets on a capability page, and of features in a table is not decided. The order of tracks is set by `catalogue/tracks.toml`, which does not exist yet.
-8. **Enforcement of the verb rule.** Point 7 requires a verb. `tally check` is described as refusing only ids and file, crate or function names. Whether it also checks the verb is not decided.
-9. **Existing titles.** Whether existing feature titles in the catalogues pass the rule of point 7 is not checked here.
-10. **History storage.** Where the history is kept and in what file form is not decided. 0016 named a JSON series kept with the Pages deployment; this record changes what it stores, not where.
-11. **Footnote for works another way.** Its wording and place in a picture are not decided.
-12. **Look and pages.** The palette, the page layout and the page addresses are not decided.
+5. **Reader names and titles per catalogue.** The reader name each catalogue gives in its `tally.toml` is not decided.
+6. **Order.** The order of capabilities on a track page, of feature sets on a capability page, and of features in a table is not decided. The order of tracks is set by `catalogue/tracks.toml`, which does not exist yet.
+7. **Existing titles.** Whether existing feature titles in the catalogues pass the rule of point 7 is not checked here.
+8. **Footnote for works another way.** Its wording and place in a picture are not decided.
+9. **Look and pages.** The palette, the page layout and the page addresses are not decided.
