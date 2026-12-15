@@ -46,9 +46,3 @@ id = "factions"
 title = "Faction standing and reputation changes"
 status = "missing"
 notes = "[hypothesis] named as a future system in docs/PLAN.md 8.3"
-
-[[item]]
-id = "co_op"
-title = "Several players share one story: transport, sync, relay and lobby"
-status = "missing"
-notes = "[documented] docs/PLAN.md 8.8; area open, see research note"

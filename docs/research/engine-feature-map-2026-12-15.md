@@ -28,7 +28,7 @@ meaning in `areas.toml`: the part of the repository one change may touch.
   52, 54, 66, 67) and from general engine knowledge. No public documentation page was fetched for
   this note, and no tier A, B or C project was opened: no code, no README, no release note.
 - Nothing from the game, its editor, the Gamebryo engine, a decompiler, a translation or
-  `fnv_decomp` was read. No game file was opened. No row names a file format layout, an offset, an
+  the decompilation project named in ports/sources.toml was read. No game file was opened. No row names a file format layout, an offset, an
   opcode or a field meaning.
 - Tags (LEGAL.md rule 6, [research-method](../research-method.md)):
   - `[documented]`: a design decision of this repository, stated in the source named in the row. It
@@ -41,8 +41,9 @@ meaning in `areas.toml`: the part of the repository one change may touch.
 
 ## Capabilities
 
-The fifteen capabilities are the ones the Task lists. Feature ids are short nouns and appear once in
-their group file and once in the tables below.
+The sixteen capabilities are the fifteen the Task lists plus Co-op, which the owner made its own
+capability on PR #77 (`coop`). Feature ids are short nouns and appear once in their group file and once
+in the tables below.
 
 | Capability id | Title | Group file | Features |
 | --- | --- | --- | --- |
@@ -52,7 +53,8 @@ their group file and once in the tables below.
 | physics | Collision and physics | physics/features.toml | 5 |
 | animation | Animation | animation/features.toml | 4 |
 | actors_ai | Actors and AI | actors_ai/features.toml | 4 |
-| gameplay | Gameplay systems | gameplay/features.toml | 8 |
+| gameplay | Gameplay systems | gameplay/features.toml | 7 |
+| coop | Co-op | coop/features.toml | 4 |
 | ui_menus | UI and menus | ui_menus/features.toml | 6 |
 | audio_video | Audio and video | audio_video/features.toml | 4 |
 | scripting | Scripting and extenders | scripting/features.toml | 4 |
@@ -62,7 +64,7 @@ their group file and once in the tables below.
 | platform | Platform | platform/features.toml | 6 |
 | tools | Tools | tools/features.toml | 4 |
 
-Total: 70 features, all with status `missing`, since no engine code exists yet.
+Total: 73 features, all with status `missing`, since no engine code exists yet.
 
 ## Features by capability
 
@@ -142,7 +144,15 @@ Foundations and Raul tracks (lodwright).
 | dialogue | Dialogue topics and responses | documented | PLAN 8.3 (nvsim-dialogue) | dialogue records, text |
 | leveling | Experience, level-up and perks | hypothesis | named as a future system in PLAN 8.3 | - |
 | factions | Faction standing and reputation changes | hypothesis | named as a future system in PLAN 8.3 | - |
-| co_op | Several players share one story: transport, sync, relay and lobby | documented | PLAN 8.8 (co-op) | - |
+
+### Co-op
+
+| Feature id | What the engine does | Tag | Source | Foundations |
+| --- | --- | --- | --- | --- |
+| sessions | Players join and leave a shared session, directly or through a lobby code | documented | PLAN 8.3 (nvsim-net) and 8.8 (co-op) | - |
+| state_sync | Keeps the players' shared story in step: quests, kills, loot and dialogue | documented | PLAN 8.8 (sync) | - |
+| relay | Relays encrypted traffic between players who cannot reach each other directly | documented | PLAN 8.8 (nvengine-relay) | - |
+| lobby | Pairs players by code through a lobby server with no database or disk | documented | PLAN 8.8 (nvengine-lobby) | - |
 
 ### UI and menus
 
@@ -233,9 +243,8 @@ the engine feature is built.
 
 ## Open questions
 
-1. **Co-op has no capability.** The Task's taxonomy has no networking part. `co_op` sits under
-   gameplay. The owner decides whether networking becomes its own capability; the move is one group
-   file.
+1. **Co-op** is the sixteenth capability (`coop`), made so by the owner on PR #77. Its features
+   are sessions, state sync, relay and lobby; transport is not a separate feature.
 2. **Names are provisional.** The owner is revisiting names and the feature split. Each feature id
    appears once in its group file and once in the tables above, so a rename touches two places.
 3. **General-knowledge rows.** Every `[hypothesis]` row needs a document (rung 1) or an observation
