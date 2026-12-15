@@ -15,9 +15,21 @@ Added on 2026-12-14, with the clean-room sources ([ADR 0048](adr/0048-third-part
 | lStewieAl's Tweaks: may the spec be shared with upstream | The spec may use the plugin's own pages here (ADR 0048, point 4). Should it also be written so that the upstream nv-rs project can use it, which means leaving those pages out? | Not shared. The spec may use the plugin's own pages, and is written for this repository only. | [specs/rebuilds/tweaks.md](../specs/rebuilds/tweaks.md) |
 | Where the source archive and its fetch tools live | The archive of saved pages and the two scripts that fill it sit in the private `JorisJonkers-dev/nv-linux`. They cannot move into this public repository. Do they stay there, or move to a private repository of their own? | They stay in `JorisJonkers-dev/nv-linux`. | [source-archive.md](source-archive.md) |
 
-## Open
+## Open as issues
 
-None.
+Each row is a Decision issue. The owner answers there; the answer then becomes a row in
+"Settled" below or an ADR.
+
+| Issue | Question | Default until decided |
+| --- | --- | --- |
+| [#46](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/46) | Collections with asset picks: keep `raul-modlist/1` or bump it | Keep version 1 |
+| [#47](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/47) | Staging with an unreadable or newer `profile.json`: refuse or stage with defaults | Refuse |
+| [#48](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/48) | `picks set`: which copy wins by default | Strongest, `--fallback` for weakest |
+| [#49](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/49) | Name of the duplicate error: `DuplicateName` or `DuplicatePath` | `DuplicatePath` |
+| [#50](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/50) | Exit codes of `cargo xtask tally`: keep tally's or map to 0 to 5 | Keep tally's |
+| [#55](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/55) | Case folding of names inside archives: ASCII only or Unicode | ASCII only |
+
+The legal review before the first binary release is [#51](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/51); the capture machine is [#52](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/52).
 
 Waiting rows of the plan for the single `raul` ([research/one-interface-2026-12-14.md](research/one-interface-2026-12-14.md), section 15)
 are listed in its "Decisions" section: questions 4, 6, 7, 8 and 11 have no answer yet and keep their recommendation as a default.
@@ -31,7 +43,7 @@ asset groups and picks ([ADR 0054](adr/0054-asset-groups-and-picks.md)).
 | --- | --- | --- |
 | Archive against archive order | Later wins until observed. The claim is a `[hypothesis]`; the observation request asks the running game which archive wins when two archives hold the same file. The owner's answer. | [specs/observations/archive-same-file-winner.md](../specs/observations/archive-same-file-winner.md) |
 | A refused path in the Doctor | A path the VFS refuses (a `..` part, an absolute path, a control character, a link that leaves the mod folder) is also a Doctor finding, with the mod and the reason (`mod.path-refused`). The owner's answer. | [features/doctor.md](features/doctor.md) |
-| Cost of the conflict view on the VFS | Accepted, and tuned later. `cargo xtask bench` measures the conflict view and the staging plan; tuning is still to do and not started. The owner's answer. | [components/nvmod.md](components/nvmod.md), [features/contributor-checks.md](features/contributor-checks.md) |
+| Cost of the conflict view on the VFS | Accepted, and tuned later. `cargo xtask bench` measures the conflict view and the staging plan; tuning is tracked in [#14](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/14). The owner's answer. | [components/nvmod.md](components/nvmod.md), [features/contributor-checks.md](features/contributor-checks.md) |
 | Keys for the current Instance and Profile | `config.toml` gets a key for the current Instance and one for the current Profile, in step 2 of the registry. The owner's answer. | Plan for the single `raul`, section 15 |
 | `LaunchPlan.asset_picks` | Stays additive, with no protocol version bump, until the engine acts on picks. The owner's answer. | [features/asset-groups-and-picks.md](features/asset-groups-and-picks.md) |
 | The mods variable of the real-file lane | Points at the `mods` folder of the Instance. The owner's answer. | [features/game-data-lane.md](features/game-data-lane.md) |
@@ -63,7 +75,7 @@ by a checked fact.
 
 | Row | Outcome | Where |
 | --- | --- | --- |
-| Which moment the legal review gates | The repository may be public first. The first binary release, the first version that downloads game files or signs in to a store, the first approved analysis request, and the first published observation made through a script extender plugin wait for the review. The owner's answer. | Decision 55, [ADR 0043](adr/0043-the-repository-may-be-public-before-the-legal-review.md) |
+| Which moment the legal review gates | The repository may be public first. The first binary release, the first version that downloads game files or signs in to a store, the first approved analysis request, and the first published observation made through a script extender plugin wait for the review. The owner's answer. | Decision 55, [#51](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/51), [ADR 0043](adr/0043-the-repository-may-be-public-before-the-legal-review.md) |
 | The drop list of old toolbox features | Five groups are dropped. The owner's answer. | Decision 58, [acceptance/old-toolbox-features.md](acceptance/old-toolbox-features.md) |
 | The freeze rule for the old repositories | No freeze. They stay writable and the porter takes their changes like any other source. Archive by the archive gate, when the owner says so. The owner's answer. | Decision 60 |
 | The engine's name and crate prefix | `nvengine` stays. The owner's answer. | Decision 59, [ADR 0017](adr/0017-placeholder-engine-prefix-nvengine.md) |
@@ -78,7 +90,7 @@ by a checked fact.
 | Supersession of old ADR-0004 | Superseded. The same measurement confirms it; if the CLI-only cold build more than doubles, the GUI moves behind a feature or into its own workspace. | Decision 50, [ADR 0010](adr/0010-the-gui-joins-the-root-workspace.md) |
 | mbx or sccache locally | mbx, no `build-dir` template | Decision 39, [ADR 0023](adr/0023-no-build-dir-template.md) |
 | Cache in CI | The per-job Rust cache only. Measure for one week after publication, then decide on a remote cache. | Decision 50, [publication-checklist.md](publication-checklist.md) |
-| Where original-game capture runs | The owner's Mac first (oracle class B, captures provisional), a Linux x86-64 machine later. The owner's answer. | Decision 51, [ADR 0040](adr/0040-oracle-classes-for-original-game-capture.md) |
+| Where original-game capture runs | The owner's Mac first (oracle class B, captures provisional), a Linux x86-64 machine later. The owner's answer. | Decision 51, [#52](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/52), [ADR 0040](adr/0040-oracle-classes-for-original-game-capture.md) |
 | Offline period of the ownership record | 30 days, with a silent refresh after 7 | Decision 52 |
 | Self-hosted runner machines; whether the home server holds a game copy | Self-hosted runners never run pull request code. The home cluster holds no game copy. No lane is scheduled without a registered runner. | Decision 53, [ADR 0041](adr/0041-self-hosted-runners-never-run-pull-request-code.md) |
 | The cache bucket on the home server | Not set up. It follows the CI cache measurement above. | Decision 50 |
