@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "ui_menus.features"
+title = "UI and menus features"
+origin = "ours"
+notes = "Tags, sources and Foundations dependencies per row: docs/research/engine-feature-map-2026-12-15.md, section UI and menus."
+
+[[item]]
+id = "menus"
+title = "Menus as a headless tile tree that the screen draws"
+status = "missing"
+notes = "[documented] docs/PLAN.md 8.3 nvsim-menu"
+
+[[item]]
+id = "hud"
+title = "On-screen health, ammunition, compass and messages"
+status = "missing"
+notes = "[hypothesis] general engine knowledge"
+
+[[item]]
+id = "ui_drawing"
+title = "UI is drawn on the raster path, not the raytraced one"
+status = "missing"
+notes = "[documented] docs/PLAN.md 8.7"
+
+[[item]]
+id = "on_screen_text"
+title = "On-screen text comes from the player's own data at run time, never from the engine"
+status = "missing"
+notes = "[documented] LEGAL.md rule 6"
+
+[[item]]
+id = "settings_screens"
+title = "The engine's settings screen and the ownership screen"
+status = "missing"
+notes = "[documented] docs/PLAN.md 8.5"
+
+[[item]]
+id = "terminals"
+title = "In-game terminals and Pip-Boy screens"
+status = "missing"
+notes = "[hypothesis] general engine knowledge"

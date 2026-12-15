@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "input.features"
+title = "Input features"
+origin = "ours"
+notes = "Tags, sources and Foundations dependencies per row: docs/research/engine-feature-map-2026-12-15.md, section Input."
+
+[[item]]
+id = "keyboard_mouse"
+title = "Keyboard and mouse input"
+status = "missing"
+notes = "[documented] docs/PLAN.md section 8 layout (nvengine-input)"
+
+[[item]]
+id = "gamepad"
+title = "Game controller input"
+status = "missing"
+notes = "[hypothesis] general engine knowledge"
+
+[[item]]
+id = "rebinding"
+title = "Players rebind controls"
+status = "missing"
+notes = "[hypothesis] general engine knowledge"

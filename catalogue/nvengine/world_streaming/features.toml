@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "world_streaming.features"
+title = "World and streaming features"
+origin = "ours"
+notes = "Tags, sources and Foundations dependencies per row: docs/research/engine-feature-map-2026-12-15.md, section World and streaming."
+
+[[item]]
+id = "world_cells"
+title = "Arranges worldspaces and cells into the playable world"
+status = "missing"
+notes = "[documented] docs/PLAN.md 8.3 nvsim-world"
+
+[[item]]
+id = "object_placement"
+title = "Places each world object at its position, rotation and scale"
+status = "missing"
+notes = "[hypothesis] general engine knowledge"
+
+[[item]]
+id = "cell_streaming"
+title = "Loads and unloads cells around the player within a frame budget"
+status = "missing"
+notes = "[documented] docs/PLAN.md 8.3"
+
+[[item]]
+id = "background_loading"
+title = "Keeps frames steady while cells load in the background"
+status = "missing"
+notes = "[hypothesis] general engine knowledge"
+
+[[item]]
+id = "world_state"
+title = "Keeps changed world objects across cell unloads"
+status = "missing"
+notes = "[hypothesis] general engine knowledge"

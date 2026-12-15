@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "tools.features"
+title = "Tools features"
+origin = "ours"
+notes = "Tags, sources and Foundations dependencies per row: docs/research/engine-feature-map-2026-12-15.md, section Tools."
+
+[[item]]
+id = "test_control"
+title = "Test-control channel for the lab, the project's own protocol"
+status = "missing"
+notes = "[documented] docs/PLAN.md 14.4, decision 47"
+
+[[item]]
+id = "observation_capture"
+title = "Records observations of the original game for the lab"
+status = "missing"
+notes = "[documented] docs/research-method.md rung 3"
+
+[[item]]
+id = "console"
+title = "In-game console that runs script commands"
+status = "missing"
+notes = "[documented] docs/PLAN.md 8.8"
+
+[[item]]
+id = "editor"
+title = "Level and record editor, later"
+status = "missing"
+notes = "[documented] docs/PLAN.md 8.8"
