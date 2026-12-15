@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id = "lodwright-contract"
+source = "lodwright-rs"
+upstream_path = ["crates/lodwright-contract", "schemas"]
+upstream_commit = "683044e217d8567779cf0bde7bb0c8a86f0a6468"
+home = "crates/lodwright-contract"
+kind = "adapted"
+scan = "clear"
+license = "GPL-3.0-only"
+reason = "Plan, result and event documents of lodwright with their JSON Schemas (now in crates/lodwright-contract/schemas); tests read the schemas from there"
+notices = ["notices/lodwright-rs/THIRD-PARTY-NOTICES.md", "notices/lodwright-rs/provenance/"]

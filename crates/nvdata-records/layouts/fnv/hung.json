@@ -1,0 +1,35 @@
+{
+ "format": "nvdata.records/1",
+ "record": "HUNG",
+ "name": "Hunger Stage",
+ "subrecords": {
+  "DATA": {
+   "name": "",
+   "type": {
+    "struct": [
+     {
+      "name": "trigger_threshold",
+      "type": "u32"
+     },
+     {
+      "name": "actor_effect",
+      "type": "formid"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The zlib streams of plugin records, archives and saves (crates/nvdata-inflate, ledger nvforever/nvforever-inflate).
+[group]
+id = "formats.inflate"
+title = "zlib streams"
+origin = "ours"
+notes = "Decoding with a report of the trailer, the prefix reader and the stored-block encoder. The stream facts are in specs/inflate/zlib-streams.md."
+
+[[item]]
+id = "stream_decoded"
+title = "A zlib stream is decoded and its Adler-32 verified; with a declared size the output has exactly that size"
+status = "implemented"
+evidence = ["crates/nvdata-inflate/tests/streams.rs"]
+
+[[item]]
+id = "wrong_trailer_reported"
+title = "A stream with a wrong Adler-32 is reported as a mismatch, not accepted silently and not read as damaged, when its size is right"
+status = "implemented"
+evidence = ["crates/nvdata-inflate/tests/streams.rs"]
+
+[[item]]
+id = "missing_trailer_reported"
+title = "A stream that ends after its last deflate block with no Adler-32 is reported as missing a trailer"
+status = "implemented"
+evidence = ["crates/nvdata-inflate/tests/streams.rs"]
+
+[[item]]
+id = "hostile_stream_bounded"
+title = "A corrupt, cut or bomb stream is refused with its reason, and a declared size reserves no memory by itself"
+status = "implemented"
+evidence = ["crates/nvdata-inflate/tests/streams.rs"]
+
+[[item]]
+id = "stream_prefix"
+title = "The first bytes of a stream are read from a reader without inflating the rest"
+status = "implemented"
+evidence = ["crates/nvdata-inflate/src/tests.rs"]
+
+[[item]]
+id = "stored_encoder"
+title = "Data stored without compression is written as a zlib stream that every decoder reads back"
+status = "implemented"
+evidence = ["crates/nvdata-inflate/tests/streams.rs"]

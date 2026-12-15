@@ -1,0 +1,31 @@
+{
+ "format": "nvdata.records/1",
+ "record": "CDCK",
+ "name": "Caravan Deck",
+ "subrecords": {
+  "CARD": {
+   "name": "Card",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "DATA": {
+   "name": "Count (broken)",
+   "type": "u32",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

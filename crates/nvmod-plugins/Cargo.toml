@@ -1,0 +1,30 @@
+# Ported-From: nvmod-rs/nvmod-plugins
+[package]
+name = "nvmod-plugins"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Reads and edits the plugin list of an nvmod profile: enable, disable, move, lock."
+
+[package.metadata.raul]
+role = "service"
+
+[dependencies]
+nvmod-conflicts = { path = "../nvmod-conflicts" }
+nvdata-loadorder = { path = "../nvdata-loadorder" }
+nvmod-instance = { path = "../nvmod-instance" }
+nvmod-sort = { path = "../nvmod-sort" }
+nvmod-journal = { path = "../nvmod-journal" }
+nvmod-core = { path = "../nvmod-core" }
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+nvmod-testkit = { path = "../nvmod-testkit" }
+
+[lints]
+workspace = true

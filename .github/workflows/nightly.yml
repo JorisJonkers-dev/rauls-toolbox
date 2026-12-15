@@ -1,0 +1,176 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# The nightly run: everything the pull request run skips. Test levels T0 to T2 in full,
+# fuzzing, mutation testing and the unused-dependency check.
+#
+# Test levels T3 (game data) and T4 (GPU) need self-hosted runners with the labels `game-data`
+# and `gpu-vulkan`, `gpu-metal`, `gpu-dx12`. None is registered, so those lanes are not
+# scheduled: a job that waits for a runner that does not exist queues for a day. The blocks at
+# the end of this file are switched on when a runner exists. Each names its environment
+# (`game-data`, `gpu`), which allows only `main` and needs the owner's approval (ADR 0041).
+# They run only on `schedule` and `workflow_dispatch`, never on a pull request
+# (`cargo xtask lint` refuses a self-hosted runner in a pull request workflow), and upload numbers only: no frames, no images,
+# no recordings.
+name: Nightly
+
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+    inputs:
+      game_data:
+        description: Run test level T3 on a `game-data` runner (needs a registered runner)
+        type: boolean
+        default: false
+      gpu:
+        description: Run test level T4 on the `gpu-*` runners (needs registered runners)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Tests (${{ matrix.workspace }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        workspace: [root, engine]
+    env:
+      DIR: ${{ matrix.workspace == 'root' && '.' || 'engine' }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          tools: aqua:nextest-rs/nextest/cargo-nextest
+          cache-key: ${{ matrix.workspace }}
+      - name: Tests
+        working-directory: ${{ env.DIR }}
+        run: >
+          cargo nextest run --workspace --tests --cargo-profile ci --profile ci
+          --config-file "$GITHUB_WORKSPACE/.config/nextest.toml"
+      # pages.yml reads these: an item counts as covered only when its test passed on all
+      # three platforms.
+      - name: Upload test results (numbers only)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: junit-${{ matrix.workspace }}-${{ matrix.os }}
+          path: ${{ env.DIR }}/target/nextest/ci/junit.xml
+          if-no-files-found: ignore
+
+  fuzz:
+    name: Fuzz the parsers
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # No fuzz target exists yet. The steps start working with the first `fuzz/<component>/Cargo.toml` or `crates/<package>/fuzz/Cargo.toml`.
+      - name: Install cargo-fuzz and a nightly toolchain
+        if: hashFiles('fuzz/*/Cargo.toml', 'crates/*/fuzz/Cargo.toml') != ''
+        run: |
+          rustup toolchain install nightly --profile minimal
+          cargo install --locked --version 0.13.2 cargo-fuzz
+      - name: Run each target briefly
+        if: hashFiles('fuzz/*/Cargo.toml', 'crates/*/fuzz/Cargo.toml') != ''
+        run: |
+          for manifest in fuzz/*/Cargo.toml crates/*/fuzz/Cargo.toml; do
+            [ -f "$manifest" ] || continue
+            fuzz_dir=$(dirname "$manifest")
+            cargo +nightly fuzz list --fuzz-dir "$fuzz_dir" | while read -r target; do
+              cargo +nightly fuzz run --fuzz-dir "$fuzz_dir" "$target" -- -max_total_time=60
+            done
+          done
+
+  mutants:
+    name: Mutation twins of the crates changed in the last day
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: range
+        run: |
+          base=$(git rev-list -1 --before='24 hours ago' HEAD || true)
+          if [ -n "$base" ] && [ "$base" != "$(git rev-parse HEAD)" ]; then
+            git diff "$base" HEAD -- '*.rs' > "$RUNNER_TEMP/changed.diff"
+          fi
+          if [ -s "$RUNNER_TEMP/changed.diff" ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.range.outputs.changed == 'true'
+        uses: ./.github/actions/setup
+        with:
+          tools: aqua:nextest-rs/nextest/cargo-nextest
+          cache-key: mutants
+      - if: steps.range.outputs.changed == 'true'
+        run: cargo install --locked --version 27.1.0 cargo-mutants
+      - name: Root workspace
+        if: steps.range.outputs.changed == 'true'
+        run: cargo mutants --test-tool nextest --in-diff "$RUNNER_TEMP/changed.diff"
+      - name: Engine workspace
+        if: steps.range.outputs.changed == 'true'
+        working-directory: engine
+        run: cargo mutants --test-tool nextest --in-diff "$RUNNER_TEMP/changed.diff"
+
+  unused-dependencies:
+    name: Unused dependencies
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: cargo install --locked --version 0.10.1 cargo-machete
+      - run: cargo machete
+      - run: cargo machete
+        working-directory: engine
+
+  # --- Test level T3: game data -------------------------------------------------------------
+  # Switch on when a runner with the label `game-data` is registered. Data lanes call the lab
+  # (`cargo xtask lab …`, phase 9), never an MCP server.
+  #
+  # game-data:
+  #   name: Test level T3 (game data)
+  #   if: github.event_name == 'schedule' || inputs.game_data
+  #   runs-on: [self-hosted, game-data]
+  #   # The environment allows only the branch `main` and needs the owner's approval (ADR 0041).
+  #   environment: game-data
+  #   steps:
+  #     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+  #       with:
+  #         persist-credentials: false
+  #     # NVENGINE_GAME_DATA (and, where the runner has them, NVENGINE_GAME_DATA_FO3 and
+  #     # NVENGINE_GAME_DATA_MODS) are set on the runner. In this lane a missing corpus is a failure.
+  #     - run: cargo xtask game-data --report "$RUNNER_TEMP/game-data-report"
+  #     # Upload summary.txt (counts only) from that folder. Never a frame, a recording, a save or
+  #     # the other files of the report, which name files of the player's mods.
+
+  # --- Test level T4: platform and GPU ------------------------------------------------------
+  # Switch on per backend when its runner is registered.
+  #
+  # gpu:
+  #   name: Test level T4 (${{ matrix.runner }})
+  #   if: github.event_name == 'schedule' || inputs.gpu
+  #   strategy:
+  #     fail-fast: false
+  #     matrix:
+  #       runner: [gpu-vulkan, gpu-metal, gpu-dx12]
+  #   runs-on: [self-hosted, "${{ matrix.runner }}"]
+  #   environment: gpu
+  #   steps:
+  #     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+  #       with:
+  #         persist-credentials: false
+  #     # Golden frames are compared in the private lab store. Only the scores leave the runner.

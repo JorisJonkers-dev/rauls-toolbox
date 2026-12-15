@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id = "lodwright-plugin-meta"
+source = "lodwright-rs"
+upstream_path = "crates/lodwright-plugin-meta"
+upstream_commit = "683044e217d8567779cf0bde7bb0c8a86f0a6468"
+home = "crates/nvdata-esm"
+kind = "adapted"
+scan = "clear"
+license = "GPL-3.0-only"
+reason = "The check that masters load first, from the plugin header summaries of lodwright (nvdata-esm: check_master_order, in lib.rs); the esplugin reader of those summaries is merged into read_header"
+notices = ["notices/lodwright-rs/THIRD-PARTY-NOTICES.md", "notices/lodwright-rs/provenance/"]

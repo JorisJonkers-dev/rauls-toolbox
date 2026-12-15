@@ -1,0 +1,17 @@
+---
+source: crates/nvdev-lab-cli/src/lib.rs
+expression: "output(&lab, &[\"lab\", \"engine\", \"check\", \"--json\"])"
+---
+{
+  "run_id": "20261213-00000-01",
+  "verbs": [],
+  "missing_verbs": [
+    "describe",
+    "check",
+    "play",
+    "scene"
+  ],
+  "unknown_lines": 0,
+  "exit_code": null,
+  "verdict": "unavailable"
+}

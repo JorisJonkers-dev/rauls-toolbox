@@ -1,0 +1,13 @@
+# nvmod-conflicts
+
+File-level conflicts between the Mods of an nvmod profile and the virtual Data tree (read only).
+
+Role: service. It reads the Instance and the base copy; only `src/base.rs`, the walk of the base copy's folder, does input and output of its own. It depends on `nvmod-mo2`, `nvmod-instance` and `nvmod-deploy`, which are services, so it cannot be a domain crate yet.
+
+Edge files: `src/base.rs`.
+
+## To tighten
+
+- Winners already come from `nvdata-vfs` (`vfs_of`); the crate stays a service because `archives.rs` reads archive directories through `nvdata_bsa::read_file` and it depends on services. It keeps no winner rule: the archive axes put the archives of `SArchiveList` in the INI tier and those named like a plugin in the plugin tier, a later archive above an earlier one, and ask for the order.
+
+Seeded from the `nvmod-rs` repository (ledger `ports/ledger/nvmod-rs/nvmod-conflicts.toml`). See [docs/components/nvmod.md](../../docs/components/nvmod.md).

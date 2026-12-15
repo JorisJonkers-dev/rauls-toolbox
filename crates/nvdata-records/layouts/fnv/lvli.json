@@ -1,0 +1,113 @@
+{
+ "format": "nvdata.records/1",
+ "record": "LVLI",
+ "name": "Leveled Item",
+ "subrecords": {
+  "LVLD": {
+   "name": "Chance none",
+   "type": "u8",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "LVLF": {
+   "name": "Flags",
+   "type": {
+    "bits": {
+     "0": "Calculate from all levels <= player's level",
+     "1": "Calculate for each item in count",
+     "2": "Use All"
+    },
+    "flags": "u8"
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "LVLG": {
+   "name": "Global",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "LVLO": {
+   "name": "Leveled List Entry",
+   "type": {
+    "struct": [
+     {
+      "name": "level",
+      "type": "u16"
+     },
+     {
+      "name": "unused",
+      "type": {
+       "array": "u8",
+       "count": 2
+      }
+     },
+     {
+      "name": "reference",
+      "type": "formid"
+     },
+     {
+      "name": "count",
+      "optional": true,
+      "type": "u16"
+     },
+     {
+      "name": "unused2",
+      "optional": true,
+      "type": {
+       "array": "u8",
+       "count": 2
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

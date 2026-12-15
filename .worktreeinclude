@@ -1,0 +1,5 @@
+# Untracked files that `cargo xtask agent new` copies from the main checkout into each new
+# worktree. One path per line, relative to the repository root. A path that does not exist is
+# skipped. Never list a secret that an agent must not have.
+.env.local
+mise.local.toml

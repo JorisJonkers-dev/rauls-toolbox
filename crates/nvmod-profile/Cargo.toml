@@ -1,0 +1,42 @@
+# Ported-From: nvmod-rs/nvmod-profile
+[package]
+name = "nvmod-profile"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Profile materialisation: the per-profile game INIs, the INI tweak merge, local saves, the plugin lists and archive invalidation, placed in a Wine prefix before a launch and collected after it."
+
+[package.metadata.raul]
+role = "service"
+edge = [
+    "src/golden.rs",
+    "src/lib.rs",
+    "src/settings.rs",
+    "src/target.rs",
+    "src/tweaks.rs",
+    "src/txn.rs",
+]
+
+[dependencies]
+nvbase-digest = { path = "../nvbase-digest" }
+nvbase-files = { path = "../nvbase-files" }
+nvmod-backup = { path = "../nvmod-backup" }
+nvdata-ini = { path = "../nvdata-ini" }
+nvdata-text = { path = "../nvdata-text" }
+nvdata-vfs = { path = "../nvdata-vfs" }
+nvmod-mo2 = { path = "../nvmod-mo2" }
+nvmod-instance = { path = "../nvmod-instance" }
+nvmod-deploy = { path = "../nvmod-deploy" }
+nvmod-core = { path = "../nvmod-core" }
+serde.workspace = true
+serde_json.workspace = true
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+nvmod-testkit = { path = "../nvmod-testkit" }
+nvdata-testkit = { path = "../nvdata-testkit" }
+
+[lints]
+workspace = true

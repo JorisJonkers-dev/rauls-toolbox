@@ -1,0 +1,60 @@
+{
+  "_generated_by": "cargo xtask agents sync",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.agents/hooks/guard-read",
+            "type": "command"
+          }
+        ],
+        "matcher": "Read"
+      },
+      {
+        "hooks": [
+          {
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.agents/hooks/guard-write",
+            "type": "command"
+          }
+        ],
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit"
+      },
+      {
+        "hooks": [
+          {
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.agents/hooks/guard-git",
+            "type": "command"
+          }
+        ],
+        "matcher": "Bash"
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.agents/hooks/stop-handoff",
+            "type": "command"
+          }
+        ]
+      }
+    ]
+  },
+  "permissions": {
+    "deny": [
+      "Read(~/.cache/raul/upstream/**)",
+      "Read(~/.local/state/raul-lab/private/**)",
+      "Read(**/raul-analysis/**)",
+      "Edit(.github/CODEOWNERS)",
+      "Edit(workspace-hack/**)",
+      "Edit(~/.cache/raul/upstream/**)",
+      "mcp__zword",
+      "mcp__ghidra",
+      "mcp__ida",
+      "mcp__binary-ninja",
+      "mcp__radare2",
+      "mcp__x64dbg"
+    ]
+  }
+}

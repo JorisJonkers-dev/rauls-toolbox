@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id = "raul-runner"
+source = "rauls-trusty-toolbox"
+upstream_path = "crates/raul-runner"
+upstream_commit = "b0ee47ddf207b3150668a3d1ee01313c407611e8"
+home = "crates/raul-runner"
+kind = "adapted"
+scan = "clear"
+license = "GPL-3.0-only"
+reason = "Raul crate raul-runner, moved from the rauls-trusty-toolbox workspace; the cancel flag is nvbase-jobs and the run log nvdiag-log now"

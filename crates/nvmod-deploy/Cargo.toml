@@ -1,0 +1,48 @@
+# Ported-From: nvmod-rs/nvmod-stage
+[package]
+name = "nvmod-deploy"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Builds the Staging tree of an nvmod Instance: a hard-link tree of lowercased paths."
+
+[package.metadata.raul]
+role = "service"
+edge = [
+    "src/incremental.rs",
+    "src/lib.rs",
+    "src/lock.rs",
+    "src/plan.rs",
+    "src/records.rs",
+    "src/scratch.rs",
+    "src/stamp.rs",
+    "src/sweep.rs",
+]
+
+[dependencies]
+nvbase-files = { path = "../nvbase-files" }
+nvdata-bsa = { path = "../nvdata-bsa" }
+nvmod-assets = { path = "../nvmod-assets" }
+nvmod-core = { path = "../nvmod-core" }
+nvdata-loadorder = { path = "../nvdata-loadorder" }
+nvdata-text = { path = "../nvdata-text" }
+nvdata-vfs = { path = "../nvdata-vfs" }
+nvmod-mo2 = { path = "../nvmod-mo2" }
+nvmod-instance = { path = "../nvmod-instance" }
+serde.workspace = true
+serde_json.workspace = true
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+# The link count of a file on Windows (GetFileInformationByHandle), which std gives only on nightly.
+[target.'cfg(windows)'.dependencies]
+winapi-util.workspace = true
+
+[dev-dependencies]
+nvmod-testkit = { path = "../nvmod-testkit" }
+proptest.workspace = true
+nvdata-testkit = { path = "../nvdata-testkit" }
+
+[lints]
+workspace = true

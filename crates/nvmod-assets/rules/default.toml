@@ -1,0 +1,386 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# The rule set Raul ships for textures and meshes (ADR 0054). It is data: a player can read it, copy
+# it and put corrections in front of it (the format is described in `src/ruleset.rs`).
+#
+# Where the rules come from. Only the structure of the game's data folder that public modding
+# documentation describes: the standard top-level folders `textures` and `meshes`, their
+# conventional first-level folders (landscape, architecture, clutter, weapons, armor, creatures,
+# characters, sky, effects, interface, trees, plants, water, dungeons), and generic English words
+# in names (road, rock, cliff). No rule names a file of the game or of any mod, and none was
+# derived from a game folder or a mod. The use rules map generic kinds of record to groups; the
+# kind names are the public record type names in words. A folder whose convention is not certain
+# is left out, so its files fall to `other` unless a use rule places them. The owner is asked to
+# confirm the folder names against the public pages on the layout of the data folder and its
+# archives (the UESP wiki page on the archive format, the GECK wiki pages on landscape textures).
+#
+# Static objects are deliberately not mapped by a use rule: a record of that kind is used for
+# buildings, rocks and many other things, so it says nothing about the group.
+#
+# Order matters: the first rule that matches a file decides. Specific rules come first.
+
+schema_version = 1
+id = "raul-default"
+rule_set_version = 1
+title = "Raul default groups for textures and meshes"
+
+[file_kinds]
+texture = ["dds"]
+mesh = ["nif"]
+
+[[group]]
+id = "roads"
+title = "Roads"
+
+[[group]]
+id = "terrain"
+title = "Terrain and landscape"
+
+[[group]]
+id = "rocks"
+title = "Rocks and cliffs"
+
+[[group]]
+id = "architecture"
+title = "Buildings and architecture"
+
+[[group]]
+id = "vegetation"
+title = "Trees, plants and grass"
+
+[[group]]
+id = "sky"
+title = "Sky, sun and clouds"
+
+[[group]]
+id = "water"
+title = "Water"
+
+[[group]]
+id = "weapons"
+title = "Weapons"
+
+[[group]]
+id = "armour"
+title = "Armour and clothing"
+
+[[group]]
+id = "creatures"
+title = "Creatures"
+
+[[group]]
+id = "characters"
+title = "Characters and people"
+
+[[group]]
+id = "clutter"
+title = "Clutter and everyday objects"
+
+[[group]]
+id = "effects"
+title = "Effects"
+
+[[group]]
+id = "interface"
+title = "Interface and icons"
+
+[[group]]
+id = "other"
+title = "Everything else"
+
+# Texture variants (normal, glow, environment and similar maps) follow their base texture.
+[[rule]]
+type = "variant"
+suffixes = ["_n", "_g", "_e", "_m", "_s", "_p", "_h"]
+
+# Words in names inside the landscape folders.
+
+[[rule]]
+group = "roads"
+folder = "textures/landscape"
+name = "*road*"
+
+[[rule]]
+group = "roads"
+folder = "textures/landscape"
+name = "*highway*"
+
+[[rule]]
+group = "roads"
+folder = "textures/landscape"
+name = "*asphalt*"
+
+[[rule]]
+group = "roads"
+folder = "meshes/landscape"
+name = "*road*"
+
+[[rule]]
+group = "roads"
+folder = "meshes/landscape"
+name = "*highway*"
+
+[[rule]]
+group = "roads"
+folder = "meshes/landscape"
+name = "*asphalt*"
+
+[[rule]]
+group = "rocks"
+folder = "textures/landscape"
+name = "*rock*"
+
+[[rule]]
+group = "rocks"
+folder = "textures/landscape"
+name = "*boulder*"
+
+[[rule]]
+group = "rocks"
+folder = "textures/landscape"
+name = "*cliff*"
+
+[[rule]]
+group = "rocks"
+folder = "meshes/landscape"
+name = "*rock*"
+
+[[rule]]
+group = "rocks"
+folder = "meshes/landscape"
+name = "*boulder*"
+
+[[rule]]
+group = "rocks"
+folder = "meshes/landscape"
+name = "*cliff*"
+
+# Conventional first-level folders and their subfolders.
+
+[[rule]]
+group = "roads"
+folder = "textures/landscape/roads"
+
+[[rule]]
+group = "rocks"
+folder = "textures/landscape/rocks"
+
+[[rule]]
+group = "vegetation"
+folder = "textures/landscape/trees"
+
+[[rule]]
+group = "vegetation"
+folder = "textures/landscape/plants"
+
+[[rule]]
+group = "vegetation"
+folder = "textures/landscape/grass"
+
+# Generated or hand-made distance detail: left to other.
+[[rule]]
+group = "other"
+folder = "textures/landscape/lod"
+
+[[rule]]
+group = "terrain"
+folder = "textures/landscape"
+
+[[rule]]
+group = "roads"
+folder = "meshes/landscape/roads"
+
+[[rule]]
+group = "rocks"
+folder = "meshes/landscape/rocks"
+
+[[rule]]
+group = "vegetation"
+folder = "meshes/landscape/trees"
+
+[[rule]]
+group = "vegetation"
+folder = "meshes/landscape/plants"
+
+[[rule]]
+group = "vegetation"
+folder = "meshes/landscape/grass"
+
+[[rule]]
+group = "other"
+folder = "meshes/landscape/lod"
+
+[[rule]]
+group = "terrain"
+folder = "meshes/landscape"
+
+[[rule]]
+group = "architecture"
+folder = "textures/architecture"
+
+[[rule]]
+group = "architecture"
+folder = "textures/dungeons"
+
+[[rule]]
+group = "clutter"
+folder = "textures/clutter"
+
+[[rule]]
+group = "weapons"
+folder = "textures/weapons"
+
+[[rule]]
+group = "armour"
+folder = "textures/armor"
+
+[[rule]]
+group = "creatures"
+folder = "textures/creatures"
+
+[[rule]]
+group = "characters"
+folder = "textures/characters"
+
+[[rule]]
+group = "sky"
+folder = "textures/sky"
+
+[[rule]]
+group = "effects"
+folder = "textures/effects"
+
+[[rule]]
+group = "interface"
+folder = "textures/interface"
+
+[[rule]]
+group = "vegetation"
+folder = "textures/trees"
+
+[[rule]]
+group = "vegetation"
+folder = "textures/plants"
+
+[[rule]]
+group = "water"
+folder = "textures/water"
+
+[[rule]]
+group = "architecture"
+folder = "meshes/architecture"
+
+[[rule]]
+group = "architecture"
+folder = "meshes/dungeons"
+
+[[rule]]
+group = "clutter"
+folder = "meshes/clutter"
+
+[[rule]]
+group = "weapons"
+folder = "meshes/weapons"
+
+[[rule]]
+group = "armour"
+folder = "meshes/armor"
+
+[[rule]]
+group = "creatures"
+folder = "meshes/creatures"
+
+[[rule]]
+group = "characters"
+folder = "meshes/characters"
+
+[[rule]]
+group = "sky"
+folder = "meshes/sky"
+
+[[rule]]
+group = "effects"
+folder = "meshes/effects"
+
+[[rule]]
+group = "interface"
+folder = "meshes/interface"
+
+[[rule]]
+group = "vegetation"
+folder = "meshes/trees"
+
+[[rule]]
+group = "vegetation"
+folder = "meshes/plants"
+
+[[rule]]
+group = "water"
+folder = "meshes/water"
+
+# Use rules: the first listed kind that refers to a file decides (when no path rule placed it, or
+# it was placed in `other`). The kind names come from the use table the caller builds.
+
+[[use_rule]]
+kind = "weapon"
+group = "weapons"
+
+[[use_rule]]
+kind = "armor"
+group = "armour"
+
+[[use_rule]]
+kind = "creature"
+group = "creatures"
+
+[[use_rule]]
+kind = "npc"
+group = "characters"
+
+[[use_rule]]
+kind = "tree"
+group = "vegetation"
+
+[[use_rule]]
+kind = "grass"
+group = "vegetation"
+
+[[use_rule]]
+kind = "water"
+group = "water"
+
+[[use_rule]]
+kind = "weather"
+group = "sky"
+
+[[use_rule]]
+kind = "door"
+group = "architecture"
+
+[[use_rule]]
+kind = "activator"
+group = "architecture"
+
+[[use_rule]]
+kind = "furniture"
+group = "clutter"
+
+[[use_rule]]
+kind = "misc"
+group = "clutter"
+
+[[use_rule]]
+kind = "container"
+group = "clutter"
+
+[[use_rule]]
+kind = "light"
+group = "clutter"
+
+[[use_rule]]
+kind = "explosion"
+group = "effects"
+
+[[use_rule]]
+kind = "projectile"
+group = "effects"

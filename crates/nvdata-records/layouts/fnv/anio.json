@@ -1,0 +1,24 @@
+{
+ "format": "nvdata.records/1",
+ "record": "ANIO",
+ "name": "Animated Object",
+ "subrecords": {
+  "DATA": {
+   "name": "Animation",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

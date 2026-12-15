@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Ported-From: tally/tally-catalogue
+[group]
+id = "refs.importers"
+title = "Importers"
+origin = "ours"
+
+[[item]]
+id = "tsv"
+title = "Plain TSV lists and evidence files"
+status = "implemented"
+
+[[item]]
+id = "ledger"
+title = "The nv-rs ledger TSV: functions by address as evidence, and as a reference list"
+status = "implemented"
+
+[[item]]
+id = "capabilities"
+title = "nv-rs .fork/capabilities.json: implemented extender commands as evidence"
+status = "implemented"
+
+[[item]]
+id = "contracts"
+title = "ttwright contracts --json: supported manifest features as evidence"
+status = "implemented"

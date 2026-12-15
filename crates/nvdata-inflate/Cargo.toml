@@ -1,0 +1,23 @@
+[package]
+name = "nvdata-inflate"
+description = "zlib decoding with trailer diagnostics, a prefix reader and a stored-block encoder, for the streams in plugins, archives and saves"
+edition.workspace = true
+license = "GPL-3.0-only AND GPL-3.0-or-later"
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[package.metadata.raul]
+role = "domain"
+parser = true
+
+[dependencies]
+flate2 = { workspace = true, features = ["zlib-rs"] }
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+nvdata-testkit = { path = "../nvdata-testkit" }
+proptest.workspace = true
+
+[lints]
+workspace = true

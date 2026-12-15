@@ -1,0 +1,251 @@
+{
+ "format": "nvdata.records/1",
+ "record": "ACTI",
+ "name": "Activator",
+ "header_flags": {
+  "bits": {
+   "6": "Has Tree LOD",
+   "9": "On Local Map",
+   "10": "Quest Item",
+   "15": "Visible When Distant",
+   "16": "Random Anim Start",
+   "17": "Dangerous",
+   "19": "Has Platform Specific Textures",
+   "25": "Obstacle",
+   "26": "Navmesh - Filter",
+   "27": "Navmesh - Bounding Box",
+   "29": "Child Can Use",
+   "30": "Navmesh - Ground"
+  },
+  "confidence": "observed",
+  "origin": [
+   {
+    "source": "nvre",
+    "basis": "xedit",
+    "confidence": "documented"
+   }
+  ],
+  "alternatives": [
+   {
+    "bits": {
+     "25": "Obstacle"
+    },
+    "confidence": "observed",
+    "origin": [
+     {
+      "source": "nvforever",
+      "basis": "xedit",
+      "confidence": "documented"
+     }
+    ]
+   }
+  ]
+ },
+ "subrecords": {
+  "INAM": {
+   "name": "Radio Template",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "MO2S": {
+   "name": "World Model Alternate Textures",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "model_3d_name",
+       "type": "lstring"
+      },
+      {
+       "name": "new_texture",
+       "type": "formid"
+      },
+      {
+       "name": "index_3d",
+       "type": "i32"
+      }
+     ]
+    },
+    "count": "u32"
+   },
+   "confidence": "observed",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "own_reading",
+     "confidence": "observed"
+    }
+   ]
+  },
+  "MO3S": {
+   "name": "World Model Alternate Textures",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "model_3d_name",
+       "type": "lstring"
+      },
+      {
+       "name": "new_texture",
+       "type": "formid"
+      },
+      {
+       "name": "index_3d",
+       "type": "i32"
+      }
+     ]
+    },
+    "count": "u32"
+   },
+   "confidence": "observed",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "own_reading",
+     "confidence": "observed"
+    }
+   ]
+  },
+  "MO4S": {
+   "name": "World Model Alternate Textures",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "model_3d_name",
+       "type": "lstring"
+      },
+      {
+       "name": "new_texture",
+       "type": "formid"
+      },
+      {
+       "name": "index_3d",
+       "type": "i32"
+      }
+     ]
+    },
+    "count": "u32"
+   },
+   "confidence": "observed",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "own_reading",
+     "confidence": "observed"
+    }
+   ]
+  },
+  "MODS": {
+   "name": "Biped Model Alternate Textures",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "model_3d_name",
+       "type": "lstring"
+      },
+      {
+       "name": "new_texture",
+       "type": "formid"
+      },
+      {
+       "name": "index_3d",
+       "type": "i32"
+      }
+     ]
+    },
+    "count": "u32"
+   },
+   "confidence": "observed",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "own_reading",
+     "confidence": "observed"
+    }
+   ]
+  },
+  "RNAM": {
+   "name": "Radio Station",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "SNAM": {
+   "name": "Sound - Looping",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "VNAM": {
+   "name": "Sound - Activation",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "WNAM": {
+   "name": "Water Type",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,40 @@
+# Ported-From: nvmod-rs/nvmod-instance
+[package]
+name = "nvmod-instance"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The nvmod Instance: storefront detection of a base copy and the Instance skeleton on disk."
+
+[package.metadata.raul]
+role = "service"
+edge = [
+    "src/cancel.rs",
+    "src/catalog_overlay.rs",
+    "src/instance.rs",
+    "src/links.rs",
+    "src/masters.rs",
+    "src/storefront.rs",
+]
+
+[dependencies]
+nvbase-files = { path = "../nvbase-files" }
+nvbase-jobs = { path = "../nvbase-jobs" }
+nvmod-catalog = { path = "../nvmod-catalog" }
+nvmod-core = { path = "../nvmod-core" }
+serde.workspace = true
+serde_json.workspace = true
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+# The file id on Windows (GetFileInformationByHandle), which std gives only on nightly.
+[target.'cfg(windows)'.dependencies]
+winapi-util.workspace = true
+
+[dev-dependencies]
+nvmod-testkit = { path = "../nvmod-testkit" }
+nvdata-testkit = { path = "../nvdata-testkit" }
+
+[lints]
+workspace = true

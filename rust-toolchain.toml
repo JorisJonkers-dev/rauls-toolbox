@@ -1,0 +1,5 @@
+# One toolchain for both workspaces. Bevy sets the floor.
+[toolchain]
+channel = "1.100.1"
+components = ["clippy", "rustfmt"]
+profile = "minimal"

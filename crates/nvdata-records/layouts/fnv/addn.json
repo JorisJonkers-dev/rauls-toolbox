@@ -1,0 +1,72 @@
+{
+ "format": "nvdata.records/1",
+ "record": "ADDN",
+ "name": "Addon Node",
+ "subrecords": {
+  "DATA": {
+   "name": "Node Index",
+   "type": "i32",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "DNAM": {
+   "name": "Data",
+   "type": {
+    "struct": [
+     {
+      "name": "master_particle_system_cap",
+      "type": "u16"
+     },
+     {
+      "name": "unknown",
+      "type": {
+       "array": "u8",
+       "count": 2
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "SNAM": {
+   "name": "Sound",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

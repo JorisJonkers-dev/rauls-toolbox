@@ -1,0 +1,90 @@
+[package]
+name = "nvdata-fuzz"
+version = "0.0.0"
+edition = "2024"
+license = "GPL-3.0-only"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4.13"
+nvdata-esm = { path = "../../crates/nvdata-esm" }
+nvdata-inflate = { path = "../../crates/nvdata-inflate" }
+nvdata-records = { path = "../../crates/nvdata-records" }
+nvdata-text = { path = "../../crates/nvdata-text" }
+nvdata-script = { path = "../../crates/nvdata-script" }
+nvdata-vfs = { path = "../../crates/nvdata-vfs" }
+
+# Own workspace root: keeps libfuzzer-sys out of the shipped crates and the root lockfile.
+[workspace]
+
+[profile.release]
+debug = 1
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[[bin]]
+name = "read_header"
+path = "fuzz_targets/read_header.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "text_decode"
+path = "fuzz_targets/text_decode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "text_lines"
+path = "fuzz_targets/text_lines.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "script_group"
+path = "fuzz_targets/script_group.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "vfs_read_limited"
+path = "fuzz_targets/vfs_read_limited.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "zlib_stream"
+path = "fuzz_targets/zlib_stream.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "plugin_file"
+path = "fuzz_targets/plugin_file.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "script_decode"
+path = "fuzz_targets/script_decode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "record_decode"
+path = "fuzz_targets/record_decode.rs"
+test = false
+doc = false
+bench = false

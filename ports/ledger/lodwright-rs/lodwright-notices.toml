@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id = "lodwright-notices"
+source = "lodwright-rs"
+upstream_path = ["provenance", "LICENSES", "THIRD-PARTY-NOTICES.md"]
+upstream_commit = "683044e217d8567779cf0bde7bb0c8a86f0a6468"
+home = "notices/lodwright-rs"
+kind = "direct"
+scan = "clear"
+license = "GPL-3.0-only AND MPL-2.0"
+reason = "Clean-room provenance records and licence notices of lodwright, kept as written"
+notices = ["notices/lodwright-rs/LICENSES/MPL-2.0.txt", "notices/lodwright-rs/THIRD-PARTY-NOTICES.md", "notices/lodwright-rs/provenance/"]

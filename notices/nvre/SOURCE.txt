@@ -1,0 +1,6 @@
+# Ported-From: nvre/nvre-record-schemas
+NVRE is a record editor for the games of Bethesda, GPL-3.0-or-later.
+Read from https://github.com/Simply-Sara/NVRE at commit f77966517d914ec3c8956568763af9b1ff59608d, only its schemas/
+folder (the scan calls every file there clear). LICENSE is the licence text, the standard GPL version 3 text. Copyright
+belongs to the NVRE contributors. The pieces taken, and where they live here, are in the ledger entries under
+ports/ledger/nvre/ and in NOTICE.md.

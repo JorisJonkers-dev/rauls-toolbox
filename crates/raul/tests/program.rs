@@ -1,0 +1,124 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! The built `raul` program as a person or script runs it: `game find` on a made-up install, `game find` from the
+//! settings, `doctor` refused for want of an Instance, and `mcp` listing its tools.
+//!
+//! Every run gets a made-up home and configuration folder, so no run looks at the machine's own folders.
+//!
+//! What no lower level could show: the process exit code survives `main`, the standard streams are the right ones,
+//! and the tool server speaks the protocol on standard output and nothing else. Parsing, help, printing and the exit
+//! mapping are tested in process in `raul-job` and `raul-cli`.
+// These tests start the built binary, which is not a tool call (see clippy.toml).
+#![allow(clippy::disallowed_methods)]
+
+use std::io::Write;
+use std::path::Path;
+use std::process::{Command, Output, Stdio};
+
+/// The program, with nothing of the machine's environment: a made-up home and a configuration folder inside it.
+fn program(home: &Path) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_raul"));
+    command
+        .env_clear()
+        .env("HOME", home)
+        .env("USERPROFILE", home)
+        .env("RAUL_CONFIG_DIR", home.join("config"));
+    command
+}
+
+fn raul(home: &Path, args: &[&str]) -> Output {
+    program(home).args(args).output().expect("raul runs")
+}
+
+fn text(bytes: &[u8]) -> String {
+    String::from_utf8_lossy(bytes).into_owned()
+}
+
+#[test]
+fn game_find_prints_the_install_of_a_made_up_game_and_exits_0() {
+    let temp = tempfile::tempdir().expect("temp dir");
+    let install = nvplay_testkit::InstallTree::new(temp.path().join("game")).write();
+    let root = install.root.to_str().expect("utf8");
+    let out = raul(temp.path(), &["game", "find", "--path", root]);
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+    assert_eq!(text(&out.stdout), format!("{root}\tnew-vegas\t1.0.0.1\n"));
+    assert_eq!(out.stderr, Vec::<u8>::new());
+}
+
+#[test]
+fn game_find_without_a_path_looks_at_the_game_folders_of_the_settings() {
+    let temp = tempfile::tempdir().expect("temp dir");
+    let install = nvplay_testkit::InstallTree::new(temp.path().join("game")).write();
+    let root = install.root.to_str().expect("utf8");
+    std::fs::create_dir_all(temp.path().join("config")).expect("config folder");
+    std::fs::write(
+        temp.path().join("config/config.toml"),
+        format!(
+            "schema_version = 1\n[game]\nnewvegas = {}\n",
+            serde_json::to_string(root).expect("json")
+        ),
+    )
+    .expect("config file");
+    let out = raul(temp.path(), &["game", "find"]);
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+    assert_eq!(text(&out.stdout), format!("{root}\tnew-vegas\t1.0.0.1\n"));
+    let empty = tempfile::tempdir().expect("temp dir");
+    let out = raul(empty.path(), &["game", "find"]);
+    assert_eq!(
+        out.status.code(),
+        Some(1),
+        "nothing known and nothing in the places"
+    );
+}
+
+#[test]
+fn doctor_without_an_instance_is_refused_with_exit_2_and_says_what_to_do() {
+    let temp = tempfile::tempdir().expect("temp dir");
+    let out = raul(temp.path(), &["doctor"]);
+    assert_eq!(out.status.code(), Some(2), "{}", text(&out.stderr));
+    assert_eq!(out.stdout, Vec::<u8>::new());
+    assert!(
+        text(&out.stderr).starts_with("raul doctor: refused: no Instance is set up"),
+        "{}",
+        text(&out.stderr)
+    );
+}
+
+#[test]
+fn mcp_lists_the_player_tools_on_standard_output_and_nothing_else() {
+    let temp = tempfile::tempdir().expect("temp dir");
+    let mut child = program(temp.path())
+        .args(["mcp"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("raul mcp starts");
+    let mut stdin = child.stdin.take().expect("stdin");
+    for line in [
+        r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"test","version":"0"}}}"#,
+        r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#,
+        r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#,
+    ] {
+        writeln!(stdin, "{line}").expect("write a request");
+    }
+    drop(stdin);
+    let out = child
+        .wait_with_output()
+        .expect("raul mcp ends when its input ends");
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+    let lines: Vec<serde_json::Value> = text(&out.stdout)
+        .lines()
+        .map(|line| serde_json::from_str(line).expect("every line is a JSON-RPC message"))
+        .collect();
+    let listed = lines
+        .iter()
+        .find(|message| message["id"] == 2)
+        .expect("a list of tools");
+    let names: Vec<&str> = listed["result"]["tools"]
+        .as_array()
+        .expect("tools")
+        .iter()
+        .map(|tool| tool["name"].as_str().expect("a name"))
+        .collect();
+    assert_eq!(names, ["doctor", "game_find", "verify"]);
+}

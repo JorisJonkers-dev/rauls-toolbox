@@ -1,0 +1,36 @@
+# Ported-From: nvmod-rs/nvmod-saves
+[package]
+name = "nvmod-saves"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Saves are never damaged: list, back up, restore, transfer and check the saves of a profile, and guard them across a run."
+
+[package.metadata.raul]
+role = "service"
+edge = ["src/os.rs"]
+
+[dependencies]
+nvbase-paths = { path = "../nvbase-paths" }
+nvbase-digest = { path = "../nvbase-digest" }
+nvbase-files = { path = "../nvbase-files" }
+nvmod-backup = { path = "../nvmod-backup" }
+nvmod-core = { path = "../nvmod-core" }
+nvdata-fos = { path = "../nvdata-fos" }
+nvdata-loadorder = { path = "../nvdata-loadorder" }
+nvdata-vfs = { path = "../nvdata-vfs" }
+nvmod-instance = { path = "../nvmod-instance" }
+nvmod-profile = { path = "../nvmod-profile" }
+serde.workspace = true
+serde_json.workspace = true
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+proptest.workspace = true
+nvmod-testkit = { path = "../nvmod-testkit" }
+nvdata-testkit = { path = "../nvdata-testkit" }
+
+[lints]
+workspace = true

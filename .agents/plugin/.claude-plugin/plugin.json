@@ -1,0 +1,8 @@
+{
+  "name": "rauls-toolbox",
+  "description": "Skills and subagents for work on rauls-toolbox: copyright rules, claims, ports, specs, audits.",
+  "version": "0.0.0",
+  "license": "GPL-3.0-only",
+  "skills": "../skills",
+  "agents": "../agents"
+}

@@ -1,0 +1,19 @@
+{
+ "format": "nvdata.records/1",
+ "record": "AVIF",
+ "name": "ActorValue Information",
+ "subrecords": {
+  "ANAM": {
+   "name": "Short Name",
+   "type": "zstring",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

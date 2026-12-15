@@ -1,0 +1,73 @@
+# The Raul program and its commands
+
+Summary: what the new `raul` program does today, what the old Toolbox command line (`raul-legacy`) still does, and what is a stub.
+
+`raul` is the player's program. Today two command lines exist side by side: the new `raul` (`crates/raul`), and the old
+Toolbox command line, built as the program `raul-legacy`, which holds nearly all the working commands.
+
+## State
+
+Partly built. The new `raul` is built from a registry of jobs ([ADR 0056](../adr/0056-one-interface-raul.md)). Three jobs are
+registered, `doctor`, `game find` and `verify`; `raul schema` prints the JSON Schemas of the jobs, and `raul mcp` serves them to an assistant
+([raul-mcp.md](raul-mcp.md)). `raul play` is not a job yet: it parses and prints `not available yet` (exit 1). The commands planned in section 8.5 of [PLAN.md](../PLAN.md) beyond these
+(`game get`, `game verify`, `account`, `engine`, `mods`, `loadorder`, `lod`, `ttw`, `compat`) are not in the new program.
+The old command line is complete for what it covers; the two are not merged.
+
+## How to use it
+
+```sh
+raul game find                             # the folders of the settings and the usual places
+raul game find --path /path/to/nv-copy     # only this folder: one line per install: folder, game, version
+raul game find --path /path/to/nv-copy --json   # the same as JSON; --json works on every job
+raul schema game_find                      # the request and outcome schemas of one job
+raul mcp                                   # the tool server for an assistant, on standard input and output
+raul doctor                                # check the current Instance; exit 1 when a finding counts
+raul verify --instance default             # confirm an Instance; exit 3 when it is not confirmed
+raul play --profile Made-Up               # not available yet, exit 1
+raul-legacy --help                        # the Toolbox's own commands
+raul-legacy mods list --instance ~/inst   # any other command is run by the nvmod command line in the same process
+raul-legacy nvmod-help                    # the list of those commands
+```
+
+## What happens
+
+- The command tree of the new program is built when it starts, from the specs of the registered jobs: `raul --help` and
+  `raul game find --help` are generated from them, so a job cannot lack its help.
+- `raul doctor` and `raul verify` run the job of `nvmod-api` that `nvmod doctor` and `nvmod verify` run, so they find the same
+  things; see [doctor.md](doctor.md) and [verify-install.md](verify-install.md). `raul-legacy doctor|verify|detect` and
+  `nvmod doctor|verify` are unchanged and are now duplicates of the new commands.
+- A job that changes things has two phases: a plan (what would change, and a token) and an apply. The command line runs both;
+  `--dry-run` prints the plan only. No registered job changes anything yet.
+- The settings (the `config.toml` of `raul-legacy config`) give the game folders and the one Instance; the Instance is named
+  `default` and the Profile is the active or only Profile of it.
+- One set of exit codes, the same as the nvmod commands: 0 done, 1 a problem found, 2 refused, 3 verification failed,
+  4 the job failed (also an internal error or a cancel), 5 the command line was not understood. `--help` and `--version`
+  exit 0. The old new-program code 2 for a command line it did not understand is now 5.
+- With `--json`, the outcome is printed as JSON on standard output; a failure is `{"error":{"kind","summary"}}` on
+  standard error. The shape is the schema `raul schema <job>` prints.
+- `raul-legacy` handles its own commands (`setup`, `detect`, `space`, `config`, `update`, `ttw`, `lod`, `display`, `game`,
+  `addons`, `modlist`, `stable`, `versions`, `engine`, `loot`, `nexus`, `support-bundle`, `report`, `target`, `run`,
+  `sort`, `bench`, `scene`, `stability`). Every other word goes to the nvmod commands. `raul-legacy <command> --help` prints
+  the one help page of the Toolbox. Exit codes are those of nvmod: 0, 1 problems found, 2 refused, 3 verification,
+  4 step failed, 5 usage.
+- `raul-legacy install-nv-rs` is gone and exits 5 with a message that says what replaces it (`target nv-rs`).
+- `raul-legacy scene`, `stability` and `bench game` print `not available in this build` and exit 4: they need the scene
+  library of the engine, which is not in this repository, and the cargo feature `scene` cannot be turned on yet.
+- `raul-legacy bench [--quick]` times a load-order sort, plugin reading and a mod install on synthetic fixtures and writes
+  `bench.json` and `bench.md`; `bench compare` marks slower cases as warnings, never failures.
+
+## Limits and known faults
+
+- The program name differs: the old commands are `raul-legacy ...` until the two lines merge. The window of the old
+  Toolbox drives this command line.
+- No store sign-in, no ownership record command and no engine start exist in the new program.
+- The LOD case of the synthetic benchmark stays skipped until a synthetic plan fixture exists.
+
+## Where it lives
+
+- Component page: [raul](../components/raul.md).
+- Crates: [`raul`](../../crates/raul/), [`raul-cli`](../../crates/raul-cli/), [`raul-cli-legacy`](../../crates/raul-cli-legacy/),
+  [`raul-core`](../../crates/raul-core/), [`raul-bench`](../../crates/raul-bench/).
+- Related pages: [game-discovery.md](game-discovery.md), [setup-pipeline.md](setup-pipeline.md), [launch-and-run.md](launch-and-run.md).
+- Crates of the registry: [`raul-job`](../../crates/raul-job/) (what a job is), [`raul-jobs`](../../crates/raul-jobs/) (the jobs and the runner of the window), [`raul-mcp`](../../crates/raul-mcp/) (the tool server).
+- Tests: tests in `crates/raul-cli/src/` (in process), `crates/raul/tests/program.rs` (four runs of the program) and `crates/raul/src/main.rs`; `crates/raul-cli-legacy/tests/` (cli, run, scene, ...).

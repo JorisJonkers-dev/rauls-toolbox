@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id = "ttwright-catalogue"
+source = "ttwright-rs"
+upstream_path = "catalogue"
+upstream_commit = "4316ba5e5df69375bc9e3ea06934f7064f448820"
+home = "catalogue/ttwright"
+kind = "direct"
+scan = "clear"
+license = "GPL-3.0-only"
+reason = "Feature catalogue that tally reads and the testkit generates ids from"
+notices = ["crates/ttwright-core/LICENSE", "crates/ttwright-core/ORIGIN.md"]

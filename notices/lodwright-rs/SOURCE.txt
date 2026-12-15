@@ -1,0 +1,5 @@
+# Ported-From: lodwright-rs/lodwright-notices
+#
+# The files next to this one come from the lodwright-rs repository (provenance/, LICENSES/ and
+# THIRD-PARTY-NOTICES.md), copied as they were. This file carries the mark that ties them to
+# ports/ledger/lodwright-rs/lodwright-notices.toml, because the records themselves stay unedited.

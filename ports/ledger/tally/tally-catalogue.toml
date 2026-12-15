@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id = "tally-catalogue"
+source = "tally"
+upstream_path = "catalogue"
+upstream_commit = "9f71ce55987e060429a0253a5ac81cb70bde615f"
+home = "catalogue/tally"
+kind = "direct"
+scan = "clear"
+license = "GPL-3.0-only"
+reason = "The feature catalogue of tally itself, which its build script and its own check read"
+notices = ["notices/tally/LICENSE", "notices/tally/SOURCE.txt"]

@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Ported-From: lodwright-rs/lodwright-catalogue
+[group]
+id = "formats.plugins"
+title = "Plugins and archives"
+origin = "original"
+notes = "Reading plugin headers and archives, writing archives and the stub plugin, resolving assets (docs/components/lodwright/design.md, docs/components/lodwright/spec/game-pickup.md). Moved with the readers from lodwright (lodwright-assets, lodwright-plugin-meta) to nvdata-bsa, nvdata-esm and nvdata-vfs."
+
+[[item]]
+id = "plugin_header_masters"
+title = "Plugin headers are read for master order; a master after its dependent is an error"
+status = "implemented"
+evidence = ["crates/nvdata-esm/src/lib.rs"]
+
+[[item]]
+id = "archive_reader"
+title = "BSA version 104 archives are read, compressed or not, and looked up by name in any case and separator"
+status = "implemented"
+evidence = ["crates/nvdata-bsa/src/lod_reader.rs"]
+
+[[item]]
+id = "archive_hostile_input"
+title = "A truncated or corrupt archive, or one claiming huge sizes, is refused without allocating or panicking"
+status = "implemented"
+evidence = ["crates/nvdata-bsa/src/lod_reader.rs"]
+
+[[item]]
+id = "archive_writer"
+title = "Version 104 archives are written with the game's name hashes, records in hash order and no embedded names; the same bytes at any thread count"
+status = "implemented"
+evidence = ["crates/nvdata-bsa/src/lod_writer.rs"]
+
+[[item]]
+id = "archive_writer_limits"
+title = "A path the format cannot hold, two names with one hash, a file over 1 GiB or an archive over 4 GiB is refused with its reason"
+status = "implemented"
+evidence = ["crates/nvdata-bsa/src/lod_writer.rs"]
+
+[[item]]
+id = "archive_extraction"
+title = "An archive extracts below one folder only, removes the folder when dropped and leaves none when the archive is bad"
+status = "implemented"
+evidence = ["crates/nvdata-bsa/src/lod_extract.rs"]
+
+[[item]]
+id = "asset_resolution"
+title = "A loose file beats an archive; a later plugin's archive beats an earlier one; the override marker lets a later archive replace"
+status = "implemented"
+evidence = ["crates/nvdata-vfs/src/lod_resolve.rs"]
+
+[[item]]
+id = "stub_plugin"
+title = "The stub plugin has no record, one master and the archive's base name, and is the same bytes every time"
+status = "implemented"
+evidence = ["crates/nvdata-esm/src/lod_stub.rs"]

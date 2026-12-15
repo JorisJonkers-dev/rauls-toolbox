@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "bundle_id": "bundle-0001",
+  "created": "2026-01-01T12:30:00Z",
+  "entries": [
+    {
+      "path": "logs/run.log",
+      "kind": "log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "reports/benchmark.json",
+      "kind": "report",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  ]
+}

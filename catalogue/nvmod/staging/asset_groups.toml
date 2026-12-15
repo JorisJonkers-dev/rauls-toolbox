@@ -1,0 +1,85 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "staging.asset_groups"
+title = "Asset groups and picks"
+origin = "ours"
+
+[[item]]
+id = "path_rules"
+title = "Every texture and mesh is in exactly one asset group, placed by ordered path rules that are data"
+status = "implemented"
+
+[[item]]
+id = "use_rules"
+title = "A file no path rule placed takes the group of the kind of record or mesh that refers to it, and a disagreement is reported"
+status = "implemented"
+
+[[item]]
+id = "rule_set_loader"
+title = "A rule set is versioned data; the loader refuses unknown keys, duplicate groups and bad patterns"
+status = "implemented"
+
+[[item]]
+id = "pick_wins_group"
+title = "The mod picked for a group wins its files whatever its priority, and files it lacks fall through to the next pick and then to priority"
+status = "implemented"
+
+[[item]]
+id = "loose_beats_archive"
+title = "Inside one pick rank a loose file beats an archive"
+status = "implemented"
+
+[[item]]
+id = "pick_warnings"
+title = "A pick that selects nothing and a picked mesh whose texture is won by another mod are warned about"
+status = "implemented"
+
+[[item]]
+id = "picks_as_rules"
+title = "Picks are shared as rules that name a group and a mod identity, never a file"
+status = "implemented"
+
+[[item]]
+id = "agrees_with_vfs"
+title = "The resolver and the file precedence core name the same winners for any input"
+status = "implemented"
+
+[[item]]
+id = "order_agrees_with_vfs"
+title = "The ordering the Staging plan and the conflict view use names the same winners and order as the file precedence core with the same picks"
+status = "implemented"
+
+[[item]]
+id = "no_picks_changes_nothing"
+title = "With no picks the ordering input changes no winner and no order"
+status = "implemented"
+
+[[item]]
+id = "profile_stores_picks"
+title = "A Profile stores its picks in profile.json (schema 2), strongest first within a group, and reads them back"
+status = "implemented"
+
+[[item]]
+id = "profile_schema_1_no_picks"
+title = "A schema 1 Profile reads as a Profile with no picks, and a newer schema is refused"
+status = "implemented"
+
+[[item]]
+id = "picks_validated_at_load"
+title = "Stored picks are checked against the rule set and the mods of the Profile, and every problem is an error value"
+status = "implemented"
+
+[[item]]
+id = "conflicts_follow_picks"
+title = "The conflict view and the virtual Data tree name the winners the picks of the Profile give"
+status = "implemented"
+
+[[item]]
+id = "stage_follows_picks"
+title = "The Staging tree takes the files of a picked group from the picked Mod, and a Profile without picks is staged as before"
+status = "implemented"
+
+[[item]]
+id = "pick_commands"
+title = "A player sets, lists and clears the picks of a Profile, and views the groups, by command; a pick that cannot be made is refused and writes nothing"
+status = "implemented"

@@ -1,0 +1,194 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Description",
+  "description": "What an engine says about itself.",
+  "type": "object",
+  "properties": {
+    "capabilities": {
+      "description": "Stable names of optional things the engine can do, such as `plan.native`.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true
+    },
+    "engine": {
+      "description": "The name of the engine.",
+      "type": "string"
+    },
+    "engine_version": {
+      "description": "The version of the engine.",
+      "type": "string"
+    },
+    "schema_version": {
+      "description": "The schema version of this document.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "settings": {
+      "description": "The settings of the engine, in the order to show them.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Setting"
+      }
+    },
+    "verbs": {
+      "description": "The verbs the engine implements.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Verb"
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "engine",
+    "engine_version",
+    "verbs",
+    "capabilities",
+    "settings"
+  ],
+  "$defs": {
+    "Setting": {
+      "description": "One setting of the engine.",
+      "type": "object",
+      "properties": {
+        "default": {
+          "description": "The value used without an override.",
+          "$ref": "#/$defs/SettingValue"
+        },
+        "key": {
+          "description": "The stable key, such as `render.shadows`. Overrides in a launch plan use it.",
+          "type": "string"
+        },
+        "label": {
+          "description": "A short name to show a player.",
+          "type": "string"
+        }
+      },
+      "oneOf": [
+        {
+          "description": "On or off.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "bool"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "description": "A whole number from `min` to `max`, both included.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "integer"
+            },
+            "max": {
+              "description": "The largest value.",
+              "type": "integer",
+              "format": "int64"
+            },
+            "min": {
+              "description": "The smallest value.",
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          "required": [
+            "kind",
+            "min",
+            "max"
+          ]
+        },
+        {
+          "description": "One of a fixed list of names.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "choice"
+            },
+            "options": {
+              "description": "The names, in the order to show them.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "kind",
+            "options"
+          ]
+        },
+        {
+          "description": "Free text.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "text"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        }
+      ],
+      "required": [
+        "key",
+        "label",
+        "default"
+      ]
+    },
+    "SettingValue": {
+      "description": "The value of one setting.",
+      "anyOf": [
+        {
+          "description": "On or off.",
+          "type": "boolean"
+        },
+        {
+          "description": "A whole number.",
+          "type": "integer",
+          "format": "int64"
+        },
+        {
+          "description": "Text, or the name of a choice.",
+          "type": "string"
+        }
+      ]
+    },
+    "Verb": {
+      "description": "What a launcher can ask an engine program to do.",
+      "oneOf": [
+        {
+          "description": "Print the engine's capabilities and its settings schema.",
+          "type": "string",
+          "const": "describe"
+        },
+        {
+          "description": "Compare a launch plan with what is on disk, without starting the game.",
+          "type": "string",
+          "const": "check"
+        },
+        {
+          "description": "Start the game from a launch plan.",
+          "type": "string",
+          "const": "play"
+        },
+        {
+          "description": "Run a scripted scene and exit.",
+          "type": "string",
+          "const": "scene"
+        }
+      ]
+    }
+  }
+}

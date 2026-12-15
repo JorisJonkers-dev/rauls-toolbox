@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id = "tally"
+source = "tally"
+upstream_path = ["src", "tests", "build.rs", "README.md", "docs"]
+upstream_commit = "9f71ce55987e060429a0253a5ac81cb70bde615f"
+home = "crates/tally"
+kind = "adapted"
+scan = "clear"
+license = "GPL-3.0-only"
+reason = "The tally program and library, one package: the manifest, the catalogue paths of build.rs and of two tests, and a lint allowance are changed; the README image is left out"
+notices = ["notices/tally/LICENSE", "notices/tally/SOURCE.txt"]

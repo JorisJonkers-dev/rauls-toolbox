@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# cargo-hakari keeps the workspace-hack crate: every dependency builds with one feature set
+# whether CI builds one crate or all, so affected-only runs share cache entries.
+# Regenerate only in a dependency change: `cargo hakari generate && cargo hakari manage-deps`.
+hakari-package = "workspace-hack"
+dep-format-version = "4"
+resolver = "3"
+platforms = [
+    "aarch64-apple-darwin",
+    "x86_64-apple-darwin",
+    "x86_64-pc-windows-msvc",
+    "x86_64-unknown-linux-gnu",
+]

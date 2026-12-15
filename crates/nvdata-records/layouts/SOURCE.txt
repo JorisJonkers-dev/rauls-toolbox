@@ -1,0 +1,5 @@
+# Ported-From: nvre/nvre-record-schemas
+# SPDX-License-Identifier: GPL-3.0-or-later
+The JSON files in this folder carry record layouts taken from NVRE (commit f77966517d914ec3c8956568763af9b1ff59608d,
+its schemas/ folder) and NVForever (commit ca22c0a419c7c0a4e4fc5c9c6425c0e14b217836, its schemas/fnv folder), merged.
+Both are GPL-3.0-or-later; the notices are in notices/nvre/ and notices/nvforever/. README.md says how they are merged.

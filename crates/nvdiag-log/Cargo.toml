@@ -1,0 +1,33 @@
+# Ported-From: nvmod-rs/nvmod-runlog
+[package]
+name = "nvdiag-log"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The local run log of nvmod (ADR-0012): the tracing subscriber that writes logs/<run_id>.ndjson, structural and pattern redaction, rotation. Nothing leaves the machine."
+
+[package.metadata.raul]
+role = "service"
+edge = [
+    "src/layer.rs",
+    "src/redact.rs",
+    "src/session.rs",
+    "src/state.rs",
+    "src/time.rs",
+]
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+nvdiag-testkit = { path = "../nvdiag-testkit" }
+nvdata-testkit = { path = "../nvdata-testkit" }
+
+[lints]
+workspace = true

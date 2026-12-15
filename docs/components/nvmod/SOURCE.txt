@@ -1,0 +1,6 @@
+# Ported-From: nvmod-rs/nvmod-docs
+The documents in this folder are the owner's own, read from https://github.com/JorisJonkers-dev/nvmod-rs
+at commit 141f52e5ab966e10cbb69be7448505de7f4777b0. Each carries its original path in a `Ported-From` comment on its first line.
+Only links and paths that name the old layout were changed. The ledger entry is
+ports/ledger/nvmod-rs/nvmod-docs.toml; the account of every file of the source is
+docs/research/seed-completeness-2026-12-14.md.

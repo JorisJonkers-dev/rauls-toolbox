@@ -1,0 +1,23 @@
+[package]
+name = "nvdata-loadorder"
+description = "The load order as a list, and the two text files that store it"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[package.metadata.raul]
+role = "domain"
+parser = true
+
+[dependencies]
+nvdata-text = { path = "../nvdata-text" }
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+nvdata-testkit = { path = "../nvdata-testkit" }
+proptest.workspace = true
+
+[lints]
+workspace = true

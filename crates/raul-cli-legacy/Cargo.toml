@@ -1,0 +1,63 @@
+[package]
+name = "raul-cli-legacy"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The command line of the old Toolbox: the Toolbox's own commands plus every nvmod command, kept beside the new raul-cli."
+
+[lib]
+name = "raul_cli_legacy"
+path = "src/lib.rs"
+
+# Not `raul`: the program of that name is crates/raul.
+[[bin]]
+name = "raul-legacy"
+path = "src/main.rs"
+
+[package.metadata.raul]
+role = "app"
+
+[features]
+default = []
+# `raul scene` and `raul bench game` need the scene library of the engine (`fork-scene`), which is not in this
+# repository. TODO(owner): bring the library, add it as a dependency and make this feature pull it in.
+scene = []
+
+[dependencies]
+nvbase-paths = { path = "../nvbase-paths" }
+ctrlc = { workspace = true, features = ["termination"] }
+loot-core = { path = "../loot-core" }
+nvbase-jobs = { path = "../nvbase-jobs" }
+nvmod-api = { path = "../nvmod-api" }
+nvmod-cli = { path = "../nvmod-cli" }
+nvmod-deploy = { path = "../nvmod-deploy" }
+nvmod-install = { path = "../nvmod-install" }
+nvmod-instance = { path = "../nvmod-instance" }
+nvmod-plan = { path = "../nvmod-plan" }
+nvmod-sort = { path = "../nvmod-sort" }
+raul-bench = { path = "../raul-bench" }
+raul-core = { path = "../raul-core" }
+raul-drivers = { path = "../raul-drivers" }
+raul-modlist = { path = "../raul-modlist" }
+raul-runner = { path = "../raul-runner" }
+serde.workspace = true
+serde_json.workspace = true
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+nvbase-process = { path = "../nvbase-process" }
+nvbase-keys = { path = "../nvbase-keys" }
+jsonschema.workspace = true
+lodwright-api = { path = "../lodwright-api" }
+lodwright-testkit = { path = "../lodwright-testkit" }
+nvdata-testkit = { path = "../nvdata-testkit" }
+nvmod-testkit = { path = "../nvmod-testkit" }
+raul-testkit = { path = "../raul-testkit" }
+sevenz-rust2 = { workspace = true, features = ["compress"] }
+toml.workspace = true
+ttwright-testkit = { path = "../ttwright-testkit" }
+
+[lints]
+workspace = true

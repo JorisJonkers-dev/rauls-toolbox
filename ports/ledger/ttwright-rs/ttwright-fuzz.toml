@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id = "ttwright-fuzz"
+source = "ttwright-rs"
+upstream_path = "fuzz"
+upstream_commit = "4316ba5e5df69375bc9e3ea06934f7064f448820"
+home = "fuzz/ttwright"
+kind = "adapted"
+scan = "clear"
+license = "GPL-3.0-only"
+reason = "Fuzz harnesses of the MPI, BSA and manifest parsers; own workspace; path to ttwright-core changed"
+notices = ["crates/ttwright-core/LICENSE", "crates/ttwright-core/ORIGIN.md"]

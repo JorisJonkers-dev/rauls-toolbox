@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id = "loot-rs"
+source = "loot-rs"
+upstream_path = ["src", "tests", "examples", "build.rs", "fuzz", "README.md", "NOTICE.md"]
+upstream_commit = "52dfb392bbfcb3f9b8eaa935bf38c47687e2c0b4"
+home = "crates/loot-core"
+kind = "adapted"
+scan = "clear"
+license = "GPL-3.0-only"
+reason = "Load-order sorter and masterlist evaluator, moved with its tests, fuzz targets and notices"

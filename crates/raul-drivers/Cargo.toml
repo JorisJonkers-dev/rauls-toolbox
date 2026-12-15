@@ -1,0 +1,54 @@
+[package]
+name = "raul-drivers"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Drivers of the process components (TTW through ttwright, LOD through lodwright, both linked in process) and the raul-events stream."
+
+# `seeded`: the in-process TTW install links the media work of ttwright, an adapter, which a service may not (the
+# install service of ttwright takes it as a seam, and the old command line handed it nothing because it was part of
+# the install). Handing the seam in from the app is a Task of its own.
+[package.metadata.raul]
+role = "seeded"
+
+[dependencies]
+ba2.workspace = true
+flate2 = { workspace = true, features = ["rust_backend"] }
+jsonschema.workspace = true
+lodwright-api = { path = "../lodwright-api" }
+lodwright-contract = { path = "../lodwright-contract" }
+lodwright-core = { path = "../lodwright-core" }
+lz4_flex.workspace = true
+nvdata-bsa = { path = "../nvdata-bsa" }
+nvbase-jobs = { path = "../nvbase-jobs" }
+nvdiag-log = { path = "../nvdiag-log" }
+nvmod-install = { path = "../nvmod-install" }
+nvmod-instance = { path = "../nvmod-instance" }
+nvmod-mo2 = { path = "../nvmod-mo2" }
+nvmod-plugins = { path = "../nvmod-plugins" }
+nvmod-sort = { path = "../nvmod-sort" }
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sevenz-rust2.workspace = true
+sha2.workspace = true
+toml.workspace = true
+ttwright-api = { path = "../ttwright-api" }
+ttwright-contract = { path = "../ttwright-contract" }
+ttwright-core = { path = "../ttwright-core" }
+ttwright-media = { path = "../ttwright-media" }
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+zip.workspace = true
+
+[dev-dependencies]
+lodwright-testkit = { path = "../lodwright-testkit" }
+nvdata-testkit = { path = "../nvdata-testkit" }
+nvmod-testkit = { path = "../nvmod-testkit" }
+raul-testkit = { path = "../raul-testkit" }
+sevenz-rust2 = { workspace = true, features = ["compress"] }
+ttwright-testkit = { path = "../ttwright-testkit" }
+
+[lints]
+workspace = true

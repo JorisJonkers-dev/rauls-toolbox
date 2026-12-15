@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id = "lodwright-dds"
+source = "lodwright-rs"
+upstream_path = "crates/lodwright-dds"
+upstream_commit = "683044e217d8567779cf0bde7bb0c8a86f0a6468"
+home = "crates/nvdata-dds"
+kind = "adapted"
+scan = "clear"
+license = "GPL-3.0-only"
+reason = "DDS writing, mip chains and BC1, BC3 and BC5 encoding for lodwright"
+notices = ["notices/lodwright-rs/THIRD-PARTY-NOTICES.md", "notices/lodwright-rs/provenance/"]

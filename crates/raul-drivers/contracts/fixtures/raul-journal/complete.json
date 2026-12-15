@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "contract": "raul-journal",
+  "raul_version": "0.1.0",
+  "taken_over": null,
+  "plan": ["init", "profile", "stage", "sort", "verify"],
+  "finished": ["init", "profile", "stage", "sort", "verify"],
+  "request": null,
+  "complete": true
+}

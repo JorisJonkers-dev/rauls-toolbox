@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id = "loot-scripts"
+source = "loot-rs"
+upstream_path = ["scripts/fuzz-run.sh", "scripts/loot-app-capture/capture.sh", "scripts/oracle/compare.py", "scripts/oracle/esplugin-diff/Cargo.lock", "scripts/oracle/esplugin-diff/Cargo.toml", "scripts/oracle/esplugin-diff/src/lib.rs", "scripts/oracle/esplugin-diff/src/main.rs", "scripts/oracle/esplugin-diff/tests/synthetic.rs", "scripts/oracle/libloot-driver/Cargo.lock", "scripts/oracle/libloot-driver/Cargo.toml", "scripts/oracle/libloot-driver/src/main.rs", "scripts/oracle/loot_driver.py", "scripts/oracle/materialise.py", "scripts/oracle/oracle-ci/real-data.yml", "scripts/oracle/oracle_ci_report.py", "scripts/oracle/oracle_run.py", "scripts/oracle/random_diff.py", "scripts/oracle/run.py"]
+upstream_commit = "52dfb392bbfcb3f9b8eaa935bf38c47687e2c0b4"
+home = "scripts/loot"
+kind = "adapted"
+scan = "clear"
+license = "GPL-3.0-only AND GPL-3.0-or-later"
+reason = "The differential test against libloot, the capture of the LOOT application and the timed fuzz run, with paths for the flat crates folder; the esplugin comparison tool reads the nvdata-esm loot modules, with two small path helpers in place of the file readers that were dropped"

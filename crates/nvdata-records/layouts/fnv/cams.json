@@ -1,0 +1,298 @@
+{
+ "format": "nvdata.records/1",
+ "record": "CAMS",
+ "name": "Camera Shot",
+ "subrecords": {
+  "DATA": {
+   "name": "Data",
+   "type": {
+    "union": [
+     {
+      "size": 40,
+      "type": {
+       "struct": [
+        {
+         "name": "action",
+         "type": {
+          "enum": "u32",
+          "values": {
+           "0": "Shoot",
+           "1": "Fly",
+           "2": "Hit",
+           "3": "Zoom"
+          }
+         }
+        },
+        {
+         "name": "location",
+         "type": {
+          "enum": "u32",
+          "values": {
+           "0": "Attacker",
+           "1": "Projectile",
+           "2": "Target"
+          }
+         }
+        },
+        {
+         "name": "target",
+         "type": {
+          "enum": "u32",
+          "values": {
+           "0": "Attacker",
+           "1": "Projectile",
+           "2": "Target"
+          }
+         }
+        },
+        {
+         "name": "flags",
+         "type": {
+          "bits": {
+           "0": "Position Follows Location",
+           "1": "Rotation Follows Target",
+           "2": "Don't Follow Bone",
+           "3": "First Person Camera",
+           "4": "No Tracer",
+           "5": "Start At Time Zero"
+          },
+          "flags": "u32"
+         }
+        },
+        {
+         "name": "time_multipliers",
+         "type": {
+          "struct": [
+           {
+            "name": "player",
+            "type": "f32"
+           },
+           {
+            "name": "target",
+            "type": "f32"
+           },
+           {
+            "name": "global",
+            "type": "f32"
+           }
+          ]
+         }
+        },
+        {
+         "name": "max_time",
+         "type": "f32"
+        },
+        {
+         "name": "min_time",
+         "type": "f32"
+        },
+        {
+         "name": "target_percent_between_actors",
+         "type": "f32"
+        }
+       ]
+      }
+     },
+     {
+      "type": {
+       "struct": [
+        {
+         "name": "action",
+         "type": {
+          "enum": "u32",
+          "values": {
+           "0": "Shoot",
+           "1": "Fly",
+           "2": "Hit",
+           "3": "Zoom"
+          }
+         }
+        },
+        {
+         "name": "location",
+         "type": {
+          "enum": "u32",
+          "values": {
+           "0": "Attacker",
+           "1": "Projectile",
+           "2": "Target"
+          }
+         }
+        },
+        {
+         "name": "target",
+         "type": {
+          "enum": "u32",
+          "values": {
+           "0": "Attacker",
+           "1": "Projectile",
+           "2": "Target"
+          }
+         }
+        },
+        {
+         "name": "flags",
+         "type": {
+          "bits": {
+           "0": "Position Follows Location",
+           "1": "Rotation Follows Target",
+           "2": "Don't Follow Bone",
+           "3": "First Person Camera",
+           "4": "No Tracer",
+           "5": "Start At Time Zero"
+          },
+          "flags": "u32"
+         }
+        },
+        {
+         "name": "time_multipliers",
+         "type": {
+          "struct": [
+           {
+            "name": "player",
+            "type": "f32"
+           },
+           {
+            "name": "target",
+            "type": "f32"
+           },
+           {
+            "name": "global",
+            "type": "f32"
+           }
+          ]
+         }
+        },
+        {
+         "name": "max_time",
+         "type": "f32"
+        },
+        {
+         "name": "min_time",
+         "type": "f32"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "confidence": "observed",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ],
+   "alternatives": [
+    {
+     "name": "Data",
+     "type": {
+      "struct": [
+       {
+        "name": "action",
+        "type": {
+         "enum": "u32",
+         "values": {
+          "0": "Shoot",
+          "1": "Fly",
+          "2": "Hit",
+          "3": "Zoom"
+         }
+        }
+       },
+       {
+        "name": "location",
+        "type": {
+         "enum": "u32",
+         "values": {
+          "0": "Attacker",
+          "1": "Projectile",
+          "2": "Target"
+         }
+        }
+       },
+       {
+        "name": "target",
+        "type": {
+         "enum": "u32",
+         "values": {
+          "0": "Attacker",
+          "1": "Projectile",
+          "2": "Target"
+         }
+        }
+       },
+       {
+        "name": "flags",
+        "type": {
+         "flags": "u32",
+         "bits": {
+          "0": "Position Follows Location",
+          "1": "Rotation Follows Target",
+          "2": "Don't Follow Bone",
+          "3": "First Person Camera",
+          "4": "No Tracer",
+          "5": "Start At Time Zero"
+         }
+        }
+       },
+       {
+        "name": "time_mult_player",
+        "type": "f32"
+       },
+       {
+        "name": "time_mult_target",
+        "type": "f32"
+       },
+       {
+        "name": "time_mult_global",
+        "type": "f32"
+       },
+       {
+        "name": "max_time",
+        "type": "f32",
+        "optional": true
+       },
+       {
+        "name": "min_time",
+        "type": "f32",
+        "optional": true
+       },
+       {
+        "name": "target_pct_between_actors",
+        "type": "f32",
+        "optional": true
+       }
+      ]
+     },
+     "confidence": "observed",
+     "origin": [
+      {
+       "source": "nvforever",
+       "basis": "xedit",
+       "confidence": "documented"
+      }
+     ]
+    }
+   ]
+  },
+  "MNAM": {
+   "name": "Image Space Modifier",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,49 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! The interface between the engine and code mods.
+//!
+//! The interface is the WIT file `wit/mod.wit`. This crate carries its text and its version,
+//! so that the host (`nvengine-codemod`) and a mod are built against the same thing. The
+//! guest-side helpers for mod authors are added with the first real interface function.
+//!
+//! **Licence.** This crate and the interface are GPL-3.0-only. A code mod built with them must
+//! be distributed under a GPL-3.0-compatible licence. The host checks the licence a mod's
+//! manifest states.
+
+#![forbid(unsafe_code)]
+
+/// The text of the interface definition.
+pub const WIT: &str = include_str!("../wit/mod.wit");
+
+/// The name of the interface package.
+pub const PACKAGE: &str = "nvengine:mod";
+
+/// The version of the interface this crate carries: major, minor, patch.
+pub const INTERFACE_VERSION: (u32, u32, u32) = (0, 1, 0);
+
+/// The package line a WIT file must hold for [`INTERFACE_VERSION`].
+#[must_use]
+pub fn package_line() -> String {
+    let (major, minor, patch) = INTERFACE_VERSION;
+    format!("package {PACKAGE}@{major}.{minor}.{patch};")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_wit_file_states_the_version_this_crate_states() {
+        let lines: Vec<&str> = WIT
+            .lines()
+            .filter(|line| line.starts_with("package "))
+            .collect();
+        assert_eq!(lines, [package_line()]);
+    }
+
+    #[test]
+    fn the_wit_file_carries_the_licence_notice() {
+        assert!(WIT.starts_with("// SPDX-License-Identifier: GPL-3.0-only"));
+        assert!(WIT.contains("compatible with GPL-3.0"));
+    }
+}

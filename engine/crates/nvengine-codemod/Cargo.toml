@@ -1,0 +1,19 @@
+[package]
+name = "nvengine-codemod"
+description = "The host for code mods: manifest, permissions, budgets and the runtime seam"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[package.metadata.raul]
+role = "service"
+
+[dependencies]
+nvengine-modsdk = { path = "../nvengine-modsdk" }
+serde.workspace = true
+toml.workspace = true
+
+[lints]
+workspace = true

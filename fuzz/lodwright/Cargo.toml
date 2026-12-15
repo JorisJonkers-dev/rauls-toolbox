@@ -1,0 +1,139 @@
+# Ported-From: lodwright-rs/lodwright-fuzz
+[package]
+name = "lodwright-fuzz"
+version = "0.0.0"
+edition = "2024"
+license = "GPL-3.0-only"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4.13"
+lodwright-core = { path = "../../crates/lodwright-core" }
+nvdata-bsa = { path = "../../crates/nvdata-bsa" }
+nvdata-dds = { path = "../../crates/nvdata-dds" }
+nvdata-nif = { path = "../../crates/nvdata-nif" }
+lodwright-testkit = { path = "../../crates/lodwright-testkit" }
+
+# Own workspace root: keeps libfuzzer-sys out of the shipped crates and the root lockfile.
+[workspace]
+
+[profile.release]
+debug = 1
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[[bin]]
+name = "plugin_records"
+path = "fuzz_targets/plugin_records.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "land_vhgt"
+path = "fuzz_targets/land_vhgt.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "lod_settings"
+path = "fuzz_targets/lod_settings.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "dds_bc7"
+path = "fuzz_targets/dds_bc7.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "dds_header"
+path = "fuzz_targets/dds_header.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "dds_texture"
+path = "fuzz_targets/dds_texture.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "btr_mesh"
+path = "fuzz_targets/btr_mesh.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "bto_mesh"
+path = "fuzz_targets/bto_mesh.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "bsa_archive"
+path = "fuzz_targets/bsa_archive.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "land_layers"
+path = "fuzz_targets/land_layers.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "nif_read"
+path = "fuzz_targets/nif_read.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "probe_nif"
+path = "fuzz_targets/probe_nif.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "probe_dds"
+path = "fuzz_targets/probe_dds.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "probe_flat"
+path = "fuzz_targets/probe_flat.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "tree_lod"
+path = "fuzz_targets/tree_lod.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "bsa_writer"
+path = "fuzz_targets/bsa_writer.rs"
+test = false
+doc = false
+bench = false

@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id = "lodwright-catalogue"
+source = "lodwright-rs"
+upstream_path = "catalogue"
+upstream_commit = "683044e217d8567779cf0bde7bb0c8a86f0a6468"
+home = "catalogue/lodwright"
+kind = "adapted"
+scan = "clear"
+license = "GPL-3.0-only"
+reason = "Feature catalogue that tally reads and the testkit generates ids from; scan path now tools"
+notices = ["notices/lodwright-rs/THIRD-PARTY-NOTICES.md", "notices/lodwright-rs/provenance/"]

@@ -1,0 +1,107 @@
+{
+ "format": "nvdata.records/1",
+ "record": "GRAS",
+ "name": "Grass",
+ "subrecords": {
+  "DATA": {
+   "name": "Data",
+   "type": {
+    "struct": [
+     {
+      "name": "density",
+      "type": "u8"
+     },
+     {
+      "name": "min_slope",
+      "type": "u8"
+     },
+     {
+      "name": "max_slope",
+      "type": "u8"
+     },
+     {
+      "name": "unused_0",
+      "type": {
+       "array": "u8",
+       "count": 1
+      }
+     },
+     {
+      "name": "unit_from_water_amount",
+      "type": "u16"
+     },
+     {
+      "name": "unused_1",
+      "type": {
+       "array": "u8",
+       "count": 2
+      }
+     },
+     {
+      "name": "unit_from_water_type",
+      "type": {
+       "enum": "u32",
+       "values": {
+        "0": "Above - At Least",
+        "1": "Above - At Most",
+        "2": "Below - At Least",
+        "3": "Below - At Most",
+        "4": "Either - At Least",
+        "5": "Either - At Most",
+        "6": "Either - At Most Above",
+        "7": "Either - At Most Below"
+       }
+      }
+     },
+     {
+      "name": "position_range",
+      "type": "f32"
+     },
+     {
+      "name": "height_range",
+      "type": "f32"
+     },
+     {
+      "name": "color_range",
+      "type": "f32"
+     },
+     {
+      "name": "wave_period",
+      "type": "f32"
+     },
+     {
+      "name": "flags",
+      "type": {
+       "bits": {
+        "0": "Vertex Lighting",
+        "1": "Uniform Scaling",
+        "2": "Fit to Slope"
+       },
+       "flags": "u8"
+      }
+     },
+     {
+      "name": "unused_2",
+      "type": {
+       "array": "u8",
+       "count": 3
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

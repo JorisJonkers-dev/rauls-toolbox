@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id = "raul-ui-service"
+source = "rauls-trusty-toolbox"
+upstream_path = "crates/raul-gui/crates/raul-ui-service"
+upstream_commit = "b0ee47ddf207b3150668a3d1ee01313c407611e8"
+home = "crates/raul-ui-service"
+kind = "adapted"
+scan = "clear"
+license = "GPL-3.0-only"
+reason = "Raul crate raul-ui-service, moved from crates/raul-gui/crates of the rauls-trusty-toolbox workspace; the benchmark, stability and pictures modules, which run the engine's scene library, are behind a scene feature that does not build yet"

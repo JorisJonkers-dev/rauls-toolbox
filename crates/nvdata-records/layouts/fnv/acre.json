@@ -1,0 +1,116 @@
+{
+ "format": "nvdata.records/1",
+ "record": "ACRE",
+ "name": "Placed Creature",
+ "subrecords": {
+  "DATA": {
+   "name": "Position/Rotation",
+   "type": {
+    "struct": [
+     {
+      "name": "position",
+      "type": {
+       "struct": [
+        {
+         "name": "x",
+         "type": "f32"
+        },
+        {
+         "name": "y",
+         "type": "f32"
+        },
+        {
+         "name": "z",
+         "type": "f32"
+        }
+       ]
+      }
+     },
+     {
+      "name": "rotation_radians",
+      "type": {
+       "struct": [
+        {
+         "name": "x",
+         "type": "f32"
+        },
+        {
+         "name": "y",
+         "type": "f32"
+        },
+        {
+         "name": "z",
+         "type": "f32"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "INAM": {
+   "name": "Patrol Idle",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "NAME": {
+   "name": "Base",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "TNAM": {
+   "name": "Patrol Topic",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

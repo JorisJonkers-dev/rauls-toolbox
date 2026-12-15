@@ -1,0 +1,123 @@
+{
+ "format": "nvdata.records/1",
+ "record": "SCOL",
+ "name": "Static Collection",
+ "header_flags": {
+  "bits": {
+   "6": "Has Tree LOD",
+   "9": "On Local Map",
+   "10": "Quest Item",
+   "15": "Visible When Distant",
+   "25": "Obstacle",
+   "26": "Navmesh - Filter",
+   "27": "Navmesh - Bounding Box",
+   "30": "Navmesh - Ground"
+  },
+  "confidence": "observed",
+  "origin": [
+   {
+    "source": "nvre",
+    "basis": "xedit",
+    "confidence": "documented"
+   }
+  ],
+  "alternatives": [
+   {
+    "bits": {
+     "25": "Obstacle"
+    },
+    "confidence": "observed",
+    "origin": [
+     {
+      "source": "nvforever",
+      "basis": "xedit",
+      "confidence": "documented"
+     }
+    ]
+   }
+  ]
+ },
+ "subrecords": {
+  "DATA": {
+   "name": "Placements",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "position",
+       "type": {
+        "struct": [
+         {
+          "name": "x",
+          "type": "f32"
+         },
+         {
+          "name": "y",
+          "type": "f32"
+         },
+         {
+          "name": "z",
+          "type": "f32"
+         }
+        ]
+       }
+      },
+      {
+       "name": "rotation_radians",
+       "type": {
+        "struct": [
+         {
+          "name": "x",
+          "type": "f32"
+         },
+         {
+          "name": "y",
+          "type": "f32"
+         },
+         {
+          "name": "z",
+          "type": "f32"
+         }
+        ]
+       }
+      },
+      {
+       "name": "scale",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "ONAM": {
+   "name": "Static",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,751 @@
+# Ported-From: nvmod-rs/nvmod-catalog
+# NVSE plugin catalogue: data this repository owns. Every entry carries its provenance.
+#
+# Fields of [[plugin]]: id (stable), category (script-extender, render, patch or lod: what the DLL is for, from its role as
+# the research notes record it; the readiness report of the Doctor groups by it; unverified), role (framework: other mods need it; the update checklist says so for
+# JIP LN, JohnnyGuitar and ShowOff), name (the mod's folder name in the owner's instance), dll (the file in
+# NVSE/Plugins, compared without case), ini (files next to it that the plugin reads), nexus_mod_id (only where a
+# document says so), requires / conflicts (plugin ids), replaced_by (plugin id), provided_by.vanilla and provided_by.nv-rs (see below), game_version and min_xnvse (the game executable version the plugin requires and
+# the lowest xNVSE it needs, `a.b.c.d`; left out where nobody has recorded them: the Doctor then says unknown), and [plugin.provenance] with source, verified_on, verified, note.
+#
+# provided_by.<target> says what provides the entry on that target: `external` (a DLL the user installs; the
+# default, and on nv-rs it means nobody has recorded that nv-rs loads it, so the Doctor says unknown), `builtin-full`
+# or `builtin-partial` (built into nv-rs; needs `extender`, the id in the installed nv-rs's capabilities.json) or
+# `absent` (a DLL of it cannot load on that target). No coverage number is ever written here: the Doctor reads
+# implemented and total counts from capabilities.json at run time. role = "extender" marks the script extender
+# itself, whose DLL sits in the game folder and is required on the vanilla target.
+#
+# `verified = true` means the file names were seen in a real instance. Nothing else is claimed: minimum xNVSE,
+# requirements and conflicts are empty until someone checks them, and provided_by is left at its default
+# (`external`) wherever nobody has recorded that nv-rs builds the plugin in. [[mod]] records a Nexus id for a mod folder name, for the meta.ini mismatch check.
+schema = 1
+
+[[plugin]]
+id = "xnvse"
+category = "script-extender"
+role = "extender"
+name = "xNVSE"
+dll = "nvse_1_4.dll"
+
+[plugin.provided_by.nv-rs]
+kind = "builtin-partial"
+extender = "xnvse"
+
+[plugin.provenance]
+source = "docs/research/nv-rs-builtin-extenders.md and docs/architecture/integration.md (nv-linux): nv-rs builds xNVSE in; extender ids are those of nv-rs's capabilities.json (JorisJonkers-dev/nv-rs, .fork/schemas)"
+verified_on = "2026-11-14"
+verified = false
+note = "the kind says built in with a coverage read at run time; no count is recorded here"
+
+[[plugin]]
+id = "actorcause-save-bloat-fix"
+category = "patch"
+name = "ActorCause Save Bloat Fix"
+dll = "ActorCauseSaveBloatFix.dll"
+
+[plugin.provenance]
+source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
+verified_on = "2026-11-14"
+verified = true
+note = "dll and ini names observed; compatibility facts not recorded"
+
+[[plugin]]
+id = "anhnvse"
+category = "script-extender"
+name = "AnhNVSE"
+dll = "AnhNVSE.dll"
+
+[plugin.provided_by.nv-rs]
+kind = "builtin-partial"
+extender = "anh-nvse"
+
+[plugin.provenance]
+source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
+verified_on = "2026-11-14"
+verified = true
+note = "dll and ini names observed; compatibility facts not recorded; provided_by.nv-rs from nv-rs's .fork/capabilities.json (extender `anh-nvse`, built in crates/anh-nvse), read 2026-12-09; the coverage is read at run time"
+
+[[plugin]]
+id = "audio-region-fix"
+category = "patch"
+name = "Audio Region Fix - NVSE"
+dll = "AudioRegionFix.dll"
+
+[plugin.provenance]
+source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
+verified_on = "2026-11-14"
+verified = true
+note = "dll and ini names observed; compatibility facts not recorded"
+
+[[plugin]]
+id = "better-caravan"
+category = "script-extender"
+name = "Better Caravan"
+dll = "BetterCaravan.dll"
+ini = ["BetterCaravan.ini"]
+
+[plugin.provenance]
+source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
+verified_on = "2026-11-14"
+verified = true
+note = "dll and ini names observed; compatibility facts not recorded"
+
+[[plugin]]
+id = "cell-offset-generator"
+category = "patch"
+name = "Cell Offset Generator - NVSE"
+dll = "CellOffsetGenerator.dll"
+nexus_mod_id = 92182
+
+[plugin.provenance]
+source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened); Nexus id from docs/plans/mod-update-checklist.md of NV-Linux-Modding"
+verified_on = "2026-11-14"
+verified = true
+note = "dll and ini names observed; compatibility facts not recorded"
+
+[[plugin]]
+id = "race-menu-presets"
+category = "script-extender"
+name = "Character Preset Menu"
+dll = "race_menu_presets.dll"
+
+[plugin.provenance]
+source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
+verified_on = "2026-11-14"
+verified = true
+note = "dll and ini names observed; compatibility facts not recorded"
+
+[[plugin]]
+id = "climate-control"
+category = "script-extender"
+name = "Climate Control NVSE"
+dll = "ClimateControl.dll"
+
+[plugin.provenance]
+source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
+verified_on = "2026-11-14"
+verified = true
+note = "dll and ini names observed; compatibility facts not recorded"
+
+[[plugin]]
+id = "cloud-upgrade"
+category = "render"
+name = "Cloud Upgrade"
+dll = "CloudUpgrade.dll"
+ini = ["CloudUpgrade.ini"]
+
+[plugin.provenance]
+source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
+verified_on = "2026-11-14"
+verified = true
+note = "dll and ini names observed; compatibility facts not recorded"
+
+[[plugin]]
+id = "weapon-lag-fix"
+category = "patch"
+name = "Combat Lag Fix"
+dll = "weapon_lag_fix.dll"
+
+[plugin.provenance]
+source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
+verified_on = "2026-11-14"
+verified = true
+note = "dll and ini names observed; compatibility facts not recorded"
+
+[[plugin]]
+id = "console-paste"
+category = "script-extender"
+name = "Console Paste"
+dll = "nvse_console_clipboard.dll"
+
+[plugin.provenance]
+source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
+verified_on = "2026-11-14"
+verified = true
+note = "dll and ini names observed; compatibility facts not recorded"
+
+[[plugin]]
+id = "dof-fix"
+category = "render"
+name = "Depth of Field Fix"
+dll = "DoF-Fix.dll"
+
+[plugin.provenance]
+source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
+verified_on = "2026-11-14"
+verified = true
+note = "dll and ini names observed; compatibility facts not recorded"
+
+[[plugin]]
+id = "depth-resolve"
+category = "render"
+name = "Depth Resolve - NVSE"
+dll = "DepthResolve.dll"
+nexus_mod_id = 93991
+
+[plugin.provenance]
+source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened); Nexus id from docs/plans/mod-update-checklist.md of NV-Linux-Modding"
+verified_on = "2026-11-14"
+verified = true
+note = "dll and ini names observed; compatibility facts not recorded"
+
+[[plugin]]
+id = "external-emittance-fix"
+category = "render"
+name = "External Emittance Fix"
+dll = "ExternalEmittanceFix.dll"
+nexus_mod_id = 80443
+
+[plugin.provenance]
+source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened); Nexus id from docs/plans/mod-update-checklist.md of NV-Linux-Modding"
+verified_on = "2026-11-14"
+verified = true
+note = "dll and ini names observed; compatibility facts not recorded"
+
+[[plugin]]
+id = "fallout-alpha-rendering-tweaks"
+category = "render"
+name = "Fallout Alpha Rendering Tweaks"
+dll = "Alpha Fixes.dll"
+ini = ["FART.ini"]
+
+[plugin.provenance]
+source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
+verified_on = "2026-11-14"
+verified = true
+note = "dll and ini names observed; compatibility facts not recorded"
+
+[[plugin]]
+id = "fog-culling"
+category = "render"
+name = "Fog-based Object Culling"
+dll = "FogCulling.dll"
+
+[plugin.provenance]
+source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
+verified_on = "2026-11-14"
+verified = true
+note = "dll and ini names observed; compatibility facts not recorded"
+
+[[plugin]]
+id = "high-res-local-maps"
+category = "render"
+name = "High Res Local Maps"
+dll = "HighResLocalMaps.dll"
+ini = ["HighResLocalMaps.ini"]
+
+[plugin.provenance]
+source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
+verified_on = "2026-11-14"
+verified = true
+note = "dll and ini names observed; compatibility facts not recorded"
+
+[[plugin]]
+id = "high-res-bloom"
+category = "render"
+name = "High Resolution Bloom"
+dll = "HighResBloom.dll"
+ini = ["HighResBloom.ini"]
+
+[plugin.provenance]
+source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
+verified_on = "2026-11-14"
+verified = true
+note = "dll and ini names observed; compatibility facts not recorded"
+
+[[plugin]]
+id = "high-res-screens"
+category = "render"
+name = "High Resolution Screens"
+dll = "HDPipboy.dll"
+
+[plugin.provenance]
+source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
+verified_on = "2026-11-14"
+verified = true
+note = "dll and ini names observed; compatibility facts not recorded"
+
+[[plugin]]
+id = "high-res-water-fog"
+category = "render"
+name = "High Resolution Water Fog"
+dll = "HighResWaterDepth.dll"
+
+[plugin.provenance]
+source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
+verified_on = "2026-11-14"
+verified = true
+note = "dll and ini names observed; compatibility facts not recorded"
+
+[[plugin]]
+id = "improved-console"
+category = "script-extender"
+name = "Improved Console"
+dll = "improved_console.dll"
+
+[plugin.provenance]
+source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
+verified_on = "2026-11-14"
+verified = true
+note = "dll and ini names observed; compatibility facts not recorded"
+
+[[plugin]]
+id = "stewie-engine-optimizations"
+category = "patch"
+name = "IStewieAI Engine Optimizations"
+dll = "EngineOptimizations.dll"
+
+[plugin.provenance]
+source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
+verified_on = "2026-11-14"
+verified = true
+note = "dll and ini names observed; compatibility facts not recorded"
+
+[[plugin]]
+id = "stewie-tweaks"
+category = "patch"
+name = "IStewieAI Tweaks"
+dll = "nvse_stewie_tweaks.dll"
+ini = ["nvse_stewie_tweaks.ini"]
+nexus_mod_id = 66347
+
+[plugin.provenance]
+source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened); Nexus id from docs/plans/mod-update-checklist.md of NV-Linux-Modding"
+verified_on = "2026-11-14"
+verified = true
+note = "dll and ini names observed; compatibility facts not recorded"
+
+[[plugin]]
+id = "jip-ln"
+category = "script-extender"
+role = "framework"
+name = "JIP LN NVSE Plugin"
+dll = "jip_nvse.dll"
+ini = ["jip_nvse.ini"]
+
+[plugin.provided_by.nv-rs]
+kind = "builtin-partial"
+extender = "jip-ln"
+
+[plugin.provenance]
+source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
+verified_on = "2026-11-14"
+verified = true
+note = "dll and ini names observed; compatibility facts not recorded; provided_by.nv-rs is from the research note on nv-rs built-in extenders, not observed"
+
+[[plugin]]
+id = "johnnyguitar"
+category = "script-extender"
+role = "framework"
+name = "JohnnyGuitar NVSE"
+dll = "johnnyguitar.dll"
+ini = ["JohnnyGuitar.ini"]
+nexus_mod_id = 66927
+
+[plugin.provided_by.nv-rs]
+kind = "builtin-partial"
+extender = "johnnyguitar"
+
+[plugin.provenance]
+source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened); Nexus id from docs/plans/mod-update-checklist.md of NV-Linux-Modding"
+verified_on = "2026-11-14"
+verified = true
+note = "dll and ini names observed; compatibility facts not recorded; provided_by.nv-rs from nv-rs's .fork/capabilities.json (extender `johnnyguitar`, built in crates/jg), read 2026-12-09; the coverage is read at run time"
+
+[[plugin]]
+id = "knvse"
+category = "script-extender"
+name = "kNVSE Animation Plugin"
+dll = "kNVSE.dll"
+
+[plugin.provided_by.nv-rs]
+kind = "builtin-partial"
+extender = "knvse"
+
+[plugin.provenance]
+source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
+verified_on = "2026-11-14"
+verified = true
+note = "dll and ini names observed; compatibility facts not recorded; provided_by.nv-rs from nv-rs's .fork/capabilities.json (extender `knvse`, built in crates/knvse), read 2026-12-09; the coverage is read at run time"
+
+[[plugin]]
+id = "lod-fixes"
+category = "lod"
+name = "LOD Fixes and Improvements - NVSE"
+dll = "LOD Fixes.dll"
+ini = ["LOD Fixes.ini"]
+nexus_mod_id = 84171
+
+[plugin.provenance]
+source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened); Nexus id from docs/plans/mod-update-checklist.md of NV-Linux-Modding"
+verified_on = "2026-11-14"
+verified = true
+note = "dll and ini names observed; compatibility facts not recorded"
+
+[[plugin]]
+id = "lod-flicker-fix"
+category = "lod"
+name = "LOD Flicker Fix - NVSE"
+dll = "LODFlickerFix.dll"
+
+[plugin.provenance]
+source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
+verified_on = "2026-11-14"
+verified = true
+note = "dll and ini names observed; compatibility facts not recorded"
+
+[[plugin]]
+id = "mobile-pipboy-light"
+category = "script-extender"
+name = "Mobile Pip-Boy Light - NVSE"
+dll = "MobilePipBoyLight.dll"
+
+[plugin.provenance]
+source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
+verified_on = "2026-11-14"
+verified = true
+note = "dll and ini names observed; compatibility facts not recorded"
+
+[[plugin]]
+id = "modern-minimap"
+category = "script-extender"
+name = "Modern Minimap"
+dll = "ModernMinimap.dll"
+ini = ["ModernMinimap.ini"]
+
+[plugin.provenance]
+source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
+verified_on = "2026-11-14"
+verified = true
+note = "dll and ini names observed; compatibility facts not recorded"
+
+[[plugin]]
+id = "mod-limit-fix"
+category = "patch"
+name = "Mod Limit Fix"
+dll = "mlf.dll"
+
+[plugin.provenance]
+source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
+verified_on = "2026-11-14"
+verified = true
+note = "dll and ini names observed; compatibility facts not recorded"
+
+[[plugin]]
+id = "moonlight-nvse"
+category = "script-extender"
+name = "MoonlightNVSE"
+dll = "MoonlightNVSE.dll"
+ini = ["MoonlightNVSE.ini"]
+
+[plugin.provenance]
+source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
+verified_on = "2026-11-14"
+verified = true
+note = "dll and ini names observed; compatibility facts not recorded"
+
+[[plugin]]
+id = "muzzle-flash-light-fix"
+category = "render"
+name = "Muzzle Flash Light Fix"
+dll = "MuzzleFlashFix.dll"
+
+[plugin.provenance]
+source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
+verified_on = "2026-11-14"
+verified = true
+note = "dll and ini names observed; compatibility facts not recorded"
+
+[[plugin]]
+id = "nvac"
+category = "patch"
+name = "NVAC - New Vegas Anti Crash"
+dll = "nvac.dll"
+nexus_mod_id = 53635
+
+[plugin.provenance]
+source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened); Nexus id from docs/plans/mod-update-checklist.md of NV-Linux-Modding"
+verified_on = "2026-11-14"
+verified = true
+note = "dll and ini names observed; compatibility facts not recorded"
+
+[[plugin]]
+id = "nvr"
+category = "render"
+name = "NVR"
+dll = "NewVegasReloaded.dll"
+
+[plugin.provenance]
+source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
+verified_on = "2026-11-14"
+verified = true
+note = "dll and ini names observed; compatibility facts not recorded"
+
+[[plugin]]
+id = "nvtf"
+category = "patch"
+name = "NVTF"
+dll = "NVTF.dll"
+ini = ["NVTF.ini"]
+
+[plugin.provenance]
+source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
+verified_on = "2026-11-14"
+verified = true
+note = "dll and ini names observed; compatibility facts not recorded"
+
+[[plugin]]
+id = "real-time-reflections"
+category = "render"
+name = "Real Time Reflections"
+dll = "DynamicReflections.dll"
+ini = ["DynamicReflections.ini"]
+
+[plugin.provenance]
+source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
+verified_on = "2026-11-14"
+verified = true
+note = "dll and ini names observed; compatibility facts not recorded"
+
+[[plugin]]
+id = "shader-loader"
+category = "render"
+name = "Shader Loader - NVSE"
+dll = "Fallout Shader Loader.dll"
+
+[plugin.provenance]
+source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
+verified_on = "2026-11-14"
+verified = true
+note = "dll and ini names observed; compatibility facts not recorded"
+
+[[plugin]]
+id = "simple-fog-remover"
+category = "render"
+name = "Simple Fog Remover"
+dll = "SimpleFogRemover.dll"
+
+[plugin.provenance]
+source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
+verified_on = "2026-11-14"
+verified = true
+note = "dll and ini names observed; compatibility facts not recorded"
+
+[[plugin]]
+id = "showoff"
+category = "script-extender"
+role = "framework"
+name = "ShowOff xNVSE"
+dll = "ShowOffNVSE.dll"
+ini = ["ShowOffNVSE.ini"]
+nexus_mod_id = 72541
+
+[plugin.provided_by.nv-rs]
+kind = "builtin-partial"
+extender = "showoff"
+
+[plugin.provenance]
+source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened); Nexus id from docs/plans/mod-update-checklist.md of NV-Linux-Modding"
+verified_on = "2026-11-14"
+verified = true
+note = "dll and ini names observed; compatibility facts not recorded; provided_by.nv-rs from nv-rs's .fork/capabilities.json (extender `showoff`, built in crates/showoff), read 2026-12-09; the coverage is read at run time"
+
+[[plugin]]
+id = "sup-nvse"
+category = "script-extender"
+name = "SUP NVSE Plugin"
+dll = "supNVSE.dll"
+
+[plugin.provenance]
+source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
+verified_on = "2026-11-14"
+verified = true
+note = "dll and ini names observed; compatibility facts not recorded"
+
+[[plugin]]
+id = "mcm"
+category = "script-extender"
+name = "The Mod Configuration Menu"
+dll = "MCM.dll"
+
+[plugin.provenance]
+source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
+verified_on = "2026-11-14"
+verified = true
+note = "dll and ini names observed; compatibility facts not recorded"
+
+[[plugin]]
+id = "ttw-nvse"
+category = "script-extender"
+name = "TTW NVSE"
+dll = "ttw_nvse.dll"
+ini = ["TTW.ini"]
+
+[plugin.provided_by.nv-rs]
+kind = "builtin-partial"
+extender = "ttw-nvse"
+
+[plugin.provenance]
+source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
+verified_on = "2026-11-14"
+verified = true
+note = "dll and ini names observed; compatibility facts not recorded; provided_by.nv-rs from nv-rs's .fork/capabilities.json (extender `ttw-nvse`, built in crates/ttw-nvse), read 2026-12-09; the coverage is read at run time"
+
+[[plugin]]
+id = "ui-organizer"
+category = "script-extender"
+name = "UIO - User Interface Organizer"
+dll = "ui_organizer.dll"
+
+[plugin.provenance]
+source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
+verified_on = "2026-11-14"
+verified = true
+note = "dll and ini names observed; compatibility facts not recorded"
+
+[[plugin]]
+id = "vanilla-plus-ao"
+category = "render"
+name = "Vanilla Plus AO"
+dll = "VanillaPlusAO.dll"
+
+[plugin.provenance]
+source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
+verified_on = "2026-11-14"
+verified = true
+note = "dll and ini names observed; compatibility facts not recorded"
+
+[[plugin]]
+id = "vanilla-plus-terrain"
+category = "render"
+name = "Vanilla Plus Terrain"
+dll = "VanillaPlusTerrain.dll"
+nexus_mod_id = 92519
+
+[plugin.provenance]
+source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened); Nexus id from docs/research/mod-audit-and-replacements.md of NV-Linux-Modding"
+verified_on = "2026-11-14"
+verified = true
+note = "dll names observed; Nexus id as stated by the document, not checked on the site; compatibility facts not recorded"
+
+[[plugin]]
+id = "vats-lag-fix"
+category = "patch"
+name = "VATS Lag Fix"
+dll = "VATSLagFix.dll"
+
+[plugin.provenance]
+source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened)"
+verified_on = "2026-11-14"
+verified = true
+note = "dll names observed; compatibility facts not recorded"
+
+[[plugin]]
+id = "viewmodel-shading-fix"
+category = "render"
+name = "Viewmodel Shading Fix - NVSE"
+dll = "Viewmodel Shading Fix.dll"
+nexus_mod_id = 84781
+
+[plugin.provenance]
+source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened); Nexus id from docs/research/mod-audit-and-replacements.md of NV-Linux-Modding"
+verified_on = "2026-11-14"
+verified = true
+note = "dll names observed; Nexus id as stated by the document, not checked on the site; compatibility facts not recorded"
+
+[[plugin]]
+id = "yui"
+category = "script-extender"
+name = "yUI"
+dll = "yUI.dll"
+ini = ["yUI.ini"]
+nexus_mod_id = 74357
+
+[plugin.provenance]
+source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened); Nexus id from docs/research/mod-audit-and-replacements.md of NV-Linux-Modding"
+verified_on = "2026-11-14"
+verified = true
+note = "dll and ini names observed; Nexus id as stated by the document, not checked on the site; compatibility facts not recorded"
+
+[[plugin]]
+id = "zlib-updated"
+category = "patch"
+name = "zlib Updated - NVSE"
+dll = "zlibUpdate.dll"
+nexus_mod_id = 85267
+
+[plugin.provenance]
+source = "file names seen under NVSE/Plugins of the owner's MO2 instance, 2026-11-14 (names only, no file opened); Nexus id from docs/research/mod-audit-and-replacements.md of NV-Linux-Modding"
+verified_on = "2026-11-14"
+verified = true
+note = "dll names observed; Nexus id as stated by the document, not checked on the site; compatibility facts not recorded"
+
+[[mod]]
+name = "MAC-TEN"
+nexus_mod_id = 83815
+
+[mod.provenance]
+source = "docs/plans/mod-update-checklist.md of NV-Linux-Modding"
+verified_on = "2026-11-13"
+verified = false
+note = "id as stated by the update checklist, which marks some IDs unverified"
+
+[[mod]]
+name = "LODIFY"
+nexus_mod_id = 84165
+
+[mod.provenance]
+source = "docs/plans/mod-update-checklist.md of NV-Linux-Modding"
+verified_on = "2026-11-13"
+verified = false
+note = "id as stated by the update checklist, which marks some IDs unverified"
+
+[[mod]]
+name = "Goodies"
+nexus_mod_id = 91028
+
+[mod.provenance]
+source = "docs/plans/mod-update-checklist.md of NV-Linux-Modding"
+verified_on = "2026-11-13"
+verified = false
+note = "id as stated by the update checklist, which marks some IDs unverified"
+
+[[mod]]
+name = "MCM Extender"
+nexus_mod_id = 93642
+
+[mod.provenance]
+source = "docs/plans/mod-update-checklist.md of NV-Linux-Modding"
+verified_on = "2026-11-13"
+verified = false
+note = "id as stated by the update checklist, which marks some IDs unverified"
+
+[[mod]]
+name = "Modern Night Vision"
+nexus_mod_id = 84991
+
+[mod.provenance]
+source = "docs/plans/mod-update-checklist.md of NV-Linux-Modding"
+verified_on = "2026-11-13"
+verified = false
+note = "id as stated by the update checklist, which marks some IDs unverified"
+
+[[mod]]
+name = "Clean Vanilla Hud"
+nexus_mod_id = 70001
+
+[mod.provenance]
+source = "docs/plans/mod-update-checklist.md of NV-Linux-Modding"
+verified_on = "2026-11-13"
+verified = false
+note = "id as stated by the update checklist, which marks some IDs unverified"
+
+[[mod]]
+name = "New Vegas Interior Optimization Project"
+nexus_mod_id = 96267
+
+[mod.provenance]
+source = "docs/plans/mod-update-checklist.md of NV-Linux-Modding"
+verified_on = "2026-11-13"
+verified = false
+note = "id as stated by the update checklist, which marks some IDs unverified"

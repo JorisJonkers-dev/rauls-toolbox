@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id = "tally-notices"
+source = "tally"
+upstream_path = "LICENSE"
+upstream_commit = "9f71ce55987e060429a0253a5ac81cb70bde615f"
+home = "notices/tally"
+kind = "direct"
+scan = "clear"
+license = "GPL-3.0-only"
+reason = "The licence text of tally, kept as written"

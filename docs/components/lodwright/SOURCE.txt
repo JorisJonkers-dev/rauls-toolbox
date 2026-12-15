@@ -1,0 +1,6 @@
+# Ported-From: lodwright-rs/lodwright-docs
+The documents in this folder are the owner's own, read from https://github.com/JorisJonkers-dev/lodwright-rs
+at commit 683044e217d8567779cf0bde7bb0c8a86f0a6468. Each carries its original path in a `Ported-From` comment on its first line.
+Only links and paths that name the old layout were changed. The ledger entry is
+ports/ledger/lodwright-rs/lodwright-docs.toml; the account of every file of the source is
+docs/research/seed-completeness-2026-12-14.md.

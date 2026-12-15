@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Ported-From: lodwright-rs/lodwright-catalogue
+[group]
+id = "formats.plugins"
+title = "Plugins"
+origin = "original"
+notes = "Reading plugins (docs/components/lodwright/design.md). The archive and plugin header readers, the archive writer, the stub plugin and the asset resolver moved to catalogue/nvdata with their code."
+
+[[item]]
+id = "plugin_records"
+title = "Plugins are read: header, masters, group tree, compressed records, extended subrecords, worlds, cells, land, land textures and placed references"
+status = "implemented"
+evidence = ["crates/lodwright-core/src/plugin.rs"]
+
+[[item]]
+id = "plugin_hostile_input"
+title = "A truncated, corrupt or absurdly nested plugin is a typed error, never a panic"
+status = "implemented"
+evidence = ["crates/lodwright-core/src/plugin.rs"]

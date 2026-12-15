@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id = "loot-docs"
+source = "loot-rs"
+upstream_path = ["CHANGELOG.md", "README.md", "docs/API.md", "docs/COMPATIBILITY.md", "docs/DECISIONS.md", "docs/GROUPS.md", "docs/LOOT-APP-CAPTURE.md", "docs/ORACLE.md", "docs/OVERVIEW.md", "docs/RESOURCE-LIMITS.md", "docs/TESTING.md", "docs/UPSTREAMS.md", "docs/USAGE.md", "docs/runbooks/private-oracle-runner.md"]
+upstream_commit = "52dfb392bbfcb3f9b8eaa935bf38c47687e2c0b4"
+home = "docs/components/loot"
+kind = "adapted"
+scan = "clear"
+license = "GPL-3.0-only"
+reason = "The design, usage, test, oracle and compatibility documents of loot-rs, brought as they were with their links to the new paths"

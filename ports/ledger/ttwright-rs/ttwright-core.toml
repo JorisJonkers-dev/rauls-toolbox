@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id = "ttwright-core"
+source = "ttwright-rs"
+upstream_path = "crates/ttwright-core"
+upstream_commit = "4316ba5e5df69375bc9e3ea06934f7064f448820"
+home = "crates/ttwright-core"
+kind = "adapted"
+scan = "clear"
+license = "GPL-3.0-only"
+reason = "TTW and MPI installer library, split by role: models in crates/ttwright-core, the install service in crates/ttwright-api, media code in crates/ttwright-media and the SQLite archive cache in crates/ttwright-store; unsafe kept as in the source and explained in the READMEs of api and media"
+notices = ["crates/ttwright-core/LICENSE", "crates/ttwright-core/ORIGIN.md"]

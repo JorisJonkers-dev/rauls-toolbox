@@ -1,0 +1,153 @@
+# Asset groups and picks
+
+Summary: choose parts of mods per Profile (partly built).
+
+Choose parts of mods per Profile: the road textures of one mod, the rock textures of another.
+Raul sorts every texture and mesh of every mod into one named asset group (roads, rocks,
+architecture and so on). A pick says that, in this Profile, one mod wins one group. The
+decision is [ADR 0054](../adr/0054-asset-groups-and-picks.md).
+
+## State
+
+**Built, with a command line and no window yet.** You can pick mods per group with
+`nvmod picks` and look at the groups with `nvmod groups`; staging, the conflict view
+(`nvmod conflicts`, `nvmod tree`) and the launch plan digest follow the picks. The command
+becomes `raul picks ...` when `raul` is the only program ([ADR 0056](../adr/0056-one-interface-raul.md)).
+
+What works:
+
+- The rule set (versioned data, with a loader that refuses what it does not know) and the
+  default rule set Raul ships for textures and meshes; classification (every file in exactly
+  one group, with the rule that decided); picks, with validation.
+- The Profile stores the picks in `profile.json` (schema 2; a schema 1 file reads as no picks).
+- `nvmod groups` reads the mod folders and archives of the Profile and shows, per group, what
+  each mod offers: files, size, texture sizes and formats, where the mod stands among the
+  picks and how many files it wins. It prints the warnings and the disagreements.
+- The Staging tree, the conflict view and the virtual Data tree take their winners from one
+  place, `nvdata-vfs`, so they agree. With no picks they are exactly what they were.
+- The launch plan carries the picks and its digest covers them.
+- A mod list carries the picks as rules (a group and the id of a Mod of the list, never a
+  file); a rule that names a Mod the list lacks is refused with a sentence.
+
+**Not built yet:** no window offers the groups or the picks; nothing reads the use table from
+plugins and meshes, so a texture in an odd folder lands in `other` instead of with the object
+that uses it; LOD is not marked stale when a changed group feeds it; the rule set is the shipped
+one only (no per-Instance rule set file); `raul` does not apply the picks of a list it installs
+(the list carries them, and `nvmod picks set` applies them by hand); the engine does not take the
+picks from the launch plan yet.
+
+## How to use it
+
+```text
+nvmod groups --instance <dir> [--profile <name>] [<group>] [--json]
+nvmod picks list --instance <dir> [--profile <name>] [--json]
+nvmod picks set <group> <mod> [--fallback] --instance <dir> [--profile <name>] [--json]
+nvmod picks clear <group> [<mod>] --instance <dir> [--profile <name>] [--json]
+```
+
+1. Run `nvmod groups`. Each group lists the mods that offer files in it, with the number of
+   files, their size, and the sizes and formats of their textures.
+2. Pick a mod for a group with `nvmod picks set roads <mod>`. The mod becomes the strongest of
+   the group; a second pick is the stronger one, and `--fallback` makes it the weakest instead,
+   used for the files the others do not have.
+3. Run `nvmod stage` as usual. The files of the group come from the picked mod. `nvmod groups`
+   shows the winners at once, without staging.
+4. `nvmod picks clear roads` removes every pick of the group, `nvmod picks clear roads <mod>`
+   one pick. Clearing nothing is not an error. The group `other` can be picked like any other.
+
+Exit codes: 0 done, 2 refused (an unknown group, a mod that is not an enabled mod of the
+Profile, or a `profile.json` this build cannot read), 5 usage.
+
+To share a Profile, export the mod list: it carries each pick as a group and the id of the mod
+in the list. Whoever rebuilds the list downloads the mods with their own account and gets the
+same winners. No file of a mod is copied into the list.
+
+### Worked example on the synthetic `picks-demo`
+
+`cargo xtask synth picks-demo --out <dir>` writes a made-up install and three mod archives:
+`SynthCrisp` (large road, rock and wall textures), `SynthWeathered` (small road and rock
+textures and a road mesh, one archive) and `SynthOdd` (a road texture, a rock mesh that names
+`SynthCrisp`'s rock texture). Install them in that order, so `SynthCrisp` has the highest
+priority. Then:
+
+```text
+$ nvmod groups --instance <instance>
+$ nvmod picks set roads SynthWeathered --instance <instance>
+nvmod picks set: profile `Default`: roads: now picks SynthWeathered (strongest first)
+$ nvmod stage --instance <instance>
+```
+
+The roads of the Staging tree are `SynthWeathered`'s; its normal map does not exist, so that
+file stays `SynthCrisp`'s (fall-through); the rocks and the wall are still `SynthCrisp`'s.
+`nvmod picks set rocks SynthOdd` then makes `nvmod groups rocks` warn that the mesh of
+`SynthOdd` names a texture `SynthCrisp` wins. The program test
+`crates/nvdev-systest/tests/picks_program.rs` runs exactly this.
+
+### One worked example
+
+Three mods offer textures. Mod `weathered` has road and rock textures. Mod `crisp` has road
+textures only. Mod `big` is the highest in the priority order and has road, rock and
+architecture textures.
+
+| Picks | Roads | Rocks | Architecture |
+| --- | --- | --- | --- |
+| none | `big` | `big` | `big` |
+| roads: `crisp` | `crisp` | `big` | `big` |
+| roads: `crisp`; rocks: `weathered` | `crisp` | `weathered` | `big` |
+
+The third line is the look "roads of one mod, rocks of another, the rest by priority".
+
+## What happens
+
+- **Groups.** A file is in the group of the first rule that matches it. Path rules come first:
+  a folder, a name pattern and a kind of file (texture or mesh). A normal map or a glow map
+  follows the texture it belongs to, by a list of name suffixes in the rule set. Use rules
+  come next: a file no path rule placed, or placed in `other`, takes the group of the kind of
+  record or mesh that refers to it, so a texture in an odd folder lands with the object that
+  uses it. A file no rule matches is in `other`.
+- **Disagreement.** When a path rule says one group and a use rule another, Raul keeps one
+  and lists the file as a disagreement. The rule set says, per group, which side wins; by
+  default the path does.
+- **Winners.** A picked mod wins the files of its group, whatever its priority. Of two picked
+  mods the one picked first wins.
+- **Fall-through.** A file the picked mod does not have goes to the next pick for the group,
+  and when no pick has it, to the normal priority order. A group without a pick follows the
+  normal priority order.
+- **Loose and archive.** A pick applies to a mod's files wherever they are. Between files of
+  the same pick rank, any loose file beats any archive.
+- **Not picked.** Files that are not textures or meshes are never affected by a pick.
+- **The warning.** When a mesh won through a pick refers to a texture that another mod wins,
+  Raul warns: the mesh may not fit that texture. The warning says whether the mesh's own mod
+  has a copy of the texture. Two more warnings: a pick that selects nothing (the mod has no
+  file in the group), and a pick that wins nothing (earlier picks cover every file).
+- **A rule set that cannot be read** is refused whole, with the reason; the shipped rule set
+  stays in use.
+
+### How to correct a rule set
+
+A file in the wrong group is a wrong rule, not a wrong pick. Copy the shipped rule set, or
+write a small one, and put your rules in front: your rules are read first, so they win over the
+shipped ones. Change a group's `on_disagreement` to `"use"` where the use rules know better
+than the folders. Rules are data in a TOML file with a `schema_version`; the loader names the
+rule that is wrong. A rule set holds folders, name patterns and kinds of record, never names
+taken from a game file.
+
+## Limits and known faults
+
+- Textures and meshes only. Sounds, interface files, animations and record-level picks are
+  later and each needs its own decision.
+- The shipped rule set knows the conventional first-level folders of the data folder and a few
+  generic words. Folders outside the convention fall to `other` unless a use rule places them.
+  The folder names are to be confirmed by the owner against public documentation.
+- A pick can split a mod's intent; the warning is all Raul does about it.
+- No fixed limit on mods, picks or files.
+
+## Where it lives
+
+- Component pages: [nvmod](../components/nvmod.md), [nvdata](../components/nvdata.md).
+- Crates: [`nvmod-assets`](../../crates/nvmod-assets/README.md) (logic),
+  [`nvdata-vfs`](../../crates/nvdata-vfs/README.md) (the override ranks).
+- Decision: [ADR 0054](../adr/0054-asset-groups-and-picks.md); related
+  [ADR 0049](../adr/0049-no-fixed-limit-on-plugins-and-mods.md).
+- Tests: unit tests in the crate, `tests/properties.rs` and `tests/agree_with_vfs.rs`,
+  catalogue group `staging.asset_groups` in [`catalogue/nvmod`](../../catalogue/nvmod/).

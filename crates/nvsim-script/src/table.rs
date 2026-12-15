@@ -1,0 +1,441 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! The function table.
+
+use std::collections::BTreeMap;
+use std::fmt;
+
+use nvdata_script::{Catalogue, Function, ValueType};
+
+use crate::host::Host;
+use crate::value::Value;
+
+/// The Rust function behind a row.
+///
+/// The table has already checked the number and the types of the arguments against the row.
+pub type Body = fn(host: &mut dyn Host, args: &[Value]) -> Result<Value, CallError>;
+
+/// Why a call did not return a value.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CallError {
+    /// No row has this name or opcode.
+    UnknownFunction(String),
+    /// The row exists and no body is bound to it.
+    NoBody(String),
+    /// The call passes too few or too many arguments.
+    ArgumentCount {
+        /// The function.
+        function: String,
+        /// The fewest and the most arguments the row allows.
+        allowed: (usize, usize),
+        /// The number passed.
+        found: usize,
+    },
+    /// An argument has the wrong type.
+    ArgumentType {
+        /// The function.
+        function: String,
+        /// The parameter's name.
+        param: String,
+        /// The type the row states.
+        expected: ValueType,
+        /// The type passed.
+        found: ValueType,
+    },
+    /// The body returned a value of another type than the row states.
+    ReturnType {
+        /// The function.
+        function: String,
+        /// The type the row states.
+        expected: ValueType,
+        /// The type returned.
+        found: ValueType,
+    },
+    /// The body needs a part of the host that this host does not have.
+    HostLacks(&'static str),
+    /// The body refused the call.
+    Failed(String),
+}
+
+impl fmt::Display for CallError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::UnknownFunction(name) => write!(f, "no function `{name}`"),
+            Self::NoBody(name) => write!(f, "`{name}` has a row and no body"),
+            Self::ArgumentCount {
+                function,
+                allowed,
+                found,
+            } => write!(
+                f,
+                "`{function}` takes {} to {} arguments, not {found}",
+                allowed.0, allowed.1
+            ),
+            Self::ArgumentType {
+                function,
+                param,
+                expected,
+                found,
+            } => write!(f, "`{function}`: `{param}` is {expected:?}, not {found:?}"),
+            Self::ReturnType {
+                function,
+                expected,
+                found,
+            } => write!(
+                f,
+                "`{function}` returned {found:?}; its row says {expected:?}"
+            ),
+            Self::HostLacks(part) => write!(f, "this host has no {part}"),
+            Self::Failed(reason) => f.write_str(reason),
+        }
+    }
+}
+
+impl std::error::Error for CallError {}
+
+/// A mismatch between rows and bodies.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub enum BindProblem {
+    /// A row has no body: scripts that call it would fail.
+    RowWithoutBody(String),
+    /// A body was registered under a name that no row has.
+    BodyWithoutRow(String),
+    /// Two bodies were registered under one name. The first one is kept.
+    DuplicateBody(String),
+}
+
+impl fmt::Display for BindProblem {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::RowWithoutBody(name) => write!(f, "`{name}` has a row and no body"),
+            Self::BodyWithoutRow(name) => {
+                write!(f, "a body is registered as `{name}`, which no row names")
+            }
+            Self::DuplicateBody(name) => write!(f, "two bodies are registered as `{name}`"),
+        }
+    }
+}
+
+/// Rows joined to bodies.
+#[derive(Debug, Clone)]
+pub struct FunctionTable {
+    catalogue: Catalogue,
+    /// Lower-case name to body.
+    bodies: BTreeMap<String, Body>,
+    orphans: Vec<String>,
+    duplicates: Vec<String>,
+}
+
+impl FunctionTable {
+    /// A table over a catalogue, with no body bound yet.
+    #[must_use]
+    pub fn new(catalogue: Catalogue) -> Self {
+        Self {
+            catalogue,
+            bodies: BTreeMap::new(),
+            orphans: Vec::new(),
+            duplicates: Vec::new(),
+        }
+    }
+
+    /// The rows.
+    #[must_use]
+    pub fn catalogue(&self) -> &Catalogue {
+        &self.catalogue
+    }
+
+    /// Binds a body to the row with this name, compared without regard to case.
+    ///
+    /// A name that no row has, and a second body for one name, are kept as problems and
+    /// reported by [`FunctionTable::problems`]; registering never panics.
+    pub fn register(&mut self, name: &str, body: Body) {
+        let key = name.to_ascii_lowercase();
+        if self.catalogue.by_name(name).is_none() {
+            self.orphans.push(name.to_owned());
+        } else if let std::collections::btree_map::Entry::Vacant(slot) = self.bodies.entry(key) {
+            slot.insert(body);
+        } else {
+            self.duplicates.push(name.to_owned());
+        }
+    }
+
+    /// Whether a body is bound to this name.
+    #[must_use]
+    pub fn has_body(&self, name: &str) -> bool {
+        self.bodies.contains_key(&name.to_ascii_lowercase())
+    }
+
+    /// Every mismatch between rows and bodies, sorted. Call it after every crate has
+    /// registered its bodies; an empty list means every row can run.
+    #[must_use]
+    pub fn problems(&self) -> Vec<BindProblem> {
+        let mut problems: Vec<BindProblem> = self
+            .catalogue
+            .functions()
+            .filter(|function| !self.has_body(&function.name))
+            .map(|function| BindProblem::RowWithoutBody(function.name.clone()))
+            .chain(
+                self.orphans
+                    .iter()
+                    .cloned()
+                    .map(BindProblem::BodyWithoutRow),
+            )
+            .chain(
+                self.duplicates
+                    .iter()
+                    .cloned()
+                    .map(BindProblem::DuplicateBody),
+            )
+            .collect();
+        problems.sort();
+        problems
+    }
+
+    /// Calls a function by name.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CallError`] when the name is unknown, no body is bound, the arguments do not
+    /// fit the row, the body fails, or the body returns another type than the row states.
+    pub fn call(
+        &self,
+        host: &mut dyn Host,
+        name: &str,
+        args: &[Value],
+    ) -> Result<Value, CallError> {
+        let row = self
+            .catalogue
+            .by_name(name)
+            .ok_or_else(|| CallError::UnknownFunction(name.to_owned()))?;
+        self.call_row(host, row, args)
+    }
+
+    /// Calls a function by opcode, as compiled scripts do.
+    ///
+    /// # Errors
+    ///
+    /// As [`FunctionTable::call`].
+    pub fn call_opcode(
+        &self,
+        host: &mut dyn Host,
+        opcode: u32,
+        args: &[Value],
+    ) -> Result<Value, CallError> {
+        let row = self
+            .catalogue
+            .by_opcode(opcode)
+            .ok_or_else(|| CallError::UnknownFunction(format!("{opcode:#06x}")))?;
+        self.call_row(host, row, args)
+    }
+
+    fn call_row(
+        &self,
+        host: &mut dyn Host,
+        row: &Function,
+        args: &[Value],
+    ) -> Result<Value, CallError> {
+        let body = self
+            .bodies
+            .get(&row.name.to_ascii_lowercase())
+            .ok_or_else(|| CallError::NoBody(row.name.clone()))?;
+        let allowed = (row.required_params(), row.params.len());
+        if args.len() < allowed.0 || args.len() > allowed.1 {
+            return Err(CallError::ArgumentCount {
+                function: row.name.clone(),
+                allowed,
+                found: args.len(),
+            });
+        }
+        for (param, arg) in row.params.iter().zip(args) {
+            if arg.ty() != param.ty {
+                return Err(CallError::ArgumentType {
+                    function: row.name.clone(),
+                    param: param.name.clone(),
+                    expected: param.ty,
+                    found: arg.ty(),
+                });
+            }
+        }
+        let value = body(host, args)?;
+        if value.ty() != row.returns {
+            return Err(CallError::ReturnType {
+                function: row.name.clone(),
+                expected: row.returns,
+                found: value.ty(),
+            });
+        }
+        Ok(value)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use nvdata_script::parse_group;
+
+    use super::*;
+    use crate::host::RecordingHost;
+
+    const GROUP: &str = r#"
+origin = "example"
+
+[[function]]
+name = "MadeUpDouble"
+opcode = 0xFF40
+returns = "int"
+source = "synthetic"
+summary = "Doubles a number."
+params = [{ name = "n", type = "int" }, { name = "note", type = "text", optional = true }]
+
+[[function]]
+name = "MadeUpIdle"
+opcode = 0xFF41
+returns = "nothing"
+source = "synthetic"
+summary = "Does nothing."
+"#;
+
+    fn double(host: &mut dyn Host, args: &[Value]) -> Result<Value, CallError> {
+        host.log("double");
+        let n = args[0].as_int().unwrap_or_default();
+        n.checked_mul(2)
+            .map(Value::Int)
+            .ok_or_else(|| CallError::Failed("the number is too large".to_owned()))
+    }
+
+    #[expect(clippy::unnecessary_wraps, reason = "a body has the type `Body`")]
+    fn wrong_type(_host: &mut dyn Host, _args: &[Value]) -> Result<Value, CallError> {
+        Ok(Value::Int(1))
+    }
+
+    fn table() -> FunctionTable {
+        let group = parse_group("made_up", GROUP).expect("a group");
+        FunctionTable::new(Catalogue::from_groups(vec![group]))
+    }
+
+    #[test]
+    fn a_bound_function_is_called_by_name_in_any_case_and_by_opcode() {
+        let mut table = table();
+        table.register("madeupdouble", double);
+        let mut host = RecordingHost::default();
+        assert_eq!(
+            table.call(&mut host, "MADEUPDOUBLE", &[Value::Int(4)]),
+            Ok(Value::Int(8))
+        );
+        assert_eq!(
+            table.call_opcode(&mut host, 0xFF40, &[Value::Int(5)]),
+            Ok(Value::Int(10))
+        );
+        assert_eq!(host.lines, ["double", "double"]);
+    }
+
+    #[test]
+    fn a_row_without_a_body_is_reported_and_cannot_be_called() {
+        let mut table = table();
+        table.register("MadeUpDouble", double);
+        assert_eq!(
+            table.problems(),
+            [BindProblem::RowWithoutBody("MadeUpIdle".to_owned())]
+        );
+        let mut host = RecordingHost::default();
+        assert_eq!(
+            table.call(&mut host, "MadeUpIdle", &[]),
+            Err(CallError::NoBody("MadeUpIdle".to_owned()))
+        );
+    }
+
+    #[test]
+    fn a_body_without_a_row_and_a_second_body_are_reported() {
+        let mut table = table();
+        table.register("MadeUpDouble", double);
+        table.register("MadeUpIdle", wrong_type);
+        table.register("NoSuchRow", double);
+        table.register("MADEUPDOUBLE", wrong_type);
+        assert_eq!(
+            table.problems(),
+            [
+                BindProblem::BodyWithoutRow("NoSuchRow".to_owned()),
+                BindProblem::DuplicateBody("MADEUPDOUBLE".to_owned()),
+            ]
+        );
+        // The first body is the one that stays bound.
+        let mut host = RecordingHost::default();
+        assert_eq!(
+            table.call(&mut host, "MadeUpDouble", &[Value::Int(1)]),
+            Ok(Value::Int(2))
+        );
+    }
+
+    #[test]
+    fn calls_are_checked_against_the_row_before_the_body_runs() {
+        let mut table = table();
+        table.register("MadeUpDouble", double);
+        let mut host = RecordingHost::default();
+        assert!(matches!(
+            table.call(&mut host, "MadeUpDouble", &[]),
+            Err(CallError::ArgumentCount {
+                allowed: (1, 2),
+                found: 0,
+                ..
+            })
+        ));
+        assert!(matches!(
+            table.call(
+                &mut host,
+                "MadeUpDouble",
+                &[Value::Int(1), Value::Int(2), Value::Int(3)]
+            ),
+            Err(CallError::ArgumentCount { found: 3, .. })
+        ));
+        assert!(matches!(
+            table.call(&mut host, "MadeUpDouble", &[Value::Text("x".to_owned())]),
+            Err(CallError::ArgumentType {
+                expected: ValueType::Int,
+                found: ValueType::Text,
+                ..
+            })
+        ));
+        assert_eq!(host.lines.len(), 0);
+        assert_eq!(
+            table.call(
+                &mut host,
+                "MadeUpDouble",
+                &[Value::Int(1), Value::Text("x".to_owned())]
+            ),
+            Ok(Value::Int(2))
+        );
+    }
+
+    #[test]
+    fn a_body_that_returns_the_wrong_type_or_fails_is_an_error() {
+        let mut table = table();
+        table.register("MadeUpIdle", wrong_type);
+        table.register("MadeUpDouble", double);
+        let mut host = RecordingHost::default();
+        assert!(matches!(
+            table.call(&mut host, "MadeUpIdle", &[]),
+            Err(CallError::ReturnType {
+                expected: ValueType::Nothing,
+                found: ValueType::Int,
+                ..
+            })
+        ));
+        assert_eq!(
+            table.call(&mut host, "MadeUpDouble", &[Value::Int(i64::MAX)]),
+            Err(CallError::Failed("the number is too large".to_owned()))
+        );
+    }
+
+    #[test]
+    fn an_unknown_name_and_an_unknown_opcode_are_errors() {
+        let table = table();
+        let mut host = RecordingHost::default();
+        assert_eq!(
+            table.call(&mut host, "Nope", &[]),
+            Err(CallError::UnknownFunction("Nope".to_owned()))
+        );
+        assert!(matches!(
+            table.call_opcode(&mut host, 0xFFFF, &[]),
+            Err(CallError::UnknownFunction(_))
+        ));
+    }
+}

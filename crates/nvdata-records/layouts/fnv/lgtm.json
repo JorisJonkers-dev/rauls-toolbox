@@ -1,0 +1,133 @@
+{
+ "format": "nvdata.records/1",
+ "record": "LGTM",
+ "name": "Lighting Template",
+ "subrecords": {
+  "DATA": {
+   "name": "Lighting",
+   "type": {
+    "struct": [
+     {
+      "name": "ambient_color",
+      "type": {
+       "struct": [
+        {
+         "name": "red",
+         "type": "u8"
+        },
+        {
+         "name": "green",
+         "type": "u8"
+        },
+        {
+         "name": "blue",
+         "type": "u8"
+        },
+        {
+         "name": "unused",
+         "type": {
+          "array": "u8",
+          "count": 1
+         }
+        }
+       ]
+      }
+     },
+     {
+      "name": "directional_color",
+      "type": {
+       "struct": [
+        {
+         "name": "red",
+         "type": "u8"
+        },
+        {
+         "name": "green",
+         "type": "u8"
+        },
+        {
+         "name": "blue",
+         "type": "u8"
+        },
+        {
+         "name": "unused",
+         "type": {
+          "array": "u8",
+          "count": 1
+         }
+        }
+       ]
+      }
+     },
+     {
+      "name": "fog_color",
+      "type": {
+       "struct": [
+        {
+         "name": "red",
+         "type": "u8"
+        },
+        {
+         "name": "green",
+         "type": "u8"
+        },
+        {
+         "name": "blue",
+         "type": "u8"
+        },
+        {
+         "name": "unused",
+         "type": {
+          "array": "u8",
+          "count": 1
+         }
+        }
+       ]
+      }
+     },
+     {
+      "name": "fog_near",
+      "type": "f32"
+     },
+     {
+      "name": "fog_far",
+      "type": "f32"
+     },
+     {
+      "name": "directional_rotation_xy",
+      "type": "i32"
+     },
+     {
+      "name": "directional_rotation_z",
+      "type": "i32"
+     },
+     {
+      "name": "directional_fade",
+      "type": "f32"
+     },
+     {
+      "name": "fog_clip_dist",
+      "type": "f32"
+     },
+     {
+      "name": "fog_power",
+      "type": "f32"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,20 @@
+[package]
+name = "nvengine-systest"
+description = "Test level T2 for the engine workspace: headless runs of the engine wiring"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[package.metadata.raul]
+role = "support"
+
+[dev-dependencies]
+bevy.workspace = true
+nvengine-app = { path = "../nvengine-app" }
+nvengine-extenders = { path = "../nvengine-extenders" }
+nvsim-script = { path = "../../../crates/nvsim-script" }
+
+[lints]
+workspace = true

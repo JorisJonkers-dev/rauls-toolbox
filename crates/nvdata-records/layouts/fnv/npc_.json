@@ -1,0 +1,1092 @@
+{
+ "format": "nvdata.records/1",
+ "record": "NPC_",
+ "name": "Non-Player Character",
+ "header_flags": {
+  "bits": {
+   "10": "Quest Item",
+   "18": "Compressed",
+   "19": "Unknown 19"
+  },
+  "confidence": "documented",
+  "origin": [
+   {
+    "source": "nvre",
+    "basis": "xedit",
+    "confidence": "documented"
+   }
+  ]
+ },
+ "subrecords": {
+  "ACBS": {
+   "name": "Configuration",
+   "type": {
+    "struct": [
+     {
+      "name": "flags",
+      "type": {
+       "bits": {
+        "0": "Female",
+        "1": "Essential",
+        "11": "No Blood Spray",
+        "12": "No Blood Decal",
+        "2": "Is CharGen Face Preset",
+        "20": "No VATS Melee",
+        "22": "Can be all races",
+        "23": "Autocalc Service",
+        "26": "No Knockdowns",
+        "27": "Not Pushable",
+        "28": "Unknown 28",
+        "3": "Respawn",
+        "30": "No Rotating To Head-track",
+        "4": "Auto-calc stats",
+        "7": "PC Level Mult",
+        "8": "Use Template",
+        "9": "No Low Level Processing"
+       },
+       "flags": "u32"
+      }
+     },
+     {
+      "name": "fatigue",
+      "type": "u16"
+     },
+     {
+      "name": "barter_gold",
+      "type": "u16"
+     },
+     {
+      "name": "level_or_level_mult_raw",
+      "type": "u16"
+     },
+     {
+      "name": "calc_min",
+      "type": "u16"
+     },
+     {
+      "name": "calc_max",
+      "type": "u16"
+     },
+     {
+      "name": "speed_multiplier",
+      "type": "u16"
+     },
+     {
+      "name": "karma",
+      "type": "f32"
+     },
+     {
+      "name": "disposition_base",
+      "type": "i16"
+     },
+     {
+      "name": "template_flags",
+      "type": {
+       "bits": {
+        "0": "Traits",
+        "1": "Stats",
+        "2": "Factions",
+        "3": "Actor Effect List",
+        "4": "AI Data",
+        "5": "AI Packages",
+        "6": "Model/Animation",
+        "7": "Base Data",
+        "8": "Inventory",
+        "9": "Script"
+       },
+       "flags": "u16"
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "AIDT": {
+   "name": "AI Data",
+   "type": {
+    "struct": [
+     {
+      "name": "aggression",
+      "type": {
+       "enum": "u8",
+       "values": {
+        "0": "Unaggressive",
+        "1": "Aggressive",
+        "2": "Very Aggressive",
+        "3": "Frenzied"
+       }
+      }
+     },
+     {
+      "name": "confidence",
+      "type": {
+       "enum": "u8",
+       "values": {
+        "0": "Cowardly",
+        "1": "Cautious",
+        "2": "Average",
+        "3": "Brave",
+        "4": "Foolhardy"
+       }
+      }
+     },
+     {
+      "name": "energy_level",
+      "type": "u8"
+     },
+     {
+      "name": "responsibility",
+      "type": "u8"
+     },
+     {
+      "name": "mood",
+      "type": {
+       "enum": "u8",
+       "values": {
+        "0": "Neutral",
+        "1": "Afraid",
+        "2": "Annoyed",
+        "3": "Cocky",
+        "4": "Drugged",
+        "5": "Pleasant",
+        "6": "Angry",
+        "7": "Sad"
+       }
+      }
+     },
+     {
+      "name": "unused",
+      "type": {
+       "array": "u8",
+       "count": 3
+      }
+     },
+     {
+      "name": "services",
+      "type": {
+       "bits": {
+        "0": "Weapons",
+        "1": "Armor",
+        "10": "Miscellaneous",
+        "14": "Training",
+        "16": "Recharge",
+        "17": "Repair",
+        "2": "Alcohol",
+        "3": "Books",
+        "4": "Food",
+        "5": "Chems",
+        "6": "Stimpaks"
+       },
+       "flags": "u32"
+      }
+     },
+     {
+      "name": "teaches",
+      "type": {
+       "enum": "i8",
+       "values": {
+        "-1": "None",
+        "0": "Barter",
+        "1": "Big Guns",
+        "10": "Sneak",
+        "11": "Speech",
+        "12": "Survival",
+        "13": "Unarmed",
+        "2": "Energy Weapons",
+        "3": "Explosives",
+        "4": "Lockpick",
+        "5": "Medicine",
+        "6": "Melee Weapons",
+        "7": "Repair",
+        "8": "Science",
+        "9": "Guns"
+       }
+      }
+     },
+     {
+      "name": "maximum_training_level",
+      "type": "u8"
+     },
+     {
+      "name": "assistance",
+      "type": {
+       "enum": "i8",
+       "values": {
+        "0": "Helps Nobody",
+        "1": "Helps Allies",
+        "2": "Helps Friends and Allies"
+       }
+      }
+     },
+     {
+      "name": "aggro_radius_behavior",
+      "type": {
+       "enum": "u8",
+       "values": {
+        "0": "False",
+        "1": "True"
+       }
+      }
+     },
+     {
+      "name": "aggro_radius",
+      "type": "i32"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "CNAM": {
+   "name": "Class",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "DATA": {
+   "name": "Data",
+   "type": {
+    "struct": [
+     {
+      "name": "base_health",
+      "type": "i32"
+     },
+     {
+      "name": "attributes",
+      "type": {
+       "struct": [
+        {
+         "name": "strength",
+         "type": "u8"
+        },
+        {
+         "name": "perception",
+         "type": "u8"
+        },
+        {
+         "name": "endurance",
+         "type": "u8"
+        },
+        {
+         "name": "charisma",
+         "type": "u8"
+        },
+        {
+         "name": "intelligence",
+         "type": "u8"
+        },
+        {
+         "name": "agility",
+         "type": "u8"
+        },
+        {
+         "name": "luck",
+         "type": "u8"
+        }
+       ]
+      }
+     },
+     {
+      "name": "unused",
+      "type": "bytes"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "DNAM": {
+   "name": "Skills",
+   "type": {
+    "struct": [
+     {
+      "name": "skill_values",
+      "type": {
+       "struct": [
+        {
+         "name": "barter",
+         "type": "u8"
+        },
+        {
+         "name": "big_guns",
+         "type": "u8"
+        },
+        {
+         "name": "energy_weapons",
+         "type": "u8"
+        },
+        {
+         "name": "explosives",
+         "type": "u8"
+        },
+        {
+         "name": "lockpick",
+         "type": "u8"
+        },
+        {
+         "name": "medicine",
+         "type": "u8"
+        },
+        {
+         "name": "melee_weapons",
+         "type": "u8"
+        },
+        {
+         "name": "repair",
+         "type": "u8"
+        },
+        {
+         "name": "science",
+         "type": "u8"
+        },
+        {
+         "name": "guns",
+         "type": "u8"
+        },
+        {
+         "name": "sneak",
+         "type": "u8"
+        },
+        {
+         "name": "speech",
+         "type": "u8"
+        },
+        {
+         "name": "survival",
+         "type": "u8"
+        },
+        {
+         "name": "unarmed",
+         "type": "u8"
+        }
+       ]
+      }
+     },
+     {
+      "name": "skill_offsets",
+      "type": {
+       "struct": [
+        {
+         "name": "barter",
+         "type": "u8"
+        },
+        {
+         "name": "big_guns",
+         "type": "u8"
+        },
+        {
+         "name": "energy_weapons",
+         "type": "u8"
+        },
+        {
+         "name": "explosives",
+         "type": "u8"
+        },
+        {
+         "name": "lockpick",
+         "type": "u8"
+        },
+        {
+         "name": "medicine",
+         "type": "u8"
+        },
+        {
+         "name": "melee_weapons",
+         "type": "u8"
+        },
+        {
+         "name": "repair",
+         "type": "u8"
+        },
+        {
+         "name": "science",
+         "type": "u8"
+        },
+        {
+         "name": "guns",
+         "type": "u8"
+        },
+        {
+         "name": "sneak",
+         "type": "u8"
+        },
+        {
+         "name": "speech",
+         "type": "u8"
+        },
+        {
+         "name": "survival",
+         "type": "u8"
+        },
+        {
+         "name": "unarmed",
+         "type": "u8"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "EAMT": {
+   "name": "Unarmed Attack Animation",
+   "type": {
+    "enum": "u16",
+    "values": {
+     "100": "PlaceMineIS",
+     "101": "PlaceMineISUp",
+     "102": "PlaceMineISDown",
+     "103": "PlaceMine2",
+     "104": "PlaceMine2Up",
+     "105": "PlaceMine2Down",
+     "106": "PlaceMine2IS",
+     "107": "PlaceMine2ISUp",
+     "108": "PlaceMine2ISDown",
+     "109": "AttackThrow",
+     "110": "AttackThrowUp",
+     "111": "AttackThrowDown",
+     "112": "AttackThrowIS",
+     "113": "AttackThrowISUp",
+     "114": "AttackThrowISDown",
+     "115": "AttackThrow2",
+     "116": "AttackThrow2Up",
+     "117": "AttackThrow2Down",
+     "118": "AttackThrow2IS",
+     "119": "AttackThrow2ISUp",
+     "120": "AttackThrow2ISDown",
+     "121": "AttackThrow3",
+     "122": "AttackThrow3Up",
+     "123": "AttackThrow3Down",
+     "124": "AttackThrow3IS",
+     "125": "AttackThrow3ISUp",
+     "126": "AttackThrow3ISDown",
+     "127": "AttackThrow4",
+     "128": "AttackThrow4Up",
+     "129": "AttackThrow4Down",
+     "130": "AttackThrow4IS",
+     "131": "AttackThrow4ISUp",
+     "132": "AttackThrow4ISDown",
+     "133": "AttackThrow5",
+     "134": "AttackThrow5Up",
+     "135": "AttackThrow5Down",
+     "136": "AttackThrow5IS",
+     "137": "AttackThrow5ISUp",
+     "138": "AttackThrow5ISDown",
+     "167": "PipBoy",
+     "178": "PipBoyChild",
+     "255": "Any",
+     "26": "AttackLeft",
+     "27": "AttackLeftUp",
+     "28": "AttackLeftDown",
+     "29": "AttackLeftIS",
+     "30": "AttackLeftISUp",
+     "31": "AttackLeftISDown",
+     "32": "AttackRight",
+     "33": "AttackRightUp",
+     "34": "AttackRightDown",
+     "35": "AttackRightIS",
+     "36": "AttackRightISUp",
+     "37": "AttackRightISDown",
+     "38": "Attack3",
+     "39": "Attack3Up",
+     "40": "Attack3Down",
+     "41": "Attack3IS",
+     "42": "Attack3ISUp",
+     "43": "Attack3ISDown",
+     "44": "Attack4",
+     "45": "Attack4Up",
+     "46": "Attack4Down",
+     "47": "Attack4IS",
+     "48": "Attack4ISUp",
+     "49": "Attack4ISDown",
+     "50": "Attack5",
+     "51": "Attack5Up",
+     "52": "Attack5Down",
+     "53": "Attack5IS",
+     "54": "Attack5ISUp",
+     "55": "Attack5ISDown",
+     "56": "Attack6",
+     "57": "Attack6Up",
+     "58": "Attack6Down",
+     "59": "Attack6IS",
+     "60": "Attack6ISUp",
+     "61": "Attack6ISDown",
+     "62": "Attack7",
+     "63": "Attack7Up",
+     "64": "Attack7Down",
+     "65": "Attack7IS",
+     "66": "Attack7ISUp",
+     "67": "Attack7ISDown",
+     "68": "Attack8",
+     "69": "Attack8Up",
+     "70": "Attack8Down",
+     "71": "Attack8IS",
+     "72": "Attack8ISUp",
+     "73": "Attack8ISDown",
+     "74": "AttackLoop",
+     "75": "AttackLoopUp",
+     "76": "AttackLoopDown",
+     "77": "AttackLoopIS",
+     "78": "AttackLoopISUp",
+     "79": "AttackLoopISDown",
+     "80": "AttackSpin",
+     "81": "AttackSpinUp",
+     "82": "AttackSpinDown",
+     "83": "AttackSpinIS",
+     "84": "AttackSpinISUp",
+     "85": "AttackSpinISDown",
+     "86": "AttackSpin2",
+     "87": "AttackSpin2Up",
+     "88": "AttackSpin2Down",
+     "89": "AttackSpin2IS",
+     "90": "AttackSpin2ISUp",
+     "91": "AttackSpin2ISDown",
+     "92": "AttackPower",
+     "93": "AttackForwardPower",
+     "94": "AttackBackPower",
+     "95": "AttackLeftPower",
+     "96": "AttackRightPower",
+     "97": "PlaceMine",
+     "98": "PlaceMineUp",
+     "99": "PlaceMineDown"
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "ENAM": {
+   "name": "Eyes",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "FGGA": {
+   "name": "FaceGen Asymmetric Geometry",
+   "type": {
+    "array": "f32",
+    "count": 30
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "FGGS": {
+   "name": "FaceGen Symmetric Geometry",
+   "type": {
+    "array": "f32",
+    "count": 50
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "FGTS": {
+   "name": "FaceGen Symmetric Texture",
+   "type": {
+    "array": "f32",
+    "count": 50
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "HCLR": {
+   "name": "Hair color",
+   "type": {
+    "struct": [
+     {
+      "name": "red",
+      "type": "u8"
+     },
+     {
+      "name": "green",
+      "type": "u8"
+     },
+     {
+      "name": "blue",
+      "type": "u8"
+     },
+     {
+      "name": "unused",
+      "type": {
+       "array": "u8",
+       "count": 1
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "HNAM": {
+   "name": "Hair",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "INAM": {
+   "name": "Death item",
+   "type": {
+    "formid": {
+     "of": [
+      "LVLI"
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "KFFZ": {
+   "name": "Animations",
+   "type": "zstring_array",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "LNAM": {
+   "name": "Hair length",
+   "type": "f32",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "NAM4": {
+   "name": "Impact Material Type",
+   "type": {
+    "enum": "u32",
+    "values": {
+     "0": "Stone",
+     "1": "Dirt",
+     "10": "Organic Bug",
+     "11": "Organic Glow",
+     "2": "Grass",
+     "3": "Glass",
+     "4": "Metal",
+     "5": "Wood",
+     "6": "Organic",
+     "7": "Cloth",
+     "8": "Water",
+     "9": "Hollow Metal"
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "NAM5": {
+   "name": "unknown_NAM5",
+   "type": "u16",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "NAM6": {
+   "name": "Height",
+   "type": "f32",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "NAM7": {
+   "name": "Weight",
+   "type": "f32",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "PKID": {
+   "name": "Package",
+   "type": {
+    "formid": {
+     "of": [
+      "PACK"
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "PNAM": {
+   "name": "Head Part",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "RNAM": {
+   "name": "Race",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "SNAM": {
+   "name": "Faction",
+   "type": {
+    "struct": [
+     {
+      "name": "faction",
+      "type": {
+       "formid": {
+        "of": [
+         "FACT"
+        ]
+       }
+      }
+     },
+     {
+      "name": "rank",
+      "type": "i8"
+     },
+     {
+      "name": "unused",
+      "type": {
+       "array": "u8",
+       "count": 3
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "SPLO": {
+   "name": "Actor Effect",
+   "type": {
+    "formid": {
+     "of": [
+      "SPEL"
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "TPLT": {
+   "name": "Template",
+   "type": {
+    "formid": {
+     "of": [
+      "LVLN",
+      "NPC_"
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "VTCK": {
+   "name": "Voice",
+   "type": {
+    "formid": {
+     "of": [
+      "VTYP"
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "ZNAM": {
+   "name": "Combat Style",
+   "type": {
+    "formid": {
+     "of": [
+      "CSTY"
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

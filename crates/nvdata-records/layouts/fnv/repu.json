@@ -1,0 +1,24 @@
+{
+ "format": "nvdata.records/1",
+ "record": "REPU",
+ "name": "Reputation",
+ "subrecords": {
+  "DATA": {
+   "name": "Value",
+   "type": "f32",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

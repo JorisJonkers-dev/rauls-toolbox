@@ -1,0 +1,26 @@
+# Build output
+/target/
+/engine/target/
+**/fuzz/target/
+**/fuzz/*/target/
+**/fuzz/corpus/
+**/fuzz/artifacts/
+
+# Synthetic worlds written by `cargo xtask synth` (fake game files stay out of git)
+/.synth/
+
+# Local agent state. The projections of .agents/ (.claude/skills, .claude/agents,
+# .claude/settings.json, .mcp.json, .codex/config.toml, .gemini/settings.json) are committed.
+/.claude/settings.local.json
+/.claude/worktrees/
+/.env.agent
+/.claim.json
+
+# Editors and operating systems
+.DS_Store
+/.idea/
+/.vscode/
+*.swp
+
+# Run logs that an nvmod-cli test writes next to the crate (to fix in the test)
+**/nvmod/logs/*.ndjson

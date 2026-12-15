@@ -1,0 +1,36 @@
+# Ported-From: nvmod-rs/nvmod-bsa
+[package]
+name = "nvdata-bsa"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "GPL-3.0-only AND GPL-3.0-or-later"
+publish.workspace = true
+description = "Bounded, read-only reader of the directory of a BSA archive (version 104, Fallout 3 and New Vegas): names and sizes, never contents."
+
+[package.metadata.raul]
+role = "service"
+parser = true
+edge = [
+    "src/file.rs",
+    "src/installer_archive/builder.rs",
+    "src/installer_archive/sizes.rs",
+    "src/installer_archive/streaming_builder.rs",
+    "src/lod_extract.rs",
+]
+
+[dependencies]
+anyhow.workspace = true
+ba2.workspace = true
+miniz_oxide.workspace = true
+rayon.workspace = true
+nvbase-jobs = { path = "../nvbase-jobs" }
+serde.workspace = true
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+nvdata-testkit = { path = "../nvdata-testkit" }
+proptest.workspace = true
+
+[lints]
+workspace = true

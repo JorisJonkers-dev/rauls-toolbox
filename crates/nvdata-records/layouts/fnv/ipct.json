@@ -1,0 +1,121 @@
+{
+ "format": "nvdata.records/1",
+ "record": "IPCT",
+ "name": "Impact",
+ "subrecords": {
+  "DATA": {
+   "name": "Data",
+   "type": {
+    "struct": [
+     {
+      "name": "effect_duration",
+      "type": "f32"
+     },
+     {
+      "name": "effect_orientation",
+      "type": {
+       "enum": "u32",
+       "values": {
+        "0": "Surface Normal",
+        "1": "Projectile Vector",
+        "2": "Projectile Reflection"
+       }
+      }
+     },
+     {
+      "name": "angle_threshold",
+      "type": "f32"
+     },
+     {
+      "name": "placement_radius",
+      "type": "f32"
+     },
+     {
+      "name": "sound_level",
+      "type": {
+       "enum": "u32",
+       "values": {
+        "0": "Loud",
+        "1": "Normal",
+        "2": "Silent"
+       }
+      }
+     },
+     {
+      "name": "flags",
+      "type": {
+       "bits": {
+        "0": "No Decal Data"
+       },
+       "flags": "u32"
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "DNAM": {
+   "name": "Texture Set",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "NAM1": {
+   "name": "Sound 2",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "SNAM": {
+   "name": "Sound 1",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Ported-From: nvmod-rs/nvmod-catalogue
+[group]
+id = "formats.files"
+title = "Mod Organizer 2 file readers"
+origin = "ours"
+
+[[item]]
+id = "meta_ini_edit"
+title = "Setting a key changes only its line"
+status = "implemented"
+
+[[item]]
+id = "version_order"
+title = "Dotted, suffixed and date versions order"
+status = "implemented"
+
+[[item]]
+id = "wine_paths"
+title = "A Windows drive path maps to a host path"
+status = "implemented"
+
+[[item]]
+id = "categories_dat"
+title = "categories.dat names are read and its bytes survive"
+status = "implemented"

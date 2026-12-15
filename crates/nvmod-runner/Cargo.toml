@@ -1,0 +1,30 @@
+# Ported-From: nvmod-rs/nvmod-runner
+[package]
+name = "nvmod-runner"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The one subprocess runner of nvmod: argument vector, timeout, output cap and a scrubbed environment (ADR-0005)."
+
+[package.metadata.raul]
+role = "service"
+edge = [
+    "src/program.rs",
+    "src/runner.rs",
+]
+
+[dependencies]
+nvbase-digest = { path = "../nvbase-digest" }
+nvbase-jobs = { path = "../nvbase-jobs" }
+nvdiag-log = { path = "../nvdiag-log" }
+tracing.workspace = true
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+nvmod-testkit = { path = "../nvmod-testkit" }
+nvdata-testkit = { path = "../nvdata-testkit" }
+
+[lints]
+workspace = true

@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id = "nvre-record-schemas"
+source = "nvre"
+upstream_path = ["schemas/base/shared.json", "schemas/fnv", "schemas/fo3/fo3.json", "schemas/fo3/header_flags.json"]
+upstream_commit = "f77966517d914ec3c8956568763af9b1ff59608d"
+home = "crates/nvdata-records/layouts"
+kind = "adapted"
+scan = "clear"
+license = "GPL-3.0-or-later"
+reason = "record layouts as data with confidence and origin per subrecord, merged with those of NVForever into one file per record type; where the two disagree both layouts are kept with a lower confidence; free text notes, interface pages and layouts in shapes this format lacks are left out"
+notices = ["notices/nvre/LICENSE", "notices/nvre/NOTICE.md", "notices/nvre/SOURCE.txt"]

@@ -1,0 +1,35 @@
+# Ported-From: nvmod-rs/nvmod-run
+[package]
+name = "nvmod-plan"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Runs the game and tools through an Instance's staged view: the executables registry, the Instance lock and the launch plan."
+
+[package.metadata.raul]
+role = "service"
+edge = [
+    "src/lock.rs",
+    "src/native.rs",
+    "src/plan.rs",
+]
+
+[dependencies]
+nvbase-process = { path = "../nvbase-process" }
+nvmod-core = { path = "../nvmod-core" }
+nvmod-mo2 = { path = "../nvmod-mo2" }
+nvmod-instance = { path = "../nvmod-instance" }
+nvmod-runner = { path = "../nvmod-runner" }
+nvmod-deploy = { path = "../nvmod-deploy" }
+serde.workspace = true
+serde_json.workspace = true
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+nvmod-testkit = { path = "../nvmod-testkit" }
+nvdata-testkit = { path = "../nvdata-testkit" }
+
+[lints]
+workspace = true

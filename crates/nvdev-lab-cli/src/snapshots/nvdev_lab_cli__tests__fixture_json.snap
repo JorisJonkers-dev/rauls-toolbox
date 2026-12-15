@@ -1,0 +1,15 @@
+---
+source: crates/nvdev-lab-cli/src/lib.rs
+expression: "output(&lab,\n&[\"lab\", \"fixture\", \"generate\", \"made-up\", \"--master\", \"Made Up.esm\",\n\"--json\"])"
+---
+{
+  "run_id": "20261213-00000-00",
+  "handle": "fixtures/made-up.esp",
+  "bytes": 74,
+  "is_master": false,
+  "record_count": 0,
+  "masters": [
+    "Made Up.esm"
+  ],
+  "verdict": "pass"
+}

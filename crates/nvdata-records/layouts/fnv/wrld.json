@@ -1,0 +1,542 @@
+{
+ "format": "nvdata.records/1",
+ "record": "WRLD",
+ "name": "Worldspace",
+ "header_flags": {
+  "bits": {
+   "19": "Can't Wait"
+  },
+  "confidence": "documented",
+  "origin": [
+   {
+    "source": "nvre",
+    "basis": "xedit",
+    "confidence": "documented"
+   }
+  ]
+ },
+ "subrecords": {
+  "CNAM": {
+   "name": "Climate",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "DATA": {
+   "name": "Flags",
+   "type": {
+    "bits": {
+     "0": "Small World",
+     "1": "Can't Fast Travel",
+     "4": "No LOD Water",
+     "5": "No LOD Noise",
+     "6": "Don't Allow NPC Fall Damage",
+     "7": "Needs Water Adjustment"
+    },
+    "flags": "u8"
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "DNAM": {
+   "name": "Land Data",
+   "type": {
+    "struct": [
+     {
+      "name": "default_land_height",
+      "type": "f32"
+     },
+     {
+      "name": "default_water_height",
+      "type": "f32"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "IMPF": {
+   "name": "Footstep Materials",
+   "type": {
+    "struct": [
+     {
+      "name": "conc_solid",
+      "type": {
+       "array": "u8",
+       "count": 30
+      }
+     },
+     {
+      "name": "conc_broken",
+      "type": {
+       "array": "u8",
+       "count": 30
+      }
+     },
+     {
+      "name": "metal_solid",
+      "type": {
+       "array": "u8",
+       "count": 30
+      }
+     },
+     {
+      "name": "metal_hollow",
+      "type": {
+       "array": "u8",
+       "count": 30
+      }
+     },
+     {
+      "name": "metal_sheet",
+      "type": {
+       "array": "u8",
+       "count": 30
+      }
+     },
+     {
+      "name": "wood",
+      "type": {
+       "array": "u8",
+       "count": 30
+      }
+     },
+     {
+      "name": "sand",
+      "type": {
+       "array": "u8",
+       "count": 30
+      }
+     },
+     {
+      "name": "dirt",
+      "type": {
+       "array": "u8",
+       "count": 30
+      }
+     },
+     {
+      "name": "grass",
+      "type": {
+       "array": "u8",
+       "count": 30
+      }
+     },
+     {
+      "name": "water",
+      "type": {
+       "array": "u8",
+       "count": 30
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "IMPS": {
+   "name": "Impact Swap Data",
+   "type": {
+    "struct": [
+     {
+      "name": "material_type",
+      "type": {
+       "enum": "u32",
+       "values": {
+        "0": "ConcSolid",
+        "1": "ConcBroken",
+        "2": "MetalSolid",
+        "3": "MetalHollow",
+        "4": "MetalSheet",
+        "5": "Wood",
+        "6": "Sand",
+        "7": "Dirt",
+        "8": "Grass",
+        "9": "Water"
+       }
+      }
+     },
+     {
+      "name": "original_data",
+      "type": "formid"
+     },
+     {
+      "name": "new_data",
+      "type": "formid"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "INAM": {
+   "name": "Image Space",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "MNAM": {
+   "name": "World Map Data",
+   "type": {
+    "struct": [
+     {
+      "name": "usable_x",
+      "type": "i32"
+     },
+     {
+      "name": "usable_y",
+      "type": "i32"
+     },
+     {
+      "name": "nw_cell_x",
+      "type": "i16"
+     },
+     {
+      "name": "nw_cell_y",
+      "type": "i16"
+     },
+     {
+      "name": "se_cell_x",
+      "type": "i16"
+     },
+     {
+      "name": "se_cell_y",
+      "type": "i16"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "NAM0": {
+   "name": "Worldspace Bounds Min",
+   "type": {
+    "struct": [
+     {
+      "name": "x",
+      "type": "f32"
+     },
+     {
+      "name": "y",
+      "type": "f32"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "NAM2": {
+   "name": "Water",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "NAM3": {
+   "name": "LOD Water",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "NAM4": {
+   "name": "LOD Water Height",
+   "type": "f32",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "NAM9": {
+   "name": "Worldspace Bounds Max",
+   "type": {
+    "struct": [
+     {
+      "name": "x",
+      "type": "f32"
+     },
+     {
+      "name": "y",
+      "type": "f32"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "NNAM": {
+   "name": "Canopy Shadow",
+   "type": "zstring",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "OFST": {
+   "name": "Offsets",
+   "type": {
+    "array": "u32"
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "ONAM": {
+   "name": "World Map Offset Data",
+   "type": {
+    "struct": [
+     {
+      "name": "world_map_scale",
+      "type": "f32"
+     },
+     {
+      "name": "cell_x_offset",
+      "type": "f32"
+     },
+     {
+      "name": "cell_y_offset",
+      "type": "f32"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "PNAM": {
+   "name": "Parent Use Flags",
+   "type": {
+    "bits": {
+     "0": "Use Land Data",
+     "1": "Use LOD Data",
+     "2": "Use Map Data",
+     "3": "Use Water Data",
+     "4": "Use Climate Data",
+     "5": "Use Image Space Data"
+    },
+    "flags": "u16"
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "WNAM": {
+   "name": "Parent World",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XNAM": {
+   "name": "Water Noise Texture",
+   "type": "zstring",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "ZNAM": {
+   "name": "Music",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

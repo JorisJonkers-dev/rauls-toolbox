@@ -1,0 +1,94 @@
+{
+  "schema_version": 1,
+  "contract": "lodwright-verify",
+  "ok": false,
+  "terrain_blocks": 4,
+  "object_blocks": 1,
+  "tree_blocks": 0,
+  "textures": 8,
+  "settings": 1,
+  "errors": [
+    {
+      "path": "lodsettings/island.dlodsettings",
+      "problem": "the width disagrees with the corners"
+    }
+  ],
+  "differences": [
+    {
+      "path": "meshes/landscape/lod/island/island.level4.x0.y0.nif",
+      "problem": "block types differ"
+    }
+  ],
+  "water": {
+    "blocks": 1,
+    "threshold": 0.95,
+    "under_threshold": 1,
+    "lowest": 0.333,
+    "mean": 0.333,
+    "per_block": [
+      {
+        "path": "meshes/landscape/lod/island/island.level4.x0.y0.nif",
+        "iou": 0.333
+      }
+    ]
+  },
+  "objects": {
+    "blocks": 1,
+    "exact": 0,
+    "per_block": [
+      {
+        "path": "meshes/landscape/lod/island/blocks/island.level4.x0.y0.nif",
+        "vertices": 3,
+        "reference_vertices": 3,
+        "triangles": 1,
+        "reference_triangles": 1,
+        "unmatched_vertices": 1,
+        "exact": false
+      }
+    ]
+  },
+  "correlation": {
+    "blocks": 1,
+    "diffuse": {
+      "blocks": 1,
+      "mean": {
+        "r": 0.9,
+        "g": 0.8,
+        "b": 0.7
+      },
+      "lowest": {
+        "r": 0.9,
+        "g": 0.8,
+        "b": 0.7
+      }
+    },
+    "per_block": [
+      {
+        "path": "textures/landscape/lod/island/diffuse/island.n.level4.x0.y0.dds",
+        "diffuse": {
+          "r": 0.9,
+          "g": 0.8,
+          "b": 0.7
+        }
+      }
+    ],
+    "per_level": [
+      {
+        "level": 4,
+        "diffuse": {
+          "blocks": 1,
+          "mean": {
+            "r": 0.9,
+            "g": 0.8,
+            "b": 0.7
+          },
+          "lowest": {
+            "r": 0.9,
+            "g": 0.8,
+            "b": 0.7
+          }
+        }
+      }
+    ]
+  }
+}

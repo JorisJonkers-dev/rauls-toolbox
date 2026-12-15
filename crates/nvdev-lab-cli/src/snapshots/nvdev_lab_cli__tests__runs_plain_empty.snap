@@ -1,0 +1,5 @@
+---
+source: crates/nvdev-lab-cli/src/lib.rs
+expression: "output(&lab, &[\"lab\", \"runs\", \"list\"])"
+---
+no runs

@@ -1,0 +1,332 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# Every pull request. Builds and tests only what the change can affect; the merge queue and
+# the nightly run cover everything. `Pipeline Complete` is the one required check.
+name: Pull request
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  issues: read
+
+concurrency:
+  group: pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  BASE: ${{ github.event.pull_request.base.sha }}
+  NEXTEST: aqua:nextest-rs/nextest/cargo-nextest
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    outputs:
+      rust: ${{ steps.affected.outputs.rust }}
+      root: ${{ steps.affected.outputs.root }}
+      engine: ${{ steps.affected.outputs.engine }}
+      root_filter: ${{ steps.affected.outputs.root_filter }}
+      engine_filter: ${{ steps.affected.outputs.engine_filter }}
+      all_os: ${{ steps.affected.outputs.all_os }}
+      deny: ${{ steps.affected.outputs.deny }}
+      fuzz: ${{ steps.affected.outputs.fuzz }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          cache-key: xtask
+      - id: affected
+        run: cargo xtask affected --base "$BASE" --github-output
+
+  guard:
+    name: Guard
+    runs-on: ubuntu-latest
+    env:
+      # Untrusted text reaches the scripts through the environment, never by interpolation.
+      PR_TITLE: ${{ github.event.pull_request.title }}
+      PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+      PR_BODY: ${{ github.event.pull_request.body }}
+      PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          cache-key: xtask
+      - name: Game data, images, file size, sign-off
+        run: cargo xtask guard --base "$BASE"
+      - name: Upstream scan of the diff
+        run: cargo xtask upstream scan-diff --base "$BASE"
+      - name: Ledger
+        run: cargo xtask ledger check
+      - name: Naming, SPDX headers, file rules, areas
+        run: cargo xtask lint
+      - name: Family dependency rules
+        run: cargo xtask deps
+      - name: The two workspaces agree
+        run: cargo xtask sync-workspace --check
+      - name: CODEOWNERS is current
+        run: cargo xtask codeowners --check
+      - name: Feature page index is current
+        run: cargo xtask features --check
+      - name: Agent projections can be generated
+        run: cargo xtask agents sync --check
+      - name: Lock files change only in dependency pull requests
+        run: |
+          if grep -q '"deps"' <<<"$PR_LABELS"; then
+            cargo xtask lock-diff --base "$BASE" --deps-label
+          else
+            cargo xtask lock-diff --base "$BASE"
+          fi
+      - name: One area per pull request
+        run: |
+          if grep -q '"cross-cutting"' <<<"$PR_LABELS"; then
+            cargo xtask areas --base "$BASE" --one --cross-cutting
+          else
+            cargo xtask areas --base "$BASE" --one
+          fi
+      - name: Conventional title with a crate scope
+        run: cargo xtask title "$PR_TITLE"
+      - name: Find the linked Task
+        id: task
+        run: |
+          printf '%s' "$PR_BODY" > "$RUNNER_TEMP/pr-body.md"
+          echo "number=$(cargo xtask claim-scope --base "$BASE" --author "$PR_AUTHOR" --body-file "$RUNNER_TEMP/pr-body.md" --print-task)" >> "$GITHUB_OUTPUT"
+      - name: Read the claim of the linked Task
+        id: claim
+        if: steps.task.outputs.number != ''
+        uses: actions/github-script@v8
+        env:
+          TASK: ${{ steps.task.outputs.number }}
+        with:
+          script: |
+            const { readState, formSection } = require('./.github/scripts/claims.js');
+            const issue_number = Number(process.env.TASK);
+            const { owner, repo } = context.repo;
+            const issue = await github.rest.issues.get({ owner, repo, issue_number });
+            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number });
+            const state = comments
+              .filter((comment) => comment.user.login === 'github-actions[bot]')
+              .map((comment) => readState(comment.body))
+              .find(Boolean);
+            const live = state && state.claimant && !state.released_at;
+            core.setOutput('holder', live ? state.claimant : '');
+            const paths = (formSection(issue.data.body || '', 'Paths') || '')
+              .split('\n').map((line) => line.trim().replace(/^[-*]\s*/, '').replace(/`/g, ''))
+              .filter(Boolean);
+            core.setOutput('paths', JSON.stringify(paths));
+      - name: Every pull request links a claimed Task, or is a small fix
+        env:
+          HOLDER: ${{ steps.claim.outputs.holder }}
+          TASK_PATHS: ${{ steps.claim.outputs.paths }}
+        run: |
+          args=(--base "$BASE" --author "$PR_AUTHOR" --body-file "$RUNNER_TEMP/pr-body.md")
+          while IFS= read -r label; do args+=(--label "$label"); done < <(jq -r '.[]' <<<"$PR_LABELS")
+          if [ -n "${HOLDER:-}" ]; then args+=(--claim-holder "$HOLDER"); fi
+          if [ -n "${TASK_PATHS:-}" ]; then
+            while IFS= read -r path; do args+=(--task-path "$path"); done < <(jq -r '.[]' <<<"$TASK_PATHS")
+          fi
+          cargo xtask claim-scope "${args[@]}"
+      # The clone check joins this job when the fingerprint artifact (phase 11) exists.
+
+  fmt:
+    name: Format
+    needs: plan
+    if: needs.plan.outputs.rust == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: cargo fmt --all --check
+      - run: cargo fmt --all --check
+        working-directory: engine
+
+  check:
+    name: Clippy and tests (${{ matrix.workspace }}, Linux)
+    needs: plan
+    if: needs.plan.outputs.rust == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        workspace: [root, engine]
+    env:
+      AFFECTED: ${{ matrix.workspace == 'root' && needs.plan.outputs.root || needs.plan.outputs.engine }}
+      FILTER: ${{ matrix.workspace == 'root' && needs.plan.outputs.root_filter || needs.plan.outputs.engine_filter }}
+      DIR: ${{ matrix.workspace == 'root' && '.' || 'engine' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: env.AFFECTED == 'true'
+        uses: ./.github/actions/setup
+        with:
+          tools: ${{ env.NEXTEST }}
+          cache-key: ${{ matrix.workspace }}
+      - name: Clippy
+        if: env.AFFECTED == 'true'
+        working-directory: ${{ env.DIR }}
+        run: cargo clippy --workspace --all-targets --profile ci -- -D warnings
+      - name: Tests of the affected crates
+        if: env.AFFECTED == 'true'
+        working-directory: ${{ env.DIR }}
+        run: >
+          cargo nextest run --workspace --tests --cargo-profile ci --profile ci
+          --config-file "$GITHUB_WORKSPACE/.config/nextest.toml"
+          --no-tests=pass -E "$FILTER"
+      - name: Upload test results (numbers only)
+        if: always() && env.AFFECTED == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: junit-${{ matrix.workspace }}-linux
+          path: ${{ env.DIR }}/target/nextest/ci/junit.xml
+          if-no-files-found: ignore
+
+  check-os:
+    name: Tests (${{ matrix.workspace }}, ${{ matrix.os }})
+    needs: plan
+    # Only for platform-sensitive crates, or when the pull request carries the label `all-os`.
+    if: >
+      needs.plan.outputs.rust == 'true' &&
+      (needs.plan.outputs.all_os == 'true' ||
+       contains(github.event.pull_request.labels.*.name, 'all-os'))
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+        workspace: [root, engine]
+    env:
+      AFFECTED: ${{ matrix.workspace == 'root' && needs.plan.outputs.root || needs.plan.outputs.engine }}
+      FILTER: ${{ matrix.workspace == 'root' && needs.plan.outputs.root_filter || needs.plan.outputs.engine_filter }}
+      DIR: ${{ matrix.workspace == 'root' && '.' || 'engine' }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: env.AFFECTED == 'true'
+        uses: ./.github/actions/setup
+        with:
+          tools: ${{ env.NEXTEST }}
+          cache-key: ${{ matrix.workspace }}
+      - name: Tests of the affected crates
+        if: env.AFFECTED == 'true'
+        working-directory: ${{ env.DIR }}
+        run: >
+          cargo nextest run --workspace --tests --cargo-profile ci --profile ci
+          --config-file "$GITHUB_WORKSPACE/.config/nextest.toml"
+          --no-tests=pass -E "$FILTER"
+      - name: Upload test results (numbers only)
+        if: always() && env.AFFECTED == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: junit-${{ matrix.workspace }}-${{ matrix.os }}
+          path: ${{ env.DIR }}/target/nextest/ci/junit.xml
+          if-no-files-found: ignore
+
+  # Every fuzz target is compiled with the pinned toolchain, so that a rename or a signature change
+  # cannot leave a target broken until the nightly run, and every committed seed is replayed through
+  # its target. It starts when a fuzz folder changed or a
+  # crate that a fuzz workspace fuzzes is affected. cargo-fuzz and nightly are not needed.
+  fuzz:
+    name: Fuzz targets
+    needs: plan
+    if: needs.plan.outputs.fuzz == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          cache-key: fuzz
+      - name: Every target of every fuzz workspace compiles
+        run: cargo xtask fuzz check
+      - name: Every committed seed runs through its target without a panic
+        run: cargo xtask fuzz replay
+
+  deny:
+    name: Licences and advisories
+    needs: plan
+    if: needs.plan.outputs.deny == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          install_args: aqua:EmbarkStudios/cargo-deny
+      - run: cargo deny check
+      - run: cargo deny --manifest-path engine/Cargo.toml check
+
+  # Both tools are pinned in mise.toml, as in the seed repositories (`task lint:actions` and
+  # `task secrets` there). zizmor runs offline: it reads the workflow files only, and its
+  # configuration is .github/zizmor.yml.
+  workflow-security:
+    name: Workflow security
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          install_args: actionlint aqua:zizmorcore/zizmor
+      - run: actionlint
+      - run: zizmor --offline --no-progress .github/workflows .github/actions
+
+  # The commits of the pull request, scanned with the default rules and .gitleaks.toml.
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          install_args: gitleaks
+      - run: gitleaks git --redact --no-banner --config .gitleaks.toml --log-opts "$BASE..HEAD" .
+
+  tally:
+    name: Catalogue ids
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # The guard stays so that a fork without the tally crate does nothing. `hashFiles` works only in a step condition,
+      # so the guard sits on each step. `cargo xtask catalogue check` runs `tally check` (in process) on every catalogue of
+      # `catalogue/` from the folder its paths are relative to, and names the catalogue that fails.
+      - if: hashFiles('crates/tally*/Cargo.toml') != ''
+        uses: ./.github/actions/setup
+        with:
+          cache-key: tally
+      - name: Every catalogue passes, and no catalogue id is removed
+        if: hashFiles('crates/tally*/Cargo.toml') != ''
+        run: cargo xtask catalogue check --base "$BASE"
+
+  complete:
+    name: Pipeline Complete
+    if: always()
+    needs: [plan, guard, fmt, check, check-os, fuzz, deny, workflow-security, secrets, tally]
+    runs-on: ubuntu-latest
+    steps:
+      # A skipped job is fine: the plan decided that the change cannot affect it.
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
+      - run: echo "Every job passed or was not needed."

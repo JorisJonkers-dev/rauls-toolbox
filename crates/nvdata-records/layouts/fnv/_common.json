@@ -1,0 +1,2119 @@
+{
+ "format": "nvdata.records/1",
+ "common": {
+  "BIPL": {
+   "name": "Biped Model List",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "CNTO": {
+   "name": "Item",
+   "type": {
+    "struct": [
+     {
+      "name": "item",
+      "type": {
+       "formid": {
+        "of": [
+         "ARMO",
+         "AMMO",
+         "MISC",
+         "WEAP",
+         "BOOK",
+         "LVLI",
+         "KEYM",
+         "ALCH",
+         "NOTE",
+         "IMOD",
+         "CMNY",
+         "CCRD",
+         "LIGH",
+         "CHIP",
+         "MSTT",
+         "STAT"
+        ]
+       }
+      }
+     },
+     {
+      "name": "count",
+      "type": "i32"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "COED": {
+   "name": "Item Extra Data",
+   "type": {
+    "struct": [
+     {
+      "name": "owner",
+      "type": {
+       "formid": {
+        "of": [
+         "NPC_",
+         "FACT"
+        ]
+       }
+      }
+     },
+     {
+      "name": "global_or_rank_raw",
+      "type": "u32"
+     },
+     {
+      "name": "item_condition",
+      "type": "f32"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "CTDA": {
+   "name": "Condition",
+   "type": {
+    "struct": [
+     {
+      "name": "type",
+      "type": "u8"
+     },
+     {
+      "name": "unused",
+      "type": {
+       "array": "u8",
+       "count": 3
+      }
+     },
+     {
+      "name": "comparison_value_raw",
+      "type": "u32"
+     },
+     {
+      "name": "function",
+      "type": "u16"
+     },
+     {
+      "name": "unused2",
+      "type": {
+       "array": "u8",
+       "count": 2
+      }
+     },
+     {
+      "name": "parameter1_raw",
+      "type": "u32"
+     },
+     {
+      "name": "parameter2_raw",
+      "type": "u32"
+     },
+     {
+      "name": "run_on",
+      "optional": true,
+      "type": "u32"
+     },
+     {
+      "name": "reference_raw",
+      "optional": true,
+      "type": "u32"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "DESC": {
+   "name": "Description",
+   "type": "zstring",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "DEST": {
+   "name": "Destructible Header",
+   "type": {
+    "struct": [
+     {
+      "name": "health",
+      "type": "i32"
+     },
+     {
+      "name": "count",
+      "type": "u8"
+     },
+     {
+      "name": "flags",
+      "type": {
+       "bits": {
+        "0": "VATS Targetable"
+       },
+       "flags": "u8"
+      }
+     },
+     {
+      "name": "unused",
+      "type": {
+       "array": "u8",
+       "count": 2
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "fopdoc",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "DMDL": {
+   "name": "Destruction Stage Model FileName",
+   "type": "zstring",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "DMDT": {
+   "name": "Destruction Stage Model Texture Hashes",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "file_hash_pc",
+       "type": "u64"
+      },
+      {
+       "name": "file_hash_console",
+       "type": "u64"
+      },
+      {
+       "name": "folder_hash",
+       "type": "u64"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "DODT": {
+   "name": "Decal Data",
+   "type": {
+    "struct": [
+     {
+      "name": "min_width",
+      "type": "f32"
+     },
+     {
+      "name": "max_width",
+      "type": "f32"
+     },
+     {
+      "name": "min_height",
+      "type": "f32"
+     },
+     {
+      "name": "max_height",
+      "type": "f32"
+     },
+     {
+      "name": "depth",
+      "type": "f32"
+     },
+     {
+      "name": "shininess",
+      "type": "f32"
+     },
+     {
+      "name": "parallax_scale",
+      "type": "f32"
+     },
+     {
+      "name": "parallax_passes",
+      "type": "u8"
+     },
+     {
+      "name": "flags",
+      "type": {
+       "bits": {
+        "0": "Parallax",
+        "1": "Alpha - Blending",
+        "2": "Alpha - Testing"
+       },
+       "flags": "u8"
+      }
+     },
+     {
+      "name": "unused",
+      "type": {
+       "array": "u8",
+       "count": 2
+      }
+     },
+     {
+      "name": "color",
+      "type": {
+       "struct": [
+        {
+         "name": "red",
+         "type": "u8"
+        },
+        {
+         "name": "green",
+         "type": "u8"
+        },
+        {
+         "name": "blue",
+         "type": "u8"
+        },
+        {
+         "name": "unused",
+         "type": {
+          "array": "u8",
+          "count": 1
+         }
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "DSTD": {
+   "name": "Destruction Stage Data",
+   "type": {
+    "struct": [
+     {
+      "name": "health_percent",
+      "type": "u8"
+     },
+     {
+      "name": "index",
+      "type": "u8"
+     },
+     {
+      "name": "damage_stage",
+      "type": "u8"
+     },
+     {
+      "name": "flags",
+      "type": {
+       "bits": {
+        "0": "Cap Damage",
+        "1": "Disable",
+        "2": "Destroy"
+       },
+       "flags": "u8"
+      }
+     },
+     {
+      "name": "self_damage_per_second",
+      "type": "i32"
+     },
+     {
+      "name": "explosion",
+      "type": {
+       "formid": {
+        "of": [
+         "EXPL"
+        ]
+       }
+      }
+     },
+     {
+      "name": "debris",
+      "type": {
+       "formid": {
+        "of": [
+         "DEBR"
+        ]
+       }
+      }
+     },
+     {
+      "name": "debris_count",
+      "type": "i32"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "fopdoc",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "DSTF": {
+   "name": "Destruction Stage End Marker",
+   "type": {
+    "struct": []
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "EDID": {
+   "name": "Editor ID",
+   "type": "zstring",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "EFID": {
+   "name": "Base Effect",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "EFIT": {
+   "name": "Effect Item",
+   "type": {
+    "struct": [
+     {
+      "name": "magnitude",
+      "type": "u32"
+     },
+     {
+      "name": "area",
+      "type": "u32"
+     },
+     {
+      "name": "duration",
+      "type": "u32"
+     },
+     {
+      "name": "type",
+      "type": {
+       "enum": "u32",
+       "values": {
+        "0": "Self",
+        "1": "Touch",
+        "2": "Target"
+       }
+      }
+     },
+     {
+      "name": "actor_value",
+      "type": {
+       "enum": "i32",
+       "values": {
+        "-1": "None",
+        "0": "Aggression",
+        "1": "Confidence",
+        "10": "Agility",
+        "11": "Luck",
+        "12": "Action Points",
+        "13": "Carry Weight",
+        "14": "Critical Chance",
+        "15": "Heal Rate",
+        "16": "Health",
+        "17": "Melee Damage",
+        "18": "Damage Resistance",
+        "19": "Poison Resistance",
+        "2": "Energy",
+        "20": "Rad Resistance",
+        "21": "Speed Multiplier",
+        "22": "Fatigue",
+        "23": "Karma",
+        "24": "XP",
+        "25": "Perception Condition",
+        "26": "Endurance Condition",
+        "27": "Left Attack Condition",
+        "28": "Right Attack Condition",
+        "29": "Left Mobility Condition",
+        "3": "Responsibility",
+        "30": "Right Mobility Condition",
+        "31": "Brain Condition",
+        "32": "Barter",
+        "33": "Big Guns",
+        "34": "Energy Weapons",
+        "35": "Explosives",
+        "36": "Lockpick",
+        "37": "Medicine",
+        "38": "Melee Weapons",
+        "39": "Repair",
+        "4": "Mood",
+        "40": "Science",
+        "41": "Guns",
+        "42": "Sneak",
+        "43": "Speech",
+        "44": "Survival",
+        "45": "Unarmed",
+        "46": "Inventory Weight",
+        "47": "Paralysis",
+        "48": "Invisibility",
+        "49": "Chameleon",
+        "5": "Strength",
+        "50": "Night Eye",
+        "51": "Turbo",
+        "52": "Fire Resistance",
+        "53": "Water Breathing",
+        "54": "Rad Level",
+        "55": "Bloody Mess",
+        "56": "Unarmed Damage",
+        "57": "Assistance",
+        "58": "Electric Resistance",
+        "59": "Frost Resistance",
+        "6": "Perception",
+        "60": "Energy Resistance",
+        "61": "EMP Resistance",
+        "62": "Variable01",
+        "63": "Variable02",
+        "64": "Variable03",
+        "65": "Variable04",
+        "66": "Variable05",
+        "67": "Variable06",
+        "68": "Variable07",
+        "69": "Variable08",
+        "7": "Endurance",
+        "70": "Variable09",
+        "71": "Variable10",
+        "72": "Ignore Crippled Limbs",
+        "73": "Dehydration",
+        "74": "Hunger",
+        "75": "Sleep Deprivation",
+        "76": "Damage Threshold",
+        "8": "Charisma",
+        "9": "Intelligence"
+       }
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "EITM": {
+   "name": "Unarmed Attack Effect",
+   "type": {
+    "formid": {
+     "of": [
+      "ENCH",
+      "SPEL"
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "ETYP": {
+   "name": "Equipment Type",
+   "type": {
+    "enum": "i32",
+    "values": {
+     "-1": "None",
+     "0": "Big Guns",
+     "1": "Energy Weapons",
+     "10": "Chems",
+     "11": "Stimpak",
+     "12": "Food",
+     "13": "Alcohol",
+     "2": "Small Guns",
+     "3": "Melee Weapons",
+     "4": "Unarmed Weapon",
+     "5": "Thrown Weapons",
+     "6": "Mine",
+     "7": "Body Wear",
+     "8": "Head Wear",
+     "9": "Hand Wear"
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "FULL": {
+   "name": "Name",
+   "type": "zstring",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "ICO2": {
+   "name": "Icon 2 FileName",
+   "type": "zstring",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "ICON": {
+   "name": "Large Icon FileName",
+   "type": "zstring",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "MIC2": {
+   "name": "Message Icon 2 FileName",
+   "type": "zstring",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "MICO": {
+   "name": "Small Icon FileName",
+   "type": "zstring",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "MO2S": {
+   "name": "Model 2 Alternate Textures",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "shape_name",
+       "type": "lstring"
+      },
+      {
+       "name": "texture_set",
+       "type": "formid"
+      },
+      {
+       "name": "shape_index",
+       "type": "i32"
+      }
+     ]
+    },
+    "count": "u32"
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "MO2T": {
+   "name": "Model 2 Texture Hashes",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "file_hash_pc",
+       "type": "u64"
+      },
+      {
+       "name": "file_hash_console",
+       "type": "u64"
+      },
+      {
+       "name": "folder_hash",
+       "type": "u64"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "MO3S": {
+   "name": "Model 3 Alternate Textures",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "shape_name",
+       "type": "lstring"
+      },
+      {
+       "name": "texture_set",
+       "type": "formid"
+      },
+      {
+       "name": "shape_index",
+       "type": "i32"
+      }
+     ]
+    },
+    "count": "u32"
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "MO3T": {
+   "name": "Model 3 Texture Hashes",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "file_hash_pc",
+       "type": "u64"
+      },
+      {
+       "name": "file_hash_console",
+       "type": "u64"
+      },
+      {
+       "name": "folder_hash",
+       "type": "u64"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "MO4S": {
+   "name": "Model 4 Alternate Textures",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "shape_name",
+       "type": "lstring"
+      },
+      {
+       "name": "texture_set",
+       "type": "formid"
+      },
+      {
+       "name": "shape_index",
+       "type": "i32"
+      }
+     ]
+    },
+    "count": "u32"
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "MO4T": {
+   "name": "Model 4 Texture Hashes",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "file_hash_pc",
+       "type": "u64"
+      },
+      {
+       "name": "file_hash_console",
+       "type": "u64"
+      },
+      {
+       "name": "folder_hash",
+       "type": "u64"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "MOD2": {
+   "name": "Model 2 FileName",
+   "type": "zstring",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "MOD3": {
+   "name": "Model 3 FileName",
+   "type": "zstring",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "MOD4": {
+   "name": "Model 4 FileName",
+   "type": "zstring",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "MODB": {
+   "name": "Model Unknown",
+   "type": {
+    "array": "u8",
+    "count": 4
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "MODD": {
+   "name": "FaceGen Model Flags",
+   "type": {
+    "bits": {
+     "0": "Head",
+     "1": "Torso",
+     "2": "Right Hand",
+     "3": "Left Hand"
+    },
+    "flags": "u8"
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "MODL": {
+   "name": "Model FileName",
+   "type": "zstring",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "MODS": {
+   "name": "Model Alternate Textures",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "shape_name",
+       "type": "lstring"
+      },
+      {
+       "name": "texture_set",
+       "type": "formid"
+      },
+      {
+       "name": "shape_index",
+       "type": "i32"
+      }
+     ]
+    },
+    "count": "u32"
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "MODT": {
+   "name": "Model Texture Hashes",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "file_hash_pc",
+       "type": "u64"
+      },
+      {
+       "name": "file_hash_console",
+       "type": "u64"
+      },
+      {
+       "name": "folder_hash",
+       "type": "u64"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "MOSD": {
+   "name": "FaceGen Model Flags (female)",
+   "type": {
+    "bits": {
+     "0": "Head",
+     "1": "Torso",
+     "2": "Right Hand",
+     "3": "Left Hand"
+    },
+    "flags": "u8"
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "OBND": {
+   "name": "Object Bounds",
+   "type": {
+    "struct": [
+     {
+      "name": "min",
+      "type": {
+       "struct": [
+        {
+         "name": "x",
+         "type": "i16"
+        },
+        {
+         "name": "y",
+         "type": "i16"
+        },
+        {
+         "name": "z",
+         "type": "i16"
+        }
+       ]
+      }
+     },
+     {
+      "name": "max",
+      "type": {
+       "struct": [
+        {
+         "name": "x",
+         "type": "i16"
+        },
+        {
+         "name": "y",
+         "type": "i16"
+        },
+        {
+         "name": "z",
+         "type": "i16"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "REPL": {
+   "name": "Repair List",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "SCDA": {
+   "name": "Compiled Script",
+   "type": "bytes",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "SCHR": {
+   "name": "Basic Script Data",
+   "type": {
+    "struct": [
+     {
+      "name": "unused",
+      "type": {
+       "array": "u8",
+       "count": 4
+      }
+     },
+     {
+      "name": "ref_count",
+      "type": "u32"
+     },
+     {
+      "name": "compiled_size",
+      "type": "u32"
+     },
+     {
+      "name": "variable_count",
+      "type": "u32"
+     },
+     {
+      "name": "type",
+      "type": {
+       "enum": "u16",
+       "values": {
+        "0": "Object",
+        "1": "Quest",
+        "256": "Effect"
+       }
+      }
+     },
+     {
+      "name": "flags",
+      "type": {
+       "bits": {
+        "0": "Enabled"
+       },
+       "flags": "u16"
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "SCRI": {
+   "name": "Script",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "SCRO": {
+   "name": "Global Reference",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "SCRV": {
+   "name": "Local Variable Reference",
+   "type": "u32",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "SCTX": {
+   "name": "Script Source",
+   "type": "string",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "SCVR": {
+   "name": "Local Variable Name",
+   "type": "zstring",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "SLSD": {
+   "name": "Local Variable Data",
+   "type": {
+    "struct": [
+     {
+      "name": "index",
+      "type": "u32"
+     },
+     {
+      "name": "unused",
+      "type": {
+       "array": "u8",
+       "count": 12
+      }
+     },
+     {
+      "name": "type",
+      "type": {
+       "enum": "u8",
+       "values": {
+        "0": "FloatOrRef",
+        "1": "Integer",
+        "2": "String (xNVSE)",
+        "3": "Array (xNVSE)",
+        "4": "Ref (xNVSE)",
+        "5": "Invalid (xNVSE)"
+       }
+      }
+     },
+     {
+      "name": "unused2",
+      "type": {
+       "array": "u8",
+       "count": 7
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XACT": {
+   "name": "Action Flag",
+   "type": {
+    "bits": {
+     "0": "Use Default",
+     "1": "Activate",
+     "2": "Open",
+     "3": "Open by Default"
+    },
+    "flags": "u32"
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XAPD": {
+   "name": "Parent Activate Only",
+   "type": {
+    "enum": "u8",
+    "values": {
+     "0": "False",
+     "1": "True"
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XAPR": {
+   "name": "Activate Parent Ref",
+   "type": {
+    "struct": [
+     {
+      "name": "reference",
+      "type": "formid"
+     },
+     {
+      "name": "delay",
+      "type": "f32"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XATO": {
+   "name": "Activation Prompt",
+   "type": "zstring",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XCLP": {
+   "name": "Linked Reference Color",
+   "type": {
+    "struct": [
+     {
+      "name": "link_start_color",
+      "type": {
+       "struct": [
+        {
+         "name": "red",
+         "type": "u8"
+        },
+        {
+         "name": "green",
+         "type": "u8"
+        },
+        {
+         "name": "blue",
+         "type": "u8"
+        },
+        {
+         "name": "unused",
+         "type": {
+          "array": "u8",
+          "count": 1
+         }
+        }
+       ]
+      }
+     },
+     {
+      "name": "link_end_color",
+      "type": {
+       "struct": [
+        {
+         "name": "red",
+         "type": "u8"
+        },
+        {
+         "name": "green",
+         "type": "u8"
+        },
+        {
+         "name": "blue",
+         "type": "u8"
+        },
+        {
+         "name": "unused",
+         "type": {
+          "array": "u8",
+          "count": 1
+         }
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XCNT": {
+   "name": "Count",
+   "type": "i32",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XDCR": {
+   "name": "Linked Decal",
+   "type": {
+    "struct": [
+     {
+      "name": "reference",
+      "type": "formid"
+     },
+     {
+      "name": "unknown",
+      "type": "bytes"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XEMI": {
+   "name": "Emittance",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XESP": {
+   "name": "Enable Parent",
+   "type": {
+    "struct": [
+     {
+      "name": "reference",
+      "type": "formid"
+     },
+     {
+      "name": "flags",
+      "type": {
+       "bits": {
+        "0": "Set Enable State to Opposite of Parent",
+        "1": "Pop In"
+       },
+       "flags": "u8"
+      }
+     },
+     {
+      "name": "unused",
+      "type": {
+       "array": "u8",
+       "count": 3
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XEZN": {
+   "name": "Encounter Zone",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XHLP": {
+   "name": "Health",
+   "type": "f32",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XIBS": {
+   "name": "Ignored By Sandbox",
+   "type": {
+    "struct": []
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XLCM": {
+   "name": "Level Modifier",
+   "type": "i32",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XLKR": {
+   "name": "Linked Reference",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XLOD": {
+   "name": "Distant LOD Data",
+   "type": {
+    "array": "f32",
+    "count": 3
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XMBR": {
+   "name": "MultiBound Reference",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XMRC": {
+   "name": "Merchant Container",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XOWN": {
+   "name": "Owner",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XPPA": {
+   "name": "Patrol Script Marker",
+   "type": {
+    "struct": []
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XPRD": {
+   "name": "Patrol Idle Time",
+   "type": "f32",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XPWR": {
+   "name": "Reflected/Refracted By",
+   "type": {
+    "struct": [
+     {
+      "name": "reference",
+      "type": "formid"
+     },
+     {
+      "name": "type",
+      "type": {
+       "bits": {
+        "0": "Reflection",
+        "1": "Refraction"
+       },
+       "flags": "u32"
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XRDS": {
+   "name": "Radius",
+   "type": "f32",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XRGB": {
+   "name": "Ragdoll Biped Rotation",
+   "type": {
+    "struct": [
+     {
+      "name": "x",
+      "type": "f32"
+     },
+     {
+      "name": "y",
+      "type": "f32"
+     },
+     {
+      "name": "z",
+      "type": "f32"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XRGD": {
+   "name": "Ragdoll Bones",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "bone_id",
+       "type": "u8"
+      },
+      {
+       "name": "unused",
+       "type": {
+        "array": "u8",
+        "count": 3
+       }
+      },
+      {
+       "name": "pos_rot",
+       "type": {
+        "struct": [
+         {
+          "name": "position",
+          "type": {
+           "struct": [
+            {
+             "name": "x",
+             "type": "f32"
+            },
+            {
+             "name": "y",
+             "type": "f32"
+            },
+            {
+             "name": "z",
+             "type": "f32"
+            }
+           ]
+          }
+         },
+         {
+          "name": "rotation_radians",
+          "type": {
+           "struct": [
+            {
+             "name": "x",
+             "type": "f32"
+            },
+            {
+             "name": "y",
+             "type": "f32"
+            },
+            {
+             "name": "z",
+             "type": "f32"
+            }
+           ]
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XRNK": {
+   "name": "Faction rank",
+   "type": "i32",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XSCL": {
+   "name": "Scale",
+   "type": "f32",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

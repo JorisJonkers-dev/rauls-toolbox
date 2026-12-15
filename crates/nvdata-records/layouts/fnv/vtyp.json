@@ -1,0 +1,25 @@
+{
+ "format": "nvdata.records/1",
+ "record": "VTYP",
+ "name": "Voice Type",
+ "subrecords": {
+  "DNAM": {
+   "name": "Flags",
+   "type": {
+    "bits": {
+     "0": "Allow Default Dialog",
+     "1": "Female"
+    },
+    "flags": "u8"
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

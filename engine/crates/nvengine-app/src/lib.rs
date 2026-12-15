@@ -1,0 +1,38 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! The plugin wiring of the engine.
+//!
+//! Each engine crate exports one plugin group. [`EnginePlugins`] lists those groups and holds
+//! no logic of its own.
+
+#![forbid(unsafe_code)]
+
+use bevy::app::{PluginGroup, PluginGroupBuilder};
+use nvengine_extenders::ExtenderPlugins;
+
+/// Every plugin group of the engine, in the order they are added.
+///
+/// To add an engine crate: export one plugin group from it and add one `add_group` line here
+/// (docs/extension-points.md).
+#[derive(Debug, Clone, Copy, Default)]
+pub struct EnginePlugins;
+
+impl PluginGroup for EnginePlugins {
+    fn build(self) -> PluginGroupBuilder {
+        PluginGroupBuilder::start::<Self>().add_group(ExtenderPlugins)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use bevy::app::App;
+
+    use super::*;
+
+    #[test]
+    fn an_app_with_the_engine_plugins_runs_one_update() {
+        let mut app = App::new();
+        app.add_plugins(EnginePlugins);
+        app.update();
+    }
+}

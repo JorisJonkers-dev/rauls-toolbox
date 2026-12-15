@@ -1,0 +1,24 @@
+{
+ "format": "nvdata.records/1",
+ "record": "RCCT",
+ "name": "Recipe Category",
+ "subrecords": {
+  "DATA": {
+   "name": "Subcategory",
+   "type": {
+    "bits": {
+     "0": "Subcategory"
+    },
+    "flags": "u8"
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

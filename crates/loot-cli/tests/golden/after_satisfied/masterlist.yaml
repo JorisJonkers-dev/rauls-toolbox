@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Ported-From: loot-rs/loot-rs
+plugins:
+  - name: 'C.esp'
+    after: ['A.esp', 'B.esp']
+  - name: 'B.esp'
+    after:
+      - name: 'C.esp'
+        condition: 'file("NotInstalled.esp")'

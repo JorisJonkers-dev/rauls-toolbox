@@ -1,0 +1,26 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! The development lab.
+//!
+//! The lab runs tests and checks for developers and their agents and keeps what it finds in a
+//! store outside the repository. This crate is the whole logic: typed requests and results,
+//! the run store, the path sandbox, redaction and the output policy. The `lab` command line
+//! and the MCP server call [`Lab::handle`] and add nothing of their own.
+//!
+//! Two rules shape every type here:
+//!
+//! - A request names things by id, never by path.
+//! - A result holds numbers, verdicts and redacted text. It never holds bytes of a game file,
+//!   and what the lab learns from game data leaves only as [`policy::Class::LocalOnly`].
+
+#![forbid(unsafe_code)]
+
+pub mod driver;
+mod lab;
+pub mod policy;
+pub mod redact;
+pub mod request;
+pub mod sandbox;
+pub mod store;
+
+pub use lab::{Lab, LabConfig, LabError};

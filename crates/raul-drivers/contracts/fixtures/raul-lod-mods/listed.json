@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "contract": "raul-lod-mods",
+  "instance": "/users/player/raul-storage/instance",
+  "profile": "Default",
+  "own_name": "Generated LOD (Default)",
+  "mods": [
+    {
+      "name": "Generated LOD (Default)",
+      "position": 2,
+      "enabled": false,
+      "own": true,
+      "legacy": false,
+      "profile": "Default",
+      "request_digest": "sha256:2f5c0b7a9d4e1c3b8a6f0e2d4c6b8a0f1e3d5c7b9a1f3e5d7c9b1a3f5e7d9c1b",
+      "lodwright_version": "0.3.0",
+      "stale": {
+        "state": "must",
+        "reason": "The LOD settings changed since the last run."
+      },
+      "generated_at": 1795221599,
+      "files": 26921
+    },
+    {
+      "name": "LOD (lodwright)",
+      "position": 5,
+      "enabled": true,
+      "own": false,
+      "legacy": true,
+      "profile": null,
+      "request_digest": null,
+      "lodwright_version": null,
+      "stale": null,
+      "generated_at": null,
+      "files": null
+    }
+  ]
+}

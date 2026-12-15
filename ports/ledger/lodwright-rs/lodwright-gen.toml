@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id = "lodwright-gen"
+source = "lodwright-rs"
+upstream_path = "crates/lodwright-gen"
+upstream_commit = "683044e217d8567779cf0bde7bb0c8a86f0a6468"
+home = "crates/lodwright-gen"
+kind = "direct"
+scan = "clear"
+license = "GPL-3.0-only AND MPL-2.0"
+reason = "Library entry point that generates the LOD files of a worldspace"
+notices = ["notices/lodwright-rs/LICENSES/MPL-2.0.txt", "crates/lodwright-gen/LICENSE-MPL-2.0", "notices/lodwright-rs/THIRD-PARTY-NOTICES.md", "notices/lodwright-rs/provenance/"]

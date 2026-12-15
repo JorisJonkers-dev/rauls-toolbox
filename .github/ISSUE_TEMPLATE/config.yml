@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: GPL-3.0-only
+blank_issues_enabled: false
+contact_links:
+  - name: Security problem
+    url: https://github.com/JorisJonkers-dev/rauls-toolbox/security/advisories/new
+    about: Report a vulnerability in private. Do not open a public issue for it.
+  - name: Copyright rules
+    url: https://github.com/JorisJonkers-dev/rauls-toolbox/blob/main/LEGAL.md
+    about: Read these before you post anything. Never attach game files or screenshots of the game.

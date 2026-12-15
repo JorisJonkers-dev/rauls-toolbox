@@ -1,0 +1,59 @@
+# Ported-From: nvmod-rs/nvmod-api
+[package]
+name = "nvmod-api"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The library API of nvmod: typed requests and results for mods, the Load order, saves and the run plan, with progress, cancel and copyable errors, called in process."
+
+[package.metadata.raul]
+role = "service"
+edge = [
+    "src/doctor.rs",
+    "src/job.rs",
+    "src/picks.rs",
+    "src/profile_ops.rs",
+    "src/verify.rs",
+]
+
+[dependencies]
+nvbase-process = { path = "../nvbase-process" }
+nvbase-files = { path = "../nvbase-files" }
+nvbase-paths = { path = "../nvbase-paths" }
+nvmod-assets = { path = "../nvmod-assets" }
+nvbase-digest = { path = "../nvbase-digest" }
+nvbase-jobs = { path = "../nvbase-jobs" }
+nvmod-backup = { path = "../nvmod-backup" }
+nvmod-catalog = { path = "../nvmod-catalog" }
+nvmod-conflicts = { path = "../nvmod-conflicts" }
+nvmod-core = { path = "../nvmod-core" }
+nvmod-doctor = { path = "../nvmod-doctor" }
+nvmod-downloads = { path = "../nvmod-downloads" }
+nvdata-loadorder = { path = "../nvdata-loadorder" }
+nvdata-text = { path = "../nvdata-text" }
+nvdata-vfs = { path = "../nvdata-vfs" }
+nvmod-mo2 = { path = "../nvmod-mo2" }
+nvmod-instance = { path = "../nvmod-instance" }
+nvmod-journal = { path = "../nvmod-journal" }
+nvmod-sort = { path = "../nvmod-sort" }
+nvmod-install = { path = "../nvmod-install" }
+nvmod-plugins = { path = "../nvmod-plugins" }
+nvmod-profile = { path = "../nvmod-profile" }
+nvmod-plan = { path = "../nvmod-plan" }
+nvmod-saves = { path = "../nvmod-saves" }
+nvmod-tools = { path = "../nvmod-tools" }
+nvmod-deploy = { path = "../nvmod-deploy" }
+loot-api = { path = "../loot-api" }
+serde.workspace = true
+serde_json.workspace = true
+schemars.workspace = true
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+nvmod-testkit = { path = "../nvmod-testkit" }
+nvdata-testkit = { path = "../nvdata-testkit" }
+
+[lints]
+workspace = true

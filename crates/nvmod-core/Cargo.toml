@@ -1,0 +1,25 @@
+# Ported-From: nvmod-rs/nvmod-core
+[package]
+name = "nvmod-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Shared types of nvmod: severities, findings, the case-insensitive file index and the Instance and Profile data model with its schema."
+
+[package.metadata.raul]
+role = "domain"
+
+[dependencies]
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+nvmod-testkit = { path = "../nvmod-testkit" }
+proptest.workspace = true
+
+[lints]
+workspace = true

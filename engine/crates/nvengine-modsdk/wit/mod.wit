@@ -1,0 +1,29 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//
+// The interface between the engine and a code mod.
+//
+// This file and the SDK are licensed GPL-3.0-only. A code mod built against this interface
+// must be distributed under a licence that is compatible with GPL-3.0.
+//
+// SYNTHETIC: the functions below show the shape of the interface and are used by the host's
+// tests. They are not the final interface. A function is added with the engine feature it
+// exposes, and the version below changes with it (see the README).
+
+package nvengine:mod@0.1.0;
+
+/// What the host offers to a mod. Each function names the permission it needs.
+interface host {
+    /// Writes a line to the developer log. Permission: `log`.
+    log: func(message: string);
+}
+
+/// What a mod offers to the host.
+interface guest {
+    /// Called once, after the mod is loaded.
+    on-load: func();
+}
+
+world code-mod {
+    import host;
+    export guest;
+}

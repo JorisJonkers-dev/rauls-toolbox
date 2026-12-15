@@ -1,0 +1,3 @@
+# Expected classes of the game-data lane (docs/testing.md, "The game-data lane").
+# test<TAB>kind<TAB>count<TAB>reason. Classes and counts only: never the name of a file.
+game_data_archive_directories_read_with_every_reader_and_the_readers_agree	bsa.empty_file	17	A file of no bytes is not an archive: a BSA is at least its 36-byte header [documented: the archive layout, fopdoc], so the game has nothing to load from it. The mods root of the machine this was first run on holds 17 such stubs of archives. The unit test is input_that_is_not_an_archive_is_an_error_for_all_four_with_their_own_errors in crates/nvdata-bsa/tests/readers_overlap.rs.

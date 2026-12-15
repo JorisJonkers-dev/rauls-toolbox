@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id = "nvmod-formats"
+source = "nvmod-rs"
+upstream_path = "crates/nvmod-formats"
+upstream_commit = "141f52e5ab966e10cbb69be7448505de7f4777b0"
+home = "crates/nvmod-mo2"
+kind = "adapted"
+scan = "clear"
+license = "GPL-3.0-only"
+reason = "nvmod crate nvmod-formats, moved from the nvmod-rs workspace; split by what is general: ini.rs is nvdata-ini, savegame.rs nvdata-fos, text.rs nvdata-text and nvdata-vfs (limited), plugins.rs and lockedorder.rs nvdata-loadorder, scripts.rs nvdata-esm, scan.rs nvdata-vfs (subtree), the Mod Organizer 2 files nvmod-mo2"

@@ -1,0 +1,98 @@
+{
+ "format": "nvdata.records/1",
+ "record": "ECZN",
+ "name": "Encounter Zone",
+ "subrecords": {
+  "DATA": {
+   "name": "Data",
+   "type": {
+    "struct": [
+     {
+      "name": "owner",
+      "type": "formid"
+     },
+     {
+      "name": "rank",
+      "type": "i8"
+     },
+     {
+      "name": "minimum_level",
+      "type": "i8"
+     },
+     {
+      "name": "flags",
+      "type": {
+       "bits": {
+        "0": "Never Resets",
+        "1": "Match PC Below Minimum Level"
+       },
+       "flags": "u8"
+      }
+     },
+     {
+      "name": "unused",
+      "type": {
+       "array": "u8",
+       "count": 1
+      }
+     }
+    ]
+   },
+   "confidence": "observed",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ],
+   "alternatives": [
+    {
+     "name": "Data",
+     "type": {
+      "struct": [
+       {
+        "name": "owner",
+        "type": "formid"
+       },
+       {
+        "name": "rank",
+        "type": "i8"
+       },
+       {
+        "name": "minimum_level",
+        "type": "i8"
+       },
+       {
+        "name": "flags",
+        "type": {
+         "flags": "u8",
+         "bits": {
+          "0": "Never Resets",
+          "1": "Match PC Below Minimum Level"
+         }
+        }
+       },
+       {
+        "name": "unused",
+        "type": {
+         "array": "u8",
+         "count": 1
+        },
+        "optional": true
+       }
+      ]
+     },
+     "confidence": "observed",
+     "origin": [
+      {
+       "source": "nvforever",
+       "basis": "xedit",
+       "confidence": "documented"
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

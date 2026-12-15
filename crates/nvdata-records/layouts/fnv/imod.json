@@ -1,0 +1,87 @@
+{
+ "format": "nvdata.records/1",
+ "record": "IMOD",
+ "name": "Item Mod",
+ "header_flags": {
+  "bits": {
+   "10": "Quest Item"
+  },
+  "confidence": "hypothesis",
+  "origin": [
+   {
+    "source": "nvre",
+    "basis": "xedit",
+    "confidence": "hypothesis"
+   },
+   {
+    "source": "nvforever",
+    "basis": "xedit",
+    "confidence": "documented"
+   }
+  ]
+ },
+ "subrecords": {
+  "DATA": {
+   "name": "Data",
+   "type": {
+    "struct": [
+     {
+      "name": "value",
+      "type": "u32"
+     },
+     {
+      "name": "weight",
+      "type": "f32"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "YNAM": {
+   "name": "Sound - Pick Up",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "ZNAM": {
+   "name": "Sound - Drop",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

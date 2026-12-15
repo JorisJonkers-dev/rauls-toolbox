@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# SYNTHETIC. These rows are made up to show the format and to test the mechanism. They
+# describe no function of the game or of any script extender. Do not model a real row on
+# their names, numbers or behaviour: a real row comes from public documentation or from an
+# observation (docs/research-method.md).
+
+origin = "example"
+
+[[function]]
+name = "ExampleAdd"
+opcode = 0xFF00
+returns = "int"
+source = "synthetic"
+summary = "Returns the sum of two numbers. Its body is in nvsim-script."
+params = [
+    { name = "left", type = "int" },
+    { name = "right", type = "int" },
+]
+
+[[function]]
+name = "ExampleClientBeep"
+opcode = 0xFF01
+returns = "int"
+source = "synthetic"
+summary = "Counts one beep on the client and returns the count. Its body needs the client, so it is in nvengine-extenders."
+params = [
+    { name = "times", type = "int", optional = true },
+]

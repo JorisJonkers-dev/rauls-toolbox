@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "install.order"
+title = "Asset order and unfinished installs"
+origin = "ours"
+notes = "What this project adds to the installer: the order of assets that depend on each other, the check before the first write, and the marker of an install that did not finish."
+
+[[item]]
+id = "asset_order"
+title = "An asset that reads a file another asset makes runs after it; independent assets run together"
+status = "implemented"
+notes = "The rule is a pure function over the manifest (read after write, write after write in manifest order, circles refused with asset_cycle)"
+evidence = ["crates/ttwright-core/src/schedule.rs", "crates/ttwright-api/src/app/install_runner.rs"]
+
+[[item]]
+id = "asset_preflight"
+title = "A missing source file, a path that leaves its folder, a location or package file that is not there is found before the first write, also with --dry-run"
+status = "implemented"
+notes = "Pure function over the assets and the facts of the folders; a source inside an archive that cannot be opened is left to the work itself"
+evidence = ["crates/ttwright-api/src/app/asset_check.rs"]
+
+[[item]]
+id = "unfinished_install_marker"
+title = "A destination that holds part of an install says so: the journal exists from before the first asset, names how the install stopped, and `verify --dest` fails with install_incomplete"
+status = "implemented"
+evidence = ["crates/ttwright-api/src/app/journal.rs", "crates/ttwright-api/src/api.rs"]

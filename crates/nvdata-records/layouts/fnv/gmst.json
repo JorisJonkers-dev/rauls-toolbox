@@ -1,0 +1,24 @@
+{
+ "format": "nvdata.records/1",
+ "record": "GMST",
+ "name": "Game Setting",
+ "subrecords": {
+  "DATA": {
+   "name": "Value",
+   "type": "bytes",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

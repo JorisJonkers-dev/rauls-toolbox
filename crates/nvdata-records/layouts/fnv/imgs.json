@@ -1,0 +1,87 @@
+{
+ "format": "nvdata.records/1",
+ "record": "IMGS",
+ "name": "Image Space",
+ "subrecords": {
+  "DNAM": {
+   "name": "Data",
+   "type": {
+    "struct": [
+     {
+      "name": "eye_adapt_speed",
+      "type": "f32"
+     },
+     {
+      "name": "blur_radius",
+      "type": "f32"
+     },
+     {
+      "name": "blur_passes",
+      "type": "f32"
+     },
+     {
+      "name": "emissive_mult",
+      "type": "f32"
+     },
+     {
+      "name": "target_lum",
+      "type": "f32"
+     },
+     {
+      "name": "upper_lum_clamp",
+      "type": "f32"
+     },
+     {
+      "name": "bright_scale",
+      "type": "f32"
+     },
+     {
+      "name": "bright_clamp",
+      "type": "f32"
+     },
+     {
+      "name": "lum_ramp_no_tex",
+      "type": "f32"
+     },
+     {
+      "name": "lum_ramp_min",
+      "type": "f32"
+     },
+     {
+      "name": "lum_ramp_max",
+      "type": "f32"
+     },
+     {
+      "name": "sunlight_dimmer",
+      "type": "f32"
+     },
+     {
+      "name": "grass_dimmer",
+      "type": "f32"
+     },
+     {
+      "name": "tree_dimmer",
+      "type": "f32"
+     },
+     {
+      "name": "rest",
+      "type": "bytes"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

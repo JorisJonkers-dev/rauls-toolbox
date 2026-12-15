@@ -1,0 +1,61 @@
+{
+ "format": "nvdata.records/1",
+ "record": "GLOB",
+ "name": "Global",
+ "header_flags": {
+  "bits": {
+   "6": "Constant"
+  },
+  "confidence": "documented",
+  "origin": [
+   {
+    "source": "nvre",
+    "basis": "xedit",
+    "confidence": "documented"
+   }
+  ]
+ },
+ "subrecords": {
+  "FLTV": {
+   "name": "Value",
+   "type": "f32",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "FNAM": {
+   "name": "Type",
+   "type": {
+    "enum": "u8",
+    "values": {
+     "102": "Float",
+     "108": "Long",
+     "115": "Short"
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

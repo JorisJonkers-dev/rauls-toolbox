@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id = "lodwright-assets"
+source = "lodwright-rs"
+upstream_path = "crates/lodwright-assets"
+upstream_commit = "683044e217d8567779cf0bde7bb0c8a86f0a6468"
+home = "crates/nvdata-bsa"
+kind = "adapted"
+scan = "clear"
+license = "GPL-3.0-only"
+reason = "BSA v104 reader and writer of lodwright (nvdata-bsa: lod_reader, lod_writer, lod_extract, lod_error, lod_path), its stub plugin (nvdata-esm: lod_stub) and its loose-over-archive resolver (nvdata-vfs: lod_resolve)"
+notices = ["notices/lodwright-rs/THIRD-PARTY-NOTICES.md", "notices/lodwright-rs/provenance/"]

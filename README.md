@@ -1,0 +1,39 @@
+# rauls-toolbox
+
+One repository, two products for Fallout: New Vegas:
+
+- **Raul**: a mod manager and launcher. It finds or downloads your own game files, installs and
+  sorts mods, generates LOD, builds Tale of Two Wastelands, and starts the game.
+- **A new engine**, `nvengine`: a clean-room engine that plays the game from your own data
+  files, natively on Windows, macOS and Linux.
+
+Old mods keep working where they are data, scripts or documented script extender functions.
+The engine loads no Windows DLL: a mod that is only a DLL plugin or a graphics injector does
+not run in it. Its function has to exist as an engine setting, a natively implemented extender
+function or a code mod ([ADR 0042](docs/adr/0042-no-windows-plugin-loading-in-the-engine.md)).
+
+> **Unofficial and unaffiliated.** This project is not affiliated with, endorsed by or sponsored
+> by Bethesda Softworks, ZeniMax Media, Obsidian Entertainment or Microsoft. It contains no game
+> content. You need to own Fallout: New Vegas on Steam or GOG to play. See [LEGAL.md](LEGAL.md).
+
+## Status
+
+Early setup. The repository holds the rules, the structure and the tooling that the code will
+land in. Nothing here is playable yet. [docs/bootstrap-status.md](docs/bootstrap-status.md)
+shows which setup steps are done.
+
+## Where to start
+
+| You want to | Read |
+| --- | --- |
+| Help out | [CONTRIBUTING.md](CONTRIBUTING.md) |
+| Know what may and may not go into this repository | [LEGAL.md](LEGAL.md) |
+| Find where the old repositories' code will live | [docs/where-things-go.md](docs/where-things-go.md) |
+| Understand the design and the order of work | [docs/PLAN.md](docs/PLAN.md) |
+| See why something was decided | [docs/adr/](docs/adr/) |
+| Look up a word | [GLOSSARY.md](GLOSSARY.md) |
+| Work here as a coding agent | [AGENTS.md](AGENTS.md) |
+
+## Licence
+
+GPL-3.0-only. See [LICENSE](LICENSE) and [LEGAL.md](LEGAL.md).

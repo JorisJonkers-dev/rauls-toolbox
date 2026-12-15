@@ -1,0 +1,196 @@
+{
+ "format": "nvdata.records/1",
+ "record": "AMMO",
+ "name": "Ammunition",
+ "header_flags": {
+  "bits": {
+   "10": "Quest Item"
+  },
+  "confidence": "documented",
+  "origin": [
+   {
+    "source": "nvforever",
+    "basis": "xedit",
+    "confidence": "documented"
+   }
+  ]
+ },
+ "subrecords": {
+  "DAT2": {
+   "name": "Data 2",
+   "type": {
+    "struct": [
+     {
+      "name": "projectiles_per_shot",
+      "type": "u32"
+     },
+     {
+      "name": "projectile",
+      "type": "formid"
+     },
+     {
+      "name": "weight",
+      "type": "f32"
+     },
+     {
+      "name": "consumed_ammo",
+      "optional": true,
+      "type": "formid"
+     },
+     {
+      "name": "consumed_percentage",
+      "optional": true,
+      "type": "f32"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "DATA": {
+   "name": "Data",
+   "type": {
+    "struct": [
+     {
+      "name": "speed",
+      "type": "f32"
+     },
+     {
+      "name": "flags",
+      "type": {
+       "bits": {
+        "0": "Ignores Normal Weapon Resistance",
+        "1": "Non-Playable"
+       },
+       "flags": "u8"
+      }
+     },
+     {
+      "name": "unused",
+      "type": {
+       "array": "u8",
+       "count": 3
+      }
+     },
+     {
+      "name": "value",
+      "type": "i32"
+     },
+     {
+      "name": "clip_rounds",
+      "type": "u8"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "ONAM": {
+   "name": "Short Name",
+   "type": "zstring",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "QNAM": {
+   "name": "Abbrev.",
+   "type": "zstring",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "RCIL": {
+   "name": "Ammo Effect",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "YNAM": {
+   "name": "Sound - Pick Up",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "ZNAM": {
+   "name": "Sound - Drop",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

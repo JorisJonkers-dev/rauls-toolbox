@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Evidence documents of the old lodwright-rs repository that were not brought into this one. `tally check` reports
+# each as an `evidence-file` error; `cargo xtask catalogue check` accepts exactly this list (a new gap, or a line whose
+# file now exists, fails it). The 21 documents of the first list were brought on 2026-12-14 to
+# docs/components/lodwright/, and every item names its new path. The list stays, empty, for a gap that may come
+# again. Columns: item id, TAB, evidence path. Count: 0.

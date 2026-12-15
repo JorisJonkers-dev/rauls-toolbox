@@ -1,0 +1,4 @@
+# Ported-From: loot-rs/loot-notices
+The notice NOTICE.md is the owner's loot-rs notice, read from
+https://github.com/JorisJonkers-dev/loot-rs at commit 52dfb392bbfcb3f9b8eaa935bf38c47687e2c0b4. It is kept as written;
+its paths name the old layout. The ledger entry is ports/ledger/loot-rs/loot-notices.toml.

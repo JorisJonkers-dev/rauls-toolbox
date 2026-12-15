@@ -1,0 +1,18 @@
+[package]
+name = "nvengine-app"
+description = "The plugin wiring of the engine"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[package.metadata.raul]
+role = "app"
+
+[dependencies]
+bevy.workspace = true
+nvengine-extenders = { path = "../nvengine-extenders" }
+
+[lints]
+workspace = true

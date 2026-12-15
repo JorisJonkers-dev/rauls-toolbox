@@ -1,0 +1,52 @@
+{
+ "format": "nvdata.records/1",
+ "record": "INGR",
+ "name": "Ingredient",
+ "subrecords": {
+  "DATA": {
+   "name": "Weight",
+   "type": "f32",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "ENIT": {
+   "name": "Effect Data",
+   "type": {
+    "struct": [
+     {
+      "name": "value",
+      "type": "i32"
+     },
+     {
+      "name": "flags",
+      "type": {
+       "bits": {
+        "0": "No auto-calculation",
+        "1": "Food item"
+       },
+       "flags": "u8"
+      }
+     },
+     {
+      "name": "unused_3",
+      "type": "bytes"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# cargo-deny settings, used for both workspaces:
+#   cargo deny check
+#   cargo deny --manifest-path engine/Cargo.toml check
+#
+# This file covers dependencies. Code copied into the repository is covered by the ledger
+# (ports/ledger/) and the source tiers in ports/sources.toml.
+
+[graph]
+targets = [
+    "aarch64-apple-darwin",
+    "x86_64-apple-darwin",
+    "x86_64-pc-windows-msvc",
+    "x86_64-unknown-linux-gnu",
+]
+all-features = true
+
+[advisories]
+yanked = "deny"
+# An advisory is never ignored because its fix is inside the registry cooldown: take the fix
+# early by the procedure in docs/ci.md ("A security fix inside the cooldown").
+ignore = [
+    { id = "RUSTSEC-2026-0543", reason = "chrono is unmaintained and has no fixed version; it is reached only through rars (RAR reading in nvmod-modinstall). Replace rars or its use of chrono when nvmod is sorted" },
+]
+
+[licenses]
+# Licences that fit into a GPL-3.0-only project (LEGAL.md, notes on scope). Add one only after
+# checking that it is compatible; never add a licence to make one crate pass.
+allow = [
+    "0BSD",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "BSL-1.0",
+    "CC0-1.0",
+    "GPL-3.0", # deprecated SPDX spelling of GPL-3.0-only (esplugin)
+    "GPL-3.0-only",
+    "GPL-3.0-or-later",
+    "ISC",
+    "LGPL-3.0", # mp3lame-encoder, mp3lame-sys (ttwright audio); linked into a GPL-3.0 program
+    "MIT",
+    "MIT-0",
+    "MPL-2.0",
+    "Unicode-3.0",
+    "Unlicense",
+    "WTFPL", # ffmpeg-next, behind the optional feature ffmpeg-audio of ttwright-core
+    "Zlib",
+]
+confidence-threshold = 0.9
+# libbz2-rs-sys is the pure-Rust port of bzip2, under the bzip2-1.0.6 licence: a short permissive
+# licence that asks for the notice to be kept. Only that crate is allowed, not the licence.
+exceptions = [
+    { allow = ["bzip2-1.0.6"], crate = "libbz2-rs-sys" },
+]
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

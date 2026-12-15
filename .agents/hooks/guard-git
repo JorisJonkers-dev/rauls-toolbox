@@ -1,0 +1,5 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
+# Agent hook: reads one JSON event on standard input. See README.md in this folder.
+set -eu
+exec "$(dirname "$0")/_xtask" hook guard-git

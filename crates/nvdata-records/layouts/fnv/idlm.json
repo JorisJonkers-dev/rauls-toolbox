@@ -1,0 +1,112 @@
+{
+ "format": "nvdata.records/1",
+ "record": "IDLM",
+ "name": "Idle Marker",
+ "header_flags": {
+  "bits": {
+   "10": "Quest Item",
+   "29": "Child Can Use"
+  },
+  "confidence": "documented",
+  "origin": [
+   {
+    "source": "nvre",
+    "basis": "xedit",
+    "confidence": "documented"
+   }
+  ]
+ },
+ "subrecords": {
+  "IDLA": {
+   "name": "Animations",
+   "type": {
+    "array": "formid"
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "IDLC": {
+   "name": "Idle Count",
+   "type": {
+    "struct": [
+     {
+      "name": "animation_count",
+      "type": "u8"
+     },
+     {
+      "name": "unused",
+      "optional": true,
+      "type": {
+       "array": "u8",
+       "count": 3
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "IDLF": {
+   "name": "Idle Flags",
+   "type": {
+    "bits": {
+     "0": "Run In Sequence",
+     "2": "Do Once"
+    },
+    "flags": "u8"
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "IDLT": {
+   "name": "Idle Timer Setting",
+   "type": "f32",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

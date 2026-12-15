@@ -1,0 +1,9 @@
+# Settings of `cargo xtask guard` (copyright rule 1 in LEGAL.md).
+
+# No tracked file may be larger than this.
+max_file_bytes = 1048576
+
+# Every image is refused unless its path matches a glob here. List only the project's own
+# images (icons, diagrams drawn for the docs). Never an image rendered from game data.
+[images]
+allow = []

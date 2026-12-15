@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Ported-From: loot-rs/loot-rs
+plugins:
+  - name: 'A.esp'
+    after: ['C.esp']
+  - name: 'B.esp'
+    req: ['D.esp']
+  - name: 'C.esp'
+    after:
+      - name: 'B.esp'
+        condition: 'file("Nope.esp")'

@@ -1,0 +1,30 @@
+[package]
+name = "raul-cli"
+description = "The command line of Raul: built at run time from the job registry"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[package.metadata.raul]
+role = "driver"
+
+[dependencies]
+clap = { workspace = true, features = ["string"] }
+nvbase-jobs = { path = "../nvbase-jobs" }
+raul-job = { path = "../raul-job" }
+raul-jobs = { path = "../raul-jobs" }
+raul-mcp = { path = "../raul-mcp" }
+serde_json.workspace = true
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+schemars.workspace = true
+serde.workspace = true
+nvplay-testkit = { path = "../nvplay-testkit" }
+proptest.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

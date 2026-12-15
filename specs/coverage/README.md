@@ -1,0 +1,429 @@
+# Coverage of the behaviour specs
+
+What the saved public documentation holds, what the spec files already say, and in which order the rest should be written. This is an inventory: counts, names, titles and addresses only. It records no behaviour; what a page says is for the spec session that writes the claim ([specs/README.md](../README.md)).
+
+**Refreshed 2026-12-15 from `main` at commit `596c879` (dated 2026-12-15); if `main` has moved on, this map is stale.** The counts of the spec side (spec files, claims per tag, observation files) are taken from the tree of that commit; the page side is explained under "How the counts are made".
+
+First written 2026-12-14 from the owner's source folder (see [docs/source-archive.md](../../docs/source-archive.md)) and the spec files of this repository. Rebuilding it needs the folder and a script; the method is below, so it can be redone after the next batch of pages or the next spec.
+
+## How the counts are made
+
+- **Pages saved**: files in the site folders of the source folder, not the manifests. A manifest row without a file is not counted; the manifest of `fomod-docs/` lists 78 pages the folder does not hold. Files that only differ in case or in a space for an underscore are one page.
+- **Page group**: each saved page is in exactly one row, so the rows add up. A GECK Wiki page goes to the extender whose register file lists its name ([register files](../script/)); otherwise to the family category the manifests give it; the Nexus mod pages, the GitHub pages and the wiki articles go to the extender or tool they describe. The views after the main table cut across the rows and add up to nothing.
+- **Names in a register**: the function names of the register files under `specs/script/` (xNVSE, JIP LN, JohnnyGuitar, ShowOff). The register of Tweaks keys is counted as names of the Tweaks row.
+- **With a claim**: the one rule of the rebuild files. An item counts when a spec file of that extender, other than a register file or a version file, has a claim whose text mentions the name as a word, not as a pointer (a mention inside a bracket, or after a word such as "see", "unlike", "not" or "with", is a pointer). For a page that is not a function (a guide page, an article, a mod page) the item counts when the address of its saved copy is the `source` or the `method` of a claim in any non-register, non-version spec file. For the names of the four registers the item also counts when its own reference page is the `source` or the `method` of a claim of a spec file of that extender, which is how the rebuild files count them now. The recount below shows the names the word match alone misses.
+- **Without any spec**: the items minus those with a claim. Pages that were saved but are never opened (source and header files, repository listings of extender projects) are neither counted as items nor listed.
+- **State**: `complete` when nothing is without a spec; `partial` when some items have a claim; `register only` when a register exists and no claim does; `not started` when none has; `not saved` when the folder holds no page.
+- **The lists** under `specs/coverage/` are the to-do lists: one table per row that is not complete, sorted by family and name, each item with the saved date and the address the manifest records. Names and titles only.
+- **Spec files and claims**: a spec file is a Markdown file of a system folder of `specs/` that holds at least one claim (a heading `### C<n>` with a `tag` line); `README.md` files, `_templates/`, `coverage/`, `observations/`, `analysis-requests/` and `rebuilds/` are not spec files. A claim is counted once under the tag on its own `tag` line. No claim carries the tag `refuted`: the four tags of [specs/README.md](../README.md) have no such tag, so that column is 0 by definition; an observation that finds a source wrong says so in its result and the claim keeps one of the four tags.
+- **Observation files**: the files of `specs/observations/` other than its README, counted by the `status` line of their front matter (`open`, `done`).
+- **The refresh of 2026-12-15**: the fuller folder was not named in the brief of this refresh, so the pages saved per group, the names in a register and the table of the older archive against the source folder are carried from the map of 2026-12-14. What is recounted: the items cited by a claim (the address of each listed item against the `source` and `method` lines of every non-register spec file), the spec files and claims per group and tag, the observation files per status, the older archive by file name (listing only), and the groups of the new specs. Rows whose spec files did not change since the map of 2026-12-14 keep their counts; `git diff` of `specs/` between the two commits shows no change in them.
+- The script that builds all of this reads the manifests (`*-SAVED.txt`, `TOFETCH-DOCS-SAVED.txt`, `tools-docs/TOOLS-DOCS-SAVED.txt`, `nexus-collections/COLLECTIONS-SAVED.txt`), the file names of the site folders and the spec files. It opens no saved page. It is not kept in the repository: `xtask` is not touched by this change, and `docs/` has no place for tooling of this kind.
+
+## The map
+
+### The base game, script language and events
+
+| Group | Unit counted | Pages saved | Names in a register | With a claim | Without any spec | Spec files | State | To do |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | --- | --- |
+| Base game script functions (GECK Wiki, no extender) | function pages | 4 | - | 0 | 4 | 0 | not started | [list](base-game-functions.md) |
+| Script language, tutorials and modding techniques (GECK Wiki) | page titles | 84 | - | 23 | 61 | 9 | partial | [list](script-language.md), [specs](script-language-specs.md) |
+| Engine reference tables (GECK Wiki, differences from Fallout 3) | page titles | 6 | - | 0 | 6 | 0 | not started | [list](engine-reference.md) |
+| Events (GECK Wiki, no plugin family of their own) | event pages | 94 | - | 38 | 56 | 2 | partial | [list](events.md) |
+| GECK Wiki hub and redirect pages | page titles | 15 | - | 6 | 9 | 6 | partial | [list](hub-pages.md) |
+
+### Script extenders and their companions
+
+| Group | Unit counted | Pages saved | Names in a register | With a claim | Without any spec | Spec files | State | To do |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | --- | --- |
+| xNVSE | function names and page titles | 660 | 600 | 632 | 24 | 36 (+2 register) | partial | [list](xnvse.md) |
+| JIP LN NVSE | function names and page titles | 1062 | 1050 | 1050 | 13 | 36 (+3 register) | partial | [list](jip-ln.md) |
+| JohnnyGuitar NVSE | function names | 362 | 359 | 360 | 2 | 11 (+2 register) | partial | [list](johnnyguitar.md) |
+| ShowOff xNVSE | function names and page titles | 176 | 173 | 173 | 3 | 6 (+1 register) | partial | [list](showoff.md) |
+| kNVSE | function names and page titles | 54 | - | 31 | 3 | 4 | partial | [list](knvse.md) |
+| Mod Configuration Menu and MCM Extender | function names and page titles | 16 | - | 12 | 4 | 4 | partial | [list](mcm.md) |
+| lStewieAl's Tweaks and Engine Optimizations | INI keys and page titles | 11 | - | 592 | 43 | 22 (+6 register) | partial | [list](tweaks.md) |
+
+### Other plugin families of the GECK Wiki
+
+| Group | Unit counted | Pages saved | Names in a register | With a claim | Without any spec | Spec files | State | To do |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | --- | --- |
+| SUP NVSE Plugin | function names and event pages | 183 | - | 0 | 183 | 0 | not started | [list](sup.md) |
+| itr-nvse | function names and event pages | 175 | - | 0 | 175 | 0 | not started | [list](itr-nvse.md) |
+| 1111 NVSE Plugin | function names and event pages | 65 | - | 0 | 65 | 0 | not started | [list](1111.md) |
+| AnhNVSE | function names and event pages | 46 | - | 0 | 46 | 0 | not started | [list](anhnvse.md) |
+| CacheUI Plugin | function names and event pages | 54 | - | 0 | 54 | 0 | not started | [list](cacheui.md) |
+| ppNVSE | function names and event pages | 45 | - | 2 | 43 | 1 | partial | [list](ppnvse.md) |
+| Vheyes-nvse | function names and event pages | 21 | - | 0 | 21 | 0 | not started | [list](vheyes-nvse.md) |
+| ewmb NVSE | function names and event pages | 15 | - | 0 | 15 | 0 | not started | [list](ewmb.md) |
+| VanillaPlugin+ | function names and event pages | 5 | - | 0 | 5 | 0 | not started | [list](vanillaplugin-plus.md) |
+| hNVSE | function names and event pages | 2 | - | 0 | 2 | 0 | not started | [list](hnvse.md) |
+| PostalOut NVSE | function names and event pages | 2 | - | 0 | 2 | 0 | not started | [list](postalout.md) |
+| Climate Control NVSE | function names and event pages | 1 | - | 0 | 1 | 0 | not started | [list](climate-control.md) |
+| Clear Command NVSE | function names and event pages | 1 | - | 1 | 0 | 1 | complete | - |
+
+### Tools, fixes and installers
+
+| Group | Unit counted | Pages saved | Names in a register | With a claim | Without any spec | Spec files | State | To do |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | --- | --- |
+| GECK Extender and Hot Reload | page titles | 4 | - | 0 | 4 | 0 | not started | [list](geck-extender.md) |
+| Engine bug pages and fix plugins | page titles | 24 | - | 15 | 9 | 12 | partial | [list](engine-fixes.md) |
+| FOMOD documents | page titles | 26 | - | 0 | 26 | 0 | not started | [list](fomod.md) |
+| LOD documents (xLODGen, Nexus wiki) | page titles | 6 | - | 0 | 6 | 0 | not started | [list](lod.md) |
+| LOOT documents and masterlist | page titles | 22 | - | 0 | 22 | 0 | not started | [list](loot.md) |
+| Mod Organizer 2 documents | page titles | 95 | - | 0 | 95 | 0 | not started | [list](mo2.md) |
+
+### File formats
+
+| Group | Unit counted | Pages saved | Names in a register | With a claim | Without any spec | Spec files | State | To do |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | --- | --- |
+| File formats (UESP, GECK Wiki data files) | page titles | 14 | - | 13 | 1 | 9 | partial | [list](file-formats.md), specs: [container and records](plugin-container-and-records.md), [archives](archives.md), [textures](textures.md), [LOD settings](lod-settings.md) |
+| UI and menu XML pages (own pages only; the function pages are in their extender rows) | page titles | 0 | - | 0 | 0 | 0 | not saved | - |
+
+### Guides and mod sets
+
+| Group | Unit counted | Pages saved | Names in a register | With a claim | Without any spec | Spec files | State | To do |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | --- | --- |
+| Viva New Vegas guide | page titles | 18 | - | 0 | 18 | 0 | not started | [list](viva-new-vegas.md) |
+| Wasteland Survival Guide | page titles | 33 | - | 0 | 33 | 0 | not started | [list](wasteland-survival-guide.md) |
+| The Best of Times guide | page titles | 11 | - | 0 | 11 | 0 | not started | [list](best-of-times.md) |
+| Portmod package documents | page titles | 17 | - | 1 | 16 | 1 | partial | [list](portmod-docs.md) |
+| Fallout Wiki articles | page titles | 7 | - | 1 | 6 | 1 | partial | [list](fallout-wiki.md) |
+
+### Totals
+
+| Pages saved | Of them never opened | Items counted | With a claim | Without any spec |
+| ---: | ---: | ---: | ---: | ---: |
+| 3436 | 24 | 4037 | 2950 | **1087** |
+
+Pages saved are the files of the source folder (14 folders); items are the names and page titles to specify. The two differ by the pages never opened, by the register names with no file (1, see below) and by the INI keys of the Tweaks register (624), which are names without a page.
+
+Notes on single rows:
+
+- The folder holds no category page of the base game functions, no page that lists console commands and no page that lists game settings. Their count is therefore unknown: `Base game script functions` counts only the function pages of the engine-differences category, and the console and settings views below count what the extender registers hold. The owner is asked for those category pages (see "Pages the owner is asked to save").
+- `xNVSE`: 42 of its 660 pages are the NVSE language and tutorial pages of the GECK Wiki category `NVSE`; the register covers the function pages.
+- `Events`: 28 pages of the ShowOff plugin are events without a register entry and sit here, not in the ShowOff row; the pages of the other plugins' events sit in their family rows.
+- `kNVSE`: 20 pages saved from its repository (listings, tree and blob pages) and the xNVSE row's 4 source and header files are never opened.
+- Two function pages of the GECK Wiki exist in the manifests under two spellings that differ only in case (GetNumericINISetting, GetWeaponRumbleWaveLength); on the disk of the source folder one file holds each, and the older archive holds both. They are one page each here.
+- `Nexus collections`: see its own section; the manifests carry no category field, so no category count is possible.
+
+## The specs by system
+
+Spec files and claims per system folder of `specs/`, counted by the rule above. "Before" is the tree of the commit of the map of 2026-12-14 (`1c52a8c`), "now" the tree of the commit named in the header. The tags are the tags now. The rebuild files (10) and the register of last-resort requests hold no claim and are not counted. The systems before and after differ in twelve spec files (the plugin container and records, archives, textures, LOD settings and script language groups) and in the claims of three files that were already there.
+
+| System | Spec files before | Spec files now | Claims before | Claims now | documented | observed | analysed | hypothesis | refuted | Lists |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Plugin container and records (esm, records) | 2 | 8 | 19 | 103 | 73 | 15 | 0 | 15 | 0 | [specs](plugin-container-and-records.md) |
+| Compressed data (inflate) | 1 | 1 | 8 | 8 | 5 | 2 | 0 | 1 | 0 | [specs](plugin-container-and-records.md) |
+| Archives (bsa) | 0 | 1 | 0 | 23 | 19 | 4 | 0 | 0 | 0 | [specs](archives.md) |
+| Textures (dds) | 0 | 1 | 0 | 9 | 7 | 2 | 0 | 0 | 0 | [specs](textures.md) |
+| LOD settings (lod) | 0 | 1 | 0 | 3 | 2 | 1 | 0 | 0 | 0 | [specs](lod-settings.md) |
+| Script language (script/language-*) | 0 | 3 | 0 | 65 | 64 | 1 | 0 | 0 | 0 | [specs](script-language-specs.md) |
+| Script bytecode (script/bytecode) | 1 | 1 | 12 | 12 | 0 | 0 | 0 | 12 | 0 | - |
+| Registers (script/register-*) | 8 | 8 | 248 | 248 | 248 | 0 | 0 | 0 | 0 | - |
+| xNVSE (script/xnvse-*) | 33 | 33 | 1033 | 1033 | 1033 | 0 | 0 | 0 | 0 | [list](xnvse.md) |
+| JIP LN NVSE (script/jip-*) | 41 | 41 | 761 | 761 | 761 | 0 | 0 | 0 | 0 | [list](jip-ln.md) |
+| JohnnyGuitar NVSE (script/johnnyguitar-*) | 12 | 12 | 202 | 202 | 202 | 0 | 0 | 0 | 0 | [list](johnnyguitar.md) |
+| ShowOff xNVSE (script/showoff-*) | 7 | 7 | 128 | 128 | 128 | 0 | 0 | 0 | 0 | [list](showoff.md) |
+| kNVSE (knvse) | 4 | 4 | 154 | 154 | 154 | 0 | 0 | 0 | 0 | [list](knvse.md) |
+| Mod Configuration Menu (mcm) | 4 | 4 | 126 | 126 | 124 | 0 | 0 | 2 | 0 | [list](mcm.md) |
+| lStewieAl's Tweaks (tweaks) | 27 | 27 | 958 | 958 | 958 | 0 | 0 | 0 | 0 | [list](tweaks.md) |
+| Faults of the original program (original-faults) | 11 | 11 | 273 | 273 | 272 | 0 | 0 | 1 | 0 | [list](engine-fixes.md) |
+| **Total** | 151 | 163 | 3922 | 4106 | 4050 | 25 | 0 | 31 | 0 | |
+
+Across all systems: 163 spec files (before 151), 4106 claims (before 3922); before, 3885 were documented and 37 hypothesis; now 4050 documented, 25 observed, 0 analysed, 31 hypothesis and 0 refuted.
+
+## Observation requests
+
+The 23 files of [specs/observations/](../observations/README.md), by status. Nine are `done` (all nine were run on 2026-12-14 against the data files of the owner's roots); fourteen are `open`, not run yet; none is refuted. Each is linked here and cited by the claims of its spec file as `observation:<id>`.
+
+| Status | Files |
+| --- | ---: |
+| done | 9 |
+| open | 14 |
+| refuted | 0 |
+
+### Done
+
+| Observation | Spec file | Question | First sentence of the result |
+| --- | --- | --- | --- |
+| [archive-layout-and-compression](../observations/archive-layout-and-compression.md) | [bsa/archive-layout](../bsa/archive-layout.md) | Does an archive of the two games follow the layout of version 104 on the archive page, which flag says that files are compressed by default, does bit ... (quoted in full in the file) | Supported in the main, with one claim that the data cannot decide. |
+| [archive-name-hash-prose](../observations/archive-name-hash-prose.md) | [bsa/archive-layout](../bsa/archive-layout.md) | Does the preparation of a name described on the archive page (lower case, backslash, no separator at the ends of a folder path, the file name alone with its extension) give, with the crate's own hash function, the hash that every archive stores, and are the records stored in rising order? | Supported. |
+| [lod-settings-files](../observations/lod-settings-files.md) | [lod/lod-settings-file](../lod/lod-settings-file.md) | Does the data of New Vegas or Fallout 3 hold a settings file for distant terrain of the 16-byte layout and the extension lod that Skyrim uses? | Supported for the extension and the size, not for the fields. |
+| [plugin-container-headers](../observations/plugin-container-headers.md) | [esm/container](../esm/container.md) | How many bytes are the record header and the group header of the plugins of New Vegas and Fallout 3, in which order are their fields, which group types occur and how is a group label read, and do the subrecords of every record tile its data? | Supported. |
+| [plugin-form-id-byte-order](../observations/plugin-form-id-byte-order.md) | [records/cell-world-land-oblivion](../records/cell-world-land-oblivion.md) | Are the form ids in the texture fields of LAND records, and in the reference fields of placed references, worlds and land textures, stored low byte first (little-endian) or high byte first, as the land page of the Oblivion editor says for some of its fields? | Supported, and the big-endian reading of the land page is refuted for these games. |
+| [plugin-form-id-top-byte](../observations/plugin-form-id-top-byte.md) | [esm/form-ids](../esm/form-ids.md) | Is the top byte of a form id in a plugin an index into the plugin's own list of masters, with the number of masters naming the plugin itself, and does a plugin follow this for every record? | Supported with exceptions that stay unexplained. |
+| [plugin-record-compression](../observations/plugin-record-compression.md) | [inflate/zlib-streams](../inflate/zlib-streams.md) | Does every compressed record of the plugins hold an inflated size and a zlib stream that inflates to exactly that size, which header bytes do the streams have, and does the Adler-32 at the end always match? | Supported. |
+| [script-variables-and-layout-sets](../observations/script-variables-and-layout-sets.md) | [records/layouts](../records/layouts.md) | Which type values do script variables and globals hold in the data, do the layouts of the two games differ in the record types the layouts page names, and does every fully decoded record encode back to its bytes? | Supported for the parts counted. |
+| [texture-headers-and-formats](../observations/texture-headers-and-formats.md) | [dds/texture-formats](../dds/texture-formats.md) | Which pixel formats and header variants do the textures of the two games use, do block-compressed textures follow the 4 by 4 block rules, which have a full mip chain, and how many are cube maps? | Supported. |
+
+### Open: questions left for the running game
+
+| Observation | Spec file | Question |
+| --- | --- | --- |
+| [fault-ini-value-length](../observations/fault-ini-value-length.md) | [original-faults/crash-guard](../original-faults/crash-guard.md) | Does the unmodified original read the whole value of sArchiveList when that value is longer than 255 characters? |
+| [fault-nonpersistent-actor-spawn](../observations/fault-nonpersistent-actor-spawn.md) | [original-faults/unofficial-patch-nvse](../original-faults/unofficial-patch-nvse.md) | Is a non-persistent actor of the original present on the first load of its cell, absent on the second and present on the third? |
+| [fault-open-file-count](../observations/fault-open-file-count.md) | [original-faults/file-handle-limit](../original-faults/file-handle-limit.md) | How many file handles does the unmodified original hold open for each loaded plugin, and at what number of plugins do files start failing to open? |
+| [fault-removeallitems-unequip](../observations/fault-removeallitems-unequip.md) | [original-faults/engine-bugs-open](../original-faults/engine-bugs-open.md) | Does the original run an item's unequip script block, and remove the effects the item applied, when RemoveAllItems or RemoveAllTypedItems takes a worn item away? |
+| [fault-vats-chance-delay](../observations/fault-vats-chance-delay.md) | [original-faults/vats-lag](../original-faults/vats-lag.md) | How long after V.A.T.S. opens do hit chances appear in the unmodified original, and in which cases is the wait about 2 seconds? |
+| [knvse-command-opcodes](../observations/knvse-command-opcodes.md) | [knvse/commands-sequences](../knvse/commands-sequences.md) | Which opcode in the range ... (quoted in full in the file) |
+| [knvse-override-folder-names](../observations/knvse-override-folder-names.md) | [knvse/animation-folders](../knvse/animation-folders.md) | What are the two view folders inside an override folder called, and how are form folders spelled (leading zeros, letter case)? |
+| [knvse-override-precedence](../observations/knvse-override-precedence.md) | [knvse/animation-folders](../knvse/animation-folders.md) | When a form folder, a plugin-wide folder, a JSON entry for the form, a global JSON entry and a script override all give a file for the same anim group of the same weapon, in what order are they preferred? |
+| [mcm-command-opcodes](../observations/mcm-command-opcodes.md) | [mcm/commands](../mcm/commands.md) | Which of the opcodes ... (quoted in full in the file) |
+| [mcm-ini-number-format](../observations/mcm-ini-number-format.md) | [mcm/ini-storage](../mcm/ini-storage.md) | In what text form does the original plugin store a number, and what does a read return for a missing file, a missing key, and a key that holds text? |
+| [tweaks-command-opcode-and-version-checks](../observations/tweaks-command-opcode-and-version-checks.md) | [tweaks/identity-and-settings-model](../tweaks/identity-and-settings-model.md) | Which opcode in ... (quoted in full in the file) |
+| [tweaks-fresh-settings-file](../observations/tweaks-fresh-settings-file.md) | [tweaks/identity-and-settings-model](../tweaks/identity-and-settings-model.md) | When the original plugin starts with no settings file, which sections and keys does it write, with which values, and in which order? |
+| [xnvse-function-opcodes](../observations/xnvse-function-opcodes.md) | [script/register-xnvse-1](../script/register-xnvse-1.md) | Which opcode in ... (quoted in full in the file) |
+| [xnvse-templated-tile-paths](../observations/xnvse-templated-tile-paths.md) | [script/xnvse-ui](../script/xnvse-ui.md) | For a menu whose list entries are made from a template, which tile does a trait path with a numbered segment reach through GetUIFloat, and which through GetUIFloatAlt? |
+
+## What observation settled on 2026-12-14
+
+Taken from the files and from `git log` (commit `86f6d4f`, "tag the claims the owner's data files confirm as observed and add the observed facts", after `1808c09` recorded the nine observation files). The old tag is the tag in the tree of `1808c09`.
+
+### Claims raised from hypothesis to observed (8)
+
+| Claim | Spec file | Old tag | New tag | Observation file |
+| --- | --- | --- | --- | --- |
+| C16 | [esm/container-oblivion-page.md](../esm/container-oblivion-page.md) | hypothesis | observed | [plugin-container-headers](../observations/plugin-container-headers.md) |
+| C1 | [esm/container.md](../esm/container.md) | hypothesis | observed | [plugin-container-headers](../observations/plugin-container-headers.md) |
+| C4 | [esm/container.md](../esm/container.md) | hypothesis | observed | [plugin-record-compression](../observations/plugin-record-compression.md) |
+| C5 | [esm/container.md](../esm/container.md) | hypothesis | observed | [plugin-container-headers](../observations/plugin-container-headers.md) |
+| C6 | [esm/container.md](../esm/container.md) | hypothesis | observed | [plugin-container-headers](../observations/plugin-container-headers.md) |
+| C6 | [inflate/zlib-streams.md](../inflate/zlib-streams.md) | hypothesis | observed | [archive-layout-and-compression](../observations/archive-layout-and-compression.md) |
+| C7 | [inflate/zlib-streams.md](../inflate/zlib-streams.md) | hypothesis | observed | [plugin-record-compression](../observations/plugin-record-compression.md) |
+| C3 | [lod/lod-settings-file.md](../lod/lod-settings-file.md) | hypothesis | observed | [lod-settings-files](../observations/lod-settings-files.md) |
+
+### Claims added as observed in the same commit (17)
+
+| Claim | Spec file | Old tag | New tag | Observation file |
+| --- | --- | --- | --- | --- |
+| C20 | [bsa/archive-layout.md](../bsa/archive-layout.md) | none (new claim) | observed | [archive-layout-and-compression](../observations/archive-layout-and-compression.md) |
+| C21 | [bsa/archive-layout.md](../bsa/archive-layout.md) | none (new claim) | observed | [archive-layout-and-compression](../observations/archive-layout-and-compression.md) |
+| C22 | [bsa/archive-layout.md](../bsa/archive-layout.md) | none (new claim) | observed | [archive-layout-and-compression](../observations/archive-layout-and-compression.md) |
+| C23 | [bsa/archive-layout.md](../bsa/archive-layout.md) | none (new claim) | observed | [archive-name-hash-prose](../observations/archive-name-hash-prose.md) |
+| C8 | [dds/texture-formats.md](../dds/texture-formats.md) | none (new claim) | observed | [texture-headers-and-formats](../observations/texture-headers-and-formats.md) |
+| C9 | [dds/texture-formats.md](../dds/texture-formats.md) | none (new claim) | observed | [texture-headers-and-formats](../observations/texture-headers-and-formats.md) |
+| C8 | [esm/container.md](../esm/container.md) | none (new claim) | observed | [plugin-container-headers](../observations/plugin-container-headers.md) |
+| C9 | [esm/container.md](../esm/container.md) | none (new claim) | observed | [plugin-form-id-top-byte](../observations/plugin-form-id-top-byte.md) |
+| C17 | [esm/form-ids.md](../esm/form-ids.md) | none (new claim) | observed | [plugin-form-id-top-byte](../observations/plugin-form-id-top-byte.md) |
+| C18 | [esm/form-ids.md](../esm/form-ids.md) | none (new claim) | observed | [plugin-form-id-byte-order](../observations/plugin-form-id-byte-order.md) |
+| C13 | [esm/group-hierarchy.md](../esm/group-hierarchy.md) | none (new claim) | observed | [plugin-container-headers](../observations/plugin-container-headers.md) |
+| C8 | [esm/header-record.md](../esm/header-record.md) | none (new claim) | observed | [plugin-container-headers](../observations/plugin-container-headers.md) |
+| C19 | [records/cell-world-land-oblivion.md](../records/cell-world-land-oblivion.md) | none (new claim) | observed | [plugin-form-id-byte-order](../observations/plugin-form-id-byte-order.md) |
+| C13 | [records/layouts.md](../records/layouts.md) | none (new claim) | observed | [plugin-form-id-byte-order](../observations/plugin-form-id-byte-order.md) |
+| C14 | [records/layouts.md](../records/layouts.md) | none (new claim) | observed | [script-variables-and-layout-sets](../observations/script-variables-and-layout-sets.md) |
+| C15 | [records/layouts.md](../records/layouts.md) | none (new claim) | observed | [script-variables-and-layout-sets](../observations/script-variables-and-layout-sets.md) |
+| C19 | [script/language-variables-and-values.md](../script/language-variables-and-values.md) | none (new claim) | observed | [script-variables-and-layout-sets](../observations/script-variables-and-layout-sets.md) |
+
+8 raised and 17 added make the 25 observed claims now in the specs (25).
+
+## Still hypothesis
+
+Claims tagged hypothesis, per group (37 at the map of 2026-12-14, 39 just before the observation tags of 2026-12-14, 31 now). The ids are the claim ids of the file.
+
+| Group | Hypothesis | Spec file: claim ids |
+| --- | ---: | --- |
+| Plugin container and records | 15 | [esm/container.md](../esm/container.md): C2, C3, C7; [records/layouts.md](../records/layouts.md): C1, C2, C3, C4, C5, C6, C7, C8, C9, C10, C11, C12 |
+| Compressed data (inflate) | 1 | [inflate/zlib-streams.md](../inflate/zlib-streams.md): C8 |
+| Mod Configuration Menu | 2 | [mcm/commands.md](../mcm/commands.md): C19, C20 |
+| Faults of the original program | 1 | [original-faults/actorcause-save-growth.md](../original-faults/actorcause-save-growth.md): C15 |
+| Script bytecode | 12 | [script/bytecode.md](../script/bytecode.md): C1, C2, C3, C4, C5, C6, C7, C8, C9, C10, C11, C12 |
+| **Total** | 31 | |
+
+Groups with none: archives, textures, LOD settings, script language, xNVSE, JIP LN NVSE, JohnnyGuitar NVSE, ShowOff xNVSE, kNVSE, Tweaks.
+
+## Open contradictions
+
+Two statements that a spec file keeps side by side and does not settle, by file and by the number of the bullet under "Open questions" (the spec files give those bullets no ids), quoted by their opening words. The full text and the claims it touches are in the file; the group files list every open question.
+
+| Group | Where |
+| --- | --- |
+| Plugin container and records | [esm/form-ids.md](../esm/form-ids.md) Q1 ("One section of the page says that ..."); [esm/form-ids.md](../esm/form-ids.md) Q2 ("The glossary of the wiki page calls ...") |
+| Archives | [bsa/archive-layout.md](../bsa/archive-layout.md) Q2 ("The page on version 103 says in ..."); [bsa/archive-layout.md](../bsa/archive-layout.md) Q3 ("The page on version 103 says that ...") |
+| Script language | [script/language-expressions-and-calls.md](../script/language-expressions-and-calls.md) Q1 ("One page says an int is usually ..."); [script/language-script-types-and-blocks.md](../script/language-script-types-and-blocks.md) Q2 ("One page says an object script runs ..."); [script/language-variables-and-values.md](../script/language-variables-and-values.md) Q2 ("The page on ref variables compares references ...") |
+| xNVSE | [script/xnvse-events-1.md](../script/xnvse-events-1.md) C40; [script/xnvse-scripts-and-variables.md](../script/xnvse-scripts-and-variables.md) C32 (inside the claims) |
+| Tweaks | [tweaks/settings-combat-2.md](../tweaks/settings-combat-2.md) C27 and [tweaks/settings-hud-1.md](../tweaks/settings-hud-1.md) C43 (inside the claims, as [the rebuild file](../rebuilds/tweaks.md) says) |
+
+Settled by observation and no longer open: [records/cell-world-land-oblivion.md](../records/cell-world-land-oblivion.md) Q1 ("The land page calls the form ids ..."), by claim C19 and [plugin-form-id-byte-order](../observations/plugin-form-id-byte-order.md).
+
+Open questions in all spec files: 551 bullets. Per new group: plugin container and records and compressed data 27, archives 7, textures 4, LOD settings 3, script language 21.
+
+## The register recount
+
+The rebuild files state how many names of a register no spec file covers. Recounted by the rule above:
+
+| Register | Names | With a claim (word or cited page) | Left now | Left stated in the rebuild file |
+| --- | ---: | ---: | ---: | --- |
+| xNVSE | 600 | 600 | 0 | no count stated |
+| JIP LN NVSE | 1050 | 1050 | 0 | 0 |
+| JohnnyGuitar NVSE | 359 | 359 | 0 | 0 |
+| ShowOff xNVSE | 173 | 173 | 0 | 0 |
+
+The rebuild files now state 0 for JIP LN, JohnnyGuitar and ShowOff. Names the word match alone misses but the cited reference page catches (so the two rules differ on them):
+
+- xNVSE, 4 names: `ForEach`, `GetNumericIniSetting`, `GetWeaponRumbleWavelength`, `SetRepairList`
+- JIP LN NVSE, 13 names: `AddRecipeCondition`, `Facos`, `Fasin`, `Fatan`, `Fatan2`, `Fcos`, `Fsin`, `Fsqrt`, `Ftan`, `GetProjectileRefImpactMaterial`, `GetStringHash`, `SetBodyPartDataRagdoll`, `SetSoundSourceFile`
+- JohnnyGuitar NVSE, 1 names: `SetCasinoChip`
+- ShowOff xNVSE, 3 names: `GetActorFadeState`, `SetProjectileTracerChanceOverride`, `SpawnTracingProjectile`
+
+## Views across the rows
+
+Counted by title and family over every saved page; the pages are already in the rows above, so these do not add to the totals.
+
+| View | Pages | With a claim | Without any spec | Largest rows |
+| --- | ---: | ---: | ---: | --- |
+| Console commands | 28 | 26 | 2 | xNVSE 25, Vheyes-nvse 1, JIP LN NVSE 1, itr-nvse 1 |
+| Game settings and INI setting functions | 41 | 35 | 6 | JIP LN NVSE 12, xNVSE 11, ShowOff xNVSE 9, SUP NVSE Plugin 5, Mod Configuration Menu and MCM Extender 2, JohnnyGuitar NVSE 1 |
+| UI and menu XML: tiles, traits, UI components, HUD, menus | 247 | 135 | 112 | JIP LN NVSE 56, JohnnyGuitar NVSE 51, SUP NVSE Plugin 50, CacheUI Plugin 41, xNVSE 19, itr-nvse 12 |
+| Events and event handlers | 241 | 112 | 129 | Events 94, itr-nvse 55, JIP LN NVSE 40, JohnnyGuitar NVSE 23, 1111 NVSE Plugin 11, xNVSE 10 |
+| AI packages | 23 | 22 | 1 | xNVSE 15, JIP LN NVSE 4, Events 3, Script language, tutorials and modding techniques 1 |
+| Quests, dialogue and topics | 89 | 43 | 46 | itr-nvse 20, JohnnyGuitar NVSE 17, SUP NVSE Plugin 16, JIP LN NVSE 10, xNVSE 10, ShowOff xNVSE 6 |
+| File format and archive pages (UESP, data files, NIF, BSA, DDS, plugin headers) | 49 | 33 | 16 | JIP LN NVSE 16, File formats 14, SUP NVSE Plugin 11, Script language, tutorials and modding techniques 5, ShowOff xNVSE 2, JohnnyGuitar NVSE 1 |
+
+The File formats row moved from 0 to 13 pages with a claim, and the view with it (13 of its 14 pages are in the view). The other views are carried from the map of 2026-12-14: of the 18 script language pages newly cited, none has a file format title, and one (Quest scripts) may also sit in the quest view, which is then stale by one.
+
+The menu XML format itself (tile traits, template files, the files that mods merge into menus) has no saved page of its own; the UI pages above are the script functions and tutorials that touch tiles. The player's own XML files are rung 2 of the source ladder and are not part of this folder.
+
+## Nexus collections
+
+| Collection | Address id | Revision | Mods | Files | Size |
+| --- | --- | --- | ---: | ---: | --- |
+| VeryLastKiss's New New Vegas | jscbqj | 133 | 855 | 852 | 34.85 GB |
+| Gopher's New Vegas Remaster | hss8nv | 5 | 102 | 100 | 9.59 GB |
+| New Vegas Essentials | taip2i | 24 | 43 | 43 | 401.1 MB |
+
+Each collection has a JSON manifest and a Markdown table of its mods (mod id, name, file id, version, optional flag, size, game). No manifest carries a category field per mod, so the categories of the mods cannot be counted from them; they were not guessed from names. No spec file cites a collection, so the group is not started.
+
+## Pages the owner is asked to save
+
+The folder holds no category page for the groups below, so their size is unknown. The titles follow the address pattern of the saved category page (`https://geckwiki.com/index.php?title=Category:Functions_(kNVSE)`); nothing was fetched and the exact titles are unverified.
+
+| Wanted page | Address | Why |
+| --- | --- | --- |
+| GECK Wiki, Category:Functions (the base game functions, no extender) | https://geckwiki.com/index.php?title=Category:Functions | Counts the base game function pages; only 4 are saved |
+| GECK Wiki, the console commands category | https://geckwiki.com/index.php?title=Category:Console_Commands | Counts the console commands; only the page `Console` and the extender variants are saved |
+| GECK Wiki, the game settings category | https://geckwiki.com/index.php?title=Category:Game_Settings | Counts the game setting pages; only the page `Settings` and the setting functions are saved |
+
+Checked again on 2026-12-15 by listing the file names of the older archive (`geckwiki/`): none of the three category pages is there, so all three stay on the list. The older archive was listed by name only; the fuller folder was not available to this refresh, so a page saved there since 2026-12-14 is not seen.
+
+Pages that the open questions of the new spec files ask for. The spec files give no address for them, and none is invented here.
+
+| Wanted page | Named in | Why |
+| --- | --- | --- |
+| A public page that states the arithmetic of the 64-bit archive name hash in prose | [bsa/archive-layout.md](../bsa/archive-layout.md) Q1 | The saved hash page gives it only as program listings, which the research method does not accept as documentation |
+| A public page on the LOD settings file of Fallout 3 or New Vegas | [lod/lod-settings-file.md](../lod/lod-settings-file.md) Q3 | The saved page covers Skyrim; the observation [lod-settings-files](../observations/lod-settings-files.md) read the files of the two games and left their layout open |
+
+## Wanted pages now resolved
+
+Wanted rows of `specs/rebuilds/*.md` against the manifests of the source folder (`TOFETCH-DOCS-SAVED.txt` and the others):
+
+| Wanted row | Named in | Address | Now | File and date saved |
+| --- | --- | --- | --- | --- |
+| kNVSE documentation site | [knvse.md](../rebuilds/knvse.md) | https://korri123.github.io/kNVSE/ | still missing | - |
+| Psycho, design notes (README only) | [small-fixes.md](../rebuilds/small-fixes.md) | https://github.com/acidpointer/psycho | still missing | - |
+| NVTF - New Vegas Tick Fix: mod page; the row asks for the INI file the mod ships | [small-fixes.md](../rebuilds/small-fixes.md) | https://www.nexusmods.com/newvegas/mods/66537 | page saved; the file it names is not | nexusmods-com/NVTF.html (2026-11-21) |
+| Combat Lag Fix: description and changelog | [small-fixes.md](../rebuilds/small-fixes.md) | https://www.nexusmods.com/newvegas/mods/71973 | still missing | - |
+| GECK Wiki, TTW (command list of the plugin) | [ttw-plugin.md](../rebuilds/ttw-plugin.md) | https://geckwiki.com/index.php?title=TTW | still missing | - |
+| Stewie Tweaks INIs (ModdingLinked) | [tweaks.md](../rebuilds/tweaks.md) | https://github.com/ModdingLinked/Stewie-Tweaks-INIs | still missing | - |
+| A third party's needs list for Tweaks (an issue of an upstream project) | [tweaks.md](../rebuilds/tweaks.md) | https://github.com/slaterain/nv-rs/issues/1085 | still missing | - |
+
+The older archive's wanted table (`TO-FETCH.md`) is empty; its twelve "Saved" rows are all in the source folder, the batch dated 2026-12-14:
+
+| # | Page | Files in the source folder |
+| ---: | --- | --- |
+| 1 | MCM Guide v6 (modder guide shipped as a file) | nexusmods-com/MCM Guide v6.txt (2026-12-14) |
+| 2 | Nexus forum thread "Making your own menu with MCM" | nexusmods-com/Nexus_forums_Making_your_own_menu_with_MCM.html (2026-12-14) |
+| 3 | MCM mod page again (docs tab is a duplicate) | nexusmods-com/MCM.html (2026-12-14); nexusmods-com/MCM_DOCS.html (2026-12-14) |
+| 4 | VATS Lag Fix | nexusmods-com/VATS_Lag_Fix.html (2026-12-14); nexusmods-com/VATS_Lag_Fix_LOGS.html (2026-12-14); nexusmods-com/VATS_Lag_Fix_POSTS.html (2026-12-14) |
+| 5 | ActorCause Save Bloat Fix | nexusmods-com/ActorCause_Save_Bloat_Fix.html (2026-12-14); nexusmods-com/ActorCause_Save_Bloat_Fix_LOGS.html (2026-12-14); nexusmods-com/ActorCause_Save_Bloat_Fix_POSTS.html (2026-12-14) |
+| 6 | ActorCause Save Bloat Fix for Fallout 4 | nexusmods-com/ActorCause_Save_Bloat_Fix_Fallout_4.html (2026-12-14) |
+| 7 | ActorCause Save Debloater | nexusmods-com/ActorCause_Save_Debloater.html (2026-12-14); nexusmods-com/ActorCause_Save_Debloater_POSTS.html (2026-12-14) |
+| 8 | kNVSE documentation tab | nexusmods-com/kNVSE_DOCS.html (2026-12-14) |
+| 9 | GECK Wiki pages on kNVSE animation folders (category, Engine Bugs, BSA packing) | geckwiki/Category Functions (kNVSE).html (2026-12-14); geckwiki/Engine Bugs (Fallout New Vegas).html (2026-12-14); geckwiki/Packing Assets in BSA Tutorial.html (2026-12-14) |
+| 10 | YUP (Yukichigai Unofficial Patch) | nexusmods-com/YUP.html (2026-12-14); nexusmods-com/YUP_DOCS.html (2026-12-14); nexusmods-com/YUP_LOGS.html (2026-12-14) |
+| 11 | Unofficial Patch NVSE Plus | nexusmods-com/Unofficial_Patch_NVSE_Plus.html (2026-12-14); nexusmods-com/Unofficial_Patch_NVSE_Plus_DOCS.html (2026-12-14); nexusmods-com/Unofficial_Patch_NVSE_Plus_LOGS.html (2026-12-14) |
+| 12 | lStewieAl's Engine Optimizations | nexusmods-com/lStewieAl_Engine_Optimizations.html (2026-12-14); nexusmods-com/lStewieAl_Engine_Optimizations_LOGS.html (2026-12-14) |
+
+Still missing: kNVSE documentation site; Psycho, design notes (README only); Combat Lag Fix: description and changelog; GECK Wiki, TTW (command list of the plugin); Stewie Tweaks INIs (ModdingLinked); A third party's needs list for Tweaks (an issue of an upstream project). The rebuild files keep these rows as they are.
+
+Older archive against the source folder (converted pages against saved files, names compared without case or file suffix):
+
+| Site | Older archive | Source folder | Only in the older | Only in the source folder |
+| --- | ---: | ---: | ---: | ---: |
+| best-of-times | 10 | 11 | 0 | 1 |
+| fallout-wiki | 7 | 7 | 0 | 0 |
+| fomod-docs | 18 | 21 | 0 | 3 |
+| geckwiki | 3054 | 3096 | 2 | 44 |
+| github | 16 | 42 | 0 | 26 |
+| nexusmods-com | 52 | 54 | 0 | 2 |
+| nexusmods-wiki | 2 | 4 | 0 | 2 |
+| portmod-docs | 16 | 17 | 0 | 1 |
+| tools-docs | 86 | 121 | 0 | 35 |
+| uesp | 10 | 11 | 0 | 1 |
+| viva-new-vegas | 13 | 17 | 0 | 4 |
+| wasteland-survival-guide | 31 | 33 | 0 | 2 |
+
+Only in the older archive: geckwiki: getnumericinisetting-2, getweaponrumblewavelength-2. The two GECK Wiki entries are the second spellings of names that differ in case (see the notes above); the older archive keeps both. The older archive converts files to Markdown and leaves out pages with no text; the source folder keeps every file as saved.
+
+## Order of work
+
+The remaining groups, by what the engine and the toolbox need first. Sources of the order: `docs/PLAN.md` sections 8.6 to 8.8, `docs/port-map.md` section 3 (order of work), the scoreboard of `docs/stopgap-engine.md`. Sizes are items without a spec unless stated.
+
+| # | Group | Size | Why here |
+| ---: | --- | --- | --- |
+| 1 | File formats and the plugin container | 14 pages saved, 13 cited by a claim now, 1 left (the GRUP page of UESP) | Kernel formats and resolution come before simulation (port-map section 3, ports 2, 3, 6 and 11; plan section 8.6 for the VFS and the archive order). The container spec exists; the UESP record and archive pages feed the record families, the DDS size limit and the archive precedence cases. |
+| 2 | Script language, base game functions and events | 84 language pages, 23 cited by a claim now, 4 base-game function pages saved (the category pages that would list the rest are not saved), 94 event pages | The script VM (port-map section 3, ports 4, 7 and 8; plan section 8.8 "Scripting") runs vanilla quests and dialogue and needs the language rules and the base function table before any extender row; the stopgap scoreboard rows "Script bytecode and catalogue", "Script compiler" and "Script VM" are all open. |
+| 3 | UI and menu XML | 247 function and tutorial pages across the extender rows (112 without a spec); no page of the menu XML format itself is saved | Port-map section 3, port 10 (`nvdata-menu`) needs a menu spec first, and the Mod Configuration Menu rebuild builds its pages from tiles and traits; the stopgap scoreboard row "Menu XML" is open. |
+| 4 | xNVSE, remaining names | 24 items without a claim of 656 | Its register has no name left; what remains is pages that are not functions (the NVSE language and tutorial pages, GitHub wiki pages). Finishing it closes the extender base that the other rows call (plan section 8.8, decision 17). |
+| 5 | Mod Configuration Menu, kNVSE and Tweaks, remaining names | 50 items without a claim | Small and nearly done; these three are the rebuilds the owner ships first (specs/rebuilds), and their last gaps are named in their to-do lists. |
+| 6 | JIP LN, JohnnyGuitar and ShowOff, what is left | register names left: 0, 0 and 0; other items without a claim (Nexus, GitHub and concept pages, ShowOff events): 18 | The registers are covered; what remains is pages that are not functions, plus the second reads the spec files wait for (plan section 8.8, decision 17). Small, so it follows the groups above. |
+| 7 | FOMOD, LOOT, MO2 and LOD documents | 149 pages | The toolbox side: ttwright and the installers (FOMOD), loot-rs behind `nvmod-sort`, the conflict viewer, and lodwright (plan section 8.8 "TTW, LOD, LOOT" and section 8.6); none of it blocks the engine. |
+| 8 | Engine bug pages and fix plugins | 13 items without a claim of 28 | Partly done (specs/original-faults); each remaining fault is judged for whether the engine shares it, so it follows the engine work (specs/rebuilds/small-fixes.md). |
+| 9 | Other plugin families, guides, Portmod, Fallout Wiki and the collections | 612 function and event pages of other plugin families, 86 guide and article pages | Written when a mod list in the compatibility work (plan section 18) names the plugin; the guides carry mod sets, load order advice and INI settings for the compatibility verdicts, not engine behaviour. |
+
+## To-do lists
+
+- [Base game script functions (GECK Wiki, no extender)](base-game-functions.md): 4
+- [Script language, tutorials and modding techniques (GECK Wiki)](script-language.md): 61
+- [Engine reference tables (GECK Wiki, differences from Fallout 3)](engine-reference.md): 6
+- [Events (GECK Wiki, no plugin family of their own)](events.md): 56
+- [xNVSE](xnvse.md): 24
+- [JIP LN NVSE](jip-ln.md): 13
+- [JohnnyGuitar NVSE](johnnyguitar.md): 2
+- [ShowOff xNVSE](showoff.md): 3
+- [kNVSE](knvse.md): 3
+- [Mod Configuration Menu and MCM Extender](mcm.md): 4
+- [lStewieAl's Tweaks and Engine Optimizations](tweaks.md): 43
+- [SUP NVSE Plugin](sup.md): 183
+- [itr-nvse](itr-nvse.md): 175
+- [1111 NVSE Plugin](1111.md): 65
+- [AnhNVSE](anhnvse.md): 46
+- [CacheUI Plugin](cacheui.md): 54
+- [ppNVSE](ppnvse.md): 43
+- [Vheyes-nvse](vheyes-nvse.md): 21
+- [ewmb NVSE](ewmb.md): 15
+- [VanillaPlugin+](vanillaplugin-plus.md): 5
+- [hNVSE](hnvse.md): 2
+- [PostalOut NVSE](postalout.md): 2
+- [Climate Control NVSE](climate-control.md): 1
+- [GECK Extender and Hot Reload](geck-extender.md): 4
+- [Engine bug pages and fix plugins](engine-fixes.md): 9
+- [File formats (UESP, GECK Wiki data files)](file-formats.md): 1
+- [FOMOD documents](fomod.md): 26
+- [LOD documents (xLODGen, Nexus wiki)](lod.md): 6
+- [LOOT documents and masterlist](loot.md): 22
+- [Mod Organizer 2 documents](mo2.md): 95
+- [Viva New Vegas guide](viva-new-vegas.md): 18
+- [Wasteland Survival Guide](wasteland-survival-guide.md): 33
+- [The Best of Times guide](best-of-times.md): 11
+- [Portmod package documents](portmod-docs.md): 16
+- [Fallout Wiki articles](fallout-wiki.md): 6
+- [GECK Wiki hub and redirect pages](hub-pages.md): 9
+
+Spec groups of the data formats (pages cited, observation files, open contradictions, open questions, hypothesis claims):
+
+- [Plugin container and records](plugin-container-and-records.md)
+- [Archives](archives.md)
+- [Textures](textures.md)
+- [LOD settings](lod-settings.md)
+- [Script language](script-language-specs.md)

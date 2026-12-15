@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Profile",
+  "description": "The contents of a Profile's `profile.json`: a named Load order together with the list of enabled Mods.",
+  "type": "object",
+  "properties": {
+    "active_plugins": {
+      "description": "The Plugins that are active, in Load order.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "load_order": {
+      "description": "All Plugin file names in Load order, later wins.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "mods": {
+      "description": "The Mods in priority order, highest first, as in MO2's `modlist.txt` (the first Mod wins a file conflict).",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ProfileMod"
+      }
+    },
+    "name": {
+      "description": "The Profile's name, which is also its folder name.",
+      "type": "string"
+    },
+    "picks": {
+      "description": "The picks of asset groups, strongest first within a group (schema 2; a schema 1 file has none).",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ProfilePick"
+      }
+    },
+    "schema_version": {
+      "description": "Version of this file's layout; see [`PROFILE_SCHEMA_VERSION`].",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "schema_version",
+    "name",
+    "mods",
+    "load_order",
+    "active_plugins"
+  ],
+  "$defs": {
+    "ProfileMod": {
+      "description": "One Mod in a Profile's list.",
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "description": "Whether the Mod is enabled in this Profile.",
+          "type": "boolean"
+        },
+        "name": {
+          "description": "The Mod's folder name in the Instance.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "enabled"
+      ]
+    },
+    "ProfilePick": {
+      "description": "One pick of a Profile (ADR 0054): for the asset group `group`, the Mod `mod` wins. Within a group the earlier pick\nis the stronger. The types that give the words meaning live in `nvmod-assets`; this record only stores them.",
+      "type": "object",
+      "properties": {
+        "group": {
+          "description": "The asset group's id, such as `roads`.",
+          "type": "string"
+        },
+        "mod": {
+          "description": "The Mod's folder name in the Instance.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "group",
+        "mod"
+      ]
+    }
+  }
+}

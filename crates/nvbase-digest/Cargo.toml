@@ -1,0 +1,23 @@
+[package]
+name = "nvbase-digest"
+description = "SHA-256 of bytes and readers, as one digest type with lower-case hex text"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[package.metadata.raul]
+role = "domain"
+
+[lints]
+workspace = true
+
+[dependencies]
+serde.workspace = true
+sha2.workspace = true
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+proptest.workspace = true
+serde_json.workspace = true

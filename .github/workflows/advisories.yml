@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# The RustSec database against both lock files every day: a new advisory against an unchanged
+# lock file is the common case. A failed run is the alert. A pull request is covered by
+# `cargo deny check` in pr.yml, which runs only when a manifest or a lock file changed. This is
+# its own workflow and not a job of nightly.yml, so that a new advisory does not hold back the
+# Pages deploy, which waits for a green nightly run. Carried from `advisories.yml` of loot-rs.
+name: Advisories
+
+on:
+  schedule:
+    - cron: "41 5 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: advisories-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  advisories:
+    name: RustSec advisories
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          install_args: aqua:EmbarkStudios/cargo-deny
+      - run: cargo deny check advisories
+      - run: cargo deny --manifest-path engine/Cargo.toml check advisories

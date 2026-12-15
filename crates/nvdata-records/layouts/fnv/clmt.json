@@ -1,0 +1,119 @@
+{
+ "format": "nvdata.records/1",
+ "record": "CLMT",
+ "name": "Climate",
+ "subrecords": {
+  "FNAM": {
+   "name": "Sun Texture",
+   "type": "zstring",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "GNAM": {
+   "name": "Sun Glare Texture",
+   "type": "zstring",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "TNAM": {
+   "name": "Timing",
+   "type": {
+    "struct": [
+     {
+      "name": "sunrise_begin",
+      "type": "u8"
+     },
+     {
+      "name": "sunrise_end",
+      "type": "u8"
+     },
+     {
+      "name": "sunset_begin",
+      "type": "u8"
+     },
+     {
+      "name": "sunset_end",
+      "type": "u8"
+     },
+     {
+      "name": "volatility",
+      "type": "u8"
+     },
+     {
+      "name": "moons_phase_length",
+      "type": "u8"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "WLST": {
+   "name": "Weather Types",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "weather",
+       "type": "formid"
+      },
+      {
+       "name": "chance",
+       "type": "i32"
+      },
+      {
+       "name": "global",
+       "type": "formid"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

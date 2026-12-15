@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id = "lodwright-fuzz"
+source = "lodwright-rs"
+upstream_path = "fuzz"
+upstream_commit = "683044e217d8567779cf0bde7bb0c8a86f0a6468"
+home = "fuzz/lodwright"
+kind = "direct"
+scan = "clear"
+license = "GPL-3.0-only"
+reason = "Fuzz harnesses of the lodwright parsers; own workspace, outside the root one"
+notices = ["notices/lodwright-rs/THIRD-PARTY-NOTICES.md", "notices/lodwright-rs/provenance/"]

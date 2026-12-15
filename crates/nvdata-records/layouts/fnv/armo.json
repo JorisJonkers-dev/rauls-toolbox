@@ -1,0 +1,443 @@
+{
+ "format": "nvdata.records/1",
+ "record": "ARMO",
+ "name": "Armor",
+ "header_flags": {
+  "bits": {
+   "10": "Quest Item",
+   "19": "Has Platform Specific Textures"
+  },
+  "confidence": "documented",
+  "origin": [
+   {
+    "source": "nvre",
+    "basis": "xedit",
+    "confidence": "documented"
+   },
+   {
+    "source": "nvforever",
+    "basis": "xedit",
+    "confidence": "documented"
+   }
+  ]
+ },
+ "subrecords": {
+  "BMCT": {
+   "name": "Ragdoll Constraint Template",
+   "type": "zstring",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "BMDT": {
+   "name": "Biped Data",
+   "type": {
+    "struct": [
+     {
+      "name": "biped_flags",
+      "type": {
+       "bits": {
+        "0": "Head",
+        "1": "Hair",
+        "10": "Hat",
+        "11": "Eye Glasses",
+        "12": "Nose Ring",
+        "13": "Earrings",
+        "14": "Mask",
+        "15": "Choker",
+        "16": "Mouth Object",
+        "17": "Body AddOn 1",
+        "18": "Body AddOn 2",
+        "19": "Body AddOn 3",
+        "2": "Upper Body",
+        "3": "Left Hand",
+        "4": "Right Hand",
+        "5": "Weapon",
+        "6": "PipBoy",
+        "7": "Backpack",
+        "8": "Necklace",
+        "9": "Headband"
+       },
+       "flags": "u32"
+      }
+     },
+     {
+      "name": "general_flags",
+      "type": {
+       "bits": {
+        "0": "unknown_0x01",
+        "1": "unknown_0x02",
+        "2": "Has Backpack",
+        "3": "Medium",
+        "4": "unknown_0x10",
+        "5": "Power Armor",
+        "6": "Non-Playable",
+        "7": "Heavy"
+       },
+       "flags": "u8"
+      }
+     },
+     {
+      "name": "unused",
+      "type": {
+       "array": "u8",
+       "count": 3
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "BNAM": {
+   "name": "Overrides Animation Sounds",
+   "type": {
+    "enum": "u32",
+    "values": {
+     "0": "False",
+     "1": "True"
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "DATA": {
+   "name": "Data",
+   "type": {
+    "struct": [
+     {
+      "name": "value",
+      "type": "i32"
+     },
+     {
+      "name": "health",
+      "type": "i32"
+     },
+     {
+      "name": "weight",
+      "type": "f32"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "DNAM": {
+   "name": "Armor Data",
+   "type": {
+    "struct": [
+     {
+      "name": "dr",
+      "type": "i16"
+     },
+     {
+      "name": "unused",
+      "type": {
+       "array": "u8",
+       "count": 2
+      }
+     },
+     {
+      "name": "dt",
+      "optional": true,
+      "type": "f32"
+     },
+     {
+      "name": "flags",
+      "optional": true,
+      "type": {
+       "bits": {
+        "0": "Modulates Voice"
+       },
+       "flags": "u16"
+      }
+     },
+     {
+      "name": "unused2",
+      "optional": true,
+      "type": {
+       "array": "u8",
+       "count": 2
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "MO2S": {
+   "name": "World Model Alternate Textures",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "model_3d_name",
+       "type": "lstring"
+      },
+      {
+       "name": "new_texture",
+       "type": "formid"
+      },
+      {
+       "name": "index_3d",
+       "type": "i32"
+      }
+     ]
+    },
+    "count": "u32"
+   },
+   "confidence": "observed",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "own_reading",
+     "confidence": "observed"
+    }
+   ]
+  },
+  "MO3S": {
+   "name": "World Model Alternate Textures",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "model_3d_name",
+       "type": "lstring"
+      },
+      {
+       "name": "new_texture",
+       "type": "formid"
+      },
+      {
+       "name": "index_3d",
+       "type": "i32"
+      }
+     ]
+    },
+    "count": "u32"
+   },
+   "confidence": "observed",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "own_reading",
+     "confidence": "observed"
+    }
+   ]
+  },
+  "MO4S": {
+   "name": "World Model Alternate Textures",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "model_3d_name",
+       "type": "lstring"
+      },
+      {
+       "name": "new_texture",
+       "type": "formid"
+      },
+      {
+       "name": "index_3d",
+       "type": "i32"
+      }
+     ]
+    },
+    "count": "u32"
+   },
+   "confidence": "observed",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "own_reading",
+     "confidence": "observed"
+    }
+   ]
+  },
+  "MODS": {
+   "name": "Biped Model Alternate Textures",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "model_3d_name",
+       "type": "lstring"
+      },
+      {
+       "name": "new_texture",
+       "type": "formid"
+      },
+      {
+       "name": "index_3d",
+       "type": "i32"
+      }
+     ]
+    },
+    "count": "u32"
+   },
+   "confidence": "observed",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "own_reading",
+     "confidence": "observed"
+    }
+   ]
+  },
+  "SNAM": {
+   "name": "Animation Sound",
+   "type": {
+    "struct": [
+     {
+      "name": "sound",
+      "type": "formid"
+     },
+     {
+      "name": "chance",
+      "type": "u8"
+     },
+     {
+      "name": "unused",
+      "type": {
+       "array": "u8",
+       "count": 3
+      }
+     },
+     {
+      "name": "type",
+      "type": {
+       "enum": "u32",
+       "values": {
+        "17": "Walk",
+        "18": "Sneak",
+        "19": "Run",
+        "20": "Sneak (Armor)",
+        "21": "Run (Armor)",
+        "22": "Walk (Armor)"
+       }
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "TNAM": {
+   "name": "Animation Sounds Template",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "YNAM": {
+   "name": "Sound - Pick Up",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "ZNAM": {
+   "name": "Sound - Drop",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

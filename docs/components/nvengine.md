@@ -1,0 +1,16 @@
+# nvengine
+
+The engine product, the `nvengine-` family (a placeholder prefix; the engine has no name yet). It is its own Cargo workspace in `engine/`, with its own lock file, because it is the only place that may link Bevy. Its crates are in [`engine/crates/`](../../engine/crates/), one folder per package. See [engine/README.md](../../engine/README.md).
+
+## Crates
+
+| Crate | Purpose |
+| --- | --- |
+| [`nvengine`](../../engine/crates/nvengine/) | The engine program |
+| [`nvengine-app`](../../engine/crates/nvengine-app/) | The plugin wiring of the engine |
+| [`nvengine-systest`](../../engine/crates/nvengine-systest/) | Test level T2 for the engine workspace: headless runs of the engine wiring |
+| [`nvengine-extenders`](../../engine/crates/nvengine-extenders/) | Script function bodies that need the client, and the plugin that builds the function table |
+| [`nvengine-codemod`](../../engine/crates/nvengine-codemod/) | The host for code mods: manifest, permissions, budgets and the runtime seam |
+| [`nvengine-modsdk`](../../engine/crates/nvengine-modsdk/) | The interface between the engine and code mods (WIT), GPL-3.0-only |
+
+Guide: [docs/extension-points.md](../extension-points.md).

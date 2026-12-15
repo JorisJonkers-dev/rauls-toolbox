@@ -1,0 +1,21 @@
+[package]
+name = "nvbase-time"
+description = "UTC time as whole seconds: a clock trait with a system clock and a fixed fake, and the civil date arithmetic, with no time zone database"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[package.metadata.raul]
+role = "service"
+edge = ["src/system.rs"]
+
+[lints]
+workspace = true
+
+[dependencies]
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+proptest.workspace = true

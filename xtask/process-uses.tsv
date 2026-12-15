@@ -1,0 +1,11 @@
+# Files outside nvbase-process and nvmod-runner that start a process today, with the count of
+# offending lines per file. `cargo xtask lint` (xtask/src/process_ban.rs) accepts exactly this list:
+# a file that is not listed, or has more lines, fails; so does a listed file that has fewer or none.
+# A line goes away when the file goes through nvbase-process. Do not add a line to hide a new use.
+# Dated: 2026-12-14
+# Count: 5
+crates/nvmod-testkit/src/nvrs.rs	3
+crates/nvmod-testkit/src/standin.rs	2
+crates/tally/src/check.rs	2
+crates/tally/src/refs.rs	2
+crates/ttwright-media/src/processing/audio.rs	2

@@ -1,0 +1,66 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Ported-From: rauls-trusty-toolbox/raul-catalogue
+[group]
+id = "mods.modlist"
+title = "Mod lists"
+origin = "ours"
+
+[[item]]
+id = "list_read"
+title = "A Mod list is read and its Mods keep their order"
+status = "implemented"
+
+[[item]]
+id = "broken_list_refused"
+title = "A list that breaks a rule is refused, with every broken rule named"
+status = "implemented"
+
+[[item]]
+id = "other_schema_refused"
+title = "A list of another schema version is refused with a plain line"
+status = "implemented"
+
+[[item]]
+id = "beautiful_bundled"
+title = "Beautiful is carried by raul, passes the rules and holds the Lucky 38 Mods"
+status = "implemented"
+
+[[item]]
+id = "plan_present_missing"
+title = "The plan says which Mods the Instance has, lacks and the list switches off"
+status = "implemented"
+
+[[item]]
+id = "plan_links"
+title = "Every missing Mod comes with where to get it: a Nexus page, another link, or what to do by hand"
+status = "implemented"
+
+[[item]]
+id = "plan_resolver"
+title = "A file id the list lacks is asked of a resolver, and the plan works without one"
+status = "implemented"
+
+[[item]]
+id = "command_plan"
+title = "raul modlist plan shows the plan for an Instance and a Profile, as text or JSON, and writes nothing"
+status = "implemented"
+
+[[item]]
+id = "export_roundtrip"
+title = "A Profile is exported as a Mod list that the parser reads back with the same Mods, order and sources"
+status = "implemented"
+
+[[item]]
+id = "export_manual_without_nexus_id"
+title = "A Mod with no Nexus id is exported as a manual source with a note"
+status = "implemented"
+
+[[item]]
+id = "command_export"
+title = "raul modlist export writes a Profile as a Mod list file and writes nothing to the Instance"
+status = "implemented"
+
+[[item]]
+id = "picks_in_list"
+title = "A Mod list carries the picks of asset groups as a group and a Mod of the list, never a file; a pick of a Mod the list lacks is an error"
+status = "implemented"

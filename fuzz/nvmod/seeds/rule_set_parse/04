@@ -1,0 +1,18 @@
+schema_version = 1
+id = "x"
+rule_set_version = 1
+title = "X"
+[file_kinds]
+texture = ["dds"]
+[[group]]
+id = "other"
+title = "O"
+[[rule]]
+type = "variant"
+suffixes = ["_n"]
+[[rule]]
+group = "other"
+folder = "a"
+[[use_rule]]
+kind = "k"
+group = "other"

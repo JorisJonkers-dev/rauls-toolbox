@@ -1,0 +1,668 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! Collecting sources and resolving them.
+
+use std::cmp::Reverse;
+use std::collections::btree_map::Entry;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+
+use crate::path::VPath;
+use crate::scan::walk;
+use crate::vfs::{ArchiveListing, ArchiveTier, OverrideRank, Problem, Provider, SourceKind, Vfs};
+
+/// One file of a source, before folding.
+struct RawFile {
+    spelling: String,
+    disk_path: Option<PathBuf>,
+}
+
+struct Source {
+    name: String,
+    kind: SourceKind,
+    files: Vec<RawFile>,
+}
+
+/// What the caller gives to rank a file: the source's name, its kind and the folded path.
+type RankFn = Box<dyn Fn(&str, &SourceKind, &VPath) -> Option<OverrideRank>>;
+
+/// Collects sources and resolves them into a [`Vfs`].
+///
+/// Within each kind, add sources lowest priority first: the game's own data folder before any
+/// mod, an earlier INI entry before a later one, the archive of an earlier plugin before that
+/// of a later one. The kinds themselves are ordered by [`VfsBuilder::build`], whatever order
+/// they were added in.
+#[derive(Default)]
+pub struct VfsBuilder {
+    ranks: Option<RankFn>,
+    archives: Vec<Source>,
+    loose: Vec<Source>,
+    overwrite: Option<PathBuf>,
+    overwrite_listing: Option<Source>,
+    pinned: BTreeSet<String>,
+    keep_native_plugins: bool,
+    problems: Vec<Problem>,
+}
+
+/// Whether the file is a native code plugin.
+fn is_native_plugin(spelling: &str) -> bool {
+    Path::new(spelling)
+        .extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("dll"))
+}
+
+/// How strong a copy is, weakest smallest: unranked, then ranked (a smaller rank is stronger),
+/// then a pinned source, then the overwrite folder.
+fn strength(provider: &Provider, pinned: &BTreeSet<String>) -> (u8, Reverse<u64>) {
+    match (&provider.kind, provider.rank) {
+        (SourceKind::Overwrite, _) => (3, Reverse(0)),
+        _ if pinned.contains(&provider.source) => (2, Reverse(0)),
+        (_, Some(OverrideRank(rank))) => (1, Reverse(rank)),
+        (_, None) => (0, Reverse(0)),
+    }
+}
+
+fn raw_files(files: impl IntoIterator<Item = (String, Option<PathBuf>)>) -> Vec<RawFile> {
+    files
+        .into_iter()
+        .map(|(spelling, disk_path)| RawFile {
+            spelling,
+            disk_path,
+        })
+        .collect()
+}
+
+impl VfsBuilder {
+    /// A builder with no sources.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Adds an archive in the given tier, above the archives already added to that tier.
+    #[must_use]
+    pub fn archive(mut self, tier: ArchiveTier, archive: &dyn ArchiveListing) -> Self {
+        self.archives.push(Source {
+            name: archive.name().to_owned(),
+            kind: SourceKind::Archive(tier),
+            files: archive
+                .files()
+                .into_iter()
+                .map(|spelling| RawFile {
+                    spelling,
+                    disk_path: None,
+                })
+                .collect(),
+        });
+        self
+    }
+
+    /// Adds a folder of loose files, above the folders already added. The folder is walked
+    /// now. A folder that cannot be read adds a problem and no files.
+    #[must_use]
+    pub fn loose_folder(mut self, name: &str, root: &Path) -> Self {
+        let files = self.scan(name, root);
+        self.loose.push(Source {
+            name: name.to_owned(),
+            kind: SourceKind::Loose,
+            files,
+        });
+        self
+    }
+
+    /// Adds loose files by name only, above the folders already added. Nothing is read from
+    /// disk; this is for callers that already hold a file index.
+    #[must_use]
+    pub fn loose_listing(mut self, name: &str, files: impl IntoIterator<Item = String>) -> Self {
+        self.loose.push(Source {
+            name: name.to_owned(),
+            kind: SourceKind::Loose,
+            files: files
+                .into_iter()
+                .map(|spelling| RawFile {
+                    spelling,
+                    disk_path: None,
+                })
+                .collect(),
+        });
+        self
+    }
+
+    /// Adds loose files with the place each one has on disk, above the folders already added.
+    /// Nothing is read from disk; this is for callers that already walked the folder and know
+    /// which of its files are game files.
+    #[must_use]
+    pub fn loose_files(
+        mut self,
+        name: &str,
+        files: impl IntoIterator<Item = (String, PathBuf)>,
+    ) -> Self {
+        self.loose.push(Source {
+            name: name.to_owned(),
+            kind: SourceKind::Loose,
+            files: raw_files(
+                files
+                    .into_iter()
+                    .map(|(spelling, path)| (spelling, Some(path))),
+            ),
+        });
+        self
+    }
+
+    /// Gives the overwrite folder as a listing of file names, under `name`, in place of walking
+    /// the folder given to [`VfsBuilder::overwrite_folder`]. It is read above every other
+    /// source. Nothing is read from disk.
+    #[must_use]
+    pub fn overwrite_listing(
+        mut self,
+        name: &str,
+        files: impl IntoIterator<Item = String>,
+    ) -> Self {
+        self.overwrite_listing = Some(Source {
+            name: name.to_owned(),
+            kind: SourceKind::Overwrite,
+            files: raw_files(files.into_iter().map(|spelling| (spelling, None))),
+        });
+        self
+    }
+
+    /// [`VfsBuilder::overwrite_listing`] with the place each file has on disk.
+    #[must_use]
+    pub fn overwrite_files(
+        mut self,
+        name: &str,
+        files: impl IntoIterator<Item = (String, PathBuf)>,
+    ) -> Self {
+        self.overwrite_listing = Some(Source {
+            name: name.to_owned(),
+            kind: SourceKind::Overwrite,
+            files: raw_files(
+                files
+                    .into_iter()
+                    .map(|(spelling, path)| (spelling, Some(path))),
+            ),
+        });
+        self
+    }
+
+    /// Pins the sources named `names` on top: a copy of a pinned source beats every copy of an
+    /// unpinned one, ranked or not, loose or archive, and a rank on it is ignored. Only the
+    /// overwrite folder beats it. Pinned copies keep the usual order among themselves (a loose
+    /// file beats an archive, a later source beats an earlier one). This is for layers that
+    /// must stay above whatever else decides a winner, such as a generated mod.
+    #[must_use]
+    pub fn pin_on_top(mut self, names: impl IntoIterator<Item = String>) -> Self {
+        self.pinned.extend(names);
+        self
+    }
+
+    /// Mounts native code plugins (`.dll`) of loose folders like any other file, instead of
+    /// ignoring and reporting them. For callers that list or deploy files and never load them.
+    #[must_use]
+    pub fn keep_native_plugins(mut self) -> Self {
+        self.keep_native_plugins = true;
+        self
+    }
+
+    /// Sets the overwrite folder: where run-time writes go, read above every mod. A folder
+    /// that does not exist yet is fine; it has no files.
+    #[must_use]
+    pub fn overwrite_folder(mut self, root: &Path) -> Self {
+        self.overwrite = Some(root.to_path_buf());
+        self
+    }
+
+    fn scan(&mut self, name: &str, root: &Path) -> Vec<RawFile> {
+        walk(name, root, &mut self.problems)
+            .into_iter()
+            .map(|found| RawFile {
+                spelling: found.spelling,
+                disk_path: Some(found.disk_path),
+            })
+            .collect()
+    }
+
+    /// Gives every copy of every file an optional [`OverrideRank`], computed by the caller from
+    /// the source's name, its kind and the folded path. This is the third ordering input; see
+    /// [`OverrideRank`] for the rules. Without it, or when it answers `None` everywhere, the
+    /// order is exactly the usual one.
+    #[must_use]
+    pub fn override_ranks(
+        mut self,
+        ranks: impl Fn(&str, &SourceKind, &VPath) -> Option<OverrideRank> + 'static,
+    ) -> Self {
+        self.ranks = Some(Box::new(ranks));
+        self
+    }
+
+    /// Resolves the sources.
+    #[must_use]
+    pub fn build(mut self) -> Vfs {
+        let mut sources = std::mem::take(&mut self.archives);
+        // Stable: archives of one tier keep the order they were added in.
+        sources.sort_by_key(|source| match source.kind {
+            SourceKind::Archive(tier) => tier,
+            _ => ArchiveTier::Plugin,
+        });
+        sources.append(&mut self.loose);
+        if let Some(listing) = self.overwrite_listing.take() {
+            sources.push(listing);
+        } else if let Some(root) = self.overwrite.clone() {
+            let files = if root.is_dir() {
+                self.scan("overwrite", &root)
+            } else {
+                Vec::new()
+            };
+            sources.push(Source {
+                name: "overwrite".to_owned(),
+                kind: SourceKind::Overwrite,
+                files,
+            });
+        }
+
+        let mut problems = self.problems;
+        let mut files: BTreeMap<VPath, Vec<Provider>> = BTreeMap::new();
+        for source in sources {
+            let loose = !matches!(source.kind, SourceKind::Archive(_));
+            let mut own: BTreeMap<VPath, RawFile> = BTreeMap::new();
+            let mut source_files = source.files;
+            // Sorted, so the spelling kept in a case collision does not depend on the order a
+            // file system or an archive lists its files in.
+            source_files.sort_by(|left, right| left.spelling.cmp(&right.spelling));
+            for file in source_files {
+                if loose && !self.keep_native_plugins && is_native_plugin(&file.spelling) {
+                    problems.push(Problem::NativePluginIgnored {
+                        source: source.name.clone(),
+                        path: file.spelling,
+                    });
+                    continue;
+                }
+                let folded = match VPath::new(&file.spelling) {
+                    Ok(folded) => folded,
+                    Err(reason) => {
+                        problems.push(Problem::Refused {
+                            source: source.name.clone(),
+                            path: file.spelling,
+                            reason,
+                        });
+                        continue;
+                    }
+                };
+                match own.entry(folded) {
+                    Entry::Occupied(kept) => problems.push(Problem::CaseCollision {
+                        source: source.name.clone(),
+                        kept: kept.get().spelling.clone(),
+                        ignored: file.spelling,
+                    }),
+                    Entry::Vacant(place) => {
+                        place.insert(file);
+                    }
+                }
+            }
+            for (folded, file) in own {
+                let rank = match (&self.ranks, &source.kind) {
+                    (Some(ranks), kind) if *kind != SourceKind::Overwrite => {
+                        ranks(&source.name, kind, &folded)
+                    }
+                    _ => None,
+                };
+                files.entry(folded).or_default().push(Provider {
+                    source: source.name.clone(),
+                    kind: source.kind.clone(),
+                    spelling: file.spelling,
+                    disk_path: file.disk_path,
+                    rank,
+                });
+            }
+        }
+        if self.ranks.is_some() || !self.pinned.is_empty() {
+            for providers in files.values_mut() {
+                // Stable: copies of one strength keep the usual order.
+                providers.sort_by_cached_key(|provider| strength(provider, &self.pinned));
+            }
+        }
+        Vfs {
+            files,
+            problems,
+            overwrite: self.overwrite,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+
+    use super::*;
+
+    /// An archive that lists the files it is given.
+    struct Listing(&'static str, Vec<String>);
+
+    impl ArchiveListing for Listing {
+        fn name(&self) -> &str {
+            self.0
+        }
+        fn files(&self) -> Vec<String> {
+            self.1.clone()
+        }
+    }
+
+    fn pack() -> Listing {
+        Listing("pack", vec![FILE.to_owned()])
+    }
+
+    const FILE: &str = "textures/made/up.dds";
+
+    /// Ranks by source name; a source not in the table has no rank.
+    fn by_name(
+        table: &[(&str, u64)],
+    ) -> impl Fn(&str, &SourceKind, &VPath) -> Option<OverrideRank> {
+        let table: BTreeMap<String, u64> = table
+            .iter()
+            .map(|(name, rank)| ((*name).to_owned(), *rank))
+            .collect();
+        move |name, _, _| table.get(name).copied().map(OverrideRank)
+    }
+
+    fn sources(vfs: &Vfs) -> Vec<String> {
+        vfs.providers(FILE)
+            .iter()
+            .map(|p| p.source.clone())
+            .collect()
+    }
+
+    fn winner(vfs: &Vfs) -> String {
+        vfs.winner(FILE).expect("provided").source.clone()
+    }
+
+    fn three_loose() -> VfsBuilder {
+        VfsBuilder::new()
+            .loose_listing("low", [FILE.to_owned()])
+            .loose_listing("mid", [FILE.to_owned()])
+            .loose_listing("high", [FILE.to_owned()])
+    }
+
+    #[test]
+    fn without_a_rank_function_the_order_is_the_usual_one() {
+        let vfs = three_loose().build();
+        assert_eq!(sources(&vfs), ["low", "mid", "high"]);
+        assert!(vfs.providers(FILE).iter().all(|p| p.rank.is_none()));
+    }
+
+    #[test]
+    fn a_rank_function_that_answers_none_changes_nothing() {
+        let plain = three_loose().build();
+        let none = three_loose().override_ranks(|_, _, _| None).build();
+        assert_eq!(sources(&plain), sources(&none));
+    }
+
+    #[test]
+    fn a_ranked_copy_beats_unranked_copies_whatever_their_priority() {
+        let vfs = three_loose().override_ranks(by_name(&[("low", 0)])).build();
+        assert_eq!(sources(&vfs), ["mid", "high", "low"]);
+        assert_eq!(winner(&vfs), "low");
+        assert_eq!(vfs.winner(FILE).unwrap().rank, Some(OverrideRank(0)));
+    }
+
+    #[test]
+    fn of_two_ranked_copies_the_smaller_rank_wins() {
+        let vfs = three_loose()
+            .override_ranks(by_name(&[("low", 1), ("high", 0), ("mid", 2)]))
+            .build();
+        assert_eq!(sources(&vfs), ["mid", "low", "high"]);
+    }
+
+    #[test]
+    fn copies_of_the_same_rank_keep_the_usual_order() {
+        let vfs = three_loose()
+            .override_ranks(by_name(&[("low", 5), ("mid", 5)]))
+            .build();
+        assert_eq!(sources(&vfs), ["high", "low", "mid"]);
+        assert_eq!(winner(&vfs), "mid");
+    }
+
+    #[test]
+    fn a_loose_file_beats_an_archive_of_the_same_rank() {
+        let archive = pack();
+        let vfs = VfsBuilder::new()
+            .loose_listing("folder", [FILE.to_owned()])
+            .archive(ArchiveTier::Plugin, &archive)
+            .override_ranks(by_name(&[("folder", 3), ("pack", 3)]))
+            .build();
+        assert_eq!(sources(&vfs), ["pack", "folder"]);
+    }
+
+    #[test]
+    fn a_ranked_archive_beats_an_unranked_loose_file() {
+        let archive = pack();
+        let vfs = VfsBuilder::new()
+            .archive(ArchiveTier::IniList, &archive)
+            .loose_listing("folder", [FILE.to_owned()])
+            .override_ranks(by_name(&[("pack", 0)]))
+            .build();
+        assert_eq!(winner(&vfs), "pack");
+    }
+
+    #[test]
+    fn the_overwrite_folder_wins_and_ignores_a_rank() {
+        let temp = tempfile::tempdir().unwrap();
+        let overwrite = temp.path().join("ow");
+        std::fs::create_dir_all(overwrite.join("textures/made")).unwrap();
+        std::fs::write(overwrite.join(FILE), b"x").unwrap();
+        let vfs = three_loose()
+            .overwrite_folder(&overwrite)
+            .override_ranks(by_name(&[("low", 0), ("overwrite", 0)]))
+            .build();
+        assert_eq!(winner(&vfs), "overwrite");
+        assert_eq!(vfs.winner(FILE).unwrap().rank, None);
+    }
+
+    #[test]
+    fn the_rank_function_gets_the_source_its_kind_and_the_folded_path() {
+        let seen = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+        let log = std::rc::Rc::clone(&seen);
+        let _ = VfsBuilder::new()
+            .loose_listing("folder", ["Textures\\Made\\UP.dds".to_owned()])
+            .override_ranks(move |name, kind, path| {
+                log.borrow_mut()
+                    .push((name.to_owned(), kind.clone(), path.to_string()));
+                None
+            })
+            .build();
+        assert_eq!(
+            *seen.borrow(),
+            [("folder".to_owned(), SourceKind::Loose, FILE.to_owned())]
+        );
+    }
+
+    #[test]
+    fn a_path_only_one_source_has_is_untouched_by_ranks() {
+        let vfs = VfsBuilder::new()
+            .loose_listing("a", ["only/a.nif".to_owned()])
+            .loose_listing("b", ["only/b.nif".to_owned()])
+            .override_ranks(by_name(&[("a", 0)]))
+            .build();
+        assert_eq!(vfs.winner("only/a.nif").unwrap().source, "a");
+        assert_eq!(vfs.winner("only/b.nif").unwrap().source, "b");
+    }
+
+    fn pinned(names: &[&str]) -> Vec<String> {
+        names.iter().map(|n| (*n).to_owned()).collect()
+    }
+
+    #[test]
+    fn a_pinned_source_beats_unpinned_ones_without_any_rank_function() {
+        let vfs = three_loose().pin_on_top(pinned(&["low"])).build();
+        assert_eq!(sources(&vfs), ["mid", "high", "low"]);
+        assert_eq!(winner(&vfs), "low");
+    }
+
+    #[test]
+    fn a_pinned_source_beats_a_ranked_copy_and_ignores_its_own_rank() {
+        let vfs = three_loose()
+            .override_ranks(by_name(&[("mid", 0), ("low", 7)]))
+            .pin_on_top(pinned(&["low"]))
+            .build();
+        assert_eq!(sources(&vfs), ["high", "mid", "low"]);
+    }
+
+    #[test]
+    fn pinned_sources_keep_the_usual_order_among_themselves() {
+        let vfs = three_loose()
+            .override_ranks(by_name(&[("high", 0), ("low", 1)]))
+            .pin_on_top(pinned(&["low", "mid"]))
+            .build();
+        assert_eq!(sources(&vfs), ["high", "low", "mid"]);
+    }
+
+    #[test]
+    fn a_pinned_archive_beats_an_unpinned_loose_file_but_not_a_pinned_loose_one() {
+        let archive = pack();
+        let vfs = VfsBuilder::new()
+            .archive(ArchiveTier::Plugin, &archive)
+            .loose_listing("folder", [FILE.to_owned()])
+            .pin_on_top(pinned(&["pack"]))
+            .build();
+        assert_eq!(sources(&vfs), ["folder", "pack"]);
+        let vfs = VfsBuilder::new()
+            .archive(ArchiveTier::Plugin, &archive)
+            .loose_listing("pack", [FILE.to_owned()])
+            .pin_on_top(pinned(&["pack"]))
+            .build();
+        assert_eq!(vfs.winner(FILE).unwrap().kind, SourceKind::Loose);
+    }
+
+    #[test]
+    fn the_overwrite_folder_beats_a_pinned_source() {
+        let vfs = three_loose()
+            .overwrite_listing("ow", [FILE.to_owned()])
+            .pin_on_top(pinned(&["high"]))
+            .build();
+        assert_eq!(sources(&vfs), ["low", "mid", "high", "ow"]);
+        assert_eq!(vfs.winner(FILE).unwrap().kind, SourceKind::Overwrite);
+    }
+
+    #[test]
+    fn an_overwrite_listing_is_read_above_every_source_and_takes_the_place_of_the_folder() {
+        let temp = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(temp.path().join("textures/made")).unwrap();
+        std::fs::write(temp.path().join(FILE), b"x").unwrap();
+        let vfs = three_loose()
+            .overwrite_folder(temp.path())
+            .overwrite_listing("Overwrite", ["Textures/Made/Other.dds".to_owned()])
+            .build();
+        assert_eq!(sources(&vfs), ["low", "mid", "high"]);
+        assert_eq!(
+            vfs.winner("textures/made/other.dds").unwrap().source,
+            "Overwrite"
+        );
+        // the folder is still where run-time writes go
+        assert!(vfs.write_target("a.txt").unwrap().starts_with(temp.path()));
+    }
+
+    #[test]
+    fn loose_files_and_overwrite_files_keep_the_place_each_file_has_on_disk() {
+        let vfs = VfsBuilder::new()
+            .loose_files(
+                "m",
+                [("Meshes/A.nif".to_owned(), PathBuf::from("/m/Meshes/A.nif"))],
+            )
+            .overwrite_files(
+                "ow",
+                [("meshes/a.nif".to_owned(), PathBuf::from("/ow/meshes/a.nif"))],
+            )
+            .build();
+        let providers = vfs.providers("meshes/a.nif");
+        assert_eq!(
+            providers[0].disk_path,
+            Some(PathBuf::from("/m/Meshes/A.nif"))
+        );
+        assert_eq!(providers[0].spelling, "Meshes/A.nif");
+        assert_eq!(
+            providers[1].disk_path,
+            Some(PathBuf::from("/ow/meshes/a.nif"))
+        );
+    }
+
+    #[test]
+    fn a_native_plugin_is_ignored_unless_the_builder_keeps_them() {
+        let files = ["nvse/plugins/a.DLL".to_owned()];
+        let ignored = VfsBuilder::new().loose_listing("m", files.clone()).build();
+        assert!(ignored.is_empty());
+        assert_eq!(ignored.problems().len(), 1);
+        let kept = VfsBuilder::new()
+            .keep_native_plugins()
+            .loose_listing("m", files)
+            .build();
+        assert_eq!(kept.winner("nvse/plugins/a.dll").unwrap().source, "m");
+        assert_eq!(kept.problems(), []);
+    }
+
+    #[test]
+    fn paths_lists_every_path_with_every_copy_weakest_first() {
+        let vfs = three_loose()
+            .loose_listing("solo", ["a/only.nif".to_owned()])
+            .build();
+        let seen: Vec<(String, usize)> = vfs
+            .paths()
+            .map(|(path, providers)| (path.to_string(), providers.len()))
+            .collect();
+        assert_eq!(seen, [("a/only.nif".to_owned(), 1), (FILE.to_owned(), 3)]);
+    }
+
+    #[test]
+    fn without_ranks_or_pins_a_loose_file_beats_an_archive_and_the_overwrite_folder_beats_both() {
+        let archive = pack();
+        let vfs = VfsBuilder::new()
+            .overwrite_listing("ow", [FILE.to_owned()])
+            .loose_listing("folder", [FILE.to_owned()])
+            .archive(ArchiveTier::Plugin, &archive)
+            .build();
+        assert_eq!(sources(&vfs), ["pack", "folder", "ow"]);
+    }
+
+    #[test]
+    fn archives_are_ordered_by_tier_and_inside_a_tier_a_later_one_is_above_an_earlier_one() {
+        let (a, b, c, d) = (
+            Listing("plugin-a", vec![FILE.to_owned()]),
+            Listing("ini-late", vec![FILE.to_owned()]),
+            Listing("patch", vec![FILE.to_owned()]),
+            Listing("ini-early", vec![FILE.to_owned()]),
+        );
+        // added in no order that helps
+        let vfs = VfsBuilder::new()
+            .archive(ArchiveTier::Plugin, &a)
+            .archive(ArchiveTier::IniList, &d)
+            .archive(ArchiveTier::Patch, &c)
+            .archive(ArchiveTier::IniList, &b)
+            .build();
+        assert_eq!(
+            sources(&vfs),
+            ["ini-early", "ini-late", "patch", "plugin-a"]
+        );
+    }
+
+    #[test]
+    fn two_spellings_of_one_path_in_a_source_keep_the_one_that_sorts_first_and_report_the_other() {
+        let vfs = VfsBuilder::new()
+            .loose_listing("m", ["Textures/Made/UP.dds".to_owned(), FILE.to_owned()])
+            .build();
+        assert_eq!(vfs.winner(FILE).unwrap().spelling, "Textures/Made/UP.dds");
+        assert_eq!(
+            vfs.problems(),
+            [Problem::CaseCollision {
+                source: "m".to_owned(),
+                kept: "Textures/Made/UP.dds".to_owned(),
+                ignored: FILE.to_owned(),
+            }]
+        );
+    }
+
+    #[test]
+    fn a_pin_names_the_source_so_an_unpinned_source_of_another_name_is_not_lifted() {
+        let vfs = three_loose().pin_on_top(pinned(&["mid"])).build();
+        assert_eq!(sources(&vfs), ["low", "high", "mid"]);
+        let vfs = three_loose().pin_on_top(pinned(&["nobody"])).build();
+        assert_eq!(sources(&vfs), ["low", "mid", "high"]);
+    }
+}

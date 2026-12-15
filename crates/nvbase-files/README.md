@@ -1,0 +1,17 @@
+# nvbase-files
+
+Folders and files behind one trait.
+
+- `FileSystem`: the outside world, as three questions (list a folder, stat a path, stat a link). `OsFs`
+  (the one edge file) answers them from the disk; `MemFs` answers them from memory, for tests of any crate.
+- `Walk`: one recursive walk with an explicit link rule, error rule, depth and count caps, and an extension
+  filter. Results are sorted by name, so they do not depend on the order the disk lists entries in.
+- `Atomic`: writing a file whole or not at all: a unique temporary file next to it, flushed, renamed over it; options for a
+  private file (mode 0600 from the start), a backup, flushing the folder, and skipping a write that changes nothing.
+  `FileSystem` also carries the write calls, and `MemFs` can fail any of them on demand.
+- `find_ci`, `resolve_ci`, `find_path_ci`: case-insensitive lookup of a name, a relative path or a whole path.
+  An exact-case match always wins; otherwise the first name in sorted order.
+
+No game knowledge. No dependencies.
+
+The crate changes rarely: every change rebuilds the families above it. Keep its public surface small.

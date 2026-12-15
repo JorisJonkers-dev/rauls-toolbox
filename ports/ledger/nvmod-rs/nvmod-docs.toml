@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id = "nvmod-docs"
+source = "nvmod-rs"
+upstream_path = ["CHANGELOG.md", "README.md", "docs/DECISIONS.md", "docs/OVERVIEW.md", "docs/RELEASE-TEST.md", "docs/TESTING.md", "docs/USAGE.md", "docs/decisions/2026-11-20-engine-install-removed.md", "docs/decisions/2026-11-20-overwrite-commands.md", "docs/decisions/2026-11-20-run-starts-only-the-named-program.md", "docs/decisions/2026-11-21-catalogue-overlay.md", "docs/decisions/2026-11-21-disable-deactivates-plugins.md", "docs/decisions/2026-11-21-disable-enable-plugins-restore.md", "docs/decisions/2026-11-21-fixtures-crate-removed.md", "docs/decisions/2026-11-21-incremental-staging.md", "docs/decisions/2026-11-21-sort-mode.md", "docs/decisions/2026-11-21-sweep.md", "docs/decisions/2026-11-24-generated-mod-wins-in-staging.md", "docs/decisions/2026-11-29-fomod-every-choice.md", "docs/decisions/2026-11-29-fomod-visible-conditions.md", "docs/decisions/2026-11-29-mod-groups.md", "docs/decisions/2026-11-29-windows-process-check-rows.md", "docs/decisions/2026-11-30-pinned-backups.md", "docs/decisions/2026-12-09-rar-archives.md", "docs/decisions/2026-12-12-trash-retention.md", "docs/decisions/2026-12-13-staging-builds-never-write-the-game.md", "docs/decisions/README.md", "docs/doctor-readiness.md", "docs/modded-run.md", "docs/nvse-usage.md"]
+upstream_commit = "141f52e5ab966e10cbb69be7448505de7f4777b0"
+home = "docs/components/nvmod"
+kind = "adapted"
+scan = "clear"
+license = "GPL-3.0-only"
+reason = "The readme, overview, usage guide, decision records, release test and runbooks of nvmod-rs, brought as they were with their links to the new paths"

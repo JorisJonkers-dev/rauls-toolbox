@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name: Bug
+description: Something does the wrong thing.
+type: Bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Never attach game files, saves, mod files or screenshots of the game. Describe what you
+        saw in words. See `LEGAL.md`.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The smallest set of steps. Name mods by their name and version; do not attach them.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows
+        - macOS
+        - Linux
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log lines
+      description: Paste text only. Remove your user name and folder names.
+      render: text

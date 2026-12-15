@@ -1,0 +1,84 @@
+# The Doctor
+
+Summary: check a base copy or an Instance for what is wrong, read only, and say it as findings with a severity and an id (`raul doctor`, also `nvmod doctor`).
+
+`raul doctor` and `nvmod doctor` look at a base copy of the game, or at an Instance (its Staging tree, Load order, extender plugins and
+Profile lists), and reports findings. It never writes and never runs anything. Each finding has a severity (`info`,
+`warning` or `error`), an id such as `loadorder.missing-master`, and a sentence that says what to do.
+
+## State
+
+Built. `raul doctor` is a job of the registry over the same check as `nvmod doctor` (the job of `nvmod-api`), and is also the
+read-only tool `doctor` of `raul mcp`. `nvmod doctor` and `raul-legacy doctor` still work and print what they printed; they are
+duplicates that go when the area moves. Two targets exist: a base copy (`--base`) and an Instance (`--instance`). The extender checks read a catalogue
+of NVSE plugins (`nvmod catalog` lists it). Several facts the checks rest on are not verified: see Limits.
+
+## How to use it
+
+```sh
+raul doctor                                         # the current Instance and Profile of the settings
+raul doctor --instance default --profile Main       # an Instance and a Profile, by name
+raul doctor --base ~/fnv-base --json                # a base copy by itself, the report as JSON
+raul doctor --fail-on warning                       # exit 1 on a warning as well
+nvmod doctor --base ~/fnv-base                          # the base copy only
+nvmod doctor --instance ~/fnv --profile Default               # --json prints the report as JSON
+nvmod doctor --instance ~/fnv --masterlist masterlist.yaml    # also compare the Load order with what the sort would give
+nvmod doctor --instance ~/fnv --fail-on warning               # exit 1 on a warning as well
+```
+
+Example output:
+
+```
+nvmod doctor: base copy ~/fnv-base (Steam)
+executable: FalloutNV.exe 1.4.0.525 (4GB/large address aware: yes)
+findings: 1 error(s), 0 warning(s), 1 info
+  [info] FalloutNV.exe: 4GB-patched (large address aware); nv-rs accepts it (base.exe-4gb-patched)
+  [error] nvse_1_4.dll: xNVSE is an external DLL on the vanilla target and nvse_1_4.dll is not in the base copy (extender.missing)
+```
+
+## What happens
+
+- `--base` checks the storefront, the game executable (its build, whether it is 32-bit, whether it is 4GB-patched, and
+  whether a backup of it exists) and the `Data` folder. An Epic or unknown storefront is refused. A 4GB-patched
+  executable is accepted and noted.
+- `--instance` also checks, for the chosen Profile: that the Staging tree exists and is whole (`stage.missing`,
+  `stage.interrupted`, `stage.degraded`, `stage.case-collision`); the lists and Mod folders (`profile.*`, for
+  example a Mod listed with no folder, or a folder that is not listed); the `meta.ini` Nexus ids (`meta.*`); the Load
+  order (`loadorder.*`: a missing master, plugin file times that do not follow the order, a Load order that differs
+  from what the sort would give, a base master that the Profile does not list); the NVSE plugin DLLs of the merged
+  view (`pe.*`, `plugin.*`, `extender.*`, `catalog.*`: unreadable or not 32-bit, a missing Visual C++ runtime import,
+  two Mods providing the same DLL, a version the catalogue says the install does not meet); and whether anything
+  launches the extender (`launch.*`); and the files of a Mod that the virtual file system refuses to mount
+  (`mod.path-refused`: a path that is absolute, has a `..` part or a control character, or a link that leaves the Mod's
+  folder), with the Mod's name and the reason. For a Profile with the Tale of Two Wastelands main plugin it checks three values of
+  the Profile's `Fallout.ini`.
+- A field the catalogue does not record is reported as unknown; nothing is guessed.
+- On an Instance whose target is nv-rs, the report ends with a readiness block (`nv_rs.readiness` in the JSON): how many
+  of the extender plugins in the Staging tree are built into nv-rs, partly built in, external or absent
+  (see the [readiness note](../components/nvmod/doctor-readiness.md)).
+- `raul doctor` names an Instance and a Profile, never a folder: `--instance` takes the name the settings give (today `default`,
+  the Instance under the storage root), `--profile` a Profile of it. Without them it uses the current ones, or the only
+  Instance. `--base` and `--masterlist` take paths and are for the command line and the window only. Through the tool server
+  `doctor` takes `instance`, `profile` and `fail_on`, never a path. The report is printed on standard output also when it has
+  findings. With `--json` the output is the report with its counts and each finding.
+- Exit codes: 0 when no finding is at or above `--fail-on` (default `error`; `info`, `warning` or `warn`, `error` are the
+  values), 1 when one is, 2 for a refusal such as a folder that is not an Instance, 5 for a command line not understood.
+  With `--json` a refusal prints `{"refused": true, ...}`.
+
+## Limits and known faults
+
+- Read only. The Doctor advises on a 4GB patch and never applies it.
+- Facts that nobody has verified yet are named in the code as unverified assumptions, among them the game executable
+  build the plan targets; the catalogue's categories are recorded from the plugins' roles and unverified, and a
+  wrong one moves a count between readiness rows, never a finding.
+- The Load order check against the sort needs the Staging tree; without one the checks have nothing to read and
+  `stage.missing` says so. Without `--masterlist` the compared order uses the plugin headers only.
+- The checks in the edge files read the disk themselves and are planned to take their values as arguments.
+
+## Where it lives
+
+- Job: `doctor` in [`raul-jobs`](../../crates/raul-jobs/src/doctor.rs), over `nvmod_api::uniform` in [`nvmod-api`](../../crates/nvmod-api/src/uniform.rs).
+- Crate: [`nvmod-doctor`](../../crates/nvmod-doctor/), built on `nvdata-pe` and the catalogue crate `nvmod-catalog`;
+  the command in [`nvmod-cli`](../../crates/nvmod-cli/src/doctor.rs). Component: [nvmod](../components/nvmod.md).
+- Tests: unit tests of the job in `raul-jobs`, `crates/nvmod-api/tests/uniform.rs`, unit tests in the crate (one per check family), `crates/nvmod-cli/tests/base.rs` and `base_masters.rs`.
+- Related: [Verify an install](verify-install.md), [Load order sorting](load-order-sorting.md).

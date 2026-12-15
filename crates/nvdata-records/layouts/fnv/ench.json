@@ -1,0 +1,69 @@
+{
+ "format": "nvdata.records/1",
+ "record": "ENCH",
+ "name": "Object Effect",
+ "subrecords": {
+  "ENIT": {
+   "name": "Effect Data",
+   "type": {
+    "struct": [
+     {
+      "name": "type",
+      "type": {
+       "enum": "u32",
+       "values": {
+        "2": "Weapon",
+        "3": "Apparel"
+       }
+      }
+     },
+     {
+      "name": "unused_0",
+      "type": {
+       "array": "u8",
+       "count": 4
+      }
+     },
+     {
+      "name": "unused_1",
+      "type": {
+       "array": "u8",
+       "count": 4
+      }
+     },
+     {
+      "name": "flags",
+      "type": {
+       "bits": {
+        "0": "No Auto-Calc",
+        "1": "Auto Calculate",
+        "2": "Hide Effect"
+       },
+       "flags": "u8"
+      }
+     },
+     {
+      "name": "unused_2",
+      "type": {
+       "array": "u8",
+       "count": 3
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id = "raul-drivers"
+source = "rauls-trusty-toolbox"
+upstream_path = "crates/raul-drivers"
+upstream_commit = "b0ee47ddf207b3150668a3d1ee01313c407611e8"
+home = "crates/raul-drivers"
+kind = "adapted"
+scan = "clear"
+license = "GPL-3.0-only"
+reason = "Raul crate raul-drivers, moved from the rauls-trusty-toolbox workspace; the contracts folder (schemas, fixtures, snapshots) of the old repository moved into it"

@@ -1,0 +1,127 @@
+{
+ "format": "nvdata.records/1",
+ "record": "ASPC",
+ "name": "Acoustic Space",
+ "subrecords": {
+  "ANAM": {
+   "name": "Environment Type",
+   "type": {
+    "enum": "u32",
+    "values": {
+     "0": "None",
+     "1": "Default",
+     "10": "Cave",
+     "11": "Arena",
+     "12": "Hangar",
+     "13": "Carpeted Hallway",
+     "14": "Hallway",
+     "15": "Stone Corridor",
+     "16": "Alley",
+     "17": "Forest",
+     "18": "City",
+     "19": "Mountains",
+     "2": "Generic",
+     "20": "Quarry",
+     "21": "Plain",
+     "22": "Parkinglot",
+     "23": "Sewerpipe",
+     "24": "Underwater",
+     "25": "Small Room",
+     "26": "Medium Room",
+     "27": "Large Room",
+     "28": "Medium Hall",
+     "29": "Large Hall",
+     "3": "Padded Cell",
+     "30": "Plate",
+     "4": "Room",
+     "5": "Bathroom",
+     "6": "Livingroom",
+     "7": "Stone Room",
+     "8": "Auditorium",
+     "9": "Concerthall"
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "INAM": {
+   "name": "Is Interior",
+   "type": "u32",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "RDAT": {
+   "name": "Use Sound from Region (Interiors Only)",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "SNAM": {
+   "name": "Sound",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "WNAM": {
+   "name": "Walla Trigger Count",
+   "type": "u32",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

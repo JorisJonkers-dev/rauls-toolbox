@@ -1,0 +1,212 @@
+{
+ "format": "nvdata.records/1",
+ "record": "STAT",
+ "name": "Static",
+ "header_flags": {
+  "bits": {
+   "6": "Has Tree LOD",
+   "9": "On Local Map",
+   "10": "Quest Item",
+   "15": "Visible When Distant",
+   "25": "Obstacle",
+   "26": "Navmesh - Filter",
+   "27": "Navmesh - Bounding Box",
+   "30": "Navmesh - Ground"
+  },
+  "confidence": "observed",
+  "origin": [
+   {
+    "source": "nvre",
+    "basis": "xedit",
+    "confidence": "documented"
+   }
+  ],
+  "alternatives": [
+   {
+    "bits": {
+     "25": "Obstacle"
+    },
+    "confidence": "observed",
+    "origin": [
+     {
+      "source": "nvforever",
+      "basis": "xedit",
+      "confidence": "documented"
+     }
+    ]
+   }
+  ]
+ },
+ "subrecords": {
+  "BRUS": {
+   "name": "Passthrough Sound",
+   "type": {
+    "enum": "i8",
+    "values": {
+     "-1": "NONE",
+     "0": "BushA",
+     "1": "BushB",
+     "11": "Unknown 11",
+     "2": "BushC",
+     "3": "BushD",
+     "4": "BushE",
+     "5": "BushF",
+     "6": "BushG",
+     "7": "BushH",
+     "8": "BushI",
+     "9": "BushJ"
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "MO2S": {
+   "name": "World Model Alternate Textures",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "model_3d_name",
+       "type": "lstring"
+      },
+      {
+       "name": "new_texture",
+       "type": "formid"
+      },
+      {
+       "name": "index_3d",
+       "type": "i32"
+      }
+     ]
+    },
+    "count": "u32"
+   },
+   "confidence": "observed",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "own_reading",
+     "confidence": "observed"
+    }
+   ]
+  },
+  "MO3S": {
+   "name": "World Model Alternate Textures",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "model_3d_name",
+       "type": "lstring"
+      },
+      {
+       "name": "new_texture",
+       "type": "formid"
+      },
+      {
+       "name": "index_3d",
+       "type": "i32"
+      }
+     ]
+    },
+    "count": "u32"
+   },
+   "confidence": "observed",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "own_reading",
+     "confidence": "observed"
+    }
+   ]
+  },
+  "MO4S": {
+   "name": "World Model Alternate Textures",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "model_3d_name",
+       "type": "lstring"
+      },
+      {
+       "name": "new_texture",
+       "type": "formid"
+      },
+      {
+       "name": "index_3d",
+       "type": "i32"
+      }
+     ]
+    },
+    "count": "u32"
+   },
+   "confidence": "observed",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "own_reading",
+     "confidence": "observed"
+    }
+   ]
+  },
+  "MODS": {
+   "name": "Biped Model Alternate Textures",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "model_3d_name",
+       "type": "lstring"
+      },
+      {
+       "name": "new_texture",
+       "type": "formid"
+      },
+      {
+       "name": "index_3d",
+       "type": "i32"
+      }
+     ]
+    },
+    "count": "u32"
+   },
+   "confidence": "observed",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "own_reading",
+     "confidence": "observed"
+    }
+   ]
+  },
+  "RNAM": {
+   "name": "Sound - Looping/Random",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

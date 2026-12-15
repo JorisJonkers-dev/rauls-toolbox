@@ -1,0 +1,123 @@
+{
+ "format": "nvdata.records/1",
+ "record": "CHAL",
+ "name": "Challenge",
+ "subrecords": {
+  "DATA": {
+   "name": "Data",
+   "type": {
+    "struct": [
+     {
+      "name": "type",
+      "type": {
+       "enum": "u32",
+       "values": {
+        "0": "Kill from a Form List",
+        "1": "Kill a specific FormID",
+        "10": "Acquire an Item from a List",
+        "11": "Miscellaneous Stat",
+        "12": "Craft Using an Item",
+        "13": "Scripted Challenge",
+        "2": "Kill any in a category",
+        "3": "Hit an Enemy",
+        "4": "Discover a Map Marker",
+        "5": "Use an Item",
+        "6": "Acquire an Item",
+        "7": "Use a Skill",
+        "8": "Do Damage",
+        "9": "Use an Item from a List"
+       }
+      }
+     },
+     {
+      "name": "threshold",
+      "type": "u32"
+     },
+     {
+      "name": "flags",
+      "type": {
+       "bits": {
+        "0": "Start Disabled",
+        "1": "Recurring",
+        "2": "Show Zero Progress"
+       },
+       "flags": "u32"
+      }
+     },
+     {
+      "name": "interval",
+      "type": "u32"
+     },
+     {
+      "name": "value1",
+      "type": {
+       "array": "u8",
+       "count": 2
+      }
+     },
+     {
+      "name": "value2",
+      "type": {
+       "array": "u8",
+       "count": 2
+      }
+     },
+     {
+      "name": "value3",
+      "type": {
+       "array": "u8",
+       "count": 4
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "SNAM": {
+   "name": "Value (depends on type)",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XNAM": {
+   "name": "Value (depends on type)",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

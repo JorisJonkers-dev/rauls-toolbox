@@ -1,0 +1,57 @@
+{
+ "format": "nvdata.records/1",
+ "record": "PWAT",
+ "name": "Placeable Water",
+ "subrecords": {
+  "DNAM": {
+   "name": "Data",
+   "type": {
+    "struct": [
+     {
+      "name": "flags",
+      "type": {
+       "bits": {
+        "0": "Reflects",
+        "1": "Reflects - Actors",
+        "10": "Refracts - Actors",
+        "11": "Refracts - Land",
+        "16": "Refracts - Dynamic Objects",
+        "17": "Refracts - Dead Bodies",
+        "18": "Silhouette Reflections",
+        "2": "Reflects - Land",
+        "28": "Depth",
+        "29": "Object Texture Coordinates",
+        "3": "Reflects - LOD Land",
+        "31": "No Underwater Fog",
+        "4": "Reflects - LOD Buildings",
+        "5": "Reflects - Trees",
+        "6": "Reflects - Sky",
+        "7": "Reflects - Dynamic Objects",
+        "8": "Reflects - Dead Bodies",
+        "9": "Refracts"
+       },
+       "flags": "u32"
+      }
+     },
+     {
+      "name": "water",
+      "type": "formid"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

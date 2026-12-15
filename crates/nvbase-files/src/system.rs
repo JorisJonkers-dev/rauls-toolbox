@@ -1,0 +1,197 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! The outside world of this crate: what a folder holds and what an entry is.
+
+use std::ffi::OsString;
+use std::io;
+use std::path::Path;
+
+/// What an entry is, without following a link unless the call says so.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Kind {
+    /// A regular file.
+    File,
+    /// A folder.
+    Dir,
+    /// A symbolic link.
+    Symlink,
+    /// Anything else: a socket, a device, a pipe.
+    Other,
+}
+
+/// One entry of a folder, as [`FileSystem::list`] reports it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DirEntry {
+    /// The entry's own name.
+    pub name: OsString,
+    /// What it is. A link is [`Kind::Symlink`]; it is not followed.
+    pub kind: Kind,
+    /// Its size in bytes (of the link itself for a link; `0` when the size cannot be read).
+    pub len: u64,
+}
+
+/// What one path is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Meta {
+    /// What it is.
+    pub kind: Kind,
+    /// Its size in bytes.
+    pub len: u64,
+}
+
+/// The questions this crate asks of the disk. Implemented by [`crate::OsFs`] and [`crate::MemFs`].
+pub trait FileSystem {
+    /// The entries of the folder `dir`, in no particular order. An entry that cannot be read is an
+    /// `Err` in the list; the folder itself failing to open is the outer `Err`.
+    ///
+    /// # Errors
+    /// The folder does not exist, is not a folder, or cannot be opened.
+    fn list(&self, dir: &Path) -> io::Result<Vec<io::Result<DirEntry>>>;
+
+    /// What `path` is, following links (`std::fs::metadata`).
+    ///
+    /// # Errors
+    /// The path does not exist, or a link on it does not resolve.
+    fn stat(&self, path: &Path) -> io::Result<Meta>;
+
+    /// What `path` is, without following a final link (`std::fs::symlink_metadata`).
+    ///
+    /// # Errors
+    /// The path does not exist.
+    fn lstat(&self, path: &Path) -> io::Result<Meta>;
+
+    /// The whole content of the file at `path`.
+    ///
+    /// # Errors
+    /// The path does not exist, is not a file, or cannot be read.
+    fn read(&self, path: &Path) -> io::Result<Vec<u8>>;
+
+    /// Makes the folder `dir` and the folders above it that are missing.
+    ///
+    /// # Errors
+    /// A folder cannot be made.
+    fn create_dir_all(&self, dir: &Path) -> io::Result<()>;
+
+    /// Makes a new file at `path` holding `bytes` and flushes it to the disk (`sync` is `false`: does not).
+    /// With `private` the file is readable and writable by its owner only, from the moment it exists (mode `0600`
+    /// on Unix; elsewhere the folder's own rules apply). It never writes through an existing file or link.
+    ///
+    /// # Errors
+    /// The file exists already, or cannot be written.
+    fn create_new(&self, path: &Path, bytes: &[u8], private: bool, sync: bool) -> io::Result<()>;
+
+    /// Moves `from` to `to`, replacing `to` in one step.
+    ///
+    /// # Errors
+    /// The move failed.
+    fn rename(&self, from: &Path, to: &Path) -> io::Result<()>;
+
+    /// Removes the file or link at `path`.
+    ///
+    /// # Errors
+    /// The path does not exist, or cannot be removed.
+    fn remove_file(&self, path: &Path) -> io::Result<()>;
+
+    /// Flushes the folder `dir` itself, so a rename in it survives a crash. A system that cannot do it
+    /// (Windows) answers `Ok`.
+    ///
+    /// # Errors
+    /// The folder cannot be flushed.
+    fn sync_dir(&self, dir: &Path) -> io::Result<()>;
+
+    /// Removes the empty folder `path`.
+    ///
+    /// # Errors
+    /// The folder does not exist, is not a folder, or holds something.
+    fn remove_dir(&self, path: &Path) -> io::Result<()>;
+
+    /// At most the first `max` bytes of the file `path`. The default reads the whole file and cuts it; a system
+    /// that can read less does.
+    ///
+    /// # Errors
+    /// The file does not exist or cannot be read.
+    fn read_prefix(&self, path: &Path, max: u64) -> io::Result<Vec<u8>> {
+        let mut bytes = self.read(path)?;
+        bytes.truncate(usize::try_from(max).unwrap_or(usize::MAX));
+        Ok(bytes)
+    }
+
+    /// A name part that no other call of this process, and no other process, gets: for temporary files.
+    fn unique(&self) -> String;
+}
+
+impl<T: FileSystem + ?Sized> FileSystem for &T {
+    fn list(&self, dir: &Path) -> io::Result<Vec<io::Result<DirEntry>>> {
+        (**self).list(dir)
+    }
+
+    fn stat(&self, path: &Path) -> io::Result<Meta> {
+        (**self).stat(path)
+    }
+
+    fn lstat(&self, path: &Path) -> io::Result<Meta> {
+        (**self).lstat(path)
+    }
+
+    fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
+        (**self).read(path)
+    }
+
+    fn create_dir_all(&self, dir: &Path) -> io::Result<()> {
+        (**self).create_dir_all(dir)
+    }
+
+    fn create_new(&self, path: &Path, bytes: &[u8], private: bool, sync: bool) -> io::Result<()> {
+        (**self).create_new(path, bytes, private, sync)
+    }
+
+    fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
+        (**self).rename(from, to)
+    }
+
+    fn remove_file(&self, path: &Path) -> io::Result<()> {
+        (**self).remove_file(path)
+    }
+
+    fn sync_dir(&self, dir: &Path) -> io::Result<()> {
+        (**self).sync_dir(dir)
+    }
+
+    fn remove_dir(&self, path: &Path) -> io::Result<()> {
+        (**self).remove_dir(path)
+    }
+
+    fn read_prefix(&self, path: &Path, max: u64) -> io::Result<Vec<u8>> {
+        (**self).read_prefix(path, max)
+    }
+
+    fn unique(&self) -> String {
+        (**self).unique()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::MemFs;
+
+    #[test]
+    fn a_reference_to_a_file_system_is_a_file_system() {
+        let fs = MemFs::new().file_bytes("/r/a", "abc").dir("/r/d");
+        let by_ref = &fs;
+        assert_eq!(by_ref.list(Path::new("/r")).unwrap().len(), 2);
+        assert_eq!(by_ref.stat(Path::new("/r/a")).unwrap().len, 3);
+        assert_eq!(by_ref.lstat(Path::new("/r/d")).unwrap().kind, Kind::Dir);
+        assert_eq!(by_ref.read(Path::new("/r/a")).unwrap(), b"abc");
+        by_ref.create_dir_all(Path::new("/r/e")).unwrap();
+        by_ref
+            .create_new(Path::new("/r/n"), b"n", false, true)
+            .unwrap();
+        by_ref.rename(Path::new("/r/n"), Path::new("/r/m")).unwrap();
+        by_ref.remove_file(Path::new("/r/m")).unwrap();
+        by_ref.sync_dir(Path::new("/r")).unwrap();
+        assert_ne!(by_ref.unique(), by_ref.unique());
+        let dynamic: &dyn FileSystem = &fs;
+        assert_eq!(dynamic.read(Path::new("/r/a")).unwrap(), b"abc");
+    }
+}

@@ -1,0 +1,54 @@
+# Ported-From: loot-rs/loot-rs
+[package]
+name = "loot-api"
+description = "Read-only evaluator of LOOT masterlist rules over a Fallout: New Vegas load order: sort or check a load order, for a mod manager."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[package.metadata.raul]
+role = "service"
+parser = true
+edge = [
+    "src/archives.rs",
+    "src/env.rs",
+    "src/exe_version.rs",
+    "src/files.rs",
+    "src/load.rs",
+    "src/plugin.rs",
+    "src/records.rs",
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+nvbase-paths = { path = "../nvbase-paths" }
+loot-core = { path = "../loot-core" }
+# MIT, by the LOOT authors. In the default build through the feature `executable-versions` (a build without
+# default features leaves it out). It pulls in esplugin (GPL-3.0), which this crate's own licence is compatible with.
+loot-condition-interpreter = { workspace = true, optional = true }
+nvdata-bsa = { path = "../nvdata-bsa" }
+nvdata-esm = { path = "../nvdata-esm" }
+nvdata-pe = { path = "../nvdata-pe" }
+regex.workspace = true
+# Opt-in (feature `serde`): `Serialize` for the sort output, written by hand (no derive macros).
+serde = { workspace = true, optional = true }
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+loot-testkit = { path = "../loot-testkit" }
+# Property-based tests.
+proptest.workspace = true
+# Only for the test that compares the `serde` output with the CLI's JSON.
+serde_json.workspace = true
+
+[features]
+# version() and product_version() on executables and DLLs, through loot-condition-interpreter: the masterlists for
+# New Vegas use them for the script extender and its plugins, so a build without them drops those items.
+default = ["executable-versions"]
+executable-versions = ["dep:loot-condition-interpreter"]
+# `Serialize` for `SortOutput` and its parts, with the keys of `loot-rs sort --json`.
+serde = ["dep:serde"]

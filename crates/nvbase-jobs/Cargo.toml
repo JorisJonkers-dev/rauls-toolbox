@@ -1,0 +1,22 @@
+[package]
+name = "nvbase-jobs"
+description = "The uniform shape of a long-running job: progress and outcome"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[package.metadata.raul]
+role = "domain"
+
+[lints]
+workspace = true
+
+[dependencies]
+schemars.workspace = true
+serde.workspace = true
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+serde_json.workspace = true

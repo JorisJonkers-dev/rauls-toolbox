@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "run_id": "run-0001",
+  "scenario_id": "scene-empty-room",
+  "engine_id": "example-engine",
+  "engine_version": "0.1.0",
+  "samples": [
+    {
+      "metric": "frame_time",
+      "unit": "ms",
+      "value": 16.4,
+      "started": "2026-01-01T12:00:00Z",
+      "duration_ms": 30000
+    },
+    {
+      "metric": "load_time",
+      "unit": "ms",
+      "value": 2150.0,
+      "started": "2026-01-01T11:59:50Z",
+      "duration_ms": 2150
+    }
+  ]
+}

@@ -1,0 +1,314 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! The tool server as a client talks to it: JSON-RPC lines over an in-process pipe, with the real registry and with a
+//! fake job that waits.
+//!
+//! No lower level shows that the handler is wired to the library: that the list, the call, the progress
+//! notifications and the client's cancel reach the code of this crate.
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
+
+use nvbase_jobs::{CancelToken, Event, Failure, Outcome, ProgressSink};
+use raul_job::{ChangingEntry, Entry, Faces, Job, JobSpec, Planned, Registry, ToolSet, Verdict};
+use raul_jobs::Env;
+use raul_mcp::JobServer;
+use rmcp::ServiceExt;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, DuplexStream, ReadHalf, WriteHalf};
+
+const WAIT: Duration = Duration::from_secs(20);
+
+struct Wire {
+    writer: WriteHalf<DuplexStream>,
+    reader: BufReader<ReadHalf<DuplexStream>>,
+}
+
+impl Wire {
+    fn start(registry: Registry) -> Self {
+        let (client, server) = tokio::io::duplex(64 * 1024);
+        let handler = JobServer::new(Arc::new(registry), ToolSet::Player);
+        tokio::spawn(async move {
+            if let Ok(running) = handler.serve(server).await {
+                let _ = running.waiting().await;
+            }
+        });
+        let (reader, writer) = tokio::io::split(client);
+        Self {
+            writer,
+            reader: BufReader::new(reader),
+        }
+    }
+
+    async fn send(&mut self, message: &Value) {
+        self.writer
+            .write_all(format!("{message}\n").as_bytes())
+            .await
+            .unwrap();
+    }
+
+    async fn next(&mut self) -> Value {
+        let mut line = String::new();
+        let read = tokio::time::timeout(WAIT, self.reader.read_line(&mut line))
+            .await
+            .expect("no message in time");
+        assert!(read.unwrap() > 0, "the server closed");
+        serde_json::from_str(&line).unwrap()
+    }
+
+    /// Reads until the response to `id`; returns it and the notifications that came before it.
+    async fn response(&mut self, id: i64) -> (Value, Vec<Value>) {
+        let mut notes = Vec::new();
+        loop {
+            let message = self.next().await;
+            if message.get("id") == Some(&json!(id)) {
+                return (message, notes);
+            }
+            notes.push(message);
+        }
+    }
+
+    async fn initialize(&mut self) {
+        self.send(&json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{
+            "protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"test","version":"0"}}}))
+            .await;
+        let (response, _) = self.response(1).await;
+        assert_eq!(response["result"]["serverInfo"]["name"], "raul");
+        self.send(&json!({"jsonrpc":"2.0","method":"notifications/initialized"}))
+            .await;
+    }
+
+    async fn call(&mut self, id: i64, name: &str, arguments: &Value, token: Option<i64>) {
+        let mut params = json!({"name": name, "arguments": arguments});
+        if let Some(token) = token {
+            params["_meta"] = json!({"progressToken": token});
+        }
+        self.send(&json!({"jsonrpc":"2.0","id":id,"method":"tools/call","params":params}))
+            .await;
+    }
+}
+
+#[derive(Debug, Default, Deserialize, JsonSchema)]
+#[serde(default, deny_unknown_fields)]
+struct WaitReq {}
+
+#[derive(Debug, Serialize, JsonSchema)]
+struct WaitOut {
+    /// Nothing.
+    n: u32,
+}
+
+fn waiting_job(saw_cancel: Arc<AtomicBool>) -> Arc<dyn Job> {
+    let spec =
+        JobSpec::of::<WaitReq, WaitOut>(&["wait"], "Waits.", "Waits until cancelled.", "page")
+            .faces(Faces::ALL)
+            .finish()
+            .unwrap();
+    Arc::new(Entry::new(
+        spec,
+        move |_request: WaitReq, progress: &mut dyn ProgressSink, cancel: &CancelToken| {
+            progress.report(&Event::new("waiting", 0, 1));
+            while !cancel.is_cancelled() {
+                std::thread::sleep(Duration::from_millis(2));
+            }
+            saw_cancel.store(true, Ordering::SeqCst);
+            Outcome::<WaitOut, Failure>::Cancelled
+        },
+        |out| out.n.to_string(),
+        |_| Verdict::Clean,
+    ))
+}
+
+#[tokio::test]
+async fn the_server_lists_the_player_tool_and_runs_it_with_progress() {
+    let temp = tempfile::tempdir().unwrap();
+    let game = nvplay_testkit::InstallTree::new(temp.path().join("game")).write();
+    let env = Env {
+        known_game_folders: vec![game.root.clone(), temp.path().join("empty")],
+        ..Env::default()
+    };
+    let mut wire = Wire::start(raul_jobs::registry(&env).unwrap());
+    wire.initialize().await;
+
+    wire.send(&json!({"jsonrpc":"2.0","id":2,"method":"tools/list"}))
+        .await;
+    let (listed, _) = wire.response(2).await;
+    let tools = listed["result"]["tools"].as_array().unwrap();
+    let names: Vec<&str> = tools
+        .iter()
+        .map(|tool| tool["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(names, ["doctor", "game_find", "verify"]);
+    assert_eq!(tools[1]["inputSchema"]["properties"], json!({}));
+    for tool in tools {
+        assert_eq!(tool["annotations"]["readOnlyHint"], true);
+    }
+    for index in [0, 2] {
+        let properties = tools[index]["inputSchema"]["properties"]
+            .as_object()
+            .unwrap();
+        assert!(properties.contains_key("instance") && properties.contains_key("fail_on"));
+        assert!(!properties.contains_key("base") && !properties.contains_key("masterlist"));
+    }
+
+    wire.call(3, "game_find", &json!({}), Some(7)).await;
+    let (result, notes) = wire.response(3).await;
+    assert_eq!(result["result"]["isError"], false);
+    assert_eq!(
+        result["result"]["structuredContent"]["installs"][0]["version"],
+        "1.0.0.1"
+    );
+    let progress: Vec<&Value> = notes
+        .iter()
+        .filter(|note| note["method"] == "notifications/progress")
+        .collect();
+    assert_eq!(progress.len(), 3, "{notes:?}");
+    assert_eq!(progress[0]["params"]["progressToken"], 7);
+    assert_eq!(progress[2]["params"]["progress"], 2.0);
+    assert_eq!(progress[2]["params"]["total"], 2.0);
+}
+
+#[tokio::test]
+async fn doctor_without_an_instance_is_a_tool_error_that_says_what_to_do() {
+    let mut wire = Wire::start(raul_jobs::registry(&Env::default()).unwrap());
+    wire.initialize().await;
+    wire.call(2, "doctor", &json!({}), None).await;
+    let (result, _) = wire.response(2).await;
+    assert_eq!(result["result"]["isError"], true);
+    let text = result["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(text.contains("no Instance is set up"), "{text}");
+    wire.call(3, "doctor", &json!({"base": "/made/up"}), None)
+        .await;
+    let (response, _) = wire.response(3).await;
+    assert_eq!(response["error"]["code"], -32602);
+}
+
+#[tokio::test]
+async fn a_path_cannot_be_passed_and_a_missing_folder_is_a_tool_error() {
+    let mut wire = Wire::start(raul_jobs::registry(&Env::default()).unwrap());
+    wire.initialize().await;
+    wire.call(2, "game_find", &json!({"path": ["/made/up/folder"]}), None)
+        .await;
+    let (response, _) = wire.response(2).await;
+    assert_eq!(response["error"]["code"], -32602);
+    let message = response["error"]["message"].as_str().unwrap();
+    assert!(
+        message.contains("`path` cannot be given on the mcp"),
+        "{message}"
+    );
+    assert!(!message.contains("made/up"), "{message}");
+
+    wire.call(3, "game_find", &json!({}), None).await;
+    let (response, _) = wire.response(3).await;
+    assert_eq!(response["result"]["isError"], true);
+    assert!(
+        response["result"]["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .starts_with("refused:")
+    );
+
+    wire.call(4, "no_such_tool", &json!({}), None).await;
+    let (response, _) = wire.response(4).await;
+    assert_eq!(response["error"]["code"], -32602);
+}
+
+#[tokio::test]
+async fn the_clients_cancel_reaches_the_running_job() {
+    let saw_cancel = Arc::new(AtomicBool::new(false));
+    let registry = Registry::new(vec![waiting_job(Arc::clone(&saw_cancel))], vec![]).unwrap();
+    let mut wire = Wire::start(registry);
+    wire.initialize().await;
+    wire.call(5, "wait", &json!({}), Some(1)).await;
+    loop {
+        let note = wire.next().await;
+        if note["method"] == "notifications/progress" {
+            break;
+        }
+    }
+    wire.send(&json!({"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":5,"reason":"test"}})).await;
+    tokio::time::timeout(WAIT, async {
+        while !saw_cancel.load(Ordering::SeqCst) {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .expect("the job never saw the cancel");
+}
+
+#[derive(Debug, Default, Deserialize, JsonSchema)]
+#[serde(default, deny_unknown_fields)]
+struct MoveReq {
+    /// The file to move.
+    from: String,
+}
+
+#[tokio::test]
+async fn a_job_that_changes_things_is_reached_by_its_plan_only_and_nothing_is_applied() {
+    let applied = Arc::new(AtomicBool::new(false));
+    let flag = Arc::clone(&applied);
+    let spec =
+        JobSpec::of::<MoveReq, WaitOut>(&["files", "move"], "Moves.", "Moves a file.", "page")
+            .changes(true)
+            .finish()
+            .unwrap();
+    let job: Arc<dyn Job> = Arc::new(ChangingEntry::<MoveReq, String, WaitOut>::new(
+        spec,
+        |request, _progress, _cancel| {
+            Outcome::<Planned<String>, Failure>::Completed(Planned {
+                changes: vec![format!("move {}", request.from)],
+                data: request.from.clone(),
+            })
+        },
+        move |_request, _data, _progress, _cancel| {
+            flag.store(true, Ordering::SeqCst);
+            Outcome::<WaitOut, Failure>::Completed(WaitOut { n: 1 })
+        },
+        |out| out.n.to_string(),
+        |_| Verdict::Clean,
+    ));
+    let registry = Registry::new(
+        vec![job],
+        vec![(vec!["files".to_owned()], "Files.".to_owned())],
+    )
+    .unwrap();
+    let mut wire = Wire::start(registry);
+    wire.initialize().await;
+    wire.send(&json!({"jsonrpc":"2.0","id":2,"method":"tools/list"}))
+        .await;
+    let (listed, _) = wire.response(2).await;
+    let tools = listed["result"]["tools"].as_array().unwrap();
+    assert_eq!(tools.len(), 1);
+    assert_eq!(tools[0]["name"], "files_move_plan");
+    assert_eq!(tools[0]["annotations"]["readOnlyHint"], true);
+
+    wire.call(3, "files_move_plan", &json!({"from": "a"}), None)
+        .await;
+    let (result, _) = wire.response(3).await;
+    assert_eq!(result["result"]["isError"], false);
+    assert_eq!(
+        result["result"]["structuredContent"]["changes"],
+        json!(["move a"])
+    );
+    assert_eq!(
+        result["result"]["structuredContent"]["token"]
+            .as_str()
+            .map(str::len),
+        Some(64)
+    );
+
+    wire.call(4, "files_move", &json!({"from": "a"}), None)
+        .await;
+    let (response, _) = wire.response(4).await;
+    assert_eq!(response["error"]["code"], -32602);
+    assert!(
+        response["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("changes things on the machine")
+    );
+    assert!(!applied.load(Ordering::SeqCst), "nothing was applied");
+}

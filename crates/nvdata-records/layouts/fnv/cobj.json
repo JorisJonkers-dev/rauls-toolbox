@@ -1,0 +1,179 @@
+{
+ "format": "nvdata.records/1",
+ "record": "COBJ",
+ "name": "Constructible Object",
+ "subrecords": {
+  "DATA": {
+   "name": "Value and Weight",
+   "type": {
+    "struct": [
+     {
+      "name": "value",
+      "type": "i32"
+     },
+     {
+      "name": "weight",
+      "type": "f32"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "EDID": {
+   "name": "Editor ID",
+   "type": "zstring",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "FULL": {
+   "name": "Name",
+   "type": "zstring",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "ICON": {
+   "name": "Large Icon FileName",
+   "type": "zstring",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "MICO": {
+   "name": "Small Icon FileName",
+   "type": "zstring",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "MODL": {
+   "name": "Model FileName",
+   "type": "zstring",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "OBND": {
+   "name": "Object Bounds",
+   "type": {
+    "struct": [
+     {
+      "name": "min",
+      "type": {
+       "struct": [
+        {
+         "name": "x",
+         "type": "i16"
+        },
+        {
+         "name": "y",
+         "type": "i16"
+        },
+        {
+         "name": "z",
+         "type": "i16"
+        }
+       ]
+      }
+     },
+     {
+      "name": "max",
+      "type": {
+       "struct": [
+        {
+         "name": "x",
+         "type": "i16"
+        },
+        {
+         "name": "y",
+         "type": "i16"
+        },
+        {
+         "name": "z",
+         "type": "i16"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "SCRI": {
+   "name": "Script",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "YNAM": {
+   "name": "Sound - Pick Up",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "ZNAM": {
+   "name": "Sound - Drop",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

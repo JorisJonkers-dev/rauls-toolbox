@@ -1,0 +1,16 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "separate-pull-requests": false,
+  "include-component-in-tag": true,
+  "bump-minor-pre-major": true,
+  "packages": {
+    "crates/raul": {
+      "component": "raul",
+      "release-type": "rust"
+    },
+    "engine/crates/nvengine": {
+      "component": "nvengine",
+      "release-type": "rust"
+    }
+  }
+}

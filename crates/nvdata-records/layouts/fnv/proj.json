@@ -1,0 +1,236 @@
+{
+ "format": "nvdata.records/1",
+ "record": "PROJ",
+ "name": "Projectile",
+ "header_flags": {
+  "bits": {
+   "27": "Unknown 27"
+  },
+  "confidence": "documented",
+  "origin": [
+   {
+    "source": "nvre",
+    "basis": "xedit",
+    "confidence": "documented"
+   }
+  ]
+ },
+ "subrecords": {
+  "DATA": {
+   "name": "Data",
+   "type": {
+    "struct": [
+     {
+      "name": "flags",
+      "type": {
+       "bits": {
+        "0": "Hitscan",
+        "1": "Explosion",
+        "10": "Detonates",
+        "11": "Rotation",
+        "2": "Alt. Trigger",
+        "3": "Muzzle Flash",
+        "5": "Can Be Disabled",
+        "6": "Can Be Picked Up",
+        "7": "Supersonic",
+        "8": "Pins Limbs",
+        "9": "Pass Through Small Transparent"
+       },
+       "flags": "u16"
+      }
+     },
+     {
+      "name": "type",
+      "type": {
+       "enum": "u16",
+       "values": {
+        "1": "Missile",
+        "16": "Continuous Beam",
+        "2": "Lobber",
+        "4": "Beam",
+        "8": "Flame"
+       }
+      }
+     },
+     {
+      "name": "gravity",
+      "type": "f32"
+     },
+     {
+      "name": "speed",
+      "type": "f32"
+     },
+     {
+      "name": "range",
+      "type": "f32"
+     },
+     {
+      "name": "light",
+      "type": "formid"
+     },
+     {
+      "name": "muzzle_flash_light",
+      "type": "formid"
+     },
+     {
+      "name": "tracer_chance",
+      "type": "f32"
+     },
+     {
+      "name": "explosion_alt_trigger_proximity",
+      "type": "f32"
+     },
+     {
+      "name": "explosion_alt_trigger_timer",
+      "type": "f32"
+     },
+     {
+      "name": "explosion",
+      "type": "formid"
+     },
+     {
+      "name": "sound",
+      "type": "formid"
+     },
+     {
+      "name": "muzzle_flash_duration",
+      "type": "f32"
+     },
+     {
+      "name": "fade_duration",
+      "type": "f32"
+     },
+     {
+      "name": "impact_force",
+      "type": "f32"
+     },
+     {
+      "name": "sound_countdown",
+      "type": "formid"
+     },
+     {
+      "name": "sound_disable",
+      "type": "formid"
+     },
+     {
+      "name": "default_weapon_source",
+      "type": "formid"
+     },
+     {
+      "name": "rotation",
+      "optional": true,
+      "type": {
+       "struct": [
+        {
+         "name": "x",
+         "type": "f32"
+        },
+        {
+         "name": "y",
+         "type": "f32"
+        },
+        {
+         "name": "z",
+         "type": "f32"
+        }
+       ]
+      }
+     },
+     {
+      "name": "bouncy_mult",
+      "optional": true,
+      "type": "f32"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "NAM1": {
+   "name": "Muzzle Flash Model FileName",
+   "type": "zstring",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "NAM2": {
+   "name": "Muzzle Flash Model Texture Hashes",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "file_hash_pc",
+       "type": "u64"
+      },
+      {
+       "name": "file_hash_console",
+       "type": "u64"
+      },
+      {
+       "name": "folder_hash",
+       "type": "u64"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "VNAM": {
+   "name": "Sound Level",
+   "type": {
+    "enum": "u32",
+    "values": {
+     "0": "Loud",
+     "1": "Normal",
+     "2": "Silent"
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

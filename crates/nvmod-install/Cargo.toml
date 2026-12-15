@@ -1,0 +1,58 @@
+# Ported-From: nvmod-rs/nvmod-modinstall
+[package]
+name = "nvmod-install"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Installs a Mod from an archive into an nvmod Instance: extraction, FOMOD inference, profile files, journal and rollback."
+
+[package.metadata.raul]
+role = "service"
+parser = true
+edge = [
+    "src/extract.rs",
+    "src/lib.rs",
+    "src/lifecycle.rs",
+    "src/lifecycle/overwrite.rs",
+    "src/mods.rs",
+    "src/profiles.rs",
+    "src/saved.rs",
+    "src/session.rs",
+]
+
+[dependencies]
+nvbase-files = { path = "../nvbase-files" }
+nvbase-paths = { path = "../nvbase-paths" }
+nvbase-jobs = { path = "../nvbase-jobs" }
+bzip2.workspace = true
+flate2 = { workspace = true, features = ["rust_backend"] }
+lzma-rust2.workspace = true
+nvmod-core = { path = "../nvmod-core" }
+nvdata-loadorder = { path = "../nvdata-loadorder" }
+nvdata-text = { path = "../nvdata-text" }
+nvdata-vfs = { path = "../nvdata-vfs" }
+nvmod-mo2 = { path = "../nvmod-mo2" }
+nvmod-instance = { path = "../nvmod-instance" }
+nvmod-journal = { path = "../nvmod-journal" }
+nvmod-deploy = { path = "../nvmod-deploy" }
+rars.workspace = true
+roxmltree.workspace = true
+ruzstd.workspace = true
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sevenz-rust2 = { workspace = true, features = ["bzip2", "ppmd", "deflate"] }
+tar.workspace = true
+zip = { workspace = true, features = ["deflate"] }
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+nvmod-testkit = { path = "../nvmod-testkit" }
+nvdata-testkit = { path = "../nvdata-testkit" }
+proptest.workspace = true
+sevenz-rust2 = { workspace = true, features = ["compress"] }
+
+[lints]
+workspace = true

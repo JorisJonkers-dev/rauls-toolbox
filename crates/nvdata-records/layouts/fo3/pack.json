@@ -1,0 +1,737 @@
+{
+ "format": "nvdata.records/1",
+ "record": "PACK",
+ "name": "Package",
+ "header_flags": {
+  "bits": {
+   "27": "Unknown 27"
+  },
+  "confidence": "documented",
+  "origin": [
+   {
+    "source": "nvre",
+    "basis": "xedit",
+    "confidence": "documented"
+   }
+  ]
+ },
+ "subrecords": {
+  "CNAM": {
+   "name": "Combat Style",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "IDLA": {
+   "name": "Animations",
+   "type": {
+    "array": "formid"
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "IDLB": {
+   "name": "Unused",
+   "type": {
+    "array": "u8",
+    "count": 4
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "fopdoc",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "IDLC": {
+   "name": "Idle Count",
+   "type": {
+    "struct": [
+     {
+      "name": "animation_count",
+      "type": "u8"
+     },
+     {
+      "name": "unused",
+      "optional": true,
+      "type": {
+       "array": "u8",
+       "count": 3
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "IDLF": {
+   "name": "Idle Flags",
+   "type": {
+    "bits": {
+     "0": "Run In Sequence",
+     "2": "Do Once"
+    },
+    "flags": "u8"
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "IDLT": {
+   "name": "Idle Timer Setting",
+   "type": "f32",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "INAM": {
+   "name": "Idle",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "PKAM": {
+   "name": "Ambush Marker",
+   "type": {
+    "struct": []
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "PKDD": {
+   "name": "Dialogue Data",
+   "type": {
+    "struct": [
+     {
+      "name": "fov",
+      "type": "f32"
+     },
+     {
+      "name": "topic",
+      "type": "formid"
+     },
+     {
+      "name": "flags",
+      "type": {
+       "bits": {
+        "0": "No Headtracking",
+        "8": "Don't Control Target Movement"
+       },
+       "flags": "u32"
+      }
+     },
+     {
+      "name": "unused",
+      "optional": true,
+      "type": {
+       "array": "u8",
+       "count": 4
+      }
+     },
+     {
+      "name": "dialogue_type",
+      "optional": true,
+      "type": {
+       "enum": "u32",
+       "values": {
+        "0": "Conversation",
+        "1": "Say To"
+       }
+      }
+     },
+     {
+      "name": "unknown",
+      "optional": true,
+      "type": {
+       "array": "u8",
+       "count": 4
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "PKDT": {
+   "name": "General",
+   "type": {
+    "struct": [
+     {
+      "name": "general_flags",
+      "type": {
+       "bits": {
+        "0": "Offers Services",
+        "1": "Must Reach Location",
+        "10": "Once Per Day",
+        "12": "Skip Fallout Behavior",
+        "13": "Always Run",
+        "17": "Always Sneak",
+        "18": "Allow Swimming",
+        "19": "Allow Falls",
+        "2": "Must Complete",
+        "20": "Head-Tracking Off",
+        "21": "Weapons Unequipped",
+        "22": "Defensive Combat",
+        "23": "Weapon Drawn",
+        "24": "No Idle Anims",
+        "25": "Pretend In Combat",
+        "26": "Continue During Combat",
+        "27": "No Combat Alert",
+        "28": "No Warn/Attack Behavior",
+        "3": "Lock Doors At Package Start",
+        "4": "Lock Doors At Package End",
+        "5": "Lock Doors At Location",
+        "6": "Unlock Doors At Package Start",
+        "7": "Unlock Doors At Package End",
+        "8": "Unlock Doors At Location",
+        "9": "Continue If PC Near"
+       },
+       "flags": "u32"
+      }
+     },
+     {
+      "name": "type",
+      "type": {
+       "enum": "u8",
+       "values": {
+        "0": "Find",
+        "1": "Follow",
+        "10": "Flee Not Combat",
+        "12": "Sandbox",
+        "13": "Patrol",
+        "14": "Guard",
+        "15": "Dialogue",
+        "16": "Use Weapon",
+        "2": "Escort",
+        "3": "Eat",
+        "4": "Sleep",
+        "5": "Wander",
+        "6": "Travel",
+        "7": "Accompany",
+        "8": "Use Item At",
+        "9": "Ambush"
+       }
+      }
+     },
+     {
+      "name": "unused",
+      "optional": true,
+      "type": {
+       "array": "u8",
+       "count": 1
+      }
+     },
+     {
+      "name": "fallout_behavior_flags",
+      "optional": true,
+      "type": {
+       "bits": {
+        "0": "Hellos To Player",
+        "1": "Random Conversations",
+        "2": "Observe Combat Behavior",
+        "3": "Unknown 4",
+        "4": "Reaction To Player Actions",
+        "5": "Friendly Fire Comments",
+        "6": "Aggro Radius Behavior",
+        "7": "Allow Idle Chatter",
+        "8": "Avoid Radiation"
+       },
+       "flags": "u16"
+      }
+     },
+     {
+      "name": "type_specific_flags_raw",
+      "optional": true,
+      "type": "u16"
+     },
+     {
+      "name": "unused2",
+      "optional": true,
+      "type": {
+       "array": "u8",
+       "count": 2
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "PKE2": {
+   "name": "Escort Distance",
+   "type": "u32",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "PKED": {
+   "name": "Eat Marker",
+   "type": {
+    "struct": []
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "PKFD": {
+   "name": "Follow - Start Location - Trigger Radius",
+   "type": "f32",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "PKPT": {
+   "name": "Patrol Flags",
+   "type": {
+    "struct": [
+     {
+      "name": "repeatable",
+      "type": {
+       "enum": "u8",
+       "values": {
+        "0": "False",
+        "1": "True"
+       }
+      }
+     },
+     {
+      "name": "unused",
+      "optional": true,
+      "type": {
+       "array": "u8",
+       "count": 1
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "PKW3": {
+   "name": "Use Weapon Data",
+   "type": {
+    "struct": [
+     {
+      "name": "flags",
+      "type": {
+       "bits": {
+        "0": "Always Hit",
+        "16": "Crouch To Reload",
+        "24": "Hold Fire When Blocked",
+        "8": "Do No Damage"
+       },
+       "flags": "u32"
+      }
+     },
+     {
+      "name": "fire_rate",
+      "type": {
+       "enum": "u8",
+       "values": {
+        "0": "Auto Fire",
+        "1": "Volley Fire"
+       }
+      }
+     },
+     {
+      "name": "fire_count",
+      "type": {
+       "enum": "u8",
+       "values": {
+        "0": "Number of Bursts",
+        "1": "Repeat Fire"
+       }
+      }
+     },
+     {
+      "name": "number_of_bursts",
+      "type": "u16"
+     },
+     {
+      "name": "shots_per_volley_min",
+      "type": "u16"
+     },
+     {
+      "name": "shots_per_volley_max",
+      "type": "u16"
+     },
+     {
+      "name": "pause_between_volleys_min",
+      "type": "f32"
+     },
+     {
+      "name": "pause_between_volleys_max",
+      "type": "f32"
+     },
+     {
+      "name": "unused",
+      "type": {
+       "array": "u8",
+       "count": 4
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "PLD2": {
+   "name": "Location 2",
+   "type": {
+    "struct": [
+     {
+      "name": "type",
+      "type": {
+       "enum": "i32",
+       "values": {
+        "0": "Near reference",
+        "1": "In cell",
+        "2": "Near current location",
+        "3": "Near editor location",
+        "4": "Object ID",
+        "5": "Object Type",
+        "6": "Near linked reference",
+        "7": "At package location"
+       }
+      }
+     },
+     {
+      "name": "location_raw",
+      "type": "u32"
+     },
+     {
+      "name": "radius",
+      "type": "i32"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "PLDT": {
+   "name": "Location 1",
+   "type": {
+    "struct": [
+     {
+      "name": "type",
+      "type": {
+       "enum": "i32",
+       "values": {
+        "0": "Near reference",
+        "1": "In cell",
+        "2": "Near current location",
+        "3": "Near editor location",
+        "4": "Object ID",
+        "5": "Object Type",
+        "6": "Near linked reference",
+        "7": "At package location"
+       }
+      }
+     },
+     {
+      "name": "location_raw",
+      "type": "u32"
+     },
+     {
+      "name": "radius",
+      "type": "i32"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "POBA": {
+   "name": "OnBegin Marker",
+   "type": {
+    "struct": []
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "POCA": {
+   "name": "OnChange Marker",
+   "type": {
+    "struct": []
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "POEA": {
+   "name": "OnEnd Marker",
+   "type": {
+    "struct": []
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "PSDT": {
+   "name": "Schedule",
+   "type": {
+    "struct": [
+     {
+      "name": "month",
+      "type": "i8"
+     },
+     {
+      "name": "day_of_week",
+      "type": {
+       "enum": "i8",
+       "values": {
+        "-1": "Any",
+        "0": "Sunday",
+        "1": "Monday",
+        "10": "Tuesday, Thursday",
+        "2": "Tuesday",
+        "3": "Wednesday",
+        "4": "Thursday",
+        "5": "Friday",
+        "6": "Saturday",
+        "7": "Weekdays (MTWTF)",
+        "8": "Weekends (SS)",
+        "9": "Monday, Wednesday, Friday"
+       }
+      }
+     },
+     {
+      "name": "date",
+      "type": "i8"
+     },
+     {
+      "name": "time",
+      "type": "i8"
+     },
+     {
+      "name": "duration_hours",
+      "type": "u32"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "PTD2": {
+   "name": "Target 2",
+   "type": {
+    "struct": [
+     {
+      "name": "type",
+      "type": {
+       "enum": "i32",
+       "values": {
+        "0": "Specific Reference",
+        "1": "Object ID",
+        "2": "Object Type",
+        "3": "Linked Reference"
+       }
+      }
+     },
+     {
+      "name": "target_raw",
+      "type": "u32"
+     },
+     {
+      "name": "count_distance",
+      "type": "i32"
+     },
+     {
+      "name": "unknown",
+      "optional": true,
+      "type": "f32"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "PTDT": {
+   "name": "Target 1",
+   "type": {
+    "struct": [
+     {
+      "name": "type",
+      "type": {
+       "enum": "i32",
+       "values": {
+        "0": "Specific Reference",
+        "1": "Object ID",
+        "2": "Object Type",
+        "3": "Linked Reference"
+       }
+      }
+     },
+     {
+      "name": "target_raw",
+      "type": "u32"
+     },
+     {
+      "name": "count_distance",
+      "type": "i32"
+     },
+     {
+      "name": "unknown",
+      "optional": true,
+      "type": "f32"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "PUID": {
+   "name": "Use Item Marker",
+   "type": {
+    "struct": []
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "TNAM": {
+   "name": "Topic",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,45 @@
+# Ported-From: lodwright-rs/lodwright-api
+[package]
+name = "lodwright-api"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+license = "GPL-3.0-only AND MPL-2.0"
+readme = "README.md"
+description = "Library API of lodwright: LOD generation called in process, with progress, cancel and copyable errors."
+
+[package.metadata.raul]
+role = "service"
+edge = [
+    "src/budget.rs",
+    "src/error.rs",
+    "src/generate.rs",
+    "src/load.rs",
+    "src/pack.rs",
+    "src/process.rs",
+    "src/profile.rs",
+    "src/progress.rs",
+    "src/staging.rs",
+]
+
+[dependencies]
+lodwright-core = { path = "../lodwright-core" }
+nvbase-files = { path = "../nvbase-files" }
+nvdata-dds = { path = "../nvdata-dds" }
+nvbase-paths = { path = "../nvbase-paths" }
+lodwright-gen = { path = "../lodwright-gen" }
+lodwright-contract = { path = "../lodwright-contract" }
+nvdata-bsa = { path = "../nvdata-bsa" }
+nvdata-esm = { path = "../nvdata-esm" }
+serde.workspace = true
+serde_json.workspace = true
+fs4.workspace = true
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+nvdata-nif = { path = "../nvdata-nif" }
+lodwright-testkit = { path = "../lodwright-testkit" }
+
+[lints]
+workspace = true

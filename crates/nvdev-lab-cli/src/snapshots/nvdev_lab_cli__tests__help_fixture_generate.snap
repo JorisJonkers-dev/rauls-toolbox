@@ -1,0 +1,26 @@
+---
+source: crates/nvdev-lab-cli/src/lib.rs
+expression: fixture.render_long_help().to_string()
+---
+Write a synthetic plugin file with made-up content into the lab store
+
+Usage: generate [OPTIONS] <NAME>
+
+Arguments:
+  <NAME>
+          The name of the fixture: lower-case letters, digits, `-` and `_`
+
+Options:
+      --master <FILE>
+          A made-up master file name ending in `.esm` or `.esp`. May be given several times
+
+      --master-flag
+          Mark the plugin as a master file
+
+      --records <N>
+          The record count the header claims
+          
+          [default: 0]
+
+  -h, --help
+          Print help

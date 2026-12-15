@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id = "nvforever-records-schema"
+source = "nvforever"
+upstream_path = ["crates/fnv-esm/src/schema.rs", "crates/fnv-esm/src/decode.rs", "crates/fnv-esm/src/encode.rs", "schemas/fnv"]
+upstream_commit = "ca22c0a419c7c0a4e4fc5c9c6425c0e14b217836"
+home = "crates/nvdata-records"
+kind = "adapted"
+scan = "clear"
+license = "GPL-3.0-or-later"
+reason = "the schema model and loader, the typed decode with a coverage statement, the encode that gives the bytes back, and the layouts of its schemas/fnv folder as data (merged with those of NVRE); decoded values keep raw form ids and use the shared Windows-1252 table, the layouts state a confidence and an origin and the loader refuses one without; the edit module and the simulation side stay behind"
+notices = ["notices/nvforever/LICENSE", "notices/nvforever/NOTICE.md", "notices/nvforever/SOURCE.txt"]

@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id = "raul-core"
+source = "rauls-trusty-toolbox"
+upstream_path = "crates/raul-core"
+upstream_commit = "b0ee47ddf207b3150668a3d1ee01313c407611e8"
+home = "crates/raul-core"
+kind = "adapted"
+scan = "clear"
+license = "GPL-3.0-only"
+reason = "Raul crate raul-core, moved from the rauls-trusty-toolbox workspace; the cancel flag, plan and testkit items moved to nvbase-jobs, nvmod-plan and nvdata-testkit, and the key store to nvbase-keys"

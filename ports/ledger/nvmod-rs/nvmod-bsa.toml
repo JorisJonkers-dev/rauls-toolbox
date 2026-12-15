@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id = "nvmod-bsa"
+source = "nvmod-rs"
+upstream_path = "crates/nvmod-bsa"
+upstream_commit = "141f52e5ab966e10cbb69be7448505de7f4777b0"
+home = "crates/nvdata-bsa"
+kind = "adapted"
+scan = "clear"
+license = "GPL-3.0-only"
+reason = "nvmod crate nvmod-bsa, moved from the nvmod-rs workspace; now nvdata-bsa in the data family"

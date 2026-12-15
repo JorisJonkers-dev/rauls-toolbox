@@ -1,0 +1,16 @@
+[package]
+name = "nvengine-modsdk"
+description = "The interface between the engine and code mods, and the guest side of it"
+edition.workspace = true
+license.workspace = true
+# The one crate of this repository that will be published. It stays unpublished until the
+# engine has its final name, because the crate's name follows it.
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[package.metadata.raul]
+role = "contract"
+
+[lints]
+workspace = true

@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id = "nvmod-runlog"
+source = "nvmod-rs"
+upstream_path = "crates/nvmod-runlog"
+upstream_commit = "141f52e5ab966e10cbb69be7448505de7f4777b0"
+home = "crates/nvdiag-log"
+kind = "adapted"
+scan = "clear"
+license = "GPL-3.0-only"
+reason = "nvmod crate nvmod-runlog, moved from the nvmod-rs workspace; now nvdiag-log, the log writer of the diagnostics component (ADR 0046)"

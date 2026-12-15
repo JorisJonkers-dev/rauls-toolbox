@@ -1,0 +1,162 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Event",
+  "description": "One line of the progress stream.",
+  "oneOf": [
+    {
+      "description": "The verb started. Always the first event.",
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "started"
+        },
+        "schema_version": {
+          "description": "The schema version of every event that follows.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "verb": {
+          "description": "The verb that runs.",
+          "$ref": "#/$defs/Verb"
+        }
+      },
+      "required": [
+        "event",
+        "schema_version",
+        "verb"
+      ]
+    },
+    {
+      "description": "Work moved on.",
+      "type": "object",
+      "properties": {
+        "done": {
+          "description": "How many units of the phase are done.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "event": {
+          "type": "string",
+          "const": "progress"
+        },
+        "phase": {
+          "description": "A short stable name of the phase, such as `load_plugins`.",
+          "type": "string"
+        },
+        "total": {
+          "description": "How many units the phase has, when the engine knows.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "event",
+        "phase",
+        "done"
+      ]
+    },
+    {
+      "description": "A message for the log.",
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "log"
+        },
+        "level": {
+          "description": "How much it matters.",
+          "$ref": "#/$defs/Level"
+        },
+        "message": {
+          "description": "The message. It never holds text taken from game files.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "event",
+        "level",
+        "message"
+      ]
+    },
+    {
+      "description": "The verb ended. Always the last event.",
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "finished"
+        },
+        "exit_code": {
+          "description": "The exit code the process ends with (`protocol::ExitCode`).",
+          "type": "integer",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0
+        }
+      },
+      "required": [
+        "event",
+        "exit_code"
+      ]
+    }
+  ],
+  "$defs": {
+    "Level": {
+      "description": "How much a log line matters.",
+      "oneOf": [
+        {
+          "description": "Detail for a developer.",
+          "type": "string",
+          "const": "debug"
+        },
+        {
+          "description": "Something a player may want to know.",
+          "type": "string",
+          "const": "info"
+        },
+        {
+          "description": "Something is wrong, and the engine goes on.",
+          "type": "string",
+          "const": "warning"
+        },
+        {
+          "description": "Something is wrong, and the verb will fail.",
+          "type": "string",
+          "const": "error"
+        }
+      ]
+    },
+    "Verb": {
+      "description": "What a launcher can ask an engine program to do.",
+      "oneOf": [
+        {
+          "description": "Print the engine's capabilities and its settings schema.",
+          "type": "string",
+          "const": "describe"
+        },
+        {
+          "description": "Compare a launch plan with what is on disk, without starting the game.",
+          "type": "string",
+          "const": "check"
+        },
+        {
+          "description": "Start the game from a launch plan.",
+          "type": "string",
+          "const": "play"
+        },
+        {
+          "description": "Run a scripted scene and exit.",
+          "type": "string",
+          "const": "scene"
+        }
+      ]
+    }
+  }
+}

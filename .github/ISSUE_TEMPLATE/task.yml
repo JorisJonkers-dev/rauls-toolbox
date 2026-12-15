@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name: Task
+description: One piece of work someone can take. One area, about a day.
+title: "<type>(<crate>): <what>"
+type: Task
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A Task is small: one crate or one folder, about 400 changed lines, under a day.
+        Split larger work before anyone takes it.
+        A claim is required for agents and optional for people. See `docs/tickets.md`.
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What is true when this is done, in one or two sentences.
+    validations:
+      required: true
+  - type: input
+    id: area
+    attributes:
+      label: Area
+      description: One name from `areas.toml`.
+      placeholder: nvdata
+    validations:
+      required: true
+  - type: textarea
+    id: paths
+    attributes:
+      label: Paths
+      description: Globs the change may touch, one per line. Tools read this list.
+      placeholder: |
+        crates/nvdata-esm/**
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: done-when
+    attributes:
+      label: Done when
+      description: Commands that must pass, one per line.
+      placeholder: |
+        cargo nextest run -p nvdata-esm
+        cargo xtask lint
+      render: text
+    validations:
+      required: true
+  - type: dropdown
+    id: lane
+    attributes:
+      label: Lane
+      description: Who may take this Task.
+      options:
+        - agent
+        - human-only
+        - needs-owner
+    validations:
+      required: true
+  - type: textarea
+    id: blocked-by
+    attributes:
+      label: Blocked by
+      description: Issues that must close first, as `#123`. Also set them as dependencies on the issue.
+  - type: textarea
+    id: sources
+    attributes:
+      label: Sources and provenance
+      description: >-
+        Specs, public documentation or ledger entries this work rests on.
+        Every claim about game behaviour needs a tag: documented, observed or hypothesis.
+  - type: textarea
+    id: out-of-scope
+    attributes:
+      label: Out of scope
+      description: What this Task does not do.

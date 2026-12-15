@@ -1,0 +1,1747 @@
+{
+ "format": "nvdata.records/1",
+ "record": "IMAD",
+ "name": "Image Space Adapter",
+ "subrecords": {
+  "\u0000IAD": {
+   "name": "Eye Adapt Speed Mult",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "\u0001IAD": {
+   "name": "Blur Radius Mult",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "\u0002IAD": {
+   "name": "Skin Dimmer Mult",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "\u0003IAD": {
+   "name": "Emissive Mult Mult",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "\u0004IAD": {
+   "name": "Target LUM Mult",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "\u0005IAD": {
+   "name": "Upper LUM Clamp Mult",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "\u0006IAD": {
+   "name": "Bright Scale Mult",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "\u0007IAD": {
+   "name": "Bright Clamp Mult",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "\bIAD": {
+   "name": "LUM Ramp No Tex Mult",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "\tIAD": {
+   "name": "LUM Ramp Min Mult",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "\nIAD": {
+   "name": "LUM Ramp Max Mult",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "\u000bIAD": {
+   "name": "Sunlight Dimmer Mult",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "\fIAD": {
+   "name": "Grass Dimmer Mult",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "\rIAD": {
+   "name": "Tree Dimmer Mult",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "\u000eIAD": {
+   "name": "Bloom Blur Radius Mult",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "\u000fIAD": {
+   "name": "Bloom Alpha Mult Interior Mult",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "\u0010IAD": {
+   "name": "Bloom Alpha Mult Exterior Mult",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "\u0011IAD": {
+   "name": "Cinematic Saturation Mult",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "\u0012IAD": {
+   "name": "Cinematic Contrast Mult",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "\u0013IAD": {
+   "name": "Cinematic Contrast Avg Lum Mult",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "\u0014IAD": {
+   "name": "Cinematic Brightness Mult",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "@IAD": {
+   "name": "Eye Adapt Speed Add",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "AIAD": {
+   "name": "Blur Radius Add",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "BIAD": {
+   "name": "Skin Dimmer Add",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "BNAM": {
+   "name": "Blur Radius",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "CIAD": {
+   "name": "Emissive Mult Add",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "DIAD": {
+   "name": "Target LUM Add",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "DNAM": {
+   "name": "Data",
+   "type": {
+    "struct": [
+     {
+      "name": "animatable",
+      "type": "u32"
+     },
+     {
+      "name": "duration",
+      "type": "f32"
+     },
+     {
+      "name": "rest",
+      "type": "bytes"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "EIAD": {
+   "name": "Upper LUM Clamp Add",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "FIAD": {
+   "name": "Bright Scale Add",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "GIAD": {
+   "name": "Bright Clamp Add",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "HIAD": {
+   "name": "LUM Ramp No Tex Add",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "IIAD": {
+   "name": "LUM Ramp Min Add",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "JIAD": {
+   "name": "LUM Ramp Max Add",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "KIAD": {
+   "name": "Sunlight Dimmer Add",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "LIAD": {
+   "name": "Grass Dimmer Add",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "MIAD": {
+   "name": "Tree Dimmer Add",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "NAM1": {
+   "name": "Radial Blur Ramp Down",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "NAM2": {
+   "name": "Radial Blur Down Start",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "NAM3": {
+   "name": "Fade Color",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "red",
+       "type": "f32"
+      },
+      {
+       "name": "green",
+       "type": "f32"
+      },
+      {
+       "name": "blue",
+       "type": "f32"
+      },
+      {
+       "name": "alpha",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "NAM4": {
+   "name": "Motion Blur Strength",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "NIAD": {
+   "name": "Bloom Blur Radius Add",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "OIAD": {
+   "name": "Bloom Alpha Mult Interior Add",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "PIAD": {
+   "name": "Bloom Alpha Mult Exterior Add",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "QIAD": {
+   "name": "Cinematic Saturation Add",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "RDSD": {
+   "name": "Sound - Intro",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "RDSI": {
+   "name": "Sound - Outro",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "RIAD": {
+   "name": "Cinematic Contrast Add",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "RNAM": {
+   "name": "Radial Blur Strength",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "SIAD": {
+   "name": "Cinematic Contrast Avg Lum Add",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "SNAM": {
+   "name": "Radial Blur Ramp Up",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "TIAD": {
+   "name": "Cinematic Brightness Add",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "TNAM": {
+   "name": "Tint Color",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "red",
+       "type": "f32"
+      },
+      {
+       "name": "green",
+       "type": "f32"
+      },
+      {
+       "name": "blue",
+       "type": "f32"
+      },
+      {
+       "name": "alpha",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "UNAM": {
+   "name": "Radial Blur Start",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "VNAM": {
+   "name": "Double Vision Strength",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "WNAM": {
+   "name": "Depth of Field Strength",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XNAM": {
+   "name": "Depth of Field Distance",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "YNAM": {
+   "name": "Depth of Field Range",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "time",
+       "type": "f32"
+      },
+      {
+       "name": "value",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

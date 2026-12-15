@@ -1,0 +1,127 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LaunchPlan",
+  "description": "Everything an engine needs to start the game.",
+  "type": "object",
+  "properties": {
+    "archives": {
+      "description": "Archive files, lowest priority first.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "asset_picks": {
+      "description": "The picks of asset groups, in order. Absent from a plan that has none, and then the digest is what it was\nbefore picks existed.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/AssetPick"
+      }
+    },
+    "data_folders": {
+      "description": "Folders of loose files, lowest priority first: the game's own data folder, then each\nmod folder.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "digest": {
+      "description": "The digest of every field above, as [`LaunchPlan::compute_digest`] writes it.",
+      "type": "string"
+    },
+    "inis": {
+      "description": "INI files, lowest priority first.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "overwrite_folder": {
+      "description": "The folder that receives every file the game or a mod writes at run time.",
+      "type": "string"
+    },
+    "ownership_record": {
+      "description": "The path of the ownership record.",
+      "type": "string"
+    },
+    "plugins": {
+      "description": "Plugin file names in load order. Every plugin listed is active.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "saves_folder": {
+      "description": "The folder saves are read from and written to.",
+      "type": "string"
+    },
+    "schema_version": {
+      "description": "The schema version of this document.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "setting_overrides": {
+      "description": "Setting values the player changed, by setting key. Settings not named keep the\nengine's default.",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/SettingValue"
+      }
+    },
+    "text_encoding": {
+      "description": "The text encoding of the game's data files, as a label such as `windows-1252`.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "data_folders",
+    "archives",
+    "plugins",
+    "inis",
+    "saves_folder",
+    "overwrite_folder",
+    "setting_overrides",
+    "text_encoding",
+    "ownership_record",
+    "digest"
+  ],
+  "$defs": {
+    "AssetPick": {
+      "description": "One pick of an asset group (ADR 0054): in this plan, the mod folder `mod` wins the files of `group`. Picks are\nlisted strongest first within a group. A plan holds the choice, never a file of a mod.",
+      "type": "object",
+      "properties": {
+        "group": {
+          "description": "The asset group's id, such as `roads`.",
+          "type": "string"
+        },
+        "mod": {
+          "description": "The folder of the mod that wins it, as it appears in `data_folders`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "group",
+        "mod"
+      ]
+    },
+    "SettingValue": {
+      "description": "The value of one setting.",
+      "anyOf": [
+        {
+          "description": "On or off.",
+          "type": "boolean"
+        },
+        {
+          "description": "A whole number.",
+          "type": "integer",
+          "format": "int64"
+        },
+        {
+          "description": "Text, or the name of a choice.",
+          "type": "string"
+        }
+      ]
+    }
+  }
+}

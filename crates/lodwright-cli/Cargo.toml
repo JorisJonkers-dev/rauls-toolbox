@@ -1,0 +1,34 @@
+# Ported-From: lodwright-rs/lodwright-cli
+[package]
+name = "lodwright-cli"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+license.workspace = true
+readme = "README.md"
+description = "Command line of lodwright."
+
+[package.metadata.raul]
+role = "app"
+
+[[bin]]
+name = "lodwright"
+path = "src/main.rs"
+
+[dependencies]
+lodwright-core = { path = "../lodwright-core" }
+lodwright-gen = { path = "../lodwright-gen" }
+lodwright-contract = { path = "../lodwright-contract" }
+lodwright-api = { path = "../lodwright-api" }
+serde.workspace = true
+serde_json.workspace = true
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+nvdata-dds = { path = "../nvdata-dds" }
+nvdata-nif = { path = "../nvdata-nif" }
+lodwright-testkit = { path = "../lodwright-testkit" }
+
+[lints]
+workspace = true

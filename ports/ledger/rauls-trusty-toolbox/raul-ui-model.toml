@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id = "raul-ui-model"
+source = "rauls-trusty-toolbox"
+upstream_path = "crates/raul-gui/crates/raul-ui-model"
+upstream_commit = "b0ee47ddf207b3150668a3d1ee01313c407611e8"
+home = "crates/raul-ui-model"
+kind = "adapted"
+scan = "clear"
+license = "GPL-3.0-only"
+reason = "Raul crate raul-ui-model, moved from crates/raul-gui/crates of the rauls-trusty-toolbox workspace; its tests read the fixtures in raul-drivers/contracts"

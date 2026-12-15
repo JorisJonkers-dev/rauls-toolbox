@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id = "loot-rs-catalogue"
+source = "loot-rs"
+upstream_path = "catalogue"
+upstream_commit = "52dfb392bbfcb3f9b8eaa935bf38c47687e2c0b4"
+home = "catalogue/loot"
+kind = "adapted"
+scan = "clear"
+license = "GPL-3.0-only"
+reason = "Feature catalogue that the loot-rs build script and tests read"

@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id = "nvforever-script-decode"
+source = "nvforever"
+upstream_path = ["crates/fnv-script/src/decode.rs", "crates/fnv-script/src/ir.rs", "crates/fnv-script/src/unit.rs", "crates/fnv-script/src/table.rs", "crates/fnv-script/src/decompile.rs", "crates/fnv-script/src/resolve.rs"]
+upstream_commit = "ca22c0a419c7c0a4e4fc5c9c6425c0e14b217836"
+home = "crates/nvdata-script"
+kind = "adapted"
+scan = "clear"
+license = "GPL-3.0-or-later"
+reason = "the bytecode model and decoder (statements, blocks, if chains, expressions, parameters with explicit limits), the script units of a record (read in nvdata-esm), canonical text and the remote-script index; the function table keeps its shape and loader but not its data (no public origin), the extended statements of the source compiler stay behind for the compiler port"
+notices = ["notices/nvforever/LICENSE", "notices/nvforever/NOTICE.md", "notices/nvforever/SOURCE.txt"]

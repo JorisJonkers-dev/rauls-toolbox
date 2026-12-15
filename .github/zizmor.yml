@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# zizmor configuration. Carried from loot-rs and lodwright-rs, where every action was pinned to a
+# commit (`hash-pin`) except the shared workflows of the owner's organisation; this repository
+# calls none of those, so that exception is gone.
+#
+# Two exceptions stay until the workflows that need them are pinned (docs/ci.md, "Not carried
+# yet"): claims.yml, digest.yml, imports.yml and one step of pr.yml still name `actions/checkout@v5`,
+# `actions/github-script@v8` and `jdx/mise-action@v3` by a major tag. Pin them to a commit, as the
+# other workflows are, and delete these two lines.
+rules:
+  unpinned-uses:
+    config:
+      policies:
+        "actions/*": ref-pin
+        "jdx/mise-action": ref-pin
+        "*": hash-pin
+  # 2026-12-14, approved by the owner: the one ignore for `issue_comment` in claims.yml (line 10). The workflow
+  # checks out only the default branch, never the event, gates the job on the author association before it acts,
+  # and passes no comment text to a `run:`. No other file and no other trigger is ignored here.
+  dangerous-triggers:
+    ignore:
+      - claims.yml:10
+  # 2026-12-14, approved by the owner: jobs call this repository's own setup action as
+  # `uses: ./.github/actions/setup`, which is how a local action is used. zizmor reports each such
+  # call as a low-severity hint, and the spelling it suggests is refused by actionlint. Only this
+  # rule is switched off; every other rule stays on at every severity.
+  self-repository:
+    disable: true

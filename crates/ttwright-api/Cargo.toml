@@ -1,0 +1,79 @@
+# Ported-From: ttwright-rs/ttwright-core
+[package]
+name = "ttwright-api"
+description = "The TTW and MPI install service: the install runner, preflight, journal and resume, archives, checks and game detection. Reaches the media work through a seam."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors = ["Sulfur Nitride", "Joris Jonkers"]
+readme = "README.md"
+
+[package.metadata.raul]
+role = "service"
+parser = true
+edge = [
+    "src/api.rs",
+    "src/app/install_runner.rs",
+    "src/app/journal.rs",
+    "src/config_files.rs",
+    "src/services/archive/bsa/writer.rs",
+    "src/services/archive/mpi/extractor.rs",
+    "src/services/install/file_attrs.rs",
+    "src/services/install/file_verifier.rs",
+    "src/services/install/game_detector.rs",
+    "src/services/install/manifest_loader.rs",
+    "src/services/install/post_commands.rs",
+    "src/services/runtime/containment.rs",
+    "src/services/runtime/file_lookup.rs",
+]
+
+[dependencies]
+anyhow.workspace = true
+ba2.workspace = true
+dirs.workspace = true
+hex.workspace = true
+nvbase-paths = { path = "../nvbase-paths" }
+nvbase-files = { path = "../nvbase-files" }
+indicatif.workspace = true
+lz4_flex.workspace = true
+md-5.workspace = true
+rayon.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha1.workspace = true
+sysinfo.workspace = true
+time.workspace = true
+tracing.workspace = true
+nvdata-bsa = { path = "../nvdata-bsa" }
+ttwright-contract = { path = "../ttwright-contract" }
+ttwright-core = { path = "../ttwright-core" }
+walkdir.workspace = true
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+# directxtex 1.3.0 (through ba2) passes `.object("Ole32.lib")` from its build script. cc 1.9 and newer resolve that
+# to a path inside the crate folder and MSVC lib.exe fails with LNK1181 (checked on 1.10.0 and 1.11.1; cc 1.9.0 changed how objects reach the archiver, #2033). Keep cc below 1.9
+# for every consumer until directxtex is fixed upstream; remove this bound once it is.
+[target.'cfg(windows)'.dependencies]
+cc.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true
+
+[dev-dependencies]
+nvdata-testkit = { path = "../nvdata-testkit" }
+serde_json.workspace = true
+ttwright-testkit = { path = "../ttwright-testkit" }
+
+# Not `workspace = true`: the workspace forbids unsafe_code, and this crate needs it (see "Unsafe" in README.md).
+# These are the workspace lints except unsafe_code, plus the source's unsafe_op_in_unsafe_fn = "deny".
+[lints.rust]
+missing_docs = "warn"
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+
+[lints.cargo]
+unused_dependencies = "allow"

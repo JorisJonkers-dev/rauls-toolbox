@@ -1,0 +1,366 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! Gathers what the groups view needs from the mod folders of a Profile, through [`FileSystem`]:
+//! the files of every mod, the facts of the textures in the groups asked for and the textures
+//! the meshes of those groups name. An edge file: it reads, and hands plain values to
+//! [`classify`](crate::classify), [`preview`](crate::preview) and [`resolve`](crate::resolve).
+
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+
+use nvbase_files::FileSystem;
+use nvdata_vfs::{ArchiveTier, VPath};
+
+use crate::classify::Classification;
+use crate::id::{FileKind, GroupId, ModId};
+use crate::preview::{FileFacts, Offering};
+use crate::read::{ModFiles, read_file_facts, read_mesh_textures, read_mod_files};
+use crate::resolve::{Layer, MeshTextures, Source};
+
+/// A mod of the Profile and the folder its files are in.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ModDir {
+    /// The mod's id: its folder name.
+    pub id: ModId,
+    /// Its folder.
+    pub dir: PathBuf,
+}
+
+/// One mod with the files found in its folder.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Listed {
+    /// The mod.
+    pub id: ModId,
+    /// Its folder.
+    pub dir: PathBuf,
+    /// Loose files and archives.
+    pub files: ModFiles,
+}
+
+/// The files of every mod of a Profile, in the order they were asked for: lowest priority first.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Listing {
+    /// The mods.
+    pub mods: Vec<Listed>,
+    /// What could not be read, one sentence each: a mod folder, or an archive.
+    pub problems: Vec<String>,
+}
+
+/// Lists the files of `mods` (lowest priority first). `skip` names the files of a mod folder
+/// that are not game files. A folder that cannot be read is a problem and a mod without files.
+#[must_use]
+pub fn list_mods(fs: &dyn FileSystem, mods: &[ModDir], skip: &dyn Fn(&str) -> bool) -> Listing {
+    let mut listing = Listing::default();
+    for entry in mods {
+        let files = match read_mod_files(fs, &entry.dir, skip) {
+            Ok(files) => files,
+            Err(error) => {
+                listing
+                    .problems
+                    .push(format!("the mod `{}` cannot be listed: {error}", entry.id));
+                ModFiles::default()
+            }
+        };
+        for archive in &files.archives {
+            if let Some(why) = &archive.problem {
+                listing.problems.push(format!(
+                    "the archive `{}` of the mod `{}` cannot be read: {why}",
+                    archive.archive, entry.id
+                ));
+            }
+        }
+        listing.mods.push(Listed {
+            id: entry.id.clone(),
+            dir: entry.dir.clone(),
+            files,
+        });
+    }
+    listing
+}
+
+impl Listing {
+    /// The sources for [`resolve`](crate::resolve::resolve): per mod its loose files, then each
+    /// of its archives as an archive of the plugin tier.
+    #[must_use]
+    pub fn sources(&self) -> Vec<Source> {
+        let mut sources = Vec::new();
+        for listed in &self.mods {
+            sources.push(Source {
+                mod_id: listed.id.clone(),
+                layer: Layer::Loose,
+                files: listed.files.loose.iter().map(|f| f.path.clone()).collect(),
+            });
+            for archive in &listed.files.archives {
+                sources.push(Source {
+                    mod_id: listed.id.clone(),
+                    layer: Layer::Archive(ArchiveTier::Plugin),
+                    files: archive.files.iter().map(|f| f.path.clone()).collect(),
+                });
+            }
+        }
+        sources
+    }
+
+    /// Every path of every mod, loose or archived, in any spelling.
+    #[must_use]
+    pub fn paths(&self) -> Vec<&str> {
+        self.mods
+            .iter()
+            .flat_map(|listed| {
+                listed.files.loose.iter().map(|f| f.path.as_str()).chain(
+                    listed
+                        .files
+                        .archives
+                        .iter()
+                        .flat_map(|a| a.files.iter().map(|f| f.path.as_str())),
+                )
+            })
+            .collect()
+    }
+}
+
+fn wanted_file<'a>(
+    classification: &'a Classification,
+    wanted: &dyn Fn(&GroupId) -> bool,
+    path: &str,
+) -> Option<(String, FileKind)> {
+    let folded = VPath::new(path).ok()?;
+    let placed = classification.get(folded.as_str())?;
+    (placed.kind != FileKind::Other && wanted(&placed.group))
+        .then(|| (folded.as_str().to_owned(), placed.kind))
+}
+
+/// The offerings of the textures and meshes in the wanted groups: a loose file with its size and
+/// the facts of its texture, an archived file with its stored size only. An archived file the
+/// same mod also has loose is not offered twice.
+#[must_use]
+pub fn read_offerings(
+    fs: &dyn FileSystem,
+    listing: &Listing,
+    classification: &Classification,
+    wanted: &dyn Fn(&GroupId) -> bool,
+) -> Vec<Offering> {
+    let mut offerings = Vec::new();
+    for listed in &listing.mods {
+        let mut own: BTreeSet<String> = BTreeSet::new();
+        for file in &listed.files.loose {
+            let Some((folded, _)) = wanted_file(classification, wanted, &file.path) else {
+                continue;
+            };
+            own.insert(folded);
+            let facts = read_file_facts(fs, &listed.dir.join(&file.path)).unwrap_or(FileFacts {
+                size: file.size,
+                texture: None,
+            });
+            offerings.push(Offering {
+                mod_id: listed.id.clone(),
+                path: file.path.clone(),
+                facts,
+            });
+        }
+        for archive in &listed.files.archives {
+            for file in &archive.files {
+                let Some((folded, _)) = wanted_file(classification, wanted, &file.path) else {
+                    continue;
+                };
+                if own.contains(&folded) {
+                    continue;
+                }
+                offerings.push(Offering {
+                    mod_id: listed.id.clone(),
+                    path: file.path.clone(),
+                    facts: FileFacts {
+                        size: file.size,
+                        texture: None,
+                    },
+                });
+            }
+        }
+    }
+    offerings
+}
+
+/// The table "mesh to the textures it names" for the loose meshes in the wanted groups.
+#[must_use]
+pub fn read_mesh_table(
+    fs: &dyn FileSystem,
+    listing: &Listing,
+    classification: &Classification,
+    wanted: &dyn Fn(&GroupId) -> bool,
+) -> MeshTextures {
+    let mut table = MeshTextures::new();
+    for listed in &listing.mods {
+        for file in &listed.files.loose {
+            let Some((_, FileKind::Mesh)) = wanted_file(classification, wanted, &file.path) else {
+                continue;
+            };
+            let mesh_path: &Path = &listed.dir.join(&file.path);
+            for texture in read_mesh_textures(fs, mesh_path) {
+                // A texture path that is not a path is left out, as the mesh names it.
+                let _ = table.add(&file.path, &texture);
+            }
+        }
+    }
+    table
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::assert_is_empty, clippy::similar_names)]
+    use super::*;
+    use crate::classify::{UseTable, classify};
+    use crate::facts::testbytes::{dds, nif};
+    use crate::ruleset::RuleSet;
+    use nvbase_files::MemFs;
+
+    const CRISP: &str = "Crisp";
+    const WEATHERED: &str = "Weathered";
+    const ODD: &str = "Odd";
+    const SHARED_TEXTURE: &str = "textures/landscape/rocks/rock_a.dds";
+    const CROSS_MESH: &str = "meshes/landscape/rocks/rock_b.nif";
+
+    fn lab() -> (MemFs, Vec<ModDir>) {
+        let archive = nvdata_testkit::BsaBuilder::new()
+            .file("textures\\architecture\\wall_b.dds", 64)
+            .bytes();
+        let fs = MemFs::new()
+            .file_bytes("/mods/Odd/textures/oddities/tarmac.dds", dds(16))
+            .file_bytes(format!("/mods/Odd/{SHARED_TEXTURE}"), dds(16))
+            .file_bytes(
+                format!("/mods/Odd/{CROSS_MESH}"),
+                nif(&["textures\\landscape\\rocks\\rock_a.dds"]),
+            )
+            .file_bytes(format!("/mods/Weathered/{SHARED_TEXTURE}"), dds(32))
+            .file_bytes("/mods/Weathered/weathered.bsa", archive)
+            .file_bytes(format!("/mods/Crisp/{SHARED_TEXTURE}"), dds(64))
+            .file_bytes("/mods/Crisp/textures/landscape/roads/road_a.dds", dds(64))
+            .file("/mods/Crisp/meta.ini", 3);
+        let mods = [ODD, WEATHERED, CRISP]
+            .iter()
+            .map(|name| ModDir {
+                id: ModId::new(name).unwrap(),
+                dir: PathBuf::from(format!("/mods/{name}")),
+            })
+            .collect();
+        (fs, mods)
+    }
+
+    fn skip_meta(rel: &str) -> bool {
+        rel == "meta.ini"
+    }
+
+    fn everything(_: &GroupId) -> bool {
+        true
+    }
+
+    #[test]
+    fn every_mod_is_listed_in_the_order_given_with_its_archives_and_without_metadata() {
+        let (fs, mods) = lab();
+        let listing = list_mods(&fs, &mods, &skip_meta);
+        let order: Vec<&str> = listing.mods.iter().map(|l| l.id.as_str()).collect();
+        assert_eq!(order, [ODD, WEATHERED, CRISP]);
+        assert_eq!(listing.problems, Vec::<String>::new());
+        assert!(!listing.paths().iter().any(|p| p.ends_with("meta.ini")));
+        let weathered = &listing.mods[1].files;
+        assert_eq!(weathered.archives.len(), 1);
+        let sources = listing.sources();
+        // odd loose; weathered loose and archive; crisp loose
+        assert_eq!(sources.len(), 4);
+        assert_eq!(sources[2].layer, Layer::Archive(ArchiveTier::Plugin));
+    }
+
+    #[test]
+    fn a_folder_that_cannot_be_listed_is_a_problem_and_a_mod_without_files() {
+        let fs = MemFs::new().unreadable("/mods/Locked");
+        let mods = [ModDir {
+            id: ModId::new("Locked").unwrap(),
+            dir: PathBuf::from("/mods/Locked"),
+        }];
+        let listing = list_mods(&fs, &mods, &skip_meta);
+        assert_eq!(listing.mods.len(), 1);
+        assert!(listing.mods[0].files.loose.is_empty());
+        assert!(
+            listing.problems[0].contains("Locked"),
+            "{:?}",
+            listing.problems
+        );
+    }
+
+    #[test]
+    fn offerings_carry_texture_dimensions_for_loose_files_and_sizes_for_archived_ones() {
+        let (fs, mods) = lab();
+        let listing = list_mods(&fs, &mods, &skip_meta);
+        let classification = classify(listing.paths(), &RuleSet::shipped(), &UseTable::new());
+        let offerings = read_offerings(&fs, &listing, &classification, &everything);
+        let crisp_rock = offerings
+            .iter()
+            .find(|o| o.mod_id.as_str() == CRISP && o.path == SHARED_TEXTURE)
+            .unwrap();
+        assert_eq!(crisp_rock.facts.texture.as_ref().unwrap().width, 64);
+        let archived = offerings
+            .iter()
+            .find(|o| o.path.ends_with("wall_b.dds"))
+            .unwrap();
+        assert_eq!(archived.mod_id.as_str(), WEATHERED);
+        assert_eq!(archived.facts.texture, None);
+        assert!(archived.facts.size > 0);
+        // the odd folder is offered too (it lands in `other`); a plain text file would not be
+        assert!(offerings.iter().any(|o| o.path.contains("oddities")));
+    }
+
+    #[test]
+    fn only_the_wanted_groups_are_read() {
+        let (fs, mods) = lab();
+        let listing = list_mods(&fs, &mods, &skip_meta);
+        let classification = classify(listing.paths(), &RuleSet::shipped(), &UseTable::new());
+        let roads = GroupId::new("roads").unwrap();
+        let offerings = read_offerings(&fs, &listing, &classification, &|g| g == &roads);
+        assert!(!offerings.is_empty());
+        assert!(
+            offerings.iter().all(|o| o.path.contains("roads")),
+            "{:?}",
+            offerings.iter().map(|o| &o.path).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn a_file_in_an_archive_and_loose_in_the_same_mod_is_offered_once() {
+        let bsa = nvdata_testkit::BsaBuilder::new()
+            .file("textures\\landscape\\roads\\a.dds", 7)
+            .bytes();
+        let fs = MemFs::new()
+            .file_bytes("/m/p.bsa", bsa)
+            .file("/m/textures/landscape/roads/a.dds", 5);
+        let mods = [ModDir {
+            id: ModId::new("m").unwrap(),
+            dir: PathBuf::from("/m"),
+        }];
+        let listing = list_mods(&fs, &mods, &skip_meta);
+        let classification = classify(listing.paths(), &RuleSet::shipped(), &UseTable::new());
+        let offerings = read_offerings(&fs, &listing, &classification, &everything);
+        assert_eq!(offerings.len(), 1);
+        assert_eq!(offerings[0].facts.size, 5);
+    }
+
+    #[test]
+    fn the_mesh_table_names_the_textures_of_the_meshes_in_the_wanted_groups() {
+        let (fs, mods) = lab();
+        let listing = list_mods(&fs, &mods, &skip_meta);
+        let classification = classify(listing.paths(), &RuleSet::shipped(), &UseTable::new());
+        let table = read_mesh_table(&fs, &listing, &classification, &everything);
+        let named = table.textures(CROSS_MESH).unwrap();
+        assert!(named.contains(SHARED_TEXTURE));
+        let rocks = GroupId::new("rocks").unwrap();
+        let only_roads = GroupId::new("roads").unwrap();
+        assert!(
+            read_mesh_table(&fs, &listing, &classification, &|g| g == &only_roads)
+                .textures(CROSS_MESH)
+                .is_none()
+        );
+        assert!(
+            read_mesh_table(&fs, &listing, &classification, &|g| g == &rocks)
+                .textures(CROSS_MESH)
+                .is_some()
+        );
+    }
+}

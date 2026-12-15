@@ -1,0 +1,77 @@
+{
+ "format": "nvdata.records/1",
+ "record": "TACT",
+ "name": "Talking Activator",
+ "header_flags": {
+  "bits": {
+   "9": "On Local Map",
+   "10": "Quest Item",
+   "13": "No Voice Filter",
+   "16": "Random Anim Start",
+   "17": "Radio Station",
+   "28": "Non-Pipboy",
+   "30": "Cont. Broadcast"
+  },
+  "confidence": "documented",
+  "origin": [
+   {
+    "source": "nvre",
+    "basis": "xedit",
+    "confidence": "documented"
+   }
+  ]
+ },
+ "subrecords": {
+  "INAM": {
+   "name": "Radio Template",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "SNAM": {
+   "name": "Looping Sound",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "VNAM": {
+   "name": "Voice Type",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,20 @@
+# Ported-From: lodwright-rs/lodwright-testkit
+[package]
+name = "lodwright-testkit"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Synthetic fixture builders (plugin bytes, LAND heights, DDS headers, shape sets): the only test data this repository allows."
+
+[package.metadata.raul]
+role = "testkit"
+
+[dependencies]
+nvdata-testkit = { path = "../nvdata-testkit" }
+miniz_oxide.workspace = true
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[lints]
+workspace = true

@@ -1,0 +1,30 @@
+# Ported-From: loot-rs/loot-rs
+[package]
+name = "loot-core"
+description = "The rules of loot: the masterlist, the condition language, the sort and the check of a load order, over bytes and parsed values."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[package.metadata.raul]
+role = "domain"
+parser = true
+
+[lints]
+workspace = true
+
+[dependencies]
+nvbase-jobs = { path = "../nvbase-jobs" }
+nvdata-esm = { path = "../nvdata-esm" }
+nvdata-resolve = { path = "../nvdata-resolve" }
+regex.workspace = true
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+yaml-rust2.workspace = true
+
+[dev-dependencies]
+# Property-based tests.
+proptest.workspace = true
+loot-testkit = { path = "../loot-testkit" }
+nvdata-bsa = { path = "../nvdata-bsa" }

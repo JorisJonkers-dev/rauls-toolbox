@@ -1,0 +1,136 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# Areas: every tracked path belongs to exactly one. A change stays inside one area.
+# `cargo xtask lint` checks the mapping; `cargo xtask codeowners` writes .github/CODEOWNERS and
+# the `area:*` labels come from the names here.
+#
+# `paths` are prefixes: a folder ends in `/`, anything else is one exact file. A `*` in a folder
+# prefix stands for part of one path segment, so `crates/loot-*/` is every crate of the `loot`
+# component (docs/adr/0047-flat-crates-folder.md). No prefix may sit inside another area's prefix. `owner_review = true` means the owner must review changes.
+
+owner = "@ExtraToast"
+
+# CODEOWNERS patterns that need the owner whatever area they are in: contracts and their
+# schemas are promises to other programs, and only the owner approves or refuses an analysis
+# request (rule 7).
+owner_review_patterns = ["crates/*-contract/", "crates/*/schemas/", "crates/*/layouts/", "/specs/analysis-requests/"]
+
+[[area]]
+name = "rules"
+owner_review = true
+paths = ["LEGAL.md", "LICENSE", "CONTRIBUTING.md", "CODE_OF_CONDUCT.md", "SECURITY.md", "AGENTS.md", "CLAUDE.md", "guard.toml", "areas.toml"]
+
+[[area]]
+name = "docs"
+paths = ["README.md", "GLOSSARY.md", "docs/PLAN.md", "docs/bootstrap-status.md", "docs/open-decisions.md", "docs/where-things-go.md", "docs/ci.md", "docs/tickets.md", "docs/parallel-development.md", "docs/testing.md", "docs/research/", "docs/research-method.md", "docs/acceptance/", "docs/publication-checklist.md", "docs/extension-points.md", "docs/architecture.md", "docs/third-party.md", "docs/source-archive.md", "docs/stopgap-engine.md", "docs/port-map.md", "docs/components/", "docs/features/"]
+
+[[area]]
+name = "adr"
+owner_review = true
+paths = ["docs/adr/"]
+
+[[area]]
+name = "build"
+owner_review = true
+paths = ["Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "mise.toml", "deny.toml", ".cargo/", ".config/", ".gitignore", ".gitattributes", ".worktreeinclude", "renovate.json", "release-please-config.json", ".release-please-manifest.json", "engine/Cargo.toml", "engine/Cargo.lock", "engine/README.md", "workspace-hack/"]
+
+[[area]]
+name = "github"
+owner_review = true
+paths = [".github/"]
+
+[[area]]
+name = "agents"
+paths = [".agents/", ".claude/", ".codex/", ".gemini/", ".mcp.json"]
+
+[[area]]
+name = "xtask"
+paths = ["xtask/"]
+
+[[area]]
+name = "nvbase"
+paths = ["crates/nvbase-*/"]
+
+[[area]]
+name = "nvdata"
+paths = ["crates/nvdata-*/", "catalogue/nvdata/", "catalogue/tally_ids_gen.rs", "fuzz/nvdata/", "notices/nvforever/", "notices/nvre/"]
+
+[[area]]
+name = "nvplay"
+paths = ["crates/nvplay-*/"]
+
+[[area]]
+name = "nvdiag"
+paths = ["crates/nvdiag-*/", "catalogue/nvdiag/"]
+
+[[area]]
+name = "nvsim"
+paths = ["crates/nvsim-*/"]
+
+[[area]]
+name = "loot"
+paths = ["crates/loot-*/", "catalogue/loot/", "fuzz/loot/", "notices/loot-rs/", "scripts/loot/"]
+
+[[area]]
+name = "lodwright"
+paths = ["crates/lodwright-*/", "catalogue/lodwright/", "fuzz/lodwright/", "notices/lodwright-rs/"]
+
+[[area]]
+name = "ttwright"
+paths = ["crates/ttwright-*/", "catalogue/ttwright/", "fuzz/ttwright/"]
+
+[[area]]
+name = "tally"
+paths = ["crates/tally/", "crates/tally-*/", "catalogue/tally/", "notices/tally/"]
+
+[[area]]
+name = "nvmod"
+paths = ["crates/nvmod-*/", "catalogue/nvmod/", "fuzz/nvmod/", "notices/nvmod-rs/"]
+
+[[area]]
+name = "raul"
+paths = ["crates/raul/", "crates/raul-*/", "catalogue/raul/"]
+
+[[area]]
+name = "nvdev"
+paths = ["crates/nvdev-*/"]
+
+[[area]]
+name = "engine-app"
+paths = ["engine/crates/nvengine/", "engine/crates/nvengine-app/", "engine/crates/nvengine-systest/"]
+
+[[area]]
+name = "engine-client"
+paths = ["engine/client/"]
+
+[[area]]
+name = "engine-modding"
+paths = ["engine/crates/nvengine-codemod/", "engine/crates/nvengine-extenders/", "engine/crates/nvengine-modsdk/"]
+
+[[area]]
+name = "engine-net"
+paths = ["engine/net/"]
+
+[[area]]
+name = "engine-ffi"
+paths = ["engine/ffi/"]
+
+[[area]]
+name = "registry"
+paths = ["registry/"]
+
+[[area]]
+name = "specs"
+paths = ["specs/"]
+
+[[area]]
+name = "ports"
+paths = ["ports/"]
+
+[[area]]
+name = "testdata"
+paths = ["testdata/"]
+
+[[area]]
+name = "hygiene"
+paths = [".editorconfig", ".gitleaks.toml"]

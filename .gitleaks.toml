@@ -1,0 +1,20 @@
+# gitleaks config. Carried from the five repositories this one was seeded from, which shared one
+# file. It extends the upstream default ruleset. The old allowlist let any file with "test",
+# "sample" or "example" in its path and an env, json or yaml extension through; here only the
+# folders of synthetic fixtures are skipped, so a secret in a file that merely has "test" in its
+# name is still found. The default rules find nothing in the tree and its history today (the
+# allowlist is not needed for that), so an entry added here needs a reason.
+title = "rauls-toolbox gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Synthetic fixtures"
+paths = [
+  '''^testdata/''',
+  '''^crates/[^/]+/tests/fixtures/''',
+]
+regexes = [
+  '''EXAMPLE_[A-Z0-9_]+''',
+]

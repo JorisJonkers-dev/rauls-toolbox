@@ -1,0 +1,126 @@
+{
+ "format": "nvdata.records/1",
+ "record": "LTEX",
+ "name": "Landscape Texture",
+ "subrecords": {
+  "GNAM": {
+   "name": "Grass",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "HNAM": {
+   "name": "Havok Data",
+   "type": {
+    "struct": [
+     {
+      "name": "material_type",
+      "type": {
+       "enum": "u8",
+       "values": {
+        "0": "STONE",
+        "1": "CLOTH",
+        "10": "HEAVY STONE",
+        "11": "HEAVY METAL",
+        "12": "HEAVY WOOD",
+        "13": "CHAIN",
+        "14": "SNOW",
+        "15": "ELEVATOR",
+        "16": "HOLLOW METAL",
+        "17": "SHEET METAL",
+        "18": "SAND",
+        "19": "BRIKEN CONCRETE",
+        "2": "DIRT",
+        "20": "VEHILCE BODY",
+        "21": "VEHILCE PART SOLID",
+        "22": "VEHILCE PART HOLLOW",
+        "23": "BARREL",
+        "24": "BOTTLE",
+        "25": "SODA CAN",
+        "26": "PISTOL",
+        "27": "RIFLE",
+        "28": "SHOPPING CART",
+        "29": "LUNCHBOX",
+        "3": "GLASS",
+        "30": "BABY RATTLE",
+        "31": "RUBER BALL",
+        "4": "GRASS",
+        "5": "METAL",
+        "6": "ORGANIC",
+        "7": "SKIN",
+        "8": "WATER",
+        "9": "WOOD"
+       }
+      }
+     },
+     {
+      "name": "friction",
+      "type": "u8"
+     },
+     {
+      "name": "restitution",
+      "type": "u8"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "SNAM": {
+   "name": "Texture Specular Exponent",
+   "type": "u8",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "TNAM": {
+   "name": "Texture",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

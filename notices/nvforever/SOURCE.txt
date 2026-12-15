@@ -1,0 +1,6 @@
+# Ported-From: nvforever/nvforever-inflate
+NVForever is a clean-room reimplementation of the engine of Fallout: New Vegas, GPL-3.0-or-later.
+Read from https://github.com/LootJunkieAzza/NVForever at commit fe9e966b4c576b2809a0fd732417b2bf523808e7
+(version 0.9.2 there). LICENSE is its licence text, kept as it is. Copyright belongs to the NVForever contributors.
+The pieces taken, and where they live here, are in the ledger entries under ports/ledger/nvforever/ and in
+NOTICE.md.

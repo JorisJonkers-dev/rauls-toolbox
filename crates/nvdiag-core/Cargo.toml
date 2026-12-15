@@ -1,0 +1,22 @@
+[package]
+name = "nvdiag-core"
+description = "Verdict rules over diagnostic documents: benchmark budgets, stability classes and bundle safety"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+
+[package.metadata.raul]
+role = "domain"
+
+[dependencies]
+nvdiag-contract = { path = "../nvdiag-contract" }
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true

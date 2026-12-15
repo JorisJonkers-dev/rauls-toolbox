@@ -1,0 +1,84 @@
+{
+ "format": "nvdata.records/1",
+ "record": "CSNO",
+ "name": "Casino",
+ "subrecords": {
+  "DATA": {
+   "name": "Data",
+   "type": {
+    "struct": [
+     {
+      "name": "decks_percent_before_shuffle",
+      "type": "f32"
+     },
+     {
+      "name": "blackjack_payout_ratio",
+      "type": "f32"
+     },
+     {
+      "name": "slot_reel_stops",
+      "type": {
+       "array": "u32",
+       "count": 7
+      }
+     },
+     {
+      "name": "number_of_decks",
+      "type": "u32"
+     },
+     {
+      "name": "max_winnings",
+      "type": "u32"
+     },
+     {
+      "name": "currency",
+      "type": "formid"
+     },
+     {
+      "name": "casino_winnings_quest",
+      "type": "formid"
+     },
+     {
+      "name": "flags",
+      "type": {
+       "bits": {
+        "0": "Dealer Stay on Soft 17"
+       },
+       "flags": "u32"
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "MODT": {
+   "name": "BlackJack Table Model related",
+   "type": "zstring",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

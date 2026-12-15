@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The compiled script model and decoder (crates/nvdata-script, crates/nvdata-esm `script_units`, ledger nvforever/nvforever-script-decode).
+[group]
+id = "formats.script_bytecode"
+title = "Compiled scripts"
+origin = "ours"
+notes = "Compiled script bytes to a tree of blocks, statements, expressions and calls; the function table; script units out of records; canonical text. The layout facts are in specs/script/bytecode.md."
+
+[[item]]
+id = "decode_statements_and_blocks"
+title = "Statements, blocks and If chains are rebuilt from compiled bytes, and every stray marker is kept in place and counted"
+status = "implemented"
+evidence = ["crates/nvdata-script/src/decode/tests.rs"]
+
+[[item]]
+id = "decode_parameters"
+title = "The parameters of a call are read by the encodings of the function table; bytes no reading explains are kept raw and counted"
+status = "implemented"
+evidence = ["crates/nvdata-script/src/decode/tests.rs"]
+
+[[item]]
+id = "decode_expressions"
+title = "A postfix expression reads as numbers, variables, references, calls and operators; a token no reading explains keeps the rest of the expression raw"
+status = "implemented"
+evidence = ["crates/nvdata-script/src/decode/tests.rs"]
+
+[[item]]
+id = "decode_limits"
+title = "A script that is too long is refused, blocks nested too deep are left out, a call with too many parameters is kept raw: nothing runs away or overflows the stack"
+status = "implemented"
+evidence = ["crates/nvdata-script/src/decode/tests.rs", "crates/nvdata-script/tests/decode_properties.rs"]
+
+[[item]]
+id = "decode_never_panics"
+title = "Whatever the bytes, the decoder returns a tree and a report and never panics, and what it decoded flattens back to the statement count"
+status = "implemented"
+evidence = ["crates/nvdata-script/tests/decode_properties.rs"]
+
+[[item]]
+id = "function_table"
+title = "The function table is built from the catalogue; lookup by opcode and by name; a wide or repeated opcode is refused"
+status = "implemented"
+evidence = ["crates/nvdata-script/src/table/tests.rs"]
+
+[[item]]
+id = "script_units"
+title = "The script units of a record are read with their owner, variables and reference list, and counts of what could not be read"
+status = "implemented"
+evidence = ["crates/nvdata-esm/src/script_units/tests.rs"]
+
+[[item]]
+id = "canonical_text"
+title = "A decoded program prints as canonical text, one line per statement, with ids as the caller's type prints them"
+status = "implemented"
+evidence = ["crates/nvdata-script/src/decompile/tests.rs"]
+
+[[item]]
+id = "remote_script_index"
+title = "Which script a form runs, and that script's variables, as a plugin or the whole load order sees them"
+status = "implemented"
+evidence = ["crates/nvdata-script/src/resolve/tests.rs"]

@@ -1,0 +1,295 @@
+{
+ "format": "nvdata.records/1",
+ "record": "LAND",
+ "name": "Landscape",
+ "header_flags": {
+  "bits": {
+   "18": "Compressed"
+  },
+  "confidence": "documented",
+  "origin": [
+   {
+    "source": "nvre",
+    "basis": "xedit",
+    "confidence": "documented"
+   }
+  ]
+ },
+ "subrecords": {
+  "ATXT": {
+   "name": "Alpha Layer Header",
+   "type": {
+    "struct": [
+     {
+      "name": "texture",
+      "type": "formid"
+     },
+     {
+      "name": "quadrant",
+      "type": {
+       "enum": "u8",
+       "values": {
+        "0": "Bottom Left",
+        "1": "Bottom Right",
+        "2": "Top Left",
+        "3": "Top Right"
+       }
+      }
+     },
+     {
+      "name": "unused",
+      "type": {
+       "array": "u8",
+       "count": 1
+      }
+     },
+     {
+      "name": "layer",
+      "type": "i16"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "BTXT": {
+   "name": "Base Layer",
+   "type": {
+    "struct": [
+     {
+      "name": "texture",
+      "type": "formid"
+     },
+     {
+      "name": "quadrant",
+      "type": {
+       "enum": "u8",
+       "values": {
+        "0": "Bottom Left",
+        "1": "Bottom Right",
+        "2": "Top Left",
+        "3": "Top Right"
+       }
+      }
+     },
+     {
+      "name": "unused",
+      "type": {
+       "array": "u8",
+       "count": 1
+      }
+     },
+     {
+      "name": "layer",
+      "type": "i16"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "DATA": {
+   "name": "Flags",
+   "type": {
+    "bits": {
+     "0": "Has Vertex Normals/Height Map",
+     "1": "Has Vertex Colours",
+     "10": "Ignored",
+     "2": "Has Layers",
+     "3": "Unknown 4",
+     "4": "Auto-Calc Normals"
+    },
+    "flags": "u32"
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "VCLR": {
+   "name": "Vertex Colors",
+   "type": {
+    "array": {
+     "array": {
+      "struct": [
+       {
+        "name": "red",
+        "type": "u8"
+       },
+       {
+        "name": "green",
+        "type": "u8"
+       },
+       {
+        "name": "blue",
+        "type": "u8"
+       }
+      ]
+     },
+     "count": 33
+    },
+    "count": 33
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "VHGT": {
+   "name": "Vertex Height Map",
+   "type": {
+    "struct": [
+     {
+      "name": "offset",
+      "type": "f32"
+     },
+     {
+      "name": "height_data",
+      "type": {
+       "array": {
+        "array": "i8",
+        "count": 33
+       },
+       "count": 33
+      }
+     },
+     {
+      "name": "unused",
+      "type": {
+       "array": "u8",
+       "count": 3
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "VNML": {
+   "name": "Vertex Normals",
+   "type": {
+    "array": {
+     "array": {
+      "struct": [
+       {
+        "name": "x",
+        "type": "u8"
+       },
+       {
+        "name": "y",
+        "type": "u8"
+       },
+       {
+        "name": "z",
+        "type": "u8"
+       }
+      ]
+     },
+     "count": 33
+    },
+    "count": 33
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "VTXT": {
+   "name": "Alpha Layer Data",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "position",
+       "type": "u16"
+      },
+      {
+       "name": "unused",
+       "type": {
+        "array": "u8",
+        "count": 2
+       }
+      },
+      {
+       "name": "opacity",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

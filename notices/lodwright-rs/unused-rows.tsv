@@ -1,0 +1,44 @@
+# Rows of the lodwright provenance records that no `// source: <id>` comment cites.
+# `cargo xtask lint` (xtask/src/provenance_rows.rs) accepts exactly this list: a row that no comment cites and that is
+# not listed fails, and so does a listed row that a comment cites now or that is no longer a row.
+# lodwright-rs did not check that rows are used; these rows are cited by documents (the specifications), not by code.
+# A line goes away when code cites the row. Do not add a line to hide a new row.
+# Dated: 2026-12-14
+# Count: 37
+bc-endpoint-promotion
+bc3-alpha-interpolation
+bsa-archive-registration
+bsa-archive-registration-engine-check
+bsa-name-hash-rules
+bsa-name-hash-vectors
+bsa-record-order
+d3d9-format-memory-order
+fnv-btr-bto-other-games
+fnv-ini-terrainmanager
+fnv-lod-atlas-name
+fnv-lod-block-container-nif
+fnv-lod-folders
+fnv-lod-levels
+fnv-lod-object-block-names
+fnv-lod-settings-dlodsettings
+fnv-lod-terrain-names
+fnv-lod-texture-options
+fnv-tree-lod-files
+game-lod-block-border-cracks
+game-lod-block-extent
+game-lod-block-grid-cell-records
+game-lod-terrain-heights
+game-lod-terrain-tiles-shipped
+game-lod-water-outline
+game-lod-water-walls
+game-object-atlas
+game-object-block-rules
+game-object-selection
+lod-block-naming
+lod-settings-path
+lod-terrain-paths
+own-design-greedy-insertion
+own-design-land-light
+own-design-rtin-true-deviation
+skyrim-lod-settings-struct
+unorm-conversion

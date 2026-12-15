@@ -1,0 +1,131 @@
+{
+ "format": "nvdata.records/1",
+ "record": "EXPL",
+ "name": "Explosion",
+ "subrecords": {
+  "DATA": {
+   "name": "Data",
+   "type": {
+    "struct": [
+     {
+      "name": "force",
+      "type": "f32"
+     },
+     {
+      "name": "damage",
+      "type": "f32"
+     },
+     {
+      "name": "radius",
+      "type": "f32"
+     },
+     {
+      "name": "light",
+      "type": "formid"
+     },
+     {
+      "name": "sound_1",
+      "type": "formid"
+     },
+     {
+      "name": "flags",
+      "type": {
+       "bits": {
+        "0": "Radius in BS Units",
+        "1": "Always Uses World Orientation",
+        "2": "Knock Down - Always",
+        "3": "Knock Down - By Formula",
+        "4": "Ignore LOS Check",
+        "5": "Push Explosion Source Ref Only",
+        "6": "Ignore Image Space Swap"
+       },
+       "flags": "u32"
+      }
+     },
+     {
+      "name": "is_radius",
+      "type": "f32"
+     },
+     {
+      "name": "impact_dataset",
+      "type": "formid"
+     },
+     {
+      "name": "sound_2",
+      "type": "formid"
+     },
+     {
+      "name": "radiation_level",
+      "type": "f32"
+     },
+     {
+      "name": "radiation_dissipation_time",
+      "type": "f32"
+     },
+     {
+      "name": "radiation_radius",
+      "type": "f32"
+     },
+     {
+      "name": "sound_level",
+      "type": {
+       "enum": "u32",
+       "values": {
+        "0": "Loud",
+        "1": "Normal",
+        "2": "Silent"
+       }
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "INAM": {
+   "name": "Placed Impact Object",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "MNAM": {
+   "name": "Image Space Modifier",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

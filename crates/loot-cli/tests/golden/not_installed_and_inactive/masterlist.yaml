@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Ported-From: loot-rs/loot-rs
+plugins:
+  - name: 'B.esp'
+    msg:
+      - type: say
+        content: 'B is listed but inactive'
+  - name: 'Ghost.esp'
+    msg:
+      - type: say
+        content: 'never shown, not installed'

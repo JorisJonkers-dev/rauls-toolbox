@@ -1,0 +1,132 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+use nvdata_testkit::script_blob::synthetic as s;
+use nvdata_testkit::{covers, ids};
+
+use super::*;
+use crate::row::{Encoding, Trailer, parse_group};
+
+fn catalogue(text: &str) -> Catalogue {
+    Catalogue::from_groups(vec![parse_group("test", text).expect("a group")])
+}
+
+fn table() -> FunctionTable {
+    FunctionTable::from_catalogue(&catalogue(s::GROUP_TOML)).expect("a table")
+}
+
+fn row(name: &str, opcode: u32) -> String {
+    format!(
+        "[[function]]\nname = \"{name}\"\nopcode = {opcode}\nreturns = \"nothing\"\nsource = \"synthetic\"\nsummary = \"Made up.\"\n"
+    )
+}
+
+#[test]
+fn rows_are_found_by_opcode_and_by_name_without_regard_to_case() {
+    covers(&[ids::formats::script_bytecode::FUNCTION_TABLE]);
+    let table = table();
+    assert_eq!(table.len(), 5);
+    assert!(!table.is_empty());
+    assert_eq!(
+        table.get(s::PLAIN).map(|f| f.name.as_str()),
+        Some("TestPlain")
+    );
+    assert_eq!(table.get(s::UNLISTED), None);
+    assert_eq!(table.by_name("testplain"), Some(s::PLAIN));
+    assert_eq!(table.by_name("TESTMESSAGE"), Some(s::MESSAGE));
+    assert_eq!(table.by_name("Nothing"), None);
+}
+
+#[test]
+fn an_empty_table_has_no_rows() {
+    let table = FunctionTable::empty();
+    assert!(table.is_empty());
+    assert_eq!(table.len(), 0);
+    assert_eq!(table.get(s::PLAIN), None);
+}
+
+#[test]
+fn parameter_encodings_default_to_tagged_values_for_unknown_opcodes_and_positions() {
+    covers(&[ids::formats::script_bytecode::FUNCTION_TABLE]);
+    let table = table();
+    assert_eq!(table.param_encoding(s::AXIS_THEN_VALUE, 0), Encoding::Axis);
+    assert_eq!(table.param_encoding(s::AXIS_THEN_VALUE, 1), Encoding::Value);
+    assert_eq!(
+        table.param_encoding(s::CODE_THEN_VALUE, 0),
+        Encoding::Enum("made_up_kind".into())
+    );
+    assert_eq!(
+        table.param_encoding(s::STRING_THEN_VALUE, 0),
+        Encoding::String
+    );
+    assert_eq!(table.param_encoding(s::AXIS_THEN_VALUE, 9), Encoding::Value);
+    assert_eq!(table.param_encoding(s::UNLISTED, 0), Encoding::Value);
+}
+
+#[test]
+fn trailers_and_block_events_are_looked_up() {
+    let table = table();
+    assert_eq!(
+        table.trailer(s::MESSAGE),
+        [Trailer::FormatVars, Trailer::Int32]
+    );
+    assert_eq!(table.trailer(s::PLAIN), []);
+    assert_eq!(table.trailer(s::UNLISTED), []);
+    assert_eq!(table.block_name(s::EVENT_PLAIN), Some("TestBlock"));
+    assert_eq!(table.block_name(99), None);
+    assert!(!table.block_has_params(s::EVENT_PLAIN));
+    assert!(table.block_has_params(s::EVENT_WITH_PARAMS));
+    assert!(!table.block_has_params(99));
+}
+
+#[test]
+fn the_built_in_catalogue_makes_a_table() {
+    let catalogue = Catalogue::builtin().expect("the built-in catalogue reads");
+    let table = FunctionTable::from_catalogue(&catalogue).expect("a table");
+    assert_eq!(table.len(), catalogue.functions().count());
+}
+
+#[test]
+fn an_opcode_wider_than_sixteen_bits_is_refused() {
+    let error = FunctionTable::from_catalogue(&catalogue(&format!(
+        "origin = \"example\"\n{}",
+        row("Wide", 0x1_0000)
+    )))
+    .expect_err("too wide");
+    assert_eq!(
+        error,
+        TableError::OpcodeTooWide {
+            name: "Wide".into(),
+            opcode: 0x1_0000
+        }
+    );
+    assert!(error.to_string().contains("16 bits"));
+}
+
+#[test]
+fn two_rows_with_one_opcode_and_two_events_with_one_code_are_refused() {
+    let rows = format!(
+        "origin = \"example\"\n{}{}",
+        row("One", 0xFF10),
+        row("Two", 0xFF10)
+    );
+    let error = FunctionTable::from_catalogue(&catalogue(&rows)).expect_err("duplicate");
+    assert_eq!(error, TableError::DuplicateOpcode { opcode: 0xFF10 });
+    assert!(error.to_string().contains("0xff10"));
+    let block = "[[block]]\ncode = 1\nname = \"A\"\nsource = \"synthetic\"\n";
+    let rows = format!("origin = \"example\"\n{block}{block}");
+    let error = FunctionTable::from_catalogue(&catalogue(&rows)).expect_err("duplicate");
+    assert_eq!(error, TableError::DuplicateBlock { code: 1 });
+    assert!(error.to_string().contains("0x0001"));
+}
+
+#[test]
+fn the_first_of_two_names_that_differ_only_in_case_keeps_the_name() {
+    let rows = format!(
+        "origin = \"example\"\n{}{}",
+        row("Name", 0xFF10),
+        row("NAME", 0xFF11)
+    );
+    let table = FunctionTable::from_catalogue(&catalogue(&rows)).expect("a table");
+    assert_eq!(table.by_name("name"), Some(0xFF10));
+    assert_eq!(table.len(), 2);
+}

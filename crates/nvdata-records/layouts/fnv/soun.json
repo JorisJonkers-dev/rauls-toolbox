@@ -1,0 +1,263 @@
+{
+ "format": "nvdata.records/1",
+ "record": "SOUN",
+ "name": "Sound",
+ "subrecords": {
+  "ANAM": {
+   "name": "Attenuation Curve",
+   "type": {
+    "array": "i16",
+    "count": 5
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "FNAM": {
+   "name": "Sound FileName",
+   "type": "zstring",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "GNAM": {
+   "name": "Reverb Attenuation Control",
+   "type": "i16",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "HNAM": {
+   "name": "Priority",
+   "type": "i32",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "RNAM": {
+   "name": "Random Chance %",
+   "type": "u8",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "SNDD": {
+   "name": "Sound Data",
+   "type": {
+    "struct": [
+     {
+      "name": "min_attenuation_distance",
+      "type": "u8"
+     },
+     {
+      "name": "max_attenuation_distance",
+      "type": "u8"
+     },
+     {
+      "name": "frequency_adjustment_percent",
+      "type": "i8"
+     },
+     {
+      "name": "unused",
+      "type": {
+       "array": "u8",
+       "count": 1
+      }
+     },
+     {
+      "name": "flags",
+      "type": {
+       "bits": {
+        "0": "Random Frequency Shift",
+        "1": "Play At Random",
+        "10": "Envelope Slow",
+        "11": "2D Radius",
+        "12": "Mute When Submerged",
+        "13": "Start at Random Position",
+        "2": "Environment Ignored",
+        "3": "Random Location",
+        "4": "Loop",
+        "5": "Menu Sound",
+        "6": "2D",
+        "7": "360 LFE",
+        "8": "Dialogue Sound",
+        "9": "Envelope Fast"
+       },
+       "flags": "u32"
+      }
+     },
+     {
+      "name": "static_attenuation_cdb",
+      "type": "i16"
+     },
+     {
+      "name": "stop_time",
+      "type": "u8"
+     },
+     {
+      "name": "start_time",
+      "type": "u8"
+     },
+     {
+      "name": "attenuation_curve",
+      "type": {
+       "array": "i16",
+       "count": 5
+      }
+     },
+     {
+      "name": "reverb_attenuation_control",
+      "type": "i16"
+     },
+     {
+      "name": "priority",
+      "type": "i32"
+     },
+     {
+      "name": "loop_begin",
+      "type": "i32"
+     },
+     {
+      "name": "loop_end",
+      "type": "i32"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "SNDX": {
+   "name": "Sound Data (old)",
+   "type": {
+    "struct": [
+     {
+      "name": "min_attenuation_distance",
+      "type": "u8"
+     },
+     {
+      "name": "max_attenuation_distance",
+      "type": "u8"
+     },
+     {
+      "name": "frequency_adjustment_percent",
+      "type": "i8"
+     },
+     {
+      "name": "unused",
+      "type": {
+       "array": "u8",
+       "count": 1
+      }
+     },
+     {
+      "name": "flags",
+      "type": {
+       "bits": {
+        "0": "Random Frequency Shift",
+        "1": "Play At Random",
+        "10": "Envelope Slow",
+        "11": "2D Radius",
+        "12": "Mute When Submerged",
+        "2": "Environment Ignored",
+        "3": "Random Location",
+        "4": "Loop",
+        "5": "Menu Sound",
+        "6": "2D",
+        "7": "360 LFE",
+        "8": "Dialogue Sound",
+        "9": "Envelope Fast"
+       },
+       "flags": "u32"
+      }
+     },
+     {
+      "name": "static_attenuation_cdb",
+      "type": "i16"
+     },
+     {
+      "name": "stop_time",
+      "type": "u8"
+     },
+     {
+      "name": "start_time",
+      "type": "u8"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

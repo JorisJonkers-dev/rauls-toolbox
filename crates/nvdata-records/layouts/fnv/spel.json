@@ -1,0 +1,73 @@
+{
+ "format": "nvdata.records/1",
+ "record": "SPEL",
+ "name": "Actor Effect",
+ "subrecords": {
+  "SPIT": {
+   "name": "Data",
+   "type": {
+    "struct": [
+     {
+      "name": "type",
+      "type": {
+       "enum": "u32",
+       "values": {
+        "0": "Actor Effect",
+        "1": "Disease",
+        "10": "Addiction",
+        "2": "Power",
+        "3": "Lesser Power",
+        "4": "Ability",
+        "5": "Poison"
+       }
+      }
+     },
+     {
+      "name": "cost_unused",
+      "type": "u32"
+     },
+     {
+      "name": "level_unused",
+      "type": "u32"
+     },
+     {
+      "name": "flags",
+      "type": {
+       "bits": {
+        "0": "No Auto-Calc",
+        "1": "Immune to Silence 1?",
+        "2": "PC Start Effect",
+        "3": "Immune to Silence 2?",
+        "4": "Area Effect Ignores LOS",
+        "5": "Script Effect Always Applies",
+        "6": "Disable Absorb/Reflect",
+        "7": "Force Touch Explode"
+       },
+       "flags": "u8"
+      }
+     },
+     {
+      "name": "unused_0",
+      "type": {
+       "array": "u8",
+       "count": 3
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

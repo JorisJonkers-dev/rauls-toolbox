@@ -1,0 +1,218 @@
+{
+ "format": "nvdata.records/1",
+ "record": "DOOR",
+ "name": "Door",
+ "header_flags": {
+  "bits": {
+   "10": "Quest Item",
+   "15": "Visible When Distant",
+   "16": "Random Anim Start"
+  },
+  "confidence": "documented",
+  "origin": [
+   {
+    "source": "nvre",
+    "basis": "xedit",
+    "confidence": "documented"
+   }
+  ]
+ },
+ "subrecords": {
+  "ANAM": {
+   "name": "Sound - Close",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "BNAM": {
+   "name": "Sound - Looping",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "FNAM": {
+   "name": "Flags",
+   "type": {
+    "bits": {
+     "1": "Automatic Door",
+     "2": "Hidden",
+     "3": "Minimal Use",
+     "4": "Sliding Door"
+    },
+    "flags": "u8"
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "MO2S": {
+   "name": "World Model Alternate Textures",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "model_3d_name",
+       "type": "lstring"
+      },
+      {
+       "name": "new_texture",
+       "type": "formid"
+      },
+      {
+       "name": "index_3d",
+       "type": "i32"
+      }
+     ]
+    },
+    "count": "u32"
+   },
+   "confidence": "observed",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "own_reading",
+     "confidence": "observed"
+    }
+   ]
+  },
+  "MO3S": {
+   "name": "World Model Alternate Textures",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "model_3d_name",
+       "type": "lstring"
+      },
+      {
+       "name": "new_texture",
+       "type": "formid"
+      },
+      {
+       "name": "index_3d",
+       "type": "i32"
+      }
+     ]
+    },
+    "count": "u32"
+   },
+   "confidence": "observed",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "own_reading",
+     "confidence": "observed"
+    }
+   ]
+  },
+  "MO4S": {
+   "name": "World Model Alternate Textures",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "model_3d_name",
+       "type": "lstring"
+      },
+      {
+       "name": "new_texture",
+       "type": "formid"
+      },
+      {
+       "name": "index_3d",
+       "type": "i32"
+      }
+     ]
+    },
+    "count": "u32"
+   },
+   "confidence": "observed",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "own_reading",
+     "confidence": "observed"
+    }
+   ]
+  },
+  "MODS": {
+   "name": "Biped Model Alternate Textures",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "model_3d_name",
+       "type": "lstring"
+      },
+      {
+       "name": "new_texture",
+       "type": "formid"
+      },
+      {
+       "name": "index_3d",
+       "type": "i32"
+      }
+     ]
+    },
+    "count": "u32"
+   },
+   "confidence": "observed",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "own_reading",
+     "confidence": "observed"
+    }
+   ]
+  },
+  "SNAM": {
+   "name": "Sound - Open",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

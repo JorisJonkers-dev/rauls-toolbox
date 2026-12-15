@@ -1,0 +1,106 @@
+{
+ "format": "nvdata.records/1",
+ "record": "DOBJ",
+ "name": "Default Object Manager",
+ "subrecords": {
+  "DATA": {
+   "name": "Default Objects",
+   "type": {
+    "struct": [
+     {
+      "name": "stimpak",
+      "type": "formid"
+     },
+     {
+      "name": "super_stimpak",
+      "type": "formid"
+     },
+     {
+      "name": "rad_x",
+      "type": "formid"
+     },
+     {
+      "name": "rad_away",
+      "type": "formid"
+     },
+     {
+      "name": "morphine",
+      "type": "formid"
+     },
+     {
+      "name": "perk_paralysis",
+      "type": "formid"
+     },
+     {
+      "name": "player_faction",
+      "type": "formid"
+     },
+     {
+      "name": "mysterious_stranger_npc",
+      "type": "formid"
+     },
+     {
+      "name": "mysterious_stranger_faction",
+      "type": "formid"
+     },
+     {
+      "name": "default_music",
+      "type": "formid"
+     },
+     {
+      "name": "battle_music",
+      "type": "formid"
+     },
+     {
+      "name": "death_music",
+      "type": "formid"
+     },
+     {
+      "name": "success_music",
+      "type": "formid"
+     },
+     {
+      "name": "level_up_music",
+      "type": "formid"
+     },
+     {
+      "name": "player_voice_male",
+      "type": "formid"
+     },
+     {
+      "name": "player_voice_male_child",
+      "type": "formid"
+     },
+     {
+      "name": "player_voice_female",
+      "type": "formid"
+     },
+     {
+      "name": "player_voice_female_child",
+      "type": "formid"
+     },
+     {
+      "name": "eat_package_default_food",
+      "type": "formid"
+     },
+     {
+      "name": "every_actor_ability",
+      "type": "formid"
+     },
+     {
+      "name": "drug_wears_off_image_space",
+      "type": "formid"
+     }
+    ]
+   },
+   "confidence": "observed",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "own_reading",
+     "confidence": "observed"
+    }
+   ]
+  }
+ }
+}

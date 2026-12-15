@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id = "loot-notices"
+source = "loot-rs"
+upstream_path = "NOTICE.md"
+upstream_commit = "52dfb392bbfcb3f9b8eaa935bf38c47687e2c0b4"
+home = "notices/loot-rs"
+kind = "direct"
+scan = "clear"
+license = "GPL-3.0-only AND MIT"
+reason = "Licence notice for the MIT code and the ported libloot code of loot-rs, kept as written"

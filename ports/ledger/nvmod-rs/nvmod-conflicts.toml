@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id = "nvmod-conflicts"
+source = "nvmod-rs"
+upstream_path = "crates/nvmod-conflicts"
+upstream_commit = "141f52e5ab966e10cbb69be7448505de7f4777b0"
+home = "crates/nvmod-conflicts"
+kind = "direct"
+scan = "clear"
+license = "GPL-3.0-only"
+reason = "nvmod crate nvmod-conflicts, moved from the nvmod-rs workspace"

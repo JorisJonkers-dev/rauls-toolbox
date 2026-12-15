@@ -1,0 +1,53 @@
+# Editing the Plugin list by hand
+
+Summary: list the Plugins of a Profile, turn them on and off, move one, or hold one at a place in the Load order.
+
+`nvmod plugins` reads and edits the Plugin list of a Profile: which Plugins exist, which are active, in what order, and
+where each comes from. It is the by-hand route; the automatic route is sorting
+([Load order sorting](load-order-sorting.md)).
+
+## State
+
+Built. The commands are `list`, `enable`, `disable`, `move`, `lock` and `unlock`.
+
+## How to use it
+
+```sh
+nvmod plugins list --instance ~/fnv --profile Default                  # --json for scripts
+nvmod plugins enable "Road Kit.esp" --with-masters --instance ~/fnv     # also the masters it needs
+nvmod plugins disable "Road Kit.esp" --instance ~/fnv
+nvmod plugins move "Road Kit.esp" --after "Rock Kit.esp" --instance ~/fnv   # --top --bottom --before --after
+nvmod plugins lock "Road Kit.esp" 5 --instance ~/fnv                    # hold it at position 5
+nvmod plugins unlock "Road Kit.esp" --instance ~/fnv
+```
+
+`list` prints position, `*` for active, the name and notes: `forced first`, `locked at <n>`, the Mod that provides it, and
+the masters it needs that are missing. Every write command takes `--dry-run`.
+
+## What happens
+
+- A write sets `plugins.txt` (Windows code page), `loadorder.txt` and, for a lock, `lockedorder.txt` together in one
+  journaled step, then sets the file times of the staged Plugins. `nvmod rollback` restores the files byte for byte.
+- The forced primary Plugins stay first and cannot be moved, disabled or locked; nothing can be placed before them. A
+  move to `--top` puts the Plugin right after them.
+- `enable` is refused when a master is not active, unless `--with-masters` enables the masters too, in order. It is
+  refused when a master is not installed, and when masters form a cycle.
+- `disable` is refused while an active Plugin has it as a master.
+- `move` is refused for a locked Plugin, for a place that breaks the master order, and for a name not in the Load order.
+  `lock` takes a position inside the range after the forced Plugins, and is refused when it would break the master order.
+- A refusal exits 2 and writes nothing; a step that fails is put back (exit 4).
+
+## Limits and known faults
+
+- The "plugins" count of the setup checks takes its limit as a parameter (ADR 0049): 255 for the original game's engine, warning 25
+  places below it, and no limit and no warning for an engine without one. Which engine sets which value is not wired yet.
+- Only the Plugin list of one Profile; it does not read the masterlist and gives no advice. Run the sort for that.
+- A disabled or moved Plugin is not checked against what a Mod needs at run time; the
+  [Doctor](doctor.md) checks missing masters.
+- The crate has no file access of its own and is planned to merge into `nvmod-profile`.
+
+## Where it lives
+
+- Crate: [`nvmod-plugins`](../../crates/nvmod-plugins/), which writes through `nvmod-sort` and `nvmod-journal`; the
+  commands in [`nvmod-cli`](../../crates/nvmod-cli/src/plugins.rs). Component: [nvmod](../components/nvmod.md).
+- Tests: `crates/nvmod-cli/tests/plugins.rs` and unit tests in the crate.

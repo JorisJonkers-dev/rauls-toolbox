@@ -1,0 +1,47 @@
+[package]
+name = "nvdev-systest"
+description = "Test level T2 for the root workspace: tests that cross crate families"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[package.metadata.raul]
+role = "support"
+
+[dependencies]
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+lodwright-api = { path = "../lodwright-api" }
+lodwright-contract = { path = "../lodwright-contract" }
+lodwright-core = { path = "../lodwright-core" }
+loot-api = { path = "../loot-api" }
+loot-core = { path = "../loot-core" }
+ttwright-api = { path = "../ttwright-api" }
+ttwright-contract = { path = "../ttwright-contract" }
+ttwright-media = { path = "../ttwright-media" }
+raul-cli = { path = "../raul-cli" }
+raul-cli-legacy = { path = "../raul-cli-legacy" }
+raul-core = { path = "../raul-core" }
+nvmod-assets = { path = "../nvmod-assets" }
+nvmod-cli = { path = "../nvmod-cli" }
+nvmod-testkit = { path = "../nvmod-testkit" }
+nvbase-files = { path = "../nvbase-files" }
+nvdata-bsa = { path = "../nvdata-bsa" }
+nvdata-dds = { path = "../nvdata-dds" }
+nvdata-esm = { path = "../nvdata-esm" }
+nvdata-inflate = { path = "../nvdata-inflate" }
+nvdata-nif = { path = "../nvdata-nif" }
+nvdata-records = { path = "../nvdata-records" }
+nvdata-resolve = { path = "../nvdata-resolve" }
+nvdata-script = { path = "../nvdata-script" }
+nvdata-testkit = { path = "../nvdata-testkit" }
+nvdev-synth = { path = "../nvdev-synth" }
+nvplay-ownership = { path = "../nvplay-ownership" }
+
+serde_json.workspace = true
+
+[lints]
+workspace = true

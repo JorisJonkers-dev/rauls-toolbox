@@ -1,0 +1,32 @@
+# Ported-From: nvmod-rs/nvmod-journal
+[package]
+name = "nvmod-journal"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The rollback journal of an nvmod Instance: entries, backups, undo and rollback."
+
+[package.metadata.raul]
+role = "service"
+edge = [
+    "src/lib.rs",
+    "src/retention.rs",
+]
+
+[dependencies]
+nvmod-instance = { path = "../nvmod-instance" }
+nvbase-files = { path = "../nvbase-files" }
+nvmod-deploy = { path = "../nvmod-deploy" }
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+nvmod-testkit = { path = "../nvmod-testkit" }
+nvdata-testkit = { path = "../nvdata-testkit" }
+
+[lints]
+workspace = true

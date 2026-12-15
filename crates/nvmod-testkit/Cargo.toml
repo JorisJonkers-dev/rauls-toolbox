@@ -1,0 +1,24 @@
+# Ported-From: nvmod-rs/nvmod-testkit
+[package]
+name = "nvmod-testkit"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Builds synthetic MO2 instances, base game stand-ins and mod archives in code, so no real game or mod file is ever needed."
+
+[package.metadata.raul]
+role = "testkit"
+
+[dependencies]
+nvdata-testkit = { path = "../nvdata-testkit" }
+# The writer half of the pure-Rust rar crate, to build synthetic rar archives (no rar tool, no committed fixture).
+rars = { workspace = true, features = ["write"] }
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[target.'cfg(windows)'.dependencies]
+winapi-util.workspace = true
+
+[lints]
+workspace = true

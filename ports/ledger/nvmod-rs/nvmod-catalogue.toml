@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id = "nvmod-catalogue"
+source = "nvmod-rs"
+upstream_path = "catalogue"
+upstream_commit = "141f52e5ab966e10cbb69be7448505de7f4777b0"
+home = "catalogue/nvmod"
+kind = "direct"
+scan = "clear"
+license = "GPL-3.0-only"
+reason = "Feature catalogue that tally reads and the nvmod testkit generates ids from"

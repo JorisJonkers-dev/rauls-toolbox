@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Ported-From: loot-rs/loot-rs
+plugins:
+  - name: 'A.esp'
+    req: ['C.esp']

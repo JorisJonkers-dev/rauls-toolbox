@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id = "nvforever-esm-container"
+source = "nvforever"
+upstream_path = ["crates/fnv-esm/src/raw.rs", "crates/fnv-esm/src/plugin.rs", "crates/fnv-esm/tests/synthetic.rs"]
+upstream_commit = "fe9e966b4c576b2809a0fd732417b2bf523808e7"
+home = "crates/nvdata-esm"
+kind = "adapted"
+scan = "clear"
+license = "GPL-3.0-or-later"
+reason = "the container of a plugin file (records, groups, subrecords, compressed bodies) and a writer that gives the bytes back; the encode and edit modules of the source depend on its schema model and stay behind for the record schemas"
+notices = ["notices/nvforever/LICENSE", "notices/nvforever/NOTICE.md", "notices/nvforever/SOURCE.txt"]

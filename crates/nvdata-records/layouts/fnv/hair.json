@@ -1,0 +1,32 @@
+{
+ "format": "nvdata.records/1",
+ "record": "HAIR",
+ "name": "Hair",
+ "subrecords": {
+  "DATA": {
+   "name": "Flags",
+   "type": {
+    "bits": {
+     "0": "Playable",
+     "1": "Not Male",
+     "2": "Not Female",
+     "3": "Fixed"
+    },
+    "flags": "u8"
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

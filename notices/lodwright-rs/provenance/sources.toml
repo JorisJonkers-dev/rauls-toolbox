@@ -1,0 +1,1225 @@
+# FROZEN: new rows are not added here; each new row is its own file provenance/rows/<id>.toml (see the README
+# there). Edits to existing rows (a second reader, a corrected note) stay here.
+# Machine-readable provenance: every format fact the code relies on is a row here. Code points at a row with a
+# `// source: <id>` comment (`# source:` in Python, shell and TOML); cargo xtask guards fails the build for
+# a reference without a row, a row without a licence, a forbidden source, or a row LOG.md does not mention.
+#
+# Fields: id, fact, url (https://, or oracle:<role> for the owner's own xLODGen output, described by role and
+# never by content), licence (of the source), date (when it was recorded), recorded_by, role (specifier or
+# implementer), verified (true once a second reader re-read the page against the fact), note (optional).
+#
+# The rows below were recorded while setting the repository up, from the public pages' known content, and were
+# not re-read against the pages afterwards: verified = false. The specifier re-reads each page and flips the flag.
+
+[[source]]
+id = "dds-header-layout"
+fact = "A DDS file starts with the magic 'DDS ' and a 124-byte DDS_HEADER: size (124), flags, height, width, pitch, depth, mip count at offset 28 of the file, then the 32-byte pixel format at offset 76."
+url = "https://learn.microsoft.com/en-us/windows/win32/direct3ddds/dds-header"
+licence = "CC-BY-4.0 (Microsoft Learn documentation)"
+date = 2026-11-13
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = false
+note = "Used by lodwright-testkit's synthetic header builder."
+
+[[source]]
+id = "dds-pixel-format"
+fact = "The DDS pixel format is 32 bytes: size (32), flags (0x4 = FOURCC), then the FourCC (for example DXT1, DXT5) in the next four bytes; caps2 and caps flags follow in the header."
+url = "https://learn.microsoft.com/en-us/windows/win32/direct3ddds/dds-pixelformat"
+licence = "CC-BY-4.0 (Microsoft Learn documentation)"
+date = 2026-11-13
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = false
+
+[[source]]
+id = "plugin-record-header"
+fact = "A FO3/FNV record is a 24-byte header (4-byte signature, u32 data size, u32 flags, u32 FormID, 8 bytes of version control) followed by the data; all integers are little endian."
+url = "https://en.uesp.net/wiki/Oblivion_Mod:Mod_File_Format"
+licence = "CC-BY-SA-2.5 (UESP wiki footer; the owner confirms the exact licence when verifying)"
+date = 2026-11-13
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = false
+note = "Synthetic stand-in only: the testkit writes no groups and no compression. SECOND READING OF THE SAVED PAGE 2026-11-21 (#158; by a reader who did not write the code that uses the row): read from a copy saved on 2026-11-21, last edited 29 January 2021; permanent link https://en.uesp.net/w/index.php?title=Oblivion_Mod:Mod_File_Format&oldid=2336716; live address https://en.uesp.net/wiki/Oblivion_Mod:Mod_File_Format. NOT SUPPORTED as worded, stays unverified. The saved page is the Oblivion one and gives a 20-byte record header: record type char[4], size uint32 (data size, not including the header), flags uint32, form id, and ONE uint32 'Version Control Info'. The row's 24 bytes with 8 bytes of version control is the Fallout 3 and New Vegas header, which this page does not state. Little endian is not stated for records on this page either (it is stated for BSA numbers elsewhere). The row's FO3/FNV claim needs another source (xEdit's record header handling or a measurement of an own plugin's first record: plugin-stub-header-values already measures a 24-byte layout of TES4 records indirectly through the version-control words). The page footer shows the UESP licence 'Attribution-ShareAlike 2.5 License'. Ticket: #290. The page had no code samples; nothing was taken from any."
+
+[[source]]
+id = "plugin-subrecord-layout"
+fact = "Record data is a run of subrecords: 4-byte signature, u16 size, bytes. The TES4 header record carries HEDR (f32 version, u32 record count, u32 next object id) and, per master, MAST (zero-terminated file name) then DATA (8 bytes)."
+url = "https://en.uesp.net/wiki/Tes4Mod:Mod_File_Format/TES4"
+licence = "CC-BY-SA-2.5 (UESP wiki footer; the owner confirms the exact licence when verifying)"
+date = 2026-11-13
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "SECOND READING OF THE SAVED PAGE 2026-11-21 (#158; by a reader who did not write the code that uses the row): read from a copy saved on 2026-11-21, last edited 28 January 2021; permanent link https://en.uesp.net/w/index.php?title=Oblivion_Mod:Mod_File_Format/TES4&oldid=2335963; live address https://en.uesp.net/wiki/Oblivion_Mod:Mod_File_Format/TES4. Confirmed in substance. The TES4 page (last edited 28 January 2021) lists HEDR as a struct of version (float), numRecords ('long', 'Number of records and groups (not including TES4 record itself)'), nextObjectId (ulong); MAST as a zstring master file name, each followed by DATA, a uint64 ('Always 0') for every master, 'Master files are listed in load order at the time the mod was saved'. The generic subrecord shape (4-byte type, u16 size, data) is on the main page (oldid 2336716), not this one. Differences: the page types numRecords as 'long', the row as u32; the page says 'In Progress -- some info may be inaccurate'; and for Oblivion it shows the HEDR version as 1.0, NOT 0.8 (the note of plugin-stub-header-values quoted 0.8 for Oblivion; that is corrected there). The page is Oblivion; the 8-byte DATA agrees with the game's own masters measured in plugin-stub-header-values. The page had no code samples; nothing was taken from any."
+
+[[source]]
+id = "land-vhgt-layout"
+fact = "The VHGT subrecord of LAND is an f32 offset, 33 x 33 signed byte deltas and 3 unused bytes (1096 bytes in all)."
+url = "https://en.uesp.net/wiki/Oblivion_Mod:Mod_File_Format/LAND"
+licence = "CC-BY-SA-2.5 (UESP wiki footer; the owner confirms the exact licence when verifying)"
+date = 2026-11-13
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "SECOND READING OF THE SAVED PAGE 2026-11-21 (#158; by a reader who did not write the code that uses the row): read from a copy saved on 2026-11-21, last edited 3 August 2024; permanent link https://en.uesp.net/w/index.php?title=Oblivion_Mod:Mod_File_Format/LAND&oldid=3099083; live address https://en.uesp.net/wiki/Oblivion_Mod:Mod_File_Format/LAND. Confirmed: VHGT is 1096 bytes: Offset, a 32-bit float; Gradient data, 1089 bytes, a 33x33 grid of signed bytes; Unknown, 3 bytes ('probably just a 3-byte filler'). The page had no code samples; nothing was taken from any."
+
+[[source]]
+id = "land-vhgt-integration"
+fact = "Heights are rebuilt from the deltas by integration: the first value of each row accumulates down the first column, the rest of a row accumulates along the row, starting from the offset; the result is multiplied by 8 to get world units."
+url = "https://en.uesp.net/wiki/Oblivion_Mod:Mod_File_Format/LAND"
+licence = "CC-BY-SA-2.5 (UESP wiki footer; the owner confirms the exact licence when verifying)"
+date = 2026-11-13
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "Cross-check against the record definitions in xEdit's wbDefinitionsFNV.pas (MPL-2.0) when verifying. SECOND READING OF THE SAVED PAGE 2026-11-21 (#158; by a reader who did not write the code that uses the row): read from a copy saved on 2026-11-21, last edited 3 August 2024; permanent link https://en.uesp.net/w/index.php?title=Oblivion_Mod:Mod_File_Format/LAND&oldid=3099083; live address https://en.uesp.net/wiki/Oblivion_Mod:Mod_File_Format/LAND. Confirmed in substance. The page says the offset gives 'the height of the most southwestern point' and that each value of 1 equals 8 game units; 'Each value of the leftmost column offsets the height of all vertex data at that row and to the north. All grid-points of the remaining 32x32 grid offset the height of all landscape at that point and all points to the east just on that row.' That is the row's integration (first column accumulates northwards, the rest of a row accumulates eastwards) and the scale of 8. The prose does not say whether the first gradient byte (the south-west point) is added to the offset or is a zero; the row does not claim either. The xEdit cross-check named in this note is not a reading of integration (xEdit's definitions only name the fields) and was not needed. The page had no code samples; nothing was taken from any."
+
+[[source]]
+id = "plugin-group-layout"
+fact = "A GRUP is a 24-byte header (signature 'GRUP', u32 size that includes the header, 4 label bytes, u32 group type, 8 bytes of stamp and version data) followed by its child records and groups; the size covers the whole group."
+url = "https://en.uesp.net/wiki/Oblivion_Mod:Mod_File_Format"
+licence = "CC-BY-SA-2.5 (UESP wiki footer; the owner confirms the exact licence when verifying)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = false
+note = "SECOND READING OF THE SAVED PAGE 2026-11-21 (#158; by a reader who did not write the code that uses the row): read from a copy saved on 2026-11-21, last edited 29 January 2021; permanent link https://en.uesp.net/w/index.php?title=Oblivion_Mod:Mod_File_Format&oldid=2336716; live address https://en.uesp.net/wiki/Oblivion_Mod:Mod_File_Format. NOT SUPPORTED as worded, stays unverified. The cited GRUP page is EMPTY in the saved copy (UESP says there is currently no text in the page; no permanent link or last-edited date). The group header is described on the main Mod File Format page (oldid 2336716, last edited 29 January 2021): 'GRUP', uint32 size of the entire group 'including the group header (20 bytes)', a 4-byte label, uint32 group type, and one uint32 of version control info: 20 bytes in Oblivion, where the row says 24 bytes with 8 bytes of stamp data (Fallout 3 and New Vegas). The size covering the whole group including the header agrees. The 24-byte header of the Fallout games needs another source (xEdit's definitions, or a measurement of an own plugin: the first group header, numbers only). Ticket: #290. The page had no code samples; nothing was taken from any."
+
+[[source]]
+id = "plugin-group-types"
+fact = "Group types: 0 top (label is a record signature), 1 world children (label is the WRLD FormID), 2 interior block, 3 interior sub-block, 4 exterior block, 5 exterior sub-block, 6 cell children (label is the CELL FormID), 7 topic children, 8 cell persistent children, 9 cell temporary children, 10 cell visible-distant children."
+url = "https://en.uesp.net/wiki/Oblivion_Mod:Mod_File_Format"
+licence = "CC-BY-SA-2.5 (UESP wiki footer; the owner confirms the exact licence when verifying)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "The cited GRUP page is empty in the saved copy, so the row is re-sourced to the page that holds the table: the main Mod File Format page (oldid 2336716, last edited 29 January 2021), section Groups. Its group type table matches the row for every number: 0 Top (label char[4] record type), 1 World Children (formid parent), 2 Interior Cell Block (long block number), 3 Interior Cell Sub-Block (long), 4 Exterior Cell Block (short[2] grid Y, X, 'Note the reverse order'), 5 Exterior Cell Sub-Block (short[2]), 6 Cell Children (formid parent), 7 Topic Children (formid parent), 8 Cell Persistent Children, 9 Cell Temporary Children, 10 Cell Visible Distant Children. The page is Oblivion; the row names no game. The URL above was changed from the empty GRUP page to this one. The page had no code samples; nothing was taken from any."
+
+[[source]]
+id = "plugin-record-compression"
+fact = "A record whose flags include 0x00040000 stores its data as a u32 decompressed size followed by a zlib stream."
+url = "https://en.uesp.net/wiki/Oblivion_Mod:Mod_File_Format"
+licence = "CC-BY-SA-2.5 (UESP wiki footer; the owner confirms the exact licence when verifying)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "SECOND READING OF THE SAVED PAGE 2026-11-21 (#158; by a reader who did not write the code that uses the row): read from a copy saved on 2026-11-21, last edited 29 January 2021; permanent link https://en.uesp.net/w/index.php?title=Oblivion_Mod:Mod_File_Format&oldid=2336716; live address https://en.uesp.net/wiki/Oblivion_Mod:Mod_File_Format. Confirmed (Oblivion page, last edited 29 January 2021): flags 0x00040000 is 'Data is compressed'; compressed data is stored as a uint32 'Size of decompressed data' followed by the compressed collection of fields, compressed with ZLIB (level 6). The row does not name a game; the page is Oblivion only. The page had no code samples; nothing was taken from any."
+
+[[source]]
+id = "plugin-deleted-flag"
+fact = "A record whose flags include 0x00000020 is deleted and carries no usable data."
+url = "https://en.uesp.net/wiki/Oblivion_Mod:Mod_File_Format"
+licence = "CC-BY-SA-2.5 (UESP wiki footer; the owner confirms the exact licence when verifying)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = false
+note = "SECOND READING OF THE SAVED PAGE 2026-11-21 (#158; by a reader who did not write the code that uses the row): read from a copy saved on 2026-11-21, last edited 29 January 2021; permanent link https://en.uesp.net/w/index.php?title=Oblivion_Mod:Mod_File_Format&oldid=2336716; live address https://en.uesp.net/wiki/Oblivion_Mod:Mod_File_Format. PARTLY SUPPORTED, stays unverified. The page lists the flag 0x00000020 as 'Deleted' (Oblivion page, last edited 29 January 2021). It does not say that such a record 'carries no usable data': that clause is not on any saved page. The page had no code samples; nothing was taken from any."
+
+[[source]]
+id = "plugin-xxxx-subrecord"
+fact = "A subrecord XXXX (size 4) holds a u32 that is the real size of the next subrecord, whose own u16 size field is then zero."
+url = "https://en.uesp.net/wiki/Oblivion_Mod:Mod_File_Format"
+licence = "CC-BY-SA-2.5 (UESP wiki footer; the owner confirms the exact licence when verifying)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "SECOND READING OF THE SAVED PAGE 2026-11-21 (#158; by a reader who did not write the code that uses the row): read from a copy saved on 2026-11-21, last edited 29 January 2021; permanent link https://en.uesp.net/w/index.php?title=Oblivion_Mod:Mod_File_Format&oldid=2336716; live address https://en.uesp.net/wiki/Oblivion_Mod:Mod_File_Format. Confirmed: under Fields, if the previous field has type XXXX, the current field's data size will be 0 and the real size is the 32 bit quantity stored in the XXXX field ('This happens once in Oblivion.esm'). The page does not say in words that XXXX's own size is 4, only that it holds a 32 bit quantity. The page had no code samples; nothing was taken from any."
+
+[[source]]
+id = "cell-xclc-grid"
+fact = "An exterior CELL has an XCLC subrecord whose first two fields are the signed 32-bit grid x and y of the cell (a flags u32 may follow)."
+url = "https://en.uesp.net/wiki/Oblivion_Mod:Mod_File_Format/CELL"
+licence = "CC-BY-SA-2.5 (UESP wiki footer; the owner confirms the exact licence when verifying)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = false
+note = "SECOND READING OF THE SAVED PAGE 2026-11-21 (#158; by a reader who did not write the code that uses the row): read from a copy saved on 2026-11-21, last edited 30 July 2024; permanent link https://en.uesp.net/w/index.php?title=Oblivion_Mod:Mod_File_Format/CELL&oldid=3089120; live address https://en.uesp.net/wiki/Oblivion_Mod:Mod_File_Format/CELL. PARTLY SUPPORTED, stays unverified. The saved CELL page (last edited 30 July 2024) lists XCLC as 'long[2] (X, Y) grid (only used for exterior cells)', which supports the two signed 32-bit grid coordinates (x first). It lists nothing after them, so the row's clause 'a flags u32 may follow' is not on the page (the Fallout form of XCLC has it; that needs another source). The page had no code samples; nothing was taken from any."
+
+[[source]]
+id = "wrld-edid"
+fact = "A WRLD record carries its editor id in the EDID subrecord, a zero-terminated string."
+url = "https://en.uesp.net/wiki/Oblivion_Mod:Mod_File_Format/WRLD"
+licence = "CC-BY-SA-2.5 (UESP wiki footer; the owner confirms the exact licence when verifying)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "SECOND READING OF THE SAVED PAGE 2026-11-21 (#158; by a reader who did not write the code that uses the row): read from a copy saved on 2026-11-21, last edited 30 July 2024; permanent link https://en.uesp.net/w/index.php?title=Oblivion_Mod:Mod_File_Format/WRLD&oldid=3089182; live address https://en.uesp.net/wiki/Oblivion_Mod:Mod_File_Format/WRLD. Confirmed: the subrecord table lists EDID, type zstring, 'Worldspace editor ID'. The page is Oblivion; the row's FNV use rests on the same subrecord name. The page had no code samples; nothing was taken from any."
+
+[[source]]
+id = "plugin-formid-masters"
+fact = "The high byte of a FormID indexes the plugin's own master list; an index equal to the number of masters means the plugin itself."
+url = "https://en.uesp.net/wiki/Oblivion_Mod:Formid"
+licence = "CC-BY-SA-2.5 (UESP wiki footer; the owner confirms the exact licence when verifying)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = false
+note = "SECOND READING OF THE SAVED PAGE 2026-11-21 (#158; by a reader who did not write the code that uses the row): read from a copy saved on 2026-11-21, last edited 10 October 2023; permanent link https://en.uesp.net/w/index.php?title=Oblivion_Mod:Formid&oldid=2853792; live address https://en.uesp.net/wiki/Oblivion_Mod:Formid. NOT SUPPORTED by this page, stays unverified. The page describes the modindex (first two hex digits) as the load position of the source mod in the Construction Set or in the game, not as an index into the plugin's own master list, and it never says that an index equal to the number of masters means the plugin itself. Its only plugin-file statement, in the modindex-zero section, says a zero in a plugin marks an object defined in one of its masters 'and not in the plugin', which is looser than the row (in the row, zero is the first master only). What does support the first half of the row is a different saved page: the TES4 header page (oldid 2335963, last edited 28 January 2021) says 'The modindex of formids in the mod file match the order of masters given here' under MAST. The second half (index equal to the number of masters is the plugin itself) is on none of the saved pages; xEdit's file definitions or a measurement on an own plugin (numbers only) could source it. The page is Oblivion only. The page had no code samples; nothing was taken from any."
+
+[[source]]
+id = "cell-size-units"
+fact = "A cell is 4096 world units on each side; the 32 intervals of the 33 x 33 LAND vertex grid are therefore 128 units apart."
+url = "https://en.uesp.net/wiki/Oblivion_Mod:Mod_File_Format/LAND"
+licence = "CC-BY-SA-2.5 (UESP wiki footer; the owner confirms the exact licence when verifying)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = false
+note = "SECOND READING OF THE SAVED PAGE 2026-11-21 (#158; by a reader who did not write the code that uses the row): read from a copy saved on 2026-11-21, last edited 3 August 2024; permanent link https://en.uesp.net/w/index.php?title=Oblivion_Mod:Mod_File_Format/LAND&oldid=3099083; live address https://en.uesp.net/wiki/Oblivion_Mod:Mod_File_Format/LAND. NOT SUPPORTED by this page, stays unverified. The saved LAND page does not give the cell size: it has no 4096 and no 128. It gives only the 33x33 grid, 8 game units per height step and a gradient range of -1024 to +1016 units. No other saved UESP page of the list states it either. What is on hand elsewhere: the measured world-unit bounds in wrld-bounds (multiples of 4096, #155) and xEdit's 1/4096 display factor for the same floats (this repository, wrld-bounds); a GECK wiki page about cells or exterior cell coordinates in the saved collection may state it and has not been read for this row. The page had no code samples; nothing was taken from any."
+
+[[source]]
+id = "lod-block-naming"
+fact = "In the game's own archives a LOD block mesh is named <world>.level<L>.[high.]x<X>.y<Y>.nif (lower case; L is 4, 8, 16 or 32; X and Y are the signed cell coordinates of the block's south-west cell, multiples of L in 3648 of the 4122 files and offset by the world's minimum corner cell in the rest)."
+url = "oracle:game-lod-files"
+licence = "Facts about file names and counts in the owner's own game archives; no file content is recorded"
+date = 2026-11-21
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = false
+note = "Corrected 2026-11-21 (issue 281) from the earlier text '<World>.<level>.<x>.<y>, south-west cell a multiple of L', which the reference tree contradicts. Measured on the reference tree extracted from the game's archives (names and counts only, read in place): 4122 of 4122 NIF names match the form in the fact and none matches the earlier form; levels 4 (3250 files, 555 of them object blocks), 8 (696), 16 (160), 32 (16); 25 files are the high variant; all 1655 files of wastelandnv have X and Y multiples of L. Measured by the agent that corrected the row, not read by the owner: verified stays false. The verified row game-lod-terrain-layout carries the same layout."
+
+[[source]]
+id = "lod-terrain-paths"
+fact = "In the game's own archives the terrain LOD meshes are .nif files directly in meshes/landscape/lod/<world>/ (the object blocks in its blocks subfolder), and the terrain textures are textures/landscape/lod/<world>/diffuse/<world>.n.level<L>.x<X>.y<Y>.dds and the same name under normals/; there is no .btr file and no _n.dds suffix for terrain blocks."
+url = "oracle:game-lod-files"
+licence = "Facts about file names and counts in the owner's own game archives; no file content is recorded"
+date = 2026-11-21
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = false
+note = "Corrected 2026-11-21 (issue 282) from the earlier text '.btr in <World>/blocks/ with _n.dds normals', which the reference tree contradicts. Measured on the reference tree extracted from the game's archives (names and counts only, read in place): 0 .btr or .bto files, 4122 .nif; 3567 terrain blocks directly in the world folder, 555 object blocks in blocks/; 7488 of 7536 DDS match the texture form in the fact (3728 diffuse, 3760 normals; levels 4: 2859 and 2891, 8: 693 and 693, 16: 160 and 160, 32: 16 and 16); the other 48 are 24 object atlases <world>.buildings.dds with <world>.buildings_n.dds in blocks/ (the only _n.dds names). Measured by the agent that corrected the row, not read by the owner: verified stays false. SECOND READING OF THE SAVED PAGE 2026-11-21 (#158; by a reader who did not write the code that uses the row): read from a copy saved on 2026-11-21, last edited 15 November 2018; permanent link https://wiki.nexusmods.com/index.php?title=LOD_Generation_For_New_Vegas_and_Fallout_3&oldid=40231; live address https://wiki.nexusmods.com/index.php/LOD_Generation_For_New_Vegas_and_Fallout_3. Reading note 2026-11-21: the saved Nexus wiki page (last edited 15 November 2018) lists terrain LOD as *.NIF directly in Meshes/Landscape/LOD/<Worldspace>/ and *.DDS in Textures/Landscape/LOD/<Worldspace>/Diffuse and /Normals, objects LOD in Blocks; that agrees with this measurement (no .btr, diffuse and normals folders). The page gives no file names. Verified stays false: this row is a measurement."
+
+[[source]]
+id = "lod-settings-path"
+fact = "In the game's own archives the per-world LOD settings file is lodsettings/<world>.dlodsettings (lower case) under the data folder; there is no .lod settings file."
+url = "oracle:game-lod-files"
+licence = "Facts about file names and counts in the owner's own game archives; no file content is recorded"
+date = 2026-11-21
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = false
+note = "Corrected 2026-11-21 (issue 283) from the earlier text 'LODSettings/<World>.lod', which the reference tree contradicts. Measured on the reference tree extracted from the game's archives (names and counts only, read in place): 25 settings files, all lodsettings/<world>.dlodsettings, one for each of the 26 worlds with block meshes except testmap02; 0 files with extension .lod. Measured by the agent that corrected the row, not read by the owner: verified stays false. The verified row game-dlodsettings-layout carries the file layout."
+
+[[source]]
+id = "fnv-lod-block-container-nif"
+fact = "In Fallout 3 and New Vegas the per-block LOD meshes are NIF files with the extension .nif; the .btr, .bto and .btt extensions belong to the Skyrim and Fallout 4 engines. Public file listings of New Vegas LOD give block meshes such as wastelandnv.level4.x-20.y-28.nif and no .btr file."
+url = "https://taleoftwowastelands.com/viewtopic.php@t=5035"
+licence = "Forum post; only file names and paths are recorded, no text is copied; the site states no licence"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = false
+note = "Read directly (post by zilav, 2015-03-21). The statement that .btr/.bto are Skyrim and Fallout 4 formats comes from the DynDOLOD help pages (see fnv-btr-bto-other-games). Contradicts the .btr claim in lod-terrain-paths."
+
+[[source]]
+id = "fnv-lod-object-block-names"
+fact = "Object LOD block meshes are named <world>.level<L>.x<X>.y<Y>.nif in meshes\\landscape\\lod\\<world>\\blocks\\, lower case in the vanilla example (wastelandnv.level4.x-20.y-28.nif); a second file per block, <world>.level4.high.x<X>.y<Y>.nif, holds objects flagged high priority. Negative coordinates carry a minus sign directly after x or y."
+url = "https://taleoftwowastelands.com/viewtopic.php@t=5035"
+licence = "Forum post; only file names and paths are recorded, no text is copied; the site states no licence"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = false
+note = "Read directly. Only level 4 is shown for objects. Whether terrain and object meshes share these names in one folder is open (see docs/spec/object-lod.md)."
+
+[[source]]
+id = "fnv-lod-folders"
+fact = "Generated LOD lives under meshes\\landscape\\lod\\<world>\\blocks\\ (meshes) and textures\\landscape\\lod\\<world>\\blocks\\ (textures); tree LOD data lives in meshes\\landscape\\lod\\<world>\\trees\\."
+url = "https://wiki.nexusmods.com/index.php/LOD_Generation_For_New_Vegas_and_Fallout_3"
+licence = "Forum post; only file names and paths are recorded, no text is copied; the site states no licence"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = false
+note = "Read directly for meshes\\landscape\\lod\\wastelandnv\\blocks and ...\\trees. The textures folder is stated by the search excerpt of https://wiki.nexusmods.com/index.php/LOD_Generation_For_New_Vegas_and_Fallout_3 (page body returned 403, not re-read) and by a generator log excerpt in the xLODGen forum thread (https://stepmodifications.org/forum/topic/13451-xlodgen-terrain-lod-beta-132-for-fnv-fo3-fo4-fo4vr-tes5-sse-tes5vr-enderal-enderalse/page/121/). SECOND READING OF THE SAVED PAGE 2026-11-21 (#158; by a reader who did not write the code that uses the row): read from a copy saved on 2026-11-21, last edited 15 November 2018; permanent link https://wiki.nexusmods.com/index.php?title=LOD_Generation_For_New_Vegas_and_Fallout_3&oldid=40231; live address https://wiki.nexusmods.com/index.php/LOD_Generation_For_New_Vegas_and_Fallout_3. PARTLY SUPPORTED, stays unverified, with the exact difference. The saved page (last edited 15 November 2018) names, from the FNVLODGen description it quotes: Objects LOD in 'Meshes\\Landscape\\LOD\\<Worldspace>\\Blocks\\*.NIF' and 'Textures\\Landscape\\LOD\\<Worldspace>\\Blocks\\*.DDS'; Trees LOD in 'Meshes\\Landscape\\LOD\\<Worldspace>\\Trees\\*.DTL' with TreeTypes.LST (and an atlas texture Textures\\Landscape\\Trees\\TreeDeadLod.DDS). So the three paths of the row, including the textures blocks folder the earlier readings only had as a search excerpt, are all on the page. But the page puts TERRAIN LOD elsewhere: meshes directly in Meshes\\Landscape\\LOD\\<Worldspace>\\ and textures in its Diffuse and Normals folders. The row says 'Generated LOD lives under ...blocks', which is too wide: blocks hold the object LOD. If the fact is reworded to object LOD and trees, this page confirms it. The page's terrain folders agree with lod-terrain-paths (nif files in the world folder, diffuse and normals folders, no .btr). The page had no code samples; nothing was taken from any."
+
+[[source]]
+id = "fnv-lod-terrain-names"
+fact = "Terrain LOD files follow <world>.level<L>.x<X>.y<Y>.nif for L in 4, 8, 16, 32, with the diffuse texture <world>.level<L>.x<X>.y<Y>.dds and the normal map <world>.n.level<L>.x<X>.y<Y>.dds (the n sits after the world name, before level, not as a _n suffix). Example log line: wastelandnv.n.level4.x-40.y-64.dds."
+url = "https://wiki.nexusmods.com/index.php/LOD_Generation_For_New_Vegas_and_Fallout_3"
+licence = "Forum post; only file names are recorded, no text is copied; the site states no licence"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = false
+note = "Known only from a search-result excerpt; the page body was not fetched. Treat as strong lead, not fact: measure on the owner's output (docs/spec/terrain-lod.md section 9). The diffuse name without n is inferred, not seen. SECOND READING OF THE SAVED PAGE 2026-11-21 (#158; by a reader who did not write the code that uses the row): read from a copy saved on 2026-11-21, last edited 15 November 2018; permanent link https://wiki.nexusmods.com/index.php?title=LOD_Generation_For_New_Vegas_and_Fallout_3&oldid=40231; live address https://wiki.nexusmods.com/index.php/LOD_Generation_For_New_Vegas_and_Fallout_3. NOT SUPPORTED by the saved Nexus wiki page (last edited 15 November 2018), stays unverified. The page gives terrain LOD only as folders and extensions (*.NIF in the world folder, *.DDS in Diffuse and Normals) and no file names, so the .levelN.xX.yY pattern and the '.n.' normal map name are neither confirmed nor contradicted; the measured names are in lod-terrain-paths. Nothing on the page differs from that row. The page had no code samples; nothing was taken from any."
+
+[[source]]
+id = "fnv-lod-levels"
+fact = "Terrain LOD is generated at four levels, 4, 8, 16 and 32, all at once; object LOD has a single level; cell LOD is a loaded/unloaded state, not distance based. A generator run builds terrain first, then objects."
+url = "https://vivanewvegas.moddinglinked.com/lod.html"
+licence = "Guide text; facts only, no text is copied; the site states no licence"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = false
+note = "Read directly. Block span in cells per level is not stated there; the examples (x-20 y-28 at level 4, x-40 y-64 at level 4, X32 Y32 at level 32) are all multiples of the level."
+
+[[source]]
+id = "fnv-lod-texture-options"
+fact = "Generator guidance for terrain textures: size 512 for level 4 and 256 for the other levels (higher for retextured terrain), options for diffuse, normal, baked normal maps and mipmaps; object LOD uses an atlas whose maximum size and per-texture size limit are options."
+url = "https://vivanewvegas.moddinglinked.com/lod.html"
+licence = "Guide text; facts only, no text is copied; the site states no licence"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = false
+note = "Read directly. These are tool settings (defaults a user picks), not engine requirements. The DDS compression and mip count of the shipped files are open."
+
+[[source]]
+id = "fnv-lod-atlas-name"
+fact = "A generator log excerpt shows an object LOD atlas written as textures\\landscape\\lod\\WastelandNV\\Blocks\\WastelandNV.Buildings.dds."
+url = "https://stepmodifications.org/forum/topic/13451-xlodgen-terrain-lod-beta-132-for-fnv-fo3-fo4-fo4vr-tes5-sse-tes5vr-enderal-enderalse/page/121/"
+licence = "Forum post; only a file name is recorded, no text is copied; the site states no licence"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = false
+note = "Known only from a search-result excerpt, not fetched. Single sighting; verify on the owner's output."
+
+[[source]]
+id = "fnv-lod-settings-dlodsettings"
+fact = "The per-world LOD settings file for Fallout 3 and New Vegas is LODSettings\\<world>.dlodsettings under the data folder (extension .dlodsettings, not .lod); the editor creates it when it builds terrain LOD, and a generator only produces LOD for worlds that have one. It holds the cell coordinates of the world's south-west corner. The vanilla wastelandnv file ships inside Fallout - Misc.bsa."
+url = "https://wiki.nexusmods.com/index.php/LOD_Generation_For_New_Vegas_and_Fallout_3"
+licence = "Wiki text; facts only, no text is copied; Nexus Mods wiki, licence not stated on the page"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = false
+note = "Known from search-result excerpts of this page, https://www.nexusmods.com/newvegas/mods/58562 and a forum post; none of the page bodies could be fetched (403). Contradicts lod-settings-path (.lod). SECOND READING OF THE SAVED PAGE 2026-11-21 (#158; by a reader who did not write the code that uses the row): read from a copy saved on 2026-11-21, last edited 15 November 2018; permanent link https://wiki.nexusmods.com/index.php?title=LOD_Generation_For_New_Vegas_and_Fallout_3&oldid=40231; live address https://wiki.nexusmods.com/index.php/LOD_Generation_For_New_Vegas_and_Fallout_3. PARTLY SUPPORTED, stays unverified. The saved Nexus wiki page (last edited 15 November 2018) says, in the FNVLODGen paragraph: it 'generates LOD only for worldspaces that have an existing file LODSettings\\<Worldspace>.dlodsettings, which is created when building terrain LOD in GECK', and that the file 'containes the cell coordinates of the south west corner of worldspace' needed to name the generated LOD files so they align with terrain LOD. That supports the path pattern, the extension .dlodsettings, the editor creating it, the generator needing it and the south-west corner coordinates. NOT on the page: that the file ships inside Fallout - Misc.bsa (only measurement says so) and any statement about '.lod' (the page never mentions that extension). The page licence is not stated in the text; the footer image alt text reads 'Attribution-ShareAlike'. The page had no code samples; nothing was taken from any."
+
+[[source]]
+id = "skyrim-lod-settings-struct"
+fact = "Skyrim's LOD settings file is Data/lodsettings/<world>.lod, a 16-byte struct: signed 16-bit left, signed 16-bit bottom, signed 32-bit stride_pow2, signed 32-bit lowestsize_lod, signed 32-bit highestsize_lod (little endian)."
+url = "https://en.uesp.net/wiki/Skyrim_Mod:LOD_Settings_File_Format"
+licence = "CC-BY-SA-2.5 (UESP wiki footer; the owner confirms the exact licence when verifying)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = false
+note = "Read directly (raw wikitext). Skyrim, not Fallout. Recorded only as the likely shape of the Fallout .dlodsettings; whether Fallout's file is the same is open and must be measured. SECOND READING OF THE SAVED PAGE 2026-11-21 (#158; by a reader who did not write the code that uses the row): read from a copy saved on 2026-11-21, last edited 8 May 2024; permanent link https://en.uesp.net/w/index.php?title=Skyrim_Mod:LOD_Settings_File_Format&oldid=3025975; live address https://en.uesp.net/wiki/Skyrim_Mod:LOD_Settings_File_Format. PARTLY SUPPORTED, stays unverified. The saved page (last edited 8 May 2024) says the files are in 'Data/lodsettings/<worldspace-name>.lod' and lists the struct as signed short left, signed short bottom, signed int stride_pow2, signed int lowestsize_lod, signed int highestsize_lod, which gives 16 bytes by arithmetic. It does not state the byte order (the row's 'little endian') and does not mention Fallout 3 or New Vegas, so the open question whether Fallout's file is the same is not answered by it (the game's own files are measured as .dlodsettings, see lod-settings-path). The page's struct is a short code listing; the fields are facts, the listing was not copied. "
+
+[[source]]
+id = "fnv-tree-lod-files"
+fact = "Tree LOD in Fallout 3 and New Vegas uses meshes\\landscape\\lod\\<world>\\trees\\<world>.*.*.*.dtl (block data in a format similar to Skyrim's .btt) and trees\\treetypes.lst; the atlas textures\\landscape\\trees\\treedeadlod.dds is fixed for all worlds, and treeswamplod.dds is used when the world's editor id starts with DLC4."
+url = "https://taleoftwowastelands.com/viewtopic.php@t=5035"
+licence = "Forum post; only file names and paths are recorded, no text is copied; the site states no licence"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = false
+note = "Read directly (post by zilav, 2015-03-26). Layout of .dtl and treetypes.lst not published there."
+
+[[source]]
+id = "fnv-btr-bto-other-games"
+fact = "The DynDOLOD help pages document terrain LOD as .BTR meshes under Meshes\\Terrain\\<world>\\ with .DDS textures, and object LOD as .BTO; that layout is for the Skyrim and Fallout 4 engines, not Fallout 3 or New Vegas."
+url = "https://dyndolod.info/Help/Terrain-LOD-and-Water-LOD"
+licence = "Documentation text; facts only, no text is copied; licence not stated on the page"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = false
+note = "Known from a search-result excerpt; page not fetched. Used only to say why .btr/.bto do not apply to New Vegas."
+
+[[source]]
+id = "fnv-ini-terrainmanager"
+fact = "Fallout.ini [TerrainManager] defaults: bUseNewTerrainSystem=1, bUseDistantObjectBlocks=1, bUseDistantTrees=1, bKeepLowDetailTerrain=1, fLowBlockLoadDistanceLow=25000, fDefaultBlockLoadDistanceLow=50000, fHighBlockLoadDistanceLow=75000, fLowTreeLoadDistance=10000, fDefaultTreeLoadDistance=25000, fHighTreeLoadDistance=40000; FalloutPrefs.ini [TerrainManager]: fBlockLoadDistance=125000, fBlockLoadDistanceLow=50000, fTreeLoadDistance=25000; [LOD] bDisplayLODLand=1."
+url = "https://stepmodifications.org/forum/topic/14866-fallout-new-vegas-default-values-for-all-valid-ini-settings/"
+licence = "Forum post; setting names and default numbers only; the site states no licence"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = false
+note = "Read directly. No description of what each setting does is given there. bUseLODSettings does not appear on the page."
+
+[[source]]
+id = "fnv-archive-loading"
+fact = "A BSA loads with the plugin that shares its name; archives of one plugin load in alphanumeric order; loose files override archive contents; with the JIP LN plugin, an archive can replace files of earlier archives, which needs an empty .override file. Fallout.ini [Archive] has bInvalidateOlderFiles=1, bUseArchives=1, SInvalidationFile=ArchiveInvalidation.txt and an SArchiveList."
+url = "https://vivanewvegas.moddinglinked.com/lod.html"
+licence = "Guide text; facts only, no text is copied; the site states no licence"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = false
+note = "Read directly (BSA rules) together with https://stepmodifications.org/forum/topic/14866-fallout-new-vegas-default-values-for-all-valid-ini-settings/ (INI names and defaults). Whether the settings file and LOD meshes are looked up through the archive system exactly like other assets is not stated; measure."
+
+[[source]]
+id = "bsa-v104-header"
+fact = "A v104 BSA (Fallout 3, New Vegas, Skyrim) starts with a 36-byte header: the four bytes 'BSA' and a zero byte, u32 version (104), u32 offset of the folder records (36), u32 archive flags, u32 folder count, u32 file count, u32 total folder-name length (with the NULs, without the length bytes), u32 total file-name length (with the NULs), u16 file flags, u16 padding. Archive flags: 0x1 directory names, 0x2 file names, 0x4 files compressed by default, 0x40 big-endian (Xbox 360), 0x100 file names embedded in the data blocks, 0x200 XMem codec (Xbox 360 only); the others have no effect on the structure. Integers are little endian unless 0x40 is set."
+url = "https://en.uesp.net/wiki/Skyrim_Mod:Archive_File_Format"
+licence = "CC-BY-SA-2.5 (UESP wiki footer: 'Attribution-ShareAlike 2.5 License'; page last edited 3 August 2024)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "The same page states that v104 is also the Fallout 3 and Fallout: New Vegas version (Oblivion is v103). Read in full on the date above; the layout agrees with the Oblivion page https://en.uesp.net/wiki/Tes4Mod:BSA_File_Format (v103, same licence, last edited 17 April 2021). Second reader 2026-11-14: re-derived without the implementation: header layout, flag bits and endianness re-read from the UESP Skyrim BSA page; agrees. SECOND READING OF THE SAVED PAGE 2026-11-21 (#158; by a reader who did not write the code that uses the row): read from a copy saved on 2026-11-21, last edited 3 August 2024; permanent link https://en.uesp.net/w/index.php?title=Skyrim_Mod:Archive_File_Format&oldid=3098605; live address https://en.uesp.net/wiki/Skyrim_Mod:Archive_File_Format. The saved page (last edited 3 August 2024; the same revision as the 2025-01-08 Internet Archive copy) still agrees with every part of the fact: 36-byte header (offset 36), 'BSA' followed by a zero byte, version 104 for Skyrim 'also used by Fallout 3 and Fallout: New Vegas, while Oblivion uses v103', all header fields in the order of the row, file flags as a ushort followed by a ushort padding, archive flag bits as listed (0x1, 0x2 'The game may not load a BSA without this bit set', 0x4, 0x40, 0x100, 0x200), the bits 0x8, 0x10, 0x20, 0x80 marked 'no effect on the file structure', little endian unless bit 7 is set. The page has no code samples; its hash is only linked ('Hash Calculation')."
+
+[[source]]
+id = "bsa-v104-folder-records"
+fact = "Folder records follow the header, 16 bytes each in v104: u64 name hash, u32 file count, u32 offset. The offset points at the folder's block (bzstring folder name when flag 0x1 is set, then one 16-byte file record per file); subtract the total file-name length to get the position inside the file. Folder blocks are stored in folder-record order, one after another."
+url = "https://en.uesp.net/wiki/Skyrim_Mod:Archive_File_Format"
+licence = "CC-BY-SA-2.5 (UESP wiki footer: 'Attribution-ShareAlike 2.5 License'; page last edited 3 August 2024)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "The 24-byte folder record with padding is v105 only. The page gives no explicit statement that blocks are contiguous; the reader locates the name block from the counts and lengths, which assumes they are. Second reader 2026-11-14: re-derived without the implementation: 16-byte record, offset rule and block layout re-read from the UESP Skyrim BSA page (contiguity follows from the structure table); agrees. SECOND READING OF THE SAVED PAGE 2026-11-21 (#158; by a reader who did not write the code that uses the row): read from a copy saved on 2026-11-21, last edited 3 August 2024; permanent link https://en.uesp.net/w/index.php?title=Skyrim_Mod:Archive_File_Format&oldid=3098605; live address https://en.uesp.net/wiki/Skyrim_Mod:Archive_File_Format. The saved page (last edited 3 August 2024) still gives the folder record as nameHash, count, offset (ulong each; the two paddings are 'v105 only') and 'Subtract totalFileNameLength to get the actual offset within the file'; the folder block is a bzstring name (only if bit 1) then the file records. The page has no code samples; its hash is only linked ('Hash Calculation')."
+
+[[source]]
+id = "bsa-v104-file-records"
+fact = "A file record is 16 bytes: u64 name hash, u32 size, u32 offset from the start of the archive. In the size, bit 30 (0x40000000) inverts the archive's compressed-by-default flag for this file; the Oblivion page (Tes4Mod:BSA_File_Format) says bit 31 is used internally. The file names follow the last folder block as one block of lower-case NUL-terminated names without paths, in the order of the file records, when flag 0x2 is set."
+url = "https://en.uesp.net/wiki/Skyrim_Mod:Archive_File_Format"
+licence = "CC-BY-SA-2.5 (UESP wiki footer: 'Attribution-ShareAlike 2.5 License'; page last edited 3 August 2024)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "Reading bit 31 as 'not part of the size' comes from the Oblivion page (Tes4Mod:BSA_File_Format): 'the top two bits have special meaning and are not actually part of the size'. Hashes are not computed or checked; names come from the name block. Second reader 2026-11-14: re-derived without the implementation: 16-byte record, bit 30 and name block re-read from the UESP Skyrim BSA page; bit 31 re-read from the Oblivion page; agrees. SECOND READING OF THE SAVED PAGE 2026-11-21 (#158; by a reader who did not write the code that uses the row): read from a copy saved on 2026-11-21, last edited 3 August 2024; permanent link https://en.uesp.net/w/index.php?title=Skyrim_Mod:Archive_File_Format&oldid=3098605; live address https://en.uesp.net/wiki/Skyrim_Mod:Archive_File_Format. The saved page (last edited 3 August 2024) still gives the file record as nameHash, size, offset ('from file byte zero'); 'If the 30th bit (0x40000000) is set in the size' the default compression is inverted for the file; the file name block is lower case names ending in zero, in file-record order, omitted if flag 0x2 is clear. The saved Oblivion page (oldid 2390443, last edited 17 April 2021) still says 'the top two bits have special meaning and are not actually part of the size' and 'Bit 31 is used internally to determine if an archive has been checked yet'. The page has no code samples; its hash is only linked ('Hash Calculation')."
+
+[[source]]
+id = "bsa-v104-data-blocks"
+fact = "A compressed file block is [bstring full path, only when archive flag 0x100 is set], u32 size of the uncompressed data, then the zlib stream (v104; LZ4 is v105). An uncompressed block is [bstring path when 0x100 is set] then the data. The page says the stored size of a compressed file is the u32 original size plus the compressed data (4 + compressed size)."
+url = "https://en.uesp.net/wiki/Skyrim_Mod:Archive_File_Format"
+licence = "CC-BY-SA-2.5 (UESP wiki footer: 'Attribution-ShareAlike 2.5 License'; page last edited 3 August 2024)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "The page does not say whether the size field also counts the embedded path bstring when flag 0x100 is set. The reader assumes it does (the stored block is exactly size bytes, path included). Measured 2026-11-20 on the three Fallout 3 and New Vegas texture archives that have the flag (34355 files, all compressed): the stored size counts the path, in every file; see provenance/LOG.md, 2026-11-20 measurements (#52). Not measured: a flagged archive with stored (uncompressed) files, none exists on the measuring machine. Stays unverified until a second reader re-derives it. SECOND READING OF THE SAVED PAGE 2026-11-21 (#158; by a reader who did not write the code that uses the row): read from a copy saved on 2026-11-21, last edited 3 August 2024; permanent link https://en.uesp.net/w/index.php?title=Skyrim_Mod:Archive_File_Format&oldid=3098605; live address https://en.uesp.net/wiki/Skyrim_Mod:Archive_File_Format. Confirmed. Compressed File block: name (bstring, 'Only present if Bit 9 of archiveFlags is set'), originalSize (ulong), data compressed 'with zlib (v104) or LZ4 (v105)'; Uncompressed File block: the same optional name, then the data. The file record text says that for a compressed file 'the size of compressed data is considered to be the ulong \"original size\" plus the compressed data size (4 + compressed size)'. The page still does NOT say whether the size field also counts the embedded path bstring when bit 0x100 is set; the measurement in this note (#52) is what says it does. The fact as worded makes no claim on that point, so verified = true for the fact as worded; the path question is answered by measurement only. The page has no code samples; its hash is only linked ('Hash Calculation')."
+
+[[source]]
+id = "bsa-path-form"
+fact = "BSA folder and file names are lower case, with a backslash as the directory delimiter; a file's full path is the folder name, a backslash and the file name."
+url = "https://en.uesp.net/wiki/Skyrim_Mod:Archive_File_Format"
+licence = "CC-BY-SA-2.5 (UESP wiki footer: 'Attribution-ShareAlike 2.5 License'; page last edited 3 August 2024)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "The page says hashes are of lower-case names with backslashes and that the name block holds lower-case names. Lookup in this project is case insensitive and accepts a forward slash; that is a project choice for loose-file parity, not a recorded fact about the game. Second reader 2026-11-14: re-derived without the implementation: lower case and backslash re-read from the UESP Skyrim BSA page (hash inputs, name block, embedded path example); agrees. SECOND READING OF THE SAVED PAGE 2026-11-21 (#158; by a reader who did not write the code that uses the row): read from a copy saved on 2026-11-21, last edited 3 August 2024; permanent link https://en.uesp.net/w/index.php?title=Skyrim_Mod:Archive_File_Format&oldid=3098605; live address https://en.uesp.net/wiki/Skyrim_Mod:Archive_File_Format. The saved page (last edited 3 August 2024) still says the folder name for hashing 'Must be all lower case, and use backslash as directory delimiter(s)', the file name 'Must be all lower case', and the name block holds lower case names; its embedded-name example is a full path with backslashes. The page has no code samples; its hash is only linked ('Hash Calculation')."
+
+[[source]]
+id = "bsa-name-hash"
+fact = "xEdit computes the u64 name hash of a v104 (FO3, FNV) folder or file name as follows. The name is lower-cased; a file name is split at its last '.' into stem and extension (the extension keeps the dot), a folder name is not split. Low 32 bits, from the lowest byte: the last character of the stem (if the stem is not empty), the second-to-last character (if the stem is longer than 2), the length of the stem as a byte (always written), the first character (if the stem is not empty), the bytes left zero otherwise; then the extension '.kf' sets 0x80, '.nif' 0x8000, '.dds' 0x8080 and '.wav' 0x80000000 in those low 32 bits. High 32 bits: h = 0, and for every stem character except the first and the last two, h = c + (h << 6) + (h << 16) - h in wrapping 32-bit arithmetic with c the unsigned byte; the same recurrence over the extension characters from a new zero gives h2; the high 32 bits are h + h2 (wrapping)."
+url = "https://github.com/TES5Edit/TES5Edit/blob/3ccc9e7d733becfcc97940cf0c877fa3d6213c5b/Core/wbHash.pas"
+licence = "MPL-2.0 (xEdit, TES5Edit/TES5Edit at revision 3ccc9e7d733becfcc97940cf0c877fa3d6213c5b)"
+date = 2026-11-19
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "Second-read 2026-11-21 (see the end of this note); the row states how xEdit behaves, nothing about the game. DRAFT for the C1 work item. Read TwbHash._TES4 and TwbHash.TES5 in Core/wbHash.pas (overflow checks off around the function), and their use in TwbBSArchive.CreateArchive in Core/wbBSArchive.pas: for the FO3/FNV archive type (version 104, baFO3) the folder part is hashed with aHasExtension false and the file name with aHasExtension true, both unsigned; only the Oblivion type (v103) uses the signed-byte variant. The hash function does not convert a forward slash to a backslash; xEdit splits the folder from the file at the last backslash (or the last forward slash if there is none), and bsa-path-form says hashes are of lower-case names with backslashes. This is how one public tool writes archives, not a statement of the game's own lookup. OPEN: a public test vector (D4: a public format page with a test vector first). The UESP pages Skyrim_Mod:Archive_File_Format and Tes4Mod:BSA_File_Format, which describe the hash, answered HTTP 403 to automated reads on 2026-11-19 and were not read; a human reader compares this row with their hash section. An owner oracle check also gives test vectors: the folder and file hashes of a few records of an own v104 archive with their names (numbers and names only). SECOND READER 2026-11-21 (did not specify or implement; read the same revision, Core/wbHash.pas _TES4/TES4/TES5 and Core/wbBSArchive.pas CreateArchive): the fact agrees line by line: lower-case then conversion to a byte string (so the row is about ASCII names; for non-ASCII characters the result depends on that conversion and is not claimed); first loop over 1-based stem positions 2 to l-2 (excludes the first and last two characters); extension (dot included, from the last '.') hashed by the same recurrence from zero; the stem length is stored in one byte, so a stem longer than 255 characters wraps; the high word is the wrapping sum; a name without a dot has an empty extension; CreateArchive hashes the folder with aHasExtension false and the file name with true, signed only for the Oblivion type (the code of TES4 vs TES5 differs only by that flag). Still OPEN and not claimed: a public test vector (the UESP pages stay unread, 403) and the game's own lookup. Read against the saved UESP page 'Hash Calculation' (oldid 2321227, last edited 8 January 2021; live address https://en.uesp.net/wiki/Oblivion_Mod:Hash_Calculation) on 2026-11-21 by a reader who did not write the code: the algorithm its samples implement agrees with this row step by step (lower case; extension split at the last dot with the dot kept; a folder not split; low word from last stem character, second-to-last if the stem is longer than 2, stem length, first character; the .kf, .nif, .dds, .wav bits 0x80, 0x8000, 0x8080, 0x80000000; the 0x1003f recurrence, which is the row's c + (h << 6) + (h << 16) - h, over stem characters 2 to length minus 2 and over the extension, the two summed for the high word). The page gives NO test vector (names and values) in any of its samples or prose; the vectors in bsa-name-hash-vectors stay the only ones. The page has code samples (C, Python, C++ from BSAOpt under MPL/LGPL, C#); they were read for the comparison and nothing was copied. Oblivion archives are the page's subject; it does not mention v104, Fallout 3 or New Vegas by name. The row keeps its xEdit source."
+
+[[source]]
+id = "bsa-record-order"
+fact = "xEdit's v104 archive writer sorts the files by folder hash, then by file hash (both compared as unsigned 64-bit values), creates one folder record per distinct folder hash in that order, and writes each folder's file records in that order; so folder records ascend by folder hash and the file records of a folder ascend by file hash."
+url = "https://github.com/TES5Edit/TES5Edit/blob/3ccc9e7d733becfcc97940cf0c877fa3d6213c5b/Core/wbBSArchive.pas"
+licence = "MPL-2.0 (xEdit, TES5Edit/TES5Edit at revision 3ccc9e7d733becfcc97940cf0c877fa3d6213c5b)"
+date = 2026-11-19
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "Second-read 2026-11-21 (see the end of this note); the row states how xEdit behaves, nothing about the game. DRAFT for the C1 work item. Read HashSortTES4 (DirHash64 and NameHash64 are UInt64 fields, so the comparisons are unsigned) and TwbBSArchive.CreateArchive (the branch for Oblivion, Fallout 3, New Vegas, Skyrim and Skyrim SE). This is the order one public writer produces. OPEN: whether the game requires it (for example a binary search over hash-sorted records) or only tolerates it; no source read states the game's lookup. The UESP pages could not be read (HTTP 403). An in-game load of a writer's archive (issue 44's acceptance) and an owner check that the records of a vanilla archive ascend (numbers only) settle it. SECOND READER 2026-11-21: HashSortTES4 compares DirHash64 then NameHash64 as UInt64, and CreateArchive sorts the file list with it, starts a new folder record whenever the folder hash differs from the previous file's, and appends each file to the last folder record: the fact agrees. Two findings the row did not state, for the writer's design: (1) xEdit does not detect a collision; two different folder names with the same hash would be merged into one folder record under the first name, and two files with equal hashes in one folder are both written (their relative order is unspecified, the sort is not stable); (2) it refuses a file without a folder part, a folder name over 254 characters, and (for embedded names) a file name over 255 characters. The row's OPEN question (does the game require ascending order) is unchanged. SECOND READING OF THE SAVED PAGE 2026-11-21 (#158; by a reader who did not write the code that uses the row): read from a copy saved on 2026-11-21, last edited 3 August 2024; permanent link https://en.uesp.net/w/index.php?title=Skyrim_Mod:Archive_File_Format&oldid=3098605; live address https://en.uesp.net/wiki/Skyrim_Mod:Archive_File_Format. The saved Skyrim page (last edited 3 August 2024) has a section 'Files and Dirs order': 'Inside a BSA, folders and files in folders must be sorted by hash values. Sort all folders, then all files within the folders, keeping the folders contiguous. The 64 bit unsigned integer of hash value is used for sorting.' The Oblivion page (last edited 17 April 2021) says the same ('in ascending order by hash value'). That agrees with this row and states the requirement in words ('must'), but gives no evidence that the game needs it (a lookup) rather than tolerates it, and does not describe collisions. The row's OPEN question on the game's lookup is therefore stated by a page but not settled by one. The page has no code samples; its hash is only linked ('Hash Calculation')."
+
+[[source]]
+id = "bsa-archive-registration"
+fact = "xEdit's loader, for FO3 and FNV, loads the archives named in [Archive] sArchiveList (comma separated; from the game INI, or combined with the custom INI when that has an [Archive] section), adds Update.bsa for FNV, and then for every plugin in load order loads each archive in the data folder whose name starts with the plugin's name without extension and ends in .bsa (prefix match). Its comment says all games before Skyrim load archives with this partial match, while Skyrim needs an exact name."
+url = "https://github.com/TES5Edit/TES5Edit/blob/3ccc9e7d733becfcc97940cf0c877fa3d6213c5b/Core/wbImplementation.pas"
+licence = "MPL-2.0 (xEdit, TES5Edit/TES5Edit at revision 3ccc9e7d733becfcc97940cf0c877fa3d6213c5b)"
+date = 2026-11-19
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "Second-read 2026-11-21 (see the end of this note); the row states how xEdit behaves, nothing about the game. DRAFT for the C1 work item. Read both TwbLoadingGameContext.FindBSAs overloads (one INI; game INI with custom INI through CheckAddFilesToString) and TwbLoadingGameContext.HasBSAs (Core/wbImplementation.pas), the archive loading in xEdit/xeMainForm.pas, and the capability table in Core/wbInterface.pas (gcArchiveExactNameMatch only for Skyrim and Enderal, gcUpdateArchiveAlwaysLoaded only for FNV; TwbGameDef.GetIsFallout3 is true for FO3 and FNV, so both take the sArchiveList branch). The custom INI here is the game's custom INI passed by the loader, not a plugin's private INI (that one is read only for Skyrim, gcArchivePrivateIni). This is how a tool models the game's archive loading, not a measurement of the game. It agrees with fnv-archive-loading (a guide, licence not stated) on loading with the plugin's name and adds the prefix match. OPEN: the game's behaviour on the target engine; owner decision D2 asks for an in-game test of plugin-named loading before packing ships. SECOND READER 2026-11-21: re-read FindBSAs (single and two-INI overloads), HasBSAs, the loader in xEdit/xeMainForm.pas (game INI archives first, then per plugin in load order) and the capability table: the fact agrees. Details to keep: archives named in the INI that are absent are reported missing and not loaded; an archive already loaded is skipped; entries are trimmed; the plugin match is the wildcard '<plugin base name>*.bsa' in the data folder (a name-prefix match, so 'Plugin - Textures.bsa' also loads) because gcArchiveExactNameMatch is set only for Skyrim and Enderal; for FNV the private plugin INI is not read (gcArchivePrivateIni is not set for it). Still a tool's model, not the game's behaviour: #132 and owner decision D2 stay open."
+
+[[source]]
+id = "land-vnml-layout"
+fact = "The VNML subrecord of LAND is 3267 bytes: a 33 x 33 grid of vertex normals, three bytes (x, y, z) per grid point."
+url = "https://en.uesp.net/wiki/Oblivion_Mod:Mod_File_Format/LAND"
+licence = "CC-BY-SA-2.5 (UESP wiki footer: 'Attribution-ShareAlike 2.5 License'; page last edited 3 August 2024)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "Cross-read with xEdit Core/wbDefinitionsCommon.pas wbLandNormals at TES5Edit/TES5Edit revision 3ccc9e7d733becfcc97940cf0c877fa3d6213c5b (MPL-2.0): array of 33 rows of 33 structs of three u8. The byte encoding of a component (signed or biased) is not stated by either source; the reader keeps the raw bytes. Corrected 2026-11-19: the fact used to end 'rows from the south', which neither source states for VNML (UESP gives the row order for VHGT and VCLR; xEdit names rows and columns without a direction). PROJECT CHOICE: the reader indexes VNML through the same grid accessor as VCLR (row-major from the south-west vertex, land-vclr-layout). Nothing that generates LOD reads VNML today. OPEN: the VNML row order. SECOND READING OF THE SAVED PAGE 2026-11-21 (#158; by a reader who did not write the code that uses the row): read from a copy saved on 2026-11-21, last edited 3 August 2024; permanent link https://en.uesp.net/w/index.php?title=Oblivion_Mod:Mod_File_Format/LAND&oldid=3099083; live address https://en.uesp.net/wiki/Oblivion_Mod:Mod_File_Format/LAND. The VNML section says 3267 bytes, 'struct', a 33x33 grid of vertex normals with 3 bytes per grid-point for the X, Y and Z normals; the page header says the VNML, VHGT and VCLR formats are 'identical to TES3' (that page is not in the collection). The fact as worded (3267 bytes, 33 x 33, three bytes x, y, z) is confirmed here and by the xEdit reading in this note, so verified = true. The page gives NO row order for VNML and does not say how a component byte is encoded (signed or biased); both stay OPEN, and the row's fact makes no claim on either. The page had no code samples; nothing was taken from any."
+
+[[source]]
+id = "land-vclr-layout"
+fact = "The VCLR subrecord of LAND is 3267 bytes: a 33 x 33 grid of 24-bit RGB vertex colours (red, green, blue), rows from the south."
+url = "https://en.uesp.net/wiki/Oblivion_Mod:Mod_File_Format/LAND"
+licence = "CC-BY-SA-2.5 (UESP wiki footer: 'Attribution-ShareAlike 2.5 License'; page last edited 3 August 2024)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "Cross-read with xEdit Core/wbDefinitionsCommon.pas wbLandColors at revision 3ccc9e7d733becfcc97940cf0c877fa3d6213c5b (MPL-2.0): 33 rows of 33 structs of u8 red, green, blue. Second reader 2026-11-14: re-derived without the implementation: re-read from the UESP LAND page and xEdit wbLandColors; agrees. SECOND READING OF THE SAVED PAGE 2026-11-21 (#158; by a reader who did not write the code that uses the row): read from a copy saved on 2026-11-21, last edited 3 August 2024; permanent link https://en.uesp.net/w/index.php?title=Oblivion_Mod:Mod_File_Format/LAND&oldid=3099083; live address https://en.uesp.net/wiki/Oblivion_Mod:Mod_File_Format/LAND. The saved LAND page (last edited 3 August 2024) still says VCLR is 3267 bytes, 'A 33x33 24-bit RGB bitmap filled in rows starting from the bottom left of the cell'. The page had no code samples; nothing was taken from any."
+
+[[source]]
+id = "land-layer-header"
+fact = "BTXT (base texture) and ATXT (additional texture) subrecords of LAND are 8 bytes each: u32 LTEX FormID (may be null), u8 quadrant (0 south-west, 1 south-east, 2 north-west, 3 north-east), one unused byte, s16 layer number. Up to four BTXT exist per LAND record, one per quadrant; each ATXT is followed by the VTXT of that quadrant and layer."
+url = "https://en.uesp.net/wiki/Oblivion_Mod:Mod_File_Format/LAND"
+licence = "CC-BY-SA-2.5 (UESP wiki footer: 'Attribution-ShareAlike 2.5 License'; page last edited 3 August 2024)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "UESP calls the FormID big-endian and the layer an unsigned short; xEdit (Core/wbDefinitionsCommon.pas wbLandLayers at revision 3ccc9e7d733becfcc97940cf0c877fa3d6213c5b, MPL-2.0) reads FormID, u8 quadrant, one unused byte and s16 layer, which is used here. FormIDs are read little endian like every other FormID in a record (plugin-record-header). Second reader 2026-11-14: re-derived without the implementation: re-read from the UESP LAND page and xEdit wbLandLayers (BTXT and ATXT structs); agrees. SECOND READING OF THE SAVED PAGE 2026-11-21 (#158; by a reader who did not write the code that uses the row): read from a copy saved on 2026-11-21, last edited 3 August 2024; permanent link https://en.uesp.net/w/index.php?title=Oblivion_Mod:Mod_File_Format/LAND&oldid=3099083; live address https://en.uesp.net/wiki/Oblivion_Mod:Mod_File_Format/LAND. The saved LAND page (last edited 3 August 2024) still says: BTXT and ATXT are 8 bytes; FormID 4 bytes 'in the usual big-endian TES4 format' (the row reads it little endian, from xEdit, as already noted); Quadrant 1 byte, 0 bottom left, 1 bottom right, 2 upper-left, 3 upper-right; ATXT has one Unknown byte then Layer as an unsigned short int 'between 0 and 7' (the row reads s16, from xEdit, as noted); BTXT has 3 bytes 'Uncertain' ('FF FF seems usual' for the last two, which fits an s16 of -1); up to 4 BTXT per LAND record; the VTXT records after an ATXT apply to its quadrant and layer. The page had no code samples; nothing was taken from any."
+
+[[source]]
+id = "land-vtxt-layout"
+fact = "The VTXT subrecord of LAND is a run of 8-byte points for the preceding ATXT: u16 position (0 to 288, the index in the quadrant's 17 x 17 grid filled row by row from the bottom-left point), two unused bytes, f32 opacity (0.0 to 1.0)."
+url = "https://en.uesp.net/wiki/Oblivion_Mod:Mod_File_Format/LAND"
+licence = "CC-BY-SA-2.5 (UESP wiki footer: 'Attribution-ShareAlike 2.5 License'; page last edited 3 August 2024)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "xEdit wbLandLayers (same revision, MPL-2.0) reads u16 position, two unused bytes and a float opacity. Corrected 2026-11-19: the fact used to end 'Positions not listed have no opacity (zero)', which neither source states. PROJECT CHOICE: decode_vtxt gives every position that no point lists an opacity of zero, and the diffuse blend uses that. OPEN: what the game does with a position no point lists. MEASURED 2026-11-20 (#155): 76046 layers, 192 list all 289 positions, 75854 list fewer (minimum 1), no listed entry has opacity 0.0 and no position is listed twice. Layers are sparse in practice, so the project choice (unlisted position = 0) matters for 99.7 percent of layers; the game's own treatment of an unlisted position is not measured. Second reader 2026-11-21 (did not write decode_vtxt): read wbLandLayers at the recorded xEdit revision (MPL-2.0): VTXT is an array of structs of u16 Position (checked to lie in 0 to 288, shown as position div 17 : position mod 17), 2 unused bytes and a float Opacity, which supports the 8-byte point, the u16, the two unused bytes and the f32. NOT re-read: the UESP page (HTTP 403 to automated reads on 2026-11-21), so the statements that the grid is 17 x 17 filled row by row from the bottom-left and that opacity runs 0.0 to 1.0 rest on the first reading only; the row stays unverified for those two SECOND READING OF THE UESP PART 2026-11-21 (#158; a second reader who did not write the code, from the Internet Archive's public copy because the live page answers HTTP 403 to automated reads): snapshot https://web.archive.org/web/20180813065651/http://en.uesp.net:80/wiki/Tes4Mod:Mod_File_Format/LAND taken 2018-08-13 (newest snapshot with content). The VTXT section says each quadrant contains a 17x17 grid, 'Position 0 is the bottom-left point and data is filled one row at a time: i.e. Position 17 is the beginning of the second row', Position is an unsigned short 0 to 288, followed by two one-byte fields the page calls Unknown (xEdit calls them unused), then a 32-bit float Opacity that 'Varies from 0.0 to 1.0' (the page adds 'AFAIK' to its mapping to 0 to 255 in the construction set, which the row does not use). Together with the xEdit reading above this settles the whole fact, so verified = true; the OPEN line on unlisted positions is a different question and stays open. DIFFERENCE TO NOTE: the row cites the page as last edited 3 August 2024, later than the snapshot, so the 2024 text was not seen. The page had no code samples; nothing was taken from any. SECOND READING OF THE SAVED PAGE 2026-11-21 (#158; by a reader who did not write the code that uses the row): read from a copy saved on 2026-11-21, last edited 3 August 2024; permanent link https://en.uesp.net/w/index.php?title=Oblivion_Mod:Mod_File_Format/LAND&oldid=3099083; live address https://en.uesp.net/wiki/Oblivion_Mod:Mod_File_Format/LAND. Confirms the 2018-08-13 snapshot reading against the 2024 text. Current VTXT section: each quadrant 'contains a 17x17 grid', 'Position 0 is the bottom-left point and data is filled one row at a time: i.e. Position 17 is the beginning of the second row'; Position is an unsigned short 'from 0 to 288'; two one-byte fields the page calls Unknown; then a 32-bit float Opacity that 'Varies from 0.0 to 1.0'. The page does not say what the game does with a position no point lists, so that OPEN line stays open. The page had no code samples; nothing was taken from any."
+
+[[source]]
+id = "land-quadrant-grid"
+fact = "A LAND cell has four quadrants, each a 17 x 17 point grid; quadrants share the middle row and column of the 33 x 33 vertex grid, so quadrant q starts at vertex column (q mod 2) x 16 and row (q div 2) x 16, rows counted from the south."
+url = "https://en.uesp.net/wiki/Oblivion_Mod:Mod_File_Format/LAND"
+licence = "CC-BY-SA-2.5 (UESP wiki footer: 'Attribution-ShareAlike 2.5 License'; page last edited 3 August 2024)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "The page gives the quadrant numbering, the 17 x 17 grid and the bottom-left-first row order; the mapping to vertex coordinates is arithmetic on those facts (two 16-interval halves of a 32-interval cell). Second reader 2026-11-14: re-derived without the implementation: quadrant numbering and 17 x 17 grid re-read from the UESP LAND page; 17 + 16 = 33 checked; agrees. SECOND READING OF THE SAVED PAGE 2026-11-21 (#158; by a reader who did not write the code that uses the row): read from a copy saved on 2026-11-21, last edited 3 August 2024; permanent link https://en.uesp.net/w/index.php?title=Oblivion_Mod:Mod_File_Format/LAND&oldid=3099083; live address https://en.uesp.net/wiki/Oblivion_Mod:Mod_File_Format/LAND. The saved LAND page (last edited 3 August 2024) still gives the quadrant numbers, the 17x17 grid per quadrant and bottom-left-first, row-at-a-time order. The page had no code samples; nothing was taken from any."
+
+[[source]]
+id = "ltex-texture-set"
+fact = "In Fallout 3 and New Vegas a LTEX record has EDID, an optional ICON texture path, TNAM (FormID of a TXST texture set), HNAM havok data, SNAM specular exponent and GNAM grass FormIDs."
+url = "https://github.com/TES5Edit/TES5Edit/blob/3ccc9e7d733becfcc97940cf0c877fa3d6213c5b/Core/wbDefinitionsFNV.pas"
+licence = "MPL-2.0 (xEdit, TES5Edit/TES5Edit at revision 3ccc9e7d733becfcc97940cf0c877fa3d6213c5b)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "Read RegisterRecordDef(LTEX, ...) in wbDefinitionsFNV.pas. The Oblivion page https://en.uesp.net/wiki/Tes4Mod:Mod_File_Format/LTEX (CC-BY-SA-2.5) lists ICON as the texture path and has no TNAM. OPEN: which of TNAM and ICON the game prefers when both exist; the resolver takes the texture set's TX00 first and falls back to ICON. Second reader 2026-11-14: re-derived without the implementation: re-read from xEdit RegisterRecordDef(LTEX); agrees."
+
+[[source]]
+id = "txst-texture-paths"
+fact = "A FNV TXST record has EDID, OBND, then optional zero-terminated texture paths TX00 (base image), TX01 (normal map, specular in alpha), TX02 (environment map mask), TX03 (glow map), TX04 (parallax map) and TX05 (environment map), DODT decal data and DNAM flags."
+url = "https://github.com/TES5Edit/TES5Edit/blob/3ccc9e7d733becfcc97940cf0c877fa3d6213c5b/Core/wbDefinitionsFNV.pas"
+licence = "MPL-2.0 (xEdit, TES5Edit/TES5Edit at revision 3ccc9e7d733becfcc97940cf0c877fa3d6213c5b)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "Read RegisterRecordDef(TXST, ...) in wbDefinitionsFNV.pas. Whether the paths are relative to the textures folder is not stated; the code keeps them as stored. Second reader 2026-11-14: re-derived without the implementation: re-read from xEdit RegisterRecordDef(TXST); agrees."
+
+[[source]]
+id = "plugin-record-override"
+fact = "A plugin overrides a record of an earlier plugin (its master) by carrying a record with the same (resolved) FormID: that shared FormID is how the game knows the later data object replaces the master's. The page does not say whether the replacement is of the whole record or field by field."
+url = "https://en.uesp.net/wiki/Oblivion_Mod:Formid"
+licence = "CC-BY-SA-2.5 (UESP wiki footer: 'Attribution-ShareAlike 2.5 License')"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "The page says a record that reuses a master's FormID 'is how the game knows that your data object is replacing the data object' of the master (quoted by the specifier and the second reader on 2026-11-14; the page answered HTTP 403 to an automated read on 2026-11-19 and was not re-read then). Corrected 2026-11-19: the fact used to add 'replaces the earlier one as a whole', which no source read states. PROJECT CHOICE, not a recorded fact: lodwright applies whole-record replacement (the last plugin in load order that carries the FormID supplies every field of LTEX, TXST, LAND and WRLD; no field-level merging is done). OPEN: whether the game does the same; settled by a public source with a stated licence or by an owner oracle check (see LOG.md). MEASURED 2026-11-20 (#155): 7 of 42467 LAND records are overridden, all FalloutNV.esm to LonesomeRoad.esm, each with the same subrecord-type set as its master, so whole replacement and field merging cannot be told apart on stock data. The OPEN question stays open for plugins that carry fewer subrecords than their master; no source with a stated licence for it was found (#53). READ 2026-11-21 (#53): the xEdit documentation page https://tes5edit.github.io/docs/5-conflict-detection-and-resolution.html says that 'the game will count the last record loaded as the winner of any conflict between files', which supports last-in-load-order-wins at the level of the record; it describes xEdit's own comparison of sub-records, not what the game does with a record that lacks sub-records of its master, and the docs repository (github.com/TES5Edit/docs) carries no licence file or statement, so it is cited here as a pointer and not as a licensed source. The row therefore stays unverified and the whole-record choice stays a project choice. SECOND READING 2026-11-21 (#158; a second reader who did not write the code, from the Internet Archive's public copy because the live page answers HTTP 403 to automated reads): snapshot https://web.archive.org/web/20250818040114/https://en.uesp.net/wiki/Tes4Mod:Formid taken 2025-08-18 (the page's own footer: last edited 10 October 2023; the snapshot nearest the 2026-11-14 row date). The page says, under 'Formid Usage', that when a mod changes one of Oblivion's data objects instead of creating a new one 'the formid recorded in your mod file will be the same as Oblivion.esm's formid' and that 'This is how the game knows that your data object is replacing the data object from Oblivion'; its modindex section says a modindex of zero in a plugin marks an object defined in one of the plugin's masters, resolved against the load order. That supports the fact as worded, including that the page does not say whole record or field by field. Scope of the page: Oblivion and its Construction Set; the row applies the same FormID mechanism to FO3 and FNV plugins, which this page does not state for those games. The page has no code samples; nothing was taken from any. The PROJECT CHOICE and OPEN lines above are unchanged: verified covers the stated fact only. SECOND READING OF THE SAVED PAGE 2026-11-21 (#158; by a reader who did not write the code that uses the row): read from a copy saved on 2026-11-21, last edited 10 October 2023; permanent link https://en.uesp.net/w/index.php?title=Oblivion_Mod:Formid&oldid=2853792; live address https://en.uesp.net/wiki/Oblivion_Mod:Formid. Confirms the 2025-08-18 snapshot reading: the saved copy is the same revision (last edited 10 October 2023). Under 'Formid Usage' it still says the formid recorded in your mod file 'will be the same as Oblivion.esm's formid' and 'This is how the game knows that your data object is replacing the data object from Oblivion'; the modindex-zero section says a modindex of zero in a plugin marks an object defined in one of its masters. It still does not say whether the replacement is of the whole record or field by field. The page is about Oblivion and its Construction Set and does not mention Fallout. Verified covers the stated fact only; the PROJECT CHOICE and OPEN lines are unchanged. The page had no code samples; nothing was taken from any."
+
+[[source]]
+id = "wrld-parent"
+fact = "A FNV WRLD record names its parent worldspace in WNAM (a WRLD FormID) and carries PNAM, a u16 of flags telling what the child takes from the parent: bit 0 land data, bit 1 LOD data, bit 2 map data, bit 3 water data, bit 4 climate data, bit 5 image space data."
+url = "https://github.com/TES5Edit/TES5Edit/blob/3ccc9e7d733becfcc97940cf0c877fa3d6213c5b/Core/wbDefinitionsFNV.pas"
+licence = "MPL-2.0 (xEdit, TES5Edit/TES5Edit at revision 3ccc9e7d733becfcc97940cf0c877fa3d6213c5b)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "Read RegisterRecordDef(WRLD, ...): the 'Parent Worldspace' struct with WNAM and the PNAM flags 'Use Land Data', 'Use LOD Data', 'Use Map Data', 'Use Water Data', 'Use Climate Data', 'Use Image Space Data'. The UESP Oblivion page https://en.uesp.net/wiki/Tes4Mod:Mod_File_Format/WRLD (CC-BY-SA-2.5) lists WNAM as the parent and has no PNAM. Second reader 2026-11-14: re-derived without the implementation: re-read from xEdit RegisterRecordDef(WRLD), Parent Worldspace struct; agrees. SECOND READING OF THE SAVED PAGE 2026-11-21 (#158; by a reader who did not write the code that uses the row): read from a copy saved on 2026-11-21, last edited 30 July 2024; permanent link https://en.uesp.net/w/index.php?title=Oblivion_Mod:Mod_File_Format/WRLD&oldid=3089182; live address https://en.uesp.net/wiki/Oblivion_Mod:Mod_File_Format/WRLD. The saved UESP WRLD page (last edited 30 July 2024) still lists WNAM as 'Parent worldspace' and has no PNAM, as this note says. The page had no code samples; nothing was taken from any."
+
+[[source]]
+id = "wrld-land-data"
+fact = "A FNV WRLD record's DNAM subrecord ('Land Data') is two f32 values: the default land height, then the default water height."
+url = "https://github.com/TES5Edit/TES5Edit/blob/3ccc9e7d733becfcc97940cf0c877fa3d6213c5b/Core/wbDefinitionsCommon.pas"
+licence = "MPL-2.0 (xEdit, TES5Edit/TES5Edit at revision 3ccc9e7d733becfcc97940cf0c877fa3d6213c5b)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "Read wbWorldLandData in wbDefinitionsCommon.pas. xEdit shows the default land height with default -2048 for these games; the unit and whether 'default water height' is in world units are not stated. Second reader 2026-11-14: re-derived without the implementation: re-read from xEdit wbWorldLandData; agrees."
+
+[[source]]
+id = "wrld-bounds"
+fact = "A FNV WRLD record's NAM0 and NAM9 subrecords are the minimum and maximum corner of the worldspace, each two f32 values (x, then y)."
+url = "https://github.com/TES5Edit/TES5Edit/blob/3ccc9e7d733becfcc97940cf0c877fa3d6213c5b/Core/wbDefinitionsCommon.pas"
+licence = "MPL-2.0 (xEdit, TES5Edit/TES5Edit at revision 3ccc9e7d733becfcc97940cf0c877fa3d6213c5b)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "Read wbWorldObjectBounds, which the FNV WRLD definition uses (Core/wbDefinitionsFNV.pas, RegisterRecordDef(WRLD, ...)). The UESP Oblivion page describes NAM0 and NAM9 for Oblivion as 'long[2]' (cell coordinates): integers in another game, which says nothing about the unit of FNV's floats. xEdit declares each coordinate as IsSF1(wbFloat(..., 1/100), wbFloat(..., 1/4096)); TwbGameDef.IsSF1 (Core/wbInterface.pas line 7377) returns its first argument only when the game is Starfield, so for FO3 and FNV the float's scale is 1/4096 and 1/100 is the Starfield branch (corrected 2026-11-19; the earlier note had the two the wrong way round). TwbFloatDef.ToValue multiplies the stored value by that scale and TwbFloatDef.FromValue divides an entered value by it (Core/wbInterface.pas), so xEdit shows (and accepts) an FNV bound as the stored f32 divided by 4096; the stored bytes are the plain f32. OPEN: the unit of the stored floats. A display divided by 4096 (the cell size, cell-size-units) suggests world units shown as cells, but no source states the unit; reading NAM0 and NAM9 of an owner plugin next to the cell grid of the same world (numbers only) settles it. The reader keeps the stored values; in this repository nothing that generates LOD reads them (only the accessor Worldspace::declared_bounds and its test). MEASURED 2026-11-20 (#155, numbers only, FalloutNV.esm and four DLC plugins, 30 worldspaces): the stored NAM0 and NAM9 floats are world units, multiples of 4096 (one cell); the Strip's -131072..131072 equals LAND cells -32..31 exactly; the bounds contain or exceed the LAND cell range everywhere. This answers the unit as a measurement on stock data; this row is verified for the fact as worded, not for a unit. Second reader 2026-11-21 (did not write the code that uses the row): read the cited files at the recorded revision (raw GitHub, MPL-2.0 source): TwbGameDefCommon.wbWorldObjectBounds declares a struct NAM0 named Min and a struct NAM9 named Max, each of two floats X then Y, with the FNV scale 1/4096 (IsSF1 returns its second argument unless the game is Starfield, wbInterface.pas line 7377). The fact claims exactly this (min and max corner, two f32 each, x then y) and not a unit; the unit measurement above stays a measurement on stock data. Verified for the fact as worded. SECOND READING OF THE SAVED PAGE 2026-11-21 (#158; by a reader who did not write the code that uses the row): read from a copy saved on 2026-11-21, last edited 30 July 2024; permanent link https://en.uesp.net/w/index.php?title=Oblivion_Mod:Mod_File_Format/WRLD&oldid=3089182; live address https://en.uesp.net/wiki/Oblivion_Mod:Mod_File_Format/WRLD. The saved UESP WRLD page (last edited 30 July 2024) shows NAM0 and NAM9 as long[2] ('Coordinates for the bottom left corner of the worldspace' and 'Coordinates for the top right corner'), integers for Oblivion, as this note says. The page had no code samples; nothing was taken from any."
+
+[[source]]
+id = "cell-water"
+fact = "A CELL has DATA flags (0x02 = has water) and an optional XCLW f32 water height; xEdit's after-load for FNV adds an XCLW with the value 'Default' to a has-water cell that lacks one."
+url = "https://en.uesp.net/wiki/Oblivion_Mod:Mod_File_Format/CELL"
+licence = "CC-BY-SA-2.5 (UESP wiki footer: 'Attribution-ShareAlike 2.5 License'; page last edited 30 July 2024), and MPL-2.0 for the xEdit part"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "UESP: 'DATA ubyte[1] flags: 0x02 = Has water' and 'XCLW float: Water height (if not 0.00)'. xEdit wbDefinitionsFNV.pas (revision 3ccc9e7d733becfcc97940cf0c877fa3d6213c5b, MPL-2.0) declares wbFloat(XCLW, 'Water Height') and the after-load that adds XCLW 'Default' when DATA and 2 is set. OPEN: what 'Default' resolves to; the reader assumes the worldspace default water height. Second reader 2026-11-14: re-derived without the implementation: re-read from the UESP CELL page and xEdit (CELL DATA flags, XCLW, wbCELLAfterLoad); agrees. SECOND READING OF THE SAVED PAGE 2026-11-21 (#158; by a reader who did not write the code that uses the row): read from a copy saved on 2026-11-21, last edited 30 July 2024; permanent link https://en.uesp.net/w/index.php?title=Oblivion_Mod:Mod_File_Format/CELL&oldid=3089120; live address https://en.uesp.net/wiki/Oblivion_Mod:Mod_File_Format/CELL. The saved CELL page (last edited 30 July 2024) still has both lines the row quotes: DATA ubyte[1] Flags with '0x02 = Has water', and 'XCLW float Water height (if not 0.00)'. It also lists 0x08 'Force hide land (exterior cell)' and XCWT as the water record. The page had no code samples; nothing was taken from any."
+
+[[source]]
+id = "wrld-child-inherits"
+fact = "In Oblivion (the UESP page has no PNAM) a child worldspace inherits climate, water and map data from its parent named in WNAM."
+url = "https://en.uesp.net/wiki/Oblivion_Mod:Mod_File_Format/WRLD"
+licence = "CC-BY-SA-2.5 (UESP wiki footer: 'Attribution-ShareAlike 2.5 License'; page last edited 30 July 2024)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "Corrected 2026-11-19: the fact used to merge this Oblivion statement with the FNV PNAM flags of xEdit ('the flags say which groups of data a child takes'), which neither source states. The xEdit claim is its own row, wrld-parent (FNV PNAM flags 'Use Land Data', 'Use LOD Data', 'Use Map Data', 'Use Water Data', 'Use Climate Data', 'Use Image Space Data'). OPEN: whether a FNV child inherits anything when a flag is clear, and whether a set flag means the child takes that data from its parent. No public source read says that a child worldspace uses its parent's LAND cells, or what the game does for LOD with a flagged parent. OPEN QUESTION, recorded in docs/design.md. PROJECT CHOICE: the conservative rule (no inheritance) is the default; the option FlaggedDefaults only lets a child with the 'use land data' flag take the parent's default land and water height (the DNAM struct that xEdit names 'Land Data'). MEASURED 2026-11-20 (#155): 17 child worldspaces in the master and DLC plugins; all have PNAM 0x4 (map-data bit only, land and LOD bits clear), all carry LAND records of their own (9 to 4096 each), and the game's own LOD tree has blocks for every one of them. No stock child sets the land or LOD bit, so the question what a set bit means is not decided by this data. SECOND READING 2026-11-21 (#158; a second reader who did not write the code, from the Internet Archive's public copy because the live page answers HTTP 403 to automated reads): snapshot https://web.archive.org/web/20180813063425/http://en.uesp.net:80/wiki/Tes4Mod:Mod_File_Format/WRLD taken 2018-08-13 (the newest snapshot with content; later ones are redirects). The page's first sentence says 'A child worldspace inherits climate, water and map data from its parent'; its subrecord table lists WNAM as the parent worldspace and has no PNAM. That supports the fact as worded. DIFFERENCE TO NOTE: the row cites the page as last edited 30 July 2024, which is later than the snapshot, so the 2024 text was not seen; the 2018 text agrees with the row on both statements. The page had no code samples; nothing was taken from any. The OPEN and PROJECT CHOICE lines above are unchanged. SECOND READING OF THE SAVED PAGE 2026-11-21 (#158; by a reader who did not write the code that uses the row): read from a copy saved on 2026-11-21, last edited 30 July 2024; permanent link https://en.uesp.net/w/index.php?title=Oblivion_Mod:Mod_File_Format/WRLD&oldid=3089182; live address https://en.uesp.net/wiki/Oblivion_Mod:Mod_File_Format/WRLD. Confirms the 2018-08-13 snapshot reading against the 2024 text, which the first reading could not see. Current first sentence: 'A child worldspace inherits climate, water, and map data from its parent.' (the saved text has a comma after water). WNAM is listed as 'Parent worldspace'. The subrecord table has no PNAM. The page says nothing about LAND cells or LOD of a child worldspace being taken from the parent, so the OPEN lines stand. For the Oblivion DATA flags the page lists 0x01 small world, 0x02 can't fast travel, 0x04 Oblivion worldspace and 0x10 'No LOD water'; none of them is a 'use parent data' flag. The page is Oblivion only. The page had no code samples; nothing was taken from any."
+
+[[source]]
+id = "nif-header-magic-version"
+fact = "A NIF starts with the text line 'Gamebryo File Format, Version 20.2.0.7' ended by a line feed (0x0A), then the version as a u32 (0x14020007). The NetImmerse magic is the alternative first line for older files and is not handled."
+url = "https://github.com/TES5Edit/TES5Edit/blob/3ccc9e7d733becfcc97940cf0c877fa3d6213c5b/Core/wbDataFormatNif.pas"
+licence = "MPL-2.0 (file header; TES5Edit/TES5Edit at revision 3ccc9e7d733becfcc97940cf0c877fa3d6213c5b)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "NiHeader definition: Magic (terminator 0x0A) and Version (u32, default 20.2.0.7); TwbNifFile.UnSerialize checks the magic constant sNifMagicGamebryo."
+
+[[source]]
+id = "nif-header-fields"
+fact = "After the version: endian type (u8, 1 = little endian, present since 20.0.0.4), user version (u32, since 10.0.1.8), block count (u32); then, when the version is 20.2.0.7 and the user version is 3 or more, user version 2 (u32) and the export info: author (short string), an unknown u32 only when user version 2 is above 130, process script (short string) only when user version 2 is below 131, export script (short string), max file path (short string) only when user version 2 is 103 or more. A short string is a u8 length then that many bytes."
+url = "https://github.com/TES5Edit/TES5Edit/blob/3ccc9e7d733becfcc97940cf0c877fa3d6213c5b/Core/wbDataFormatNif.pas"
+licence = "MPL-2.0 (file header; TES5Edit/TES5Edit at revision 3ccc9e7d733becfcc97940cf0c877fa3d6213c5b)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "NiHeader definition and NiHeader_EnBSHeader and the NiHeader_EnExport* conditions; wbShortString is dfChars with a one byte length prefix. Whether the length byte counts a trailing NUL is not decided here: the bytes are carried raw."
+
+[[source]]
+id = "nif-block-table"
+fact = "Next in the header: block type count (u16) and that many sized strings (u32 length, then the bytes, no terminator); one u16 type index per block; one u32 size per block (since 20.2.0.7); string count (u32), maximum string length (u32), that many sized strings; group count (u32) and that many u32. The block bodies follow in order, each exactly its size."
+url = "https://github.com/TES5Edit/TES5Edit/blob/3ccc9e7d733becfcc97940cf0c877fa3d6213c5b/Core/wbDataFormatNif.pas"
+licence = "MPL-2.0 (file header; TES5Edit/TES5Edit at revision 3ccc9e7d733becfcc97940cf0c877fa3d6213c5b)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "NiHeader definition (Block Types, Block Type Index, Block Size, Num Strings, Max String Length, Strings, Num Groups, Groups) and wbSizedString (u32 length prefix, no terminator) in wbDataFormatNifTypes.pas; TwbNifFile.UpdateHeader computes Max String Length as the longest string."
+
+[[source]]
+id = "nif-footer-roots"
+fact = "After the last block comes the footer: a u32 count of roots and that many block links (i32)."
+url = "https://github.com/TES5Edit/TES5Edit/blob/3ccc9e7d733becfcc97940cf0c877fa3d6213c5b/Core/wbDataFormatNif.pas"
+licence = "MPL-2.0 (file header; TES5Edit/TES5Edit at revision 3ccc9e7d733becfcc97940cf0c877fa3d6213c5b)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "NiFooter definition: Roots as an array with a u32 count of NiRef."
+
+[[source]]
+id = "nif-primitive-encodings"
+fact = "In 20.2.0.7 a string field is an i32 index into the header string table (-1 for none), a block link is an i32 block index (-1 for none), a bool is one byte, a vector is 3 f32, a texture coordinate 2 f32, a colour with alpha 4 f32, a triangle 3 u16, a rotation 9 f32 in the stored order m11 m21 m31 m12 m22 m32 m13 m23 m33, a bounding sphere is centre (3 f32) then radius (f32); all little endian."
+url = "https://github.com/TES5Edit/TES5Edit/blob/3ccc9e7d733becfcc97940cf0c877fa3d6213c5b/Core/wbDataFormatNif.pas"
+licence = "MPL-2.0 (file header; TES5Edit/TES5Edit at revision 3ccc9e7d733becfcc97940cf0c877fa3d6213c5b)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "wbString (S32 index from version 20.1.0.3, sized string before), wbNiRef (S32, default -1), wbBool (u8 from 4.1.0.1) in wbDataFormatNif.pas; wbVector3, wbTexCoord, wbColor4, wbRotMatrix33, wbNiBound, wbTriangle in wbDataFormatNifTypes.pas (at the same revision)."
+
+[[source]]
+id = "nif-objectnet-avobject-ninode"
+fact = "NiObjectNET is name (string index), extra data list (u32 count, links), controller (link). NiAVObject adds flags (u32 when user version 2 is above 26, else u16), translation (3 f32), rotation (9 f32), scale (f32), the property list (u32 count, links) only when user version 2 is 34 or less, and the collision object (link). NiNode adds children (u32 count, links) and effects (u32 count, links) only when user version 2 is below 130."
+url = "https://github.com/TES5Edit/TES5Edit/blob/3ccc9e7d733becfcc97940cf0c877fa3d6213c5b/Core/wbDataFormatNif.pas"
+licence = "MPL-2.0 (file header; TES5Edit/TES5Edit at revision 3ccc9e7d733becfcc97940cf0c877fa3d6213c5b)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "wbDefineNiObjectNET, wbDefineNiAVObject (NiAVObject_DecideFlags, NiAVObject_EnProperties), wbDefineNiNode (NiNode_EnEffects), version 20.2.0.7 branches only; the transform is stored translation, rotation, scale."
+
+[[source]]
+id = "nif-trishape-geometry"
+fact = "NiTriShape adds nothing to NiGeometry. NiGeometry after the NiAVObject part: data link, skin instance link, then (user version 2 below 100) u32 material count, that many material name string indices, that many material extra data links (i32), active material (i32), a material-needs-update bool; then, when user version is 12, shader property link and alpha property link."
+url = "https://github.com/TES5Edit/TES5Edit/blob/3ccc9e7d733becfcc97940cf0c877fa3d6213c5b/Core/wbDataFormatNif.pas"
+licence = "MPL-2.0 (file header; TES5Edit/TES5Edit at revision 3ccc9e7d733becfcc97940cf0c877fa3d6213c5b)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "wbDefineNiGeometry and wbDefineNiTriShape, 20.2.0.7 branch (Has Shader and Shader Name exist only up to 20.1.0.3; Material Needs Update exists only at exactly 20.2.0.7). The second reader notes that xEdit also keeps the material data for non-particle shapes at user version 2 of 100 or more; this row states the below-100 case only."
+
+[[source]]
+id = "nif-geometry-data-layout"
+fact = "NiGeometryData: group id (i32), vertex count (u16), keep flags (u8), compress flags (u8), has-vertices bool and the vertices, vector flags (u16), material CRC (u32) only when user version is 12, has-normals bool and the normals, tangents then bitangents only when there are normals and bit 0x1000 of the vector flags is set, bounding sphere, has-vertex-colours bool and the RGBA colours, the UV sets (their number is bit 0 of the vector flags at 20.2.0.7), consistency flags (u16), additional data link. NiTriBasedGeomData adds triangle count (u16). NiTriShapeData adds triangle point count (u32), a has-triangles bool and the triangles, match group count (u16) and for each group a u16 count and that many u16 vertex indices."
+url = "https://github.com/TES5Edit/TES5Edit/blob/3ccc9e7d733becfcc97940cf0c877fa3d6213c5b/Core/wbDataFormatNif.pas"
+licence = "MPL-2.0 (file header; TES5Edit/TES5Edit at revision 3ccc9e7d733becfcc97940cf0c877fa3d6213c5b)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "wbDefineNiGeometryData (NiGeometryData_EnTangents, NiGeometryData_GetCountUVSets with mask 1 at version 20.2.0.7), wbDefineNiTriBasedGeomData, wbDefineNiTriShapeData; wbConsistencyType is a u16."
+
+[[source]]
+id = "nif-property-layout"
+fact = "NiAlphaProperty: NiObjectNET part, flags (u16), threshold (u8). NiZBufferProperty: NiObjectNET part, flags (u16); its compare function field ends at 20.0.0.5. NiMaterialProperty: NiObjectNET part, no flags at this version, ambient and diffuse colours (3 f32 each) only when user version 2 is below 26, specular and emissive colours (3 f32 each), glossiness (f32), alpha (f32), emissive multiplier (f32) only when user version 2 is above 21."
+url = "https://github.com/TES5Edit/TES5Edit/blob/3ccc9e7d733becfcc97940cf0c877fa3d6213c5b/Core/wbDataFormatNif.pas"
+licence = "MPL-2.0 (file header; TES5Edit/TES5Edit at revision 3ccc9e7d733becfcc97940cf0c877fa3d6213c5b)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "wbDefineNiAlphaProperty, wbDefineNiZBufferProperty (NiZBufferProperty_EnFunction), wbDefineNiMaterialProperty (EnBefore10012 for flags, NiMaterialProperty_EnAmbientColor, NiMaterialProperty_EnEmissiveMult)."
+
+[[source]]
+id = "dds-header-flags-caps"
+fact = "Writers set DDSD_CAPS (0x1), DDSD_HEIGHT (0x2), DDSD_WIDTH (0x4) and DDSD_PIXELFORMAT (0x1000) in dwFlags, DDSD_MIPMAPCOUNT (0x20000) for a mipmapped texture and DDSD_LINEARSIZE (0x80000) for a compressed one; dwCaps has DDSCAPS_TEXTURE (0x1000), and for more than one surface also DDSCAPS_COMPLEX (0x8) and DDSCAPS_MIPMAP (0x400000). dwPitchOrLinearSize of a compressed texture is the byte size of the top level."
+url = "https://learn.microsoft.com/en-us/windows/win32/direct3ddds/dds-header"
+licence = "CC-BY-4.0 (Microsoft Learn documentation)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "Page last updated 2021-03-15. Readers must not rely on the optional flags being set."
+
+[[source]]
+id = "dds-fourcc-formats"
+fact = "In the legacy pixel format (flags DDPF_FOURCC) BC1 is FourCC 'DXT1', BC3 is 'DXT5' and BC5 (unsigned) is 'ATI2'. The DX10 extension header is used when the basic pixel format cannot express the format, and the standard DDS_PIXELFORMAT is preferred for maximum compatibility for DXT1-5 because not all tools support the DX10 extension."
+url = "https://learn.microsoft.com/en-us/windows/win32/direct3ddds/dx-graphics-dds-pguide"
+licence = "CC-BY-4.0 (Microsoft Learn documentation)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "Page last updated 2020-11-04. Direct3D 9 cannot read a DX10 header; that part is the project's design note, not the page's."
+
+[[source]]
+id = "dds-reader-validation"
+fact = "A reader validates that the file is at least 128 bytes, that the magic is 'DDS ' (0x20534444), that the DDS_HEADER size is 124 and that the DDS_PIXELFORMAT size is 32; with FourCC 'DX10' the file must be at least 148 bytes."
+url = "https://learn.microsoft.com/en-us/windows/win32/direct3ddds/dx-graphics-dds-pguide"
+licence = "CC-BY-4.0 (Microsoft Learn documentation)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "Page last updated 2020-11-04."
+
+[[source]]
+id = "dds-linear-size-pitch"
+fact = "For block-compressed formats the pitch is max(1, ((width+3)/4)) * block size, with 8 bytes for DXT1, BC1 and BC4 and 16 bytes for the other block formats; the size of a mip level is max(1, ((width+3)/4)) * max(1, ((height+3)/4)) * 8 (DXT1) or 16 (DXT2-5)."
+url = "https://learn.microsoft.com/en-us/windows/win32/direct3ddds/dx-graphics-dds-pguide"
+licence = "CC-BY-4.0 (Microsoft Learn documentation)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "The pitch formula is on the programming guide page (updated 2020-11-04), the level size formula on the layout page (updated 2019-08-23); the url field names one page, the note names both."
+
+[[source]]
+id = "dds-mip-chain"
+fact = "If mipmaps are generated, all levels down to 1 by 1 are usually written; each level is half the size of the previous one with a minimum of one pixel (the layout page's 256 by 64 example runs 128x32, 64x16, 32x8, 16x4, 8x2, 4x1, 2x1, 1x1)."
+url = "https://learn.microsoft.com/en-us/windows/win32/direct3ddds/dds-file-layout-for-textures"
+licence = "CC-BY-4.0 (Microsoft Learn documentation)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "Page last updated 2019-08-23. The page's example sizes are all even: rounding down for an odd size is not stated here (see dds-mip-odd-size). Second reader 2026-11-21 (did not implement lodwright-dds): re-derived from the page's 256-by-64 table (header, then 128x32, 64x16, 32x8, 16x4, 8x2, 4x1, 2x1, 1x1) and its sentence that all levels down to 1-by-1 are usually written; the fact claims exactly this. Read a third time by an agent on 2026-11-21 against the live page (same text; the page is last updated 2018-05-31): the numbers are as recorded. Verified: the owner decided on 2026-11-21 that a reading by an agent that did not write the code counts."
+
+[[source]]
+id = "dds-mip-odd-size"
+fact = "The page gives one example of a mip chain of an odd-sized texture: a 5 by 1 texture whose next level is 2 by 1 and whose next and last level is 1 by 1."
+url = "https://learn.microsoft.com/en-us/windows/win32/direct3d11/overviews-direct3d-11-resources-textures-intro"
+licence = "CC-BY-4.0 (Microsoft Learn documentation; MicrosoftDocs/win32 repository licence)"
+date = 2026-11-19
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "Read in the MicrosoftDocs/win32 repository at revision bc82a65f74ef2c4f2f44a3d7db5f7cfebfdc3583, desktop-src/direct3d11/overviews-direct3d-11-resources-textures-intro.md (ms.date 05/31/2018), section 1D Textures. The page is about Direct3D 11 resources, not the DDS file format, and gives one odd-size example only. 5 to 2 is rounding down (rounding up would give 3). The same paragraph also says 'the next lower level is always even size (except when the lowest level reaches 1)', which rounding down does not give for every odd size (7 halves to 3); that general sentence is not recorded as a fact. Second reader 2026-11-21 (did not implement lodwright-dds): re-read the page at the same revision, section 1D Textures; the 5x1 to 2x1 to 1x1 example and the numbers are as recorded, and the row claims only the example. Still open and not claimed by this row: what the game's own textures with an odd size use (an oracle: measurement, `lodwright probe dds` on an own odd-size texture); the code comment keeps calling the rounding the project's choice. Read a third time by an agent on 2026-11-21 against the live page (same text; the page is last updated 2018-05-31): the numbers are as recorded. Verified: the owner decided on 2026-11-21 that a reading by an agent that did not write the code counts."
+
+[[source]]
+id = "bc-block-padding"
+fact = "Block compression works on 4 by 4 texel blocks, so a surface is stored rounded up to whole blocks; sampling uses the declared size and ignores the padding, and a level smaller than 4 by 4 still occupies one block."
+url = "https://learn.microsoft.com/en-us/windows/win32/direct3d10/d3d10-graphics-programming-guide-resources-block-compression"
+licence = "CC-BY-4.0 (Microsoft Learn documentation)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "Page last updated 2022-08-26."
+
+[[source]]
+id = "bc1-block-layout"
+fact = "A BC1 block is 8 bytes for a 4 by 4 texel block: two 5:6:5 reference colours and sixteen 2-bit indices into a four-colour table of the two references and two interpolants."
+url = "https://learn.microsoft.com/en-us/windows/win32/direct3d10/d3d10-graphics-programming-guide-resources-block-compression"
+licence = "CC-BY-4.0 (Microsoft Learn documentation)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "Page last updated 2022-08-26. The encoder crate decides which table (four colours or three plus transparent) a block uses."
+
+[[source]]
+id = "bc3-block-layout"
+fact = "A BC3 block is 16 bytes: 64 bits of alpha (two 8-bit reference alphas and sixteen 3-bit indices, with six interpolated values when alpha_0 is greater than alpha_1, otherwise four plus 0 and 255) followed by a colour block laid out as BC1."
+url = "https://learn.microsoft.com/en-us/windows/win32/direct3d10/d3d10-graphics-programming-guide-resources-block-compression"
+licence = "CC-BY-4.0 (Microsoft Learn documentation)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "Page last updated 2022-08-26."
+
+[[source]]
+id = "bc5-block-layout"
+fact = "A BC5 block is 16 bytes: two single-channel blocks of the BC3 alpha scheme (two 8-bit references and sixteen 3-bit indices each), one for red then one for green."
+url = "https://learn.microsoft.com/en-us/windows/win32/direct3d10/d3d10-graphics-programming-guide-resources-block-compression"
+licence = "CC-BY-4.0 (Microsoft Learn documentation)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "Page last updated 2022-08-26. The order red then green follows the page's list (red_0, red_1, green_0, green_1)."
+
+
+
+# Rows for `lodwright probe` (2026-11-14). The xEdit rows were read in the source file itself at the named
+# revision (MPL-2.0); the Microsoft rows were read in the documentation repository (CC-BY-4.0). Nothing was read from
+# a game file.
+
+[[source]]
+id = "nif-header-layout"
+fact = "A Fallout 3 and New Vegas NIF starts with the text line 'Gamebryo File Format, Version 20.2.0.7' ended by the byte 0x0A, then the version as a u32 (20.2.0.7), the endian type as a u8 (1 = little), the user version as a u32 and the number of blocks as a u32. When the user version is at least 3 the Bethesda stream header follows: user version 2 (u32), then export info: author as a short string (u8 length, then characters), an unknown u32 only when user version 2 is above 130, a process-script short string only when user version 2 is below 131, an export-script short string, and a max-filepath short string only when user version 2 is at least 103."
+url = "https://github.com/TES5Edit/TES5Edit/blob/3ccc9e7d733becfcc97940cf0c877fa3d6213c5b/Core/wbDataFormatNif.pas"
+licence = "MPL-2.0 (file header of wbDataFormatNif.pas, TES5Edit repository, revision 3ccc9e7d733becfcc97940cf0c877fa3d6213c5b)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "Read in wbDefineNifHeaderFooter, NiHeader_EnBSHeader and the NiHeader_En* conditions. lodwright probe reads only version 20.2.0.7 down to the block table and reports the version number for any other."
+
+[[source]]
+id = "probe-nif-block-table"
+fact = "In a NIF of version 20.2.0.7 the header continues after the export info with: the number of block types (u16), that many block type names as sized strings (u32 length, then characters), one u16 block type index per block, one u32 byte size per block, the number of strings (u32), the maximum string length (u32), that many sized strings, the number of groups (u32) and that many u32 group values. The block data follows the header directly, block after block in the order of the block type index array, each of the size given in the block size array."
+url = "https://github.com/TES5Edit/TES5Edit/blob/3ccc9e7d733becfcc97940cf0c877fa3d6213c5b/Core/wbDataFormatNif.pas"
+licence = "MPL-2.0 (file header of wbDataFormatNif.pas, TES5Edit repository, revision 3ccc9e7d733becfcc97940cf0c877fa3d6213c5b)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "Read in wbDefineNifHeaderFooter. That block data directly follows the header, in array order, with the stated sizes, is read from the Block Size array being present since 20.2.0.7 and is checked at probe time against the file length."
+
+[[source]]
+id = "probe-nif-geometry-data-layout"
+fact = "For version 20.2.0.7 the fields of NiGeometryData are, in order: group id (s32), number of vertices (u16), keep flags (u8), compress flags (u8), has-vertices (u8 bool), the vertices (three f32 each) when has-vertices is set, the vector flags (u16; bit 0 is the UV-present flag, bit 12 (4096) the tangents flag), the material CRC (u32, only when the user version is 12), has-normals (u8 bool), the normals (three f32 each) when set, tangents then bitangents (three f32 each) when has-normals is set and the tangents flag is set, the bounding sphere (centre three f32 and radius f32), has-vertex-colors (u8 bool), the vertex colours (four f32 each) when set, the UV sets (one set of two f32 per vertex for each UV count, which for this version is the UV-present bit), the consistency flags (u16) and the additional-data reference (s32)."
+url = "https://github.com/TES5Edit/TES5Edit/blob/3ccc9e7d733becfcc97940cf0c877fa3d6213c5b/Core/wbDataFormatNif.pas"
+licence = "MPL-2.0 (file header of wbDataFormatNif.pas, TES5Edit repository, revision 3ccc9e7d733becfcc97940cf0c877fa3d6213c5b)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "Read in wbDefineNiGeometryData and its NiGeometryData_* conditions, and wbBool (u8 from version 4.1.0.1)."
+
+[[source]]
+id = "nif-trishape-strips-data"
+fact = "NiTriBasedGeomData adds the number of triangles (u16) after the NiGeometryData fields. NiTriShapeData then has: number of triangle points (u32), has-triangles (u8 bool), the triangles (three u16 indices each) when set, the number of match groups (u16) and that many match groups (each a u16 count followed by that many u16 vertex indices). NiTriStripsData then has: number of strips (u16), one u16 strip length per strip, has-points (u8 bool) and, when set, one list of u16 indices per strip with the stated length."
+url = "https://github.com/TES5Edit/TES5Edit/blob/3ccc9e7d733becfcc97940cf0c877fa3d6213c5b/Core/wbDataFormatNif.pas"
+licence = "MPL-2.0 (file header of wbDataFormatNif.pas, TES5Edit repository, revision 3ccc9e7d733becfcc97940cf0c877fa3d6213c5b)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "Read in wbDefineNiTriBasedGeomData, wbDefineNiTriShapeData, wbDefineNiTriStripsData and wbMatchGroup. Indices are u16 in these blocks, so the index width is 16 bits."
+
+[[source]]
+id = "nif-texture-set"
+fact = "A BSShaderTextureSet block is an array of sized strings (a u32 count, then each string as a u32 length followed by its characters): the texture paths of a material."
+url = "https://github.com/TES5Edit/TES5Edit/blob/3ccc9e7d733becfcc97940cf0c877fa3d6213c5b/Core/wbDataFormatNif.pas"
+licence = "MPL-2.0 (file header of wbDataFormatNif.pas, TES5Edit repository, revision 3ccc9e7d733becfcc97940cf0c877fa3d6213c5b)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "Read in wbDefineBSShaderTextureSet. lodwright probe counts the non-empty entries and reports their lengths, never the text."
+
+[[source]]
+id = "dds-pixel-format-masks"
+fact = "The DDS pixel format is eight u32 fields from file offset 76: size (32), flags, FourCC, RGB bit count, red mask, green mask, blue mask, alpha mask. Flag 0x1 means the alpha mask is valid, 0x4 that the FourCC is valid, 0x40 that the data is uncompressed RGB and the bit count and the RGB masks are valid. The header holds pitch or linear size at offset 20. Mip level 0 data follows the 128 bytes of magic and header (or the 20-byte DX10 extension after them)."
+url = "https://learn.microsoft.com/en-us/windows/win32/direct3ddds/dds-pixelformat"
+licence = "CC-BY-4.0 (Microsoft Learn documentation)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "Read in the MicrosoftDocs/win32 repository at revision bc82a65f74ef2c4f2f44a3d7db5f7cfebfdc3583 (dds-pixelformat.md, dds-header.md); the magic and the placement of the first surface after the header and the DX10 extension are from dx-graphics-dds-pguide.md of the same revision."
+
+[[source]]
+id = "dds-header-dxt10"
+fact = "A DDS whose FourCC is DX10 has a 20-byte DDS_HEADER_DXT10 after the 124-byte header: DXGI format, resource dimension, misc flag, array size and misc flags 2, each a u32. The DXGI format is the true pixel format."
+url = "https://learn.microsoft.com/en-us/windows/win32/direct3ddds/dds-header-dxt10"
+licence = "CC-BY-4.0 (Microsoft Learn documentation)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "Read in the MicrosoftDocs/win32 repository at revision bc82a65f74ef2c4f2f44a3d7db5f7cfebfdc3583. lodwright probe only reports these numbers."
+
+[[source]]
+id = "probe-bc1-block-layout"
+fact = "A BC1 (DXT1) block is 8 bytes for a 4 by 4 texel block: color_0 and color_1 as u16 in RGB 5:6:5 (blue in bits 4:0, green 10:5, red 15:11), then two u16 bitmap words with 2 bits per texel, texel [row][column] at bit 2*column (+8 for row 1 of word 0), rows 0 and 1 in word 0 and rows 2 and 3 in word 1, least significant bits first. When color_0 is greater than color_1 (as unsigned integers) the block has four colours, color_2 = (2*color_0 + color_1 + 1)/3 and color_3 = (color_0 + 2*color_1 + 1)/3; otherwise color_2 = (color_0 + color_1)/2 and code 11 is a transparent texel."
+url = "https://learn.microsoft.com/en-us/windows/win32/direct3d9/opaque-and-1-bit-alpha-textures"
+licence = "CC-BY-4.0 (Microsoft Learn documentation)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "Read in the MicrosoftDocs/win32 repository at revision bc82a65f74ef2c4f2f44a3d7db5f7cfebfdc3583. The page does not say in which domain the interpolation runs or how 5 and 6 bit values widen to 8 bits; lodwright probe widens by bit replication and interpolates in 8 bits, so its statistics can differ by one from another decoder. 2026-11-19: both are now in bc-endpoint-promotion (MSB extension; derived colours from the promoted 8-bit values, error bound 1/255). The probe's integer formulas (2a + b + 1)/3 and (a + 2b + 1)/3 equal the exact quotient converted by unorm-conversion (round half up), since a third is never exactly one half. In three-colour mode the probe truncates (a + b)/2, which is one lower than round half up when a + b is odd: inside the 1/255 bound, not equal to the rounded value. Second reader 2026-11-21 (did not implement lodwright probe): re-derived from the Learn page at the recorded revision: the 8-byte block, RGB 5:6:5 bit positions, bitmap word layout (texel [0][0] at bits 1:0, row 1 of word 0 at bits 9:8 and up, rows 2 and 3 in word 1), the unsigned color_0 > color_1 rule, and the (2*c0+c1+1)/3 and (c0+2*c1+1)/3 and (c0+c1)/2 formulas, all as the fact states. The page's three-colour formula is a plain integer (c0+c1)/2, so the probe's truncation is what the page prints; the D3D11.3 specification's bound (1/255) permits it too. Widening and domain: confirmed in bc-endpoint-promotion."
+
+[[source]]
+id = "probe-bc3-block-layout"
+fact = "A BC3 (DXT4 and DXT5) block is 16 bytes: an 8-byte alpha block, then the 8-byte colour block laid out as BC1 but always decoded in four-colour mode. The alpha block is alpha_0 and alpha_1 (u8 each) and 16 texel codes of 3 bits in the remaining 6 bytes, read as one little-endian 48-bit value with texel [0][0] in the lowest bits, row by row. If alpha_0 is greater than alpha_1 the other six alphas are (k*alpha_0 + (7-k)*alpha_1 + 3)/7 for codes 2..7 with k = 6 down to 1; otherwise codes 2..5 are ((5-k)*alpha_0 + k*alpha_1 + 2)/5 for k = 1..4 (code k+1), code 6 is 0 and code 7 is 255."
+url = "https://learn.microsoft.com/en-us/windows/win32/direct3d9/textures-with-alpha-channels"
+licence = "CC-BY-4.0 (Microsoft Learn documentation)"
+date = 2026-11-14
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "Read in the MicrosoftDocs/win32 repository at revision bc82a65f74ef2c4f2f44a3d7db5f7cfebfdc3583. The byte table of the page lists the codes of row 0 first in byte 2, which is the little-endian reading used here. 2026-11-19: the colour block's promotion and interpolation domain are in bc-endpoint-promotion, the alpha precision in bc3-alpha-interpolation. The probe's integer formulas (k*a0 + (7-k)*a1 + 3)/7 and ((5-k)*a0 + k*a1 + 2)/5 equal the exact float quotient converted to 8 bits by unorm-conversion (no seventh or fifth is exactly one half), so the probe gives the specification's value rounded to UNORM8; the specification asks for UNORM16 filtering precision, which an 8-bit statistic does not use. Second reader 2026-11-21 (did not implement lodwright probe): re-derived from the Learn page at the recorded revision: the alpha formulas with +3 over 7 and +2 over 5, codes 6 and 7 as 0 and 255 in the six-alpha case, and the byte table (byte 2 holds [0][0] in its lowest bits, then [0][1], [0][2]), which is the little-endian 48-bit reading in the fact; the colour block is always four-colour mode as the page states."
+
+[[source]]
+id = "bc-endpoint-promotion"
+fact = "In BC1, BC2 and BC3 the two 5:6:5 endpoint colours are promoted to 8-bit UNORM by MSB extension: the value is shifted left by the missing bits and its own most significant bits fill the new low bits. The derived colours are computed from the promoted values, per channel: in BC1's four-colour mode color_2 = (2*color_0_p + color_1_p)/3 and color_3 = (color_0_p + 2*color_1_p)/3, in its three-colour mode color_2 = (color_0_p + color_1_p)/2. Filtering must occur with at least UNORM8 precision, and the allowed absolute error is 1/255."
+url = "https://github.com/microsoft/DirectX-Specs/blob/ae2cc81d8f97df9ce8597e25d84405273f09d08c/d3d/archive/D3D11_3_FunctionalSpec.htm"
+licence = "CC-BY-4.0 (microsoft/DirectX-Specs repository licence)"
+date = 2026-11-19
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "D3D11.3 functional specification, sections 19.5.3 (promotion to wider UNORM values, UNORMPromote), 19.5.6 (BC1), 19.5.7 (BC2) and 19.5.8 (BC3, which says colour palette entries follow the BC1 rules; its own formula is printed with color_0 and color_1 where BC1 uses the promoted names). Section 25.1.1 maps DXT1 to BC1 and DXT4/DXT5 to BC3. The specification states whether the division is exact or rounded only through the error bound. Second reader 2026-11-21 (did not implement lodwright probe): re-read the cited sections of the specification at the recorded revision: 19.5.3 (MSB extension, UNORMPromote), 19.5.6 BC1 (promoted values, unsigned compare, /3 and /2 formulas, three-colour code 11 transparent), 19.5.8 BC3 (colour as BC1, prints color_0 for the promoted names), error bound 1/255 for BC1 to BC3 and UNORM8 precision, and the legacy format mapping DXT1 to BC1, DXT4 and DXT5 to BC3 in the legacy-format table. The fact matches. The printed UNORMPromote sample has a variable-name slip (numbits) which does not change the described extension."
+
+[[source]]
+id = "bc3-alpha-interpolation"
+fact = "BC3 alpha decodes as BC4U: the two 8-bit endpoints are converted to float; when alpha_0 > alpha_1 the six derived values are (6*a0 + 1*a1)/7 to (1*a0 + 6*a1)/7, otherwise four derived values (4*a0 + 1*a1)/5 to (1*a0 + 4*a1)/5 followed by 0.0 and 1.0. Filtering must occur with at least UNORM16 precision; the endpoints, 0.0 and 1.0 must be exact; the allowed absolute error is 1/65535."
+url = "https://github.com/microsoft/DirectX-Specs/blob/ae2cc81d8f97df9ce8597e25d84405273f09d08c/d3d/archive/D3D11_3_FunctionalSpec.htm"
+licence = "CC-BY-4.0 (microsoft/DirectX-Specs repository licence)"
+date = 2026-11-19
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "D3D11.3 functional specification, sections 19.5.8 ('Alpha values decode as with BC4U') and 19.5.9 (BC4U). Second reader 2026-11-21 (did not implement lodwright probe): re-read 19.5.8 ('Alpha values decode as with BC4U') and 19.5.9 (BC4U): the 7-way and 5-way weights, 0.0 and 1.0 for the six-value case, unsigned compare, UNORM16 precision, endpoints/0.0/1.0 exact, error 1/65535; the fact matches."
+
+[[source]]
+id = "unorm-conversion"
+fact = "UNORM to float: the n-bit value is converted to float and divided by (2^n - 1). Float to UNORM: NaN gives 0, values are clamped to 0.0..1.0, multiplied by (2^n - 1), 0.5 is added and the fraction dropped; a tolerance of 0.6 ULP on the integer side is permitted."
+url = "https://github.com/microsoft/DirectX-Specs/blob/ae2cc81d8f97df9ce8597e25d84405273f09d08c/d3d/archive/D3D11_3_FunctionalSpec.htm"
+licence = "CC-BY-4.0 (microsoft/DirectX-Specs repository licence)"
+date = 2026-11-19
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "D3D11.3 functional specification, sections 3.2.3.5 and 3.2.3.6. These are the specification's general format conversion rules; that a masked channel of a legacy DDS file is read with them is the specifier's reading, not a statement of the DDS pages. Second reader 2026-11-21 (did not implement lodwright probe): re-read 3.2.3.5 (divide by 2^n - 1) and 3.2.3.6 (NaN to 0, clamp, scale, add 0.5, drop fraction, tolerance 0.6 ULP); the fact matches the specification. That a legacy DDS channel is read with these rules stays the recorded reading, consistent with the d3d9 pages, not a statement of them."
+
+[[source]]
+id = "d3d9-format-memory-order"
+fact = "Direct3D 9 format names list channels from the most significant bit to the least significant bit (the page's example, ARGB: alpha highest, blue lowest); surface data is stored in memory from the least significant bit to the most significant bit, so the channel order in memory is blue first, alpha last."
+url = "https://learn.microsoft.com/en-us/windows/win32/direct3d9/d3dformat"
+licence = "CC-BY-4.0 (Microsoft Learn documentation; MicrosoftDocs/win32 repository licence)"
+date = 2026-11-19
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "Read in the MicrosoftDocs/win32 repository at revision bc82a65f74ef2c4f2f44a3d7db5f7cfebfdc3583, desktop-src/direct3d9/d3dformat.md (ms.date 05/31/2018), the paragraph after the format list. The DDS programming guide (desktop-src/direct3ddds/dx-graphics-dds-pguide.md, same revision) maps D3D9 formats to DDS bit masks (D3DFMT_A8R8G8B8: red mask 0xff0000, alpha mask 0xff000000), which ties the masks to that in-memory order. Second reader 2026-11-21 (did not implement lodwright probe): re-read the d3dformat paragraph (formats listed MSB to LSB, ARGB example, memory order LSB to MSB, blue first) and the DDS programming guide's A8R8G8B8 row (red 0xff0000, green 0xff00, blue 0xff, alpha 0xff000000); the fact matches."
+
+[[source]]
+id = "game-lod-terrain-layout"
+fact = "In the game's own archives a terrain LOD block is meshes/landscape/lod/<world>/<world>.level<L>.x<X>.y<Y>.nif, with the world folder and file name in lower case; L is 4, 8, 16 or 32 and X, Y are the signed cell coordinates of the block's south-west cell, multiples of L in the worlds whose minimum corner cell is a multiple of 8 and offset by the minimum corner cell in the others (game-lod-block-grid). Terrain blocks sit directly in the world folder; object LOD blocks sit in a blocks subfolder of it. The diffuse texture is textures/landscape/lod/<world>/diffuse/<world>.n.level<L>.x<X>.y<Y>.dds and the normal map the same name in a normals folder."
+url = "oracle:game-lod-files"
+licence = "Facts about file names and counts in the owner's own game archives; no file content is recorded"
+date = 2026-11-16
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "Read from the archive listings of the owner's install (names only). Supersedes lod-block-naming, lod-terrain-paths and the block-folder statement of the public rows. Re-derived 2026-11-21 by an agent that did not write the row, on the reference tree extracted from the game's archives (~/.cache/lodwright-release-test/reference, read in place, numbers only): 4122 NIF files under meshes/landscape/lod, all named <world>.level<L>.[high.]x<X>.y<Y>.nif with L 4 (3250), 8 (696), 16 (160) or 32 (16); the 3567 terrain blocks sit directly in the world folder and the 555 object blocks (530 standard, 25 high) in its blocks subfolder; the textures are textures/landscape/lod/<world>/diffuse/ and /normals/ with the same <world>.n.level<L>.x<X>.y<Y>.dds name. Corrected: the fact said X and Y are always multiples of L; that holds for 3648 of the 3567 + 555 = 4122 files only, the rest (17 worlds: DLC and city worlds) start their grid at the world's minimum corner cell (row game-lod-block-grid)."
+
+[[source]]
+id = "game-lod-terrain-block-nif"
+fact = "A terrain LOD block NIF is version 20.2.0.7, user version 11, user version 2 34, with eight blocks in this order: BSMultiBoundNode (root, translation = the block's south-west corner in world units), NiTriShape, BSShaderPPLightingProperty, BSShaderTextureSet (two paths: diffuse then normal), NiTriShapeData, NiAdditionalGeometryData, BSMultiBound, BSMultiBoundAABB. The data block has vertices in block-local world units spanning 0 to level*4096 on x and y, one UV set over 0..1 (u = 1 - x/size, v = y/size), no normals, no vertex colours, 16-bit triangle lists, a bounding sphere, and links the additional data block, which holds one float channel with one value per vertex. The texture set paths read Data\\Textures\\Landscape\\LOD\\<World>\\Diffuse\\<World>.n.Level<L>.X<X>.Y<Y>.dds and the same under Normals, in the world's editor-id case."
+url = "oracle:game-lod-files"
+licence = "Structure and counts of the owner's own game files; no file content is recorded"
+date = 2026-11-16
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "Measured on three blocks (levels 4, 8, 32) with lodwright's NIF reader and a throwaway dumper. Vertex counts were 807 to 857 for blocks of 3600 to 3700 triangles. Re-derived 2026-11-21 by an agent that did not write the row, with a throwaway dump through the repository NIF reader over the reference tree extracted from the game archives (read in place, numbers only; the dumper was not committed): all 1360 terrain NIFs of WastelandNV: user version 11, user version 2 34, the eight blocks in the stated order when the block has no water shape (1196; the 164 with water have the water shape and its data block after the additional data); one data block with one UV set, no normals, no vertex colours; vertices span exactly 0 to level times 4096 on x and y; u = 1 - x/size and v = y/size to 0 deviation on every vertex; the root translation equals the block's south-west cell times 4096 and z 0 in all 1360; the texture set paths are Data\\Textures\\Landscape\\LOD\\WastelandNV\\Diffuse and \\Normals \\WastelandNV.n.Level<L>.X<X>.Y<Y>.dds in all 1360; the additional data block is 4 bytes per vertex plus 56 bytes in all 1360 (one float per vertex). Level 4 blocks hold 818 to 1773 vertices (the three blocks first measured, 807 to 857, were not singled out)."
+
+[[source]]
+id = "game-lod-terrain-textures"
+fact = "Terrain LOD diffuse and normal maps are 256 by 256 pixels, DXT1 (BC1) with 9 mip levels, at levels 4 and 32 alike; the normal map is mostly blue (mean red and green near 128, blue near 245)."
+url = "oracle:game-lod-files"
+licence = "Header fields and channel statistics of the owner's own game files; no file content is recorded"
+date = 2026-11-16
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "Re-derived 2026-11-21 by an agent that did not write the row, on the reference tree extracted from the game's archives (~/.cache/lodwright-release-test/reference, read in place, numbers only): all 3728 diffuse and 3760 normal maps are 256 by 256, DXT1, 9 mip levels (header fields); decoding level 0 of 40 random normal maps gives mean red 126.6, green 126.8, blue 243.4 (per-map range 84 to 175, 106 to 180, 202 to 255), which is mostly blue with red and green near 128 and blue near 245 as stated."
+
+[[source]]
+id = "game-dlodsettings-layout"
+fact = "A .dlodsettings file is 24 bytes, little endian: u32 lowest level, u32 highest level, u32 world width in cells, i16 south-west cell x, i16 south-west cell y, i16 north-east cell x, i16 north-east cell y, u32 (4 in both files read). Two worlds were read: (4, 32, 128, -64, -64, 63, 63, 4) and (4, 16, 64, -32, -32, 31, 31, 4). The file sits in lodsettings/<world>.dlodsettings."
+url = "oracle:game-lod-files"
+licence = "Numbers read from two of the owner's own game files; the files are not recorded"
+date = 2026-11-16
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "The meaning of the last field is not known; it equals the object LOD level in both files. Re-derived 2026-11-21 by an agent that did not write the row, on the reference tree extracted from the game's archives (~/.cache/lodwright-release-test/reference, read in place, numbers only): all 25 .dlodsettings files are 24 bytes; read as u32 u32 u32 i16 i16 i16 i16 u32 the first field is 4 in all, the second 4, 8, 16 or 32, the width field 16, 32 or 64 (four times the second), and the last field is 4 in all 25 (the two worlds of the fact read (4, 32, 128, -64, -64, 63, 63, 4) for WastelandNV and (4, 16, 64, -32, -32, 31, 31, 4) for WastelandNVmini). The corner fields are not always width-1 apart (Lucky38World -32..32), so they are the cell bounds of the world, not derived from the width."
+
+[[source]]
+id = "game-lod-object-layout"
+fact = "Object LOD blocks are meshes/landscape/lod/<world>/blocks/<world>.level4.x<X>.y<Y>.nif, with a few <world>.level4.high.x<X>.y<Y>.nif beside them; the shared object atlas is textures/landscape/lod/<world>/blocks/<world>.buildings.dds (DXT3, 2048 by 1024, 12 mips) with a <world>.buildings_n.dds normal atlas."
+url = "oracle:game-lod-files"
+licence = "File names and header fields of the owner's own game files; no file content is recorded"
+date = 2026-11-16
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "Re-derived 2026-11-21 by an agent that did not write the row, on the reference tree extracted from the game's archives (~/.cache/lodwright-release-test/reference, read in place, numbers only): 555 object block files, all under <world>/blocks/ and all level 4 (530 standard and 25 with .high.); wastelandnv.buildings.dds is DXT3 2048 by 1024 with 12 mips and wastelandnv.buildings_n.dds exists beside it (DXT5, 1024 by 512, 11 mips)."
+
+[[source]]
+id = "game-plugin-zlib-checksum"
+fact = "Some compressed records in the game's own master plugin (LAND records among them) hold a deflate stream whose zlib checksum does not match the inflated bytes; the inflated length equals the size the record states."
+url = "oracle:game-lod-files"
+licence = "Observation about the owner's own game plugin; no content is recorded"
+date = 2026-11-16
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = false
+note = "The reader inflates without the checksum when only the checksum fails and keeps the stated size as the check."
+
+[[source]]
+id = "game-lod-object-block-nif"
+fact = "An object LOD block NIF is version 20.2.0.7, user version 11, user version 2 34, with seven blocks: BSMultiBoundNode (root, translation zero), BSSegmentedTriShape (translation = the block's south-west corner in world units; four segments in the first measured block, sixteen per-cell segments in larger blocks), BSShaderPPLightingProperty, BSShaderTextureSet (two paths: the shared object atlas and its normal atlas, under textures/landscape/lod/<world>/blocks), NiTriShapeData, BSMultiBound, BSMultiBoundAABB. The data block has block-local positions, normals, tangents, one UV set that addresses a sub-rectangle of the atlas, 16-bit triangle lists and keep flags 51. The measured block has 1715 vertices and 2071 triangles, with positions spanning about 6760 by 17300 world units around the block origin."
+url = "oracle:game-lod-files"
+licence = "Structure and counts of one of the owner's own game files; no file content is recorded"
+date = 2026-11-16
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = true
+note = "One block measured. Corrected 2026-11-22 (#294): the origin is on the shape, the root has no translation; measured on all 295 object NIFs of the reference tree (numbers only) and shown in the engine: with the origin on the root the game draws none of the block. The meaning of the segment table is not established (a segment count of four with one triangle range each is what the bytes show). The positions extend beyond the 16384 unit block edge, as the public text says a block holds objects of surrounding cells. Re-derived 2026-11-21 by an agent that did not write the row, with a throwaway dump through the repository NIF reader over the reference tree extracted from the game archives (read in place, numbers only; the dumper was not committed): all 295 object NIFs of WastelandNV have user version 11, user version 2 34 and exactly the seven blocks in the stated order; each data block has positions, normals, one UV set, vertex colours none and keep flags 51; block wastelandnv.level4.x24.y-12 has 1715 vertices and 2071 triangles with positions spanning x 1508 to 8269 (6761) and y -944 to 16367 (17311), which is the measured block of the fact; positions beyond the 16384 unit edge exist as stated. The segment table meaning stays open as the note says."
+
+[[source]]
+id = "fnv-object-records"
+fact = "Record flag bit 15 (0x8000) is Visible When Distant on STAT, SCOL, ACTI, DOOR and REFR records; bit 6 (0x40) is Has Tree LOD on STAT, SCOL and ACTI; bit 16 (0x10000) of a REFR is High Priority LOD and bit 11 (0x800) Initially Disabled. A model record has its path in MODL. A REFR has NAME (the base FormID), DATA (position then rotation, six f32) and optionally XSCL (an f32 scale). A SCOL has repeated parts, each an ONAM (a STAT FormID) followed by placements."
+url = "https://github.com/TES5Edit/TES5Edit/blob/3ccc9e7d733becfcc97940cf0c877fa3d6213c5b/Core/wbDefinitionsFNV.pas"
+licence = "MPL-2.0 (xEdit, TES5Edit/TES5Edit at revision 3ccc9e7d733becfcc97940cf0c877fa3d6213c5b)"
+date = 2026-11-16
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = false
+note = "Read from the record definitions. The size of one SCOL placement (28 bytes: position, rotation, scale) is not in the file read for this row and is to be confirmed on real data."
+
+[[source]]
+id = "bc2-block-layout"
+fact = "A BC2 block is 16 bytes: 64 bits of explicit alpha (sixteen 4-bit values) followed by a colour block laid out as BC1; the legacy FourCC is DXT3."
+url = "https://learn.microsoft.com/en-us/windows/win32/direct3d10/d3d10-graphics-programming-guide-resources-block-compression"
+licence = "CC-BY-4.0 (Microsoft Learn documentation)"
+date = 2026-11-16
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = false
+note = "Needed to read the game's own object atlas and source textures, which are DXT3."
+
+[[source]]
+id = "game-object-rotation"
+fact = "A reference's rotation angles (x, y, z in radians, as stored in DATA) turn a model by the matrix Rx(-x) * Ry(-y) * Rz(-z), each a right-handed rotation about its axis, applied to the model's vertices after the uniform scale; the result plus the reference position equals the vertex positions in the game's own object LOD blocks."
+url = "oracle:game-lod-files"
+licence = "Numbers compared between a reference placement and a block of the owner's own game files; no content is recorded"
+date = 2026-11-16
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = false
+note = "Found by trying the sixteen sign, order and transpose variants against one block; exactly one family matches (all 1715 vertices within 0.003 units). Row game-object-selection records the totals the selection rule reproduces."
+
+[[source]]
+id = "game-object-selection"
+fact = "In the main worldspace the objects that enter object LOD are the references whose base object or reference carries Visible When Distant and not Initially Disabled, with static collections expanded into their parts, each drawn with the base model's _lod model (the model path with _lod before the extension). The sum over those instances of the LOD models' triangles (1,717,027) and vertices (2,313,998) is within 0.2 percent of the sums over the game's own 295 object blocks (1,720,010 and 2,310,064). References are placed into 4 by 4 cell blocks by the cell their position lies in, and a block holds the vertices of all its objects in one shape."
+url = "oracle:game-lod-files"
+licence = "Counts compared between records and files of the owner's own game; no content is recorded"
+date = 2026-11-16
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = false
+
+[[source]]
+id = "game-object-atlas"
+fact = "The object atlas of the main worldspace is 2048 by 1024 (DXT3, 12 mips) and its normal atlas 1024 by 512 (16 bytes per block); the 130 distinct diffuse textures of the selected LOD models are 64 to 256 pixels (DXT1, DXT3 or DXT5) and together cover 97 percent of the atlas area, so the atlas holds the textures at their native size. The LOD source models are NiTriStrips with a BSFadeNode root."
+url = "oracle:game-lod-files"
+licence = "Header fields and counts of the owner's own game files; no content is recorded"
+date = 2026-11-16
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = false
+
+[[source]]
+id = "game-object-block-rules"
+fact = "Against the game's own object blocks of the main worldspace: references that are initially disabled still enter LOD; a reference flagged high priority appears both in its block's standard file and in the high file; a static collection is drawn with its own LOD model and its parts are not added; the six high files named after blocks (x-20 y-28, x-4 y12, x4 y-4, x4 y16, x-8 y20, x-8 y24) are the same six blocks the high-priority references fall in. With these rules 287 of 295 blocks have the same vertex and triangle counts as the game's own and 82 percent of all vertices coincide in position within 0.05 units; the others differ by up to 8 percent in counts."
+url = "oracle:game-lod-files"
+licence = "Counts and positions compared between records and files of the owner's own game; no content is recorded"
+date = 2026-11-16
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = false
+note = "Open: which objects make up the remaining difference in the eight blocks that still differ; some of the difference may come from DLC plugins the game's blocks were built with."
+
+[[source]]
+id = "game-object-shape-offset"
+fact = "A vertex v of a LOD model shape lands in the game's own object LOD blocks at pos + R * (s * v' + T), where v' is v turned by the shape's own rotation, s the reference's scale, R the reference's rotation (game-object-rotation), pos the reference position and T the sum of the node and shape translations of the model: the reference scale does not scale the translation, and the rotations of the model's nodes are ignored (a rotated root node changes no vertex of the blocks measured)."
+url = "oracle:game-lod-files"
+licence = "Numbers compared between models, reference placements and blocks of the owner's own game files; no content is recorded"
+date = 2026-11-16
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = false
+note = "Found by fitting the per-model offset between generated and shipped vertices: over the 295 blocks of the main world the median share of vertices within 0.05 units rose from 0.881 to 0.940 with the unscaled translation and to 0.942 with node rotations ignored (lowest block from 0.108 to 0.814). The scale of a shape's own transform is still applied with s; only seven models carry one. These shares came from matching vertices rounded to a 0.05 grid, which misses pairs that straddle a grid line; matched one to one within 0.05 units the same output covers 99.98 percent of the vertices (see game-object-block-cell)."
+
+[[source]]
+id = "game-object-block-cell"
+fact = "The game's own object LOD blocks place a temporary reference (one in a cell's temporary children group) in the block of that cell's XCLC grid and a persistent reference in the block of the cell under its position. With this rule all 295 blocks of the main worldspace have the same vertex and triangle counts as the game's own, and 2,305,461 of 2,305,868 vertices (99.98 percent) have a generated vertex within 0.05 units (one to one); 291 blocks match in every vertex."
+url = "oracle:game-lod-files"
+licence = "Counts and positions compared between records and files of the owner's own game; no content is recorded"
+date = 2026-11-16
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = false
+note = "Only one LOD reference of the base game separates the two rules for temporary references: it lies a fraction of a unit south of its cell's edge and the game's block follows the cell. 93 persistent LOD references lie outside the persistent cell's grid and the game's blocks follow their positions. The four blocks that still differ each hold one object whose vertices are shifted or turned as a whole (407 vertices in all), which points at placements changed after the game's blocks were built."
+
+[[source]]
+id = "game-object-uv-clamp"
+fact = "In the game's own object LOD blocks a UV outside 0 to 1 of a model is held at the edge of the model texture's atlas rectangle (clamped), not wrapped. Measured on one red cedar of WastelandNV, whose bark model has UVs from -5.8 to 1.86: its five trunk vertices in the block have the rectangle's right edge as u where the model's u is above 1 and its top edge as v for every model v below 0, while a u inside 0 to 1 lies inside the rectangle. The rectangle has no inset: the edge value is the rectangle's exact edge."
+url = "oracle:game-lod-files"
+licence = "Positions and texture coordinates of a few vertices of the owner's own game files compared with the model's; no content is recorded"
+date = 2026-11-22
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = false
+note = "Agrees with the public method of the Fallout LOD generator xLODGen, whose texture atlas step (LODApp.cs, UVAtlas in the repository TES5Edit/xLODGen; the repository states no licence, read for the method only, nothing copied) clamps each coordinate to the atlas entry's minimum and maximum, and whose host code (Core/wbLOD.pas of TES5Edit/TES5Edit, MPL-2.0) treats all Fallout 3 and New Vegas meshes as untiled (UVRange 10000) because those games do not support several shapes in an LOD block. Found when distant Washington buildings drew a smeared stretched texture: a model UV of -0.02 had become 0.98 under the earlier fractional-part rule."
+
+[[source]]
+id = "game-lod-water-height"
+fact = "Wherever a water plane of the game's own terrain blocks of the main worldspace overlaps a cell's ground below water, it lies at that cell's XCLW water height; a cell whose XCLW is the largest float (3.4028235e38) takes the world's default water height instead. The planes cover the ground whose mean height lies below the water height to an intersection-over-union of 0.986 at level 4."
+url = "oracle:game-lod-files"
+licence = "Heights and areas compared between records and files of the owner's own game; no content is recorded"
+date = 2026-11-16
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = false
+note = "The game's planes also have edges that slope down to about -14,100 units and outlines inset from the shore; neither rule is established. A few planes take a neighbouring cell's height."
+
+[[source]]
+id = "game-lod-water-shape"
+fact = "In 164 of the 1360 terrain block NIFs of the main worldspace (86 with ten blocks, 78 with twelve) the root node has one or two further children after the terrain shape: a NiTriShape without properties whose data block has no UVs and a handful of vertices (4 vertices and 3 triangles in the block measured) at one constant height, with the shape's translation equal to the block origin."
+url = "oracle:game-lod-files"
+licence = "Structure and counts of the owner's own game files; no file content is recorded"
+date = 2026-11-16
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = false
+note = "These are the water planes of the block. Further measured: the shape is a BSSegmentedTriShape at level 4 with 16 segments (a flag byte, the first triangle point, zero for an empty segment, and the triangle count) for the cells in the order x * 4 + y, a plain NiTriShape at levels 8 to 32; it has no properties, its translation repeats the block origin, and its data has positions only (vector flags 0, no additional data) with a bounding sphere around the box centre. The outline rule is not established; generate writes its own design (docs/spec/terrain-lod.md, section 6). Re-derived 2026-11-21 by an agent that did not write the row, with a throwaway dump through the repository NIF reader over the reference tree extracted from the game archives (read in place, numbers only; the dumper was not committed): the count part is reproduced: 164 of 1360 terrain NIFs have water (86 with ten blocks, 78 with twelve; by level 98, 39, 19, 8 for levels 4, 8, 16, 32), the water data blocks have no UV set and no normals, and at level 4 every water shape is a BSSegmentedTriShape. Not re-derived: the 16-segment table, the translation, vector flags and the bounding sphere. At levels 8 to 32, 24 of the 30 twelve-block files carry a BSSegmentedTriShape (the empty one-vertex shape of game-lod-water-placeholder) before a plain NiTriShape, so the plain shape claim holds for the water plane itself. Row stays unverified for the parts not re-derived."
+
+[[source]]
+id = "xedit-tree-lod-files"
+fact = "For Fallout 3 and New Vegas the tree LOD of a world is `meshes\\landscape\\lod\\<world>\\trees\\TreeTypes.lst` plus one `<world>.level8.x<X>.y<Y>.dtl` per block of 8 cells, and the billboard atlas is `textures\\landscape\\trees\\TreeDeadLod.dds` (`TreeSwampLod.dds` when the world's editor id starts with DLC4). A list file is a 32-bit count followed by that many entries of eight 32-bit fields (index, width, height, four atlas fractions as floats, one unknown). A block file is a 32-bit count of types, then for each type its index, its tree count and the trees: x, y, z, rotation (0 to 2 pi), scale as floats, the reference form id, two unknown 32-bit values."
+url = "https://github.com/TES5Edit/TES5Edit/blob/081cd8672bd366306eaafbbc8771f3a72c6cea7a/Core/wbLOD.pas"
+licence = "MPL-2.0 (xEdit, TES5Edit/TES5Edit at revision 081cd8672bd366306eaafbbc8771f3a72c6cea7a)"
+date = 2026-11-16
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = false
+note = "Read in TwbLodTES5TreeType, TwbLodTES5TreeRef, TwbLodTES5TreeList (list and atlas names) and TwbLodTES5TreeBlock (block names and layout). The code translated from it says so in its header and stays MPL-2.0. Re-measured on real files in game-tree-lod-dtl and game-tree-lod-lst."
+
+[[source]]
+id = "xedit-tree-lod-selection"
+fact = "A tree reference enters tree LOD when its base record (statics, activators and trees, master records only) has the has-tree-LOD flag (bit 6) in its winning version and a billboard texture exists for it. Blocks exist for every cell group a candidate reference stands in, also when the reference is initially disabled, deleted or has an enable parent (these add no tree, so a block can be empty); such a block is written, which lets it replace a block of an earlier archive. A reference tilted more than 30 degrees about x or y is left out. The tree is written at the reference position plus the billboard's shift, with the reference's scale times the billboard's scale factor, a random rotation, and the reference form id (a reference its own plugin defines keeps its absolute id, an overridden one gets load-order index 1). A reference whose object id was already used is dropped. A block is the 8 by 8 cell group aligned to the south-west cell of the world's LOD settings; references below that cell are dropped. Types are numbered in the order the billboards are collected: per plugin in load order, statics, then activators, then trees."
+url = "https://github.com/TES5Edit/TES5Edit/blob/081cd8672bd366306eaafbbc8771f3a72c6cea7a/Core/wbLOD.pas"
+licence = "MPL-2.0 (xEdit, TES5Edit/TES5Edit at revision 081cd8672bd366306eaafbbc8771f3a72c6cea7a)"
+date = 2026-11-16
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = false
+note = "Read in wbGenerateLODTES5 (the trees section) and TwbLodTES5TreeBlock.AddReference. The rotation is drawn at random by the original; lodwright derives one from the form id so that a run is repeatable. The order of references inside a block follows the reference enumeration of the original and is not reproduced: the measured blocks agree as sets (game-tree-lod-dtl)."
+
+[[source]]
+id = "xedit-tree-lod-atlas"
+fact = "The billboard of a tree base is the texture `textures\\terrain\\lodgen\\<plugin file name>\\<model file name without extension>_<form id without load-order byte, eight hex digits>.dds`, supplied by mods; a base without one has no tree LOD. A text file of the same name with `[LOD]` keys Width, Height, ShiftX, ShiftY, ShiftZ and Scale adjusts it (a Width or Height of zero keeps the default, which is the base's object bounds: x2 minus x1 and z2 minus z1). Equal pictures (by CRC32 of the file) share one rectangle. The atlas starts at 512 by 512, rectangles are sorted by their longer side, largest first, and packed with a binary tree packer; while one does not fit the smaller side of the atlas doubles, up to 8192. The list holds one entry per tree that has a billboard, with the rectangle as fractions of the atlas."
+url = "https://github.com/TES5Edit/TES5Edit/blob/081cd8672bd366306eaafbbc8771f3a72c6cea7a/Core/wbLOD.pas"
+licence = "MPL-2.0 (xEdit, TES5Edit/TES5Edit at revision 081cd8672bd366306eaafbbc8771f3a72c6cea7a)"
+date = 2026-11-16
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = false
+note = "Read in TwbLodTES5TreeList.BuildAtlas, TwbLodTES5Tree and the LoadBillboard routine of wbGenerateLODTES5. Measured differences, recorded in game-tree-lod-lst: the rectangles of the game-side lists keep 12 to 16 pixels between billboards and round a width up to a multiple of 4."
+
+[[source]]
+id = "game-tree-lod-dtl"
+fact = "Measured on 172 and 193 block files of two sets of tree LOD that mods ship for 25 and 33 worlds, and 29 files of a third set for 11 interior-style worlds: every file is the count of types followed by (type index, tree count, 32-byte trees) groups with no byte left over, a world without trees in a block gives a file of four zero bytes, and groups come in the order the types first occur in a block, not sorted. Of 19,420 trees of the main world 17,404 stand at the exact position, scale and form id of a reference of the base game's plugin (position within 5e-7 units, scale exact); the others carry load-order index 1, as for a reference that a later plugin overrides. A shift of -1 on height appears wherever the billboard's settings file states ShiftZ=-1. The rotation is spread evenly over 0 to 2 pi (mean 3.14 over 17,419 trees) and is not the reference's rotation (which is zero for these references). The last two 32-bit fields of every tree are zero. Each tree stands in the block of 8 by 8 cells that holds its position."
+url = "oracle:tree-lod-files"
+licence = "Structure, counts and number ranges of the owner's own mod-shipped output files; no file content is recorded"
+date = 2026-11-16
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = false
+note = "Generating the main world's tree LOD from the records and billboards and comparing with the shipped blocks: 17,419 of 18,065 trees are in the shipped block files with the same position, 17,404 with the same type; the shipped files hold 1,820 more from plugins that the comparison did not load."
+
+[[source]]
+id = "game-tree-lod-lst"
+fact = "Measured on the lists of the same files: every list of one set is identical across worlds (a set that ships one list for 34 worlds), a list has one entry per billboard of the whole load order, not per world, and the entry fields are the index, the billboard width and height from the settings file or object bounds, and the atlas rectangle as fractions of the atlas (512 by 512 in the sets measured, written as DXT5 with a full mip chain). Billboards of 168 by 128 and 256 by 172 pixels have rectangles of exactly those sizes; a source width of 193 appears as 196; neighbouring rectangles are 12 to 16 pixels apart."
+url = "oracle:tree-lod-files"
+licence = "Structure, counts and number ranges of the owner's own mod-shipped output files; no file content is recorded"
+date = 2026-11-16
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = false
+note = "The game's own atlases are DXT3; the sets measured use DXT5. lodwright writes DXT5."
+
+[[source]]
+id = "game-lod-block-borders"
+fact = "In the game's own terrain block meshes of the main worldspace (1360 blocks, levels 4, 8, 16 and 32) every vertex on a block's border has a second vertex at the same x and y at the constant height -14098 (a vertical skirt): 175259 of 175262 border positions at level 4, 18762 of 18763 at level 8, 3555 of 3556 at level 16 and 634 of 634 at level 32, on all four sides. Neighbouring blocks do not share border vertices as sets: the border vertices of two same-level neighbours coincide in position in 43 of 2600 pairs (level 4: 42 of 1984, level 8: 1 of 480, level 16: 0 of 112, level 32: 0 of 24), but at every position both sides have the heights are equal (48592, 4002, 689 and 119 positions). Where a level-L block border lies on the border of a level 2L block, 83 percent (4/8), 71 percent (8/16) and 71 percent (16/32) of the coarse block's border positions also exist in the fine block's, with equal heights at all of them; the fine side has 4.5, 2.6 and 2.5 times as many border positions."
+url = "oracle:game-lod-files"
+licence = "Vertex positions of the owner's own game files compared as numbers; no content is recorded"
+date = 2026-11-20
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = false
+note = "Measured on the reference tree extracted from the game's archives, shape 0 of each block (the terrain; the water shape is the second). Positions are block-local, 0 to level times 4096. The three border positions without a skirt vertex are not explained. The constant equals the depth of the sloped water edges noted under game-lod-water-height, which suggests one underlying rule. Method: dump the vertices of each block with the repository's own NIF reader and compare edge sets. Not second-read. Re-derived 2026-11-21 by an agent that did not write the row, with a throwaway dump through the repository NIF reader over the reference tree extracted from the game archives (read in place, numbers only; the dumper was not committed): the skirt counts are reproduced exactly for the 1360 blocks: border positions with a skirt vertex 175259 of 175262 (level 4), 18762 of 18763 (8), 3555 of 3556 (16), 634 of 634 (32). Not re-derived: the neighbour comparisons (43 of 2600 pairs, 83 and 71 percent of the coarse border). Row stays unverified for those."
+
+[[source]]
+id = "game-lod-block-grid"
+fact = "In the game's own terrain LOD tree the block grid of a worldspace starts at the cell of the world's minimum corner (NAM0 divided by 4096, rounded down) and repeats every level cells, for every level: the block coordinates are that cell plus multiples of the level, not multiples of the level from cell 0, 0."
+url = "oracle:game-lod-files"
+licence = "Block names of the owner's own game files compared with the minimum corners of the plugins as numbers; no content is recorded"
+date = 2026-11-20
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = false
+note = "Measured in the full run of #147 (ten plugins of Fallout New Vegas and its DLCs, verify against the game's tree). Level 4 block coordinates modulo 4 against the minimum corner cell: BoulderCityWorld (-6, -5) gives 2, 3; FreesideWorld (-10, -8) gives 2, 0; GamorrahWorld (-9, -6) gives 3, 2; NVDLC04NukeNCR (-6, -6) gives 2, 2; NVDLC04Road01World (-3, -3) gives 1, 1. Worlds whose corner cell is a multiple of 8 (WastelandNV and the DLC main worlds) are indistinguishable from the grid at 0, 0. The child worlds follow the same rule. The unit of NAM0 (world units) is the measurement of #155 (wrld-bounds). Re-measured after the first change (full run of #147, 26 worlds with a reference): the object blocks, the tree blocks and the south-west cell of the settings file start at the same cell as the terrain blocks, in every world. The cell is the NAM0 cell in 25 of the 26 worlds; WastelandNV is the exception: NAM0 is cell -65 and the game's tree starts at -64 (its LAND begins at -64 on x; the row at -65 holds few cells). The rule used is the NAM0 cell unless the first cell with LAND, after dropping outlying edges, lies on the 32 grid exactly one cell above it; this fits all 26 and is not understood beyond that. Not second-read."
+
+[[source]]
+id = "game-lod-window"
+fact = "The settings file of the Capital Wasteland (world Wasteland, from the Fallout 3 archives that Tale of Two Wastelands uses) holds south-west cell (-64, -64), north-east cell (63, 63) and width 128, and the game's own tree for it has 1360 terrain blocks (1024, 256, 64 and 16 at levels 4, 8, 16 and 32) with level 32 names x and y in -64, -32, 0, 32; the world record declares corners (-99, -99) and (99, 101) and the plugins of the same load order have land from cell -99 to 97 across and -99 to 100 up. So a world whose land is wider than 128 cells is covered by a 128 cell window that starts on the 32 grid, here the one centred on the land."
+url = "oracle:game-lod-files"
+licence = "Numbers read from the owner's own game files (a 24 byte settings file and block names) and from the plugins; no content is recorded"
+date = 2026-11-22
+recorded_by = "J.W. Jonkers"
+role = "specifier"
+verified = false
+note = "One world measured (the other world wider than 128 cells, WastelandNV, covers -64 to 64 and starts at -64, which the same rule gives). The rule that picks the window start, nearest multiple of 32 to the cell that centres the window on the land, is the simplest one that gives -64 on both axes of both worlds; the game's tool is not read. With the start taken from the smallest CELL record (-99) the engine drew no far mountains on the left horizon of the Capital views and with the window forced to (-64, -64) it did."

@@ -1,0 +1,21 @@
+[package]
+name = "nvplay-testkit"
+description = "Builders for launch plans, ownership records and synthetic installs, for tests"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[package.metadata.raul]
+role = "testkit"
+
+[dependencies]
+nvdata-testkit = { path = "../nvdata-testkit" }
+nvplay-contract = { path = "../nvplay-contract" }
+nvplay-install = { path = "../nvplay-install" }
+nvplay-ownership = { path = "../nvplay-ownership" }
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[lints]
+workspace = true

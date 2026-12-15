@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# One combined release pull request a week, opened by release-please in manifest mode. It goes
+# through the merge queue like any other pull request; nothing is pushed to `main`.
+#
+# Building, signing and publishing installers is not here yet. No release is made before the
+# owner has tested a local build and a lawyer has reviewed the rules (LEGAL.md).
+name: Release
+
+on:
+  schedule:
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release-pull-request:
+    name: Release pull request
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+          # Tags and GitHub releases are not created here yet: tags start publish pipelines.
+          skip-github-release: true

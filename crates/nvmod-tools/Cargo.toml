@@ -1,0 +1,35 @@
+# Ported-From: nvmod-rs/nvmod-tools
+[package]
+name = "nvmod-tools"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Runs the external tools nvmod drives: versioned contracts, schema validation of their output and the one subprocess runner."
+
+[package.metadata.raul]
+role = "service"
+edge = [
+    "src/acquire.rs",
+    "src/capabilities.rs",
+    "src/store.rs",
+    "src/trust.rs",
+]
+
+[dependencies]
+nvbase-digest = { path = "../nvbase-digest" }
+nvmod-core = { path = "../nvmod-core" }
+nvmod-runner = { path = "../nvmod-runner" }
+jsonschema.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+nvmod-testkit = { path = "../nvmod-testkit" }
+nvdata-testkit = { path = "../nvdata-testkit" }
+
+[lints]
+workspace = true

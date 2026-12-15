@@ -1,0 +1,124 @@
+{
+ "format": "nvdata.records/1",
+ "record": "CONT",
+ "name": "Container",
+ "header_flags": {
+  "bits": {
+   "10": "Quest Item",
+   "16": "Random Anim Start",
+   "25": "Obstacle",
+   "26": "Navmesh - Filter",
+   "27": "Navmesh - Bounding Box",
+   "30": "Navmesh - Ground"
+  },
+  "confidence": "observed",
+  "origin": [
+   {
+    "source": "nvre",
+    "basis": "xedit",
+    "confidence": "documented"
+   }
+  ],
+  "alternatives": [
+   {
+    "bits": {
+     "25": "Obstacle"
+    },
+    "confidence": "observed",
+    "origin": [
+     {
+      "source": "nvforever",
+      "basis": "xedit",
+      "confidence": "documented"
+     }
+    ]
+   }
+  ]
+ },
+ "subrecords": {
+  "DATA": {
+   "name": "Data",
+   "type": {
+    "struct": [
+     {
+      "name": "flags",
+      "type": {
+       "bits": {
+        "1": "Respawns"
+       },
+       "flags": "u8"
+      }
+     },
+     {
+      "name": "weight",
+      "type": "f32"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "QNAM": {
+   "name": "Sound - Close",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "RNAM": {
+   "name": "Sound - Random/Looping",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "SNAM": {
+   "name": "Sound - Open",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

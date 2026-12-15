@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-only
+
+# The daily digest: one comment per day on one Discussion. See docs/tickets.md.
+# Set the repository variable DIGEST_DISCUSSION_NUMBER to that Discussion's number.
+#
+# Unproven while the repository is local.
+name: digest
+
+on:
+  schedule:
+    - cron: "5 6 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: digest
+  cancel-in-progress: false
+
+jobs:
+  digest:
+    if: vars.DIGEST_DISCUSSION_NUMBER != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+      discussions: write
+      issues: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - uses: actions/github-script@v8
+        env:
+          DIGEST_DISCUSSION_NUMBER: ${{ vars.DIGEST_DISCUSSION_NUMBER }}
+        with:
+          script: |
+            const run = require('./.github/scripts/digest.js');
+            await run({ github, context, core });

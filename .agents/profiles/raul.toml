@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Raul profile: for work on the player-facing product. It may not edit the engine or the
+# simulation, so people who have seen translated game code can work under it (rule 11).
+# No analysis profile exists in this repository, and none may be added: static analysis is the
+# last resort (rule 7), it needs the owner's approval per question, and it happens only in the
+# private analysis repository.
+description = "Build side, Raul only: the app, mod management and tools."
+
+read = ["**"]
+write = [
+  "crates/raul/**",
+  "crates/raul-*/**",
+  "crates/nvmod-*/**",
+  "crates/loot-*/**",
+  "crates/lodwright-*/**",
+  "crates/ttwright-*/**",
+  "crates/tally-*/**",
+  "catalogue/**",
+  "fuzz/**",
+  "notices/**",
+  "crates/nvbase-*/**",
+  "crates/nvdata-*/**",
+  "crates/nvplay-*/**",
+  "docs/**",
+]
+
+deny_read = [
+  "~/.cache/raul/upstream/**",
+  "~/.local/state/raul-lab/private/**",
+  "**/raul-analysis/**",
+]
+deny_write = [
+  "engine/**",
+  "crates/nvsim-*/**",
+  ".github/CODEOWNERS",
+  "workspace-hack/**",
+]
+
+mcp_servers = ["github", "lab"]
+lab_profile = "build"
+deny_mcp_servers = ["zword", "ghidra", "ida", "binary-ninja", "radare2", "x64dbg"]

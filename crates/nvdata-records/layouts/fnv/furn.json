@@ -1,0 +1,39 @@
+{
+ "format": "nvdata.records/1",
+ "record": "FURN",
+ "name": "Furniture",
+ "header_flags": {
+  "bits": {
+   "10": "Quest Item",
+   "16": "Random Anim Start",
+   "29": "Child Can Use"
+  },
+  "confidence": "documented",
+  "origin": [
+   {
+    "source": "nvre",
+    "basis": "xedit",
+    "confidence": "documented"
+   }
+  ]
+ },
+ "subrecords": {
+  "MNAM": {
+   "name": "Marker Flags",
+   "type": "bytes",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

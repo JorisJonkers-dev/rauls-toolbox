@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Every MCP server for build-side sessions, once. `cargo xtask agents sync` projects this file
+# into each tool's own format. No secret belongs here: name the environment variable that holds
+# it. Decompiler servers are never listed; they belong to the analysis side.
+
+[servers.github]
+description = "Issues, pull requests and Project fields."
+transport = "http"
+url = "https://api.githubcopilot.com/mcp/"
+auth_env = "GITHUB_TOKEN"          # name of the variable, never the value
+
+[servers.lab]
+description = "The development lab: tests, logs, benchmarks and comparisons on this machine."
+transport = "stdio"
+# Built from this checkout, so the server always matches the tree. Results go to a model, so
+# the destination is `remote`: only shareable results, no frames. The store is the variable
+# `RAUL_LAB_STORE`, or the default folder outside every repository.
+command = "cargo"
+args = ["run", "--quiet", "--locked", "--package", "nvdev-mcp", "--", "--destination", "remote"]
+available = true

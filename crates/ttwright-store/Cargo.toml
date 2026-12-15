@@ -1,0 +1,26 @@
+# Ported-From: ttwright-rs/ttwright-core
+[package]
+name = "ttwright-store"
+description = "The SQLite cache of archive files that an install extracts, so that they stay on disk instead of in memory."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors = ["Sulfur Nitride", "Joris Jonkers"]
+readme = "README.md"
+
+[package.metadata.raul]
+role = "adapter"
+
+[dependencies]
+anyhow.workspace = true
+rusqlite.workspace = true
+tracing.workspace = true
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+ttwright-testkit = { path = "../ttwright-testkit" }
+
+[lints]
+workspace = true

@@ -1,0 +1,44 @@
+# Ported-From: nvmod-rs/nvmod-doctor
+[package]
+name = "nvmod-doctor"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The read-only NVSE doctor: composes PE inspection, the catalogue and the MO2 import into one report."
+
+[package.metadata.raul]
+role = "service"
+edge = [
+    "src/game.rs",
+    "src/order.rs",
+    "src/readiness.rs",
+    "src/refused.rs",
+    "src/ttw_ini.rs",
+]
+
+[dependencies]
+nvmod-core = { path = "../nvmod-core" }
+nvbase-files = { path = "../nvbase-files" }
+nvdata-pe = { path = "../nvdata-pe" }
+nvdata-ini = { path = "../nvdata-ini" }
+nvdata-text = { path = "../nvdata-text" }
+nvdata-vfs = { path = "../nvdata-vfs" }
+nvmod-mo2 = { path = "../nvmod-mo2" }
+nvmod-instance = { path = "../nvmod-instance" }
+nvmod-deploy = { path = "../nvmod-deploy" }
+nvmod-conflicts = { path = "../nvmod-conflicts" }
+nvmod-sort = { path = "../nvmod-sort" }
+nvmod-catalog = { path = "../nvmod-catalog" }
+nvmod-tools = { path = "../nvmod-tools" }
+serde.workspace = true
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+nvmod-testkit = { path = "../nvmod-testkit" }
+nvdata-testkit = { path = "../nvdata-testkit" }
+serde_json.workspace = true
+
+[lints]
+workspace = true

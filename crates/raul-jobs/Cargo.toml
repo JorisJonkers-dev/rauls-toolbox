@@ -1,0 +1,31 @@
+[package]
+name = "raul-jobs"
+description = "The entries of the job registry, and the runner that the window calls"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[package.metadata.raul]
+role = "service"
+edge = ["src/settings.rs"]
+
+[lints]
+workspace = true
+
+[dependencies]
+nvbase-jobs = { path = "../nvbase-jobs" }
+nvmod-api = { path = "../nvmod-api" }
+nvplay-install = { path = "../nvplay-install" }
+raul-job = { path = "../raul-job" }
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+nvmod-testkit = { path = "../nvmod-testkit" }
+nvplay-testkit = { path = "../nvplay-testkit" }
+tempfile.workspace = true

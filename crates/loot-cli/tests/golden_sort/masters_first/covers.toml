@@ -1,0 +1,3 @@
+# Ported-From: loot-rs/loot-rs
+# The catalogue items this case shows (catalogue/, docs/COMPATIBILITY.md).
+covers = ["sorting.stages.separate_graphs"]

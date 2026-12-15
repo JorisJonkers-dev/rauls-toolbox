@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name: Decision
+description: A choice that needs the owner. The answer becomes an ADR.
+type: Decision
+labels: ["needs-owner"]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: The question
+      description: One question, worded so that it has an answer.
+    validations:
+      required: true
+  - type: textarea
+    id: options
+    attributes:
+      label: Options
+      description: Each option with what it costs and what it gives.
+    validations:
+      required: true
+  - type: textarea
+    id: recommendation
+    attributes:
+      label: Recommendation
+  - type: textarea
+    id: blocks
+    attributes:
+      label: What it blocks
+      description: Issues that wait for this, as `#123`.
+  - type: checkboxes
+    id: adr-test
+    attributes:
+      label: Does it need an ADR?
+      description: An ADR is written only when all three hold.
+      options:
+        - label: It is hard to reverse.
+        - label: It would surprise a reader who lacks the context.
+        - label: There were real alternatives.

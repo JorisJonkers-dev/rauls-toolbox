@@ -1,0 +1,455 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! Writing a file so that a reader sees the old content or the new, never half of either.
+
+use std::fmt;
+use std::io;
+use std::path::{Path, PathBuf};
+
+use crate::system::FileSystem;
+
+/// How [`Atomic::write`] writes. The default writes to a new temporary file next to the target, flushes it, and
+/// renames it over the target.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Atomic {
+    private: bool,
+    sync: Sync,
+    backup: Option<String>,
+    skip_unchanged: bool,
+}
+
+/// What is flushed to the disk.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+enum Sync {
+    Nothing,
+    #[default]
+    File,
+    FileAndFolder,
+}
+
+/// Why a write failed.
+#[derive(Debug)]
+pub struct WriteError {
+    op: &'static str,
+    path: PathBuf,
+    source: io::Error,
+}
+
+impl WriteError {
+    /// What was being done: `"read"`, `"create folder"`, `"write"`, `"back up"`, `"rename"` or `"sync folder"`.
+    #[must_use]
+    pub fn op(&self) -> &'static str {
+        self.op
+    }
+
+    /// The path the failing step worked on.
+    #[must_use]
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// What the system said.
+    #[must_use]
+    pub fn io(&self) -> &io::Error {
+        &self.source
+    }
+}
+
+impl fmt::Display for WriteError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}: {}", self.path.display(), self.source)
+    }
+}
+
+impl std::error::Error for WriteError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        Some(&self.source)
+    }
+}
+
+fn fail(op: &'static str, path: &Path, source: io::Error) -> WriteError {
+    WriteError {
+        op,
+        path: path.to_path_buf(),
+        source,
+    }
+}
+
+impl Atomic {
+    /// The default way: flushed, not private, no backup, always written.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// The file is readable and writable by its owner only from the moment it exists (a key, a token).
+    #[must_use]
+    pub fn private(mut self) -> Self {
+        self.private = true;
+        self
+    }
+
+    /// Does not flush the file to the disk before the rename: faster, and a crash may leave the new file empty.
+    #[must_use]
+    pub fn unsynced(mut self) -> Self {
+        self.sync = Sync::Nothing;
+        self
+    }
+
+    /// Flushes the folder after the rename, so that the rename survives a crash.
+    #[must_use]
+    pub fn sync_dir(mut self) -> Self {
+        self.sync = Sync::FileAndFolder;
+        self
+    }
+
+    /// Keeps the content the file had, in a file with `suffix` added to the name (`.bak`), replacing the previous
+    /// backup. A file that did not exist has nothing to keep.
+    #[must_use]
+    pub fn backup(mut self, suffix: &str) -> Self {
+        self.backup = Some(suffix.to_owned());
+        self
+    }
+
+    /// Writes nothing when the file already holds exactly these bytes.
+    #[must_use]
+    pub fn skip_unchanged(mut self) -> Self {
+        self.skip_unchanged = true;
+        self
+    }
+
+    /// Writes `bytes` to `path`, making its folder if needed. Returns whether it wrote: `false` only with
+    /// [`Atomic::skip_unchanged`] when the file already held the bytes.
+    ///
+    /// On any failure the temporary file is removed and `path` holds what it held before.
+    ///
+    /// # Errors
+    /// [`WriteError`], naming the step and the path.
+    pub fn write(
+        &self,
+        fs: &dyn FileSystem,
+        path: &Path,
+        bytes: &[u8],
+    ) -> Result<bool, WriteError> {
+        if self.skip_unchanged && fs.read(path).is_ok_and(|old| old == bytes) {
+            return Ok(false);
+        }
+        let parent = path.parent().filter(|p| !p.as_os_str().is_empty());
+        if let Some(parent) = parent {
+            fs.create_dir_all(parent)
+                .map_err(|e| fail("create folder", parent, e))?;
+        }
+        if let Some(suffix) = &self.backup {
+            match fs.read(path) {
+                Ok(old) => {
+                    let mut name = path.as_os_str().to_owned();
+                    name.push(suffix);
+                    let copy = Self {
+                        backup: None,
+                        skip_unchanged: false,
+                        sync: if self.sync == Sync::Nothing {
+                            Sync::Nothing
+                        } else {
+                            Sync::File
+                        },
+                        ..self.clone()
+                    };
+                    let name = PathBuf::from(name);
+                    copy.write(fs, &name, &old)
+                        .map_err(|e| fail("back up", &name, e.source))?;
+                }
+                Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+                Err(e) => return Err(fail("read", path, e)),
+            }
+        }
+        let mut temp = path.as_os_str().to_owned();
+        temp.push(format!(".{}.tmp", fs.unique()));
+        let temp = PathBuf::from(temp);
+        if let Err(e) = fs.create_new(&temp, bytes, self.private, self.sync != Sync::Nothing) {
+            if e.kind() != io::ErrorKind::AlreadyExists {
+                let _ = fs.remove_file(&temp);
+            }
+            return Err(fail("write", &temp, e));
+        }
+        if let Err(e) = fs.rename(&temp, path) {
+            let _ = fs.remove_file(&temp);
+            return Err(fail("rename", path, e));
+        }
+        if self.sync == Sync::FileAndFolder
+            && let Some(parent) = parent
+        {
+            fs.sync_dir(parent)
+                .map_err(|e| fail("sync folder", parent, e))?;
+        }
+        Ok(true)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{MemFs, Op};
+    use std::io::ErrorKind;
+
+    fn names(fs: &MemFs) -> Vec<String> {
+        fs.paths()
+            .iter()
+            .map(|p| p.to_string_lossy().into_owned())
+            .collect()
+    }
+
+    #[test]
+    fn a_new_file_is_written_and_no_temporary_file_is_left() {
+        let fs = MemFs::new();
+        let wrote = Atomic::new()
+            .write(&fs, Path::new("/d/state.json"), b"{}")
+            .unwrap();
+        assert!(wrote);
+        assert_eq!(fs.content("/d/state.json").unwrap(), b"{}");
+        assert_eq!(names(&fs), ["/d/state.json"]);
+    }
+
+    #[test]
+    fn an_existing_file_is_replaced_whole() {
+        let fs = MemFs::new().file_bytes("/d/state.json", "old content");
+        Atomic::new()
+            .write(&fs, Path::new("/d/state.json"), b"new")
+            .unwrap();
+        assert_eq!(fs.content("/d/state.json").unwrap(), b"new");
+    }
+
+    #[test]
+    fn the_steps_run_in_order_and_the_temporary_name_is_unique() {
+        let fs = MemFs::new();
+        Atomic::new().write(&fs, Path::new("/d/a"), b"1").unwrap();
+        Atomic::new().write(&fs, Path::new("/d/a"), b"2").unwrap();
+        let log = fs.log();
+        let ops: Vec<Op> = log.iter().map(|(op, _)| *op).collect();
+        assert_eq!(
+            ops,
+            [
+                Op::CreateDirAll,
+                Op::CreateNew,
+                Op::Rename,
+                Op::CreateDirAll,
+                Op::CreateNew,
+                Op::Rename
+            ]
+        );
+        assert_ne!(log[1].1, log[4].1);
+        assert_eq!(log[1].1, Path::new("/d/a.1.tmp"));
+    }
+
+    #[test]
+    fn a_path_with_no_folder_part_makes_no_folder() {
+        let fs = MemFs::new();
+        Atomic::new()
+            .write(&fs, Path::new("state.json"), b"x")
+            .unwrap();
+        assert!(fs.log().iter().all(|(op, _)| *op != Op::CreateDirAll));
+        assert_eq!(fs.content("state.json").unwrap(), b"x");
+    }
+
+    #[test]
+    fn a_private_file_is_private_from_the_start() {
+        let fs = MemFs::new();
+        Atomic::new()
+            .private()
+            .write(&fs, Path::new("/d/key"), b"k")
+            .unwrap();
+        assert!(fs.is_private("/d/key"));
+        Atomic::new()
+            .write(&fs, Path::new("/d/other"), b"k")
+            .unwrap();
+        assert!(!fs.is_private("/d/other"));
+    }
+
+    #[test]
+    fn a_backup_keeps_the_previous_content_and_replaces_the_previous_backup() {
+        let fs = MemFs::new().file_bytes("/d/a.ini", "v1");
+        let how = Atomic::new().backup(".bak");
+        how.write(&fs, Path::new("/d/a.ini"), b"v2").unwrap();
+        assert_eq!(fs.content("/d/a.ini.bak").unwrap(), b"v1");
+        how.write(&fs, Path::new("/d/a.ini"), b"v3").unwrap();
+        assert_eq!(fs.content("/d/a.ini.bak").unwrap(), b"v2");
+        assert_eq!(fs.content("/d/a.ini").unwrap(), b"v3");
+        assert_eq!(names(&fs), ["/d/a.ini", "/d/a.ini.bak"]);
+    }
+
+    #[test]
+    fn a_file_that_did_not_exist_has_no_backup() {
+        let fs = MemFs::new();
+        Atomic::new()
+            .backup(".bak")
+            .write(&fs, Path::new("/d/a"), b"x")
+            .unwrap();
+        assert_eq!(names(&fs), ["/d/a"]);
+    }
+
+    #[test]
+    fn a_backup_that_cannot_be_written_stops_the_write_and_keeps_the_file() {
+        let fs = MemFs::new()
+            .file_bytes("/d/a", "old")
+            .fail(Op::Rename, "/d/a.bak");
+        let err = Atomic::new()
+            .backup(".bak")
+            .write(&fs, Path::new("/d/a"), b"new")
+            .unwrap_err();
+        assert_eq!(err.op(), "back up");
+        assert_eq!(err.path(), Path::new("/d/a.bak"));
+        assert_eq!(fs.content("/d/a").unwrap(), b"old");
+        assert_eq!(names(&fs), ["/d/a"]);
+    }
+
+    #[test]
+    fn a_target_that_cannot_be_read_for_the_backup_stops_the_write() {
+        let fs = MemFs::new()
+            .file_bytes("/d/a", "old")
+            .fail(Op::Read, "/d/a");
+        let err = Atomic::new()
+            .backup(".bak")
+            .write(&fs, Path::new("/d/a"), b"new")
+            .unwrap_err();
+        assert_eq!(err.op(), "read");
+        assert_eq!(fs.content("/d/a").unwrap(), b"old");
+    }
+
+    #[test]
+    fn skip_unchanged_writes_nothing_when_the_bytes_are_the_same() {
+        let fs = MemFs::new().file_bytes("/d/a", "same");
+        let how = Atomic::new().skip_unchanged();
+        assert!(!how.write(&fs, Path::new("/d/a"), b"same").unwrap());
+        assert!(fs.log().iter().all(|(op, _)| *op != Op::CreateNew));
+        assert!(how.write(&fs, Path::new("/d/a"), b"other").unwrap());
+        assert!(how.write(&fs, Path::new("/d/missing"), b"x").unwrap());
+    }
+
+    #[test]
+    fn a_folder_that_cannot_be_made_is_an_error_naming_it() {
+        let fs = MemFs::new().fail(Op::CreateDirAll, "/d");
+        let err = Atomic::new()
+            .write(&fs, Path::new("/d/a"), b"x")
+            .unwrap_err();
+        assert_eq!((err.op(), err.path()), ("create folder", Path::new("/d")));
+        assert!(err.to_string().starts_with("/d: "));
+        assert!(std::error::Error::source(&err).is_some());
+        assert_eq!(err.io().kind(), ErrorKind::Other);
+    }
+
+    #[test]
+    fn a_failed_write_removes_its_temporary_file() {
+        let fs = MemFs::new().fail(Op::CreateNew, "/d/a.1.tmp");
+        let err = Atomic::new()
+            .write(&fs, Path::new("/d/a"), b"x")
+            .unwrap_err();
+        assert_eq!(err.op(), "write");
+        assert!(fs.log().contains(&(Op::RemoveFile, "/d/a.1.tmp".into())));
+        assert_eq!(names(&fs), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_temporary_name_that_is_taken_is_not_removed() {
+        let fs = MemFs::new().file_bytes("/d/a.1.tmp", "someone else's");
+        let err = Atomic::new()
+            .write(&fs, Path::new("/d/a"), b"x")
+            .unwrap_err();
+        assert_eq!(err.io().kind(), ErrorKind::AlreadyExists);
+        assert_eq!(fs.content("/d/a.1.tmp").unwrap(), b"someone else's");
+    }
+
+    #[test]
+    fn a_failed_rename_removes_the_temporary_file_and_keeps_the_old_content() {
+        let fs = MemFs::new()
+            .file_bytes("/d/a", "old")
+            .fail(Op::Rename, "/d/a");
+        let err = Atomic::new()
+            .write(&fs, Path::new("/d/a"), b"new")
+            .unwrap_err();
+        assert_eq!((err.op(), err.path()), ("rename", Path::new("/d/a")));
+        assert_eq!(fs.content("/d/a").unwrap(), b"old");
+        assert_eq!(names(&fs), ["/d/a"]);
+    }
+
+    #[test]
+    fn the_folder_is_flushed_after_the_rename_when_asked() {
+        let fs = MemFs::new();
+        Atomic::new()
+            .sync_dir()
+            .write(&fs, Path::new("/d/a"), b"x")
+            .unwrap();
+        assert_eq!(fs.log().last().unwrap(), &(Op::SyncDir, "/d".into()));
+        let plain = MemFs::new();
+        Atomic::new()
+            .write(&plain, Path::new("/d/a"), b"x")
+            .unwrap();
+        assert!(plain.log().iter().all(|(op, _)| *op != Op::SyncDir));
+        let bare = MemFs::new();
+        Atomic::new()
+            .sync_dir()
+            .write(&bare, Path::new("a"), b"x")
+            .unwrap();
+        assert!(bare.log().iter().all(|(op, _)| *op != Op::SyncDir));
+    }
+
+    #[test]
+    fn a_folder_that_cannot_be_flushed_is_an_error() {
+        let fs = MemFs::new().fail(Op::SyncDir, "/d");
+        let err = Atomic::new()
+            .sync_dir()
+            .write(&fs, Path::new("/d/a"), b"x")
+            .unwrap_err();
+        assert_eq!(err.op(), "sync folder");
+        assert_eq!(fs.content("/d/a").unwrap(), b"x");
+    }
+
+    #[test]
+    fn an_unsynced_write_keeps_its_backup_unsynced_too() {
+        let fs = MemFs::new().file_bytes("/d/a", "old");
+        Atomic::new()
+            .unsynced()
+            .backup(".bak")
+            .write(&fs, Path::new("/d/a"), b"new")
+            .unwrap();
+        assert_eq!(fs.content("/d/a.bak").unwrap(), b"old");
+    }
+
+    #[test]
+    fn an_unsynced_write_is_still_complete() {
+        let fs = MemFs::new();
+        Atomic::new()
+            .unsynced()
+            .write(&fs, Path::new("/d/a"), b"x")
+            .unwrap();
+        assert_eq!(fs.content("/d/a").unwrap(), b"x");
+    }
+
+    mod properties {
+        use super::*;
+        use proptest::prelude::*;
+
+        proptest! {
+            #[test]
+            fn what_is_written_is_read_back(bytes in prop::collection::vec(any::<u8>(), 0..64)) {
+                let fs = MemFs::new();
+                Atomic::new().write(&fs, Path::new("/d/f"), &bytes).unwrap();
+                prop_assert_eq!(fs.content("/d/f").unwrap(), bytes);
+            }
+
+            #[test]
+            fn writing_twice_is_the_same_as_writing_once(
+                bytes in prop::collection::vec(any::<u8>(), 0..64),
+                backup in any::<bool>(),
+            ) {
+                let how = if backup { Atomic::new().backup(".bak") } else { Atomic::new() };
+                let once = MemFs::new();
+                how.write(&once, Path::new("/d/f"), &bytes).unwrap();
+                let twice = MemFs::new();
+                how.write(&twice, Path::new("/d/f"), &bytes).unwrap();
+                how.write(&twice, Path::new("/d/f"), &bytes).unwrap();
+                prop_assert_eq!(once.content("/d/f"), twice.content("/d/f"));
+                // No temporary file is ever left.
+                prop_assert!(twice.paths().iter().all(|p| !p.to_string_lossy().ends_with(".tmp")));
+            }
+        }
+    }
+}

@@ -1,0 +1,62 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# cargo-nextest settings for both workspaces. The engine workspace has no copy of its own:
+# run it with `--config-file ../.config/nextest.toml`.
+
+# Tests that need the player's own game files live in their own integration test binaries
+# (`tests/game_data*.rs`), and every such test has `game_data` in its name. The filters below go by test
+# name, so a new binary joins the group by following the naming rule. The tests run one at a time. In an
+# ordinary run they skip with a clear message when NVENGINE_GAME_DATA is not set; `cargo xtask game-data`
+# runs them with the variables set and NVENGINE_GAME_DATA_REQUIRED=1.
+[test-groups]
+game-data = { max-threads = 1 }
+
+[profile.default]
+fail-fast = true
+# A test that runs for more than 60 s is reported as slow, and one that has run for three such
+# periods (180 s) is terminated and fails, so a hung test cannot hold a run for hours. The slowest
+# test of the workspace takes 66 s on a busy machine (docs/research/test-build-cost-2026-12-14.md).
+# Every profile inherits this.
+slow-timeout = { period = "60s", terminate-after = 3 }
+
+[[profile.default.overrides]]
+filter = "kind(test) & test(~game_data)"
+test-group = "game-data"
+
+# The one test known to fail under load: it writes two thousand files and times their listing
+# against a ten second bound, and with thousands of tests running at once the listing can take longer
+# than the bound although nothing is wrong. It gets one retry. Nothing else is retried: a test that fails twice,
+# or any other test that fails once, is a failure.
+# Retries: 2026-12-14 load-sensitive listing bound; decision record docs/adr/0051-tests-run-without-retries.md
+[[profile.default.overrides]]
+# The name only: nextest refuses a `package()` or `binary()` filter that matches nothing, and
+# the engine workspace shares this file and has no nvmod-downloads.
+filter = "test(=two_thousand_archives_list_quickly_without_hashing)"
+retries = 1
+
+# A test that is slow on purpose gets more periods before it is killed, not more retries. This one
+# flips every byte of a version block in turn: 32 s alone, but 120 s to over 180 s when a whole
+# workspace runs at once on a busy machine, where the default 180 s limit killed it.
+[[profile.default.overrides]]
+filter = "test(=exe_version::tests::every_single_byte_flip_of_the_version_block_is_survived)"
+slow-timeout = { period = "60s", terminate-after = 10 }
+
+# CI: run everything, report everything. tally reads the JUnit file per platform; skipped
+# tests are reported so that they can never count as covered.
+[profile.ci]
+fail-fast = false
+
+[profile.ci.junit]
+path = "junit.xml"
+report-skipped = "all"
+
+# Test level T3: only the game-data binaries, on a machine that has the game. Here a missing
+# corpus is a failure, not a skip: the tests read NVENGINE_GAME_DATA and fail without it when
+# NVENGINE_GAME_DATA_REQUIRED is set, which the game-data lane does.
+[profile.game-data]
+default-filter = "kind(test) & test(~game_data)"
+fail-fast = false
+
+[profile.game-data.junit]
+path = "junit.xml"
+report-skipped = "all"

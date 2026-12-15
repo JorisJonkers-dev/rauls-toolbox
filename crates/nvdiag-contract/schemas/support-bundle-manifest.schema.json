@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BundleManifest",
+  "description": "The manifest of a support bundle.",
+  "type": "object",
+  "properties": {
+    "bundle_id": {
+      "description": "The identifier of the bundle.",
+      "type": "string"
+    },
+    "created": {
+      "description": "When the bundle was made, as text written by the producer (RFC 3339 is advised).",
+      "type": "string"
+    },
+    "entries": {
+      "description": "The files in the bundle.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/BundleEntry"
+      }
+    },
+    "schema_version": {
+      "description": "The schema version of this document.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "schema_version",
+    "bundle_id",
+    "created",
+    "entries"
+  ],
+  "$defs": {
+    "BundleEntry": {
+      "description": "One file in a bundle.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "What kind of file it is.",
+          "$ref": "#/$defs/EntryKind"
+        },
+        "path": {
+          "description": "The path of the file inside the bundle, relative to its root.",
+          "type": "string"
+        },
+        "sha256": {
+          "description": "The SHA-256 digest of the file's bytes, as 64 lower-case hex digits.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "path",
+        "kind",
+        "sha256"
+      ]
+    },
+    "EntryKind": {
+      "description": "What kind of file a bundle entry is.",
+      "oneOf": [
+        {
+          "description": "A log file.",
+          "type": "string",
+          "const": "log"
+        },
+        {
+          "description": "A report document of this contract.",
+          "type": "string",
+          "const": "report"
+        },
+        {
+          "description": "A settings or configuration file.",
+          "type": "string",
+          "const": "settings"
+        },
+        {
+          "description": "Anything else.",
+          "type": "string",
+          "const": "other"
+        }
+      ]
+    }
+  }
+}

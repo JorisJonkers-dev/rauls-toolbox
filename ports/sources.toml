@@ -1,0 +1,387 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# Every project this repository may take work from, or must stay away from.
+# docs/PLAN.md, sections 5 and 13, explains the rules. Licences were read on 2026-12-13, except
+# those whose notes say "recorded from the nv-rs register": they stand as that register recorded
+# them on 2026-12-14 and have not been read here yet.
+#
+# Keys of a source:
+#   url             Where the source lives.
+#   branch          The branch to read. Left out: the default branch.
+#   license         An SPDX expression, or "none" when the source has no licence.
+#   tier            "home", "A", "B", "mixed" or "C".
+#                     home   the owner's old umbrella repository: seed and reference
+#                     A      may be copied with a ledger entry
+#                     B      may be copied only where a reviewer confirms the piece holds
+#                            nothing derived from the game; every file scans as review
+#                     mixed  original code may be ported, code derived from the game never;
+#                            the scan decides per file
+#                     C      reference only: never fetched, never opened by the build side
+#   take            What is worth taking, in one line.
+#   notes           Anything a porter must know first. Optional.
+#   excluded_paths  Globs, relative to the source's root. A file that matches scans as
+#                   excluded. Mixed sources, and tier B sources that carry a vendored copy of
+#                   another project (so that nobody opens the copy by accident).
+#   markers         Strings that label code translated from the game. A file that holds one
+#                   scans as excluded, and no change to this repository may hold one.
+#                   Mixed sources only.
+#   review_paths    Globs of files that scan as review whatever else holds, such as built-in
+#                   extender crates whose own source licence must be checked first.
+#                   Mixed sources only. Fill in after the first fetch.
+#
+# marker_exemptions (at the end of this file) names single files that may hold one marker
+# string because the string there does not label code translated from the game. Each entry is
+# one exact path, one marker and the reason. The owner reviews every entry. The scan refuses an
+# entry whose file is gone, no longer holds the string, or has no ledger mark.
+#
+# The marker strings stand in this file, in LEGAL.md and in docs/PLAN.md only. The scan exempts
+# those three files and refuses the strings everywhere else.
+
+[defaults]
+cache = "~/.cache/raul/upstream"
+
+[sources.rauls-trusty-toolbox]
+url = "https://github.com/JorisJonkers-dev/rauls-trusty-toolbox"
+license = "GPL-3.0-only"
+tier = "home"
+take = "The Raul app: seed and reference for the rebuild"
+
+[sources.nvmod-rs]
+url = "https://github.com/JorisJonkers-dev/nvmod-rs"
+license = "GPL-3.0-only"
+tier = "A"
+take = "Mod installs, deployment, conflicts, doctor"
+
+[sources.loot-rs]
+url = "https://github.com/JorisJonkers-dev/loot-rs"
+license = "GPL-3.0-only"
+tier = "A"
+take = "Load-order sorting, masterlist"
+
+[sources.lodwright-rs]
+url = "https://github.com/JorisJonkers-dev/lodwright-rs"
+license = "GPL-3.0-only"
+tier = "A"
+take = "LOD generation; already clean-room with a provenance ledger"
+
+[sources.ttwright-rs]
+url = "https://github.com/JorisJonkers-dev/ttwright-rs"
+license = "GPL-3.0-only"
+tier = "A"
+take = "Tale of Two Wastelands builds"
+
+[sources.tally]
+url = "https://github.com/JorisJonkers-dev/tally"
+license = "GPL-3.0-only"
+tier = "A"
+take = "Feature catalogue, typed ids, progress reports; moves to the tally component (crates/tally-*)"
+
+[sources.nvforever]
+url = "https://github.com/LootJunkieAzza/NVForever"
+license = "GPL-3.0-or-later"
+tier = "A"
+take = "Format crates, headless simulation crates, code-mod host and WIT, parity lab, co-op networking, spec notes as a model"
+
+[sources.mojave-native]
+url = "https://github.com/LeaderChef/mojave-native"
+license = "GPL-3.0-or-later"
+tier = "A"
+take = "macOS and Metal build fixes"
+
+[sources.nvre]
+url = "https://github.com/Simply-Sara/NVRE"
+license = "GPL-3.0-or-later"
+tier = "A"
+take = "Script compiler, schemas with confidence per field, the editor later"
+notes = "The script compiler needs a provenance check before it is ported."
+
+[sources.openfnv]
+url = "https://github.com/harzowl/openfnv"
+license = "GPL-3.0-or-later"
+tier = "mixed"
+take = "Format readers that cite public format documentation, and xtask lints, after the scan. Never its behaviour crates, its parity tooling or the documents named in docs/port-map.md section 5."
+notes = "2026-12-14, owner's decision: reclassed from A to mixed. Its own documents state that it uses a public decompilation of the game's program as a behaviour reference, and it holds a table of function addresses made that way (docs/port-map.md section 5). The port map found this after the first scan had called every file clear. Nothing was taken from it before this date. The excluded paths below are an allow list written as exclusions, because a glob has no negation: they exclude everything except crates/openfnv-data, crates/openfnv-formats-bsa, -dds, -esm and -nif, and xtask. The folders parity/, docs/parity/ and tools/parity/ and the documents the map lists are named too. A porter who needs a file that is excluded stops and reports it; the layout of the source has not been read here, so a clear folder may sit elsewhere than assumed."
+excluded_paths = [
+    "README.md",
+    "LEGAL.md",
+    "CONTRIBUTING.md",
+    "GLOSSARY.md",
+    "SECURITY.md",
+    "STYLE.md",
+    "docs/adr/0001-record-architecture-decisions.md",
+    "docs/agents/README.md",
+    "docs/parity/**",
+    "parity/**",
+    "tools/parity/**",
+    # Everything whose first part is not `crates` or `xtask`.
+    "[!cx]*",
+    "c[!r]*",
+    "cr[!a]*",
+    "cra[!t]*",
+    "crat[!e]*",
+    "crate[!s]*",
+    "crates[!/]*",
+    "{c,cr,cra,crat,crate,crates}",
+    "x[!t]*",
+    "xt[!a]*",
+    "xta[!s]*",
+    "xtas[!k]*",
+    "xtask[!/]*",
+    "{x,xt,xta,xtas}",
+    # Inside crates/: only the five clear crates.
+    "crates/{[!o],o[!p],op[!e],ope[!n],open[!f],openf[!n],openfn[!v],openfnv[!-]}*",
+    "crates/openfnv-[!df]*",
+    "crates/openfnv-{d[!a],da[!t],dat[!a]}*",
+    "crates/openfnv-data[!/]*",
+    "crates/openfnv-{f[!o],fo[!r],for[!m],form[!a],forma[!t],format[!s],formats[!-]}*",
+    "crates/openfnv-formats-[!bden]*",
+    "crates/openfnv-formats-{b[!s],bs[!a],d[!d],dd[!s],e[!s],es[!m],n[!i],ni[!f]}*",
+    "crates/openfnv-formats-{bsa,dds,esm,nif}[!/]*",
+]
+
+[sources.numos]
+url = "https://github.com/Kim2091/numos-sky"
+license = "Apache-2.0 AND MIT"
+tier = "A"
+take = "Sky, atmosphere, clouds"
+notes = "Licence as the port map found it (question 3, owner's decision 2026-12-14): Apache-2.0, with MIT parts from the Remix runtime and community forks. Two night-sky data files are under CC BY-SA 3.0 IGO and are not taken: no .bin data comes from here; it is rebuilt from the public catalogues. The star and Moon data files carry free-use terms and are not taken either. A porter reads the notice of every folder a piece touches."
+
+[sources.dxvk-remix]
+url = "https://github.com/NVIDIAGameWorks/dxvk-remix"
+license = "Zlib"
+tier = "A"
+take = "Remix API headers for an optional Windows renderer backend"
+notes = "The Remix API header public/include/remix/remix_c.h carries the MIT permission text (read 2026-12-13, branch main) while the repository is Zlib. The ledger entry for the header records MIT."
+
+[sources.dxvk-remix-kim2091]
+url = "https://github.com/Kim2091/dxvk-remix"
+license = "Zlib"
+tier = "A"
+take = "The runtime features New Vegas RTX needs"
+branch = "fnv/dev"
+
+[sources.new-vegas-rtx]
+url = "https://github.com/Kim2091/New-Vegas-RTX"
+license = "MIT"
+tier = "B"
+take = "The draw-routing design, Remix API usage, managed install for the original game"
+
+[sources.remix-wrappers]
+url = "https://github.com/Kim2091/Remix-Wrappers"
+license = "MIT"
+tier = "B"
+take = "Reference"
+
+[sources.forge-marketplace]
+url = "https://github.com/Kim2091/forge-marketplace"
+license = "MIT"
+tier = "A"
+take = "Agent skills"
+
+[sources.claude-session-link]
+url = "https://github.com/Kim2091/claude-session-link"
+license = "MIT"
+tier = "A"
+take = "Agent skills"
+
+[sources.byroredux]
+url = "https://github.com/matiaszanolli/ByroRedux"
+license = "MIT"
+tier = "B"
+take = "Bink 2 decoder (its own clean-room claim), render test methods, agent setup as a model"
+
+[sources.fnv-rewritten]
+url = "https://github.com/m8es/fnv-rewritten"
+license = "MIT OR Apache-2.0"
+tier = "B"
+take = "Job system, frame-budget gate, streaming budgets"
+notes = "It reads a tier C source as a behaviour reference, hence tier B."
+
+[sources.reroaded]
+url = "https://github.com/ewmb7701/fallout-new-vegas-reroaded"
+license = "CC0-1.0"
+tier = "B"
+take = "Little"
+
+[sources.cairn]
+url = "https://github.com/fringemonkey/cairn"
+license = "MPL-2.0"
+tier = "B"
+take = "Ideas for the corpus pipeline"
+notes = "Files taken from it stay under MPL-2.0."
+
+[sources.nv-rs]
+url = "https://github.com/slaterain/nv-rs"
+license = "GPL-3.0-or-later"
+tier = "mixed"
+take = "Original code only: launcher, platform layer, renderer plumbing, tools, packaging, CI, tests"
+notes = "Its LEGAL.md excludes code translated from the game from the licence. Code from before 2026-10-16 also carries MIT."
+excluded_paths = [
+    "**/engine-fallout-*/**",
+    "**/engine-bs/**",
+    "**/engine-gamebryo/**",
+    "**/engine-havok/**",
+    "**/engine-core/**",
+    "**/engine-typed/**",
+    "research/engine-map/**",
+]
+markers = ["Translated from", "Typed from", "Xbox PDB", "fnv_decomp"]
+review_paths = []
+
+[sources.nv-rs-fork]
+url = "https://github.com/JorisJonkers-dev/nv-rs"
+license = "GPL-3.0-or-later"
+tier = "mixed"
+take = "The fork's own additions (CI, fuzzing, scripts, docs), plus the original code of nv-rs under the same rules"
+excluded_paths = [
+    "**/engine-fallout-*/**",
+    "**/engine-bs/**",
+    "**/engine-gamebryo/**",
+    "**/engine-havok/**",
+    "**/engine-core/**",
+    "**/engine-typed/**",
+    "research/engine-map/**",
+]
+markers = ["Translated from", "Typed from", "Xbox PDB", "fnv_decomp"]
+review_paths = []
+
+[sources.fnv-coop]
+url = "https://github.com/cranebeaker/fnv-coop"
+license = "GPL-3.0-or-later"
+tier = "mixed"
+take = "Its own co-op crates, simulator and checklist, after the scan"
+notes = "Built on nv-rs. It carries the excluded crates of nv-rs."
+excluded_paths = [
+    "**/engine-fallout-*/**",
+    "**/engine-bs/**",
+    "**/engine-gamebryo/**",
+    "**/engine-havok/**",
+    "**/engine-core/**",
+    "**/engine-typed/**",
+    "research/engine-map/**",
+]
+markers = ["Translated from", "Typed from", "Xbox PDB", "fnv_decomp"]
+review_paths = []
+
+[sources.fnv-decomp]
+url = "https://github.com/momusdigital/fnv_decomp"
+license = "none"
+tier = "C"
+take = "Nothing. Analysis side only; never ported."
+
+[sources.xnvse]
+url = "https://github.com/xNVSE/NVSE"
+license = "none"
+tier = "C"
+take = "Nothing from its code. Its documented interface is implemented natively."
+notes = "No licence stated, so reference-only: its documented interface is rebuilt clean-room (ADR 0048). A recorded permission of its authors is not a licence until the owner decides. Other extenders have their own entry."
+
+[sources.jip-ln-nvse]
+url = "https://github.com/jazzisparis/JIP-LN-NVSE"
+license = "GPL-3.0-only"
+tier = "B"
+take = "Script functions whose bodies are the author's own logic, piece by piece (ADR 0048). The rest is rebuilt from its documented interface."
+notes = "Its LICENSE is the GPL version 3 text; whether only or or-later was not verified in file headers, so the narrower form is recorded. It patches game functions and writes out game structures: a piece passes review only if it holds no body of a game function, no game class layout as code and no address."
+excluded_paths = [
+    "nvse/**",
+]
+
+[sources.johnnyguitar-nvse]
+url = "https://github.com/carxt/JohnnyGuitarNVSE"
+license = "LGPL-2.1-only"
+tier = "B"
+take = "Script functions whose bodies are the author's own logic, piece by piece (ADR 0048). The rest is rebuilt from its documented interface."
+notes = "Its LICENSE is the LGPL version 2.1 text; only or or-later was not verified. Same review as JIP LN: no body of a game function, no game class layout as code, no address."
+excluded_paths = [
+    "nvse/**",
+    "shared/**",
+]
+
+[sources.anh-nvse]
+url = "https://github.com/anhatthezoo/AnhNVSE"
+license = "GPL-3.0-only"
+tier = "B"
+take = "Script functions whose bodies are the author's own logic, piece by piece (ADR 0048)."
+notes = "Licence recorded from the nv-rs register on 2026-12-14, not yet read here. Same review as JIP LN."
+excluded_paths = [
+    "nvse/**",
+    "common/**",
+]
+
+[sources.ui-organizer]
+url = "https://github.com/jazzisparis/UIO-User-Interface-Organizer"
+license = "MIT"
+tier = "B"
+take = "How menu XML of several mods is merged, piece by piece (ADR 0048)."
+notes = "Licence recorded from the nv-rs register on 2026-12-14, not yet read here. Same review as JIP LN."
+
+[sources.depth-resolve]
+url = "https://github.com/pr0bability/fnv-depth-resolve"
+license = "GPL-3.0-only"
+tier = "B"
+take = "The depth resolve graphics plugin, piece by piece, from its published source (ADR 0048)."
+notes = "Licence recorded from the nv-rs register on 2026-12-14 as GPL-3.0, not yet read here; only or or-later is not known. Never from its DLL or compiled shaders. It hooks the game's rendering, so a piece passes review only if it holds no body of a game function, no game class layout as code and no address."
+
+[sources.libvorbis]
+url = "https://github.com/xiph/vorbis"
+license = "BSD-3-Clause"
+tier = "B"
+take = "The Ogg Vorbis decoder the game links, from the published source of the version it uses (ADR 0048). libogg is the same arrangement."
+notes = "Licence recorded from the nv-rs register on 2026-12-14 (libvorbis 1.2.0, libogg 1.1.3), not yet read here. The address is the project's known home and was not opened here. Tier B because it stands in for a library the game links; a reviewer confirms each piece."
+
+[sources.xedit]
+url = "https://github.com/TES5Edit/TES5Edit"
+license = "MPL-2.0"
+tier = "B"
+take = "The definitions of record layouts that the schema data of other projects were re-expressed from, and the code of the two LOD files already ported through lodwright-rs, each with its notice (ADR 0048)."
+notes = "Added 2026-12-14 (port map, open question 4): xEdit was in use before it had an entry. Files taken from it stay under MPL-2.0. The two LOD files already in lodwright-gen came with the lodwright-rs seed; see ports/ledger/lodwright-rs/lodwright-gen.toml. A layout is a fact about the file format; a piece that is code needs a reviewer's note that it holds nothing derived from the game's program. The address is the project's known home and was not opened here."
+
+[sources.stewie-tweaks-inis]
+url = "https://github.com/ModdingLinked/Stewie-Tweaks-INIs"
+license = "MIT"
+tier = "B"
+take = "Setting names and values for the lStewieAl's Tweaks rebuild; never its comments."
+notes = "Licence recorded from the nv-rs register on 2026-12-14, not yet read here. A data source for a spec, not code. The comments in the files are the plugin author's own text, whose licence is not stated, so they are reworded and cited, never copied."
+
+[sources.wine]
+url = "https://gitlab.winehq.org/wine/wine"
+license = "LGPL-2.1-or-later"
+tier = "B"
+take = "Open implementations that stand in for proprietary libraries the original game loads: d3dx9 texture functions, dsound mixing (ADR 0048)."
+notes = "Take single functions with their notice. Check each against recorded output of the original library; measurements are data, not code."
+
+[sources.ffmpeg]
+url = "https://git.ffmpeg.org/ffmpeg.git"
+license = "LGPL-2.1-or-later"
+tier = "B"
+take = "The Bink video and audio decoders, as a second source next to ByroRedux's Bink 2 decoder (ADR 0048)."
+notes = "Only files under LGPL; parts of FFmpeg are GPL or have other terms, so the header of every file taken is read and recorded."
+
+[sources.psycho]
+url = "https://github.com/acidpointer/psycho"
+license = "none"
+tier = "C"
+take = "Nothing from its code. The engine has no need of its fixes for the original program; a fix that matters is written from observed behaviour."
+
+[sources.showoff-nvse]
+url = "https://github.com/Demorome/ShowOff-NVSE"
+license = "none"
+tier = "C"
+take = "Nothing from its code. Its documented functions are rebuilt clean-room (ADR 0048)."
+
+[sources.knvse]
+url = "https://github.com/korri123/kNVSE"
+license = "none"
+tier = "C"
+take = "Nothing from its code. Its documented animation interface is a reference for mod compatibility."
+
+[sources.fo4-remix]
+url = "https://github.com/Kim2091/FO4-Remix"
+license = "none"
+tier = "C"
+take = "Nothing"
+
+[[marker_exemptions]]
+path = "crates/lodwright-gen/src/trees.rs"
+marker = "Translated from"
+reason = "The header names a port of the tree LOD list code of xEdit (Core/wbLOD.pas), an open-source tool under MPL-2.0, taken with its licence line and a ledger entry. It is not code of the game."

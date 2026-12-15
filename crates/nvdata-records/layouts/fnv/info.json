@@ -1,0 +1,498 @@
+{
+ "format": "nvdata.records/1",
+ "record": "INFO",
+ "name": "Dialog response",
+ "header_flags": {
+  "bits": {
+   "13": "Unknown 13"
+  },
+  "confidence": "documented",
+  "origin": [
+   {
+    "source": "nvre",
+    "basis": "xedit",
+    "confidence": "documented"
+   }
+  ]
+ },
+ "subrecords": {
+  "ANAM": {
+   "name": "Speaker",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "DATA": {
+   "name": "Data",
+   "type": {
+    "struct": [
+     {
+      "name": "type",
+      "type": {
+       "enum": "u8",
+       "values": {
+        "0": "Topic",
+        "1": "Conversation",
+        "2": "Combat",
+        "3": "Persuasion",
+        "4": "Detection",
+        "5": "Service",
+        "6": "Miscellaneous",
+        "7": "Radio"
+       }
+      }
+     },
+     {
+      "name": "next_speaker",
+      "type": {
+       "enum": "u8",
+       "values": {
+        "0": "Target",
+        "1": "Self",
+        "2": "Either"
+       }
+      }
+     },
+     {
+      "name": "flags1",
+      "type": {
+       "bits": {
+        "0": "Goodbye",
+        "1": "Random",
+        "2": "Say Once",
+        "3": "Run Immediately",
+        "4": "Info Refusal",
+        "5": "Random End",
+        "6": "Run for Rumors",
+        "7": "Speech Challenge"
+       },
+       "flags": "u8"
+      }
+     },
+     {
+      "name": "flags2",
+      "optional": true,
+      "type": {
+       "bits": {
+        "0": "Say Once a Day",
+        "1": "Always Darken",
+        "2": "Unknown 2",
+        "3": "Unknown 3",
+        "4": "Low Intelligence",
+        "5": "High Intelligence"
+       },
+       "flags": "u8"
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "DNAM": {
+   "name": "Speech Challenge",
+   "type": {
+    "enum": "u32",
+    "values": {
+     "0": "None",
+     "1": "Very Easy",
+     "2": "Easy",
+     "3": "Average",
+     "4": "Hard",
+     "5": "Very Hard"
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "KNAM": {
+   "name": "ActorValue/Perk",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "LNAM": {
+   "name": "Listener Animation",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "NAM1": {
+   "name": "Response Text",
+   "type": "zstring",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "NAM2": {
+   "name": "Script Notes",
+   "type": "zstring",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "NAM3": {
+   "name": "Edits",
+   "type": "zstring",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "NAME": {
+   "name": "Add Topic",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "NEXT": {
+   "name": "Script (End) Marker",
+   "type": {
+    "struct": []
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "PNAM": {
+   "name": "Previous INFO",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "QSTI": {
+   "name": "Quest",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "RNAM": {
+   "name": "Prompt",
+   "type": "zstring",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "SNAM": {
+   "name": "Speaker Animation",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "SNDD": {
+   "name": "Unused",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "TCFU": {
+   "name": "Follow Up Info",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "TCLF": {
+   "name": "Link From Topic",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "TCLT": {
+   "name": "Link To Topic",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "TPIC": {
+   "name": "Previous Topic",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "TRDT": {
+   "name": "Response Data",
+   "type": {
+    "struct": [
+     {
+      "name": "emotion_type",
+      "type": {
+       "enum": "u32",
+       "values": {
+        "0": "Neutral",
+        "1": "Anger",
+        "2": "Disgust",
+        "3": "Fear",
+        "4": "Sad",
+        "5": "Happy",
+        "6": "Surprise",
+        "7": "Pained"
+       }
+      }
+     },
+     {
+      "name": "emotion_value",
+      "type": "i32"
+     },
+     {
+      "name": "unused",
+      "type": {
+       "array": "u8",
+       "count": 4
+      }
+     },
+     {
+      "name": "response_number",
+      "type": "u8"
+     },
+     {
+      "name": "unused2",
+      "type": {
+       "array": "u8",
+       "count": 3
+      }
+     },
+     {
+      "name": "sound",
+      "optional": true,
+      "type": "formid"
+     },
+     {
+      "name": "use_emotion_animation",
+      "optional": true,
+      "type": {
+       "enum": "u8",
+       "values": {
+        "0": "False",
+        "1": "True"
+       }
+      }
+     },
+     {
+      "name": "unused3",
+      "optional": true,
+      "type": {
+       "array": "u8",
+       "count": 3
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

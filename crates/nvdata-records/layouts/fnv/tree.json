@@ -1,0 +1,119 @@
+{
+ "format": "nvdata.records/1",
+ "record": "TREE",
+ "name": "Tree",
+ "header_flags": {
+  "bits": {
+   "6": "Has Tree LOD"
+  },
+  "confidence": "documented",
+  "origin": [
+   {
+    "source": "nvre",
+    "basis": "xedit",
+    "confidence": "documented"
+   }
+  ]
+ },
+ "subrecords": {
+  "BNAM": {
+   "name": "Billboard Dimensions",
+   "type": {
+    "struct": [
+     {
+      "name": "width",
+      "type": "f32"
+     },
+     {
+      "name": "height",
+      "type": "f32"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "CNAM": {
+   "name": "Tree Data",
+   "type": {
+    "struct": [
+     {
+      "name": "leaf_curvature",
+      "type": "f32"
+     },
+     {
+      "name": "min_leaf_angle",
+      "type": "f32"
+     },
+     {
+      "name": "max_leaf_angle",
+      "type": "f32"
+     },
+     {
+      "name": "branch_dimming",
+      "type": "f32"
+     },
+     {
+      "name": "leaf_dimming",
+      "type": "f32"
+     },
+     {
+      "name": "shadow_radius",
+      "type": "i32"
+     },
+     {
+      "name": "rock_speed",
+      "type": "f32"
+     },
+     {
+      "name": "rustle_speed",
+      "type": "f32"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "SNAM": {
+   "name": "SpeedTree Seeds",
+   "type": {
+    "array": "u32"
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

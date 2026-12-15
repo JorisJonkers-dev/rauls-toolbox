@@ -1,0 +1,150 @@
+{
+ "format": "nvdata.records/1",
+ "record": "LIGH",
+ "name": "Light",
+ "header_flags": {
+  "bits": {
+   "10": "Quest Item",
+   "16": "Random Anim Start",
+   "25": "Obstacle"
+  },
+  "confidence": "documented",
+  "origin": [
+   {
+    "source": "nvre",
+    "basis": "xedit",
+    "confidence": "documented"
+   },
+   {
+    "source": "nvforever",
+    "basis": "xedit",
+    "confidence": "documented"
+   }
+  ]
+ },
+ "subrecords": {
+  "DATA": {
+   "name": "Data",
+   "type": {
+    "struct": [
+     {
+      "name": "time",
+      "type": "i32"
+     },
+     {
+      "name": "radius",
+      "type": "u32"
+     },
+     {
+      "name": "color",
+      "type": {
+       "struct": [
+        {
+         "name": "red",
+         "type": "u8"
+        },
+        {
+         "name": "green",
+         "type": "u8"
+        },
+        {
+         "name": "blue",
+         "type": "u8"
+        },
+        {
+         "name": "unused",
+         "type": {
+          "array": "u8",
+          "count": 1
+         }
+        }
+       ]
+      }
+     },
+     {
+      "name": "flags",
+      "type": {
+       "bits": {
+        "0": "Dynamic",
+        "1": "Can be Carried",
+        "10": "Spot Shadow",
+        "2": "Negative",
+        "3": "Flicker",
+        "4": "Unused",
+        "5": "Off By Default",
+        "6": "Flicker Slow",
+        "7": "Pulse",
+        "8": "Pulse Slow",
+        "9": "Spot Light"
+       },
+       "flags": "u32"
+      }
+     },
+     {
+      "name": "falloff_exponent",
+      "type": "f32"
+     },
+     {
+      "name": "fov",
+      "type": "f32"
+     },
+     {
+      "name": "value",
+      "type": "u32"
+     },
+     {
+      "name": "weight",
+      "type": "f32"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "FNAM": {
+   "name": "Fade value",
+   "type": "f32",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "SNAM": {
+   "name": "Sound",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

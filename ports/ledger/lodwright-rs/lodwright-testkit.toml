@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id = "lodwright-testkit"
+source = "lodwright-rs"
+upstream_path = "crates/lodwright-testkit"
+upstream_commit = "683044e217d8567779cf0bde7bb0c8a86f0a6468"
+home = "crates/lodwright-testkit"
+kind = "adapted"
+scan = "clear"
+license = "GPL-3.0-only"
+reason = "Synthetic fixture builders; build script now reads catalogue/lodwright"
+notices = ["notices/lodwright-rs/THIRD-PARTY-NOTICES.md", "notices/lodwright-rs/provenance/"]

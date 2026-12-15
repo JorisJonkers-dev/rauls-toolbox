@@ -1,0 +1,89 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name: Import
+description: Propose taking a piece of work from another project.
+title: "port(<source>): <piece>"
+type: Import
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Nothing is copied by hand. A porter reads only files the scan marked clear or review,
+        decides the kind of port, and records it in the ledger. See `ports/ledger/README.md`.
+  - type: input
+    id: source
+    attributes:
+      label: Source
+      description: The id of the source in `ports/sources.toml`.
+      placeholder: nvforever
+    validations:
+      required: true
+  - type: input
+    id: commit
+    attributes:
+      label: Upstream commit
+      description: The full commit id the scan ran on.
+    validations:
+      required: true
+  - type: textarea
+    id: upstream-paths
+    attributes:
+      label: Upstream paths
+      description: Paths in the source, one per line, each with its scan result (clear or review).
+      render: text
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Proposed kind
+      description: The porter may decide otherwise.
+      options:
+        - direct
+        - adapted
+        - reimplementation
+        - spec
+        - reference
+    validations:
+      required: true
+  - type: input
+    id: area
+    attributes:
+      label: Area
+      description: One name from `areas.toml`, where the piece would land.
+    validations:
+      required: true
+  - type: textarea
+    id: paths
+    attributes:
+      label: Paths
+      description: Globs in this repository the port may touch, one per line. Tools read this list.
+      render: text
+    validations:
+      required: true
+  - type: dropdown
+    id: lane
+    attributes:
+      label: Lane
+      options:
+        - agent
+        - human-only
+        - needs-owner
+    validations:
+      required: true
+  - type: textarea
+    id: reason
+    attributes:
+      label: Why take it
+    validations:
+      required: true
+  - type: textarea
+    id: done-when
+    attributes:
+      label: Done when
+      description: Commands that must pass, one per line.
+      value: |
+        cargo xtask ledger check
+        cargo xtask guard
+      render: text
+    validations:
+      required: true

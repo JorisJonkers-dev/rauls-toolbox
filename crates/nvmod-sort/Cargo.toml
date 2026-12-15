@@ -1,0 +1,34 @@
+# Ported-From: nvmod-rs/nvmod-loadorder
+[package]
+name = "nvmod-sort"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The Load order of a Profile: sorted by loot-rs, written to plugins.txt and loadorder.txt, and encoded in plugin file modification times."
+
+[package.metadata.raul]
+role = "service"
+edge = [
+    "src/lib.rs",
+]
+
+[dependencies]
+nvmod-core = { path = "../nvmod-core" }
+nvdata-loadorder = { path = "../nvdata-loadorder" }
+nvdata-text = { path = "../nvdata-text" }
+nvdata-vfs = { path = "../nvdata-vfs" }
+nvmod-instance = { path = "../nvmod-instance" }
+nvmod-journal = { path = "../nvmod-journal" }
+nvmod-deploy = { path = "../nvmod-deploy" }
+# Linked as a library, pinned to a release tag (ADR-0003 of nv-linux). GPL-3.0-only, like this repository.
+loot-api = { path = "../loot-api" }
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+nvmod-testkit = { path = "../nvmod-testkit" }
+nvdata-testkit = { path = "../nvdata-testkit" }
+
+[lints]
+workspace = true

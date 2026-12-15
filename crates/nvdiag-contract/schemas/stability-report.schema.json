@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "StabilityReport",
+  "description": "What one stability run saw.",
+  "type": "object",
+  "properties": {
+    "crash_summary": {
+      "description": "A short text about the crash, when there was one.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "duration_ms": {
+      "description": "How long the run lasted, in milliseconds.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "errors": {
+      "description": "How many errors the program logged.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "outcome": {
+      "description": "How the program ended.",
+      "$ref": "#/$defs/Outcome"
+    },
+    "run_id": {
+      "description": "The identifier of the run.",
+      "type": "string"
+    },
+    "scenario_id": {
+      "description": "The identifier of the scenario that was run.",
+      "type": "string"
+    },
+    "schema_version": {
+      "description": "The schema version of this document.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "warnings": {
+      "description": "How many warnings the program logged.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "schema_version",
+    "run_id",
+    "scenario_id",
+    "duration_ms",
+    "outcome",
+    "warnings",
+    "errors"
+  ],
+  "$defs": {
+    "Outcome": {
+      "description": "How the program under test ended.",
+      "oneOf": [
+        {
+          "description": "The program ended by itself with a success exit code.",
+          "type": "string",
+          "const": "clean_exit"
+        },
+        {
+          "description": "The program died.",
+          "type": "string",
+          "const": "crash"
+        },
+        {
+          "description": "The program stopped answering and was ended by the run.",
+          "type": "string",
+          "const": "hang"
+        }
+      ]
+    }
+  }
+}

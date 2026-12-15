@@ -1,0 +1,59 @@
+{
+ "format": "nvdata.records/1",
+ "record": "NAVI",
+ "name": "Navmesh Info Map",
+ "subrecords": {
+  "NVCI": {
+   "name": "Connection",
+   "type": {
+    "struct": [
+     {
+      "name": "navmesh",
+      "type": "formid"
+     },
+     {
+      "name": "standard",
+      "type": {
+       "array": "formid",
+       "count": "u32"
+      }
+     },
+     {
+      "name": "preferred",
+      "type": {
+       "array": "formid",
+       "count": "u32"
+      }
+     },
+     {
+      "name": "door_links",
+      "type": {
+       "array": "formid",
+       "count": "u32"
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "NVER": {
+   "name": "Version",
+   "type": "u32",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

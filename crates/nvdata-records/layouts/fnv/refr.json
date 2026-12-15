@@ -1,0 +1,1220 @@
+{
+ "format": "nvdata.records/1",
+ "record": "REFR",
+ "name": "Placed Object",
+ "header_flags": {
+  "bits": {
+   "6": "Hidden From Local Map",
+   "10": "Persistent",
+   "11": "Initially Disabled"
+  },
+  "confidence": "documented",
+  "origin": [
+   {
+    "source": "nvforever",
+    "basis": "xedit",
+    "confidence": "documented"
+   }
+  ]
+ },
+ "subrecords": {
+  "BNAM": {
+   "name": "Audio Flags",
+   "type": {
+    "bits": {
+     "0": "Use Controller Values"
+    },
+    "flags": "u32"
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "CNAM": {
+   "name": "Audio Location",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "DATA": {
+   "name": "Position/Rotation",
+   "type": {
+    "struct": [
+     {
+      "name": "position",
+      "type": {
+       "struct": [
+        {
+         "name": "x",
+         "type": "f32"
+        },
+        {
+         "name": "y",
+         "type": "f32"
+        },
+        {
+         "name": "z",
+         "type": "f32"
+        }
+       ]
+      }
+     },
+     {
+      "name": "rotation_radians",
+      "type": {
+       "struct": [
+        {
+         "name": "x",
+         "type": "f32"
+        },
+        {
+         "name": "y",
+         "type": "f32"
+        },
+        {
+         "name": "z",
+         "type": "f32"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "FNAM": {
+   "name": "Map Marker Flags",
+   "type": {
+    "bits": {
+     "0": "Visible",
+     "1": "Can Travel To",
+     "2": "\"Show All\" Hidden"
+    },
+    "flags": "u8"
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "INAM": {
+   "name": "Patrol Idle",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "MMRK": {
+   "name": "Audio Marker",
+   "type": {
+    "struct": []
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "MNAM": {
+   "name": "Layer 2 Trigger %",
+   "type": "f32",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "NAME": {
+   "name": "Base",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "NNAM": {
+   "name": "Layer 3 Trigger %",
+   "type": "f32",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "ONAM": {
+   "name": "Open by Default",
+   "type": {
+    "struct": []
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "RCLR": {
+   "name": "Unused",
+   "type": "bytes",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "TNAM": {
+   "name": "Map Marker Type / Patrol Topic",
+   "type": {
+    "union": [
+     {
+      "name": "Topic",
+      "size": 4,
+      "type": "formid"
+     },
+     {
+      "name": "Map Marker Type",
+      "size": 2,
+      "type": {
+       "struct": [
+        {
+         "name": "type",
+         "type": {
+          "enum": "u8",
+          "values": {
+           "0": "None",
+           "1": "City",
+           "10": "Town Ruins",
+           "11": "Urban Ruins",
+           "12": "Sewer Ruins",
+           "13": "Metro",
+           "14": "Vault",
+           "2": "Settlement",
+           "3": "Encampment",
+           "4": "Natural Landmark",
+           "5": "Cave",
+           "6": "Factory",
+           "7": "Monument",
+           "8": "Military",
+           "9": "Office"
+          }
+         }
+        },
+        {
+         "name": "unused_1",
+         "type": "u8"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "confidence": "observed",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ],
+   "alternatives": [
+    {
+     "name": "Map Marker Type / Patrol Topic",
+     "type": {
+      "union": [
+       {
+        "size": 2,
+        "type": {
+         "struct": [
+          {
+           "name": "marker_type",
+           "type": "u8"
+          },
+          {
+           "name": "unused",
+           "type": "u8"
+          }
+         ]
+        }
+       },
+       {
+        "size": 4,
+        "type": "formid"
+       }
+      ]
+     },
+     "confidence": "observed",
+     "origin": [
+      {
+       "source": "nvforever",
+       "basis": "xedit",
+       "confidence": "documented"
+      }
+     ]
+    }
+   ]
+  },
+  "WMI1": {
+   "name": "Map Marker Reputation",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XAMC": {
+   "name": "Ammo Count",
+   "type": "i32",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XAMT": {
+   "name": "Ammo Type",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XCHG": {
+   "name": "Charge",
+   "type": "f32",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XLOC": {
+   "name": "Lock Data",
+   "type": {
+    "struct": [
+     {
+      "name": "level",
+      "type": "u8"
+     },
+     {
+      "name": "unused",
+      "type": {
+       "array": "u8",
+       "count": 3
+      }
+     },
+     {
+      "name": "key",
+      "type": "formid"
+     },
+     {
+      "name": "flags",
+      "type": {
+       "bits": {
+        "2": "Leveled Lock"
+       },
+       "flags": "u8"
+      }
+     },
+     {
+      "name": "unused2",
+      "type": {
+       "array": "u8",
+       "count": 3
+      }
+     },
+     {
+      "name": "unknown",
+      "optional": true,
+      "type": {
+       "array": "u8",
+       "count": 8
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XLRM": {
+   "name": "Linked Room",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XLTW": {
+   "name": "Lit Water",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XMBO": {
+   "name": "Bound Half Extents",
+   "type": {
+    "struct": [
+     {
+      "name": "x",
+      "type": "f32"
+     },
+     {
+      "name": "y",
+      "type": "f32"
+     },
+     {
+      "name": "z",
+      "type": "f32"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XMBP": {
+   "name": "MultiBound Primitive Marker",
+   "type": {
+    "struct": []
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XMRK": {
+   "name": "Map Marker Data",
+   "type": {
+    "struct": []
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XNDP": {
+   "name": "Navmesh Door Link",
+   "type": {
+    "struct": [
+     {
+      "name": "navmesh",
+      "type": "formid"
+     },
+     {
+      "name": "triangle",
+      "type": "i16"
+     },
+     {
+      "name": "unused",
+      "type": {
+       "array": "u8",
+       "count": 2
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XOCP": {
+   "name": "Occlusion Plane Data",
+   "type": {
+    "struct": [
+     {
+      "name": "size",
+      "type": {
+       "struct": [
+        {
+         "name": "width",
+         "type": "f32"
+        },
+        {
+         "name": "height",
+         "type": "f32"
+        }
+       ]
+      }
+     },
+     {
+      "name": "position",
+      "type": {
+       "struct": [
+        {
+         "name": "x",
+         "type": "f32"
+        },
+        {
+         "name": "y",
+         "type": "f32"
+        },
+        {
+         "name": "z",
+         "type": "f32"
+        }
+       ]
+      }
+     },
+     {
+      "name": "rotation_quaternion",
+      "type": {
+       "struct": [
+        {
+         "name": "q1",
+         "type": "f32"
+        },
+        {
+         "name": "q2",
+         "type": "f32"
+        },
+        {
+         "name": "q3",
+         "type": "f32"
+        },
+        {
+         "name": "q4",
+         "type": "f32"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XORD": {
+   "name": "Linked Occlusion Planes",
+   "type": {
+    "struct": [
+     {
+      "name": "right",
+      "type": "formid"
+     },
+     {
+      "name": "left",
+      "type": "formid"
+     },
+     {
+      "name": "bottom",
+      "type": "formid"
+     },
+     {
+      "name": "top",
+      "type": "formid"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XPOD": {
+   "name": "Portal Data (Rooms)",
+   "type": {
+    "array": "formid",
+    "count": 2
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XPRM": {
+   "name": "Primitive",
+   "type": {
+    "struct": [
+     {
+      "name": "bounds",
+      "type": {
+       "struct": [
+        {
+         "name": "x",
+         "type": "f32"
+        },
+        {
+         "name": "y",
+         "type": "f32"
+        },
+        {
+         "name": "z",
+         "type": "f32"
+        }
+       ]
+      }
+     },
+     {
+      "name": "color",
+      "type": {
+       "struct": [
+        {
+         "name": "red",
+         "type": "f32"
+        },
+        {
+         "name": "green",
+         "type": "f32"
+        },
+        {
+         "name": "blue",
+         "type": "f32"
+        },
+        {
+         "name": "alpha",
+         "type": "f32"
+        }
+       ]
+      }
+     },
+     {
+      "name": "type",
+      "type": {
+       "enum": "u32",
+       "values": {
+        "0": "None",
+        "1": "Box",
+        "2": "Sphere",
+        "3": "Portal Box"
+       }
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XPTL": {
+   "name": "Portal Data",
+   "type": {
+    "struct": [
+     {
+      "name": "size",
+      "type": {
+       "struct": [
+        {
+         "name": "width",
+         "type": "f32"
+        },
+        {
+         "name": "height",
+         "type": "f32"
+        }
+       ]
+      }
+     },
+     {
+      "name": "position",
+      "type": {
+       "struct": [
+        {
+         "name": "x",
+         "type": "f32"
+        },
+        {
+         "name": "y",
+         "type": "f32"
+        },
+        {
+         "name": "z",
+         "type": "f32"
+        }
+       ]
+      }
+     },
+     {
+      "name": "rotation_quaternion",
+      "type": {
+       "struct": [
+        {
+         "name": "q1",
+         "type": "f32"
+        },
+        {
+         "name": "q2",
+         "type": "f32"
+        },
+        {
+         "name": "q3",
+         "type": "f32"
+        },
+        {
+         "name": "q4",
+         "type": "f32"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XRAD": {
+   "name": "Radiation",
+   "type": "f32",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XRDO": {
+   "name": "Radio Data",
+   "type": {
+    "struct": [
+     {
+      "name": "range_radius",
+      "type": "f32"
+     },
+     {
+      "name": "broadcast_range_type",
+      "type": {
+       "enum": "u32",
+       "values": {
+        "0": "Radius",
+        "1": "Everywhere",
+        "2": "Worldspace and Linked Interiors",
+        "3": "Linked Interiors",
+        "4": "Current Cell Only"
+       }
+      }
+     },
+     {
+      "name": "static_percentage",
+      "type": "f32"
+     },
+     {
+      "name": "position_reference",
+      "type": "formid"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XRMR": {
+   "name": "Room Data Header",
+   "type": {
+    "struct": [
+     {
+      "name": "linked_rooms_count",
+      "type": "u16"
+     },
+     {
+      "name": "unknown",
+      "type": {
+       "array": "u8",
+       "count": 2
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XSED": {
+   "name": "SpeedTree Seed",
+   "type": "u8",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XSRD": {
+   "name": "Special Rendering Data",
+   "type": {
+    "array": "u8",
+    "count": 4
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XSRF": {
+   "name": "Special Rendering Flags",
+   "type": {
+    "bits": {
+     "1": "Imposter",
+     "2": "Use Full Shader in LOD"
+    },
+    "flags": "u32"
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XTEL": {
+   "name": "Teleport Destination",
+   "type": {
+    "struct": [
+     {
+      "name": "door",
+      "type": "formid"
+     },
+     {
+      "name": "pos_rot",
+      "type": {
+       "struct": [
+        {
+         "name": "position",
+         "type": {
+          "struct": [
+           {
+            "name": "x",
+            "type": "f32"
+           },
+           {
+            "name": "y",
+            "type": "f32"
+           },
+           {
+            "name": "z",
+            "type": "f32"
+           }
+          ]
+         }
+        },
+        {
+         "name": "rotation_radians",
+         "type": {
+          "struct": [
+           {
+            "name": "x",
+            "type": "f32"
+           },
+           {
+            "name": "y",
+            "type": "f32"
+           },
+           {
+            "name": "z",
+            "type": "f32"
+           }
+          ]
+         }
+        }
+       ]
+      }
+     },
+     {
+      "name": "no_alarm",
+      "type": {
+       "enum": "u32",
+       "values": {
+        "0": "False",
+        "1": "True"
+       }
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XTRG": {
+   "name": "Target",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XTRI": {
+   "name": "Collision Layer",
+   "type": {
+    "enum": "u32",
+    "values": {
+     "0": "Unidentified",
+     "1": "Static",
+     "10": "Props",
+     "11": "Water",
+     "12": "Trigger",
+     "13": "Terrain",
+     "14": "Trap",
+     "15": "Non Collidable",
+     "16": "Cloud Trap",
+     "17": "Ground",
+     "18": "Portal",
+     "19": "Debris Small",
+     "2": "AnimStatic",
+     "20": "Debris Large",
+     "21": "Acoustic Space",
+     "22": "Actor Zone",
+     "23": "Projectile Zone",
+     "24": "Gas Trap",
+     "25": "Shell Casing",
+     "26": "Transparent Small",
+     "27": "Invisible Wall",
+     "28": "Transparent Small Anim",
+     "29": "Dead Bip",
+     "3": "Transparent",
+     "30": "Char Controller",
+     "31": "Avoid Box",
+     "32": "Collision Box",
+     "33": "Camera Sphere",
+     "34": "Door Detection",
+     "35": "Camera Pick",
+     "36": "Item Pick",
+     "37": "Line Of Sight",
+     "38": "Path Pick",
+     "39": "Custom Pick 1",
+     "4": "Clutter",
+     "40": "Custom Pick 2",
+     "41": "Spell Explosion",
+     "42": "Dropping Pick",
+     "5": "Weapon",
+     "6": "Projectile",
+     "7": "Spell",
+     "8": "Biped",
+     "9": "Trees"
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

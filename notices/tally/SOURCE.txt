@@ -1,0 +1,5 @@
+# Ported-From: tally/tally-notices
+tally is the owner's feature catalogue and progress tool (GPL-3.0-only).
+Read from https://github.com/JorisJonkers-dev/tally at commit 9f71ce55987e060429a0253a5ac81cb70bde615f
+(version 0.8.0 there). It lives here as the package `tally` in crates/tally/, with its own catalogue in
+catalogue/tally/. The ledger entries are in ports/ledger/tally/.

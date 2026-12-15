@@ -1,0 +1,42 @@
+# Ported-From: nvmod-rs/nvmod-backup
+[package]
+name = "nvmod-backup"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Snapshots of a profile's lists and INIs: create, list, restore and prune, with a manifest of hashes."
+
+[package.metadata.raul]
+role = "service"
+edge = [
+    "src/clock.rs",
+    "src/files.rs",
+    "src/lib.rs",
+    "src/pins.rs",
+    "src/restore.rs",
+    "src/retention.rs",
+    "src/scratch.rs",
+]
+
+[dependencies]
+nvbase-process = { path = "../nvbase-process" }
+nvbase-paths = { path = "../nvbase-paths" }
+nvbase-time = { path = "../nvbase-time" }
+nvbase-digest = { path = "../nvbase-digest" }
+nvbase-files = { path = "../nvbase-files" }
+nvmod-core = { path = "../nvmod-core" }
+nvmod-instance = { path = "../nvmod-instance" }
+nvmod-plan = { path = "../nvmod-plan" }
+nvmod-deploy = { path = "../nvmod-deploy" }
+serde.workspace = true
+serde_json.workspace = true
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+nvmod-testkit = { path = "../nvmod-testkit" }
+nvdata-testkit = { path = "../nvdata-testkit" }
+
+[lints]
+workspace = true

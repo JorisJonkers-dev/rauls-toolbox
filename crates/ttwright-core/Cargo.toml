@@ -1,0 +1,25 @@
+# Ported-From: ttwright-rs/ttwright-core
+[package]
+name = "ttwright-core"
+description = "The models of a TTW and MPI install: manifests, assets, locations and the install configuration, and the safe path join. Pure."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors = ["Sulfur Nitride", "Joris Jonkers"]
+readme = "README.md"
+
+[package.metadata.raul]
+role = "domain"
+parser = true
+
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[lints]
+workspace = true

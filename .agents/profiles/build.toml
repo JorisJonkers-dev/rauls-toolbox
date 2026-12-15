@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Build profile: writes code and tests from specs, public documentation and clear upstream code.
+# No analysis profile exists in this repository, and none may be added: static analysis is the
+# last resort (rule 7), it needs the owner's approval per question, and it happens only in the
+# private analysis repository.
+description = "Build side: implements specs and ports in the monorepo."
+
+read = ["**"]
+write = ["**"]
+
+deny_read = [
+  "~/.cache/raul/upstream/**",       # the porter profile reads the cache, after the scan
+  "~/.local/state/raul-lab/private/**",
+  "**/raul-analysis/**",
+]
+deny_write = [
+  ".github/CODEOWNERS",              # generated
+  "workspace-hack/**",        # generated, deps changes only
+  "~/.cache/raul/upstream/**",
+]
+
+mcp_servers = ["github", "lab"]
+lab_profile = "build"
+
+# Tools this profile never has: any decompiler or disassembler MCP server, including Zword.
+deny_mcp_servers = ["zword", "ghidra", "ida", "binary-ninja", "radare2", "x64dbg"]

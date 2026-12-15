@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Ported-From: tally/tally-catalogue
+[group]
+id = "report.format"
+title = "Reports"
+origin = "ours"
+
+[[item]]
+id = "term"
+title = "Terminal text with bars"
+status = "implemented"
+
+[[item]]
+id = "md"
+title = "Markdown tables"
+status = "implemented"
+
+[[item]]
+id = "json"
+title = "JSON, schema tally-report.v1"
+status = "implemented"
+
+[[item]]
+id = "svg"
+title = "SVG with one stacked bar per area, in plain words: tested on all OSes, tested on some OSes, has a test, built, not built yet"
+status = "implemented"
+
+[[item]]
+id = "depth"
+title = "Depth 1 areas, 2 groups, 3 items with their tests"
+status = "implemented"
+
+[[item]]
+id = "missing"
+title = "--missing keeps only missing items"
+status = "implemented"
+
+[[item]]
+id = "origin"
+title = "--origin keeps only original or our own items"
+status = "implemented"
+
+[[item]]
+id = "headline"
+title = "report.total and report.leave_out_of_total pick what the first row counts"
+status = "implemented"
+
+[[item]]
+id = "works"
+title = "Missing items that work another way (evidence works) get their own segment, count and Markdown column"
+status = "implemented"
+
+[[item]]
+id = "share"
+title = "An area whose items have shares gets a second bar: the average done share and the share that works another way"
+status = "implemented"

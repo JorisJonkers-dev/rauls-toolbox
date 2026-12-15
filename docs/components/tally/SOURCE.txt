@@ -1,0 +1,6 @@
+# Ported-From: tally/tally-docs
+The documents in this folder are the owner's own, read from https://github.com/JorisJonkers-dev/tally
+at commit 9f71ce55987e060429a0253a5ac81cb70bde615f. Each carries its original path in a `Ported-From` comment on its first line.
+Only links and paths that name the old layout were changed. The ledger entry is
+ports/ledger/tally/tally-docs.toml; the account of every file of the source is
+docs/research/seed-completeness-2026-12-14.md.

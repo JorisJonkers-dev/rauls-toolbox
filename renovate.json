@@ -1,0 +1,36 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
+  "timezone": "Europe/Amsterdam",
+  "schedule": ["before 5am on monday"],
+  "minimumReleaseAge": "7 days",
+  "labels": ["deps"],
+  "vulnerabilityAlerts": {
+    "description": "A security fix does not wait for the cooldown, the weekly schedule or the weekly group.",
+    "minimumReleaseAge": null,
+    "schedule": [],
+    "groupName": null,
+    "labels": ["deps", "security"]
+  },
+  "osvVulnerabilityAlerts": true,
+  "semanticCommits": "enabled",
+  "semanticCommitType": "chore",
+  "semanticCommitScope": "deps",
+  "prConcurrentLimit": 2,
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["before 5am on monday"]
+  },
+  "packageRules": [
+    {
+      "description": "One grouped pull request a week for everything that is not a major update.",
+      "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
+      "groupName": "weekly dependencies"
+    },
+    {
+      "description": "Major updates come one at a time, so each can be judged.",
+      "matchUpdateTypes": ["major"],
+      "groupName": null
+    }
+  ]
+}

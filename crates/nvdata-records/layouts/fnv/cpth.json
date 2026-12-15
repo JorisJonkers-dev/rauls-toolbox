@@ -1,0 +1,88 @@
+{
+ "format": "nvdata.records/1",
+ "record": "CPTH",
+ "name": "Camera Path",
+ "subrecords": {
+  "ANAM": {
+   "name": "Camera Paths",
+   "type": {
+    "struct": [
+     {
+      "name": "parent",
+      "type": "formid"
+     },
+     {
+      "name": "previous",
+      "type": "formid"
+     }
+    ]
+   },
+   "confidence": "observed",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ],
+   "alternatives": [
+    {
+     "name": "Related Camera Paths",
+     "type": {
+      "array": "formid",
+      "count": 2
+     },
+     "confidence": "observed",
+     "origin": [
+      {
+       "source": "nvforever",
+       "basis": "xedit",
+       "confidence": "documented"
+      }
+     ]
+    }
+   ]
+  },
+  "DATA": {
+   "name": "Camera Zoom",
+   "type": {
+    "enum": "u8",
+    "values": {
+     "0": "Default",
+     "1": "Disable",
+     "2": "Shot List"
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "SNAM": {
+   "name": "Camera Shot",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

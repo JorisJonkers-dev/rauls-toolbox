@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id = "nvmod-doctor"
+source = "nvmod-rs"
+upstream_path = "crates/nvmod-doctor"
+upstream_commit = "141f52e5ab966e10cbb69be7448505de7f4777b0"
+home = "crates/nvmod-doctor"
+kind = "direct"
+scan = "clear"
+license = "GPL-3.0-only"
+reason = "nvmod crate nvmod-doctor, moved from the nvmod-rs workspace"

@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name: Feature
+description: Something the project should be able to do. A Feature is split into Tasks.
+type: Feature
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: The need
+      description: Who needs what, and why.
+    validations:
+      required: true
+  - type: textarea
+    id: behaviour
+    attributes:
+      label: What it should do
+    validations:
+      required: true
+  - type: input
+    id: area
+    attributes:
+      label: Area
+      description: One name from `areas.toml`, if you know it.
+  - type: textarea
+    id: sources
+    attributes:
+      label: Sources
+      description: >-
+        Public documentation or observation this rests on. Do not describe or link to
+        decompiled code.

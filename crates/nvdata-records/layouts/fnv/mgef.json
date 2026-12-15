@@ -1,0 +1,337 @@
+{
+ "format": "nvdata.records/1",
+ "record": "MGEF",
+ "name": "Base Effect",
+ "subrecords": {
+  "DATA": {
+   "name": "Data",
+   "type": {
+    "struct": [
+     {
+      "name": "flags",
+      "type": {
+       "bits": {
+        "0": "Hostile",
+        "1": "Recover",
+        "10": "FX Persist",
+        "12": "Gory Visuals",
+        "13": "Display Name Only",
+        "15": "Radio Broadcast ??",
+        "19": "Use skill",
+        "2": "Detrimental",
+        "20": "Use attribute",
+        "24": "Painless",
+        "25": "Spray projectile type",
+        "26": "Bolt projectile type",
+        "27": "No Hit Effect",
+        "28": "No Death Dispel",
+        "29": "????",
+        "4": "Self",
+        "5": "Touch",
+        "6": "Target",
+        "7": "No Duration",
+        "8": "No Magnitude",
+        "9": "No Area"
+       },
+       "flags": "u32"
+      }
+     },
+     {
+      "name": "base_cost",
+      "type": "f32"
+     },
+     {
+      "name": "associated_item",
+      "type": "formid"
+     },
+     {
+      "name": "magic_school",
+      "type": "i32"
+     },
+     {
+      "name": "resistance_type",
+      "type": {
+       "enum": "i32",
+       "values": {
+        "-1": "None",
+        "0": "Aggression",
+        "1": "Confidence",
+        "10": "Agility",
+        "11": "Luck",
+        "12": "Action Points",
+        "13": "Carry Weight",
+        "14": "Critical Chance",
+        "15": "Heal Rate",
+        "16": "Health",
+        "17": "Melee Damage",
+        "18": "Damage Resistance",
+        "19": "Poison Resistance",
+        "2": "Energy",
+        "20": "Rad Resistance",
+        "21": "Speed Multiplier",
+        "22": "Fatigue",
+        "23": "Karma",
+        "24": "XP",
+        "25": "Perception Condition",
+        "26": "Endurance Condition",
+        "27": "Left Attack Condition",
+        "28": "Right Attack Condition",
+        "29": "Left Mobility Condition",
+        "3": "Responsibility",
+        "30": "Right Mobility Condition",
+        "31": "Brain Condition",
+        "32": "Barter",
+        "33": "Big Guns",
+        "34": "Energy Weapons",
+        "35": "Explosives",
+        "36": "Lockpick",
+        "37": "Medicine",
+        "38": "Melee Weapons",
+        "39": "Repair",
+        "4": "Mood",
+        "40": "Science",
+        "41": "Guns",
+        "42": "Sneak",
+        "43": "Speech",
+        "44": "Survival",
+        "45": "Unarmed",
+        "46": "Inventory Weight",
+        "47": "Paralysis",
+        "48": "Invisibility",
+        "49": "Chameleon",
+        "5": "Strength",
+        "50": "Night Eye",
+        "51": "Turbo",
+        "52": "Fire Resistance",
+        "53": "Water Breathing",
+        "54": "Rad Level",
+        "55": "Bloody Mess",
+        "56": "Unarmed Damage",
+        "57": "Assistance",
+        "58": "Electric Resistance",
+        "59": "Frost Resistance",
+        "6": "Perception",
+        "60": "Energy Resistance",
+        "61": "EMP Resistance",
+        "62": "Variable01",
+        "63": "Variable02",
+        "64": "Variable03",
+        "65": "Variable04",
+        "66": "Variable05",
+        "67": "Variable06",
+        "68": "Variable07",
+        "69": "Variable08",
+        "7": "Endurance",
+        "70": "Variable09",
+        "71": "Variable10",
+        "72": "Ignore Crippled Limbs",
+        "73": "Dehydration",
+        "74": "Hunger",
+        "75": "Sleep Deprivation",
+        "76": "Damage Threshold",
+        "8": "Charisma",
+        "9": "Intelligence"
+       }
+      }
+     },
+     {
+      "name": "counter_effect_count",
+      "type": "u16"
+     },
+     {
+      "name": "unused",
+      "type": {
+       "array": "u8",
+       "count": 2
+      }
+     },
+     {
+      "name": "light",
+      "type": "formid"
+     },
+     {
+      "name": "projectile_speed",
+      "type": "f32"
+     },
+     {
+      "name": "effect_shader",
+      "type": "formid"
+     },
+     {
+      "name": "object_display_shader",
+      "type": "formid"
+     },
+     {
+      "name": "effect_sound",
+      "type": "formid"
+     },
+     {
+      "name": "bolt_sound",
+      "type": "formid"
+     },
+     {
+      "name": "hit_sound",
+      "type": "formid"
+     },
+     {
+      "name": "area_sound",
+      "type": "formid"
+     },
+     {
+      "name": "constant_effect_enchantment_factor",
+      "type": "f32"
+     },
+     {
+      "name": "constant_effect_barter_factor",
+      "type": "f32"
+     },
+     {
+      "name": "archetype",
+      "type": {
+       "enum": "u32",
+       "values": {
+        "0": "Value Modifier",
+        "1": "Script",
+        "11": "Invisibility",
+        "12": "Chameleon",
+        "13": "Light",
+        "16": "Lock",
+        "17": "Open",
+        "18": "Bound Item",
+        "19": "Summon Creature",
+        "2": "Dispel",
+        "24": "Paralysis",
+        "3": "Cure Disease",
+        "30": "Cure Paralysis",
+        "31": "Cure Addiction",
+        "32": "Cure Poison",
+        "33": "Concussion",
+        "34": "Value And Parts",
+        "35": "Limb Condition",
+        "36": "Turbo"
+       }
+      }
+     },
+     {
+      "name": "actor_value",
+      "type": {
+       "enum": "i32",
+       "values": {
+        "-1": "None",
+        "0": "Aggression",
+        "1": "Confidence",
+        "10": "Agility",
+        "11": "Luck",
+        "12": "Action Points",
+        "13": "Carry Weight",
+        "14": "Critical Chance",
+        "15": "Heal Rate",
+        "16": "Health",
+        "17": "Melee Damage",
+        "18": "Damage Resistance",
+        "19": "Poison Resistance",
+        "2": "Energy",
+        "20": "Rad Resistance",
+        "21": "Speed Multiplier",
+        "22": "Fatigue",
+        "23": "Karma",
+        "24": "XP",
+        "25": "Perception Condition",
+        "26": "Endurance Condition",
+        "27": "Left Attack Condition",
+        "28": "Right Attack Condition",
+        "29": "Left Mobility Condition",
+        "3": "Responsibility",
+        "30": "Right Mobility Condition",
+        "31": "Brain Condition",
+        "32": "Barter",
+        "33": "Big Guns",
+        "34": "Energy Weapons",
+        "35": "Explosives",
+        "36": "Lockpick",
+        "37": "Medicine",
+        "38": "Melee Weapons",
+        "39": "Repair",
+        "4": "Mood",
+        "40": "Science",
+        "41": "Guns",
+        "42": "Sneak",
+        "43": "Speech",
+        "44": "Survival",
+        "45": "Unarmed",
+        "46": "Inventory Weight",
+        "47": "Paralysis",
+        "48": "Invisibility",
+        "49": "Chameleon",
+        "5": "Strength",
+        "50": "Night Eye",
+        "51": "Turbo",
+        "52": "Fire Resistance",
+        "53": "Water Breathing",
+        "54": "Rad Level",
+        "55": "Bloody Mess",
+        "56": "Unarmed Damage",
+        "57": "Assistance",
+        "58": "Electric Resistance",
+        "59": "Frost Resistance",
+        "6": "Perception",
+        "60": "Energy Resistance",
+        "61": "EMP Resistance",
+        "62": "Variable01",
+        "63": "Variable02",
+        "64": "Variable03",
+        "65": "Variable04",
+        "66": "Variable05",
+        "67": "Variable06",
+        "68": "Variable07",
+        "69": "Variable08",
+        "7": "Endurance",
+        "70": "Variable09",
+        "71": "Variable10",
+        "72": "Ignore Crippled Limbs",
+        "73": "Dehydration",
+        "74": "Hunger",
+        "75": "Sleep Deprivation",
+        "76": "Damage Threshold",
+        "8": "Charisma",
+        "9": "Intelligence"
+       }
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "ESCE": {
+   "name": "Counter Effects",
+   "type": {
+    "array": "formid"
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

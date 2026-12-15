@@ -1,0 +1,435 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! One function group file and its rows.
+
+use std::fmt;
+
+use serde::Deserialize;
+
+/// The type of a parameter or of a returned value.
+///
+/// The set is provisional: it holds what the synthetic rows need. A type is added together
+/// with the first documented row that needs it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ValueType {
+    /// A whole number.
+    Int,
+    /// A number with a fraction.
+    Float,
+    /// Text.
+    Text,
+    /// A form: a reference to a record, as the 64-bit id of a session (ADR 0049). Never "an integer that happens to
+    /// be an id".
+    Form,
+    /// A place in the load order (the "mod index" of a plugin), as wide as a place is (ADR 0049).
+    #[serde(rename = "mod_index")]
+    ModIndex,
+    /// Nothing; only valid as a return type.
+    Nothing,
+}
+
+/// How a parameter is stored in the bytes of a compiled script, where that is not the tagged value that most
+/// parameters are.
+///
+/// The names of the encodings are this crate's own words for what a reader of the bytes sees; the layouts are in
+/// `specs/script/bytecode.md`.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
+pub enum Encoding {
+    /// A tagged value: a letter that says what follows (an integer, a float, a reference, a variable).
+    #[default]
+    Value,
+    /// A bare 16-bit code of the named enumeration. Only the kind's name is kept here: the spellings of the codes
+    /// are game text and come from the player's files at run time.
+    Enum(String),
+    /// One ASCII letter that names an axis.
+    Axis,
+    /// A 16-bit length and that many bytes.
+    String,
+}
+
+impl Encoding {
+    /// Reads an encoding as a row writes it: `value`, `axis`, `string` or `enum:<kind>`.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
+        match text {
+            "value" => Some(Self::Value),
+            "axis" => Some(Self::Axis),
+            "string" => Some(Self::String),
+            _ => text
+                .strip_prefix("enum:")
+                .filter(|kind| {
+                    !kind.is_empty() && kind.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+                })
+                .map(|kind| Self::Enum(kind.to_owned())),
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for Encoding {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        Self::parse(&text).ok_or_else(|| {
+            serde::de::Error::custom(format!(
+                "`{text}` is no encoding: use `value`, `axis`, `string` or `enum:<kind>`"
+            ))
+        })
+    }
+}
+
+/// What follows the parameters of a function whose message has format variables.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Trailer {
+    /// A 16-bit count and that many tagged values.
+    FormatVars,
+    /// A bare 32-bit integer.
+    Int32,
+}
+
+/// The evidence for a row (docs/research-method.md).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Source {
+    /// A made-up row that shows the format. Never a claim about the game.
+    Synthetic,
+    /// A page of public documentation.
+    Documented(String),
+    /// An observation request under `specs/observations/`, by id.
+    Observation(String),
+    /// An approved analysis request under `specs/analysis-requests/`, by id.
+    Analysis(String),
+}
+
+impl Source {
+    /// Reads a source as a row writes it: `synthetic`, an `https://` address,
+    /// `observation:<id>` or `analysis:<id>`.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
+        let id = |id: &str| {
+            (!id.is_empty()
+                && id
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'))
+            .then(|| id.to_owned())
+        };
+        if text == "synthetic" {
+            Some(Self::Synthetic)
+        } else if let Some(rest) = text.strip_prefix("observation:") {
+            id(rest).map(Self::Observation)
+        } else if let Some(rest) = text.strip_prefix("analysis:") {
+            id(rest).map(Self::Analysis)
+        } else if text
+            .strip_prefix("https://")
+            .is_some_and(|rest| rest.contains('.') && !rest.chars().any(char::is_whitespace))
+        {
+            Some(Self::Documented(text.to_owned()))
+        } else {
+            None
+        }
+    }
+}
+
+impl fmt::Display for Source {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Synthetic => f.write_str("synthetic"),
+            Self::Documented(address) => f.write_str(address),
+            Self::Observation(id) => write!(f, "observation:{id}"),
+            Self::Analysis(id) => write!(f, "analysis:{id}"),
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for Source {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        Self::parse(&text).ok_or_else(|| {
+            serde::de::Error::custom(format!(
+                "`{text}` is no source: use an https address of public documentation, \
+                 `observation:<id>`, `analysis:<id>` or `synthetic`"
+            ))
+        })
+    }
+}
+
+/// One parameter of a function.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Param {
+    /// The parameter's name, for documentation and error messages.
+    pub name: String,
+    /// The parameter's type.
+    #[serde(rename = "type")]
+    pub ty: ValueType,
+    /// Whether a caller may leave the parameter out.
+    #[serde(default)]
+    pub optional: bool,
+    /// How the parameter is stored in compiled bytes. Tagged value unless the row says otherwise.
+    #[serde(default)]
+    pub encoding: Encoding,
+}
+
+/// One row: a script function.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Function {
+    /// The name scripts use. Names are compared without regard to case.
+    pub name: String,
+    /// The number that stands for the function in compiled scripts.
+    pub opcode: u32,
+    /// The parameters, in order.
+    #[serde(default)]
+    pub params: Vec<Param>,
+    /// The type of the returned value.
+    pub returns: ValueType,
+    /// What follows the parameters in compiled bytes; most functions have nothing.
+    #[serde(default)]
+    pub trailer: Vec<Trailer>,
+    /// The evidence for the row. Required.
+    pub source: Source,
+    /// One sentence on what the function does.
+    pub summary: String,
+    /// Where the function comes from; filled from the group file.
+    #[serde(skip)]
+    pub origin: String,
+    /// The group file's stem; filled when the file is read.
+    #[serde(skip)]
+    pub group: String,
+}
+
+impl Function {
+    /// The fewest arguments a call may pass.
+    #[must_use]
+    pub fn required_params(&self) -> usize {
+        self.params.iter().filter(|param| !param.optional).count()
+    }
+}
+
+/// One block event: the number a `Begin` statement carries and the name scripts use for it.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BlockEvent {
+    /// The event code of a compiled `Begin` statement.
+    pub code: u16,
+    /// The name scripts use. Names are compared without regard to case.
+    pub name: String,
+    /// Whether the `Begin` statement of this event carries a parameter block.
+    #[serde(default)]
+    pub params: bool,
+    /// The evidence for the row. Required, as for a function.
+    pub source: Source,
+}
+
+/// One function group file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Group {
+    /// The file's stem.
+    pub name: String,
+    /// Where the group's functions come from: `vanilla`, an extender's id, or `example`.
+    pub origin: String,
+    /// The rows.
+    pub functions: Vec<Function>,
+    /// The block events the group names.
+    pub blocks: Vec<BlockEvent>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct GroupFile {
+    origin: String,
+    #[serde(default, rename = "function")]
+    functions: Vec<Function>,
+    #[serde(default, rename = "block")]
+    blocks: Vec<BlockEvent>,
+}
+
+/// A group file that cannot be read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ParseError {
+    /// The group's name.
+    pub group: String,
+    /// What is wrong.
+    pub message: String,
+}
+
+impl fmt::Display for ParseError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "catalogue/{}.toml: {}", self.group, self.message)
+    }
+}
+
+impl std::error::Error for ParseError {}
+
+/// Reads one group file.
+///
+/// # Errors
+///
+/// Returns a [`ParseError`] when the text is not a group file: a key is unknown or missing, a
+/// type is unknown, or a source has none of the allowed forms.
+pub fn parse_group(name: &str, text: &str) -> Result<Group, ParseError> {
+    let file: GroupFile = toml::from_str(text).map_err(|error| ParseError {
+        group: name.to_owned(),
+        message: error.message().to_owned(),
+    })?;
+    let functions = file
+        .functions
+        .into_iter()
+        .map(|mut function| {
+            function.origin.clone_from(&file.origin);
+            name.clone_into(&mut function.group);
+            function
+        })
+        .collect();
+    Ok(Group {
+        name: name.to_owned(),
+        origin: file.origin,
+        functions,
+        blocks: file.blocks,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const ROW: &str = r#"
+origin = "example"
+
+[[function]]
+name = "MadeUp"
+opcode = 0xFF10
+returns = "nothing"
+source = "synthetic"
+summary = "Does nothing."
+"#;
+
+    #[test]
+    fn a_group_file_is_read_with_its_origin_on_every_row() {
+        let group = parse_group("made_up", ROW).expect("a group");
+        assert_eq!(group.origin, "example");
+        assert_eq!(group.functions[0].name, "MadeUp");
+        assert_eq!(group.functions[0].origin, "example");
+        assert_eq!(group.functions[0].group, "made_up");
+        assert_eq!(group.functions[0].required_params(), 0);
+    }
+
+    #[test]
+    fn a_row_without_a_source_is_refused() {
+        let text = ROW.replace("source = \"synthetic\"\n", "");
+        let error = parse_group("made_up", &text).expect_err("no source");
+        assert!(error.message.contains("source"), "{error}");
+    }
+
+    #[test]
+    fn unknown_keys_unknown_types_and_bad_sources_are_refused() {
+        for (from, to) in [
+            ("summary = ", "sumary = "),
+            ("returns = \"nothing\"", "returns = \"widget\""),
+            ("source = \"synthetic\"", "source = \"a forum post\""),
+            (
+                "source = \"synthetic\"",
+                "source = \"http://plain.example/page\"",
+            ),
+            ("source = \"synthetic\"", "source = \"observation:\""),
+        ] {
+            assert!(
+                parse_group("made_up", &ROW.replace(from, to)).is_err(),
+                "{to}"
+            );
+        }
+    }
+
+    #[test]
+    fn every_source_form_reads_and_writes_back() {
+        for text in [
+            "synthetic",
+            "https://docs.example.org/functions/MadeUp",
+            "observation:made-up-adds",
+            "analysis:2026-001",
+        ] {
+            let source = Source::parse(text).expect(text);
+            assert_eq!(source.to_string(), text);
+        }
+    }
+
+    #[test]
+    fn optional_parameters_do_not_count_as_required() {
+        let text = format!(
+            "{ROW}params = [{{ name = \"a\", type = \"int\" }}, {{ name = \"b\", type = \"float\", optional = true }}]\n"
+        );
+        let group = parse_group("made_up", &text).expect("a group");
+        assert_eq!(group.functions[0].params.len(), 2);
+        assert_eq!(group.functions[0].required_params(), 1);
+    }
+}
+
+#[cfg(test)]
+mod encoding_tests {
+    use super::*;
+
+    const ROW: &str = r#"
+origin = "example"
+
+[[function]]
+name = "MadeUp"
+opcode = 0xFF10
+returns = "form"
+source = "synthetic"
+summary = "Does nothing."
+trailer = ["format_vars", "int32"]
+params = [
+    { name = "who", type = "form" },
+    { name = "place", type = "mod_index", encoding = "enum:made_up" },
+]
+
+[[block]]
+code = 7
+name = "MadeUpBlock"
+params = true
+source = "https://docs.example.org/blocks/MadeUpBlock"
+"#;
+
+    #[test]
+    fn encodings_trailers_form_types_and_block_events_read() {
+        let group = parse_group("made_up", ROW).expect("a group");
+        let function = &group.functions[0];
+        assert_eq!(function.returns, ValueType::Form);
+        assert_eq!(function.params[0].ty, ValueType::Form);
+        assert_eq!(function.params[1].ty, ValueType::ModIndex);
+        assert_eq!(function.params[0].encoding, Encoding::Value);
+        assert_eq!(
+            function.params[1].encoding,
+            Encoding::Enum("made_up".into())
+        );
+        assert_eq!(function.trailer, [Trailer::FormatVars, Trailer::Int32]);
+        assert_eq!(group.blocks.len(), 1);
+        assert_eq!(group.blocks[0].code, 7);
+        assert!(group.blocks[0].params);
+    }
+
+    #[test]
+    fn every_encoding_reads_and_a_bad_one_is_refused() {
+        assert_eq!(Encoding::parse("value"), Some(Encoding::Value));
+        assert_eq!(Encoding::parse("axis"), Some(Encoding::Axis));
+        assert_eq!(Encoding::parse("string"), Some(Encoding::String));
+        assert_eq!(
+            Encoding::parse("enum:x_1"),
+            Some(Encoding::Enum("x_1".into()))
+        );
+        for bad in ["enum:", "enum:a b", "Value", "", "enum"] {
+            assert_eq!(Encoding::parse(bad), None, "{bad}");
+        }
+        assert!(parse_group("g", &ROW.replace("enum:made_up", "bytes")).is_err());
+    }
+
+    #[test]
+    fn a_bad_trailer_or_a_block_without_a_source_is_refused() {
+        assert!(parse_group("g", &ROW.replace("int32", "int64")).is_err());
+        let no_source = ROW.replace(
+            "source = \"https://docs.example.org/blocks/MadeUpBlock\"\n",
+            "",
+        );
+        assert!(parse_group("g", &no_source).is_err());
+        assert!(parse_group("g", &ROW.replace("code = 7", "code = 70000")).is_err());
+    }
+}

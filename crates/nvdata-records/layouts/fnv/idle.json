@@ -1,0 +1,90 @@
+{
+ "format": "nvdata.records/1",
+ "record": "IDLE",
+ "name": "Idle Animation",
+ "subrecords": {
+  "ANAM": {
+   "name": "Animations",
+   "type": {
+    "struct": [
+     {
+      "name": "parent",
+      "type": "formid"
+     },
+     {
+      "name": "previous",
+      "type": "formid"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "DATA": {
+   "name": "Data",
+   "type": {
+    "struct": [
+     {
+      "name": "animation_group_section",
+      "type": "u8"
+     },
+     {
+      "name": "loop_min",
+      "type": "u8"
+     },
+     {
+      "name": "loop_max",
+      "type": "u8"
+     },
+     {
+      "name": "unused",
+      "type": "u8"
+     },
+     {
+      "name": "replay_delay",
+      "type": "i16"
+     },
+     {
+      "name": "flags",
+      "optional": true,
+      "type": {
+       "bits": {
+        "0": "No attacking"
+       },
+       "flags": "u8"
+      }
+     },
+     {
+      "name": "unused2",
+      "optional": true,
+      "type": "u8"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

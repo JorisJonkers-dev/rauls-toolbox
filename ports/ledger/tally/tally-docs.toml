@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id = "tally-docs"
+source = "tally"
+upstream_path = ["CHANGELOG.md"]
+upstream_commit = "9f71ce55987e060429a0253a5ac81cb70bde615f"
+home = "docs/components/tally"
+kind = "adapted"
+scan = "clear"
+license = "GPL-3.0-only"
+reason = "The changelog of tally before the monorepo; its other documents were seeded with the crate"

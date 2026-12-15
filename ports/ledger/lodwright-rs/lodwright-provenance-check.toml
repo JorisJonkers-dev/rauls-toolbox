@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id = "lodwright-provenance-check"
+source = "lodwright-rs"
+upstream_path = ["xtask/src/guards.rs", "xtask/tests/guards.rs"]
+upstream_commit = "683044e217d8567779cf0bde7bb0c8a86f0a6468"
+home = "xtask/src/provenance_rows.rs"
+kind = "adapted"
+scan = "clear"
+license = "GPL-3.0-only"
+reason = "The provenance check of lodwright's own xtask (rows well formed, every source comment names a row, engine-port rows, notices, the log) as a lint rule on the records in notices/lodwright-rs; the other checks of that file are done by lint and guard here"
+notices = ["notices/lodwright-rs/SOURCE.txt"]

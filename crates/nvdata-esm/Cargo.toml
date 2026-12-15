@@ -1,0 +1,31 @@
+[package]
+name = "nvdata-esm"
+description = "Reader and writer for the plugin container: the header, and records, groups and subrecords of a whole ESM or ESP file"
+edition.workspace = true
+license = "GPL-3.0-only AND GPL-3.0-or-later AND MIT"
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[package.metadata.raul]
+role = "domain"
+parser = true
+
+[dev-dependencies]
+# Writes the compressed record of one test in `scripts`.
+flate2 = { workspace = true, features = ["zlib-rs"] }
+# The reference reader the tests compare with (`tests/`): masters, flags and counts as esplugin reads them.
+esplugin.workspace = true
+nvdata-testkit = { path = "../nvdata-testkit" }
+proptest.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+nvbase-jobs = { path = "../nvbase-jobs" }
+nvdata-inflate = { path = "../nvdata-inflate" }
+nvdata-resolve = { path = "../nvdata-resolve" }
+nvdata-script = { path = "../nvdata-script" }
+nvdata-text = { path = "../nvdata-text" }
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }

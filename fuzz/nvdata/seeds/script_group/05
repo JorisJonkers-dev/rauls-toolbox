@@ -1,0 +1,8 @@
+exampleorigin = "example"
+
+[[function]]
+name = "MadeUp"
+opcode = 0xFF10
+returns = "blob"
+source = "synthetic"
+summary = "Does blob."

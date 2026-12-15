@@ -1,0 +1,63 @@
+# Ported-From: nvmod-rs/nvmod-cli
+[package]
+name = "nvmod-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Command line of nvmod."
+
+[package.metadata.raul]
+role = "app"
+
+[lib]
+name = "nvmod_cli"
+path = "src/lib.rs"
+
+[[bin]]
+name = "nvmod"
+path = "src/main.rs"
+
+[dependencies]
+nvbase-process = { path = "../nvbase-process" }
+nvbase-digest = { path = "../nvbase-digest" }
+nvbase-files = { path = "../nvbase-files" }
+nvbase-jobs = { path = "../nvbase-jobs" }
+nvmod-core = { path = "../nvmod-core" }
+nvmod-catalog = { path = "../nvmod-catalog" }
+nvmod-doctor = { path = "../nvmod-doctor" }
+nvdata-esm = { path = "../nvdata-esm" }
+nvdata-loadorder = { path = "../nvdata-loadorder" }
+nvmod-instance = { path = "../nvmod-instance" }
+nvmod-deploy = { path = "../nvmod-deploy" }
+nvmod-conflicts = { path = "../nvmod-conflicts" }
+nvmod-backup = { path = "../nvmod-backup" }
+nvmod-plugins = { path = "../nvmod-plugins" }
+nvmod-profile = { path = "../nvmod-profile" }
+nvmod-saves = { path = "../nvmod-saves" }
+nvmod-plan = { path = "../nvmod-plan" }
+nvmod-mo2 = { path = "../nvmod-mo2" }
+nvmod-install = { path = "../nvmod-install" }
+nvmod-sort = { path = "../nvmod-sort" }
+nvmod-api = { path = "../nvmod-api" }
+nvmod-assets = { path = "../nvmod-assets" }
+nvmod-tools = { path = "../nvmod-tools" }
+nvdiag-log = { path = "../nvdiag-log" }
+tracing.workspace = true
+loot-api = { path = "../loot-api" }
+nvdata-pe = { path = "../nvdata-pe" }
+serde.workspace = true
+serde_json.workspace = true
+ctrlc = { workspace = true, features = ["termination"] }
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+loot-cli = { path = "../loot-cli" }
+nvmod-testkit = { path = "../nvmod-testkit" }
+nvdata-testkit = { path = "../nvdata-testkit" }
+nvmod-plugins = { path = "../nvmod-plugins" }
+jsonschema.workspace = true
+
+[lints]
+workspace = true

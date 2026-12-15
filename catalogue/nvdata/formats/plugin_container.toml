@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The container of a plugin file: records, groups and subrecords (crates/nvdata-esm, ledger nvforever/nvforever-esm-container).
+[group]
+id = "formats.plugin_container"
+title = "Plugin container"
+origin = "ours"
+notes = "The whole file as records, groups and subrecords, compressed record bodies and a writer that gives the bytes back. The layout facts are in specs/esm/container.md."
+
+[[item]]
+id = "records_and_groups_walked"
+title = "Every record and group of a plugin file is read, nested groups included, with the form ids as the file stores them"
+status = "implemented"
+evidence = ["crates/nvdata-esm/tests/container_files.rs"]
+
+[[item]]
+id = "rewrite_byte_exact"
+title = "A plugin that reads is written back to the bytes it was read from"
+status = "implemented"
+evidence = ["crates/nvdata-esm/tests/container_files.rs"]
+
+[[item]]
+id = "compressed_record_body"
+title = "A compressed record body is inflated to its declared size; a missing or wrong checksum is reported and accepted when the size is right"
+status = "implemented"
+evidence = ["crates/nvdata-esm/tests/container_files.rs"]
+
+[[item]]
+id = "subrecords_with_size_marker"
+title = "The subrecords of a record are split, a subrecord longer than 65535 bytes behind its size marker, and written back as they were"
+status = "implemented"
+evidence = ["crates/nvdata-esm/src/container/tests.rs"]
+
+[[item]]
+id = "container_hostile_input_bounded"
+title = "A cut, overrunning or lying file is refused with its offset and never panics, whatever the bytes"
+status = "implemented"
+evidence = ["crates/nvdata-esm/tests/container_files.rs"]
+
+[[item]]
+id = "container_limits"
+title = "Group depth, the number of records and groups and the inflated size of a record have limits that are refused, not exceeded, and that the caller can change"
+status = "implemented"
+evidence = ["crates/nvdata-esm/src/container/tests.rs"]
+
+[[item]]
+id = "header_extras"
+title = "The header record gives the next object id, the overridden forms and the master data fields; masters are not limited in number"
+status = "implemented"
+evidence = ["crates/nvdata-esm/tests/container_files.rs"]

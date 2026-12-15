@@ -1,0 +1,16 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
+# Runs xtask with the given arguments: a built binary when there is one, else through Cargo.
+set -eu
+root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
+for bin in "$root/target/debug/xtask" "$root/target/release/xtask" \
+           "$root/target/debug/xtask.exe" "$root/target/release/xtask.exe"; do
+  if [ -x "$bin" ]; then
+    exec "$bin" "$@"
+  fi
+done
+cd "$root"
+if command -v mise >/dev/null 2>&1; then
+  exec mise exec -- cargo run -q -p xtask -- "$@"
+fi
+exec cargo run -q -p xtask -- "$@"

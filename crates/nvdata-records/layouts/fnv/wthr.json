@@ -1,0 +1,475 @@
+{
+ "format": "nvdata.records/1",
+ "record": "WTHR",
+ "name": "Weather",
+ "subrecords": {
+  "\u0000IAD": {
+   "name": "Sunrise Image Space Adapter",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "\u0001IAD": {
+   "name": "Day Image Space Adapter",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "\u0002IAD": {
+   "name": "Sunset Image Space Adapter",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "\u0003IAD": {
+   "name": "Night Image Space Adapter",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "\u0004IAD": {
+   "name": "High Noon Image Space Adapter",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "\u0005IAD": {
+   "name": "Midnight Image Space Adapter",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "ANAM": {
+   "name": "Cloud Texture Layer 2",
+   "type": "zstring",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "BNAM": {
+   "name": "Cloud Texture Layer 3",
+   "type": "zstring",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "CNAM": {
+   "name": "Cloud Texture Layer 1",
+   "type": "zstring",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "DATA": {
+   "name": "Data",
+   "type": {
+    "struct": [
+     {
+      "name": "wind_speed",
+      "type": "u8"
+     },
+     {
+      "name": "unused",
+      "type": {
+       "array": "u8",
+       "count": 2
+      }
+     },
+     {
+      "name": "trans_delta",
+      "type": "u8"
+     },
+     {
+      "name": "sun_glare",
+      "type": "u8"
+     },
+     {
+      "name": "sun_damage",
+      "type": "u8"
+     },
+     {
+      "name": "precipitation_begin_fade_in",
+      "type": "u8"
+     },
+     {
+      "name": "precipitation_end_fade_out",
+      "type": "u8"
+     },
+     {
+      "name": "lightning_begin_fade_in",
+      "type": "u8"
+     },
+     {
+      "name": "lightning_end_fade_out",
+      "type": "u8"
+     },
+     {
+      "name": "lightning_frequency",
+      "type": "u8"
+     },
+     {
+      "name": "flags",
+      "type": {
+       "bits": {
+        "0": "Pleasant",
+        "1": "Cloudy",
+        "2": "Rainy",
+        "3": "Snow"
+       },
+       "flags": "u8"
+      }
+     },
+     {
+      "name": "lightning_color",
+      "type": {
+       "array": "u8",
+       "count": 3
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "DNAM": {
+   "name": "Cloud Texture Layer 0",
+   "type": "zstring",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "FNAM": {
+   "name": "Fog Distance",
+   "type": {
+    "struct": [
+     {
+      "name": "day_near",
+      "type": "f32"
+     },
+     {
+      "name": "day_far",
+      "type": "f32"
+     },
+     {
+      "name": "night_near",
+      "type": "f32"
+     },
+     {
+      "name": "night_far",
+      "type": "f32"
+     },
+     {
+      "name": "day_power",
+      "type": "f32"
+     },
+     {
+      "name": "night_power",
+      "type": "f32"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "INAM": {
+   "name": "Unused",
+   "type": "bytes",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "LNAM": {
+   "name": "Max Cloud Layers",
+   "type": "u32",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "NAM0": {
+   "name": "Weather Colors",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "red",
+       "type": "u8"
+      },
+      {
+       "name": "green",
+       "type": "u8"
+      },
+      {
+       "name": "blue",
+       "type": "u8"
+      },
+      {
+       "name": "unused",
+       "type": {
+        "array": "u8",
+        "count": 1
+       }
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "ONAM": {
+   "name": "Cloud Speeds",
+   "type": {
+    "array": "u8",
+    "count": 4
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "PNAM": {
+   "name": "Cloud Colors",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "red",
+       "type": "u8"
+      },
+      {
+       "name": "green",
+       "type": "u8"
+      },
+      {
+       "name": "blue",
+       "type": "u8"
+      },
+      {
+       "name": "unused",
+       "type": {
+        "array": "u8",
+        "count": 1
+       }
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "SNAM": {
+   "name": "Sound",
+   "type": {
+    "struct": [
+     {
+      "name": "sound",
+      "type": "formid"
+     },
+     {
+      "name": "type",
+      "type": {
+       "enum": "u32",
+       "values": {
+        "0": "Default",
+        "1": "Precipitation",
+        "2": "Wind",
+        "3": "Thunder"
+       }
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

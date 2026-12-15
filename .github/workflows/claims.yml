@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: GPL-3.0-only
+
+# The claim bot: /claim, /release and /handoff on issues, and the hourly expiry sweep.
+# The protocol is in docs/tickets.md. The logic is in .github/scripts/claims.js.
+#
+# Unproven while the repository is local. See "To prove on GitHub" in docs/tickets.md.
+name: claims
+
+on:
+  issue_comment:
+    types: [created]
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+# One run at a time per issue, so two claims on one issue cannot both win. Runs are queued,
+# never cancelled: a cancelled claim would leave no answer.
+concurrency:
+  group: claim-${{ github.event.issue.number || 'sweep' }}
+  cancel-in-progress: false
+
+jobs:
+  claim:
+    # Comments on pull requests and comments that are not commands cost no checkout.
+    if: >-
+      github.event_name != 'issue_comment' ||
+      (!github.event.issue.pull_request &&
+       contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) &&
+       (startsWith(github.event.comment.body, '/claim') ||
+        startsWith(github.event.comment.body, '/release') ||
+        startsWith(github.event.comment.body, '/handoff')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      # issue_comment runs from the default branch, so the script is the reviewed one. The checkout names that branch
+      # and nothing from the event: no pull request head, no comment text. The comment body and author reach the
+      # script only through the event payload that github-script hands it (never through `${{ }}` in a `run:`).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8.0.0
+        with:
+          script: |
+            const run = require('./.github/scripts/claims.js');
+            await run({ github, context, core });

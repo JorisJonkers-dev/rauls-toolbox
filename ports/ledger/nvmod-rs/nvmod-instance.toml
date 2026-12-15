@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id = "nvmod-instance"
+source = "nvmod-rs"
+upstream_path = "crates/nvmod-instance"
+upstream_commit = "141f52e5ab966e10cbb69be7448505de7f4777b0"
+home = "crates/nvmod-instance"
+kind = "adapted"
+scan = "clear"
+license = "GPL-3.0-only"
+reason = "nvmod crate nvmod-instance, moved from the nvmod-rs workspace; it took the hard link and cancel step point of nvmod-core and the overlay folder read of nvmod-catalog"

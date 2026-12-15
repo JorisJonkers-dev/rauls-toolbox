@@ -1,0 +1,12 @@
+{
+  "name": "rauls-toolbox",
+  "owner": { "name": "JorisJonkers-dev" },
+  "plugins": [
+    {
+      "name": "rauls-toolbox",
+      "source": "./.agents/plugin",
+      "description": "Skills and subagents for work on rauls-toolbox: copyright rules, claims, ports, specs, audits.",
+      "license": "GPL-3.0-only"
+    }
+  ]
+}

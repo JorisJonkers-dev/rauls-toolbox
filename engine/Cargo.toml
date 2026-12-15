@@ -1,0 +1,50 @@
+# Engine workspace: the only place that may link Bevy. It has its own lock file, so the root
+# workspace and its CI never compile Bevy (docs/adr, "two workspaces").
+#
+# Every crate is one folder under crates/, named like its package (docs/adr/0047-flat-crates-folder.md),
+# so adding a crate edits no existing file.
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+edition = "2024"
+license = "GPL-3.0-only"
+publish = false
+rust-version = "1.100"
+version = "0.0.0"
+
+# Sorted, one per line. Keep in step with ../Cargo.toml: `cargo xtask sync-workspace --check`.
+[workspace.dependencies]
+bevy = { version = "0.20", default-features = false }
+serde = { version = "1", features = ["derive"] }
+toml = "1"
+
+[workspace.lints.rust]
+missing_docs = "warn"
+unsafe_code = "forbid"
+
+# Every root crate depends on the generated workspace-hack crate without using it; that is
+# its purpose. Unused dependencies are found by the nightly check instead.
+[workspace.lints.cargo]
+unused_dependencies = "allow"
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+
+[profile.dev]
+debug = "line-tables-only"
+opt-level = 1
+
+[profile.dev.package."*"]
+debug = false
+opt-level = 3
+
+[profile.debugging]
+debug = true
+inherits = "dev"
+
+[profile.ci]
+debug = "line-tables-only"
+incremental = false
+inherits = "dev"

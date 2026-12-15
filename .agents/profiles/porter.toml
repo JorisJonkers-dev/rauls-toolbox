@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Porter profile: takes work from sources, piece by piece. It may read upstream files that the
+# scan marked clear or review. The guard-read hook asks `xtask` for the scan result of each
+# file, so excluded files and tier C sources stay closed.
+# No analysis profile exists in this repository, and none may be added: static analysis is the
+# last resort (rule 7), it needs the owner's approval per question, and it happens only in the
+# private analysis repository.
+description = "Build side, porter: ports clear and review upstream files with a ledger entry."
+
+read = ["**", "~/.cache/raul/upstream/**"]
+write = ["**"]
+
+# Enforced per file by the scan result, not by these globs alone.
+read_requires_scan = ["clear", "review"]
+
+deny_read = [
+  "~/.local/state/raul-lab/private/**",
+  "**/raul-analysis/**",
+]
+deny_write = [
+  "~/.cache/raul/upstream/**",
+  ".github/CODEOWNERS",
+  "workspace-hack/**",
+]
+
+mcp_servers = ["github", "lab"]
+lab_profile = "porter"
+deny_mcp_servers = ["zword", "ghidra", "ida", "binary-ninja", "radare2", "x64dbg"]

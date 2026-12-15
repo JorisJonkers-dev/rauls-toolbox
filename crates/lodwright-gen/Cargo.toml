@@ -1,0 +1,37 @@
+# Ported-From: lodwright-rs/lodwright-gen
+[package]
+name = "lodwright-gen"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+license = "GPL-3.0-only AND MPL-2.0"
+readme = "README.md"
+description = "Library entry point of lodwright: generates the LOD files of a worldspace into an output folder."
+
+[package.metadata.raul]
+role = "service"
+edge = [
+    "src/assets.rs",
+    "src/correlation.rs",
+    "src/landmarks.rs",
+    "src/output.rs",
+    "src/verify.rs",
+]
+
+[dependencies]
+lodwright-core = { path = "../lodwright-core" }
+nvbase-files = { path = "../nvbase-files" }
+lodwright-contract = { path = "../lodwright-contract" }
+nvdata-dds = { path = "../nvdata-dds" }
+nvdata-bsa = { path = "../nvdata-bsa" }
+nvdata-nif = { path = "../nvdata-nif" }
+nvdata-vfs = { path = "../nvdata-vfs" }
+meshopt-pure.workspace = true
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+lodwright-testkit = { path = "../lodwright-testkit" }
+
+[lints]
+workspace = true

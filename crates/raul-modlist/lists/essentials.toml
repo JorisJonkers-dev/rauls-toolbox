@@ -1,0 +1,382 @@
+# SPDX-License-Identifier: CC0-1.0
+# The Essentials mod list (a subset of Beautiful) (schema raul-modlist/1, docs/adr/0023). References only: Nexus ids, file ids, names and sizes. No mod file is here.
+schema = "raul-modlist/1"
+id = "essentials"
+name = "Essentials"
+description = "Tale of Two Wastelands with only the fixes, the essential utilities and the engine optimisations. No look or gameplay changes."
+game = "fnv"
+target = "ttw"
+plugins = "loot"
+requires = ["fnv", "fo3"]
+
+[[groups]]
+id = "essential-mods"
+title = "Essential Mods"
+
+[[groups]]
+id = "fixes"
+title = "Fixes"
+
+[[groups]]
+id = "optimizations-2"
+title = "Optimizations"
+
+[[mods]]
+id = "tale-of-two-wastelands"
+name = "Tale of Two Wastelands"
+plugins = ["Anchorage.esm", "BrokenSteel.esm", "CaravanPack.esm", "ClassicPack.esm", "DeadMoney.esm", "Fallout3.esm", "FalloutNV.esm", "GunRunnersArsenal.esm", "HonestHearts.esm", "LonesomeRoad.esm", "MercenaryPack.esm", "OldWorldBlues.esm", "PointLookout.esm", "TaleOfTwoWastelands.esm", "ThePitt.esm", "TribalPack.esm", "YUPTTW.esm", "Zeta.esm"]
+source = { type = "tool", tool = "ttwright-rs", inputs = ["fallout3", "ttw-mpi"] }
+
+[[mods]]
+id = "ttw-nvse"
+name = "TTW NVSE"
+group = "essential-mods"
+version = "3.3.3b"
+source = { type = "nexus", game = "newvegas", mod = 77415, file_name = "ROOGNVSE-77415-3-3-3b-1736213734.7z", uploaded = 1736213734 }
+
+[[mods]]
+id = "jip-ln-nvse-plugin"
+name = "JIP LN NVSE Plugin"
+group = "essential-mods"
+version = "57.30"
+source = { type = "nexus", game = "newvegas", mod = 58277, file_name = "JIP LN NVSE Plugin-58277-57-30-1716662080.7z", uploaded = 1716662080 }
+
+[[mods]]
+id = "jip-ln-settings-ini"
+name = "JIP LN Settings INI"
+group = "essential-mods"
+version = "56.24"
+source = { type = "nexus", game = "newvegas", mod = 58277, file_name = "JIP LN Settings INI-58277-56-24-1691190751.7z", uploaded = 1691190751 }
+
+[[mods]]
+id = "johnnyguitar-nvse"
+name = "JohnnyGuitar NVSE"
+group = "essential-mods"
+version = "5.28"
+source = { type = "nexus", game = "newvegas", mod = 66927, file = 1000175713, file_name = "JohnnyGuitar NVSE 66927 5.28 2026-05-30T08-10Z XdsyTJhw.zip" }
+
+[[mods]]
+id = "showoff-xnvse"
+name = "ShowOff xNVSE"
+group = "essential-mods"
+version = "1.84"
+source = { type = "nexus", game = "newvegas", mod = 72541, file_name = "ShowOff xNVSE-72541-1-84-1774735121.zip", uploaded = 1774735121 }
+
+[[mods]]
+id = "showoff-ini"
+name = "ShowOff INI"
+group = "essential-mods"
+version = "1"
+source = { type = "nexus", game = "newvegas", mod = 72541, file_name = "ShowOff INI-72541-1-1650847630.7z", uploaded = 1650847630 }
+
+[[mods]]
+id = "nvtf"
+name = "NVTF"
+group = "essential-mods"
+version = "10.61"
+source = { type = "nexus", game = "newvegas", mod = 66537, file_name = "NVTF-66537-10-61-1756195258.7z", uploaded = 1756195258 }
+
+[[mods]]
+id = "nvtf-ini"
+name = "NVTF - INI"
+group = "essential-mods"
+version = "1.06"
+source = { type = "nexus", game = "newvegas", mod = 66537, file_name = "NVTF - INI-66537-1-06-1751295478.7z", uploaded = 1751295478 }
+
+[[mods]]
+id = "istewieai-tweaks"
+name = "IStewieAI Tweaks"
+group = "essential-mods"
+version = "10.05"
+source = { type = "nexus", game = "newvegas", mod = 66347, file = 1000183395, file_name = "Stewie Tweaks 66347 10.05 2026-10-19T19-03Z ohyF293b.zip" }
+
+[[mods]]
+id = "istewieai-engine-optimizations"
+name = "IStewieAI Engine Optimizations"
+group = "essential-mods"
+version = "1.0"
+source = { type = "nexus", game = "newvegas", mod = 80993, file_name = "Engine Optimizations-80993-1-0-1693171685.zip", uploaded = 1693171685 }
+
+[[mods]]
+id = "combat-lag-fix"
+name = "Combat Lag Fix"
+group = "essential-mods"
+source = { type = "nexus", game = "newvegas", mod = 71973, file_name = "Fast Weapon Lag Fix-71973-1-0-1617537597(1).zip" }
+
+[[mods]]
+id = "vats-lag-fix"
+name = "VATS Lag Fix"
+group = "essential-mods"
+version = "1.0"
+source = { type = "nexus", game = "newvegas", mod = 84823, file_name = "VATS Lag Fix-84823-1-0-1706985218.zip", uploaded = 1706985218 }
+
+[[mods]]
+id = "actorcause-save-bloat-fix"
+name = "ActorCause Save Bloat Fix"
+group = "essential-mods"
+version = "1.0"
+source = { type = "nexus", game = "newvegas", mod = 80666, file_name = "ActorCause Save Bloat Fix-80666-1-0-1680643208.zip", uploaded = 1680643208 }
+
+[[mods]]
+id = "knvse-animation-plugin"
+name = "kNVSE Animation Plugin"
+group = "essential-mods"
+source = { type = "nexus", game = "newvegas", mod = 71336, file_name = "kNVSE-71336-37-1731454771(1).7z" }
+
+[[mods]]
+id = "uio-user-interface-organizer"
+name = "UIO - User Interface Organizer"
+group = "essential-mods"
+version = "2.30"
+source = { type = "nexus", game = "newvegas", mod = 57174, file_name = "UIO - User Interface Organizer-57174-2-30-1629600625.7z", uploaded = 1629600625 }
+
+[[mods]]
+id = "mod-limit-fix"
+name = "Mod Limit Fix"
+group = "essential-mods"
+version = "7"
+source = { type = "nexus", game = "newvegas", mod = 68714, file = 1000180828, file_name = "MLF 68714 7 2026-09-04T23-57Z H1QaWOgP.7z" }
+
+[[mods]]
+id = "yvile-crash-logger"
+name = "Yvile Crash Logger"
+group = "essential-mods"
+version = "5.17a"
+source = { type = "nexus", game = "newvegas", mod = 82540, file_name = "Crash Logger-82540-5-17a-1773992631.zip", uploaded = 1773992631 }
+
+[[mods]]
+id = "improved-console"
+name = "Improved Console"
+group = "essential-mods"
+version = "3"
+source = { type = "nexus", game = "newvegas", mod = 70801, file_name = "Improved Console-70801-3-1702935922.7z", uploaded = 1702935922 }
+
+[[mods]]
+id = "console-paste"
+name = "Console Paste"
+group = "essential-mods"
+version = "2.3"
+source = { type = "nexus", game = "newvegas", mod = 65906, file_name = "Console Paste-65906-2-3-1705873242.zip", uploaded = 1705873242 }
+
+[[mods]]
+id = "audio-region-fix-nvse"
+name = "Audio Region Fix - NVSE"
+group = "fixes"
+version = "1.3.2"
+source = { type = "nexus", game = "newvegas", mod = 91241, file_name = "Audio Region Fix - NVSE-91241-1-3-2-1743892637.7z", uploaded = 1743892637 }
+
+[[mods]]
+id = "blood-decal-flashing-fix"
+name = "Blood Decal Flashing Fix"
+group = "fixes"
+version = "1.1"
+source = { type = "nexus", game = "newvegas", mod = 87830, file_name = "Blood Decal Flashing Fix-87830-1-1-1727169336.7z", uploaded = 1727169336 }
+
+[[mods]]
+id = "depth-of-field-fix"
+name = "Depth of Field Fix"
+group = "fixes"
+version = "1.2"
+source = { type = "nexus", game = "newvegas", mod = 81200, file_name = "Depth of Field Fix-81200-1-2-1765473353.7z", uploaded = 1765473353 }
+
+[[mods]]
+id = "external-emittance-fix"
+name = "External Emittance Fix"
+group = "fixes"
+version = "1.31"
+source = { type = "nexus", game = "newvegas", mod = 80443, file_name = "External Emittance Fix-80443-1-31-1772535555.7z", uploaded = 1772535555 }
+
+[[mods]]
+id = "fallout-alpha-rendering-tweaks"
+name = "Fallout Alpha Rendering Tweaks"
+group = "fixes"
+version = "2.5.2"
+source = { type = "nexus", game = "newvegas", mod = 80316, file_name = "Fallout Alpha Rendering Tweaks-80316-2-5-2-1710935866.7z", uploaded = 1710935866 }
+
+[[mods]]
+id = "lod-flicker-fix-nvse"
+name = "LOD Flicker Fix - NVSE"
+group = "fixes"
+version = "1.2.1"
+source = { type = "nexus", game = "newvegas", mod = 91705, file_name = "LOD Flicker Fix - NVSE-91705-1-2-1-1761791245.7z", uploaded = 1761791245 }
+
+[[mods]]
+id = "muzzle-flash-light-fix"
+name = "Muzzle Flash Light Fix"
+group = "fixes"
+version = "2"
+source = { type = "nexus", game = "newvegas", mod = 81201, file_name = "Muzzle Flash Light Fix-81201-2-1771540121.7z", uploaded = 1771540121 }
+
+[[mods]]
+id = "viewmodel-shading-fix-nvse"
+name = "Viewmodel Shading Fix - NVSE"
+group = "fixes"
+version = "2.2"
+source = { type = "nexus", game = "newvegas", mod = 84781, file_name = "Viewmodel Shading Fix - NVSE-84781-2-2-1737322776.7z", uploaded = 1737322776 }
+
+[[mods]]
+id = "consistentspreadv1-3"
+name = "ConsistentSpreadv1.3"
+group = "fixes"
+version = "1.3"
+source = { type = "nexus", game = "newvegas", mod = 77974, file_name = "ConsistentSpreadv1.3-77974-1-3-1703879377.zip", uploaded = 1703879377 }
+
+[[mods]]
+id = "ammo-script-fixes"
+name = "Ammo Script Fixes"
+group = "fixes"
+version = "5.6.1"
+plugins = ["AmmoScriptFixes.esp"]
+source = { type = "nexus", game = "newvegas", mod = 63997, file_name = "Ammo Script Fixes-63997-5-6-1-1703437507.zip", uploaded = 1703437507 }
+
+[[mods]]
+id = "critical-and-effects-fixes-and-tweaks"
+name = "Critical and Effects - Fixes and Tweaks"
+group = "fixes"
+version = "2.6"
+plugins = ["CriticalEffectFixes.esp"]
+source = { type = "nexus", game = "newvegas", mod = 69200, file_name = "Critical and Effects - Fixes and Tweaks-69200-2-6-1718398190.zip", uploaded = 1718398190 }
+
+[[mods]]
+id = "equip-and-movement-speed-fix"
+name = "Equip and Movement Speed Fix"
+group = "fixes"
+version = "7"
+source = { type = "nexus", game = "newvegas", mod = 71774, file_name = "Equip and Movement Speed Fix-71774-7-1703422713.zip", uploaded = 1703422713 }
+
+[[mods]]
+id = "facegen-tint-fixes-for-ttw"
+name = "FaceGen Tint Fixes for TTW"
+group = "fixes"
+version = "1.1.1"
+plugins = ["TTW FaceGen Fix.esp"]
+source = { type = "nexus", game = "newvegas", mod = 71577, file_name = "FaceGen Tint Fixes for TTW-71577-1-1-1-1766544512.rar", uploaded = 1766544512 }
+
+[[mods]]
+id = "placement-fixes-ttw"
+name = "Placement Fixes TTW"
+group = "fixes"
+version = "1.8"
+plugins = ["Placement Fixes.esm"]
+source = { type = "nexus", game = "newvegas", mod = 90593, file_name = "Placement Fixes TTW-90593-1-8-1747773234.7z", uploaded = 1747773234 }
+
+[[mods]]
+id = "gas-trap-performance-fix"
+name = "Gas Trap Performance Fix"
+group = "fixes"
+version = "1.5"
+plugins = ["GasTrapPerformanceFix.esp"]
+source = { type = "nexus", game = "newvegas", mod = 88587, file_name = "Gas Trap Performance Fix-88587-1-5-1751841757.zip", uploaded = 1751841757 }
+
+[mods.fomod]
+message = "The installer's recommended form of the fix."
+
+[[mods.fomod.choices]]
+step = "Gas Trap Performance Fix"
+group = "Main File"
+[[mods.fomod.choices.options]]
+name = "Plugin (Recommended)"
+why = "The installer marks this option Recommended."
+
+[[mods]]
+id = "consistent-weapon-mod-descriptions"
+name = "Consistent Weapon Mod Descriptions"
+group = "fixes"
+version = "1.8"
+source = { type = "nexus", game = "newvegas", mod = 85957, file_name = "Consistent Weapon Mod Descriptions-85957-1-8-1747177038.zip", uploaded = 1747177038 }
+
+[mods.fomod]
+message = "As the Wasteland Survival Guide installs it (docs/fixes): stat values kept."
+
+[[mods.fomod.choices]]
+step = "Consistent Weapon Mod Descriptions"
+group = "Additional Options"
+options = []
+
+[[mods]]
+id = "slideshow-fov-fix"
+name = "Slideshow FOV Fix"
+group = "fixes"
+version = "0.1.1"
+source = { type = "nexus", game = "newvegas", mod = 87119, file_name = "Slideshow FOV Fix-87119-0-1-1-1716542383.7z", uploaded = 1716542383 }
+
+[[mods]]
+id = "navmesh-overhaul"
+name = "Navmesh Overhaul"
+group = "optimizations-2"
+version = "6.0"
+plugins = ["NavmeshOverhaul.esm"]
+source = { type = "nexus", game = "newvegas", mod = 81003, file_name = "Navmesh Overhaul-81003-6-0-1714019262.zip", uploaded = 1714019262 }
+
+[[mods]]
+id = "mac-ten"
+name = "MAC-TEN"
+group = "optimizations-2"
+version = "16.0"
+source = { type = "nexus", game = "newvegas", mod = 83815, file = 1000185219, file_name = "MAC-10 83815 16.0 2026-11-19T02-05Z EkD8U8p3.zip" }
+
+[[mods]]
+id = "mac-ten-fo3-ttw"
+name = "MAC-TEN FO3 TTW"
+group = "optimizations-2"
+source = { type = "manual", url = "https://www.nexusmods.com/newvegas/mods/90284?tab=files" }
+how = "Download the main file MAC-10 F3 TTW and, from Miscellaneous files, Installer For MAC-10 F3 TTW. Drop the MPI package into the installer's folder and run the installer, then mark it done here."
+
+[[mods]]
+id = "item"
+name = "ITEM"
+group = "optimizations-2"
+version = "3.0"
+source = { type = "nexus", game = "newvegas", mod = 85622, file_name = "ITEM-85622-3-0-1754402452.zip", uploaded = 1754402452 }
+
+[[mods]]
+id = "performance-of-the-titans"
+name = "Performance Of The Titans"
+group = "optimizations-2"
+version = "3.0"
+plugins = ["PerformanceOfTheTitans.esm"]
+source = { type = "nexus", game = "newvegas", mod = 89069, file_name = "Performance Of The Titans-89069-3-0-1763564891.zip", uploaded = 1763564891 }
+
+[[mods]]
+id = "weapon-world-models"
+name = "Weapon World Models"
+group = "optimizations-2"
+version = "2.1"
+source = { type = "nexus", game = "newvegas", mod = 88611, file_name = "Weapon World Models-88611-2-1-1723855543.zip", uploaded = 1723855543 }
+
+[[mods]]
+id = "pipboyon-node-fixes-ttw"
+name = "PipBoyOn Node Fixes TTW"
+group = "optimizations-2"
+version = "2.0"
+source = { type = "nexus", game = "newvegas", mod = 81775, file_name = "PipBoyOn Node Fixes TTW-81775-2-0-1729232211.7z", uploaded = 1729232211 }
+
+[[mods]]
+id = "female-pipboy-fixed-ultimate-edition"
+name = "Female Pipboy Fixed - Ultimate Edition"
+group = "optimizations-2"
+version = "1.01"
+source = { type = "nexus", game = "newvegas", mod = 87642, file_name = "Female Pipboy Fixed - Ultimate Edition-87642-1-01-1770320930.7z", uploaded = 1770320930 }
+
+[[mods]]
+id = "fog-based-object-culling"
+name = "Fog-based Object Culling"
+group = "optimizations-2"
+version = "2"
+source = { type = "nexus", game = "newvegas", mod = 79516, file_name = "Fog-based Object Culling-79516-2-1673628097.7z", uploaded = 1673628097 }
+
+[[mods]]
+id = "new-vegas-interior-optimization-project"
+name = "New Vegas Interior Optimization Project"
+group = "optimizations-2"
+version = "1.091"
+plugins = ["FNV_Optimization TTW.esm", "FNV_Optimization.esm"]
+source = { type = "nexus", game = "newvegas", mod = 96267, file_name = "New Vegas Interior Optimization Project-96267-1-091-1772823804.7z", uploaded = 1772823804 }
+
+[[mods]]
+id = "fallout-3-interior-optimization-project"
+name = "Fallout 3 Interior Optimization Project"
+group = "optimizations-2"
+version = "1.90"
+plugins = ["FO3_Optimization.esm"]
+source = { type = "nexus", game = "newvegas", mod = 85909, file_name = "Fallout 3 Interior Optimization Project-85909-1-90-1772326061.7z", uploaded = 1772326061 }

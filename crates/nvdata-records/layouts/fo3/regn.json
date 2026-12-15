@@ -1,0 +1,446 @@
+{
+ "format": "nvdata.records/1",
+ "record": "REGN",
+ "name": "Region",
+ "header_flags": {
+  "bits": {
+   "6": "Border Region"
+  },
+  "confidence": "documented",
+  "origin": [
+   {
+    "source": "nvre",
+    "basis": "xedit",
+    "confidence": "documented"
+   }
+  ]
+ },
+ "subrecords": {
+  "ICON": {
+   "name": "Large Icon",
+   "type": "zstring",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "fopdoc",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "MICO": {
+   "name": "Small Icon",
+   "type": "zstring",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "fopdoc",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "RCLR": {
+   "name": "Map Color",
+   "type": {
+    "struct": [
+     {
+      "name": "red",
+      "type": "u8"
+     },
+     {
+      "name": "green",
+      "type": "u8"
+     },
+     {
+      "name": "blue",
+      "type": "u8"
+     },
+     {
+      "name": "unused",
+      "type": {
+       "array": "u8",
+       "count": 1
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "RDAT": {
+   "name": "Data Header",
+   "type": {
+    "struct": [
+     {
+      "name": "type",
+      "type": "u32"
+     },
+     {
+      "name": "flags",
+      "type": "u8"
+     },
+     {
+      "name": "priority",
+      "type": "u8"
+     },
+     {
+      "name": "unused",
+      "type": {
+       "array": "u8",
+       "count": 2
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "RDGS": {
+   "name": "Grasses",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "grass",
+       "type": "formid"
+      },
+      {
+       "name": "unknown",
+       "type": {
+        "array": "u8",
+        "count": 4
+       }
+      }
+     ]
+    },
+    "count": "u32"
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "fopdoc",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "RDID": {
+   "name": "Imposters",
+   "type": {
+    "array": "formid"
+   },
+   "confidence": "observed",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "own_reading",
+     "confidence": "observed"
+    }
+   ]
+  },
+  "RDMD": {
+   "name": "Music Type",
+   "type": {
+    "enum": "u32",
+    "values": {
+     "0": "Default",
+     "1": "Public",
+     "2": "Dungeon"
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "fopdoc",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "RDMO": {
+   "name": "Music",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "RDMP": {
+   "name": "Map Name",
+   "type": "zstring",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "RDOT": {
+   "name": "Objects",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "object",
+       "type": "formid"
+      },
+      {
+       "name": "parent_index",
+       "type": "u16"
+      },
+      {
+       "name": "unused_2",
+       "type": "u16"
+      },
+      {
+       "name": "density",
+       "type": "f32"
+      },
+      {
+       "name": "clustering",
+       "type": "u8"
+      },
+      {
+       "name": "min_slope",
+       "type": "u8"
+      },
+      {
+       "name": "max_slope",
+       "type": "u8"
+      },
+      {
+       "name": "flags",
+       "type": {
+        "bits": {
+         "0": "Conform to slope",
+         "1": "Paint Vertices",
+         "2": "Size Variance +/-",
+         "3": "X +/-",
+         "4": "Y +/-",
+         "5": "Z +/-",
+         "6": "Tree",
+         "7": "Huge Rock"
+        },
+        "flags": "u8"
+       }
+      },
+      {
+       "name": "radius_wrt_parent",
+       "type": "u16"
+      },
+      {
+       "name": "radius",
+       "type": "u16"
+      },
+      {
+       "name": "min_height",
+       "type": "f32"
+      },
+      {
+       "name": "max_height",
+       "type": "f32"
+      },
+      {
+       "name": "sink",
+       "type": "f32"
+      },
+      {
+       "name": "sink_variance",
+       "type": "f32"
+      },
+      {
+       "name": "size_variance",
+       "type": "f32"
+      },
+      {
+       "name": "angle_variance_x",
+       "type": "u16"
+      },
+      {
+       "name": "angle_variance_y",
+       "type": "u16"
+      },
+      {
+       "name": "angle_variance_z",
+       "type": "u16"
+      },
+      {
+       "name": "unused_2b",
+       "type": "u16"
+      },
+      {
+       "name": "unknown_4",
+       "type": "bytes"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "RDSB": {
+   "name": "Battle MediaSet",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "RDSD": {
+   "name": "Sounds",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "sound",
+       "type": "formid"
+      },
+      {
+       "name": "flags",
+       "type": {
+        "bits": {
+         "0": "Pleasant",
+         "1": "Cloudy",
+         "2": "Rainy",
+         "3": "Snowy"
+        },
+        "flags": "u32"
+       }
+      },
+      {
+       "name": "chance",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "RDSI": {
+   "name": "Incidental MediaSet",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "RDWT": {
+   "name": "Weather Types",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "weather",
+       "type": "formid"
+      },
+      {
+       "name": "chance",
+       "type": "i32"
+      },
+      {
+       "name": "global",
+       "type": "formid"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "RPLD": {
+   "name": "Region Points",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "x",
+       "type": "f32"
+      },
+      {
+       "name": "y",
+       "type": "f32"
+      }
+     ]
+    }
+   },
+   "confidence": "observed",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "own_reading",
+     "confidence": "observed"
+    }
+   ]
+  },
+  "RPLI": {
+   "name": "Edge Fall-off",
+   "type": "u32",
+   "confidence": "observed",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "own_reading",
+     "confidence": "observed"
+    }
+   ]
+  },
+  "WNAM": {
+   "name": "Worldspace",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

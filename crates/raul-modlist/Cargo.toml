@@ -1,0 +1,27 @@
+[package]
+name = "raul-modlist"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Mod lists (ADR-0023 of the old repository): the raul-modlist/1 format, its parser and validation, and the install plan. No component is linked."
+
+[package.metadata.raul]
+role = "service"
+edge = ["src/export.rs", "src/store.rs", "src/watch.rs"]
+
+[dependencies]
+md-5.workspace = true
+nvbase-files = { path = "../nvbase-files" }
+nvmod-assets = { path = "../nvmod-assets" }
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+raul-testkit = { path = "../raul-testkit" }
+
+[lints]
+workspace = true

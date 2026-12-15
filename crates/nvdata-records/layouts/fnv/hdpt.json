@@ -1,0 +1,167 @@
+{
+ "format": "nvdata.records/1",
+ "record": "HDPT",
+ "name": "Head Part",
+ "subrecords": {
+  "DATA": {
+   "name": "Playable",
+   "type": {
+    "enum": "u8",
+    "values": {
+     "0": "False",
+     "1": "True"
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "HNAM": {
+   "name": "Extra Part",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "MO2S": {
+   "name": "World Model Alternate Textures",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "model_3d_name",
+       "type": "lstring"
+      },
+      {
+       "name": "new_texture",
+       "type": "formid"
+      },
+      {
+       "name": "index_3d",
+       "type": "i32"
+      }
+     ]
+    },
+    "count": "u32"
+   },
+   "confidence": "observed",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "own_reading",
+     "confidence": "observed"
+    }
+   ]
+  },
+  "MO3S": {
+   "name": "World Model Alternate Textures",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "model_3d_name",
+       "type": "lstring"
+      },
+      {
+       "name": "new_texture",
+       "type": "formid"
+      },
+      {
+       "name": "index_3d",
+       "type": "i32"
+      }
+     ]
+    },
+    "count": "u32"
+   },
+   "confidence": "observed",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "own_reading",
+     "confidence": "observed"
+    }
+   ]
+  },
+  "MO4S": {
+   "name": "World Model Alternate Textures",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "model_3d_name",
+       "type": "lstring"
+      },
+      {
+       "name": "new_texture",
+       "type": "formid"
+      },
+      {
+       "name": "index_3d",
+       "type": "i32"
+      }
+     ]
+    },
+    "count": "u32"
+   },
+   "confidence": "observed",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "own_reading",
+     "confidence": "observed"
+    }
+   ]
+  },
+  "MODS": {
+   "name": "Biped Model Alternate Textures",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "model_3d_name",
+       "type": "lstring"
+      },
+      {
+       "name": "new_texture",
+       "type": "formid"
+      },
+      {
+       "name": "index_3d",
+       "type": "i32"
+      }
+     ]
+    },
+    "count": "u32"
+   },
+   "confidence": "observed",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "own_reading",
+     "confidence": "observed"
+    }
+   ]
+  }
+ }
+}

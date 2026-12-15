@@ -1,0 +1,34 @@
+# Generated from areas.toml by `cargo xtask codeowners`. Do not edit.
+# Only paths that need the owner's review are listed.
+/LEGAL.md @ExtraToast
+/LICENSE @ExtraToast
+/CONTRIBUTING.md @ExtraToast
+/CODE_OF_CONDUCT.md @ExtraToast
+/SECURITY.md @ExtraToast
+/AGENTS.md @ExtraToast
+/CLAUDE.md @ExtraToast
+/guard.toml @ExtraToast
+/areas.toml @ExtraToast
+/docs/adr/ @ExtraToast
+/Cargo.toml @ExtraToast
+/Cargo.lock @ExtraToast
+/rust-toolchain.toml @ExtraToast
+/mise.toml @ExtraToast
+/deny.toml @ExtraToast
+/.cargo/ @ExtraToast
+/.config/ @ExtraToast
+/.gitignore @ExtraToast
+/.gitattributes @ExtraToast
+/.worktreeinclude @ExtraToast
+/renovate.json @ExtraToast
+/release-please-config.json @ExtraToast
+/.release-please-manifest.json @ExtraToast
+/engine/Cargo.toml @ExtraToast
+/engine/Cargo.lock @ExtraToast
+/engine/README.md @ExtraToast
+/workspace-hack/ @ExtraToast
+/.github/ @ExtraToast
+crates/*-contract/ @ExtraToast
+crates/*/schemas/ @ExtraToast
+crates/*/layouts/ @ExtraToast
+/specs/analysis-requests/ @ExtraToast

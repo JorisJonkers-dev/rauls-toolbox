@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Ported-From: nvmod-rs/nvmod-catalogue
+[group]
+id = "log.run"
+title = "The local run log"
+origin = "ours"
+
+[[item]]
+id = "run_log_redaction"
+title = "A planted token and an outside path never reach the run log"
+status = "implemented"
+
+[[item]]
+id = "run_log_rotation"
+title = "The twenty-first run removes the oldest log"
+status = "implemented"
+
+[[item]]
+id = "secret_never_prints"
+title = "A secret never prints its value"
+status = "implemented"

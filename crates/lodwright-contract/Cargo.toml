@@ -1,0 +1,26 @@
+# Ported-From: lodwright-rs/lodwright-contract
+[package]
+name = "lodwright-contract"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+license.workspace = true
+readme = "README.md"
+description = "The documents lodwright prints for its callers (plan v1, result v1, events), their JSON Schemas and digests."
+
+[package.metadata.raul]
+role = "contract"
+
+[dependencies]
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+lodwright-testkit = { path = "../lodwright-testkit" }
+
+[lints]
+workspace = true

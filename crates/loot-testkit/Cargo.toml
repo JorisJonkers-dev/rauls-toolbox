@@ -1,0 +1,23 @@
+# Ported-From: loot-rs/loot-rs
+[package]
+name = "loot-testkit"
+description = "Shared test helpers of loot: a throwaway game directory with synthetic plugins, an in-memory world for conditions and the ids of the feature catalogue."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[package.metadata.raul]
+role = "testkit"
+no_tests = "a set of helpers; the tests of the other crates of loot use it"
+
+[lints]
+workspace = true
+
+[dependencies]
+loot-core = { path = "../loot-core" }
+nvdata-bsa = { path = "../nvdata-bsa" }
+nvdata-esm = { path = "../nvdata-esm" }
+proptest.workspace = true
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }

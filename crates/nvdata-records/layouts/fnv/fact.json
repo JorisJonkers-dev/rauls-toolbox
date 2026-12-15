@@ -1,0 +1,199 @@
+{
+ "format": "nvdata.records/1",
+ "record": "FACT",
+ "name": "Faction",
+ "subrecords": {
+  "CNAM": {
+   "name": "Unused",
+   "type": "f32",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "DATA": {
+   "name": "Data",
+   "type": {
+    "struct": [
+     {
+      "name": "flags1",
+      "type": {
+       "bits": {
+        "0": "Hidden from PC",
+        "1": "Evil",
+        "2": "Special Combat"
+       },
+       "flags": "u8"
+      }
+     },
+     {
+      "name": "flags2",
+      "optional": true,
+      "type": {
+       "bits": {
+        "0": "Track Crime",
+        "1": "Allow Sell"
+       },
+       "flags": "u8"
+      }
+     },
+     {
+      "name": "unused",
+      "optional": true,
+      "type": {
+       "array": "u8",
+       "count": 2
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "FNAM": {
+   "name": "Rank Female Title",
+   "type": "zstring",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "INAM": {
+   "name": "Rank Insignia (Unused)",
+   "type": "zstring",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "MNAM": {
+   "name": "Rank Male Title",
+   "type": "zstring",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "RNAM": {
+   "name": "Rank#",
+   "type": "i32",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "WMI1": {
+   "name": "Reputation",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XNAM": {
+   "name": "Relation",
+   "type": {
+    "struct": [
+     {
+      "name": "faction",
+      "type": "formid"
+     },
+     {
+      "name": "modifier",
+      "type": "i32"
+     },
+     {
+      "name": "group_combat_reaction",
+      "type": {
+       "enum": "u32",
+       "values": {
+        "0": "Neutral",
+        "1": "Enemy",
+        "2": "Ally",
+        "3": "Friend"
+       }
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

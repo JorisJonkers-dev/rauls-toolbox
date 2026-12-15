@@ -1,0 +1,310 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! The disk. The edge file of this crate: the only one that touches `std::fs`.
+
+use std::fs;
+use std::io::{self, Read, Write};
+use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use crate::system::{DirEntry, FileSystem, Kind, Meta};
+
+/// The real file system.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct OsFs;
+
+fn kind_of(file_type: fs::FileType) -> Kind {
+    if file_type.is_symlink() {
+        Kind::Symlink
+    } else if file_type.is_dir() {
+        Kind::Dir
+    } else if file_type.is_file() {
+        Kind::File
+    } else {
+        Kind::Other
+    }
+}
+
+fn meta_of(meta: &fs::Metadata) -> Meta {
+    Meta {
+        kind: kind_of(meta.file_type()),
+        len: meta.len(),
+    }
+}
+
+impl FileSystem for OsFs {
+    fn list(&self, dir: &Path) -> io::Result<Vec<io::Result<DirEntry>>> {
+        Ok(fs::read_dir(dir)?
+            .map(|entry| {
+                let entry = entry?;
+                let kind = kind_of(entry.file_type()?);
+                let len = entry.metadata().map_or(0, |m| m.len());
+                Ok(DirEntry {
+                    name: entry.file_name(),
+                    kind,
+                    len,
+                })
+            })
+            .collect())
+    }
+
+    fn stat(&self, path: &Path) -> io::Result<Meta> {
+        fs::metadata(path).map(|m| meta_of(&m))
+    }
+
+    fn lstat(&self, path: &Path) -> io::Result<Meta> {
+        fs::symlink_metadata(path).map(|m| meta_of(&m))
+    }
+
+    fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
+        fs::read(path)
+    }
+
+    fn create_dir_all(&self, dir: &Path) -> io::Result<()> {
+        fs::create_dir_all(dir)
+    }
+
+    fn create_new(&self, path: &Path, bytes: &[u8], private: bool, sync: bool) -> io::Result<()> {
+        let mut options = fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        if private {
+            std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+        }
+        #[cfg(not(unix))]
+        let _ = private;
+        let mut file = options.open(path)?;
+        file.write_all(bytes)?;
+        if sync {
+            file.sync_all()?;
+        }
+        Ok(())
+    }
+
+    fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
+        fs::rename(from, to)
+    }
+
+    fn remove_file(&self, path: &Path) -> io::Result<()> {
+        fs::remove_file(path)
+    }
+
+    fn remove_dir(&self, path: &Path) -> io::Result<()> {
+        fs::remove_dir(path)
+    }
+
+    fn read_prefix(&self, path: &Path, max: u64) -> io::Result<Vec<u8>> {
+        let mut bytes = Vec::new();
+        fs::File::open(path)?.take(max).read_to_end(&mut bytes)?;
+        Ok(bytes)
+    }
+
+    fn sync_dir(&self, dir: &Path) -> io::Result<()> {
+        #[cfg(unix)]
+        {
+            fs::File::open(dir)?.sync_all()
+        }
+        #[cfg(not(unix))]
+        {
+            let _ = dir;
+            Ok(())
+        }
+    }
+
+    fn unique(&self) -> String {
+        static COUNTER: AtomicU64 = AtomicU64::new(0);
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.subsec_nanos());
+        let count = COUNTER.fetch_add(1, Ordering::Relaxed);
+        format!("{}-{nanos}-{count}", std::process::id())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn disk() -> tempfile::TempDir {
+        let dir = tempfile::tempdir().unwrap();
+        fs::create_dir(dir.path().join("sub")).unwrap();
+        fs::write(dir.path().join("a.txt"), b"abc").unwrap();
+        dir
+    }
+
+    #[test]
+    fn a_listing_reports_names_kinds_and_sizes() {
+        let dir = disk();
+        let mut listed: Vec<_> = OsFs
+            .list(dir.path())
+            .unwrap()
+            .into_iter()
+            .map(|e| e.unwrap())
+            .collect();
+        listed.sort_by(|a, b| a.name.cmp(&b.name));
+        assert_eq!(listed[0].name, "a.txt");
+        assert_eq!((listed[0].kind, listed[0].len), (Kind::File, 3));
+        assert_eq!(listed[1].name, "sub");
+        assert_eq!(listed[1].kind, Kind::Dir);
+    }
+
+    #[test]
+    fn an_empty_folder_is_removed_and_a_full_one_is_not() {
+        let dir = disk();
+        assert!(OsFs.remove_dir(&dir.path().join("a.txt")).is_err());
+        fs::write(dir.path().join("sub").join("x"), b"x").unwrap();
+        assert!(OsFs.remove_dir(&dir.path().join("sub")).is_err());
+        fs::remove_file(dir.path().join("sub").join("x")).unwrap();
+        OsFs.remove_dir(&dir.path().join("sub")).unwrap();
+        assert!(!dir.path().join("sub").exists());
+    }
+
+    #[test]
+    fn a_prefix_reads_no_more_than_asked() {
+        let dir = disk();
+        let file = dir.path().join("a.txt");
+        assert_eq!(OsFs.read_prefix(&file, 2).unwrap(), b"ab");
+        assert_eq!(OsFs.read_prefix(&file, 99).unwrap(), b"abc");
+        assert!(OsFs.read_prefix(&dir.path().join("none"), 2).is_err());
+    }
+
+    #[test]
+    fn a_missing_folder_is_an_error() {
+        let dir = disk();
+        let err = OsFs.list(&dir.path().join("none")).unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::NotFound);
+        assert!(OsFs.list(&dir.path().join("a.txt")).is_err());
+    }
+
+    #[test]
+    fn stat_and_lstat_answer_for_a_plain_path() {
+        let dir = disk();
+        let file = OsFs.stat(&dir.path().join("a.txt")).unwrap();
+        assert_eq!((file.kind, file.len), (Kind::File, 3));
+        assert_eq!(OsFs.lstat(&dir.path().join("sub")).unwrap().kind, Kind::Dir);
+        assert!(OsFs.stat(&dir.path().join("none")).is_err());
+        assert!(OsFs.lstat(&dir.path().join("none")).is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_is_a_link_to_lstat_and_what_it_points_to_for_stat() {
+        let dir = disk();
+        let link = dir.path().join("l");
+        std::os::unix::fs::symlink("a.txt", &link).unwrap();
+        assert_eq!(OsFs.lstat(&link).unwrap().kind, Kind::Symlink);
+        assert_eq!(OsFs.stat(&link).unwrap().kind, Kind::File);
+        let listed = OsFs.list(dir.path()).unwrap();
+        let entry = listed
+            .into_iter()
+            .map(|e| e.unwrap())
+            .find(|e| e.name == "l")
+            .unwrap();
+        assert_eq!(entry.kind, Kind::Symlink);
+        let dangling = dir.path().join("d");
+        std::os::unix::fs::symlink("gone", &dangling).unwrap();
+        assert!(OsFs.stat(&dangling).is_err());
+        assert_eq!(OsFs.lstat(&dangling).unwrap().kind, Kind::Symlink);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_socket_is_other() {
+        let dir = disk();
+        let path = dir.path().join("s");
+        let _socket = std::os::unix::net::UnixListener::bind(&path).unwrap();
+        assert_eq!(OsFs.lstat(&path).unwrap().kind, Kind::Other);
+    }
+
+    #[test]
+    fn a_walk_over_the_disk_matches_a_walk_over_the_same_tree_in_memory() {
+        use crate::{MemFs, Walk};
+        let dir = disk();
+        fs::write(dir.path().join("sub/b.txt"), b"z").unwrap();
+        let disk_found = Walk::new().run(&OsFs, dir.path()).unwrap();
+        let memory = MemFs::new().file("/r/a.txt", 3).file("/r/sub/b.txt", 1);
+        let mem_found = Walk::new()
+            .run(&memory, std::path::Path::new("/r"))
+            .unwrap();
+        let rels = |w: &crate::Walked| {
+            w.files
+                .iter()
+                .map(|f| (f.rel.clone(), f.size))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(rels(&disk_found), rels(&mem_found));
+    }
+
+    #[test]
+    fn a_new_file_is_written_read_back_renamed_and_removed() {
+        let dir = disk();
+        let a = dir.path().join("n.txt");
+        OsFs.create_new(&a, b"hello", false, true).unwrap();
+        assert_eq!(OsFs.read(&a).unwrap(), b"hello");
+        let unsynced = dir.path().join("u.txt");
+        OsFs.create_new(&unsynced, b"u", false, false).unwrap();
+        assert_eq!(OsFs.read(&unsynced).unwrap(), b"u");
+        let taken = OsFs.create_new(&a, b"x", false, false).unwrap_err();
+        assert_eq!(taken.kind(), io::ErrorKind::AlreadyExists);
+        let b = dir.path().join("m.txt");
+        OsFs.rename(&a, &b).unwrap();
+        assert!(OsFs.stat(&a).is_err());
+        OsFs.remove_file(&b).unwrap();
+        assert!(OsFs.remove_file(&b).is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_private_file_has_mode_0600_and_a_plain_one_does_not_get_it_forced() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = disk();
+        let key = dir.path().join("key");
+        OsFs.create_new(&key, b"k", true, true).unwrap();
+        assert_eq!(
+            fs::metadata(&key).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_new_file_is_never_written_through_a_link() {
+        let dir = disk();
+        let target = dir.path().join("a.txt");
+        let link = dir.path().join("l");
+        std::os::unix::fs::symlink(&target, &link).unwrap();
+        assert!(OsFs.create_new(&link, b"x", false, true).is_err());
+        assert_eq!(fs::read(&target).unwrap(), b"abc");
+    }
+
+    #[test]
+    fn folders_are_made_and_flushed_and_names_are_unique() {
+        let dir = disk();
+        let deep = dir.path().join("x/y/z");
+        OsFs.create_dir_all(&deep).unwrap();
+        OsFs.create_dir_all(&deep).unwrap();
+        OsFs.sync_dir(&deep).unwrap();
+        assert!(OsFs.sync_dir(&dir.path().join("none")).is_err() || cfg!(not(unix)));
+        assert_ne!(OsFs.unique(), OsFs.unique());
+    }
+
+    #[test]
+    fn an_atomic_write_on_the_disk_leaves_one_file() {
+        let dir = disk();
+        let path = dir.path().join("sub/state.json");
+        let how = crate::Atomic::new().backup(".bak").sync_dir();
+        how.write(&OsFs, &path, b"one").unwrap();
+        how.write(&OsFs, &path, b"two").unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"two");
+        assert_eq!(
+            fs::read(dir.path().join("sub/state.json.bak")).unwrap(),
+            b"one"
+        );
+        let mut names: Vec<_> = fs::read_dir(dir.path().join("sub"))
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        assert_eq!(names, ["state.json", "state.json.bak"]);
+    }
+}

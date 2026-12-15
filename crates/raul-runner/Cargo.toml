@@ -1,0 +1,29 @@
+[package]
+name = "raul-runner"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The one subprocess runner of the Toolbox: argument vector, timeout, output cap and a scrubbed environment."
+
+[package.metadata.raul]
+role = "service"
+edge = ["src/owner.rs", "src/program.rs", "src/runner.rs", "src/stream.rs"]
+
+[dependencies]
+nvbase-process = { path = "../nvbase-process" }
+nvbase-jobs = { path = "../nvbase-jobs" }
+nvbase-time = { path = "../nvbase-time" }
+nvdiag-log = { path = "../nvdiag-log" }
+sha2.workspace = true
+tracing.workspace = true
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+nvdata-testkit = { path = "../nvdata-testkit" }
+nvmod-testkit = { path = "../nvmod-testkit" }
+raul-testkit = { path = "../raul-testkit" }
+
+[lints]
+workspace = true

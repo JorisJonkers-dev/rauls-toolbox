@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Ported-From: loot-rs/loot-rs
+groups:
+  - name: Early
+  - name: Late
+    after: [Early]
+plugins:
+  - name: 'A.esp'
+    group: Late
+  - name: 'B.esp'
+    group: Early

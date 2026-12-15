@@ -1,0 +1,381 @@
+{
+ "format": "nvdata.records/1",
+ "record": "RGDL",
+ "name": "Ragdoll",
+ "subrecords": {
+  "ANAM": {
+   "name": "Death Pose",
+   "type": "string",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "DATA": {
+   "name": "General Data",
+   "type": {
+    "struct": [
+     {
+      "name": "dynamic_bone_count",
+      "type": "u32"
+     },
+     {
+      "name": "unused",
+      "type": {
+       "array": "u8",
+       "count": 4
+      }
+     },
+     {
+      "name": "feedback",
+      "type": {
+       "enum": "u8",
+       "values": {
+        "0": "False",
+        "1": "True"
+       }
+      }
+     },
+     {
+      "name": "foot_ik",
+      "type": {
+       "enum": "u8",
+       "values": {
+        "0": "False",
+        "1": "True"
+       }
+      }
+     },
+     {
+      "name": "look_ik",
+      "type": {
+       "enum": "u8",
+       "values": {
+        "0": "False",
+        "1": "True"
+       }
+      }
+     },
+     {
+      "name": "grab_ik",
+      "type": {
+       "enum": "u8",
+       "values": {
+        "0": "False",
+        "1": "True"
+       }
+      }
+     },
+     {
+      "name": "pose_matching",
+      "type": {
+       "enum": "u8",
+       "values": {
+        "0": "False",
+        "1": "True"
+       }
+      }
+     },
+     {
+      "name": "unused2",
+      "type": {
+       "array": "u8",
+       "count": 1
+      }
+     }
+    ]
+   },
+   "confidence": "observed",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ],
+   "alternatives": [
+    {
+     "name": "General Data",
+     "type": {
+      "struct": [
+       {
+        "name": "dynamic_bone_count",
+        "type": "u32"
+       },
+       {
+        "name": "unused",
+        "type": {
+         "array": "u8",
+         "count": 4
+        }
+       },
+       {
+        "name": "feedback",
+        "type": {
+         "enum": "u8",
+         "values": {
+          "0": "No",
+          "1": "Yes"
+         }
+        }
+       },
+       {
+        "name": "foot_ik",
+        "type": {
+         "enum": "u8",
+         "values": {
+          "0": "No",
+          "1": "Yes"
+         }
+        }
+       },
+       {
+        "name": "look_ik",
+        "type": {
+         "enum": "u8",
+         "values": {
+          "0": "No",
+          "1": "Yes"
+         }
+        }
+       },
+       {
+        "name": "grab_ik",
+        "type": {
+         "enum": "u8",
+         "values": {
+          "0": "No",
+          "1": "Yes"
+         }
+        }
+       },
+       {
+        "name": "pose_matching",
+        "type": {
+         "enum": "u8",
+         "values": {
+          "0": "No",
+          "1": "Yes"
+         }
+        }
+       },
+       {
+        "name": "unused2",
+        "type": {
+         "array": "u8",
+         "count": 1
+        }
+       }
+      ]
+     },
+     "confidence": "observed",
+     "origin": [
+      {
+       "source": "nvforever",
+       "basis": "xedit",
+       "confidence": "documented"
+      }
+     ]
+    }
+   ]
+  },
+  "NVER": {
+   "name": "Version",
+   "type": "u32",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "RAFB": {
+   "name": "Feedback Dynamic Bones",
+   "type": {
+    "array": "u16"
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "RAFD": {
+   "name": "Feedback Data",
+   "type": {
+    "struct": [
+     {
+      "name": "dynamic_keyframe_blend_amount",
+      "type": "f32"
+     },
+     {
+      "name": "hierarchy_gain",
+      "type": "f32"
+     },
+     {
+      "name": "position_gain",
+      "type": "f32"
+     },
+     {
+      "name": "velocity_gain",
+      "type": "f32"
+     },
+     {
+      "name": "acceleration_gain",
+      "type": "f32"
+     },
+     {
+      "name": "snap_gain",
+      "type": "f32"
+     },
+     {
+      "name": "velocity_damping",
+      "type": "f32"
+     },
+     {
+      "name": "snap_max_linear_velocity",
+      "type": "f32"
+     },
+     {
+      "name": "snap_max_angular_velocity",
+      "type": "f32"
+     },
+     {
+      "name": "snap_max_linear_distance",
+      "type": "f32"
+     },
+     {
+      "name": "snap_max_angular_distance",
+      "type": "f32"
+     },
+     {
+      "name": "position_max_velocity_linear",
+      "type": "f32"
+     },
+     {
+      "name": "position_max_velocity_angular",
+      "type": "f32"
+     },
+     {
+      "name": "position_max_projectile",
+      "type": "i32"
+     },
+     {
+      "name": "position_max_melee",
+      "type": "i32"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "RAPS": {
+   "name": "Pose Matching Data",
+   "type": {
+    "struct": [
+     {
+      "name": "match_bones",
+      "type": {
+       "array": "u16",
+       "count": 3
+      }
+     },
+     {
+      "name": "flags",
+      "type": {
+       "bits": {
+        "0": "Disable On Move"
+       },
+       "flags": "u8"
+      }
+     },
+     {
+      "name": "unused",
+      "type": {
+       "array": "u8",
+       "count": 1
+      }
+     },
+     {
+      "name": "motors_strength",
+      "type": "f32"
+     },
+     {
+      "name": "pose_activation_delay_time",
+      "type": "f32"
+     },
+     {
+      "name": "match_error_allowance",
+      "type": "f32"
+     },
+     {
+      "name": "displacement_to_disable",
+      "type": "f32"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "TNAM": {
+   "name": "Body Part Data",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XNAM": {
+   "name": "Actor Base",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

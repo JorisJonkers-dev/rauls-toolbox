@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BenchmarkReport",
+  "description": "What one benchmark run measured.",
+  "type": "object",
+  "properties": {
+    "engine_id": {
+      "description": "The identifier of the engine that was measured.",
+      "type": "string"
+    },
+    "engine_version": {
+      "description": "The version of the engine that was measured.",
+      "type": "string"
+    },
+    "run_id": {
+      "description": "The identifier of the run.",
+      "type": "string"
+    },
+    "samples": {
+      "description": "The measured values, in the order they were taken.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Sample"
+      }
+    },
+    "scenario_id": {
+      "description": "The identifier of the scenario that was run.",
+      "type": "string"
+    },
+    "schema_version": {
+      "description": "The schema version of this document.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "schema_version",
+    "run_id",
+    "scenario_id",
+    "engine_id",
+    "engine_version",
+    "samples"
+  ],
+  "$defs": {
+    "Sample": {
+      "description": "One measured value.",
+      "type": "object",
+      "properties": {
+        "duration_ms": {
+          "description": "How long the measurement took, in milliseconds.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "metric": {
+          "description": "The name of the metric, such as `frame_time`.",
+          "type": "string"
+        },
+        "started": {
+          "description": "When the measurement started, as text written by the producer (RFC 3339 is advised).",
+          "type": "string"
+        },
+        "unit": {
+          "description": "The unit of `value`, such as `ms`.",
+          "type": "string"
+        },
+        "value": {
+          "description": "The measured value.",
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "required": [
+        "metric",
+        "unit",
+        "value",
+        "started",
+        "duration_ms"
+      ]
+    }
+  }
+}

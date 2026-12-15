@@ -1,0 +1,67 @@
+[package]
+name = "raul-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Orchestration of the Toolbox: game detection, benches and the update check."
+
+# `seeded`: the crate links the OS credential stores (`keyring-core` and the native stores), which a service may not (docs/architecture.md), and
+# most of its source files read, write or start things. Sorting it into a service, an adapter and the rules it holds
+# is a Task of its own.
+[package.metadata.raul]
+role = "seeded"
+
+[dependencies]
+nvbase-process = { path = "../nvbase-process" }
+flate2 = { workspace = true, features = ["rust_backend"] }
+keyring-core.workspace = true
+nvbase-files = { path = "../nvbase-files" }
+nvbase-keys = { path = "../nvbase-keys" }
+nvbase-paths = { path = "../nvbase-paths" }
+nvdata-loadorder = { path = "../nvdata-loadorder" }
+nvdata-pe = { path = "../nvdata-pe" }
+nvdata-text = { path = "../nvdata-text" }
+nvmod-api = { path = "../nvmod-api" }
+nvmod-backup = { path = "../nvmod-backup" }
+nvmod-deploy = { path = "../nvmod-deploy" }
+nvmod-journal = { path = "../nvmod-journal" }
+nvmod-mo2 = { path = "../nvmod-mo2" }
+nvmod-instance = { path = "../nvmod-instance" }
+nvmod-plan = { path = "../nvmod-plan" }
+raul-drivers = { path = "../raul-drivers" }
+raul-modlist = { path = "../raul-modlist" }
+raul-runner = { path = "../raul-runner" }
+schemars.workspace = true
+semver.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+sysinfo.workspace = true
+tar.workspace = true
+toml.workspace = true
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+zip = { workspace = true, features = ["deflate"] }
+
+# The OS keyring without the Secret Service store of Linux: `keyring` itself cannot be built without it (its `v1`
+# feature links zbus-secret-service-keyring-store), so the two native stores are used directly.
+[target.'cfg(target_os = "macos")'.dependencies]
+apple-native-keyring-store.workspace = true
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-native-keyring-store.workspace = true
+
+[build-dependencies]
+serde_json.workspace = true
+
+[dev-dependencies]
+jsonschema.workspace = true
+nvdata-testkit = { path = "../nvdata-testkit" }
+nvmod-core = { path = "../nvmod-core" }
+nvmod-doctor = { path = "../nvmod-doctor" }
+nvmod-testkit = { path = "../nvmod-testkit" }
+raul-testkit = { path = "../raul-testkit" }
+
+[lints]
+workspace = true

@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id = "nvforever-inflate"
+source = "nvforever"
+upstream_path = ["crates/fnv-inflate/src/lib.rs", "crates/fnv-inflate/tests/vectors.rs"]
+upstream_commit = "fe9e966b4c576b2809a0fd732417b2bf523808e7"
+home = "crates/nvdata-inflate"
+kind = "adapted"
+scan = "clear"
+license = "GPL-3.0-or-later"
+reason = "zlib decoding with a report of the trailer, a prefix reader and a stored encoder for record bodies, archives and saves"
+notices = ["notices/nvforever/LICENSE", "notices/nvforever/NOTICE.md", "notices/nvforever/SOURCE.txt"]

@@ -1,0 +1,3 @@
+# Ported-From: nvmod-rs/nvmod-schemas
+# The JSON schema files under crates/nvmod-*/schemas/ (and schemas/pinned/ in nvmod-tools) are not able to carry a comment, so this file carries the mark for them.
+# Read at commit 141f52e5ab966e10cbb69be7448505de7f4777b0 of nvmod-rs: schemas/ and contracts/.

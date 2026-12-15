@@ -1,0 +1,10 @@
+---
+source: crates/nvdev-lab-cli/src/lib.rs
+expression: "output(&lab, &[\"lab\", \"engine\", \"check\"])"
+---
+unavailable
+run: 20261213-00000-01
+verbs: none
+missing verbs: describe, check, play, scene
+other lines: 0
+exit code: none

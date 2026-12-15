@@ -1,0 +1,42 @@
+# Placing a profile for a launch
+
+Summary: place a Profile in a Wine prefix before a launch, collect afterwards, edit its switches.
+
+`apply` places a Profile in a Wine prefix before a launch, as Mod Organizer 2 does when it starts a profile: its game
+INIs, a regenerated `initweaks.ini`, the local-saves redirect, `plugins.txt`, `loadorder.txt` and archive invalidation.
+`finish` collects what the game changed there. `set` changes the three switches of a profile.
+
+## State
+
+Built. Only the write of `settings.ini` changed in this pass.
+
+## How to use it
+
+```sh
+nvmod profile set LocalSaves true --instance ~/fnv --profile Default
+nvmod profile apply --instance ~/fnv --profile Default --prefix <prefix> --dry-run
+nvmod profile apply --instance ~/fnv --profile Default --prefix <prefix>
+nvmod profile finish --instance ~/fnv --prefix <prefix>
+```
+
+## What happens
+
+- `set` accepts `LocalSaves`, `LocalSettings` and `AutomaticArchiveInvalidation` (any case) and edits one line of
+  `[General]` in the profile's `settings.ini`; every other byte stays, a missing key or file is added in CRLF, and a value
+  already there writes nothing. The write goes through a temporary file with a unique name, flushed and renamed; before
+  this change the temporary name was fixed (`nvmod-tmp`).
+- `apply` writes only in the Instance and the named prefix, through a transaction with a journal; a failed or interrupted
+  run is rolled back, and what apply displaces is backed up. The next `apply` or `finish` copies back what the game
+  changed. `--dry-run` writes nothing.
+- A missing or unreadable `settings.ini` means every switch is off.
+
+## Limits and known faults
+
+- The rules for the INI tweak merge, the prefix layout and archive invalidation are covered by unit tests but not
+  described here yet.
+
+## Where it lives
+
+- Crate: [`nvmod-profile`](../../crates/nvmod-profile/), the commands in
+  [`nvmod-cli`](../../crates/nvmod-cli/src/profile_apply.rs). Component: [nvmod](../components/nvmod.md).
+- Tests: 73 unit tests in the crate (the golden cases of apply among them), one crate test of apply then finish.

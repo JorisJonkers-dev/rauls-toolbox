@@ -1,0 +1,543 @@
+{
+ "format": "nvdata.records/1",
+ "record": "CELL",
+ "name": "Cell",
+ "header_flags": {
+  "bits": {
+   "10": "Persistent",
+   "17": "Off Limits",
+   "19": "Can't Wait"
+  },
+  "confidence": "documented",
+  "origin": [
+   {
+    "source": "nvre",
+    "basis": "xedit",
+    "confidence": "documented"
+   }
+  ]
+ },
+ "subrecords": {
+  "DATA": {
+   "name": "Flags",
+   "type": {
+    "bits": {
+     "0": "Is Interior Cell",
+     "1": "Has water",
+     "2": "Can't Travel From Here",
+     "3": "No LOD Water",
+     "5": "Public place",
+     "6": "Hand changed",
+     "7": "Behave like exterior"
+    },
+    "flags": "u8"
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "IMPF": {
+   "name": "Footstep Materials",
+   "type": {
+    "struct": [
+     {
+      "name": "conc_solid",
+      "type": {
+       "array": "u8",
+       "count": 30
+      }
+     },
+     {
+      "name": "conc_broken",
+      "type": {
+       "array": "u8",
+       "count": 30
+      }
+     },
+     {
+      "name": "metal_solid",
+      "type": {
+       "array": "u8",
+       "count": 30
+      }
+     },
+     {
+      "name": "metal_hollow",
+      "type": {
+       "array": "u8",
+       "count": 30
+      }
+     },
+     {
+      "name": "metal_sheet",
+      "type": {
+       "array": "u8",
+       "count": 30
+      }
+     },
+     {
+      "name": "wood",
+      "type": {
+       "array": "u8",
+       "count": 30
+      }
+     },
+     {
+      "name": "sand",
+      "type": {
+       "array": "u8",
+       "count": 30
+      }
+     },
+     {
+      "name": "dirt",
+      "type": {
+       "array": "u8",
+       "count": 30
+      }
+     },
+     {
+      "name": "grass",
+      "type": {
+       "array": "u8",
+       "count": 30
+      }
+     },
+     {
+      "name": "water",
+      "type": {
+       "array": "u8",
+       "count": 30
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "LNAM": {
+   "name": "Light Template Inherit Flags",
+   "type": {
+    "bits": {
+     "0": "Ambient Color",
+     "1": "Directional Color",
+     "2": "Fog Color",
+     "3": "Fog Near",
+     "4": "Fog Far",
+     "5": "Directional Rotation",
+     "6": "Directional Fade",
+     "7": "Clip Distance",
+     "8": "Fog Power"
+    },
+    "flags": "u32"
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "LTMP": {
+   "name": "Light Template",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XCAS": {
+   "name": "Acoustic Space",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XCCM": {
+   "name": "Climate",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XCET": {
+   "name": "Unused",
+   "type": {
+    "array": "u8",
+    "count": 1
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XCIM": {
+   "name": "Image Space",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XCLC": {
+   "name": "Grid",
+   "type": {
+    "struct": [
+     {
+      "name": "x",
+      "type": "i32"
+     },
+     {
+      "name": "y",
+      "type": "i32"
+     },
+     {
+      "name": "land_flags",
+      "optional": true,
+      "type": {
+       "bits": {
+        "0": "Hide - Quad 1",
+        "1": "Hide - Quad 2",
+        "2": "Hide - Quad 3",
+        "3": "Hide - Quad 4"
+       },
+       "flags": "u8"
+      }
+     },
+     {
+      "name": "unused",
+      "optional": true,
+      "type": {
+       "array": "u8",
+       "count": 3
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XCLL": {
+   "name": "Lighting",
+   "type": {
+    "struct": [
+     {
+      "name": "ambient_color",
+      "type": {
+       "struct": [
+        {
+         "name": "red",
+         "type": "u8"
+        },
+        {
+         "name": "green",
+         "type": "u8"
+        },
+        {
+         "name": "blue",
+         "type": "u8"
+        },
+        {
+         "name": "unused",
+         "type": {
+          "array": "u8",
+          "count": 1
+         }
+        }
+       ]
+      }
+     },
+     {
+      "name": "directional_color",
+      "type": {
+       "struct": [
+        {
+         "name": "red",
+         "type": "u8"
+        },
+        {
+         "name": "green",
+         "type": "u8"
+        },
+        {
+         "name": "blue",
+         "type": "u8"
+        },
+        {
+         "name": "unused",
+         "type": {
+          "array": "u8",
+          "count": 1
+         }
+        }
+       ]
+      }
+     },
+     {
+      "name": "fog_color",
+      "type": {
+       "struct": [
+        {
+         "name": "red",
+         "type": "u8"
+        },
+        {
+         "name": "green",
+         "type": "u8"
+        },
+        {
+         "name": "blue",
+         "type": "u8"
+        },
+        {
+         "name": "unused",
+         "type": {
+          "array": "u8",
+          "count": 1
+         }
+        }
+       ]
+      }
+     },
+     {
+      "name": "fog_near",
+      "type": "f32"
+     },
+     {
+      "name": "fog_far",
+      "type": "f32"
+     },
+     {
+      "name": "directional_rotation_xy",
+      "type": "i32"
+     },
+     {
+      "name": "directional_rotation_z",
+      "type": "i32"
+     },
+     {
+      "name": "directional_fade",
+      "optional": true,
+      "type": "f32"
+     },
+     {
+      "name": "fog_clip_dist",
+      "optional": true,
+      "type": "f32"
+     },
+     {
+      "name": "fog_power",
+      "optional": true,
+      "type": "f32"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XCLR": {
+   "name": "Regions",
+   "type": {
+    "array": "formid"
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XCLW": {
+   "name": "Water Height",
+   "type": "f32",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XCMO": {
+   "name": "Music Type",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XCMT": {
+   "name": "Unused",
+   "type": {
+    "array": "u8",
+    "count": 1
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XCWT": {
+   "name": "Water",
+   "type": "formid",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "XNAM": {
+   "name": "Water Noise Texture",
+   "type": "zstring",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

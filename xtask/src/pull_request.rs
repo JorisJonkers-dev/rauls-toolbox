@@ -1,0 +1,172 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! Checks on a pull request as a whole: its title and its lock files.
+
+use anyhow::{Result, bail};
+use clap::Args;
+
+use crate::areas::Areas;
+use crate::{git, meta};
+
+/// The change types a title may start with.
+const TYPES: &[&str] = &[
+    "feat", "fix", "perf", "refactor", "test", "docs", "build", "ci", "chore", "revert",
+];
+/// The types that describe a code change and so must name what they change.
+const SCOPED: &[&str] = &["feat", "fix", "perf", "refactor", "test"];
+
+/// Checks that a title is a conventional commit whose scope is a crate or an area.
+pub fn check_title(title: &str, scopes: &[&str]) -> Result<(), String> {
+    let (head, description) = title
+        .split_once(": ")
+        .ok_or("the title has no `type(scope): description` shape")?;
+    if description.trim().is_empty() {
+        return Err("the title has no description".to_owned());
+    }
+    let head = head.strip_suffix('!').unwrap_or(head);
+    let (kind, scope) = match head.split_once('(') {
+        Some((kind, rest)) => (
+            kind,
+            Some(rest.strip_suffix(')').ok_or("the scope is not closed")?),
+        ),
+        None => (head, None),
+    };
+    if !TYPES.contains(&kind) {
+        return Err(format!(
+            "`{kind}` is not a change type; use one of {}",
+            TYPES.join(", ")
+        ));
+    }
+    match scope {
+        Some(scope) if scopes.contains(&scope) => Ok(()),
+        Some(scope) => Err(format!("`{scope}` is not a crate or an area")),
+        None if SCOPED.contains(&kind) => Err(format!(
+            "a `{kind}` title names the crate it changes: `{kind}(crate): …`"
+        )),
+        None => Ok(()),
+    }
+}
+
+/// Arguments of `cargo xtask title`.
+#[derive(Debug, Args)]
+pub struct TitleArgs {
+    /// The title to check.
+    title: String,
+}
+
+/// Checks a pull request title against the crates and areas of the repository.
+pub fn run_title(args: &TitleArgs) -> Result<()> {
+    let root = git::root()?;
+    let areas = Areas::load(&root)?;
+    let workspaces = meta::load_all(&root)?;
+    let mut scopes: Vec<&str> = areas.names().collect();
+    scopes.extend(
+        workspaces
+            .iter()
+            .flat_map(|workspace| &workspace.members)
+            .map(|member| member.name.as_str()),
+    );
+    if let Err(reason) = check_title(&args.title, &scopes) {
+        bail!("{reason}. Example: `fix(nvdata-esm): accept an empty master list`.");
+    }
+    Ok(())
+}
+
+/// Decides whether the lock files a change touches are allowed to change.
+///
+/// A lock file may change only in a dependency change: one labelled `deps`, or one that also
+/// changes the manifest of the same workspace.
+pub fn check_locks(changed: &[String], deps_label: bool) -> Result<(), String> {
+    if deps_label {
+        return Ok(());
+    }
+    for lock in changed.iter().filter(|path| path.ends_with("Cargo.lock")) {
+        let workspace = lock.strip_suffix("Cargo.lock").unwrap_or_default();
+        let explained = changed.iter().any(|path| {
+            path.ends_with("Cargo.toml")
+                && (workspace.is_empty() && !path.starts_with("engine/")
+                    || !workspace.is_empty() && path.starts_with(workspace))
+        });
+        if !explained {
+            return Err(format!(
+                "{lock} changed but no manifest of its workspace did. Lock files change only in a dependency change (label `deps`)."
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Arguments of `cargo xtask lock-diff`.
+#[derive(Debug, Args)]
+pub struct LockDiffArgs {
+    /// Compare with the merge base of this revision.
+    #[arg(long, value_name = "REV")]
+    base: String,
+    /// The change is labelled `deps`.
+    #[arg(long)]
+    deps_label: bool,
+}
+
+/// Checks the lock files changed since a revision.
+pub fn run_lock_diff(args: &LockDiffArgs) -> Result<()> {
+    let root = git::root()?;
+    let changed = git::all_changed_paths(&root, &args.base)?;
+    if let Err(reason) = check_locks(&changed, args.deps_label) {
+        bail!("{reason}");
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const SCOPES: &[&str] = &["nvdata-esm", "docs"];
+
+    #[test]
+    fn titles_with_a_known_scope_pass() {
+        for title in [
+            "fix(nvdata-esm): accept an empty master list",
+            "feat(nvdata-esm)!: drop a field",
+            "docs: explain areas",
+            "docs(docs): explain areas",
+        ] {
+            assert_eq!(check_title(title, SCOPES), Ok(()), "{title}");
+        }
+    }
+
+    #[test]
+    fn bad_titles_are_refused() {
+        for title in [
+            "Fix stuff",
+            "fix: no scope",
+            "fix(unknown-crate): thing",
+            "update(nvdata-esm): thing",
+            "fix(nvdata-esm): ",
+            "fix(nvdata-esm: thing",
+        ] {
+            assert!(check_title(title, SCOPES).is_err(), "{title}");
+        }
+    }
+
+    #[test]
+    fn a_lock_change_needs_the_label_or_a_manifest_change_in_its_workspace() {
+        let paths = |list: &[&str]| {
+            list.iter()
+                .map(|path| (*path).to_owned())
+                .collect::<Vec<_>>()
+        };
+        assert!(check_locks(&paths(&["Cargo.lock", "src/a.rs"]), false).is_err());
+        assert!(check_locks(&paths(&["Cargo.lock"]), true).is_ok());
+        assert!(check_locks(&paths(&["Cargo.lock", "crates/a/Cargo.toml"]), false).is_ok());
+        assert!(check_locks(&paths(&["engine/Cargo.lock", "crates/a/Cargo.toml"]), false).is_err());
+        assert!(
+            check_locks(
+                &paths(&["engine/Cargo.lock", "engine/crates/x/Cargo.toml"]),
+                false
+            )
+            .is_ok()
+        );
+        assert!(check_locks(&paths(&["src/a.rs"]), false).is_ok());
+    }
+}

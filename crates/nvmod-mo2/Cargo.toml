@@ -1,0 +1,37 @@
+# Ported-From: nvmod-rs/nvmod-import
+[package]
+name = "nvmod-mo2"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Mod Organizer 2: reads an MO2 instance, its modlist, meta.ini and categories, and imports a profile into an nvmod Instance; never writes to the MO2 instance."
+
+[package.metadata.raul]
+role = "service"
+parser = true
+edge = [
+    "src/instance.rs",
+    "src/lib.rs",
+    "src/metaini.rs",
+]
+
+[dependencies]
+nvmod-core = { path = "../nvmod-core" }
+nvdata-ini = { path = "../nvdata-ini" }
+nvdata-loadorder = { path = "../nvdata-loadorder" }
+nvdata-text = { path = "../nvdata-text" }
+nvdata-vfs = { path = "../nvdata-vfs" }
+nvmod-instance = { path = "../nvmod-instance" }
+serde.workspace = true
+serde_json.workspace = true
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+nvdata-testkit = { path = "../nvdata-testkit" }
+nvmod-testkit = { path = "../nvmod-testkit" }
+proptest.workspace = true
+
+[lints]
+workspace = true

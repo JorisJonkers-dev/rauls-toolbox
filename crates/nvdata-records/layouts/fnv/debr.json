@@ -1,0 +1,69 @@
+{
+ "format": "nvdata.records/1",
+ "record": "DEBR",
+ "name": "Debris",
+ "subrecords": {
+  "DATA": {
+   "name": "Data",
+   "type": {
+    "struct": [
+     {
+      "name": "percentage",
+      "type": "u8"
+     },
+     {
+      "name": "model_file_name",
+      "type": "zstring"
+     },
+     {
+      "name": "has_collision",
+      "type": {
+       "enum": "u8",
+       "values": {
+        "0": "No",
+        "1": "Yes"
+       }
+      }
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "MODT": {
+   "name": "Model Texture Hashes",
+   "type": {
+    "array": {
+     "struct": [
+      {
+       "name": "file_hash_pc",
+       "type": "u64"
+      },
+      {
+       "name": "file_hash_console",
+       "type": "u64"
+      },
+      {
+       "name": "folder_hash",
+       "type": "u64"
+      }
+     ]
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

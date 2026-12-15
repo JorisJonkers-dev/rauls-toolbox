@@ -1,0 +1,111 @@
+# Root workspace: every crate that never links Bevy. The engine has its own workspace and lock
+# file in engine/ (docs/adr, "two workspaces").
+#
+# Every crate is one folder under crates/, named like its package (docs/adr/0047-flat-crates-folder.md),
+# so adding a crate edits no existing file. The fuzz workspaces under fuzz/ are their own workspaces.
+[workspace]
+resolver = "3"
+members = ["crates/*", "workspace-hack", "xtask"]
+exclude = ["engine", "fuzz/*"]
+
+[workspace.package]
+edition = "2024"
+license = "GPL-3.0-only"
+publish = false
+rust-version = "1.100"
+version = "0.0.0"
+
+# Sorted, one per line. Keep in step with engine/Cargo.toml: `cargo xtask sync-workspace --check`.
+[workspace.dependencies]
+anyhow = "1"
+apple-native-keyring-store = { version = "=1.0.3", default-features = false, features = ["keychain"] }
+ba2 = "3.0.1"
+bzip2 = "0.6"
+cc = ">=1.2, <1.9"
+clap = { version = "4", features = ["derive"] }
+crossbeam-channel = "0.5.15"
+ctrlc = "3.5.2"
+ddsfile = "0.6"
+dirs = "6.0.0"
+esplugin = "6"
+flate2 = { version = "1", default-features = false }
+fs4 = "1"
+globset = "0.4"
+hex = "0.4.3"
+hound = "3.5.1"
+indicatif = "0.18.4"
+insta = "1"
+jsonschema = { version = "0.64", default-features = false }
+keyring-core = "=1.1.0"
+libc = "0.2.186"
+loot-condition-interpreter = "6"
+lz4_flex = "0.14.0"
+lzma-rust2 = "0.26"
+md-5 = "0.11.0"
+meshopt-pure = { version = "=1.3.0", default-features = false }
+miniz_oxide = { version = "0.9", default-features = false, features = ["with-alloc"] }
+mp3lame-encoder = "0.3.0"
+nix = { version = "0.32", default-features = false }
+oxidelta = { version = "0.1.4", default-features = false, features = ["zlib-secondary"] }
+proptest = "1"
+rars = { version = "0.13", default-features = false }
+rayon = "1.12.0"
+regex = "1"
+rmcp = { version = "3", default-features = false }
+roxmltree = "0.21"
+rubato = "0.16.2"
+rusqlite = { version = "0.43.0", features = ["bundled"] }
+ruzstd = "0.9"
+schemars = "1"
+semver = "=1.0.28"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sevenz-rust2 = { version = "0.27", default-features = false }
+sha1 = "0.11.0"
+sha2 = "0.11"
+symphonia = { version = "0.6.0", features = ["ogg", "wav", "pcm", "vorbis", "mp3"] }
+sysinfo = "0.40.0"
+tar = { version = "0.4", default-features = false }
+tempfile = "3"
+texpresso = "2"
+time = { version = "0.3.47", default-features = false, features = ["std", "parsing", "formatting", "local-offset", "macros"] }
+tokio = "1"
+toml = "1"
+tracing = "0.1.44"
+tracing-appender = "0.2.5"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter", "fmt"] }
+vorbis_rs = "0.5.5"
+walkdir = "2.5.0"
+winapi-util = "0.1"
+windows-native-keyring-store = "=1.1.0"
+yaml-rust2 = "0.13"
+zip = { version = "9", default-features = false }
+
+[workspace.lints.rust]
+missing_docs = "warn"
+unsafe_code = "forbid"
+
+# Every root crate depends on the generated workspace-hack crate without using it; that is
+# its purpose. Unused dependencies are found by the nightly check instead.
+[workspace.lints.cargo]
+unused_dependencies = "allow"
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+
+[profile.dev]
+debug = "line-tables-only"
+opt-level = 1
+
+[profile.dev.package."*"]
+debug = false
+opt-level = 3
+
+[profile.debugging]
+debug = true
+inherits = "dev"
+
+[profile.ci]
+debug = "line-tables-only"
+incremental = false
+inherits = "dev"

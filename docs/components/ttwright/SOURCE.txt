@@ -1,0 +1,6 @@
+# Ported-From: ttwright-rs/ttwright-docs
+The documents in this folder are the owner's own, read from https://github.com/JorisJonkers-dev/ttwright-rs
+at commit 4316ba5e5df69375bc9e3ea06934f7064f448820. Each carries its original path in a `Ported-From` comment on its first line.
+Only links and paths that name the old layout were changed. The ledger entry is
+ports/ledger/ttwright-rs/ttwright-docs.toml; the account of every file of the source is
+docs/research/seed-completeness-2026-12-14.md.

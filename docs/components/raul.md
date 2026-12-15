@@ -1,0 +1,81 @@
+# raul
+
+The Raul app: the program and its command line. The GUI, jobs, store sign-in and engine adapters arrive with their first callers; the names in section 8.3 of [docs/PLAN.md](../PLAN.md) are reserved, not created. Raul may depend on every component below it; `cargo xtask deps` checks it.
+
+## Commands
+
+`raul` (crate `raul-cli`) builds its command tree from the job registry (`raul-jobs`); `doctor`, `game find` and `verify` are the jobs so far. `raul schema`
+and `raul mcp` are commands of their own, and `play` parses and answers "not available yet". `game get`, `game
+verify`, `account login|status` and `engine list|install|use` are planned, not present. The commands of the old Toolbox
+are in `raul-legacy`. See [docs/PLAN.md](../PLAN.md) section 8.5 and [ADR 0056](../adr/0056-one-interface-raul.md).
+
+## The registry and how to add a job
+
+A job is a request type, an outcome type, a function with progress and cancel, and a spec. The command line, the tool server and the
+window runner all take the job from the registry; none of them has a list of its own.
+
+1. Write the work as a function `(Request, &mut dyn ProgressSink, &CancelToken) -> Outcome<Out, Failure>` in the crate that owns it
+   (`nvbase-jobs` types). Request and Out derive `Serialize`, `Deserialize` and `JsonSchema`; every field has a doc line.
+2. In `raul-jobs`, add a module with `JobSpec::of::<Request, Out>(path, summary, help, page)`: set `.tool_set()`, `.changes(true)` when the job
+   changes anything, `.path_param("name")` for a parameter that names a file (never offered to an assistant), then `.finish()`.
+3. Wrap it in `Entry::new(spec, run, text, verdict)`: how the outcome prints as text, and whether it is clean, a problem or unverified.
+4. Add the entry to `raul_jobs::registry`, and the group summary if the first word is new. A duplicate name or path is refused.
+5. Write the page in `docs/features/` that the spec names, with the command in it, and run `cargo xtask features`.
+6. Test the function and the text in the crate; the registry test checks help, page and schemas for every job.
+
+## The job environment
+
+`raul_jobs::Env` is what the jobs know about this machine: the settings file and any problem reading it, the game folders of
+the settings, the usual places to look for the game (`Places`), the known Instances by name, and the current Instance and
+Profile by name. `raul_jobs::load_env()` builds it from the settings file (`settings.rs`, the one edge file of the crate); the
+resolution of a name to a folder (`Env::resolve_instance`, `resolve_profile`) is pure and tested alone. A job takes names; the
+folder comes from the `Env`. A parameter that names a path is for the command line and the window only (`.path_param`).
+`raul_cli::run_with(args, &env)` runs with an `Env` made by a test.
+
+## Jobs that change things: plan, then apply
+
+A job that changes anything is a `ChangingEntry` (in `raul-job`) and has two functions instead of one:
+
+1. `plan(&Request, progress, cancel) -> Outcome<Planned<P>, Failure>` reads and lists the changes as lines, and any state the
+   apply needs (`P`). It changes nothing. The registry wraps the result in a `Plan { job, request, changes, data, token }`;
+   the token is the SHA-256 of the four others.
+2. `apply(Request, P, progress, cancel) -> Outcome<Out, Failure>` does the changes. `Job::apply` refuses a plan made for
+   another job and a plan whose token does not match its content ("the plan was changed after it was made; make it again").
+
+The command line runs both phases; `--dry-run` (added by the command tree to every job that has a plan; a request type may
+not have a parameter of that name) prints the plan and stops. The tool server lists only the plan of such a job, as the
+read-only tool `<name>_plan` (`plan_tool_name`), and refuses the job itself. `spec.report(true)` marks a job whose text is a
+report: it is printed on standard output also when the verdict is a problem or unverified. No registered job changes
+anything yet; the fake job in the tests of `raul-job`, `raul-cli` and `raul-mcp` shows the shape.
+
+## Crates of the registry
+
+| Crate | Role | Does |
+| --- | --- | --- |
+| [`raul-job`](../../crates/raul-job/) | domain | The job spec, the job trait, the one parser of arguments, the exit codes and the printing. No input or output. |
+| [`raul-jobs`](../../crates/raul-jobs/) | service | The registered jobs and the runner API for the window. |
+| [`raul-mcp`](../../crates/raul-mcp/) | driver | The tool server of the registry. |
+
+## Crates
+
+| Crate | Role | Does |
+| --- | --- | --- |
+| [`raul`](../../crates/raul/) | app | The Raul program. |
+| [`raul-cli`](../../crates/raul-cli/) | driver | The command line of Raul. |
+| [`raul-runner`](../../crates/raul-runner/) | service | The one subprocess runner of the Toolbox: argument vector, timeout, output cap, scrubbed environment, streaming mode. The timeout and the grace period of a stop are decided by pure rules (`watch`) that read a `Monotonic` clock, so tests move time themselves. |
+| [`raul-modlist`](../../crates/raul-modlist/) | service | Mod lists: the raul-modlist/1 format, its parser, validation, export, the picks of asset groups a list carries and the install plan. |
+| [`raul-drivers`](../../crates/raul-drivers/) | seeded | The drivers of the TTW and LOD components, the add-ons, the LOD settings, the raul-events stream, and the contracts/ of Raul's documents. |
+| [`raul-bench`](../../crates/raul-bench/) | seeded | The raul bench suite: load-order sort, plugin reading and a mod install timed on synthetic fixtures. |
+| [`raul-core`](../../crates/raul-core/) | seeded | Orchestration of Raul: game detection, the setup pipeline and its journal, configuration, the pinned masterlist, update and self-update, contracts. Tokens are not stored in a secret store on Linux in this build (three unmaintained packages behind the Secret Service store); see its README. |
+| [`raul-cli-legacy`](../../crates/raul-cli-legacy/) | app | The command line of the old Toolbox (program `raul-legacy`), kept beside `raul-cli`; `raul scene` and `raul bench game` wait for the engine's scene library. |
+| [`raul-ui-model`](../../crates/raul-ui-model/) | service | The toolkit-free view model of the window: pages, wizard state machines, palette, keymap, job table. |
+| [`raul-ui-service`](../../crates/raul-ui-service/) | seeded | The service seam of the Toolbox window: a trait whose real implementation runs the command line of the old Toolbox and reads its `--json` output, a scripted fake, the direct Component jobs and the registry that ties every window action to a command line. The scene-driven jobs (benchmark, stability sweep, location pictures) are behind a `scene` feature that does not build yet. |
+| [`raul-testkit`](../../crates/raul-testkit/) | testkit | The ids of the feature catalogue `catalogue/raul/`, for `covers(...)` in tests. |
+
+## Tests
+
+```
+cargo nextest run --locked -p raul -p raul-cli
+```
+
+The layout is described in [docs/architecture.md](../architecture.md) and [ADR 0047](../adr/0047-flat-crates-folder.md); where each old repository went is in [docs/where-things-go.md](../where-things-go.md).

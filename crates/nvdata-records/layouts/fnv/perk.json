@@ -1,0 +1,134 @@
+{
+ "format": "nvdata.records/1",
+ "record": "PERK",
+ "name": "Perk",
+ "subrecords": {
+  "EPF2": {
+   "name": "Button Label",
+   "type": "zstring",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "EPF3": {
+   "name": "Run Immediately",
+   "type": {
+    "enum": "u16",
+    "values": {
+     "0": "False",
+     "1": "True"
+    }
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "EPFT": {
+   "name": "Entry Point Function Parameter Type",
+   "type": "u8",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "PRKC": {
+   "name": "Perk Condition Run On",
+   "type": "i8",
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "PRKE": {
+   "name": "Effect Header",
+   "type": {
+    "struct": [
+     {
+      "name": "type",
+      "type": {
+       "enum": "u8",
+       "values": {
+        "0": "Quest + Stage",
+        "1": "Ability",
+        "2": "Entry Point"
+       }
+      }
+     },
+     {
+      "name": "rank",
+      "type": "u8"
+     },
+     {
+      "name": "priority",
+      "type": "u8"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  },
+  "PRKF": {
+   "name": "End Marker",
+   "type": {
+    "struct": []
+   },
+   "confidence": "documented",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    },
+    {
+     "source": "nvforever",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Ported-From: nvmod-rs/nvmod-catalogue
+# The feature catalogue of nvmod-rs, read by tally (https://github.com/JorisJonkers-dev/tally, docs/FORMAT.md):
+# what nvmod promises, and which tests prove it.
+[repo]
+package = "nvmod-cli"
+name = "nvmod-rs"
+
+[scan]
+paths = [
+  "crates/nvmod-api",
+  "crates/nvmod-assets",
+  "crates/nvmod-backup",
+  "crates/nvmod-catalog",
+  "crates/nvmod-cli",
+  "crates/nvmod-conflicts",
+  "crates/nvmod-core",
+  "crates/nvmod-deploy",
+  "crates/nvmod-doctor",
+  "crates/nvmod-downloads",
+  "crates/nvmod-install",
+  "crates/nvmod-instance",
+  "crates/nvmod-journal",
+  "crates/nvmod-mo2",
+  "crates/nvmod-plan",
+  "crates/nvmod-plugins",
+  "crates/nvmod-profile",
+  "crates/nvmod-runner",
+  "crates/nvmod-saves",
+  "crates/nvmod-sort",
+  "crates/nvmod-testkit",
+  "crates/nvmod-tools",
+]
+
+[areas]
+instance = "Instance and Profiles"
+mods = "Mods"
+staging = "Staging tree and conflicts"
+plugins = "Plugins and load order"
+doctor = "Doctor and verification"
+safety = "Backups, saves and import"
+run = "Running programs"
+tools = "External tools and contracts"
+api = "Library and command line"
+formats = "File readers"

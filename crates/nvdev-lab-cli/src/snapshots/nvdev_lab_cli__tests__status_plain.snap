@@ -1,0 +1,10 @@
+---
+source: crates/nvdev-lab-cli/src/lib.rs
+expression: "output(&lab, &[\"lab\", \"status\"])"
+---
+lab 0.0.0
+engine protocol: 2
+runs: 2
+engine configured: no
+game data configured: no
+requests: status, runs_list, fixture_generate, engine_check

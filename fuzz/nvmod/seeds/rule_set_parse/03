@@ -1,0 +1,11 @@
+schema_version = 1
+id = "x"
+rule_set_version = 1
+title = "X"
+[file_kinds]
+[[group]]
+id = "other"
+title = "O"
+[[rule]]
+group = "other"
+name = "[a"

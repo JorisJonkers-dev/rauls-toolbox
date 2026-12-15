@@ -1,0 +1,22 @@
+[package]
+name = "nvsim-script"
+description = "The table that binds script function rows to their bodies, and the host they run against"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+build = "build.rs"
+
+[package.metadata.raul]
+role = "domain"
+
+[dependencies]
+nvdata-script = { path = "../nvdata-script" }
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[build-dependencies]
+nvbase-discover = { path = "../nvbase-discover" }
+
+[lints]
+workspace = true

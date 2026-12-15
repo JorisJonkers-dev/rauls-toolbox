@@ -1,0 +1,20 @@
+[package]
+name = "nvbase-discover"
+description = "Build-script helpers that find entries as files, so that no list is kept by hand"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[package.metadata.raul]
+role = "support"
+
+[dependencies]
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

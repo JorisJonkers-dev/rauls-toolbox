@@ -1,0 +1,25 @@
+{
+  "_generated_by": "cargo xtask agents sync",
+  "mcpServers": {
+    "github": {
+      "headers": {
+        "Authorization": "Bearer ${GITHUB_TOKEN}"
+      },
+      "type": "http",
+      "url": "https://api.githubcopilot.com/mcp/"
+    },
+    "lab": {
+      "args": [
+        "run",
+        "--quiet",
+        "--locked",
+        "--package",
+        "nvdev-mcp",
+        "--",
+        "--destination",
+        "remote"
+      ],
+      "command": "cargo"
+    }
+  }
+}

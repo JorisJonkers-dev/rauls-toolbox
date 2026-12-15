@@ -1,0 +1,258 @@
+{
+ "format": "nvdata.records/1",
+ "record": "LSCT",
+ "name": "Load Screen Type",
+ "subrecords": {
+  "DATA": {
+   "name": "Data",
+   "type": {
+    "struct": [
+     {
+      "name": "type",
+      "type": {
+       "enum": "u32",
+       "values": {
+        "0": "None",
+        "1": "XP Progress",
+        "2": "Objective",
+        "3": "Tip",
+        "4": "Stats"
+       }
+      }
+     },
+     {
+      "name": "data_1_x",
+      "type": "u32"
+     },
+     {
+      "name": "data_1_y",
+      "type": "u32"
+     },
+     {
+      "name": "data_1_width",
+      "type": "u32"
+     },
+     {
+      "name": "data_1_height",
+      "type": "u32"
+     },
+     {
+      "name": "data_1_orientation",
+      "type": "f32"
+     },
+     {
+      "name": "data_1_font",
+      "type": {
+       "enum": "u32",
+       "values": {
+        "0": "",
+        "1": "2",
+        "2": "3",
+        "3": "4",
+        "4": "5",
+        "5": "6",
+        "6": "7",
+        "7": "8"
+       }
+      }
+     },
+     {
+      "name": "data_1_font_color_r",
+      "type": "f32"
+     },
+     {
+      "name": "data_1_font_color_g",
+      "type": "f32"
+     },
+     {
+      "name": "data_1_font_color_b",
+      "type": "f32"
+     },
+     {
+      "name": "data_1_font_align",
+      "type": {
+       "enum": "u32",
+       "values": {
+        "0": "",
+        "1": "Left",
+        "2": "Center",
+        "3": "Right"
+       }
+      }
+     },
+     {
+      "name": "unknown_20_0",
+      "type": "u32"
+     },
+     {
+      "name": "unknown_20_1",
+      "type": "u32"
+     },
+     {
+      "name": "unknown_20_2",
+      "type": "u32"
+     },
+     {
+      "name": "unknown_20_3",
+      "type": "u32"
+     },
+     {
+      "name": "unknown_20_4",
+      "type": "u32"
+     },
+     {
+      "name": "data_2_font",
+      "type": {
+       "enum": "u32",
+       "values": {
+        "0": "",
+        "1": "2",
+        "2": "3",
+        "3": "4",
+        "4": "5",
+        "5": "6",
+        "6": "7",
+        "7": "8"
+       }
+      }
+     },
+     {
+      "name": "data_2_font_color_r",
+      "type": "f32"
+     },
+     {
+      "name": "data_2_font_color_g",
+      "type": "f32"
+     },
+     {
+      "name": "data_2_font_color_b",
+      "type": "f32"
+     },
+     {
+      "name": "unknown_4",
+      "type": "u32"
+     },
+     {
+      "name": "data_2_stats",
+      "type": {
+       "enum": "u32",
+       "values": {
+        "0": "",
+        "1": "2",
+        "2": "3",
+        "3": "4",
+        "4": "5",
+        "5": "6",
+        "6": "7",
+        "7": "8"
+       }
+      }
+     }
+    ]
+   },
+   "confidence": "observed",
+   "origin": [
+    {
+     "source": "nvre",
+     "basis": "xedit",
+     "confidence": "documented"
+    }
+   ],
+   "alternatives": [
+    {
+     "name": "Data",
+     "type": {
+      "struct": [
+       {
+        "name": "type",
+        "type": "u32"
+       },
+       {
+        "name": "x",
+        "type": "u32"
+       },
+       {
+        "name": "y",
+        "type": "u32"
+       },
+       {
+        "name": "width",
+        "type": "u32"
+       },
+       {
+        "name": "height",
+        "type": "u32"
+       },
+       {
+        "name": "orientation",
+        "type": "f32"
+       },
+       {
+        "name": "font_1",
+        "type": "u32"
+       },
+       {
+        "name": "font_1_red",
+        "type": "f32"
+       },
+       {
+        "name": "font_1_green",
+        "type": "f32"
+       },
+       {
+        "name": "font_1_blue",
+        "type": "f32"
+       },
+       {
+        "name": "font_1_alignment",
+        "type": "u32"
+       },
+       {
+        "name": "unknown_1",
+        "type": {
+         "array": "u8",
+         "count": 20
+        }
+       },
+       {
+        "name": "font_2",
+        "type": "u32"
+       },
+       {
+        "name": "font_2_red",
+        "type": "f32"
+       },
+       {
+        "name": "font_2_green",
+        "type": "f32"
+       },
+       {
+        "name": "font_2_blue",
+        "type": "f32"
+       },
+       {
+        "name": "unknown_2",
+        "type": {
+         "array": "u8",
+         "count": 4
+        }
+       },
+       {
+        "name": "stats",
+        "type": "u32"
+       }
+      ]
+     },
+     "confidence": "observed",
+     "origin": [
+      {
+       "source": "nvforever",
+       "basis": "xedit",
+       "confidence": "documented"
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

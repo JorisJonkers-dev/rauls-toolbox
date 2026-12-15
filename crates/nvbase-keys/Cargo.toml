@@ -1,0 +1,21 @@
+[package]
+name = "nvbase-keys"
+description = "Where a secret key is kept: one store trait, a chain of stores, a cache, a key file and an in-memory fake"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[package.metadata.raul]
+role = "service"
+
+[lints]
+workspace = true
+
+[dependencies]
+nvbase-files = { path = "../nvbase-files" }
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+proptest.workspace = true

@@ -1,0 +1,16 @@
+# Identical for every developer and agent. Do not set CARGO_TARGET_DIR, RUSTFLAGS or
+# RUSTC_WRAPPER in your environment: each changes every cache key (docs/PLAN.md, section 12).
+
+[alias]
+xtask = "run --quiet --package xtask --"
+
+# Cargo ignores crate versions published less than 7 days ago unless Cargo.lock already holds
+# them: a malicious release is usually found and pulled within days (decision 34).
+[registry]
+global-min-publish-age = "7 days"
+
+# No `build-dir` here: each worktree already has its own `target/`, and a `build-dir` template
+# switches off mbx's sharing between worktrees (docs/parallel-development.md).
+
+[target.x86_64-pc-windows-msvc]
+linker = "rust-lld.exe"

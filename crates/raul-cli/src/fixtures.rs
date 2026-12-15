@@ -1,0 +1,142 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! Jobs and registries for the tests of this crate.
+
+use std::sync::{Arc, Mutex};
+
+use raul_job::{ChangingEntry, Entry, Job, JobSpec, Planned, Registry, Verdict};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+/// A request with one parameter of every kind.
+#[derive(Debug, Default, Deserialize, Serialize, JsonSchema)]
+#[serde(default, deny_unknown_fields)]
+pub struct Req {
+    /// The name.
+    pub name: String,
+    /// How many.
+    pub count: u32,
+    /// Change nothing.
+    pub dry_run: bool,
+    /// A folder.
+    pub folders: Vec<String>,
+    /// Which mode: `fast` or `slow`.
+    pub mode: Mode,
+}
+
+/// A choice.
+#[derive(Debug, Default, Clone, Copy, Deserialize, Serialize, JsonSchema, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum Mode {
+    /// The default.
+    #[default]
+    Fast,
+    /// The other.
+    Slow,
+}
+
+/// An outcome.
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct Out {
+    /// A count.
+    pub n: u32,
+}
+
+/// A job at `path` that counts one.
+pub fn job(path: &[&str], changes: bool) -> Arc<dyn Job> {
+    let spec = JobSpec::of::<Req, Out>(path, "Does it.", "Does it for real.", "page")
+        .path_param("folders")
+        .changes(changes)
+        .finish()
+        .unwrap();
+    Arc::new(Entry::new(
+        spec,
+        |_request: Req, _progress, _cancel| {
+            nvbase_jobs::Outcome::<Out, nvbase_jobs::Failure>::Completed(Out { n: 1 })
+        },
+        |out| out.n.to_string(),
+        |_| Verdict::Clean,
+    ))
+}
+
+/// `tool run`, `tool list` and `top`.
+pub fn registry() -> Registry {
+    Registry::new(
+        vec![
+            job(&["tool", "run"], false),
+            job(&["tool", "list"], false),
+            job(&["top"], false),
+        ],
+        vec![(vec!["tool".to_owned()], "The tools.".to_owned())],
+    )
+    .unwrap()
+}
+
+/// The request of the fake changing job.
+#[derive(Debug, Default, Deserialize, Serialize, JsonSchema)]
+#[serde(default, deny_unknown_fields)]
+pub struct Move {
+    /// The file to move.
+    pub from: String,
+    /// Where to move it.
+    pub to: String,
+}
+
+/// What the fake job's plan keeps.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct MovePlan {
+    pub from: String,
+    pub to: String,
+}
+
+/// What the fake job did.
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct Moved {
+    /// How many files it moved.
+    pub moved: u32,
+}
+
+/// `files move`, a job that moves a file in a made-up file system: a list of names that the test holds.
+pub fn changing(disk: &Arc<Mutex<Vec<String>>>) -> Arc<dyn Job> {
+    let spec =
+        JobSpec::of::<Move, Moved>(&["files", "move"], "Move a file.", "Moves a file.", "page")
+            .changes(true)
+            .finish()
+            .unwrap();
+    let (planning, applying) = (Arc::clone(disk), Arc::clone(disk));
+    Arc::new(ChangingEntry::new(
+        spec,
+        move |request: &Move, _progress, _cancel| {
+            if !planning.lock().unwrap().contains(&request.from) {
+                return nvbase_jobs::Outcome::Failed(nvbase_jobs::Failure::refused(format!(
+                    "no file {}",
+                    request.from
+                )));
+            }
+            nvbase_jobs::Outcome::Completed(Planned {
+                changes: vec![format!("move {} to {}", request.from, request.to)],
+                data: MovePlan {
+                    from: request.from.clone(),
+                    to: request.to.clone(),
+                },
+            })
+        },
+        move |_request: Move, data: MovePlan, _progress, _cancel| {
+            let mut files = applying.lock().unwrap();
+            files.retain(|name| *name != data.from);
+            files.push(data.to);
+            nvbase_jobs::Outcome::<Moved, nvbase_jobs::Failure>::Completed(Moved { moved: 1 })
+        },
+        |out| format!("moved {}", out.moved),
+        |_| Verdict::Clean,
+    ))
+}
+
+/// `files move` and `top`.
+pub fn changing_registry(disk: &Arc<Mutex<Vec<String>>>) -> Registry {
+    Registry::new(
+        vec![changing(disk), job(&["top"], false)],
+        vec![(vec!["files".to_owned()], "The files.".to_owned())],
+    )
+    .unwrap()
+}

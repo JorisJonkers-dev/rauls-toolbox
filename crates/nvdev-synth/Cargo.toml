@@ -1,0 +1,38 @@
+[package]
+name = "nvdev-synth"
+description = "Synthetic test worlds: fake game installs, plugins, assets and mods made by code, for end-to-end tests"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+# Why a crate of its own and not one more testkit module: a whole world joins families. Plugins with worldspaces
+# come from `lodwright-testkit`, archives and executables from `nvdata-testkit`, meshes and textures from the
+# writers of `nvdata-nif` and `nvdata-dds`; no one testkit may depend on the others (a family depends on lower
+# families only, docs/PLAN.md section 8.2), while `nvdev-` may use every family. Only dev-dependencies use it.
+[package.metadata.raul]
+role = "testkit"
+
+[dependencies]
+lodwright-testkit = { path = "../lodwright-testkit" }
+nvdata-dds = { path = "../nvdata-dds" }
+nvdata-nif = { path = "../nvdata-nif" }
+nvdata-testkit = { path = "../nvdata-testkit" }
+serde_json.workspace = true
+nvmod-testkit = { path = "../nvmod-testkit" }
+ttwright-testkit = { path = "../ttwright-testkit" }
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+oxidelta.workspace = true
+ttwright-api = { path = "../ttwright-api" }
+ttwright-core = { path = "../ttwright-core" }
+lodwright-core = { path = "../lodwright-core" }
+nvdata-bsa = { path = "../nvdata-bsa" }
+nvdata-esm = { path = "../nvdata-esm" }
+nvdata-pe = { path = "../nvdata-pe" }
+proptest.workspace = true
+
+[lints]
+workspace = true
