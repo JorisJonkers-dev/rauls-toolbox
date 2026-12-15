@@ -88,11 +88,6 @@ fn make_executable(path: &Path) -> Result<()> {
     )?)
 }
 
-#[cfg(not(unix))]
-fn make_executable(_path: &Path) -> Result<()> {
-    Ok(())
-}
-
 /// Installs the git hooks into `hooks`. A hook somebody else wrote is kept as `<name>.local`
 /// and runs first. Returns one line per hook saying what happened.
 fn install_hooks(hooks: &Path) -> Result<Vec<String>> {
@@ -120,6 +115,8 @@ fn install_hooks(hooks: &Path) -> Result<Vec<String>> {
             HookState::Missing | HookState::Outdated => report.push(format!("{name}: installed")),
         }
         std::fs::write(&path, hook_script(name))?;
+        // Only Unix has an executable bit; git for Windows runs a hook without one.
+        #[cfg(unix)]
         make_executable(&path)?;
     }
     Ok(report)

@@ -221,34 +221,55 @@ mod tests {
 
     #[test]
     fn the_configuration_folder_follows_the_environment_of_each_platform() {
+        // "Absolute" is the host's own rule: `/x` is absolute on Unix and has no drive on Windows, so the
+        // folders here are built under a root that is absolute wherever the test runs.
+        let root = if cfg!(windows) { r"C:\" } else { "/" };
+        let text = |rest: &str| {
+            PathBuf::from(root)
+                .join(rest)
+                .to_string_lossy()
+                .into_owned()
+        };
+        let abs = |rest: &str| PathBuf::from(root).join(rest);
+        let (x, h, xdg, ad) = (text("x"), text("h"), text("xdg"), text("ad"));
         let dir = |pairs: &[(&str, &str)], platform| config_folder(vars(pairs), platform);
         assert_eq!(
             dir(
-                &[("RAUL_CONFIG_DIR", "/x"), ("HOME", "/h")],
+                &[("RAUL_CONFIG_DIR", x.as_str()), ("HOME", h.as_str())],
                 Platform::Linux
             ),
-            Some(PathBuf::from("/x"))
+            Some(abs("x"))
         );
         assert_eq!(dir(&[("RAUL_CONFIG_DIR", "rel")], Platform::Linux), None);
         assert_eq!(
             dir(
-                &[("XDG_CONFIG_HOME", "/xdg"), ("HOME", "/h")],
+                &[("XDG_CONFIG_HOME", xdg.as_str()), ("HOME", h.as_str())],
                 Platform::Linux
             ),
-            Some(PathBuf::from("/xdg/raul"))
+            Some(abs("xdg").join("raul"))
         );
         assert_eq!(
-            dir(&[("HOME", "/h")], Platform::Linux),
-            Some(PathBuf::from("/h/.config/raul"))
+            dir(&[("HOME", h.as_str())], Platform::Linux),
+            Some(abs("h").join(".config").join("raul"))
         );
         assert_eq!(
-            dir(&[("HOME", "/h")], Platform::MacOs),
-            Some(PathBuf::from("/h/Library/Application Support/raul"))
+            dir(&[("HOME", h.as_str())], Platform::MacOs),
+            Some(
+                abs("h")
+                    .join("Library")
+                    .join("Application Support")
+                    .join("raul")
+            )
         );
         assert_eq!(
-            dir(&[("APPDATA", "/ad")], Platform::Windows),
-            Some(PathBuf::from("/ad/raul"))
+            dir(&[("APPDATA", ad.as_str())], Platform::Windows),
+            Some(abs("ad").join("raul"))
         );
+        if cfg!(windows) {
+            // The Windows rule itself: a rooted folder without a drive is not absolute there, so it is refused.
+            assert_eq!(dir(&[("RAUL_CONFIG_DIR", "/x")], Platform::Windows), None);
+            assert_eq!(dir(&[("APPDATA", "/ad")], Platform::Windows), None);
+        }
         assert_eq!(dir(&[], Platform::Linux), None);
         assert_eq!(dir(&[("HOME", "")], Platform::Linux), None);
     }
