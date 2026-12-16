@@ -3,8 +3,9 @@
 Work is tracked in GitHub Issues with one Project. This page is for anyone who picks up work
 here. The design and its reasons are in section 16 of [PLAN.md](PLAN.md).
 
-**Unproven.** The repository is still local. The forms, workflows and scripts exist and pass
-their local checks, but none has run on GitHub. The list at the end says what must be proven.
+The repository is public and the forms, workflows and scripts are live. Some parts are still
+unproven; the list at the end says which, and each has an issue: the pull request workflow
+([#37](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/37)), the guards in CI ([#38](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/38)) and the merge queue and the claim race ([#39](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/39)).
 
 ## Kinds of issue
 
@@ -120,8 +121,8 @@ Keep the noise down:
 
 ## To prove on GitHub
 
-None of this has run yet. After the repository is published, prove each line and remove it
-from here.
+The repository is published, but these lines are not yet proven. The issues [#37](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/37), [#38](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/38)
+and [#39](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/39) prove them; remove each line when its issue closes.
 
 - The issue forms render, and their `type:` key sets the issue type.
 - `gh issue create` with the Task form works with an agent's token.

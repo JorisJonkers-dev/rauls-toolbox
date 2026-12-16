@@ -1,8 +1,9 @@
 # Bootstrap status
 
-The repository is built locally, with no remote, until every in-scope step of phases 0 to 6 of
-[PLAN.md](PLAN.md) is written and every check that can run locally passes (decision 29). This
-file is the checklist. It is deleted when the last row is done.
+The repository was built locally until every in-scope step of phases 0 to 6 of
+[PLAN.md](PLAN.md) was written and every check that can run locally passed (decision 29). It was
+published on 2026-12-15. This file records the state; open work lives in issues, and the rows
+below link to them. It is deleted when the last row is done ([#43](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/43) brings it up to date).
 
 Status words: **done** (the check passed), **written** (the files exist; the check needs
 GitHub), **open** (not started), **deferred** (waits for the owner), **out** (not in this run).
@@ -20,17 +21,17 @@ GitHub), **open** (not started), **deferred** (waits for the owner), **out** (no
 | 1.3 First crates | done | 12 crates, each with a README and passing tests, offline, on macOS |
 | 1.4 Testkit generator and reader test | done | `nvdata-testkit` writes a plugin; `nvdata-esm` reads it |
 | 1.5 `deny.toml`, `workspace-hack` | done | `cargo deny check` passes for both workspaces, with three dated ignores for serde_json (see `deny.toml`); `cargo hakari verify` passes. `workspace-hack/` sits at the root, next to `xtask/`, and is listed beside the `crates/*` pattern. |
-| 2.1 `pr.yml` | written | `actionlint` passes; needs `agents sync`, `ledger check` and `upstream scan-diff` in xtask before it can go green |
+| 2.1 `pr.yml` | written | `actionlint` passes; first runs on GitHub: [#37](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/37) |
 | 2.2 CI caches and profile | written | `.github/actions/setup`, `.config/nextest.toml`, `[profile.ci]`; see `docs/ci.md` for unverified action inputs |
-| 2.3 Merge queue, nightly, ruleset | written | `merge-queue.yml`, `nightly.yml`, `.github/rulesets/main.json`; ruleset not applied |
-| 2.4 Lock-diff rule, Renovate, release-please | written | `cargo xtask lock-diff` tested; `renovate.json` and release-please config unproven |
+| 2.3 Merge queue, nightly, ruleset | written | `merge-queue.yml`, `nightly.yml`, `.github/rulesets/main.json`; ruleset applied 2026-12-15, queue unproven: [#39](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/39) |
+| 2.4 Lock-diff rule, Renovate, release-please | written | `cargo xtask lock-diff` tested; `renovate.json` unproven ([#41](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/41)); release-please config unproven |
 | 2.5 Move tally | out | Decision 29 |
-| 2.6 `pages.yml` | written | Steps are skipped until tally is in `crates/tally-*` |
+| 2.6 `pages.yml` | written | Steps are skipped until tally is in `crates/tally-*`; [#40](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/40) |
 | 2.7 Self-hosted runners | out | Needs machines; open decision |
-| 3.1 Issue types, forms, labels, Project | written | Forms and `.github/project.md` (steps for the owner); nothing can be created while local |
-| 3.2 Claims | written | `claims.yml`, `.github/scripts/claims.js` (pure functions tested with node). `cargo xtask claim-scope` requires a linked, claimed Task on every pull request, except bots and small fixes with the label `no-task` (ADR 0024); the workflow step that reads the claim is unproven until GitHub. |
-| 3.3 Digest, Coordination issues | written | `digest.yml`; issues are created after publication |
-| 4.1 `.agents/` skills, subagents, hooks | done locally | 24 skills, 6 subagents. Shims proven by piping events: a `.nif` write, an image, a write outside claimed paths, `git merge origin/main` and a stop without a hand-off note are refused. Not yet run inside a real agent tool. |
+| 3.1 Issue types, forms, labels, Project | written | Forms and `.github/project.md` (steps for the owner); labels and issue types created 2026-12-15, the Project board: [#45](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/45) |
+| 3.2 Claims | written | `claims.yml`, `.github/scripts/claims.js` (pure functions tested with node). `cargo xtask claim-scope` requires a linked, claimed Task on every pull request, except bots and small fixes with the label `no-task` (ADR 0024); the workflow step that reads the claim is unproven: [#37](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/37), [#39](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/39). |
+| 3.3 Digest, Coordination issues | written | `digest.yml`; the digest issue is [#44](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/44); Coordination issues are not opened yet |
+| 4.1 `.agents/` skills, subagents, hooks | done locally | 24 skills, 6 subagents. Shims proven by piping events: a `.nif` write, an image, a write outside claimed paths, `git merge origin/main` and a stop without a hand-off note are refused. Not yet run inside a real agent tool: [#42](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/42). |
 | 4.2 Profiles, MCP source, `agents sync` | done locally | Projections for Claude Code, Codex and Gemini CLI are written; their exact formats are unverified. `agents sync --check` validates the source. |
 | 4.3 `dev setup` | done locally | Installs both git hooks into the repository's own hooks folder and chains to an existing hook. Proven: a staged `.esm` and a commit without a sign-off are refused. |
 | 4.4 Plugin, agent workflows | written | Plugin files exist, format unverified. Agentic workflows for scout, reviewer and steward are not written: they need the published repository and model credentials. |
@@ -57,16 +58,15 @@ Work done ahead of its phase, on the owner's request, all fresh code on syntheti
 
 ## Checks that wait for GitHub
 
-Each row is proven after the repository is published. Until then the files exist and are
-unproven.
+The repository is published. Each row is open until its issue proves it.
 
 | Check | From |
 | --- | --- |
-| The guard refuses the same test commit in CI | 0.2 |
+| The guard refuses the same test commit in CI | 0.2, [#38](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/38) |
 | Every crate's tests pass on Linux and Windows | 1.3 |
-| Every workflow runs green; action inputs listed as unverified in `docs/ci.md` | 2.1 to 2.6 |
-| The ruleset applies; a test pull request lands through the merge queue | 2.3 |
-| Two agents claim one Task and exactly one wins; expiry sweep releases a claim | 3.2 |
-| Issue types, fields and the Project exist (`.github/project.md`) | 3.1 |
-| Hooks refuse inside a real Claude Code session and one other agent CLI | 4.1, 4.2 |
-| A pull request with a marker string fails CI | 6.3 |
+| Every workflow runs green; action inputs listed as unverified in `docs/ci.md` | 2.1 to 2.6, [#37](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/37) |
+| The ruleset applies (done); a test pull request lands through the merge queue | 2.3, [#39](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/39) |
+| Two agents claim one Task and exactly one wins; expiry sweep releases a claim | 3.2, [#39](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/39) |
+| Issue types and fields exist (done); the Project exists (`.github/project.md`) | 3.1, [#45](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/45) |
+| Hooks refuse inside a real Claude Code session and one other agent CLI | 4.1, 4.2, [#42](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/42) |
+| A pull request with a marker string fails CI | 6.3, [#38](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/38) |

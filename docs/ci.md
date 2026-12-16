@@ -3,9 +3,10 @@
 How the workflows in `.github/` fit together, and what is still unproven. The design and its
 reasons are in section 11 of [PLAN.md](PLAN.md).
 
-> **Nothing here has run on GitHub.** The repository is local and unpublished (decision 29).
-> The workflow files pass `actionlint` and nothing more. Every row under
-> [To prove on GitHub](#to-prove-on-github) is open until a run shows it.
+> **Published, not yet proven.** The repository is public, but the workflows are proven only
+> as far as `actionlint` and the first runs show. Every row under
+> [To prove on GitHub](#to-prove-on-github) is open until a run shows it; the issues are
+> [#37](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/37), [#38](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/38), [#39](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/39), [#40](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/40) and [#41](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/41).
 
 ## Workflows
 
@@ -18,7 +19,7 @@ reasons are in section 11 of [PLAN.md](PLAN.md).
 | `workflows/pages.yml` | A push to `main`, daily at 05:17 UTC, or by hand | Renders the tally reports from the results of the latest green nightly run (looked up with `gh run list`; none yet means the reports show nothing as passing) and deploys the progress site. It no longer uses `workflow_run`, which zizmor refuses. |
 | `workflows/release.yml` | Weekly, or by hand | Opens one combined release pull request |
 | `actions/setup` | Used by the others | Pinned tools, the compiler cache and the Cargo cache |
-| `rulesets/main.json` | Applied by hand after publication | The rules for `main` |
+| `rulesets/main.json` | Applied on 2026-12-15 | The rules for `main` |
 
 `claims.yml` answers `/claim`, `/release` and `/handoff` on issues. Its `issue_comment` trigger is the one entry in `.github/zizmor.yml` (owner's decision, 2026-12-14): the job acts only for the author associations OWNER, MEMBER and COLLABORATOR (checked in the job condition and again in `.github/scripts/claims.js`), checks out the default branch and nothing from the event, has only the permissions it uses, and puts no comment text in a `run:`.
 
