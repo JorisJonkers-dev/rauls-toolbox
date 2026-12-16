@@ -12,6 +12,7 @@ mod areas;
 mod bench;
 mod catalogue;
 mod check;
+mod claim;
 mod claim_scope;
 mod deps;
 mod dev;
@@ -78,6 +79,8 @@ enum Task {
     Title(pull_request::TitleArgs),
     /// Check that lock files changed only in a dependency change.
     LockDiff(pull_request::LockDiffArgs),
+    /// Claim a Task on GitHub, wait for the bot, and start its worktree.
+    Claim(claim::ClaimArgs),
     /// Check that a pull request links a Task its author has claimed, or is a small fix
     ClaimScope(claim_scope::ClaimScopeArgs),
     /// Fetch a source into the cache outside the repository, scan it, or scan a change.
@@ -135,6 +138,7 @@ fn run(task: &Task) -> Result<()> {
         Task::Affected(args) => affected::run(args),
         Task::Title(args) => pull_request::run_title(args),
         Task::LockDiff(args) => pull_request::run_lock_diff(args),
+        Task::Claim(args) => claim::run(args),
         Task::ClaimScope(args) => claim_scope::run(args),
         Task::Upstream(args) => upstream::run(args),
         Task::Ledger(args) => ledger::run(args),
