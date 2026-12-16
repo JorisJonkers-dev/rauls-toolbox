@@ -92,6 +92,24 @@ jobs:
                 --format "$format" "${results[@]}" > "site/$product.$format"
             done
           done
+      # The front page: without an index.html the address of the site answers 404 although every report is
+      # published. One heading and picture per catalogue, until `tally site` writes the real pages.
+      - name: Front page
+        if: steps.tally.outputs.present == 'true'
+        run: |
+          {
+            echo '<!doctype html><html lang="en"><meta charset="utf-8">'
+            echo '<meta name="viewport" content="width=device-width, initial-scale=1">'
+            echo '<meta name="color-scheme" content="light dark"><title>rauls-toolbox: progress</title>'
+            echo '<body style="font-family:system-ui,sans-serif;max-width:60rem;margin:2rem auto;padding:0 1rem">'
+            echo '<h1>rauls-toolbox: progress</h1>'
+            for picture in site/*.svg; do
+              product=$(basename "$picture" .svg)
+              echo "<h2>$product</h2><p><a href=\"$product.md\">report</a>, <a href=\"$product.json\">data</a></p>"
+              echo "<img src=\"$product.svg\" alt=\"Progress of $product\" style=\"max-width:100%\">"
+            done
+            echo '</body></html>'
+          } > site/index.html
       - if: steps.tally.outputs.present == 'true'
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - if: steps.tally.outputs.present == 'true'
