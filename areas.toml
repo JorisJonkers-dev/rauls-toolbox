@@ -22,7 +22,7 @@ paths = ["LEGAL.md", "LICENSE", "CONTRIBUTING.md", "CODE_OF_CONDUCT.md", "SECURI
 
 [[area]]
 name = "docs"
-paths = ["README.md", "GLOSSARY.md", "docs/PLAN.md", "docs/bootstrap-status.md", "docs/open-decisions.md", "docs/where-things-go.md", "docs/ci.md", "docs/tickets.md", "docs/parallel-development.md", "docs/testing.md", "docs/research/", "docs/research-method.md", "docs/acceptance/", "docs/publication-checklist.md", "docs/extension-points.md", "docs/architecture.md", "docs/third-party.md", "docs/source-archive.md", "docs/stopgap-engine.md", "docs/port-map.md", "docs/components/", "docs/features/"]
+paths = ["README.md", "GLOSSARY.md", "docs/PLAN.md", "docs/bootstrap-status.md", "docs/open-decisions.md", "docs/where-things-go.md", "docs/ci.md", "docs/tickets.md", "docs/parallel-development.md", "docs/testing.md", "docs/research/", "docs/research-method.md", "docs/acceptance/", "docs/publication-checklist.md", "docs/extension-points.md", "docs/architecture.md", "docs/third-party.md", "docs/source-archive.md", "docs/stopgap-engine.md", "docs/port-map.md", "docs/components/", "docs/design/", "docs/features/"]
 
 [[area]]
 name = "adr"
