@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "log.show"
+title = "Showing the run logs"
+origin = "ours"
+
+[[item]]
+id = "shown"
+title = "The records of a run are shown, and a line that is not one is reported"
+status = "implemented"
+
+[[item]]
+id = "filtered"
+title = "A query, a time and a limit narrow what is shown"
+status = "implemented"
+
+[[item]]
+id = "counted"
+title = "Records are counted by any key, with their repeats"
+status = "implemented"

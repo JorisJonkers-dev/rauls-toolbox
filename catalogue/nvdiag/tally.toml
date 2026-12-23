@@ -9,6 +9,7 @@ name = "nvdiag"
 
 [scan]
 paths = [
+  "crates/nvdiag-api",
   "crates/nvdiag-contract",
   "crates/nvdiag-core",
   "crates/nvdiag-log",

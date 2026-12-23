@@ -2118,6 +2118,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvdiag-api"
+version = "0.0.0"
+dependencies = [
+ "nvbase-jobs",
+ "nvdata-testkit",
+ "nvdiag-contract",
+ "nvdiag-core",
+ "nvdiag-log",
+ "nvdiag-testkit",
+ "schemars",
+ "serde",
+ "serde_json",
+ "workspace-hack",
+]
+
+[[package]]
 name = "nvdiag-contract"
 version = "0.0.0"
 dependencies = [
