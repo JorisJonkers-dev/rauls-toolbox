@@ -8,7 +8,7 @@
 use std::io::Write;
 use std::path::Path;
 
-use raul_core::selfupdate::fetch::CurlFetch;
+use nvbase_fetch_curl::CurlFetcher;
 use raul_core::selfupdate::flow;
 use raul_core::selfupdate::layout::{self, Layout, Os};
 use raul_core::selfupdate::selfcheck;
@@ -247,7 +247,7 @@ fn download_step(tag: Option<String>, allow_older: bool) -> Step {
             }
         },
     };
-    let s = flow::download(&CurlFetch::default(), &layout, &tag, RUNNING, allow_older)
+    let s = flow::download(&CurlFetcher::default(), &layout, &tag, RUNNING, allow_older)
         .map_err(|e| failure("download", &e))?;
     Ok((
         serde_json::json!({ "ok": true, "staged": s }),

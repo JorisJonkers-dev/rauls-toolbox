@@ -8,6 +8,7 @@
 //! The engine's own GitHub Releases are the source (`nv-rs`). Stable offers only the engines in [`TESTED`] (the list
 //! this Toolbox release was tested with, ADR-0026 decision 3); Rolling offers the newest release.
 
+use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -17,7 +18,6 @@ use semver::Version;
 use serde::{Deserialize, Serialize};
 
 use crate::selfupdate::extract::{self, Limits};
-use crate::selfupdate::fetch::{ASSET_TIMEOUT, curl_args};
 use crate::selfupdate::verify;
 
 /// Where the engine's releases are listed.
@@ -49,6 +49,9 @@ pub const BUILT_IN_VERSION: &str = env!("NV_RS_VERSION");
 
 /// The largest archive accepted, in bytes.
 pub const MAX_ARCHIVE_BYTES: u64 = 2 * 1024 * 1024 * 1024;
+
+/// How long an archive may take to download.
+const ASSET_TIMEOUT: Duration = Duration::from_mins(20);
 
 /// The part of an asset's name that says which system it is for.
 #[must_use]
@@ -473,6 +476,36 @@ pub trait Probe {
     fn check(&self, binary: &Path, instance: &Path) -> Result<(), String>;
 }
 
+/// The `curl` arguments that write `url` to `to`: the person's `.curlrc` ignored, HTTPS only (redirects too), a time
+/// limit, and a size limit that makes `curl` stop at `limit` bytes.
+fn curl_args(url: &str, to: &Path, limit: u64) -> Vec<OsString> {
+    let mut args: Vec<OsString> = [
+        // Must come first: ignore the person's `.curlrc`.
+        "--disable",
+        "--silent",
+        "--show-error",
+        "--fail",
+        "--location",
+        "--proto",
+        "=https",
+        "--proto-redir",
+        "=https",
+        "--max-time",
+        &ASSET_TIMEOUT.as_secs().to_string(),
+        "--max-filesize",
+        &limit.to_string(),
+        "--header",
+        "Accept: application/octet-stream, application/vnd.github+json",
+        "--output",
+    ]
+    .map(OsString::from)
+    .to_vec();
+    // The path goes as it is: a name that is not UTF-8 stays what it is.
+    args.push(to.as_os_str().to_owned());
+    args.push(url.into());
+    args
+}
+
 /// `curl` as a [`Net`], through the Runner (HTTPS only, nothing that identifies the person).
 #[derive(Debug, Clone)]
 pub struct Curl {
@@ -754,6 +787,28 @@ mod tests {
 
     fn good_describe(version: &str) -> Describe {
         serde_json::from_str(&describe_json(version, r#"["describe","check","play"]"#)).unwrap()
+    }
+
+    #[test]
+    fn the_curl_arguments_are_https_only_ignore_curlrc_and_limit_the_size() {
+        let args = curl_args("https://github.com/x", Path::new("/tmp/out"), 1234);
+        assert_eq!(
+            args[0], "--disable",
+            "the person's .curlrc is ignored first"
+        );
+        for pair in [
+            ["--proto", "=https"],
+            ["--proto-redir", "=https"],
+            ["--max-filesize", "1234"],
+            ["--output", "/tmp/out"],
+        ] {
+            assert!(args.windows(2).any(|w| w == pair), "{pair:?}");
+        }
+        assert_eq!(args.last().unwrap(), "https://github.com/x");
+        assert!(!args.iter().any(|a| {
+            let a = a.to_string_lossy().to_lowercase();
+            a.contains("cookie") || a.contains("user-agent")
+        }));
     }
 
     #[test]
