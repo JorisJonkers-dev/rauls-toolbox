@@ -10,7 +10,7 @@ use std::sync::Arc;
 use nvdiag_contract::log::LogLine;
 
 use crate::reader::{LogReader, ReadItem};
-use crate::state::Run;
+use crate::state::{ProgramLog, Run};
 
 /// A line of a run, and the file it is from.
 #[derive(Debug)]
@@ -23,6 +23,11 @@ pub struct RunItem {
 
 /// The log of one program, from its first file to its last.
 struct Stream {
+    name: String,
+    /// The newest file that is known.
+    newest: Option<PathBuf>,
+    /// The program may still write.
+    following: bool,
     files: VecDeque<PathBuf>,
     open: Option<(Arc<Path>, LogReader<BufReader<File>>)>,
     /// The next line. It is read before it is asked for, because its time decides whose turn it is.
@@ -33,9 +38,12 @@ struct Stream {
 }
 
 impl Stream {
-    fn new(files: Vec<PathBuf>) -> Self {
+    fn new(log: ProgramLog, following: bool) -> Self {
         let mut stream = Self {
-            files: files.into(),
+            name: log.name,
+            newest: log.files.last().cloned(),
+            following,
+            files: log.files.into(),
             open: None,
             next: None,
             time: String::new(),
@@ -60,11 +68,16 @@ impl Stream {
     fn line(&mut self) -> Option<RunItem> {
         loop {
             if let Some((file, reader)) = &mut self.open {
-                if let Some(item) = reader.next() {
+                // A file is finished when the next one is there.
+                let more = self.following && self.files.is_empty();
+                if let Some(item) = reader.read(more) {
                     return Some(RunItem {
                         file: file.clone(),
                         item,
                     });
+                }
+                if more && !reader.is_done() {
+                    return None;
                 }
                 self.open = None;
             }
@@ -92,12 +105,44 @@ impl RunReader {
     /// Reads `run` from its start.
     #[must_use]
     pub fn new(run: Run) -> Self {
+        Self::start(run, false)
+    }
+
+    /// Reads `run` from its start while programs may still write it. The end of the iterator then means that nothing
+    /// more is there yet: ask again later. A line that is only half written waits for its rest.
+    #[must_use]
+    pub fn follow(run: Run) -> Self {
+        Self::start(run, true)
+    }
+
+    fn start(run: Run, following: bool) -> Self {
         Self {
             streams: run
                 .logs
                 .into_iter()
-                .map(|log| Stream::new(log.files))
+                .map(|log| Stream::new(log, following))
                 .collect(),
+        }
+    }
+
+    /// Takes in the files and the programs that `run`, the same run listed again, has got since.
+    pub fn update(&mut self, run: Run) {
+        for log in run.logs {
+            let Some(stream) = self.streams.iter_mut().find(|s| s.name == log.name) else {
+                self.streams.push(Stream::new(log, true));
+                continue;
+            };
+            // The same order as in a listing: by the name without its extension.
+            let known = stream.newest.as_deref().and_then(Path::file_stem);
+            let new: Vec<PathBuf> = log
+                .files
+                .into_iter()
+                .filter(|file| file.file_stem() > known)
+                .collect();
+            if let Some(newest) = new.last() {
+                stream.newest = Some(newest.clone());
+            }
+            stream.files.extend(new);
         }
     }
 }
@@ -106,13 +151,21 @@ impl Iterator for RunReader {
     type Item = RunItem;
 
     fn next(&mut self) -> Option<RunItem> {
+        for stream in &mut self.streams {
+            if stream.following && stream.next.is_none() {
+                stream.read();
+            }
+        }
         let stream = self
             .streams
             .iter_mut()
             .filter(|stream| stream.next.is_some())
             .min_by(|a, b| a.time.cmp(&b.time))?;
         let item = stream.next.take();
-        stream.read();
+        // What is followed is read when it is asked for, so that nothing waits here unseen.
+        if !stream.following {
+            stream.read();
+        }
         item
     }
 }
@@ -125,6 +178,7 @@ mod tests {
     use nvdiag_contract::log::{LateMark, Level, LogRecord};
     use nvdiag_testkit::{covers, ids};
     use std::fs;
+    use std::io::Write as _;
 
     fn write(dir: &TempDir, name: &str, lines: &[LogLine]) {
         let text: Vec<String> = lines.iter().map(LogLine::to_json).collect();
@@ -138,7 +192,11 @@ mod tests {
     }
 
     fn read(dir: &TempDir) -> Vec<String> {
-        RunReader::new(runs(dir.path()).remove(0))
+        messages(&mut RunReader::new(runs(dir.path()).remove(0)))
+    }
+
+    fn messages(reader: &mut RunReader) -> Vec<String> {
+        reader
             .map(|line| match line.item {
                 Ok(ReadItem::Line(LogLine::Record(record))) => record.msg,
                 Ok(ReadItem::Line(LogLine::Late(_))) => "late".to_owned(),
@@ -174,5 +232,50 @@ mod tests {
         fs::create_dir(dir.path().join("r.0001.ndjson")).unwrap();
         write(&dir, "r.0002.ndjson", &[at(2)]);
         assert_eq!(read(&dir), ["1", "error", "2"]);
+    }
+
+    /// Appends to a file as the writer does.
+    fn append(dir: &TempDir, name: &str, text: &str) {
+        let path = dir.path().join(name);
+        let mut file = fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)
+            .unwrap();
+        file.write_all(text.as_bytes()).unwrap();
+    }
+
+    #[test]
+    fn a_run_is_followed_through_half_lines_new_files_and_new_programs() {
+        covers(&[ids::log::run::RUN_LOG_FOLLOWED]);
+        let dir = TempDir::new("run-reader-follow");
+        let line = |second| at(second).to_json() + "\n";
+        append(&dir, "r.ndjson", &line(1));
+        let list = || runs(dir.path()).remove(0);
+        let mut reader = RunReader::follow(list());
+        let mut new = || {
+            reader.update(list());
+            messages(&mut reader)
+        };
+        assert_eq!(new(), ["1"]);
+        assert_eq!(new(), [""; 0]);
+
+        let two = line(2);
+        append(&dir, "r.ndjson", &two[..20]);
+        assert_eq!(new(), [""; 0]);
+        append(&dir, "r.ndjson", &two[20..]);
+        append(&dir, "r.game-7.ndjson", &line(3));
+        assert_eq!(new(), ["2", "3"]);
+
+        // The end of one file and the start of the next can come at once.
+        append(&dir, "r.ndjson", &line(4));
+        append(&dir, "r.0001.ndjson", &line(5));
+        append(&dir, "r.0002.ndjson", &line(6));
+        append(&dir, "r.game-7.ndjson", &line(7));
+        assert_eq!(new(), ["4", "5", "6", "7"]);
+        // A file that is removed because the run is too long does not matter any more.
+        fs::remove_file(dir.path().join("r.0001.ndjson")).unwrap();
+        append(&dir, "r.0002.ndjson", &line(8));
+        assert_eq!(new(), ["8"]);
     }
 }

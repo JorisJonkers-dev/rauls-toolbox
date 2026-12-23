@@ -2,12 +2,12 @@
 
 //! The job that shows the run logs.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::Path as FilePath;
 use std::sync::Arc;
 use std::time::Duration;
 
-use nvbase_jobs::{CancelToken, Event, Failure, Outcome, ProgressSink};
+use nvbase_jobs::{CancelToken, Event, Failure, Outcome, Part, ProgressSink};
 use nvdiag_contract::log::{LogLine, LogRecord};
 use nvdiag_core::query::{LogQuery, Moment, Path};
 use nvdiag_log::{ReadItem, Run, RunItem, RunReader};
@@ -20,6 +20,8 @@ pub const DEFAULT_LIMIT: u32 = 200;
 pub const MAX_LIMIT: u32 = 100_000;
 /// The most different counts that are kept in memory.
 const MAX_GROUPS: usize = 100_000;
+/// How long following waits before it looks for new records.
+const LOOK_EVERY: Duration = Duration::from_millis(200);
 /// How many lines are read between two looks at the cancel token.
 const LINES_PER_CHECK: u64 = 1024;
 
@@ -37,6 +39,9 @@ pub struct LogsRequest {
     pub count_by: Vec<String>,
     /// The most records or counts to show. The newest records and the highest counts stay.
     pub limit: Option<u32>,
+    /// Show the records that are there, and then each new one as it comes, until the job is cancelled. The records come
+    /// as parts of the result. Without `run`, runs that start later are shown too.
+    pub follow: bool,
 }
 
 /// How many events had the same values.
@@ -254,10 +259,144 @@ fn name_of(file: &FilePath) -> String {
         .into_owned()
 }
 
+/// Something to show while a log is followed.
+enum Shown {
+    Record(Box<LogRecord>),
+    Fault(Unreadable),
+}
+
+impl Shown {
+    /// What a line of a log gives to show, if anything.
+    fn of(RunItem { file, item }: RunItem, wanted: &Wanted) -> Option<Self> {
+        let (lines, reason) = match item {
+            Ok(ReadItem::Line(LogLine::Record(record))) => {
+                return wanted.takes(&record).then_some(Self::Record(record));
+            }
+            Ok(ReadItem::Line(LogLine::Header(_) | LogLine::Late(_))) => return None,
+            Ok(ReadItem::Malformed { number, reason }) => {
+                (Some(1), format!("line {number}: {reason}"))
+            }
+            Err(error) => (None, error.to_string()),
+        };
+        Some(Self::Fault(Unreadable {
+            file: name_of(&file),
+            lines,
+            reason,
+        }))
+    }
+
+    fn show(&self, progress: &mut dyn ProgressSink) {
+        let (text, json) = match self {
+            Self::Record(record) => (crate::text::line(record), serde_json::to_value(record)),
+            Self::Fault(fault) => (
+                crate::text::fault(fault),
+                Ok(serde_json::json!({ "unreadable": fault })),
+            ),
+        };
+        // A record is plain data and always becomes JSON.
+        let json = json.unwrap_or_default().to_string();
+        progress.part(Part {
+            text: &text,
+            json: &json,
+        });
+    }
+}
+
+/// Which runs are followed.
+enum Followed {
+    /// This one.
+    Only(String),
+    /// Those from this one on. Without one, all that will come.
+    From(Option<String>),
+}
+
+impl Followed {
+    fn read(folder: &FilePath, run: Option<&str>) -> Result<Self, Failure> {
+        let runs = nvdiag_log::runs(folder);
+        Ok(match run {
+            Some("all") => Self::From(None),
+            // Before the first run there is nothing to show, but there will be.
+            None | Some("last") => {
+                Self::From(choose(runs, "last").ok().map(|runs| runs[0].id.clone()))
+            }
+            Some(id) => Self::Only(choose(runs, id)?[0].id.clone()),
+        })
+    }
+
+    fn takes(&self, run: &Run) -> bool {
+        match self {
+            Self::Only(id) => run.id == *id,
+            // What this very program logs is not what the person waits for.
+            Self::From(first) => {
+                nvdiag_log::run_id() != Some(&run.id)
+                    && first.as_ref().is_none_or(|first| run.id >= *first)
+            }
+        }
+    }
+}
+
+/// Shows the last records and then each new one, until it is cancelled.
+fn follow(
+    followed: &Followed,
+    folder: &FilePath,
+    wanted: &Wanted,
+    progress: &mut dyn ProgressSink,
+    cancel: &CancelToken,
+) {
+    let mut readers: BTreeMap<String, RunReader> = BTreeMap::new();
+    // What was there already is held back until all of it is read, because only the newest of it is shown.
+    let mut before = Some(VecDeque::new());
+    let mut lines = 0_u64;
+    loop {
+        let mut there = BTreeSet::new();
+        for run in nvdiag_log::runs(folder) {
+            if followed.takes(&run) {
+                there.insert(run.id.clone());
+                match readers.get_mut(&run.id) {
+                    Some(reader) => reader.update(run),
+                    None => {
+                        readers.insert(run.id.clone(), RunReader::follow(run));
+                    }
+                }
+            }
+        }
+        for reader in readers.values_mut() {
+            for item in reader {
+                lines += 1;
+                if lines.is_multiple_of(LINES_PER_CHECK) && cancel.is_cancelled() {
+                    return;
+                }
+                let Some(shown) = Shown::of(item, wanted) else {
+                    continue;
+                };
+                if let Some(before) = &mut before {
+                    if before.len() == wanted.limit {
+                        before.pop_front();
+                    }
+                    before.push_back(shown);
+                } else {
+                    shown.show(progress);
+                }
+            }
+        }
+        // A run whose files were removed has nothing more to say. Its files are closed.
+        readers.retain(|id, _| there.contains(id));
+        for shown in before.take().into_iter().flatten() {
+            shown.show(progress);
+        }
+        if cancel.is_cancelled() {
+            return;
+        }
+        std::thread::sleep(LOOK_EVERY);
+    }
+}
+
 /// Reads the run logs in the folder `folder` and gives the records that `request` asks for, or their counts. `now` is
 /// the present time, for `since`.
 ///
 /// A line that is not a record is skipped and reported, and so is a file that cannot be read.
+///
+/// A request to follow never completes: it gives its records as parts to `progress` and ends when `cancel` is set.
 ///
 /// # Errors
 ///
@@ -270,6 +409,22 @@ pub fn logs(
     progress: &mut dyn ProgressSink,
     cancel: &CancelToken,
 ) -> Outcome<LogsOutcome, Failure> {
+    if request.follow {
+        return match Wanted::read(request, now).and_then(|wanted| {
+            if !wanted.keys.is_empty() {
+                return Err(Failure::invalid(
+                    "following shows records as they come and cannot count them",
+                ));
+            }
+            Ok((wanted, Followed::read(folder, request.run.as_deref())?))
+        }) {
+            Ok((wanted, followed)) => {
+                follow(&followed, folder, &wanted, progress, cancel);
+                Outcome::Cancelled
+            }
+            Err(failure) => Outcome::Failed(failure),
+        };
+    }
     let run = request.run.as_deref().unwrap_or("last");
     let (wanted, runs) = match Wanted::read(request, now)
         .and_then(|wanted| Ok((wanted, choose(nvdiag_log::runs(folder), run)?)))
