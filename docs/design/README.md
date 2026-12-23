@@ -17,6 +17,7 @@ the owner confirms a page, the decisions on it that pass the test in
 | [code-mods.md](code-mods.md) | The manifest, calls, permissions, budgets, saved data and versions of code mods |
 | [logging.md](logging.md) | The JSON run log: the record, filtering when writing, and the query language for reading |
 | [data-and-identity.md](data-and-identity.md) | From plugin records to forms, every kind of id and where it is used, and saves |
+| [co-op.md](co-op.md) | Ticks, hashes and repair, prediction, joining and leaving, and what players share |
 
 Lessons from the structure of other projects are in
 [research/upstream-structure-2026-12-22.md](../research/upstream-structure-2026-12-22.md).
@@ -95,3 +96,7 @@ confirms or changes it.
 | P5 | Debug records and crashes that run no code | The records in memory are also written to one small file every 2 seconds, and that file is deleted after a clean end. This widens D22, which keeps them in memory only. | Lose them when the system kills the program or a graphics driver fails |
 | P6 | A record that cannot be converted | The game goes on without that form, and names the plugin and the record in the log and in Raul's check | Refuse to start |
 | P7 | A damaged section of a save | The player may load without it when that domain can start empty. A save whose quests are damaged is refused. The damaged bytes are kept. | Always refuse the whole save |
+| P8 | When a difference between a peer and the host is repaired | After the second comparison that differs, so that rounding does not start a repair | At once |
+| P9 | Who "the player" is for a quest script in co-op | The player whose action led to it. Without one, as with a timer, every player gets what the script gives, and the world changes once. | The host's character |
+| P10 | How many players a session takes at first | Four, and more when a measured session stays in the budget | Six from the start |
+| P14 | Quest items in co-op | They belong to the group: every inventory shows them. This is an exception to D38. | They stay with one player, who can leave with them |
