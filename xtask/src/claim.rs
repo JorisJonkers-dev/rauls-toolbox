@@ -12,6 +12,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, Result, bail};
 use clap::Args;
+use globset::Glob;
 use serde::Deserialize;
 
 use crate::agent;
@@ -298,6 +299,9 @@ pub fn claim_issue(
     if paths.is_empty() {
         bail!("#{issue} has no Paths section, so it is not a Task");
     }
+    for path in &paths {
+        Glob::new(path).with_context(|| format!("a path of #{issue} is not a glob"))?;
+    }
     let branch = format!("{branch_type}/{issue}-{slug}");
     let comment = forge.comment(issue, &claim_comment(&branch, agent))?;
     let mut waited = Duration::ZERO;
@@ -513,6 +517,10 @@ mod tests {
         let mut bare = Fake::new(None, &[None]);
         bare.issue.body = "just text".to_owned();
         assert!(claim_issue(&bare, 1, None, "feat", Duration::ZERO).is_err());
+        let mut broken = Fake::new(None, &[None]);
+        broken.issue.body = "### Paths\n\ncrates/[nvdata\n".to_owned();
+        assert!(claim_issue(&broken, 1, None, "feat", Duration::ZERO).is_err());
+        assert!(broken.comments.borrow().is_empty());
         assert!(fake.comments.borrow().is_empty() && bare.comments.borrow().is_empty());
     }
 

@@ -72,7 +72,9 @@ Task's Paths overlap the Paths of another live claim (the answer names that issu
 overlap when one could match a path the other matches; the bot compares the fixed parts, so a
 folder overlaps everything below it. The bot answers one request at a time per issue, not per
 repository: two overlapping Tasks claimed within the same seconds can both be accepted. Whoever
-starts several workers claims one Task after another.
+starts several workers claims one Task after another. The comparison is made once, with the Paths
+the issues have at that moment: a Task with no Paths is compared with nothing, and Paths added to a
+claimed Task later are not compared again. A closed issue holds no claim.
 
 **Who claims.** Whoever starts workers opens and claims one Task per worker first, and hands
 each worker its worktree. A worker never claims for another worker.
@@ -94,8 +96,8 @@ each worker its worktree. A worker never claims for another worker.
   a message. Only the owner sets `RAUL_ALLOW_OFFLINE_PUSH=1` to push anyway; nothing sets it
   automatically, and it does not help when the claim is known not to be live.
 
-These hooks run on the client and can be absent; the scope check below stays the real
-boundary.
+These hooks run on the client. They can be absent, and nothing stops another program from setting
+the variable: that only the owner does so is a rule. The scope check below stays the real boundary.
 
 ### Giving a claim back
 

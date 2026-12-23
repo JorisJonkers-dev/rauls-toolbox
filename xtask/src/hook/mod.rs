@@ -174,7 +174,13 @@ fn no_task_marked(root: &Path) -> bool {
 }
 
 fn decide(command: Command, root: &Path, event: &Event) -> Result<Result<(), String>> {
-    let claim = load_claim(root)?;
+    let claim = match load_claim(root) {
+        // An error lets an agent's tool go on, so a claim nobody can read refuses the edit itself.
+        Err(error) if matches!(command, Command::GuardWrite) => {
+            return Ok(Err(format!("{error:#}")));
+        }
+        claim => claim?,
+    };
     Ok(match command {
         Command::GitPreCommit => {
             let branch = git_text(root, &["rev-parse", "--abbrev-ref", "HEAD"]);
@@ -294,5 +300,20 @@ mod tests {
         )
         .unwrap();
         assert_eq!(load_claim(dir.path()).unwrap(), Some(claim));
+    }
+
+    #[test]
+    fn a_claim_file_nobody_can_read_refuses_the_edit() {
+        let dir = crate::agents::testdir::TestDir::new("claim-broken");
+        dir.write(CLAIM_FILE, "{\"issue\": 3,");
+        let event = Event {
+            path: Some("xtask/src/main.rs".to_owned()),
+            command: None,
+        };
+        let refusal = decide(Command::GuardWrite, dir.path(), &event)
+            .unwrap()
+            .unwrap_err();
+        assert!(refusal.contains("is not a valid claim"), "{refusal}");
+        assert!(decide(Command::GuardRead, dir.path(), &event).is_err());
     }
 }
