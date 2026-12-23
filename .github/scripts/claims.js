@@ -55,12 +55,16 @@ function formSection(body, heading) {
   return out.join('\n').trim();
 }
 
-/** The globs of a Task's `### Paths` section: one per line, list marks and code fences dropped. */
+/**
+ * The globs of a Task's `### Paths` section: one per line, list marks and code fences dropped. A
+ * list mark has a space after it, so the `*` that starts a glob stays.
+ */
 function taskPaths(body) {
   return (formSection(body, 'Paths') || '')
     .split('\n')
-    .map((line) => line.trim().replace(/^[-*]\s*/, '').replace(/`/g, '').trim())
-    .filter((line) => line && !line.startsWith('```'));
+    .filter((line) => !line.trim().startsWith('```'))
+    .map((line) => line.trim().replace(/^[-*]\s+/, '').replace(/`/g, '').trim())
+    .filter(Boolean);
 }
 
 const GLOB_CHARS = /[*?[{]/;
@@ -270,31 +274,27 @@ module.exports = async ({ github, context, core }) => {
       const blockers = await openBlockers(issue.number);
       if (blockers.length > 0) return refuse(`blocked by ${blockers.join(', ')}.`);
 
+      // Every other live claim counts for the limit and for the overlap of Paths.
+      const mine = taskPaths(issue.body);
       let held = 0;
+      let overlap = null;
       for (const other of await claimedIssues()) {
-        if (other.number === issue.number) continue;
+        if (other.number === issue.number || other.pull_request) continue;
         const otherState = readState((await statusComment(other.number) || {}).body);
-        if (!isLive(otherState) || otherState.claimant !== login) continue;
-        if ((otherState.agent || null) === (agent || null)) held += 1;
+        if (!isLive(otherState)) continue;
+        if (otherState.claimant === login && (otherState.agent || null) === (agent || null)) {
+          held += 1;
+        }
+        const clash = overlap ? null : firstOverlap(mine, taskPaths(other.body));
+        if (clash) overlap = { ...clash, number: other.number };
       }
       const limit = agent ? AGENT_LIMIT : PERSON_LIMIT;
       if (held >= limit) return refuse(`the claimant already holds ${held} open claim(s).`);
-
-      // Two live claims never overlap: compare this Task's Paths with those of every other
-      // live claim, naming the issue that is in the way.
-      const mine = taskPaths(issue.body);
-      if (mine.length > 0) {
-        for (const other of await claimedIssues()) {
-          if (other.number === issue.number || other.pull_request) continue;
-          const otherState = readState((await statusComment(other.number) || {}).body);
-          if (!isLive(otherState)) continue;
-          const clash = firstOverlap(mine, taskPaths(other.body));
-          if (clash) {
-            return refuse(
-              `its Paths overlap those of #${other.number} (\`${clash.mine}\` and \`${clash.theirs}\`), which has a live claim.`,
-            );
-          }
-        }
+      if (overlap) {
+        return refuse(
+          `its Paths overlap those of #${overlap.number} (\`${overlap.mine}\` and ` +
+            `\`${overlap.theirs}\`), which has a live claim.`,
+        );
       }
 
       const next = {

@@ -43,9 +43,9 @@ A claim says that one person or agent is working on a Task, until a set time.
 ### How to claim
 
 The short way is `cargo xtask claim <issue> [--agent <id>]`. It posts the `/claim` below with a
-branch named from the issue title, waits for the bot's answer, and on a thumbs up makes the
-worktree with its `.claim.json` (the Task's Paths are read from the issue). On a refusal it
-prints the bot's reason and exits non-zero. The same steps by hand:
+branch named from the issue title, waits for the bot's reaction to that comment, and on a thumbs
+up makes the worktree with its `.claim.json` (the Task's Paths are read from the issue). On a
+refusal it prints the bot's reason and exits non-zero. The same steps by hand:
 
 1. Pick a Task with no open blockers and no live claim. Agents take only Lane `agent`.
 2. Comment on the issue. The command is the first line of the comment:
@@ -70,7 +70,9 @@ The bot refuses a claim when the issue already has a live claim, when an open is
 when the Lane does not allow the claimant, when the claimant holds too many claims, or when the
 Task's Paths overlap the Paths of another live claim (the answer names that issue). Two globs
 overlap when one could match a path the other matches; the bot compares the fixed parts, so a
-folder overlaps everything below it.
+folder overlaps everything below it. The bot answers one request at a time per issue, not per
+repository: two overlapping Tasks claimed within the same seconds can both be accepted. Whoever
+starts several workers claims one Task after another.
 
 **Who claims.** Whoever starts workers opens and claims one Task per worker first, and hands
 each worker its worktree. A worker never claims for another worker.
@@ -157,8 +159,8 @@ from here.
 - The blocked-by lookup works; the bot uses the issue-dependencies endpoint and skips the
   check with a warning when the endpoint answers with an error.
 - Two Tasks with overlapping Paths: the second claim is refused, naming the first.
-- `cargo xtask claim` reads the bot's answer from the status comment, and the `pre-push` check
-  reads the claim with `gh api` as the same user.
+- `cargo xtask claim` sees the bot's reaction to its comment and reads the reason of a refusal
+  from the status comment; the `pre-push` check reads the claim with `gh api` as the same user.
 - The limits hold: a second claim by the same agent id is refused; a fourth by one person.
 - A hand-off note cannot change the claim state and notifies nobody.
 - The digest posts once per day to the Discussion.
