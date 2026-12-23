@@ -20,6 +20,7 @@ the owner confirms a page, the decisions on it that pass the test in
 | [co-op.md](co-op.md) | Ticks, hashes and repair, prediction, joining and leaving, and what players share |
 | [engine-side.md](engine-side.md) | Bevy plugins, rendering, assets, input, menus, sound and settings |
 | [raul-and-tools.md](raul-and-tools.md) | Jobs, fetching, engine adapters, mod sites, and tools described as data |
+| [contracts.md](contracts.md) | The version rule for every contract, and one permission model for every guest |
 
 Lessons from the structure of other projects are in
 [research/upstream-structure-2026-12-22.md](../research/upstream-structure-2026-12-22.md).
@@ -103,4 +104,5 @@ confirms or changes it.
 | P10 | How many players a session takes at first | Four, and more when a measured session stays in the budget | Six from the start |
 | P11 | How far Bevy's renderer is hidden | Its render graph stays inside the wgpu backend, and everything else sees `SceneFrame` only | Let other crates add render passes |
 | P12 | Whether an agent that uses Raul's tool server can start external tools | No. The tool server does not offer those jobs. | Offer them after the player agreed once |
+| P13 | Exceptions to the version rule of D42, besides saves | Every Instance since 1.0 opens. The co-op protocol and the test control need the same version on both sides. | Current and previous version only |
 | P14 | Quest items in co-op | They belong to the group: every inventory shows them. This is an exception to D38. | They stay with one player, who can leave with them |
