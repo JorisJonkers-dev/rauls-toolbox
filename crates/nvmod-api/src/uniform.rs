@@ -3,11 +3,11 @@
 //! Doctor and the verification of an install.
 //!
 //! This module only adapts. The checks are the ones of [`crate::doctor::check`] and [`crate::verify::verify`]; here
-//! their progress becomes `nvbase-jobs` events, their cancel token shares a flag with the caller's, their error
+//! their progress becomes `nvbase-jobs` events, their error
 //! becomes a [`Failure`], and their report becomes an outcome that has a JSON Schema and the text the command line
 //! has always printed.
 
-use nvbase_jobs::{CancelToken as UniformToken, Failure, ProgressSink};
+use nvbase_jobs::{Failure, ProgressSink};
 use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::Value;
@@ -20,7 +20,7 @@ use crate::{CancelToken, ErrorKind, Event, JobError, Outcome, Progress};
 /// (`doctor.check.checking`).
 struct Forward<'a>(&'a mut dyn ProgressSink);
 
-impl Progress for Forward<'_> {
+impl ProgressSink<Event> for Forward<'_> {
     fn report(&mut self, event: &Event) {
         self.0.report(&nvbase_jobs::Event::new(
             event.label,
@@ -44,11 +44,11 @@ pub fn failure_of(error: &JobError) -> Failure {
 /// Runs `job` with `progress` and `cancel` in the uniform shape and maps what it returns.
 fn run<T, U>(
     progress: &mut dyn ProgressSink,
-    cancel: &UniformToken,
+    cancel: &CancelToken,
     job: impl FnOnce(&mut dyn Progress, &CancelToken) -> Result<Outcome<T>, JobError>,
     outcome: impl FnOnce(T) -> U,
 ) -> nvbase_jobs::Outcome<U, Failure> {
-    match job(&mut Forward(progress), &CancelToken::from(cancel)) {
+    match job(&mut Forward(progress), cancel) {
         Ok(Outcome::Done(done)) => nvbase_jobs::Outcome::Completed(outcome(done)),
         Ok(Outcome::Cancelled) => nvbase_jobs::Outcome::Cancelled,
         Err(error) => nvbase_jobs::Outcome::Failed(failure_of(&error)),
@@ -128,7 +128,7 @@ pub struct DoctorOutcome {
 pub fn doctor(
     request: &CheckRequest,
     progress: &mut dyn ProgressSink,
-    cancel: &UniformToken,
+    cancel: &CancelToken,
 ) -> nvbase_jobs::Outcome<DoctorOutcome, Failure> {
     let target = match &request.target {
         Target::Base { .. } => "base",
@@ -201,7 +201,7 @@ fn verify_text(done: &VerifyOutput) -> String {
 pub fn verify(
     request: &VerifyRequest,
     progress: &mut dyn ProgressSink,
-    cancel: &UniformToken,
+    cancel: &CancelToken,
 ) -> nvbase_jobs::Outcome<VerifyOutcome, Failure> {
     run(
         progress,
