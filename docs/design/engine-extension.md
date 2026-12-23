@@ -1,16 +1,16 @@
 # Engine extension architecture
 
-Status: draft for the owner's review, 2026-12-23, Task #114 of epic #113. The decisions D1 to
-D33 are in the [README](README.md#decisions); the lessons L1 to L12 are in
+Status: draft for the owner's review, 2026-12-23, Task #114 of epic #113. The decisions D1 to D33
+are in the [README](README.md#decisions); the lessons L1 to L12 are in
 [upstream-structure-2026-12-22.md](../research/upstream-structure-2026-12-22.md). A type marked
 `today` exists in the code; every other name is a proposal.
 
 ## The one rule
 
-**The simulation owns every value that a script, a save, a co-op peer or a test can observe.**
-The engine owns only what exists between two frames: asset handles, GPU state, audio voices,
-draw state. Bevy ECS holds a mirror of the simulation, written through one `Mirror` per domain
-and by nothing else. (D1, D15, lesson L1)
+**The simulation owns every value that a script, a save, a co-op peer or a test can observe.** The
+engine owns only what exists between two frames: asset handles, GPU state, audio voices, draw
+state. Bevy ECS holds a mirror of the simulation, written through one `Mirror` per domain and by
+nothing else. (D1, D15, lesson L1)
 
 Everything outside the simulation talks to it in three ways only:
 
@@ -20,10 +20,9 @@ Everything outside the simulation talks to it in three ways only:
 | Out | **Events** after the step, and **projections**: read-only views of forms and references (D8) | Engine mirror, code mods, scripts, co-op replication, UI, the lab |
 | Inside the step | **Modifier hooks**: pure, ordered, budgeted value functions from a fixed catalogue (D9) | Code mods, extender rows that need it |
 
-Script bodies run inside the step through the function table (seam 1) and reach the
-simulation through capability traits (D11), not through commands. Their writes call the same
-domain functions that apply commands, so there is one write path (D13). Commands are for writers
-outside the step.
+Script bodies run inside the step through the function table (seam 1) and reach the simulation
+through capability traits (D11), not through commands. Their writes call the same domain functions
+that apply commands, so there is one write path (D13). Commands are for writers outside the step.
 
 The simulation steps at a fixed tick whose rate is a setting, and rendering interpolates between
 two ticks (D14).
@@ -74,10 +73,10 @@ flowchart TB
   APP --> PLAY
 ```
 
-`nvsim-core` is a new crate: the mechanics that every `nvsim` crate shares (the command
-envelope and its source, permissions and the gate, the event log, the hook catalogue, the loop,
-the ids of mods and of forms made at run time). Each `nvsim-<domain>` crate owns its own command, event and hook
-types; a generated enum joins them, one file per domain, found by the build as
+`nvsim-core` is a new crate: the mechanics that every `nvsim` crate shares (the command envelope
+and its source, permissions and the gate, the event log, the hook catalogue, the loop, the ids of
+mods and of forms made at run time). Each `nvsim-<domain>` crate owns its own command, event and
+hook types; a generated enum joins them, one file per domain, found by the build as
 [extension-points.md](../extension-points.md) describes (D12).
 
 ## Core types
@@ -138,7 +137,7 @@ classDiagram
   class Origin {
     <<enum>>
     Command(CommandSource, seq)
-    Script(SimKey)
+    Script(FormId)
     System(SystemId)
   }
   class CommandSource {
@@ -181,7 +180,7 @@ classDiagram
     +tick: Tick
     +added: Vec~Row~
     +changed: Vec~Row~
-    +removed: Vec~SimKey~
+    +removed: Vec~FormId~
     +full: bool
   }
   class HookCatalogue {
@@ -192,28 +191,33 @@ classDiagram
     <<generated enum>>
     one variant per modifiable rule, with its spec
   }
-  class SimKey {
-    <<enum>>
-    Static(FormKey)
-    Runtime(RuntimeFormKey)
+  class FormId {
+    <<today, 64 bits, one session>>
+    plugin slot and local id, slot 255 for run time
+  }
+  class StableKey {
+    <<enum, saves and network>>
+    Plugin(FormKey)
+    RunTime(LocalId)
   }
   class FormKey {
-    +plugin: PluginName
-    +local: u32
+    <<today>>
+    +plugin: PluginKey
+    +local: LocalId
   }
-  class RuntimeFormKey {
-    +origin: FormOrigin
-    +serial: u64
+  class RunTimeForms {
+    +next: LocalId
+    +creator(id: FormId) Creator
   }
-  class FormOrigin {
+  class Creator {
     <<enum>>
     Engine
     Mod(ModId)
-    Peer(PeerId)
+    Player(PeerId)
   }
   class ModDataStore {
     +schema(mod: ModId, s: DataSchema)
-    +get(mod: ModId, form: Option~SimKey~, key: DataKey) Option~Value~
+    +get(mod: ModId, form: Option~FormId~, key: DataKey) Option~Value~
     +apply(cmd: ModDataCommand)
   }
 
@@ -236,9 +240,10 @@ classDiagram
   SimWorld *-- HookCatalogue
   HookCatalogue --> HookId
   SimWorld *-- ModDataStore
-  SimKey --> FormKey
-  SimKey --> RuntimeFormKey
-  RuntimeFormKey --> FormOrigin
+  StableKey --> FormKey
+  StableKey ..> FormId : resolved at load
+  SimWorld *-- RunTimeForms
+  RunTimeForms --> Creator
 ```
 
 Notes:
@@ -253,21 +258,24 @@ Notes:
 - `Gate` is the one place where permission is checked, whatever the source. `Permission` and
   `Grants` live in `nvsim-core`. A refusal goes to the sender and to the run log, not to the event
   log, where other mods could read it. (D8)
-- `Origin` travels with every write into the domain functions and ends up on the event, so a
-  change by a script can be told from one by a player or a mod. (D13)
-- `SimKey` names a form or reference of either kind, from a plugin or made at run time. Everything
-  that crosses the border of the simulation uses it.
+- `Origin` travels with every write into the domain functions and ends up on the event, so a change
+  by a script can be told from one by a player or a mod. (D13)
+- `FormId` names every form and reference inside a session, from a plugin or made at run time, as
+  [ADR 0049](../adr/0049-no-fixed-limit-on-plugins-and-mods.md) decides. Saves and the network use
+  `StableKey`, because a place in the load order can change.
 - A hook that fails passes its input on unchanged, and `HookResult` says so.
-- `EventLog` is one list for all domains, in the order things happened. `seq` never repeats
-  within a session; `cause` names the event that led to this one, when there is one. Readers
-  keep their own position and filter by kind. The log keeps a fixed number of ticks; a reader that
-  fell further behind gets `Expired` and subscribes again. (D17)
-- `ProjectionDelta` is owned data: a row is a plain copy, and only rows that somebody subscribed
-  to are built. The first delivery, and the first after a load, is `full`; after that only changes
-  are sent. `subscribe` returns the position in the event log that the first delivery matches. The engine, WASM and Luau mods,
-  co-op and tests receive the same type. (D16)
-- `RuntimeFormKey` gives forms created at run time a key that survives saves and replication. Its
-  `serial` comes from one counter in the engine's section of the save. (L8)
+- `EventLog` is one list for all domains, in the order things happened. `seq` never repeats within
+  a session; `cause` names the event that led to this one, when there is one. Readers keep their
+  own position and filter by kind. The log keeps a fixed number of ticks; a reader that fell
+  further behind gets `Expired` and subscribes again. (D17)
+- `ProjectionDelta` is owned data: a row is a plain copy, and only rows that somebody subscribed to
+  are built. The first delivery, and the first after a load, is `full`; after that only changes are
+  sent. `subscribe` returns the position in the event log that the first delivery matches. The
+  engine, WASM and Luau mods, co-op and tests receive the same type. (D16)
+- `RunTimeForms` hands out the ids of forms made at run time and remembers who made each one. The
+  ids have 24 bits, so an id is used again only when nothing in the save refers to it. In a session
+  the host puts the new id into the `CreateForm` command. The counter is part of the hashed state.
+  (L8)
 - A save is made only at the end of a tick, after its events were delivered. It holds the tick, the
   last `seq` and the commands already waiting for the next tick. After a load every subscription
   starts again.
@@ -286,15 +294,23 @@ sequenceDiagram
   P->>P: compare with own hashes
   P->>H: ask for the shards that differ
   H-->>P: ShardSnapshot
-  P->>P: repair, then the changed rows reach the mirror
+  P->>P: repair at the start of a tick, then the changed rows reach the mirror
 ```
 
 - The aim is that equal batches give equal results; the hashes catch what does not. Values are
   rounded before hashing, so a last-bit difference in a float is not a repair.
 - `repair` writes state and emits no gameplay event. What the original event led to is already part
-  of the repaired state, so scripts and mods do not run a second time. Readers get the changed rows.
+  of the repaired state, so scripts and mods do not run a second time. Readers get the changed
+  rows.
+- A repair names its tick. It is applied at the start of a tick, before the commands. A repair for
+  an earlier tick is dropped and asked for again, so it never undoes newer commands.
+- A value at the edge of a rounding step can cause a repair that was not needed. That costs a
+  little bandwidth and changes nothing else.
+- Every peer has an event log of its own. It is not sent, and nothing may compare `seq` between
+  peers.
 - A peer shows its own movement and actions at once and takes them back when the host disagrees.
-  That prediction lives in the engine and never writes to the simulation.
+  That prediction lives in the engine, is kept by the `seq` of the command it belongs to, and never
+  writes to the simulation. The host answers every command with accepted or refused.
 - The detail, such as the size of a shard and how often hashes are sent, belongs to the co-op page.
 
 ## The engine mirror (D15)
@@ -320,12 +336,12 @@ classDiagram
   }
   class MirrorIndices {
     <<resource, one for all mirrors>>
-    +entity(key: SimKey) Option~Entity~
+    +entity(key: FormId) Option~Entity~
   }
   class RowHistory~M~ {
     <<resource>>
-    +previous(key: SimKey) Option~Row~
-    +current(key: SimKey) Option~Row~
+    +previous(key: FormId) Option~Row~
+    +current(key: FormId) Option~Row~
   }
   class ActorMirror
   class ItemMirror
@@ -348,8 +364,8 @@ classDiagram
 - `RowHistory` keeps the previous and the current row, so rendering interpolates between two ticks
   without asking the simulation. (D14)
 - A `Mirror` receives rows and the ECS, never the `SimWorld`, so it cannot change the simulation.
-- When something does not fit the trait, it is a hand-written system that reads the same delta.
-  It is named in the list of exceptions of the check below, with a reason.
+- When something does not fit the trait, it is a hand-written system that reads the same delta. It
+  is named in the list of exceptions of the check below, with a reason.
 
 ### How the rule is enforced (D18)
 
@@ -366,8 +382,8 @@ it. Review covers that too.
 
 ## Capability traits (D11)
 
-Replaces `nvsim_script::Host::extension` (in the code today). One small trait per domain, owned
-by the `nvsim` crate of that domain; a body or system asks for the traits it needs.
+Replaces `nvsim_script::Host::extension` (in the code today). One small trait per domain, owned by
+the `nvsim` crate of that domain; a body or system asks for the traits it needs.
 
 ```mermaid
 classDiagram
@@ -386,7 +402,7 @@ classDiagram
   }
   class Sound {
     <<trait>>
-    +play(sound: FormKey, at: Option~SimKey~)
+    +play(sound: FormKey, at: Option~FormId~)
   }
   class ActorOps {
     <<trait>>
@@ -414,9 +430,9 @@ classDiagram
   BodyCtx --> Sound
 ```
 
-Rule: every capability trait has a null fake, a recording fake (in the family testkit) and
-exactly one engine bridge. A row of the function table names the capabilities its body needs,
-so a missing capability is found when the table is built, not at the call. (L2, L3)
+Rule: every capability trait has a null fake, a recording fake (in the family testkit) and exactly
+one engine bridge. A row of the function table names the capabilities its body needs, so a missing
+capability is found when the table is built, not at the call. (L2, L3)
 
 The engine bridge of `Log` writes to the run log with the script or mod as a field; see
 [logging.md](logging.md).
@@ -452,5 +468,5 @@ puts them in order; the tick is then N+k, where k covers the delay of the networ
 
 ## Open questions
 
-None on this page. Q-D to Q-G were answered as D15 to D18. Logging has its
-own page, [logging.md](logging.md).
+None on this page. Q-D to Q-G were answered as D15 to D18. Logging has its own page,
+[logging.md](logging.md).

@@ -1,21 +1,21 @@
 # Logging
 
-Status: draft for the owner's review, 2026-12-23, Task #114 of epic #113. Decisions D19 to D22 are in the
-[README](README.md#decisions). It builds on
-[ADR 0046](../adr/0046-one-component-for-diagnostics.md) (one component for diagnostics) and on
-the crate `nvdiag-log`. A type marked `today` exists in the code; every other name is a proposal.
+Status: draft for the owner's review, 2026-12-23, Task #114 of epic #113. Decisions D19 to D22 are
+in the [README](README.md#decisions). It builds on [ADR
+0046](../adr/0046-one-component-for-diagnostics.md) (one component for diagnostics) and on the
+crate `nvdiag-log`. A type marked `today` exists in the code; every other name is a proposal.
 
 ## The rule
 
 **A log file is JSON, one record per line (NDJSON), and every value a person may want to filter on
 is a field of its own.** Text for people is made from the records when they are shown; it is never
-the stored form. Filtering happens twice: when a record is written, to limit what is kept, and
-when the file is read, to find something in it.
+the stored form. Filtering happens twice: when a record is written, to limit what is kept, and when
+the file is read, to find something in it.
 
 The run log is not the event log of the simulation
 ([engine-extension.md](engine-extension.md#core-types)). The event log is output of the game that
-mods, co-op and replay depend on. The run log is for diagnosis: nothing in the simulation reads
-it, and turning it off changes no result.
+mods, co-op and replay depend on. The run log is for diagnosis: nothing in the simulation reads it,
+and turning it off changes no result.
 
 ## What exists and what changes
 
@@ -260,11 +260,10 @@ raul logs --run last --filter 'tick in 88000..88200' --format json | jq .fields
 - A query that does not parse is refused with the position and what was expected there.
 - `--format json` prints the matching records unchanged and no header, so other tools can read on.
 - `--count-by` adds up `repeated`, so collapsed records count in full.
-- A line that is not a record, such as one cut off by a crash, is skipped, counted and reported.
-  It never ends the read.
-- Files are read as a stream; a large log does not have to fit in memory. Only a block of
-  late records is put in order before it is shown, so `--follow` works too. It goes on across
-  segments.
+- A line that is not a record, such as one cut off by a crash, is skipped, counted and reported. It
+  never ends the read.
+- Files are read as a stream; a large log does not have to fit in memory. Only a block of late
+  records is put in order before it is shown, so `--follow` works too. It goes on across segments.
 
 ## Tests
 
