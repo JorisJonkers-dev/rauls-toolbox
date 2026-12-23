@@ -2651,6 +2651,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvplay-conformance"
+version = "0.0.0"
+dependencies = [
+ "nvdata-testkit",
+ "nvplay-contract",
+ "workspace-hack",
+]
+
+[[package]]
 name = "nvplay-contract"
 version = "0.0.0"
 dependencies = [
