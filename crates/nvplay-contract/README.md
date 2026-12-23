@@ -7,6 +7,7 @@ An engine is a program. A launcher drives it with a small set of verbs and versi
 | Module | Holds |
 | --- | --- |
 | `protocol` | Verbs, exit codes, the schema version |
+| `invoke` | The command line of each verb, and the stop file |
 | `document` | Reading a versioned JSON document: the version is checked before the rest is parsed |
 | `events` | The progress stream: one JSON object per line on standard output |
 | `describe` | What `describe --json` prints: capabilities and the engine's settings schema |

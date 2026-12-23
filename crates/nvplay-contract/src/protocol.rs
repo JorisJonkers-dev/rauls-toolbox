@@ -72,6 +72,10 @@ impl FromStr for Verb {
 }
 
 /// How an engine program ends, as its process exit code.
+///
+/// When more than one thing is wrong, the first of these counts: [`Self::Usage`], [`Self::StalePlan`],
+/// [`Self::NotOwned`]. A launcher can then make a new plan before it asks the player anything. A code
+/// that is not here means that the engine crashed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
 pub enum ExitCode {

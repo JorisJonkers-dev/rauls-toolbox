@@ -18,6 +18,7 @@
 
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
+use std::fmt;
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -87,6 +88,19 @@ pub enum PlanProblem {
         /// The digest of the plan's fields.
         computed: String,
     },
+}
+
+impl fmt::Display for PlanProblem {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NoDataFolder => f.write_str("the launch plan lists no data folder"),
+            Self::EmptyPath(name) => write!(f, "`{name}` in the launch plan is empty"),
+            Self::DuplicatePlugin(name) => write!(f, "{name} is in the launch plan twice"),
+            Self::DigestMismatch { .. } => {
+                f.write_str("the launch plan was changed after it was written")
+            }
+        }
+    }
 }
 
 impl LaunchPlan {
@@ -264,6 +278,20 @@ mod tests {
         assert_eq!(plan().digest, plan().compute_digest());
         assert_eq!(plan().digest.len(), "sha256:".len() + 64);
         assert!(plan().digest.starts_with("sha256:"));
+    }
+
+    #[test]
+    fn a_problem_has_words_for_a_player() {
+        let mut plan = LaunchPlan::default().sealed();
+        plan.plugins = vec!["A.esp".to_owned(), "a.esp".to_owned()];
+        let words: Vec<_> = plan.problems().iter().map(ToString::to_string).collect();
+        assert_eq!(words[0], "the launch plan lists no data folder");
+        assert!(words.contains(&"`saves_folder` in the launch plan is empty".to_owned()));
+        assert!(words.contains(&"a.esp is in the launch plan twice".to_owned()));
+        assert_eq!(
+            words.last().unwrap(),
+            "the launch plan was changed after it was written"
+        );
     }
 
     #[test]
