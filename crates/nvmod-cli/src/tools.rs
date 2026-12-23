@@ -6,11 +6,11 @@
 //! data folder).
 
 use crate::{OK, REFUSED, ROLLED_BACK, USAGE, VERIFICATION, args::Args};
-use nvbase_digest::Sha256;
+use nvbase_fetch_curl::CurlFetcher;
 use nvmod_instance::NvmodInstance;
 use nvmod_tools::{
-    Acquire, AcquireError, Call, Curl, Kind, Lock, Pin, Runner, SNAPSHOTS, Store, StoreState,
-    ToolEntry, Trust, builtin, builtin_lock, check_sha256, fetch_bytes, pin_of,
+    Acquire, AcquireError, Call, Kind, Lock, Pin, Runner, SNAPSHOTS, Store, StoreState, ToolEntry,
+    Trust, builtin, builtin_lock, check_sha256, pin_of,
 };
 use serde_json::json;
 use std::io::Write;
@@ -198,6 +198,18 @@ fn acquire_failed(err: &mut dyn Write, e: &AcquireError) -> u8 {
     }
 }
 
+fn curl(ctx: &Context) -> CurlFetcher {
+    ctx.args
+        .option("curl")
+        .map_or_else(CurlFetcher::default, CurlFetcher::new)
+}
+
+fn gh(ctx: &Context) -> PathBuf {
+    ctx.args
+        .option("gh")
+        .map_or_else(|| PathBuf::from("gh"), PathBuf::from)
+}
+
 fn fetch(ctx: &Context, out: &mut dyn Write, err: &mut dyn Write) -> u8 {
     let entry = match tool(ctx, err) {
         Ok(e) => e,
@@ -206,16 +218,8 @@ fn fetch(ctx: &Context, out: &mut dyn Write, err: &mut dyn Write) -> u8 {
     let Some(retry_delay) = delay(&ctx.args) else {
         return usage(err, Some("--retry-delay-ms needs a number"));
     };
-    let curl = Curl {
-        program: ctx
-            .args
-            .option("curl")
-            .map_or_else(|| PathBuf::from("curl"), PathBuf::from),
-    };
-    let gh = ctx
-        .args
-        .option("gh")
-        .map_or_else(|| PathBuf::from("gh"), PathBuf::from);
+    let curl = curl(ctx);
+    let gh = gh(ctx);
     let acquire = Acquire {
         fetcher: &curl,
         gh: &gh,
@@ -281,17 +285,20 @@ fn trust(ctx: &Context, out: &mut dyn Write, err: &mut dyn Write) -> u8 {
     let Some(retry_delay) = delay(&ctx.args) else {
         return usage(err, Some("--retry-delay-ms needs a number"));
     };
-    let curl = Curl {
-        program: ctx
-            .args
-            .option("curl")
-            .map_or_else(|| PathBuf::from("curl"), PathBuf::from),
+    let curl = curl(ctx);
+    let gh = gh(ctx);
+    let acquire = Acquire {
+        fetcher: &curl,
+        gh: &gh,
+        retry_delay,
+        store: &ctx.store,
+        trust: Some(known),
     };
-    let bytes = match fetch_bytes(&curl, &asset.url, retry_delay) {
-        Ok(b) => b,
-        Err(e) => return acquire_failed(err, &e.into()),
+    let digest = match acquire.digest(entry, asset) {
+        Ok(digest) => digest,
+        Err(e) => return acquire_failed(err, &e),
     };
-    let seen = Sha256::of(&bytes).to_hex();
+    let seen = digest.to_hex();
     let Some(confirmed) = ctx.args.option("sha256") else {
         let _ = writeln!(
             out,
@@ -299,7 +306,7 @@ fn trust(ctx: &Context, out: &mut dyn Write, err: &mut dyn Write) -> u8 {
         );
         return REFUSED;
     };
-    if let Err(e) = check_sha256(name, "the checksum you gave", &bytes, confirmed) {
+    if let Err(e) = check_sha256(name, "the checksum you gave", &digest, confirmed) {
         return acquire_failed(err, &e.into());
     }
     let mut known = known.clone();

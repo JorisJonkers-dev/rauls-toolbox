@@ -7,11 +7,14 @@
 //! A third-party tool whose lock entry pins no checksum is refused unless the Instance holds a confirmation made
 //! with `nvmod tools trust` for exactly that version.
 
+use crate::fetch::fetch_file;
 use crate::lock::{Asset, Kind, ToolEntry, platform};
 use crate::store::{Store, StoreState};
 use crate::trust::Trust;
-use crate::verify::{Attestation, VerifyError, check_sha256, fetch_bytes, verify_attestation};
-use crate::{EXIT_REFUSED, EXIT_TOOL_FAILED, EXIT_VERIFICATION, Fetcher};
+use crate::verify::{Attestation, VerifyError, check_sha256, verify_attestation};
+use crate::{EXIT_REFUSED, EXIT_TOOL_FAILED, EXIT_VERIFICATION};
+use nvbase_digest::Sha256;
+use nvbase_fetch::{FetchDone, Fetcher, TempFile};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -129,15 +132,33 @@ pub struct Acquire<'a> {
     pub trust: Option<&'a Trust>,
 }
 
-fn temp_name(store: &Store, sha256: &str) -> PathBuf {
-    store.root().join(format!(
-        ".fetching-{}-{}",
-        std::process::id(),
-        &sha256[..16.min(sha256.len())]
-    ))
-}
-
 impl Acquire<'_> {
+    /// Fetch `asset` into a file in the store's folder that removes itself.
+    fn download(
+        &self,
+        entry: &ToolEntry,
+        asset: &Asset,
+    ) -> Result<(TempFile, FetchDone), AcquireError> {
+        let root = self.store.root();
+        let into = std::fs::create_dir_all(root)
+            .and_then(|()| TempFile::create_in(root, &format!(".fetching-{}", entry.name), ""))
+            .map_err(|e| AcquireError::Failed(format!("{}: {e}", root.display())))?;
+        Ok(fetch_file(
+            self.fetcher,
+            &asset.url,
+            into,
+            self.retry_delay,
+        )?)
+    }
+
+    /// Download `asset` only to say which SHA-256 it has. Nothing is stored.
+    ///
+    /// # Errors
+    /// `Verification` for a malformed response, `Failed` when the fetch (after its retries) or the write fails.
+    pub fn digest(&self, entry: &ToolEntry, asset: &Asset) -> Result<Sha256, AcquireError> {
+        self.download(entry, asset).map(|(_, done)| done.sha256)
+    }
+
     /// Fetch `entry` for this machine's platform, verify it and store it by content hash.
     ///
     /// # Errors
@@ -179,19 +200,14 @@ impl Acquire<'_> {
                 checks,
             });
         }
-        let bytes = fetch_bytes(self.fetcher, &asset.url, self.retry_delay)?;
-        check_sha256(&entry.name, pin.source(), &bytes, expected)?;
+        let (temp, done) = self.download(entry, asset)?;
+        check_sha256(&entry.name, pin.source(), &done.sha256, expected)?;
         checks.push(format!("SHA-256 matches {}", pin.source()));
-        // The file is written without the executable bit and only made executable once both checks passed.
-        std::fs::create_dir_all(self.store.root())
-            .map_err(|e| AcquireError::Failed(format!("{}: {e}", self.store.root().display())))?;
-        let temp = temp_name(self.store, expected);
-        std::fs::write(&temp, &bytes)
-            .map_err(|e| AcquireError::Failed(format!("{}: {e}", temp.display())))?;
-        let attested = match &entry.attestation {
+        // The file has no executable bit and only gets it once both checks passed. Until then it removes itself.
+        checks.push(match &entry.attestation {
             Some(identity) => verify_attestation(
                 self.gh,
-                &temp,
+                temp.path(),
                 &Attestation {
                     repository: &identity.repository,
                     workflow: identity.workflow.as_deref(),
@@ -206,19 +222,13 @@ impl Acquire<'_> {
                         .as_ref()
                         .map_or_else(String::new, |w| format!(" workflow {w}"))
                 )
-            }),
-            None => Ok(
-                "no attestation pinned (third-party tool); the checksum is the only check"
-                    .to_owned(),
-            ),
-        };
-        match attested {
-            Ok(line) => checks.push(line),
-            Err(e) => {
-                let _ = std::fs::remove_file(&temp);
-                return Err(e.into());
-            }
-        }
+            })?,
+            None => "no attestation pinned (third-party tool); the checksum is the only check"
+                .to_owned(),
+        });
+        let temp = temp
+            .keep()
+            .map_err(|e| AcquireError::Failed(format!("the download could not be written: {e}")))?;
         let path = self
             .store
             .put(expected, &entry.name, &temp)

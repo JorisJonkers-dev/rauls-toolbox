@@ -1,178 +1,102 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: nvmod-rs/nvmod-tools
-//! Fetching a URL behind a trait. The real client shells out to `curl`, which every supported system has and which
-//! gives `https`, redirects, a hard timeout and `file://` without a TLS stack in nvmod (`docs/DECISIONS.md`).
+//! Fetching what the lock pins, through the fetcher that the caller hands in, and again when the network fails.
 
-use nvmod_runner::{Call, NETWORK_ENV, Runner, ToolError};
-use std::path::PathBuf;
+use crate::verify::VerifyError;
+use nvbase_fetch::{FetchDone, FetchError, FetchRequest, Fetcher, Retries, TempFile};
+use nvbase_jobs::{CancelToken, NoProgress};
+use std::io::ErrorKind;
 use std::time::Duration;
 
-/// The time one request may take.
-pub const TIMEOUT_SECS: u32 = 60;
 /// How often a failed request is tried again after the first try.
 pub const RETRIES: u32 = 3;
-/// The largest response accepted.
+/// The largest file accepted.
 const MAX_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 
-/// Why a request gave no usable answer.
-#[derive(Debug, PartialEq, Eq)]
-pub enum FetchError {
-    /// The answer is not a well-formed response (not HTTP, or cut short). Never retried.
-    Malformed(String),
-    /// The server or the network failed or timed out. Retried.
-    Transient(String),
-    /// Retrying cannot help (the client program is missing, the URL is not usable).
-    Fatal(String),
-}
-
-/// Something that fetches the bytes behind a URL.
-pub trait Fetcher {
-    /// Fetch `url`.
-    ///
-    /// # Errors
-    /// See [`FetchError`].
-    fn get(&self, url: &str) -> Result<Vec<u8>, FetchError>;
-}
-
-/// The `curl` command line as a fetcher.
-///
-/// Not for new callers: nvmod starts no process (nvmod-rs#188). Implement [`Fetcher`] in the caller instead; the
-/// Toolbox moves its own fetcher into raul (rauls-trusty-toolbox#392) and `Curl` is removed from nvmod in a later
-/// release, after that bump. It is not marked `#[deprecated]`, so a caller's `-D warnings` build stays green.
-#[derive(Debug, Clone)]
-pub struct Curl {
-    /// The `curl` program.
-    pub program: PathBuf,
-}
-
-impl Curl {
-    fn args(url: &str) -> Vec<String> {
-        [
-            "--silent",
-            "--show-error",
-            "--fail",
-            "--location",
-            "--proto",
-            "=http,https,file",
-            "--proto-redir",
-            "=http,https",
-            "--max-time",
-            &TIMEOUT_SECS.to_string(),
-            "--max-filesize",
-            &MAX_BYTES.to_string(),
-            url,
-        ]
-        .map(str::to_owned)
-        .to_vec()
-    }
-}
-
-impl Fetcher for Curl {
-    fn get(&self, url: &str) -> Result<Vec<u8>, FetchError> {
-        // curl has its own `--max-time`; the runner's timeout only backs it up.
-        let runner = Runner {
-            timeout: Duration::from_secs(u64::from(TIMEOUT_SECS) + 30),
-            max_output: usize::try_from(MAX_BYTES).unwrap_or(usize::MAX),
-            ..Runner::default()
-        }
-        .inherit(NETWORK_ENV)
-        .inherit(&["HOME"]);
-        let args = Self::args(url);
-        let out = runner
-            .run_any(&Call::new("curl", &self.program, &args))
-            .map_err(|e| match e {
-                ToolError::Failed { reason, .. } if reason.starts_with("cannot start") => {
-                    FetchError::Fatal(reason)
-                }
-                other => FetchError::Transient(format!("{url}: curl: {other}")),
-            })?;
-        if out.exit_code == 0 {
-            return Ok(out.stdout);
-        }
-        let why = format!("{url}: curl exit {}: {}", out.exit_code, out.stderr.trim());
-        Err(match Some(out.exit_code) {
-            // 1 unsupported or unparsable reply, 8 weird reply, 18 partial file, 61 bad encoding.
-            Some(1 | 8 | 18 | 61) => FetchError::Malformed(why),
-            // 3 bad URL, 37 a file:// that cannot be read.
-            Some(3 | 37) => FetchError::Fatal(why),
-            _ => FetchError::Transient(why),
-        })
-    }
-}
-
-/// Fetch `url`, trying again up to [`RETRIES`] times after a transient failure, waiting `delay` between tries.
+/// Fetch `url` into the temporary file `into`. A failure that can pass is tried again up to [`RETRIES`] times, `delay`
+/// apart.
 ///
 /// # Errors
-/// The last error. A malformed or fatal error ends the attempts at once.
-pub fn get_with_retries(
+/// `Verification` when the server's answer makes no sense, `Failed` for everything else. No file is left behind.
+pub fn fetch_file(
     fetcher: &dyn Fetcher,
     url: &str,
+    mut into: TempFile,
     delay: Duration,
-) -> Result<Vec<u8>, FetchError> {
-    let mut tries = 0;
-    loop {
-        match fetcher.get(url) {
-            Err(FetchError::Transient(why)) if tries < RETRIES => {
-                tries += 1;
-                let _ = why;
-                std::thread::sleep(delay);
-            }
-            other => return other,
-        }
+) -> Result<(TempFile, FetchDone), VerifyError> {
+    let failed = |why: String| VerifyError::Failed(format!("fetch failed: {url}: {why}"));
+    let address = url.parse().map_err(|e| failed(format!("{e}")))?;
+    let retries = Retries {
+        times: RETRIES,
+        delay,
+    };
+    let done = retries.fetch(
+        fetcher,
+        FetchRequest::new(address, MAX_BYTES),
+        &mut into,
+        &mut NoProgress,
+        &CancelToken::current(),
+    );
+    match done {
+        Ok(done) => Ok((into, done)),
+        Err(FetchError::Io(e)) if e.kind() == ErrorKind::InvalidData => Err(
+            VerifyError::Verification(format!("malformed response: {url}: {e}")),
+        ),
+        Err(other) => Err(failed(other.to_string())),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::cell::Cell;
+    use nvbase_fetch::{ScriptedFetcher, Step};
+    use nvdata_testkit::TempDir;
+    use std::io;
 
-    struct Scripted(Cell<u32>, fn(u32) -> Result<Vec<u8>, FetchError>);
+    const URL: &str = "https://example.test/tool";
 
-    impl Fetcher for Scripted {
-        fn get(&self, _: &str) -> Result<Vec<u8>, FetchError> {
-            let n = self.0.get();
-            self.0.set(n + 1);
-            (self.1)(n)
-        }
+    /// What came of the script, how many requests there were, and whether a file is left.
+    fn run(url: &str, script: Vec<Step>) -> (Result<Vec<u8>, VerifyError>, usize, bool) {
+        let dir = TempDir::new("fetch");
+        let temp = dir.path().join("tool.part");
+        let fetcher = ScriptedFetcher::new(script);
+        let into = TempFile::create(&temp).unwrap();
+        let bytes = fetch_file(&fetcher, url, into, Duration::ZERO)
+            .map(|(file, _)| std::fs::read(file.path()).unwrap());
+        (bytes, fetcher.asked().len(), temp.exists())
+    }
+
+    fn offline() -> Step {
+        Step::Fails(FetchError::Offline("x".to_owned()))
     }
 
     #[test]
-    fn transient_failures_are_retried_three_times() {
-        let f = Scripted(Cell::new(0), |_| Err(FetchError::Transient("x".into())));
-        assert!(get_with_retries(&f, "u", Duration::ZERO).is_err());
-        assert_eq!(f.0.get(), 4);
+    fn a_failure_of_the_network_is_tried_again_three_times() {
+        let (result, asked, left) = run(URL, (0..4).map(|_| offline()).collect());
+        assert!(matches!(result, Err(VerifyError::Failed(_))), "{result:?}");
+        assert_eq!((asked, left), (4, false));
+        let (result, ..) = run(URL, vec![offline(), offline(), Step::file(*b"tool")]);
+        assert_eq!(result, Ok(b"tool".to_vec()));
     }
 
     #[test]
-    fn malformed_and_fatal_errors_are_not_retried() {
-        let f = Scripted(Cell::new(0), |_| Err(FetchError::Malformed("x".into())));
-        assert!(matches!(
-            get_with_retries(&f, "u", Duration::ZERO),
-            Err(FetchError::Malformed(_))
-        ));
-        assert_eq!(f.0.get(), 1);
-        let f = Scripted(Cell::new(0), |_| Err(FetchError::Fatal("x".into())));
-        assert!(get_with_retries(&f, "u", Duration::ZERO).is_err());
-        assert_eq!(f.0.get(), 1);
+    fn an_answer_without_sense_is_a_failed_check_and_a_refusal_a_failed_download() {
+        let junk = io::Error::new(ErrorKind::InvalidData, "junk");
+        let (result, asked, left) = run(URL, vec![Step::Fails(FetchError::Io(junk))]);
+        assert!(
+            matches!(result, Err(VerifyError::Verification(_))),
+            "{result:?}"
+        );
+        assert_eq!((asked, left), (1, false));
+        let (result, asked, _) = run(URL, vec![Step::Fails(FetchError::Refused(404))]);
+        assert!(matches!(result, Err(VerifyError::Failed(_))), "{result:?}");
+        assert_eq!(asked, 1);
     }
 
     #[test]
-    fn a_success_after_failures_is_returned() {
-        let f = Scripted(Cell::new(0), |n| {
-            if n < 3 {
-                Err(FetchError::Transient("x".into()))
-            } else {
-                Ok(vec![1])
-            }
-        });
-        assert_eq!(get_with_retries(&f, "u", Duration::ZERO), Ok(vec![1]));
-    }
-
-    #[test]
-    fn the_curl_command_line_has_the_timeout() {
-        let args = Curl::args("http://h/x").join(" ");
-        assert!(args.contains("--max-time 60"), "{args}");
-        assert!(args.ends_with("http://h/x"));
+    fn an_address_that_is_not_secure_is_never_asked() {
+        let (result, asked, left) = run("http://example.test/a", Vec::new());
+        assert!(matches!(result, Err(VerifyError::Failed(_))));
+        assert_eq!((asked, left), (0, false));
     }
 }

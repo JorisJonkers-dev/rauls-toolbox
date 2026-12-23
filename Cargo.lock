@@ -2303,6 +2303,7 @@ dependencies = [
  "loot-api",
  "loot-cli",
  "nvbase-digest",
+ "nvbase-fetch-curl",
  "nvbase-files",
  "nvbase-jobs",
  "nvbase-process",
@@ -2636,6 +2637,8 @@ version = "0.0.0"
 dependencies = [
  "jsonschema",
  "nvbase-digest",
+ "nvbase-fetch",
+ "nvbase-jobs",
  "nvdata-testkit",
  "nvmod-core",
  "nvmod-runner",

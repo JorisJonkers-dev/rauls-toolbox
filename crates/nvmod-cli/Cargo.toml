@@ -22,6 +22,7 @@ path = "src/main.rs"
 [dependencies]
 nvbase-process = { path = "../nvbase-process" }
 nvbase-digest = { path = "../nvbase-digest" }
+nvbase-fetch-curl = { path = "../nvbase-fetch-curl" }
 nvbase-files = { path = "../nvbase-files" }
 nvbase-jobs = { path = "../nvbase-jobs" }
 nvmod-core = { path = "../nvmod-core" }
