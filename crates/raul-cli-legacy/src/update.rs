@@ -6,7 +6,6 @@
 //! command that downloads; `install` and `rollback` use what is already on the machine.
 
 use std::io::Write;
-use std::path::Path;
 
 use nvbase_fetch_curl::CurlFetcher;
 use raul_core::selfupdate::flow;
@@ -228,7 +227,7 @@ fn download_step(tag: Option<String>, allow_older: bool) -> Step {
     }
     let tag = match tag {
         Some(t) => t,
-        None => match update::check(&update::runner(), Path::new("curl"), RUNNING)
+        None => match update::check(&CurlFetcher::default(), RUNNING)
             .map(|releases| releases.into_iter().next())
         {
             Ok(Some(r)) => format!("v{}", r.version),
@@ -360,8 +359,7 @@ fn check_step() -> Step {
             ),
         ));
     }
-    // `curl` is found on the `PATH`; the Runner passes only that, the proxy and certificate variables, and limits.
-    match update::check(&update::runner(), Path::new("curl"), current) {
+    match update::check(&CurlFetcher::default(), current) {
         Ok(releases) => {
             // `newer` is the newest release; `releases` holds every release between the running one and it.
             let newer = releases.first();

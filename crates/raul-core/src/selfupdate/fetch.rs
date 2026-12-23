@@ -31,7 +31,39 @@ pub fn release_url(tag: &str) -> String {
 /// # Errors
 /// [`Error::TooBig`] past the limit, [`Error::Fetch`] otherwise.
 pub fn get(fetcher: &dyn Fetcher, url: &str, to: &Path, limit: u64) -> Result<(), Error> {
-    let wrote = |e: &dyn std::fmt::Display| Error::Fetch(format!("{}: {e}", to.display()));
+    let name = to.file_name().unwrap_or_default().to_string_lossy();
+    let folder = to.parent().unwrap_or(Path::new("."));
+    fetched(fetcher, url, folder, &name, limit)?
+        .accept(Expected::NotPinned, to)
+        .map_err(|e| Error::Fetch(format!("{}: {e}", to.display())))
+}
+
+/// The text at `url`, of at most `limit` bytes.
+///
+/// # Errors
+/// As [`get`], and [`Error::Fetch`] when it is not text.
+pub fn text(fetcher: &dyn Fetcher, url: &str, limit: u64) -> Result<String, Error> {
+    let file = fetched(fetcher, url, &std::env::temp_dir(), "raul", limit)?;
+    std::fs::read_to_string(file.path())
+        .map_err(|e| Error::Fetch(format!("The answer of {url} cannot be read: {e}")))
+}
+
+/// The words of a fetch that failed, for a caller that has no error of its own for it.
+pub(crate) fn words(error: Error) -> String {
+    match error {
+        Error::Fetch(why) => why,
+        other => other.to_string(),
+    }
+}
+
+/// Downloads `url` into a file in `folder` that goes when it is not accepted.
+fn fetched(
+    fetcher: &dyn Fetcher,
+    url: &str,
+    folder: &Path,
+    name: &str,
+    limit: u64,
+) -> Result<TempFile, Error> {
     let address = url
         .parse()
         .map_err(|e: BadUrl| Error::Fetch(e.to_string()))?;
@@ -43,13 +75,12 @@ pub fn get(fetcher: &dyn Fetcher, url: &str, to: &Path, limit: u64) -> Result<()
         )
         .map_err(|e: BadHeader| Error::Fetch(e.to_string()))?,
     ];
-    let name = to.file_name().unwrap_or_default().to_string_lossy();
-    let mut into = TempFile::create_in(
-        to.parent().unwrap_or(Path::new(".")),
-        &format!(".fetching-{name}"),
-        "",
-    )
-    .map_err(|e| wrote(&e))?;
+    let mut into = TempFile::create_in(folder, &format!(".fetching-{name}"), "").map_err(|e| {
+        Error::Fetch(format!(
+            "The answer of {url} cannot be kept in {}: {e}",
+            folder.display()
+        ))
+    })?;
     RETRIES
         .fetch(
             fetcher,
@@ -62,7 +93,7 @@ pub fn get(fetcher: &dyn Fetcher, url: &str, to: &Path, limit: u64) -> Result<()
             FetchError::TooLarge { .. } => Error::TooBig(url.to_owned()),
             other => Error::Fetch(crate::netfail::explain_fetch(url, &other)),
         })?;
-    into.accept(Expected::NotPinned, to).map_err(|e| wrote(&e))
+    Ok(into)
 }
 
 /// The description of the release tagged `tag`, fetched into `work`.

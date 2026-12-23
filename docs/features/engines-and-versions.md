@@ -59,7 +59,8 @@ raul-legacy addons list --instance ~/raul/inst --profile Default     # apply [--
 
 - The Stable channel has no engine until a release lists tested ones.
 - The data folder must be found, or `engine` fails (exit 4).
-- Engine downloads use `curl`.
+- Engine downloads use `curl` (7.67 or newer), over HTTPS only. When the network fails it is tried again three times, and a
+  file that was cut off goes on where it ended.
 
 ## Where it lives
 
