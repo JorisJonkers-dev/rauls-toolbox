@@ -48,6 +48,8 @@ runs or 50 MiB. Six things stand in the way of filtering and of use by the engin
 - `msg` is a constant text. Values go in `fields`, so equal messages can be counted. Numbers are
   recorded as numbers; a value recorded only through `Debug` is text and cannot be compared as one.
 - A field name holds no dot and is not the name of a common key, so `fields.a` is never ambiguous.
+  The writer changes a name that breaks this. A query writes an unusual name in quotes:
+  `fields."cpu/ms"`.
 - Text that a mod or a script logs is `fields.line` under a constant `msg`. It is cut to a length,
   its control characters are escaped, and it cannot set any other key.
 - `session`, `tick`, `mod`, `form`, `peer`, `op`, `step`, `tool`, `tool_version`, `exit_code` and
@@ -56,7 +58,8 @@ runs or 50 MiB. Six things stand in the way of filtering and of use by the engin
 - `seq` orders the records of one program, also when two have the same time.
 - Every string value, in `fields` too, passes the redactor before it reaches the file or standard
   error. `Debug` escaping is undone first, or a Windows path with doubled backslashes would slip
-  through.
+  through. A field that is named after a secret, such as `password`, is masked whole, because its
+  value stands alone and does not look like a secret.
 - Our own code names a form or message by its id and never logs text from the game (rule 5 of
   [AGENTS.md](../../AGENTS.md)). A script or mod can still log such text on the player's machine,
   so those lines are marked and stay out of the support bundle unless the player adds them.
@@ -101,7 +104,7 @@ classDiagram
   }
   class QueryError {
     +at: usize
-    +expected: Vec~Token~
+    +problem: String
   }
   class Session {
     <<nvdiag-log, today>>
