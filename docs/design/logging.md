@@ -175,11 +175,12 @@ contract crate only, so it needs an amendment before this is built.
 
 ```mermaid
 flowchart LR
-  LIB[Library crates: tracing macros] --> WF{Write filter}
+  LIB[Library crates: tracing macros] --> WF{Capture level}
   MODS[Code mods: host log function] --> WF
   WF --> Q[Bounded queue]
   Q --> RED[Writer thread: redact, cut, collapse]
-  RED --> SEG[(NDJSON segments)]
+  RED --> FF{File filter}
+  FF --> SEG[(NDJSON segments)]
   RED -- debug --> RB[Recent records in memory]
   RB -- on error or panic --> SEG
   RB -- every 2 seconds --> SIDE[(Recent file, fixed size)]
@@ -201,6 +202,8 @@ variable or `--log-filter`:
 info,nvsim_script=debug,nvengine_render=warn,nvengine_codemod[deliver{mod=better-doors}]=trace
 ```
 
+- There are two filters. The capture level decides what is recorded at all: `debug` in a release
+  build. The file filter, on the writer thread, decides what goes into the segments.
 - A release build writes `info` and above. The last seconds of `debug` stay in memory, bounded by
   size, and go to the file when an `error` is logged or the program panics. (D22)
 - Many crashes run no panic hook: a fault in a graphics driver, an abort, a kill. So the records in

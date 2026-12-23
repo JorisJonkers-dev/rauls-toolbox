@@ -89,4 +89,4 @@ confirms or changes it.
 | --- | --- | --- | --- |
 | P1 | When a mod's own memory is cleared | At the start of every tick, on every machine, so that no mod can come to rely on it and peers cannot differ by it. Whether this is cheap enough for Luau has to be measured. | Only after a failure; before every call |
 | P2 | Whose permissions count in co-op | The host's, for gameplay mods. A player sees them before joining, and joining means agreeing. | Each player's own, which would make peers differ |
-| P3 | Where display mods keep settings | In a store per player, outside the simulation, the save and the session. | In the mod data store, left out of the hashes |
+| P3 | Where display mods keep settings | In a store per player, outside the simulation, the save and the session. This is an exception to D28. | In the mod data store, left out of the hashes |
