@@ -28,7 +28,8 @@ pub use command::{
     FAILED as EXIT_FAILED, OK as EXIT_OK, REFUSED as EXIT_REFUSED,
     VERIFICATION as EXIT_VERIFICATION,
 };
-pub use nvmod_api::CancelToken;
+pub use nvbase_jobs::CancelToken;
+use nvbase_jobs::ProgressSink;
 pub use plan::plan;
 pub use run::run;
 
@@ -243,16 +244,9 @@ pub enum Event {
 }
 
 /// Where the setup's progress goes. A closure `FnMut(&Event)` is one.
-pub trait Progress {
-    /// One event.
-    fn report(&mut self, event: &Event);
-}
+pub trait Progress: ProgressSink<Event> {}
 
-impl<F: FnMut(&Event)> Progress for F {
-    fn report(&mut self, event: &Event) {
-        self(event);
-    }
-}
+impl<T: ProgressSink<Event> + ?Sized> Progress for T {}
 
 /// How a setup that did not fail ended.
 #[derive(Debug, Clone)]
