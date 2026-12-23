@@ -32,7 +32,7 @@ Lessons from the structure of other projects are in
 ## Decisions
 
 Design decisions of epic #113, taken by the owner on 2026-12-22 (D1 to D14)
-and 2026-12-23 (D15 to D33). They are numbered D1, D2 and
+and 2026-12-23 (D15 to D42). They are numbered D1, D2 and
 so on, separately from the decision numbers of [PLAN.md](../PLAN.md) section 3.
 
 | # | Question | Decision |
@@ -70,3 +70,19 @@ so on, separately from the decision numbers of [PLAN.md](../PLAN.md) section 3.
 | D31 | Different mods in one co-op session | Allowed for mods that only read and show. Gameplay mods must match. |
 | D32 | Mods that call each other | A mod may call the reading functions of a mod it declares as a dependency, with a limit on nesting. |
 | D33 | Plugin DLLs in co-op | Refused at first; Raul names the mods that prevent co-op. Support can be added per DLL later. |
+| D34 | Forms a code mod may create while the game runs | A fixed list that grows: items, effects, spells, perks, messages and lists first. A new kind comes with a spec and tests. Places and quests come from plugin files. |
+| D35 | How saves stay readable | Each part of the simulation owns a section with its own version and upgrades from any version since 1.0. An unknown section is kept untouched. |
+| D36 | When the host of a co-op session leaves | The session ends. Every peer can save the last state the host confirmed and host again from it. |
+| D37 | Joining a running session | Allowed, from a snapshot in the save format plus the commands since then. |
+| D38 | What players share in co-op | The world, quests and companions are shared. Each player has an inventory, level and skills of their own. |
+| D39 | Menus of code mods | A mod describes them from ready parts, and the engine draws them. Menu files of data mods work separately. |
+| D40 | Rendering by mods | Data and presets: meshes, textures, materials and the parameters of effects the engine offers. Own shaders can become a separate capability later. |
+| D41 | Add-ons for Raul | External tools are described in a data file that anyone can share, and Raul asks before the first start. Mod sites and engines are built into this repository. |
+| D42 | Versions of public contracts | One rule: a number per contract, additions only within a major version, and readers accept the current and the previous major. Saves are the exception (D35). |
+
+## Provisional decisions
+
+Taken while the owner was away, following the recommended option. Each stands until the owner
+confirms or changes it.
+
+None yet.
