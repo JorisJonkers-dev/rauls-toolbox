@@ -69,6 +69,8 @@ cargo xtask title "fix(nvmod-deploy): keep the old tree on a failed step"
 ## Limits and known faults
 
 - The `pre-push` check needs `gh` signed in; a worktree with no `.claim.json` is not checked.
+- Two overlapping Tasks claimed within the same seconds can both be accepted: the claim bot handles one request at a time
+  per issue, not per repository.
 - The `no-task` mark is checked by the write hook only as present or absent; the 25-line, one-area and no-new-file limits
   are enforced by `claim-scope` in CI.
 - `guard` and `lint` read tracked files, so a file you have not added is not seen until it is staged.

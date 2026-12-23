@@ -269,6 +269,18 @@ fn furnish(
     Ok(())
 }
 
+/// The folder a new worktree called `name` gets. Fails when the name is not usable or taken.
+pub fn free_worktree(name: &str) -> Result<PathBuf> {
+    if !valid_name(name) {
+        bail!("`{name}` is not a worktree name: use lower-case letters, digits and hyphens");
+    }
+    let worktree = main_root()?.join(WORKTREES).join(name);
+    if worktree.exists() {
+        bail!("{} already exists", worktree.display());
+    }
+    Ok(worktree)
+}
+
 /// Creates the worktree of a claimed Task on the branch the claim names.
 pub fn create_claimed(
     name: &str,
@@ -297,17 +309,8 @@ fn new(args: &NewArgs) -> Result<()> {
              for a Task you claimed, or `--no-task` for a fix of at most 25 lines in one area"
         );
     }
-    if !valid_name(&args.name) {
-        bail!(
-            "`{}` is not a worktree name: use lower-case letters, digits and hyphens",
-            args.name
-        );
-    }
+    let worktree = free_worktree(&args.name)?;
     let root = main_root()?;
-    let worktree = root.join(WORKTREES).join(&args.name);
-    if worktree.exists() {
-        bail!("{} already exists", worktree.display());
-    }
     let branch = args
         .branch
         .clone()

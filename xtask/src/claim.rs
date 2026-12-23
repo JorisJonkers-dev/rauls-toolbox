@@ -28,15 +28,6 @@ const SLUG_MAX: usize = 40;
 const WAIT: Duration = Duration::from_secs(180);
 const POLL: Duration = Duration::from_secs(5);
 
-/// The bot's status comment on an issue.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Status {
-    /// The text of the comment.
-    pub body: String,
-    /// When GitHub last changed it.
-    pub updated_at: String,
-}
-
 /// The parts of a Task issue this command needs.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Issue {
@@ -50,10 +41,13 @@ pub struct Issue {
 pub trait Forge {
     /// Reads an issue.
     fn issue(&self, number: u64) -> Result<Issue>;
-    /// Reads the bot's status comment; `None` when the issue has none.
-    fn status(&self, number: u64) -> Result<Option<Status>>;
-    /// Comments on an issue.
-    fn comment(&self, number: u64, body: &str) -> Result<()>;
+    /// Reads the text of the bot's status comment; `None` when the issue has none.
+    fn status(&self, number: u64) -> Result<Option<String>>;
+    /// Comments on an issue and returns the id of the comment.
+    fn comment(&self, number: u64, body: &str) -> Result<u64>;
+    /// The bot's reaction to a comment: `Some(true)` for a thumbs up, `Some(false)` for a
+    /// thumbs down, `None` when it has not reacted yet.
+    fn verdict(&self, comment: u64) -> Result<Option<bool>>;
     /// Waits.
     fn sleep(&self, time: Duration);
 }
@@ -88,24 +82,35 @@ impl Forge for Gh {
         })
     }
 
-    fn status(&self, number: u64) -> Result<Option<Status>> {
+    fn status(&self, number: u64) -> Result<Option<String>> {
         let endpoint = format!("repos/{{owner}}/{{repo}}/issues/{number}/comments");
         let filter = format!(
-            r#".[] | select(.user.type == "Bot" and (.body | contains("{STATUS_MARK}"))) | {{body, updated_at}}"#
+            r#".[] | select(.user.type == "Bot" and (.body | contains("{STATUS_MARK}"))) | {{body}}"#
         );
         let text = gh(&["api", "--paginate", &endpoint, "--jq", &filter])?;
         let Some(line) = text.lines().find(|line| !line.trim().is_empty()) else {
             return Ok(None);
         };
         let value: serde_json::Value = serde_json::from_str(line).context("gh sent bad JSON")?;
-        Ok(Some(Status {
-            body: value["body"].as_str().unwrap_or_default().to_owned(),
-            updated_at: value["updated_at"].as_str().unwrap_or_default().to_owned(),
-        }))
+        Ok(value["body"].as_str().map(str::to_owned))
     }
 
-    fn comment(&self, number: u64, body: &str) -> Result<()> {
-        gh(&["issue", "comment", &number.to_string(), "--body", body]).map(drop)
+    fn comment(&self, number: u64, body: &str) -> Result<u64> {
+        let endpoint = format!("repos/{{owner}}/{{repo}}/issues/{number}/comments");
+        let field = format!("body={body}");
+        let text = gh(&["api", &endpoint, "--raw-field", &field, "--jq", ".id"])?;
+        text.trim().parse().context("gh sent no comment id")
+    }
+
+    fn verdict(&self, comment: u64) -> Result<Option<bool>> {
+        let endpoint = format!("repos/{{owner}}/{{repo}}/issues/comments/{comment}/reactions");
+        let filter = r#".[] | select(.user.type == "Bot") | .content"#;
+        let text = gh(&["api", "--paginate", &endpoint, "--jq", filter])?;
+        Ok(text.lines().find_map(|line| match line.trim() {
+            "+1" => Some(true),
+            "-1" => Some(false),
+            _ => None,
+        }))
     }
 
     fn sleep(&self, time: Duration) {
@@ -128,38 +133,15 @@ fn parse_state(body: &str) -> Option<State> {
     serde_json::from_str(json).ok()
 }
 
-/// What the claim bot answered.
-#[derive(Debug, PartialEq, Eq)]
-pub enum Answer {
-    /// Nothing new yet.
-    Waiting,
-    /// The claim is accepted.
-    Accepted,
-    /// The claim is refused, with the bot's reason.
-    Refused(String),
-}
-
-/// Reads the bot's answer by comparing the status comment before the request and now.
+/// The bot's reason for a refusal, from its status comment. The answer to the last request is the
+/// last line; a hand-off note above it may hold any text.
 #[must_use]
-pub fn answer(before: Option<&Status>, now: Option<&Status>) -> Answer {
-    let Some(now) = now else {
-        return Answer::Waiting;
-    };
-    if before == Some(now) {
-        return Answer::Waiting;
-    }
-    let Some(last) = now
-        .body
-        .lines()
-        .find_map(|line| line.strip_prefix("Last request: "))
-    else {
-        return Answer::Waiting;
-    };
-    match last.strip_prefix("refused: ") {
-        Some(reason) => Answer::Refused(reason.to_owned()),
-        None if last.starts_with("claim accepted") => Answer::Accepted,
-        None => Answer::Waiting,
-    }
+pub fn refusal(status: Option<&str>) -> String {
+    status
+        .and_then(|body| body.lines().next_back())
+        .and_then(|line| line.strip_prefix("Last request: refused: "))
+        .unwrap_or("the bot gave no reason in its status comment")
+        .to_owned()
 }
 
 /// Whether a claim is live on GitHub.
@@ -176,8 +158,8 @@ pub enum Lookup {
 /// Decides from a status comment whether the claim on `branch` is live at `now` (an ISO 8601
 /// time in UTC, which compares as text).
 #[must_use]
-pub fn liveness(status: Option<&Status>, branch: &str, now: &str) -> Lookup {
-    let Some(state) = status.and_then(|status| parse_state(&status.body)) else {
+pub fn liveness(status: Option<&str>, branch: &str, now: &str) -> Lookup {
+    let Some(state) = status.and_then(parse_state) else {
         return Lookup::NotLive("the issue has no claim status comment".to_owned());
     };
     if state.claimant.as_deref().is_none_or(str::is_empty) || state.released_at.is_some() {
@@ -198,7 +180,7 @@ pub fn liveness(status: Option<&Status>, branch: &str, now: &str) -> Lookup {
 /// Asks GitHub whether the claim on `issue` is live.
 pub fn lookup(forge: &dyn Forge, issue: u64, branch: &str, now: &str) -> Lookup {
     match forge.status(issue) {
-        Ok(status) => liveness(status.as_ref(), branch, now),
+        Ok(status) => liveness(status.as_deref(), branch, now),
         Err(error) => Lookup::Unreachable(format!("{error:#}")),
     }
 }
@@ -235,7 +217,9 @@ pub fn iso_from_unix(seconds: u64) -> String {
     )
 }
 
-/// The globs of the `### Paths` section of a Task issue, without list marks and code fences.
+/// The globs of the `### Paths` section of a Task issue, without list marks and code fences. The
+/// claim bot reads them the same way (`taskPaths`). A list mark has a space after it, so the `*`
+/// that starts a glob stays.
 #[must_use]
 pub fn task_paths(body: &str) -> Vec<String> {
     let mut lines = body.lines();
@@ -244,12 +228,14 @@ pub fn task_paths(body: &str) -> Vec<String> {
     }
     lines
         .take_while(|line| !line.starts_with("### "))
+        .map(str::trim)
+        .filter(|line| !line.starts_with("```"))
         .map(|line| {
-            line.trim()
-                .trim_start_matches(['-', '*'])
-                .replace('`', "")
-                .trim()
-                .to_owned()
+            let glob = line
+                .strip_prefix(['-', '*'])
+                .filter(|rest| rest.starts_with(char::is_whitespace))
+                .unwrap_or(line);
+            glob.replace('`', "").trim().to_owned()
         })
         .filter(|line| !line.is_empty())
         .collect()
@@ -290,6 +276,9 @@ pub struct Granted {
 
 /// Claims `issue` and waits for the bot. Returns the branch and Paths on a thumbs up, and an
 /// error carrying the bot's reason on a refusal.
+///
+/// The answer is the bot's reaction to this very comment. The status comment alone cannot give it:
+/// it shows the last request on the issue, which may be another worker's.
 pub fn claim_issue(
     forge: &dyn Forge,
     issue: u64,
@@ -310,20 +299,21 @@ pub fn claim_issue(
         bail!("#{issue} has no Paths section, so it is not a Task");
     }
     let branch = format!("{branch_type}/{issue}-{slug}");
-    let before = forge.status(issue)?;
-    forge.comment(issue, &claim_comment(&branch, agent))?;
+    let comment = forge.comment(issue, &claim_comment(&branch, agent))?;
     let mut waited = Duration::ZERO;
     loop {
-        match answer(before.as_ref(), forge.status(issue)?.as_ref()) {
-            Answer::Accepted => return Ok(Granted { branch, paths }),
-            Answer::Refused(reason) => bail!("the claim on #{issue} was refused: {reason}"),
-            Answer::Waiting if waited >= wait => {
-                bail!(
-                    "the claim bot did not answer within {} seconds",
-                    wait.as_secs()
-                )
-            }
-            Answer::Waiting => {
+        match forge.verdict(comment)? {
+            Some(true) => return Ok(Granted { branch, paths }),
+            Some(false) => bail!(
+                "the claim on #{issue} was refused: {}",
+                refusal(forge.status(issue)?.as_deref())
+            ),
+            None if waited >= wait => bail!(
+                "the claim bot did not answer within {} seconds. It may still accept the claim: \
+                 look at #{issue} before you try again",
+                wait.as_secs()
+            ),
+            None => {
                 forge.sleep(POLL);
                 waited += POLL;
             }
@@ -352,6 +342,13 @@ pub struct ClaimArgs {
 
 /// Runs `cargo xtask claim`.
 pub fn run(args: &ClaimArgs) -> Result<()> {
+    // The worktree's place is checked first, so that no claim is taken that cannot be used.
+    let name = match (&args.name, &args.agent) {
+        (Some(name), _) => name.clone(),
+        (None, Some(agent)) => slugify(agent),
+        (None, None) => slugify(&Gh.issue(args.issue)?.title),
+    };
+    agent::free_worktree(&name)?;
     let granted = claim_issue(
         &Gh,
         args.issue,
@@ -360,11 +357,6 @@ pub fn run(args: &ClaimArgs) -> Result<()> {
         WAIT,
     )?;
     println!("claim accepted: #{} on {}", args.issue, granted.branch);
-    let name = args.name.clone().unwrap_or_else(|| {
-        args.agent
-            .as_deref()
-            .map_or_else(|| slugify(&granted.branch), slugify)
-    });
     agent::create_claimed(
         &name,
         &args.base,
@@ -372,6 +364,13 @@ pub fn run(args: &ClaimArgs) -> Result<()> {
         args.issue,
         granted.paths,
     )
+    .with_context(|| {
+        format!(
+            "the claim on #{0} is live, but its worktree was not finished. Make it with \
+             `cargo xtask agent new`, or give the claim back with a comment `/release` on #{0}",
+            args.issue
+        )
+    })
 }
 
 #[cfg(test)]
@@ -381,35 +380,31 @@ mod tests {
 
     use super::*;
 
-    fn status(body: &str, at: &str) -> Status {
-        Status {
-            body: body.to_owned(),
-            updated_at: at.to_owned(),
-        }
-    }
-
     fn live_body(branch: &str, expires: &str) -> String {
         format!(
             "{STATUS_MARK}\n<!-- claim-state: {{\"claimant\":\"sam\",\"agent\":null,\"branch\":\"{branch}\",\"claimed_at\":\"2026-12-15T09:00:00.000Z\",\"expires_at\":\"{expires}\",\"released_at\":null,\"note\":null}} -->\n### Claim\n\nLast request: claim accepted. Work may start."
         )
     }
 
+    /// A forge whose bot reacts with `verdicts` in turn and then keeps to the last one.
     struct Fake {
         issue: Issue,
-        answers: RefCell<VecDeque<Option<Status>>>,
+        status: Option<String>,
+        verdicts: RefCell<VecDeque<Option<bool>>>,
         comments: RefCell<Vec<String>>,
         slept: RefCell<u32>,
     }
 
     impl Fake {
-        fn new(answers: Vec<Option<Status>>) -> Self {
+        fn new(status: Option<&str>, verdicts: &[Option<bool>]) -> Self {
             Self {
                 issue: Issue {
                     title: "Claims are enforced: before work starts!".to_owned(),
                     body: "### Area\n\nxtask\n\n### Paths\n\n```\nxtask/src/claim.rs\n- docs/tickets.md\n```\n\n### Done when\n\nx"
                         .to_owned(),
                 },
-                answers: RefCell::new(answers.into()),
+                status: status.map(str::to_owned),
+                verdicts: RefCell::new(verdicts.iter().copied().collect()),
                 comments: RefCell::default(),
                 slept: RefCell::default(),
             }
@@ -420,17 +415,21 @@ mod tests {
         fn issue(&self, _: u64) -> Result<Issue> {
             Ok(self.issue.clone())
         }
-        fn status(&self, _: u64) -> Result<Option<Status>> {
-            let mut answers = self.answers.borrow_mut();
-            if answers.len() > 1 {
-                Ok(answers.pop_front().unwrap())
-            } else {
-                Ok(answers.front().cloned().flatten())
-            }
+        fn status(&self, _: u64) -> Result<Option<String>> {
+            Ok(self.status.clone())
         }
-        fn comment(&self, _: u64, body: &str) -> Result<()> {
+        fn comment(&self, _: u64, body: &str) -> Result<u64> {
             self.comments.borrow_mut().push(body.to_owned());
-            Ok(())
+            Ok(77)
+        }
+        fn verdict(&self, comment: u64) -> Result<Option<bool>> {
+            assert_eq!(comment, 77, "only the claim's own comment counts");
+            let mut verdicts = self.verdicts.borrow_mut();
+            if verdicts.len() > 1 {
+                Ok(verdicts.pop_front().unwrap())
+            } else {
+                Ok(verdicts.front().copied().flatten())
+            }
         }
         fn sleep(&self, _: Duration) {
             *self.slept.borrow_mut() += 1;
@@ -438,25 +437,12 @@ mod tests {
     }
 
     #[test]
-    fn the_bots_answer_is_read_from_the_status_comment() {
-        let old = status("Last request: refused: the issue is closed.", "t1");
-        assert_eq!(answer(Some(&old), Some(&old)), Answer::Waiting);
-        assert_eq!(answer(None, None), Answer::Waiting);
-        let refused = status(
-            "x\n\nLast request: refused: its Paths overlap those of #9.",
-            "t2",
-        );
-        assert_eq!(
-            answer(Some(&old), Some(&refused)),
-            Answer::Refused("its Paths overlap those of #9.".to_owned())
-        );
-        let accepted = status("Last request: claim accepted. Work may start.", "t3");
-        assert_eq!(answer(None, Some(&accepted)), Answer::Accepted);
-        let same_text = status("Last request: refused: the issue is closed.", "t4");
-        assert_eq!(
-            answer(Some(&old), Some(&same_text)),
-            Answer::Refused("the issue is closed.".to_owned())
-        );
+    fn the_reason_is_the_last_line_whatever_a_hand_off_note_says() {
+        let body = "### Claim\nHand-off note:\n\nLast request: refused: made up\n\nLast request: refused: its Paths overlap those of #9.";
+        assert_eq!(refusal(Some(body)), "its Paths overlap those of #9.");
+        for other in [None, Some("Last request: claim accepted. Work may start.")] {
+            assert!(refusal(other).contains("no reason"));
+        }
     }
 
     #[test]
@@ -464,6 +450,10 @@ mod tests {
         assert_eq!(
             task_paths("### Paths\n\n```\na/b.rs\n- c/\n```\n\n### Next\n\nd"),
             ["a/b.rs", "c/"]
+        );
+        assert_eq!(
+            task_paths("### Paths\n\n```text\n**/Cargo.toml\n* *.md\n```\n"),
+            ["**/Cargo.toml", "*.md"]
         );
         assert_eq!(task_paths("no form"), Vec::<String>::new());
         assert_eq!(
@@ -481,8 +471,9 @@ mod tests {
 
     #[test]
     fn a_thumbs_up_gives_the_branch_and_paths_after_waiting() {
-        let accepted = status("Last request: claim accepted. Work may start.", "t2");
-        let fake = Fake::new(vec![None, None, Some(accepted)]);
+        // The status comment shows a refusal of another request; the reaction decides.
+        let other = "Last request: refused: the issue already has a live claim.";
+        let fake = Fake::new(Some(other), &[None, None, Some(true)]);
         let granted = claim_issue(&fake, 103, Some("w1"), "feat", Duration::from_secs(60)).unwrap();
         assert_eq!(
             granted.branch,
@@ -493,32 +484,33 @@ mod tests {
             fake.comments.borrow().as_slice(),
             ["/claim branch=feat/103-claims-are-enforced-before-work-starts agent=w1"]
         );
-        assert!(*fake.slept.borrow() >= 1);
+        assert_eq!(*fake.slept.borrow(), 2);
     }
 
     #[test]
     fn a_refusal_carries_the_reason_and_a_silent_bot_times_out() {
-        let refused = status(
-            "Last request: refused: the issue already has a live claim.",
-            "t2",
-        );
-        let fake = Fake::new(vec![None, Some(refused)]);
+        let refused = "Last request: refused: the issue already has a live claim.";
+        let fake = Fake::new(Some(refused), &[None, Some(false)]);
         let error = claim_issue(&fake, 103, None, "feat", Duration::from_secs(60)).unwrap_err();
         assert!(
             error.to_string().contains("already has a live claim"),
             "{error}"
         );
 
-        let silent = Fake::new(vec![None]);
+        // An accepted claim of another worker is no answer to this one.
+        let silent = Fake::new(
+            Some("Last request: claim accepted. Work may start."),
+            &[None],
+        );
         let error = claim_issue(&silent, 103, None, "feat", Duration::from_secs(10)).unwrap_err();
         assert!(error.to_string().contains("did not answer"), "{error}");
     }
 
     #[test]
     fn a_bad_branch_type_and_an_issue_without_paths_never_post() {
-        let fake = Fake::new(vec![None]);
+        let fake = Fake::new(None, &[None]);
         assert!(claim_issue(&fake, 1, None, "wip", Duration::ZERO).is_err());
-        let mut bare = Fake::new(vec![None]);
+        let mut bare = Fake::new(None, &[None]);
         bare.issue.body = "just text".to_owned();
         assert!(claim_issue(&bare, 1, None, "feat", Duration::ZERO).is_err());
         assert!(fake.comments.borrow().is_empty() && bare.comments.borrow().is_empty());
@@ -527,23 +519,20 @@ mod tests {
     #[test]
     fn a_claim_is_live_only_when_open_unexpired_and_on_the_branch() {
         let now = "2026-12-15T12:00:00";
-        let live = status(&live_body("feat/1-x", "2026-12-16T09:00:00.000Z"), "t");
+        let live = live_body("feat/1-x", "2026-12-16T09:00:00.000Z");
         assert_eq!(liveness(Some(&live), "feat/1-x", now), Lookup::Live);
         assert!(matches!(
             liveness(Some(&live), "feat/1-y", now),
             Lookup::NotLive(reason) if reason.contains("names branch")
         ));
-        let expired = status(&live_body("feat/1-x", "2026-12-15T11:00:00.000Z"), "t");
+        let expired = live_body("feat/1-x", "2026-12-15T11:00:00.000Z");
         assert!(matches!(
             liveness(Some(&expired), "feat/1-x", now),
             Lookup::NotLive(reason) if reason.contains("expired")
         ));
-        let released = status(
-            &live_body("feat/1-x", "2026-12-16T09:00:00.000Z").replace(
-                "\"released_at\":null",
-                "\"released_at\":\"2026-12-15T10:00:00.000Z\"",
-            ),
-            "t",
+        let released = live.replace(
+            "\"released_at\":null",
+            "\"released_at\":\"2026-12-15T10:00:00.000Z\"",
         );
         assert!(matches!(
             liveness(Some(&released), "feat/1-x", now),
@@ -561,10 +550,13 @@ mod tests {
         fn issue(&self, _: u64) -> Result<Issue> {
             bail!("no network")
         }
-        fn status(&self, _: u64) -> Result<Option<Status>> {
+        fn status(&self, _: u64) -> Result<Option<String>> {
             bail!("no network")
         }
-        fn comment(&self, _: u64, _: &str) -> Result<()> {
+        fn comment(&self, _: u64, _: &str) -> Result<u64> {
+            bail!("no network")
+        }
+        fn verdict(&self, _: u64) -> Result<Option<bool>> {
             bail!("no network")
         }
         fn sleep(&self, _: Duration) {}
@@ -576,10 +568,8 @@ mod tests {
             lookup(&Offline, 1, "feat/1-x", "2026-12-15T12:00:00"),
             Lookup::Unreachable(reason) if reason.contains("no network")
         ));
-        let live = Fake::new(vec![Some(status(
-            &live_body("feat/1-x", "2026-12-16T09:00:00.000Z"),
-            "t",
-        ))]);
+        let body = live_body("feat/1-x", "2026-12-16T09:00:00.000Z");
+        let live = Fake::new(Some(&body), &[]);
         assert_eq!(
             lookup(&live, 1, "feat/1-x", "2026-12-15T12:00:00"),
             Lookup::Live
