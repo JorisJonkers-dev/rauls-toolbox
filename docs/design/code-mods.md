@@ -118,10 +118,11 @@ wrapper for each row, generated from the table, so an author writes an ordinary 
 - Row, hook and event ids cross the border as numbers with a catalogue beside them, not as WIT
   enums: adding a case to a WIT enum breaks every mod built before it.
 - Every row states whether it reads or writes. A row that reads is answered at once. A row that
-  writes returns a ticket, and the wrapper's return type says so. The next delivery to
-  the mod holds the answer to each of its tickets: applied, with the id of the form when one was
-  made, refused with the reason, or dropped over a limit. Only the mod that made the call gets it.
-  Until then the mod still sees the old value. A row that does both, or that is not sorted yet, cannot be called by a mod.
+  writes returns a ticket, and the wrapper's return type says so. The next delivery to the mod
+  holds the answer to each of its tickets: applied, with the id of the form when one was made,
+  refused with the reason, or dropped over a limit. Only the mod that made the call gets it. Until
+  then the mod still sees the old value. A row that does both, or that is not sorted yet, cannot be
+  called by a mod.
 - A write that depends on a value carries its condition: "take 80 if at least 80 is there". The
   condition is checked when the command is applied, so two calls in one tick cannot both spend the
   same money. The answers say which one was refused.
@@ -192,8 +193,9 @@ input, and a button for something the mod may not do is refused when the mod is 
 - The store is keyed by mod id. Each mod's section states its schema version; the mod's own version
   is recorded for information only.
 - When the schema is newer than the section, the host calls `migrate` once, before the first tick,
-  on a copy. If it fails, the mod is not loaded and the old section stays as it was. A mod whose
-  schema is older than the section is not loaded either.
+  on a copy. `from` can be any older schema, also one that is two or more behind, because a player
+  may skip versions of a mod. If it fails, the mod is not loaded and the old section stays as it
+  was. A mod whose schema is older than the section is not loaded either.
 - Raul keeps the previous version of a mod until the new one has loaded and migrated in a game, and
   offers to go back to it when that fails.
 - The section also records where the mod came from. When another mod turns up under the same id,
@@ -263,7 +265,8 @@ so a hung DLL costs one wait and not one per call. The clock a DLL sees is the t
 - For each package, a mod built against the previous major version is kept as a test.
 - A mod that relies on its memory is found by a mode that clears the memory before every call.
 - A save survives removing a mod, playing on, saving and adding the mod again.
-- Loading, migrating and granting are tested with an update that asks for more.
+- Loading, migrating and granting are tested with an update that asks for more, and with data that
+  is two schemas old.
 
 ## Open questions
 

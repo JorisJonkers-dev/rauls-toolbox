@@ -258,7 +258,8 @@ Notes:
   may run a script or a hook runs alone, because nobody can say beforehand what that touches. (L11)
 - `Gate` is the one place where permission is checked, whatever the source. `Permission` and
   `Grants` live in `nvsim-core`. A refusal goes to the sender and to the run log, not to the event
-  log, where other mods could read it. Every command gets an answer: applied, refused or dropped. (D8)
+  log, where other mods could read it. Every command gets an answer: applied, refused or dropped.
+  (D8)
 - `Origin` travels with every write into the domain functions and ends up on the event, so a change
   by a script can be told from one by a player or a mod. (D13)
 - `FormId` names every form and reference inside a session, from a plugin or made at run time, as
@@ -274,12 +275,14 @@ Notes:
   sent. `subscribe` returns the position in the event log that the first delivery matches. The
   engine, WASM and Luau mods, co-op and tests receive the same type. (D16)
 - `RunTimeForms` hands out the ids of forms made at run time and remembers who made each one. The
-  ids have 24 bits, so an id is used again only when nothing in the save refers to it. In a session
-  the host puts the new id into the `CreateForm` command. The counter is part of the hashed state.
-  (L8)
+  ids have 24 bits, so an id is used again only after a load, when nothing in the save refers to
+  it. An id is given when the command is applied or the script runs, never earlier, so every
+  machine gives the same one. The counter and the list of free ids are part of the hashed state,
+  which finds a machine where they differ, and of the snapshot for a player who joins; only the
+  load of a save frees ids. (L8)
 - A save is made only at the end of a tick, after its events were delivered. It holds the tick, the
-  last `seq` of every source and the commands already waiting for the next tick. After a load every subscription
-  starts again.
+  last `seq` of every source and the commands already waiting for the next tick. After a load every
+  subscription starts again.
 
 ## Co-op: every peer runs, the host corrects (D27)
 
@@ -303,8 +306,9 @@ sequenceDiagram
 - `repair` writes state and emits no gameplay event. What the original event led to is already part
   of the repaired state, so scripts and mods do not run a second time. Readers get the changed
   rows.
-- A repair names its tick. It is applied at the start of a tick, before the commands. A repair for
-  an earlier tick is dropped and asked for again, so it never undoes newer commands.
+- A repair names the tick it follows and is sent in order with the batches. The peer applies it
+  after that tick and before the commands of the next. A repair for an earlier tick is dropped and
+  asked for again, so it never undoes newer commands.
 - A value at the edge of a rounding step can cause a repair that was not needed. That costs a
   little bandwidth and changes nothing else.
 - Every peer has an event log of its own. It is not sent, and nothing may compare `seq` between
@@ -327,9 +331,9 @@ classDiagram
     +Row: owned projection row
     +spec() ProjectionSpec
     +parents() Vec~MirrorId~
-    +spawn(row: &Row, index: &MirrorIndices, ecs: &mut Commands) Entity
-    +update(entity: Entity, old: &Row, new: &Row, index: &MirrorIndices, ecs: &mut Commands)
-    +remove(entity: Entity, ecs: &mut Commands)
+    +spawn(row: &Row, index: &MirrorIndices, out: &mut MirrorWriter~Self~) Entity
+    +update(entity: Entity, old: &Row, new: &Row, index: &MirrorIndices, out: &mut MirrorWriter~Self~)
+    +remove(entity: Entity, out: &mut MirrorWriter~Self~)
   }
   class MirrorPlugin~M~ {
     <<Bevy plugin>>
@@ -359,12 +363,15 @@ classDiagram
   MirrorPlugin ..> ProjectionDelta : applies
 ```
 
+- When one frame holds several ticks, `MirrorPlugin` applies the deltas of all of them, the oldest
+  first, before anything is drawn. So it never falls behind.
 - All mirrors share one index, so an item can find the entity of the actor that holds it. Each tick
   the removals of all mirrors are applied first, children before parents, then the additions,
   parents before children, then the changes. `parents` gives that order.
 - `RowHistory` keeps the previous and the current row, so rendering interpolates between two ticks
   without asking the simulation. (D14)
-- A `Mirror` receives rows and the ECS, never the `SimWorld`, so it cannot change the simulation.
+- A `Mirror` receives rows and a `MirrorWriter`, never the `SimWorld`, so it cannot change the
+  simulation. The writer takes only the components that this mirror declares.
 - When something does not fit the trait, it is a hand-written system that reads the same delta. It
   is named in the list of exceptions of the check below, with a reason.
 
@@ -375,7 +382,7 @@ classDiagram
 | Outside `nvsim`, state changes only through commands | The compiler: `SimWorld` has no public access for writing except `step`, `load` and `repair` |
 | Only `SimLoop` calls `step`, `load` and `repair` | `cargo xtask lint` |
 | Every Bevy component and resource in an engine crate is marked `mirror` or `presentation` | `cargo xtask lint` |
-| A type marked `mirror` is written only by its `Mirror` or a listed exception | `cargo xtask lint`, which looks for mutable queries of it |
+| A type marked `mirror` is written only by its `Mirror` or a listed exception | `cargo xtask lint`, which looks for mutable queries of it and for inserting or removing it through `Commands` |
 | A type marked `presentation` really holds nothing that a script, save, peer or test can observe | Review, as a line in the checklist |
 
 The lint reads the source text, so a mutable access hidden behind a type alias or a macro escapes
@@ -420,6 +427,7 @@ classDiagram
   class BodyCtx {
     +log: &mut dyn Log
     +origin: Origin
+    +acting: Option~PlayerId~
     +world: &SimView
     +actors: Option~&mut dyn ActorOps~
     +ui: Option~&mut dyn Ui~
