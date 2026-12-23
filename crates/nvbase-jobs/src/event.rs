@@ -40,10 +40,23 @@ impl Event {
     }
 }
 
+/// A part of the result that is ready before the job ends, such as a new line of a log that is being followed. A job
+/// that gives parts says so in its help; most jobs give their result only at the end.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Part<'a> {
+    /// The part for a person, without a line break at the end.
+    pub text: &'a str,
+    /// The same for a program: one JSON value on one line.
+    pub json: &'a str,
+}
+
 /// Receives the events of a running job. A closure over `&Event` is a sink.
 pub trait ProgressSink {
     /// Called by the job, on the job's own thread, at each step.
     fn report(&mut self, event: &Event);
+
+    /// Called for each part of the result that is ready early, in order. A sink that does not show them ignores them.
+    fn part(&mut self, _part: Part<'_>) {}
 }
 
 impl<F: FnMut(&Event)> ProgressSink for F {
@@ -81,6 +94,24 @@ mod tests {
     }
 
     #[test]
+    fn a_sink_gets_the_parts_in_order() {
+        #[derive(Default)]
+        struct Shown(Vec<String>);
+        impl ProgressSink for Shown {
+            fn report(&mut self, _: &Event) {}
+            fn part(&mut self, part: Part<'_>) {
+                self.0.push(format!("{} {}", part.text, part.json));
+            }
+        }
+        let mut shown = Shown::default();
+        let sink: &mut dyn ProgressSink = &mut shown;
+        for (text, json) in [("one", "1"), ("two", "2")] {
+            sink.part(Part { text, json });
+        }
+        assert_eq!(shown.0, ["one 1", "two 2"]);
+    }
+
+    #[test]
     fn a_closure_is_a_sink_and_no_progress_drops_events() {
         let mut seen = Vec::new();
         {
@@ -92,5 +123,9 @@ mod tests {
         assert_eq!(seen[1].label, "b");
         let mut none = NoProgress;
         none.report(&Event::new("lost", 1, 1));
+        none.part(Part {
+            text: "lost",
+            json: "1",
+        });
     }
 }

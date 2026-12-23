@@ -4,7 +4,8 @@
 //!
 //! Every long operation reports [`Progress`] while it runs ([`Event`] to a [`ProgressSink`]), can be stopped
 //! through a [`CancelToken`] and ends in an [`Outcome`] whose failure is a [`Failure`], so one caller (a command
-//! line, a window, a tool server, a test) can drive any of them the same way.
+//! line, a window, a tool server, a test) can drive any of them the same way. A job that goes on until it is stopped
+//! gives its result in [`Part`]s.
 
 #![forbid(unsafe_code)]
 
@@ -14,7 +15,7 @@ pub mod event;
 pub mod failure;
 
 pub use cancel::CancelToken;
-pub use event::{Event, NoProgress, ProgressSink};
+pub use event::{Event, NoProgress, Part, ProgressSink};
 pub use failure::{Failure, FailureKind};
 
 use schemars::JsonSchema;
