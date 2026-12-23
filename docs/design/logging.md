@@ -167,8 +167,9 @@ Parsing and matching a query do no input or output, so they sit in the domain cr
 with records made in the test. Library crates keep using the `tracing` macros and know none of
 these types.
 
-In the engine only `nvengine-app`, the crate that wires the program, links `nvdiag-log` and starts
-the session. Every other engine crate uses the macros. (D20) ADR 0046 now allows the engine the
+In the engine only the crates that are a program link `nvdiag-log` and start the session:
+`nvengine-app` and, as it runs as a process of its own, the DLL host. Every other engine crate uses
+the macros. (D20, P4) ADR 0046 now allows the engine the
 contract crate only, so it needs an amendment before this is built.
 
 ## Flow
@@ -206,9 +207,9 @@ info,nvsim_script=debug,nvengine_render=warn,nvengine_codemod[deliver{mod=better
   build. The file filter, on the writer thread, decides what goes into the segments.
 - A release build writes `info` and above. The last seconds of `debug` stay in memory, bounded by
   size, and go to the file when an `error` is logged or the program panics. (D22)
-- Many crashes run no panic hook: a fault in a graphics driver, an abort, a kill. So the records in
-  memory are also written every 2 seconds to a second file of fixed size, which the next start
-  joins to the log of the crashed run.
+- Many crashes run no panic hook: a fault in a graphics driver, an abort, a kill. So the
+  records in memory are also written every 2 seconds to a second file of fixed size, which the next
+  start joins to the log of the crashed run and deletes otherwise (P5).
 - Late records are written as one marked block, just before the `error` that caused them, with
   their original `ts` and `seq`.
 - The filter is a setting that can change while the program runs: from the console, or from Raul

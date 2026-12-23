@@ -251,13 +251,14 @@ Notes:
 - The length of a tick is fixed inside the simulation. `SimLoop` turns wall time into a number of
   ticks and is the only caller of `step`, `load` and `repair`. The engine, a headless server and
   the lab each own a `SimLoop`, so all of them step the same way. (D14)
-- `seq` counts the commands of one source. A batch has one fixed order: alone, by source and then
-  `seq`; in a session, the order the host gives. An envelope that arrives twice is dropped.
+- `seq` counts the commands of one source. A batch has one fixed order: commands of
+  players first, then of mods in the order of the mods, then the rest, and `seq` within one source.
+  In a session the host makes that order. An envelope that arrives twice is dropped.
 - `Access` lets the `nvsim` schedule, not Bevy's, order systems deterministically. A system that
   may run a script or a hook runs alone, because nobody can say beforehand what that touches. (L11)
 - `Gate` is the one place where permission is checked, whatever the source. `Permission` and
   `Grants` live in `nvsim-core`. A refusal goes to the sender and to the run log, not to the event
-  log, where other mods could read it. (D8)
+  log, where other mods could read it. Every command gets an answer: applied, refused or dropped. (D8)
 - `Origin` travels with every write into the domain functions and ends up on the event, so a change
   by a script can be told from one by a player or a mod. (D13)
 - `FormId` names every form and reference inside a session, from a plugin or made at run time, as
