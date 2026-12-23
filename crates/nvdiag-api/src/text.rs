@@ -118,7 +118,7 @@ pub fn text(outcome: &LogsOutcome) -> String {
             None => (String::new(), " could not be read: "),
         };
         let mut out = before;
-        push(&mut out, &bad.run);
+        push(&mut out, &bad.file);
         out.push_str(after);
         push(&mut out, &bad.reason);
         lines.push(out);
@@ -154,12 +154,12 @@ mod tests {
             records: vec![LogRecord::new("t", Level::Info, "", "m")],
             unreadable: vec![
                 Unreadable {
-                    run: "r".to_owned(),
+                    file: "r".to_owned(),
                     lines: Some(2),
                     reason: "line 3: cut".to_owned(),
                 },
                 Unreadable {
-                    run: "s\u{1b}".to_owned(),
+                    file: "s\u{1b}".to_owned(),
                     lines: None,
                     reason: "gone".to_owned(),
                 },

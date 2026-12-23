@@ -6,7 +6,9 @@ Role: service. The run log is a tracing subscriber that writes a file, so most f
 
 `WriteFilter` gives each module its own level and can be replaced while the program runs. A `debug` record that the filter leaves out waits in memory for 30 seconds, and reaches the file when an error follows. A run of more than two seconds also keeps these records in `<run>.recent`, so that the next start can add them to the log of a run that crashed.
 
-Edge files: `src/layer.rs`, `src/reader.rs`, `src/recent.rs`, `src/redact.rs`, `src/session.rs`, `src/state.rs`, `src/time.rs`.
+The thread that logs only collects the values and puts them in a queue of at most 4 MiB. A thread of its own redacts, formats and writes. Without room an `info` record is lost at once and a `warn` or `error` after 50 ms; the log says how many. A run is split into files of 8 MiB, `<run>.ndjson`, `<run>.0001.ndjson` and so on, of which the first and at least the last 16 MiB are kept.
+
+Edge files: `src/layer.rs`, `src/reader.rs`, `src/recent.rs`, `src/redact.rs`, `src/segments.rs`, `src/session.rs`, `src/state.rs`, `src/time.rs`, `src/writer.rs`.
 
 ## To tighten
 
