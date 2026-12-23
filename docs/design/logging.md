@@ -20,7 +20,7 @@ it, and turning it off changes no result.
 ## What exists and what changes
 
 `nvdiag-log` already writes `logs/<run_id>.ndjson`, redacts at the writer, and keeps the last 20
-runs or 50 MiB. Five things stand in the way of filtering and of use by the engine:
+runs or 50 MiB. Six things stand in the way of filtering and of use by the engine:
 
 | Today | Target |
 | --- | --- |
@@ -28,7 +28,8 @@ runs or 50 MiB. Five things stand in the way of filtering and of use by the engi
 | The `target` and the span names are not written | Both are in every record |
 | One level for the whole file | A level per target, span and field value, changeable while running |
 | Nothing in the workspace reads the file back | One reader and one query language for every front end |
-| Each record is written under a lock by the thread that logs; a run's file has no size limit | A bounded queue with a writer thread; a run is split into segments |
+| Each record is written under a lock by the thread that logs; a run's file has no size limit | A bounded queue with a writer thread; a run is split into segments and has a size limit |
+| Each program makes its own run id, and the id that a runner hands to a tool is never read | One run id for all programs of a run |
 
 ## The record
 
@@ -41,16 +42,24 @@ runs or 50 MiB. Five things stand in the way of filtering and of use by the engi
 
 (Wrapped here for reading; in the file it is one line.)
 
-- The first line of each segment is a header: `log_schema`, `run_id`, program, version, system.
-  This shape is `log_schema` 2; the reader also reads 1.
-- `msg` is a constant text. Values go in `fields`, so equal messages can be counted.
-- `tick`, `mod`, `form`, `peer`, `op`, `step`, `tool`, `tool_version`, `exit_code` and
+- The first line of each segment is a header: `log_schema`, `run_id`, program, version, and the
+  operating system, architecture and graphics card. It never holds the name of the machine or the
+  user. This shape is `log_schema` 2; the reader also reads 1.
+- `msg` is a constant text. Values go in `fields`, so equal messages can be counted. Numbers are
+  recorded as numbers; a value recorded only through `Debug` is text and cannot be compared as one.
+- A field name holds no dot and is not the name of a common key, so `fields.a` is never ambiguous.
+- Text that a mod or a script logs is `fields.line` under a constant `msg`. It is cut to a length,
+  its control characters are escaped, and it cannot set any other key.
+- `session`, `tick`, `mod`, `form`, `peer`, `op`, `step`, `tool`, `tool_version`, `exit_code` and
   `duration_ms` are common keys with one meaning everywhere. They are left out when they do not
   apply, and are inherited from the enclosing spans.
-- `seq` orders records of one run, also when two have the same time.
-- Every string value, in `fields` too, passes the redactor before it reaches the file.
-- A record names a form or message by its id. It never holds text from the game (rule 5 of
-  [AGENTS.md](../../AGENTS.md)).
+- `seq` orders the records of one program, also when two have the same time.
+- Every string value, in `fields` too, passes the redactor before it reaches the file or standard
+  error. `Debug` escaping is undone first, or a Windows path with doubled backslashes would slip
+  through.
+- Our own code names a form or message by its id and never logs text from the game (rule 5 of
+  [AGENTS.md](../../AGENTS.md)). A script or mod can still log such text on the player's machine,
+  so those lines are marked and stay out of the support bundle unless the player adds them.
 
 ## Types
 
@@ -108,10 +117,10 @@ classDiagram
     <<nvdiag-log, today>>
   }
   class SegmentWriter {
-    <<nvdiag-log>>
-    +push(r: LogRecord)
-    +flush()
-    +dropped() u64
+    <<nvdiag-log, own thread>>
+    +push(r: LogRecord) Pushed
+    +flush(limit: Duration) Result~(), WriterDead~
+    +dropped() LossCount
   }
   class RecentBuffer {
     <<nvdiag-log>>
@@ -140,10 +149,9 @@ classDiagram
 
   Session *-- WriteFilter
   Session *-- FileLayer
-  FileLayer --> Redactor
+  SegmentWriter --> Redactor
   FileLayer --> SegmentWriter
-  FileLayer *-- RecentBuffer : debug kept in memory
-  RecentBuffer ..> SegmentWriter : on error or crash
+  SegmentWriter *-- RecentBuffer : debug kept in memory
   SegmentWriter ..> LogHeader : starts each segment
   SegmentWriter ..> LogRecord : writes
   LogReader ..> ReadItem : yields
@@ -169,12 +177,13 @@ contract crate only, so it needs an amendment before this is built.
 flowchart LR
   LIB[Library crates: tracing macros] --> WF{Write filter}
   MODS[Code mods: host log function] --> WF
-  WF --> RED[Redactor]
-  RED --> Q[Bounded queue]
+  WF --> Q[Bounded queue]
+  Q --> RED[Writer thread: redact, cut, collapse]
+  RED --> SEG[(NDJSON segments)]
   RED -- debug --> RB[Recent records in memory]
-  RB -- on error or crash --> Q
-  Q --> SEG[(NDJSON segments)]
-  WF --> ERR[Text on standard error]
+  RB -- on error or panic --> SEG
+  RB -- every 2 seconds --> SIDE[(Recent file, fixed size)]
+  RED --> ERR[Text on standard error]
   SEG --> RD[LogReader]
   RD --> LQ{LogQuery}
   LQ --> CLI[raul logs]
@@ -193,17 +202,36 @@ info,nvsim_script=debug,nvengine_render=warn,nvengine_codemod[deliver{mod=better
 ```
 
 - A release build writes `info` and above. The last seconds of `debug` stay in memory, bounded by
-  size, and go to the file when an `error` is logged or the program crashes; those records carry
-  their original `ts` and `seq`. (D22)
-- The console and the log window can change the filter while the program runs.
+  size, and go to the file when an `error` is logged or the program panics. (D22)
+- Many crashes run no panic hook: a fault in a graphics driver, an abort, a kill. So the records in
+  memory are also written every 2 seconds to a second file of fixed size, which the next start
+  joins to the log of the crashed run.
+- Late records are written as one marked block, just before the `error` that caused them, with
+  their original `ts` and `seq`.
+- The filter is a setting that can change while the program runs: from the console, or from Raul
+  over the channel by which it already controls the engine. It is never a command to the
+  simulation.
 - A directive that does not parse is an error that names it, not a silent default.
-- The queue is bounded, so a slow disk does not stall a frame. When it is full, `trace`, `debug`
-  and `info` records are dropped and counted, and a record states how many. `warn` and `error`
-  wait for room.
-- A message repeated from the same place is collapsed into one record with a `repeated` count.
-- A line logged by a code mod carries the mod's id and is limited in length and rate per mod.
-- The panic hook writes the records held in memory and flushes the queue before the program ends.
-  A crash that runs no panic hook, such as a kill by the system, loses what was in memory.
+- A record that no level lets through costs one comparison. Redaction and formatting run on the
+  writer thread, not on the thread that draws or steps.
+- The queue is bounded in bytes. When it is full, `trace`, `debug` and `info` records are dropped.
+  `warn` and `error` wait at most 50 ms and are then dropped too, so a stuck disk never stops the
+  game. The writer states how many of each level were lost.
+- Records that are equal in everything but `ts`, `seq` and `tick` are collapsed into one with a
+  `repeated` count, written at least every 5 seconds. Two mods that log the same text stay apart.
+- A line over a mod's limit is dropped and counted. It is never an error for the mod: otherwise the
+  speed of the machine would decide whether a mod is disabled.
+- The panic hook writes what is in memory and waits at most 2 seconds for the writer. When the
+  writer itself has failed, the hook writes to the file directly.
+
+## Runs, programs and files
+
+Raul starts the engine, and the engine may start the DLL host. They share one run id, handed down
+when a program is started. Each program writes its own file, `<run_id>.<program>.<pid>`, because
+two writers in one file would mix their lines. Only the program that made the run id removes old
+runs. A segment is at most 16 MiB; above the limit for a run, its oldest segments go, but never the
+first. The reader joins the files of a run by `ts`. A session in co-op has an id of its own, a
+common key `session`, so that logs of several players can be laid side by side.
 
 ## Filtering when reading
 
@@ -226,24 +254,30 @@ raul logs --since 10m --count-by mod,msg
 raul logs --run last --filter 'tick in 88000..88200' --format json | jq .fields
 ```
 
-- Levels compare by severity, numbers as numbers, times as times. Comparing a key that a record
+- Levels compare by severity, numbers as numbers, times as times. A time is written as in the
+  record, with its zone. `~` finds the pattern anywhere in the value. Comparing a key that a record
   lacks is false, and so is comparing values of different types.
 - A query that does not parse is refused with the position and what was expected there.
-- `--format json` prints the matching records unchanged, so other tools can read on.
+- `--format json` prints the matching records unchanged and no header, so other tools can read on.
+- `--count-by` adds up `repeated`, so collapsed records count in full.
 - A line that is not a record, such as one cut off by a crash, is skipped, counted and reported.
   It never ends the read.
-- Files are read as a stream; a large log does not have to fit in memory. Records written late
-  from memory are put back in `seq` order.
+- Files are read as a stream; a large log does not have to fit in memory. Only a block of
+  late records is put in order before it is shown, so `--follow` works too. It goes on across
+  segments.
 
 ## Tests
 
 - Parser: a table of queries with the expected tree, refusals with their position, and a fuzz
   target, since the text comes from outside.
 - Writer to reader: every field of a record survives the round trip with its type.
-- Redaction: a secret and a home path inside `fields` never reach the file.
-- Queue: with a blocked writer, low levels are dropped and counted and `warn` is not lost.
-- Recent records: they reach the file after an `error` and after a panic, in `seq` order for the
-  reader, and not otherwise.
+- Redaction: a secret and a home path inside `fields` never reach the file or standard error, also
+  when the path is logged through `Debug` in the form of each system.
+- Queue: with a blocked writer, a `warn` returns within its limit and the losses are counted.
+- A writer thread that panics does not hang the program, and the panic is in the file.
+- A program that is killed leaves its last seconds in the recent file.
+- Two programs of one run give one readable log.
+- Recent records reach the log after an `error` and after a panic, and not otherwise.
 - A `log_schema` 1 file and a file with a cut last line can both be read.
 
 ## Open questions

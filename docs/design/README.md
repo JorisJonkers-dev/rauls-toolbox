@@ -13,7 +13,8 @@ the owner confirms a page, the decisions on it that pass the test in
 
 | Page | Holds |
 | --- | --- |
-| [engine-extension.md](engine-extension.md) | The one rule on state ownership; commands, events, projections and modifier hooks; the core types of the simulation; capability traits; the engine mirror; the code-mod model; one tick |
+| [engine-extension.md](engine-extension.md) | The one rule on state ownership; commands, events, projections and modifier hooks; the core types of the simulation; capability traits; co-op; the engine mirror; one tick |
+| [code-mods.md](code-mods.md) | The manifest, calls, permissions, budgets, saved data and versions of code mods |
 | [logging.md](logging.md) | The JSON run log: the record, filtering when writing, and the query language for reading |
 
 Lessons from the structure of other projects are in
@@ -23,7 +24,7 @@ Lessons from the structure of other projects are in
 
 - Mermaid in Markdown, so that GitHub renders them and a review sees the diff as text.
 - One page per area of the design; a page holds its own diagrams.
-- A type name that exists in the code is marked `today`. Every other name is a proposal and may
+- A type name that exists in the code is marked `today`; a member shown on it may still be new. Every other name is a proposal and may
   change until its Task builds it.
 - A diagram shows the public shape only: types, traits, fields that matter for the design and
   the relations between them. Private helpers stay out.
@@ -31,7 +32,7 @@ Lessons from the structure of other projects are in
 ## Decisions
 
 Design decisions of epic #113, taken by the owner on 2026-12-22 (D1 to D14)
-and 2026-12-23 (D15 to D22). They are numbered D1, D2 and
+and 2026-12-23 (D15 to D30). They are numbered D1, D2 and
 so on, separately from the decision numbers of [PLAN.md](../PLAN.md) section 3.
 
 | # | Question | Decision |
@@ -58,3 +59,11 @@ so on, separately from the decision numbers of [PLAN.md](../PLAN.md) section 3.
 | D20 | How the engine writes its log | `nvengine-app` alone links `nvdiag-log`; other engine crates use the `tracing` macros. [ADR 0046](../adr/0046-one-component-for-diagnostics.md) needs an amendment for it. |
 | D21 | How a log is filtered when read | One small query language of our own, shared by `raul logs`, the log window, the lab and the support bundle. Matching records can be printed as JSON for other tools. |
 | D22 | What a release build logs by default | `info` and above in the file. The last seconds of `debug` stay in memory and are written on an error or a crash. |
+| D23 | How a code mod reads and writes | Functions of the table that only read are answered at once. A function that changes something becomes a command for the next tick. |
+| D24 | Permissions of code mods | Fine permissions per capability in the manifest, shown to the player as a few plain groups. Raul asks again only when an update wants more. No files and no network. |
+| D25 | How long old mods keep running | The current and the previous major version of each capability. Before 1.0 anything may break. |
+| D26 | What happens when a mod fails | The failed call is dropped and the mod goes on from its last good state. Repeated failures disable it for the session. Its saved data is kept. |
+| D27 | Who simulates in co-op | Every peer runs the simulation and the mods. The host orders and checks commands, compares hashes and repairs what drifted. |
+| D28 | Where a mod keeps lasting state | Only in the mod data store of the simulation. The mod's own memory may be cleared between calls. |
+| D29 | How mods call the function table | One generic call in the interface, with typed wrappers in the SDK generated from the table. |
+| D30 | What happens to a removed mod's things | Its forms and data stay in the save, asleep, and return with the mod. Raul offers a clean-up. |
