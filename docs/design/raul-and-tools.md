@@ -57,6 +57,7 @@ classDiagram
   class ProgressSink {
     <<trait, today, nvbase-jobs>>
     +report(event: &Event)
+    +part(part: Part)
   }
   class CancelToken {
     <<today>>
@@ -75,6 +76,8 @@ classDiagram
   registration line in that crate. The command, its help, the form in the window and the tool for
   agents follow from `JobSpec`.
 - A job that changes something has a plan that can be shown first and is applied unchanged.
+- A job gives its result when it ends. One that goes on until it is stopped, such as following a
+  log, gives parts of its result to the sink, as text and as one line of JSON.
 - The four older progress traits (`raul-core`, `nvmod-api`, `lodwright-api`, `ttwright-api`) end in
   `ProgressSink`. Each is first an adapter over it and is then removed with its last caller.
 
