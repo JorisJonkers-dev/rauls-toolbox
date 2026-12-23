@@ -12,6 +12,7 @@ description = "The local run log of nvmod (ADR-0012): the tracing subscriber tha
 role = "service"
 edge = [
     "src/layer.rs",
+    "src/reader.rs",
     "src/redact.rs",
     "src/session.rs",
     "src/state.rs",
@@ -19,6 +20,7 @@ edge = [
 ]
 
 [dependencies]
+nvdiag-contract = { path = "../nvdiag-contract" }
 serde.workspace = true
 serde_json.workspace = true
 tracing.workspace = true

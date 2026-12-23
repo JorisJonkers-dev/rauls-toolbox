@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::sync::OnceLock;
 use std::time::{Instant, SystemTime};
 
-use serde_json::json;
+use nvdiag_contract::log::{LOG_SCHEMA_VERSION, LogHeader, LogLine};
 use tracing::span::EnteredSpan;
 use tracing_subscriber::filter::LevelFilter;
 use tracing_subscriber::layer::SubscriberExt;
@@ -17,8 +17,8 @@ use crate::layer::{FileLayer, StderrLayer};
 use crate::redact::Redactor;
 use crate::state::{KEEP_BYTES, KEEP_RUNS, logs_dir, prune, state_dir};
 
-/// The version of the run log's layout, in the header line. The log is not a contract: keys may change with it.
-pub const LOG_SCHEMA_VERSION: u32 = 1;
+/// The program that the header names.
+const PROGRAM: &str = "nvmod";
 
 static RUN_ID: OnceLock<String> = OnceLock::new();
 
@@ -96,13 +96,18 @@ impl Session {
             .flatten();
         let log_path = file.is_some().then(|| logs.join(format!("{id}.ndjson")));
         if let Some(f) = file.as_mut() {
-            let header = json!({
-                "kind": "header", "log_schema": LOG_SCHEMA_VERSION, "run_id": id,
-                "ts": crate::time::format_time(now), "nvmod_version": config.version,
-                "os": std::env::consts::OS, "arch": std::env::consts::ARCH,
-                "note": "not a contract: keys may change with log_schema",
+            let header = LogLine::Header(LogHeader {
+                log_schema: LOG_SCHEMA_VERSION,
+                run_id: id.clone(),
+                program: PROGRAM.to_owned(),
+                version: config.version,
+                ts: crate::time::format_time(now),
+                os: std::env::consts::OS.to_owned(),
+                arch: std::env::consts::ARCH.to_owned(),
+                gpu: None,
+                segment: 0,
             });
-            let _ = writeln!(f, "{header}");
+            let _ = writeln!(f, "{}", header.to_json());
         }
         let _ = RUN_ID.set(id.clone());
         let file_level = if config.stderr_level > LevelFilter::INFO {
@@ -118,7 +123,7 @@ impl Session {
         let subscriber = tracing_subscriber::registry()
             .with(max)
             .with(StderrLayer::new(config.stderr_level))
-            .with(file.map(|f| FileLayer::new(f, config.redactor, file_level)));
+            .with(file.map(|f| FileLayer::new(f, id.clone(), config.redactor, file_level)));
         let installed = tracing::subscriber::set_global_default(subscriber).is_ok();
         let span =
             installed.then(|| tracing::info_span!("run", run_id = %id, op = %config.op).entered());

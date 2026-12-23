@@ -11,6 +11,8 @@
 
 use std::path::Path;
 
+use serde_json::Value;
+
 /// What an unknown absolute path becomes.
 pub const PATH_MASK: &str = "<path>";
 /// What a masked key becomes.
@@ -85,6 +87,19 @@ impl Redactor {
     /// `text` with folders, paths, secrets and keys replaced.
     #[must_use]
     pub fn apply(&self, text: &str) -> String {
+        let out = self.apply_once(text);
+        // `Debug` doubles every backslash, which hides a share or a folder of Windows. A share that was written
+        // plainly is masked by now, so the text is read once more with the doubling undone, and that reading counts
+        // only when it finds something.
+        let plain = out.replace(r"\\", r"\");
+        if plain == out {
+            return out;
+        }
+        let masked = self.apply_once(&plain);
+        if masked == plain { out } else { masked }
+    }
+
+    fn apply_once(&self, text: &str) -> String {
         let mut out = text.to_owned();
         for (folder, placeholder) in &self.folders {
             out = replace_folder(&out, folder, placeholder);
@@ -93,6 +108,33 @@ impl Redactor {
         let out = mask_secret_values(&out);
         let out = mask_query_keys(&out);
         mask_keys(&out)
+    }
+
+    /// The value of the field `name`, redacted. A field that is named after a secret is masked whole, because its
+    /// value stands alone here and would not be recognised by what it looks like.
+    #[must_use]
+    pub fn apply_field(&self, name: &str, value: Value) -> Value {
+        let lower = name.to_ascii_lowercase();
+        let named_secret = SECRET_WORDS.iter().any(|word| lower.contains(word));
+        match value {
+            // A flag says nothing about the secret itself, such as `has_token`.
+            Value::Bool(_) => value,
+            Value::String(text) if text.is_empty() => Value::String(text),
+            _ if named_secret => Value::String(KEY_MASK.to_owned()),
+            Value::String(text) => Value::String(self.apply(&text)),
+            Value::Array(items) => items
+                .into_iter()
+                .map(|item| self.apply_field("", item))
+                .collect(),
+            Value::Object(fields) => fields
+                .into_iter()
+                .map(|(name, value)| {
+                    let value = self.apply_field(&name, value);
+                    (name, value)
+                })
+                .collect(),
+            Value::Null | Value::Number(_) => value,
+        }
     }
 }
 
@@ -125,7 +167,7 @@ fn path_may_start_after(prev: Option<char>) -> bool {
         c.is_whitespace()
             || matches!(
                 c,
-                '"' | '\'' | '(' | '=' | '[' | ',' | ';' | '<' | '>' | '{'
+                '"' | '\'' | '`' | '(' | '=' | '[' | ',' | ';' | '<' | '>' | '{'
             )
     })
 }
@@ -222,7 +264,13 @@ fn mask_secret_values(text: &str) -> String {
                 .find(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | ',' | ';' | '&'))
                 .unwrap_or(text.len() - from)
         };
-        let mut value_len = word_len(end);
+        // A quoted value may hold spaces: it runs to the matching quote.
+        let quoted = sep
+            .chars()
+            .last()
+            .filter(|c| matches!(c, '"' | '\''))
+            .and_then(|quote| text[end..].find(quote));
+        let mut value_len = quoted.unwrap_or_else(|| word_len(end));
         if text[end..end + value_len].eq_ignore_ascii_case("bearer") {
             // `Authorization: Bearer <token>`: the token is the next word.
             let gap = text[end + value_len..].len()
@@ -311,6 +359,7 @@ fn mask_keys(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     fn redactor() -> Redactor {
         Redactor::new()
@@ -473,6 +522,15 @@ mod tests {
         assert_eq!(
             r.apply("export NEXUS_API_KEY=\"fake123\""),
             "export NEXUS_API_KEY=\"[redacted]\""
+        );
+    }
+
+    #[test]
+    fn texts_inside_lists_and_objects_are_redacted_too() {
+        let value = json!([{"path": "/data/x", "password": "abc", "n": 3}, "token=abc", null]);
+        assert_eq!(
+            Redactor::new().apply_field("list", value),
+            json!([{"path": "<path>", "password": KEY_MASK, "n": 3}, "token=[redacted]", null])
         );
     }
 }
