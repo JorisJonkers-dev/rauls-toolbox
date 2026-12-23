@@ -1,0 +1,94 @@
+# Design
+
+How the engine and the tools become pluggable, moddable and extensible, drawn as class and
+interface diagrams before the code exists. The work is tracked by epic #113.
+
+A page here describes the **target** shape: types, traits, contracts and the flows between
+them. What exists today is described in [architecture.md](../architecture.md) and
+[extension-points.md](../extension-points.md); a page here says where it departs from them. When
+the owner confirms a page, the decisions on it that pass the test in
+[adr/README.md](../adr/README.md) become ADRs, and the two older pages are brought in line.
+
+## Pages
+
+| Page | Holds |
+| --- | --- |
+| [engine-extension.md](engine-extension.md) | The one rule on state ownership; commands, events, projections and modifier hooks; the core types of the simulation; capability traits; co-op; the engine mirror; one tick |
+| [code-mods.md](code-mods.md) | The manifest, calls, permissions, budgets, saved data and versions of code mods |
+| [logging.md](logging.md) | The JSON run log: the record, filtering when writing, and the query language for reading |
+
+Lessons from the structure of other projects are in
+[research/upstream-structure-2026-12-22.md](../research/upstream-structure-2026-12-22.md).
+
+## How diagrams are kept
+
+- Mermaid in Markdown, so that GitHub renders them and a review sees the diff as text.
+- One page per area of the design; a page holds its own diagrams.
+- A type name that exists in the code is marked `today`; a member shown on it may still be new.
+  Every other name is a proposal and may change until its Task builds it.
+- A diagram shows the public shape only: types, traits, fields that matter for the design and
+  the relations between them. Private helpers stay out.
+
+## Decisions
+
+Design decisions of epic #113, taken by the owner on 2026-12-22 (D1 to D14)
+and 2026-12-23 (D15 to D42). They are numbered D1, D2 and
+so on, separately from the decision numbers of [PLAN.md](../PLAN.md) section 3.
+
+| # | Question | Decision |
+| --- | --- | --- |
+| D1 | Who owns the state of the simulation | `nvsim` owns every value a script, a save, a co-op peer or a test can observe. Bevy ECS holds a mirror of it as derived views. |
+| D2 | The surface that mods call | The script function table is the core catalogue of callable functions, and the bindings of the code-mod interface are generated from it. A small typed layer adds events, form queries and per-mod saved state. |
+| D3 | Tiers of extension | Native extension means contributing to this repository: plugin groups are built in. Run-time extension means code mods (WASM, Luau), data mods and the sandboxed DLL host ([ADR 0050](../adr/0050-plugin-dlls-in-a-sandboxed-host.md)). No native plugin libraries. |
+| D4 | Where the design lives | Here, as Mermaid in Markdown, under epic #113 with one Task per page; decisions become ADRs. |
+| D5 | How other projects are studied | The owner runs a structural outline tool over the upstream cache; only its output (names, types and relations) enters a session. |
+| D6 | Which projects are studied | Tier A (NVForever, mojave-native, NVRE), the format crates of openfnv, tier B (ByroRedux, fnv-rewritten, reroaded, cairn), and the original crates of nv-rs, the nv-rs fork and fnv-coop. Only files the upstream scan marks clear or review; files holding a marker string are skipped unread. |
+| D7 | What of that study is kept | The generated diagrams stay private, outside the repository. A research note records the lessons with their source; no code is copied. |
+| D8 | How the outside changes the simulation | One `Command` type for every writer outside the simulation: player input, console, code mods, the DLL host, co-op peers, the lab and the editor. One gate checks permission; commands apply at one point in the tick. Reads go through events and read-only projections. |
+| D9 | How mods change values inside a rule | A small, fixed, versioned catalogue of pure modifier hooks (a value in, a value out), applied in load order and budgeted. A hook is added with the spec of the rule it modifies. Everything else is an event after the step. |
+| D10 | Data and functions that mods declare | Both, namespaced by mod id: typed data on forms and references (saved with the mod's state, replicated when the mod says so), and new script functions as rows of the function table under the mod's origin. Both are versioned in the manifest. |
+| D11 | The shape of seams | Small capability traits per domain replace `Host::extension`. Each has a null fake, a recording fake and exactly one engine bridge. The code-mod interface is one WIT package per capability, each with its own version, and one guest world. |
+| D12 | Where command, event and hook types live | `nvsim-core` holds the mechanics: the envelope, the source, the gate, the event log, the hook catalogue and the ids. Each `nvsim-<domain>` crate owns its own command, event and hook types; a generated enum joins them, one file per domain, found by the build. |
+| D13 | How script bodies write | Script bodies keep synchronous access inside the step through capability traits. Their writes call the same domain functions as the command applier, so there is one write path and one permission check. |
+| D14 | How the simulation steps | At a fixed tick, whose rate is a setting; rendering interpolates. A behaviour that a spec records as depending on the frame is modelled explicitly. |
+| D15 | How the engine follows the simulation | One small `Mirror` trait, implemented once per domain and run by one generic plugin. What does not fit is a hand-written system over the same data, listed as an exception. |
+| D16 | What readers of the simulation receive | Owned snapshots, built only for what was subscribed to, and after the first delivery only the changes. The same types serve the engine, mods, co-op and tests. |
+| D17 | How events are stored | One ordered log for all domains, with a sequence number. Readers filter by kind. |
+| D18 | How D1 is enforced | An `xtask` check for what a tool can see (writes outside commands, unmarked Bevy state), and a review rule for whether a mark is true. |
+| D19 | The form of log files | JSON, with advanced options to parse and filter them. The proposal is in [logging.md](logging.md). |
+| D20 | How the engine writes its log | `nvengine-app` alone links `nvdiag-log`; other engine crates use the `tracing` macros. [ADR 0046](../adr/0046-one-component-for-diagnostics.md) needs an amendment for it. |
+| D21 | How a log is filtered when read | One small query language of our own, shared by `raul logs`, the log window, the lab and the support bundle. Matching records can be printed as JSON for other tools. |
+| D22 | What a release build logs by default | `info` and above in the file. The last seconds of `debug` stay in memory and are written on an error or a crash. |
+| D23 | How a code mod reads and writes | Functions of the table that only read are answered at once. A function that changes something becomes a command for the next tick. |
+| D24 | Permissions of code mods | Fine permissions per capability in the manifest, shown to the player as a few plain groups. Raul asks again only when an update wants more. No files and no network. |
+| D25 | How long old mods keep running | The current and the previous major version of each capability. Before 1.0 anything may break. |
+| D26 | What happens when a mod fails | The failed call is dropped and the mod goes on from its last good state. Repeated failures disable it for the session. Its saved data is kept. |
+| D27 | Who simulates in co-op | Every peer runs the simulation and the mods. The host orders and checks commands, compares hashes and repairs what drifted. |
+| D28 | Where a mod keeps lasting state | Only in the mod data store of the simulation. The mod's own memory may be cleared between calls. |
+| D29 | How mods call the function table | One generic call in the interface, with typed wrappers in the SDK generated from the table. |
+| D30 | What happens to a removed mod's things | Its forms and data stay in the save, asleep, and return with the mod. Raul offers a clean-up. |
+| D31 | Different mods in one co-op session | Allowed for mods that only read and show. Gameplay mods must match. |
+| D32 | Mods that call each other | A mod may call the reading functions of a mod it declares as a dependency, with a limit on nesting. |
+| D33 | Plugin DLLs in co-op | Refused at first; Raul names the mods that prevent co-op. Support can be added per DLL later. |
+| D34 | Forms a code mod may create while the game runs | A fixed list that grows: items, effects, spells, perks, messages and lists first. A new kind comes with a spec and tests. Places and quests come from plugin files. |
+| D35 | How saves stay readable | Each part of the simulation owns a section with its own version and upgrades from any version since 1.0. An unknown section is kept untouched. |
+| D36 | When the host of a co-op session leaves | The session ends. Every peer can save the last state the host confirmed and host again from it. |
+| D37 | Joining a running session | Allowed, from a snapshot in the save format plus the commands since then. |
+| D38 | What players share in co-op | The world, quests and companions are shared. Each player has an inventory, level and skills of their own. |
+| D39 | Menus of code mods | A mod describes them from ready parts, and the engine draws them. Menu files of data mods work separately. |
+| D40 | Rendering by mods | Data and presets: meshes, textures, materials and the parameters of effects the engine offers. Own shaders can become a separate capability later. |
+| D41 | Add-ons for Raul | External tools are described in a data file that anyone can share, and Raul asks before the first start. Mod sites and engines are built into this repository. |
+| D42 | Versions of public contracts | One rule: a number per contract, additions only within a major version, and readers accept the current and the previous major. Saves are the exception (D35). |
+
+## Provisional decisions
+
+Taken while the owner was away, following the recommended option. Each stands until the owner
+confirms or changes it.
+
+| # | Question | Provisional decision | Alternatives |
+| --- | --- | --- | --- |
+| P1 | When a mod's own memory is cleared | At the start of every tick, on every machine, so that no mod can come to rely on it and peers cannot differ by it. Whether this is cheap enough for Luau has to be measured. | Only after a failure; before every call |
+| P2 | Whose permissions count in co-op | The host's, for gameplay mods. A player sees them before joining, and joining means agreeing. | Each player's own, which would make peers differ |
+| P3 | Where display mods keep settings | In a store per player, outside the simulation, the save and the session. This is an exception to D28. | In the mod data store, left out of the hashes |
+| P4 | Which engine crates link the log writer | Every crate that is a program of its own: `nvengine-app` and the DLL host. This widens D20, which names `nvengine-app` only. | The DLL host sends its lines to the engine, and loses them when it crashes |
+| P5 | Debug records and crashes that run no code | The records in memory are also written to one small file every 2 seconds, and that file is deleted after a clean end. This widens D22, which keeps them in memory only. | Lose them when the system kills the program or a graphics driver fails |
