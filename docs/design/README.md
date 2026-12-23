@@ -18,6 +18,7 @@ the owner confirms a page, the decisions on it that pass the test in
 | [logging.md](logging.md) | The JSON run log: the record, filtering when writing, and the query language for reading |
 | [data-and-identity.md](data-and-identity.md) | From plugin records to forms, every kind of id and where it is used, and saves |
 | [co-op.md](co-op.md) | Ticks, hashes and repair, prediction, joining and leaving, and what players share |
+| [engine-side.md](engine-side.md) | Bevy plugins, rendering, assets, input, menus, sound and settings |
 
 Lessons from the structure of other projects are in
 [research/upstream-structure-2026-12-22.md](../research/upstream-structure-2026-12-22.md).
@@ -99,4 +100,5 @@ confirms or changes it.
 | P8 | When a difference between a peer and the host is repaired | After the second comparison that differs, so that rounding does not start a repair | At once |
 | P9 | Who "the player" is for a quest script in co-op | The player whose action led to it. Without one, as with a timer, every player gets what the script gives, and the world changes once. | The host's character |
 | P10 | How many players a session takes at first | Four, and more when a measured session stays in the budget | Six from the start |
+| P11 | How far Bevy's renderer is hidden | Its render graph stays inside the wgpu backend, and everything else sees `SceneFrame` only | Let other crates add render passes |
 | P14 | Quest items in co-op | They belong to the group: every inventory shows them. This is an exception to D38. | They stay with one player, who can leave with them |
