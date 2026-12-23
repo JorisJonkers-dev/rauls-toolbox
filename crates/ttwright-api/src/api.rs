@@ -2,13 +2,15 @@
 // Ported-From: ttwright-rs/ttwright-core
 //! The library API of ttwright: install a package in process, with progress, cancel, resume and copyable errors.
 //!
-//! A caller builds an [`InstallJob`], passes a [`Progress`] receiver and a [`CancelToken`], and gets an
+//! A caller builds an [`InstallJob`], passes the media work, a [`Progress`] receiver and a [`CancelToken`], and gets an
 //! [`InstallOutput`] or an [`Error`]:
 //!
 //! ```no_run
-//! use ttwright_core::api::{CancelToken, InstallJob, InstallOutput, install};
+//! use ttwright_api::api::{CancelToken, InstallJob, InstallOutput, install};
+//! use ttwright_api::media::AssetMedia;
 //! use ttwright_contract::Event;
 //!
+//! # fn example(media: &dyn AssetMedia) {
 //! let job = InstallJob {
 //!     mpi_path: "/downloads/package.mpi".into(),
 //!     falloutnv_path: Some("/games/newvegas".into()),
@@ -17,11 +19,12 @@
 //! };
 //! let cancel = CancelToken::new(); // a clone can cancel from another thread
 //! let mut progress = |event: &Event| eprintln!("{event:?}");
-//! match install(&job, &mut progress, &cancel) {
+//! match install(&job, media, &mut progress, &cancel) {
 //!     Ok(InstallOutput::Done { result }) => println!("installed {} assets", result.assets.done),
 //!     Ok(InstallOutput::Cancelled { .. }) => println!("stopped; resume continues it"),
 //!     Err(e) => println!("{}", e.copy_text()),
 //! }
+//! # }
 //! ```
 //!
 //! The library prints nothing and never ends the process; the `ttwright` command line is a wrapper over it.
@@ -36,7 +39,8 @@ use std::sync::Mutex;
 use serde::{Deserialize, Serialize};
 use ttwright_contract::{ErrorCode, Event, PackageInfo, Phase, ResultDoc, Status};
 
-pub use crate::app::CancelToken;
+pub use nvbase_jobs::{CancelToken, NoProgress, ProgressSink};
+
 use crate::app::{
     InstallEvent, InstallOutcome, InstallRequest, JOURNAL_FILE, Unfinished, run_install,
     unfinished_install,
@@ -150,24 +154,9 @@ impl std::error::Error for Error {}
 /// Receives the `ttwright-events` events of a call: `started`, `phase`, `progress`, `warning` and, last,
 /// `finished`. Assets are worked on several threads, so a receiver is `Send`; the call hands it one event at a
 /// time. Log lines for people go to `tracing` instead.
-pub trait Progress: Send {
-    /// One event.
-    fn report(&mut self, event: &Event);
-}
+pub trait Progress: ProgressSink<Event> + Send {}
 
-impl<F: FnMut(&Event) + Send> Progress for F {
-    fn report(&mut self, event: &Event) {
-        self(event);
-    }
-}
-
-/// A receiver that drops every event.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct NoProgress;
-
-impl Progress for NoProgress {
-    fn report(&mut self, _: &Event) {}
-}
+impl<T: ProgressSink<Event> + Send + ?Sized> Progress for T {}
 
 /// A stable key for `phase` that a caller words in its own voice, for example `ttw.assets`.
 #[must_use]
@@ -365,7 +354,7 @@ pub fn verify_destination(destination: &Path) -> ResultDoc {
 
 #[cfg(test)]
 mod tests {
-    use super::{Error, NoProgress, Progress, label_key};
+    use super::{Error, NoProgress, ProgressSink, label_key};
     use ttwright_contract::{ErrorCode, Event, Phase, ResultDoc};
 
     fn error(feature: Option<&str>) -> Error {

@@ -4351,6 +4351,7 @@ dependencies = [
  "lz4_flex",
  "md-5",
  "nvbase-files",
+ "nvbase-jobs",
  "nvbase-paths",
  "nvdata-bsa",
  "nvdata-testkit",

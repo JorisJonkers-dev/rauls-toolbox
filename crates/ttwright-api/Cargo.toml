@@ -36,6 +36,7 @@ dirs.workspace = true
 hex.workspace = true
 nvbase-paths = { path = "../nvbase-paths" }
 nvbase-files = { path = "../nvbase-files" }
+nvbase-jobs = { path = "../nvbase-jobs" }
 indicatif.workspace = true
 lz4_flex.workspace = true
 md-5.workspace = true
