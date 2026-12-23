@@ -1792,6 +1792,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvbase-fetch-curl"
+version = "0.0.0"
+dependencies = [
+ "nvbase-digest",
+ "nvbase-fetch",
+ "nvbase-jobs",
+ "nvbase-process",
+ "tempfile",
+ "workspace-hack",
+]
+
+[[package]]
 name = "nvbase-files"
 version = "0.0.0"
 dependencies = [
