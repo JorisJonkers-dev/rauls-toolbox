@@ -62,6 +62,8 @@ anything yet; the fake job in the tests of `raul-job`, `raul-cli` and `raul-mcp`
 | --- | --- | --- |
 | [`raul`](../../crates/raul/) | app | The Raul program. |
 | [`raul-cli`](../../crates/raul-cli/) | driver | The command line of Raul. |
+| [`raul-engine`](../../crates/raul-engine/) | domain | One trait for every engine that Raul can start, its errors in words for a player, and the reading of an engine's event stream. |
+| [`raul-engine-nvengine`](../../crates/raul-engine-nvengine/) | adapter | Starts an engine program that speaks `nvplay-contract`, and stops it so that the game can save. |
 | [`raul-runner`](../../crates/raul-runner/) | service | The one subprocess runner of the Toolbox: argument vector, timeout, output cap, scrubbed environment, streaming mode. The timeout and the grace period of a stop are decided by pure rules (`watch`) that read a `Monotonic` clock, so tests move time themselves. |
 | [`raul-modlist`](../../crates/raul-modlist/) | service | Mod lists: the raul-modlist/1 format, its parser, validation, export, the picks of asset groups a list carries and the install plan. |
 | [`raul-drivers`](../../crates/raul-drivers/) | seeded | The drivers of the TTW and LOD components, the add-ons, the LOD settings, the raul-events stream, and the contracts/ of Raul's documents. |

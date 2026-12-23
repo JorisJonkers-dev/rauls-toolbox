@@ -3183,6 +3183,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "raul-engine"
+version = "0.0.0"
+dependencies = [
+ "nvbase-jobs",
+ "nvplay-contract",
+ "workspace-hack",
+]
+
+[[package]]
+name = "raul-engine-nvengine"
+version = "0.0.0"
+dependencies = [
+ "nvbase-jobs",
+ "nvplay-conformance",
+ "nvplay-contract",
+ "raul-engine",
+ "raul-runner",
+ "tempfile",
+ "workspace-hack",
+]
+
+[[package]]
 name = "raul-job"
 version = "0.0.0"
 dependencies = [
