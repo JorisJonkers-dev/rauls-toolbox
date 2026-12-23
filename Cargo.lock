@@ -2123,6 +2123,7 @@ version = "0.0.0"
 dependencies = [
  "jsonschema",
  "nvbase-schema",
+ "nvdiag-testkit",
  "proptest",
  "schemars",
  "serde",

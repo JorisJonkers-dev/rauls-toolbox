@@ -10,6 +10,7 @@ use std::path::PathBuf;
 
 use nvdiag_contract::benchmark::BenchmarkReport;
 use nvdiag_contract::bundle::BundleManifest;
+use nvdiag_contract::log::{LogHeader, LogLine, LogRecord};
 use nvdiag_contract::stability::StabilityReport;
 use schemars::{Schema, schema_for};
 use serde_json::Value;
@@ -57,6 +58,31 @@ fn the_bundle_manifest_schema_is_current() {
         "support-bundle-manifest.schema.json",
         &schema_for!(BundleManifest),
     );
+}
+
+#[test]
+fn the_log_schemas_are_current() {
+    check("log-header.schema.json", &schema_for!(LogHeader));
+    check("log-record.schema.json", &schema_for!(LogRecord));
+}
+
+#[test]
+fn the_example_log_is_read_and_every_line_fits_its_schema() {
+    let header = validator("log-header.schema.json");
+    let record = validator("log-record.schema.json");
+    let text = fs::read_to_string(folder("examples").join("run-log.jsonl")).unwrap();
+    for line in text.lines() {
+        let original: Value = serde_json::from_str(line).unwrap();
+        let read = LogLine::parse(line).unwrap();
+        match &read {
+            LogLine::Header(_) => assert!(header.is_valid(&original), "{line}"),
+            LogLine::Record(_) => assert!(record.is_valid(&original), "{line}"),
+            LogLine::Late(_) => {}
+        }
+        let again: Value = serde_json::from_str(&read.to_json()).unwrap();
+        assert_eq!(original, again, "a line changed on the way through");
+    }
+    assert_eq!(text.lines().count(), 5);
 }
 
 fn validator(schema_file: &str) -> jsonschema::Validator {
