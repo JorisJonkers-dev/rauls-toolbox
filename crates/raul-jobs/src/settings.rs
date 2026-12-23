@@ -164,7 +164,10 @@ pub fn load_env() -> Env {
         Some(Err(problem)) => (Settings::default(), Some(problem)),
         None => (Settings::default(), None),
     };
-    env_from(&settings, file, problem, Some(Places::from_environment()))
+    Env {
+        logs: Some(nvdiag_api::default_folder()),
+        ..env_from(&settings, file, problem, Some(Places::from_environment()))
+    }
 }
 
 #[cfg(test)]

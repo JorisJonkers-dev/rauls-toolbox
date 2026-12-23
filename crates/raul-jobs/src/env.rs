@@ -40,6 +40,8 @@ pub struct Env {
     /// The name of the current Profile, which a job uses when it is not told one. None leaves the choice to the
     /// Instance: its active Profile, or the only one it has.
     pub current_profile: Option<String>,
+    /// The folder of the run logs, which `logs` reads. None in a program that must not look.
+    pub logs: Option<PathBuf>,
 }
 
 impl Env {

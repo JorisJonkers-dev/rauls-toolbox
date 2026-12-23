@@ -502,7 +502,7 @@ mod tests {
             .iter()
             .map(|job| job["name"].as_str().unwrap())
             .collect();
-        assert_eq!(names, ["doctor", "game_find", "verify"]);
+        assert_eq!(names, ["doctor", "game_find", "logs", "verify"]);
         assert_eq!(document["jobs"][1]["outcome_schema"]["type"], "object");
         assert!(document["run_event"].to_string().contains("finished"));
         let (code, out, _) = go(&["schema", "game_find"], &real());

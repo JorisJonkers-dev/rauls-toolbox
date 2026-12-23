@@ -11,11 +11,13 @@
 mod doctor;
 mod env;
 mod game;
+mod logs;
 mod runner;
 mod settings;
 
 use std::sync::Arc;
 
+use nvbase_time::SystemClock;
 use raul_job::{Job, Registry, RegistryError, SpecError};
 
 pub use doctor::{DoctorRequest, FailOn, VerifyRequestIn, check_request, verify_request};
@@ -63,6 +65,7 @@ pub fn registry(env: &Env) -> Result<Registry, BuildError> {
     let jobs: Vec<Arc<dyn Job>> = vec![
         doctor::doctor(env.clone()).map_err(BuildError::Spec)?,
         game::find(env.known_game_folders.clone(), env.places.clone()).map_err(BuildError::Spec)?,
+        logs::logs(env.logs.clone(), SystemClock).map_err(BuildError::Spec)?,
         doctor::verify(env.clone()).map_err(BuildError::Spec)?,
     ];
     Registry::new(jobs, groups()).map_err(BuildError::Registry)
@@ -75,10 +78,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_registry_builds_and_lists_doctor_game_find_and_verify() {
+    fn the_registry_builds_and_lists_its_jobs_by_name() {
         let registry = registry(&Env::default()).unwrap();
         let names: Vec<&str> = registry.specs().map(|spec| spec.name.as_str()).collect();
-        assert_eq!(names, ["doctor", "game_find", "verify"]);
+        assert_eq!(names, ["doctor", "game_find", "logs", "verify"]);
         assert_eq!(registry.groups(), groups().as_slice());
         assert_eq!(registry.visible(Face::Mcp, ToolSet::Player).count(), 3);
         assert_eq!(registry.visible(Face::Mcp, ToolSet::Lab).count(), 0);
