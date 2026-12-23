@@ -24,8 +24,8 @@ Lessons from the structure of other projects are in
 
 - Mermaid in Markdown, so that GitHub renders them and a review sees the diff as text.
 - One page per area of the design; a page holds its own diagrams.
-- A type name that exists in the code is marked `today`; a member shown on it may still be new. Every other name is a proposal and may
-  change until its Task builds it.
+- A type name that exists in the code is marked `today`; a member shown on it may still be new.
+  Every other name is a proposal and may change until its Task builds it.
 - A diagram shows the public shape only: types, traits, fields that matter for the design and
   the relations between them. Private helpers stay out.
 

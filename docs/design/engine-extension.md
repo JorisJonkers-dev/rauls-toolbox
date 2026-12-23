@@ -279,7 +279,8 @@ Notes:
   it. An id is given when the command is applied or the script runs, never earlier, so every
   machine gives the same one. The counter and the list of free ids are part of the hashed state,
   which finds a machine where they differ, and of the snapshot for a player who joins; only the
-  load of a save frees ids. (L8)
+  load of a save frees ids, and joining does not. When no id is left, creating a form is refused
+  like any other command. (L8)
 - A save is made only at the end of a tick, after its events were delivered. It holds the tick, the
   last `seq` of every source and the commands already waiting for the next tick. After a load every
   subscription starts again.
@@ -296,9 +297,10 @@ sequenceDiagram
   Note over P,H: both step the same batch
   H-->>P: shard hashes, every few ticks
   P->>P: compare with own hashes
-  P->>H: ask for the shards that differ
-  H-->>P: ShardSnapshot
-  P->>P: repair at the start of a tick, then the changed rows reach the mirror
+  P->>H: ask for the shards that differ, as they are after tick F
+  P->>P: step up to F, then wait
+  H-->>P: ShardSnapshot after F
+  P->>P: repair, catch up, then the changed rows reach the mirror
 ```
 
 - The aim is that equal batches give equal results; the hashes catch what does not. Values are
@@ -306,9 +308,12 @@ sequenceDiagram
 - `repair` writes state and emits no gameplay event. What the original event led to is already part
   of the repaired state, so scripts and mods do not run a second time. Readers get the changed
   rows.
-- A repair names the tick it follows and is sent in order with the batches. The peer applies it
-  after that tick and before the commands of the next. A repair for an earlier tick is dropped and
-  asked for again, so it never undoes newer commands.
+- A repair never comes too late. The peer asks for the state after a tick F that is a little ahead,
+  goes on until it has stepped F, and waits there. The host answers when it has stepped F itself.
+  The peer sets the shards, then steps several ticks in one frame until it has caught up. So a
+  repair never undoes newer commands, and only the peer that drifted waits, for about the time a
+  message takes. When the host was already past F, its answer names the later tick, and the peer
+  steps to that one first.
 - A value at the edge of a rounding step can cause a repair that was not needed. That costs a
   little bandwidth and changes nothing else.
 - Every peer has an event log of its own. It is not sent, and nothing may compare `seq` between
@@ -330,6 +335,7 @@ classDiagram
     <<trait>>
     +Row: owned projection row
     +spec() ProjectionSpec
+    +components() ComponentSet
     +parents() Vec~MirrorId~
     +spawn(row: &Row, index: &MirrorIndices, out: &mut MirrorWriter~Self~) Entity
     +update(entity: Entity, old: &Row, new: &Row, index: &MirrorIndices, out: &mut MirrorWriter~Self~)
@@ -371,7 +377,7 @@ classDiagram
 - `RowHistory` keeps the previous and the current row, so rendering interpolates between two ticks
   without asking the simulation. (D14)
 - A `Mirror` receives rows and a `MirrorWriter`, never the `SimWorld`, so it cannot change the
-  simulation. The writer takes only the components that this mirror declares.
+  simulation. The writer takes only the components that `components` names.
 - When something does not fit the trait, it is a hand-written system that reads the same delta. It
   is named in the list of exceptions of the check below, with a reason.
 

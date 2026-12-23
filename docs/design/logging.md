@@ -48,7 +48,8 @@ runs or 50 MiB. Six things stand in the way of filtering and of use by the engin
 - `msg` is a constant text. Values go in `fields`, so equal messages can be counted. Numbers are
   recorded as numbers; a value recorded only through `Debug` is text and cannot be compared as one.
 - A field name holds no dot and is not the name of a common key, so `fields.a` is never ambiguous.
-  The writer changes a name that breaks this. A query writes an unusual name in quotes:
+  The writer changes a name that breaks this. A query puts a name in quotes when it holds
+  anything but letters, digits, `_` and `-`:
   `fields."cpu/ms"`.
 - Text that a mod or a script logs is `fields.line` under a constant `msg`. It is cut to a length,
   its control characters are escaped, and it cannot set any other key.
