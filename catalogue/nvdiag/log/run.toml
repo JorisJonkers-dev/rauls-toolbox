@@ -64,3 +64,8 @@ status = "implemented"
 id = "run_log_programs"
 title = "A program that another one starts writes its own log in the same run, and the logs are read as one"
 status = "implemented"
+
+[[item]]
+id = "run_log_repeated"
+title = "Equal records in a short time are written once and then as a count"
+status = "implemented"
