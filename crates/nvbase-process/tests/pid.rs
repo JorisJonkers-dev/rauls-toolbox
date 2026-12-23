@@ -5,6 +5,7 @@
 
 use nvbase_process::{HostProcesses, PidCheck, ProcessCheck, find_named, find_pid};
 use std::process::Command;
+use std::time::{Duration, Instant};
 
 /// A program of the system that runs for half a minute.
 fn long() -> Command {
@@ -31,6 +32,20 @@ fn short() -> Command {
     }
 }
 
+/// What the system says about a process that has ended. The process list of Windows was seen to hold one right after its
+/// end, so there it gets ten seconds to go.
+fn after_its_end(pid: u32) -> PidCheck {
+    let start = Instant::now();
+    loop {
+        let state = find_pid(&HostProcesses, pid);
+        let late = start.elapsed() > Duration::from_secs(10);
+        if !cfg!(windows) || state != PidCheck::Running || late {
+            return state;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
 #[test]
 fn a_running_process_runs_and_a_reaped_one_is_gone() {
     let mut sleeping = long().spawn().unwrap();
@@ -39,12 +54,13 @@ fn a_running_process_runs_and_a_reaped_one_is_gone() {
     sleeping.kill().unwrap();
     sleeping.wait().unwrap();
     drop(sleeping);
-    assert_eq!(find_pid(&HostProcesses, pid), PidCheck::NotRunning);
+    assert_eq!(after_its_end(pid), PidCheck::NotRunning);
 
     let mut done = short().spawn().unwrap();
     let pid = done.id();
     done.wait().unwrap();
-    assert_eq!(find_pid(&HostProcesses, pid), PidCheck::NotRunning);
+    drop(done);
+    assert_eq!(after_its_end(pid), PidCheck::NotRunning);
 }
 
 #[test]
