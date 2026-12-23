@@ -1,7 +1,7 @@
 # Code mods
 
 Status: draft for the owner's review, 2026-12-23, Task #114 of epic #113. Decisions D9 to D11 and
-D23 to D30 are in the [README](README.md#decisions). The core types it uses (`Command`,
+D23 to D33 are in the [README](README.md#decisions). The core types it uses (`Command`,
 `EventRecord`, `ProjectionDelta`, `SimKey`) are in [engine-extension.md](engine-extension.md#core-types).
 A type marked `today` exists in the code, though a member shown on it may be new; every other
 name is a proposal.
@@ -125,6 +125,10 @@ A mod's own rows (D10) follow the same rule: called by a script, such a row may 
 value. What it changes becomes commands of that mod for the next tick, checked with the mod's
 permissions and not with those of the script.
 
+A mod may also call the rows of another mod, when its manifest names that mod under `depends` (D32).
+Such a call only reads, counts against the budget of the mod that started it, and has a limit on
+nesting. This is how library mods work.
+
 ## Permissions (D24)
 
 - A permission is `<capability>.<read|write|show>`, such as `actors.read` or `inventory.write`.
@@ -191,6 +195,11 @@ Every peer runs the simulation and the mods, and the host corrects the peers. Fo
 - Only the host decides that a mod is disabled, and it does so at a stated tick.
 - Values that enter or leave a hook are typed by the hook's spec. The host refuses NaN and turns
   `-0.0` into `0.0`. Both runtimes use one maths library shipped with the engine, not the system's.
+- A mod with only `read` and `show` permissions, and no hook, is a display mod. It may differ per
+  player and is not in the list of the session (D31). What it stores, such as the place of a
+  window, is kept per player and stays out of the hashes and out of what the host sends.
+- A profile with plugin DLLs cannot join or host a session for now, because their answers can
+  differ per machine. Raul names the mods that prevent it (D33).
 - A difference that still slips through is found by comparing hashes and repaired
   ([engine-extension.md](engine-extension.md#co-op-every-peer-runs-the-host-corrects-d27)).
 
@@ -213,8 +222,4 @@ of the tick.
 
 ## Open questions
 
-- **Q-S** May peers in one session have different mods when those mods only show things (menus,
-  overlays) and have no gameplay permission?
-- **Q-T** May a mod call the rows of another mod it depends on, or only share data and events?
-- **Q-U** A DLL's answers cannot be made equal on every peer. Are DLL mods refused in co-op, or run
-  by the host only?
+None. Q-S to Q-U were answered as D31 to D33.
