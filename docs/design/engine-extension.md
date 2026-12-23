@@ -1,7 +1,7 @@
 # Engine extension architecture
 
 Status: draft for the owner's review, 2026-12-23, Task #114 of epic #113. The decisions D1 to
-D22 are in the [README](README.md#decisions); the lessons L1 to L12 are in
+D30 are in the [README](README.md#decisions); the lessons L1 to L12 are in
 [upstream-structure-2026-12-22.md](../research/upstream-structure-2026-12-22.md). A type marked
 `today` exists in the code; every other name is a proposal.
 
@@ -22,7 +22,8 @@ Everything outside the simulation talks to it in three ways only:
 
 Script bodies run inside the step through the function table (seam 1) and reach the
 simulation through capability traits (D11), not through commands. Their writes call the same
-domain functions that apply commands, so there is one write path (D13).
+domain functions that apply commands, so there is one write path (D13). Commands are for writers
+outside the step.
 
 The simulation steps at a fixed tick whose rate is a setting, and rendering interpolates between
 two ticks (D14).
@@ -45,6 +46,8 @@ flowchart TB
   end
   subgraph ROOT["root workspace, headless"]
     SIM[nvsim-*: SimWorld, Schedule, systems, capability traits]
+    COOP[nvsim-coop, nvsim-net: order, hashes, repair]
+    SAVE[nvsim-save: the engine's save format]
     CMD[nvsim-core: envelope, gate, event log, hook catalogue, ids]
     FT[nvsim-script: FunctionTable rows + bodies]
     DATA[nvdata-*: readers, VFS, resolve, FormId/FormKey]
@@ -59,6 +62,8 @@ flowchart TB
   CMH -- Commands / hook results --> CMD
   CMD -- Events / Projections --> CMH
   SIM --> CMD
+  COOP -- ordered commands, repairs --> CMD
+  SAVE --> CMD
   SIM --> FT
   SIM --> DATA
   BR -- reads events + projections --> CMD
@@ -70,8 +75,8 @@ flowchart TB
 ```
 
 `nvsim-core` is a new crate: the mechanics that every `nvsim` crate shares (the command
-envelope and its source, the gate, the event log, the hook catalogue, the ids of mods and of
-forms made at run time). Each `nvsim-<domain>` crate owns its own command, event and hook
+envelope and its source, permissions and the gate, the event log, the hook catalogue, the loop,
+the ids of mods and of forms made at run time). Each `nvsim-<domain>` crate owns its own command, event and hook
 types; a generated enum joins them, one file per domain, found by the build as
 [extension-points.md](../extension-points.md) describes (D12).
 
@@ -81,9 +86,15 @@ types; a generated enum joins them, one file per domain, found by the build as
 classDiagram
   direction LR
 
+  class SimLoop {
+    +advance(wall: Duration) Vec~StepReport~
+    +queue(env: CommandEnvelope)
+  }
   class SimWorld {
-    +step(dt: SimTime, commands: CommandBatch) StepReport
-    +subscribe(spec: ProjectionSpec) SubscriptionId
+    +step(commands: CommandBatch) StepReport
+    +repair(shard: ShardSnapshot) RepairReport
+    +shard_hashes() ShardHashes
+    +subscribe(spec: ProjectionSpec) (SubscriptionId, EventSeq)
     +project(id: SubscriptionId) ProjectionDelta
     +events() &EventLog
     +save(w: SaveWriter)
@@ -102,6 +113,8 @@ classDiagram
   class Access {
     +reads: Vec~StoreId~
     +writes: Vec~StoreId~
+    +hooks: Vec~HookId~
+    +runs_scripts: bool
   }
   class Command {
     <<generated enum>>
@@ -114,8 +127,19 @@ classDiagram
   }
   class CommandEnvelope {
     +source: CommandSource
+    +seq: u64
     +tick: Tick
     +command: Command
+  }
+  class CommandBatch {
+    +tick: Tick
+    +ordered: Vec~CommandEnvelope~
+  }
+  class Origin {
+    <<enum>>
+    Command(CommandSource, seq)
+    Script(SimKey)
+    System(SystemId)
   }
   class CommandSource {
     <<enum>>
@@ -131,17 +155,21 @@ classDiagram
     <<trait>>
     +check(env: &CommandEnvelope, grants: &Grants) Result~(), Refusal~
   }
+  class Grants {
+    +of(source: CommandSource) GrantSet
+  }
   class Event {
     <<generated enum>>
     one variant per domain crate
   }
   class EventLog {
-    +since(cursor: EventSeq) Iter~EventRecord~
+    +since(cursor: EventSeq) Result~Iter~EventRecord~, Expired~
   }
   class EventRecord {
     +tick: Tick
     +seq: EventSeq
     +cause: Option~EventSeq~
+    +origin: Origin
     +event: Event
   }
   class ProjectionSpec {
@@ -153,15 +181,21 @@ classDiagram
     +tick: Tick
     +added: Vec~Row~
     +changed: Vec~Row~
-    +removed: Vec~FormKey~
+    +removed: Vec~SimKey~
+    +full: bool
   }
   class HookCatalogue {
     +register(hook: HookId, mod: ModId, f: HookFn)
-    +apply~T~(hook: HookId, input: T) T
+    +apply~T~(hook: HookId, input: T) HookResult~T~
   }
   class HookId {
     <<generated enum>>
     one variant per modifiable rule, with its spec
+  }
+  class SimKey {
+    <<enum>>
+    Static(FormKey)
+    Runtime(RuntimeFormKey)
   }
   class FormKey {
     +plugin: PluginName
@@ -179,23 +213,21 @@ classDiagram
   }
   class ModDataStore {
     +schema(mod: ModId, s: DataSchema)
-    +get(mod: ModId, form: FormKey, key: DataKey) Option~Value~
+    +get(mod: ModId, form: Option~SimKey~, key: DataKey) Option~Value~
     +apply(cmd: ModDataCommand)
-  }
-  class Replicated {
-    <<trait>>
-    +export_fields() Vec~Field~
-    +shard_hashes() ShardHashes
-    +apply_delta(d: Delta) ApplyReport
   }
 
   SimWorld *-- Schedule
   Schedule o-- SimSystem
   SimSystem --> Access
-  SimWorld ..> CommandEnvelope : consumes
+  SimLoop *-- SimWorld
+  SimWorld ..> CommandBatch : consumes
+  CommandBatch o-- CommandEnvelope
   CommandEnvelope --> Command
   CommandEnvelope --> CommandSource
   SimWorld ..> Gate : checks every envelope
+  Gate ..> Grants
+  EventRecord --> Origin
   SimWorld --> EventLog : writes
   EventLog o-- EventRecord
   EventRecord --> Event
@@ -204,25 +236,66 @@ classDiagram
   SimWorld *-- HookCatalogue
   HookCatalogue --> HookId
   SimWorld *-- ModDataStore
+  SimKey --> FormKey
+  SimKey --> RuntimeFormKey
   RuntimeFormKey --> FormOrigin
-  SimWorld ..|> Replicated
 ```
 
 Notes:
 
-- `SimTime` is owned by the simulation and advances one fixed tick per step; the engine feeds
-  wall time and the simulation decides how many ticks to run. Co-op and lab scenarios step
-  the same way. (D14)
-- `Access` lets the `nvsim` schedule, not Bevy's, order systems deterministically. (L11)
-- `Gate` is the one place where permission is checked, whatever the source. (D8)
+- The length of a tick is fixed inside the simulation. `SimLoop` turns wall time into a number of
+  ticks and is the only caller of `step`, `load` and `repair`. The engine, a headless server and
+  the lab each own a `SimLoop`, so all of them step the same way. (D14)
+- `seq` counts the commands of one source. A batch has one fixed order: alone, by source and then
+  `seq`; in a session, the order the host gives. An envelope that arrives twice is dropped.
+- `Access` lets the `nvsim` schedule, not Bevy's, order systems deterministically. A system that
+  may run a script or a hook runs alone, because nobody can say beforehand what that touches. (L11)
+- `Gate` is the one place where permission is checked, whatever the source. `Permission` and
+  `Grants` live in `nvsim-core`. A refusal goes to the sender and to the run log, not to the event
+  log, where other mods could read it. (D8)
+- `Origin` travels with every write into the domain functions and ends up on the event, so a
+  change by a script can be told from one by a player or a mod. (D13)
+- `SimKey` names a form or reference of either kind, from a plugin or made at run time. Everything
+  that crosses the border of the simulation uses it.
+- A hook that fails passes its input on unchanged, and `HookResult` says so.
 - `EventLog` is one list for all domains, in the order things happened. `seq` never repeats
   within a session; `cause` names the event that led to this one, when there is one. Readers
-  keep their own position and filter by kind. (D17)
+  keep their own position and filter by kind. The log keeps a fixed number of ticks; a reader that
+  fell further behind gets `Expired` and subscribes again. (D17)
 - `ProjectionDelta` is owned data: a row is a plain copy, and only rows that somebody subscribed
-  to are built. After the first delivery only changes are sent. The engine, WASM and Luau mods,
+  to are built. The first delivery, and the first after a load, is `full`; after that only changes
+  are sent. `subscribe` returns the position in the event log that the first delivery matches. The engine, WASM and Luau mods,
   co-op and tests receive the same type. (D16)
-- `RuntimeFormKey` gives forms created at run time a key that survives saves and replication.
-  (L8)
+- `RuntimeFormKey` gives forms created at run time a key that survives saves and replication. Its
+  `serial` comes from one counter in the engine's section of the save. (L8)
+- A save is made only at the end of a tick, after its events were delivered. It holds the tick, the
+  last `seq` and the commands already waiting for the next tick. After a load every subscription
+  starts again.
+
+## Co-op: every peer runs, the host corrects (D27)
+
+```mermaid
+sequenceDiagram
+  participant P as Peer
+  participant H as Host
+  P->>H: own commands
+  H->>H: check, put in order for tick N+k
+  H-->>P: CommandBatch for tick N+k
+  Note over P,H: both step the same batch
+  H-->>P: shard hashes, every few ticks
+  P->>P: compare with own hashes
+  P->>H: ask for the shards that differ
+  H-->>P: ShardSnapshot
+  P->>P: repair, then the changed rows reach the mirror
+```
+
+- The aim is that equal batches give equal results; the hashes catch what does not. Values are
+  rounded before hashing, so a last-bit difference in a float is not a repair.
+- `repair` writes state and emits no gameplay event. What the original event led to is already part
+  of the repaired state, so scripts and mods do not run a second time. Readers get the changed rows.
+- A peer shows its own movement and actions at once and takes them back when the host disagrees.
+  That prediction lives in the engine and never writes to the simulation.
+- The detail, such as the size of a shard and how often hashes are sent, belongs to the co-op page.
 
 ## The engine mirror (D15)
 
@@ -236,18 +309,23 @@ classDiagram
     <<trait>>
     +Row: owned projection row
     +spec() ProjectionSpec
-    +spawn(row: &Row, ecs: &mut Commands) Entity
-    +update(entity: Entity, old: &Row, new: &Row, ecs: &mut Commands)
+    +parents() Vec~MirrorId~
+    +spawn(row: &Row, index: &MirrorIndices, ecs: &mut Commands) Entity
+    +update(entity: Entity, old: &Row, new: &Row, index: &MirrorIndices, ecs: &mut Commands)
     +remove(entity: Entity, ecs: &mut Commands)
   }
   class MirrorPlugin~M~ {
     <<Bevy plugin>>
     +build(app: &mut App)
   }
-  class MirrorIndex~M~ {
+  class MirrorIndices {
+    <<resource, one for all mirrors>>
+    +entity(key: SimKey) Option~Entity~
+  }
+  class RowHistory~M~ {
     <<resource>>
-    +entity(form: FormKey) Option~Entity~
-    +rows(form: FormKey) previous and current Row
+    +previous(key: SimKey) Option~Row~
+    +current(key: SimKey) Option~Row~
   }
   class ActorMirror
   class ItemMirror
@@ -259,11 +337,15 @@ classDiagram
   Mirror <|.. ItemMirror
   Mirror <|.. DoorMirror
   MirrorPlugin --> Mirror : runs
-  MirrorPlugin *-- MirrorIndex
+  MirrorPlugin --> MirrorIndices
+  MirrorPlugin *-- RowHistory
   MirrorPlugin ..> ProjectionDelta : applies
 ```
 
-- The index keeps the previous and the current row, so rendering interpolates between two ticks
+- All mirrors share one index, so an item can find the entity of the actor that holds it. Each tick
+  the removals of all mirrors are applied first, children before parents, then the additions,
+  parents before children, then the changes. `parents` gives that order.
+- `RowHistory` keeps the previous and the current row, so rendering interpolates between two ticks
   without asking the simulation. (D14)
 - A `Mirror` receives rows and the ECS, never the `SimWorld`, so it cannot change the simulation.
 - When something does not fit the trait, it is a hand-written system that reads the same delta.
@@ -273,8 +355,8 @@ classDiagram
 
 | Part | Checked by |
 | --- | --- |
-| Outside `nvsim`, state changes only through commands | The compiler: `SimWorld` has no public access for writing except `step` and `load` |
-| Only the crate that owns the loop calls `step` and `load` | `cargo xtask lint` |
+| Outside `nvsim`, state changes only through commands | The compiler: `SimWorld` has no public access for writing except `step`, `load` and `repair` |
+| Only `SimLoop` calls `step`, `load` and `repair` | `cargo xtask lint` |
 | Every Bevy component and resource in an engine crate is marked `mirror` or `presentation` | `cargo xtask lint` |
 | A type marked `mirror` is written only by its `Mirror` or a listed exception | `cargo xtask lint`, which looks for mutable queries of it |
 | A type marked `presentation` really holds nothing that a script, save, peer or test can observe | Review, as a line in the checklist |
@@ -304,7 +386,11 @@ classDiagram
   }
   class Sound {
     <<trait>>
-    +play(sound: FormKey, at: Option~FormKey~)
+    +play(sound: FormKey, at: Option~SimKey~)
+  }
+  class ActorOps {
+    <<trait>>
+    the domain functions that also apply commands
   }
   class NullUi
   class RecordingUi
@@ -316,11 +402,13 @@ classDiagram
   Ui <|.. EngineUi
   class BodyCtx {
     +log: &mut dyn Log
+    +origin: Origin
     +world: &SimView
-    +commands: &mut CommandSink
+    +actors: Option~&mut dyn ActorOps~
     +ui: Option~&mut dyn Ui~
     +sound: Option~&mut dyn Sound~
   }
+  BodyCtx --> ActorOps
   BodyCtx --> Log
   BodyCtx --> Ui
   BodyCtx --> Sound
@@ -335,75 +423,20 @@ The engine bridge of `Log` writes to the run log with the script or mod as a fie
 
 ## Code mods
 
-```mermaid
-classDiagram
-  class ModManifest {
-    +id: ModId
-    +version: Version
-    +license: SpdxExpr
-    +runtime: RuntimeKind
-    +requires: Vec~InterfaceReq~
-    +depends: Vec~ModDependency~
-    +permissions: Vec~Permission~
-    +subscriptions: Vec~EventKind~
-    +projections: Vec~ProjectionSpec~
-    +hooks: Vec~HookId~
-    +data_schemas: Vec~DataSchema~
-    +functions: Vec~FunctionRow~
-    +budget: Option~Budget~
-  }
-  class InterfaceReq {
-    +package: PackageName
-    +version: VersionReq
-  }
-  class ModRuntime {
-    <<trait, today>>
-    +load(manifest, program) ModInstance
-  }
-  class ModInstance {
-    <<trait, today>>
-    +on_events(events: &[EventRecord], changes: &[ProjectionDelta]) Vec~Command~
-    +on_hook(hook: HookId, input: Value) Value
-    +call_function(row: FunctionId, args: Values) Value
-    +save_state() Bytes
-    +load_state(bytes: Bytes)
-  }
-  class CodeModHost {
-    <<today>>
-    +load(manifest, program)
-    +deliver(events) Vec~CommandEnvelope~
-  }
-  class WasmRuntime
-  class LuauRuntime
-  class DllHostBridge {
-    <<adapter over dllhost-proto>>
-  }
-  ModRuntime <|.. WasmRuntime
-  ModRuntime <|.. LuauRuntime
-  CodeModHost --> ModRuntime
-  CodeModHost --> ModManifest
-  ModRuntime ..> ModInstance : creates
-  ModManifest --> InterfaceReq
-  DllHostBridge ..> CodeModHost : registers rows, sends commands
-```
-
-- The WIT interface is one package per capability (`nvengine:actors@x.y`, `nvengine:inventory@x.y`,
-  …) and one guest world; a manifest names the versions it needs. (D11)
-- Function rows that a mod declares join the function table under the mod's origin; WIT
-  bindings for engine rows are generated from the table. (D2, D10)
-- A mod's state is saved as one section of the engine save, keyed by mod id and version. (D10)
+The manifest, the runtimes, permissions, budgets, saved data and versions are on their own page,
+[code-mods.md](code-mods.md).
 
 ## One tick
 
 ```mermaid
 sequenceDiagram
-  participant E as Engine (Bevy)
+  participant E as Engine or headless server
   participant S as SimWorld
   participant G as Gate
   participant M as CodeModHost
-  E->>S: step(dt, commands from input, console, peers)
+  E->>S: SimLoop steps with the batch for this tick
   S->>G: check each envelope
-  G-->>S: accepted / refused (refusals become events)
+  G-->>S: accepted, or refused with a reason to the sender
   S->>S: apply commands, then run systems in schedule order
   S->>M: modifier hooks during systems (budgeted)
   M-->>S: hook results
@@ -414,7 +447,8 @@ sequenceDiagram
 ```
 
 Commands that mods send in tick N apply at the start of tick N+1, so every peer and every replay
-applies the same commands at the same point.
+applies the same commands at the same point. In a session they pass through the host first, which
+puts them in order; the tick is then N+k, where k covers the delay of the network.
 
 ## Open questions
 
