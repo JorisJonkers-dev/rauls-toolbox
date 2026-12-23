@@ -17,7 +17,7 @@ Load the `copyright-rules` skill first. Its stop conditions apply to every step 
 
 1. Pick a Task whose Lane is `agent`, with no open blockers and no live claim: `gh issue list --label good-first-task --state open` or the Project's table by Area.
 2. Read the Task form: Goal, Area, Paths, Done when, Blocked by, Sources and provenance, Out of scope.
-3. Run `cargo xtask claim <n> --agent <id>` (leave out `--agent` for a person; `--type` sets the branch type, default `feat`). It posts `/claim branch=<type>/<n>-<slug> agent=<id>`, waits for the bot's answer in its status comment, and on a thumbs up creates the worktree with `.claim.json` (the issue number, branch and the Task's Paths, read from the issue).
+3. Run `cargo xtask claim <n> --agent <id>` (leave out `--agent` for a person; `--type` sets the branch type, default `feat`). It posts `/claim branch=<type>/<n>-<slug> agent=<id>`, waits for the bot's reaction to that comment, and on a thumbs up creates the worktree with `.claim.json` (the issue number, branch and the Task's Paths, read from the issue).
 4. On a refusal the command prints the bot's reason and exits non-zero. Work starts only after the thumbs up. Pick another Task, or wait. The bot also refuses a claim whose Paths overlap those of another live claim and names that issue.
 5. The worktree is `.claude/worktrees/<name>`. Work only there. Without `.claim.json` (and without the `no-task` mark from `cargo xtask agent new <name> --no-task`, for a fix of at most 25 lines in one area with no new file) the write hook refuses every edit.
 6. Open a draft pull request with `Fixes #<n>` within two hours: `gh pr create --draft`.
