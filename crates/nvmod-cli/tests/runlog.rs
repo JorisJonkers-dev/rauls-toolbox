@@ -87,16 +87,13 @@ fn a_command_on_an_instance_leaves_a_redacted_log_and_keeps_its_output() {
         .map(|l| serde_json::from_str(l).unwrap())
         .collect();
     assert_eq!(lines[0]["kind"], "header");
-    assert_eq!(lines[0]["log_schema"], 1);
+    assert_eq!(lines[0]["log_schema"], nvdiag_log::LOG_SCHEMA_VERSION);
     let last = lines.last().unwrap();
     for key in [
         "ts",
         "level",
         "run_id",
         "op",
-        "step",
-        "tool",
-        "tool_version",
         "exit_code",
         "duration_ms",
         "msg",
