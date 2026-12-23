@@ -50,17 +50,20 @@ pub struct Part<'a> {
     pub json: &'a str,
 }
 
-/// Receives the events of a running job. A closure over `&Event` is a sink.
-pub trait ProgressSink {
-    /// Called by the job, on the job's own thread, at each step.
-    fn report(&mut self, event: &Event);
+/// Receives the events of a running job. A closure over `&E` is a sink.
+///
+/// `E` is what the job tells. Most jobs use [`Event`]; a product whose events say more, such as its phases or its
+/// warnings, names its own type and uses the same trait.
+pub trait ProgressSink<E: ?Sized = Event> {
+    /// Called by the job at each step, for one event at a time.
+    fn report(&mut self, event: &E);
 
     /// Called for each part of the result that is ready early, in order. A sink that does not show them ignores them.
     fn part(&mut self, _part: Part<'_>) {}
 }
 
-impl<F: FnMut(&Event)> ProgressSink for F {
-    fn report(&mut self, event: &Event) {
+impl<E: ?Sized, F: FnMut(&E)> ProgressSink<E> for F {
+    fn report(&mut self, event: &E) {
         self(event);
     }
 }
@@ -69,8 +72,8 @@ impl<F: FnMut(&Event)> ProgressSink for F {
 #[derive(Debug, Clone, Copy, Default)]
 pub struct NoProgress;
 
-impl ProgressSink for NoProgress {
-    fn report(&mut self, _event: &Event) {}
+impl<E: ?Sized> ProgressSink<E> for NoProgress {
+    fn report(&mut self, _event: &E) {}
 }
 
 #[cfg(test)]
@@ -112,6 +115,25 @@ mod tests {
     }
 
     #[test]
+    fn a_product_reports_its_own_events_through_the_same_trait() {
+        enum Own {
+            Phase(&'static str),
+            Warning(String),
+        }
+        fn job(progress: &mut dyn ProgressSink<Own>) {
+            progress.report(&Own::Phase("checks"));
+            progress.report(&Own::Warning("a file was skipped".to_owned()));
+        }
+        let mut seen = Vec::new();
+        job(&mut |event: &Own| match event {
+            Own::Phase(name) => seen.push((*name).to_owned()),
+            Own::Warning(text) => seen.push(text.clone()),
+        });
+        assert_eq!(seen, ["checks", "a file was skipped"]);
+        job(&mut NoProgress);
+    }
+
+    #[test]
     fn a_closure_is_a_sink_and_no_progress_drops_events() {
         let mut seen = Vec::new();
         {
@@ -121,7 +143,7 @@ mod tests {
         }
         assert_eq!(seen.len(), 2);
         assert_eq!(seen[1].label, "b");
-        let mut none = NoProgress;
+        let none: &mut dyn ProgressSink = &mut NoProgress;
         none.report(&Event::new("lost", 1, 1));
         none.part(Part {
             text: "lost",
