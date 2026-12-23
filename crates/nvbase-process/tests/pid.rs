@@ -32,17 +32,18 @@ fn short() -> Command {
     }
 }
 
-/// Whether the system says within ten seconds that `pid` is gone. Windows can list a process for a moment after its end,
-/// while another program still has a handle to it.
-fn is_gone(pid: u32) -> bool {
+/// What the system says about a process that has ended. The process list of Windows was seen to hold one right after its
+/// end, so there it gets ten seconds to go.
+fn after_its_end(pid: u32) -> PidCheck {
     let start = Instant::now();
-    while find_pid(&HostProcesses, pid) != PidCheck::NotRunning {
-        if start.elapsed() > Duration::from_secs(10) {
-            return false;
+    loop {
+        let state = find_pid(&HostProcesses, pid);
+        let late = start.elapsed() > Duration::from_secs(10);
+        if !cfg!(windows) || state != PidCheck::Running || late {
+            return state;
         }
         std::thread::sleep(Duration::from_millis(20));
     }
-    true
 }
 
 #[test]
@@ -53,12 +54,13 @@ fn a_running_process_runs_and_a_reaped_one_is_gone() {
     sleeping.kill().unwrap();
     sleeping.wait().unwrap();
     drop(sleeping);
-    assert!(is_gone(pid));
+    assert_eq!(after_its_end(pid), PidCheck::NotRunning);
 
     let mut done = short().spawn().unwrap();
     let pid = done.id();
     done.wait().unwrap();
-    assert!(is_gone(pid));
+    drop(done);
+    assert_eq!(after_its_end(pid), PidCheck::NotRunning);
 }
 
 #[test]
