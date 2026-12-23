@@ -156,7 +156,7 @@ mod tests {
         }
         let runs = runs(dir.path());
         assert_eq!(runs.len(), 1);
-        let names: Vec<_> = runs[0]
+        let names: Vec<_> = runs[0].logs[0]
             .files
             .iter()
             .map(|path| path.file_name().unwrap().to_string_lossy().into_owned())
@@ -164,7 +164,7 @@ mod tests {
         assert_eq!(names.first().map(String::as_str), Some("run.ndjson"));
         assert_eq!(names.last().map(String::as_str), Some("run.0011.ndjson"));
         let mut total = 0;
-        for (path, name) in runs[0].files.iter().zip(&names) {
+        for (path, name) in runs[0].logs[0].files.iter().zip(&names) {
             let text = fs::read_to_string(path).unwrap();
             let Ok(LogLine::Header(header)) = LogLine::parse(text.lines().next().unwrap()) else {
                 panic!("{name} starts without a header");

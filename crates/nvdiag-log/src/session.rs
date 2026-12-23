@@ -22,12 +22,9 @@ use crate::segments::{Limits, Segments};
 use crate::state::{KEEP_BYTES, KEEP_RUNS, logs_dir, prune, state_dir};
 use crate::writer::{LogFile, WAIT_FOR_WRITER, Writer, on_writer_thread};
 
-/// The program that the header names.
-const PROGRAM: &str = "nvmod";
-
 static RUN_ID: OnceLock<String> = OnceLock::new();
 
-/// The id of the current run, once [`Session::start`] has made one. The runner passes it to tools as
+/// The id of the current run, once [`Session::start`] has made or joined one. The runner passes it to tools as
 /// `NVMOD_RUN_ID`.
 #[must_use]
 pub fn run_id() -> Option<&'static str> {
@@ -71,14 +68,47 @@ fn most(filter: &WriteFilter, stderr_level: LevelFilter) -> LevelFilter {
         .max(stderr_level)
 }
 
-fn create_log(logs: &Path, id: &mut String) -> Option<File> {
-    fs::create_dir_all(logs).ok()?;
-    recover(logs);
-    prune(logs, KEEP_RUNS - 1, KEEP_BYTES);
-    let base = id.clone();
+/// The variable in which a program hands its run id to the programs it starts.
+const RUN_ID_VARIABLE: &str = "NVMOD_RUN_ID";
+
+/// The run that this program joins, when another program started it. It becomes part of the name of a file, so
+/// anything that does not look like one of our ids is no id. Their order is the age of the runs.
+fn joined_run(id: Option<String>) -> Option<String> {
+    let digits = |text: &str| !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit());
+    id.filter(|id| {
+        // `<date>T<time>-<process>`, and sometimes one more number.
+        let mut parts = id.split('-');
+        let time = parts.next().and_then(|time| time.split_once('T'));
+        id.len() <= 64
+            && time.is_some_and(|(date, time)| date.len() == 8 && digits(date) && digits(time))
+            && (1..=2).contains(&id.matches('-').count())
+            && parts.all(digits)
+    })
+}
+
+/// The name of this program, from the name of its file.
+fn program() -> String {
+    let path = std::env::current_exe().unwrap_or_default();
+    let name: String = path
+        .file_stem()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+        .collect();
+    if name.is_empty() {
+        "unknown".to_owned()
+    } else {
+        name
+    }
+}
+
+/// Makes the first file of a log in `logs`. Returns it with its name without `.ndjson`: `base`, or that with a number
+/// when there is one already.
+fn create_log(logs: &Path, base: &str) -> Option<(File, String)> {
     for n in 1..100 {
         let name = if n == 1 {
-            base.clone()
+            base.to_owned()
         } else {
             format!("{base}-{n:02}")
         };
@@ -87,10 +117,7 @@ fn create_log(logs: &Path, id: &mut String) -> Option<File> {
             .create_new(true)
             .open(logs.join(format!("{name}.ndjson")))
         {
-            Ok(file) => {
-                *id = name;
-                return Some(file);
-            }
+            Ok(file) => return Some((file, name)),
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
             Err(_) => return None,
         }
@@ -100,25 +127,49 @@ fn create_log(logs: &Path, id: &mut String) -> Option<File> {
 
 impl Session {
     /// Start the run: make the run id, open `logs/<run_id>.ndjson` (after removing the oldest runs), write the
-    /// header, install the subscriber and the panic hook, and enter the root span. A log that cannot be
+    /// header, or join the run of the program that started this one and open `logs/<run_id>.<program>-<process>.ndjson`, install the subscriber and the panic hook, and enter the root span. A log that cannot be
     /// written is skipped without a word: the command still runs.
     #[must_use]
     pub fn start(config: Config) -> Session {
+        let joined = joined_run(std::env::var(RUN_ID_VARIABLE).ok());
+        Self::start_in(config, joined.as_deref())
+    }
+
+    fn start_in(config: Config, joined: Option<&str>) -> Session {
         let now = SystemTime::now();
-        let mut id = format!("{}-{}", crate::time::compact(now), std::process::id());
+        let process = std::process::id();
+        let program = program();
         let state = config.state_dir.clone().unwrap_or_else(state_dir);
         let logs = logs_dir(&state);
-        let file = config
-            .write_file
-            .then(|| create_log(&logs, &mut id))
-            .flatten();
-        let first = logs.join(format!("{id}.ndjson"));
+        let mut id = joined.map_or_else(
+            || format!("{}-{process}", crate::time::compact(now)),
+            str::to_owned,
+        );
+        let mut file = None;
+        let mut first = PathBuf::new();
+        if config.write_file && fs::create_dir_all(&logs).is_ok() {
+            recover(&logs);
+            let base = if joined.is_some() {
+                format!("{id}.{program}-{process}")
+            } else {
+                // Only the program that begins a run removes old ones, so no run loses its start.
+                prune(&logs, KEEP_RUNS - 1, KEEP_BYTES);
+                id.clone()
+            };
+            if let Some((created, name)) = create_log(&logs, &base) {
+                file = Some(created);
+                first = logs.join(format!("{name}.ndjson"));
+                if joined.is_none() {
+                    id = name;
+                }
+            }
+        }
         let log_path = file.is_some().then(|| first.clone());
         let segments = file.map(|file| {
             let header = LogHeader {
                 log_schema: LOG_SCHEMA_VERSION,
                 run_id: id.clone(),
-                program: PROGRAM.to_owned(),
+                program,
                 version: config.version,
                 ts: crate::time::format_time(now),
                 os: std::env::consts::OS.to_owned(),
@@ -234,4 +285,72 @@ fn install_panic_hook(log_path: Option<PathBuf>, log: Option<Arc<LogFile>>) {
         drop(err);
         previous(info);
     }));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::reader::{LogReader, ReadItem};
+    use nvdata_testkit::TempDir;
+    use nvdiag_contract::log::LogLine;
+    use nvdiag_testkit::{covers, ids};
+
+    #[test]
+    fn a_started_program_writes_a_log_of_its_own_in_the_run_it_joins() {
+        covers(&[ids::log::run::RUN_LOG_PROGRAMS]);
+        let state = TempDir::new("session-joined");
+        let logs = logs_dir(state.path());
+        fs::create_dir_all(&logs).unwrap();
+        for n in 0..=KEEP_RUNS {
+            fs::write(logs.join(format!("run-{n:02}.ndjson")), "").unwrap();
+        }
+        let session = Session::start_in(
+            Config {
+                op: "play".to_owned(),
+                version: "1".to_owned(),
+                state_dir: Some(state.path().to_owned()),
+                redactor: Redactor::new(),
+                stderr_level: LevelFilter::OFF,
+                write_file: true,
+            },
+            Some("run-00"),
+        );
+        assert_eq!(session.run_id(), "run-00");
+        let path = session.log_path().unwrap().to_owned();
+        session.finish(0);
+        let name = path.file_stem().unwrap().to_string_lossy().into_owned();
+        let own = format!("run-00.{}-{}", program(), std::process::id());
+        assert_eq!(name, own);
+        let first = LogReader::open(&path).unwrap().next().unwrap().unwrap();
+        let ReadItem::Line(LogLine::Header(header)) = first else {
+            panic!("no header");
+        };
+        assert_eq!(
+            (header.run_id.as_str(), header.program),
+            ("run-00", program())
+        );
+        // Removing old runs is left to the program that began the run.
+        assert_eq!(crate::state::runs(&logs).len(), KEEP_RUNS + 1);
+    }
+
+    #[test]
+    fn only_what_looks_like_a_run_id_is_joined() {
+        for (id, joined) in [
+            ("20260101T000000000-12", true),
+            ("20260101T000000000-12-02", true),
+            ("", false),
+            ("../../etc", false),
+            ("a.b", false),
+            ("a b", false),
+            ("zzz", false),
+            ("20260101T000000000", false),
+            ("20260101T000000000-", false),
+            ("20260101T000000000-12/x", false),
+        ] {
+            assert_eq!(joined_run(Some(id.to_owned())).is_some(), joined, "{id}");
+        }
+        let long = format!("20260101T0-{}", "1".repeat(64));
+        assert_eq!(joined_run(Some(long)), None);
+        assert_eq!(joined_run(None), None);
+    }
 }

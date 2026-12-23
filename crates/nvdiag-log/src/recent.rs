@@ -3,7 +3,7 @@
 //!
 //! A side file `<run>.recent` holds them for a program that ends without running any code of its own. The file
 //! `<run>.live` is locked while the program runs, so the next program can tell a run that crashed from one that is
-//! still going. Both exist only for a run that lasts longer than [`SYNC_EVERY`], and go when it ends well.
+//! still going. Both go when the run ends well.
 
 use std::collections::{BTreeMap, VecDeque};
 use std::fs::{self, File, OpenOptions, TryLockError};
@@ -96,17 +96,19 @@ pub struct SideFile {
 }
 
 impl SideFile {
-    /// The side file of the log `log`. Nothing is created yet.
+    /// The side files of the log `log`. From now on other programs can see that this run goes on.
     pub fn of(log: &Path) -> Self {
-        Self {
+        let mut side = Self {
             recent: log.with_extension("recent"),
             live: log.with_extension("live"),
             lock: None,
-        }
+        };
+        // A failing disk never fails the program. The next write tries again.
+        let _ = side.lock();
+        side
     }
 
-    /// Writes `text` in place of what the file held.
-    pub fn write(&mut self, text: &str) -> io::Result<()> {
+    fn lock(&mut self) -> io::Result<()> {
         if self.lock.is_none() {
             // Nobody may see the file before it is locked, or they would take this run for a crashed one.
             let next = self.live.with_extension("live-new");
@@ -115,6 +117,12 @@ impl SideFile {
             fs::rename(&next, &self.live)?;
             self.lock = Some(file);
         }
+        Ok(())
+    }
+
+    /// Writes `text` in place of what the file held.
+    pub fn write(&mut self, text: &str) -> io::Result<()> {
+        self.lock()?;
         // A crash in the middle of writing leaves the version before.
         let next = self.recent.with_extension("recent-new");
         fs::write(&next, text)?;
@@ -159,11 +167,12 @@ pub fn recover(logs: &Path) {
             Err(TryLockError::WouldBlock | TryLockError::Error(_)) => continue,
         }
         let recent = live.with_extension("recent");
-        let run = runs(logs)
-            .into_iter()
-            .find(|run| live.file_stem().is_some_and(|stem| stem == run.id.as_str()));
+        let log = runs(logs).into_iter().flat_map(|run| run.logs).find(|log| {
+            live.file_stem()
+                .is_some_and(|stem| stem == log.name.as_str())
+        });
         // Without a log there is nothing to add to.
-        if run.is_none_or(|run| join(&run.files, &recent).is_ok()) {
+        if log.is_none_or(|log| join(&log.files, &recent).is_ok()) {
             let _ = fs::remove_file(&recent);
             let _ = fs::remove_file(live.with_extension("recent-new"));
             drop(lock);

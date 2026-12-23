@@ -8,12 +8,13 @@ Role: service. The run log is a tracing subscriber that writes a file, so most f
 
 The thread that logs only collects the values and puts them in a queue of at most 4 MiB. A thread of its own redacts, formats and writes. Without room an `info` record is lost at once and a `warn` or `error` after 50 ms; the log says how many. A run is split into files of 8 MiB, `<run>.ndjson`, `<run>.0001.ndjson` and so on, of which the first and at least the last 16 MiB are kept.
 
-Edge files: `src/layer.rs`, `src/reader.rs`, `src/recent.rs`, `src/redact.rs`, `src/segments.rs`, `src/session.rs`, `src/state.rs`, `src/time.rs`, `src/writer.rs`.
+A program that finds a run id in `NVMOD_RUN_ID` joins that run and writes `<run>.<program>-<process>.ndjson`. Only the program that began the run removes old runs, and none that a program still writes. `RunReader` reads the logs of all programs of a run as one.
+
+Edge files: `src/layer.rs`, `src/reader.rs`, `src/recent.rs`, `src/redact.rs`, `src/run_reader.rs`, `src/segments.rs`, `src/session.rs`, `src/state.rs`, `src/time.rs`, `src/writer.rs`.
 
 ## To tighten
 
 - What standard error shows is not redacted yet.
-- The header names `nvmod` as the program, whoever starts the session.
 - The redaction rules (`secret.rs`, `redact.rs`) are pure and would be separated from the writes into `nvdiag-core`; the role becomes `adapter` when no domain or service crate depends on this crate.
 
 Seeded from the `nvmod-rs` repository (ledger `ports/ledger/nvmod-rs/nvmod-runlog.toml`). See [docs/components/nvmod.md](../../docs/components/nvmod.md).

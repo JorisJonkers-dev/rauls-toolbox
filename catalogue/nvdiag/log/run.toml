@@ -59,3 +59,8 @@ status = "implemented"
 id = "run_log_segments"
 title = "A run is split into files of limited size, and the first and the newest are kept"
 status = "implemented"
+
+[[item]]
+id = "run_log_programs"
+title = "A program that another one starts writes its own log in the same run, and the logs are read as one"
+status = "implemented"

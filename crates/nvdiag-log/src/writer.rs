@@ -18,6 +18,7 @@ use crate::queue::{Lost, MAX_BYTES, Queue};
 use crate::recent::{Recent, SYNC_EVERY, SideFile};
 use crate::redact::Redactor;
 use crate::segments::Segments;
+use crate::state::runs;
 
 /// How long the end of a program and a panic wait for the writer.
 pub const WAIT_FOR_WRITER: Duration = Duration::from_secs(2);
@@ -135,7 +136,7 @@ impl LogFile {
         self.queue.flush(limit)
     }
 
-    /// Writes one error past the writer, which can not do it any more.
+    /// Writes one error past the writer, which cannot do it any more.
     pub fn write_directly(&self, message: &str) {
         let record = self.redact.record(
             Level::Error,
@@ -150,7 +151,15 @@ impl LogFile {
             ts: crate::time::now(),
             ..record
         });
-        if let Ok(mut file) = std::fs::OpenOptions::new().append(true).open(&self.first) {
+        // The newest file of this log.
+        let folder = self.first.parent().unwrap_or(&self.first);
+        let last = runs(folder)
+            .into_iter()
+            .flat_map(|run| run.logs)
+            .find(|log| log.files.first() == Some(&self.first))
+            .and_then(|mut log| log.files.pop())
+            .unwrap_or_else(|| self.first.clone());
+        if let Ok(mut file) = std::fs::OpenOptions::new().append(true).open(last) {
             // The writer may have stopped in the middle of a line.
             let _ = file.write_all(format!("\n{line}\n").as_bytes());
         }
@@ -344,5 +353,63 @@ impl Drop for Writer {
         {
             let _ = thread.join();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::reader::{LogReader, ReadItem};
+    use nvdata_testkit::TempDir;
+
+    #[test]
+    fn an_error_past_the_writer_is_a_record_in_the_newest_file() {
+        let dir = TempDir::new("writer-direct");
+        let first = dir.path().join("run.ndjson");
+        std::fs::write(&first, "").unwrap();
+        let last = dir.path().join("run.0001.ndjson");
+        std::fs::write(&last, "half a li").unwrap();
+        let filter = WriteFilter::level(tracing::level_filters::LevelFilter::INFO);
+        let log = LogFile::new(first.clone(), "run".to_owned(), Redactor::new(), filter);
+        log.write_directly("the writer stopped");
+        assert_eq!(std::fs::read_to_string(first).unwrap(), "");
+        let items: Vec<_> = LogReader::open(&last)
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
+        let [
+            ReadItem::Malformed { .. },
+            ReadItem::Line(LogLine::Record(record)),
+        ] = &items[..]
+        else {
+            panic!("{items:?}");
+        };
+        assert_eq!(record.msg, "the writer stopped");
+    }
+
+    #[test]
+    fn nobody_waits_for_a_writer_that_panicked() {
+        let filter = WriteFilter::level(tracing::level_filters::LevelFilter::INFO);
+        let log = Arc::new(LogFile::new(
+            PathBuf::from("none"),
+            "run".to_owned(),
+            Redactor::new(),
+            filter,
+        ));
+        let event = || Collected {
+            spans: Vec::new(),
+            message: "m".to_owned(),
+            fields: std::collections::BTreeMap::new(),
+        };
+        log.push(Level::Info, "a", event(), true);
+        assert!(!log.flush(Duration::from_millis(1)));
+        let guard = Abandon(log.clone());
+        let ended = std::thread::spawn(move || {
+            let _guard = guard;
+            panic!("a fault in the writer");
+        });
+        assert!(ended.join().is_err());
+        log.push(Level::Error, "a", event(), true);
+        assert!(log.flush(Duration::from_millis(1)));
     }
 }

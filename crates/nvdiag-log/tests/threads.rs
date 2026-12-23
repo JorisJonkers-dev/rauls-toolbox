@@ -35,7 +35,11 @@ fn records_of_many_threads_are_numbered_in_order_and_losses_are_told() {
     session.finish(0);
 
     let (mut seqs, mut lost, mut finished) = (Vec::new(), 0, 0);
-    for file in runs(&logs).iter().flat_map(|run| &run.files) {
+    for file in runs(&logs)
+        .iter()
+        .flat_map(|run| &run.logs)
+        .flat_map(|log| &log.files)
+    {
         for item in LogReader::open(file).unwrap() {
             match item.unwrap() {
                 ReadItem::Line(LogLine::Record(record)) => {
