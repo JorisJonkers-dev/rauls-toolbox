@@ -5,6 +5,7 @@
 
 use nvbase_process::{HostProcesses, PidCheck, ProcessCheck, find_named, find_pid};
 use std::process::Command;
+use std::time::{Duration, Instant};
 
 /// A program of the system that runs for half a minute.
 fn long() -> Command {
@@ -31,6 +32,19 @@ fn short() -> Command {
     }
 }
 
+/// Whether the system says within ten seconds that `pid` is gone. Windows can list a process for a moment after its end,
+/// while another program still has a handle to it.
+fn is_gone(pid: u32) -> bool {
+    let start = Instant::now();
+    while find_pid(&HostProcesses, pid) != PidCheck::NotRunning {
+        if start.elapsed() > Duration::from_secs(10) {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    true
+}
+
 #[test]
 fn a_running_process_runs_and_a_reaped_one_is_gone() {
     let mut sleeping = long().spawn().unwrap();
@@ -39,12 +53,12 @@ fn a_running_process_runs_and_a_reaped_one_is_gone() {
     sleeping.kill().unwrap();
     sleeping.wait().unwrap();
     drop(sleeping);
-    assert_eq!(find_pid(&HostProcesses, pid), PidCheck::NotRunning);
+    assert!(is_gone(pid));
 
     let mut done = short().spawn().unwrap();
     let pid = done.id();
     done.wait().unwrap();
-    assert_eq!(find_pid(&HostProcesses, pid), PidCheck::NotRunning);
+    assert!(is_gone(pid));
 }
 
 #[test]
