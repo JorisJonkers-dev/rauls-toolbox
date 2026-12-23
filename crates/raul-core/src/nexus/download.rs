@@ -2,108 +2,36 @@
 // Ported-From: rauls-trusty-toolbox/raul-core
 //! Downloads the files of a mod list from Nexus for a Premium account (docs/adr/0024, docs/adr/0027).
 //!
-//! A [`Fetcher`] moves the bytes of a signed address to a file; [`CurlFetcher`] does it through `curl` (never the
-//! API transport, which keeps answers in memory). [`run`] goes through the wanted files one at a time: it asks for a
-//! link, fetches, checks the size and md5 Nexus gave, retries a damaged file with a fresh link, and stops with a plain
+//! The [`Fetcher`] that the caller hands in moves the bytes. [`run`] goes through the wanted files one at a time: it
+//! asks for a link, fetches into a file beside the real place, checks the size and md5 Nexus gave, goes on with a file
+//! that was cut off and starts again with a damaged one, each time with a fresh link, and stops with a plain
 //! reason when the account is refused (Premium ended) or Nexus asks to slow down. A file already in place and correct
 //! is not fetched again, so a stopped run resumes by running again.
 
-use std::fmt::{self, Write as _};
+use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Duration;
 
-use raul_runner::{Call, NETWORK_ENV, Runner};
+use nvbase_fetch::{Expected, FetchError, FetchRequest, Fetcher, TempFile};
+use nvbase_jobs::{CancelToken, NoProgress};
 
-use super::client::{DownloadLink, NexusApi, NexusError, TransportError};
-use super::redact::redact;
+use super::client::{DownloadLink, NexusApi, NexusError};
 
 /// How many fetches of one file are tried before it is reported as failed (each with a fresh link).
 pub const ATTEMPTS: u32 = 3;
 
-/// Moves the bytes of a signed address into a file.
-pub trait Fetcher {
-    /// Downloads `url` into `into`, replacing it.
-    ///
-    /// # Errors
-    /// When the bytes could not be fetched. The text never carries the address.
-    fn fetch(&self, url: &str, into: &Path) -> Result<(), TransportError>;
-}
+/// The largest file that is taken when nobody says how large it is.
+pub const LARGEST: u64 = 64 * 1024 * 1024 * 1024;
 
-/// `url` with each character an address cannot hold percent-encoded: Nexus gives CDN addresses with the file name
-/// as it is, spaces included, and curl refuses those (exit code 3). `%` and the reserved characters stay, so an
-/// address that is already encoded does not change.
-#[must_use]
-pub fn url_safe(url: &str) -> String {
-    let mut out = String::with_capacity(url.len());
-    for byte in url.bytes() {
-        if byte.is_ascii_graphic()
-            && !matches!(
-                byte,
-                b'"' | b'<' | b'>' | b'\\' | b'^' | b'`' | b'{' | b'|' | b'}'
-            )
-        {
-            out.push(char::from(byte));
-        } else {
-            let _ = write!(out, "%{byte:02X}");
-        }
-    }
-    out
-}
-
-/// `curl` as a [`Fetcher`]: the address and the output path go to `curl` on standard input, as the API transport does.
-#[derive(Debug, Clone)]
-pub struct CurlFetcher {
-    /// The `curl` program.
-    pub curl: PathBuf,
-}
-
-impl Fetcher for CurlFetcher {
-    fn fetch(&self, url: &str, into: &Path) -> Result<(), TransportError> {
-        let out = into.to_string_lossy();
-        if url.chars().any(char::is_control) || out.chars().any(char::is_control) {
-            return Err(TransportError(
-                "a download value holds a control character".into(),
-            ));
-        }
-        let url = url_safe(url);
-        let config = format!(
-            "url = \"{}\"\noutput = \"{}\"\n",
-            url.replace('\\', "\\\\").replace('"', "\\\""),
-            out.replace('\\', "\\\\").replace('"', "\\\"")
-        );
-        let runner = Runner {
-            timeout: Duration::from_hours(1),
-            max_output: 64 * 1024,
-            ..Runner::default()
-        }
-        .inherit(NETWORK_ENV);
-        let args: Vec<std::ffi::OsString> = [
-            "--disable",
-            "--silent",
-            "--show-error",
-            "--fail",
-            "--proto",
-            "=https",
-            "--config",
-            "-",
-        ]
-        .map(std::ffi::OsString::from)
-        .to_vec();
-        let mut call = Call::new("curl", &self.curl, &args);
-        call.stdin = Some(config.as_bytes());
-        let done = runner
-            .run_any(&call)
-            .map_err(|e| TransportError(redact(&e.to_string(), None)))?;
-        if done.exit_code != 0 {
-            return Err(TransportError(format!(
-                "curl exited with {}: {}",
-                done.exit_code,
-                redact(done.stderr.trim(), None)
-            )));
-        }
-        Ok(())
-    }
+/// An empty file for the download that goes to `place`. Its name says to everything that looks into the folder that it
+/// is not whole.
+///
+/// # Errors
+/// The error of the file system.
+pub fn part_of(place: &Path) -> std::io::Result<TempFile> {
+    let name = place.file_name().unwrap_or_default().to_string_lossy();
+    let folder = place.parent().unwrap_or(Path::new("."));
+    TempFile::create_in(folder, &name, ".raul-part")
 }
 
 /// One file of a mod list that is wanted from Nexus.
@@ -171,6 +99,15 @@ pub struct Summary {
 #[must_use]
 pub fn place(dest: &Path, wanted: &Wanted) -> PathBuf {
     dest.join(&wanted.name)
+}
+
+/// The most bytes that the file can have.
+const fn largest(wanted: &Wanted) -> u64 {
+    match (wanted.size_approx, wanted.size) {
+        (true, 0) => LARGEST,
+        (true, size) => size.saturating_add(1024),
+        (false, size) => size,
+    }
 }
 
 /// Whether the file at `path` has the size and md5 Nexus gave.
@@ -267,7 +204,10 @@ fn fetch_one(
     stop: &AtomicBool,
     on: &mut impl FnMut(Event),
 ) -> Result<(), Halt> {
+    const DAMAGED: &str = "the file is damaged (its size or checksum differs from Nexus)";
     let mut last = String::new();
+    let mut into = part_of(path).map_err(|e| Halt::Failed(format!("the download folder: {e}")))?;
+    let mut resume = None;
     for attempt in 1..=ATTEMPTS {
         if attempt > 1 {
             on(Event::Retry(index, attempt - 1, last.clone()));
@@ -291,25 +231,52 @@ fn fetch_one(
             last = "Nexus gave no download address".into();
             continue;
         };
-        if let Err(e) = fetcher.fetch(&first.uri, path) {
-            last = e.0;
-            let _ = std::fs::remove_file(path);
-            continue;
+        let address = match first.uri.parse() {
+            Ok(address) => address,
+            Err(e) => {
+                last = format!("Nexus gave a download address that cannot be used: {e}");
+                continue;
+            }
+        };
+        let mut request = FetchRequest::new(address, largest(file));
+        request.resume = resume.take();
+        let cancel = CancelToken::current();
+        match fetcher.fetch(&request, &mut into, &mut NoProgress, &cancel) {
+            Ok(done) if !done.length_known && file.md5.is_none() && file.size == 0 => {
+                last = "nothing says how long the file is, so it may be cut off".into();
+                continue;
+            }
+            Ok(_) => {}
+            // A stop can also end a fetch in another way, such as a program that hears it too.
+            Err(_) if cancel.is_cancelled() || stop.load(Ordering::SeqCst) => {
+                return Err(Halt::Stop(Stop::Cancelled));
+            }
+            Err(e) => {
+                last = match e {
+                    FetchError::TooLarge { .. } => DAMAGED.to_owned(),
+                    _ => e.to_string(),
+                };
+                if !matches!(e, FetchError::Changed | FetchError::TooLarge { .. }) {
+                    // The next link leads to the same file, so the part that is there still counts.
+                    resume = into.point();
+                }
+                continue;
+            }
         }
-        match is_intact(path, file) {
+        match is_intact(into.path(), file) {
             Ok(true) => {
+                into.accept(Expected::NotPinned, path)
+                    .map_err(|e| Halt::Failed(e.to_string()))?;
                 on(Event::Verified(index));
                 return Ok(());
             }
-            Ok(false) => {
-                last = "the file is damaged (its size or checksum differs from Nexus)".into();
-                let _ = std::fs::remove_file(path);
-            }
-            Err(e) => {
-                last = format!("the file could not be checked: {e}");
-                let _ = std::fs::remove_file(path);
-            }
+            Ok(false) => DAMAGED.clone_into(&mut last),
+            Err(e) => last = format!("the file could not be checked: {e}"),
         }
+    }
+    // An install takes a file by its name, so one that is known to be another file goes.
+    if matches!(is_intact(path, file), Ok(false)) {
+        let _ = std::fs::remove_file(path);
     }
     Err(Halt::Failed(last))
 }
@@ -330,26 +297,14 @@ mod tests {
     use crate::nexus::client::{
         DownloadUri, FileEntry, Md5Match, ModInfo, NxmGrant, RateLimit, Validated,
     };
+    use nvbase_fetch::{FetchDone, ScriptedFetcher, Step};
+    use nvbase_jobs::ProgressSink;
     use std::cell::RefCell;
+    use std::fmt::Write as _;
 
     /// `abc` as bytes: size 3, md5 900150983cd24fb0d6963f7d28e17f72 (the published md5 of "abc").
     const GOOD: &str = "abc";
     const GOOD_MD5: &str = "900150983cd24fb0d6963f7d28e17f72";
-
-    #[test]
-    fn an_address_with_spaces_in_its_file_name_is_percent_encoded_for_curl() {
-        assert_eq!(
-            url_safe("https://cdn.example/1/Lucky 38 Exterior Remastered.zip?md5=ab&expires=1"),
-            "https://cdn.example/1/Lucky%2038%20Exterior%20Remastered.zip?md5=ab&expires=1"
-        );
-        assert_eq!(
-            url_safe("https://x/a\"b{c}é"),
-            "https://x/a%22b%7Bc%7D%C3%A9"
-        );
-        // Already encoded, or nothing to encode: unchanged.
-        let done = "https://cdn.example/1/A%20B.7z?user_id=5&md5=x#top";
-        assert_eq!(url_safe(done), done);
-    }
 
     fn file(name: &str, id: u64) -> Wanted {
         Wanted {
@@ -418,7 +373,7 @@ mod tests {
         }
     }
 
-    /// Writes `content` for every fetch, or fails when `fail` is set.
+    /// Sends `content` for every fetch, or fails when `fail` is set.
     struct Cdn {
         content: &'static str,
         fail: bool,
@@ -426,12 +381,22 @@ mod tests {
     }
 
     impl Fetcher for Cdn {
-        fn fetch(&self, url: &str, into: &Path) -> Result<(), TransportError> {
-            self.fetched.borrow_mut().push(url.to_owned());
-            if self.fail {
-                return Err(TransportError("connection reset".into()));
-            }
-            std::fs::write(into, self.content).map_err(|e| TransportError(e.to_string()))
+        fn fetch(
+            &self,
+            request: &FetchRequest,
+            into: &mut TempFile,
+            progress: &mut dyn ProgressSink,
+            cancel: &CancelToken,
+        ) -> Result<FetchDone, FetchError> {
+            self.fetched
+                .borrow_mut()
+                .push(request.url.as_str().to_owned());
+            let step = if self.fail {
+                Step::Fails(FetchError::Offline("connection reset".into()))
+            } else {
+                Step::file(self.content)
+            };
+            ScriptedFetcher::new([step]).fetch(request, into, progress, cancel)
         }
     }
 
@@ -657,22 +622,39 @@ mod tests {
         }
     }
 
-    /// Writes nothing, so the file cannot be checked afterwards.
+    /// Says that the file came, but it is gone, so it cannot be checked afterwards.
     struct Silent;
 
     impl Fetcher for Silent {
-        fn fetch(&self, _: &str, _: &Path) -> Result<(), TransportError> {
-            Ok(())
+        fn fetch(
+            &self,
+            _: &FetchRequest,
+            into: &mut TempFile,
+            _: &mut dyn ProgressSink,
+            _: &CancelToken,
+        ) -> Result<FetchDone, FetchError> {
+            let _ = std::fs::remove_file(into.path());
+            Ok(FetchDone {
+                bytes: 0,
+                sha256: into.sha256(),
+                length_known: false,
+            })
         }
     }
 
-    /// Stops the run from inside a fetch, then fails it.
-    struct StopHere<'a>(&'a AtomicBool);
+    /// Asks for a stop from inside a fetch, as Ctrl+C does, then goes on with it.
+    struct StopHere;
 
-    impl Fetcher for StopHere<'_> {
-        fn fetch(&self, _: &str, _: &Path) -> Result<(), TransportError> {
-            self.0.store(true, Ordering::SeqCst);
-            Err(TransportError("interrupted".into()))
+    impl Fetcher for StopHere {
+        fn fetch(
+            &self,
+            request: &FetchRequest,
+            into: &mut TempFile,
+            progress: &mut dyn ProgressSink,
+            cancel: &CancelToken,
+        ) -> Result<FetchDone, FetchError> {
+            cancel.cancel();
+            ScriptedFetcher::new([Step::file(GOOD)]).fetch(request, into, progress, cancel)
         }
     }
 
@@ -703,13 +685,15 @@ mod tests {
     }
 
     #[test]
-    fn a_stop_during_a_fetch_ends_the_run_before_the_next_attempt() {
+    fn a_stop_during_a_fetch_ends_it_and_leaves_no_file() {
+        // This thread's own stop, so that the other tests do not hear it.
+        let _scope = CancelToken::new().scope();
         let d = dir("stop-inside");
         let wanted = vec![file("one.7z", 1), file("two.7z", 2)];
         let stop = AtomicBool::new(false);
         let s = run(
             &api(vec![Answer::Link]),
-            &StopHere(&stop),
+            &StopHere,
             &wanted,
             &d,
             &stop,
@@ -717,6 +701,7 @@ mod tests {
         );
         assert_eq!(s.stopped, Some(Stop::Cancelled));
         assert_eq!(s.done, Vec::<usize>::new());
+        assert_eq!(std::fs::read_dir(&d).unwrap().count(), 0);
         let _ = std::fs::remove_dir_all(d);
     }
 
@@ -746,55 +731,99 @@ mod tests {
         let _ = std::fs::remove_dir_all(d);
     }
 
-    #[test]
-    fn a_value_with_a_control_character_is_refused_before_curl_runs() {
-        let fetcher = CurlFetcher {
-            curl: PathBuf::from("/nonexistent/raul-curl"),
-        };
-        let err = fetcher
-            .fetch(
-                "https://cdn.example/a\n.7z",
-                &std::env::temp_dir().join("x"),
-            )
-            .unwrap_err();
-        assert!(err.0.contains("control character"), "{}", err.0);
+    /// The file "abc", which breaks off after `breaks_after` bytes.
+    fn abc(breaks_after: Option<usize>, validator: &str) -> Step {
+        Step::File {
+            bytes: GOOD.into(),
+            validator: Some(validator.to_owned()),
+            says_length: true,
+            breaks_after,
+        }
     }
 
     #[test]
-    fn a_curl_program_that_is_missing_is_a_transport_failure() {
-        let fetcher = CurlFetcher {
-            curl: PathBuf::from("/nonexistent/raul-curl"),
-        };
-        assert!(
-            fetcher
-                .fetch("https://cdn.example/a.7z", &std::env::temp_dir().join("x"))
-                .is_err()
+    fn a_file_that_was_cut_off_goes_on_where_it_ended_with_a_fresh_link() {
+        let d = dir("resume");
+        let cdn = ScriptedFetcher::new([
+            abc(Some(2), "\"1\""),
+            Step::Fails(FetchError::Refused(403)),
+            abc(None, "\"1\""),
+        ]);
+        let s = run(
+            &api(vec![Answer::Link, Answer::Link, Answer::Link]),
+            &cdn,
+            &[file("one.7z", 1)],
+            &d,
+            &AtomicBool::new(false),
+            |_| {},
         );
+        assert_eq!(s.done, vec![0], "{s:?}");
+        assert_eq!(std::fs::read(d.join("one.7z")).unwrap(), GOOD.as_bytes());
+        let from: Vec<_> = cdn
+            .asked()
+            .iter()
+            .map(|r| r.resume.as_ref().map(nvbase_fetch::ResumePoint::bytes))
+            .collect();
+        assert_eq!(from, [None, Some(2), Some(2)]);
+        assert_eq!(std::fs::read_dir(&d).unwrap().count(), 1, "no part is left");
+        let _ = std::fs::remove_dir_all(d);
     }
 
-    #[cfg(unix)]
     #[test]
-    fn a_curl_that_exits_with_an_error_is_reported_with_its_code() {
-        let fetcher = CurlFetcher {
-            curl: PathBuf::from("/usr/bin/false"),
+    fn a_file_of_which_nobody_knows_the_length_is_not_taken() {
+        let d = dir("no-length");
+        let mut unknown = file("one.7z", 1);
+        (unknown.size, unknown.size_approx, unknown.md5) = (0, true, None);
+        let silent = || Step::File {
+            bytes: GOOD.into(),
+            validator: None,
+            says_length: false,
+            breaks_after: None,
         };
-        let err = fetcher
-            .fetch("https://cdn.example/a.7z", &std::env::temp_dir().join("x"))
-            .unwrap_err();
-        assert!(err.0.starts_with("curl exited with 1"), "{}", err.0);
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn a_curl_that_exits_cleanly_is_a_fetch() {
-        let fetcher = CurlFetcher {
-            curl: PathBuf::from("/usr/bin/true"),
-        };
-        assert!(
-            fetcher
-                .fetch("https://cdn.example/a.7z", &std::env::temp_dir().join("x"))
-                .is_ok()
+        let s = run(
+            &api((0..3).map(|_| Answer::Link).collect()),
+            &ScriptedFetcher::new([silent(), silent(), silent()]),
+            std::slice::from_ref(&unknown),
+            &d,
+            &AtomicBool::new(false),
+            |_| {},
         );
+        assert!(s.failed[0].1.contains("cut off"), "{s:?}");
+        let s = run(
+            &api(vec![Answer::Link]),
+            &ScriptedFetcher::new([Step::file(GOOD)]),
+            &[unknown],
+            &d,
+            &AtomicBool::new(false),
+            |_| {},
+        );
+        assert_eq!(s.done, vec![0]);
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn a_damaged_or_another_file_starts_again_from_nothing() {
+        let d = dir("anew");
+        let cdn = ScriptedFetcher::new([
+            abc(Some(2), "\"1\""),
+            Step::Fails(FetchError::Changed),
+            abc(None, "\"2\""),
+            Step::file("xyz"),
+            Step::file("abcd"),
+            Step::file(GOOD),
+        ]);
+        let s = run(
+            &api((0..6).map(|_| Answer::Link).collect()),
+            &cdn,
+            &[file("one.7z", 1), file("two.7z", 2)],
+            &d,
+            &AtomicBool::new(false),
+            |_| {},
+        );
+        assert_eq!(s.done, vec![0, 1], "{s:?}");
+        let resumed = cdn.asked().iter().filter(|r| r.resume.is_some()).count();
+        assert_eq!(resumed, 1);
+        let _ = std::fs::remove_dir_all(d);
     }
 
     #[test]

@@ -14,12 +14,14 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use nvbase_fetch::Fetcher;
+use nvbase_fetch_curl::CurlFetcher;
 use nvmod_api::downloads::downloads_dir;
 use raul_core::context::Context;
 use raul_core::nexus::NexusClient;
 use raul_core::nexus::client::NexusApi;
 use raul_core::nexus::curl::CurlTransport;
-use raul_core::nexus::download::{self, CurlFetcher, Event, Fetcher, Stop, Summary, Wanted};
+use raul_core::nexus::download::{self, Event, Stop, Summary, Wanted};
 use raul_core::nexus::key::{self, FileStore, KeyringStore};
 use raul_core::nexus::resolve::{self, Ask, Miss, Seen};
 use raul_modlist::plan::{self, NoResolver};
@@ -644,9 +646,7 @@ fn fetch_phase(
     report: &mut Report<'_>,
 ) -> Summary {
     let client = NexusClient::new(CurlTransport::default(), secret, env!("CARGO_PKG_VERSION"));
-    let curl = CurlFetcher {
-        curl: PathBuf::from("curl"),
-    };
+    let curl = CurlFetcher::default();
     crate::modlist_install::listen_for_stop();
     let looked = look_up(&client, ask, to.hands, report);
     for (name, w) in looked.found {
@@ -904,9 +904,11 @@ fn fill_document(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use nvbase_fetch::{FetchDone, FetchError, FetchRequest, ScriptedFetcher, Step, TempFile};
+    use nvbase_jobs::{CancelToken, ProgressSink};
     use raul_core::nexus::client::{
         DownloadLink, DownloadUri, FileEntry, Md5Match, ModInfo, NexusError, NxmGrant, RateLimit,
-        TransportError, Validated,
+        Validated,
     };
     use std::cell::RefCell;
 
@@ -973,21 +975,30 @@ mod tests {
         }
     }
 
-    /// Writes `abc` for every fetch, or nothing when `silent`, or fails when `fail` is set.
+    /// Sends `abc` for every fetch, or a file that is gone when `silent`, or fails when `fail` is set.
     struct Cdn {
         silent: bool,
         fail: bool,
     }
 
     impl Fetcher for Cdn {
-        fn fetch(&self, _: &str, into: &Path) -> Result<(), TransportError> {
-            if self.fail {
-                return Err(TransportError("connection reset".into()));
-            }
+        fn fetch(
+            &self,
+            request: &FetchRequest,
+            into: &mut TempFile,
+            progress: &mut dyn ProgressSink,
+            cancel: &CancelToken,
+        ) -> Result<FetchDone, FetchError> {
+            let step = if self.fail {
+                Step::Fails(FetchError::Offline("connection reset".into()))
+            } else {
+                Step::file("abc")
+            };
+            let done = ScriptedFetcher::new([step]).fetch(request, into, progress, cancel);
             if self.silent {
-                return Ok(());
+                let _ = std::fs::remove_file(into.path());
             }
-            std::fs::write(into, "abc").map_err(|e| TransportError(e.to_string()))
+            done
         }
     }
 
@@ -1441,10 +1452,16 @@ mod tests {
     }
 
     impl Fetcher for CancelOnFirst {
-        fn fetch(&self, _: &str, into: &Path) -> Result<(), TransportError> {
+        fn fetch(
+            &self,
+            request: &FetchRequest,
+            into: &mut TempFile,
+            progress: &mut dyn ProgressSink,
+            cancel: &CancelToken,
+        ) -> Result<FetchDone, FetchError> {
             self.fetched.fetch_add(1, Ordering::SeqCst);
             self.stop.store(true, Ordering::SeqCst);
-            std::fs::write(into, "abc").map_err(|e| TransportError(e.to_string()))
+            ScriptedFetcher::new([Step::file("abc")]).fetch(request, into, progress, cancel)
         }
     }
 

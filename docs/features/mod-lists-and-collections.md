@@ -38,7 +38,9 @@ echo "$KEY" | raul-legacy nexus key set                       # the key is read 
   size, then md5. A match is copied into the Instance's downloads folder; your file stays. `--once` scans and stops;
   `--scan-existing` also takes archives already there; `--fetch` downloads files that have a direct link.
 - `fill` fetches the files the list wants from Nexus Mods (a Premium key downloads them; any other answer names each file's page
-  for a hand download), then runs `install`. Finished files are not fetched again, so a run is safe to repeat.
+  for a hand download), then runs `install`. Finished files are not fetched again, so a run is safe to repeat. A file is
+  tried three times, each with a fresh link; one that was cut off goes on where it ended. Until a file is whole and checked
+  its name ends in `.raul-part`. A stop is heard while a file comes, and removes the part.
 - `install` installs each Mod whose archive is in the downloads folder, in the list's order and names; a Mod with no
   archive is reported and left. An installer is answered with the list's recommended choices when they still match;
   otherwise, and with `--fomod ask`, it waits for your choices (`needs-answers`) and the rest goes on. When the list says
