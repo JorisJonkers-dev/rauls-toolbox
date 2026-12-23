@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: rauls-trusty-toolbox/raul-core
-//! Checking a release before anything of it is installed (ADR-0020): the release is pinned by tag and id, the asset
+//! Checking a release before anything of it is installed (ADR-0020): the release is pinned by its tag, the asset
 //! must match its line in the release's `SHA256SUMS`, and the sums must not change between two fetches. Releases are
 //! not signed, so this catches damage and mix-ups, not someone who controls the release (see the ADR). Everything
 //! outside is behind [`Fetcher`], so tests use synthetic releases and no network.
@@ -157,10 +157,11 @@ pub fn accept(release: &Release, running: &str, allow_older: bool) -> Result<Ver
     if release.draft {
         return Err(Error::NotThatRelease("it is a draft".to_owned()));
     }
-    if release.prerelease {
+    let offered = release.version()?;
+    // The mark on the release page can be forgotten; the version says it too.
+    if release.prerelease || !offered.pre.is_empty() {
         return Err(Error::NotThatRelease("it is a pre-release".to_owned()));
     }
-    let offered = release.version()?;
     let current = Version::parse(running)
         .map_err(|_| Error::NotThatRelease("the running version is not a version".to_owned()))?;
     if offered <= current && !allow_older {
@@ -457,6 +458,11 @@ mod tests {
             accept(&r, "1.0.0", false),
             Err(Error::NotThatRelease(_))
         ));
+        assert_eq!(
+            accept(&release("v2.0.0-rc.1"), "1.0.0", true),
+            Err(Error::NotThatRelease("it is a pre-release".to_owned())),
+            "a release page without the mark"
+        );
         let r = release("latest");
         let f = fake(&r, b"x", &hash(b"x"));
         assert!(matches!(
