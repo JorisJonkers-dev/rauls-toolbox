@@ -7,8 +7,8 @@ happened without opening the files. Nothing is sent anywhere.
 
 ## State
 
-Built: showing the last run, one run or all of them, the filter, the time limit and the counts. Not built yet:
-following a log while a program writes it, the log window, and one log for all programs of a run.
+Built: showing the last run, one run or all of them, the filter, the time limit, the counts, and following a log while
+programs write it. Not built yet: the log window.
 
 Today the `nvmod` commands write logs. The engine will write them too when it is linked to the log
 ([logging](../design/logging.md)).
@@ -22,6 +22,7 @@ raul logs --filter 'level >= warn and has mod and not target: nvengine_render'
 raul logs --run all --since 2h --count-by mod --count-by msg    # what happens most often
 raul logs --run 20261223T1401 --limit 1000         # one run, by the start of its id
 raul logs --filter 'tick in 88000..88200' --json   # for other programs
+raul logs --follow --filter 'level >= warn'        # go on while a program runs, until Ctrl+C
 ```
 
 ## What happens
@@ -49,6 +50,9 @@ raul logs --filter 'tick in 88000..88200' --json   # for other programs
   stay, and the number that is not shown is given. More than 100,000 different counts end the command; count by fewer
   keys then.
 - A record that stands for several equal ones counts for all of them.
+- `--follow` first shows the newest records, as many as `--limit` says, and then each new one. Runs that start later are
+  shown too, unless `--run` names one. With `--json` each record is one line, and a line that is not a record is an
+  object with the key `unreadable`. It cannot be used with `--count-by`.
 - A line that is not a record, such as one that a crash cut off, is skipped and reported. The rest is still shown.
 - The exit code is 0 when the logs were read, also when nothing matches, 2 when the run does not exist, and 5 when the
   filter or another option cannot be read.
