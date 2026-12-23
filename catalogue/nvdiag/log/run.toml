@@ -69,3 +69,8 @@ status = "implemented"
 id = "run_log_repeated"
 title = "Equal records in a short time are written once and then as a count"
 status = "implemented"
+
+[[item]]
+id = "run_log_screen"
+title = "Secrets are masked on standard error, and folders stay readable there"
+status = "implemented"
