@@ -32,7 +32,7 @@ Lessons from the structure of other projects are in
 ## Decisions
 
 Design decisions of epic #113, taken by the owner on 2026-12-22 (D1 to D14)
-and 2026-12-23 (D15 to D30). They are numbered D1, D2 and
+and 2026-12-23 (D15 to D33). They are numbered D1, D2 and
 so on, separately from the decision numbers of [PLAN.md](../PLAN.md) section 3.
 
 | # | Question | Decision |
@@ -67,3 +67,6 @@ so on, separately from the decision numbers of [PLAN.md](../PLAN.md) section 3.
 | D28 | Where a mod keeps lasting state | Only in the mod data store of the simulation. The mod's own memory may be cleared between calls. |
 | D29 | How mods call the function table | One generic call in the interface, with typed wrappers in the SDK generated from the table. |
 | D30 | What happens to a removed mod's things | Its forms and data stay in the save, asleep, and return with the mod. Raul offers a clean-up. |
+| D31 | Different mods in one co-op session | Allowed for mods that only read and show. Gameplay mods must match. |
+| D32 | Mods that call each other | A mod may call the reading functions of a mod it declares as a dependency, with a limit on nesting. |
+| D33 | Plugin DLLs in co-op | Refused at first; Raul names the mods that prevent co-op. Support can be added per DLL later. |

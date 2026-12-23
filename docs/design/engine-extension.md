@@ -1,7 +1,7 @@
 # Engine extension architecture
 
 Status: draft for the owner's review, 2026-12-23, Task #114 of epic #113. The decisions D1 to
-D30 are in the [README](README.md#decisions); the lessons L1 to L12 are in
+D33 are in the [README](README.md#decisions); the lessons L1 to L12 are in
 [upstream-structure-2026-12-22.md](../research/upstream-structure-2026-12-22.md). A type marked
 `today` exists in the code; every other name is a proposal.
 
