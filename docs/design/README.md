@@ -107,3 +107,4 @@ confirms or changes it.
 | P13 | Exceptions to the version rule of D42, besides saves | Every Instance since 1.0 opens. The co-op protocol and the test control need the same version on both sides. | Current and previous version only |
 | P14 | Quest items in co-op | They belong to the group: every inventory shows them. This is an exception to D38. | They stay with one player, who can leave with them |
 | P15 | What is masked on standard error | Clear secrets only. Folders and file names stay readable for the person at the screen. | Everything that is masked in the file |
+| P16 | How long a game may take to save after Raul stops it | Half a minute, then it is ended | Wait until the player decides |
