@@ -9,8 +9,10 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use loot_core::metadata::{self, Metadata};
+use nvbase_fetch::Fetcher;
+use nvbase_fetch_curl::CurlFetcher;
 use raul_core::data;
-use raul_core::pinned::{CurlFetcher, Fetcher, MasterlistPin, PinnedError, masterlist_with};
+use raul_core::pinned::{MasterlistPin, PinnedError, masterlist};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
@@ -71,9 +73,7 @@ pub(crate) fn run(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> 
         let _ = writeln!(err, "raul: the data folder cannot be found");
         return crate::FAILED;
     };
-    let fetcher = CurlFetcher {
-        program: PathBuf::from("curl"),
-    };
+    let fetcher = CurlFetcher::default();
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_secs());
@@ -144,7 +144,7 @@ fn update(
     instance: Option<&Path>,
     now: u64,
 ) -> Result<(serde_json::Value, String), String> {
-    let file = masterlist_with(instance.unwrap_or(data_root), pin, fetcher)
+    let file = masterlist(instance.unwrap_or(data_root), pin, fetcher)
         .map_err(|e: PinnedError| format!("the masterlist could not be fetched: {e}"))?;
     let text = std::fs::read_to_string(&file)
         .map_err(|e| format!("{} cannot be read ({})", file.display(), e.kind()))?;
@@ -179,8 +179,9 @@ fn status(data_root: &Path, now: u64) -> Result<(serde_json::Value, String), Str
 #[cfg(test)]
 mod tests {
     use super::*;
+    use nvbase_fetch::{FetchDone, FetchError, FetchRequest, ScriptedFetcher, Step, TempFile};
+    use nvbase_jobs::{CancelToken, ProgressSink};
     use nvdata_testkit::TempDir;
-    use raul_core::pinned::FetchError;
 
     /// A masterlist with one general message and one plugin message.
     const MASTERLIST: &str = "globals:\n  - type: say\n    content: hello\nplugins:\n  - name: Mod.esp\n    msg:\n      - type: warn\n        content: careful\n";
@@ -188,8 +189,15 @@ mod tests {
     struct Fixed(Vec<u8>);
 
     impl Fetcher for Fixed {
-        fn get(&self, _: &str) -> Result<Vec<u8>, FetchError> {
-            Ok(self.0.clone())
+        fn fetch(
+            &self,
+            request: &FetchRequest,
+            into: &mut TempFile,
+            progress: &mut dyn ProgressSink,
+            cancel: &CancelToken,
+        ) -> Result<FetchDone, FetchError> {
+            ScriptedFetcher::new([Step::file(self.0.clone())])
+                .fetch(request, into, progress, cancel)
         }
     }
 
@@ -207,7 +215,7 @@ mod tests {
         MasterlistPin {
             lock: Some(lock),
             store: Some(dir.join("store")),
-            curl: None,
+
             retry_delay: None,
         }
     }

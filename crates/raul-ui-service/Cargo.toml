@@ -20,6 +20,7 @@ default = []
 scene = ["raul-cli-legacy/scene"]
 
 [dependencies]
+nvbase-fetch-curl = { path = "../nvbase-fetch-curl" }
 nvbase-jobs = { path = "../nvbase-jobs" }
 nvbase-files = { path = "../nvbase-files" }
 nvdata-text = { path = "../nvdata-text" }

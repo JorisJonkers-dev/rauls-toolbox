@@ -3,6 +3,8 @@
 //! Plain words for a `curl` request that failed, so the person reads which address was refused and what to do,
 //! not `curl failed: exit code 56`.
 
+use nvbase_fetch::FetchError;
+
 /// The HTTP status `curl` reports in its message (`The requested URL returned error: 403`), when it does.
 #[must_use]
 pub fn http_status(stderr: &str) -> Option<u16> {
@@ -20,34 +22,51 @@ pub fn worth_retrying(stderr: &str) -> bool {
     }
 }
 
-/// What failed and what to do about it, for a `curl` run of `url` that ended with `exit_code` and `stderr`.
-#[must_use]
-pub fn explain(url: &str, exit_code: i32, stderr: &str) -> String {
+/// What an answer of `status` to the request for `url` means and what to do about it.
+fn refused(url: &str, status: u16) -> String {
     let host = url
         .split("://")
         .nth(1)
         .and_then(|rest| rest.split('/').next())
         .unwrap_or(url);
     let github = host.ends_with("github.com") || host.ends_with("githubusercontent.com");
-    if let Some(status) = http_status(stderr) {
-        return match status {
-            403 | 429 if github => format!(
-                "GitHub refused the request to {url} (HTTP {status}). This is usually its limit on requests \
+    match status {
+        403 | 429 if github => format!(
+            "GitHub refused the request to {url} (HTTP {status}). This is usually its limit on requests \
                  without an account, which lifts within the hour: try again in about 15 to 60 minutes, or use \
                  another network. A masterlist that is already stored on this machine is used without a request."
-            ),
-            403 | 429 => format!(
-                "{host} refused the request to {url} (HTTP {status}), probably because of too many requests: \
+        ),
+        403 | 429 => format!(
+            "{host} refused the request to {url} (HTTP {status}), probably because of too many requests: \
                  try again in about 15 to 60 minutes."
-            ),
-            404 => format!(
-                "{url} does not exist any more (HTTP 404). The address this Toolbox pins may be out of date: \
+        ),
+        404 => format!(
+            "{url} does not exist any more (HTTP 404). The address this Toolbox pins may be out of date: \
                  update the Toolbox."
-            ),
-            _ => {
-                format!("{host} answered the request to {url} with HTTP {status}: try again later.")
-            }
-        };
+        ),
+        _ => {
+            format!("{host} answered the request to {url} with HTTP {status}: try again later.")
+        }
+    }
+}
+
+/// What failed and what to do about it, for a fetch of `url`.
+#[must_use]
+pub fn explain_fetch(url: &str, error: &FetchError) -> String {
+    match error {
+        FetchError::Refused(status) => refused(url, *status),
+        FetchError::Offline(_) | FetchError::CutOff(_) => {
+            format!("The request to {url} failed: {error}. Check the network and try again.")
+        }
+        other => format!("The request to {url} failed: {other}."),
+    }
+}
+
+/// What failed and what to do about it, for a `curl` run of `url` that ended with `exit_code` and `stderr`.
+#[must_use]
+pub fn explain(url: &str, exit_code: i32, stderr: &str) -> String {
+    if let Some(status) = http_status(stderr) {
+        return refused(url, status);
     }
     let cause = match exit_code {
         6 => "its name could not be looked up, so the computer seems to be offline",
@@ -84,6 +103,23 @@ mod tests {
             Some(404)
         );
         assert_eq!(http_status("curl: (6) Could not resolve host"), None);
+    }
+
+    #[test]
+    fn a_failed_fetch_names_the_address_and_what_to_do() {
+        let url = "https://raw.githubusercontent.com/o/r/x.yaml";
+        let limit = explain_fetch(url, &FetchError::Refused(403));
+        assert!(
+            limit.contains(url) && limit.contains("GitHub") && limit.contains("try again in about"),
+            "{limit}"
+        );
+        let offline = explain_fetch(url, &FetchError::Offline("no route".to_owned()));
+        assert!(
+            offline.contains(url)
+                && offline.contains("no route")
+                && offline.contains("Check the network"),
+            "{offline}"
+        );
     }
 
     #[test]

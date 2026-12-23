@@ -8,6 +8,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use nvbase_fetch_curl::CurlFetcher;
 use raul_core::instance_lock::InstanceGuard;
 use raul_core::pinned::{MasterlistPin, PinnedError, masterlist};
 
@@ -17,12 +18,13 @@ const SOURCE_OPTIONS: [&str; 5] = ["--lock", "--store", "--gh", "--curl", "--ret
 /// What `args` (the words after `sort`) ask for: the Instance and the source of the masterlist, and the words
 /// left for nvmod. `None` when the command line does not ask for a fetch (or does not name an Instance, which nvmod
 /// says in its own words).
-fn split(args: &[String]) -> Option<(PathBuf, MasterlistPin, Vec<String>)> {
+fn split(args: &[String]) -> Option<(PathBuf, MasterlistPin, CurlFetcher, Vec<String>)> {
     if !args.iter().any(|a| a == "--fetch-masterlist") {
         return None;
     }
     let mut instance = None;
     let mut pin = MasterlistPin::default();
+    let mut curl = CurlFetcher::default();
     let mut rest = Vec::new();
     let mut words = args.iter();
     while let Some(word) = words.next() {
@@ -34,7 +36,7 @@ fn split(args: &[String]) -> Option<(PathBuf, MasterlistPin, Vec<String>)> {
             match word.as_str() {
                 "--lock" => pin.lock = Some(PathBuf::from(value)),
                 "--store" => pin.store = Some(PathBuf::from(value)),
-                "--curl" => pin.curl = Some(PathBuf::from(value)),
+                "--curl" => curl = CurlFetcher::new(value),
                 "--retry-delay-ms" => {
                     pin.retry_delay = Some(Duration::from_millis(value.parse().ok()?));
                 }
@@ -50,7 +52,7 @@ fn split(args: &[String]) -> Option<(PathBuf, MasterlistPin, Vec<String>)> {
             rest.push(value);
         }
     }
-    Some((instance?, pin, rest))
+    Some((instance?, pin, curl, rest))
 }
 
 /// Builds the Staging tree of the profile a `raul sort` names when it has none, under the Instance lock, before
@@ -100,10 +102,10 @@ fn exit_of(e: &PinnedError) -> u8 {
 /// # Errors
 /// The exit code, after the reason went to `err`.
 pub(crate) fn prepare(args: &[String], err: &mut dyn Write) -> Result<Option<Vec<String>>, u8> {
-    let Some((instance, pin, mut rest)) = split(args) else {
+    let Some((instance, pin, curl, mut rest)) = split(args) else {
         return Ok(None);
     };
-    match masterlist(Path::new(&instance), &pin) {
+    match masterlist(Path::new(&instance), &pin, &curl) {
         Ok(file) => {
             rest.push("--masterlist".to_owned());
             rest.push(file.to_string_lossy().into_owned());
@@ -137,21 +139,21 @@ mod tests {
     #[test]
     fn a_fetch_becomes_a_masterlist_file_and_the_source_options_are_taken_out() {
         covers(&[ids::mods::sort::FETCH_OPTION]);
-        let (instance, pin, rest) = split(&words(
+        let (instance, pin, curl, rest) = split(&words(
             "--instance /i --profile P --fetch-masterlist --apply --lock /l --store /s --curl /c --gh /g --retry-delay-ms 5 --json",
         ))
         .unwrap();
         assert_eq!(instance, PathBuf::from("/i"));
         assert_eq!(pin.lock, Some(PathBuf::from("/l")));
         assert_eq!(pin.store, Some(PathBuf::from("/s")));
-        assert_eq!(pin.curl, Some(PathBuf::from("/c")));
+        assert!(format!("{curl:?}").contains("/c"));
         assert_eq!(pin.retry_delay, Some(Duration::from_millis(5)));
         assert_eq!(rest, words("--instance /i --profile P --apply --json"));
     }
 
     #[test]
     fn the_sort_mode_goes_to_nvmod_with_the_other_words() {
-        let (_, _, rest) = split(&words(
+        let (_, _, _, rest) = split(&words(
             "--instance /i --mode full --fetch-masterlist --lock /l",
         ))
         .unwrap();

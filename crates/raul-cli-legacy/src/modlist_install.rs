@@ -19,6 +19,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use nvbase_fetch_curl::CurlFetcher;
 use nvmod_api::downloads::{InstallRequest, downloads_dir};
 use nvmod_api::install::{InstallOutput, LimitOverrides, Placement};
 use nvmod_api::loadorder::{SortMode, SortRequest};
@@ -635,7 +636,7 @@ fn group_installed(
 fn sort_plugins(root: &Path, profile: &str, given: Option<&Path>) -> SortEnd {
     let file = match given {
         Some(f) => f.to_path_buf(),
-        None => match masterlist(root, &MasterlistPin::default()) {
+        None => match masterlist(root, &MasterlistPin::default(), &CurlFetcher::default()) {
             Ok(f) => f,
             Err(e) => return SortEnd::Failed(format!("{e:?}")),
         },

@@ -17,7 +17,10 @@ role = "seeded"
 nvbase-process = { path = "../nvbase-process" }
 flate2 = { workspace = true, features = ["rust_backend"] }
 keyring-core.workspace = true
+nvbase-digest = { path = "../nvbase-digest" }
+nvbase-fetch = { path = "../nvbase-fetch" }
 nvbase-files = { path = "../nvbase-files" }
+nvbase-jobs = { path = "../nvbase-jobs" }
 nvbase-keys = { path = "../nvbase-keys" }
 nvbase-paths = { path = "../nvbase-paths" }
 nvdata-loadorder = { path = "../nvdata-loadorder" }

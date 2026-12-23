@@ -3059,6 +3059,8 @@ dependencies = [
  "lodwright-api",
  "lodwright-testkit",
  "loot-core",
+ "nvbase-fetch",
+ "nvbase-fetch-curl",
  "nvbase-jobs",
  "nvbase-keys",
  "nvbase-paths",
@@ -3094,7 +3096,10 @@ dependencies = [
  "flate2",
  "jsonschema",
  "keyring-core",
+ "nvbase-digest",
+ "nvbase-fetch",
  "nvbase-files",
+ "nvbase-jobs",
  "nvbase-keys",
  "nvbase-paths",
  "nvbase-process",
@@ -3270,6 +3275,7 @@ name = "raul-ui-service"
 version = "0.0.0"
 dependencies = [
  "lodwright-testkit",
+ "nvbase-fetch-curl",
  "nvbase-files",
  "nvbase-jobs",
  "nvbase-keys",
