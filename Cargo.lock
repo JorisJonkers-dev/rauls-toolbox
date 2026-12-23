@@ -1374,6 +1374,7 @@ dependencies = [
  "lodwright-gen",
  "lodwright-testkit",
  "nvbase-files",
+ "nvbase-jobs",
  "nvbase-paths",
  "nvdata-bsa",
  "nvdata-dds",

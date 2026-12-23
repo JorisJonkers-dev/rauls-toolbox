@@ -26,6 +26,7 @@ edge = [
 [dependencies]
 lodwright-core = { path = "../lodwright-core" }
 nvbase-files = { path = "../nvbase-files" }
+nvbase-jobs = { path = "../nvbase-jobs" }
 nvdata-dds = { path = "../nvdata-dds" }
 nvbase-paths = { path = "../nvbase-paths" }
 lodwright-gen = { path = "../lodwright-gen" }

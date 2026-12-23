@@ -7,7 +7,8 @@ use std::io::Write;
 use std::path::Path;
 
 use lodwright_api::{
-    CancelToken, GenerateOutcome, GenerateRequest, Progress, ProgressEvent, peak_memory_mib,
+    CancelToken, GenerateOutcome, GenerateRequest, Progress, ProgressEvent, ProgressSink,
+    peak_memory_mib,
 };
 use lodwright_contract::{Capabilities, Request, ResultDoc, Status};
 
@@ -39,7 +40,7 @@ fn request_from_options(options: &Options) -> Request {
 /// `--events`: one `lodwright` event line per finished terrain, object or tree block, to a file or to stderr.
 struct EventLines(Box<dyn Write + Send>);
 
-impl Progress for EventLines {
+impl ProgressSink<ProgressEvent> for EventLines {
     fn report(&mut self, event: &ProgressEvent) {
         if let Some(line) = event.block_line() {
             let _ = writeln!(self.0, "{}", line.to_line());
