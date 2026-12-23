@@ -19,6 +19,8 @@ edge = [
 
 [dependencies]
 nvbase-digest = { path = "../nvbase-digest" }
+nvbase-fetch = { path = "../nvbase-fetch" }
+nvbase-jobs = { path = "../nvbase-jobs" }
 nvmod-core = { path = "../nvmod-core" }
 nvmod-runner = { path = "../nvmod-runner" }
 jsonschema.workspace = true

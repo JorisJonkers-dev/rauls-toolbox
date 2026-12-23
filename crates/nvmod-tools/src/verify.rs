@@ -5,7 +5,6 @@
 //! attestation is checked through the `gh attestation verify` command: no maintained in-process verifier was
 //! adopted (docs/DECISIONS.md), and a missing `gh` fails closed.
 
-use crate::fetch::{FetchError, Fetcher, get_with_retries};
 use nvbase_digest::Sha256;
 use nvmod_runner::{Call, NETWORK_ENV, Runner, ToolError};
 use std::path::Path;
@@ -29,27 +28,7 @@ impl std::fmt::Display for VerifyError {
 
 impl std::error::Error for VerifyError {}
 
-/// Fetch `url` with the timeout and retries of [`get_with_retries`]. A malformed response is a verification
-/// failure and is not retried; a network failure is a failed step.
-///
-/// # Errors
-/// See [`VerifyError`].
-pub fn fetch_bytes(
-    fetcher: &dyn Fetcher,
-    url: &str,
-    delay: Duration,
-) -> Result<Vec<u8>, VerifyError> {
-    get_with_retries(fetcher, url, delay).map_err(|e| match e {
-        FetchError::Malformed(why) => {
-            VerifyError::Verification(format!("malformed response: {why}"))
-        }
-        FetchError::Transient(why) | FetchError::Fatal(why) => {
-            VerifyError::Failed(format!("fetch failed: {why}"))
-        }
-    })
-}
-
-/// Check that `bytes` has the SHA-256 `expected` (hex, either case). `name` and `source` say what was checked and
+/// Check that a download with the SHA-256 `actual` is the `expected` one (hex, either case). `name` and `source` say what was checked and
 /// where the expected value came from, for the message.
 ///
 /// # Errors
@@ -57,10 +36,10 @@ pub fn fetch_bytes(
 pub fn check_sha256(
     name: &str,
     source: &str,
-    bytes: &[u8],
+    actual: &Sha256,
     expected: &str,
 ) -> Result<(), VerifyError> {
-    let actual = Sha256::of(bytes).to_hex();
+    let actual = actual.to_hex();
     if actual.eq_ignore_ascii_case(expected) {
         Ok(())
     } else {
@@ -160,16 +139,24 @@ mod tests {
                 "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
             ),
         ] {
-            assert!(check_sha256("known", "the standard", bytes, digest).is_ok());
+            assert!(check_sha256("known", "the standard", &Sha256::of(bytes), digest).is_ok());
         }
     }
 
     #[test]
     fn a_checksum_is_compared_ignoring_case_and_a_mismatch_shows_both() {
         let abc = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
-        assert!(check_sha256("a", "the lock", b"abc", abc).is_ok());
-        assert!(check_sha256("a", "the lock", b"abc", &abc.to_ascii_uppercase()).is_ok());
-        let why = check_sha256("a.bin", "the lock", b"abd", abc)
+        assert!(check_sha256("a", "the lock", &Sha256::of(b"abc"), abc).is_ok());
+        assert!(
+            check_sha256(
+                "a",
+                "the lock",
+                &Sha256::of(b"abc"),
+                &abc.to_ascii_uppercase()
+            )
+            .is_ok()
+        );
+        let why = check_sha256("a.bin", "the lock", &Sha256::of(b"abd"), abc)
             .unwrap_err()
             .to_string();
         assert!(

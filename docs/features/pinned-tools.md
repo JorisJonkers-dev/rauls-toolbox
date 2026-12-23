@@ -39,7 +39,9 @@ Common options: `--lock <file>`, `--store <dir>` (else `NVMOD_TOOLS_DIR`, else `
 - `fetch` takes the file only from the lock's URL, checks the SHA-256 before the file is made executable, and, for a
   tool that pins an attestation, checks it against the pinned repository and workflow with `gh attestation verify`. A
   missing `gh` fails closed. A failed check installs nothing (exit 3); a failed download or write installs nothing
-  (exit 4); a lock or trust rule that forbids it exits 2. `curl` does the download.
+  (exit 4); a lock or trust rule that forbids it exits 2. `curl` (7.67 or newer) does the download. When the network
+  fails it is tried again three times, and a download that was cut off goes on where it ended. A server that says no,
+  such as with 404, is not asked again.
 - A third-party tool whose lock entry has no checksum is refused until `trust`. `trust` downloads the file, prints its
   SHA-256 and records nothing; run it again with `--sha256` to record that value in `tools.trust.toml` of the Instance. It
   refuses a tool that already pins a checksum. `trust` needs `--instance`.
