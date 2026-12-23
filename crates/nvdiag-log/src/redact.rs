@@ -5,7 +5,7 @@
 //!
 //! In order: known folders become placeholders (the Instance folder `$INSTANCE`, other configured library paths a
 //! named placeholder, the home directory `~`); any other absolute path becomes `<path>`; the value after a
-//! `token`, `password`, `secret`, `api_key`, `apikey` (the Nexus API key header, an `apikey=` pair, `NEXUS_API_KEY=`), `authorization` or `bearer`
+//! `token`, `password`, `secret`, `api_key`, `api-key`, `apikey` (the Nexus API key header, an `apikey=` pair, `NEXUS_API_KEY=`), `authorization` or `bearer`
 //! word is masked; the value of a `key` query parameter (an `nxm://` link) is masked; and key-like words are
 //! masked (known token prefixes, and long mixed letter-and-digit words that are not a hash).
 
@@ -18,15 +18,18 @@ pub const PATH_MASK: &str = "<path>";
 /// What a masked key becomes.
 pub const KEY_MASK: &str = "[redacted]";
 
-const SECRET_WORDS: [&str; 7] = [
+const SECRET_WORDS: [&str; 8] = [
     "token",
     "password",
     "passwd",
     "secret",
     "api_key",
+    "api-key",
     "apikey",
     "authorization",
 ];
+/// What stands before the secret in the value of an `Authorization` header.
+const SCHEMES: [&str; 5] = ["bearer", "basic", "token", "digest", "apikey"];
 const KEY_PREFIXES: [&str; 8] = [
     "ghp_",
     "gho_",
@@ -39,6 +42,28 @@ const KEY_PREFIXES: [&str; 8] = [
 ];
 /// A word at least this long that mixes letters and digits and is not hexadecimal looks like a key.
 const KEY_LIKE_LEN: usize = 24;
+
+/// Who reads the text.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Reader {
+    /// Anyone who gets the log. What only looks like a secret is masked too.
+    File,
+    /// The person at the screen, who needs words, file names and folders to act on a message.
+    Screen,
+}
+
+/// `text` for the screen: only what is clearly a secret is masked. That is a value assigned to a name of a secret, a key
+/// with a known start, and the key of a link. Folders and words that merely look like a key stay.
+pub fn for_screen(text: &str) -> String {
+    let out = mask_secret_values(text, Reader::Screen);
+    mask_keys(&mask_query_keys(&out), Reader::Screen)
+}
+
+/// Whether the name of a field says that its value is a secret.
+pub fn names_a_secret(field: &str) -> bool {
+    let lower = field.to_ascii_lowercase();
+    SECRET_WORDS.iter().any(|word| lower.contains(word))
+}
 
 /// Maps folders to placeholders and masks what looks like a key.
 #[derive(Debug, Clone, Default)]
@@ -105,22 +130,20 @@ impl Redactor {
             out = replace_folder(&out, folder, placeholder);
         }
         let out = mask_paths(&out);
-        let out = mask_secret_values(&out);
+        let out = mask_secret_values(&out, Reader::File);
         let out = mask_query_keys(&out);
-        mask_keys(&out)
+        mask_keys(&out, Reader::File)
     }
 
     /// The value of the field `name`, redacted. A field that is named after a secret is masked whole, because its
     /// value stands alone here and would not be recognised by what it looks like.
     #[must_use]
     pub fn apply_field(&self, name: &str, value: Value) -> Value {
-        let lower = name.to_ascii_lowercase();
-        let named_secret = SECRET_WORDS.iter().any(|word| lower.contains(word));
         match value {
             // A flag says nothing about the secret itself, such as `has_token`.
             Value::Bool(_) => value,
             Value::String(text) if text.is_empty() => Value::String(text),
-            _ if named_secret => Value::String(KEY_MASK.to_owned()),
+            _ if names_a_secret(name) => Value::String(KEY_MASK.to_owned()),
             Value::String(text) => Value::String(self.apply(&text)),
             Value::Array(items) => items
                 .into_iter()
@@ -237,8 +260,9 @@ fn mask_paths(text: &str) -> String {
     out
 }
 
-/// Mask the word that follows `token`, `password`, `bearer` and the like (after `=`, `:` or a space).
-fn mask_secret_values(text: &str) -> String {
+/// Mask the word that follows `token`, `password`, `bearer` and the like (after `=`, `:` or, in the
+/// file, a space).
+fn mask_secret_values(text: &str, reader: Reader) -> String {
     let lower = text.to_ascii_lowercase();
     let mut out = String::with_capacity(text.len());
     let mut pos = 0;
@@ -257,7 +281,11 @@ fn mask_secret_values(text: &str) -> String {
             .take_while(|c| matches!(c, '=' | ':' | ' ' | '"' | '\'' | '\t'))
             .collect();
         // A secret word with no separator (`tokens`, `secretary`) is not an assignment; `bearer` needs a space.
-        let separated = sep.chars().any(|c| matches!(c, '=' | ':' | ' '));
+        // On the screen a space says little: `the token expired`.
+        let space = reader == Reader::File || lower[at..].starts_with("bearer");
+        let separated = sep
+            .chars()
+            .any(|c| matches!(c, '=' | ':') || space && c == ' ');
         end += sep.len();
         let word_len = |from: usize| {
             text[from..]
@@ -271,7 +299,11 @@ fn mask_secret_values(text: &str) -> String {
             .filter(|c| matches!(c, '"' | '\''))
             .and_then(|quote| text[end..].find(quote));
         let mut value_len = quoted.unwrap_or_else(|| word_len(end));
-        if text[end..end + value_len].eq_ignore_ascii_case("bearer") {
+        let scheme = &text[end..end + value_len];
+        if scheme.eq_ignore_ascii_case("bearer")
+            || lower[at..].starts_with("authorization")
+                && SCHEMES.iter().any(|s| scheme.eq_ignore_ascii_case(s))
+        {
             // `Authorization: Bearer <token>`: the token is the next word.
             let gap = text[end + value_len..].len()
                 - text[end + value_len..].trim_start_matches(' ').len();
@@ -321,9 +353,12 @@ fn mask_query_keys(text: &str) -> String {
     out
 }
 
-fn looks_like_key(word: &str) -> bool {
+fn looks_like_key(word: &str, reader: Reader) -> bool {
     if KEY_PREFIXES.iter().any(|p| word.starts_with(p)) && word.len() >= 10 {
         return true;
+    }
+    if reader == Reader::Screen {
+        return false;
     }
     let hex = word.chars().all(|c| c.is_ascii_hexdigit());
     word.len() >= KEY_LIKE_LEN
@@ -333,11 +368,11 @@ fn looks_like_key(word: &str) -> bool {
 }
 
 /// Mask key-like words (runs of letters, digits, `_` and `-`). Hex words (hashes) stay: ADR-0012 logs hashes.
-fn mask_keys(text: &str) -> String {
+fn mask_keys(text: &str, reader: Reader) -> String {
     let mut out = String::with_capacity(text.len());
     let mut word = String::new();
     let flush = |word: &mut String, out: &mut String| {
-        if looks_like_key(word) {
+        if looks_like_key(word, reader) {
             out.push_str(KEY_MASK);
         } else {
             out.push_str(word);
@@ -359,6 +394,7 @@ fn mask_keys(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use nvdiag_testkit::{covers, ids};
     use serde_json::json;
 
     fn redactor() -> Redactor {
@@ -366,6 +402,36 @@ mod tests {
             .with_folder(Path::new("/home/me"), "~")
             .with_folder(Path::new("/home/me/games/inst"), "$INSTANCE")
             .with_folder(Path::new("/mnt/steam"), "$BASE")
+    }
+
+    #[test]
+    fn on_the_screen_only_clear_secrets_are_masked() {
+        covers(&[ids::log::run::RUN_LOG_SCREEN]);
+        for text in [
+            "the token expired; sign in again",
+            "cannot open /home/me/mods/SomeTexturePack4096Version2b.7z",
+            "tokens and passwords are kept elsewhere",
+        ] {
+            assert_eq!(for_screen(text), text);
+        }
+        for (text, shown) in [
+            ("password=hunter2 for it", "password=[redacted] for it"),
+            (r#"token: "two words" sent"#, r#"token: "[redacted]" sent"#),
+            ("Authorization: Bearer abc.def", "Authorization: [redacted]"),
+            (
+                "Authorization: Basic dXNlcjpw was sent",
+                "Authorization: [redacted] was sent",
+            ),
+            ("x-api-key: 0123456789abcdef", "x-api-key: [redacted]"),
+            ("used Bearer abc", "used Bearer [redacted]"),
+            ("ghp_0123456789 was refused", "[redacted] was refused"),
+            (
+                "nxm://x/y?key=abc&expires=1",
+                "nxm://x/y?key=[redacted]&expires=1",
+            ),
+        ] {
+            assert_eq!(for_screen(text), shown);
+        }
     }
 
     #[test]
@@ -442,6 +508,10 @@ mod tests {
     fn values_after_secret_words_and_key_like_words_are_masked() {
         let r = redactor();
         assert_eq!(r.apply("token=abc123 next"), "token=[redacted] next");
+        assert_eq!(
+            r.apply("authorization: basic dXNlcjpw"),
+            "authorization: [redacted]"
+        );
         assert_eq!(
             r.apply("Authorization: Bearer xyz.789"),
             "Authorization: [redacted]"

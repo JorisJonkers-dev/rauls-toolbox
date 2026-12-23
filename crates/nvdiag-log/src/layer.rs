@@ -17,6 +17,7 @@ use tracing_subscriber::filter::LevelFilter;
 use tracing_subscriber::layer::Context;
 use tracing_subscriber::registry::LookupSpan;
 
+use crate::redact::{KEY_MASK, for_screen, names_a_secret};
 use crate::writer::{self, LogFile};
 
 /// The most detailed level that is kept in memory when the filter leaves it out of the file.
@@ -203,9 +204,15 @@ where
             .join(" ");
         // The run's id is in the file and says nothing on a terminal.
         c.fields.remove("run_id");
+        c.message = for_screen(&c.message);
         for (key, value) in &c.fields {
             let sep = if c.message.is_empty() { "" } else { " " };
-            let _ = write!(c.message, "{sep}{key}={}", text(value));
+            let value = match value {
+                Value::Bool(_) => text(value),
+                _ if names_a_secret(key) => KEY_MASK.to_owned(),
+                _ => for_screen(&text(value)),
+            };
+            let _ = write!(c.message, "{sep}{key}={value}");
         }
         let level = event.metadata().level().as_str().to_ascii_lowercase();
         let context = if context.is_empty() {
