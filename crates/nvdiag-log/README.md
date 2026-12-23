@@ -4,7 +4,9 @@ The local run log of nvmod (ADR-0012): the tracing subscriber that writes logs/<
 
 Role: service. The run log is a tracing subscriber that writes a file, so most files are edge files. It is the log adapter of the diagnostics component (ADR 0046), but it keeps the role `service` and not `adapter` because `nvmod-runner` (a service) depends on it. The state folder and the environment variables it reads (`NVMOD_STATE_DIR`, `NVMOD_RUN_ID` and the others) are unchanged.
 
-Edge files: `src/layer.rs`, `src/reader.rs`, `src/redact.rs`, `src/session.rs`, `src/state.rs`, `src/time.rs`.
+`WriteFilter` gives each module its own level and can be replaced while the program runs. A `debug` record that the filter leaves out waits in memory for 30 seconds, and reaches the file when an error follows. A run of more than two seconds also keeps these records in `<run>.recent`, so that the next start can add them to the log of a run that crashed.
+
+Edge files: `src/layer.rs`, `src/reader.rs`, `src/recent.rs`, `src/redact.rs`, `src/session.rs`, `src/state.rs`, `src/time.rs`.
 
 ## To tighten
 

@@ -4,16 +4,21 @@
 
 use std::fs::{self, File, OpenOptions};
 use std::io::Write;
-use std::path::PathBuf;
-use std::sync::OnceLock;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{self, RecvTimeoutError};
+use std::sync::{Arc, OnceLock};
+use std::thread::JoinHandle;
 use std::time::{Instant, SystemTime};
 
 use nvdiag_contract::log::{LOG_SCHEMA_VERSION, LogHeader, LogLine};
 use tracing::span::EnteredSpan;
 use tracing_subscriber::filter::LevelFilter;
 use tracing_subscriber::layer::SubscriberExt;
+use tracing_subscriber::{Registry, reload};
 
-use crate::layer::{FileLayer, StderrLayer};
+use crate::filter::WriteFilter;
+use crate::layer::{FileLayer, KEPT_IN_MEMORY, LogFile, StderrLayer};
+use crate::recent::{SYNC_EVERY, SideFile, recover};
 use crate::redact::Redactor;
 use crate::state::{KEEP_BYTES, KEEP_RUNS, logs_dir, prune, state_dir};
 
@@ -51,11 +56,59 @@ pub struct Session {
     run_id: String,
     started: Instant,
     log_path: Option<PathBuf>,
+    log: Option<Arc<LogFile>>,
+    most: Option<reload::Handle<LevelFilter, Registry>>,
+    stderr_level: LevelFilter,
+    side: Option<SideWriter>,
     _span: Option<EnteredSpan>,
 }
 
-fn create_log(logs: &std::path::Path, id: &mut String) -> Option<File> {
+/// The thread that writes the side file. It ends when this is dropped, and takes the side file with it.
+struct SideWriter {
+    stop: Option<mpsc::Sender<()>>,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl SideWriter {
+    fn start(log: Arc<LogFile>, path: &Path) -> Option<Self> {
+        let (stop, stopped) = mpsc::channel();
+        let mut side = SideFile::of(path);
+        let thread = std::thread::Builder::new()
+            .name("run-log".to_owned())
+            .spawn(move || {
+                while stopped.recv_timeout(SYNC_EVERY) == Err(RecvTimeoutError::Timeout) {
+                    // A failing disk never fails the program.
+                    let _ = log.changed().map(|text| side.write(&text));
+                }
+            })
+            .ok()?;
+        Some(Self {
+            stop: Some(stop),
+            thread: Some(thread),
+        })
+    }
+}
+
+impl Drop for SideWriter {
+    fn drop(&mut self) {
+        drop(self.stop.take());
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}
+
+/// The most detailed level that anything needs: the file, the memory or standard error.
+fn most(filter: &WriteFilter, stderr_level: LevelFilter) -> LevelFilter {
+    filter
+        .most()
+        .max(LevelFilter::from_level(KEPT_IN_MEMORY))
+        .max(stderr_level)
+}
+
+fn create_log(logs: &Path, id: &mut String) -> Option<File> {
     fs::create_dir_all(logs).ok()?;
+    recover(logs);
     prune(logs, KEEP_RUNS - 1, KEEP_BYTES);
     let base = id.clone();
     for n in 1..100 {
@@ -115,23 +168,33 @@ impl Session {
         } else {
             LevelFilter::INFO
         };
+        let filter = WriteFilter::level(file_level);
         let max = if file.is_some() {
-            file_level
+            most(&filter, config.stderr_level)
         } else {
             config.stderr_level
         };
+        let log = file.map(|f| Arc::new(LogFile::new(f, id.clone(), config.redactor, filter)));
+        let (max, handle) = reload::Layer::new(max);
         let subscriber = tracing_subscriber::registry()
             .with(max)
             .with(StderrLayer::new(config.stderr_level))
-            .with(file.map(|f| FileLayer::new(f, id.clone(), config.redactor, file_level)));
+            .with(log.clone().map(FileLayer));
         let installed = tracing::subscriber::set_global_default(subscriber).is_ok();
         let span =
             installed.then(|| tracing::info_span!("run", run_id = %id, op = %config.op).entered());
         install_panic_hook(log_path.clone());
+        let side = installed
+            .then(|| SideWriter::start(log.clone()?, log_path.as_deref()?))
+            .flatten();
         Session {
             run_id: id,
             started: Instant::now(),
             log_path,
+            log,
+            most: installed.then_some(handle),
+            stderr_level: config.stderr_level,
+            side,
             _span: span,
         }
     }
@@ -144,8 +207,20 @@ impl Session {
 
     /// The run log, when one is being written.
     #[must_use]
-    pub fn log_path(&self) -> Option<&std::path::Path> {
+    pub fn log_path(&self) -> Option<&Path> {
         self.log_path.as_deref()
+    }
+
+    /// Changes what goes into the file from now on. What standard error shows stays the same.
+    pub fn set_filter(&self, filter: WriteFilter) {
+        let (Some(log), Some(handle)) = (&self.log, &self.most) else {
+            return;
+        };
+        let most = most(&filter, self.stderr_level);
+        // The outer level never stands below what the file takes at that moment.
+        let _ = handle.modify(|current| *current = most.max(*current));
+        log.set_filter(filter);
+        let _ = handle.reload(most);
     }
 
     /// Record the end of the command: its exit code and how long it took.
@@ -156,6 +231,7 @@ impl Session {
             duration_ms,
             "command finished"
         );
+        drop(self.side);
     }
 }
 

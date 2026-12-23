@@ -9,15 +9,18 @@
 //! reads them back, also those of the version before, and [`runs`] lists the files.
 #![forbid(unsafe_code)]
 
+mod filter;
 mod layer;
 mod reader;
+mod recent;
 mod redact;
 mod secret;
 mod session;
 mod state;
 mod time;
 
-pub use layer::{FileLayer, StderrLayer};
+pub use filter::{FilterError, WriteFilter};
+pub use layer::{FileLayer, LogFile, StderrLayer};
 pub use nvdiag_contract::log::LOG_SCHEMA_VERSION;
 pub use reader::{LogReader, MAX_LINE, ReadItem};
 pub use redact::{KEY_MASK, PATH_MASK, Redactor};
