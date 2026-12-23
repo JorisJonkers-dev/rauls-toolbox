@@ -118,12 +118,13 @@ wrapper for each row, generated from the table, so an author writes an ordinary 
 - Row, hook and event ids cross the border as numbers with a catalogue beside them, not as WIT
   enums: adding a case to a WIT enum breaks every mod built before it.
 - Every row states whether it reads or writes. A row that reads is answered at once. A row that
-  writes returns a ticket, and the wrapper's return type says so. The event that reports the result
-  carries the ticket, and the id of the form when one was made. Until then the mod still sees the
-  old value. A row that does both, or that is not sorted yet, cannot be called by a mod.
+  writes returns a ticket, and the wrapper's return type says so. The next delivery to
+  the mod holds the answer to each of its tickets: applied, with the id of the form when one was
+  made, refused with the reason, or dropped over a limit. Only the mod that made the call gets it.
+  Until then the mod still sees the old value. A row that does both, or that is not sorted yet, cannot be called by a mod.
 - A write that depends on a value carries its condition: "take 80 if at least 80 is there". The
   condition is checked when the command is applied, so two calls in one tick cannot both spend the
-  same money. The ticket's event says which one was refused.
+  same money. The answers say which one was refused.
 - The host checks the number and types of the arguments, and that the mod has the permission the
   row names.
 
