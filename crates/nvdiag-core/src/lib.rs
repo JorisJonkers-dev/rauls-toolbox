@@ -12,4 +12,5 @@
 
 pub mod benchmark;
 pub mod bundle;
+pub mod query;
 pub mod stability;

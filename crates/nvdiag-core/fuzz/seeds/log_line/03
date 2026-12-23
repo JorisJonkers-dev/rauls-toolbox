@@ -1,0 +1,1 @@
+{"ts":"2026-01-01T14:02:12.001Z","seq":1040,"level":"debug","target":"nvsim_script::vm","run_id":"20260101T140101Z-4711","tick":88119,"msg":"script suspended","fields":{"steps":100000},"repeated":3}
