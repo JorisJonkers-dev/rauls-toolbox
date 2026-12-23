@@ -13,9 +13,12 @@ role = "domain"
 
 [dependencies]
 nvdiag-contract = { path = "../nvdiag-contract" }
+regex.workspace = true
+serde_json.workspace = true
 workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
 
 [dev-dependencies]
+nvdiag-testkit = { path = "../nvdiag-testkit" }
 proptest.workspace = true
 
 [lints]

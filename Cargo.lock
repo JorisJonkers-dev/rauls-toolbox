@@ -2136,7 +2136,10 @@ name = "nvdiag-core"
 version = "0.0.0"
 dependencies = [
  "nvdiag-contract",
+ "nvdiag-testkit",
  "proptest",
+ "regex",
+ "serde_json",
  "workspace-hack",
 ]
 
