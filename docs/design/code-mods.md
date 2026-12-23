@@ -48,12 +48,13 @@ classDiagram
     +scope: Scope
   }
   class Grants {
-    +of(mod: ModId) GrantSet
-    +covers(m: &ModManifest) Result~(), Vec~Permission~~
+    <<nvsim-core>>
+    +of(source: CommandSource) GrantSet
   }
   class GrantSet {
-    +program: Digest
+    +program: Option~Digest~
     +permissions: Vec~Permission~
+    +covers(m: &ModManifest) Result~(), Vec~Permission~~
   }
   class CodeModHost {
     <<today>>
@@ -202,7 +203,7 @@ input, and a button for something the mod may not do is refused when the mod is 
   use, such as an item someone carries, and in a session only the host can start it. Until then
   something that refers to a sleeping form finds a missing form, as with a removed plugin.
 - A display mod keeps its settings, such as the place of a window, in a store per player outside
-  the simulation, the save and the session (P3).
+  the simulation, the save and the session (P3). This is the one exception to rule 2.
 
 ## Versions (D25)
 

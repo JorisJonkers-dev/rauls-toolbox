@@ -277,7 +277,7 @@ Notes:
   the host puts the new id into the `CreateForm` command. The counter is part of the hashed state.
   (L8)
 - A save is made only at the end of a tick, after its events were delivered. It holds the tick, the
-  last `seq` and the commands already waiting for the next tick. After a load every subscription
+  last `seq` of every source and the commands already waiting for the next tick. After a load every subscription
   starts again.
 
 ## Co-op: every peer runs, the host corrects (D27)
