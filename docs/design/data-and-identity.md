@@ -1,0 +1,281 @@
+# Data and identity
+
+Status: draft for the owner's review, 2026-12-23, Task #117 of epic #113. Decisions D10, D28, D30,
+D34 and D35 are in the [README](README.md#decisions); provisional ones start with P. The core
+types of the simulation are in [engine-extension.md](engine-extension.md#core-types). A type
+marked `today` exists in the code; every other name is a proposal.
+
+## The rules
+
+1. **One id inside a session, one key outside it.** Code that runs uses `FormId`. What is stored or
+   sent uses a key that names the plugin ([ADR
+   0049](../adr/0049-no-fixed-limit-on-plugins-and-mods.md)).
+2. **Plugin data is read once and never changed.** The form table is built when the game starts.
+   What play changes is state beside it, not an edit of it.
+3. **One place decides which plugin wins.** `nvdata-resolve` does it for the engine, Raul's
+   conflict view and the checks, so they cannot disagree.
+4. **A save holds differences.** What play did not change is not written.
+
+## From a file to a form
+
+```mermaid
+flowchart LR
+  VFS[nvdata-vfs: which file] --> ESM[nvdata-esm: records and subrecords as bytes]
+  LO[LoadOrder] --> MM[MasterMap per plugin]
+  ESM --> RT[RecordTable: every version of a record, the winner last]
+  MM --> RT
+  RT --> DEC[nvdata-records: typed values from a layout]
+  DEC --> CONV[One converter per form kind]
+  CONV --> FT[(FormTable: immutable)]
+  FT --> SIM[nvsim-*: systems and scripts]
+  ST[(State stores)] --> SIM
+  SIM --> ST
+  RT --> RAUL[Raul: conflict view]
+```
+
+## Identity
+
+```mermaid
+classDiagram
+  direction LR
+  class RawFormId {
+    <<today, readers only>>
+    32 bits, top byte counts in the masters of its file
+  }
+  class FormId {
+    <<today, one session>>
+    64 bits, plugin slot and local id
+    +is_run_time() bool
+  }
+  class FormKey {
+    <<today, lasts>>
+    +plugin: PluginKey
+    +local: LocalId
+  }
+  class StableKey {
+    <<enum, lasts>>
+    Plugin(FormKey)
+    RunTime(LocalId)
+  }
+  class LoadOrder {
+    <<today>>
+    +to_key(id: FormId) FormKey
+    +from_key(key: &FormKey) FormId
+  }
+  class MasterMap {
+    <<today>>
+    +resolve(raw: RawFormId) FormId
+  }
+    class SessionKeys {
+    +to_stable(id: FormId) StableKey
+    +from_stable(key: &StableKey) Option~FormId~
+  }
+  class RunTimeForms {
+    +allocate(creator: Creator) Result~FormId, Exhausted~
+    +creator(id: FormId) Creator
+    +reclaim(used: &IdSet) at load only
+  }
+  MasterMap ..> RawFormId : takes
+  MasterMap ..> FormId : gives
+  LoadOrder ..> FormId
+  LoadOrder ..> FormKey
+  StableKey --> FormKey
+  SessionKeys --> LoadOrder
+  SessionKeys ..> StableKey
+  RunTimeForms ..> FormId : place 255, which plugins skip
+```
+
+| Where | Name of a form |
+| --- | --- |
+| In a plugin file or an original save | `RawFormId`, turned into a `FormId` while reading |
+| In the simulation, scripts, events, commands, projections, code mods, the console | `FormId` |
+| In saves, over the network, in the launch plan, in logs for later | `StableKey` or `FormKey` |
+
+A form made at run time has 24 bits for its own number, about 16.7 million. A number is never used
+twice in one session, because an event, a ticket or a script may still hold it. While a save is
+loaded, the numbers that nothing in it refers to become free again. A player who joins gets the
+host's list of free numbers with the snapshot and frees nothing. So `StableKey::RunTime` names one
+form within one save, and a tool that compares two saves or keeps a log for later adds the creator
+and the time. When none is left, creating a form is refused and the mod gets that answer with its
+ticket.
+
+The places of the plugins are fixed for a session. Adding, removing or moving a plugin takes effect
+at the next load, through `StableKey`.
+
+## Forms and state
+
+```mermaid
+classDiagram
+  direction LR
+  class RecordTable {
+    +versions(id: FormId) Vec~RecordVersion~
+    +winner(id: FormId) RecordVersion
+  }
+  class RecordVersion {
+    +plugin: PluginSlot
+    +kind: RecordKind
+    +body: bytes on demand
+  }
+  class FormTable {
+    <<immutable after the start>>
+    +get~F: Form~(id: FormId) Option~&F~
+    +kind(id: FormId) Option~FormKind~
+    +ids_of(kind: FormKind) Iter~FormId~
+  }
+  class Form {
+    <<trait>>
+    +KIND: FormKind
+    +from_record(r: &RecordVersion, layout: &Schema, map: &MasterMap) Result~Self, FormProblem~
+  }
+  class ActorForm
+  class ItemForm
+  class QuestForm
+  class RunTimeFormTable {
+    +create(def: FormDef, creator: Creator) FormId
+    +get~F: Form~(id: FormId) Option~&F~
+  }
+  class FormDef {
+    <<enum, D34>>
+    Item(ItemDef)
+    Effect(EffectDef)
+    Spell(SpellDef)
+    Perk(PerkDef)
+    Message(MessageDef)
+    List(ListDef)
+  }
+  class Forms {
+    +get~F: Form~(id: FormId) Option~&F~
+  }
+  class Store~T~ {
+    +get(id: FormId) Option~&T~
+    +get_mut(id: FormId, origin: Origin) Option~&mut T~
+    +changed_since(tick: Tick) Iter~FormId~
+  }
+  RecordTable o-- RecordVersion
+  FormTable ..> RecordTable : built from the winners
+  FormTable o-- Form
+  Form <|.. ActorForm
+  Form <|.. ItemForm
+  Form <|.. QuestForm
+  RunTimeFormTable --> FormDef
+  Forms --> FormTable
+  Forms --> RunTimeFormTable
+```
+
+- **A form kind is one file** in the crate of its domain: the struct, its converter and its tests.
+  The build finds the files, as for the function table, so nobody keeps a list.
+- A record that cannot be converted is a `FormProblem` with the plugin and the subrecord. The game
+  goes on without that form, and Raul's check shows the problem before the start (P6).
+- `Forms` looks in both tables. Systems and scripts do not know whether a form came from a plugin.
+- A `Store` holds the state of one domain, such as health or the contents of a container. It knows
+  what changed, and projections, hashes and saves all use that one mark.
+- Changing a property of a base form during play, as some script functions do, is an entry in an
+  `Overrides` store in `nvsim-core` that `Forms` reads first. It has a section of its own in the
+  save, always holds whole values, and keeps the entries of a form whose plugin is missing. The
+  table itself stays as it was. The entry holds the new value itself, not a difference, and the
+  plugin's value at that time. When an update of the plugin changes that value, the entry stays in
+  force and the run log says so.
+
+## Extending the data
+
+| To add | Do this | Who |
+| --- | --- | --- |
+| A form kind | One file with a `Form` in the crate of its domain, a layout in `nvdata-records`, tests on synthetic data | A contributor |
+| A property that a code mod needs on forms | Declare a `DataSchema`; the engine stores, saves and repairs it (D10) | A mod author |
+| A new form in the world | A plugin, or `CreateForm` for the kinds of `FormDef` (D34) | A mod author |
+| A kind that mods may create | A variant of `FormDef` with its limits, its save layout and its removal rule | A contributor |
+
+## Saves
+
+```mermaid
+classDiagram
+  direction LR
+  class SaveFile {
+    +header: SaveHeader
+    +sections: Vec~Section~
+  }
+  class SaveHeader {
+    +magic and container version
+    +plan_digest: Digest
+    +plugins: Vec~PluginKey~
+    +tick: Tick
+    +session: Option~SessionId~
+  }
+  class Section {
+    +owner: SectionId
+    +version: u32
+    +digest: Digest
+    +body: bytes
+  }
+  class SaveSection {
+    <<trait, one per domain>>
+    +ID: SectionId
+    +VERSION: u32
+    +write(view: &SaveView, w: &mut SectionWriter)
+    +read(version: u32, r: &mut SectionReader, ctx: &LoadCtx) Result~LoadReport, LoadError~
+  }
+  class SaveView {
+    <<unchanging copy of one tick>>
+  }
+  class SectionWriter {
+    +form(key: StableKey)
+    +value(v: Scalar)
+  }
+  class LoadCtx {
+    +order: &LoadOrder
+    +missing: Vec~PluginKey~
+  }
+  class LoadReport {
+    +asleep: Vec~StableKey~
+    +migrated_from: Option~u32~
+  }
+  class SaveStore {
+    <<trait, edge of nvsim-save>>
+    +write(name, bytes) atomic
+    +read(name) bytes
+  }
+  SaveFile *-- SaveHeader
+  SaveFile *-- Section
+  SaveSection ..> Section : makes and reads
+  SaveSection ..> LoadCtx
+  SaveSection ..> SaveView
+  SaveSection ..> SectionWriter
+  SaveSection ..> LoadReport
+```
+
+- Every domain crate owns one section and its version (D35). `read` accepts every version since
+  1.0: each step from one version to the next is a function of its own, and they run one after
+  another on a copy. The stores change only when the whole chain has succeeded. The data of mods
+  migrates after that, on its own ([code-mods.md](code-mods.md#data-that-lasts-d10-d28-d30)).
+- The writer takes a `StableKey` for a form and has no way to write a `FormId`, so a section cannot
+  store an id that means something else after the load order changed.
+- A test save of every version is generated from code by the testkit and kept as a small file of
+  synthetic data, so that an old version stays readable.
+- A section whose owner is unknown is carried along byte for byte. That is how a save survives an
+  engine without a certain mod or part (D30).
+- A section with a wrong digest is refused by name. The player may then load the save without it
+  when that domain says it can start empty; the state of quests cannot, and then the save is
+  refused (P7) and its file stays as it is, for an older save or a later repair. When the save was
+  loaded without the section, the damaged bytes are carried along until the player cleans up, so
+  nothing is lost by saving again.
+- Forms of a plugin that is missing are treated like those of a missing mod: asleep, named on the
+  load screen, and back when the plugin is.
+- A save is written to a new file and then renamed, so a crash leaves the old one whole. An
+  autosave makes a `SaveView`, a copy of the state at the end of a tick, and writes it on another
+  thread.
+- Original saves are read only by `nvdata-fos`, on explicit import, into the same stores.
+
+## Tests
+
+- A round trip through a save gives the same hash of the state, for generated worlds.
+- A plugin removed, a save made, the plugin added again: the state of its forms is back.
+- Load orders of 300, 1,000 and 5,000 plugins build the tables within a budget.
+- Two plugins that change one record: the engine and the conflict view name the same winner.
+- A damaged section that may be empty is refused by name and the rest loads; a damaged quest
+  section refuses the save. Either way its bytes are still there after saving again.
+- A save loads with its plugins in another order, and every reference names the same form.
+- A migration that fails in its last step leaves nothing changed.
+
+## Open questions
+
+None that blocks. P6 and P7 wait for the owner.

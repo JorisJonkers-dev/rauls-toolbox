@@ -16,6 +16,7 @@ the owner confirms a page, the decisions on it that pass the test in
 | [engine-extension.md](engine-extension.md) | The one rule on state ownership; commands, events, projections and modifier hooks; the core types of the simulation; capability traits; co-op; the engine mirror; one tick |
 | [code-mods.md](code-mods.md) | The manifest, calls, permissions, budgets, saved data and versions of code mods |
 | [logging.md](logging.md) | The JSON run log: the record, filtering when writing, and the query language for reading |
+| [data-and-identity.md](data-and-identity.md) | From plugin records to forms, every kind of id and where it is used, and saves |
 
 Lessons from the structure of other projects are in
 [research/upstream-structure-2026-12-22.md](../research/upstream-structure-2026-12-22.md).
@@ -92,3 +93,5 @@ confirms or changes it.
 | P3 | Where display mods keep settings | In a store per player, outside the simulation, the save and the session. This is an exception to D28. | In the mod data store, left out of the hashes |
 | P4 | Which engine crates link the log writer | Every crate that is a program of its own: `nvengine-app` and the DLL host. This widens D20, which names `nvengine-app` only. | The DLL host sends its lines to the engine, and loses them when it crashes |
 | P5 | Debug records and crashes that run no code | The records in memory are also written to one small file every 2 seconds, and that file is deleted after a clean end. This widens D22, which keeps them in memory only. | Lose them when the system kills the program or a graphics driver fails |
+| P6 | A record that cannot be converted | The game goes on without that form, and names the plugin and the record in the log and in Raul's check | Refuse to start |
+| P7 | A damaged section of a save | The player may load without it when that domain can start empty. A save whose quests are damaged is refused. The damaged bytes are kept. | Always refuse the whole save |
