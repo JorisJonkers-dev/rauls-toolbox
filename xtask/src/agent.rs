@@ -13,7 +13,7 @@ use anyhow::{Context, Result, bail};
 use clap::{Args, Subcommand};
 
 use crate::agents;
-use crate::hook::{CLAIM_FILE, Claim};
+use crate::hook::{CLAIM_FILE, Claim, NO_TASK_MARKER};
 
 /// Where worktrees live, relative to the main checkout. Gitignored.
 const WORKTREES: &str = ".claude/worktrees";
@@ -61,8 +61,12 @@ struct NewArgs {
     #[arg(long)]
     branch: Option<String>,
     /// The number of the claimed Task issue. Needs `--paths`.
-    #[arg(long, requires = "paths")]
+    #[arg(long, requires = "paths", conflicts_with = "no_task")]
     issue: Option<u64>,
+    /// Mark the worktree for a fix of at most 25 lines in one area with no new file, which
+    /// needs no Task. Without `--issue` or this flag, the hooks refuse every edit.
+    #[arg(long)]
+    no_task: bool,
     /// A glob the Task allows changes in. Repeat for more.
     #[arg(long, value_name = "GLOB", requires = "issue")]
     paths: Vec<String>,
@@ -239,6 +243,17 @@ fn furnish(
         worktree.join(".env.agent"),
         env_agent(scheduled, cores, args.agents),
     )?;
+    if args.no_task {
+        let git_dir = PathBuf::from(run_in(
+            worktree,
+            "git",
+            &["rev-parse", "--absolute-git-dir"],
+        )?);
+        std::fs::write(
+            git_dir.join(NO_TASK_MARKER),
+            "a fix of at most 25 lines in one area, no new file\n",
+        )?;
+    }
     if let Some(issue) = args.issue {
         let claim = Claim {
             issue,
@@ -254,18 +269,48 @@ fn furnish(
     Ok(())
 }
 
-fn new(args: &NewArgs) -> Result<()> {
-    if !valid_name(&args.name) {
-        bail!(
-            "`{}` is not a worktree name: use lower-case letters, digits and hyphens",
-            args.name
-        );
+/// The folder a new worktree called `name` gets. Fails when the name is not usable or taken.
+pub fn free_worktree(name: &str) -> Result<PathBuf> {
+    if !valid_name(name) {
+        bail!("`{name}` is not a worktree name: use lower-case letters, digits and hyphens");
     }
-    let root = main_root()?;
-    let worktree = root.join(WORKTREES).join(&args.name);
+    let worktree = main_root()?.join(WORKTREES).join(name);
     if worktree.exists() {
         bail!("{} already exists", worktree.display());
     }
+    Ok(worktree)
+}
+
+/// Creates the worktree of a claimed Task on the branch the claim names.
+pub fn create_claimed(
+    name: &str,
+    base: &str,
+    branch: &str,
+    issue: u64,
+    paths: Vec<String>,
+) -> Result<()> {
+    new(&NewArgs {
+        name: name.to_owned(),
+        base: base.to_owned(),
+        branch: Some(branch.to_owned()),
+        issue: Some(issue),
+        no_task: false,
+        paths,
+        profile: "build".to_owned(),
+        agents: 4,
+        seed: false,
+    })
+}
+
+fn new(args: &NewArgs) -> Result<()> {
+    if args.issue.is_none() && !args.no_task {
+        bail!(
+            "a worktree needs a claim: use `cargo xtask claim <issue>`, or `--issue` with `--paths` \
+             for a Task you claimed, or `--no-task` for a fix of at most 25 lines in one area"
+        );
+    }
+    let worktree = free_worktree(&args.name)?;
+    let root = main_root()?;
     let branch = args
         .branch
         .clone()

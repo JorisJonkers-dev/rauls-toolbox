@@ -42,6 +42,11 @@ A claim says that one person or agent is working on a Task, until a set time.
 
 ### How to claim
 
+The short way is `cargo xtask claim <issue> [--agent <id>]`. It posts the `/claim` below with a
+branch named from the issue title, waits for the bot's reaction to that comment, and on a thumbs
+up makes the worktree with its `.claim.json` (the Task's Paths are read from the issue). On a
+refusal it prints the bot's reason and exits non-zero. The same steps by hand:
+
 1. Pick a Task with no open blockers and no live claim. Agents take only Lane `agent`.
 2. Comment on the issue. The command is the first line of the comment:
 
@@ -62,13 +67,37 @@ A claim says that one person or agent is working on a Task, until a set time.
 4. Agents open a draft pull request with `Fixes #<issue>` within 2 hours.
 
 The bot refuses a claim when the issue already has a live claim, when an open issue blocks it,
-when the Lane does not allow the claimant, or when the claimant holds too many claims.
+when the Lane does not allow the claimant, when the claimant holds too many claims, or when the
+Task's Paths overlap the Paths of another live claim (the answer names that issue). Two globs
+overlap when one could match a path the other matches; the bot compares the fixed parts, so a
+folder overlaps everything below it. The bot answers one request at a time per issue, not per
+repository: two overlapping Tasks claimed within the same seconds can both be accepted. Whoever
+starts several workers claims one Task after another. The comparison is made once, with the Paths
+the issues have at that moment: a Task with no Paths is compared with nothing, and Paths added to a
+claimed Task later are not compared again. A closed issue holds no claim.
+
+**Who claims.** Whoever starts workers opens and claims one Task per worker first, and hands
+each worker its worktree. A worker never claims for another worker.
 
 | | Agent | Person |
 | --- | --- | --- |
 | Open claims at once | 1 per agent id | 3 |
 | Claim lasts | 24 hours | 7 days |
 | A push to the pull request | Extends the claim to 24 hours after the push | The same |
+
+### Enforcement on the machine
+
+- The agent write hook refuses an edit in a worktree with no `.claim.json`. The one exception
+  is a worktree made with `cargo xtask agent new <name> --no-task`, for a fix of at most 25
+  lines in one area with no new file.
+- The git `pre-commit` hook refuses a commit on a branch other than the claim's.
+- The git `pre-push` hook (installed by `cargo xtask dev setup`) asks GitHub with `gh` whether
+  the claim is still live and refuses the push when it is not. With no network it refuses with
+  a message. Only the owner sets `RAUL_ALLOW_OFFLINE_PUSH=1` to push anyway; nothing sets it
+  automatically, and it does not help when the claim is known not to be live.
+
+These hooks run on the client. They can be absent, and nothing stops another program from setting
+the variable: that only the owner does so is a rule. The scope check below stays the real boundary.
 
 ### Giving a claim back
 
@@ -131,6 +160,9 @@ from here.
 - A push to the pull request extends the claim, also when the pull request comes from a fork.
 - The blocked-by lookup works; the bot uses the issue-dependencies endpoint and skips the
   check with a warning when the endpoint answers with an error.
+- Two Tasks with overlapping Paths: the second claim is refused, naming the first.
+- `cargo xtask claim` sees the bot's reaction to its comment and reads the reason of a refusal
+  from the status comment; the `pre-push` check reads the claim with `gh api` as the same user.
 - The limits hold: a second claim by the same agent id is refused; a fourth by one person.
 - A hand-off note cannot change the claim state and notifies nobody.
 - The digest posts once per day to the Discussion.

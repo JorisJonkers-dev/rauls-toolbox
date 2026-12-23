@@ -8,6 +8,7 @@ use globset::Glob;
 use serde::{Deserialize, Serialize};
 
 use crate::agents::Profile;
+use crate::claim::Lookup;
 use crate::guard::{Limits, check_file};
 
 /// Paths that only generators write. Nobody edits them by hand.
@@ -44,6 +45,8 @@ pub struct Session<'a> {
     pub claim: Option<&'a Claim>,
     /// The guard's limits, for the image allow-list.
     pub limits: &'a Limits,
+    /// Whether the worktree is marked for a small fix that needs no Task.
+    pub no_task: bool,
 }
 
 /// Makes a path from an event absolute and removes `.` and `..` without touching the disk.
@@ -165,6 +168,13 @@ pub fn guard_write(session: &Session<'_>, raw: &str) -> Result<(), String> {
     if let Some(finding) = check_file(path, 0, &[], session.limits).into_iter().next() {
         return Err(finding.to_string());
     }
+    if session.claim.is_none() && !session.no_task {
+        return Err(format!(
+            "this worktree holds no claim, so `{path}` may not be edited. Claim a Task with \
+             `cargo xtask claim <issue>`, or start a `--no-task` worktree for a fix of at most \
+             25 lines in one area"
+        ));
+    }
     if BOT_ONLY.contains(&path) {
         return Err(format!(
             "`{path}` is generated; change its source and regenerate it"
@@ -257,6 +267,50 @@ pub fn guard_git(command: &str, claim: Option<&Claim>, branch: Option<&str>) -> 
     Ok(())
 }
 
+/// Decides whether a commit may be made: with a claim, the branch must be the claim's.
+pub fn pre_commit(claim: Option<&Claim>, branch: Option<&str>) -> Result<(), String> {
+    match claim {
+        Some(claim) if branch != Some(claim.branch.as_str()) => Err(format!(
+            "this worktree claims Task #{} on branch `{}`, but the current branch is `{}`",
+            claim.issue,
+            claim.branch,
+            branch.unwrap_or("unknown")
+        )),
+        _ => Ok(()),
+    }
+}
+
+/// The environment variable with which the owner lets a push through when GitHub cannot be
+/// asked. It never lets through a claim that is known not to be live.
+pub const OFFLINE_OVERRIDE: &str = "RAUL_ALLOW_OFFLINE_PUSH";
+
+/// Decides whether a push may go: the branch is the claim's and the claim is still live on
+/// GitHub. `offline_ok` is the owner's override for the case that GitHub cannot be reached.
+pub fn pre_push(
+    claim: Option<&Claim>,
+    branch: Option<&str>,
+    lookup: &Lookup,
+    offline_ok: bool,
+) -> Result<(), String> {
+    pre_commit(claim, branch)?;
+    let Some(claim) = claim else {
+        return Ok(());
+    };
+    match lookup {
+        Lookup::Live => Ok(()),
+        Lookup::NotLive(reason) => Err(format!(
+            "the claim on Task #{} is not live: {reason}. Claim the Task again before you push",
+            claim.issue
+        )),
+        Lookup::Unreachable(_) if offline_ok => Ok(()),
+        Lookup::Unreachable(why) => Err(format!(
+            "cannot check that the claim on Task #{} is live ({why}). Connect and try again; \
+             the owner may set {OFFLINE_OVERRIDE}=1 to push without the check",
+            claim.issue
+        )),
+    }
+}
+
 /// Decides whether a session may end.
 pub fn stop_handoff(claim: Option<&Claim>, unpushed_commits: usize) -> Result<(), String> {
     match claim {
@@ -347,6 +401,7 @@ mod tests {
                 profile: &self.profile,
                 claim: self.claim.as_ref(),
                 limits: &self.limits,
+                no_task: self.claim.is_none() && self.name != "unclaimed",
             }
         }
     }
@@ -417,6 +472,51 @@ mod tests {
         assert!(guard_write(&session, "crates/raul/raul-cli/src/lib.rs").is_err());
         let free = Fixture::new("build", None);
         assert!(guard_write(&free.session(), "crates/raul/raul-cli/src/lib.rs").is_ok());
+    }
+
+    #[test]
+    fn a_worktree_with_neither_claim_nor_no_task_mark_refuses_every_edit() {
+        let bare = Fixture::new("unclaimed", None);
+        let session = bare.session();
+        assert!(!session.no_task);
+        let error = guard_write(&session, "crates/data/nvdata-esm/src/lib.rs").unwrap_err();
+        assert!(error.contains("holds no claim"), "{error}");
+        // A path outside the repository is not work on it.
+        assert!(guard_write(&session, "/tmp/scratch/notes.txt").is_ok());
+        let marked = Fixture::new("build", None);
+        assert!(marked.session().no_task);
+        assert!(guard_write(&marked.session(), "crates/raul/raul-cli/src/lib.rs").is_ok());
+    }
+
+    #[test]
+    fn a_commit_needs_the_claims_branch() {
+        let claim = claim();
+        assert!(pre_commit(Some(&claim), Some("feat/7-thing")).is_ok());
+        assert!(pre_commit(Some(&claim), Some("main")).is_err());
+        assert!(pre_commit(Some(&claim), None).is_err());
+        assert!(pre_commit(None, Some("main")).is_ok());
+    }
+
+    #[test]
+    fn a_push_needs_a_live_claim_and_only_the_owner_overrides_a_missing_network() {
+        let claim = claim();
+        let on = Some("feat/7-thing");
+        assert!(pre_push(Some(&claim), on, &Lookup::Live, false).is_ok());
+        assert!(pre_push(None, Some("main"), &Lookup::Live, false).is_ok());
+        assert!(pre_push(Some(&claim), Some("main"), &Lookup::Live, false).is_err());
+        let released = Lookup::NotLive("the claim was released".to_owned());
+        let error = pre_push(Some(&claim), on, &released, true).unwrap_err();
+        assert!(
+            error.contains("not live") && error.contains("released"),
+            "{error}"
+        );
+        let offline = Lookup::Unreachable("no route".to_owned());
+        let error = pre_push(Some(&claim), on, &offline, false).unwrap_err();
+        assert!(
+            error.contains("cannot check") && error.contains(OFFLINE_OVERRIDE),
+            "{error}"
+        );
+        assert!(pre_push(Some(&claim), on, &offline, true).is_ok());
     }
 
     #[test]
