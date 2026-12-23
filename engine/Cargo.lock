@@ -1486,6 +1486,7 @@ name = "nvengine"
 version = "0.0.0"
 dependencies = [
  "nvengine-app",
+ "nvplay-conformance",
  "nvplay-contract",
 ]
 
@@ -1528,6 +1529,14 @@ dependencies = [
  "nvengine-app",
  "nvengine-extenders",
  "nvsim-script",
+]
+
+[[package]]
+name = "nvplay-conformance"
+version = "0.0.0"
+dependencies = [
+ "nvplay-contract",
+ "workspace-hack",
 ]
 
 [[package]]
