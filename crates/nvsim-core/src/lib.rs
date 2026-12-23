@@ -1,0 +1,26 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! What every simulation crate shares, without a rule of the game.
+//!
+//! - A **command** is a request from outside the simulation to change it. The [`Inbox`] takes every command once and
+//!   gives one [`CommandBatch`] per tick, in one order on every machine. A [`Gate`] checks each one, and each gets an
+//!   [`Answer`].
+//! - An **event** says what happened. The [`EventLog`] is one list for all domains, and every reader keeps its own
+//!   position in it.
+//! - The [`TickClock`] turns wall time into ticks.
+//!
+//! The types of commands and events are parameters. Each domain crate owns its own.
+
+#![forbid(unsafe_code)]
+
+mod clock;
+mod command;
+mod event;
+mod ids;
+
+pub use clock::{Advance, TickClock};
+pub use command::{
+    Answer, Answered, CommandBatch, CommandEnvelope, CommandSource, Gate, Inbox, NotTaken, Refusal,
+};
+pub use event::{EventLog, EventRecord, EventSeq, Expired, Origin};
+pub use ids::{ModId, NotAModId, PeerId, SystemId, Tick};

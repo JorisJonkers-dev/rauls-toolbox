@@ -2673,6 +2673,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvsim-core"
+version = "0.0.0"
+dependencies = [
+ "nvdata-resolve",
+ "proptest",
+ "workspace-hack",
+]
+
+[[package]]
 name = "nvsim-script"
 version = "0.0.0"
 dependencies = [
