@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LogHeader",
+  "description": "The first line of a file of a run log.",
+  "type": "object",
+  "properties": {
+    "arch": {
+      "description": "The processor architecture, such as `x86_64`.",
+      "type": "string"
+    },
+    "gpu": {
+      "description": "The graphics card and its driver, when the program uses one.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "log_schema": {
+      "description": "The version of the layout of this file.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "os": {
+      "description": "The operating system, such as `linux`.",
+      "type": "string"
+    },
+    "program": {
+      "description": "The program that wrote the file.",
+      "type": "string"
+    },
+    "run_id": {
+      "description": "The run this file belongs to. Every program of a run has the same one.",
+      "type": "string"
+    },
+    "segment": {
+      "description": "The number of this file among the files that this program wrote in this run, from 0.",
+      "type": "integer",
+      "format": "uint32",
+      "default": 0,
+      "minimum": 0
+    },
+    "ts": {
+      "description": "When the file was started, in RFC 3339 with a zone.",
+      "type": "string"
+    },
+    "version": {
+      "description": "The version of that program.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "log_schema",
+    "run_id",
+    "program",
+    "version",
+    "ts",
+    "os",
+    "arch"
+  ]
+}

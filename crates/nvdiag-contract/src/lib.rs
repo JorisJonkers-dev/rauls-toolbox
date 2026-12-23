@@ -12,6 +12,7 @@
 pub mod benchmark;
 pub mod bundle;
 pub mod document;
+pub mod log;
 pub mod stability;
 
 pub use nvbase_schema::{Compatibility, Unsupported};

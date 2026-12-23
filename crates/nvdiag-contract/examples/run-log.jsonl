@@ -1,0 +1,5 @@
+{"kind":"header","log_schema":2,"run_id":"20260101T140101Z-4711","program":"nvengine","version":"0.1.0","ts":"2026-01-01T14:01:01.000Z","os":"linux","arch":"x86_64","gpu":"Example GPU, driver 1.0","segment":0}
+{"ts":"2026-01-01T14:02:11.482Z","seq":1042,"level":"warn","target":"nvengine_codemod::host","run_id":"20260101T140101Z-4711","tick":88120,"mod":"better-doors","spans":["run","tick","deliver"],"msg":"hook over budget","fields":{"hook":"weapon_damage","spent_us":412,"budget_us":250}}
+{"kind":"late","records":1}
+{"ts":"2026-01-01T14:02:12.001Z","seq":1040,"level":"debug","target":"nvsim_script::vm","run_id":"20260101T140101Z-4711","tick":88119,"msg":"script suspended","fields":{"steps":100000},"repeated":3}
+{"ts":"2026-01-01T14:02:12.016Z","seq":1043,"level":"error","target":"nvengine_codemod::host","run_id":"20260101T140101Z-4711","tick":88121,"mod":"better-doors","msg":"mod disabled","fields":{"calls_dropped":3}}

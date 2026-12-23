@@ -1,0 +1,180 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LogRecord",
+  "description": "One thing that happened.",
+  "type": "object",
+  "properties": {
+    "duration_ms": {
+      "description": "How long something took, in milliseconds.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "uint64",
+      "minimum": 0
+    },
+    "exit_code": {
+      "description": "The exit code of a program or command.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "int64"
+    },
+    "fields": {
+      "description": "The values that belong to this record.",
+      "type": "object",
+      "additionalProperties": true
+    },
+    "form": {
+      "description": "The form it is about, as text.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "level": {
+      "description": "How serious it is.",
+      "$ref": "#/$defs/Level"
+    },
+    "mod": {
+      "description": "The id of the mod it is about.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "msg": {
+      "description": "A constant text that says what happened. Values are under `fields`.",
+      "type": "string"
+    },
+    "op": {
+      "description": "The command or job, such as `mods reorder`. Never its arguments.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "peer": {
+      "description": "The co-op peer it is about.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "repeated": {
+      "description": "How many equal records this one stands for. Absent when it stands for itself.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "uint64",
+      "minimum": 0
+    },
+    "run_id": {
+      "description": "The run. Every program of a run has the same one.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "seq": {
+      "description": "The place of the record among those of one program in one run. Absent in version 1.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "uint64",
+      "minimum": 0
+    },
+    "session": {
+      "description": "The co-op session.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "spans": {
+      "description": "The names of the enclosing spans, the outermost first.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "step": {
+      "description": "The step inside the job.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "target": {
+      "description": "The module that wrote it, such as `nvsim_script::vm`. Empty in version 1.",
+      "type": "string"
+    },
+    "tick": {
+      "description": "The tick of the simulation.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "uint64",
+      "minimum": 0
+    },
+    "tool": {
+      "description": "The external program it is about.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "tool_version": {
+      "description": "The version of that program.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "ts": {
+      "description": "When it happened, in RFC 3339 with a zone.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "ts",
+    "level",
+    "msg"
+  ],
+  "$defs": {
+    "Level": {
+      "description": "How serious a record is. The order is from the least to the most serious.",
+      "oneOf": [
+        {
+          "description": "Every step, for following one thing closely.",
+          "type": "string",
+          "const": "trace"
+        },
+        {
+          "description": "Detail for finding a fault.",
+          "type": "string",
+          "const": "debug"
+        },
+        {
+          "description": "What the program did.",
+          "type": "string",
+          "const": "info"
+        },
+        {
+          "description": "Something is wrong, and the program goes on.",
+          "type": "string",
+          "const": "warn"
+        },
+        {
+          "description": "Something failed.",
+          "type": "string",
+          "const": "error"
+        }
+      ]
+    }
+  }
+}

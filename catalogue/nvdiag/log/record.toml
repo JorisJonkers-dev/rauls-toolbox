@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "log.record"
+title = "The lines of a run log"
+origin = "ours"
+
+[[item]]
+id = "round_trip"
+title = "A record is read back as it was written, with the type of every value"
+status = "implemented"
+
+[[item]]
+id = "old_version_read"
+title = "A log of the version before is read"
+status = "implemented"
+
+[[item]]
+id = "bad_line_reported"
+title = "A line that is cut off, malformed or too new is refused with the reason"
+status = "implemented"
