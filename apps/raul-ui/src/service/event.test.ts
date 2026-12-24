@@ -56,6 +56,12 @@ it('an end that cannot be read still ends the run, as a fault of Raul', () => {
   for (const result of [
     undefined,
     { status: 'paused', exit_code: 0 },
+    {
+      status: 'planned',
+      plan: {},
+      text: '',
+      exit_code: 0,
+    },
     { status: 'completed', value: 1, exit_code: 0 },
     { status: 'cancelled' },
   ]) {
