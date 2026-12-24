@@ -11,7 +11,7 @@ use clap::Args;
 use serde::Deserialize;
 
 use crate::git;
-use crate::pull_request::without_explained_locks;
+use crate::pull_request::without_explained_files;
 
 /// The contents of `areas.toml`.
 #[derive(Debug, Deserialize)]
@@ -70,10 +70,11 @@ impl Areas {
             .map(|(area, _)| area)
     }
 
-    /// The areas a change touches. A lock file that follows from a changed manifest counts for none.
+    /// The areas a change touches. A lock file that follows from a changed manifest counts for
+    /// none, nor does the page index when a page changed.
     #[must_use]
     pub fn touched(&self, changed: &[String]) -> BTreeSet<&str> {
-        without_explained_locks(changed)
+        without_explained_files(changed)
             .iter()
             .filter_map(|path| self.area_of(path))
             .collect()

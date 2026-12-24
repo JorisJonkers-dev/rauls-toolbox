@@ -18,7 +18,7 @@ use globset::{Glob, GlobSetBuilder};
 
 use crate::areas::Areas;
 use crate::git;
-use crate::pull_request::without_explained_locks;
+use crate::pull_request::without_explained_files;
 
 /// The label that marks a small fix with no Task.
 pub const NO_TASK_LABEL: &str = "no-task";
@@ -110,7 +110,7 @@ pub fn check(pull: &PullRequest) -> Vec<String> {
         )),
         Some(_) => {}
     }
-    match outside(&pull.task_paths, &without_explained_locks(&pull.changed)) {
+    match outside(&pull.task_paths, &without_explained_files(&pull.changed)) {
         Ok(paths) => problems.extend(paths.into_iter().map(|path| {
             format!(
                 "{path} is outside the Paths of Task #{task} ({})",

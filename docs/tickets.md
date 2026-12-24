@@ -84,6 +84,11 @@ of the lock file, still keeps out a second Task that does the same. The lock fil
 workspaces are ordinary paths. When two pull requests change one lock file, the second one takes
 the version of `main` and lets Cargo write it again (the `sync` skill).
 
+**The page index.** `docs/features/INDEX.md` follows from the feature pages in the same way. A Task
+that names a page does not name the index, and a pull request that changes a page may change it.
+When two pull requests change it, the second one runs `cargo xtask features` again. CI refuses an
+index that is out of date. Every other generated file is an ordinary path.
+
 **Who claims.** Whoever starts workers opens and claims one Task per worker first, and hands
 each worker its worktree. A worker never claims for another worker.
 
@@ -129,7 +134,8 @@ On a pull request, CI checks that the change stays inside one area
 `cross-cutting` and the owner's review. CI also checks, with
 `cargo xtask claim-scope`, that the pull request links a Task (`Fixes #<issue>`), that its
 author holds the live claim, and that the changed paths are inside the Task's Paths. Both
-checks leave out a lock file that a changed manifest explains (see Lock files above). The label
+checks leave out a lock file that a changed manifest explains, and the page index next to a
+changed page (see Lock files above). The label
 `no-task` replaces this check with the small-fix limits.
 
 ## Where to talk

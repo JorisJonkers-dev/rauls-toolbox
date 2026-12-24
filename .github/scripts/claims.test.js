@@ -94,6 +94,17 @@ test('a lock file counts when the Task names no manifest of its workspace', () =
   }
 });
 
+test('the page index does not count for a Task that can change a page', () => {
+  const index = 'docs/features/INDEX.md';
+  for (const paths of [['docs/features/a.md'], ['docs/features/'], ['docs/features/*.md'], ['docs/']]) {
+    assert.deepStrictEqual(pathsToCompare([index, ...paths]), paths);
+    assert.deepStrictEqual(pathsToCompare([...paths, `./${index}`]), paths);
+  }
+  for (const paths of [[index], [index, `./${index}`], [index, 'docs/tickets.md'], [index, 'docs/features/a.png']]) {
+    assert.deepStrictEqual(pathsToCompare(paths), paths);
+  }
+});
+
 /** A GitHub with these issues; `claims` maps an issue number to the state of its claim. */
 function fakeGithub(issues, states) {
   const comments = {};
