@@ -4,9 +4,10 @@ How the workflows in `.github/` fit together, and what is still unproven. The de
 reasons are in section 11 of [PLAN.md](PLAN.md).
 
 > **Published, proven in part.** Pull requests run `pr.yml` and land through the merge queue,
-> and `pages.yml` deploys the site. What is left is under
-> [To prove on GitHub](#to-prove-on-github); the work on it is in the open issues labelled
-> [`area:github`](https://github.com/JorisJonkers-dev/rauls-toolbox/issues?q=is%3Aopen+label%3Aarea%3Agithub), and in [#41](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/41) for Renovate.
+> and `pages.yml` deploys the site. No nightly run has been green yet
+> ([#267](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/267)). What is left is under
+> [To prove on GitHub](#to-prove-on-github) and in the issues [#37](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/37) (pull requests),
+> [#38](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/38) (guards), [#39](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/39) (queue) and [#41](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/41) (Renovate).
 
 ## Workflows
 
@@ -211,12 +212,9 @@ files.
 | A documents-only pull request runs no Rust job | `pr.yml` |
 | A second run of an unchanged pull request is at least twice as fast as the first | `actions/setup` |
 | A pull request touching `Cargo.lock` without the label `deps` fails | `pr.yml`, Guard |
-| A pull request that changes two areas without the label `cross-cutting` fails | `pr.yml`, Guard |
 | A pull request with a `.esm` file, a 50 MB file or an image off the allow-list fails | `pr.yml`, Guard |
 | A commit with an agent trailer and one without both pass | `pr.yml`, Guard |
 | A pull request from a fork runs with a read-only token and no secrets | `pr.yml` |
-| A test pull request lands through the merge queue, and `Pipeline Complete` reports on the `merge_group` event | `merge-queue.yml`, ruleset |
-| The ruleset JSON is accepted by `gh api repos/{owner}/{repo}/rulesets` | `rulesets/main.json` |
 | The runners install Rust 1.100.1 from `rust-toolchain.toml` without a toolchain action, on all three platforms | all |
 | The cooldown in `.cargo/config.toml` does not break a build from a committed lock file | all |
 | The `build-dir` setting in `.cargo/config.toml` puts intermediate files outside `target/`; check that rust-cache still saves something useful, or set a build directory for CI | `actions/setup` |
@@ -226,7 +224,6 @@ files.
 | `cargo mutants --in-diff` with `--test-tool nextest` works per workspace | `nightly.yml` |
 | `git log --author='\[bot\]' main` shows only queue squashes of bot pull requests | all |
 | release-please in manifest mode handles crates whose version is `version.workspace = true`, across two workspaces | `release.yml` |
-| The Pages site shows one bar group per product | `pages.yml` |
 
 ## Unverified points
 
@@ -238,11 +235,11 @@ files.
 - **tally's command line.** The `Catalogue ids` job runs `cargo xtask catalogue check --base`,
   which runs `tally check` on every catalogue (the lodwright evidence documents that were not
   brought over are the counted list in `catalogue/lodwright/known-gaps.tsv`). `pages.yml` runs `cargo xtask tally ingest --junit --os` and `cargo xtask tally report --catalogue
-  --format`; the flags were run locally, the workflow itself has not run.
+  --format`; the workflow runs both on every push to `main`. With no green nightly run there are no results to
+  ingest yet, so `--junit --os` is only shown locally.
 - **`report-skipped = "all"`** in the JUnit settings comes from the plan. nextest 0.9.152 loads
   the file without a warning and writes `target/nextest/ci/junit.xml` locally; that skipped
   tests really appear in the file is not checked, because no test skips yet.
-- **The ruleset's field names** follow GitHub's ruleset export format from memory.
 - **Renovate presets** (`config:recommended`, `helpers:pinGitHubActionDigests`) and whether
   Renovate reads the Cargo cooldown were not checked.
 - **Security pull requests from Renovate** update the lock file by running Cargo, which reads

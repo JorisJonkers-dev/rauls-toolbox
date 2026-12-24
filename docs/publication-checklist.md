@@ -68,21 +68,20 @@ Done on 2026-12-15, in this order. The steps stay as a record.
 
 ## C. Right after the first push
 
-The steps that are left are issues. Each proves one row of "Checks that wait for GitHub" in
-`docs/bootstrap-status.md`. Step 1 was done on 2026-12-15 (labels, issue types and issues
-created); the issue for the Project board is [#45](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/45).
+The last column says what is done, with a run that shows it, and names the issue for what is
+left. What waits for GitHub is also listed in `docs/bootstrap-status.md`.
 
-| # | Step | Proves | Issue |
+| # | Step | Proves | State and issue |
 | --- | --- | --- | --- |
 | 1 | Run the label and issue-type script from `.github/project.md`; create the Project | Tickets exist | Labels and issue types: done 2026-12-15. Project: [#45](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/45) |
-| 2 | Open a Task, claim it with `/claim`, open a small pull request with `Fixes #n` | `pr.yml` runs green; the claim bot answers; `claim-scope` passes | [#37](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/37) |
+| 2 | Open a Task, claim it with `/claim`, open a small pull request with `Fixes #n` | `pr.yml` runs green; the claim bot answers; `claim-scope` passes | Done: pull requests are made this way every day ([run](https://github.com/JorisJonkers-dev/rauls-toolbox/actions/runs/51595338152)). The issue forms are left: [#37](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/37) |
 | 3 | Fix whatever action inputs were wrong (`docs/ci.md`, unverified points) | Every workflow file is proven | [#37](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/37) |
-| 4 | A test pull request with a fake `.esm`, one with a marker string, one across two areas, one with no Task | Each is refused in CI; close them unmerged | [#38](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/38) |
-| 5 | Land one pull request through the merge queue | Ruleset and queue work | [#39](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/39) |
-| 6 | Two `/claim` comments at once on one Task; a claim with a short expiry | Exactly one wins; the sweep releases | [#39](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/39) |
-| 7 | Enable Pages from Actions; run `pages.yml` | The site deploys | It deploys, with the tally reports. [#40](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/40) |
+| 4 | A test pull request with a fake `.esm`, one with a marker string, one across two areas, one with no Task | Each is refused in CI; close them unmerged | Refused so far: one across two areas ([run](https://github.com/JorisJonkers-dev/rauls-toolbox/actions/runs/51485814462)), one whose Task had no claim ([run](https://github.com/JorisJonkers-dev/rauls-toolbox/actions/runs/51402295484)). Left: the `.esm` and the marker string, [#38](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/38) |
+| 5 | Land one pull request through the merge queue | Ruleset and queue work | Done 2026-12-15 ([run](https://github.com/JorisJonkers-dev/rauls-toolbox/actions/runs/49553010882)) |
+| 6 | Two `/claim` comments at once on one Task; a claim with a short expiry | Exactly one wins; the sweep releases | The sweep: done ([#80](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/80), 2026-12-22). Two claims at once: [#39](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/39) |
+| 7 | Enable Pages from Actions; run `pages.yml` | The site deploys | Done 2026-12-15 ([run](https://github.com/JorisJonkers-dev/rauls-toolbox/actions/runs/49503060761)); [#40](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/40) |
 | 8 | Install Renovate on the repository; check its first dashboard issue | Presets and the release-age rule are read | [#41](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/41) (Renovate is installed; its dashboard is [#1](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/1)) |
-| 9 | Open the Coordination issue of each area and the tracking issue for surviving mutants | Communication channels exist | Coordination issues: not opened yet. Surviving mutants: [#236](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/236). The daily digest: [#44](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/44) |
+| 9 | Open the Coordination issue of each area and the tracking issue for surviving mutants | Communication channels exist | Coordination issues: not opened yet. Surviving mutants: the nightly run is to open the issue itself, [#236](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/236). The daily digest: [#44](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/44) |
 | 10 | Open the first Tasks: one per row of "done in part" and "written" in `docs/bootstrap-status.md`, a few labelled `good-first-task` | Others can start | Done: the issues #2 to #60 |
 | 11 | Run the hooks inside a real session of two agent tools | Hooks proven outside tests | [#42](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/42) |
 | 12 | Update `docs/bootstrap-status.md`; switch ADR naming to issue numbers for new ADRs | Record is current | [#43](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/43) |

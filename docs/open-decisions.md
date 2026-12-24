@@ -17,9 +17,13 @@ Added on 2026-12-14, with the clean-room sources ([ADR 0048](adr/0048-third-part
 
 ## Open as issues
 
-The other decisions that wait for the owner are issues with the label [`needs-owner`](https://github.com/JorisJonkers-dev/rauls-toolbox/issues?q=is%3Aopen+label%3Aneeds-owner).
-The owner answers there; the answer then becomes a row in "Settled" below or an ADR, and the issue
-closes. An issue that has its answer but is still open waits only for that row.
+A new question for the owner is an issue with the label [`needs-owner`](https://github.com/JorisJonkers-dev/rauls-toolbox/issues?q=is%3Aopen+label%3Aneeds-owner), with its
+options and the default until it is answered. The label also marks Tasks that wait for the owner in
+another way, so not every issue in that list is a question. The answer becomes a row in "Settled"
+below or an ADR, and the issue closes.
+
+The first six, [#46](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/46), [#47](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/47), [#48](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/48), [#49](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/49), [#50](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/50) and [#55](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/55), were answered on 2026-12-15, each with the recommended option;
+their issues hold the answer.
 
 The legal review before the first binary release is [#51](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/51); the capture machine is [#52](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/52).
 
