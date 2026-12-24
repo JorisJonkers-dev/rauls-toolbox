@@ -26,6 +26,28 @@ fn pairs() -> &'static Vec<([u8; 4], [u8; 4])> {
     })
 }
 
+#[test]
+fn the_longest_list_of_the_shipped_layouts_is_under_the_limit() {
+    covers(&[ids::formats::record_layouts::DECODE_PROPERTIES]);
+    // The triangles of a navigation mesh: as many as a signed 16-bit number can name, with every flag set.
+    let schema = Schema::builtin(Game::FalloutNewVegas).expect("the shipped layouts load");
+    let sub = Subrecord {
+        sig: *b"NVTR",
+        data: vec![0xFF; 32_768 * 16],
+        extended: true,
+    };
+    let decoded = decode_sub(&schema, *b"NAVM", &sub, None);
+    assert_eq!(decoded.status, SubStatus::Ok, "{:?}", decoded.error);
+    assert_eq!(round_trip(&schema, *b"NAVM", &sub), RoundTrip::Same);
+    // A list of 16 MiB is refused, whatever it is made of.
+    let sub = Subrecord {
+        data: vec![0; 16 << 20],
+        ..sub
+    };
+    let decoded = decode_sub(&schema, *b"NAVM", &sub, None);
+    assert_eq!(decoded.error.map(|e| e.kind()), Some("too_many_values"));
+}
+
 proptest! {
     #[test]
     fn any_bytes_under_any_layout_decode_without_panicking_and_what_decodes_comes_back(

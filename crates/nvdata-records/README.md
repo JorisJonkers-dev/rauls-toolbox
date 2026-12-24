@@ -10,7 +10,7 @@ Ported from NVForever (ledger `nvforever-records-schema`) and NVRE (ledger `nvre
 | --- | --- |
 | `schema` | The model (`Schema`, `TypeDef`, `SubDef`, `Confidence`, `Origin`), the loader (`merge_str`, `overlay_str`) and `validate`. Duplicate JSON keys are refused |
 | `builtin` | `Schema::builtin(Game)`: the shipped layouts of New Vegas or Fallout 3 |
-| `decode` | `decode_sub`, `decode_record`: bytes to a `Value`, with `SubStatus` (ok, unknown, trailing, error), `RecordOutcome` and a `Coverage` statement. Limits: type depth 32, a count must leave a byte per element |
+| `decode` | `decode_sub`, `decode_record`: bytes to a `Value`, with `SubStatus` (ok, unknown, trailing, error), `RecordOutcome` and a `Coverage` statement. Limits: type depth 32, a count must leave a byte per element, 1 048 576 values for one subrecord (`MAX_VALUES`) and twice that for all of one record; over a limit the subrecord is an error that names the element, and its bytes stay with the caller |
 | `encode` | `encode_type`, `encode_sub`, `round_trip`, `reencode_payload`: a value back to bytes; what decodes encodes to the same bytes. Form ids go through a map the caller gives |
 | `value` | `Value`: unsigned, signed, floats (keeping their bits), `FormId(RawFormId)`, text, bytes, struct, array, enum, flags |
 | `table` | From the plugin files of a load order to one `RecordTable` of `nvdata-resolve`: every version of every record, and the problems of damaged plugins (below) |
