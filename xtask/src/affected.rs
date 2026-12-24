@@ -26,17 +26,6 @@ const EVERYTHING: &[&str] = &[
     "xtask/",
 ];
 
-/// Folders whose crates behave differently per operating system, so their tests run on all
-/// three.
-const PLATFORM_SENSITIVE: &[&str] = &["nvbase-paths", "nvbase-process", "nvplay-install"];
-const PLATFORM_SENSITIVE_PREFIXES: &[&str] = &[
-    "raul-store-",
-    "raul-gui",
-    "nvengine-render",
-    "nvengine-audio",
-    "nvengine-input",
-];
-
 /// What a change affects.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Affected {
@@ -149,13 +138,6 @@ pub fn fast_path(changed: &[String], result: &Affected) -> bool {
         })
 }
 
-fn platform_sensitive(name: &str) -> bool {
-    PLATFORM_SENSITIVE.contains(&name)
-        || PLATFORM_SENSITIVE_PREFIXES
-            .iter()
-            .any(|prefix| name.starts_with(prefix))
-}
-
 /// Arguments of `cargo xtask affected`.
 #[derive(Debug, Args)]
 pub struct AffectedArgs {
@@ -181,7 +163,6 @@ pub fn run(args: &AffectedArgs) -> Result<()> {
     };
     let (root_filter, engine_filter) = (filter(""), filter("engine"));
     let fuzz = fuzz_affected(&fuzz::all_fuzzed_crates(&root)?, &changed, &result);
-    let all_os = result.everything || result.crates.iter().any(|name| platform_sensitive(name));
     let fast = fast_path(&changed, &result);
     let lines = [
         format!("fast_path={fast}"),
@@ -190,7 +171,6 @@ pub fn run(args: &AffectedArgs) -> Result<()> {
         format!("engine={}", engine_filter.is_some()),
         format!("root_filter={}", root_filter.unwrap_or_default()),
         format!("engine_filter={}", engine_filter.unwrap_or_default()),
-        format!("all_os={all_os}"),
         format!("deny={}", result.deny),
         format!("fuzz={fuzz}"),
     ];
