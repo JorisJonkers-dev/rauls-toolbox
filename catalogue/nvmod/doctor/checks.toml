@@ -14,17 +14,20 @@ status = "implemented"
 id = "bad_plugin_files"
 title = "See each bad plugin file by name"
 status = "implemented"
+reach = "old programs"
 
 [[item]]
 id = "shadowed_dll"
 title = "See that two mods bring the same DLL"
 status = "implemented"
+reach = "old programs"
 
 [[item]]
 id = "catalogue_rules"
 title = "See a plugin's missing requirements, conflicts, replacements and settings"
 status = "implemented"
-notes = "Catalogue rules: requirements, conflicts, replacements and ini settings."
+reach = "old programs"
+notes = "Catalogue rules: requirements, conflicts, replacements and ini settings. On an Instance `raul doctor` checks only the version that a plugin needs."
 
 [[item]]
 id = "missing_master_wrong_order"
@@ -41,6 +44,7 @@ status = "implemented"
 id = "profile_problems"
 title = "See the problems of a Profile"
 status = "implemented"
+reach = "old programs"
 
 [[item]]
 id = "ttw_ini_values"

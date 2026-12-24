@@ -14,21 +14,25 @@ status = "implemented"
 id = "automatic"
 title = "Take a snapshot before an install or a sort, and none before a preview"
 status = "implemented"
+reach = "old programs"
 
 [[item]]
 id = "undo_install"
 title = "Undo the last install with a rollback"
 status = "implemented"
+reach = "old programs"
 
 [[item]]
 id = "nothing_to_undo"
 title = "Refuse a rollback when there is nothing to undo"
 status = "implemented"
+reach = "old programs"
 
 [[item]]
 id = "held"
 title = "Refuse a rollback while another job holds the Instance"
 status = "implemented"
+reach = "old programs"
 
 [[item]]
 id = "pin"

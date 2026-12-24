@@ -4,6 +4,7 @@
 id = "mods.downloads"
 title = "The downloads library"
 origin = "ours"
+reach = "old programs"
 
 [[item]]
 id = "list"

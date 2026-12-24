@@ -4,6 +4,7 @@
 id = "gui.pages"
 title = "The pages"
 origin = "ours"
+reach = "old programs"
 
 [[item]]
 id = "first_run"

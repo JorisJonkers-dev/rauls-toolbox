@@ -57,7 +57,8 @@ status = "implemented"
 id = "inputs_from_config"
 title = "Take the folders from the settings when you name none"
 status = "implemented"
-notes = "The inputs come from the configuration when no flag names them."
+reach = "old programs"
+notes = "The inputs come from the configuration when no flag names them. `raul ttw install` takes New Vegas from the Instance and looks for Fallout 3 itself."
 
 [[item]]
 id = "plugins_sorted"

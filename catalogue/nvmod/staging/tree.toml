@@ -80,6 +80,7 @@ notes = "Paths are looked up ignoring case and slash style."
 id = "tree_without_a_mod"
 title = "See what would change without one mod"
 status = "implemented"
+reach = "old programs"
 notes = "A tree without one Mod shows what the next provider gives."
 
 [[item]]
@@ -92,4 +93,5 @@ notes = "A build never opens a file of the game folder or a Mod for writing, eve
 id = "overlapping_builds"
 title = "Stage one Profile twice at once without damage"
 status = "implemented"
-notes = "Two builds of one Profile at once, in one process or two, leave the game files whole and make one correct tree."
+reach = "old programs"
+notes = "Two builds of one Profile at once, in one process or two, leave the game files whole and make one correct tree. `raul` refuses the second build while the first is busy."

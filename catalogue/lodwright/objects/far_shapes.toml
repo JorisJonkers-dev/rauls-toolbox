@@ -4,26 +4,28 @@
 id = "objects.far_shapes"
 title = "Far shapes from full models"
 origin = "ours"
+reach = "old programs"
 notes = "Objects without a LOD model drawn from a simplified full model (docs/components/lodwright/contracts/options/far-shapes-from-full-models.md)."
 
 [[item]]
 id = "full_model_shapes"
 title = "Draw objects without a far model with a simplified copy"
 status = "implemented"
-notes = "objects.shapes_from_full_models draws objects without a LOD model with a simplified copy of their full model, and reports them."
+notes = "objects.shapes_from_full_models draws objects without a LOD model with a simplified copy of their full model, and reports them. `raul` does it only for the models that its own rules name."
 evidence = ["docs/components/lodwright/contracts/options/far-shapes-from-full-models.md"]
 
 [[item]]
 id = "full_model_rules"
 title = "Give a far shape to only the models that you name"
 status = "implemented"
-notes = "A rule gives a far shape to the models it names and to no other; its limits win over the switch."
+notes = "A rule gives a far shape to the models it names and to no other; its limits win over the switch. `raul` has only the rules that come with it."
 evidence = ["docs/components/lodwright/decisions/2026-11-24-a-generate-option-on-each-include-rule.md"]
 
 [[item]]
 id = "see_through_models_stay_out"
 title = "Leave see-through and unlit models out of the far shapes"
 status = "implemented"
+reach = "this program"
 notes = "A model that is see-through, or drawn without lighting, gets no far shape."
 evidence = ["crates/lodwright-gen/src/far_simplify.rs"]
 
@@ -31,7 +33,7 @@ evidence = ["crates/lodwright-gen/src/far_simplify.rs"]
 id = "simplifier"
 title = "Simplify a model without opening its seams, within a limit that you set"
 status = "implemented"
-notes = "The simplifier keeps the requested share of triangles within an error limit, keeps seams closed and locked borders, and gives the same output on every system."
+notes = "The simplifier keeps the requested share of triangles within an error limit, keeps seams closed and locked borders, and gives the same output on every system. `raul` has no setting for the limit."
 evidence = ["crates/lodwright-gen/src/far_simplify.rs"]
 
 [[item]]

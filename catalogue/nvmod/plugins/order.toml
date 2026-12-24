@@ -9,6 +9,8 @@ origin = "ours"
 id = "list"
 title = "List plugins with position, masters and provider"
 status = "implemented"
+reach = "old programs"
+notes = "`raul plugins list` names the masters only when one is missing, and all of them with `--json`."
 
 [[item]]
 id = "enable_with_masters"
@@ -64,7 +66,8 @@ notes = "plugins.txt is Windows-1252; a name the code page lacks is refused."
 id = "lists_round_trip"
 title = "Keep the plugin lists exactly as they were when a change is undone"
 status = "implemented"
-notes = "CRLF and the header round-trip, and both lists roll back byte for byte."
+reach = "old programs"
+notes = "CRLF and the header round-trip, and both lists roll back byte for byte. `raul` cannot undo a change of the plugins yet."
 
 [[item]]
 id = "file_times_restamped"

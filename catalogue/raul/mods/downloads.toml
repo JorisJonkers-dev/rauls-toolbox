@@ -4,6 +4,7 @@
 id = "mods.downloads"
 title = "Match downloads to mods"
 origin = "ours"
+reach = "old programs"
 
 [[item]]
 id = "by_name"

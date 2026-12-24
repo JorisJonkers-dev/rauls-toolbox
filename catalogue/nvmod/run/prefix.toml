@@ -4,6 +4,7 @@
 id = "run.prefix"
 title = "Placing a Profile in the game's prefix"
 origin = "ours"
+reach = "old programs"
 
 [[item]]
 id = "apply_places_profile"

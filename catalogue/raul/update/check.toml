@@ -4,6 +4,7 @@
 id = "update.check"
 title = "Checking for a new release"
 origin = "ours"
+reach = "old programs"
 
 [[item]]
 id = "off_by_default"

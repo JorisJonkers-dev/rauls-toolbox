@@ -36,6 +36,7 @@ notes = "A restore is refused while a run of the Instance is alive."
 id = "automatic_snapshot"
 title = "Get a backup by itself when the last one is too old"
 status = "implemented"
+reach = "old programs"
 notes = "An automatic snapshot is taken when the last one is older than the interval."
 
 [[item]]

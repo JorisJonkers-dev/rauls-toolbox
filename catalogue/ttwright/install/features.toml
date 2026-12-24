@@ -166,7 +166,8 @@ notes = "`variable_type:4`: a registry path, replaced by the game copy given on 
 id = "variable__destination_"
 title = "Install to the folder that you choose"
 status = "implemented"
-notes = "`variable:%DESTINATION%`: the destination folder."
+reach = "old programs"
+notes = "`variable:%DESTINATION%`: the destination folder. `raul ttw install` always installs into the Mods of an Instance."
 
 [[item]]
 id = "variable__fo3root_"
@@ -184,7 +185,8 @@ notes = "`variable:%FNVROOT%`: the Fallout: New Vegas copy (also %FNVDATA%, %FAL
 id = "variable__tes4root_"
 title = "Use your Oblivion copy"
 status = "implemented"
-notes = "`variable:%TES4ROOT%`: the Oblivion copy (also %TES4DATA%, %OBLIVIONROOT%, %OBLIVIONDATA%)."
+reach = "old programs"
+notes = "`variable:%TES4ROOT%`: the Oblivion copy (also %TES4DATA%, %OBLIVIONROOT%, %OBLIVIONDATA%). `raul ttw install` refuses a package that needs Oblivion."
 
 [[item]]
 id = "check_type_0"

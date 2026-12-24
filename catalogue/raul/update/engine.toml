@@ -4,6 +4,7 @@
 id = "update.engine"
 title = "Choose an engine channel"
 origin = "ours"
+reach = "old programs"
 
 [[item]]
 id = "stable"

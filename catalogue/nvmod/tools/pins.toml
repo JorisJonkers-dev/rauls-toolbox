@@ -4,6 +4,7 @@
 id = "tools.pins"
 title = "Pinned tools"
 origin = "ours"
+reach = "old programs"
 
 [[item]]
 id = "fetch_verified"

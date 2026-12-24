@@ -4,6 +4,7 @@
 id = "mods.addons"
 title = "Add-ons for the mods you have"
 origin = "ours"
+reach = "old programs"
 
 [[item]]
 id = "list_complete"

@@ -14,6 +14,8 @@ status = "implemented"
 id = "backup_restore"
 title = "Back up, delete and restore saves"
 status = "implemented"
+reach = "old programs"
+notes = "`raul` backs up and restores saves; no command deletes one."
 
 [[item]]
 id = "restore_never_deletes"

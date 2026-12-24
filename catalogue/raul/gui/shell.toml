@@ -4,6 +4,7 @@
 id = "gui.shell"
 title = "The shell"
 origin = "ours"
+reach = "old programs"
 
 [[item]]
 id = "pages_in_order"

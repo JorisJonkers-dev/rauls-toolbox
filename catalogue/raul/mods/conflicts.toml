@@ -4,6 +4,7 @@
 id = "mods.conflicts"
 title = "See mod conflicts"
 origin = "ours"
+reach = "old programs"
 
 [[item]]
 id = "view"
@@ -14,11 +15,13 @@ status = "implemented"
 id = "winner"
 title = "See the winner of each contested file and the mods that lose it"
 status = "implemented"
+reach = "this program"
 
 [[item]]
 id = "archives"
 title = "Audit conflicts between files inside archives"
 status = "implemented"
+notes = "`raul mods conflicts --archives` gives them only with `--json`."
 
 [[item]]
 id = "engine_winners"

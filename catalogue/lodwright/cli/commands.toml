@@ -45,7 +45,8 @@ evidence = ["crates/lodwright-cli/src/commands.rs"]
 id = "generate_command"
 title = "Build LOD from options or from a request file, and see counts per kind"
 status = "implemented"
-notes = "generate builds the far view from flags or from a request document and reports counts per kind."
+reach = "old programs"
+notes = "generate builds the far view from flags or from a request document and reports counts per kind. `raul lod generate` reads no request file and counts all files together."
 evidence = ["crates/lodwright-cli/src/generate.rs"]
 
 [[item]]
@@ -59,7 +60,8 @@ notes = "schema <name> prints the published schema of a contract; a missing or u
 id = "options_parsing"
 title = "Give options in any order, and combine a load order with single plugins"
 status = "implemented"
-notes = "Options are read in any place; --data is required where a command needs it; a load order file combines with --plugin."
+reach = "old programs"
+notes = "Options are read in any place; --data is required where a command needs it; a load order file combines with --plugin. `raul lod generate` takes a load order file and no single plugins."
 evidence = ["crates/lodwright-cli/src/options.rs"]
 
 [[item]]

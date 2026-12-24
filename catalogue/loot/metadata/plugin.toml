@@ -77,6 +77,8 @@ ref = ["libloot:plugin.dirty", "libloot:plugin.clean", "libloot:cleaning.crc", "
 id = "url"
 title = "Link to the pages of a plugin"
 status = "implemented"
+# `raul` shows no links
+reach = "old programs"
 notes = "`url`. `PluginResult::locations`: links with their names, as written; never fetched"
 ref = ["libloot:plugin.url", "libloot:location.link", "libloot:location.name"]
 

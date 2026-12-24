@@ -17,7 +17,8 @@ evidence = ["crates/lodwright-contract/src/bands.rs"]
 id = "landmarks"
 title = "See whether each landmark is drawn, and why not"
 status = "implemented"
-notes = "lodwright landmarks says whether each named landmark is written, missing, excluded, without a far model or unresolved."
+reach = "old programs"
+notes = "lodwright landmarks says whether each named landmark is written, missing, excluded, without a far model or unresolved. `raul lod landmarks` does not read the LOD settings of a Profile, so it cannot say when they leave a landmark out."
 evidence = ["crates/lodwright-api/src/landmarks.rs"]
 
 [[item]]

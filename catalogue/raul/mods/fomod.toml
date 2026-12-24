@@ -4,6 +4,7 @@
 id = "mods.fomod"
 title = "Install FOMOD mods"
 origin = "ours"
+reach = "old programs"
 
 [[item]]
 id = "recommended"

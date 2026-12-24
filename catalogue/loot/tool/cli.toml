@@ -42,6 +42,8 @@ notes = "Every size that comes from the input is bounded. docs/components/loot/R
 id = "home_tilde"
 title = "Copy a message without the name of your home folder"
 status = "implemented"
+# `raul` has no text to copy
+reach = "old programs"
 notes = "Copyable text writes the home directory as `~`."
 
 [[item]]

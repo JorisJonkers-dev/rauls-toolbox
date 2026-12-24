@@ -4,6 +4,7 @@
 id = "mods.watch"
 title = "Watch the downloads folder"
 origin = "ours"
+reach = "old programs"
 
 [[item]]
 id = "ready"

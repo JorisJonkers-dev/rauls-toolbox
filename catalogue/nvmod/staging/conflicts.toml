@@ -26,7 +26,8 @@ notes = "A Mod that loses every file is redundant."
 id = "generated_left_out"
 title = "See generated mods apart from the conflicts"
 status = "implemented"
-notes = "A generated Mod is listed as generated and left out of the conflicts."
+reach = "old programs"
+notes = "A generated Mod is listed as generated and left out of the conflicts. `raul mods conflicts` leaves them out and names them only with `--json`."
 
 [[item]]
 id = "per_mod_view"
@@ -38,7 +39,8 @@ notes = "One Mod's own row and the paths it is in."
 id = "archive_axes"
 title = "See which loose files win over an archive"
 status = "implemented"
-notes = "Loose files over archives are reported when asked for."
+reach = "old programs"
+notes = "Loose files over archives are reported when asked for. `raul mods conflicts --archives` gives them only with `--json`."
 
 [[item]]
 id = "archive_not_listed"

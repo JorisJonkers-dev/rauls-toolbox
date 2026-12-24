@@ -9,22 +9,26 @@ origin = "ours"
 id = "pe_inspection"
 title = "Look into a plugin DLL without running it"
 status = "implemented"
+reach = "old programs"
 
 [[item]]
 id = "pe_not_a_plugin"
 title = "See that a file is not a script extender plugin"
 status = "implemented"
+reach = "old programs"
 notes = "pe says when a file is not an NVSE plugin."
 
 [[item]]
 id = "catalogue_listing"
 title = "List the known script extender plugins"
 status = "implemented"
+reach = "old programs"
 
 [[item]]
 id = "catalogue_provenance"
 title = "See where each fact about a plugin comes from"
 status = "implemented"
+reach = "old programs"
 notes = "Every catalogue entry carries its provenance."
 
 [[item]]
@@ -72,12 +76,14 @@ notes = "Readiness per category from the catalogue and nv-rs's capabilities.json
 id = "opcode_usage"
 title = "Count the extender functions that your plugins' scripts use"
 status = "implemented"
+reach = "old programs"
 notes = "nvse-usage counts the opcodes the active plugins' scripts use."
 
 [[item]]
 id = "opcode_usage_privacy"
 title = "Report names, counts and plugin files only, never script text"
 status = "implemented"
+reach = "old programs"
 notes = "nvse-usage prints only opcode names, counts and plugin files."
 
 [[item]]

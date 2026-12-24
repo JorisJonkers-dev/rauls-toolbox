@@ -3,6 +3,7 @@
 id = "staging.asset_groups"
 title = "Asset groups and picks"
 origin = "ours"
+reach = "old programs"
 
 [[item]]
 id = "path_rules"

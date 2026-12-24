@@ -29,11 +29,14 @@ status = "implemented"
 id = "unmapped_drive"
 title = "Name an unmapped drive before anything is written"
 status = "implemented"
+reach = "old programs"
+notes = "`raul instance import-mo2` names the drive only after the import."
 
 [[item]]
 id = "from_window"
 title = "Import from the window, in its own process, with no command line"
 status = "implemented"
+reach = "old programs"
 
 [[item]]
 id = "raul_job"

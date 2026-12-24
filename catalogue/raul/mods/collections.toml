@@ -4,6 +4,7 @@
 id = "mods.collections"
 title = "Install Nexus collections"
 origin = "ours"
+reach = "old programs"
 
 [[item]]
 id = "read_link"

@@ -4,6 +4,7 @@
 id = "mods.fomod"
 title = "FOMOD installers"
 origin = "ours"
+reach = "old programs"
 
 [[item]]
 id = "inferred_choices"
