@@ -52,6 +52,10 @@ impl SaveFile {
     /// The most bytes of a save, 1 GiB. A larger one is neither written nor read.
     pub const MAX_BYTES: usize = 1 << 30;
 
+    /// The most bytes of the head, 16 MiB: the plugins and the list of sections. In memory a list of short names takes
+    /// many times the bytes it has in the file.
+    pub const MAX_HEAD_BYTES: usize = 1 << 24;
+
     /// A save without a section.
     #[must_use]
     pub const fn new(header: SaveHeader) -> Self {
@@ -132,7 +136,8 @@ impl SaveFile {
     ///
     /// # Errors
     ///
-    /// [`SaveError::TooLarge`] when there are more than [`SaveFile::MAX_BYTES`].
+    /// [`SaveError::TooLarge`] when there are more than [`SaveFile::MAX_BYTES`], or more than
+    /// [`SaveFile::MAX_HEAD_BYTES`] in the head.
     pub fn to_bytes(&self) -> Result<Vec<u8>, SaveError> {
         let mut head = SectionWriter::default();
         head.raw(self.header.plan_digest.as_bytes());
@@ -148,6 +153,7 @@ impl SaveFile {
             Ok(())
         })?;
         let head = head.into_bytes();
+        allowed_head(head.len())?;
 
         let bodies: usize = self.sections().map(|section| section.body().len()).sum();
         let size = HEAD + head.len() + nvbase_digest::LEN + bodies;
@@ -180,6 +186,7 @@ impl SaveFile {
             refused,
         })?;
         let head = file.bytes()?;
+        allowed_head(head.len())?;
         let written = Sha256::from(file.array()?);
         check(Part::Head, &bytes[..HEAD + head.len()], written)?;
 
@@ -258,6 +265,14 @@ fn allowed(size: usize) -> Result<usize, SaveError> {
         Err(SaveError::TooLarge)
     } else {
         Ok(size)
+    }
+}
+
+fn allowed_head(size: usize) -> Result<(), SaveError> {
+    if size > SaveFile::MAX_HEAD_BYTES {
+        Err(SaveError::TooLarge)
+    } else {
+        Ok(())
     }
 }
 
@@ -558,6 +573,24 @@ mod tests {
         bytes.extend(head);
         bytes.extend(Sha256::of(&bytes).as_bytes());
         bytes
+    }
+
+    #[test]
+    fn a_head_beyond_its_limit_is_neither_read_nor_written() {
+        let most = SaveFile::MAX_HEAD_BYTES;
+        assert_eq!(
+            SaveFile::read(&with_head(&vec![0; most + 1])),
+            Err(SaveError::TooLarge)
+        );
+        // At the limit it is read, and what it says is refused.
+        assert!(matches!(
+            SaveFile::read(&with_head(&vec![0; most])),
+            Err(SaveError::Damaged { .. })
+        ));
+        let mut save = sample();
+        let long = format!("{}.esp", "a".repeat(most));
+        save.header.plugins = vec![PluginKey::new(&long).unwrap()];
+        assert_eq!(save.to_bytes(), Err(SaveError::TooLarge));
     }
 
     #[test]

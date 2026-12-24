@@ -78,7 +78,7 @@ pub enum SaveError {
         /// What is wrong with it.
         damage: Damage,
     },
-    /// The save has more than [`SaveFile::MAX_BYTES`].
+    /// The save has more than [`SaveFile::MAX_BYTES`], or its head more than [`SaveFile::MAX_HEAD_BYTES`].
     TooLarge,
     /// The state holds a form that is not of this session. It is a fault of the program.
     UnknownForm {
@@ -99,8 +99,9 @@ impl fmt::Display for SaveError {
             }
             Self::TooLarge => write!(
                 f,
-                "the save has more than {} bytes, the most that a save can have",
-                SaveFile::MAX_BYTES
+                "the save is too large: it can have {} bytes, and {} of them in its head",
+                SaveFile::MAX_BYTES,
+                SaveFile::MAX_HEAD_BYTES
             ),
             Self::UnknownForm { id } => {
                 write!(f, "the form {id} belongs to no plugin of the load order")
