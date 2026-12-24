@@ -120,6 +120,16 @@ fn sorter(r: &Repo, args: &[&str]) -> Value {
     report(r, &all)
 }
 
+fn one_catalogue(r: &Repo) -> (i32, String, String) {
+    r.tally(&[
+        "report",
+        "--catalogue",
+        "catalogue/sorter",
+        "--format",
+        "json",
+    ])
+}
+
 fn check(r: &Repo, name: &str) -> (i32, String) {
     r.check(&["--catalogue", &format!("catalogue/{name}")])
 }
@@ -369,63 +379,118 @@ fn tracks_takes_no_filter_and_no_other_format() {
 #[test]
 fn a_broken_catalogue_fails_the_report_and_is_not_left_out() {
     covers(&[ids::report::format::ALL_TRACKS]);
-    for (file, from, to, exit, says) in [
-        ("app/tally.toml", "track =", "trakc =", 2, "unknown field"),
+    for (file, from, to, says) in [
+        ("app/tally.toml", "track =", "trakc =", "unknown field"),
         (
             "app/tally.toml",
             "\"raul\"",
             "\"rauls\"",
-            1,
             "catalogue `app`: progress.track names `rauls`",
         ),
         (
             "sorter/tally.toml",
             "\"sort\"",
             "\"sorts\"",
-            1,
             "catalogue `sorter`: progress.capabilities maps `rules` to `sorts`",
         ),
         (
             "sorter/tally.toml",
             "rules = \"sort\"\n",
             "",
-            1,
             "catalogue `sorter`: `rules.list.sort` belongs to the capability `rules`",
         ),
         (
             "sorter/tally.toml",
             "\"rules.list.start\"",
             "\"rules.list.other\" = \"nowhere\"\n\"rules.list.start\"",
-            1,
             "maps `rules.list.other` to `nowhere`",
         ),
         (
             "sorter/tally.toml",
             "rules.list.start",
             "rules.list.sta",
-            1,
             "maps `rules.list.sta`, but no id starts with it",
         ),
-        ("tracks.toml", "title = \"Play\"", "", 2, "missing field"),
+        ("tracks.toml", "title = \"Play\"", "", "missing field"),
+        ("tracks.toml", "[[track]]", "[[track", "tracks.toml: "),
+        (
+            "app/play/launch.toml",
+            "title =",
+            "titel =",
+            "app/play/launch.toml: ",
+        ),
     ] {
         let r = repo();
         r.edit(&format!("catalogue/{file}"), from, to);
         let (code, _, err) = r.tally(&["report", "--tracks"]);
-        assert_eq!(code, exit, "{err}");
-        assert_eq!(err.contains("usage:"), exit == 2, "{err}");
+        assert_eq!(code, 1, "{err}");
+        assert!(!err.contains("usage:"), "{err}");
         assert!(err.contains(says), "expected {says:?} in:\n{err}");
     }
     // The report of one catalogue gives the same answer.
+    for (file, from, to) in [
+        ("sorter/tally.toml", "\"raul\"", "\"rauls\""),
+        ("tracks.toml", "title = \"Play\"", ""),
+    ] {
+        let r = repo();
+        r.edit(&format!("catalogue/{file}"), from, to);
+        let (code, out, err) = one_catalogue(&r);
+        assert_eq!((code, out.as_str()), (1, ""), "{err}");
+        assert!(!err.contains("usage:"), "{err}");
+    }
+}
+
+#[test]
+fn a_tracks_file_that_cannot_be_read_ends_both_reports_with_exit_2() {
+    covers(&[ids::report::format::ALL_TRACKS, ids::report::format::TRACKS]);
     let r = repo();
-    r.edit("catalogue/sorter/tally.toml", "\"raul\"", "\"rauls\"");
-    let (code, out, _) = r.tally(&[
-        "report",
-        "--catalogue",
-        "catalogue/sorter",
-        "--format",
-        "json",
-    ]);
-    assert_eq!((code, out.as_str()), (1, ""));
+    r.remove("catalogue/tracks.toml");
+    for (code, out, err) in [r.tally(&["report", "--tracks"]), one_catalogue(&r)] {
+        assert_eq!((code, out.as_str()), (2, ""), "{err}");
+        assert!(err.contains("tracks.toml: "), "{err}");
+    }
+}
+
+#[test]
+fn a_feature_id_that_two_catalogues_of_a_track_count_is_refused() {
+    covers(&[ids::progress::model::SHARED]);
+    let r = repo();
+    r.edit(
+        "catalogue/tooling/tally.toml",
+        "[ids]",
+        "[progress]\ntrack = \"raul\"\n\n[ids]",
+    );
+    let (code, out, err) = r.tally(&["report", "--tracks"]);
+    assert_eq!((code, out.as_str()), (1, ""), "{err}");
+    assert!(
+        err.contains(
+            "the feature `play.launch.start` is in the catalogue `app` and in the catalogue `tooling`"
+        ),
+        "{err}"
+    );
+    // Moved from one catalogue to the other: only one of them counts it.
+    r.edit(
+        "catalogue/app/play/launch.toml",
+        "status = \"implemented\"",
+        "retired = \"moved to tooling\"",
+    );
+    let v = report(&r, &["--tracks"]);
+    assert_eq!(v["tracks"][0]["counts"]["total"], 5);
+}
+
+#[test]
+fn a_catalogue_without_a_track_is_named_also_when_its_items_have_mistakes() {
+    covers(&[ids::report::format::ALL_TRACKS]);
+    let r = repo();
+    r.edit("catalogue/tooling/play/launch.toml", "title =", "titel =");
+    let v = report(&r, &["--tracks"]);
+    assert_eq!(v["without_track"], json!(["tooling"]));
+    refused(&r, "tooling", "error[parse]");
+    // Without its settings nobody knows its track.
+    r.write("catalogue/tooling/tally.toml", "[progress");
+    let (code, out, err) = r.tally(&["report", "--tracks"]);
+    assert_eq!((code, out.as_str()), (1, ""), "{err}");
+    assert!(err.contains("tooling/tally.toml: "), "{err}");
 }
 
 #[test]

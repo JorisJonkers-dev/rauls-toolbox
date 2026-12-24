@@ -10,6 +10,40 @@ use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+/// Why something could not be read or reported.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Error {
+    /// A mistake in what a file of the catalogue says; the file itself could be read.
+    Data(String),
+    /// A file could not be read, or something could not be run.
+    Run(String),
+}
+
+impl Error {
+    /// The same error with the place it is about in front.
+    #[must_use]
+    pub fn at(self, place: &str) -> Self {
+        match self {
+            Error::Data(e) => Error::Data(format!("{place}: {e}")),
+            Error::Run(e) => Error::Run(format!("{place}: {e}")),
+        }
+    }
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Error::Data(e) | Error::Run(e) => f.write_str(e),
+        }
+    }
+}
+
+impl From<String> for Error {
+    fn from(e: String) -> Self {
+        Error::Run(e)
+    }
+}
+
 /// Where a feature comes from: the original program the repository reimplements, or this project.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, PartialOrd, Ord, serde::Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -418,7 +452,7 @@ pub struct Catalogue {
     pub sources: Sources,
     pub groups: Vec<Group>,
     /// Problems found while reading: a file that does not parse is reported here so the other checks still run.
-    pub errors: Vec<String>,
+    pub errors: Vec<Error>,
 }
 
 impl Catalogue {
@@ -456,9 +490,7 @@ impl Catalogue {
     /// among all catalogues.
     #[must_use]
     pub fn id(&self) -> String {
-        self.dir
-            .file_name()
-            .map_or_else(|| self.name(), |n| n.to_string_lossy().into_owned())
+        folder_name(&self.dir)
     }
 
     /// The display name.
@@ -470,6 +502,15 @@ impl Catalogue {
             .clone()
             .unwrap_or_else(|| self.package())
     }
+}
+
+/// The last part of a catalogue's path, or the whole path when it has no name (`.`).
+#[must_use]
+pub fn folder_name(dir: &Path) -> String {
+    dir.file_name()
+        .unwrap_or(dir.as_os_str())
+        .to_string_lossy()
+        .into_owned()
 }
 
 /// Path relative to `root` with `/` separators.
@@ -496,9 +537,10 @@ pub(crate) fn package_from_cargo(root: &Path) -> Option<String> {
 ///
 /// # Errors
 /// When the file cannot be read or has no header.
-pub fn read_list(path: &Path) -> Result<Vec<RefRow>, String> {
-    let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    parse_list(&text).map_err(|e| format!("{}: {e}", path.display()))
+pub fn read_list(path: &Path) -> Result<Vec<RefRow>, Error> {
+    let at = |e: String| format!("{}: {e}", path.display());
+    let text = fs::read_to_string(path).map_err(|e| Error::Run(at(e.to_string())))?;
+    parse_list(&text).map_err(|e| Error::Data(at(e)))
 }
 
 /// Parses the text of a reference list.
@@ -530,24 +572,22 @@ pub fn parse_list(text: &str) -> Result<Vec<RefRow>, String> {
     Ok(rows)
 }
 
-fn read_toml<T: serde::de::DeserializeOwned>(
-    path: &Path,
-    errors: &mut Vec<String>,
-    root: &Path,
-) -> Option<T> {
-    let text = match fs::read_to_string(path) {
-        Ok(t) => t,
-        Err(e) => {
-            errors.push(format!("{}: {e}", rel(root, path)));
-            return None;
-        }
-    };
-    match toml::from_str(&text) {
-        Ok(v) => Some(v),
-        Err(e) => {
-            errors.push(format!("{}: {}", rel(root, path), e.to_string().trim_end()));
-            None
-        }
+fn read_toml<T: serde::de::DeserializeOwned>(path: &Path, root: &Path) -> Result<T, Error> {
+    let at = |e: String| format!("{}: {}", rel(root, path), e.trim_end());
+    let text = fs::read_to_string(path).map_err(|e| Error::Run(at(e.to_string())))?;
+    toml::from_str(&text).map_err(|e| Error::Data(at(e.to_string())))
+}
+
+/// Reads only the settings of the catalogue in `dir`; the defaults when it has no `tally.toml`.
+///
+/// # Errors
+/// When the file cannot be read or does not parse.
+pub fn load_settings(root: &Path, dir: &Path) -> Result<Settings, Error> {
+    let path = dir.join("tally.toml");
+    if path.exists() {
+        read_toml(&path, root)
+    } else {
+        Ok(Settings::default())
     }
 }
 
@@ -560,15 +600,16 @@ pub fn load(root: &Path, dir: &Path) -> Result<Catalogue, String> {
         return Err(format!("no catalogue directory at {}", dir.display()));
     }
     let mut errors = Vec::new();
-    let settings_path = dir.join("tally.toml");
-    let settings = if settings_path.exists() {
-        read_toml(&settings_path, &mut errors, root).unwrap_or_default()
-    } else {
+    let settings = load_settings(root, dir).unwrap_or_else(|e| {
+        errors.push(e);
         Settings::default()
-    };
+    });
     let sources_path = dir.join("sources.toml");
     let sources = if sources_path.exists() {
-        read_toml(&sources_path, &mut errors, root).unwrap_or_default()
+        read_toml(&sources_path, root).unwrap_or_else(|e| {
+            errors.push(e);
+            Sources::default()
+        })
     } else {
         Sources::default()
     };
@@ -581,18 +622,22 @@ pub fn load(root: &Path, dir: &Path) -> Result<Catalogue, String> {
             let is_toml = p.extension().is_some_and(|e| e == "toml");
             let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
             if p.is_file() && is_toml && name != "tally.toml" && name != "sources.toml" {
-                errors.push(format!(
+                errors.push(Error::Data(format!(
                     "{}: group files belong in a sub-directory named after the area",
                     rel(root, &p)
-                ));
+                )));
             }
         }
     }
 
     let mut groups = Vec::new();
     for file in idg::group_files(dir)? {
-        let Some(gf) = read_toml::<GroupFile>(&file, &mut errors, root) else {
-            continue;
+        let gf: GroupFile = match read_toml(&file, root) {
+            Ok(gf) => gf,
+            Err(e) => {
+                errors.push(e);
+                continue;
+            }
         };
         let file_rel = rel(root, &file);
         let mut items: Vec<Item> = gf
@@ -666,7 +711,7 @@ pub fn load(root: &Path, dir: &Path) -> Result<Catalogue, String> {
                         });
                     }
                 }
-                Err(e) => errors.push(format!("{file_rel}: items_from: {e}")),
+                Err(e) => errors.push(e.at(&format!("{file_rel}: items_from"))),
             }
         }
         groups.push(Group {

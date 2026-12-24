@@ -150,8 +150,13 @@ when the catalogue gives one. A track that a catalogue names is always there: `c
 from, `empty_catalogues` those with no feature in the total. A capability or feature set without one is left out. A group id is unique in its catalogue only, so
 a feature set also names the catalogue's folder. Feature sets and features come in catalogue order.
 
-A track or capability that `tracks.toml` does not have makes `report` exit 1, as `check` does; exit 2 means that a file
-could not be read.
+Two catalogues of one track may not both count a feature with the same id: `report --tracks` refuses it and names the id
+and both catalogues. `tally check` reads one catalogue at a time, so it cannot find this. An item that is n/a or retired
+in one of them is fine, so a feature can move to another catalogue.
+
+`report --tracks` lists a catalogue without a track in `without_track` also when its items have mistakes; those are for
+`tally check`. A mistake in a file that was read (a tracks file or settings that do not parse, an unknown track or
+capability) makes the report exit 1, as `check` does; exit 2 means that a file could not be read.
 
 ## Titles
 

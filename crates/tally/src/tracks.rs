@@ -2,6 +2,7 @@
 //! `tracks.toml`, next to the catalogues of a repository: the tracks a reader sees, the capabilities of each, their
 //! titles and their order. A catalogue names its track in its own `tally.toml` ([`crate::progress`]).
 
+use crate::catalogue::Error;
 use crate::ids::tally_ids_gen as idg;
 use serde::Deserialize;
 use std::collections::BTreeSet;
@@ -117,9 +118,10 @@ fn check_list<'a>(
 ///
 /// # Errors
 /// When it cannot be read or does not parse.
-pub fn load(path: &Path) -> Result<Tracks, String> {
-    let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    parse(&text).map_err(|e| format!("{}: {e}", path.display()))
+pub fn load(path: &Path) -> Result<Tracks, Error> {
+    let place = path.display().to_string();
+    let text = fs::read_to_string(path).map_err(|e| Error::Run(e.to_string()).at(&place))?;
+    parse(&text).map_err(|e| Error::Data(e).at(&place))
 }
 
 #[cfg(test)]
@@ -190,7 +192,10 @@ mod tests {
     #[test]
     fn a_missing_tracks_file_is_named() {
         let e = load(Path::new("no/such/tracks.toml")).unwrap_err();
-        assert!(e.starts_with("no/such/tracks.toml: "), "{e}");
+        assert!(
+            matches!(&e, Error::Run(e) if e.starts_with("no/such/tracks.toml: ")),
+            "{e}"
+        );
     }
 
     #[test]

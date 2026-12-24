@@ -826,7 +826,7 @@ pub fn run(cat: &Catalogue, scan: &Scan, o: &Options) -> Vec<Finding> {
     let mut out: Vec<Finding> = cat
         .errors
         .iter()
-        .map(|e| Finding::error("parse", e.clone()))
+        .map(|e| Finding::error("parse", e.to_string()))
         .collect();
     check_ids(cat, &mut out);
     check_settings(cat, &mut out);

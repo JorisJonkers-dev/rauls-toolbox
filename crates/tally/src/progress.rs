@@ -6,7 +6,7 @@
 //! whose features belong to several capabilities is a feature set of each.
 
 use crate::capability;
-use crate::catalogue::{self, Catalogue, Item};
+use crate::catalogue::{self, Catalogue, Error, Item};
 use crate::check::Finding;
 use crate::import::Extent;
 use crate::report;
@@ -22,21 +22,6 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 pub const SCHEMA: &str = "tally-progress.v1";
-
-/// Why there are no rows.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Error {
-    /// A mistake in what a catalogue says: a track or a capability that the tracks file does not have.
-    Data(String),
-    /// Something could not be read or run.
-    Run(String),
-}
-
-impl From<String> for Error {
-    fn from(e: String) -> Self {
-        Error::Run(e)
-    }
-}
 
 /// The progress of every catalogue of a repository (`tally report --tracks`).
 #[derive(Clone, Debug, Serialize)]
@@ -187,6 +172,8 @@ struct Found {
     catalogues: Vec<CatalogueRow>,
     empty: Vec<CatalogueRow>,
     sets: Sets,
+    /// The catalogue of each feature id counted so far.
+    seen: BTreeMap<String, String>,
 }
 
 fn feature_sets(
@@ -237,7 +224,8 @@ fn feature_sets(
 /// and so is a catalogue that names no track.
 ///
 /// # Errors
-/// When a catalogue names a track that `tracks` does not have, its capabilities have a mistake, or its evidence files cannot be read.
+/// When a catalogue names a track that `tracks` does not have, its capabilities have a mistake, two
+/// catalogues of a track count a feature with the same id, or its evidence files cannot be read.
 pub fn rows(
     tracks: &Tracks,
     catalogues: &[(&Catalogue, &[Site])],
@@ -266,6 +254,16 @@ pub fn rows(
             id: cat.id(),
             name: cat.settings.progress.name.clone(),
         });
+        for row in sets.values().flatten().flat_map(|s| &s.features) {
+            if let Some(other) = of_track.seen.insert(row.id.clone(), cat.id()) {
+                return Err(Error::Data(format!(
+                    "the feature `{}` is in the catalogue `{other}` and in the catalogue `{}`, so the track `{}` would count it twice",
+                    row.id,
+                    cat.id(),
+                    track.id
+                )));
+            }
+        }
         for (capability, mut more) in sets {
             of_track
                 .sets
@@ -362,20 +360,22 @@ fn catalogue_folders(dir: &Path) -> Result<Vec<PathBuf>, String> {
 /// Reads every catalogue under `dir` (one folder with a `tally.toml` each) and the tracks file in it.
 ///
 /// # Errors
-/// When a file cannot be read or does not parse, or as [`rows`]. A catalogue is never skipped because of a mistake in
-/// it, since its features would then be missing from a total.
+/// When a file cannot be read or does not parse, or as [`rows`]. A catalogue that names a track is never
+/// skipped because of a mistake in it, since its features would then be missing from a total.
 pub fn of_folder(root: &Path, dir: &Path, results: Option<&Results>) -> Result<Progress, Error> {
     let tracks = tracks::load(&dir.join(tracks::FILE))?;
     let mut read = Vec::new();
     let mut without_track = Vec::new();
     for folder in catalogue_folders(dir)? {
+        // The settings alone say whether the catalogue is in a total. When it is not, its items are for `check`.
+        let settings = catalogue::load_settings(root, &folder)?;
+        if settings.progress.track.is_none() {
+            without_track.push(catalogue::folder_name(&folder));
+            continue;
+        }
         let cat = catalogue::load(root, &folder)?;
         if let Some(e) = cat.errors.first() {
-            return Err(Error::Run(e.clone()));
-        }
-        if cat.settings.progress.track.is_none() {
-            without_track.push(cat.id());
-            continue;
+            return Err(e.clone());
         }
         let sites = scan::scan(&cat).sites;
         read.push((cat, sites));
@@ -405,7 +405,7 @@ pub fn check(cat: &Catalogue, out: &mut Vec<Finding>) {
     let tracks = match tracks::load(&tracks_file(cat)) {
         Ok(t) => t,
         Err(e) => {
-            out.push(Finding::error("tracks-file", e));
+            out.push(Finding::error("tracks-file", e.to_string()));
             return;
         }
     };

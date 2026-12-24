@@ -2,7 +2,7 @@
 // Ported-From: tally/tally
 //! The command line. Exit codes: 0 success, 1 a check failed, 2 the command could not run (usage, files).
 
-use crate::catalogue::{self, Catalogue, Origin};
+use crate::catalogue::{self, Catalogue, Error, Origin};
 use crate::check::{self, Level};
 use crate::ids::tally_ids_gen as idg;
 use crate::report::{self, Format};
@@ -163,17 +163,14 @@ fn cmd_check(mut a: Args, out: &mut dyn Write) -> Result<i32, String> {
 }
 
 /// The rows, or nothing after naming a mistake in the catalogue data, which is exit code 1 as in `check`.
-fn rows_or_mistake<T>(
-    rows: Result<T, progress::Error>,
-    err: &mut dyn Write,
-) -> Result<Option<T>, String> {
+fn rows_or_mistake<T>(rows: Result<T, Error>, err: &mut dyn Write) -> Result<Option<T>, String> {
     match rows {
         Ok(rows) => Ok(Some(rows)),
-        Err(progress::Error::Data(e)) => {
+        Err(Error::Data(e)) => {
             let _ = writeln!(err, "error: {e}");
             Ok(None)
         }
-        Err(progress::Error::Run(e)) => Err(e),
+        Err(Error::Run(e)) => Err(e),
     }
 }
 
