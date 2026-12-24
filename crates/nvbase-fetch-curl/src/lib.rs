@@ -1,0 +1,151 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! Fetches files with the `curl` program.
+//!
+//! The address and the headers go to curl on its standard input, never on its command line, which other users of the
+//! machine can read. Redirects are followed here and not by curl, because curl sends headers on to the next server.
+
+#![forbid(unsafe_code)]
+
+mod head;
+mod run;
+
+use std::cell::Cell;
+use std::ffi::OsString;
+use std::io::{self, Read};
+
+use nvbase_fetch::{FetchDone, FetchError, FetchRequest, Fetcher, Header, Receiver, TempFile, Url};
+use nvbase_jobs::{CancelToken, ProgressSink};
+
+use crate::head::{Head, next_url};
+
+/// The most redirects that are followed.
+const MAX_REDIRECTS: usize = 5;
+/// How many bytes are read at a time.
+const BLOCK: usize = 64 * 1024;
+
+/// The `curl` program as a [`Fetcher`].
+#[derive(Debug, Clone)]
+pub struct CurlFetcher {
+    program: OsString,
+}
+
+impl Default for CurlFetcher {
+    /// The `curl` that is found on the search path.
+    fn default() -> Self {
+        Self::new("curl")
+    }
+}
+
+/// What one request to one server came to.
+pub(crate) enum Step {
+    /// The bytes ended.
+    Ended {
+        /// How many came.
+        bytes: u64,
+        /// Whether curl ended well.
+        clean: bool,
+    },
+    Redirect(Url),
+}
+
+impl CurlFetcher {
+    /// Fetches with this program.
+    #[must_use]
+    pub fn new(program: impl Into<OsString>) -> Self {
+        Self {
+            program: program.into(),
+        }
+    }
+
+    fn step(
+        &self,
+        url: &Url,
+        headers: &[Header],
+        request: &FetchRequest,
+        receiver: &mut Receiver<'_>,
+        cancel: &CancelToken,
+    ) -> Result<Step, FetchError> {
+        let config = run::config(url, headers, request.resume.as_ref());
+        let length_known = Cell::new(false);
+        let (began, ended) = run::curl(&self.program, &config, cancel, |output| {
+            let Some(head) = Head::read(output)? else {
+                return Ok(None);
+            };
+            if let Some(next) = head.redirect() {
+                return next_url(url, next).map(|url| Some(Step::Redirect(url)));
+            }
+            let answer = head.answer()?;
+            let mut left = answer.total.map(|total| total.saturating_sub(answer.from));
+            length_known.set(left.is_some());
+            receiver.answered(answer)?;
+            let mut bytes = 0;
+            let mut block = vec![0; BLOCK];
+            loop {
+                match output.read(&mut block) {
+                    Ok(0) => return Ok(Some(Step::Ended { bytes, clean: true })),
+                    Ok(read) => {
+                        // What comes after the announced length is lines of the server and not the file.
+                        let most = left.map_or(read, |left| {
+                            usize::try_from(left).map_or(read, |left| left.min(read))
+                        });
+                        receiver.bytes(&block[..most])?;
+                        bytes += most as u64;
+                        left = left.map(|left| left - most as u64);
+                    }
+                    Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
+                    Err(error) => return Err(error.into()),
+                }
+            }
+        })?;
+        match began {
+            Some(Step::Ended { bytes, .. }) => {
+                let clean = ended.code == Some(0);
+                if clean && !length_known.get() && ended.bytes != Some(bytes) {
+                    return Err(FetchError::Io(io::Error::new(
+                        io::ErrorKind::InvalidData,
+                        "the server sent lines after the file that cannot be told from it",
+                    )));
+                }
+                Ok(Step::Ended { bytes, clean })
+            }
+            Some(redirect) => Ok(redirect),
+            None if cancel.is_cancelled() => Err(FetchError::Stopped),
+            None => Err(run::no_answer(ended.code)),
+        }
+    }
+}
+
+/// Whether both addresses lead to the same program: the same scheme, name and port.
+fn same_server(a: &Url, b: &Url) -> bool {
+    let scheme = |url: &Url| url.as_str().starts_with("https://");
+    scheme(a) == scheme(b) && a.host().eq_ignore_ascii_case(b.host())
+}
+
+impl Fetcher for CurlFetcher {
+    fn fetch(
+        &self,
+        request: &FetchRequest,
+        into: &mut TempFile,
+        progress: &mut dyn ProgressSink,
+        cancel: &CancelToken,
+    ) -> Result<FetchDone, FetchError> {
+        let mut receiver = Receiver::new(request, into, progress, cancel)?;
+        let mut url = request.url.clone();
+        let mut headers = &request.headers[..];
+        for _ in 0..=MAX_REDIRECTS {
+            match self.step(&url, headers, request, &mut receiver, cancel)? {
+                Step::Ended { clean, .. } => return receiver.ended(clean),
+                Step::Redirect(next) => {
+                    if !same_server(&next, &url) {
+                        headers = &[];
+                    }
+                    url = next;
+                }
+            }
+        }
+        Err(FetchError::Io(io::Error::other(
+            "the server sent the request in circles",
+        )))
+    }
+}

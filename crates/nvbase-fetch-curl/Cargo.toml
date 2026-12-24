@@ -1,0 +1,25 @@
+[package]
+name = "nvbase-fetch-curl"
+description = "Fetches files with the curl program"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+
+[package.metadata.raul]
+role = "adapter"
+
+[dependencies]
+nvbase-fetch = { path = "../nvbase-fetch" }
+nvbase-jobs = { path = "../nvbase-jobs" }
+nvbase-process = { path = "../nvbase-process" }
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+nvbase-digest = { path = "../nvbase-digest" }
+tempfile.workspace = true
+
+[lints]
+workspace = true
