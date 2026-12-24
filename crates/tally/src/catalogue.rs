@@ -103,6 +103,17 @@ impl Declared {
     }
 }
 
+/// Where a feature works. A feature that only the old programs have is built, and a player of this program does not have
+/// it, so the progress pages ([`crate::stage`]) do not call it built.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, serde::Serialize)]
+pub enum Reach {
+    #[default]
+    #[serde(rename = "this program")]
+    ThisProgram,
+    #[serde(rename = "old programs")]
+    OldPrograms,
+}
+
 /// `catalogue/tally.toml`.
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -378,6 +389,8 @@ pub struct GroupHead {
     pub items_from: Option<String>,
     /// The state of items that come from `items_from` and have no `[[item]]` of their own.
     pub items_from_status: Option<Declared>,
+    /// Where the items work that do not say it themselves; in this program when absent.
+    pub reach: Option<Reach>,
     pub notes: Option<String>,
     /// Column headings for `tally doc` tables.
     pub item_column: Option<String>,
@@ -405,6 +418,8 @@ pub struct ItemDecl {
     /// Where it is implemented: `<path>` or `<path>#<text the file contains>`, relative to the repository root.
     #[serde(default)]
     pub evidence: Vec<String>,
+    /// Where it works, when that is not what the group says.
+    pub reach: Option<Reach>,
     /// Earlier full ids of this item.
     #[serde(default)]
     pub aliases: Vec<String>,
@@ -427,6 +442,9 @@ pub struct Item {
     pub gated: Option<String>,
     pub refs: Vec<String>,
     pub evidence: Vec<String>,
+    pub reach: Reach,
+    /// The reach its own `[[item]]` gives, for the check of that line.
+    pub own_reach: Option<Reach>,
     pub aliases: Vec<String>,
     pub retired: Option<String>,
     /// The file it is declared in (relative to the repository root, `/` separators).
@@ -434,6 +452,54 @@ pub struct Item {
 }
 
 impl Item {
+    /// The item an `[[item]]` declares in a group.
+    pub(crate) fn declared(group: &GroupHead, d: &ItemDecl, file: &str) -> Self {
+        Item {
+            id: format!("{}.{}", group.id, d.id),
+            group: group.id.clone(),
+            title: d.title.clone().unwrap_or_else(|| d.id.clone()),
+            origin: d.origin.unwrap_or(group.origin),
+            declared: d.status,
+            label: d.label.clone(),
+            notes: d.notes.clone(),
+            reason: d.reason.clone(),
+            gated: d.gated.clone(),
+            refs: d.refs.clone(),
+            evidence: d.evidence.clone(),
+            reach: d.reach.or(group.reach).unwrap_or_default(),
+            own_reach: d.reach,
+            aliases: d.aliases.clone(),
+            retired: d.retired.clone(),
+            file: file.to_string(),
+        }
+    }
+
+    /// The item of a row of the group's list that has no `[[item]]`.
+    fn listed(group: &GroupHead, row: &RefRow, file: &str) -> Self {
+        Item {
+            id: format!("{}.{}", group.id, row.key),
+            group: group.id.clone(),
+            title: row.title.clone(),
+            origin: group.origin,
+            declared: group.items_from_status.unwrap_or_default(),
+            label: None,
+            notes: None,
+            reason: None,
+            gated: None,
+            refs: group
+                .reference
+                .iter()
+                .map(|s| format!("{s}:{}", row.key))
+                .collect(),
+            evidence: Vec::new(),
+            reach: group.reach.unwrap_or_default(),
+            own_reach: None,
+            aliases: Vec::new(),
+            retired: None,
+            file: file.to_string(),
+        }
+    }
+
     /// Counted in a total: neither not needed nor retired.
     #[must_use]
     pub fn in_total(&self) -> bool {
@@ -601,9 +667,14 @@ pub fn parse_list(text: &str) -> Result<Vec<RefRow>, String> {
 }
 
 fn read_toml<T: serde::de::DeserializeOwned>(path: &Path, root: &Path) -> Result<T, Error> {
-    let at = |e: String| format!("{}: {}", rel(root, path), e.trim_end());
-    let text = fs::read_to_string(path).map_err(|e| Error::Run(at(e.to_string())))?;
-    toml::from_str(&text).map_err(|e| Error::Data(at(e.to_string())))
+    let file = rel(root, path);
+    let text = fs::read_to_string(path).map_err(|e| Error::Run(format!("{file}: {e}")))?;
+    parse_toml(&text, &file)
+}
+
+/// Parses the text of a file; a mistake in it names the file.
+fn parse_toml<T: serde::de::DeserializeOwned>(text: &str, file: &str) -> Result<T, Error> {
+    toml::from_str(text).map_err(|e| Error::Data(format!("{file}: {}", e.to_string().trim_end())))
 }
 
 /// Whether there is something with this name. A link whose target is gone is there, so that reading it fails and it
@@ -731,22 +802,7 @@ pub fn load(root: &Path, dir: &Path) -> Result<Catalogue, String> {
         let mut items: Vec<Item> = gf
             .item
             .iter()
-            .map(|d| Item {
-                id: format!("{}.{}", gf.group.id, d.id),
-                group: gf.group.id.clone(),
-                title: d.title.clone().unwrap_or_else(|| d.id.clone()),
-                origin: d.origin.unwrap_or(gf.group.origin),
-                declared: d.status,
-                label: d.label.clone(),
-                notes: d.notes.clone(),
-                reason: d.reason.clone(),
-                gated: d.gated.clone(),
-                refs: d.refs.clone(),
-                evidence: d.evidence.clone(),
-                aliases: d.aliases.clone(),
-                retired: d.retired.clone(),
-                file: file_rel.clone(),
-            })
+            .map(|d| Item::declared(&gf.group, d, &file_rel))
             .collect();
         if let Some(list) = &gf.group.items_from {
             match read_list(&dir.join(list)) {
@@ -776,27 +832,7 @@ pub fn load(root: &Path, dir: &Path) -> Result<Catalogue, String> {
                             }
                             continue;
                         }
-                        items.push(Item {
-                            id,
-                            group: gf.group.id.clone(),
-                            title: row.title.clone(),
-                            origin: gf.group.origin,
-                            declared: gf.group.items_from_status.unwrap_or_default(),
-                            label: None,
-                            notes: None,
-                            reason: None,
-                            gated: None,
-                            refs: gf
-                                .group
-                                .reference
-                                .iter()
-                                .map(|s| format!("{s}:{}", row.key))
-                                .collect(),
-                            evidence: Vec::new(),
-                            aliases: Vec::new(),
-                            retired: None,
-                            file: file_rel.clone(),
-                        });
+                        items.push(Item::listed(&gf.group, &row, &file_rel));
                     }
                 }
                 Err(e) => errors.push(e.at(&format!("{file_rel}: items_from"))),
@@ -819,4 +855,70 @@ pub fn load(root: &Path, dir: &Path) -> Result<Catalogue, String> {
         complete,
         errors,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::own::{covers, ids};
+
+    /// A group file with these lines in its head and in its one item.
+    fn group(head: &str, item: &str) -> Result<GroupFile, Error> {
+        let text = format!(
+            "[group]\nid = \"a.b\"\ntitle = \"B\"\norigin = \"ours\"\n{head}\n\n[[item]]\nid = \"c\"\n{item}\n"
+        );
+        parse_toml(&text, "catalogue/a/b.toml")
+    }
+
+    const THIS: &str = "reach = \"this program\"";
+    const OLD: &str = "reach = \"old programs\"";
+
+    #[test]
+    fn the_reach_of_an_item_goes_before_the_one_of_its_group() {
+        covers(&[ids::progress::model::REACH]);
+        for (head, line, reach, own) in [
+            ("", "", Reach::ThisProgram, None),
+            (THIS, "", Reach::ThisProgram, None),
+            (OLD, "", Reach::OldPrograms, None),
+            ("", OLD, Reach::OldPrograms, Some(Reach::OldPrograms)),
+            (THIS, OLD, Reach::OldPrograms, Some(Reach::OldPrograms)),
+            (OLD, THIS, Reach::ThisProgram, Some(Reach::ThisProgram)),
+        ] {
+            let gf = group(head, line).unwrap();
+            let it = Item::declared(&gf.group, &gf.item[0], "b.toml");
+            assert_eq!((it.reach, it.own_reach), (reach, own), "{head:?} {line:?}");
+        }
+    }
+
+    #[test]
+    fn an_item_that_comes_only_from_a_list_has_the_reach_of_its_group() {
+        covers(&[ids::progress::model::REACH]);
+        let row = RefRow {
+            key: "d".into(),
+            title: "D".into(),
+        };
+        for (head, reach) in [
+            ("", Reach::ThisProgram),
+            (THIS, Reach::ThisProgram),
+            (OLD, Reach::OldPrograms),
+        ] {
+            let gf = group(head, "").unwrap();
+            let it = Item::listed(&gf.group, &row, "b.toml");
+            assert_eq!((it.reach, it.own_reach), (reach, None), "{head:?}");
+        }
+    }
+
+    #[test]
+    fn a_reach_other_than_the_two_is_a_mistake_that_names_the_file() {
+        covers(&[ids::progress::model::REACH]);
+        for value in ["\"old program\"", "\"Old programs\"", "\"\"", "true"] {
+            let line = format!("reach = {value}");
+            for read in [group(&line, ""), group("", &line)] {
+                let e = read.unwrap_err();
+                assert!(matches!(e, Error::Data(_)), "{value}: {e}");
+                assert!(e.to_string().starts_with("catalogue/a/b.toml: "), "{e}");
+                assert!(e.to_string().contains(&line), "{e}");
+            }
+        }
+    }
 }

@@ -2,6 +2,7 @@
 //! The four stages a reader sees, and the totals rule: a total is every feature, without those not needed and those
 //! retired. Each feature is in exactly one stage, so the four counts add up to the total.
 
+use crate::catalogue::Reach;
 use crate::state::{ItemState, State};
 use serde::Serialize;
 
@@ -19,9 +20,13 @@ pub enum Stage {
 impl Stage {
     /// The stage of a feature; nothing for one that is not needed or retired, which is in no total.
     ///
-    /// A feature that needs the game to be proven is Tested when a test tags it and Built otherwise, never Proven.
+    /// A feature that needs the game to be proven is Tested when a test tags it and Built otherwise, never Proven. One
+    /// that only the old programs have is Not built, whatever its tests say.
     #[must_use]
-    pub fn of(s: &ItemState) -> Option<Stage> {
+    pub fn of(s: &ItemState, reach: Reach) -> Option<Stage> {
+        if only_in_old_programs(s, reach) {
+            return Some(Stage::NotBuilt);
+        }
         match s.state {
             State::Missing | State::Deferred => Some(Stage::NotBuilt),
             State::Implemented => Some(Stage::Built),
@@ -31,6 +36,13 @@ impl Stage {
             State::NotApplicable | State::Retired => None,
         }
     }
+}
+
+/// True for a feature that is built, but not in the program a reader uses. A feature that works nowhere is none, also
+/// when its group is about the old programs.
+#[must_use]
+pub fn only_in_old_programs(s: &ItemState, reach: Reach) -> bool {
+    reach == Reach::OldPrograms && s.state.implemented()
 }
 
 /// How many features are in each stage, how many are usable, and the two footnotes of a bar.
@@ -44,7 +56,7 @@ pub struct StageCounts {
     pub proven: usize,
     /// Built or further: the "n" of "n of m", where m is the total.
     pub usable: usize,
-    /// Of `not_built`: features that work another way.
+    /// Of `not_built`: features that work another way, also in the old programs only.
     pub works_another_way: usize,
     /// Of `built` and `tested`: features that need the game to be proven.
     pub needs_game: usize,
@@ -113,22 +125,28 @@ mod tests {
             (State::Passing, true, Stage::Tested),
             (State::Covered, true, Stage::Proven),
         ] {
-            assert_eq!(Stage::of(&state(s, tagged)), Some(stage), "{s:?}");
+            let got = Stage::of(&state(s, tagged), Reach::ThisProgram);
+            assert_eq!(got, Some(stage), "{s:?}");
         }
     }
 
     #[test]
     fn a_feature_that_needs_the_game_is_built_or_tested_and_never_proven() {
         covers(&[ids::progress::model::NEEDS_GAME]);
-        assert_eq!(Stage::of(&state(State::Gated, false)), Some(Stage::Built));
-        assert_eq!(Stage::of(&state(State::Gated, true)), Some(Stage::Tested));
+        for (tagged, stage) in [(false, Stage::Built), (true, Stage::Tested)] {
+            let got = Stage::of(&state(State::Gated, tagged), Reach::ThisProgram);
+            assert_eq!(got, Some(stage), "{tagged}");
+        }
     }
 
     #[test]
     fn a_feature_that_is_not_needed_or_retired_has_no_stage() {
         covers(&[ids::progress::model::TOTAL]);
-        assert_eq!(Stage::of(&state(State::NotApplicable, false)), None);
-        assert_eq!(Stage::of(&state(State::Retired, false)), None);
+        for s in [State::NotApplicable, State::Retired] {
+            for reach in [Reach::ThisProgram, Reach::OldPrograms] {
+                assert_eq!(Stage::of(&state(s, false), reach), None, "{s:?} {reach:?}");
+            }
+        }
     }
 
     #[test]

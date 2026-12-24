@@ -23,6 +23,9 @@ cargo xtask tally report --depth 3 --missing --format md --catalogue catalogue/n
 In a test, tag what it proves with the ids module that `build.rs` makes from the catalogue; a wrong or removed id does not
 compile. Add a feature by adding an item to a group file `catalogue/<product>/<area>/<group>.toml`. The format is
 [FORMAT.md](../../crates/tally/docs/FORMAT.md); the commands are in [USAGE.md](../../crates/tally/docs/USAGE.md).
+A feature that works only in the old programs (`raul-legacy`, `nvmod`, `loot`, `lodwright`, `ttwright` and the old window)
+gets `reach = "old programs"`: it then counts as not built on the progress pages, and its status, tests and evidence stay as
+they are.
 
 ## What happens
 

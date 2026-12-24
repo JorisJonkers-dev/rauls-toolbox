@@ -6,13 +6,13 @@
 //! whose features belong to several capabilities is a feature set of each.
 
 use crate::capability;
-use crate::catalogue::{self, Catalogue, Error, Item};
+use crate::catalogue::{self, Catalogue, Error, Item, Reach};
 use crate::check::{self, Finding};
 use crate::import::Extent;
 use crate::report;
 use crate::results::Results;
 use crate::scan::{self, Scan};
-use crate::stage::{Stage, StageCounts};
+use crate::stage::{self, Stage, StageCounts};
 use crate::state::{self, ItemState, State};
 use crate::tracks::{self, Track, Tracks};
 use serde::Serialize;
@@ -83,23 +83,28 @@ pub struct FeatureRow {
     /// Deferred: not built, and marked "later" in a table.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub later: bool,
-    /// Not built, but works another way.
+    /// Not built, but works another way, or in the old programs.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub works_another_way: bool,
     /// Built or tested, and needs the game to be proven.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub needs_game: bool,
+    /// Where it works, for a feature that works in the old programs only.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reach: Option<Reach>,
 }
 
 /// The row of one feature, or nothing for one that is in no total.
 fn feature(it: &Item, s: &ItemState, works: bool) -> Option<FeatureRow> {
+    let old = stage::only_in_old_programs(s, it.reach);
     Some(FeatureRow {
         id: it.id.clone(),
         title: it.title.clone(),
-        stage: Stage::of(s)?,
+        stage: Stage::of(s, it.reach)?,
         later: s.state == State::Deferred,
-        works_another_way: works && s.state == State::Missing,
-        needs_game: s.state == State::Gated,
+        works_another_way: old || (works && s.state == State::Missing),
+        needs_game: s.state == State::Gated && !old,
+        reach: old.then_some(it.reach),
     })
 }
 
@@ -502,8 +507,106 @@ pub fn check(cat: &Catalogue, out: &mut Vec<Finding>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::catalogue::{Settings, Sources};
+    use crate::catalogue::{GroupFile, Settings, Sources};
     use crate::own::{covers, ids};
+    use crate::scan::TestRef;
+    use serde_json::{Value, json};
+
+    /// The stage and the marks of a feature with these lines in its `[[item]]`, as the JSON has them.
+    fn marks(lines: &str, reach: &str, tagged: bool, passed: bool, works: bool) -> Value {
+        let text = format!(
+            "[group]\nid = \"a.b\"\ntitle = \"B\"\norigin = \"ours\"\nreach = \"{reach}\"\n\n[[item]]\nid = \"c\"\n{lines}\n"
+        );
+        let gf: GroupFile = toml::from_str(&text).unwrap();
+        let it = Item::declared(&gf.group, &gf.item[0], "b.toml");
+        let tag = TestRef {
+            file: "tests/a.rs".into(),
+            function: "a".into(),
+        };
+        let tests = tagged.then_some(tag).into_iter().collect();
+        let all_passed = |_: &TestRef, _: &str| Some(true);
+        let results: Option<state::OutcomeOf<'_>> = if passed { Some(&all_passed) } else { None };
+        let mut row = json!(feature(&it, &state::of(&it, &tests, results), works));
+        if let Some(row) = row.as_object_mut() {
+            row.retain(|key, _| key != "id" && key != "title");
+        }
+        row
+    }
+
+    #[test]
+    fn a_built_feature_of_the_old_programs_is_not_built_and_works_another_way() {
+        covers(&[
+            ids::progress::model::REACH,
+            ids::progress::model::NEEDS_GAME,
+        ]);
+        let old = json!({"stage": "not_built", "works_another_way": true, "reach": "old programs"});
+        for status in ["implemented", "partial"] {
+            for (gated, tagged, passed, this) in [
+                (false, false, false, json!({"stage": "built"})),
+                (false, true, false, json!({"stage": "tested"})),
+                (false, true, true, json!({"stage": "proven"})),
+                (
+                    true,
+                    false,
+                    false,
+                    json!({"stage": "built", "needs_game": true}),
+                ),
+                (
+                    true,
+                    true,
+                    false,
+                    json!({"stage": "tested", "needs_game": true}),
+                ),
+                (
+                    true,
+                    true,
+                    true,
+                    json!({"stage": "tested", "needs_game": true}),
+                ),
+            ] {
+                let gated = if gated {
+                    "\ngated = \"needs the game\""
+                } else {
+                    ""
+                };
+                let lines = format!("status = \"{status}\"{gated}");
+                let got = |reach| marks(&lines, reach, tagged, passed, false);
+                assert_eq!(got("this program"), this, "{lines} {tagged} {passed}");
+                assert_eq!(got("old programs"), old, "{lines} {tagged} {passed}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_feature_that_works_nowhere_or_is_in_no_total_is_the_same_with_each_reach() {
+        covers(&[
+            ids::progress::model::REACH,
+            ids::progress::model::WORKS,
+            ids::progress::model::LATER,
+            ids::progress::model::TOTAL,
+        ]);
+        let missing = json!({"stage": "not_built"});
+        let works = json!({"stage": "not_built", "works_another_way": true});
+        let later = json!({"stage": "not_built", "later": true});
+        for (lines, another_way, want) in [
+            ("status = \"missing\"", false, &missing),
+            ("status = \"missing\"", true, &works),
+            ("status = \"deferred\"", false, &later),
+            ("status = \"n/a\"", false, &Value::Null),
+            (
+                "status = \"implemented\"\nretired = \"x\"",
+                false,
+                &Value::Null,
+            ),
+        ] {
+            for reach in ["this program", "old programs"] {
+                for (tagged, passed) in [(false, false), (true, false), (true, true)] {
+                    let got = marks(lines, reach, tagged, passed, another_way);
+                    assert_eq!(&got, want, "{lines} {reach} {tagged} {passed}");
+                }
+            }
+        }
+    }
 
     #[test]
     fn items_and_states_of_different_numbers_are_an_error_and_not_a_short_total() {
