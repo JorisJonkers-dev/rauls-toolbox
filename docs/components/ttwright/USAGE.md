@@ -1,23 +1,24 @@
 <!-- Ported-From: ttwright-rs@4316ba5e5df69375bc9e3ea06934f7064f448820 docs/USAGE.md -->
 # Using ttwright
 
-The [README](README.md) is the short version. This page has how raul uses ttwright, the supported TTW
-versions, where to get the package, the command line and the downloads.
+The [README](README.md) is the short version. This page has how the old Toolbox uses ttwright, the supported TTW
+versions, where to get the package, the command line and the downloads of the old repository. It came with the code from
+the repository `ttwright-rs`; nothing is published from here yet.
 
-## Used from raul
+## Used from the old Toolbox
 
-raul's **Tale of Two Wastelands** page walks through four steps: the sources (your Fallout 3 folder, the New Vegas
-copy of raul's Instance and the TTW package you downloaded), the output folder and the space it needs, a review, and
+The **Tale of Two Wastelands** page of the old Toolbox walks through four steps: the sources (your Fallout 3 folder, the New Vegas
+copy of the Instance and the TTW package you downloaded), the output folder and the space it needs, a review, and
 the install with its progress. You can leave the page while it runs, cancel it, and continue a cancelled install
-later. When it is done, raul adds TTW to the Instance as one Mod.
+later. When it is done, it adds TTW to the Instance as one Mod.
 
 <p align="center">
   <em>Picture, not carried into this repository: raul's TTW page, step 1 of 4: the Fallout 3 folder, New Vegas and the TTW package are set</em>
   <em>Picture, not carried into this repository: raul's TTW page while it installs, at 25 percent</em>
 </p>
 
-The same from raul's command line: `raul ttw --instance <dir>`, with the game folders and the package taken from
-`raul config` or given as flags.
+The same from the command line of this repository: `raul-legacy ttw --instance <dir>`, with the game folders and the package taken from
+`raul-legacy config` or given as flags. See [installing TTW](../../features/ttw-install.md).
 
 ## Supported TTW versions
 
@@ -104,7 +105,8 @@ instead. The result lists them in `redirected` (up to 100: `step`, `location`, `
 in `redirected_total`, also on a dry run; the plain output prints a summary and the list. A check on the final path
 (`..` and symbolic links resolved) guards every write, delete, rename and file time.
 
-The schemas are in [`contracts/`](../../../crates/ttwright-contract/schemas) and attached to every release; `ttwright schema result` prints them.
+The schemas are in [`crates/ttwright-contract/schemas/`](../../../crates/ttwright-contract/schemas); `ttwright schema result`,
+`schema events` and `schema contracts` print them.
 Every document carries an integer `schema_version`; `ttwright contracts --json` lists the versions this build
 speaks.
 
@@ -134,9 +136,9 @@ already written and every archive already written, and refuses a journal of anot
 (`resume_mismatch`). A finished install removes the journal. An install is not all-or-nothing: the files written
 before a failure stay. See [the feature page](../../features/installer-packages.md).
 
-### Packages
+### Packages of the old repository
 
-The `ttwright` program is published as OCI packages on ghcr.io:
+The repository `ttwright-rs` published the `ttwright` program as OCI packages on ghcr.io:
 
 `ghcr.io/jorisjonkers-dev/ttwright-rs:<version>-<target>`
 
@@ -154,13 +156,12 @@ To republish an existing tag, for example after the package was renamed, run the
 
 ## Feature catalogue
 
-`catalogue/` lists the MPI manifest features an install supports (`install.features`), read by
-[tally](https://github.com/JorisJonkers-dev/tally) (format: its `docs/FORMAT.md`). The implemented items must be
-exactly the features `ttwright contracts --json` lists (`crates/ttwright-contract/src/supports.rs`): a pull request
-that adds a feature adds its item in the same pull request, or the Pipeline's "Feature catalogue (tally)" step fails.
+`catalogue/ttwright/` lists the MPI manifest features an install supports (`install.features`). The implemented items
+must be exactly the features `ttwright contracts --json` lists (`crates/ttwright-contract/src/supports.rs`): a pull
+request that adds a feature adds its item in the same pull request, or `cargo xtask catalogue check` fails.
 
-Tests say which features they prove, with the typed ids `ttwright-testkit` builds from the catalogue (its build.rs
-runs tally's generator, `catalogue/tally_ids_gen.rs`):
+Tests say which features they prove, with the typed ids that the `build.rs` of `ttwright-testkit` writes from the
+catalogue:
 
 ```rust
 use ttwright_testkit::{covers, ids};
@@ -173,14 +174,5 @@ fn a_patch_applies_in_memory_and_on_disk() {
 ```
 
 An id the catalogue does not have does not compile. Tag only what the test runs and checks; more than ten ids in one
-test needs a `// covers-table: <reason>` comment. Locally:
-`cargo run -p ttwright-cli -- contracts --json >target/contracts.json && tally check`.
-
-An item is **covered** when a test tagged with it passed on Linux, Windows and macOS. CI runs the tests through
-cargo-nextest (`.config/nextest.toml`, profile `ci`: no retries, skipped tests listed) on all three, and
-`Pipeline Complete` reads the three JUnit files with `tally ingest`. The covered and tagged counts may not drop
-below main's last report (`docs/coverage/tally-report.json`), or the step fails. On main the job "Catalogue reports" commits the generated reports (`docs/coverage/FEATURES.md`,
-`tally-report.json`, `tally.svg`) as the raul-progress-bot App; pull requests never edit `docs/coverage/`. Locally:
-`cargo nextest run --workspace --profile ci`, then
-`tally ingest --junit target/nextest/ci/junit.xml --os linux --out target/results.json` and
-`tally report --results target/results.json` (Linux alone gives passing, not covered).
+test needs a `// covers-table: <reason>` comment. How the check and the reports work is the same for every product: see
+[docs/testing.md](../../testing.md#feature-catalogues) and [feature catalogues](../../features/feature-catalogues.md).
