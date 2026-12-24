@@ -3,8 +3,8 @@
 Work is tracked in GitHub Issues with one Project. This page is for anyone who picks up work
 here. The design and its reasons are in section 16 of [PLAN.md](PLAN.md).
 
-**Unproven.** The repository is still local. The forms, workflows and scripts exist and pass
-their local checks, but none has run on GitHub. The list at the end says what must be proven.
+The repository is public and the forms, workflows and scripts are live. Some parts are still
+unproven; the list at the end says which, each with its issue.
 
 ## Kinds of issue
 
@@ -158,24 +158,19 @@ Keep the noise down:
 
 ## To prove on GitHub
 
-None of this has run yet. After the repository is published, prove each line and remove it
-from here.
+Remove a line when a run or an issue shows it.
 
-- The issue forms render, and their `type:` key sets the issue type.
-- `gh issue create` with the Task form works with an agent's token.
-- Two claims posted on one Task at the same moment: exactly one is accepted.
-- A claim with a short expiry and no push is released by the sweep.
-- An agent's claim with no draft pull request is released after 2 hours.
-- A push to the pull request extends the claim, also when the pull request comes from a fork.
-- The blocked-by lookup works; the bot uses the issue-dependencies endpoint and skips the
+- The issue forms render, and their `type:` key sets the issue type ([#37](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/37)).
+- `gh issue create` with the Task form works with an agent's token ([#37](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/37)).
+- Two claims posted on one Task at the same moment: exactly one is accepted ([#39](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/39)).
+- A push to a pull request from a fork extends the claim, as a push from this repository does ([#39](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/39)).
+- The blocked-by lookup, which works, uses the issue-dependencies endpoint and skips the
   check with a warning when the endpoint answers with an error.
 - Two Tasks with overlapping Paths: the second claim is refused, naming the first.
 - `cargo xtask claim` sees the bot's reaction to its comment and reads the reason of a refusal
   from the status comment; the `pre-push` check reads the claim with `gh api` as the same user.
 - The limits hold: a second claim by the same agent id is refused; a fourth by one person.
-- A hand-off note cannot change the claim state and notifies nobody.
-- The digest posts once per day to the Discussion.
+- A hand-off note cannot change the claim state and notifies nobody ([#39](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/39)).
+- The digest posts once per day to the Discussion ([#44](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/44)).
 - The Project, its fields and its views exist as [.github/project.md](../.github/project.md)
-  describes.
-- The scope check in `pr.yml` fails a pull request that touches two areas without
-  `cross-cutting`.
+  describes ([#45](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/45)).

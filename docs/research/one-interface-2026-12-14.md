@@ -625,6 +625,8 @@ from the counts above; they are estimates, and "tests" are the program tests of 
 | 8 | setup, modlist, config, update, account, settings, report | about 40 | the rest of the table in section 12 | about 200 | about 7,900 lines of `raul-legacy` | `setup-pipeline`, `mod-lists-and-collections`, `self-update`, `bug-report`, `game-settings` | +8,000, -7,900 | everything above |
 | End | delete `raul-cli-legacy`, `nvmod-cli`, the window's command-line path | none | none | the harness | `raul-cli-legacy` (17,178 + 8,614), `nvmod-cli` (7,030 + 21,224), `raul-ui-service` `CliService`, `exec.rs`, `inproc.rs`, `cli_parts.rs`, `dto.rs` (about 2,200 lines), `raul-drivers` `raul-events` | `where-things-go`, `port-map`, `testing`, `components/raul`, five ledger entries | -2,500 net | step 8 |
 
+The steps are tracked as issues: [#2](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/2) for step L and [#3](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/3) to [#12](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/12) for the other steps (2 to 8 and the end). Step T is done. The issue says what a step holds and how far it is; this table stays as the estimate of 2026-12-14.
+
 **Step 1 status.** `raul doctor` and `raul verify` exist as jobs over `nvmod-api`. The old commands still work and are duplicates
 to delete when the area moves: `raul-legacy doctor` and `raul-legacy verify` (pass-throughs), `nvmod doctor` and `nvmod verify`
 (`doctor.rs` 123 and `verify.rs` 102 lines of `nvmod-cli`, with their tests), and `raul-legacy detect` once `raul game find`
