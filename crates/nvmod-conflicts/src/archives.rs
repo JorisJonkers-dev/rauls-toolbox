@@ -18,8 +18,9 @@
 //!   source). With the value off the engine compares file times, which is not modelled; the report says so.
 //!   `unverified` for the engine's side.
 //!
-//! Only archives of Mods and Overwrite take part: the base copy's own archives are neither audited nor compared.
-//! They load before those of the plugins, so a Mod's archive loses to them; [`ADVICE`] tells the player.
+//! The report compares only the archives of Mods and Overwrite, not the base copy's own. Those load before the ones of
+//! the plugins, so a Mod's archive loses to them; [`ADVICE`] tells the player. Only the audit of packed LOD
+//! (`archive.packed-lod-loses`) looks at them.
 
 use crate::{BASE_SOURCE, Kind, Layer, OVERWRITE_SOURCE, builder_of};
 use nvdata_ini::Ini;
@@ -628,7 +629,8 @@ fn invalidation(profile: &str, settings: &Settings) -> Vec<Finding> {
 
 /// `archive.packed-lod-loses`: the archive of a generated Mod holds files that an archive loaded before it holds too.
 ///
-/// The game then shows the files of the other archive: [hypothesis], from the rule of [`nvdata_vfs::ArchiveStrength`],
+/// A file that somebody also has loose is left out: a loose file wins over every archive. For the others the game shows
+/// the files of the other archive: [hypothesis], from the rule of [`nvdata_vfs::ArchiveStrength`],
 /// until the observation `archive-same-file-winner` has run. JIP LN lets an archive with a marker win, so a Profile
 /// that has it gets no finding, and neither does an Instance for the engine of nv-rs, which reads the marker itself
 /// (`docs/components/lodwright/contracts.md`).
@@ -660,7 +662,10 @@ fn packed_lod_loses(
         let files = listed.unwrap_or_default().into_iter();
         files.map(|e| e.path.to_lowercase()).collect::<Vec<_>>()
     };
-    let ours: BTreeSet<String> = packed.iter().flat_map(|&place| files_of(place)).collect();
+    let mut ours: BTreeSet<String> = packed.iter().flat_map(|&place| files_of(place)).collect();
+    for file in layers.iter().flat_map(|layer| &layer.files) {
+        ours.remove(&file.to_lowercase());
+    }
     if ours.is_empty() {
         return Vec::new();
     }
@@ -899,6 +904,15 @@ mod tests {
             );
         }
         assert!(!finding.message.contains("  "), "{}", finding.message);
+        // A loose copy, whoever has it, wins over both archives.
+        let loose = root.join(far).join(ROCK.replace('\\', "/"));
+        put(
+            &root,
+            &format!("{far}/{}", ROCK.replace('\\', "/")),
+            b"made up",
+        );
+        assert_eq!(findings(&instance), []);
+        std::fs::remove_file(loose).unwrap();
         // The archive that does not load does not lose.
         list("");
         assert_eq!(findings(&instance), []);

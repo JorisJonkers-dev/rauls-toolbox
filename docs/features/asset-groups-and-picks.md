@@ -125,7 +125,8 @@ The third line is the look "roads of one mod, rocks of another, the rest by prio
   Raul warns: the mesh may not fit that texture. The warning says whether the mesh's own mod
   has a copy of the texture. Two more warnings: a pick that selects nothing (the mod has no
   file in the group), and a pick that wins nothing (earlier picks cover every file). A mesh that
-  names a texture which only the game has gives no warning.
+  names a texture which only the game has gives no warning. Raul reads the loose meshes for this,
+  not the ones inside an archive.
 - **Rules that cannot be read.** When `asset-rules.toml` has a mistake, Raul uses none of it. The
   shipped rules stay in use, and `nvmod groups`, `nvmod picks list`, `nvmod conflicts` and
   `nvmod stage` say what is wrong.
