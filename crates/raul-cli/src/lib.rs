@@ -5,10 +5,13 @@
 //! The command tree is built at run time from the job registry with clap's builder ([`tree`]). Parsing, printing and
 //! the exit code are pure functions of `raul-job`; this crate puts clap and the standard streams around them.
 //! `play` is not a job yet: it parses and answers that it is not available. A job that changes things has a plan and
-//! an apply; the command line runs both, and with `--dry-run` prints the plan only.
+//! an apply; the command line shows the plan, asks, and applies it. `--dry-run` stops at the plan and `--yes` does not
+//! ask. While a job runs, a terminal shows its progress, and the token of the [`Console`] stops it.
 
 #![forbid(unsafe_code)]
 
+mod console;
+mod progress;
 mod tree;
 
 #[cfg(test)]
@@ -18,9 +21,14 @@ use std::ffi::OsString;
 use std::io::Write;
 use std::sync::Arc;
 
-use nvbase_jobs::{CancelToken, Event, Part, ProgressSink};
-use raul_job::{ExitCode, Format, Phase, Registry, ToolSet, render, request_from_args, run_phase};
+use nvbase_jobs::{CancelToken, Failure, Outcome};
+use raul_job::{
+    Done, ExitCode, Format, Job, Phase, Registry, ToolSet, apply_guarded, plan_guarded, render,
+    request_from_args, run_phase,
+};
+use serde_json::Value;
 
+pub use console::Console;
 pub use tree::{OWN_COMMANDS, command_tree, tool_sets};
 
 /// Writes `text` and ignores a closed stream: there is nobody left to tell.
@@ -58,12 +66,12 @@ fn schema(registry: &Registry, job: Option<&str>, out: &mut dyn Write, err: &mut
     ExitCode::Ok.code()
 }
 
-/// Runs the tool server of the set `word` names. Returns the exit code when it ends.
-fn mcp(registry: &Registry, word: &str, err: &mut dyn Write) -> u8 {
+/// Runs the tool server of the set `word` names until its input ends or `stop` is cancelled. Returns the exit code.
+fn mcp(registry: &Registry, word: &str, stop: &CancelToken, err: &mut dyn Write) -> u8 {
     let Some(set) = ToolSet::from_word(word) else {
         return usage(err, &format!("mcp: no tool set `{word}`"));
     };
-    match raul_mcp::serve_stdio(Arc::new(registry.clone()), set) {
+    match raul_mcp::serve_stdio(Arc::new(registry.clone()), set, stop) {
         Ok(()) => ExitCode::Ok.code(),
         Err(error) => {
             put(err, &format!("raul mcp: {error}\n"));
@@ -72,28 +80,48 @@ fn mcp(registry: &Registry, word: &str, err: &mut dyn Write) -> u8 {
     }
 }
 
-/// Prints the parts of a result as they come. Nobody reads on when the output is closed, so the job ends then.
-struct Parts<'a> {
-    out: &'a mut dyn Write,
+/// The plan of a changing job, then a question, then the change. The three are one command: nothing is changed without
+/// a yes, and a plan that lists nothing needs none.
+fn plan_ask_apply(
+    job: &dyn Job,
+    request: Value,
     format: Format,
-    token: CancelToken,
-}
-
-impl ProgressSink for Parts<'_> {
-    fn report(&mut self, _event: &Event) {}
-
-    fn part(&mut self, part: Part<'_>) {
-        let line = match self.format {
-            Format::Json => part.json,
-            Format::Text => part.text,
-        };
-        if writeln!(self.out, "{line}")
-            .and_then(|()| self.out.flush())
-            .is_err()
-        {
-            self.token.cancel();
+    console: &mut Console<'_>,
+) -> Outcome<Done, Failure> {
+    let Some(answer) = console.answer else {
+        return Outcome::Failed(Failure::refused(
+            "this changes things and nobody is here to agree to it: add --yes to do it, or --dry-run to see the plan",
+        ));
+    };
+    let stop = console.stop.clone();
+    let plan = {
+        let mut screen = console.screen(format);
+        let plan = plan_guarded(job, request, &mut screen, &stop);
+        screen.clear();
+        plan
+    };
+    let plan = match plan {
+        Outcome::Completed(plan) => plan,
+        Outcome::Cancelled => return Outcome::Cancelled,
+        Outcome::Failed(failure) => return Outcome::Failed(failure),
+    };
+    if !plan.changes.is_empty() {
+        put(console.err, &format!("{}\nGo on? [y/N] ", plan.text()));
+        let _ = console.err.flush();
+        match console::says_yes(answer, &stop) {
+            Some(true) => {}
+            Some(false) => return Outcome::Cancelled,
+            None => {
+                // Nobody pressed Enter, so the question still stands on its line.
+                put(console.err, "\n");
+                return Outcome::Cancelled;
+            }
         }
     }
+    let mut screen = console.screen(format);
+    let outcome = apply_guarded(job, plan, &mut screen, &stop);
+    screen.clear();
+    outcome
 }
 
 /// Runs the job at `path` with what clap parsed.
@@ -101,60 +129,58 @@ fn run_job(
     registry: &Registry,
     path: &[String],
     matches: &clap::ArgMatches,
-    out: &mut dyn Write,
-    err: &mut dyn Write,
+    console: &mut Console<'_>,
 ) -> u8 {
     let Some(job) = registry.by_path(path) else {
-        return usage(err, &format!("{}: not a command", path.join(" ")));
+        return usage(console.err, &format!("{}: not a command", path.join(" ")));
     };
     let spec = job.spec();
     let args = tree::raw_args(spec, matches);
     let request = match request_from_args(spec, raul_job::Face::Cli, &args) {
         Ok(request) => request,
-        Err(error) => return usage(err, &format!("{}: {error}", spec.command())),
+        Err(error) => return usage(console.err, &format!("{}: {error}", spec.command())),
     };
     let format = if matches.get_flag("json") {
         Format::Json
     } else {
         Format::Text
     };
-    let token = CancelToken::new();
-    let phase = if job.plans() && matches.get_flag("dry-run") {
-        Phase::Plan
+    let planned = job.plans() && matches.get_flag("dry-run");
+    let outcome = if job.plans() && !planned && !matches.get_flag("yes") {
+        plan_ask_apply(job.as_ref(), request, format, console)
     } else {
-        Phase::Run
+        let phase = if planned { Phase::Plan } else { Phase::Run };
+        let stop = console.stop.clone();
+        let mut screen = console.screen(format);
+        let outcome = run_phase(job.as_ref(), phase, request, &mut screen, &stop);
+        screen.clear();
+        outcome
     };
-    let mut parts = Parts {
-        out: &mut *out,
-        format,
-        token: token.clone(),
-    };
-    let outcome = run_phase(job.as_ref(), phase, request, &mut parts, &token);
     let rendered = render(spec, &outcome, format);
-    put(out, &rendered.stdout);
-    put(err, &rendered.stderr);
+    put(console.out, &rendered.stdout);
+    put(console.err, &rendered.stderr);
     rendered.code.code()
 }
 
-/// Parses a command line and runs it against `registry`, writing to `out` and `err`. Returns the exit code.
-pub fn run_to<I, T>(args: I, registry: &Registry, out: &mut dyn Write, err: &mut dyn Write) -> u8
+/// Parses a command line and runs it against `registry` in the surroundings `console`. Returns the exit code.
+pub fn run_to<I, T>(args: I, registry: &Registry, mut console: Console<'_>) -> u8
 where
     I: IntoIterator<Item = T>,
     T: Into<OsString> + Clone,
 {
     let command = match command_tree(registry) {
         Ok(command) => command,
-        Err(problem) => return usage(err, &problem),
+        Err(problem) => return usage(console.err, &problem),
     };
     let matches = match command.try_get_matches_from(args) {
         Ok(matches) => matches,
         Err(error) => {
             let shown = error.render().to_string();
             return if error.use_stderr() {
-                put(err, &shown);
+                put(console.err, &shown);
                 ExitCode::Usage.code()
             } else {
-                put(out, &shown);
+                put(console.out, &shown);
                 ExitCode::Ok.code()
             };
         }
@@ -162,28 +188,29 @@ where
     let (path, inner) = tree::innermost(&matches);
     match path.first().map(String::as_str) {
         Some("play") => {
-            put(err, "raul play: not available yet\n");
+            put(console.err, "raul play: not available yet\n");
             ExitCode::Problem.code()
         }
         Some("schema") => schema(
             registry,
             inner.get_one::<String>("job").map(String::as_str),
-            out,
-            err,
+            console.out,
+            console.err,
         ),
         Some("mcp") => mcp(
             registry,
             inner
                 .get_one::<String>("tools")
                 .map_or("player", String::as_str),
-            err,
+            &console.stop,
+            console.err,
         ),
-        _ => run_job(registry, &path, inner, out, err),
+        _ => run_job(registry, &path, inner, &mut console),
     }
 }
 
-/// Runs a command line of the real program against the registry of this build, built for `env`. Returns the
-/// process exit code.
+/// Runs a command line of the real program against the registry of this build, built for `env`. A stop of the whole
+/// process ([`nvbase_jobs::cancel::request`]) stops the command. Returns the process exit code.
 pub fn run_with<I, T>(args: I, env: &raul_jobs::Env) -> u8
 where
     I: IntoIterator<Item = T>,
@@ -196,12 +223,8 @@ where
             return ExitCode::Failed.code();
         }
     };
-    run_to(
-        args,
-        &registry,
-        &mut std::io::stdout(),
-        &mut std::io::stderr(),
-    )
+    let (mut out, mut err) = (std::io::stdout(), std::io::stderr());
+    run_to(args, &registry, Console::of_process(&mut out, &mut err))
 }
 
 /// Runs a command line of the real program: the environment of this machine (its settings and its usual places for
@@ -216,9 +239,10 @@ where
 
 #[cfg(test)]
 mod tests {
+    use nvbase_jobs::{Part, ProgressSink};
     use proptest::prelude::*;
-    use raul_job::{Entry, Job, JobSpec, Verdict, cli_arguments};
-    use serde_json::{Value, json};
+    use raul_job::{Entry, JobSpec, Verdict, cli_arguments};
+    use serde_json::json;
 
     use super::*;
     use crate::fixtures::{Out, Req, registry as fixture_registry};
@@ -228,10 +252,21 @@ mod tests {
     }
 
     fn go(args: &[&str], registry: &Registry) -> (u8, String, String) {
+        go_with(args, registry, |_| {})
+    }
+
+    /// Runs a command line in a console that `change` prepared.
+    fn go_with(
+        args: &[&str],
+        registry: &Registry,
+        change: impl FnOnce(&mut Console<'_>),
+    ) -> (u8, String, String) {
         let (mut out, mut err) = (Vec::new(), Vec::new());
         let mut line = vec!["raul"];
         line.extend_from_slice(args);
-        let code = run_to(line, registry, &mut out, &mut err);
+        let mut console = Console::new(&mut out, &mut err);
+        change(&mut console);
+        let code = run_to(line, registry, console);
         (
             code,
             String::from_utf8(out).unwrap(),
@@ -449,13 +484,119 @@ mod tests {
         ))
     }
 
+    const MOVE: [&str; 6] = ["files", "move", "--from", "a", "--to", "b"];
+
     #[test]
-    fn a_job_that_changes_things_runs_both_phases_without_dry_run() {
+    fn a_job_that_changes_things_shows_its_plan_and_applies_it_after_a_yes() {
         let disk = made_up_disk(&["a"]);
         let registry = crate::fixtures::changing_registry(&disk);
-        let (code, out, err) = go(&["files", "move", "--from", "a", "--to", "b"], &registry);
+        let (code, out, err) = go_with(&MOVE, &registry, |console| {
+            console.answer = Some(|| Some("y\n".to_owned()));
+        });
+        assert_eq!((code, out.as_str()), (0, "moved 1\n"));
+        assert_eq!(
+            err,
+            "files move would change:\n  move a to b\nGo on? [y/N] "
+        );
+        assert_eq!(*disk.lock().unwrap(), ["b"]);
+    }
+
+    #[test]
+    fn without_a_yes_nothing_is_changed_and_the_exit_code_says_so() {
+        let disk = made_up_disk(&["a"]);
+        let registry = crate::fixtures::changing_registry(&disk);
+        let (code, out, err) = go_with(&MOVE, &registry, |console| {
+            console.answer = Some(|| Some("\n".to_owned()));
+        });
+        assert_eq!((code, out.as_str()), (4, ""));
+        assert!(
+            err.ends_with("Go on? [y/N] raul files move: cancelled\n"),
+            "{err}"
+        );
+        assert_eq!(*disk.lock().unwrap(), ["a"]);
+    }
+
+    #[test]
+    fn a_job_that_changes_things_needs_someone_to_ask_or_a_yes_on_the_command_line() {
+        let disk = made_up_disk(&["a"]);
+        let registry = crate::fixtures::changing_registry(&disk);
+        let (code, out, err) = go(&MOVE, &registry);
+        assert_eq!((code, out.as_str()), (2, ""));
+        assert!(err.contains("add --yes to do it, or --dry-run"), "{err}");
+        assert_eq!(*disk.lock().unwrap(), ["a"]);
+        let mut line = MOVE.to_vec();
+        line.push("--yes");
+        let (code, out, err) = go(&line, &registry);
         assert_eq!((code, out.as_str(), err.as_str()), (0, "moved 1\n", ""));
         assert_eq!(*disk.lock().unwrap(), ["b"]);
+        line.push("--dry-run");
+        assert_eq!(go(&line, &registry).0, 5, "do it, and do not do it");
+    }
+
+    #[test]
+    fn a_plan_that_lists_nothing_is_applied_without_a_question() {
+        let disk = made_up_disk(&["a"]);
+        let registry = crate::fixtures::changing_registry(&disk);
+        let line = ["files", "move", "--from", "a", "--to", "a"];
+        let (code, out, err) = go_with(&line, &registry, |console| {
+            console.answer = Some(|| panic!("asked"));
+        });
+        assert_eq!((code, out.as_str(), err.as_str()), (0, "moved 1\n", ""));
+    }
+
+    #[test]
+    fn the_stop_of_the_console_reaches_the_question_and_the_job() {
+        let disk = made_up_disk(&["a"]);
+        let registry = crate::fixtures::changing_registry(&disk);
+        // The question: a person presses Ctrl-C and never answers.
+        let (code, _, err) = go_with(&MOVE, &registry, |console| {
+            let stop = console.stop.clone();
+            stop.cancel();
+            console.answer = Some(|| {
+                loop {
+                    std::thread::park();
+                }
+            });
+        });
+        assert_eq!(code, 4);
+        assert!(
+            err.ends_with("[y/N] \nraul files move: cancelled\n"),
+            "{err}"
+        );
+        // The job itself.
+        let mut line = MOVE.to_vec();
+        line.push("--yes");
+        let (code, out, err) = go_with(&line, &registry, |console| console.stop.cancel());
+        assert_eq!((code, out.as_str()), (4, ""));
+        assert_eq!(err, "raul files move: cancelled\n");
+        assert_eq!(*disk.lock().unwrap(), ["a"]);
+    }
+
+    #[test]
+    fn a_terminal_shows_the_progress_of_both_phases_and_it_is_gone_at_the_end() {
+        let disk = made_up_disk(&["a"]);
+        let registry = crate::fixtures::changing_registry(&disk);
+        let mut line = MOVE.to_vec();
+        line.extend(["--yes", "--json"]);
+        let (code, out, err) = go_with(&line, &registry, |console| console.terminal = true);
+        assert_eq!(code, 0);
+        assert_eq!(serde_json::from_str::<Value>(&out).unwrap()["moved"], 1);
+        assert_eq!(
+            err,
+            format!("\rplanning\rmoving 1/2 (50%)\r{}\r", " ".repeat(16))
+        );
+    }
+
+    #[test]
+    fn a_value_is_read_by_its_place() {
+        let registry = Registry::new(vec![crate::fixtures::placed()], vec![]).unwrap();
+        let (code, out, _) = go(&["order", "2", "a", "b", "c"], &registry);
+        assert_eq!((code, out.as_str()), (0, "3\n"));
+        let (code, _, err) = go(&["order", "x"], &registry);
+        assert_eq!(
+            (code, err.as_str()),
+            (5, "raul: order: `to` must be a whole number\n")
+        );
     }
 
     #[test]
@@ -482,7 +623,7 @@ mod tests {
     fn a_plan_that_refuses_is_a_refusal_with_dry_run_and_without() {
         let disk = made_up_disk(&["a"]);
         let registry = crate::fixtures::changing_registry(&disk);
-        for extra in [&["--dry-run"][..], &[]] {
+        for extra in [&["--dry-run"][..], &["--yes"]] {
             let mut line = vec!["files", "move", "--from", "zz", "--to", "b"];
             line.extend_from_slice(extra);
             let (code, out, err) = go(&line, &registry);
@@ -651,7 +792,8 @@ mod tests {
                 text: String::new(),
                 lines: 2,
             };
-            let code = run_to(args, &endless(), &mut out, &mut Vec::new());
+            let mut err = Vec::new();
+            let code = run_to(args, &endless(), Console::new(&mut out, &mut err));
             assert_eq!((code, out.text.as_str()), (4, printed));
         }
     }
@@ -704,6 +846,20 @@ mod tests {
     }
 
     proptest! {
+        /// Values that have a place come back through clap, whatever they look like.
+        #[test]
+        fn arguments_with_a_place_parse_back_to_the_request(to in any::<i64>(), mods in proptest::collection::vec(any::<String>(), 1..4)) {
+            let registry = Registry::new(vec![crate::fixtures::placed()], vec![]).unwrap();
+            let spec = registry.by_name("order").unwrap().spec();
+            let request = json!({"to": to, "mods": mods});
+            let mut line = vec!["raul".to_owned(), "order".to_owned()];
+            line.extend(cli_arguments(spec, &request).unwrap());
+            let matches = command_tree(&registry).unwrap().try_get_matches_from(line).unwrap();
+            let (_, inner) = tree::innermost(&matches);
+            let back = request_from_args(spec, raul_job::Face::Cli, &tree::raw_args(spec, inner)).unwrap();
+            prop_assert_eq!(back, request);
+        }
+
         /// For any request value of `game find`, the arguments rendered from it parse back to it through clap.
         #[test]
         fn game_find_arguments_rendered_from_any_request_parse_back_to_it(paths in proptest::collection::vec(any::<String>(), 0..5)) {

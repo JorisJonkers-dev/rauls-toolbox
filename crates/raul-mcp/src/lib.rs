@@ -2,8 +2,8 @@
 
 //! The tool server of Raul: the jobs of a registry as MCP tools.
 //!
-//! The player's tool set reads and plans only. A tool is a job whose spec shows the `mcp` face and changes nothing;
-//! its input schema is the request's schema without the parameters the tool server may not pass (paths), its output
+//! The player's tool set reads and plans only: a tool is a job whose spec shows the `mcp` face and changes nothing, or
+//! the plan of a job that does change something. The lab's set offers such a job itself as well. The input schema of a tool is the request's schema without the parameters the tool server may not pass (paths), its output
 //! schema is the outcome's. A job runs inside the server's process, on a thread of its own, with its progress sent as
 //! progress notifications and the client's cancel passed to the job.
 //!
@@ -18,4 +18,4 @@ mod server;
 
 pub use drive::drive;
 pub use pure::{prepare, result_of, tools};
-pub use server::{JobServer, ServeError, serve_stdio};
+pub use server::{JobServer, ServeError, serve, serve_stdio};

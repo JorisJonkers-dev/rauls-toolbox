@@ -227,16 +227,20 @@ pub fn raw_args_from_request(
 }
 
 /// The command line words that give `request` to the job: `--name value` for each parameter, a bare `--flag` for a
-/// switch that is on, the option again for each value of a repeated parameter. Parameters hidden from the command
-/// line are left out.
+/// switch that is on, the option again for each value of a repeated parameter, and then the values that have a place,
+/// after a `--` when one of them starts with a hyphen. Parameters hidden from the command line are left out.
 ///
 /// # Errors
 ///
-/// Fails when [`raw_args_from_request`] does.
+/// Fails when [`raw_args_from_request`] does, and when a value that has a place is missing though it is required: the
+/// values after it would then move up.
 pub fn cli_arguments(spec: &JobSpec, request: &Value) -> Result<Vec<String>, ArgError> {
     let raw = raw_args_from_request(spec, Face::Cli, request)?;
     let mut words = Vec::new();
-    for param in spec.params_for(Face::Cli) {
+    for param in spec
+        .params_for(Face::Cli)
+        .filter(|param| param.place.is_none())
+    {
         let Some(values) = raw.get(&param.name) else {
             continue;
         };
@@ -250,6 +254,18 @@ pub fn cli_arguments(spec: &JobSpec, request: &Value) -> Result<Vec<String>, Arg
             words.push(value.clone());
         }
     }
+    let mut placed = Vec::new();
+    for param in spec.positionals() {
+        match raw.get(&param.name) {
+            Some(values) => placed.extend(values.iter().cloned()),
+            None if param.required => return Err(ArgError::Missing(param.name.clone())),
+            None => {}
+        }
+    }
+    if placed.iter().any(|value| value.starts_with('-')) {
+        words.push("--".to_owned());
+    }
+    words.append(&mut placed);
     Ok(words)
 }
 
@@ -504,6 +520,39 @@ mod tests {
             cli_arguments(&spec, &json!({"name": ["a"]})),
             Err(ArgError::BadValue { .. })
         ));
+    }
+
+    #[test]
+    fn values_with_a_place_come_last_without_their_option() {
+        #[derive(schemars::JsonSchema)]
+        #[allow(dead_code)]
+        struct Request {
+            /// The mod.
+            name: String,
+            /// Where it goes.
+            to: i64,
+            /// A switch.
+            #[serde(default)]
+            quick: bool,
+        }
+        let spec =
+            crate::JobSpec::of::<Request, crate::spec::fixtures::Out>(&["a"], "S.", "H.", "p")
+                .positional("name")
+                .positional("to")
+                .finish()
+                .unwrap();
+        assert_eq!(
+            cli_arguments(&spec, &json!({"to": 3, "quick": true, "name": "x y"})).unwrap(),
+            ["--quick", "x y", "3"]
+        );
+        assert_eq!(
+            cli_arguments(&spec, &json!({"to": -3, "name": "x"})).unwrap(),
+            ["--", "x", "-3"]
+        );
+        assert_eq!(
+            cli_arguments(&spec, &json!({"to": 3})),
+            Err(ArgError::Missing("name".to_owned()))
+        );
     }
 
     /// Reads command line words the way a parser of the options does: `--long` names a parameter, a switch takes no

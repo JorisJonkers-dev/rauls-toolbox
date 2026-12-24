@@ -19,16 +19,25 @@ pub enum RegistryError {
     DuplicateName(String),
     /// Two jobs have the same command path.
     DuplicatePath(String),
-    /// A job's command path is the beginning of another job's path, so one word would be a command and a group.
-    PathIsAlsoGroup(String),
+    /// A job that is also a group of commands takes a value by its place, which could be the word of such a command.
+    PlaceInGroup(String),
     /// A group of commands has no summary.
     GroupWithoutSummary(String),
     /// A summary is given for a group no job is in.
     SummaryWithoutGroup(String),
+    /// A summary is given for a group that is also a job, which has its own summary.
+    SummaryOfJob(String),
     /// A job has a plan and its spec does not say it changes anything.
     PlanWithoutChanges(String),
-    /// A job that has a plan also has a parameter called `dry_run`, which the command line adds itself.
-    DryRunParameter(String),
+    /// A job changes something and has neither a plan nor a reason for having none.
+    ChangesWithoutPlan(String),
+    /// A job that has a plan also has a parameter with the name of an option that the command line adds to it.
+    PlanOption {
+        /// The job.
+        job: String,
+        /// The parameter: `dry_run` or `yes`.
+        param: String,
+    },
     /// The plan tool of a job (`<name>_plan`) has the name of another job.
     PlanToolClash(String),
 }
@@ -38,21 +47,29 @@ impl fmt::Display for RegistryError {
         match self {
             Self::DuplicateName(name) => write!(f, "two jobs are named `{name}`"),
             Self::DuplicatePath(path) => write!(f, "two jobs have the command path `{path}`"),
-            Self::PathIsAlsoGroup(path) => write!(
+            Self::PlaceInGroup(path) => write!(
                 f,
-                "`{path}` is a job and also the start of another job's path"
+                "`{path}` takes a value by its place and is also a group of commands, so a word could mean either"
             ),
             Self::GroupWithoutSummary(path) => write!(f, "the group `{path}` has no summary"),
             Self::SummaryWithoutGroup(path) => {
                 write!(f, "a summary is given for `{path}`, which is no group")
             }
+            Self::SummaryOfJob(path) => write!(
+                f,
+                "a summary is given for the group `{path}`, which is a job and has its own"
+            ),
+            Self::ChangesWithoutPlan(name) => write!(
+                f,
+                "`{name}` changes something and has no plan: give it one, or say why it has none"
+            ),
             Self::PlanWithoutChanges(name) => write!(
                 f,
                 "`{name}` has a plan but its spec does not say that it changes anything"
             ),
-            Self::DryRunParameter(name) => write!(
+            Self::PlanOption { job, param } => write!(
                 f,
-                "`{name}` has a plan and a parameter `dry_run`: the command line adds `--dry-run` itself"
+                "`{job}` has a plan and a parameter `{param}`: the command line adds that option itself"
             ),
             Self::PlanToolClash(name) => write!(
                 f,
@@ -63,6 +80,9 @@ impl fmt::Display for RegistryError {
 }
 
 impl std::error::Error for RegistryError {}
+
+/// The options that the command line adds to a job with a plan, as names of parameters.
+const PLAN_OPTIONS: [&str; 2] = ["dry_run", "yes"];
 
 /// The name of the tool that offers only the first phase of the job `name`.
 #[must_use]
@@ -94,12 +114,14 @@ impl fmt::Debug for Registry {
 }
 
 impl Registry {
-    /// A registry of `jobs`, sorted by command path, with `groups` as `(path, summary)`.
+    /// A registry of `jobs`, sorted by command path, with `groups` as `(path, summary)`. A path may be a job and a
+    /// group at once, such as `sort` next to `sort check`; the summary of the job is then that of the group.
     ///
     /// # Errors
     ///
-    /// Fails on a duplicate name or command path, on a path that is both a job and a group, on a group that has no
-    /// summary, and on a summary for something that is no group.
+    /// Fails on a duplicate name or command path, on a group that has no summary or two, on a summary for something
+    /// that is no group, on a job that is also a group and takes a value by its place, and on a job that changes
+    /// something and has neither a plan nor a reason for having none.
     pub fn new(
         mut jobs: Vec<Arc<dyn Job>>,
         groups: Vec<(Vec<String>, String)>,
@@ -116,13 +138,22 @@ impl Registry {
                 return Err(RegistryError::DuplicateName(spec.name.clone()));
             }
         }
-        for job in jobs.iter().filter(|job| job.plans()) {
+        for job in &jobs {
             let spec = job.spec();
+            if !job.plans() {
+                if spec.changes && spec.no_plan.is_none() {
+                    return Err(RegistryError::ChangesWithoutPlan(spec.name.clone()));
+                }
+                continue;
+            }
             if !spec.changes {
                 return Err(RegistryError::PlanWithoutChanges(spec.name.clone()));
             }
-            if spec.param("dry_run").is_some() {
-                return Err(RegistryError::DryRunParameter(spec.name.clone()));
+            if let Some(param) = PLAN_OPTIONS.iter().find(|name| spec.param(name).is_some()) {
+                return Err(RegistryError::PlanOption {
+                    job: spec.name.clone(),
+                    param: (*param).to_owned(),
+                });
             }
             if names.contains(&plan_tool_name(&spec.name)) {
                 return Err(RegistryError::PlanToolClash(spec.name.clone()));
@@ -134,13 +165,21 @@ impl Registry {
                 needed.insert(path[..end].to_vec());
             }
         }
-        if let Some(path) = needed.iter().find(|group| paths.contains(*group)) {
-            return Err(RegistryError::PathIsAlsoGroup(path.join(" ")));
-        }
-        if let Some(path) = needed
+        if let Some(job) = jobs
             .iter()
-            .find(|group| !groups.iter().any(|(given, _)| given == *group))
+            .find(|job| needed.contains(&job.spec().path) && !job.spec().positionals().is_empty())
         {
+            return Err(RegistryError::PlaceInGroup(job.spec().command()));
+        }
+        if let Some((path, _)) = groups
+            .iter()
+            .find(|(given, _)| paths.contains(given) && needed.contains(given))
+        {
+            return Err(RegistryError::SummaryOfJob(path.join(" ")));
+        }
+        if let Some(path) = needed.iter().find(|group| {
+            !paths.contains(*group) && !groups.iter().any(|(given, _)| given == *group)
+        }) {
             return Err(RegistryError::GroupWithoutSummary(path.join(" ")));
         }
         if let Some((path, _)) = groups.iter().find(|(given, _)| !needed.contains(given)) {
@@ -181,7 +220,7 @@ impl Registry {
         })
     }
 
-    /// The groups, as `(path, summary)`.
+    /// The groups that are no job, as `(path, summary)`.
     #[must_use]
     pub fn groups(&self) -> &[(Vec<String>, String)] {
         &self.groups
@@ -276,17 +315,63 @@ mod tests {
     }
 
     #[test]
-    fn a_path_that_is_a_job_and_a_group_is_refused() {
-        let error = Registry::new(
-            vec![job(&["game"]), job(&["game", "find"])],
-            vec![group(&["game"])],
-        )
-        .unwrap_err();
-        assert_eq!(error, RegistryError::PathIsAlsoGroup("game".to_owned()));
+    fn a_path_may_be_a_job_and_a_group_and_the_job_has_the_summary() {
+        let both = || vec![job(&["sort"]), job(&["sort", "check"])];
+        let registry = Registry::new(both(), vec![]).unwrap();
+        assert_eq!(registry.by_path(&["sort"]).unwrap().spec().name, "sort");
+        assert_eq!(
+            registry.by_path(&["sort", "check"]).unwrap().spec().name,
+            "sort_check"
+        );
+        assert_eq!(registry.groups(), &[]);
+        let error = Registry::new(both(), vec![group(&["sort"])]).unwrap_err();
+        assert_eq!(error, RegistryError::SummaryOfJob("sort".to_owned()));
         assert_eq!(
             error.to_string(),
-            "`game` is a job and also the start of another job's path"
+            "a summary is given for the group `sort`, which is a job and has its own"
         );
+    }
+
+    #[test]
+    fn a_job_that_is_also_a_group_takes_no_value_by_its_place() {
+        let spec = JobSpec::of::<Demo, Out>(&["sort"], "S.", "H.", "p")
+            .positional("name")
+            .finish()
+            .unwrap();
+        let placed: Arc<dyn Job> = Arc::new(Entry::<Demo, Out>::new(
+            spec,
+            |_r, _p, _c| {
+                nvbase_jobs::Outcome::<Out, nvbase_jobs::Failure>::Completed(Out { found: 0 })
+            },
+            |_| String::new(),
+            |_| Verdict::Clean,
+        ));
+        assert!(Registry::new(vec![Arc::clone(&placed)], vec![]).is_ok());
+        let error = Registry::new(vec![placed, job(&["sort", "check"])], vec![]).unwrap_err();
+        assert_eq!(error, RegistryError::PlaceInGroup("sort".to_owned()));
+        assert!(error.to_string().contains("a word could mean either"));
+    }
+
+    #[test]
+    fn a_job_that_changes_something_has_a_plan_or_says_why_not() {
+        let direct = |reason: Option<&str>| -> Arc<dyn Job> {
+            let mut draft = JobSpec::of::<Demo, Out>(&["play"], "S.", "H.", "p").changes(true);
+            if let Some(reason) = reason {
+                draft = draft.no_plan(reason);
+            }
+            Arc::new(Entry::<Demo, Out>::new(
+                draft.finish().unwrap(),
+                |_r, _p, _c| {
+                    nvbase_jobs::Outcome::<Out, nvbase_jobs::Failure>::Completed(Out { found: 0 })
+                },
+                |_| String::new(),
+                |_| Verdict::Clean,
+            ))
+        };
+        let error = Registry::new(vec![direct(None)], vec![]).unwrap_err();
+        assert_eq!(error, RegistryError::ChangesWithoutPlan("play".to_owned()));
+        assert!(error.to_string().contains("say why it has none"));
+        assert!(Registry::new(vec![direct(Some("It starts a program."))], vec![]).is_ok());
     }
 
     #[test]
@@ -408,10 +493,16 @@ mod tests {
     }
 
     #[test]
-    fn a_job_with_a_plan_cannot_have_a_dry_run_parameter() {
+    fn a_job_with_a_plan_cannot_have_a_parameter_that_the_command_line_adds() {
         let error = Registry::new(vec![changing(&["x"], true, true)], vec![]).unwrap_err();
-        assert_eq!(error, RegistryError::DryRunParameter("x".to_owned()));
-        assert!(error.to_string().contains("adds `--dry-run` itself"));
+        assert_eq!(
+            error,
+            RegistryError::PlanOption {
+                job: "x".to_owned(),
+                param: "dry_run".to_owned()
+            }
+        );
+        assert!(error.to_string().contains("adds that option itself"));
         // A job that only runs may have the parameter: it is its own.
         assert!(Registry::new(vec![job(&["x"])], vec![]).is_ok());
     }

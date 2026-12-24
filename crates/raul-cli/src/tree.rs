@@ -19,6 +19,9 @@ const JSON_HELP: &str = "Print the outcome as JSON instead of text.";
 /// What a person sees after `--dry-run` in the help of a job that changes things.
 const DRY_RUN_HELP: &str = "Print what would change and change nothing.";
 
+/// What a person sees after `--yes` in the help of a job that changes things.
+const YES_HELP: &str = "Do it without asking first.";
+
 fn value_name(kind: &ParamKind) -> &'static str {
     match kind {
         ParamKind::Text => "TEXT",
@@ -31,22 +34,31 @@ fn value_name(kind: &ParamKind) -> &'static str {
 }
 
 fn arg_of(param: &ParamSpec) -> Arg {
-    let arg = Arg::new(param.name.clone())
-        .long(param.long.clone())
-        .help(param.help.clone());
+    let arg = Arg::new(param.name.clone()).help(param.help.clone());
     if param.kind == ParamKind::Switch {
-        return arg.action(ArgAction::SetTrue);
+        return arg.long(param.long.clone()).action(ArgAction::SetTrue);
     }
-    let arg = arg
-        .value_name(value_name(&param.kind))
-        .num_args(1)
-        .allow_hyphen_values(true)
-        .required(param.required)
-        .action(if param.repeated {
-            ArgAction::Append
-        } else {
-            ArgAction::Set
-        });
+    let arg = match param.place {
+        // A value that starts with a hyphen comes after `--`, so that a misspelt option is not taken for a value.
+        Some(place) => arg
+            .index(place)
+            .value_name(param.long.to_uppercase())
+            .allow_negative_numbers(matches!(param.kind, ParamKind::Integer | ParamKind::Number)),
+        None => arg
+            .long(param.long.clone())
+            .value_name(value_name(&param.kind))
+            .allow_hyphen_values(true),
+    };
+    let arg = if param.place.is_some() && param.repeated {
+        arg.num_args(1..)
+    } else {
+        arg.num_args(1)
+    };
+    let arg = arg.required(param.required).action(if param.repeated {
+        ArgAction::Append
+    } else {
+        ArgAction::Set
+    });
     match &param.kind {
         ParamKind::Choice(words) => arg.value_parser(PossibleValuesParser::new(words.clone())),
         _ => arg,
@@ -65,12 +77,20 @@ fn leaf(word: &str, job: &dyn Job) -> Command {
                 .help(JSON_HELP),
         );
     if job.plans() {
-        command = command.arg(
-            Arg::new("dry-run")
-                .long("dry-run")
-                .action(ArgAction::SetTrue)
-                .help(DRY_RUN_HELP),
-        );
+        command = command
+            .arg(
+                Arg::new("dry-run")
+                    .long("dry-run")
+                    .action(ArgAction::SetTrue)
+                    .conflicts_with("yes")
+                    .help(DRY_RUN_HELP),
+            )
+            .arg(
+                Arg::new("yes")
+                    .long("yes")
+                    .action(ArgAction::SetTrue)
+                    .help(YES_HELP),
+            );
     }
     for param in spec.params_for(Face::Cli) {
         command = command.arg(arg_of(param));
@@ -96,19 +116,35 @@ fn children(registry: &Registry, prefix: &[String]) -> Vec<Command> {
         .map(|word| {
             let mut path = prefix.to_vec();
             path.push(word.clone());
+            let below = children(registry, &path);
             if let Some(job) = jobs.iter().find(|job| job.spec().path == path) {
-                return leaf(word, job.as_ref());
+                let command = leaf(word, job.as_ref());
+                if below.is_empty() {
+                    return command;
+                }
+                // A job that is also a group. Its options belong to it alone: before the word of a command below it
+                // they are an error, or they would be lost without a word.
+                return command
+                    .subcommand_negates_reqs(true)
+                    .args_conflicts_with_subcommands(true)
+                    .subcommands(below);
             }
             let about = registry
                 .groups()
                 .iter()
                 .find(|(group, _)| *group == path)
-                .map_or_else(String::new, |(_, summary)| summary.clone());
+                .map(|(_, summary)| summary.clone())
+                .or_else(|| {
+                    // The group is a job that the command line does not show.
+                    let job = registry.by_path(&path)?;
+                    Some(job.spec().summary.clone())
+                })
+                .unwrap_or_default();
             Command::new(word.clone())
                 .about(about)
                 .subcommand_required(true)
                 .arg_required_else_help(true)
-                .subcommands(children(registry, &path))
+                .subcommands(below)
         })
         .collect()
 }
@@ -324,6 +360,85 @@ mod tests {
         let registry = Registry::new(vec![job(&["play"], false)], vec![]).unwrap();
         let error = command_tree(&registry).unwrap_err();
         assert_eq!(error, "`play` is the word of a command and of a job");
+    }
+
+    #[test]
+    fn a_job_that_is_also_a_group_runs_by_itself_and_by_the_commands_below_it() {
+        let registry = Registry::new(
+            vec![job(&["sort"], false), job(&["sort", "check"], false)],
+            vec![],
+        )
+        .unwrap();
+        let tree = command_tree(&registry).unwrap();
+        tree.clone().debug_assert();
+        let sort = tree.find_subcommand("sort").unwrap();
+        assert_eq!(sort.get_about().unwrap().to_string(), "Does it.");
+        let path = |line: &[&str]| {
+            let matches = tree.clone().try_get_matches_from(line).unwrap();
+            let (path, inner) = innermost(&matches);
+            (path, inner.get_flag("json"))
+        };
+        let words = |words: &[&str]| words.iter().map(|w| (*w).to_owned()).collect::<Vec<_>>();
+        assert_eq!(path(&["raul", "sort", "--json"]), (words(&["sort"]), true));
+        assert_eq!(
+            path(&["raul", "sort", "check", "--json"]),
+            (words(&["sort", "check"]), true)
+        );
+        // The option of the job is not lost on the way to the command below it.
+        assert!(
+            tree.clone()
+                .try_get_matches_from(["raul", "sort", "--json", "check"])
+                .is_err()
+        );
+        assert!(tree.try_get_matches_from(["raul", "sort", "nope"]).is_err());
+    }
+
+    #[test]
+    fn a_group_that_is_a_job_of_another_face_only_has_the_summary_of_the_job() {
+        let hidden = JobSpec::of::<Req, Out>(&["sort"], "Sorts it.", "H.", "p")
+            .faces(raul_job::Faces::only(Face::Window))
+            .finish()
+            .unwrap();
+        let hidden: Arc<dyn Job> = Arc::new(Entry::new(
+            hidden,
+            |_r: Req, _p, _c| {
+                nvbase_jobs::Outcome::<Out, nvbase_jobs::Failure>::Completed(Out { n: 0 })
+            },
+            |_| String::new(),
+            |_| Verdict::Clean,
+        ));
+        let registry = Registry::new(vec![hidden, job(&["sort", "check"], false)], vec![]).unwrap();
+        let tree = command_tree(&registry).unwrap();
+        let sort = tree.find_subcommand("sort").unwrap();
+        assert_eq!(sort.get_about().unwrap().to_string(), "Sorts it.");
+        assert!(sort.is_subcommand_required_set());
+    }
+
+    #[test]
+    fn a_parameter_with_a_place_is_read_by_its_place_and_shown_by_its_name() {
+        let registry = Registry::new(vec![crate::fixtures::placed()], vec![]).unwrap();
+        let tree = command_tree(&registry).unwrap();
+        tree.clone().debug_assert();
+        let mut order = tree.find_subcommand("order").unwrap().clone();
+        let usage = order.render_usage().to_string();
+        assert!(usage.contains("<TO> [MODS]..."), "{usage}");
+        let spec = registry.by_path(&["order"]).unwrap().spec();
+        let read = |line: &[&str]| {
+            let matches = tree.clone().try_get_matches_from(line)?;
+            let (_, inner) = innermost(&matches);
+            Ok::<RawArgs, clap::Error>(raw_args(spec, inner))
+        };
+        let raw = read(&["raul", "order", "-3", "A Mod", "b", "--json"]).unwrap();
+        assert_eq!(raw["to"], ["-3"]);
+        assert_eq!(raw["mods"], ["A Mod", "b"]);
+        let raw = read(&["raul", "order", "3", "--", "--odd", "-x"]).unwrap();
+        assert_eq!(raw["mods"], ["--odd", "-x"]);
+        assert!(!read(&["raul", "order", "3"]).unwrap().contains_key("mods"));
+        assert!(read(&["raul", "order"]).is_err(), "a place that is needed");
+        assert!(
+            read(&["raul", "order", "3", "--jsno"]).is_err(),
+            "a misspelt option is not a mod"
+        );
     }
 
     #[test]
