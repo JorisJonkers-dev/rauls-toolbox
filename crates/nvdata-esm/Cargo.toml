@@ -19,6 +19,10 @@ esplugin.workspace = true
 nvdata-testkit = { path = "../nvdata-testkit" }
 proptest.workspace = true
 
+[[bench]]
+name = "scripts"
+harness = false
+
 [lints]
 workspace = true
 

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) the NVForever contributors; adapted for this repository (see notices/nvforever/).
 
-use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
+use nvdata_testkit::plugin_file::{Body, GroupSpec, PluginFile, RecordSpec};
 use nvdata_testkit::script_blob::{local_variable, script_header};
 use nvdata_testkit::{covers, ids};
 
@@ -263,12 +263,13 @@ fn issues_merge_and_every_kind_has_a_name() {
         ReadIssueKind::NameWithoutVariable,
         ReadIssueKind::ReferenceShort,
         ReadIssueKind::StageShort,
+        ReadIssueKind::OverLimit,
     ]
     .map(ReadIssueKind::name)
     .to_vec();
     names.sort_unstable();
     names.dedup();
-    assert_eq!(names.len(), 6);
+    assert_eq!(names.len(), 7);
 }
 
 #[test]
@@ -279,6 +280,76 @@ fn a_record_whose_subrecords_cannot_be_read_is_counted() {
     let (units, issues) = units_of(vec![record]);
     assert_eq!(units, []);
     assert_eq!(issues.count(ReadIssueKind::RecordUnreadable), 1);
+}
+
+#[test]
+fn a_record_that_breaks_off_after_its_script_gives_no_unit() {
+    let bytes = PluginFile::new()
+        .group(
+            GroupSpec::top(b"SCPT")
+                .record(unit_subs(RecordSpec::new(b"SCPT", 1), &[1, 2]).sub(b"EDID", b"made up\0")),
+        )
+        .build();
+    let at = bytes.windows(4).position(|w| w == b"EDID").unwrap();
+    let mut damaged = bytes;
+    damaged[at + 5] = 1;
+    let plugin = Plugin::parse(&damaged).expect("the groups are sound");
+    let mut issues = ReadIssues::default();
+    assert_eq!(read_nodes(plugin.nodes(), &mut issues), []);
+    assert_eq!(issues.count(ReadIssueKind::RecordUnreadable), 1);
+}
+
+/// The units a plugin of four script records gives under `limits`, and the records that were left out.
+fn under(limits: ScanLimits, body: Body) -> (usize, u64) {
+    // 6 + 20 bytes of header, 6 + 1000 of compiled code: 1032 bytes for each unit, two units in a record.
+    let record = |id| {
+        (0..2).fold(RecordSpec::new(b"SCPT", id).body(body), |record, _| {
+            record
+                .sub(b"SCHR", &script_header(0, 1000, 0, 0, 0))
+                .sub(b"SCDA", &[0; 1000])
+        })
+    };
+    let group = (1..=4).fold(GroupSpec::top(b"SCPT"), |g, id| g.record(record(id)));
+    let bytes = PluginFile::new().group(group).build();
+    let plugin = Plugin::parse(&bytes).expect("a plugin");
+    let (mut units, mut issues) = (0, ReadIssues::default());
+    visit_units(plugin.nodes(), &limits, &mut issues, |unit| {
+        assert_eq!(
+            unit.bytes.len(),
+            1000,
+            "a unit is given whole or not at all"
+        );
+        units += 1;
+    });
+    assert_eq!(issues.iter().count(), usize::from(!issues.is_empty()));
+    (units, issues.count(ReadIssueKind::OverLimit))
+}
+
+#[test]
+fn the_units_of_a_plugin_have_limits_and_the_records_left_out_are_counted() {
+    covers(&[ids::formats::script_bytecode::SCRIPT_UNITS]);
+    let all = ScanLimits::DEFAULT;
+    assert_eq!(under(all, Body::Zlib), (8, 0));
+    // A limit in the middle of the second record: its first unit is given, and the record counts as left out.
+    let scripts = ScanLimits { scripts: 3, ..all };
+    assert_eq!(under(scripts, Body::Plain), (3, 3));
+    let bytes = ScanLimits {
+        script_bytes: 3 * 1032,
+        ..all
+    };
+    assert_eq!(under(bytes, Body::Plain), (3, 3));
+    let bytes = ScanLimits {
+        script_bytes: 4 * 1032 - 1,
+        ..all
+    };
+    assert_eq!(under(bytes, Body::Plain), (3, 3));
+    // Two records of 2064 bytes fit; the third is not inflated.
+    let inflated = ScanLimits {
+        inflated_total: 3 * 2064 - 1,
+        ..all
+    };
+    assert_eq!(under(inflated, Body::Zlib), (4, 2));
+    assert_eq!(under(inflated, Body::Plain), (8, 0));
 }
 
 fn def_of(record: RecordSpec, plugin: usize) -> FormDef<RawFormId> {
