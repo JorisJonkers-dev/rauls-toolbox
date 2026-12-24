@@ -6,12 +6,14 @@
 #![forbid(unsafe_code)]
 
 pub mod retention;
+#[cfg(test)]
+mod undo_tests;
 
 use nvmod_deploy::Options;
 use nvmod_instance::{INSTANCE_FILE, KIND_MIGRATE, NvmodInstance};
 use serde::{Deserialize, Serialize};
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 /// The kind of journal that an install writes.
 pub const KIND_INSTALL: &str = "install";
@@ -442,6 +444,70 @@ fn undo_ops(instance: &NvmodInstance, journal: &Journal, root: &Path) -> Result<
     Ok(())
 }
 
+/// Whether `path` stays below the folder it is joined to: at least one name, and nothing but names.
+fn stays_below(path: &str) -> bool {
+    let mut parts = Path::new(path).components().peekable();
+    parts.peek().is_some() && parts.all(|part| matches!(part, Component::Normal(_)))
+}
+
+/// Whether `name` is the name of one file or folder.
+fn is_one_name(name: &str) -> bool {
+    stays_below(name) && Path::new(name).components().count() == 1
+}
+
+/// Refuses a journal that an undo cannot follow safely: a kind this program does not know (a newer one wrote it),
+/// and a name or a path that is not inside the Instance (a hand or a fault of the disk changed it). An undo
+/// removes and replaces files, so everything is checked before the first step.
+fn check_undo(entry: &Entry) -> Result<(), String> {
+    let journal = &entry.journal;
+    let refuse = |why: String| {
+        Err(format!(
+            "the change `{}` was not undone: {why}; nothing was changed",
+            journal.id
+        ))
+    };
+    if !is_one_name(&journal.id) || journal.id != entry.id {
+        return refuse(format!("its entry is `{}`", entry.id));
+    }
+    let kind = journal.kind.as_str();
+    match kind {
+        KIND_MIGRATE => return Ok(()),
+        KIND_INSTALL | KIND_SORT | KIND_MODS | KIND_PLUGINS | KIND_LIFECYCLE | KIND_PROFILE => {}
+        KIND_SWEEP => return refuse("a sweep is never undone".to_owned()),
+        _ => {
+            return refuse(format!(
+                "its kind `{kind}` is not known here, a newer version may have made it"
+            ));
+        }
+    }
+    if kind == KIND_INSTALL && !is_one_name(&journal.r#mod) {
+        return refuse(format!("`{}` is not the name of a Mod", journal.r#mod));
+    }
+    if kind != KIND_PROFILE && !is_one_name(&journal.profile) {
+        return refuse(format!(
+            "`{}` is not the name of a Profile",
+            journal.profile
+        ));
+    }
+    for op in &journal.ops {
+        let paths = match op {
+            Op::Move { from, to } => vec![from, to],
+            Op::Create { path } | Op::Restore { path, .. } => vec![path],
+        };
+        if let Some(path) = paths.into_iter().find(|path| !stays_below(path)) {
+            return refuse(format!("`{path}` is not a place in the Instance"));
+        }
+        if let Op::Restore {
+            saved: Some(saved), ..
+        } = op
+            && !is_one_name(saved)
+        {
+            return refuse(format!("`{saved}` is not the name of a saved copy"));
+        }
+    }
+    Ok(())
+}
+
 /// Mark the install complete, then run the retention pass ([`retention::after_change`]), which removes the
 /// entries that are no longer kept with their trash. A failure of that pass is logged and does not fail this.
 ///
@@ -458,9 +524,11 @@ pub fn complete(instance: &NvmodInstance, entry: &Entry) -> Result<(), String> {
 /// Put the Instance back as the journal says it was, and mark the journal rolled back.
 ///
 /// # Errors
-/// A reason, when a restore step failed.
+/// A reason, when the journal is not one this program can follow (nothing was changed then), or when a
+/// restore step failed.
 pub fn undo(instance: &NvmodInstance, entry: &Entry) -> Result<(), String> {
     let journal = &entry.journal;
+    check_undo(entry)?;
     let root = journal_root(instance).join(&journal.id);
     if journal.kind == KIND_MIGRATE {
         // A schema migration only rewrote the Instance file: put the old file back.

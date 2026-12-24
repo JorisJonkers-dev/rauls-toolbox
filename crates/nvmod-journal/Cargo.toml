@@ -13,6 +13,7 @@ role = "service"
 edge = [
     "src/lib.rs",
     "src/retention.rs",
+    "src/undo_tests.rs",
 ]
 
 [dependencies]
