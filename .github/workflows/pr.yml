@@ -79,6 +79,8 @@ jobs:
         run: cargo xtask features --check
       - name: Agent projections can be generated
         run: cargo xtask agents sync --check
+      - name: Tests of the workflow scripts (the claim bot)
+        run: node --test .github/scripts/*.test.js
       - name: Lock files change only in dependency pull requests
         run: |
           if grep -q '"deps"' <<<"$PR_LABELS"; then
@@ -108,7 +110,7 @@ jobs:
           TASK: ${{ steps.task.outputs.number }}
         with:
           script: |
-            const { readState, formSection } = require('./.github/scripts/claims.js');
+            const { readState, taskPaths } = require('./.github/scripts/claims.js');
             const issue_number = Number(process.env.TASK);
             const { owner, repo } = context.repo;
             const issue = await github.rest.issues.get({ owner, repo, issue_number });
@@ -119,10 +121,8 @@ jobs:
               .find(Boolean);
             const live = state && state.claimant && !state.released_at;
             core.setOutput('holder', live ? state.claimant : '');
-            const paths = (formSection(issue.data.body || '', 'Paths') || '')
-              .split('\n').map((line) => line.trim().replace(/^[-*]\s*/, '').replace(/`/g, ''))
-              .filter(Boolean);
-            core.setOutput('paths', JSON.stringify(paths));
+            // The function of the claim bot, so that the bot and this check read the same Paths.
+            core.setOutput('paths', JSON.stringify(taskPaths(issue.data.body)));
       - name: Every pull request links a claimed Task, or is a small fix
         env:
           HOLDER: ${{ steps.claim.outputs.holder }}
