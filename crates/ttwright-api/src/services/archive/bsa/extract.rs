@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: ttwright-rs/ttwright-core
+use crate::services::archive::open::{open_bytes, open_file};
 use crate::services::system_memory::SystemMemory;
 use anyhow::{Context, Result, bail};
+use ba2::ByteSlice;
 use ba2::tes4::Archive;
-use ba2::{Borrowed, ByteSlice, Reader};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -36,17 +37,14 @@ impl BsaHandler {
         *self.accessed_bsas.entry(bsa_key).or_insert(0) += 1;
 
         // Open archive fresh each time (avoids lifetime issues with caching)
-        match Archive::read(bsa_path) {
+        match open_file(bsa_path) {
             Ok((archive, options)) => find_in_archive(&archive, &options, file_path),
             Err(refused) => nvdata_bsa::installer_archive::extract_file_with_directory_reader(
                 bsa_path,
                 file_path,
                 FALLBACK_CAP,
             )
-            .ok_or_else(|| {
-                anyhow::Error::new(refused)
-                    .context(format!("Failed to open BSA: {}", bsa_path.display()))
-            }),
+            .ok_or_else(|| refused.context(format!("Failed to open BSA: {}", bsa_path.display()))),
         }
     }
 
@@ -55,8 +53,7 @@ impl BsaHandler {
     /// # Errors
     /// When the bytes are not a BSA, or the file is not in it or does not decompress.
     pub fn extract_from_bytes(bytes: &[u8], file_path: &str) -> Result<Vec<u8>> {
-        let (archive, options) =
-            Archive::read(Borrowed(bytes)).context("Failed to open BSA from memory")?;
+        let (archive, options) = open_bytes(bytes).context("Failed to open BSA from memory")?;
         find_in_archive(&archive, &options, file_path)
     }
 
@@ -162,7 +159,7 @@ impl BsaExtractCache {
     /// Returns number of files extracted, or error
     pub fn extract_batch(&mut self, bsa_path: &Path, file_paths: &[&str]) -> Result<usize> {
         // Open BSA once with proper options for decompression
-        let (archive, options) = Archive::read(bsa_path)
+        let (archive, options) = open_file(bsa_path)
             .with_context(|| format!("Failed to open BSA: {}", bsa_path.display()))?;
         let compression_options: ba2::tes4::FileCompressionOptions = (&options).into();
 
@@ -383,7 +380,11 @@ mod tests {
         let err = BsaHandler::extract_from_bytes(&bytes, "meshes/none.nif").unwrap_err();
         assert!(err.to_string().contains("not found"), "{err}");
         assert!(BsaHandler::extract_from_bytes(b"not an archive", "a").is_err());
-        assert!(BsaHandler::extract_from_bytes(&bytes[..bytes.len() / 2], "a").is_err());
+        let cut = BsaHandler::extract_from_bytes(&bytes[..bytes.len() / 2], "a").unwrap_err();
+        assert!(
+            format!("{cut:#}").contains("the file is damaged"),
+            "{cut:#}"
+        );
     }
 
     #[test]

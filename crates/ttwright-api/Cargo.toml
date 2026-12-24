@@ -20,6 +20,7 @@ edge = [
     "src/config_files.rs",
     "src/services/archive/bsa/writer.rs",
     "src/services/archive/mpi/extractor.rs",
+    "src/services/archive/open.rs",
     "src/services/install/file_attrs.rs",
     "src/services/install/file_verifier.rs",
     "src/services/install/game_detector.rs",
