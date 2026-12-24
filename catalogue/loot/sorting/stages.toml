@@ -52,7 +52,7 @@ ref = ["libloot:sorting.hardcoded"]
 
 [[item]]
 id = "cycle_error"
-title = "Refuse rules that go in a circle, and name them"
+title = "Refuse rules that go in a circle, and name two plugins in it"
 status = "implemented"
 notes = "Cycle among these edges is an error naming the cycle. `SortError::Conflict` names the first two plugins of the cycle"
 ref = ["libloot:sorting.cycle_check"]
@@ -80,7 +80,7 @@ evidence = ["crates/nvdata-esm/src/loot_records.rs"]
 
 [[item]]
 id = "asset_overlap"
-title = "Load a plugin with more files first when two archives overlap"
+title = "Load a plugin with more files first when two archives overlap, unless records decide"
 status = "implemented"
 notes = "Asset (archive) overlap edges. A plugin loads the BSA files of `Data` whose names begin with its name (case ignored, as libloot does for New Vegas); their folder and file names are read from the tables (version 103, 104 and 105; never the data). Of two plugins that load a file with the same path, the one that loads more files goes first, unless records decide. An archive that cannot be read is noted and skipped. Archives are taken from every searched directory (the additional data directories first), as libloot does. `.ba2` archives are not looked at"
 ref = ["libloot:sorting.overlap_edges"]
@@ -95,7 +95,7 @@ ref = ["libloot:sorting.tie_break", "libloot:sorting.pinning"]
 
 [[item]]
 id = "topological"
-title = "Get one order that follows every rule"
+title = "Get one order that follows every rule that was kept"
 status = "implemented"
 notes = "Topological sort. petgraph's depth-first topological sort, reproduced"
 ref = ["libloot:sorting.topological"]

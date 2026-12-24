@@ -42,7 +42,7 @@ evidence = ["crates/lodwright-core/src/worldspace.rs"]
 
 [[item]]
 id = "world_extent"
-title = "Follow the borders of a world, also of a very large one"
+title = "Follow the borders of a world, up to the 128 cells that the game's files can hold"
 status = "implemented"
 notes = "The extent follows the declared corners, and a world with land beyond 128 cells gets the 128-cell window of the game's files."
 evidence = ["crates/lodwright-core/src/worldspace.rs"]

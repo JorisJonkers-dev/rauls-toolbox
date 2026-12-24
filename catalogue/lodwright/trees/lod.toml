@@ -57,7 +57,7 @@ evidence = ["crates/lodwright-gen/src/trees.rs"]
 
 [[item]]
 id = "tree_order_in_block"
-title = "Keep the trees of a block in the game's order"
+title = "Put the trees of a block in the game's order"
 status = "partial"
 notes = "Types, positions, scales and form ids agree as sets; the order is open, and the rotation is derived from the form id."
 evidence = ["docs/components/lodwright/gap-list.md"]

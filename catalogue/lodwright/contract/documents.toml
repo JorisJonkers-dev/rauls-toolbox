@@ -63,7 +63,7 @@ evidence = ["crates/lodwright-contract/src/request.rs"]
 
 [[item]]
 id = "request_digest_is_stable"
-title = "Recognise a request that did not change, in any folder and any release"
+title = "Recognise the default request in any folder and after an update"
 status = "implemented"
 notes = "A default request keeps the digest it was released with, wherever the data folder is."
 evidence = ["crates/lodwright-contract/src/digest.rs"]

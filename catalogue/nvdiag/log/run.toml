@@ -74,7 +74,7 @@ notes = "A program that another one starts writes its own log in the same run, a
 
 [[item]]
 id = "run_log_repeated"
-title = "See repeated records once, with a count"
+title = "See records that repeat in a short time once, with a count"
 status = "implemented"
 notes = "Equal records in a short time are written once and then as a count."
 

@@ -22,7 +22,7 @@ evidence = ["crates/lodwright-api/src/staging.rs"]
 
 [[item]]
 id = "kill_keeps_the_output"
-title = "Keep the old LOD when a run is killed"
+title = "Keep the old LOD when a run is killed before it swaps in the new one"
 status = "implemented"
 notes = "A run killed over an existing output leaves that output untouched."
 evidence = ["crates/lodwright-api/src/staging.rs"]
@@ -36,7 +36,7 @@ evidence = ["crates/lodwright-api/src/staging.rs"]
 
 [[item]]
 id = "resume_after_kill"
-title = "Resume a run that was killed"
+title = "Resume a run that was killed, with the same result"
 status = "implemented"
 evidence = ["crates/lodwright-api/src/staging.rs"]
 

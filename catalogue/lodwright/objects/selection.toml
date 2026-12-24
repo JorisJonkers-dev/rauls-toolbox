@@ -22,7 +22,7 @@ evidence = ["crates/lodwright-core/src/objects.rs"]
 
 [[item]]
 id = "disabled_references"
-title = "Leave out objects that are off when the game starts"
+title = "Leave out objects that are off when the game starts, except persistent ones"
 status = "implemented"
 notes = "A reference disabled when the game starts is left out; a persistent one still counts, as in the game's own blocks."
 evidence = ["crates/lodwright-core/src/objects.rs"]
@@ -111,6 +111,6 @@ evidence = ["docs/components/lodwright/contracts/options/far-light-points.md"]
 
 [[item]]
 id = "terrain_cell_rules"
-title = "Leave out land by plugin"
+title = "Choose by plugin which land counts"
 status = "missing"
 notes = "Inclusion rules per plugin apply to terrain cells."

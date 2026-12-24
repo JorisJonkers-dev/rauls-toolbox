@@ -37,7 +37,7 @@ notes = "Scripts of a plugin are scanned for opcodes, including compressed recor
 
 [[item]]
 id = "text_code_pages"
-title = "Read text in UTF-8 or Windows-1252, and write Windows-1252"
+title = "Read text in UTF-8 or Windows-1252, and refuse to write what Windows-1252 lacks"
 status = "implemented"
 notes = "Text is UTF-8 or Windows-1252, and encoding refuses what the code page lacks."
 

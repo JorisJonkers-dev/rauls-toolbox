@@ -22,7 +22,7 @@ evidence = ["crates/lodwright-api/src/budget.rs"]
 
 [[item]]
 id = "preflight_refusal"
-title = "Refuse a run that cannot fit in memory before it starts"
+title = "Refuse a run before it starts when its plugins alone need too much memory"
 status = "implemented"
 notes = "A run whose plugins alone suggest more than the budget is refused as memory_limit before anything is read."
 evidence = ["crates/lodwright-api/src/budget.rs"]

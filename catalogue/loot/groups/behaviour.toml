@@ -30,7 +30,7 @@ notes = "Cyclic group relations. `sort` refuses them with `SortError::GroupCycle
 
 [[item]]
 id = "edge_dropped"
-title = "Let a plugin's own rule go before the rule of its group"
+title = "Let a plugin's own rule go before the rule of its group when sorting"
 status = "implemented"
 notes = "Edge dropped when it clashes with master, `after` or `req` edges. In `sort`, as libloot does (`SortOutput::dropped_group_rules`). `check` checks pairwise and does not drop edges, so it can show a note that LOOT would not enforce"
 

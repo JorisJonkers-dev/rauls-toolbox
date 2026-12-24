@@ -22,7 +22,7 @@ evidence = ["crates/nvdata-esm/tests/container_files.rs"]
 
 [[item]]
 id = "compressed_record_body"
-title = "Read compressed records, also when their checksum is missing or wrong"
+title = "Read compressed records of the right size, also when their checksum is missing or wrong"
 status = "implemented"
 notes = "A compressed record body is inflated to its declared size; a missing or wrong checksum is reported and accepted when the size is right."
 evidence = ["crates/nvdata-esm/tests/container_files.rs"]

@@ -27,7 +27,7 @@ notes = "JSON output of `sort` with an integer schema version."
 
 [[item]]
 id = "parallel_sort"
-title = "Sort faster on more processor cores, with the same result"
+title = "Read plugins on more processor cores, with the same result"
 status = "implemented"
 notes = "Parallel reading of plugins with a shared memory budget, the same result for any thread count."
 evidence = ["crates/loot-core/src/parallel.rs"]
@@ -46,7 +46,7 @@ notes = "Copyable text writes the home directory as `~`."
 
 [[item]]
 id = "no_plugin_limit"
-title = "Sort as many plugins as a load order can hold"
+title = "Sort as many plugins as the caller allows, by default a full load order"
 status = "implemented"
 notes = "No fixed limit on the number of plugins; a caller that reads untrusted lists passes a lower one. The default is the most a load order holds (ADR 0049). Large load orders sort in seconds, see docs/components/loot/RESOURCE-LIMITS.md"
 evidence = ["crates/loot-core/src/sort.rs", "crates/loot-core/src/sort/ranks.rs", "crates/loot-core/tests/scale.rs"]
