@@ -3011,10 +3011,18 @@ dependencies = [
 name = "raul"
 version = "0.0.0"
 dependencies = [
+ "ctrlc",
+ "nvbase-jobs",
+ "nvdiag-log",
  "nvplay-testkit",
  "raul-cli",
+ "raul-core",
+ "raul-job",
+ "raul-jobs",
+ "raul-runner",
  "serde_json",
  "tempfile",
+ "tracing",
  "workspace-hack",
 ]
 

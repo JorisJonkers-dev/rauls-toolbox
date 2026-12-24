@@ -1,0 +1,162 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! What the program puts behind the seams of the jobs: the lock of an Instance, which `nvmod` and the launcher take
+//! too, and the one runner that starts programs and hands them the id of this run.
+
+use std::path::Path;
+use std::sync::Arc;
+use std::time::Duration;
+
+use nvbase_jobs::{CancelToken, Failure, Outcome};
+use raul_core::instance_lock::{InstanceGuard, LockRefused};
+use raul_jobs::{Env, Held, InstanceLocks, Program, Programs};
+use raul_runner::{Call, Runner, STOP_GRACE, StopHandle, ToolError};
+
+/// The lock file of each Instance.
+#[derive(Debug)]
+struct LockFiles;
+
+impl InstanceLocks for LockFiles {
+    fn lock(&self, folder: &Path, command: &str) -> Result<Box<dyn Held>, Failure> {
+        match InstanceGuard::acquire(folder, command) {
+            Ok(guard) => Ok(Box::new(guard)),
+            Err(refused @ LockRefused::InUse(_)) => Err(Failure::refused(refused.to_string())),
+            Err(refused @ LockRefused::Io(_)) => Err(Failure::failed(refused.to_string())),
+        }
+    }
+}
+
+/// Starts programs with the runner of the Toolbox.
+#[derive(Debug)]
+struct Started;
+
+impl Programs for Started {
+    fn run(
+        &self,
+        program: &Program,
+        line: &mut dyn FnMut(&str),
+        cancel: &CancelToken,
+    ) -> Outcome<i32, Failure> {
+        // The runner obeys the token of the run that this thread works for.
+        let _scope = cancel.scope();
+        let mut runner = Runner {
+            // A tool may work for hours, and the game runs as long as somebody plays.
+            timeout: Duration::MAX,
+            env: program.env.clone().into_iter().collect(),
+            ..Runner::default()
+        };
+        if program.whole_env {
+            runner = runner.inherit_all();
+        }
+        let call = Call {
+            cwd: program.folder.as_deref(),
+            expected_sha256: program.sha256.as_deref(),
+            ..Call::new(&program.name, &program.file, &program.args)
+        };
+        match runner.run_streaming(&call, &StopHandle::new(), STOP_GRACE, line) {
+            Ok(ended) if ended.stopped => Outcome::Cancelled,
+            Ok(ended) => match ended.exit_code {
+                Some(code) => Outcome::Completed(code),
+                None => Outcome::Failed(Failure::failed(format!(
+                    "{} was ended by the system",
+                    program.name
+                ))),
+            },
+            Err(refused @ (ToolError::Unverifiable { .. } | ToolError::Refused { .. })) => {
+                Outcome::Failed(Failure::refused(refused.to_string()))
+            }
+            Err(error) => Outcome::Failed(Failure::failed(error.to_string())),
+        }
+    }
+}
+
+/// `env` with the seams filled in.
+pub fn fill(env: Env) -> Env {
+    Env {
+        locks: Some(Arc::new(LockFiles)),
+        programs: Some(Arc::new(Started)),
+        ..env
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use nvbase_jobs::FailureKind;
+
+    use super::*;
+
+    #[test]
+    fn one_command_at_a_time_has_the_lock_of_an_instance() {
+        let temp = tempfile::tempdir().unwrap();
+        std::fs::write(temp.path().join("nvmod-instance.json"), "{}\n").unwrap();
+        let env = fill(Env::default());
+        let held = env.lock(temp.path(), "mods enable").unwrap();
+        let refused = env.lock(temp.path(), "sort").err().unwrap();
+        assert_eq!(refused.kind, FailureKind::Refused);
+        assert!(refused.summary.contains("in use"), "{refused}");
+        drop(held);
+        assert!(env.lock(temp.path(), "sort").is_ok());
+    }
+
+    #[cfg(unix)]
+    fn shell(script: &str) -> Program {
+        Program {
+            name: "a shell".to_owned(),
+            file: "/bin/sh".into(),
+            args: vec!["-c".into(), script.into()],
+            ..Program::default()
+        }
+    }
+
+    #[cfg(unix)]
+    fn run(program: &Program, cancel: &CancelToken) -> (Outcome<i32, Failure>, Vec<String>) {
+        let mut lines = Vec::new();
+        let env = fill(Env::default());
+        let ended = env.programs().unwrap().run(
+            program,
+            &mut |line| {
+                lines.push(line.to_owned());
+                if line == "stop me" {
+                    cancel.cancel();
+                }
+            },
+            cancel,
+        );
+        (ended, lines)
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn a_program_gets_the_run_id_and_its_variables_and_gives_its_lines_and_exit_code() {
+        let temp = tempfile::tempdir().unwrap();
+        let session = nvdiag_log::Session::start(nvdiag_log::Config {
+            op: "test".to_owned(),
+            version: "0".to_owned(),
+            state_dir: Some(temp.path().to_owned()),
+            redactor: nvdiag_log::Redactor::new(),
+            stderr_level: tracing::level_filters::LevelFilter::OFF,
+            write_file: true,
+        });
+        let mut program = shell("echo $NVMOD_RUN_ID; echo $MINE; pwd; exit 3");
+        program.env.insert("MINE".to_owned(), "a b".to_owned());
+        program.folder = Some("/".into());
+        let (ended, lines) = run(&program, &CancelToken::new());
+        assert_eq!(ended, Outcome::Completed(3));
+        assert_eq!(lines, [session.run_id(), "a b", "/"]);
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn a_cancel_stops_the_program_and_a_program_that_is_not_the_pinned_one_is_refused() {
+        let (ended, _) = run(&shell("echo stop me; sleep 600"), &CancelToken::new());
+        assert_eq!(ended, Outcome::Cancelled);
+        let mut pinned = shell("echo started");
+        pinned.sha256 = Some("0".repeat(64));
+        let (ended, lines) = run(&pinned, &CancelToken::new());
+        assert!(
+            matches!(&ended, Outcome::Failed(failure) if failure.kind == FailureKind::Refused),
+            "{ended:?}"
+        );
+        assert!(lines.is_empty(), "it was not started");
+    }
+}

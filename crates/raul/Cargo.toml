@@ -11,7 +11,15 @@ version.workspace = true
 role = "app"
 
 [dependencies]
+ctrlc = { workspace = true, features = ["termination"] }
+nvbase-jobs = { path = "../nvbase-jobs" }
+nvdiag-log = { path = "../nvdiag-log" }
 raul-cli = { path = "../raul-cli" }
+raul-core = { path = "../raul-core" }
+raul-job = { path = "../raul-job" }
+raul-jobs = { path = "../raul-jobs" }
+raul-runner = { path = "../raul-runner" }
+tracing.workspace = true
 workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
 
 [dev-dependencies]

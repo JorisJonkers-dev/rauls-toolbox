@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The built `raul` program as a person or script runs it: `game find` on a made-up install, `game find` from the
-//! settings, `doctor` refused for want of an Instance, and `mcp` listing its tools.
+//! settings, `doctor` refused for want of an Instance, `mcp` listing its tools, the run log, and Ctrl-C.
 //!
 //! Every run gets a made-up home and configuration folder, so no run looks at the machine's own folders.
 //!
 //! What no lower level could show: the process exit code survives `main`, the standard streams are the right ones,
-//! and the tool server speaks the protocol on standard output and nothing else. Parsing, help, printing and the exit
+//! the tool server speaks the protocol on standard output and nothing else, a run leaves its log, and a signal stops a
+//! command at a safe point instead of ending the program. Parsing, help, printing and the exit
 //! mapping are tested in process in `raul-job` and `raul-cli`.
 // These tests start the built binary, which is not a tool call (see clippy.toml).
 #![allow(clippy::disallowed_methods)]
@@ -21,7 +22,8 @@ fn program(home: &Path) -> Command {
         .env_clear()
         .env("HOME", home)
         .env("USERPROFILE", home)
-        .env("RAUL_CONFIG_DIR", home.join("config"));
+        .env("RAUL_CONFIG_DIR", home.join("config"))
+        .env("NVMOD_STATE_DIR", home.join("state"));
     command
 }
 
@@ -121,4 +123,86 @@ fn mcp_lists_the_player_tools_on_standard_output_and_nothing_else() {
         .map(|tool| tool["name"].as_str().expect("a name"))
         .collect();
     assert_eq!(names, ["doctor", "game_find", "verify"]);
+}
+
+/// The names of the run logs.
+fn logs(home: &Path) -> Vec<String> {
+    let Ok(folder) = std::fs::read_dir(home.join("state/logs")) else {
+        return Vec::new();
+    };
+    folder
+        .map(|file| {
+            file.expect("a file")
+                .file_name()
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect()
+}
+
+#[test]
+fn a_command_leaves_a_run_log_and_looking_at_it_leaves_none() {
+    let temp = tempfile::tempdir().expect("temp dir");
+    raul(temp.path(), &["doctor", "--help"]);
+    assert!(logs(temp.path()).is_empty(), "help is no run");
+    raul(temp.path(), &["doctor"]);
+    let written = logs(temp.path());
+    assert_eq!(written.len(), 1, "{written:?}");
+    // Twice, because the second look would show the first one if that had left a log.
+    for _ in 0..2 {
+        let out = raul(temp.path(), &["logs", "--json"]);
+        assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+        let shown = text(&out.stdout);
+        assert!(shown.contains("command finished"), "{shown}");
+        assert!(shown.contains("doctor"), "{shown}");
+    }
+    assert_eq!(logs(temp.path()), written);
+}
+
+/// Starts `args`, reads the first line of its output, sends the signal, and gives the exit code and standard error.
+#[cfg(unix)]
+fn signalled(home: &Path, args: &[&str], input: &str, signal: &str) -> (Option<i32>, String) {
+    use std::io::{BufRead, BufReader, Read};
+    let mut child = program(home)
+        .args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("raul starts");
+    // The input stays open, so the program does not end because of that.
+    let mut stdin = child.stdin.take().expect("stdin");
+    stdin.write_all(input.as_bytes()).expect("write the input");
+    let mut first = String::new();
+    BufReader::new(child.stdout.take().expect("stdout"))
+        .read_line(&mut first)
+        .expect("a line");
+    assert!(!first.is_empty(), "it printed nothing");
+    let sent = Command::new("kill")
+        .args([signal, &child.id().to_string()])
+        .status()
+        .expect("kill runs");
+    assert!(sent.success());
+    let status = child.wait().expect("raul ends");
+    let mut err = String::new();
+    child
+        .stderr
+        .take()
+        .expect("stderr")
+        .read_to_string(&mut err)
+        .expect("standard error");
+    drop(stdin);
+    (status.code(), err)
+}
+
+#[test]
+#[cfg(unix)]
+fn a_signal_stops_a_command_and_the_tool_server_at_a_safe_point() {
+    let temp = tempfile::tempdir().expect("temp dir");
+    raul(temp.path(), &["doctor"]);
+    let (code, err) = signalled(temp.path(), &["logs", "--follow"], "", "-INT");
+    assert_eq!((code, err.as_str()), (Some(4), "raul logs: cancelled\n"));
+    let hello = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2024-11-05\",\"capabilities\":{},\"clientInfo\":{\"name\":\"test\",\"version\":\"0\"}}}\n";
+    let (code, err) = signalled(temp.path(), &["mcp"], hello, "-TERM");
+    assert_eq!((code, err.as_str()), (Some(0), ""));
 }
