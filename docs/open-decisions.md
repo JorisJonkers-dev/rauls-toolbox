@@ -17,17 +17,9 @@ Added on 2026-12-14, with the clean-room sources ([ADR 0048](adr/0048-third-part
 
 ## Open as issues
 
-Each row is a Decision issue. The owner answers there; the answer then becomes a row in
-"Settled" below or an ADR.
-
-| Issue | Question | Default until decided |
-| --- | --- | --- |
-| [#46](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/46) | Collections with asset picks: keep `raul-modlist/1` or bump it | Keep version 1 |
-| [#47](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/47) | Staging with an unreadable or newer `profile.json`: refuse or stage with defaults | Refuse |
-| [#48](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/48) | `picks set`: which copy wins by default | Strongest, `--fallback` for weakest |
-| [#49](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/49) | Name of the duplicate error: `DuplicateName` or `DuplicatePath` | `DuplicatePath` |
-| [#50](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/50) | Exit codes of `cargo xtask tally`: keep tally's or map to 0 to 5 | Keep tally's |
-| [#55](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/55) | Case folding of names inside archives: ASCII only or Unicode | ASCII only |
+The other decisions that wait for the owner are issues with the label [`needs-owner`](https://github.com/JorisJonkers-dev/rauls-toolbox/issues?q=is%3Aopen+label%3Aneeds-owner).
+The owner answers there; the answer then becomes a row in "Settled" below or an ADR, and the issue
+closes. An issue that has its answer but is still open waits only for that row.
 
 The legal review before the first binary release is [#51](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/51); the capture machine is [#52](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/52).
 

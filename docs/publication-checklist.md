@@ -68,7 +68,7 @@ Done on 2026-12-15, in this order. The steps stay as a record.
 
 ## C. Right after the first push
 
-Each step is an issue. Each proves one row of "Checks that wait for GitHub" in
+The steps that are left are issues. Each proves one row of "Checks that wait for GitHub" in
 `docs/bootstrap-status.md`. Step 1 was done on 2026-12-15 (labels, issue types and issues
 created); the issue for the Project board is [#45](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/45).
 
@@ -80,9 +80,9 @@ created); the issue for the Project board is [#45](https://github.com/JorisJonke
 | 4 | A test pull request with a fake `.esm`, one with a marker string, one across two areas, one with no Task | Each is refused in CI; close them unmerged | [#38](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/38) |
 | 5 | Land one pull request through the merge queue | Ruleset and queue work | [#39](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/39) |
 | 6 | Two `/claim` comments at once on one Task; a claim with a short expiry | Exactly one wins; the sweep releases | [#39](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/39) |
-| 7 | Enable Pages from Actions; run `pages.yml` | The site deploys (tally steps skipped until tally moves in) | [#40](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/40) |
-| 8 | Install Renovate on the repository; check its first dashboard issue | Presets and the release-age rule are read | [#41](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/41) (Renovate's dashboard is #1) |
-| 9 | Open the Coordination issue of each area and the tracking issue for surviving mutants | Communication channels exist | Not opened yet; the daily digest is [#44](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/44) |
+| 7 | Enable Pages from Actions; run `pages.yml` | The site deploys | It deploys, with the tally reports. [#40](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/40) |
+| 8 | Install Renovate on the repository; check its first dashboard issue | Presets and the release-age rule are read | [#41](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/41) (Renovate is installed; its dashboard is [#1](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/1)) |
+| 9 | Open the Coordination issue of each area and the tracking issue for surviving mutants | Communication channels exist | Coordination issues: not opened yet. Surviving mutants: [#236](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/236). The daily digest: [#44](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/44) |
 | 10 | Open the first Tasks: one per row of "done in part" and "written" in `docs/bootstrap-status.md`, a few labelled `good-first-task` | Others can start | Done: the issues #2 to #60 |
 | 11 | Run the hooks inside a real session of two agent tools | Hooks proven outside tests | [#42](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/42) |
 | 12 | Update `docs/bootstrap-status.md`; switch ADR naming to issue numbers for new ADRs | Record is current | [#43](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/43) |

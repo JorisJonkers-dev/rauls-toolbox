@@ -4,8 +4,8 @@ Work is tracked in GitHub Issues with one Project. This page is for anyone who p
 here. The design and its reasons are in section 16 of [PLAN.md](PLAN.md).
 
 The repository is public and the forms, workflows and scripts are live. Some parts are still
-unproven; the list at the end says which, and each has an issue: the pull request workflow
-([#37](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/37)), the guards in CI ([#38](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/38)) and the merge queue and the claim race ([#39](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/39)).
+unproven; the list at the end says which. The work on them is in the open issues labelled
+[`area:github`](https://github.com/JorisJonkers-dev/rauls-toolbox/issues?q=is%3Aopen+label%3Aarea%3Agithub).
 
 ## Kinds of issue
 
@@ -121,8 +121,12 @@ Keep the noise down:
 
 ## To prove on GitHub
 
-The repository is published, but these lines are not yet proven. The issues [#37](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/37), [#38](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/38)
-and [#39](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/39) prove them; remove each line when its issue closes.
+The repository is published. These lines are proven one by one: the pull request workflow in
+[#37](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/37), the guards in
+[#38](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/38), the queue and the claims in
+[#39](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/39), the digest in
+[#44](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/44) and the Project in
+[#45](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/45). Remove a line when it is proven.
 
 - The issue forms render, and their `type:` key sets the issue type.
 - `gh issue create` with the Task form works with an agent's token.

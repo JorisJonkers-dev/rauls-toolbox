@@ -3,10 +3,10 @@
 How the workflows in `.github/` fit together, and what is still unproven. The design and its
 reasons are in section 11 of [PLAN.md](PLAN.md).
 
-> **Published, not yet proven.** The repository is public, but the workflows are proven only
-> as far as `actionlint` and the first runs show. Every row under
-> [To prove on GitHub](#to-prove-on-github) is open until a run shows it; the issues are
-> [#37](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/37), [#38](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/38), [#39](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/39), [#40](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/40) and [#41](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/41).
+> **Published, proven in part.** Pull requests run `pr.yml` and land through the merge queue,
+> and `pages.yml` deploys the site. What is left is under
+> [To prove on GitHub](#to-prove-on-github); the work on it is in the open issues labelled
+> [`area:github`](https://github.com/JorisJonkers-dev/rauls-toolbox/issues?q=is%3Aopen+label%3Aarea%3Agithub), and in [#41](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/41) for Renovate.
 
 ## Workflows
 
