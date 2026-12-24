@@ -40,6 +40,7 @@ mod sync_workspace;
 mod synth;
 mod tally;
 mod test_rules;
+mod ui_schema;
 mod upstream;
 mod workflows;
 
@@ -109,6 +110,8 @@ enum Task {
     Synth(synth::SynthArgs),
     /// Run a command of the feature catalogue tool (`check`, `report`, `refs`, `ingest`, `ids`, `doc`).
     Tally(tally::TallyArgs),
+    /// Write the job descriptions the front end is built with from `raul schema`; with `--check`, only compare.
+    UiSchema(ui_schema::UiSchemaArgs),
     /// Time the conflict view and the staging plan on a large synthetic mod set.
     Bench(bench::BenchArgs),
 }
@@ -153,6 +156,7 @@ fn run(task: &Task) -> Result<()> {
         Task::Features(args) => features::run(args),
         Task::Synth(args) => synth::run(args),
         Task::Tally(_) => unreachable!("main runs tally and returns its exit code"),
+        Task::UiSchema(args) => ui_schema::run(args),
         Task::Bench(args) => bench::run(args),
     }
 }
