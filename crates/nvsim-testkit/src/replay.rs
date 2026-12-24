@@ -35,8 +35,8 @@ impl Replay {
     #[must_use]
     pub fn from_seed(seed: u64) -> Self {
         let mut rng = Rng::new(seed);
-        let base = 1 + rng.below(12);
-        let more = 1 + rng.below(6);
+        let base = 12 + rng.below(20);
+        let more = 4 + rng.below(8);
         let mut records = |ids: &mut dyn Iterator<Item = u32>| -> Vec<RecordSpec> {
             ids.map(|id| placed(id, 1 + rng.below(8), place(&mut rng)))
                 .collect()
@@ -167,4 +167,64 @@ fn command(rng: &mut Rng, references: &[FormId]) -> Command {
         _ => {}
     }
     WorldCommand::from(move_::Command { reference, to }).into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use nvsim_core::{Answer, Refusal};
+    use std::collections::BTreeSet;
+
+    #[test]
+    fn a_seed_gives_one_game_with_everything_in_it() {
+        let shown = |seed| format!("{:?}", Replay::from_seed(seed).sent);
+        assert_eq!(shown(5), shown(5));
+        assert_ne!(shown(5), shown(6));
+
+        let replay = Replay::from_seed(5);
+        let mut simulation = replay.start(crate::systems(None));
+        let mut waited = false;
+        let (mut sources, mut applied, mut refused) = (BTreeSet::new(), 0, BTreeSet::new());
+        for now in 0..u64::from(Replay::TICKS) {
+            let sim = simulation.sim_mut();
+            for (at, envelope) in &replay.sent {
+                if *at == Tick(now) {
+                    waited |= envelope.tick > Tick(now + 1);
+                    sim.queue(envelope.clone()).unwrap();
+                }
+            }
+            sim.run(1, |stepped| {
+                for answered in stepped.report.answers {
+                    sources.insert(answered.source);
+                    match answered.answer {
+                        Answer::Applied { .. } => applied += 1,
+                        Answer::Refused(Refusal::Impossible { reason }) => {
+                            refused.insert(reason);
+                        }
+                        other => panic!("{other:?}"),
+                    }
+                }
+            });
+        }
+        assert!(waited, "a command waits for more than one tick");
+        assert_eq!(sources.len(), 8);
+        assert!(applied > 40, "{applied}");
+        assert!(refused.len() > 2, "{refused:?}");
+    }
+
+    #[test]
+    fn another_order_of_arrival_has_the_same_commands() {
+        let shown = |replay: &Replay| -> Vec<String> {
+            replay.sent.iter().map(|sent| format!("{sent:?}")).collect()
+        };
+        let one = Replay::from_seed(5);
+        let other = Replay::from_seed(5).arriving_otherwise();
+        let (one, other) = (shown(&one), shown(&other));
+        assert_ne!(one, other);
+        let sorted = |mut list: Vec<String>| {
+            list.sort();
+            list
+        };
+        assert_eq!(sorted(one), sorted(other));
+    }
 }

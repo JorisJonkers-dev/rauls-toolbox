@@ -1,6 +1,6 @@
 [package]
 name = "nvsim-testkit"
-description = "What the tests of the simulation share: generated plugins, and worlds with commands from a seed"
+description = "What the tests of the simulation share: generated plugins, and whole games with their commands from a seed"
 edition.workspace = true
 license.workspace = true
 publish.workspace = true

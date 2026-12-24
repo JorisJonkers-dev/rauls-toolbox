@@ -16,6 +16,14 @@ A save is a copy of the state at the end of a tick, so the game can go on while 
 
 A load reads every section into a new state and puts it in place last. When one section cannot be read, the error names it and the game is as it was. The plugins can have another order than in the save. What has no place now is kept as it is and goes into every later save: the state of a form whose plugin is missing, and a section that no domain of this program owns.
 
+## The same on every machine
+
+`tests/replay.rs` plays games that a seed decides and compares the hash after every tick with [tests/golden/replay.txt](tests/golden/replay.txt). The merge queue does that on Linux, macOS and Windows. A tick that depends on anything but its commands, such as the order of a hash map or a function of the system's library, fails there. After a change that is meant to change the hashes, write the file again:
+
+```sh
+UPDATE_GOLDEN=1 mise exec -- cargo nextest run -p nvsim-game a_replay_gives_the_committed_hashes
+```
+
 ## A new domain
 
 One file in `src/domains/`, like `world.rs`. It exports the `Command` and the `Event` of the crate of the domain, and its function `register` hands over the kinds of form, the stores and the section of a save. The build finds the file, and nobody edits a list. `cargo fmt` does not find it: format it with `rustfmt --edition 2024 <file>`.

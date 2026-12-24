@@ -9,4 +9,5 @@ Role: `testkit`. Only tests depend on it. The unit tests of `nvsim-world` and `n
 | `Plugins` | Generated plugins in a load order, with their record table: what a game starts from |
 | `placed` | The record of a reference that a plugin puts at a place |
 | `Replay` | A game from a seed: its plugins, and the commands that players, mods and tools send to it. `start` starts it and `run` makes ticks and gives the hash after each. A game that was loaded from a save goes on with the same `run` |
+| `systems` | Two made-up systems that move every reference in every tick. On request one number is wrong in one tick, which a test that compares hashes has to see |
 | `schema` | The layouts of the records of Fallout: New Vegas, from `nvdata-records` |
