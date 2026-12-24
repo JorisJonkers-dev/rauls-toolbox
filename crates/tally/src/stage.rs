@@ -18,6 +18,20 @@ pub enum Stage {
 }
 
 impl Stage {
+    /// From the least to the most done.
+    pub const ALL: [Stage; 4] = [Stage::NotBuilt, Stage::Built, Stage::Tested, Stage::Proven];
+
+    /// The name a reader sees.
+    #[must_use]
+    pub fn words(self) -> &'static str {
+        match self {
+            Stage::NotBuilt => "Not built",
+            Stage::Built => "Built",
+            Stage::Tested => "Tested",
+            Stage::Proven => "Proven on Linux, Windows and macOS",
+        }
+    }
+
     /// The stage of a feature; nothing for one that is not needed or retired, which is in no total.
     ///
     /// A feature that needs the game to be proven is Tested when a test tags it and Built otherwise, never Proven. One
@@ -63,6 +77,17 @@ pub struct StageCounts {
 }
 
 impl StageCounts {
+    /// How many features are in this stage.
+    #[must_use]
+    pub fn of(&self, stage: Stage) -> usize {
+        match stage {
+            Stage::NotBuilt => self.not_built,
+            Stage::Built => self.built,
+            Stage::Tested => self.tested,
+            Stage::Proven => self.proven,
+        }
+    }
+
     /// Counts one feature.
     pub fn add(&mut self, stage: Stage, works_another_way: bool, needs_game: bool) {
         self.total += 1;

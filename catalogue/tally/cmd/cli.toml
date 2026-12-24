@@ -54,3 +54,8 @@ status = "implemented"
 id = "help"
 title = "--help after any command prints the usage and exits 0"
 status = "implemented"
+
+[[item]]
+id = "site"
+title = "The site command writes the files of the progress site into a folder"
+status = "implemented"

@@ -259,9 +259,9 @@ fn place(cat: &Catalogue) -> String {
 }
 
 /// The rows of all levels for some catalogues. Tracks and capabilities come in the order of `tracks.toml`, feature
-/// sets by catalogue and then in catalogue order, features in catalogue order. A track that a catalogue
-/// names is always there, also with zero counts; a capability or feature set with no feature in its total is left out,
-/// and so is a catalogue that names no track.
+/// sets by catalogue and then in catalogue order, features in catalogue order. Every track is
+/// there, also one with zero counts; a capability or feature set with no feature in its total is left out, and so is a
+/// catalogue that names no track.
 ///
 /// Every mistake goes to `errors`, and the rows are right only when there is none: a catalogue names a track that
 /// `tracks` does not have, its capabilities have a mistake, or two catalogues of a track count a feature with the same
@@ -327,9 +327,7 @@ fn rows(
     }
     let mut out = Vec::new();
     for t in tracks.iter().flat_map(|t| &t.track) {
-        let Some(mut of_track) = found.remove(t.id.as_str()) else {
-            continue;
-        };
+        let mut of_track = found.remove(t.id.as_str()).unwrap_or_default();
         let mut row = TrackRow {
             id: t.id.clone(),
             title: t.title.clone(),
@@ -378,7 +376,7 @@ fn unless<T>(errors: &[Error], value: T) -> Result<T, Error> {
     Error::all(errors).map_or(Ok(value), Err)
 }
 
-/// Everything the report of one catalogue counts from, and its rows; no row when it names no track. The report is
+/// Everything the report of one catalogue counts from, and the row of its track; none when it names no track. The report is
 /// the same check in every format.
 ///
 /// # Errors
@@ -396,8 +394,9 @@ pub fn of_catalogue(
         .as_ref()
         .and_then(|_| good(tracks::load(&tracks_file(&cat)), &mut errors));
     let one = [Counted::read(cat, &mut errors)];
-    let rows = rows(tracks.as_ref(), &one, results, &mut errors);
+    let mut rows = rows(tracks.as_ref(), &one, results, &mut errors);
     let [one] = one;
+    rows.retain(|t| Some(&t.id) == one.cat.settings.progress.track.as_ref());
     unless(&errors, (one, rows))
 }
 

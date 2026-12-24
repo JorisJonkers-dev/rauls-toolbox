@@ -162,10 +162,11 @@ broken[]          those of without_track that a report of their own refuses; onl
 `counts` holds `total`, the four stages, `usable` (built or further: the n of "n of m", where m is `total`), and two
 footnote counts that are part of the stages: `works_another_way` (of `not_built`) and `needs_game` (gated: of `built`
 and `tested`). The three marks of a feature are there only when true; `later` means deferred. `reach` is there only for a
-feature that is built in the old programs only, and is then `old programs`. A `name` is there only
-when the catalogue gives one. A track that a catalogue names is always there: `catalogues` holds those its counts come
-from, `empty_catalogues` those with no feature in the total. A capability or feature set without one is left out. A group id is unique in its catalogue only, so
-a feature set also names the catalogue's folder. Feature sets and features come in catalogue order.
+feature that is built in the old programs only, and is then `old programs`. A `name` is there only when the catalogue
+gives one. Every track of `tracks.toml` is there: `catalogues` holds those its counts come from, `empty_catalogues`
+those that name it with no feature in the total. The report of one catalogue has only its own track. A capability or
+feature set without a feature is left out. A group id is unique in its catalogue only, so a feature set also names the
+catalogue's folder. Feature sets and features come in catalogue order.
 
 Two catalogues of one track may not both count a feature with the same id: `report --tracks` refuses it and names the id
 and both catalogues. `tally check` and `report --catalogue` read one catalogue at a time, so they cannot find this. An

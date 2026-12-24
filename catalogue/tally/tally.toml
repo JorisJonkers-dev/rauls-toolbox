@@ -16,6 +16,7 @@ results = "Results"
 typed = "Typed ids"
 refs = "Reference lists"
 progress = "Progress for readers"
+pictures = "Progress pictures"
 
 [progress]
 # Its paths are relative to its crate.

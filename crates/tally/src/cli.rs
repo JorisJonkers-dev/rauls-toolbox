@@ -8,7 +8,7 @@ use crate::ids::tally_ids_gen as idg;
 use crate::report::{self, Format};
 use crate::results::{self, Results, Run};
 use crate::state::Counts;
-use crate::{doc, progress, refs, scan};
+use crate::{doc, progress, refs, scan, site};
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -22,6 +22,8 @@ usage:
                [--results <file>] [--out <file>]
   tally report --tracks [--depth 1|2|3] [--results <file>] [--out <file>]
                                   every catalogue in the catalogue directory by track and capability, as JSON
+  tally site --out <dir> [--results <file>]
+                                  the pictures of every track, capability and feature set, into <dir>/progress
   tally refs check
   tally refs fetch [--source <id>] [--cache <dir>] [--update]
   tally ingest (--junit <file> | --libtest <file>)... [--os linux|windows|macos] [--out <file>] [--append]
@@ -246,6 +248,21 @@ fn cmd_report(mut a: Args, out: &mut dyn Write, err: &mut dyn Write) -> Result<i
     Ok(0)
 }
 
+fn cmd_site(mut a: Args, out: &mut dyn Write, err: &mut dyn Write) -> Result<i32, String> {
+    let c = ctx(&mut a)?;
+    let results = load_results(a.value("--results")?)?;
+    let dir = a.value("--out")?.ok_or("site needs --out <dir>")?;
+    a.done()?;
+    let p = progress::of_folder(&c.root, &c.dir, results.as_ref());
+    let Some(p) = unless_mistake(p, err)? else {
+        return Ok(1);
+    };
+    let files = site::pictures(&p);
+    site::write(Path::new(&dir), &files)?;
+    let _ = writeln!(out, "wrote {} files under {dir}", files.len());
+    Ok(0)
+}
+
 fn cmd_refs(mut a: Args, out: &mut dyn Write) -> Result<i32, String> {
     let sub = if a.rest.is_empty() {
         String::new()
@@ -406,6 +423,7 @@ pub fn run(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
     let result = match cmd.as_str() {
         "check" => cmd_check(a, out),
         "report" => cmd_report(a, out, err),
+        "site" => cmd_site(a, out, err),
         "refs" => cmd_refs(a, out),
         "ingest" => cmd_ingest(a, out),
         "ids" => cmd_ids(a, out),

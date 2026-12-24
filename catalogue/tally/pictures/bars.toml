@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "pictures.bars"
+title = "Bars"
+origin = "ours"
+
+[[item]]
+id = "levels"
+title = "One bar per track, a bar per capability of a track, and a bar per feature set of a capability"
+status = "implemented"
+
+[[item]]
+id = "stages"
+title = "A bar is filled with its four stages, and a stage with few features is still seen"
+status = "implemented"
+
+[[item]]
+id = "names"
+title = "A bar has its name, 'n of m' and a legend"
+status = "implemented"
+
+[[item]]
+id = "footnotes"
+title = "A bar says how many features need the game to prove or work another way, when there are any"
+status = "implemented"
+
+[[item]]
+id = "empty"
+title = "A bar without a feature is an outline that says 0 of 0"
+status = "implemented"

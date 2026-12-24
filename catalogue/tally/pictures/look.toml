@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "pictures.look"
+title = "Look"
+origin = "ours"
+
+[[item]]
+id = "themes"
+title = "Every picture has a light and a dark variant and no background"
+status = "implemented"
+
+[[item]]
+id = "contrast"
+title = "Every stage and text colour has enough contrast on light and dark pages"
+status = "implemented"
+
+[[item]]
+id = "sight"
+title = "Two stages can be told apart with every kind of colour blindness and without colour"
+status = "implemented"
+
+[[item]]
+id = "words"
+title = "Every picture has a title and a description in words"
+status = "implemented"
