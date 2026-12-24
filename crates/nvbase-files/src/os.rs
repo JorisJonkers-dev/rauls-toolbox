@@ -94,11 +94,16 @@ impl FileSystem for OsFs {
         #[cfg(not(unix))]
         let _ = private;
         let mut file = options.open(path)?;
-        file.write_all(bytes)?;
-        if sync {
-            file.sync_all()?;
+        let mut written = file.write_all(bytes);
+        if written.is_ok() && sync {
+            written = file.sync_all();
         }
-        Ok(())
+        drop(file);
+        if written.is_err() {
+            // Half a file, on a full disk say, is of no use to anyone.
+            let _ = self.remove_file(path);
+        }
+        written
     }
 
     fn copy_permissions(&self, from: &Path, to: &Path) -> io::Result<()> {
@@ -405,6 +410,41 @@ mod tests {
         std::os::unix::fs::symlink("gone", &link).unwrap();
         crate::Atomic::new().write(&OsFs, &link, b"x").unwrap();
         assert_eq!(fs::read(&link).unwrap(), b"x");
+    }
+
+    /// Starts itself again with a limit of one block on the size of a file, so that a write stops half way as it does on
+    /// a full disk.
+    #[cfg(unix)]
+    #[test]
+    fn a_write_that_stops_half_way_leaves_no_file() {
+        const FOLDER: &str = "NVBASE_FILES_LIMITED_FOLDER";
+        if let Some(dir) = std::env::var_os(FOLDER) {
+            let dir = Path::new(&dir);
+            let big = vec![1; 100_000];
+            let error = OsFs.create_new(&dir.join("new"), &big, false, true);
+            assert_eq!(error.unwrap_err().kind(), io::ErrorKind::FileTooLarge);
+            let how = crate::Atomic::new().backup(".bak");
+            assert!(how.write(&OsFs, &dir.join("a.txt"), &big).is_err());
+            fs::write(dir.join("ran"), b"1").unwrap();
+            return;
+        }
+        let dir = disk();
+        fs::write(dir.path().join("a.txt.bak"), b"before").unwrap();
+        let limited = std::process::Command::new("sh")
+            .args(["-c", r#"trap "" XFSZ; ulimit -f 1; exec "$0" "$@""#])
+            .arg(std::env::current_exe().unwrap())
+            .arg("a_write_that_stops_half_way_leaves_no_file")
+            .env(FOLDER, dir.path())
+            .output()
+            .unwrap();
+        assert!(limited.status.success(), "{limited:?}");
+        let mut left: Vec<_> = OsFs.list(dir.path()).unwrap().into_iter().collect();
+        left.sort_by_key(|e| e.as_ref().unwrap().name.clone());
+        let left: Vec<_> = left.into_iter().map(|e| e.unwrap().name).collect();
+        assert_eq!(left, ["a.txt", "a.txt.bak", "ran", "sub"]);
+        assert_eq!(fs::read(dir.path().join("a.txt")).unwrap(), b"abc");
+        let backup = fs::read(dir.path().join("a.txt.bak")).unwrap();
+        assert_eq!(backup, b"before");
     }
 
     #[cfg(unix)]

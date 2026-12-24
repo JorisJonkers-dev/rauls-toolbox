@@ -124,7 +124,8 @@ impl Atomic {
     /// Writes `bytes` to `path`, making its folder if needed. Returns whether it wrote: `false` only with
     /// [`Atomic::skip_unchanged`] when the file already held the bytes.
     ///
-    /// On any failure the temporary file is removed and `path` holds what it held before.
+    /// On a failure no temporary file is left, and `path` and its backup hold what they held before. Only `"sync folder"`
+    /// is different: `path` then holds the new content, but a power cut may still bring the old back.
     ///
     /// # Errors
     /// [`WriteError`], naming the step and the path.
@@ -143,20 +144,26 @@ impl Atomic {
                 .map_err(|e| fail("create folder", parent, e))?;
         }
         writable(fs, path)?;
-        if let Some(suffix) = &self.backup {
-            match fs.read(path) {
-                Ok(old) => {
-                    let mut name = path.as_os_str().to_owned();
-                    name.push(suffix);
-                    let name = PathBuf::from(name);
-                    self.place(fs, &name, &old, path)
-                        .map_err(|e| fail("back up", &name, e.source))?;
-                }
-                Err(e) if e.kind() == io::ErrorKind::NotFound => {}
-                Err(e) => return Err(fail("read", path, e)),
-            }
+        let backup = self.old_content(fs, path)?;
+        // The new content is on the disk before the backup is touched: a write that a full disk stops costs neither.
+        let temp = self.beside(fs, path, bytes, path)?;
+        if let Some((name, old)) = backup {
+            let previous = self.renew(fs, &name, &old, path).map_err(|e| {
+                let _ = fs.remove_file(&temp);
+                fail("back up", &name, e.source)
+            })?;
+            let swapped = swap(fs, &temp, path);
+            // The previous backup goes when it is not needed any more, and comes back when the file stays as it was.
+            let _ = match (&swapped, &previous) {
+                (Ok(()), Some(previous)) => fs.remove_file(previous),
+                (Ok(()), None) => Ok(()),
+                (Err(_), Some(previous)) => fs.rename(previous, &name),
+                (Err(_), None) => fs.remove_file(&name),
+            };
+            swapped?;
+        } else {
+            swap(fs, &temp, path)?;
         }
-        self.place(fs, path, bytes, path)?;
         if self.sync == Sync::FileAndFolder
             && let Some(parent) = parent
         {
@@ -166,37 +173,90 @@ impl Atomic {
         Ok(true)
     }
 
-    /// Puts a new file that holds `bytes` at `path`, through a temporary file next to it. It gets the permissions of the
-    /// file `like`, if there is one.
-    fn place(
+    /// The path of the backup and what goes into it; `None` when no backup is wanted or there is no file yet.
+    fn old_content(
+        &self,
+        fs: &dyn FileSystem,
+        path: &Path,
+    ) -> Result<Option<(PathBuf, Vec<u8>)>, WriteError> {
+        let Some(suffix) = &self.backup else {
+            return Ok(None);
+        };
+        let mut name = path.as_os_str().to_owned();
+        name.push(suffix);
+        let name = PathBuf::from(name);
+        match fs.read(path) {
+            Ok(old) => {
+                writable(fs, &name).map_err(|e| fail("back up", &name, e.source))?;
+                Ok(Some((name, old)))
+            }
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(fail("read", path, e)),
+        }
+    }
+
+    /// Puts a backup that holds `old` at `name`, and returns the path that the previous one was moved to, if there was one.
+    fn renew(
+        &self,
+        fs: &dyn FileSystem,
+        name: &Path,
+        old: &[u8],
+        like: &Path,
+    ) -> Result<Option<PathBuf>, WriteError> {
+        let copy = self.beside(fs, name, old, like)?;
+        // A folder stays where it is, and then the backup cannot take its name.
+        let there = fs.lstat(name).is_ok_and(|m| m.kind != Kind::Dir);
+        let previous = there.then(|| temporary(name, &fs.unique()));
+        if let Some(previous) = &previous {
+            fs.rename(name, previous).map_err(|e| {
+                let _ = fs.remove_file(&copy);
+                fail("rename", name, e)
+            })?;
+        }
+        swap(fs, &copy, name).inspect_err(|_| {
+            if let Some(previous) = &previous {
+                let _ = fs.rename(previous, name);
+            }
+        })?;
+        Ok(previous)
+    }
+
+    /// Writes `bytes` to a temporary file next to `path` and returns its path. It has the permissions of the file `like`,
+    /// if there is one.
+    fn beside(
         &self,
         fs: &dyn FileSystem,
         path: &Path,
         bytes: &[u8],
         like: &Path,
-    ) -> Result<(), WriteError> {
-        writable(fs, path)?;
-        let mut temp = path.as_os_str().to_owned();
-        temp.push(format!(".{}.tmp", fs.unique()));
-        let temp = PathBuf::from(temp);
+    ) -> Result<PathBuf, WriteError> {
+        let temp = temporary(path, &fs.unique());
         // Until the file has the permissions that it is to keep, it is closed to everyone else.
         let known = !self.private && fs.stat(like).is_ok_and(|m| m.kind == Kind::File);
         let private = self.private || known;
-        if let Err(e) = fs.create_new(&temp, bytes, private, self.sync != Sync::Nothing) {
-            if e.kind() != io::ErrorKind::AlreadyExists {
-                let _ = fs.remove_file(&temp);
-            }
-            return Err(fail("write", &temp, e));
-        }
+        fs.create_new(&temp, bytes, private, self.sync != Sync::Nothing)
+            .map_err(|e| fail("write", &temp, e))?;
         if known {
             // A file system that keeps no permissions says no here. The file then stays closed, which is the safe side.
             let _ = fs.copy_permissions(like, &temp);
         }
-        fs.rename(&temp, path).map_err(|e| {
-            let _ = fs.remove_file(&temp);
-            fail("rename", path, e)
-        })
+        Ok(temp)
     }
+}
+
+/// The path of the temporary file for `path`: the name of the file and `.{unique}.tmp`.
+fn temporary(path: &Path, unique: &str) -> PathBuf {
+    let mut temp = path.as_os_str().to_owned();
+    temp.push(format!(".{unique}.tmp"));
+    PathBuf::from(temp)
+}
+
+/// Puts the temporary file `temp` in the place of `path`, or removes it.
+fn swap(fs: &dyn FileSystem, temp: &Path, path: &Path) -> Result<(), WriteError> {
+    fs.rename(temp, path).map_err(|e| {
+        let _ = fs.remove_file(temp);
+        fail("rename", path, e)
+    })
 }
 
 /// Refuses a file that is read-only: someone made it so to keep it as it is. A rename would replace it all the same.
@@ -313,6 +373,25 @@ mod tests {
     }
 
     #[test]
+    fn a_full_disk_keeps_the_file_and_its_backup() {
+        // Room for the copy of the old content, for the new content, or for neither: never for both.
+        for room in [0, 3, 7, 9] {
+            let fs = MemFs::new()
+                .file_bytes("/d/a", "now")
+                .file_bytes("/d/a.bak", "before")
+                .sized(3 + 6 + room);
+            let err = Atomic::new()
+                .backup(".bak")
+                .write(&fs, Path::new("/d/a"), b"content")
+                .unwrap_err();
+            assert_eq!(err.io().kind(), ErrorKind::StorageFull, "{room}");
+            assert_eq!(fs.content("/d/a").unwrap(), b"now", "{room}");
+            assert_eq!(fs.content("/d/a.bak").unwrap(), b"before", "{room}");
+            assert_eq!(names(&fs), ["/d/a", "/d/a.bak"], "{room}");
+        }
+    }
+
+    #[test]
     fn a_read_only_backup_stops_the_write() {
         let fs = MemFs::new()
             .file_bytes("/d/a", "v2")
@@ -400,13 +479,12 @@ mod tests {
     }
 
     #[test]
-    fn a_failed_write_removes_its_temporary_file() {
+    fn a_failed_write_leaves_no_temporary_file() {
         let fs = MemFs::new().fail(Op::CreateNew, "/d/a.1.tmp");
         let err = Atomic::new()
             .write(&fs, Path::new("/d/a"), b"x")
             .unwrap_err();
         assert_eq!(err.op(), "write");
-        assert!(fs.log().contains(&(Op::RemoveFile, "/d/a.1.tmp".into())));
         assert_eq!(names(&fs), Vec::<String>::new());
     }
 
@@ -431,6 +509,25 @@ mod tests {
         assert_eq!((err.op(), err.path()), ("rename", Path::new("/d/a")));
         assert_eq!(fs.content("/d/a").unwrap(), b"old");
         assert_eq!(names(&fs), ["/d/a"]);
+    }
+
+    #[test]
+    fn a_failed_rename_leaves_the_previous_backup_too() {
+        let write = |fs: &MemFs| {
+            let how = Atomic::new().backup(".bak");
+            let err = how.write(fs, Path::new("/d/a"), b"new").unwrap_err();
+            assert_eq!(err.op(), "rename");
+            assert_eq!(fs.content("/d/a").unwrap(), b"old");
+        };
+        let first = MemFs::new()
+            .file_bytes("/d/a", "old")
+            .fail(Op::Rename, "/d/a");
+        write(&first);
+        assert_eq!(names(&first), ["/d/a"]);
+        let second = first.file_bytes("/d/a.bak", "before");
+        write(&second);
+        assert_eq!(second.content("/d/a.bak").unwrap(), b"before");
+        assert_eq!(names(&second), ["/d/a", "/d/a.bak"]);
     }
 
     #[test]

@@ -86,7 +86,7 @@ pub trait FileSystem {
     /// on Unix; elsewhere the folder's own rules apply). It never writes through an existing file or link.
     ///
     /// # Errors
-    /// The file exists already, or cannot be written.
+    /// The file exists already, or cannot be written. A file that could be written in part only is removed again.
     fn create_new(&self, path: &Path, bytes: &[u8], private: bool, sync: bool) -> io::Result<()>;
 
     /// Gives the file `to` the permissions of `from`, links followed: the mode on Unix, the read-only mark on Windows.

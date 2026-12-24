@@ -62,6 +62,7 @@ pub struct MemFs {
     unreadable: BTreeSet<PathBuf>,
     bad_entries: BTreeSet<PathBuf>,
     failing: BTreeSet<(Op, PathBuf)>,
+    size: Option<u64>,
 }
 
 impl Clone for MemFs {
@@ -71,6 +72,7 @@ impl Clone for MemFs {
             unreadable: self.unreadable.clone(),
             bad_entries: self.bad_entries.clone(),
             failing: self.failing.clone(),
+            size: self.size,
         }
     }
 }
@@ -206,6 +208,14 @@ impl MemFs {
     #[must_use]
     pub fn fail(mut self, op: Op, path: impl Into<PathBuf>) -> Self {
         self.failing.insert((op, path.into()));
+        self
+    }
+
+    /// Makes a disk that holds `bytes` bytes of content in all, the files that are there already too. A new file that
+    /// does not fit fails with [`io::ErrorKind::StorageFull`] and is not made.
+    #[must_use]
+    pub fn sized(mut self, bytes: u64) -> Self {
+        self.size = Some(bytes);
         self
     }
 
@@ -347,6 +357,13 @@ impl FileSystem for MemFs {
         if !parent.as_os_str().is_empty() && state.node(parent, true).is_err() {
             return Err(io::Error::from(io::ErrorKind::NotFound));
         }
+        let used: u64 = state.nodes.values().map(|node| meta_of(node).len).sum();
+        if self
+            .size
+            .is_some_and(|size| used + bytes.len() as u64 > size)
+        {
+            return Err(io::Error::from(io::ErrorKind::StorageFull));
+        }
         state.put(
             path,
             Node::File {
@@ -450,6 +467,26 @@ mod tests {
         assert_eq!(names(&fs, "/r"), ["a"]);
         assert_eq!(names(&fs, "/r/a/b"), ["c.txt"]);
         assert_eq!(fs.stat(Path::new("/r/a")).unwrap().kind, Kind::Dir);
+    }
+
+    #[test]
+    fn a_disk_of_a_size_is_full_when_it_is_reached() {
+        let fs = MemFs::new().file("/d/a", 6).sized(10);
+        let write = |name, len| fs.create_new(Path::new(name), &vec![1; len], false, false);
+        let full = write("/d/b", 5).unwrap_err();
+        assert_eq!(full.kind(), io::ErrorKind::StorageFull);
+        assert_eq!(names(&fs, "/d"), ["a"]);
+        write("/d/b", 4).unwrap();
+        assert!(write("/d/c", 1).is_err());
+        write("/d/empty", 0).unwrap();
+        // What is removed makes room.
+        fs.remove_file(Path::new("/d/a")).unwrap();
+        write("/d/c", 6).unwrap();
+        assert!(
+            fs.clone()
+                .create_new(Path::new("/d/e"), b"x", false, false)
+                .is_err()
+        );
     }
 
     #[test]
