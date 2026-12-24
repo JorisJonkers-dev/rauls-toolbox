@@ -52,7 +52,7 @@ The original game with xNVSE, JIP LN and the 1111 plugin, a new game, normal dif
 
 ## Expected
 
-Every row agrees with the formula to 0.01. The rows with a threshold of 200 give the lowest damage, and so does a resistance of 100 when the setting is 100. A threshold of -20 gives the row of 0, and a resistance of -50 gives 1.5 times the damage. With the ammunition a threshold of 20 and a resistance of 50 count as 0. The shot at the bare head loses the same threshold as the one at the torso. Every pellet loses 5.
+Every row agrees with the formula to 0.01. The rows with a threshold of 200 give the lowest damage, and so does a resistance of 100 when the setting is 100. A threshold of -20 gives the row of 0, and a resistance of -50 gives 1.5 times the damage. With the ammunition a threshold of 20 and a resistance of 50 count as 0. The shot at the bare head loses the same threshold as the one at the torso. Every pellet does its own damage minus 5.
 
 ## Proved wrong by
 

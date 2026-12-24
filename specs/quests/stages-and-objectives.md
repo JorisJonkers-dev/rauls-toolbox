@@ -64,7 +64,7 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 
 ### C3
 
-- claim: The record of a quest holds the marks, a priority from 0 to 255, a delay for its script in seconds, conditions, stages and objectives. The marks in the record are Start Game Enabled, Allow Repeated Conversation Topics and Allow Repeated Stages; the public description of the record calls two more bits unknown. As bits, the three stand at the places 0, 2 and 3, and the unknown two at 1 and 4. The places 2 and 3 are the numbers of the same two states in C1, and place 0 is that of running. Place 4, set running at a reset, comes with Start Game Enabled (C2). The record page has no mark for completed, shown and failed.
+- claim: The record of a quest holds the marks, a priority from 0 to 255, a delay for its script in seconds, conditions, stages and objectives. The marks in the record are Start Game Enabled, Allow Repeated Conversation Topics and Allow Repeated Stages; the public description of the record calls two more bits unknown. As bits, the three stand at the places 0, 2 and 3, and the unknown two at 1 and 4. The places 2 and 3 are the numbers of the same two states in C1, and place 0 is that of running. For the number of place 4 C1 has the state set running at a reset; the record page does not say that the bit means the same. The record page has no mark for completed, shown and failed.
 - tag: documented
 - source: https://tes5edit.github.io/fopdoc/FalloutNV/Records/QUST.html
 - method: read 2026-12-24; the places are the powers of two in the values that the page gives

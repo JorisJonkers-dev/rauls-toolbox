@@ -385,7 +385,7 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 
 ### C27
 
-- claim: A theft costs the player karma. A script can also report a theft: the owner gets an alarm as if the item had been stolen, and the thief loses karma when the owner does not detect him. No page says how much karma it is.
+- claim: A theft costs the player karma. A script can also report a theft: the owner gets an alarm as if the item had been stolen, and the thief loses karma when the owner does not detect him. No page says how much karma it is, or whether a theft that the owner sees costs karma too (C28).
 - tag: documented
 - source: https://geckwiki.com/index.php?title=PostalOut:OnSteal&oldid=40150
 - method: read; page saved 2026-11-21; also read https://geckwiki.com/index.php?title=SendStealingAlarm&oldid=32950 (saved 2026-11-21)

@@ -230,7 +230,7 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 - date: 2026-12-24
 - by: JorisJonkers-dev
 - confidence: medium
-- falsified-by: An actor from a list in a zone with a lowest level of 10 that is drawn by the level of a player of level 2.
+- falsified-by: An actor from a list in a zone with a lowest level of 10 and without the mark of C20 that is drawn by the level of a player of level 2.
 
 ### C16
 
@@ -246,7 +246,7 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 
 ### C17
 
-- claim: An encounter zone gives its place a lowest level. A player of level 2 in a zone with a lowest level of 10 meets actors from lists as a player of level 10 would.
+- claim: An encounter zone gives its place a lowest level. A player of level 2 in a zone with a lowest level of 10 meets actors from lists as a player of level 10 would. The page does not speak of the mark that matches the player below the lowest level (C20).
 - tag: documented
 - source: https://geckwiki.com/index.php?title=Bethsoft_Tutorial_NPC_population&oldid=34424
 - method: read; page saved 2026-11-21
@@ -254,7 +254,7 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 - date: 2026-12-24
 - by: JorisJonkers-dev
 - confidence: medium
-- falsified-by: A zone with a lowest level of 10 in which a player of level 2 meets actors of the level 2.
+- falsified-by: A zone with a lowest level of 10 and without that mark in which a player of level 2 meets actors of the level 2.
 
 ### C18
 
