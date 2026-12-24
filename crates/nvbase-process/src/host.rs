@@ -61,20 +61,18 @@ fn signal_state(pid: u32) -> PidCheck {
 #[cfg(target_os = "linux")]
 mod platform {
     use super::{PidCheck, ProcFolder, ProcessEntry, complete, signal_state};
-    use crate::check::{ProcessSource, is_ended_state, stat_state};
+    use crate::check::{ProcessSource, status_state};
 
     pub(super) fn snapshot() -> Option<Vec<ProcessEntry>> {
         complete(ProcFolder::new("/proc").snapshot()?)
     }
 
-    /// `/proc/<pid>/stat` names the state, and a zombie counts as gone. No readable entry means gone, or hidden because
+    /// `/proc/<pid>/status` names the state, and a zombie counts as gone. No readable entry means gone, or hidden because
     /// `/proc` is mounted with `hidepid` (which also reads as not found): the kernel tells the two apart.
     pub(super) fn pid_state(pid: u32) -> PidCheck {
-        match std::fs::read_to_string(format!("/proc/{pid}/stat")) {
-            Ok(stat) => match stat_state(&stat) {
-                Some(state) if is_ended_state(state) => PidCheck::NotRunning,
-                _ => PidCheck::Running,
-            },
+        // As bytes, because the file holds the name of the program, which need not be text.
+        match std::fs::read(format!("/proc/{pid}/status")) {
+            Ok(status) => status_state(&String::from_utf8_lossy(&status), pid),
             Err(_) => signal_state(pid),
         }
     }
@@ -166,6 +164,7 @@ mod listed {
                 .map(|(pid, process)| ProcessEntry {
                     pid: pid.as_u32(),
                     name: process.name().to_string_lossy().into_owned(),
+                    program: None,
                     zombie: process.status() == ProcessStatus::Zombie,
                     truncated: false,
                 })
@@ -184,6 +183,7 @@ mod tests {
         let entry = |pid| ProcessEntry {
             pid,
             name: "x".to_owned(),
+            program: None,
             zombie: false,
             truncated: false,
         };
