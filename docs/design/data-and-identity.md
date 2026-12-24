@@ -135,7 +135,7 @@ classDiagram
     +get~F: Form~(id: FormId) Option~&F~
   }
   class FormDef {
-    <<enum, D34>>
+    <<enum, D34, joined in nvsim-game>>
     Item(ItemDef)
     Effect(EffectDef)
     Spell(SpellDef)
@@ -167,6 +167,9 @@ classDiagram
 - A record that cannot be converted is a `FormProblem` with the plugin and the subrecord. The game
   goes on without that form, and Raul's check shows the problem before the start (P6).
 - `Forms` looks in both tables. Systems and scripts do not know whether a form came from a plugin.
+- `FormDef` and the command `CreateForm` are drawn as one type each, but their variants belong to
+  domains: an item to one crate, a message to another. They are joined like commands, one file per
+  domain, in `nvsim-game` (S11).
 - A `Store` holds the state of one domain, such as health or the contents of a container. It knows
   what changed, and projections, hashes and saves all use that one mark.
 - Changing a property of a base form during play, as some script functions do, is an entry in an
@@ -220,6 +223,7 @@ classDiagram
   class SectionWriter {
     +form(key: StableKey)
     +value(v: Scalar)
+    +list(len) and text(t), each with its length first
   }
   class LoadCtx {
     +order: &LoadOrder
@@ -230,7 +234,7 @@ classDiagram
     +migrated_from: Option~u32~
   }
   class SaveStore {
-    <<trait, edge of nvsim-save>>
+    <<trait, seam of nvsim-save>>
     +write(name, bytes) atomic
     +read(name) bytes
   }
@@ -243,6 +247,16 @@ classDiagram
   SaveSection ..> LoadReport
 ```
 
+- `nvsim-save` is a domain crate over bytes: it turns state into the bytes of a save and back, and
+  opens no file. `SaveStore` is a seam, and the engine implements it on `nvbase-files` (S4). So a
+  domain crate may depend on `nvsim-save`, which it could not if that crate wrote files itself.
+- A section `core` belongs to `nvsim-core`. It holds the tick rate, the tick, the inbox and the
+  number of the next event (S5). The rate is there because it belongs to the save
+  ([engine-side.md](engine-side.md#settings)), and the number because the event log goes on from it
+  after a load.
+- The bytes of a section are little-endian values, with a length before every list and every text.
+  `SectionWriter` writes them, and no new dependency is needed for it (S8). The hash of the state
+  is fed in the same way.
 - Every domain crate owns one section and its version (D35). `read` accepts every version since
   1.0: each step from one version to the next is a function of its own, and they run one after
   another on a copy. The stores change only when the whole chain has succeeded. The data of mods

@@ -42,6 +42,8 @@ flowchart TB
 - An engine crate may read components of another through a small public module. It never writes
   them and never orders its systems against those of another crate; the four stages below are the
   only order they share.
+- A Bevy component or resource says what it is with the line `// state: mirror` or
+  `// state: presentation` directly above the type (S9). The check of D18 reads that line.
 - Each frame has four stages: `Input`, `Step`, `Mirror`, `Present`. A frame may step the simulation
   zero, one or more times. Everything that belongs to a tick happens inside `Step`, once per tick:
   apply the batch, run the systems, deliver events to mods and collect their commands for the next
@@ -307,8 +309,9 @@ when there are too many. The library behind it (kira, [ADR
 place in tests. Video goes the same way.
 
 A script that plays a sound or shows a message changes nothing that the simulation keeps. The
-function puts an event in the event log, and the engine reads it there. So there is no queue
-between the two that breaks the marking of D18.
+function puts an event in the event log, and the engine reads it there (S3). So there is no queue
+between the two that breaks the marking of D18, and the bridge of `Ui` and `Sound` needs no engine
+([engine-extension.md](engine-extension.md#capability-traits-d11)).
 
 ## Settings
 
@@ -316,6 +319,11 @@ A setting is declared where it is used: name, type, range, default, when it take
 whether it is a graphics addition, which then starts off. The settings page, the console and Raul
 read the same declarations. A setting that changes the simulation, such as the tick rate, belongs
 to the save and in co-op to the session.
+
+A new game makes 60 ticks per second, and one frame makes at most 5 ticks; a machine that cannot
+keep up runs behind real time instead of skipping what happens in the game (S6). A new rate counts
+from the next load, never in the middle of a game. Both numbers are a choice of this engine. They
+state nothing about how any game steps.
 
 ## Extending the engine side
 

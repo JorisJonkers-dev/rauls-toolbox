@@ -25,7 +25,7 @@ through capability traits (D11), not through commands. Their writes call the sam
 that apply commands, so there is one write path (D13). Commands are for writers outside the step.
 
 The simulation steps at a fixed tick whose rate is a setting, and rendering interpolates between
-two ticks (D14).
+two ticks (D14). A new game makes 60 ticks per second, and a frame makes at most 5 of them (S6).
 
 ## Layers
 
@@ -44,11 +44,12 @@ flowchart TB
     DLH[nvengine-dllhost: separate process]
   end
   subgraph ROOT["root workspace, headless"]
-    SIM[nvsim-*: SimWorld, Schedule, systems, capability traits]
+    GAME[nvsim-game: joins the domains, registrations only]
+    SIM[nvsim-*: one crate per domain, its systems and stores]
     COOP[nvsim-coop, nvsim-net: order, hashes, repair]
     SAVE[nvsim-save: the engine's save format]
-    CMD[nvsim-core: envelope, gate, event log, hook catalogue, ids]
-    FT[nvsim-script: FunctionTable rows + bodies]
+    CMD[nvsim-core: SimWorld, SimLoop, Schedule, stores, gate, event log, hook catalogue, ids]
+    FT[nvsim-script: FunctionTable rows + bodies, capability traits]
     DATA[nvdata-*: readers, VFS, resolve, FormId/FormKey]
     PLAY[nvplay-contract: LaunchPlan, describe]
   end
@@ -60,6 +61,8 @@ flowchart TB
   DLH -- dllhost-proto --> CMH
   CMH -- Commands / hook results --> CMD
   CMD -- Events / Projections --> CMH
+  GAME --> SIM
+  GAME --> CMD
   SIM --> CMD
   COOP -- ordered commands, repairs --> CMD
   SAVE --> CMD
@@ -74,10 +77,17 @@ flowchart TB
 ```
 
 `nvsim-core` is a new crate: the mechanics that every `nvsim` crate shares (the command envelope
-and its source, permissions and the gate, the event log, the hook catalogue, the loop, the ids of
-mods and of forms made at run time). Each `nvsim-<domain>` crate owns its own command, event and
-hook types; a generated enum joins them, one file per domain, found by the build as
-[extension-points.md](../extension-points.md) describes (D12).
+and its source, permissions and the gate, the event log, the hook catalogue, the stores, the
+schedule, the world and its loop, the ids of mods and of forms made at run time). It stays generic:
+`SimWorld` and `SimLoop` take the command and the event of a game as parameters and name no domain.
+Each `nvsim-<domain>` crate owns its own command, event and hook types (D12).
+
+`nvsim-game` joins them (S1). Every domain crate depends on `nvsim-core`, so the joined `Command`
+and `Event` cannot live there. `nvsim-game` has one file per domain, found by the build as
+[extension-points.md](../extension-points.md) describes, and holds registrations only: the joined
+enums, the stores and systems of each domain, and the function that hands a command to its domain.
+It holds no rule. `CreateForm` and `FormDef` are joined there in the same way, because their
+variants belong to domains too (S11).
 
 ## Core types
 
@@ -116,7 +126,7 @@ classDiagram
     +runs_scripts: bool
   }
   class Command {
-    <<generated enum>>
+    <<generated enum, nvsim-game>>
     Actor(ActorCommand)
     Inventory(InventoryCommand)
     Quest(QuestCommand)
@@ -158,7 +168,7 @@ classDiagram
     +of(source: CommandSource) GrantSet
   }
   class Event {
-    <<generated enum>>
+    <<generated enum, nvsim-game>>
     one variant per domain crate
   }
   class EventLog {
@@ -258,8 +268,10 @@ Notes:
   may run a script or a hook runs alone, because nobody can say beforehand what that touches. (L11)
 - `Gate` is the one place where permission is checked, whatever the source. `Permission` and
   `Grants` live in `nvsim-core`. A refusal goes to the sender and to the run log, not to the event
-  log, where other mods could read it. Every command gets an answer: applied, refused or dropped.
-  (D8)
+  log, where other mods could read it. (D8)
+- Every command gets exactly one answer (S10): `Applied { tick, created }`, with the tick in which
+  it was applied and the id of the form it made, when it made one; `Refused`, with the reason; or
+  `Dropped`, when its source sent more in one tick than its limit allows.
 - `Origin` travels with every write into the domain functions and ends up on the event, so a change
   by a script can be told from one by a player or a mod. (D13)
 - `FormId` names every form and reference inside a session, from a plugin or made at run time, as
@@ -281,9 +293,10 @@ Notes:
   which finds a machine where they differ, and of the snapshot for a player who joins; only the
   load of a save frees ids, and joining does not. When no id is left, creating a form is refused
   like any other command. (L8)
-- A save is made only at the end of a tick, after its events were delivered. It holds the tick, the
-  last `seq` of every source and the commands already waiting for the next tick. After a load every
-  subscription starts again.
+- A save is made only at the end of a tick, after its events were delivered. Its section `core`
+  holds the tick rate, the tick, the inbox (the last `seq` of every source and the commands already
+  waiting) and the number of the next event, so that no position in the event log of before a load
+  is taken for one after it (S5). After a load every subscription starts again.
 
 ## Co-op: every peer runs, the host corrects (D27)
 
@@ -304,7 +317,8 @@ sequenceDiagram
 ```
 
 - The aim is that equal batches give equal results; the hashes catch what does not. Values are
-  rounded before hashing, so a last-bit difference in a float is not a repair.
+  rounded before hashing, so a last-bit difference in a float is not a repair. The hash is SHA-256,
+  and a field that is rounded states its step next to the field (S7).
 - `repair` writes state and emits no gameplay event. What the original event led to is already part
   of the repaired state, so scripts and mods do not run a second time. Readers get the changed
   rows.
@@ -387,17 +401,21 @@ classDiagram
 | --- | --- |
 | Outside `nvsim`, state changes only through commands | The compiler: `SimWorld` has no public access for writing except `step`, `load` and `repair` |
 | Only `SimLoop` calls `step`, `load` and `repair` | `cargo xtask lint` |
-| Every Bevy component and resource in an engine crate is marked `mirror` or `presentation` | `cargo xtask lint` |
+| Every Bevy component and resource in an engine crate is marked `mirror` or `presentation`, with the line `// state: mirror` or `// state: presentation` directly above the type (S9) | `cargo xtask lint` |
 | A type marked `mirror` is written only by its `Mirror` or a listed exception | `cargo xtask lint`, which looks for mutable queries of it and for inserting or removing it through `Commands` |
 | A type marked `presentation` really holds nothing that a script, save, peer or test can observe | Review, as a line in the checklist |
 
-The lint reads the source text, so a mutable access hidden behind a type alias or a macro escapes
-it. Review covers that too.
+The lint reads the source text, which is why the mark is a comment line and not an attribute. A
+mutable access hidden behind a type alias or a macro escapes it. Review covers that too.
 
 ## Capability traits (D11)
 
-Replaces `nvsim_script::Host::extension` (in the code today). One small trait per domain, owned by
-the `nvsim` crate of that domain; a body or system asks for the traits it needs.
+Replaces `nvsim_script::Host::extension` (in the code today). One small trait per domain; a body or
+system asks for the traits it needs.
+
+The traits live in `nvsim-script`, one file each, and the crate of a domain implements its own
+(S2). `BodyCtx` names all of them and the domain crates register their bodies in `nvsim-script`, so
+a trait in the crate of its domain would make a circle.
 
 ```mermaid
 classDiagram
@@ -424,12 +442,12 @@ classDiagram
   }
   class NullUi
   class RecordingUi
-  class EngineUi {
-    <<engine bridge>>
+  class EventUi {
+    <<the one bridge: writes an event>>
   }
   Ui <|.. NullUi
   Ui <|.. RecordingUi
-  Ui <|.. EngineUi
+  Ui <|.. EventUi
   class BodyCtx {
     +log: &mut dyn Log
     +origin: Origin
@@ -446,8 +464,13 @@ classDiagram
 ```
 
 Rule: every capability trait has a null fake, a recording fake (in the family testkit) and exactly
-one engine bridge. A row of the function table names the capabilities its body needs, so a missing
+one bridge. A row of the function table names the capabilities its body needs, so a missing
 capability is found when the table is built, not at the call. (L2, L3)
+
+The one bridge of `Ui` and of `Sound` puts an event in the event log, and the engine reads it there
+(S3). So it lives in the simulation and needs no engine, and a headless server and a test have the
+same bridge as the game. [engine-side.md](engine-side.md#audio-and-video) says what the engine
+does with the event.
 
 The engine bridge of `Log` writes to the run log with the script or mod as a field; see
 [logging.md](logging.md).
@@ -483,5 +506,6 @@ puts them in order; the tick is then N+k, where k covers the delay of the networ
 
 ## Open questions
 
-None on this page. Q-D to Q-G were answered as D15 to D18. Logging has its own page,
+None on this page. Q-D to Q-G were answered as D15 to D18, and the points that the first code
+needed as S1 to S3, S9 and S10. Logging has its own page,
 [logging.md](logging.md).

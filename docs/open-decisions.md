@@ -51,6 +51,7 @@ answered the same day and are in [design/README.md](design/README.md#decisions-t
 | Two archives with the same file | The one loaded first wins, until observed. This replaces the row of 2026-12-15. The owner's answer. | [specs/observations/archive-same-file-winner.md](../specs/observations/archive-same-file-winner.md), Tasks #30 and #235 |
 | Research for the engine map | Public documentation and the outlines that exist (D5). Code of other projects is not opened for it. The owner's answer. | Tasks #69 to #72 |
 | Rows of the script function table | A row may exist without code and is then marked as not built. The opcode is optional. The owner's answer. | Task #21 |
+| What the first code of the engine needs | All eleven points of Task #205 as recommended, S1 to S11, and the simulation is built now. The owner's answer. | [design/README.md](design/README.md#decisions-for-the-first-code-of-the-engine) |
 
 Answered earlier on their issues, and written down here now:
 

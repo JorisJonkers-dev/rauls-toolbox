@@ -106,7 +106,8 @@ of one host and five peers runs in one test, over `ChaosTransport`.
 
 A peer sends its commands at once. The host closes the batch of tick N+k when tick N starts, where
 k covers the slowest link up to `max_delay`. A command that arrives after its batch was closed goes
-into the next one, and the answer to each command names the tick it got. A peer that has no batch
+into the next one, and the answer to each command names the tick it got (`Applied { tick, created }`,
+S10). A peer that has no batch
 for the next tick waits, shows the last state and says so after a moment. A peer that is behind
 steps several ticks in one frame until it has caught up. It predicts only up to `max_delay` ahead,
 so its player stands still when nothing arrives. A peer that stays behind longer than `drop_after`
@@ -132,6 +133,10 @@ may join again.
 - A shard is one store for one cell, or one store as a whole for things without a place, such as
   quests, mod data of one mod, and the ids of run-time forms. What belongs to one player is a shard
   per player. The size limits the cost of one repair.
+- The hash of a shard is SHA-256, from `nvbase-digest`, until a measurement says that it is too slow
+  (S7). A field that is rounded states its step next to the field, so the rounding is in one place
+  and a review sees it. The hashes that machines compare use the rounded values. A replay in a test
+  compares the exact bits.
 - Both sides hash the same tick. A peer keeps the hashes of its last ticks, so it compares like
   with like although the host's message arrives later.
 - A difference in the same shard in a second comparison starts a repair (P8). One that disappeared

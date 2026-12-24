@@ -85,6 +85,26 @@ so on, separately from the decision numbers of [PLAN.md](../PLAN.md) section 3.
 | D41 | Add-ons for Raul | External tools are described in a data file that anyone can share, and Raul asks before the first start. Mod sites and engines are built into this repository. |
 | D42 | Versions of public contracts | One rule: a number per contract, additions only within a major version, and readers accept the current and the previous major. Saves are the exception (D35). |
 
+## Decisions for the first code of the engine
+
+Eleven points that the pages left open and the first code of the simulation needs (Task #205).
+The owner took all of them on 2026-12-24. They are numbered S1 to S11, and each is written out on
+the page it belongs to.
+
+| # | Question | Decision | Where |
+| --- | --- | --- | --- |
+| S1 | Which crate joins the domains | `nvsim-core` stays generic: `SimWorld` and `SimLoop` know neither the command nor the event of a game. A new crate `nvsim-game` joins the domains, one file per domain, found by the build. It holds registrations only, no rules. This says where the generated enums of D12 live. | [engine-extension.md](engine-extension.md#layers) |
+| S2 | Where capability traits live | In `nvsim-script`, one file each. The crate of a domain implements its own. This changes D11, which put each trait in the crate of its domain. | [engine-extension.md](engine-extension.md#capability-traits-d11) |
+| S3 | How sound and messages leave a script | Through the event log. The one bridge of `Ui` and of `Sound` writes an event, and it needs no engine. | [engine-extension.md](engine-extension.md#capability-traits-d11), [engine-side.md](engine-side.md#audio-and-video) |
+| S4 | The role of `nvsim-save` | A domain crate over bytes. `SaveStore` is a seam, and the engine implements it on `nvbase-files`. | [data-and-identity.md](data-and-identity.md#saves) |
+| S5 | What the save lacked | A section `core` with the tick rate, the tick, the inbox and the number of the next event. | [data-and-identity.md](data-and-identity.md#saves) |
+| S6 | The tick rate when a game starts | 60 per second, and at most 5 ticks in one frame. A new rate counts from the next load. The rate is a choice of this engine and no claim about a game. | [engine-side.md](engine-side.md#settings) |
+| S7 | Which hash, and rounding | SHA-256 of `nvbase-digest` per shard, until a measurement says it is too slow. A field that is rounded states its step next to the field. Replays in tests compare the exact bits. | [co-op.md](co-op.md#shards-and-repair) |
+| S8 | The bytes of a section | Little-endian values, and a length before every list and text, written by `SectionWriter`. No new dependency. | [data-and-identity.md](data-and-identity.md#saves) |
+| S9 | How a Bevy type is marked for D18 | The line `// state: mirror` or `// state: presentation` directly above the type, because the lint reads text. | [engine-extension.md](engine-extension.md#how-the-rule-is-enforced-d18) |
+| S10 | Answers to a command | `Applied { tick, created }`, `Refused` with the reason, or `Dropped`. | [engine-extension.md](engine-extension.md#core-types) |
+| S11 | `CreateForm` and `FormDef` | Their variants belong to domains, so they are joined like commands, in `nvsim-game`. | [data-and-identity.md](data-and-identity.md#forms-and-state) |
+
 ## Decisions that were provisional
 
 Taken while the owner was away, and answered by the owner on 2026-12-24. All of them stand, except
