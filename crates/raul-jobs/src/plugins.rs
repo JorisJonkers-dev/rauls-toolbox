@@ -17,8 +17,7 @@ use crate::env::Env;
 use crate::family::Family;
 use crate::instance::{Changed, Ran, Shown, changing, clean, names_instance, reading};
 
-// The page on the Load order shows these commands when the change that holds that page has landed.
-const PAGE: &str = "mod-list-and-priority";
+const PAGE: &str = "plugin-order";
 
 /// What `plugins list` is asked.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
