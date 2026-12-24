@@ -44,7 +44,7 @@ evidence = ["crates/nvdata-bsa/src/lod_extract.rs"]
 
 [[item]]
 id = "asset_resolution"
-title = "A loose file beats an archive; a later plugin's archive beats an earlier one; the override marker lets a later archive replace"
+title = "A loose file beats an archive; the archive loaded first beats a later one; with JIP LN the override marker lets a later archive replace (not verified in the game)"
 status = "implemented"
 evidence = ["crates/nvdata-vfs/src/lod_resolve.rs"]
 

@@ -245,7 +245,7 @@ fn precedence_inner(findings: &mut Findings, source: &Source) {
     let (loose, dlls) = loose_files(data);
     findings.count("loose.native_plugins_not_mounted", dlls as u64);
     let listing = Listing { loose, archives };
-    let order = vfs_order(&listing.archives, &plugins, ConflictRule::LaterWins);
+    let order = vfs_order(&listing.archives, &plugins, ConflictRule::FirstWins);
     let mut builder = VfsBuilder::new();
     for index in order {
         let archive = &listing.archives[index];
@@ -263,7 +263,7 @@ fn precedence_inner(findings: &mut Findings, source: &Source) {
         findings.count(&format!("problems.{}", problem_kind(problem)), 1);
     }
     check_invariants(findings, source, &vfs, &listing.archives);
-    let resolver = Resolver::new(&listing, &plugins, ConflictRule::LaterWins);
+    let resolver = Resolver::new(&listing, &plugins, ConflictRule::FirstWins);
     compare_with_the_resolver(findings, source, &vfs, &listing, &resolver);
 }
 

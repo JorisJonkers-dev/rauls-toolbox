@@ -47,7 +47,8 @@
   "conflicts": [],
   "archives": {
     "invalidate_older_files": true,
-    "basis": "from the nv-rs research note, not read from the original engine",
+    "basis": "from public documentation, not verified in the game: of two archives the one loaded first wins",
+    "advice": "The game's own archives load before those of a Mod, so by this rule they win over them; this report does not compare them. To make a Mod's file win, put it in the Mod as a loose file and keep archive invalidation on. Against the archive of another Mod you can also move the Mod's plugin up in the Load order. With the script extender plugin JIP LN, an empty file next to the archive with the archive's name and .override in place of .bsa can let it win.",
     "archives": [
       {
         "name": "Gamma - Main.bsa",
@@ -72,9 +73,9 @@
       {
         "path": "meshes/fake/rock.nif",
         "winner": {
-          "mod": "Beta",
+          "mod": "Gamma",
           "kind": "archive",
-          "archive": "Beta.bsa"
+          "archive": "Gamma - Main.bsa"
         },
         "losers": [
           {
@@ -83,9 +84,9 @@
             "archive": "Alpha.bsa"
           },
           {
-            "mod": "Gamma",
+            "mod": "Beta",
             "kind": "archive",
-            "archive": "Gamma - Main.bsa"
+            "archive": "Beta.bsa"
           }
         ],
         "rule": "archive-load-order",

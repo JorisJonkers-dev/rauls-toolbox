@@ -17,9 +17,9 @@ fn listing() -> impl Strategy<Value = Vec<String>> {
 
 fn rank(kind: &SourceKind) -> u8 {
     match kind {
-        SourceKind::Archive(ArchiveTier::IniList) => 0,
+        SourceKind::Archive(ArchiveTier::Plugin) => 0,
         SourceKind::Archive(ArchiveTier::Patch) => 1,
-        SourceKind::Archive(ArchiveTier::Plugin) => 2,
+        SourceKind::Archive(ArchiveTier::IniList) => 2,
         SourceKind::Loose => 3,
         SourceKind::Overwrite => 4,
     }
@@ -83,14 +83,19 @@ proptest! {
     }
 }
 
-/// What the order was before override ranks existed: the kind first, then the order added.
+/// The order without override ranks: the kind first, then the first added of two archives and the last added of two
+/// loose folders.
 fn reference_winner(sources: &[(String, SourceKind)], has: &[bool]) -> Option<String> {
     sources
         .iter()
         .zip(has)
         .enumerate()
         .filter(|(_, (_, has))| **has)
-        .max_by_key(|(index, ((_, kind), _))| (rank(kind), *index))
+        .max_by_key(|(index, ((_, kind), _))| {
+            let place = isize::try_from(*index).unwrap();
+            let archive = matches!(kind, SourceKind::Archive(_));
+            (rank(kind), if archive { -place } else { place })
+        })
         .map(|(_, ((name, _), _))| name.clone())
 }
 
@@ -134,7 +139,7 @@ proptest! {
             prop_assert_eq!(before, after);
             prop_assert!(none.providers(path.as_str()).iter().all(|p| p.rank.is_none()));
         }
-        // The winner is the one the old rule names: highest kind, then last added.
+        // The winner is the one the rule without ranks names.
         let mut order: Vec<(String, SourceKind)> = Vec::new();
         let mut files: Vec<Vec<String>> = Vec::new();
         for (index, list) in ini.iter().enumerate() {

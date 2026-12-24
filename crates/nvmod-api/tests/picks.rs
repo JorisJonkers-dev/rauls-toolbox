@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The picks jobs on a scratch Instance written as files in code: set, list, clear and the groups view.
 
-use nvdata_testkit::{TempDir, write_file};
+use nvdata_testkit::{BsaBuilder, TempDir, write_file};
 use nvmod_api::picks::{ClearRequest, GroupsRequest, SetRequest, Target, clear, groups, list, set};
 use nvmod_api::{CancelToken, ErrorKind, NoProgress};
 use nvmod_instance::NvmodInstance;
@@ -271,4 +271,41 @@ fn the_groups_view_shows_the_offers_and_the_winner_under_the_picks() {
         &CancelToken::new(),
     );
     assert_eq!(refused.unwrap_err().kind, ErrorKind::Refused);
+}
+
+#[test]
+fn between_archives_the_groups_view_goes_by_the_load_order_and_names_an_archive_that_does_not_load()
+{
+    covers(&[ids::staging::asset_groups::PICK_COMMANDS]);
+    let lab = lab();
+    let root = &lab.instance.root;
+    let wall = "textures\\architecture\\wall.dds";
+    for (name, archive) in [
+        ("Crisp", "Crisp.bsa"),
+        ("Weathered", "Weathered.bsa"),
+        ("Weathered", "Idle.bsa"),
+    ] {
+        let bsa = BsaBuilder::new().file(wall, 8).bytes();
+        write_file(root, &format!("mods/{name}/{archive}"), &bsa);
+    }
+    let winner = |order: &str| {
+        for list in ["plugins.txt", "loadorder.txt"] {
+            write_file(root, &format!("profiles/Default/{list}"), order.as_bytes());
+        }
+        let request = GroupsRequest {
+            target: lab.target(),
+            group: Some("architecture".to_owned()),
+        };
+        let report = groups(&request, &mut NoProgress, &CancelToken::new())
+            .unwrap()
+            .done()
+            .unwrap();
+        assert_eq!(report.problems.len(), 1, "{:?}", report.problems);
+        assert!(report.problems[0].contains("`Idle.bsa`"));
+        let winners = report.groups[0].mods.iter().filter(|m| m.wins == 1);
+        winners.map(|m| m.mod_id.clone()).collect::<Vec<_>>()
+    };
+    // Crisp is above Weathered in the mod list, and that does not matter here.
+    assert_eq!(winner("Weathered.esp\r\nCrisp.esp\r\n"), ["Weathered"]);
+    assert_eq!(winner("Crisp.esp\r\nWeathered.esp\r\n"), ["Crisp"]);
 }

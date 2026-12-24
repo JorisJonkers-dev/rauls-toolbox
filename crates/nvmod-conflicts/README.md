@@ -8,6 +8,6 @@ Edge files: `src/base.rs`.
 
 ## To tighten
 
-- Winners already come from `nvdata-vfs` (`vfs_of`); the crate stays a service because `archives.rs` reads archive directories through `nvdata_bsa::read_file` and it depends on services. It keeps no winner rule: the archive axes put the archives of `SArchiveList` in the INI tier and those named like a plugin in the plugin tier, a later archive above an earlier one, and ask for the order.
+- Winners already come from `nvdata-vfs` (`vfs_of`); the crate stays a service because `archives.rs` reads archive directories through `nvdata_bsa::read_file` and it depends on services. It keeps no winner rule: the archive axes put the archives of `SArchiveList` in the INI tier and those named like a plugin in the plugin tier, each in load order, and ask which one wins.
 
 Seeded from the `nvmod-rs` repository (ledger `ports/ledger/nvmod-rs/nvmod-conflicts.toml`). See [docs/components/nvmod.md](../../docs/components/nvmod.md).

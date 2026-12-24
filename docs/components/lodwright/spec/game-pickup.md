@@ -16,7 +16,10 @@ The generator needs no INI.
 From `fnv-archive-loading`: loose files override archives; an archive loads with the same-named plugin; archives of
 one plugin load alphanumerically; `[Archive]` has `bInvalidateOlderFiles`, `bUseArchives`, `SInvalidationFile` and
 `SArchiveList`; replacing files of earlier archives needs the JIP LN plugin and an empty `.override` file next to
-the archive.
+the archive. The file has the archive's name without `.bsa`: `Lodwright LOD.override` for `Lodwright LOD.bsa`
+`[documented: https://geckwiki.com/index.php?title=BSA_Files&oldid=39589, saved 2026-11-21]`. Without it, of two
+archives with the same file the one loaded first wins `[documented]` by the same page; other public pages disagree, and
+the observation `archive-same-file-winner` has not run.
 
 Implication for the tool: write loose files into an output folder the user installs last (public guidance says
 generated LOD must load after texture mods). Packing into a BSA is optional; terrain archives are uncompressed and

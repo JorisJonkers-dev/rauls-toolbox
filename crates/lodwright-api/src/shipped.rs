@@ -430,13 +430,22 @@ mod tests {
             std::fs::write(folder.join("b.dds"), b"new").unwrap();
         };
         assert_eq!(retextured("tex-loose", &loose), vec![true, false]);
-        // an archive of the mod replaces a
+        // an archive of the mod does not replace a: the game's archive loads first and wins
         let archived = |dir: &std::path::Path| {
             archive(
                 &dir.join("Mod - Main.bsa"),
                 &[("textures\\landscape\\a.dds", b"new")],
             );
         };
-        assert_eq!(retextured("tex-archive", &archived), vec![false, true]);
+        assert_eq!(retextured("tex-archive", &archived), vec![true, true]);
+        // with JIP LN and the marker next to it, it does
+        let marked = |dir: &std::path::Path| {
+            archived(dir);
+            std::fs::write(dir.join("Mod - Main.override"), b"").unwrap();
+            let folder = dir.join("NVSE/Plugins");
+            std::fs::create_dir_all(&folder).unwrap();
+            std::fs::write(folder.join("jip_nvse.dll"), b"made up").unwrap();
+        };
+        assert_eq!(retextured("tex-marked", &marked), vec![false, true]);
     }
 }

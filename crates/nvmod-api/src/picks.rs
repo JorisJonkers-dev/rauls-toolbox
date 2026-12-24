@@ -11,6 +11,7 @@ use nvmod_assets::{
     clear_picks, groups_report, list_mods, load_checked, preview, read_mesh_table, read_offerings,
     resolve, save_picks, set_pick,
 };
+use nvmod_conflicts::archives::load_order;
 use nvmod_core::Profile;
 use nvmod_instance::{NvmodInstance, find_ci};
 use nvmod_mo2::modlist::{EntryKind, ModState, Modlist};
@@ -358,7 +359,17 @@ pub fn groups(
     let offerings = read_offerings(&OsFs, &listing, &classification, &all);
     let meshes = read_mesh_table(&OsFs, &listing, &classification, &all);
     let preview = preview(&offerings, &classification);
-    let resolution = resolve(&listing.sources(), &checked.picks, &classification, &meshes);
+    let loaded = load_order(&opened.instance, &opened.profile, &listing.archives());
+    let loaded: Vec<_> = loaded
+        .iter()
+        .map(|a| (a.provider.as_str(), a.name.as_str(), a.tier))
+        .collect();
+    let resolution = resolve(
+        &listing.sources(&loaded),
+        &checked.picks,
+        &classification,
+        &meshes,
+    );
     let mut report = groups_report(
         &rule_set,
         &checked.picks,
@@ -368,6 +379,7 @@ pub fn groups(
         &resolution,
     );
     report.problems.extend(listing.problems.iter().cloned());
+    report.problems.extend(listing.not_loaded(&loaded));
     if let Some(id) = only {
         report.groups.retain(|g| g.id == id.as_str());
     }

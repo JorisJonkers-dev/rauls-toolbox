@@ -113,8 +113,12 @@ The third line is the look "roads of one mod, rocks of another, the rest by prio
 - **Fall-through.** A file the picked mod does not have goes to the next pick for the group,
   and when no pick has it, to the normal priority order. A group without a pick follows the
   normal priority order.
-- **Loose and archive.** A pick applies to a mod's files wherever they are. Between files of
-  the same pick rank, any loose file beats any archive.
+- **Loose and archive.** `nvmod groups` applies a pick to a mod's files wherever they are, but
+  staging can only choose between loose files ([Limits and known faults](#limits-and-known-faults)).
+  Between files of the same pick rank, any loose file beats any archive. Of two archives the one that is loaded
+  first wins; this is not verified in the game. The Load order of their plugins decides that, not
+  the mod list. `nvmod groups` names an archive that the game does not load, and its files win
+  nothing.
 - **Not picked.** Files that are not textures or meshes are never affected by a pick.
 - **The warning.** When a mesh won through a pick refers to a texture that another mod wins,
   Raul warns: the mesh may not fit that texture. The warning says whether the mesh's own mod
@@ -134,6 +138,12 @@ taken from a game file.
 
 ## Limits and known faults
 
+- **A pick does not reach into an archive.** Staging chooses between loose files. When the picked
+  mod has a file only inside its archive (`.bsa`), `nvmod groups` names it as the winner, but the
+  game still reads a loose file of another mod, or the archive it loads first. The game's own
+  archives load before those of a mod, so they win over them. To make such a pick work, unpack
+  the files from the archive into the mod as loose files and keep archive invalidation on. See
+  [When the archive of a Mod loses](mod-conflicts-view.md#when-the-archive-of-a-mod-loses).
 - Textures and meshes only. Sounds, interface files, animations and record-level picks are
   later and each needs its own decision.
 - The shipped rule set knows the conventional first-level folders of the data folder and a few

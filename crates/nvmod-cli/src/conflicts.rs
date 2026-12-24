@@ -142,6 +142,9 @@ fn print_archives(archives: &nvmod_conflicts::archives::ArchiveReport, out: &mut
             c.rule
         );
     }
+    if let Some(advice) = archives.advice {
+        let _ = writeln!(out, "{advice}");
+    }
 }
 
 pub(crate) fn run_tree(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> u8 {

@@ -9,7 +9,7 @@ path with the layer that provides it. Both only read; they write nothing.
 ## State
 
 Built for files. Records (what the plugins change) are not compared yet; the view is by file. The archive axes
-(`--archives`) are built on rules that are not confirmed: the report marks them `unverified`. The winners, and
+(`--archives`) are built on rules that nobody has checked in the game: the report marks them `unverified`. The winners, and
 the order of the Mods that lose, come from `nvdata-vfs`, the single source of file precedence, so the view, the Staging
 tree and the engine cannot disagree.
 
@@ -39,13 +39,32 @@ nvmod conflicts: profile `Default`: 1 contested path(s)
   conflicts: a Mod that replaces a base file is not a conflict.
 - `--archives` adds the archives of Mods and Overwrite: which archives the game loads (`SArchiveList` of the INI, in that
   order, and the archive named like each active Plugin), where a loose file collides with an archive, and where two
-  archives collide. The archive that loads last wins (the plan's order, the same as the engine's: `nvdata-vfs` decides); a loose file wins over archives when `bInvalidateOlderFiles` is
-  on. These rules come from a research note, not from observation, and the report says so. The base copy's own archives
-  are neither checked nor compared. An archive whose directory is damaged (a table or the data of a file runs past the
-  end of the file, a folder block is not where its record says, a file has no name) is reported as unreadable and
-  none of its files is listed: an archive is never listed in part.
+  archives collide. The archive that loads first wins (`nvdata-vfs` decides); a loose file wins over archives when
+  `bInvalidateOlderFiles` is on. These rules come from public documentation, not from observation, and the report says
+  so. The base copy's own archives are neither checked nor compared. An archive whose directory is damaged (a table or
+  the data of a file runs past the end of the file, a folder block is not where its record says, a file has no name)
+  is reported as unreadable and none of its files is listed: an archive is never listed in part.
 - A Profile that cannot be read, or a `--mod` that the Profile does not list, is refused (exit 2). `--json` prints the
   same data for scripts.
+
+### When the archive of a Mod loses
+
+Of two archives that hold the same file, the one the game loads first wins. This rule is **not verified in the game**:
+one public page states it (`[documented: geckwiki.com "BSA Files"]`) and two others disagree. The archives in `SArchiveList` load first, in the order of the
+list. Then come the archives of the Plugins, in Load order. The place of a Mod in the Mod list does not matter for its
+archives.
+
+The game's own archives are in that list, so they win over the archive of a Mod. A Mod that ships only an archive, to
+replace a file of the game, then changes nothing. This view does not show that, because it does not compare the game's
+archives. What you can do:
+
+- Unpack the file from the Mod's archive and put it in the Mod as a loose file. Keep archive invalidation on
+  (`bInvalidateOlderFiles=1`): a loose file then wins over every archive. This is the way that works against the
+  game's own archives.
+- Against the archive of another Mod, move the Plugin of the Mod that should win up, so that it loads first.
+- If you use the script extender plugin JIP LN, an empty file next to the archive can let it win. The file has the name of
+  the archive with `.override` in place of `.bsa`: `My Mod - Main.override` for `My Mod - Main.bsa`. The game itself does
+  not read that file, and this view does not take it into account.
 
 ## Limits and known faults
 

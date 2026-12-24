@@ -3,7 +3,8 @@
 //! Resolving: the winner of every file under the picks (ADR 0054, points 3 and 8).
 //!
 //! This is the written-out rule, kept apart from `nvdata-vfs` on purpose: a property test in
-//! `tests/agree_with_vfs.rs` builds the same sources both ways and asserts the same winners.
+//! `tests/agree_with_vfs.rs` builds the same sources both ways and asserts the same winners. Only
+//! the order between archives is asked of [`ArchiveStrength`], the one place that decides it.
 //!
 //! The rule, strongest first, for the copies of one file:
 //!
@@ -11,22 +12,22 @@
 //!    picked mods the one picked earlier wins; a file the earlier mod lacks falls through to the
 //!    next pick (point 3).
 //! 2. Copies of the same pick rank, or all without one, are ordered as usual: any loose file
-//!    beats any archive, a later loose folder beats an earlier one, a later archive of a tier
-//!    beats an earlier one, a later tier beats an earlier tier (point 8).
+//!    beats any archive and a later loose folder beats an earlier one (point 8); of two archives
+//!    the one loaded first wins, which is not verified in the game.
 //!
 //! There is no fixed limit on mods, picks or files.
 
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 
-use nvdata_vfs::{ArchiveTier, PathRefused, VPath};
+use nvdata_vfs::{ArchiveStrength, ArchiveTier, PathRefused, VPath};
 
 use crate::classify::Classification;
 use crate::id::{FileKind, GroupId, ModId};
 use crate::picks::{PickRanks, Picks};
 
 /// Where a mod keeps a copy of a file.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Layer {
     /// Inside one of the mod's archives, of this tier.
     Archive(ArchiveTier),
@@ -34,13 +35,19 @@ pub enum Layer {
     Loose,
 }
 
+/// How strong a copy is among copies of one pick rank: any loose file is above every archive.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum LayerStrength {
+    Archive(ArchiveStrength),
+    Loose(usize),
+}
+
 impl Layer {
-    fn strength(self) -> u8 {
+    /// The strength of a copy in this layer whose source is at `position` of the list.
+    fn strength(self, position: usize) -> LayerStrength {
         match self {
-            Self::Archive(ArchiveTier::IniList) => 0,
-            Self::Archive(ArchiveTier::Patch) => 1,
-            Self::Archive(ArchiveTier::Plugin) => 2,
-            Self::Loose => 3,
+            Self::Archive(tier) => LayerStrength::Archive(ArchiveStrength::new(tier, position)),
+            Self::Loose => LayerStrength::Loose(position),
         }
     }
 }
@@ -188,17 +195,19 @@ impl Resolution {
 }
 
 /// The key a copy is ordered by: weakest smallest.
-fn strength(candidate: &Candidate, position: usize) -> (u8, Reverse<u64>, u8, usize) {
+fn strength(candidate: &Candidate, position: usize) -> (u8, Reverse<u64>, LayerStrength) {
+    let layer = candidate.layer.strength(position);
     match candidate.rank {
-        Some(rank) => (1, Reverse(rank), candidate.layer.strength(), position),
-        None => (0, Reverse(0), candidate.layer.strength(), position),
+        Some(rank) => (1, Reverse(rank), layer),
+        None => (0, Reverse(0), layer),
     }
 }
 
 /// Resolves every file of `sources` under `picks`.
 ///
-/// `sources` are in the order they were added: lowest priority first, so that a later loose
-/// folder beats an earlier one. `classification` must cover the files (a file it does not know
+/// The loose folders of `sources` are lowest priority first, so that a later one beats an earlier
+/// one. Its archives are in the order the game loads them, which is not the priority of the mods.
+/// `classification` must cover the files (a file it does not know
 /// is in no group and no pick applies to it).
 #[must_use]
 pub fn resolve(
@@ -571,13 +580,13 @@ folder = "rocks"
     }
 
     #[test]
-    fn without_a_pick_any_loose_file_beats_any_archive_and_a_later_tier_beats_an_earlier() {
+    fn without_a_pick_any_loose_file_beats_any_archive_and_the_tier_loaded_first_wins() {
         let sources = [
             loose("loose", &["a/x.dds"]),
             src(
                 "plugin",
                 Layer::Archive(ArchiveTier::Plugin),
-                &["a/x.dds", "a/y.dds"],
+                &["a/x.dds", "a/y.dds", "a/z.dds"],
             ),
             src(
                 "patch",
@@ -587,17 +596,17 @@ folder = "rocks"
             src(
                 "ini",
                 Layer::Archive(ArchiveTier::IniList),
-                &["a/y.dds", "a/z.dds"],
+                &["a/x.dds", "a/y.dds"],
             ),
         ];
         let result = run(&sources, &Picks::default());
         assert_eq!(winner(&result, "a/x.dds"), "loose");
-        assert_eq!(winner(&result, "a/y.dds"), "plugin");
+        assert_eq!(winner(&result, "a/y.dds"), "ini");
         assert_eq!(winner(&result, "a/z.dds"), "patch");
     }
 
     #[test]
-    fn later_archives_of_one_tier_beat_earlier_ones() {
+    fn of_two_archives_of_one_tier_the_one_loaded_first_wins() {
         let tier = Layer::Archive(ArchiveTier::Plugin);
         let result = run(
             &[
@@ -606,7 +615,20 @@ folder = "rocks"
             ],
             &Picks::default(),
         );
-        assert_eq!(winner(&result, "a/x.dds"), "two");
+        assert_eq!(winner(&result, "a/x.dds"), "one");
+    }
+
+    #[test]
+    fn a_picked_archive_wins_whether_it_is_loaded_first_or_last() {
+        let tier = Layer::Archive(ArchiveTier::Plugin);
+        let sources = [
+            src("early", tier, &["roads/a.dds"]),
+            src("late", tier, &["roads/a.dds"]),
+        ];
+        for picked in ["early", "late"] {
+            let result = run(&sources, &picks(&[("roads", picked)]));
+            assert_eq!(winner(&result, "roads/a.dds"), picked);
+        }
     }
 
     #[test]
@@ -773,14 +795,12 @@ folder = "rocks"
     }
 
     #[test]
-    fn the_candidates_and_layers_order_by_strength() {
-        assert!(Layer::Loose > Layer::Archive(ArchiveTier::Plugin));
-        assert!(Layer::Archive(ArchiveTier::Plugin) > Layer::Archive(ArchiveTier::Patch));
-        assert!(Layer::Archive(ArchiveTier::Patch) > Layer::Archive(ArchiveTier::IniList));
-        let (loose_key, archive_key) = (
-            Layer::Loose.strength(),
-            Layer::Archive(ArchiveTier::Plugin).strength(),
-        );
-        assert!(loose_key > archive_key);
+    fn the_layers_order_by_strength() {
+        let archive = |tier, position| Layer::Archive(tier).strength(position);
+        assert!(Layer::Loose.strength(1) > Layer::Loose.strength(0));
+        assert!(Layer::Loose.strength(0) > archive(ArchiveTier::IniList, 0));
+        assert!(archive(ArchiveTier::IniList, 9) > archive(ArchiveTier::Patch, 0));
+        assert!(archive(ArchiveTier::Patch, 9) > archive(ArchiveTier::Plugin, 0));
+        assert!(archive(ArchiveTier::Plugin, 0) > archive(ArchiveTier::Plugin, 1));
     }
 }

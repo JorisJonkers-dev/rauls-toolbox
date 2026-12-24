@@ -17,5 +17,6 @@ mod vfs;
 pub use build::VfsBuilder;
 pub use path::{PathRefused, VPath};
 pub use vfs::{
-    ArchiveListing, ArchiveTier, OverrideRank, Problem, Provider, SourceKind, Vfs, WriteRefused,
+    ArchiveListing, ArchiveStrength, ArchiveTier, OverrideRank, Problem, Provider, SourceKind, Vfs,
+    WriteRefused,
 };

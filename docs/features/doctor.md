@@ -50,7 +50,10 @@ findings: 1 error(s), 0 warning(s), 1 info
   two Mods providing the same DLL, a version the catalogue says the install does not meet); and whether anything
   launches the extender (`launch.*`); and the files of a Mod that the virtual file system refuses to mount
   (`mod.path-refused`: a path that is absolute, has a `..` part or a control character, or a link that leaves the Mod's
-  folder), with the Mod's name and the reason. For a Profile with the Tale of Two Wastelands main plugin it checks three values of
+  folder), with the Mod's name and the reason; and the archives (`archive.*`: one that the game never loads, one that
+  `SArchiveList` names and nothing provides, archive invalidation that is only half on, a damaged one, and generated LOD
+  in an archive that loses to an archive loaded before it, see
+  [Generating LOD](lod-generation.md#packed-lod-and-when-you-may-still-see-the-original-distant-land)). For a Profile with the Tale of Two Wastelands main plugin it checks three values of
   the Profile's `Fallout.ini`.
 - A field the catalogue does not record is reported as unknown; nothing is guessed.
 - On an Instance whose target is nv-rs, the report ends with a readiness block (`nv_rs.readiness` in the JSON): how many

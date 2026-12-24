@@ -14,7 +14,7 @@ use nvdata_vfs::{ArchiveTier, VPath};
 use crate::classify::Classification;
 use crate::id::{FileKind, GroupId, ModId};
 use crate::preview::{FileFacts, Offering};
-use crate::read::{ModFiles, read_file_facts, read_mesh_textures, read_mod_files};
+use crate::read::{ArchiveFiles, ModFiles, read_file_facts, read_mesh_textures, read_mod_files};
 use crate::resolve::{Layer, MeshTextures, Source};
 
 /// A mod of the Profile and the folder its files are in.
@@ -79,26 +79,71 @@ pub fn list_mods(fs: &dyn FileSystem, mods: &[ModDir], skip: &dyn Fn(&str) -> bo
 }
 
 impl Listing {
-    /// The sources for [`resolve`](crate::resolve::resolve): per mod its loose files, then each
-    /// of its archives as an archive of the plugin tier.
+    /// Every archive as (mod, file name), the mod with the highest priority first.
     #[must_use]
-    pub fn sources(&self) -> Vec<Source> {
-        let mut sources = Vec::new();
-        for listed in &self.mods {
-            sources.push(Source {
+    pub fn archives(&self) -> Vec<(&str, &str)> {
+        self.mods
+            .iter()
+            .rev()
+            .flat_map(|listed| {
+                let archives = listed.files.archives.iter();
+                archives.map(|a| (listed.id.as_str(), a.archive.as_str()))
+            })
+            .collect()
+    }
+
+    fn archive(&self, mod_name: &str, archive: &str) -> Option<(&Listed, &ArchiveFiles)> {
+        let listed = self.mods.iter().find(|m| m.id.as_str() == mod_name)?;
+        let files = &listed.files;
+        let found = files.archives.iter().find(|a| a.archive == archive)?;
+        Some((listed, found))
+    }
+
+    /// The sources for [`resolve`](crate::resolve::resolve): the loose files of every mod, then
+    /// the archives of `loaded` (mod, file name, tier), which is in the order the game loads
+    /// them. An archive that is not in `loaded` is no source: the game never opens it.
+    #[must_use]
+    pub fn sources(&self, loaded: &[(&str, &str, ArchiveTier)]) -> Vec<Source> {
+        let loose = self.mods.iter().map(|listed| Source {
+            mod_id: listed.id.clone(),
+            layer: Layer::Loose,
+            files: listed.files.loose.iter().map(|f| f.path.clone()).collect(),
+        });
+        let archives = loaded.iter().filter_map(|&(mod_name, name, tier)| {
+            let (listed, archive) = self.archive(mod_name, name)?;
+            Some(Source {
                 mod_id: listed.id.clone(),
-                layer: Layer::Loose,
-                files: listed.files.loose.iter().map(|f| f.path.clone()).collect(),
-            });
+                layer: Layer::Archive(tier),
+                files: archive.files.iter().map(|f| f.path.clone()).collect(),
+            })
+        });
+        loose.chain(archives).collect()
+    }
+
+    /// The archives that are not in `loaded`, one sentence each with the reason. One that cannot
+    /// be read is left out: `problems` has it.
+    #[must_use]
+    pub fn not_loaded(&self, loaded: &[(&str, &str, ArchiveTier)]) -> Vec<String> {
+        let mut sentences = Vec::new();
+        for listed in &self.mods {
             for archive in &listed.files.archives {
-                sources.push(Source {
-                    mod_id: listed.id.clone(),
-                    layer: Layer::Archive(ArchiveTier::Plugin),
-                    files: archive.files.iter().map(|f| f.path.clone()).collect(),
-                });
+                let name = archive.archive.as_str();
+                let same = loaded.iter().find(|(_, a, _)| a.eq_ignore_ascii_case(name));
+                let why = match same {
+                    Some((owner, ..)) if *owner == listed.id.as_str() => continue,
+                    _ if archive.problem.is_some() => continue,
+                    Some((owner, ..)) => {
+                        format!("`{owner}` has an archive of that name and a higher priority")
+                    }
+                    None => "it is not named like an active plugin and not in SArchiveList".into(),
+                };
+                sentences.push(format!(
+                    "the game does not load the archive `{name}` of the mod `{}`, so its files win nothing: {why}",
+                    listed.id
+                ));
             }
         }
-        sources
+        sentences
     }
 
     /// Every path of every mod, loose or archived, in any spelling.
@@ -263,10 +308,58 @@ mod tests {
         assert!(!listing.paths().iter().any(|p| p.ends_with("meta.ini")));
         let weathered = &listing.mods[1].files;
         assert_eq!(weathered.archives.len(), 1);
-        let sources = listing.sources();
-        // odd loose; weathered loose and archive; crisp loose
-        assert_eq!(sources.len(), 4);
-        assert_eq!(sources[2].layer, Layer::Archive(ArchiveTier::Plugin));
+    }
+
+    #[test]
+    fn the_archives_are_sources_in_the_order_they_load_and_not_in_that_of_the_mods() {
+        let bsa = || {
+            nvdata_testkit::BsaBuilder::new()
+                .file("textures\\landscape\\roads\\a.dds", 7)
+                .bytes()
+        };
+        let fs = MemFs::new()
+            .file_bytes("/mods/Low/Low.bsa", bsa())
+            .file_bytes("/mods/High/High.bsa", bsa())
+            .file_bytes("/mods/High/Idle.bsa", bsa())
+            .file_bytes("/mods/Low/idle.bsa", bsa());
+        let mods = ["Low", "High"].map(|name| ModDir {
+            id: ModId::new(name).unwrap(),
+            dir: PathBuf::from(format!("/mods/{name}")),
+        });
+        let listing = list_mods(&fs, &mods, &skip_meta);
+        assert_eq!(
+            listing.archives(),
+            [
+                ("High", "High.bsa"),
+                ("High", "Idle.bsa"),
+                ("Low", "Low.bsa"),
+                ("Low", "idle.bsa")
+            ]
+        );
+        let layers = |loaded: &[(&str, &str, ArchiveTier)]| -> Vec<(String, Layer)> {
+            let sources = listing.sources(loaded);
+            let archives = sources.into_iter().filter(|s| s.layer != Layer::Loose);
+            archives
+                .map(|s| (s.mod_id.as_str().to_owned(), s.layer))
+                .collect()
+        };
+        let plugin = ArchiveTier::Plugin;
+        let loaded = [("Low", "Low.bsa", plugin), ("High", "High.bsa", plugin)];
+        let expected = ["Low", "High"].map(|m| (m.to_owned(), Layer::Archive(plugin)));
+        assert_eq!(layers(&loaded), expected);
+        let not_loaded = listing.not_loaded(&loaded);
+        assert_eq!(not_loaded.len(), 2, "{not_loaded:?}");
+        assert!(not_loaded.iter().all(|s| s.contains("SArchiveList")));
+        // Of two archives with one name the mod with the higher priority provides it.
+        let listed = [("High", "Idle.bsa", ArchiveTier::IniList)];
+        let not_loaded = listing.not_loaded(&listed);
+        assert!(
+            not_loaded
+                .iter()
+                .any(|s| s.contains("`idle.bsa`")
+                    && s.contains("`High` has an archive of that name")),
+            "{not_loaded:?}"
+        );
     }
 
     #[test]

@@ -88,13 +88,13 @@ fn a_loose_file_beats_an_archive_in_both() {
     };
     assert_same_winner(
         &listing,
-        ConflictRule::LaterWins,
+        ConflictRule::FirstWins,
         &["A.esm"],
         "Textures\\A.DDS",
     );
     let vfs = vfs_of(
         &listing,
-        &Resolver::new(&listing, &plugins(&["A.esm"]), ConflictRule::LaterWins),
+        &Resolver::new(&listing, &plugins(&["A.esm"]), ConflictRule::FirstWins),
     );
     assert_eq!(
         vfs.winner("textures/a.dds").unwrap().kind,
@@ -103,47 +103,47 @@ fn a_loose_file_beats_an_archive_in_both() {
 }
 
 #[test]
-fn the_archive_of_a_later_plugin_beats_an_earlier_one_in_both() {
+fn the_archive_of_an_earlier_plugin_beats_a_later_one_in_both() {
     let listing = Listing {
         loose: vec![],
         archives: vec![
-            lod_archive("B.bsa", &["x\\f.nif"]),
-            lod_archive("A.bsa", &["x\\f.nif", "x\\only_a.nif"]),
+            lod_archive("B.bsa", &["x\\f.nif", "x\\only_b.nif"]),
+            lod_archive("A.bsa", &["x\\f.nif"]),
         ],
     };
-    for path in ["x/f.nif", "X\\Only_A.nif", "x/none.nif"] {
-        assert_same_winner(&listing, ConflictRule::LaterWins, &["A.esm", "B.esp"], path);
+    for path in ["x/f.nif", "X\\Only_B.nif", "x/none.nif"] {
+        assert_same_winner(&listing, ConflictRule::FirstWins, &["A.esm", "B.esp"], path);
     }
     let resolver = Resolver::new(
         &listing,
         &plugins(&["A.esm", "B.esp"]),
-        ConflictRule::LaterWins,
+        ConflictRule::FirstWins,
     );
     assert_eq!(
         source_in_vfs(&vfs_of(&listing, &resolver), "x/f.nif")
             .unwrap()
             .0,
-        "B.bsa"
+        "A.bsa"
     );
 }
 
 #[test]
 fn the_resolver_derives_the_order_of_archives_and_the_vfs_is_told_it() {
-    // The resolver puts the archives of no listed plugin first, in name order, then each plugin's archives. `Vfs`
+    // The resolver puts the game's own archives first, in name order, then each plugin's archives. `Vfs`
     // takes archives in the order the caller adds them, inside tiers. So the Vfs holds whatever order it is handed;
     // fed the resolver's order it agrees (all the tests here), fed the listing order it can differ.
     let listing = Listing {
         loose: vec![],
         archives: vec![
             lod_archive("Plugin - Textures.bsa", &["f.dds"]),
-            lod_archive("Zeta.bsa", &["f.dds"]),
+            lod_archive("Fallout - Made up.bsa", &["f.dds"]),
         ],
     };
-    let resolver = Resolver::new(&listing, &plugins(&["Plugin.esm"]), ConflictRule::LaterWins);
+    let resolver = Resolver::new(&listing, &plugins(&["Plugin.esm"]), ConflictRule::FirstWins);
     assert_eq!(resolver.archive_load_order(), [1, 0]);
     assert_eq!(
         source_in_resolver(&resolver, &listing, "f.dds").unwrap().0,
-        "Plugin - Textures.bsa"
+        "Fallout - Made up.bsa"
     );
     let in_listing_order = VfsBuilder::new()
         .archive(
@@ -152,12 +152,12 @@ fn the_resolver_derives_the_order_of_archives_and_the_vfs_is_told_it() {
         )
         .archive(
             ArchiveTier::Plugin,
-            &Named("Zeta.bsa".into(), vec!["f.dds".into()]),
+            &Named("Fallout - Made up.bsa".into(), vec!["f.dds".into()]),
         )
         .build();
     assert_eq!(
         source_in_vfs(&in_listing_order, "f.dds").unwrap().0,
-        "Zeta.bsa"
+        "Plugin - Textures.bsa"
     );
 }
 
@@ -173,7 +173,7 @@ fn the_override_marker_rule_is_not_in_the_vfs_and_is_put_in_front_of_it_by_vfs_o
         &plugins(&["A.esm", "B.esp"]),
         ConflictRule::OverrideMarker,
     );
-    // Without the marker the earlier file stays; the Vfs has no such rule and always lets a later archive win.
+    // Without the marker the archive loaded first wins, in both.
     assert_eq!(
         source_in_resolver(&resolver, &listing, "f.nif").unwrap().0,
         "A.bsa"
@@ -182,7 +182,7 @@ fn the_override_marker_rule_is_not_in_the_vfs_and_is_put_in_front_of_it_by_vfs_o
         source_in_vfs(&vfs_of(&listing, &resolver), "f.nif")
             .unwrap()
             .0,
-        "B.bsa"
+        "A.bsa"
     );
     late.has_override_marker = true;
     let listing = Listing {
@@ -194,9 +194,16 @@ fn the_override_marker_rule_is_not_in_the_vfs_and_is_put_in_front_of_it_by_vfs_o
         &plugins(&["A.esm", "B.esp"]),
         ConflictRule::OverrideMarker,
     );
+    // With it the later archive wins in the resolver; the Vfs has no such rule.
     assert_eq!(
         source_in_resolver(&resolver, &listing, "f.nif").unwrap().0,
         "B.bsa"
+    );
+    assert_eq!(
+        source_in_vfs(&vfs_of(&listing, &resolver), "f.nif")
+            .unwrap()
+            .0,
+        "A.bsa"
     );
 }
 
@@ -245,9 +252,9 @@ fn the_marker_rule_in_front_of_the_vfs_gives_the_resolvers_winner() {
     let vfs = vfs_in_adapter_order(&listing, &names, ConflictRule::OverrideMarker);
     assert_eq!(source_in_vfs(&vfs, "f").unwrap().0, "B.bsa");
     assert_eq!(source_in_vfs(&vfs, "g").unwrap().0, "D.bsa");
-    // The order of the later-wins rule is the load order.
+    // Without the marker rule the order is the load order.
     assert_eq!(
-        vfs_order(&listing.archives, &names, ConflictRule::LaterWins),
+        vfs_order(&listing.archives, &names, ConflictRule::FirstWins),
         [0, 1, 2, 3]
     );
 }
@@ -257,17 +264,17 @@ fn the_vfs_has_tiers_and_loose_folders_in_priority_order_and_the_resolver_has_ne
     let vfs = VfsBuilder::new()
         .archive(
             ArchiveTier::Plugin,
-            &Named("plugin.bsa".into(), vec!["f".into()]),
+            &Named("plugin.bsa".into(), vec!["f".into(), "g".into()]),
         )
         .archive(
             ArchiveTier::IniList,
-            &Named("ini.bsa".into(), vec!["f".into(), "g".into()]),
+            &Named("ini.bsa".into(), vec!["f".into()]),
         )
         .loose_listing("mod a", ["h".to_owned()])
         .loose_listing("mod b", ["h".to_owned()])
         .build();
-    assert_eq!(vfs.winner("f").unwrap().source, "plugin.bsa");
-    assert_eq!(vfs.winner("g").unwrap().source, "ini.bsa");
+    assert_eq!(vfs.winner("f").unwrap().source, "ini.bsa");
+    assert_eq!(vfs.winner("g").unwrap().source, "plugin.bsa");
     assert_eq!(vfs.winner("h").unwrap().source, "mod b");
     assert_eq!(
         vfs.providers("h").len(),
@@ -285,7 +292,7 @@ fn the_two_fold_paths_differently_outside_ascii_and_in_the_parts_they_refuse() {
         loose: vec!["Textures/\u{c9}cole.dds".into()],
         archives: vec![],
     };
-    let resolver = Resolver::new(&listing, &[], ConflictRule::LaterWins);
+    let resolver = Resolver::new(&listing, &[], ConflictRule::FirstWins);
     let vfs = vfs_of(&listing, &resolver);
     assert!(vfs.winner("textures/\u{e9}cole.dds").is_some());
     assert!(resolver.resolve("textures/\u{e9}cole.dds").is_none());
@@ -295,7 +302,7 @@ fn the_two_fold_paths_differently_outside_ascii_and_in_the_parts_they_refuse() {
         loose: vec!["a/./b.nif".into(), "../up.nif".into(), "/abs.nif".into()],
         archives: vec![],
     };
-    let resolver = Resolver::new(&listing, &[], ConflictRule::LaterWins);
+    let resolver = Resolver::new(&listing, &[], ConflictRule::FirstWins);
     assert!(resolver.resolve("a/./b.nif").is_some());
     assert!(resolver.resolve("a/b.nif").is_none());
     assert!(resolver.resolve("../up.nif").is_some());
@@ -321,8 +328,8 @@ fn two_loose_spellings_of_one_path_keep_the_one_that_sorts_first_in_both() {
         loose: vec!["Meshes/B.nif".into(), "meshes/b.nif".into()],
         archives: vec![],
     };
-    assert_same_winner(&listing, ConflictRule::LaterWins, &[], "meshes/b.nif");
-    let resolver = Resolver::new(&listing, &[], ConflictRule::LaterWins);
+    assert_same_winner(&listing, ConflictRule::FirstWins, &[], "meshes/b.nif");
+    let resolver = Resolver::new(&listing, &[], ConflictRule::FirstWins);
     assert_eq!(
         source_in_vfs(&vfs_of(&listing, &resolver), "meshes/b.nif")
             .unwrap()
@@ -348,7 +355,7 @@ fn two_names_equal_once_folded_inside_one_archive_are_picked_differently() {
         loose: vec![],
         archives: vec![lod_archive("P0.bsa", &["A.b", "a.b"])],
     };
-    let resolver = Resolver::new(&listing, &plugins(&["P0.esm"]), ConflictRule::LaterWins);
+    let resolver = Resolver::new(&listing, &plugins(&["P0.esm"]), ConflictRule::FirstWins);
     assert_eq!(source_in_resolver(&resolver, &listing, "A"), None);
     assert_eq!(
         source_in_resolver(&resolver, &listing, "a.b"),
@@ -396,7 +403,7 @@ proptest! {
                 .collect(),
         };
         let names: Vec<String> = (0..archives.len()).map(|i| format!("P{i}.esm")).collect();
-        let resolver = Resolver::new(&listing, &names, ConflictRule::LaterWins);
+        let resolver = Resolver::new(&listing, &names, ConflictRule::FirstWins);
         let vfs = vfs_of(&listing, &resolver);
         for query in queries {
             let by_resolver = source_in_resolver(&resolver, &listing, &query);
@@ -425,7 +432,7 @@ proptest! {
         queries in proptest::collection::vec(path(), 1..8),
         marker_rule in any::<bool>(),
     ) {
-        let rule = if marker_rule { ConflictRule::OverrideMarker } else { ConflictRule::LaterWins };
+        let rule = if marker_rule { ConflictRule::OverrideMarker } else { ConflictRule::FirstWins };
         // Archives named after one of four plugins or after none, so that the load order is not the list order.
         let listing = Listing {
             loose,

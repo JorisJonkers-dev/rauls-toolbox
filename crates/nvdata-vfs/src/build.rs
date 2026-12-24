@@ -9,7 +9,9 @@ use std::path::{Path, PathBuf};
 
 use crate::path::VPath;
 use crate::scan::walk;
-use crate::vfs::{ArchiveListing, ArchiveTier, OverrideRank, Problem, Provider, SourceKind, Vfs};
+use crate::vfs::{
+    ArchiveListing, ArchiveStrength, ArchiveTier, OverrideRank, Problem, Provider, SourceKind, Vfs,
+};
 
 /// One file of a source, before folding.
 struct RawFile {
@@ -28,14 +30,14 @@ type RankFn = Box<dyn Fn(&str, &SourceKind, &VPath) -> Option<OverrideRank>>;
 
 /// Collects sources and resolves them into a [`Vfs`].
 ///
-/// Within each kind, add sources lowest priority first: the game's own data folder before any
-/// mod, an earlier INI entry before a later one, the archive of an earlier plugin before that
-/// of a later one. The kinds themselves are ordered by [`VfsBuilder::build`], whatever order
-/// they were added in.
+/// Add loose folders lowest priority first: the game's own data folder before any mod. Add
+/// archives in the order they are loaded: an earlier INI entry before a later one, the archive of
+/// an earlier plugin before that of a later one; [`ArchiveStrength`] says which of them wins. The
+/// kinds themselves are ordered by [`VfsBuilder::build`], whatever order they were added in.
 #[derive(Default)]
 pub struct VfsBuilder {
     ranks: Option<RankFn>,
-    archives: Vec<Source>,
+    archives: Vec<(ArchiveStrength, Source)>,
     loose: Vec<Source>,
     overwrite: Option<PathBuf>,
     overwrite_listing: Option<Source>,
@@ -79,21 +81,17 @@ impl VfsBuilder {
         Self::default()
     }
 
-    /// Adds an archive in the given tier, above the archives already added to that tier.
+    /// Adds an archive in the given tier, loaded after the archives already added to that tier.
     #[must_use]
     pub fn archive(mut self, tier: ArchiveTier, archive: &dyn ArchiveListing) -> Self {
-        self.archives.push(Source {
-            name: archive.name().to_owned(),
-            kind: SourceKind::Archive(tier),
-            files: archive
-                .files()
-                .into_iter()
-                .map(|spelling| RawFile {
-                    spelling,
-                    disk_path: None,
-                })
-                .collect(),
-        });
+        self.archives.push((
+            ArchiveStrength::new(tier, self.archives.len()),
+            Source {
+                name: archive.name().to_owned(),
+                kind: SourceKind::Archive(tier),
+                files: raw_files(archive.files().into_iter().map(|spelling| (spelling, None))),
+            },
+        ));
         self
     }
 
@@ -188,7 +186,7 @@ impl VfsBuilder {
     /// Pins the sources named `names` on top: a copy of a pinned source beats every copy of an
     /// unpinned one, ranked or not, loose or archive, and a rank on it is ignored. Only the
     /// overwrite folder beats it. Pinned copies keep the usual order among themselves (a loose
-    /// file beats an archive, a later source beats an earlier one). This is for layers that
+    /// file beats an archive, a later folder beats an earlier one). This is for layers that
     /// must stay above whatever else decides a winner, such as a generated mod.
     #[must_use]
     pub fn pin_on_top(mut self, names: impl IntoIterator<Item = String>) -> Self {
@@ -238,12 +236,9 @@ impl VfsBuilder {
     /// Resolves the sources.
     #[must_use]
     pub fn build(mut self) -> Vfs {
-        let mut sources = std::mem::take(&mut self.archives);
-        // Stable: archives of one tier keep the order they were added in.
-        sources.sort_by_key(|source| match source.kind {
-            SourceKind::Archive(tier) => tier,
-            _ => ArchiveTier::Plugin,
-        });
+        let mut archives = std::mem::take(&mut self.archives);
+        archives.sort_by_key(|(strength, _)| *strength);
+        let mut sources: Vec<Source> = archives.into_iter().map(|(_, source)| source).collect();
         sources.append(&mut self.loose);
         if let Some(listing) = self.overwrite_listing.take() {
             sources.push(listing);
@@ -356,7 +351,7 @@ mod tests {
     /// Ranks by source name; a source not in the table has no rank.
     fn by_name(
         table: &[(&str, u64)],
-    ) -> impl Fn(&str, &SourceKind, &VPath) -> Option<OverrideRank> {
+    ) -> impl Fn(&str, &SourceKind, &VPath) -> Option<OverrideRank> + use<> {
         let table: BTreeMap<String, u64> = table
             .iter()
             .map(|(name, rank)| ((*name).to_owned(), *rank))
@@ -516,6 +511,27 @@ mod tests {
     }
 
     #[test]
+    fn a_ranked_or_pinned_archive_wins_whatever_the_order_the_archives_load_in() {
+        let (early, late) = (
+            Listing("early", vec![FILE.to_owned()]),
+            Listing("late", vec![FILE.to_owned()]),
+        );
+        for chosen in ["early", "late"] {
+            let archives = || {
+                VfsBuilder::new()
+                    .archive(ArchiveTier::Plugin, &early)
+                    .archive(ArchiveTier::Plugin, &late)
+            };
+            let ranked = archives().override_ranks(by_name(&[(chosen, 0)])).build();
+            assert_eq!(winner(&ranked), chosen);
+            assert_eq!(
+                winner(&archives().pin_on_top(pinned(&[chosen])).build()),
+                chosen
+            );
+        }
+    }
+
+    #[test]
     fn a_pinned_archive_beats_an_unpinned_loose_file_but_not_a_pinned_loose_one() {
         let archive = pack();
         let vfs = VfsBuilder::new()
@@ -622,7 +638,7 @@ mod tests {
     }
 
     #[test]
-    fn archives_are_ordered_by_tier_and_inside_a_tier_a_later_one_is_above_an_earlier_one() {
+    fn the_archive_loaded_first_wins_inside_a_tier_and_between_tiers() {
         let (a, b, c, d) = (
             Listing("plugin-a", vec![FILE.to_owned()]),
             Listing("ini-late", vec![FILE.to_owned()]),
@@ -638,8 +654,9 @@ mod tests {
             .build();
         assert_eq!(
             sources(&vfs),
-            ["ini-early", "ini-late", "patch", "plugin-a"]
+            ["plugin-a", "patch", "ini-late", "ini-early"]
         );
+        assert_eq!(winner(&vfs), "ini-early");
     }
 
     #[test]
