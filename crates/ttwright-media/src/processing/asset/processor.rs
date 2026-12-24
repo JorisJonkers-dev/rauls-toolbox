@@ -12,6 +12,7 @@ use tracing::{info, warn};
 use super::stats::OpType;
 use crate::processing::XdeltaManager;
 use ttwright_api::app::{CancelToken, Journal};
+use ttwright_api::installer_archive::{open_file, unpack};
 use ttwright_api::services::{
     BsaWriterManager, ERRORS_KEPT, LocationResolver, MpiPathIndex, MpiStore, ProcessingStats,
     archive_key, archive_output_path, entry_key,
@@ -361,11 +362,10 @@ impl AssetProcessor {
     ) where
         F: Fn(usize, usize, &str) + Send + Sync,
     {
-        use ba2::tes4::{Archive, ArchiveOptions, File, FileCompressionOptions};
-        use ba2::{ByteSlice, Reader};
+        use ba2::ByteSlice;
+        use ba2::tes4::{File, FileCompressionOptions};
 
-        let opened: Result<(Archive<'_>, ArchiveOptions), _> = Archive::read(path);
-        let (archive, options) = match opened {
+        let (archive, options) = match open_file(path) {
             Ok(opened) => opened,
             Err(e) => {
                 run.failed.fetch_add(wanted.len(), Ordering::Relaxed);
@@ -408,18 +408,13 @@ impl AssetProcessor {
             if self.cancel.is_cancelled() {
                 return;
             }
-            let data = if file.is_decompressed() {
-                Ok(file.as_bytes().to_vec())
-            } else {
-                file.decompress(&compression)
-                    .map(|unpacked| unpacked.as_bytes().to_vec())
-            };
+            let data = unpack(file, &compression);
             for asset in assets {
                 done(
                     asset,
                     match &data {
                         Ok(data) => self.process_asset_with_data(asset, data),
-                        Err(e) => Err(anyhow::anyhow!("decompression failed: {e:#}")),
+                        Err(e) => Err(anyhow::anyhow!("{}: {e:#}", path.display())),
                     },
                 );
             }

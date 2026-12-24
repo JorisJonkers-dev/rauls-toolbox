@@ -37,6 +37,7 @@
 pub mod api;
 pub mod app;
 pub mod media;
+pub mod package;
 pub mod services;
 
 pub use app::*;

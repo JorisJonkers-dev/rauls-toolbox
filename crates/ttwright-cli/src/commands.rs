@@ -5,7 +5,8 @@
 use anyhow::{Result, bail};
 use std::path::Path;
 use ttwright_api::{
-    app::{LocationBindings, find_manifest, inspect_manifest},
+    app::{LocationBindings, inspect_manifest},
+    package::load_manifest,
     services::{DetectedGame, GameDetection, ManifestLoader, MpiExtractor},
 };
 use ttwright_contract::{ErrorCode, VersionSupport, ttw_version_support};
@@ -21,19 +22,10 @@ pub(crate) fn run_extract(mpi_path: &Path, output: &Path) -> Result<()> {
         bail!("Not an MPI file: {}", mpi_path.display());
     }
 
-    // Extract to output directory
-    let extracted = MpiExtractor::extract_to_temp(mpi_path)?;
-
-    // Move to desired location
     if output.exists() {
         bail!("Output directory already exists: {}", output.display());
     }
-
-    if std::fs::rename(&extracted, output).is_err() {
-        // Cross-device move, need to copy
-        copy_dir_recursive(&extracted, output)?;
-        std::fs::remove_dir_all(&extracted)?;
-    }
+    MpiExtractor::extract_to(mpi_path, output)?;
 
     println!("\nExtracted to: {}", output.display());
     Ok(())
@@ -43,21 +35,7 @@ pub(crate) fn run_inspect(mpi_path: &Path, verbose: bool, location: &[String]) -
     println!("=== TTW MPI Inspector ===\n");
     let bindings = LocationBindings::parse(location)?;
 
-    // Handle MPI extraction if needed
-    let (mpi_dir, cleanup_needed) = if MpiExtractor::is_mpi_file(mpi_path) {
-        let extracted = MpiExtractor::extract_to_temp(mpi_path)?;
-        (extracted, true)
-    } else if mpi_path.is_dir() {
-        (mpi_path.to_path_buf(), false)
-    } else if let Some(message) = MpiExtractor::not_a_package_message(mpi_path) {
-        bail!("{message}");
-    } else {
-        bail!("Invalid MPI path: {}", mpi_path.display());
-    };
-
-    // Find and load manifest
-    let manifest_path = find_manifest(&mpi_dir)?;
-    let manifest = ManifestLoader::load_from_file(&manifest_path)?;
+    let manifest = load_manifest(mpi_path)?;
 
     // Print package info
     if let Some(pkg) = &manifest.package {
@@ -148,11 +126,6 @@ pub(crate) fn run_inspect(mpi_path: &Path, verbose: bool, location: &[String]) -
         if assets.len() > 20 {
             println!("  ... and {} more assets", assets.len() - 20);
         }
-    }
-
-    // Cleanup
-    if cleanup_needed {
-        MpiExtractor::cleanup_temp(&mpi_dir)?;
     }
 
     Ok(())
@@ -342,24 +315,6 @@ fn verify_oblivion_install(path: &Path) -> bool {
     }
 
     true
-}
-
-fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<()> {
-    std::fs::create_dir_all(dst)?;
-
-    for entry in std::fs::read_dir(src)? {
-        let entry = entry?;
-        let path = entry.path();
-        let dest_path = dst.join(entry.file_name());
-
-        if path.is_dir() {
-            copy_dir_recursive(&path, &dest_path)?;
-        } else {
-            std::fs::copy(&path, &dest_path)?;
-        }
-    }
-
-    Ok(())
 }
 
 pub(crate) fn run_logs(count: usize) -> Result<()> {

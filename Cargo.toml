@@ -33,7 +33,6 @@ fs4 = "1"
 globset = "0.4"
 hex = "0.4.3"
 hound = "3.5.1"
-indicatif = "0.18.4"
 insta = "1"
 jsonschema = { version = "0.64", default-features = false }
 keyring-core = "=1.1.0"

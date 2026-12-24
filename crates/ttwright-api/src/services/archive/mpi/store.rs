@@ -1,21 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: ttwright-rs/ttwright-core
 use anyhow::{Context, Result};
-use ba2::ByteSlice;
-use ba2::tes4::Archive;
-use indicatif::ProgressBar;
+use ba2::tes4::{Archive, ArchiveOptions, FileCompressionOptions};
+use nvdata_bsa::installer_archive::{open_bytes, open_file};
 use rayon::prelude::*;
 use std::collections::HashMap;
 use std::path::Path;
-use std::sync::Mutex;
-use std::sync::atomic::{AtomicUsize, Ordering};
-use tracing::warn;
 
-use super::LZ4_FRAME_MAGIC;
-use super::archive_progress_style;
-use super::extractor::MpiExtractor;
-use super::normalize_mpi_path;
-use crate::services::archive::open::{open_bytes, open_file};
+use super::{MANIFEST_NAMES, normalize_mpi_path, package_files, unpack_file};
 
 /// In-memory MPI package store.
 ///
@@ -42,7 +34,7 @@ impl MpiStore {
 
         let (archive, options) = open_file(mpi_path)
             .with_context(|| format!("Failed to open MPI archive {}", mpi_path.display()))?;
-        let store = Self::from_archive(&archive, &options, true);
+        let store = Self::from_archive(&archive, &options)?;
 
         tracing::info!(
             "  MPI loaded: {} files, {:.1} MB in memory",
@@ -53,92 +45,33 @@ impl MpiStore {
         Ok(store)
     }
 
-    /// Read an MPI package held in memory. Entries that do not decompress are left out, as [`Self::load`] does.
+    /// Read an MPI package held in memory.
     ///
     /// # Errors
-    /// When the bytes are not an MPI (TES4 archive) at all, or its file table is damaged.
+    /// When the bytes are not an MPI (TES4 archive) at all, its file table is damaged, or a file does not unpack.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self> {
         let (archive, options) = open_bytes(bytes).context("Failed to open MPI archive")?;
-        Ok(Self::from_archive(&archive, &options, false))
+        Self::from_archive(&archive, &options)
     }
 
-    fn from_archive(
-        archive: &Archive<'_>,
-        options: &ba2::tes4::ArchiveOptions,
-        show_progress: bool,
-    ) -> Self {
-        let compression_options: ba2::tes4::FileCompressionOptions = options.into();
-
-        struct FileEntry<'a> {
-            path: String,
-            file: &'a ba2::tes4::File<'a>,
-        }
-
-        let mut entries: Vec<FileEntry> = Vec::new();
-        for (dir_key, folder) in archive.iter() {
-            let dir_name = String::from_utf8_lossy(dir_key.name().as_bytes()).replace('\\', "/");
-            for (file_key, file) in folder.iter() {
-                let file_name = String::from_utf8_lossy(file_key.name().as_bytes()).to_string();
-                let path = if dir_name.is_empty() || dir_name == "." {
-                    file_name
-                } else {
-                    format!("{}/{}", dir_name, file_name)
-                };
-                entries.push(FileEntry { path, file });
-            }
-        }
-
-        let total_files = entries.len();
-        let pb = if show_progress {
-            tracing::info!("  {} files in archive, decompressing...", total_files);
-            let pb = ProgressBar::new(total_files as u64);
-            pb.set_style(archive_progress_style());
-            pb
-        } else {
-            ProgressBar::hidden()
-        };
-
-        let files: Mutex<HashMap<String, Vec<u8>>> =
-            Mutex::new(HashMap::with_capacity(total_files));
-        let total_bytes = AtomicUsize::new(0);
-
-        entries.par_iter().for_each(|entry| {
-            let data = if entry.file.is_compressed() {
-                let compressed = entry.file.as_bytes();
-                if compressed.len() >= 4 && compressed[0..4] == LZ4_FRAME_MAGIC {
-                    MpiExtractor::decompress_lz4_frame(compressed).ok()
-                } else {
-                    entry
-                        .file
-                        .decompress(&compression_options)
-                        .map(|d| d.as_bytes().to_vec())
-                        .ok()
-                }
-            } else {
-                Some(entry.file.as_bytes().to_vec())
-            };
-
-            if let Some(data) = data {
-                let key = normalize_mpi_path(&entry.path);
-                match files.lock() {
-                    Ok(mut files) => {
-                        total_bytes.fetch_add(data.len(), Ordering::Relaxed);
-                        files.insert(key, data);
-                    }
-                    Err(_) => warn!("MPI store lock poisoned while loading {}", entry.path),
-                }
-            }
-
-            pb.inc(1);
-        });
-
-        pb.finish_with_message("Loaded into memory");
-        Self {
-            files: files
-                .into_inner()
-                .unwrap_or_else(|poisoned| poisoned.into_inner()),
-            total_bytes: total_bytes.load(Ordering::Relaxed),
-        }
+    fn from_archive(archive: &Archive<'_>, options: &ArchiveOptions) -> Result<Self> {
+        let compression = FileCompressionOptions::from(options);
+        let entries: Vec<_> = package_files(archive).collect();
+        tracing::info!("  {} files in archive, decompressing...", entries.len());
+        // One file that does not unpack stops the install: without it the result would be incomplete.
+        let files: HashMap<String, Vec<u8>> = entries
+            .par_iter()
+            .map(|(path, file)| {
+                Ok((
+                    normalize_mpi_path(path),
+                    unpack_file(path, file, &compression)?,
+                ))
+            })
+            .collect::<Result<_>>()?;
+        Ok(Self {
+            total_bytes: files.values().map(Vec::len).sum(),
+            files,
+        })
     }
 
     /// Get a file by path (case-insensitive, handles both / and \ separators).
@@ -149,12 +82,7 @@ impl MpiStore {
 
     /// Get the manifest file (tries common locations).
     pub fn get_manifest(&self) -> Option<&[u8]> {
-        for name in ["_package/index.json", "manifest.json", "index.json"] {
-            if let Some(data) = self.get(name) {
-                return Some(data);
-            }
-        }
-        None
+        MANIFEST_NAMES.iter().find_map(|name| self.get(name))
     }
 
     /// Total bytes stored in memory.
@@ -198,8 +126,8 @@ mod tests {
 
 #[cfg(test)]
 mod disk_tests {
-    use super::{MpiExtractor, MpiStore};
-    use crate::services::BsaBuilder;
+    use super::MpiStore;
+    use crate::services::{BsaBuilder, MpiExtractor};
 
     #[test]
     fn a_damaged_package_is_an_error_that_names_the_file_and_the_damage() {
@@ -215,11 +143,62 @@ mod disk_tests {
 
         let loaded = MpiStore::load(&path).err().unwrap();
         let extracted = MpiExtractor::extract_to(&path, &dir.path().join("out")).unwrap_err();
-        for error in [loaded, extracted] {
+        let read = crate::services::read_manifest(&path).unwrap_err();
+        for error in [loaded, extracted, read] {
             let text = format!("{error:#}");
             assert!(text.contains(&path.display().to_string()), "{text}");
             assert!(text.contains("the file is damaged"), "{text}");
         }
+        assert!(!dir.path().join("out").exists());
+    }
+
+    /// A package with the manifest and one more file, whose data is damaged.
+    fn with_a_damaged_file() -> Vec<u8> {
+        // Bytes without a pattern, so that they stand in the packed data as they are and can be found there.
+        let mut state = 1_u32;
+        let content: Vec<u8> = std::iter::repeat_with(|| {
+            state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            state.to_be_bytes()[0]
+        })
+        .take(4096)
+        .collect();
+        let mut builder = BsaBuilder::new();
+        builder.add_file("_package/index.json", b"{}".to_vec());
+        builder.add_file("text/synthetic.txt", content.clone());
+        let mut bytes = builder.build_to_bytes().unwrap();
+        let at = bytes
+            .windows(16)
+            .position(|part| part == &content[2000..2016])
+            .unwrap();
+        bytes[at] ^= 0x55;
+        bytes
+    }
+
+    #[test]
+    fn a_file_that_does_not_unpack_stops_the_package_and_is_named() {
+        let dir = nvdata_testkit::TempDir::new("mpi-damaged-file");
+        let bytes = with_a_damaged_file();
+        nvdata_testkit::write_file(dir.path(), "made-up.mpi", &bytes);
+        let path = dir.path().join("made-up.mpi");
+        let out = dir.path().join("out");
+        for error in [
+            MpiStore::from_bytes(&bytes).err().unwrap(),
+            MpiStore::load(&path).err().unwrap(),
+            MpiExtractor::extract_to(&path, &out).unwrap_err(),
+        ] {
+            let text = format!("{error:#}");
+            assert!(
+                text.contains("`text/synthetic.txt` in the package"),
+                "{text}"
+            );
+            assert!(text.contains("the file is damaged"), "{text}");
+        }
+        assert!(
+            !out.exists(),
+            "a package that did not unpack leaves nothing"
+        );
+        // The manifest alone is whole.
+        assert_eq!(crate::services::read_manifest(&path).unwrap(), b"{}");
     }
 
     #[test]

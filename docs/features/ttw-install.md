@@ -43,6 +43,11 @@ install logs), `contracts` and `schema` (the JSON documents).
 - An archive is written only when every file that goes into it was made. When one fails, the archive counts as failed and
   `--resume` makes it again.
 - A file that a game archive does not hold fails, with the name of the file and of the archive.
+- A damaged package is refused before anything is installed. The message names the package, the file in it that cannot be
+  unpacked, and what is wrong. A download that did not finish or a disk that fails looks like this: download the package
+  again.
+- A damaged archive of a game fails the files that come from it, with the name of the archive. Let the store verify the
+  files of the game, make a new copy, and run again with `--resume`.
 - The checks and the steps at the end of a package find a file whatever the case of its name, as on Windows.
 - `ttwright` writes only inside `--dest`. A file the manifest aims outside it goes under `_ttwright_game_root/` and is
   listed in the result.

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: ttwright-rs/ttwright-core
-use crate::services::archive::open::{open_bytes, open_file};
 use anyhow::{Context, Result, bail};
 use ba2::ByteSlice;
 use ba2::tes4::Archive;
+use nvdata_bsa::installer_archive::{open_bytes, open_file, unpack};
 use std::collections::HashSet;
 use std::path::Path;
 
@@ -69,11 +69,7 @@ fn find_in_archive(
     for (folder_name, folder) in archive {
         for (name, file) in folder {
             if entry_key(folder_name.name().as_bytes(), name.name().as_bytes()) == wanted {
-                return if file.is_decompressed() {
-                    Ok(file.as_bytes().to_vec())
-                } else {
-                    Ok(file.decompress(&compression_options)?.as_bytes().to_vec())
-                };
+                return unpack(file, &compression_options);
             }
         }
     }

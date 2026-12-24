@@ -22,7 +22,7 @@ use crate::services::system_memory::SystemMemory;
 use crate::services::{
     BsaHandler, FileVerifier, GameDetection, LocationResolver, ManifestLoader, MpiExtractor,
     MpiPathIndex, MpiStore, ProcessingStats, apply_file_attrs, archive_key, compute_md5,
-    compute_sha1, files_written_by_journal, redirected_attr_targets,
+    compute_sha1, damaged_package, files_written_by_journal, no_manifest, redirected_attr_targets,
 };
 use ttwright_core::models::{Asset, Check, InstallConfig};
 use ttwright_core::schedule::{ScheduleError, batches, waves};
@@ -115,14 +115,6 @@ where
         .map(|e| classify(&e));
     report.elapsed = start.elapsed();
     InstallOutcome { report, error }
-}
-
-fn mpi_invalid(error: anyhow::Error) -> anyhow::Error {
-    InstallError::new(
-        ErrorCode::MpiInvalid,
-        format!("The MPI package cannot be read: {error:#}"),
-    )
-    .into()
 }
 
 fn digest(parts: &[&[u8]]) -> String {
@@ -1047,7 +1039,7 @@ where
         let extract_dir = mpi_work_dir(request);
 
         if use_inmemory {
-            let store = MpiStore::load(&request.mpi_path).map_err(mpi_invalid)?;
+            let store = MpiStore::load(&request.mpi_path).map_err(|e| damaged_package(&e))?;
             std::fs::create_dir_all(&extract_dir)?;
             let manifest_dir = extract_dir.join("_package");
             std::fs::create_dir_all(&manifest_dir)?;
@@ -1055,11 +1047,7 @@ where
             if let Some(manifest_data) = store.get_manifest() {
                 std::fs::write(manifest_dir.join("index.json"), manifest_data)?;
             } else {
-                return Err(InstallError::new(
-                    ErrorCode::ManifestMissing,
-                    "No manifest found in MPI package (_package/index.json)",
-                )
-                .into());
+                return Err(no_manifest().into());
             }
 
             Ok((extract_dir, true, Some(store), None))
@@ -1068,8 +1056,8 @@ where
                 "System has {:.1} GB available RAM, using disk extraction (need 10+ GB for in-memory mode)",
                 available_gb
             )));
-            let extracted =
-                MpiExtractor::extract_to(&request.mpi_path, &extract_dir).map_err(mpi_invalid)?;
+            let extracted = MpiExtractor::extract_to(&request.mpi_path, &extract_dir)
+                .map_err(|e| damaged_package(&e))?;
             let index = MpiPathIndex::build(&extracted)?;
             Ok((extracted, true, None, Some(index)))
         }

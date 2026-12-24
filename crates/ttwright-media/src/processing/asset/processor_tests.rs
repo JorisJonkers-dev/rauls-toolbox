@@ -237,13 +237,19 @@ fn an_archive_of_the_game_that_cannot_be_opened_fails_its_files_and_says_why() {
     m.asset(0, "", loc::GAME_DATA, loc::DEST, "loose.txt", None);
     let f = Fixture::with_manifest("run-damaged-game", &m);
     let whole = archive(&[("meshes\\a.nif", b"synthetic mesh")]);
-    std::fs::write(f.fallout3.join("Data/Synthetic.bsa"), &whole[..60]).unwrap();
-    let ran = run(&f, &How::default());
-    assert_eq!((ran.stats.success, ran.stats.failed), (1, 2));
-    let [error] = ran.stats.errors.as_slice() else {
-        panic!("{:?}", ran.stats.errors);
-    };
-    assert!(error.contains("Synthetic.bsa"), "{error}");
+    // The size of the file in the table, after the header, the folder, its name and the hash of the file: compressed,
+    // and one byte long. That is less than the unpacked length in front of the data, and `ba2` alone panics on it.
+    let mut too_small = whole.clone();
+    too_small[68..72].copy_from_slice(&(1_u32 | 1 << 30).to_le_bytes());
+    for damaged in [&whole[..60], &too_small] {
+        std::fs::write(f.fallout3.join("Data/Synthetic.bsa"), damaged).unwrap();
+        let ran = run(&f, &How::default());
+        assert_eq!((ran.stats.success, ran.stats.failed), (1, 2));
+        let [error] = ran.stats.errors.as_slice() else {
+            panic!("{:?}", ran.stats.errors);
+        };
+        assert!(error.contains("Synthetic.bsa"), "{error}");
+    }
 }
 
 #[test]
