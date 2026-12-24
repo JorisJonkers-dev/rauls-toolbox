@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use ttwright_contract::ErrorCode;
 
 use super::{package_files, unpack_file};
-use crate::app::InstallError;
+use crate::app::{CancelToken, InstallError};
 use ttwright_core::path_utils::safe_join;
 
 /// Extracts .mpi files (BSA archives) to a temporary directory
@@ -73,6 +73,18 @@ impl MpiExtractor {
     /// When the package cannot be opened or is damaged, a file does not unpack, or a file cannot be written (`io`). A
     /// folder that was made for the files is removed again.
     pub fn extract_to(mpi_path: &Path, output_dir: &Path) -> Result<PathBuf> {
+        Self::extract_until(mpi_path, output_dir, &CancelToken::new())
+    }
+
+    /// [`Self::extract_to`] that stops at the next file once `cancel` is set, with the error `cancelled`.
+    ///
+    /// # Errors
+    /// Those of [`Self::extract_to`], and `cancelled`.
+    pub fn extract_until(
+        mpi_path: &Path,
+        output_dir: &Path,
+        cancel: &CancelToken,
+    ) -> Result<PathBuf> {
         if !mpi_path.exists() {
             anyhow::bail!("MPI file not found: {}", mpi_path.display());
         }
@@ -82,14 +94,14 @@ impl MpiExtractor {
             output_dir.display()
         );
         let made = !output_dir.exists();
-        let extracted = Self::extract_files(mpi_path, output_dir);
+        let extracted = Self::extract_files(mpi_path, output_dir, cancel);
         if made && extracted.is_err() {
             let _ = fs::remove_dir_all(output_dir);
         }
         extracted.map(|()| output_dir.to_path_buf())
     }
 
-    fn extract_files(mpi_path: &Path, output_dir: &Path) -> Result<()> {
+    fn extract_files(mpi_path: &Path, output_dir: &Path, cancel: &CancelToken) -> Result<()> {
         let (archive, options) = open_file(mpi_path)
             .with_context(|| format!("Failed to open MPI archive {}", mpi_path.display()))?;
         let compression = FileCompressionOptions::from(&options);
@@ -102,6 +114,11 @@ impl MpiExtractor {
             fs::create_dir_all(folder).map_err(|e| not_written(folder, &e))?;
         }
         entries.par_iter().try_for_each(|(to, path, file)| {
+            if cancel.is_cancelled() {
+                return Err(
+                    InstallError::new(ErrorCode::Cancelled, "The unpacking was cancelled").into(),
+                );
+            }
             let bytes = unpack_file(path, file, &compression)?;
             fs::write(to, bytes).map_err(|e| not_written(to, &e).into())
         })

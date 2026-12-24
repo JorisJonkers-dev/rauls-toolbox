@@ -5,9 +5,9 @@
 use anyhow::{Result, bail};
 use std::path::Path;
 use ttwright_api::{
-    app::{LocationBindings, inspect_manifest},
-    package::load_manifest,
-    services::{DetectedGame, GameDetection, ManifestLoader, MpiExtractor},
+    app::{CancelToken, LocationBindings, inspect_manifest},
+    package::{extract, load_manifest},
+    services::{DetectedGame, GameDetection, GameKind, ManifestLoader, validate_game_path},
 };
 use ttwright_contract::{ErrorCode, VersionSupport, ttw_version_support};
 use ttwright_media::{Logger, Media};
@@ -15,17 +15,7 @@ use ttwright_media::{Logger, Media};
 pub(crate) fn run_extract(mpi_path: &Path, output: &Path) -> Result<()> {
     println!("=== TTW MPI Extractor ===\n");
 
-    if !MpiExtractor::is_mpi_file(mpi_path) {
-        if let Some(message) = MpiExtractor::not_a_package_message(mpi_path) {
-            bail!("{message}");
-        }
-        bail!("Not an MPI file: {}", mpi_path.display());
-    }
-
-    if output.exists() {
-        bail!("Output directory already exists: {}", output.display());
-    }
-    MpiExtractor::extract_to(mpi_path, output)?;
+    extract(mpi_path, output, &CancelToken::new())?;
 
     println!("\nExtracted to: {}", output.display());
     Ok(())
@@ -151,7 +141,7 @@ pub(crate) fn run_verify(
             .and_then(|detected| detected_path(detected.fallout3.as_ref()))
     }) {
         println!("Checking Fallout 3: {}", fo3_path.display());
-        if verify_fo3_install(fo3_path) {
+        if validate_game_path(GameKind::Fallout3, fo3_path) {
             println!("  [OK] Valid Fallout 3 installation");
         } else {
             println!("  [FAIL] Invalid or incomplete Fallout 3 installation");
@@ -165,7 +155,7 @@ pub(crate) fn run_verify(
             .and_then(|detected| detected_path(detected.falloutnv.as_ref()))
     }) {
         println!("Checking Fallout New Vegas: {}", fnv_path.display());
-        if verify_fnv_install(fnv_path) {
+        if validate_game_path(GameKind::FalloutNewVegas, fnv_path) {
             println!("  [OK] Valid Fallout New Vegas installation");
         } else {
             println!("  [FAIL] Invalid or incomplete Fallout New Vegas installation");
@@ -179,7 +169,7 @@ pub(crate) fn run_verify(
             .and_then(|detected| detected_path(detected.oblivion.as_ref()))
     }) {
         println!("Checking Oblivion: {}", oblivion_path.display());
-        if verify_oblivion_install(oblivion_path) {
+        if validate_game_path(GameKind::Oblivion, oblivion_path) {
             println!("  [OK] Valid Oblivion installation");
         } else {
             println!("  [FAIL] Invalid or incomplete Oblivion installation");
@@ -247,74 +237,6 @@ fn print_detected_game(label: &str, game: Option<&DetectedGame>) {
         ),
         None => println!("  [--] {}: not found", label),
     }
-}
-
-fn verify_fo3_install(path: &Path) -> bool {
-    // Check for essential Fallout 3 files
-    let required = [
-        "Data/Fallout3.esm",
-        "Data/Fallout - Meshes.bsa",
-        "Data/Fallout - Textures.bsa",
-        "Data/Fallout - Voices.bsa",
-    ];
-
-    for file in required {
-        let file_path = path.join(file);
-        if !file_path.exists() {
-            // Try lowercase
-            let lower_path = path.join(file.to_lowercase());
-            if !lower_path.exists() {
-                return false;
-            }
-        }
-    }
-
-    true
-}
-
-fn verify_fnv_install(path: &Path) -> bool {
-    // Check for essential FNV files
-    let required = [
-        "Data/FalloutNV.esm",
-        "Data/Fallout - Meshes.bsa",
-        "Data/Fallout - Textures.bsa",
-        "Data/Fallout - Voices1.bsa",
-    ];
-
-    for file in required {
-        let file_path = path.join(file);
-        if !file_path.exists() {
-            // Try lowercase
-            let lower_path = path.join(file.to_lowercase());
-            if !lower_path.exists() {
-                return false;
-            }
-        }
-    }
-
-    true
-}
-
-fn verify_oblivion_install(path: &Path) -> bool {
-    // Check for essential Oblivion files
-    let required = [
-        "Data/Oblivion.esm",
-        "Data/Oblivion - Meshes.bsa",
-        "Data/Oblivion - Textures - Compressed.bsa",
-    ];
-
-    for file in required {
-        let file_path = path.join(file);
-        if !file_path.exists() {
-            // Try lowercase
-            let lower_path = path.join(file.to_lowercase());
-            if !lower_path.exists() {
-                return false;
-            }
-        }
-    }
-
-    true
 }
 
 pub(crate) fn run_logs(count: usize) -> Result<()> {

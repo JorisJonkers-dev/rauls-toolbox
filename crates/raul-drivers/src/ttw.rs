@@ -5,14 +5,16 @@
 
 pub(crate) mod driver;
 pub(crate) mod inproc;
+mod inspect;
 pub mod package;
 
 use std::path::PathBuf;
 
 pub use driver::{
-    DEFAULT_TIMEOUT, Outcome, TTWRIGHT, TTWRIGHT_EVENTS_VERSION, TtwRequest, WORK_DIR, exit_code,
-    install, install_with_stop, refused,
+    Checked, DEFAULT_TIMEOUT, Outcome, TTWRIGHT, TTWRIGHT_EVENTS_VERSION, TtwRequest, WORK_DIR,
+    base_of, check, exit_code, install, install_with_stop, refused, unfinished,
 };
+pub use inspect::inspect;
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};

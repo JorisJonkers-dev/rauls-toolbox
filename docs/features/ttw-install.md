@@ -3,18 +3,31 @@
 Summary: install an MPI package such as Tale of Two Wastelands from the player's own game copies with `raul-legacy ttw` or `ttwright`.
 
 `ttwright` reads an installer package (an `.mpi` file) and the player's own copies of the games it names, and writes the
-result into one destination folder. `raul-legacy ttw` runs it inside Raul and adds the output to an Instance as one Mod. The
-package and the games are the player's; none is in this repository. For the package format see
+result into one destination folder. `raul ttw install` runs it inside Raul and adds the output to an Instance as one Mod.
+The package and the games are the player's; none is in this repository. For the package format see
 [installer-packages.md](installer-packages.md).
 
 ## State
 
-The `raul` commands on this page are in `raul-legacy`, the old Toolbox command line, until it and `raul` merge.
-
-Built. `raul-legacy ttw` (old Toolbox command line `raul-legacy ttw`) and the standalone `ttwright` program both work. Resume,
-dry run and the JSON streams exist. The window page is not described here.
+Built. `raul ttw` has the commands `install`, `inspect`, `extract` and `verify`. The older ways, `raul-legacy ttw` and the
+standalone `ttwright` program, still work and go in a later change. The window page is not described here.
 
 ## How to use it
+
+```sh
+raul ttw verify                                                 # are the two game copies there, did an install stop halfway
+raul ttw inspect ~/Downloads/made-up-package.mpi                # title, version, needs, and whether Raul installs it
+raul ttw install ~/Downloads/made-up-package.mpi --dry-run      # what it will do; writes nothing
+raul ttw install ~/Downloads/made-up-package.mpi                # shows the same, asks, and installs
+raul ttw install ~/Downloads/made-up-package.mpi --resume       # goes on after a stop or a failure
+raul ttw extract ~/Downloads/made-up-package.mpi ~/unpacked     # every file of the package, for a look at its parts
+```
+
+`install` works on the current Instance; `--instance` names another one and `--profile` a Profile. It takes the game of
+the Instance as Fallout: New Vegas, and the one copy of Fallout 3 that `raul game find` finds. When there is none or more
+than one, it says so and `--fallout3` names the folder; `--new-vegas` names another copy of the other game.
+
+The older commands:
 
 ```sh
 ttwright inspect --mpi ~/Downloads/made-up-package.mpi          # title, version, supported or not; writes nothing
@@ -27,8 +40,28 @@ raul-legacy ttw --instance ~/raul/inst --resume                  # after a cance
 The other `ttwright` commands are `extract` (unpack a package), `verify` and `detect` (game copies), `logs` (recent
 install logs), `contracts` and `schema` (the JSON documents).
 
+| Old | New |
+| --- | --- |
+| `raul-legacy ttw`, `ttwright install` | `raul ttw install`; there is no way yet to install into a plain folder without an Instance |
+| `raul config set ttw.package` | name the package on the command line |
+| `ttwright inspect`, `ttwright extract` | `raul ttw inspect`, `raul ttw extract` |
+| `ttwright verify` | `raul ttw verify` |
+| `ttwright detect` | `raul game find` |
+| `ttwright logs` | `raul logs` |
+
 ## What happens
 
+- `raul ttw install` first shows a plan: the title and the version of the package, the two game copies, the Mod and the
+  Profile, and what becomes of an earlier install that stopped. A yes starts it. When something of that changed in between,
+  the plan is refused and nothing is done.
+- It refuses with exit 2, before anything is written: an Instance or a Profile that is not known, a game copy that is
+  missing, a Mod of that name already in the Instance, a file that is no package, and a package that needs something Raul
+  does not have (`raul ttw inspect` says what). Exit 3 is a damaged package or a game copy that is not the expected one, and
+  exit 4 a failed or stopped install.
+- `raul ttw verify` reads only names. It ends with exit 3 when a main file of a game is missing, no copy can be chosen, or
+  an install stopped halfway. Whether the files of a game are the expected ones is checked by the package itself, before it
+  installs anything.
+- `raul ttw extract` makes a new folder and leaves none behind when it stops early.
 - `raul-legacy ttw` takes the game folders and the package from its flags, then from `raul-legacy config`. The package may be the
   `.mpi` or the downloaded archive that holds it; an archive is unpacked into `<instance>/.raul/ttw/package` first, after
   a free-space check (the unpacked size plus about 40 GiB for the install; the dry run needs only the first part).
@@ -71,6 +104,6 @@ install logs), `contracts` and `schema` (the JSON documents).
   [ttwright USAGE](../components/ttwright/USAGE.md).
 - Crates: [`ttwright-cli`](../../crates/ttwright-cli/), [`ttwright-api`](../../crates/ttwright-api/),
   [`ttwright-core`](../../crates/ttwright-core/), [`ttwright-media`](../../crates/ttwright-media/),
-  [`raul-drivers`](../../crates/raul-drivers/src/ttw.rs), [`raul-cli-legacy`](../../crates/raul-cli-legacy/src/ttw.rs).
-- Tests: `crates/raul-cli-legacy/tests/ttw.rs`, the unit tests of `raul-drivers`, and the tests of the `ttwright` crates.
+  [`raul-jobs`](../../crates/raul-jobs/src/ttw.rs), [`raul-drivers`](../../crates/raul-drivers/src/ttw.rs), [`raul-cli-legacy`](../../crates/raul-cli-legacy/src/ttw.rs).
+- Tests: `crates/raul-jobs/src/ttw/tests.rs`, `crates/raul-cli-legacy/tests/ttw.rs`, the unit tests of `raul-drivers`, and the tests of the `ttwright` crates.
   The features it supports are in [`catalogue/ttwright/`](../../catalogue/ttwright/).

@@ -117,11 +117,18 @@ impl GameDetection {
 }
 
 pub fn validate_game_path(kind: GameKind, path: &Path) -> bool {
-    path.is_dir()
-        && kind
-            .required_files()
-            .iter()
-            .all(|relative| path_has_case_insensitive(path, relative))
+    path.is_dir() && missing_game_files(kind, path).is_empty()
+}
+
+/// The files that a copy of the game always has and the folder `path` does not, whatever the case of their names. This
+/// does not say that the files are whole: only the checks of a package compare what is in them.
+#[must_use]
+pub fn missing_game_files(kind: GameKind, path: &Path) -> Vec<&'static str> {
+    kind.required_files()
+        .iter()
+        .copied()
+        .filter(|relative| !path_has_case_insensitive(path, relative))
+        .collect()
 }
 
 fn best_candidate(candidates: &[DetectedGame], kind: GameKind) -> Option<DetectedGame> {
@@ -530,6 +537,7 @@ mod tests {
         );
         std::fs::remove_file(folder.join("data/fallout - voices.bsa")).unwrap();
         assert!(!validate_game_path(GameKind::Fallout3, &folder));
+        assert_eq!(missing_game_files(GameKind::Fallout3, &folder).len(), 1);
         assert_eq!(GameDetection::detect_below(home.path()).detected_count(), 0);
     }
 
