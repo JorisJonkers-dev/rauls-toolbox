@@ -7,12 +7,15 @@
 # dependencies, and no-c-compiler.sh stands in for it.
 set -euo pipefail
 
+export CC_KNOWN_WRAPPER_CUSTOM=env
 stand_in="$(cd "$(dirname "$0")" && pwd)/no-c-compiler.sh"
 for target in x86_64-pc-windows-msvc aarch64-apple-darwin; do
   echo "::group::Clippy for $target"
   rustup target add "$target"
-  for tool in CC CXX AR; do
-    export "${tool}_${target//-/_}=$stand_in"
+  export "AR_${target//-/_}=$stand_in"
+  # Behind `env`, or the build scripts would hand the stand-in to sccache, which refuses what is no compiler.
+  for tool in CC CXX; do
+    export "${tool}_${target//-/_}=env $stand_in"
   done
   cargo clippy --workspace --all-targets --profile ci --target "$target" -- -D warnings
   echo "::endgroup::"
