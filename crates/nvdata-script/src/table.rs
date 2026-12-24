@@ -10,6 +10,9 @@
 //! shipped bytecode. Here only the shape and the loader are taken. The rows come from what this repository's
 //! catalogue holds, each with a public source (`row.rs`), so a table with no real rows decodes every call with
 //! tagged values and counts the opcodes it does not know.
+//!
+//! A row without an opcode is not in this table: compiled bytes cannot name it. Most rows from documentation are
+//! such rows, because the pages that document a function rarely state its number.
 
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
@@ -77,17 +80,22 @@ impl FunctionTable {
     pub fn from_catalogue(catalogue: &Catalogue) -> Result<Self, TableError> {
         let mut table = Self::default();
         for function in catalogue.functions() {
-            let opcode = u16::try_from(function.opcode).map_err(|_| TableError::OpcodeTooWide {
+            let Some(wide) = function.opcode else {
+                continue;
+            };
+            let opcode = u16::try_from(wide).map_err(|_| TableError::OpcodeTooWide {
                 name: function.name.clone(),
-                opcode: function.opcode,
+                opcode: wide,
             })?;
             if table.functions.insert(opcode, function.clone()).is_some() {
                 return Err(TableError::DuplicateOpcode { opcode });
             }
-            table
-                .by_name
-                .entry(function.name.to_ascii_lowercase())
-                .or_insert(opcode);
+            for name in std::iter::once(&function.name).chain(&function.alias) {
+                table
+                    .by_name
+                    .entry(name.to_ascii_lowercase())
+                    .or_insert(opcode);
+            }
         }
         for event in catalogue.blocks() {
             if table.blocks.insert(event.code, event.clone()).is_some() {
@@ -97,7 +105,7 @@ impl FunctionTable {
         Ok(table)
     }
 
-    /// The number of rows.
+    /// The number of rows that have an opcode.
     #[must_use]
     pub fn len(&self) -> usize {
         self.functions.len()
@@ -115,7 +123,8 @@ impl FunctionTable {
         self.functions.get(&opcode)
     }
 
-    /// The opcode of a function by name, compared without regard to case.
+    /// The opcode of a function by its name or its alias, compared without regard to case. A row without an opcode
+    /// has none.
     #[must_use]
     pub fn by_name(&self, name: &str) -> Option<u16> {
         self.by_name.get(&name.to_ascii_lowercase()).copied()

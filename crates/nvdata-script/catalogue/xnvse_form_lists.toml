@@ -1,0 +1,148 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# Reading and changing form lists.
+#
+# Every row comes from the page of the public reference that its `source` names, read as a saved copy
+# (docs/source-archive.md), and says it in the words of this project. Where a page names a parameter only by
+# its type, the row gives it a plain name. No row has an opcode: the pages state none. No row has a body
+# yet.
+
+origin = "xnvse"
+
+[[function]]
+name = "ListGetCount"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=ListGetCount"
+summary = "Returns the number of entries of a form list."
+params = [
+    { name = "formlist", type = "form" },
+]
+needs = ["forms"]
+effect = "reads"
+
+[[function]]
+name = "ListGetNthForm"
+returns = "form"
+source = "https://geckwiki.com/index.php?title=ListGetNthForm"
+summary = "Returns the entry at a place of a form list. Places count from 0."
+params = [
+    { name = "formlist", type = "form" },
+    { name = "index", type = "int" },
+]
+needs = ["forms"]
+effect = "reads"
+
+[[function]]
+name = "ListGetFormIndex"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=ListGetFormIndex"
+summary = "Returns the place of exactly this form in a form list, or -1 when the list does not hold it."
+params = [
+    { name = "formlist", type = "form" },
+    { name = "form", type = "form" },
+]
+needs = ["forms"]
+effect = "reads"
+
+[[function]]
+name = "ListAddForm"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=ListAddForm"
+summary = "Adds a form to a form list at a place, or at the end without a place or with -2, and returns where it went, or -1 when nothing was done. With checkForDupes a form that is in the list is not added again."
+params = [
+    { name = "formlist", type = "form" },
+    { name = "formToAdd", type = "form" },
+    { name = "index", type = "int", optional = true },
+    { name = "checkForDupes", type = "int", optional = true },
+]
+needs = ["forms"]
+effect = "both"
+
+[[function]]
+name = "ListAddReference"
+alias = "ListAddRef"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=ListAddReference"
+summary = "Called on a reference. Adds that reference to a form list by the rules of ListAddForm and returns the place, or -1."
+params = [
+    { name = "formlist", type = "form" },
+    { name = "index", type = "int", optional = true },
+    { name = "checkForDupes", type = "int", optional = true },
+]
+needs = ["forms"]
+effect = "both"
+
+[[function]]
+name = "ListRemoveForm"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=ListRemoveForm"
+summary = "Removes a form from a form list and returns the place it had."
+params = [
+    { name = "formlist", type = "form" },
+    { name = "form", type = "form" },
+]
+needs = ["forms"]
+effect = "both"
+
+[[function]]
+name = "ListRemoveNthForm"
+alias = "ListRemoveNth"
+returns = "form"
+source = "https://geckwiki.com/index.php?title=ListRemoveNthForm"
+summary = "Removes the entry at a place of a form list. The page gives a form as the result."
+params = [
+    { name = "formlist", type = "form" },
+    { name = "index", type = "int" },
+]
+needs = ["forms"]
+effect = "both"
+
+[[function]]
+name = "ListReplaceForm"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=ListReplaceForm"
+summary = "Puts one form in the place of another in a form list. The page gives a whole number as the result and does not say what it means."
+params = [
+    { name = "formlist", type = "form" },
+    { name = "replaceWith", type = "form" },
+    { name = "formToReplace", type = "form" },
+]
+needs = ["forms"]
+effect = "both"
+
+[[function]]
+name = "ListReplaceNthForm"
+alias = "ListReplaceNth"
+returns = "form"
+source = "https://geckwiki.com/index.php?title=ListReplaceNthForm"
+summary = "Puts a form in a place of a form list. The page gives a form as the result and does not say which one."
+params = [
+    { name = "formlist", type = "form" },
+    { name = "replaceWith", type = "form" },
+    { name = "formIndex", type = "int" },
+]
+needs = ["forms"]
+effect = "both"
+
+[[function]]
+name = "ListClear"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=ListClear"
+summary = "Removes every entry of a form list."
+params = [
+    { name = "ToClear", type = "form" },
+]
+needs = ["forms"]
+effect = "writes"
+
+[[function]]
+name = "IsRefInList"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=IsRefInList"
+summary = "Returns the place of a form in a form list, or -1. It looks for the exact form first, and then for an entry that is the base form of the given reference or the levelled form it was made from."
+params = [
+    { name = "ToCheck", type = "form" },
+    { name = "For", type = "form" },
+]
+needs = ["forms"]
+effect = "reads"

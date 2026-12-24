@@ -1,0 +1,151 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# Auxiliary variables: named lists of numbers, forms and texts that a mod keeps on a form.
+#
+# Every row comes from the page of the public reference that its `source` names, read as a saved copy
+# (docs/source-archive.md), and says it in the words of this project. Where a page names a parameter only by
+# its type, the row gives it a plain name. No row has an opcode: the pages state none. No row has a body
+# yet.
+
+origin = "jip-ln"
+
+[[function]]
+name = "AuxiliaryVariableGetFloat"
+alias = "AuxVarGetFlt"
+returns = "float"
+source = "https://geckwiki.com/index.php?title=AuxiliaryVariableGetFloat"
+summary = "Returns the number in one element of an auxiliary variable. Without an index it reads element 0, and -1 stands for the last element. The variable belongs to the given form, or to the reference the function is called on."
+params = [
+    { name = "varName", type = "text" },
+    { name = "index", type = "int", optional = true },
+    { name = "baseForm", type = "form", optional = true },
+]
+needs = ["mod_data"]
+effect = "reads"
+
+[[function]]
+name = "AuxiliaryVariableSetFloat"
+alias = "AuxVarSetFlt"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=AuxiliaryVariableSetFloat"
+summary = "Stores a number in one element of an auxiliary variable, element 0 without an index. Index -1 adds an element at the end. The page gives a flag of success as the result. The variable belongs to the given form, or to the reference the function is called on."
+params = [
+    { name = "varName", type = "text" },
+    { name = "value", type = "float" },
+    { name = "index", type = "int", optional = true },
+    { name = "baseForm", type = "form", optional = true },
+]
+needs = ["mod_data"]
+effect = "writes"
+
+[[function]]
+name = "AuxiliaryVariableGetRef"
+alias = "AuxVarGetRef"
+returns = "form"
+source = "https://geckwiki.com/index.php?title=AuxiliaryVariableGetRef"
+summary = "Returns the form in one element of an auxiliary variable. Without an index it reads element 0, and -1 stands for the last element. The variable belongs to the given form, or to the reference the function is called on."
+params = [
+    { name = "varName", type = "text" },
+    { name = "index", type = "int", optional = true },
+    { name = "baseForm", type = "form", optional = true },
+]
+needs = ["mod_data"]
+effect = "reads"
+
+[[function]]
+name = "AuxiliaryVariableSetRef"
+alias = "AuxVarSetRef"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=AuxiliaryVariableSetRef"
+summary = "Stores a form in one element of an auxiliary variable, element 0 without an index. Index -1 adds an element at the end. The page gives a flag of success as the result. The variable belongs to the given form, or to the reference the function is called on."
+params = [
+    { name = "varName", type = "text" },
+    { name = "value", type = "form" },
+    { name = "index", type = "int", optional = true },
+    { name = "baseForm", type = "form", optional = true },
+]
+needs = ["mod_data"]
+effect = "writes"
+
+[[function]]
+name = "AuxiliaryVariableGetString"
+alias = "AuxVarGetStr"
+returns = "text"
+source = "https://geckwiki.com/index.php?title=AuxiliaryVariableGetString"
+summary = "Returns the text in one element of an auxiliary variable. Without an index it reads element 0, and -1 stands for the last element. The variable belongs to the given form, or to the reference the function is called on."
+params = [
+    { name = "varName", type = "text" },
+    { name = "index", type = "int", optional = true },
+    { name = "baseForm", type = "form", optional = true },
+]
+needs = ["mod_data"]
+effect = "reads"
+
+[[function]]
+name = "AuxiliaryVariableSetString"
+alias = "AuxVarSetStr"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=AuxiliaryVariableSetString"
+summary = "Stores a text in one element of an auxiliary variable, element 0 without an index. Index -1 adds an element at the end. The page gives a flag of success as the result. The variable belongs to the given form, or to the reference the function is called on."
+params = [
+    { name = "varName", type = "text" },
+    { name = "value", type = "text" },
+    { name = "index", type = "int", optional = true },
+    { name = "baseForm", type = "form", optional = true },
+]
+needs = ["mod_data"]
+effect = "writes"
+
+[[function]]
+name = "AuxiliaryVariableGetSize"
+alias = "AuxVarSize"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=AuxiliaryVariableGetSize"
+summary = "Returns the number of elements of an auxiliary variable, or 0 when the variable does not exist. The variable belongs to the given form, or to the reference the function is called on."
+params = [
+    { name = "varName", type = "text" },
+    { name = "baseForm", type = "form", optional = true },
+]
+needs = ["mod_data"]
+effect = "reads"
+
+[[function]]
+name = "AuxiliaryVariableGetType"
+alias = "AuxVarType"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=AuxiliaryVariableGetType"
+summary = "Returns the kind of one element of an auxiliary variable as a number. The variable belongs to the given form, or to the reference the function is called on."
+params = [
+    { name = "varName", type = "text" },
+    { name = "index", type = "int", optional = true },
+    { name = "baseForm", type = "form", optional = true },
+]
+needs = ["mod_data"]
+effect = "reads"
+
+[[function]]
+name = "AuxiliaryVariableErase"
+alias = "AuxVarErase"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=AuxiliaryVariableErase"
+summary = "Removes one element of an auxiliary variable, or the whole variable without an index or with -1, and returns how many elements are left. The variable belongs to the given form, or to the reference the function is called on."
+params = [
+    { name = "varName", type = "text" },
+    { name = "index", type = "int", optional = true },
+    { name = "baseForm", type = "form", optional = true },
+]
+needs = ["mod_data"]
+effect = "both"
+
+[[function]]
+name = "AuxiliaryVariableEraseAll"
+alias = "AuxVarEraseAll"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=AuxiliaryVariableEraseAll"
+summary = "Removes every auxiliary variable of one class, 0 to 3, from a form: the given one, or the reference the function is called on."
+params = [
+    { name = "varClass", type = "int" },
+    { name = "baseForm", type = "form", optional = true },
+]
+needs = ["mod_data"]
+effect = "writes"

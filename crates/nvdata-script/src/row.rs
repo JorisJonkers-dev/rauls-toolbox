@@ -166,11 +166,46 @@ pub enum Capability {
     Sound,
     /// The actors of the world and their values.
     Actors,
+    /// The forms of the load order and of the session, and the plugins they come from.
+    Forms,
+    /// References, cells and worldspaces.
+    World,
+    /// What a reference holds, and the items in it.
+    Inventory,
+    /// Quests and their objectives.
+    Quests,
+    /// Keys, buttons and the controls bound to them.
+    Input,
+    /// Game settings and the settings files of the game.
+    Settings,
+    /// Files under the data folder, read or written by name.
+    Files,
+    /// Data that a mod keeps on a form or for itself, saved with the game.
+    ModData,
+    /// The clock and the calendar of the game.
+    Time,
+    /// The state of the running script and of the mod it belongs to.
+    Script,
 }
 
 impl Capability {
     /// Every capability, in the order a row lists them.
-    pub const ALL: &'static [Self] = &[Self::Log, Self::Ui, Self::Sound, Self::Actors];
+    pub const ALL: &'static [Self] = &[
+        Self::Log,
+        Self::Ui,
+        Self::Sound,
+        Self::Actors,
+        Self::Forms,
+        Self::World,
+        Self::Inventory,
+        Self::Quests,
+        Self::Input,
+        Self::Settings,
+        Self::Files,
+        Self::ModData,
+        Self::Time,
+        Self::Script,
+    ];
 
     /// The word a row writes for the capability.
     #[must_use]
@@ -180,6 +215,16 @@ impl Capability {
             Self::Ui => "ui",
             Self::Sound => "sound",
             Self::Actors => "actors",
+            Self::Forms => "forms",
+            Self::World => "world",
+            Self::Inventory => "inventory",
+            Self::Quests => "quests",
+            Self::Input => "input",
+            Self::Settings => "settings",
+            Self::Files => "files",
+            Self::ModData => "mod_data",
+            Self::Time => "time",
+            Self::Script => "script",
         }
     }
 
@@ -223,9 +268,9 @@ impl<'de> Deserialize<'de> for Capability {
 pub enum Effect {
     /// The function changes nothing.
     Reads,
-    /// The function changes something and its result says nothing about the state before.
+    /// The function changes something. It returns nothing, or only whether the change was made.
     Writes,
-    /// The function changes something and returns what it read.
+    /// The function changes something and returns a value that a caller needs at once.
     Both,
     /// Nobody sorted the row yet. What a row without `effect` is.
     #[default]
@@ -297,8 +342,17 @@ pub struct Param {
 pub struct Function {
     /// The name scripts use. Names are compared without regard to case.
     pub name: String,
-    /// The number that stands for the function in compiled scripts.
-    pub opcode: u32,
+    /// A second name that scripts may use for the same function, where the documentation gives one.
+    #[serde(default)]
+    pub alias: Option<String>,
+    /// The number that stands for the function in compiled scripts, when a source states it. The pages that
+    /// document a function rarely do, so most rows have none.
+    #[serde(default)]
+    pub opcode: Option<u32>,
+    /// The evidence for the opcode, which is seldom the page that documents the function. A row of the game or
+    /// of an extender that has an opcode must name it.
+    #[serde(default)]
+    pub opcode_source: Option<Source>,
     /// The parameters, in order.
     #[serde(default)]
     pub params: Vec<Param>,
@@ -317,6 +371,10 @@ pub struct Function {
     /// Whether the function reads or writes. A row that does not say is unsorted.
     #[serde(default)]
     pub effect: Effect,
+    /// Whether a body is bound to the row. A row from documentation starts without one and says nothing here;
+    /// the table that binds bodies refuses a row whose word and whose body disagree.
+    #[serde(default)]
+    pub built: bool,
     /// Where the function comes from; filled from the group file.
     #[serde(skip)]
     pub origin: String,
@@ -330,6 +388,16 @@ impl Function {
     #[must_use]
     pub fn required_params(&self) -> usize {
         self.params.iter().filter(|param| !param.optional).count()
+    }
+
+    /// Whether scripts may call the function by this name: its name or its alias, without regard to case.
+    #[must_use]
+    pub fn is_called(&self, name: &str) -> bool {
+        self.name.eq_ignore_ascii_case(name)
+            || self
+                .alias
+                .as_deref()
+                .is_some_and(|alias| alias.eq_ignore_ascii_case(name))
     }
 }
 
@@ -629,7 +697,7 @@ summary = "Does nothing."
             "{capability}"
         );
         assert!(
-            capability.message.contains("log, ui, sound, actors"),
+            capability.message.contains("log, ui, sound, actors, forms"),
             "{capability}"
         );
         // The error names the line, so the row is found in a long file.
@@ -649,5 +717,58 @@ summary = "Does nothing."
         assert_eq!(line_of("a\nb\nc", 2), 2);
         assert_eq!(line_of("a\nb\nc", 4), 3);
         assert_eq!(line_of("a\nb", 99), 2);
+    }
+}
+
+#[cfg(test)]
+mod optional_parts_tests {
+    use super::*;
+
+    const ROW: &str = r#"origin = "made-up"
+
+[[function]]
+name = "MadeUpCount"
+returns = "int"
+source = "https://docs.example.org/functions/MadeUpCount"
+summary = "Counts something."
+"#;
+
+    fn row(extra: &str) -> Function {
+        parse_group("made_up", &format!("{ROW}{extra}\n"))
+            .expect("a group")
+            .functions
+            .remove(0)
+    }
+
+    #[test]
+    fn a_row_from_documentation_needs_no_opcode_and_has_no_body() {
+        let function = row("");
+        assert_eq!(function.opcode, None);
+        assert_eq!(function.opcode_source, None);
+        assert_eq!(function.alias, None);
+        assert!(!function.built);
+    }
+
+    #[test]
+    fn an_opcode_comes_with_its_own_source_and_a_built_row_says_so() {
+        let function =
+            row("opcode = 0x1234\nopcode_source = \"observation:made-up-opcodes\"\nbuilt = true");
+        assert_eq!(function.opcode, Some(0x1234));
+        assert_eq!(
+            function.opcode_source,
+            Some(Source::Observation("made-up-opcodes".to_owned()))
+        );
+        assert!(function.built);
+        assert!(parse_group("g", &format!("{ROW}opcode_source = \"a forum post\"\n")).is_err());
+        assert!(parse_group("g", &format!("{ROW}built = \"yes\"\n")).is_err());
+    }
+
+    #[test]
+    fn a_function_is_called_by_its_name_or_its_alias_in_any_case() {
+        let function = row("alias = \"muc\"");
+        assert!(function.is_called("madeupcount"));
+        assert!(function.is_called("MUC"));
+        assert!(!function.is_called("MadeUp"));
+        assert!(!row("").is_called(""));
     }
 }

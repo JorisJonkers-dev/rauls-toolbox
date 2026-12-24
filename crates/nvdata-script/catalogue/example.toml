@@ -14,6 +14,7 @@ returns = "int"
 source = "synthetic"
 summary = "Returns the sum of two numbers. Its body is in nvsim-script."
 effect = "reads"
+built = true
 params = [
     { name = "left", type = "int" },
     { name = "right", type = "int" },
@@ -27,6 +28,7 @@ source = "synthetic"
 summary = "Counts one beep on the client and returns the count. Its body needs the client, so it is in nvengine-extenders."
 needs = ["sound"]
 effect = "both"
+built = true
 params = [
     { name = "times", type = "int", optional = true },
 ]

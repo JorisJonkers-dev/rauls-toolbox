@@ -1,0 +1,258 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# Items: what a reference holds or wears, and the values of weapons, armour and other item forms.
+#
+# Every row comes from the page of the public reference that its `source` names, read as a saved copy
+# (docs/source-archive.md), and says it in the words of this project. Where a page names a parameter only by
+# its type, the row gives it a plain name. No row has an opcode: the pages state none. No row has a body
+# yet.
+
+origin = "xnvse"
+
+[[function]]
+name = "GetEquippedObject"
+alias = "GetEqObj"
+returns = "form"
+source = "https://geckwiki.com/index.php?title=GetEquippedObject"
+summary = "Called on an actor. Returns the base form of the item worn in an equipment slot, or 0 when the slot is empty."
+params = [
+    { name = "SlotID", type = "int" },
+]
+needs = ["actors", "inventory"]
+effect = "reads"
+
+[[function]]
+name = "GetNumItems"
+alias = "GetNumObjects"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=GetNumItems"
+summary = "Called on a container. Returns how many different items it holds."
+needs = ["inventory"]
+effect = "reads"
+
+[[function]]
+name = "GetInventoryObject"
+alias = "GetNthObject"
+returns = "form"
+source = "https://geckwiki.com/index.php?title=GetInventoryObject"
+summary = "Called on a container. Returns the base form of the item at a position, counted from 0."
+params = [
+    { name = "index", type = "int" },
+]
+needs = ["inventory"]
+effect = "reads"
+
+[[function]]
+name = "GetRefCount"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=GetRefCount"
+summary = "Called on a reference. Returns how many items it stands for, for an inventory reference or for a stack that lies in the world."
+needs = ["inventory", "world"]
+effect = "reads"
+
+[[function]]
+name = "SetRefCount"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=SetRefCount"
+summary = "Called on a reference. Sets how many items the stack holds."
+params = [
+    { name = "NewCount", type = "int" },
+]
+needs = ["inventory", "world"]
+effect = "writes"
+
+[[function]]
+name = "GetWeight"
+returns = "float"
+source = "https://geckwiki.com/index.php?title=GetWeight"
+summary = "Returns the base weight of a base form: the given one, or that of the reference the function is called on."
+params = [
+    { name = "item", type = "form", optional = true },
+]
+needs = ["forms"]
+effect = "reads"
+
+[[function]]
+name = "SetWeight"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=SetWeight"
+summary = "Sets the base weight of a base form: the given one, or that of the reference the function is called on."
+params = [
+    { name = "float", type = "float" },
+    { name = "item", type = "form", optional = true },
+]
+needs = ["forms"]
+effect = "writes"
+
+[[function]]
+name = "SetBaseItemValue"
+alias = "SetValue"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=SetBaseItemValue"
+summary = "Sets the value of a base form."
+params = [
+    { name = "form", type = "form" },
+    { name = "newValue", type = "int" },
+]
+needs = ["forms"]
+effect = "writes"
+
+[[function]]
+name = "GetCurrentHealth"
+returns = "float"
+source = "https://geckwiki.com/index.php?title=GetCurrentHealth"
+summary = "Called on a reference. Returns its current condition. It is meant for items and for objects that can be destroyed, not for actors."
+needs = ["world"]
+effect = "reads"
+
+[[function]]
+name = "SetCurrentHealth"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=SetCurrentHealth"
+summary = "Called on a reference. Sets its current condition. It is not meant for actors."
+params = [
+    { name = "NewHealth", type = "float" },
+]
+needs = ["world"]
+effect = "writes"
+
+[[function]]
+name = "IsQuestItem"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=IsQuestItem"
+summary = "Returns 1 when an item is marked as a quest item."
+params = [
+    { name = "Item", type = "form" },
+]
+needs = ["forms"]
+effect = "reads"
+
+[[function]]
+name = "SetQuestItem"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=SetQuestItem"
+summary = "Sets or clears the quest item mark of a base form: the given one, or that of the reference the function is called on. The change is kept in the save."
+params = [
+    { name = "QuestFlag", type = "int" },
+    { name = "Item", type = "form", optional = true },
+]
+needs = ["forms"]
+effect = "writes"
+
+[[function]]
+name = "GetEquipType"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=GetEquipType"
+summary = "Returns the equip type of an item as a number: of the given base form, or of the reference the function is called on."
+params = [
+    { name = "item", type = "form", optional = true },
+]
+needs = ["forms"]
+effect = "reads"
+
+[[function]]
+name = "GetWeaponType"
+alias = "GetWeapType"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=GetWeaponType"
+summary = "Returns the type of a weapon as a number: of the given base form, or of the reference the function is called on."
+params = [
+    { name = "weapon", type = "form", optional = true },
+]
+needs = ["forms"]
+effect = "reads"
+
+[[function]]
+name = "GetWeaponAmmo"
+alias = "GetAmmo"
+returns = "form"
+source = "https://geckwiki.com/index.php?title=GetWeaponAmmo"
+summary = "Returns what a weapon is loaded with, an ammunition form or a form list of them: for the given base form, or for the reference the function is called on."
+params = [
+    { name = "weapon", type = "form", optional = true },
+]
+needs = ["forms"]
+effect = "reads"
+
+[[function]]
+name = "GetWeaponClipRounds"
+alias = "GetClipSize"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=GetWeaponClipRounds"
+summary = "Returns the clip size of a weapon: of the given base form, or of the reference the function is called on."
+params = [
+    { name = "weapon", type = "form", optional = true },
+]
+needs = ["forms"]
+effect = "reads"
+
+[[function]]
+name = "SetWeaponClipRounds"
+alias = "SetClipSize"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=SetWeaponClipRounds"
+summary = "Sets the clip size of a weapon: of the given base form, or of the reference the function is called on."
+params = [
+    { name = "clipRounds", type = "int" },
+    { name = "weapon", type = "form", optional = true },
+]
+needs = ["forms"]
+effect = "writes"
+
+[[function]]
+name = "GetAttackDamage"
+alias = "GetDamage"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=GetAttackDamage"
+summary = "Returns the attack damage of a weapon, a creature or a water type: of the given base form, or of the reference the function is called on."
+params = [
+    { name = "BaseForm", type = "form", optional = true },
+]
+needs = ["forms"]
+effect = "reads"
+
+[[function]]
+name = "SetAttackDamage"
+alias = "SetDamage"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=SetAttackDamage"
+summary = "Sets the attack damage of a weapon, a creature or a water type: of the given base form, or of the reference the function is called on."
+params = [
+    { name = "damage", type = "int" },
+    { name = "BaseForm", type = "form", optional = true },
+]
+needs = ["forms"]
+effect = "writes"
+
+[[function]]
+name = "GetWeaponSkill"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=GetWeaponSkill"
+summary = "Returns the skill a weapon uses, as the code of an actor value: for the given base form, or for the reference the function is called on."
+params = [
+    { name = "weapon", type = "form", optional = true },
+]
+needs = ["forms"]
+effect = "reads"
+
+[[function]]
+name = "GetArmorDT"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=GetArmorDT"
+summary = "Returns the damage threshold of an armour: of the given base form, or of the reference the function is called on."
+params = [
+    { name = "Armor", type = "form", optional = true },
+]
+needs = ["forms"]
+effect = "reads"
+
+[[function]]
+name = "IsPlayable"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=IsPlayable"
+summary = "Returns 1 when a form has the playable flag: the given form, or the reference the function is called on."
+params = [
+    { name = "ToCheck", type = "form", optional = true },
+]
+needs = ["forms"]
+effect = "reads"

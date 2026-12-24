@@ -82,7 +82,15 @@ fn trailers_and_block_events_are_looked_up() {
 fn the_built_in_catalogue_makes_a_table() {
     let catalogue = Catalogue::builtin().expect("the built-in catalogue reads");
     let table = FunctionTable::from_catalogue(&catalogue).expect("a table");
-    assert_eq!(table.len(), catalogue.functions().count());
+    // The table holds the rows that compiled bytes can name. The rows from documentation have no opcode yet, so
+    // the decoder still counts their calls as opcodes it does not know.
+    let with_opcode = catalogue
+        .functions()
+        .filter(|function| function.opcode.is_some())
+        .count();
+    assert_eq!(table.len(), with_opcode);
+    assert!(table.len() < catalogue.functions().count());
+    assert_eq!(table.by_name("ListGetCount"), None);
 }
 
 #[test]
@@ -129,4 +137,17 @@ fn the_first_of_two_names_that_differ_only_in_case_keeps_the_name() {
     let table = FunctionTable::from_catalogue(&catalogue(&rows)).expect("a table");
     assert_eq!(table.by_name("name"), Some(0xFF10));
     assert_eq!(table.len(), 2);
+}
+
+#[test]
+fn a_row_without_an_opcode_is_not_in_the_table_and_an_alias_finds_the_opcode() {
+    let text = "origin = \"example\"\n[[function]]\nname = \"NoNumber\"\nreturns = \"nothing\"\nsource = \"synthetic\"\nsummary = \"Made up.\"\n".to_owned()
+        + &row("Numbered", 0xFF10)
+        + "alias = \"nb\"\n";
+    let table = FunctionTable::from_catalogue(&catalogue(&text)).expect("a table");
+    assert_eq!(table.len(), 1);
+    assert_eq!(table.by_name("NoNumber"), None);
+    assert_eq!(table.by_name("NB"), Some(0xFF10));
+    assert_eq!(table.by_name("numbered"), Some(0xFF10));
+    assert_eq!(table.get(0xFF10).map(|f| f.name.as_str()), Some("Numbered"));
 }

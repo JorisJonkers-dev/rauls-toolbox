@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# The traits of the menus, read and set by a path of menu, elements and trait.
+#
+# Every row comes from the page of the public reference that its `source` names, read as a saved copy
+# (docs/source-archive.md), and says it in the words of this project. Where a page names a parameter only by
+# its type, the row gives it a plain name. No row has an opcode: the pages state none. No row has a body
+# yet.
+
+origin = "xnvse"
+
+[[function]]
+name = "GetUIFloat"
+returns = "float"
+source = "https://geckwiki.com/index.php?title=GetUIFloat"
+summary = "Returns the numeric value of a trait of a menu, or -999 when the path names no trait."
+params = [
+    { name = "traitName", type = "text" },
+]
+needs = ["ui"]
+effect = "reads"
+
+[[function]]
+name = "SetUIFloat"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=SetUIFloat"
+summary = "Sets the numeric value of a trait of a menu."
+params = [
+    { name = "traitName", type = "text" },
+    { name = "newValue", type = "float" },
+]
+needs = ["ui"]
+effect = "writes"
+
+[[function]]
+name = "SetUIString"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=SetUIString"
+summary = "Sets the text of a trait of a menu."
+params = [
+    { name = "traitName", type = "text" },
+    { name = "newValue", type = "text" },
+]
+needs = ["ui"]
+effect = "writes"
+
+[[function]]
+name = "GetUIFloatAlt"
+returns = "float"
+source = "https://geckwiki.com/index.php?title=GetUIFloatAlt"
+summary = "Returns the numeric value of a trait of a menu, or -999 when the path names no trait. It replaces GetUIFloat since version 6.0.8."
+params = [
+    { name = "traitName", type = "text" },
+]
+needs = ["ui"]
+effect = "reads"
+
+[[function]]
+name = "SetUIFloatAlt"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=SetUIFloatAlt"
+summary = "Sets the numeric value of a trait of a menu. Since version 6.2.5 it returns 1 when the change was made and 0 when not."
+params = [
+    { name = "traitName", type = "text" },
+    { name = "newValue", type = "float" },
+]
+needs = ["ui"]
+effect = "writes"
