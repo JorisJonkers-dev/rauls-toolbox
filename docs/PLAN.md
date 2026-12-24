@@ -280,17 +280,19 @@ How it works:
 
 A prefix names exactly one family. The word after it names the concern. Names describe function, not ownership or history (no `fork-*`, no generic `-formats` or `-assets`). The dependency direction can be read from the name.
 
-| Prefix | Rule | Workspace | Folder |
-| --- | --- | --- | --- |
-| nvbase- | Foundation with no game knowledge. Tiny and near frozen, because every change rebuilds everything. | root | crates/base/ |
-| nvdata- | The game's file formats and their resolution. Headless. | root | crates/data/ |
-| nvplay- | What both a launcher and an engine link: contract, ownership record, install discovery. | root | crates/play/ |
-| nvsim- | Game simulation. Never Bevy, never a GPU. | root | crates/sim/ |
-| nvmod- | Mod management, Raul side. | root | crates/mod/ |
-| raul- | The app: CLI, desktop shell, jobs, store sign-in, engine adapters. | root | crates/raul/ |
-| `loot-rs`, `lodwright-`, `ttwright-`, `tally` | Tools with their own names. | root | tools/ |
-| nvengine- | The engine product. The only family that may link Bevy. | engine | engine/ |
-| nvdev- | Development tooling. Never shipped, never published (`publish = false`). | root, non-default members | dev/ |
+| Prefix | Rule | Workspace |
+| --- | --- | --- |
+| nvbase- | Foundation with no game knowledge. Tiny and near frozen, because every change rebuilds everything. | root |
+| nvdata- | The game's file formats and their resolution. Headless. | root |
+| nvplay- | What both a launcher and an engine link: contract, ownership record, install discovery. | root |
+| nvsim- | Game simulation. Never Bevy, never a GPU. | root |
+| nvmod- | Mod management, Raul side. | root |
+| raul- | The app: CLI, desktop shell, jobs, store sign-in, engine adapters. | root |
+| `loot-rs`, `lodwright-`, `ttwright-`, `tally` | Tools with their own names. | root |
+| nvengine- | The engine product. The only family that may link Bevy. | engine |
+| nvdev- | Development tooling. Never shipped, never published (`publish = false`). | root, non-default members |
+
+A family is a name prefix, not a folder: every crate sits at `crates/<package-name>/`, or at `engine/crates/<package-name>/` in the engine workspace (decision 64).
 
 `devkit-` from the naming proposal is not used: `devkit` is taken on crates.io (0.1.0, 2024). `nvdev-` replaces it. On crates.io, `nvbase`, `nvdata`, `nvplay`, `nvmod`, `raul`, `lodwright` and `ttwright` were free on 2026-12-13; `nvsim`, `nvdev` and `nvengine` were not checked. Reserve only what gets published. `nv*` reads close to nv-rs and to NVIDIA, but `nvmod` already has 25 crates and consistency with it is worth more.
 
@@ -358,13 +360,13 @@ Formats not yet placed (fonts, audio, video, lip, SpeedTree, FaceGen) get a crat
 
 **`nvengine-`**
 
-| Group (folder) | Crates |
+| Group | Crates |
 | --- | --- |
-| engine/app/ | `nvengine` (binary), `nvengine-app` (each crate exports one plugin group; the app lists groups only), `nvengine-testctl` (test-control channel, feature `testctl`) |
-| engine/client/ | `nvengine-assets` (Bevy asset source on `nvdata-vfs`), `-render`, `-render-remix` (Windows), `-sky`, `-ui`, `-audio`, `-video`, `-input`, `-settings` |
-| engine/mods/ | `nvengine-extenders`, `nvengine-codemod` (host), `nvengine-modsdk` (guest SDK, published, GPL-3.0, own semver and MSRV) |
-| engine/net/ | `nvengine-relay`, `nvengine-lobby` (server binaries) |
-| engine/ffi/ | `nvengine-remix-sys`, `nvengine-numos-sys` (feature-gated, outside default members) |
+| app | `nvengine` (binary), `nvengine-app` (each crate exports one plugin group; the app lists groups only), `nvengine-testctl` (test-control channel, feature `testctl`) |
+| client | `nvengine-assets` (Bevy asset source on `nvdata-vfs`), `-render`, `-render-remix` (Windows), `-sky`, `-ui`, `-audio`, `-video`, `-input`, `-settings` |
+| mods | `nvengine-extenders`, `nvengine-codemod` (host), `nvengine-modsdk` (guest SDK, published, GPL-3.0, own semver and MSRV) |
+| net | `nvengine-relay`, `nvengine-lobby` (server binaries) |
+| ffi | `nvengine-remix-sys`, `nvengine-numos-sys` (feature-gated, outside default members) |
 
 There is no engine API crate. Ported pieces meet the engine through `nvsim` host traits, Bevy plugin groups and `nvplay-contract`. An API crate is added when a caller needs one.
 
@@ -387,7 +389,7 @@ There are two Cargo workspaces in one repository.
 
 | Workspace | Contains | Lock |
 | --- | --- | --- |
-| Root | Every Bevy-free crate: `crates/`, `tools/`, `dev/`, `xtask/` | Cargo.lock |
+| Root | Every Bevy-free crate: `crates/`, `xtask/` | Cargo.lock |
 | engine/ | `nvengine-*`. Path-depends on root crates. | engine/Cargo.lock |
 
 Reason: the format, simulation and manager crates and their CI never compile Bevy. Measured lock sizes show the isolation is real: the old toolbox root lock has 394 packages and its nested GUI lock 795; NVForever has 627 in its root lock and 906 in its engine lock.
@@ -738,7 +740,7 @@ id = "launcher-steam-detect"
 source = "nv-rs"
 upstream_path = "crates/nv-launcher/src/steam.rs"
 upstream_commit = "<commit>"
-home = "crates/play/nvplay-install/src/steam_detect.rs"
+home = "crates/nvplay-install/src/steam_detect.rs"
 kind = "adapted"           # direct | adapted | reimplementation | spec | reference
 scan = "clear"             # the scan result for every upstream file used
 license = "GPL-3.0-or-later AND MIT"
@@ -994,7 +996,7 @@ Hook logic is tool-agnostic: each script in `.agents/hooks/` reads one JSON even
 | Profile | Where | Can read | Cannot | MCP servers |
 | --- | --- | --- | --- | --- |
 | build | .agents/profiles/ | The monorepo, `specs/` | Tier C sources, the analysis repository, Zword, the upstream cache | GitHub, lab (build) |
-| raul | .agents/profiles/ | The monorepo | Edit `engine/` and `crates/sim/` | GitHub, lab (build) |
+| raul | .agents/profiles/ | The monorepo | Edit `engine/` and `crates/nvsim-*` | GitHub, lab (build) |
 | porter | .agents/profiles/ | The monorepo; *clear* and *review* upstream files | *Excluded* files; tier C | GitHub, lab (porter) |
 | analysis | Private `raul-analysis` repository; used only while an approved analysis request is open (rule 7) | What the approved request names, the game executable on the owner's disk | Push to the public repository; write code | Zword, GitHub (read-only), lab (analysis) |
 
