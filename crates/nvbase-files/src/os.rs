@@ -40,6 +40,7 @@ fn meta_of(meta: &fs::Metadata) -> Meta {
     Meta {
         kind: kind_of(meta.file_type()),
         len: meta.len(),
+        read_only: meta.permissions().readonly(),
     }
 }
 
@@ -94,6 +95,10 @@ impl FileSystem for OsFs {
             file.sync_all()?;
         }
         Ok(())
+    }
+
+    fn copy_permissions(&self, from: &Path, to: &Path) -> io::Result<()> {
+        fs::set_permissions(to, fs::metadata(from)?.permissions())
     }
 
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
@@ -321,6 +326,72 @@ mod tests {
             .collect();
         names.sort();
         assert_eq!(names, ["state.json", "state.json.bak"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_replaced_file_keeps_its_mode_and_the_backup_has_it_too() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = disk();
+        let mode = |name: &str| {
+            let meta = fs::metadata(dir.path().join(name)).unwrap();
+            meta.permissions().mode() & 0o777
+        };
+        let path = dir.path().join("a.txt");
+        for wanted in [0o600, 0o640, 0o664, 0o755] {
+            fs::set_permissions(&path, fs::Permissions::from_mode(wanted)).unwrap();
+            let how = crate::Atomic::new().backup(".bak");
+            how.write(&OsFs, &path, b"new").unwrap();
+            assert_eq!(mode("a.txt"), wanted);
+            assert_eq!(mode("a.txt.bak"), wanted);
+        }
+        let private = crate::Atomic::new().private();
+        private.write(&OsFs, &path, b"key").unwrap();
+        assert_eq!(mode("a.txt"), 0o600);
+    }
+
+    #[test]
+    fn a_read_only_file_is_refused_and_kept() {
+        let dir = disk();
+        let path = dir.path().join("a.txt");
+        let mut permissions = fs::metadata(&path).unwrap().permissions();
+        permissions.set_readonly(true);
+        fs::set_permissions(&path, permissions.clone()).unwrap();
+        assert!(OsFs.stat(&path).unwrap().read_only);
+        let how = crate::Atomic::new().backup(".bak");
+        let error = how.write(&OsFs, &path, b"new").unwrap_err();
+        assert_eq!((error.op(), error.path()), ("replace", path.as_path()));
+        assert_eq!(error.io().kind(), io::ErrorKind::PermissionDenied);
+        assert!(error.to_string().ends_with("the file is read-only"));
+        assert_eq!(fs::read(&path).unwrap(), b"abc");
+        assert_eq!(OsFs.list(dir.path()).unwrap().len(), 2);
+        // What the file holds already needs no write.
+        let same = how.skip_unchanged().write(&OsFs, &path, b"abc");
+        assert!(!same.unwrap());
+        #[expect(
+            clippy::permissions_set_readonly_false,
+            reason = "a file in a folder of this test"
+        )]
+        permissions.set_readonly(false);
+        fs::set_permissions(&path, permissions).unwrap();
+        assert!(!OsFs.stat(&path).unwrap().read_only);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_is_replaced_and_its_target_is_kept() {
+        let dir = disk();
+        let link = dir.path().join("link.txt");
+        std::os::unix::fs::symlink("a.txt", &link).unwrap();
+        crate::Atomic::new().write(&OsFs, &link, b"new").unwrap();
+        assert_eq!(OsFs.lstat(&link).unwrap().kind, Kind::File);
+        assert_eq!(fs::read(&link).unwrap(), b"new");
+        assert_eq!(fs::read(dir.path().join("a.txt")).unwrap(), b"abc");
+        // A link to nothing is replaced too.
+        fs::remove_file(&link).unwrap();
+        std::os::unix::fs::symlink("gone", &link).unwrap();
+        crate::Atomic::new().write(&OsFs, &link, b"x").unwrap();
+        assert_eq!(fs::read(&link).unwrap(), b"x");
     }
 
     /// Opens `path` as a program does that lets no other near it.

@@ -6,10 +6,11 @@ use std::fmt;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use crate::system::FileSystem;
+use crate::system::{FileSystem, Kind};
 
 /// How [`Atomic::write`] writes. The default writes to a new temporary file next to the target, flushes it, and
-/// renames it over the target.
+/// renames it over the target. The new file has the permissions of the file it replaces; a read-only file is refused. A
+/// link at the path is replaced by a file, and what it pointed to is not touched.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Atomic {
     private: bool,
@@ -36,7 +37,8 @@ pub struct WriteError {
 }
 
 impl WriteError {
-    /// What was being done: `"read"`, `"create folder"`, `"write"`, `"back up"`, `"rename"` or `"sync folder"`.
+    /// What was being done: `"read"`, `"create folder"`, `"replace"` (the file is read-only), `"write"`, `"back up"`,
+    /// `"rename"` or `"sync folder"`.
     #[must_use]
     pub fn op(&self) -> &'static str {
         self.op
@@ -82,7 +84,8 @@ impl Atomic {
         Self::default()
     }
 
-    /// The file is readable and writable by its owner only from the moment it exists (a key, a token).
+    /// The file is readable and writable by its owner only from the moment it exists (a key, a token), whatever the
+    /// permissions of the file it replaces.
     #[must_use]
     pub fn private(mut self) -> Self {
         self.private = true;
@@ -103,8 +106,8 @@ impl Atomic {
         self
     }
 
-    /// Keeps the content the file had, in a file with `suffix` added to the name (`.bak`), replacing the previous
-    /// backup. A file that did not exist has nothing to keep.
+    /// Keeps the content the file had, in a file with `suffix` added to the name (`.bak`) and the same permissions,
+    /// replacing the previous backup. A file that did not exist has nothing to keep.
     #[must_use]
     pub fn backup(mut self, suffix: &str) -> Self {
         self.backup = Some(suffix.to_owned());
@@ -139,42 +142,21 @@ impl Atomic {
             fs.create_dir_all(parent)
                 .map_err(|e| fail("create folder", parent, e))?;
         }
+        writable(fs, path)?;
         if let Some(suffix) = &self.backup {
             match fs.read(path) {
                 Ok(old) => {
                     let mut name = path.as_os_str().to_owned();
                     name.push(suffix);
-                    let copy = Self {
-                        backup: None,
-                        skip_unchanged: false,
-                        sync: if self.sync == Sync::Nothing {
-                            Sync::Nothing
-                        } else {
-                            Sync::File
-                        },
-                        ..self.clone()
-                    };
                     let name = PathBuf::from(name);
-                    copy.write(fs, &name, &old)
+                    self.place(fs, &name, &old, path)
                         .map_err(|e| fail("back up", &name, e.source))?;
                 }
                 Err(e) if e.kind() == io::ErrorKind::NotFound => {}
                 Err(e) => return Err(fail("read", path, e)),
             }
         }
-        let mut temp = path.as_os_str().to_owned();
-        temp.push(format!(".{}.tmp", fs.unique()));
-        let temp = PathBuf::from(temp);
-        if let Err(e) = fs.create_new(&temp, bytes, self.private, self.sync != Sync::Nothing) {
-            if e.kind() != io::ErrorKind::AlreadyExists {
-                let _ = fs.remove_file(&temp);
-            }
-            return Err(fail("write", &temp, e));
-        }
-        if let Err(e) = fs.rename(&temp, path) {
-            let _ = fs.remove_file(&temp);
-            return Err(fail("rename", path, e));
-        }
+        self.place(fs, path, bytes, path)?;
         if self.sync == Sync::FileAndFolder
             && let Some(parent) = parent
         {
@@ -183,6 +165,50 @@ impl Atomic {
         }
         Ok(true)
     }
+
+    /// Puts a new file that holds `bytes` at `path`, through a temporary file next to it. It gets the permissions of the
+    /// file `like`, if there is one.
+    fn place(
+        &self,
+        fs: &dyn FileSystem,
+        path: &Path,
+        bytes: &[u8],
+        like: &Path,
+    ) -> Result<(), WriteError> {
+        writable(fs, path)?;
+        let mut temp = path.as_os_str().to_owned();
+        temp.push(format!(".{}.tmp", fs.unique()));
+        let temp = PathBuf::from(temp);
+        // Until the file has the permissions that it is to keep, it is closed to everyone else.
+        let known = !self.private && fs.stat(like).is_ok_and(|m| m.kind == Kind::File);
+        let private = self.private || known;
+        if let Err(e) = fs.create_new(&temp, bytes, private, self.sync != Sync::Nothing) {
+            if e.kind() != io::ErrorKind::AlreadyExists {
+                let _ = fs.remove_file(&temp);
+            }
+            return Err(fail("write", &temp, e));
+        }
+        if known {
+            // A file system that keeps no permissions says no here. The file then stays closed, which is the safe side.
+            let _ = fs.copy_permissions(like, &temp);
+        }
+        fs.rename(&temp, path).map_err(|e| {
+            let _ = fs.remove_file(&temp);
+            fail("rename", path, e)
+        })
+    }
+}
+
+/// Refuses a file that is read-only: someone made it so to keep it as it is. A rename would replace it all the same.
+fn writable(fs: &dyn FileSystem, path: &Path) -> Result<(), WriteError> {
+    if fs
+        .stat(path)
+        .is_ok_and(|m| m.kind == Kind::File && m.read_only)
+    {
+        let why = io::Error::new(io::ErrorKind::PermissionDenied, "the file is read-only");
+        return Err(fail("replace", path, why));
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -233,6 +259,7 @@ mod tests {
                 Op::Rename,
                 Op::CreateDirAll,
                 Op::CreateNew,
+                Op::CopyPermissions,
                 Op::Rename
             ]
         );
@@ -262,6 +289,42 @@ mod tests {
             .write(&fs, Path::new("/d/other"), b"k")
             .unwrap();
         assert!(!fs.is_private("/d/other"));
+    }
+
+    #[test]
+    fn a_new_file_is_closed_until_it_has_the_permissions_it_keeps() {
+        let old = |mode| {
+            let fs = MemFs::new().file_bytes("/d/a", "old").mode("/d/a", mode);
+            Atomic::new()
+                .backup(".bak")
+                .write(&fs, Path::new("/d/a"), b"new")
+                .unwrap();
+            (fs.mode_of("/d/a"), fs.mode_of("/d/a.bak"))
+        };
+        assert_eq!(old(0o640), (Some(0o640), Some(0o640)));
+        assert_eq!(old(0o600), (Some(0o600), Some(0o600)));
+        // Where permissions cannot be set, the file is not open to more people than before.
+        let fs = MemFs::new()
+            .file_bytes("/d/a", "old")
+            .fail(Op::CopyPermissions, "/d/a.1.tmp");
+        Atomic::new().write(&fs, Path::new("/d/a"), b"new").unwrap();
+        assert_eq!(fs.mode_of("/d/a"), Some(0o600));
+        assert_eq!(fs.mode_of("/d/none"), None);
+    }
+
+    #[test]
+    fn a_read_only_backup_stops_the_write() {
+        let fs = MemFs::new()
+            .file_bytes("/d/a", "v2")
+            .file_bytes("/d/a.bak", "v1")
+            .mode("/d/a.bak", 0o444);
+        let err = Atomic::new()
+            .backup(".bak")
+            .write(&fs, Path::new("/d/a"), b"v3")
+            .unwrap_err();
+        assert_eq!((err.op(), err.path()), ("back up", Path::new("/d/a.bak")));
+        assert_eq!(fs.content("/d/a").unwrap(), b"v2");
+        assert_eq!(fs.content("/d/a.bak").unwrap(), b"v1");
     }
 
     #[test]

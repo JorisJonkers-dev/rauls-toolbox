@@ -17,11 +17,15 @@ const MAX_HOPS: usize = 40;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Node {
-    File { data: Vec<u8>, private: bool },
+    File { data: Vec<u8>, mode: u32 },
     Dir,
     Link(PathBuf),
     Other,
 }
+
+/// The mode of a file that nobody chose a mode for, and of a private one.
+const PLAIN: u32 = 0o644;
+const PRIVATE: u32 = 0o600;
 
 /// One of the operations of [`FileSystem`] that changes or reads content, for [`MemFs::fail`] and [`MemFs::log`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -32,6 +36,8 @@ pub enum Op {
     CreateDirAll,
     /// [`FileSystem::create_new`].
     CreateNew,
+    /// [`FileSystem::copy_permissions`], failing on the file that gets them.
+    CopyPermissions,
     /// [`FileSystem::rename`], failing on its destination.
     Rename,
     /// [`FileSystem::remove_file`].
@@ -147,9 +153,20 @@ impl MemFs {
     pub fn file_bytes(self, path: impl AsRef<Path>, bytes: impl Into<Vec<u8>>) -> Self {
         let node = Node::File {
             data: bytes.into(),
-            private: false,
+            mode: PLAIN,
         };
         self.with(|s| s.put(path.as_ref(), node))
+    }
+
+    /// Gives the file at `path`, which is there already, the permissions `to` as on Unix: `0o600` is private, `0o444`
+    /// is read-only.
+    #[must_use]
+    pub fn mode(self, path: impl AsRef<Path>, to: u32) -> Self {
+        self.with(|s| {
+            if let Some(Node::File { mode, .. }) = s.nodes.get_mut(path.as_ref()) {
+                *mode = to;
+            }
+        })
     }
 
     /// Adds an empty folder.
@@ -207,13 +224,19 @@ impl MemFs {
         }
     }
 
-    /// Whether the file at `path` was made private (readable by its owner only).
+    /// The permissions of the file at `path` as on Unix; `None` when it is not a file.
+    #[must_use]
+    pub fn mode_of(&self, path: impl AsRef<Path>) -> Option<u32> {
+        match self.lock().node(path.as_ref(), true) {
+            Ok((_, Node::File { mode, .. })) => Some(mode),
+            _ => None,
+        }
+    }
+
+    /// Whether the file at `path` is private (nothing for anyone but its owner).
     #[must_use]
     pub fn is_private(&self, path: impl AsRef<Path>) -> bool {
-        matches!(
-            self.lock().node(path.as_ref(), true),
-            Ok((_, Node::File { private: true, .. }))
-        )
+        self.mode_of(path).is_some_and(|mode| mode & !0o700 == 0)
     }
 
     /// The paths of every file, link and other entry, sorted.
@@ -237,23 +260,16 @@ impl MemFs {
 }
 
 fn meta_of(node: &Node) -> Meta {
-    match node {
-        Node::File { data, .. } => Meta {
-            kind: Kind::File,
-            len: data.len() as u64,
-        },
-        Node::Dir => Meta {
-            kind: Kind::Dir,
-            len: 0,
-        },
-        Node::Link(target) => Meta {
-            kind: Kind::Symlink,
-            len: target.as_os_str().len() as u64,
-        },
-        Node::Other => Meta {
-            kind: Kind::Other,
-            len: 0,
-        },
+    let (kind, len) = match node {
+        Node::File { data, .. } => (Kind::File, data.len() as u64),
+        Node::Dir => (Kind::Dir, 0),
+        Node::Link(target) => (Kind::Symlink, target.as_os_str().len() as u64),
+        Node::Other => (Kind::Other, 0),
+    };
+    Meta {
+        kind,
+        len,
+        read_only: matches!(node, Node::File { mode, .. } if mode & 0o222 == 0),
     }
 }
 
@@ -331,9 +347,22 @@ impl FileSystem for MemFs {
             path,
             Node::File {
                 data: bytes.to_vec(),
-                private,
+                mode: if private { PRIVATE } else { PLAIN },
             },
         );
+        Ok(())
+    }
+
+    fn copy_permissions(&self, from: &Path, to: &Path) -> io::Result<()> {
+        self.check(Op::CopyPermissions, to)?;
+        let mut state = self.lock();
+        let Node::File { mode, .. } = state.node(from, true)?.1 else {
+            return Err(io::Error::other("not a file"));
+        };
+        let real = state.node(to, true)?.0;
+        if let Some(Node::File { mode: old, .. }) = state.nodes.get_mut(&real) {
+            *old = mode;
+        }
         Ok(())
     }
 

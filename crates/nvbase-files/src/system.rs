@@ -37,6 +37,9 @@ pub struct Meta {
     pub kind: Kind,
     /// Its size in bytes.
     pub len: u64,
+    /// Whether it is marked so that nobody changes it: no write permission for anyone on Unix, the read-only mark on
+    /// Windows (which says nothing about a folder).
+    pub read_only: bool,
 }
 
 /// The questions this crate asks of the disk. Implemented by [`crate::OsFs`] and [`crate::MemFs`].
@@ -79,6 +82,12 @@ pub trait FileSystem {
     /// # Errors
     /// The file exists already, or cannot be written.
     fn create_new(&self, path: &Path, bytes: &[u8], private: bool, sync: bool) -> io::Result<()>;
+
+    /// Gives the file `to` the permissions of `from`, links followed: the mode on Unix, the read-only mark on Windows.
+    ///
+    /// # Errors
+    /// One of them does not exist, or the file system keeps no permissions.
+    fn copy_permissions(&self, from: &Path, to: &Path) -> io::Result<()>;
 
     /// Moves `from` to `to`, replacing `to` in one step.
     ///
@@ -145,6 +154,10 @@ impl<T: FileSystem + ?Sized> FileSystem for &T {
         (**self).create_new(path, bytes, private, sync)
     }
 
+    fn copy_permissions(&self, from: &Path, to: &Path) -> io::Result<()> {
+        (**self).copy_permissions(from, to)
+    }
+
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
         (**self).rename(from, to)
     }
@@ -186,6 +199,9 @@ mod tests {
         by_ref.create_dir_all(Path::new("/r/e")).unwrap();
         by_ref
             .create_new(Path::new("/r/n"), b"n", false, true)
+            .unwrap();
+        by_ref
+            .copy_permissions(Path::new("/r/a"), Path::new("/r/n"))
             .unwrap();
         by_ref.rename(Path::new("/r/n"), Path::new("/r/m")).unwrap();
         by_ref.remove_file(Path::new("/r/m")).unwrap();

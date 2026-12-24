@@ -8,6 +8,8 @@ Folders and files behind one trait.
   filter. Results are sorted by name, so they do not depend on the order the disk lists entries in.
 - `Atomic`: writing a file whole or not at all: a unique temporary file next to it, flushed, renamed over it; options for a
   private file (mode 0600 from the start), a backup, flushing the folder, and skipping a write that changes nothing.
+  The new file and the backup have the permissions of the file they come from. A read-only file is refused. A link is
+  replaced by a file, and what it pointed to is not touched.
   `FileSystem` also carries the write calls, and `MemFs` can fail any of them on demand. On Windows `OsFs` waits about a
   second for a file that another program holds, such as a virus scanner, before a rename or a removal is an error.
 - `find_ci`, `resolve_ci`, `find_path_ci`: case-insensitive lookup of a name, a relative path or a whole path.
