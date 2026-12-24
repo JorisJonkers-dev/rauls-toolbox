@@ -12,11 +12,24 @@ Role: `domain`. No file, no clock, no process. The design is in [docs/design/eng
 | `schedule` | `SimSystem`: a part of the simulation that runs once per tick and keeps nothing itself. `Access` says which stores it reads and writes, what it runs after, and whether it may run scripts. `Schedule` puts the systems in one order |
 | `change` | `Change`: the stores and the event log in the hands of one writer for one tick. Every change and every event made through it carries the same `Origin`, so a command, a system and a script write through the same functions of a domain |
 | `hash` | `StateHash`: one SHA-256 of the state. A type says with `HashState` what of it is state |
-| `command` | `CommandEnvelope` with its `CommandSource`; `Inbox`, which takes every command once and gives one `CommandBatch` per tick in one fixed order; `Gate`, which every command passes; and an `Answer` for each |
+| `command` | `CommandEnvelope` with its `CommandSource`; `Inbox`, which takes every command once and gives one `CommandBatch` per tick in one fixed order; `Gate`, which every command passes; and one `Answer` for each: applied, with the tick and the form it made, refused with the reason, or dropped over the limit of the gate |
 | `event` | `EventLog`: one list for all domains with a number that never repeats. Every reader keeps its own position. `Origin` says who caused an event, and `began_with` follows the causes back to the first |
+| `world` | `SimWorld`: the state, the event log and the systems. It can be read from outside and changed only by a step. `Apply` is what the crate that joins the domains implements to apply its commands |
+| `sim_loop` | `SimLoop`: a world, its `Inbox` and its `TickClock`. It is the only caller of the step |
 | `clock` | `TickClock`: turns wall time into a whole number of ticks and a fraction for drawing between two |
 
 The same commands in the same tick give the same batch on every machine, whatever order they arrived in. That is what co-op and replay build on.
+
+## One tick
+
+`SimLoop::advance` takes the wall time of a frame and makes the ticks that are due; `SimLoop::run` makes a number of ticks without the clock, for a replay or a machine that catches up. In every tick:
+
+1. The `Inbox` gives the commands of the tick in their order.
+2. Each command passes the `Gate` and is applied. A command that is refused changes nothing, and those after it still apply. Each gets one `Answer`.
+3. Every system runs once, in the order of the `Schedule`.
+4. The function that the caller handed in gets the world and the answers. What it queues applies in the next tick, also within the same frame, so two ticks in one frame give the same as two frames of one tick.
+
+The step itself is not public, so nothing but the loop can make one. `SimWorld::hash` is one digest of the tick and all state. A new clock makes 60 ticks a second and at most 5 in one frame. Those numbers are a choice of this engine and no fact about a game; the rate belongs to the save.
 
 ## The order of systems
 

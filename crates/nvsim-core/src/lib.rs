@@ -11,7 +11,8 @@
 //!   changed it. [`StateHash`] turns all state into one digest that is the same on every machine.
 //! - A **system** ([`SimSystem`]) is a part of the simulation that runs once per tick. The [`Schedule`] gives the
 //!   systems one order, from what each states with [`Access`]. Whoever writes, writes through a [`Change`].
-//! - The [`TickClock`] turns wall time into ticks.
+//! - A [`SimWorld`] owns all of that. Only a [`SimLoop`] can move it on, one tick at a time: the commands of the tick,
+//!   then the systems. The [`TickClock`] says how many ticks a piece of wall time is.
 //!
 //! The types of commands and events are parameters. Each domain crate owns its own.
 
@@ -24,8 +25,12 @@ mod event;
 mod hash;
 mod ids;
 mod schedule;
+mod sim_loop;
 mod store;
 mod stores;
+#[cfg(test)]
+mod testing;
+mod world;
 
 pub use change::Change;
 pub use clock::{Advance, TickClock};
@@ -36,5 +41,7 @@ pub use event::{EventLog, EventRecord, EventSeq, Expired, Origin};
 pub use hash::{HashState, Precision, StateHash};
 pub use ids::{ModId, NotAModId, PeerId, StoreId, SystemId, Tick};
 pub use schedule::{Access, NoOrder, Schedule, SimSystem};
+pub use sim_loop::{SimLoop, Stepped};
 pub use store::{Changes, Mark, Store, StoreKey, StoreMut};
 pub use stores::{StoreTwice, Stores};
+pub use world::{Apply, NoStore, SimWorld, StepReport};

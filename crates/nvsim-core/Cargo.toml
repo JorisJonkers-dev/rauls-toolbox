@@ -1,6 +1,6 @@
 [package]
 name = "nvsim-core"
-description = "What every simulation crate shares: ordered commands, the event log, the tick clock, and stores of state with one hash"
+description = "The core of the simulation without a rule of the game: commands, events, stores of state with one hash, systems in one order, and the loop that makes a tick"
 edition.workspace = true
 license.workspace = true
 publish.workspace = true

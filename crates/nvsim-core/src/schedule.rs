@@ -329,6 +329,18 @@ impl<E> Schedule<E> {
             .collect()
     }
 
+    /// Every store that a system states, with the system.
+    pub(crate) fn stated_stores(&self) -> impl Iterator<Item = (SystemId, StoreId)> {
+        self.placed.iter().flat_map(|system| {
+            let access = &system.access;
+            access
+                .reads
+                .iter()
+                .chain(&access.writes)
+                .map(|store| (system.id, *store))
+        })
+    }
+
     /// Runs every system once, for `tick`, on state that the caller owns. A world does this in every step; the tests
     /// of a domain do it to try a system by itself.
     pub fn run(&self, stores: &mut Stores, events: &mut EventLog<E>, tick: Tick) {

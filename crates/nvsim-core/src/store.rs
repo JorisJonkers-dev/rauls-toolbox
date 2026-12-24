@@ -165,6 +165,7 @@ impl<T> Store<T> {
             store: self,
             tick,
             origin,
+            wrote: None,
         }
     }
 
@@ -234,9 +235,23 @@ pub struct StoreMut<'a, T> {
     store: &'a mut Store<T>,
     tick: Tick,
     origin: &'a Origin,
+    /// Set when something was written, for whoever handed this out.
+    wrote: Option<&'a mut bool>,
 }
 
-impl<T> StoreMut<'_, T> {
+impl<'a, T> StoreMut<'a, T> {
+    /// The same, and `wrote` is set at the first change.
+    pub(crate) fn telling(mut self, wrote: &'a mut bool) -> Self {
+        self.wrote = Some(wrote);
+        self
+    }
+
+    fn tell(&mut self) {
+        if let Some(wrote) = self.wrote.as_deref_mut() {
+            *wrote = true;
+        }
+    }
+
     fn mark(&self) -> Mark {
         Mark {
             tick: self.tick,
@@ -247,6 +262,7 @@ impl<T> StoreMut<'_, T> {
     /// Notes that the form changes in this tick: once per form and tick, with whether it had a value before the
     /// tick. `before` is the tick of its last change when it has a value now.
     fn note(&mut self, id: FormId, before: Option<Tick>) {
+        self.tell();
         let store = &mut *self.store;
         store.latest = self.tick;
         let noted = before == Some(self.tick) || store.gone.get(&id) == Some(&self.tick);
@@ -264,6 +280,9 @@ impl<T> StoreMut<'_, T> {
         let mark = self.mark();
         let store = &mut *self.store;
         let row = store.rows.get_mut(&id)?;
+        if let Some(wrote) = self.wrote.as_deref_mut() {
+            *wrote = true;
+        }
         // A form that has a value is not among those that are gone, so its own mark says whether it was noted.
         if row.mark.tick != self.tick {
             store.journal.push_back(Entry {
@@ -446,6 +465,27 @@ mod tests {
         let mut store = five();
         store.at(Tick(2), &RULE).insert(form(1), 0);
         let _ = store.at(Tick(1), &RULE);
+    }
+
+    #[test]
+    fn a_writer_tells_who_handed_it_out_that_it_wrote() {
+        let mut store = five();
+        let mut told = false;
+        let mut write = store.at(Tick(1), &RULE).telling(&mut told);
+        assert_eq!(write.get(form(1)), Some(&10));
+        assert_eq!(write.get_mut(form(9)), None);
+        assert_eq!(write.remove(form(9)), None);
+        assert!(!told);
+        for change in 0..3 {
+            let mut told = false;
+            let mut write = store.at(Tick(1), &RULE).telling(&mut told);
+            match change {
+                0 => drop(write.get_mut(form(1))),
+                1 => drop(write.insert(form(9), 9)),
+                _ => drop(write.remove(form(2))),
+            }
+            assert!(told, "change {change}");
+        }
     }
 
     #[test]

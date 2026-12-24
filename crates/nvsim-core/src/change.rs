@@ -22,6 +22,22 @@ pub struct Change<'a, E> {
     origin: Origin,
     /// What a system stated, when a system writes.
     stated: Option<&'a Access>,
+    wrote: Wrote<'a>,
+}
+
+/// Whether anything was written or said: noted here, or with the writer that a script got its own from.
+enum Wrote<'a> {
+    Here(bool),
+    There(&'a mut bool),
+}
+
+impl Wrote<'_> {
+    const fn flag(&mut self) -> &mut bool {
+        match self {
+            Self::Here(flag) => flag,
+            Self::There(flag) => flag,
+        }
+    }
 }
 
 impl<'a, E> Change<'a, E> {
@@ -41,7 +57,13 @@ impl<'a, E> Change<'a, E> {
             tick,
             origin,
             stated: None,
+            wrote: Wrote::Here(false),
         }
+    }
+
+    /// Whether anything was written or said through this writer, or through one that a script got from it.
+    pub(crate) const fn wrote(&mut self) -> bool {
+        *self.wrote.flag()
     }
 
     /// The same for a system, which may touch only what it stated.
@@ -94,16 +116,21 @@ impl<'a, E> Change<'a, E> {
                 key.id()
             );
         }
-        self.stores.get_mut(key).at(self.tick, &self.origin)
+        self.stores
+            .get_mut(key)
+            .at(self.tick, &self.origin)
+            .telling(self.wrote.flag())
     }
 
     /// Says what happened. The result can be the cause of later events.
     pub fn emit(&mut self, event: E) -> EventSeq {
+        *self.wrote.flag() = true;
         self.events.push(self.origin.clone(), None, event)
     }
 
     /// Says what happened because of an earlier event.
     pub fn emit_because(&mut self, cause: EventSeq, event: E) -> EventSeq {
+        *self.wrote.flag() = true;
         self.events.push(self.origin.clone(), Some(cause), event)
     }
 
@@ -133,6 +160,7 @@ impl<'a, E> Change<'a, E> {
             tick: self.tick,
             origin: Origin::Script(form),
             stated: None,
+            wrote: Wrote::There(self.wrote.flag()),
         }
     }
 
@@ -210,6 +238,30 @@ mod tests {
         let answer = change.emit_because(knock, "answered");
         assert_eq!(change.events().get(knock).unwrap().cause, None);
         assert_eq!(change.events().began_with(answer).unwrap().seq, knock);
+    }
+
+    #[test]
+    fn a_writer_knows_whether_it_wrote_or_said_anything() {
+        let (mut stores, mut events) = state();
+        stores
+            .get_mut(DOORS)
+            .at(Tick(0), &PLAYER)
+            .insert(form(1), false);
+        let mut change = Change::new(&mut stores, &mut events, Tick(1), PLAYER);
+        assert_eq!(change.read(DOORS).get(form(1)), Some(&false));
+        assert_eq!(change.write(DOORS).remove(form(5)), None);
+        assert!(!change.wrote());
+        change.write(DOORS).remove(form(1));
+        assert!(change.wrote());
+
+        let mut change = Change::new(&mut stores, &mut events, Tick(1), PLAYER);
+        change.emit("knocked");
+        assert!(change.wrote());
+
+        let mut change = Change::new(&mut stores, &mut events, Tick(1), PLAYER);
+        let knock = change.events().end();
+        change.for_script(form(9)).emit_because(knock, "answered");
+        assert!(change.wrote());
     }
 
     fn as_system<'a>(

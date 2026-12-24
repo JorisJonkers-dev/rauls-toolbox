@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! Commands reach the simulation once, in one order, through the gate, and each gets an answer.
+//! Commands wait for their tick, are taken once, and come out in one order.
 
-use nvsim_core::{
-    Answer, CommandEnvelope, CommandSource, Gate, Inbox, ModId, NotTaken, PeerId, Refusal, Tick,
-};
+use nvsim_core::{CommandEnvelope, CommandSource, Inbox, ModId, NotTaken, PeerId, Tick};
 use proptest::prelude::*;
 
 fn from(source: CommandSource, seq: u64, tick: u64) -> CommandEnvelope<u64> {
@@ -111,58 +109,6 @@ fn an_inbox_that_is_restored_goes_on_like_the_first() {
     }
     assert_eq!(restored.next_batch(&[]), inbox.next_batch(&[]));
     assert_eq!(restored.next_batch(&[]), inbox.next_batch(&[]));
-}
-
-/// Lets everyone do everything except mods.
-struct NoMods;
-
-impl Gate<u64> for NoMods {
-    fn check(&self, envelope: &CommandEnvelope<u64>) -> Result<(), Refusal> {
-        match envelope.source {
-            CommandSource::CodeMod(_) => Err(Refusal::NotAllowed {
-                permission: "world.write".to_owned(),
-            }),
-            _ => Ok(()),
-        }
-    }
-}
-
-#[test]
-fn every_command_passes_the_gate_and_is_answered() {
-    let mut inbox = Inbox::new(Tick(1));
-    inbox.take_in(from(a_mod("apple"), 1, 1)).unwrap();
-    for seq in 1..=3 {
-        inbox.take_in(from(CommandSource::Input, seq, 1)).unwrap();
-    }
-    let mut world = Vec::new();
-    let answers = inbox
-        .next_batch(&[])
-        .apply(&mut world, &NoMods, |world, envelope| {
-            if envelope.command == 2 {
-                return Err(Refusal::Impossible {
-                    reason: "two is odd".to_owned(),
-                });
-            }
-            world.push(envelope.command);
-            Ok(())
-        });
-    assert_eq!(world, [1, 3]);
-    let said: Vec<_> = answers
-        .iter()
-        .map(|answered| match &answered.answer {
-            Answer::Applied => (answered.seq, "applied".to_owned()),
-            Answer::Refused(refusal) => (answered.seq, refusal.to_string()),
-        })
-        .collect();
-    assert_eq!(
-        said,
-        [
-            (1, "applied".to_owned()),
-            (2, "two is odd".to_owned()),
-            (3, "applied".to_owned()),
-            (1, "the permission `world.write` is missing".to_owned()),
-        ]
-    );
 }
 
 fn sources() -> impl Strategy<Value = CommandSource> {
