@@ -1,7 +1,8 @@
 # loot
 
 Load-order sorting for Fallout: New Vegas and Tale of Two Wastelands, copied with its feature catalogue and its fuzz
-workspace from the `loot-rs` repository (ledger `ports/ledger/loot-rs/`). The Raul command is `raul loadorder ...`.
+workspace from the `loot-rs` repository (ledger `ports/ledger/loot-rs/`). What a player does with it in Raul is on the page
+[load order sorting](../features/load-order-sorting.md).
 
 ## Crates
 

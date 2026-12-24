@@ -20,7 +20,7 @@ Still to come, each with its first caller: `nvdev-parity` (comparators, scenario
 ## Tests
 
 ```
-cargo nextest run --locked -p nvdev-systest -p nvdev-lab -p nvdev-lab-cli -p nvdev-mcp -p nvdev-testctl-proto
+cargo nextest run --locked -p nvdev-systest -p nvdev-synth -p nvdev-lab -p nvdev-lab-cli -p nvdev-mcp -p nvdev-testctl-proto
 ```
 
 The layout is described in [docs/architecture.md](../architecture.md) and [ADR 0047](../adr/0047-flat-crates-folder.md); where each old repository went is in [docs/where-things-go.md](../where-things-go.md).
