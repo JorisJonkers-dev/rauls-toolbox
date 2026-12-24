@@ -36,7 +36,7 @@ The body of a row, the code that runs, lives in the crate of its domain and is b
 
 The pages that document a function rarely state its opcode, so the opcode is optional and has evidence of its own: `opcode_source`, in one of the forms of `source`. A row of the game or of an extender that has an opcode and no `opcode_source` breaks a rule, and so does an `opcode_source` without an opcode. An opcode is never guessed and never taken from code.
 
-A row without an opcode is not in the decoder's table. A compiled script names a function by its opcode only, so no compiled script reaches such a row: the decoder counts its call as an opcode that is not in the table. What remains is the call by name through the table of `nvsim-script` (`FunctionTable::call`), which is how code that knows the name calls a function, once the row has a body.
+A row without an opcode is not in the decoder's table. A compiled script names a function by its opcode only, so no compiled script reaches such a row: the decoder counts its call as an opcode that is not in the table. What remains is the call by name through the table of `nvsim-script` (`FunctionTable::call`), which is how code that knows the name calls a function, once the row has a body and says `built`.
 
 ### A row without a body
 
