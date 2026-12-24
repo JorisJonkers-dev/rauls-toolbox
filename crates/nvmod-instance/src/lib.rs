@@ -13,6 +13,7 @@ pub mod links;
 mod masters;
 pub mod picks;
 mod profile_name;
+pub mod restore_note;
 mod storefront;
 
 pub use catalog_overlay::{CatalogOverlayDir, config_dir};

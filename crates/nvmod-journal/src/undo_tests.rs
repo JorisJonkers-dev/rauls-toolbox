@@ -328,3 +328,32 @@ fn a_list_that_cannot_be_kept_stops_the_change_and_one_that_is_not_there_does_no
     let loop_of_links = whole().link("/p/a", "b").link("/p/b", "a");
     assert!(keep(&loop_of_links, "a").unwrap_err().contains("a: "));
 }
+
+#[test]
+fn a_profile_whose_restore_was_cut_off_is_changed_by_nothing_but_a_restore() {
+    let s = Scratch::new();
+    let entry = s.mods_change(b"+New\n");
+    let snapshots = s.instance.root.join(".nvmod/backups/Default");
+    let journal =
+        r#"{"schema_version":1,"status":"in-progress","restoring":"A","pre_restore":"B"}"#;
+    write_file(&snapshots, "restore.journal.json", journal.as_bytes());
+    for kind in [
+        KIND_INSTALL,
+        KIND_SORT,
+        KIND_MODS,
+        KIND_PLUGINS,
+        KIND_LIFECYCLE,
+    ] {
+        let why = begin_kind(&s.instance, "Default", "X", kind).unwrap_err();
+        assert!(why.contains("Restore `B`"), "{why}");
+    }
+    assert!(failed(rollback(&s.instance)).contains("Restore `B`"));
+    assert_eq!(s.modlist(), b"+New\n");
+    assert_eq!(list(&s.instance, "Default").len(), 1);
+    // The files that a program wrote are still collected, and the Profile can still be removed.
+    begin_kind(&s.instance, "Default", "", KIND_SWEEP).unwrap();
+    begin_kind(&s.instance, "Default", "", KIND_PROFILE).unwrap();
+    begin_kind(&s.instance, "Other", "", KIND_MODS).unwrap();
+    fs::remove_file(snapshots.join("restore.journal.json")).unwrap();
+    undo(&s.instance, &entry).unwrap();
+}

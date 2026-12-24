@@ -11,7 +11,7 @@ mod undo_tests;
 
 use nvbase_files::{Atomic, FileSystem, Kind, OsFs};
 use nvmod_deploy::Options;
-use nvmod_instance::{INSTANCE_FILE, KIND_MIGRATE, NvmodInstance};
+use nvmod_instance::{INSTANCE_FILE, KIND_MIGRATE, NvmodInstance, restore_note};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
@@ -64,6 +64,11 @@ fn restores(kind: &str, index: usize) -> bool {
         KIND_LIFECYCLE => true,
         _ => index < 3,
     }
+}
+
+/// Whether a change of `kind` works on the lists of its Profile. A sweep and a change of a whole Profile do not.
+fn changes_lists(kind: &str) -> bool {
+    !matches!(kind, KIND_SWEEP | KIND_PROFILE | KIND_MIGRATE)
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -317,13 +322,17 @@ pub fn begin(instance: &NvmodInstance, profile: &str, name: &str) -> Result<Entr
 /// Like [`begin`], for a journal of the given kind (`name` is empty for a sort).
 ///
 /// # Errors
-/// A reason, when the journal or a backup could not be written (nothing else was changed).
+/// A reason, when the journal or a backup could not be written, or a restore of the Profile was cut off (nothing else
+/// was changed).
 pub fn begin_kind(
     instance: &NvmodInstance,
     profile: &str,
     name: &str,
     kind: &str,
 ) -> Result<Entry, String> {
+    if changes_lists(kind) {
+        restore_note::check_finished(instance, profile)?;
+    }
     let id = next_id();
     let root = journal_root(instance).join(&id);
     let backup = root.join("backup");
@@ -583,6 +592,9 @@ pub fn complete(instance: &NvmodInstance, entry: &Entry) -> Result<(), String> {
 pub fn undo(instance: &NvmodInstance, entry: &Entry) -> Result<(), String> {
     let journal = &entry.journal;
     check_undo(entry)?;
+    if changes_lists(&journal.kind) {
+        restore_note::check_finished(instance, &journal.profile)?;
+    }
     let root = journal_root(instance).join(&journal.id);
     if journal.kind == KIND_MIGRATE {
         // A schema migration only rewrote the Instance file: put the old file back.

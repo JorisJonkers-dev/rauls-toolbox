@@ -41,11 +41,11 @@ pub struct PruneReport {
 }
 
 /// Remove the snapshots of `profile` that `config` does not keep. MO2's own backups, a snapshot whose time cannot
-/// be told and a pinned snapshot are never removed. A pinned one does not use up one of the newest `keep_newest`, and
-/// neither does one whose manifest cannot be read, because it cannot be restored.
+/// be told, a pinned snapshot and the two that an unfinished restore needs are never removed. A pinned one does not use up
+/// one of the newest `keep_newest`, and neither does one whose manifest cannot be read, because it cannot be restored.
 ///
 /// # Errors
-/// `Refused` when the pins cannot be read; `Failed` when a snapshot folder cannot be removed.
+/// `Refused` when the pins or the journal of the last restore cannot be read; `Failed` when a snapshot folder cannot be removed.
 pub fn prune(
     instance: &NvmodInstance,
     profile: &str,
@@ -54,7 +54,8 @@ pub fn prune(
     dry_run: bool,
 ) -> Result<PruneReport, Error> {
     // The list shows an unreadable pin file as no pins; here that would remove pinned snapshots.
-    let pins = crate::pins::read_pins(instance, profile)?;
+    let mut pins = crate::pins::read_pins(instance, profile)?;
+    pins.extend(crate::restore::needed(instance, profile)?);
     let listed: Vec<crate::Snapshot> = list(instance, profile)
         .into_iter()
         .filter(|s| s.source == "nvmod" && s.created_unix != 0)
@@ -221,6 +222,32 @@ mod scratch_tests {
             .map(|x| x.id)
             .collect();
         assert_eq!(left, [ids[4].clone(), ids[3].clone(), ids[0].clone()]);
+    }
+
+    #[test]
+    fn the_snapshots_of_a_restore_that_was_cut_off_are_kept() {
+        let s = scratch();
+        let ids = five(&s);
+        let journal = crate::backups_dir(&s.instance, "Default").join("restore.journal.json");
+        let state = |status: &str| {
+            let text = serde_json::json!({
+                "schema_version": 1, "status": status, "restoring": ids[0], "pre_restore": ids[1],
+            });
+            fs::write(&journal, text.to_string()).unwrap();
+            let now = 1_700_000_000 + 4 * 86_400 * 30;
+            prune(&s.instance, "Default", &config(1, 0), now, true)
+        };
+        let named = |found: Vec<String>| {
+            let place = |id: &String| ids.iter().position(|other| other == id).unwrap();
+            found.iter().map(place).collect::<Vec<_>>()
+        };
+        assert_eq!(named(state("in-progress").unwrap().kept), [4, 1, 0]);
+        assert_eq!(named(state("failed").unwrap().removed), [3, 2]);
+        assert_eq!(named(state("complete").unwrap().kept), [4]);
+        fs::write(&journal, "{").unwrap();
+        let refused = prune(&s.instance, "Default", &config(1, 0), 1_700_000_000, false);
+        assert!(matches!(refused, Err(Error::Refused(_))));
+        assert_eq!(crate::list(&s.instance, "Default").len(), 5);
     }
 
     #[test]

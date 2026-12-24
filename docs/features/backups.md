@@ -48,8 +48,12 @@ is older than an hour. The defaults (an hour, the newest 10, one per day for 14 
 - `restore` verifies the snapshot against its manifest first (exit 3 on a mismatch, nothing changed), takes a snapshot
   of the current state, writes each file through a temporary file and a rename, and removes tracked files the snapshot
   did not have (only for snapshots of nvmod, not for those of MO2). If the profile has a Staging tree it is built again.
-  A failing step puts the earlier state back; the journal `restore.journal.json` says `complete`, `rolled-back` or
-  `failed`. It refuses while the game runs.
+  A failing step puts the earlier state back; the journal `restore.journal.json` says `in-progress`, `complete`,
+  `rolled-back` or `failed`. It refuses while the game runs.
+- A restore that was cut off, by a crash or a power cut, leaves lists that are partly old and partly new. From then on
+  every change of those lists, `rollback` and `profile apply` stop and say so (exit 2 or 4, nothing changed). They name the
+  snapshot from before the restore: `backup restore` with it puts the lists back, and with the first snapshot it finishes
+  the restore. `prune` keeps both. To keep the lists as they are, delete `restore.journal.json` in the folder of the snapshots.
 - `prune` keeps the newest few, the newest of each recent day and every pinned snapshot; a pinned snapshot does not
   use up a place of the newest few, and neither does one whose manifest cannot be read. `--dry-run` names what would go
   and removes nothing.

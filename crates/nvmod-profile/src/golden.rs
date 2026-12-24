@@ -317,6 +317,25 @@ fn local_saves_without_any_ini_to_patch_are_refused_before_a_write() {
 }
 
 #[test]
+fn a_profile_whose_restore_was_cut_off_is_not_placed_for_a_launch() {
+    let f = Fixture::new();
+    f.profile("A", "");
+    apply(&f.instance(), "A", &f.target(), false).unwrap();
+    f.put(
+        ".nvmod/backups/A/restore.journal.json",
+        br#"{"schema_version":1,"status":"in-progress","restoring":"1","pre_restore":"2"}"#,
+    );
+    let before = snapshot(f.scratch.path());
+    for dry_run in [true, false] {
+        let err = apply(&f.instance(), "A", &f.target(), dry_run).unwrap_err();
+        assert!(matches!(&err, Error::Refused(why) if why.contains("Restore `2`")));
+    }
+    assert_eq!(snapshot(f.scratch.path()), before);
+    // What the game changed is still collected.
+    finish(&f.instance(), &f.target(), false).unwrap();
+}
+
+#[test]
 fn a_save_folder_with_saves_in_it_is_never_touched() {
     let f = Fixture::new();
     f.profile("A", "LocalSettings=true\r\nLocalSaves=true\r\n");

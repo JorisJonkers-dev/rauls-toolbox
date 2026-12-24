@@ -5,6 +5,7 @@
 
 use crate::{Error, Manifest, backups_dir, create, files, io, read_manifest, verify};
 use nvmod_instance::NvmodInstance;
+use nvmod_instance::restore_note::{self, FAILED, IN_PROGRESS, RestoreNote, unfinished};
 use serde::Serialize;
 use std::fs;
 use std::path::Path;
@@ -24,14 +25,6 @@ pub struct RestoreReport {
     pub staged_files: Option<usize>,
 }
 
-#[derive(Serialize)]
-struct Journal<'a> {
-    schema_version: u32,
-    status: &'a str,
-    restoring: &'a str,
-    pre_restore: &'a str,
-}
-
 fn write_journal(
     instance: &NvmodInstance,
     profile: &str,
@@ -39,15 +32,23 @@ fn write_journal(
     from: &str,
     pre: &str,
 ) -> Result<(), String> {
-    let dir = backups_dir(instance, profile);
-    let text = serde_json::to_string_pretty(&Journal {
+    let text = serde_json::to_string_pretty(&RestoreNote {
         schema_version: 1,
-        status,
-        restoring: from,
-        pre_restore: pre,
+        status: status.to_owned(),
+        restoring: from.to_owned(),
+        pre_restore: pre.to_owned(),
     })
     .map_err(|e| e.to_string())?;
-    write_atomic(&dir.join("restore.journal.json"), text.as_bytes())
+    write_atomic(&restore_note::path(instance, profile), text.as_bytes())
+}
+
+/// The snapshots that a restore which did not finish needs, so that no clean-up takes them.
+///
+/// # Errors
+/// As [`unfinished`] for a journal that cannot be read.
+pub(crate) fn needed(instance: &NvmodInstance, profile: &str) -> Result<Vec<String>, Error> {
+    let note = unfinished(instance, profile).map_err(Error::Refused)?;
+    Ok(note.map_or_default(|n| vec![n.pre_restore, n.restoring]))
 }
 
 fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
@@ -184,7 +185,10 @@ pub fn restore(
     // The state before: itself a snapshot, so a restore is never a one way door.
     let pre = create(instance, profile, now, with_saves)?;
     let was_staged = staged(instance, profile);
-    write_journal(instance, profile, "in-progress", &id, &pre.id).map_err(Error::Failed)?;
+    // After a restore that did not finish, `pre` is the half state: the way back stays the snapshot from before that one.
+    let earlier = unfinished(instance, profile).ok().flatten();
+    let way_back = earlier.as_ref().map_or(&pre.id, |j| &j.pre_restore);
+    write_journal(instance, profile, IN_PROGRESS, &id, way_back).map_err(Error::Failed)?;
     let outcome = (|| -> Result<(Vec<String>, Option<usize>), String> {
         let removed = apply(&profile_dir, &source, true)?;
         nvmod_instance::cancel::step_point("backup-stage")?;
@@ -197,7 +201,7 @@ pub fn restore(
     })();
     match outcome {
         Ok((removed, staged_files)) => {
-            write_journal(instance, profile, "complete", &id, &pre.id).map_err(Error::Failed)?;
+            write_journal(instance, profile, "complete", &id, way_back).map_err(Error::Failed)?;
             Ok(RestoreReport {
                 restored: id,
                 pre_restore: pre.id,
@@ -208,12 +212,13 @@ pub fn restore(
         }
         Err(why) => {
             let back = undo(instance, profile, &pre, was_staged);
-            let status = if back.is_ok() {
-                "rolled-back"
-            } else {
-                "failed"
+            let (status, from) = match (&back, &earlier) {
+                (Err(_), _) => (FAILED, &id),
+                (Ok(()), None) => ("rolled-back", &id),
+                // Put back as it was: still the half state of the earlier restore.
+                (Ok(()), Some(earlier)) => (earlier.status.as_str(), &earlier.restoring),
             };
-            let _ = write_journal(instance, profile, status, &id, &pre.id);
+            let _ = write_journal(instance, profile, status, from, way_back);
             Err(Error::Failed(match back {
                 Ok(()) => format!("{why}; the profile was put back as it was"),
                 Err(undo) => format!(
@@ -253,6 +258,7 @@ fn undo(
 mod tests {
     use super::*;
     use crate::scratch::{Scratch, scratch};
+    use nvmod_instance::restore_note::check_finished;
 
     const T0: i64 = 1_700_000_000;
 
@@ -299,6 +305,72 @@ mod tests {
         assert_eq!(j["restoring"], snap.id.as_str());
         assert_eq!(j["pre_restore"], report.pre_restore.as_str());
         assert_eq!(j["schema_version"], 1);
+    }
+
+    /// Leaves the Profile as a restore of `snap` that was cut off after its first list does, and returns the id of the
+    /// snapshot from before it.
+    fn cut_off(s: &Scratch, snap: &str) -> String {
+        s.put("modlist.txt", b"+Mine\r\n");
+        s.put("plugins.txt", b"Mine.esp\r\n");
+        let pre = create(&s.instance, "Default", T0 + 10, false).unwrap().id;
+        write_journal(&s.instance, "Default", "in-progress", snap, &pre).unwrap();
+        s.put("modlist.txt", b"+Far\r\n");
+        pre
+    }
+
+    #[test]
+    fn a_restore_that_was_cut_off_is_told_and_the_snapshot_before_it_puts_the_lists_back() {
+        let s = scratch();
+        let check = || check_finished(&s.instance, "Default");
+        let snap = create(&s.instance, "Default", T0, false).unwrap().id;
+        assert_eq!(check(), Ok(()));
+        restore(&s.instance, "Default", &snap, T0 + 1).unwrap();
+        assert_eq!(check(), Ok(()));
+        let pre = cut_off(&s, &snap);
+        let why = check().unwrap_err();
+        assert!(why.contains(&snap) && why.contains(&pre), "{why}");
+        assert!(why.contains("did not finish") && why.contains("restore.journal.json"));
+        // No automatic snapshot of the half state either.
+        let config = crate::Config::default();
+        let auto = crate::auto(&s.instance, "Default", T0 + 90_000, &config);
+        assert_eq!(auto.unwrap_err(), Error::Refused(why));
+        restore(&s.instance, "Default", &pre, T0 + 20).unwrap();
+        assert_eq!(s.read("modlist.txt"), b"+Mine\r\n");
+        assert_eq!(s.read("plugins.txt"), b"Mine.esp\r\n");
+        assert_eq!(check(), Ok(()));
+    }
+
+    #[test]
+    fn a_second_restore_that_stops_offers_the_state_before_the_first_one() {
+        let s = scratch();
+        let snap = create(&s.instance, "Default", T0, false).unwrap().id;
+        let pre = cut_off(&s, &snap);
+        // The second one fails and is put back: the half state is still there.
+        s.put("modlist.txt.2023_11_14_22_13_20", b"+Old\r\n");
+        fs::create_dir(s.profile().join("plugins.txt.2023_11_14_22_13_20")).unwrap();
+        restore(&s.instance, "Default", "mo2-2023_11_14_22_13_20", T0 + 20).unwrap_err();
+        assert_eq!(s.read("modlist.txt"), b"+Far\r\n");
+        let j = journal(&s);
+        assert_eq!(j["status"], "in-progress");
+        assert_eq!(
+            (&j["restoring"], &j["pre_restore"]),
+            (&snap.into(), &pre.clone().into())
+        );
+        assert!(check_finished(&s.instance, "Default").is_err());
+        restore(&s.instance, "Default", &pre, T0 + 40).unwrap();
+        assert_eq!(s.read("plugins.txt"), b"Mine.esp\r\n");
+    }
+
+    #[test]
+    fn a_journal_that_cannot_be_read_is_told_and_a_restore_replaces_it() {
+        let s = scratch();
+        let snap = create(&s.instance, "Default", T0, false).unwrap().id;
+        let path = restore_note::path(&s.instance, "Default");
+        fs::write(&path, b"{").unwrap();
+        let why = check_finished(&s.instance, "Default").unwrap_err();
+        assert!(why.starts_with(&path.display().to_string()), "{why}");
+        restore(&s.instance, "Default", &snap, T0 + 5).unwrap();
+        assert_eq!(check_finished(&s.instance, "Default"), Ok(()));
     }
 
     #[test]

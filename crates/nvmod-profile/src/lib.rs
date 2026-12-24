@@ -636,7 +636,7 @@ fn guard(instance: &NvmodInstance, dry_run: bool) -> Result<(), Error> {
 /// write the record. A read-only file in the way is reported (`Refused`) before anything is written.
 ///
 /// # Errors
-/// `Refused` for a missing profile, a running game, a read-only file, a save folder that holds saves of its own or a
+/// `Refused` for a missing profile, one whose restore was cut off, a running game, a read-only file, a save folder that holds saves of its own or a
 /// record of the prefix that cannot be read (nothing was changed); `Failed` when a step fails or the run is interrupted (everything is put back).
 pub fn apply(
     instance: &NvmodInstance,
@@ -649,6 +649,7 @@ pub fn apply(
             "the Instance has no profile `{profile}`"
         )));
     }
+    nvmod_instance::restore_note::check_finished(instance, profile).map_err(Error::Refused)?;
     guard(instance, dry_run)?;
     // A dry pass first: it finds every refusal and every file to be written before the first write.
     let (plan, touched) = execute(instance, target, Some(profile), true)?;

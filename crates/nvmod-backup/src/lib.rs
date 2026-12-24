@@ -19,10 +19,11 @@ mod scratch;
 
 use nvbase_files::{Atomic, FileSystem, OsFs};
 use nvmod_instance::NvmodInstance;
+pub(crate) use nvmod_instance::restore_note::snapshots_dir as backups_dir;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 pub use files::{InUse, game_running, in_use, in_use_with, tracked};
 pub use pins::{PINS_FILE, PINS_SCHEMA, pin, pinned, remove, unpin};
@@ -127,10 +128,6 @@ pub struct Snapshot {
     pub problem: Option<String>,
     /// Pinned: `prune` keeps it (a saved version or a known-stable setup depends on it).
     pub pinned: bool,
-}
-
-pub(crate) fn backups_dir(instance: &NvmodInstance, profile: &str) -> PathBuf {
-    instance.root.join(".nvmod").join("backups").join(profile)
 }
 
 pub(crate) fn io(path: &Path, e: &std::io::Error) -> String {
@@ -328,13 +325,15 @@ pub fn list(instance: &NvmodInstance, profile: &str) -> Vec<Snapshot> {
 /// `config.interval_secs` old, or there is none. `Ok(None)` when the newest is recent enough.
 ///
 /// # Errors
-/// As [`create`].
+/// As [`create`]; `Refused` also when a restore did not finish ([`nvmod_instance::restore_note`]), because the lists are then no state
+/// that anyone wants back.
 pub fn auto(
     instance: &NvmodInstance,
     profile: &str,
     now: i64,
     config: &Config,
 ) -> Result<Option<Manifest>, Error> {
+    nvmod_instance::restore_note::check_finished(instance, profile).map_err(Error::Refused)?;
     let newest = list(instance, profile)
         .into_iter()
         .find(|s| s.source == "nvmod" && s.problem.is_none())
