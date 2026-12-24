@@ -459,6 +459,17 @@ fn refs_check_passes_on_good_pins_and_fails_on_a_changed_list() {
     assert_eq!(code, 1, "{out}");
 }
 
+#[test]
+fn refs_check_fails_when_the_sources_do_not_parse() {
+    covers(&[ids::cmd::cli::REFS_CHECK]);
+    let r = Repo::valid();
+    r.write("catalogue/sources.toml", "[[source]]\nid = \"up\"\n");
+    let (code, out, _) = r.tally(&["refs", "check"]);
+    assert_eq!(code, 1, "{out}");
+    assert!(out.contains("sources.toml"), "{out}");
+    assert!(out.contains("tally refs check: 1 errors"), "{out}");
+}
+
 /// Git tells its hooks and the commands of `git rebase --exec` which repository they belong to. A command with `-C`
 /// follows that and not its folder.
 #[test]

@@ -220,3 +220,151 @@ impl Counts {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::catalogue::GroupFile;
+    use crate::own::{covers, ids};
+
+    fn item(lines: &str) -> Item {
+        let text = format!(
+            "[group]\nid = \"a.b\"\ntitle = \"B\"\norigin = \"ours\"\n\n[[item]]\nid = \"c\"\n{lines}\n"
+        );
+        let file: GroupFile = toml::from_str(&text).unwrap();
+        Item::declared(&file.group, &file.item[0], "b.toml")
+    }
+
+    fn test(function: &str) -> TestRef {
+        TestRef {
+            file: "tests/a.rs".into(),
+            function: function.into(),
+        }
+    }
+
+    const YES: Option<bool> = Some(true);
+    const NO: Option<bool> = Some(false);
+
+    /// The state of an implemented item with the tests `a` and `b`, whose outcomes per system are given in the order
+    /// of [`PLATFORMS`].
+    fn with(a: [Option<bool>; 3], b: [Option<bool>; 3]) -> ItemState {
+        let tests = [test("a"), test("b")].into_iter().collect();
+        let outcome = |t: &TestRef, os: &str| {
+            let n = PLATFORMS.iter().position(|p| *p == os).unwrap();
+            if t.function == "a" { a[n] } else { b[n] }
+        };
+        of(&item("status = \"implemented\""), &tests, Some(&outcome))
+    }
+
+    #[test]
+    fn a_feature_is_covered_only_when_it_passed_on_every_system() {
+        covers(&[ids::progress::model::STAGES]);
+        for (a, b, want) in [
+            ([YES, YES, YES], [None, None, None], State::Covered),
+            // One test each is enough on a system.
+            ([YES, YES, None], [None, None, YES], State::Covered),
+            ([YES, None, None], [None, None, None], State::Passing),
+            // One test that fails takes its system away, also when another one passed there.
+            ([YES, YES, YES], [None, NO, None], State::Passing),
+            ([YES, YES, YES], [NO, NO, NO], State::Tagged),
+            ([None, None, None], [None, None, None], State::Tagged),
+        ] {
+            assert_eq!(with(a, b).state, want, "{a:?} {b:?}");
+        }
+        let s = with([YES, YES, None], [None, NO, None]);
+        let passed: Vec<bool> = PLATFORMS.iter().map(|os| s.platforms[*os]).collect();
+        assert_eq!(passed, [true, false, false]);
+    }
+
+    #[test]
+    fn what_the_catalogue_says_outweighs_the_tests() {
+        covers(&[ids::progress::model::STAGES]);
+        let tests: BTreeSet<TestRef> = [test("a")].into_iter().collect();
+        let passed = |_: &TestRef, _: &str| Some(true);
+        for (lines, want) in [
+            ("", State::Missing),
+            ("status = \"deferred\"", State::Deferred),
+            ("status = \"n/a\"", State::NotApplicable),
+            ("status = \"partial\"", State::Covered),
+            (
+                "status = \"implemented\"\ngated = \"the game\"",
+                State::Gated,
+            ),
+            (
+                "status = \"implemented\"\nretired = \"gone\"",
+                State::Retired,
+            ),
+        ] {
+            let s = of(&item(lines), &tests, Some(&passed));
+            assert_eq!(s.state, want, "{lines}");
+        }
+        let none = BTreeSet::new();
+        let s = of(&item("status = \"implemented\""), &none, Some(&passed));
+        assert_eq!(s.state, State::Implemented);
+        let s = of(&item("status = \"implemented\""), &tests, None);
+        assert_eq!((s.state, s.platforms.len()), (State::Tagged, 0));
+    }
+
+    #[test]
+    fn the_counts_add_up_to_the_total() {
+        covers(&[ids::report::format::JSON]);
+        let mut c = Counts::default();
+        for s in [
+            State::Missing,
+            State::Implemented,
+            State::Tagged,
+            State::Passing,
+            State::Covered,
+            State::Gated,
+            State::NotApplicable,
+            State::Deferred,
+            State::Retired,
+        ] {
+            assert_eq!(s.counted(), {
+                let mut one = Counts::default();
+                one.add(s);
+                one.total == 1
+            });
+            c.add(s);
+        }
+        let want = Counts {
+            total: 7,
+            missing: 1,
+            implemented: 5,
+            tagged: 3,
+            passing: 2,
+            covered: 1,
+            gated: 1,
+            not_applicable: 1,
+            deferred: 1,
+            works: 0,
+        };
+        assert_eq!(c, want);
+        assert_eq!(c.implemented + c.not_built(), c.total);
+    }
+
+    #[test]
+    fn a_tag_counts_only_in_a_test_that_runs() {
+        covers(&[ids::check::tags::IGNORED]);
+        let site = |function: Option<&str>, is_test: bool, ignored: bool| Site {
+            file: "tests/a.rs".into(),
+            line: 1,
+            test: function.map(test),
+            is_test,
+            ignored,
+            ids: vec!["a.b.c".into()],
+            bad: Vec::new(),
+            table: false,
+            data: false,
+            map: false,
+        };
+        let sites = [
+            site(Some("runs"), true, false),
+            site(Some("ignored"), true, true),
+            site(Some("helper"), false, false),
+            site(None, true, false),
+        ];
+        let want: BTreeSet<TestRef> = [test("runs")].into_iter().collect();
+        assert_eq!(tags(&sites), BTreeMap::from([("a.b.c".to_string(), want)]));
+    }
+}

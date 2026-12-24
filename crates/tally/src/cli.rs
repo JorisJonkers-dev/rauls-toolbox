@@ -3,7 +3,7 @@
 //! The command line. Exit codes: 0 success, 1 a check failed, 2 the command could not run (usage, files).
 
 use crate::catalogue::{self, Catalogue, Error, Origin};
-use crate::check::{self, Level};
+use crate::check::{self, Finding, Level};
 use crate::date::Date;
 use crate::history::{self, History};
 use crate::ids::tally_ids_gen as idg;
@@ -303,7 +303,11 @@ fn cmd_refs(mut a: Args, out: &mut dyn Write) -> Result<i32, String> {
         "check" => {
             a.done()?;
             let cat = load(&c)?;
-            let (findings, lists) = refs::check(&cat);
+            // A file that does not parse is a pin that nobody checked.
+            let mut findings: Vec<Finding> =
+                cat.errors.iter().map(|e| Finding::of("parse", e)).collect();
+            let (pins, lists) = refs::check(&cat);
+            findings.extend(pins);
             for f in &findings {
                 let _ = writeln!(out, "error[{}]: {}", f.code, f.message);
             }

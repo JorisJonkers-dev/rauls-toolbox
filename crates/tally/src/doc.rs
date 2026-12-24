@@ -88,3 +88,107 @@ pub fn fill(cat: &Catalogue, text: &str) -> Result<String, String> {
     out.push_str(rest);
     Ok(out)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::catalogue::{GroupFile, Item, Settings, Sources};
+    use crate::own::{covers, ids};
+
+    const GROUP: &str = "[group]
+id = \"a.b\"
+title = \"B\"
+origin = \"ours\"
+status_column = \"Supported\"
+
+[[item]]
+id = \"plain\"
+title = \"A | B\"
+status = \"implemented\"
+
+[[item]]
+id = \"label\"
+title = \"Labelled\"
+status = \"partial\"
+label = \"mostly\"
+notes = \"not on\\nWindows\"
+
+[[item]]
+id = \"later\"
+title = \"Later\"
+status = \"deferred\"
+reason = \"after the release\"
+
+[[item]]
+id = \"gone\"
+title = \"Gone\"
+retired = \"merged\"
+";
+
+    const TABLE: &str = "| Feature | Supported | Notes | Id |
+| --- | --- | --- | --- |
+| A \\| B | supported |  | `plain` |
+| Labelled | mostly | not on Windows | `label` |
+| Later | deferred | after the release | `later` |
+";
+
+    fn catalogue() -> Catalogue {
+        let file: GroupFile = toml::from_str(GROUP).unwrap();
+        let items = file
+            .item
+            .iter()
+            .map(|d| Item::declared(&file.group, d, "b.toml"))
+            .collect();
+        Catalogue {
+            root: std::path::PathBuf::new(),
+            dir: std::path::PathBuf::new(),
+            settings: Settings::default(),
+            sources: Sources::default(),
+            groups: vec![Group {
+                head: file.group,
+                file: "b.toml".into(),
+                items,
+            }],
+            errors: Vec::new(),
+            complete: true,
+        }
+    }
+
+    #[test]
+    fn a_table_has_every_item_that_is_not_retired() {
+        covers(&[ids::cmd::cli::DOC]);
+        assert_eq!(table(&catalogue().groups[0]), TABLE);
+    }
+
+    #[test]
+    fn only_the_text_between_the_markers_changes() {
+        covers(&[ids::cmd::cli::DOC]);
+        let block = |body: &str| format!("<!-- tally:group a.b -->\n{body}<!-- tally:end -->");
+        let old = format!("Before\n{}\nbetween {} after\n", block("old\n"), block(""));
+        let new = format!("Before\n{0}\nbetween {0} after\n", block(TABLE));
+        let cat = catalogue();
+        assert_eq!(fill(&cat, &old).unwrap(), new);
+        assert_eq!(fill(&cat, &new).unwrap(), new);
+        assert_eq!(fill(&cat, "No marker\n").unwrap(), "No marker\n");
+    }
+
+    #[test]
+    fn a_marker_that_is_wrong_or_not_closed_is_named() {
+        covers(&[ids::cmd::cli::DOC]);
+        let cat = catalogue();
+        for (text, says) in [
+            ("<!-- tally:group a.b", "is not closed with `-->`"),
+            (
+                "<!-- tally:group a.c -->\n<!-- tally:end -->",
+                "names group `a.c`",
+            ),
+            (
+                "<!-- tally:group a.b -->\n| x |",
+                "has no `<!-- tally:end -->`",
+            ),
+        ] {
+            let e = fill(&cat, text).unwrap_err();
+            assert!(e.contains(says), "{e}");
+        }
+    }
+}

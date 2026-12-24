@@ -43,6 +43,9 @@ pub mod ids {
     include!("idsgen.rs");
 }
 
+#[cfg(test)]
+mod idsgen_tests;
+
 /// tally's own ids, for its unit tests.
 #[cfg(test)]
 pub(crate) mod own {

@@ -323,3 +323,68 @@ pub fn fetch(
     }
     (lines, ok)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::catalogue::TsvExtract;
+    use crate::own::{covers, ids};
+
+    fn source(more: &str) -> Source {
+        toml::from_str(&format!(
+            "id = \"up\"\nrepo = \"https://github.com/example/upstream.git/\"\ntag = \"1\"\ncommit = \"abc\"\nlicence = \"MIT\"\nread = \"2026-11-24\"\nextractor = \"manual\"\nlist = \"ref/up.tsv\"\nsha256 = \"\"\n{more}"
+        ))
+        .unwrap()
+    }
+
+    #[test]
+    fn a_file_is_fetched_at_its_pinned_commit() {
+        covers(&[ids::cmd::cli::REFS_FETCH]);
+        assert_eq!(
+            raw_url(&source(""), "docs/a.md"),
+            "https://raw.githubusercontent.com/example/upstream/abc/docs/a.md"
+        );
+        assert_eq!(
+            raw_url(&source("raw = \"https://files.example.com/x/\"\n"), "a.md"),
+            "https://files.example.com/x/abc/a.md"
+        );
+    }
+
+    #[test]
+    fn a_hash_or_commit_is_lower_case_hex_of_its_length() {
+        covers(&[ids::check::pins::COMMIT]);
+        assert!(is_hex("0123456789abcdef", 16));
+        for wrong in ["0123456789abcde", "0123456789ABCDEF", "0123456789abcdeg"] {
+            assert!(!is_hex(wrong, 16), "{wrong}");
+        }
+        assert!(valid_date("2026-11-24"));
+        for wrong in ["2026-11-4", "2026/11/24", "2026-11-2x", "24-11-2026"] {
+            assert!(!valid_date(wrong), "{wrong}");
+        }
+    }
+
+    #[test]
+    fn a_list_is_made_from_the_named_columns_and_rows() {
+        covers(&[ids::refs::importers::TSV]);
+        let mut t = TsvExtract {
+            from: "a.tsv".into(),
+            key_column: "Name".into(),
+            title_column: "Text".into(),
+            where_column: None,
+            where_value: None,
+        };
+        let text = "Kind\tName\tText\nx\t one \tFirst\n\ny\ttwo\tSecond\nx\tthree\n";
+        let all = "key\ttitle\none\tFirst\ntwo\tSecond\nthree\t\n";
+        assert_eq!(extract_tsv(text, &t).unwrap(), all);
+        t.where_column = Some("Kind".into());
+        t.where_value = Some("x".into());
+        assert_eq!(
+            extract_tsv(text, &t).unwrap(),
+            "key\ttitle\none\tFirst\nthree\t\n"
+        );
+        t.where_column = Some("Sort".into());
+        let e = extract_tsv(text, &t).unwrap_err();
+        assert!(e.contains("no column `Sort`"), "{e}");
+        assert!(extract_tsv("", &t).is_err());
+    }
+}
