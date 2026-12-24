@@ -1,6 +1,6 @@
 [package]
 name = "nvsim-core"
-description = "What every simulation crate shares: ordered commands, the event log and the tick clock"
+description = "What every simulation crate shares: ordered commands, the event log, the tick clock, and stores of state with one hash"
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
@@ -12,11 +12,16 @@ readme = "README.md"
 role = "domain"
 
 [dependencies]
+nvbase-digest = { path = "../nvbase-digest" }
 nvdata-resolve = { path = "../nvdata-resolve" }
 workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
 
 [dev-dependencies]
 proptest.workspace = true
+
+[[bench]]
+name = "store"
+harness = false
 
 [lints]
 workspace = true

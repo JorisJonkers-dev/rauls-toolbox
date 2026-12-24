@@ -7,6 +7,8 @@
 //!   [`Answer`].
 //! - An **event** says what happened. The [`EventLog`] is one list for all domains, and every reader keeps its own
 //!   position in it.
+//! - **State** lives in a [`Store`] per domain, and all of them are in [`Stores`]. A store knows what changed and who
+//!   changed it. [`StateHash`] turns all state into one digest that is the same on every machine.
 //! - The [`TickClock`] turns wall time into ticks.
 //!
 //! The types of commands and events are parameters. Each domain crate owns its own.
@@ -16,11 +18,17 @@
 mod clock;
 mod command;
 mod event;
+mod hash;
 mod ids;
+mod store;
+mod stores;
 
 pub use clock::{Advance, TickClock};
 pub use command::{
     Answer, Answered, CommandBatch, CommandEnvelope, CommandSource, Gate, Inbox, NotTaken, Refusal,
 };
 pub use event::{EventLog, EventRecord, EventSeq, Expired, Origin};
-pub use ids::{ModId, NotAModId, PeerId, SystemId, Tick};
+pub use hash::{HashState, Precision, StateHash};
+pub use ids::{ModId, NotAModId, PeerId, StoreId, SystemId, Tick};
+pub use store::{Changes, Mark, Store, StoreKey, StoreMut};
+pub use stores::{StoreTwice, Stores};
