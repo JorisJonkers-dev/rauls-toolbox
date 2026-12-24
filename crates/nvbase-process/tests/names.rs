@@ -2,7 +2,9 @@
 //! The check against real programs with awkward names and habits. The program is this test binary itself under another
 //! name: it stays until its input ends, so nothing runs on after a test, and no system has to have a program for it.
 
-use nvbase_process::{HostProcesses, PidCheck, ProcessCheck, find_named, find_pid};
+use nvbase_process::{HostProcesses, ProcessCheck, find_named};
+#[cfg(target_os = "linux")]
+use nvbase_process::{PidCheck, find_pid};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::PathBuf;
 use std::process::{Child, ChildStdout, Command, Stdio};
