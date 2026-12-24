@@ -4,10 +4,10 @@
 `nvmod run` starts nv-rs against the merged Data folder of a profile. No game file is copied and the Steam folder is
 only read.
 
-> **Moving to the Toolbox.** Starting programs, the engine install and setup move to
-> [rauls-trusty-toolbox](https://github.com/JorisJonkers-dev/rauls-trusty-toolbox) (its ADR-0007 and `docs/REORG.md`).
-> After the move, `nvmod run` and `nvmod install-nv-rs` are removed and `raul` does these steps; the steps
-> below that only manage mods (init, install, import, profiles, sort) stay in nvmod.
+> The page came with the code from the repository `nvmod-rs`. nv-rs is the old engine, a program of its own that is not in
+> this repository. nvmod no longer installs it
+> ([why](decisions/2026-11-20-engine-install-removed.md)): you name the program to start. The feature page is
+> [run the game or a tool](../../features/launch-and-run.md).
 
 ## Steps
 
@@ -15,10 +15,10 @@ only read.
 2. Install or import your mods and make a profile (`nvmod import-mo2`, `nvmod install`, `nvmod profile create`).
 3. Order the plugins: `nvmod sort --instance <dir> --masterlist <file> --apply`. nv-rs orders by file time and this
    sets the times.
-4. Name the program to start with `--viewer` (raul does).
-5. See the plan: `nvmod run nv-rs --instance <dir> --dry-run`. It names the viewer, the run folder, the user data, the
+4. Name the program to start with `--viewer <path>`, or in `NV_VIEWER`, in steps 5 and 6.
+5. See the plan: `nvmod run nv-rs --instance <dir> --viewer <path> --dry-run`. It names the viewer, the run folder, the user data, the
    environment and the log, and writes nothing.
-6. Start: `nvmod run nv-rs --instance <dir> --wait` (without `--wait` the Instance stays locked until the game ends).
+6. Start: `nvmod run nv-rs --instance <dir> --viewer <path> --wait` (without `--wait` the Instance stays locked until the game ends).
 
 On an Instance whose target is `nv-rs`, `nvmod run game` means the same. `--via-proton` runs `game` through Proton
 instead, as a Vanilla Instance does.

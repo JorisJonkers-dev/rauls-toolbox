@@ -1,13 +1,13 @@
 <!-- Ported-From: nvmod-rs@141f52e5ab966e10cbb69be7448505de7f4777b0 docs/nvse-usage.md -->
 # `nvmod nvse-usage`: extender opcode usage of an installed list
 
-This is G-01 of the nv-rs gap analysis (`docs/research/nv-rs-gap-analysis.md` in nv-linux, issue #97). It turns the
-guessed ranking of missing extender commands into a measured one.
+It turns a guessed ranking of missing extender commands into a measured one. It was made for the old engine nv-rs (G-01 of
+its gap analysis), and came with the code from the repository `nvmod-rs`.
 
 ## Do not run it on real data yet
 
 The owner has not yet answered whether the scan may read the compiled scripts of the installed plugins (open
-question 2 of the gap analysis). Until that answer is recorded, run it only on synthetic fixtures. The tests do.
+question 2 of that gap analysis). Until that answer is recorded, run it only on synthetic fixtures. The tests do.
 Nothing in the repository or its CI runs it on game data.
 
 ## What it does
@@ -43,17 +43,16 @@ expression arguments of a command; lambda bodies and arguments of other shapes a
 
 ## Invocation
 
-The name tables are read at run time from the nv-rs fork's files, so nothing is copied into this repository (the
-licence of the vendored tables is still an open point, `docs/research/nv-rs-builtin-extenders.md` section 6).
+The name tables are read at run time from files that you name, so nothing is copied into this repository (the licence of
+the tables in nv-rs was still an open point). `--jip-table` and `--nvse-names` read the two forms nv-rs has them in.
 
 ```
 nvmod nvse-usage --instance <instance dir> [--profile <name>] \
-    --jip-table ~/Projects/JorisJonkers-dev/nv-rs/crates/jip/data/source-57.30.tsv \
-    --nvse-names ~/Projects/JorisJonkers-dev/nv-rs/crates/nvse/src/names.rs \
-    [--plugin-names <file>] [--json]
+    [--jip-table <file>] [--nvse-names <file>] [--plugin-names <file>] [--json]
 ```
 
-The Instance must be staged (`nvmod stage`). The installed nv-rs's `capabilities.json` is read from the Instance.
+The Instance must be staged (`nvmod stage`). `capabilities.json` is read from the folder `nv-rs/` of the Instance, when an nv-rs
+was installed there. nvmod no longer installs one, so on a new Instance those rows are `unchecked`.
 Without `--jip-table` and `--nvse-names` the rows of the xNVSE and JIP LN blocks have no name and are `unchecked`.
 
 `--plugin-names <file>` names the opcodes of the blocks that have no table (MCM, JohnnyGuitar, kNVSE, ShowOff and

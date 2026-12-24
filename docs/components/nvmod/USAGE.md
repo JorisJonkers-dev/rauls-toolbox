@@ -1,13 +1,13 @@
 <!-- Ported-From: nvmod-rs@141f52e5ab966e10cbb69be7448505de7f4777b0 docs/USAGE.md -->
 # Using nvmod
 
-The [README](README.md) is the short version. This page has how raul uses nvmod, its own commands and its
-downloads.
+The [README](README.md) is the short version. This page has how the old Toolbox uses nvmod, its own commands and the
+downloads of the old repository. It came with the code from the repository `nvmod-rs`; nothing is published from here yet.
 
-## Used from raul
+## Used from the old Toolbox
 
-raul's **Mods** page is nvmod: install a mod from its archive, answer a FOMOD installer's questions in the window,
-turn mods on and off, change their priority, remove them, and undo any of it. raul takes an automatic snapshot of the
+The **Mods** page of the old Toolbox is nvmod: install a mod from its archive, answer a FOMOD installer's questions in the window,
+turn mods on and off, change their priority, remove them, and undo any of it. It takes an automatic snapshot of the
 profile before an install or a change to the list.
 
 <p align="center">
@@ -23,10 +23,12 @@ masterlist's messages before anything changes. The Home page's load order check 
   <em>Picture, not carried into this repository: raul's Load order page: a preview of three moves with the masterlist's messages</em>
 </p>
 
-raul's setup makes the Instance with nvmod's jobs, and every nvmod command is also available as `raul <command>`
-(`raul nvmod-help` lists them).
+Its setup makes the Instance with nvmod's jobs. In this repository its command line is `raul-legacy`: every nvmod command
+whose name it does not use for a command of its own is available as `raul-legacy <command>` (`raul-legacy nvmod-help` lists them). The new `raul` does not have them yet.
 
 ## On its own
+
+`cargo build --release -p nvmod-cli` builds the program, `target/release/nvmod`.
 
 ```sh
 nvmod init --base "<game folder>" --instance ~/fnv                 # a new Instance from a game copy
@@ -56,8 +58,8 @@ put files there can then no longer be rolled back). To keep more or less, put
 
 Other commands handle profiles, plugins, downloads, saves, backups and Overwrite. Every command prints JSON with
 `--json`, so scripts never depend on a window. Programs link the `nvmod-api` crate: typed jobs with progress and
-cancel, the way raul calls them.
+cancel, the way `raul-legacy` calls them.
 
-Each [release](https://github.com/JorisJonkers-dev/nvmod-rs/releases/latest) attaches the command for Linux x86-64,
+Each [release](https://github.com/JorisJonkers-dev/nvmod-rs/releases/latest) of the old repository has the command for Linux x86-64,
 Windows x86-64 (portable) and macOS (one binary for Apple silicon and Intel), with `SHA256SUMS`, an SBOM and an
-artifact attestation; see [docs/releasing.md](../../ci.md).
+artifact attestation.

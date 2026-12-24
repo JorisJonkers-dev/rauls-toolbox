@@ -2,17 +2,18 @@
 # nvmod in more detail
 
 The [README](README.md) is the short version. This page has why nvmod is its own project, what it covers,
-how to work on it, and the legal notice.
+how to work on it, and the legal notice. It came with the code from the repository `nvmod-rs`; here the code is in
+`crates/nvmod-*` ([the crates](../nvmod.md)).
 
 nvmod is written in Rust. It keeps an Instance: the game's mods, profiles and downloads in a Mod Organizer 2 style
 layout, outside the game folder.
 
-## Why a separate project
+## Why it was a separate project
 
-nvmod is one of the Components raul is made of, next to [nv-rs](https://github.com/JorisJonkers-dev/nv-rs),
+nvmod was one of the Components raul is made of, next to [nv-rs](https://github.com/JorisJonkers-dev/nv-rs),
 [loot-rs](https://github.com/JorisJonkers-dev/loot-rs), [lodwright-rs](https://github.com/JorisJonkers-dev/lodwright-rs)
-and [ttwright-rs](https://github.com/JorisJonkers-dev/ttwright-rs). Each does one job, is tested on its own and
-releases on its own schedule; raul links them into one program and ships one tested set. nvmod keeps mod management
+and [ttwright-rs](https://github.com/JorisJonkers-dev/ttwright-rs). Each did one job, was tested on its own and
+released on its own schedule; raul linked them into one program and shipped one tested set. nvmod keeps mod management
 only: raul decides the order of the steps of a setup, runs Tale of Two Wastelands, LOD and the game, and owns the
 window (Toolbox [ADR-0019](https://github.com/JorisJonkers-dev/rauls-trusty-toolbox/blob/main/docs/adr/0019-raul-orchestrates-nvmod-manages-mods.md)).
 
@@ -25,15 +26,14 @@ window (Toolbox [ADR-0019](https://github.com/JorisJonkers-dev/rauls-trusty-tool
 - backups, saves, MO2 import, the downloads library and mod update rows;
 - the executables registry, as data;
 - the content Doctor: the NVSE plugin catalogue, readiness per category from a given `capabilities.json`, and the
-  opcode usage scan ([docs/doctor-readiness.md](doctor-readiness.md), [docs/nvse-usage.md](nvse-usage.md)).
+  opcode usage scan ([doctor-readiness.md](doctor-readiness.md), [nvse-usage.md](nvse-usage.md)).
 
 ## Development
 
-`mise install`, then `task check` runs what the pipeline runs. On NixOS without a linker:
-`nix shell nixpkgs#gcc nixpkgs#lld -c cargo test` with `RUSTFLAGS="-Clink-self-contained=-linker"`. Heavy commands
-go through `capped` (see [`docs/ci.md`](../../ci.md)). Test files are built in code by `nvmod-testkit`;
-no game or mod file is ever committed. Decisions are one file each in [`docs/decisions/`](decisions/README.md);
-earlier ones are in [`docs/components/nvmod/decisions/DECISIONS-before-monorepo.md`](decisions/DECISIONS-before-monorepo.md).
+`cargo xtask check nvmod` runs the format check, clippy, the tests and the rules for these crates; [AGENTS.md](../../../AGENTS.md)
+lists the other commands. Test files are built in code by `nvmod-testkit`; no game or mod file is ever committed. The
+decisions of the old repository are in [decisions/](decisions/README.md); new ones are
+[decision records](../../adr/) of this repository.
 
 ## Legal notice
 
@@ -44,4 +44,5 @@ with or endorsed by them.
 
 ## Licence
 
-GPL-3.0-only (see [`LICENSE`](../../../LICENSE)). The reason is in [`docs/components/nvmod/decisions/DECISIONS-before-monorepo.md`](decisions/DECISIONS-before-monorepo.md).
+GPL-3.0-only (see [`LICENSE`](../../../LICENSE)). The reason is in
+[the old decisions](decisions/DECISIONS-before-monorepo.md).
