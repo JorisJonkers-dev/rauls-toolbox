@@ -34,6 +34,8 @@ Three rules hold for every reader:
 | File | When it is damaged |
 | --- | --- |
 | Program files (`.exe`, `.dll`) | A name in the export or import table that cannot be read is left out and counted, with the reason. An import list with no end keeps the names before the place where it breaks. The product version ends at its first zero. |
+| INI files and plugin lists (`loadorder.txt`, `plugins.txt`) | A line that is not a header, a key or a name is passed over; the plugin lists report it with its line number. A file of some megabytes is read in the time its length needs: twice the length, twice the time. |
+| The list of locked plugins (`lockedorder.txt`) | The file is refused, so that the next write drops no lock. The message gives the line number and what was expected, and does not repeat the line. |
 
 ## Limits and known faults
 
@@ -44,5 +46,5 @@ Three rules hold for every reader:
 
 - Component [nvdata](../components/nvdata.md); every limit is a named constant of the crate, with the reason for its
   size.
-- `crates/nvdata-pe` (program files).
+- `crates/nvdata-pe` (program files), `crates/nvdata-ini`, `crates/nvdata-loadorder` (plugin lists and locks).
 - Fuzz targets: `fuzz/nvdata/`, `fuzz/lodwright/` and `fuzz/nvmod/`, with seeds that `cargo xtask fuzz replay` runs.

@@ -3,7 +3,7 @@
 //! The list model.
 
 use std::cmp::Ordering;
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::fmt;
 use std::hash::{Hash, Hasher};
 
@@ -111,9 +111,29 @@ pub struct Entry {
 }
 
 /// A load order: every plugin once, earliest loaded first.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Clone, Default)]
 pub struct LoadOrder {
     entries: Vec<Entry>,
+    /// The place of each entry, by the key of its name. A list is built one name at a time, and each name asks
+    /// whether it is listed: without this the time grows with the square of the length.
+    places: HashMap<String, usize>,
+}
+
+// The places follow from the entries, so they are not compared and not shown.
+impl PartialEq for LoadOrder {
+    fn eq(&self, other: &Self) -> bool {
+        self.entries == other.entries
+    }
+}
+
+impl Eq for LoadOrder {}
+
+impl fmt::Debug for LoadOrder {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("LoadOrder")
+            .field("entries", &self.entries)
+            .finish_non_exhaustive()
+    }
 }
 
 /// Something wrong in a load order or in a file that stores one.
@@ -160,6 +180,8 @@ impl LoadOrder {
         if self.contains(&name) {
             return false;
         }
+        self.places
+            .insert(name.key().to_owned(), self.entries.len());
         self.entries.push(Entry { name, active });
         true
     }
@@ -179,7 +201,7 @@ impl LoadOrder {
     /// The place of the plugin in the order, counted from 0.
     #[must_use]
     pub fn position(&self, name: &PluginName) -> Option<usize> {
-        self.entries.iter().position(|entry| entry.name == *name)
+        self.places.get(name.key()).copied()
     }
 
     /// The active plugins, earliest loaded first.
@@ -192,9 +214,9 @@ impl LoadOrder {
 
     /// Sets whether a plugin is active. Returns `false` when the plugin is not listed.
     pub fn set_active(&mut self, name: &PluginName, active: bool) -> bool {
-        match self.entries.iter_mut().find(|entry| entry.name == *name) {
-            Some(entry) => {
-                entry.active = active;
+        match self.position(name) {
+            Some(at) => {
+                self.entries[at].active = active;
                 true
             }
             None => false,
