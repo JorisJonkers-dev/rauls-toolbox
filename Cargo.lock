@@ -1965,6 +1965,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvdata-precedence"
+version = "0.0.0"
+dependencies = [
+ "workspace-hack",
+]
+
+[[package]]
 name = "nvdata-records"
 version = "0.0.0"
 dependencies = [
@@ -2025,6 +2032,7 @@ name = "nvdata-vfs"
 version = "0.0.0"
 dependencies = [
  "nvdata-bsa",
+ "nvdata-precedence",
  "nvdata-testkit",
  "proptest",
  "tempfile",
@@ -2115,8 +2123,8 @@ dependencies = [
  "nvdata-script",
  "nvdata-testkit",
  "nvdev-synth",
- "nvmod-assets",
  "nvmod-cli",
+ "nvmod-conflicts",
  "nvmod-testkit",
  "nvplay-ownership",
  "raul-cli",
@@ -2245,11 +2253,10 @@ name = "nvmod-assets"
 version = "0.0.0"
 dependencies = [
  "globset",
- "nvbase-files",
  "nvbase-schema",
- "nvdata-bsa",
  "nvdata-dds",
  "nvdata-nif",
+ "nvdata-precedence",
  "nvdata-testkit",
  "nvdata-vfs",
  "nvmod-core",
@@ -2338,8 +2345,11 @@ version = "0.0.0"
 dependencies = [
  "nvbase-files",
  "nvdata-bsa",
+ "nvdata-dds",
  "nvdata-ini",
  "nvdata-loadorder",
+ "nvdata-nif",
+ "nvdata-testkit",
  "nvdata-text",
  "nvdata-vfs",
  "nvmod-assets",
@@ -2467,6 +2477,7 @@ dependencies = [
  "nvbase-files",
  "nvbase-jobs",
  "nvdata-testkit",
+ "nvmod-assets",
  "nvmod-catalog",
  "nvmod-core",
  "nvmod-testkit",

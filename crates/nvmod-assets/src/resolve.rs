@@ -20,7 +20,7 @@
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 
-use nvdata_vfs::{ArchiveStrength, ArchiveTier, PathRefused, VPath};
+use nvdata_precedence::{ArchiveStrength, ArchiveTier, PathRefused, VPath};
 
 use crate::classify::Classification;
 use crate::id::{FileKind, GroupId, ModId};

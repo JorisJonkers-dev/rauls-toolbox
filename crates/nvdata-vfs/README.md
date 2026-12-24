@@ -2,7 +2,7 @@
 
 The single source of file precedence. Given mod folders and archives, it says which one provides each game path. The engine's asset loading, the deployment of files for other engines and the conflict view all take their winners from here, so they cannot disagree.
 
-This crate decides who wins. It does not read file contents, and it does not read archives: an archive is anything that implements `ArchiveListing` and gives its file names.
+This crate decides who wins. The rules themselves (`VPath`, `ArchiveTier`, `ArchiveStrength`, `SourceKind`, `OverrideRank`) are plain values in [`nvdata-precedence`](../nvdata-precedence/README.md), a domain crate, and are exported from here too. It does not read file contents, and it does not read archives: an archive is anything that implements `ArchiveListing` and gives its file names.
 
 | Item | Purpose |
 | --- | --- |
@@ -25,7 +25,7 @@ Strongest first.
 - `[documented: https://geckwiki.com/index.php?title=BSA_Files&oldid=39589]` Of two archives that hold the same file, the one loaded first wins. The archives of the INI list load first, in list order, then those of the plugins in load order (claim C24 of `specs/bsa/archive-layout.md`).
 - `[hypothesis]` The patch archive loads after the INI list and before every plugin archive.
 
-**The rule between archives is not verified in the game.** Two other public pages say something else (claims C25 and C26). The owner chose "first loaded wins" on 2026-12-24 as the working rule until the observation `specs/observations/archive-same-file-winner.md` has run. `ArchiveStrength` in `src/vfs.rs` is the only place that decides it; `Vfs`, `lod_resolve` and `nvmod-assets` compare its values, so a correction is one line there, and the tests of every place that asks then fail until they are read again.
+**The rule between archives is not verified in the game.** Two other public pages say something else (claims C25 and C26). The owner chose "first loaded wins" on 2026-12-24 as the working rule until the observation `specs/observations/archive-same-file-winner.md` has run. `ArchiveStrength` in [`nvdata-precedence`](../nvdata-precedence/README.md) is the only place that decides it; `Vfs`, `lod_resolve` and `nvmod-assets` compare its values, so a correction is one line there, and the tests of every place that asks then fail until they are read again.
 
 ## The third ordering input: override ranks
 

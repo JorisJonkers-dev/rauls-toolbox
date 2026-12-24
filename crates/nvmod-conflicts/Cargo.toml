@@ -12,6 +12,8 @@ description = "File-level conflicts between the Mods of an nvmod profile and the
 role = "service"
 edge = [
     "src/base.rs",
+    "src/groups/gather.rs",
+    "src/groups/read.rs",
 ]
 
 [dependencies]
@@ -30,6 +32,9 @@ serde.workspace = true
 workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
 
 [dev-dependencies]
+nvdata-dds = { path = "../nvdata-dds" }
+nvdata-nif = { path = "../nvdata-nif" }
+nvdata-testkit = { path = "../nvdata-testkit" }
 nvmod-testkit = { path = "../nvmod-testkit" }
 proptest.workspace = true
 

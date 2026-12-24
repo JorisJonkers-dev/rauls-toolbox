@@ -49,7 +49,7 @@ use std::fmt;
 
 use globset::{GlobBuilder, GlobMatcher};
 use nvbase_schema::{Unsupported, check};
-use nvdata_vfs::VPath;
+use nvdata_precedence::VPath;
 use serde::Deserialize;
 
 use crate::id::{FileKind, GroupId, NameRefused, UseKind};

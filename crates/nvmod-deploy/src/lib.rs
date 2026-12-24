@@ -29,7 +29,6 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-pub use nvmod_assets::RULES_FILE as ASSET_RULES_FILE;
 pub use plan::{Collision, is_mod_metadata, mod_files};
 pub use records::Record;
 pub use sweep::PROTECT_FILE;
@@ -221,7 +220,7 @@ fn plan_without(
         })?;
     // The picks of the Profile (ADR 0054). Without any, the plan below is built exactly as it always was.
     let profile_dir = instance.profile_dir(profile);
-    let picks = nvmod_assets::load_picks(&nvbase_files::OsFs, &profile_dir)
+    let picks = nvmod_instance::picks::load_picks(&nvbase_files::OsFs, &profile_dir)
         .map_err(|e| refuse(format!("{}: {e}", profile_dir.display())))?;
     let mut inputs = plan::Inputs {
         base: walked(&data),
@@ -277,12 +276,12 @@ fn plan_without(
     if overwrite.is_dir() {
         inputs.overwrite = Some(walked(&overwrite));
     }
-    let rules = nvmod_assets::load_rules(&nvbase_files::OsFs, &instance.root);
+    let rules = nvmod_instance::picks::load_rules(&nvbase_files::OsFs, &instance.root);
     if let Some(why) = rules.problem {
         findings.push(Finding::new(
             "stage.asset-rules-refused",
             Severity::Warning,
-            nvmod_assets::RULES_FILE,
+            nvmod_instance::picks::RULES_FILE,
             why,
         ));
     }

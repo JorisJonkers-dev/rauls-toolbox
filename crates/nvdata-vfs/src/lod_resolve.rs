@@ -22,8 +22,7 @@ use std::collections::HashMap;
 
 use nvdata_bsa::lod_path::normalise;
 use nvdata_bsa::lod_reader::Archive;
-
-use crate::vfs::{ArchiveStrength, ArchiveTier};
+use nvdata_precedence::{ArchiveStrength, ArchiveTier};
 
 /// The file of JIP LN, the script extender plugin that reads the marker of an archive, below the data folder. The
 /// marker needs that plugin: [documented: geckwiki.com "BSA Files"]. Its folder and base name are those of its settings

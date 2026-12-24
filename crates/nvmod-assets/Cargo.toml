@@ -7,22 +7,16 @@ publish.workspace = true
 rust-version.workspace = true
 version.workspace = true
 
-# A service and not a domain crate: a domain crate may not depend on a service, and the one folding
-# rule lives in `nvdata-vfs` (a service), which this crate must use and not copy. Every file of the
-# crate is free of input and output, and the lint holds it to that; a later edge file reads inputs.
 [package.metadata.raul]
-role = "service"
+role = "domain"
 parser = true
-edge = ["src/gather.rs", "src/read.rs", "src/store.rs"]
 
 [dependencies]
 globset.workspace = true
-nvbase-files = { path = "../nvbase-files" }
 nvbase-schema = { path = "../nvbase-schema" }
-nvdata-bsa = { path = "../nvdata-bsa" }
 nvdata-dds = { path = "../nvdata-dds" }
 nvdata-nif = { path = "../nvdata-nif" }
-nvdata-vfs = { path = "../nvdata-vfs" }
+nvdata-precedence = { path = "../nvdata-precedence" }
 nvmod-core = { path = "../nvmod-core" }
 serde.workspace = true
 serde_json.workspace = true
@@ -31,6 +25,7 @@ workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
 
 [dev-dependencies]
 nvdata-testkit = { path = "../nvdata-testkit" }
+nvdata-vfs = { path = "../nvdata-vfs" }
 nvmod-testkit = { path = "../nvmod-testkit" }
 proptest.workspace = true
 

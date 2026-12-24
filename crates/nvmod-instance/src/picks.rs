@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! Reads and writes the picks of a Profile in its `profile.json` (the Profile record of
-//! `nvmod-core`, schema 2), and reads the asset rules of an Instance, through [`FileSystem`]. The
-//! edge file of the picks: it reads and writes, and hands plain values to the pure conversions.
+//! `nvmod-core`, schema 2), and reads the asset rules of an Instance, through [`FileSystem`]. An edge
+//! file: the rules themselves are in `nvmod-assets`.
 
 use std::fmt;
 use std::io;
@@ -11,13 +11,12 @@ use std::path::Path;
 use nvbase_files::{Atomic, FileSystem};
 use nvmod_core::{LoadError, Profile, load_profile};
 
-use crate::id::ModId;
-use crate::picks::{PickProblem, Picks};
-use crate::ruleset::{MAX_BYTES, RuleSet, RuleSetError};
-use crate::stored::{StoredError, from_stored, to_stored};
+use nvmod_assets::{
+    MAX_BYTES, ModId, PickProblem, Picks, RuleSet, RuleSetError, StoredError, from_stored,
+    to_stored,
+};
 
-/// The file of a profile folder that holds the Profile record.
-pub const PROFILE_FILE: &str = "profile.json";
+use crate::PROFILE_FILE;
 
 /// The file in the folder of an Instance that holds the player's own asset rules.
 pub const RULES_FILE: &str = "asset-rules.toml";
@@ -184,9 +183,8 @@ pub fn save_picks(
 mod tests {
     #![allow(clippy::assert_is_empty)]
     use super::*;
-    use crate::id::{GroupId, ModId};
-    use crate::picks::Pick;
     use nvbase_files::MemFs;
+    use nvmod_assets::{GroupId, Pick};
     use nvmod_testkit::{covers, ids};
 
     const DIR: &str = "/i/profiles/Default";

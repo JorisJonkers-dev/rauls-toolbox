@@ -576,7 +576,7 @@ pub fn plan_staging(
     let inputs = [
         instance.profile_dir(profile).join("modlist.txt"),
         instance.profile_dir(profile).join("profile.json"),
-        instance.root.join(nvmod_deploy::ASSET_RULES_FILE),
+        instance.root.join(nvmod_instance::picks::RULES_FILE),
         instance.root.join("mods"),
         instance.root.join("overwrite"),
     ];
@@ -622,7 +622,7 @@ mod tests {
         nvmod_deploy::stage(&instance, "Default", nvmod_deploy::Options::default()).unwrap();
         let action = || plan_staging(&instance, "Default", false, false);
         assert_eq!(action(), StagingAction::Current);
-        let rules = root.join(nvmod_deploy::ASSET_RULES_FILE);
+        let rules = root.join(nvmod_instance::picks::RULES_FILE);
         std::fs::write(&rules, "").unwrap();
         // Later than the tree on every file system, also one that keeps whole seconds.
         let later = std::time::SystemTime::now() + std::time::Duration::from_secs(10);

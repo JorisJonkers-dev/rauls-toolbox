@@ -7,11 +7,10 @@ use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use crate::path::VPath;
+use nvdata_precedence::{ArchiveStrength, ArchiveTier, OverrideRank, SourceKind, VPath};
+
 use crate::scan::walk;
-use crate::vfs::{
-    ArchiveListing, ArchiveStrength, ArchiveTier, OverrideRank, Problem, Provider, SourceKind, Vfs,
-};
+use crate::vfs::{ArchiveListing, Problem, Provider, Vfs};
 
 /// One file of a source, before folding.
 struct RawFile {

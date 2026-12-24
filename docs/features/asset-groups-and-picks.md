@@ -191,7 +191,9 @@ Rules hold folders, name patterns and kinds of record, never names taken from a 
 ## Where it lives
 
 - Component pages: [nvmod](../components/nvmod.md), [nvdata](../components/nvdata.md).
-- Crates: [`nvmod-assets`](../../crates/nvmod-assets/README.md) (logic),
+- Crates: [`nvmod-assets`](../../crates/nvmod-assets/README.md) (the rules),
+  [`nvmod-instance`](../../crates/nvmod-instance/README.md) (reads and writes the picks and your
+  rules), [`nvmod-conflicts`](../../crates/nvmod-conflicts/README.md) (reads the files of the mods),
   [`nvdata-vfs`](../../crates/nvdata-vfs/README.md) (the override ranks).
 - Decision: [ADR 0054](../adr/0054-asset-groups-and-picks.md); related
   [ADR 0049](../adr/0049-no-fixed-limit-on-plugins-and-mods.md).

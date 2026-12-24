@@ -10,6 +10,7 @@
 
 pub mod archives;
 mod base;
+pub mod groups;
 
 use base::collect_base;
 pub use nvdata_vfs::{Provider as FileProvider, Vfs};
@@ -282,9 +283,9 @@ fn stored_order(
     layers: &[Layer],
 ) -> Result<(PickOrder, Option<String>), ConflictError> {
     let dir = instance.profile_dir(profile);
-    let picks = nvmod_assets::load_picks(&nvbase_files::OsFs, &dir)
+    let picks = nvmod_instance::picks::load_picks(&nvbase_files::OsFs, &dir)
         .map_err(|e| ConflictError::Refused(format!("{}: {e}", dir.display())))?;
-    let rules = nvmod_assets::load_rules(&nvbase_files::OsFs, &instance.root);
+    let rules = nvmod_instance::picks::load_rules(&nvbase_files::OsFs, &instance.root);
     if picks.is_empty() {
         return Ok((PickOrder::none(), rules.problem));
     }

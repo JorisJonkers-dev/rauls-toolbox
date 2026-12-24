@@ -11,6 +11,7 @@ mod instance;
 mod launch;
 pub mod links;
 mod masters;
+pub mod picks;
 mod profile_name;
 mod storefront;
 

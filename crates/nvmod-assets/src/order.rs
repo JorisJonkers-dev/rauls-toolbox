@@ -3,12 +3,12 @@
 //! The picks of a Profile as the override ranks `nvdata-vfs` orders by.
 //!
 //! This crate decides no winner: [`PickOrder::override_ranks`] gives the function that
-//! [`nvdata_vfs::VfsBuilder::override_ranks`] takes, from the same [`PickRanks`] as every other
+//! `nvdata_vfs::VfsBuilder::override_ranks` takes, from the same [`PickRanks`] as every other
 //! caller, and the VFS orders the copies (a picked copy beats an unpicked one, of two picked
 //! copies the smaller place wins, the rest keep the usual order). With no picks nothing is
 //! ranked, so a caller that asks [`PickOrder::is_none`] first changes nothing at all.
 
-use nvdata_vfs::{OverrideRank, SourceKind, VPath};
+use nvdata_precedence::{OverrideRank, SourceKind, VPath};
 
 use crate::classify::{UseTable, classify};
 use crate::picks::{PickRanks, Picks};
@@ -51,7 +51,7 @@ impl PickOrder {
         self.ranks.is_none()
     }
 
-    /// The function [`nvdata_vfs::VfsBuilder::override_ranks`] takes: the ranks of these picks, or a
+    /// The function `nvdata_vfs::VfsBuilder::override_ranks` takes: the ranks of these picks, or a
     /// function that ranks nothing when there are none.
     pub fn override_ranks(
         &self,

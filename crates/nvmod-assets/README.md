@@ -1,12 +1,12 @@
 # nvmod-assets
 
 Asset groups and picks ([ADR 0054](../../docs/adr/0054-asset-groups-and-picks.md), feature page
-[asset-groups-and-picks](../../docs/features/asset-groups-and-picks.md)). The logic, its input to the file
-precedence core and the edge files that read a Profile. Pure files and edge files are told apart in the manifest.
+[asset-groups-and-picks](../../docs/features/asset-groups-and-picks.md)): the rules, with no input and output.
 
-Role `service`, not `domain`: the one folding rule is `nvdata_vfs::VPath`, `nvdata-vfs` is a
-service, and a domain crate may not depend on a service. Copying the rule would make a second
-one. The lint holds every file that is not an edge file to the purity of a domain crate.
+Role: domain. The rules it shares with the file precedence (the folded path, the strength of an archive, the
+override rank) come from [`nvdata-precedence`](../nvdata-precedence/README.md). What it works on is read elsewhere:
+`nvmod_instance::picks` reads and writes the picks of a Profile and reads the rules of an Instance,
+`nvmod_conflicts::groups` reads the files, textures and meshes of the mods.
 
 ## What it holds
 
@@ -38,9 +38,7 @@ removing a pick restores plain winners; fall-through); `tests/agree_with_vfs.rs`
 The wiring slice is built: the Profile stores picks (`profile.json`, schema 2), staging
 (`nvmod-deploy`), the conflict view and the tree (`nvmod-conflicts`) take their winners from
 `PickOrder` (as ranks of `nvdata-vfs`), the launch plan digest covers picks (`nvplay-contract`), `nvmod picks` and
-`nvmod groups` run as jobs of `nvmod-api`, and a mod list carries picks (`raul-modlist`). The
-edge files are `read.rs` (the mod folder, textures, meshes), `gather.rs` (the offerings for the
-groups view) and `store.rs` (the Profile record, and `load_rules`: the player's rules in `asset-rules.toml` of the Instance in front of the shipped ones; staging, the conflict view and the picks jobs take their rules from it). `edit.rs` holds the two edits of the picks,
+`nvmod groups` run as jobs of `nvmod-api`, and a mod list carries picks (`raul-modlist`). `edit.rs` holds the two edits of the picks,
 `order.rs` the picks as the override ranks every site gives `nvdata-vfs` (it orders nothing itself), `report.rs` the groups view data.
 
 ## Follow-up

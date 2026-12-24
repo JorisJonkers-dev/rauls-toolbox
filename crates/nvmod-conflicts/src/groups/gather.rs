@@ -3,19 +3,20 @@
 //! Gathers what the groups view needs from the mod folders of a Profile, through [`FileSystem`]:
 //! the files of every mod, the facts of the textures in the groups asked for and the textures
 //! the meshes of those groups name. An edge file: it reads, and hands plain values to
-//! [`classify`](crate::classify), [`preview`](crate::preview) and [`resolve`](crate::resolve).
+//! [`classify`](nvmod_assets::classify()), [`preview`](nvmod_assets::preview()) and
+//! [`resolve`](nvmod_assets::resolve()).
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use nvbase_files::FileSystem;
-use nvdata_vfs::{ArchiveTier, VPath};
+use nvdata_vfs::VPath;
+use nvmod_assets::{
+    Classification, FileFacts, FileKind, GroupId, Layer, MeshTextures, ModId, Offering, Source,
+};
 
-use crate::classify::Classification;
-use crate::id::{FileKind, GroupId, ModId};
-use crate::preview::{FileFacts, Offering};
-use crate::read::{ArchiveFiles, ModFiles, read_file_facts, read_mesh_textures, read_mod_files};
-use crate::resolve::{Layer, MeshTextures, Source};
+use super::read::{ArchiveFiles, ModFiles, read_file_facts, read_mesh_textures, read_mod_files};
+use crate::archives::LoadedArchive;
 
 /// A mod of the Profile and the folder its files are in.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -99,21 +100,22 @@ impl Listing {
         Some((listed, found))
     }
 
-    /// The sources for [`resolve`](crate::resolve::resolve): the loose files of every mod, then
-    /// the archives of `loaded` (mod, file name, tier), which is in the order the game loads
-    /// them. An archive that is not in `loaded` is no source: the game never opens it.
+    /// The sources for [`resolve`](nvmod_assets::resolve()): the loose files of every mod, then the
+    /// archives of `loaded`, which is in the order the game loads them
+    /// ([`load_order`](crate::archives::load_order)). An archive that is not in `loaded` is no
+    /// source: the game never opens it.
     #[must_use]
-    pub fn sources(&self, loaded: &[(&str, &str, ArchiveTier)]) -> Vec<Source> {
+    pub fn sources(&self, loaded: &[LoadedArchive]) -> Vec<Source> {
         let loose = self.mods.iter().map(|listed| Source {
             mod_id: listed.id.clone(),
             layer: Layer::Loose,
             files: listed.files.loose.iter().map(|f| f.path.clone()).collect(),
         });
-        let archives = loaded.iter().filter_map(|&(mod_name, name, tier)| {
-            let (listed, archive) = self.archive(mod_name, name)?;
+        let archives = loaded.iter().filter_map(|loads| {
+            let (listed, archive) = self.archive(&loads.provider, &loads.name)?;
             Some(Source {
                 mod_id: listed.id.clone(),
-                layer: Layer::Archive(tier),
+                layer: Layer::Archive(loads.tier),
                 files: archive.files.iter().map(|f| f.path.clone()).collect(),
             })
         });
@@ -123,16 +125,16 @@ impl Listing {
     /// The archives that are not in `loaded`, one sentence each with the reason. One that cannot
     /// be read is left out: `problems` has it.
     #[must_use]
-    pub fn not_loaded(&self, loaded: &[(&str, &str, ArchiveTier)]) -> Vec<String> {
+    pub fn not_loaded(&self, loaded: &[LoadedArchive]) -> Vec<String> {
         let mut sentences = Vec::new();
         for listed in &self.mods {
             for archive in &listed.files.archives {
                 let name = archive.archive.as_str();
-                let same = loaded.iter().find(|(_, a, _)| a.eq_ignore_ascii_case(name));
-                let why = match same {
-                    Some((owner, ..)) if *owner == listed.id.as_str() => continue,
+                let same = loaded.iter().find(|l| l.name.eq_ignore_ascii_case(name));
+                let why = match same.map(|l| l.provider.as_str()) {
+                    Some(owner) if owner == listed.id.as_str() => continue,
                     _ if archive.problem.is_some() => continue,
-                    Some((owner, ..)) => {
+                    Some(owner) => {
                         format!("`{owner}` has an archive of that name and a higher priority")
                     }
                     None => "it is not named like an active plugin and not in SArchiveList".into(),
@@ -253,18 +255,69 @@ pub fn read_mesh_table(
 mod tests {
     #![allow(clippy::assert_is_empty, clippy::similar_names)]
     use super::*;
-    use crate::classify::{UseTable, classify};
-    use crate::facts::testbytes::{dds, nif};
-    use crate::picks::{Pick, Picks};
-    use crate::resolve::{Warning, resolve};
-    use crate::ruleset::RuleSet;
     use nvbase_files::MemFs;
+    use nvdata_dds::{EncodeOptions, Filter, Format, Image, Quality, encode};
+    use nvdata_nif::{Block, Body, ExportInfo, Header, NifFile};
+    use nvdata_vfs::ArchiveTier;
+    use nvmod_assets::{Pick, Picks, RuleSet, UseTable, Warning, classify, resolve};
 
     const CRISP: &str = "Crisp";
     const WEATHERED: &str = "Weathered";
     const ODD: &str = "Odd";
     const SHARED_TEXTURE: &str = "textures/landscape/rocks/rock_a.dds";
     const CROSS_MESH: &str = "meshes/landscape/rocks/rock_b.nif";
+
+    /// A square texture `side` pixels wide.
+    fn dds(side: u32) -> Vec<u8> {
+        let pixels = vec![200_u8; (side * side * 4) as usize];
+        let options = EncodeOptions {
+            format: Format::Bc1,
+            mips: false,
+            filter: Filter::Box,
+            quality: Quality::Fast,
+        };
+        encode(&Image::new(side, side, pixels).unwrap(), &options).unwrap()
+    }
+
+    /// A mesh file of one texture set block that names `paths`.
+    fn nif(paths: &[&str]) -> Vec<u8> {
+        let count = |n: usize| u32::try_from(n).unwrap().to_le_bytes();
+        let mut set = count(paths.len()).to_vec();
+        for path in paths {
+            set.extend(count(path.len()));
+            set.extend(path.as_bytes());
+        }
+        let export = ExportInfo {
+            author: vec![0],
+            unknown_int: 0,
+            process_script: vec![0],
+            export_script: vec![0],
+            max_filepath: vec![],
+        };
+        let file = NifFile {
+            header: Header {
+                user_version: 11,
+                bethesda: Some((34, export)),
+                block_types: vec![b"BSShaderTextureSet".to_vec()],
+                strings: vec![],
+                groups: vec![],
+            },
+            blocks: vec![Block {
+                type_index: 0,
+                body: Body::Opaque(set),
+            }],
+            roots: vec![],
+        };
+        file.write().unwrap()
+    }
+
+    fn loads(provider: &str, name: &str, tier: ArchiveTier) -> LoadedArchive {
+        LoadedArchive {
+            provider: provider.to_owned(),
+            name: name.to_owned(),
+            tier,
+        }
+    }
 
     fn lab() -> (MemFs, Vec<ModDir>) {
         let archive = nvdata_testkit::BsaBuilder::new()
@@ -338,7 +391,7 @@ mod tests {
                 ("Low", "idle.bsa")
             ]
         );
-        let layers = |loaded: &[(&str, &str, ArchiveTier)]| -> Vec<(String, Layer)> {
+        let layers = |loaded: &[LoadedArchive]| -> Vec<(String, Layer)> {
             let sources = listing.sources(loaded);
             let archives = sources.into_iter().filter(|s| s.layer != Layer::Loose);
             archives
@@ -346,14 +399,17 @@ mod tests {
                 .collect()
         };
         let plugin = ArchiveTier::Plugin;
-        let loaded = [("Low", "Low.bsa", plugin), ("High", "High.bsa", plugin)];
+        let loaded = [
+            loads("Low", "Low.bsa", plugin),
+            loads("High", "High.bsa", plugin),
+        ];
         let expected = ["Low", "High"].map(|m| (m.to_owned(), Layer::Archive(plugin)));
         assert_eq!(layers(&loaded), expected);
         let not_loaded = listing.not_loaded(&loaded);
         assert_eq!(not_loaded.len(), 2, "{not_loaded:?}");
         assert!(not_loaded.iter().all(|s| s.contains("SArchiveList")));
         // Of two archives with one name the mod with the higher priority provides it.
-        let listed = [("High", "Idle.bsa", ArchiveTier::IniList)];
+        let listed = [loads("High", "Idle.bsa", ArchiveTier::IniList)];
         let not_loaded = listing.not_loaded(&listed);
         assert!(
             not_loaded

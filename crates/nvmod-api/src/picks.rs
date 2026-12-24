@@ -7,12 +7,13 @@ use crate::{CancelToken, ErrorKind, Event, JobError, Outcome, Progress};
 use nvbase_files::OsFs;
 use nvdata_loadorder::pluginlist::parse_plugin_list;
 use nvmod_assets::{
-    EditError, GroupId, GroupsReport, ModDir, ModId, PickRow, Picks, UseTable, classify,
-    clear_picks, groups_report, list_mods, load_checked, load_rules, preview, read_mesh_table,
-    read_offerings, resolve, save_picks, set_pick,
+    EditError, GroupId, GroupsReport, ModId, PickRow, Picks, UseTable, classify, clear_picks,
+    groups_report, preview, resolve, set_pick,
 };
 use nvmod_conflicts::archives::load_order;
+use nvmod_conflicts::groups::{ModDir, list_mods, read_mesh_table, read_offerings};
 use nvmod_core::Profile;
+use nvmod_instance::picks::{load_checked, load_picks, load_rules, save_picks};
 use nvmod_instance::{NvmodInstance, find_ci};
 use nvmod_mo2::modlist::{EntryKind, ModState, Modlist};
 use serde::{Deserialize, Serialize};
@@ -264,7 +265,7 @@ pub fn set(
     progress.report(&Event::step("write-picks", "picks.set.writing"));
     let opened = open(&request.target, true, SET)?;
     let dir = opened.instance.profile_dir(&opened.profile);
-    let stored = nvmod_assets::load_picks(&OsFs, &dir).map_err(|e| refused(SET, e))?;
+    let stored = load_picks(&OsFs, &dir).map_err(|e| refused(SET, e))?;
     let rules = load_rules(&OsFs, &opened.instance.root);
     let (edited, changed) = set_pick(
         &stored,
@@ -308,7 +309,7 @@ pub fn clear(
     progress.report(&Event::step("write-picks", "picks.clear.writing"));
     let opened = open(&request.target, true, CLEAR)?;
     let dir = opened.instance.profile_dir(&opened.profile);
-    let stored = nvmod_assets::load_picks(&OsFs, &dir).map_err(|e| refused(CLEAR, e))?;
+    let stored = load_picks(&OsFs, &dir).map_err(|e| refused(CLEAR, e))?;
     let (edited, removed) = clear_picks(&stored, &request.group, request.mod_name.as_deref())
         .map_err(|e| edit_refused(CLEAR, &e))?;
     if removed > 0 {
@@ -374,10 +375,6 @@ pub fn groups(
     let meshes = read_mesh_table(&OsFs, &listing, &classification, &all);
     let preview = preview(&offerings, &classification);
     let loaded = load_order(&opened.instance, &opened.profile, &listing.archives());
-    let loaded: Vec<_> = loaded
-        .iter()
-        .map(|a| (a.provider.as_str(), a.name.as_str(), a.tier))
-        .collect();
     let resolution = resolve(
         &listing.sources(&loaded),
         &checked.picks,

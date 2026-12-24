@@ -8,7 +8,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use nvdata_vfs::{PathRefused, VPath};
+use nvdata_precedence::{PathRefused, VPath};
 
 use crate::id::{FileKind, GroupId, UseKind};
 use crate::ruleset::{Prefer, RuleSet};

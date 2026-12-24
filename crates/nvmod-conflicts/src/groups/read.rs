@@ -1,16 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! The readers: the file list of a mod folder and of its archives, the facts of its textures and
-//! the texture paths of its meshes, through [`FileSystem`]. This is the edge file of the crate:
-//! it reads and hands plain values to the pure functions. No decision is made here.
+//! the texture paths of its meshes, through [`FileSystem`]. An edge file: it
+//! reads and hands plain values to the pure functions. No decision is made here.
 
 use std::fmt;
 use std::path::Path;
 
 use nvbase_files::{FileSystem, OnError, Walk, WalkError};
 
-use crate::facts::{mesh_texture_paths, texture_facts};
-use crate::preview::FileFacts;
+use nvmod_assets::{FileFacts, mesh_texture_paths, texture_facts};
 
 /// The largest file read whole for its facts, in bytes. A bigger file has its size and no facts.
 pub const MAX_FACTS_BYTES: u64 = 256 << 20;
