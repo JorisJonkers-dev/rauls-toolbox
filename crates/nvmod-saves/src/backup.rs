@@ -821,10 +821,8 @@ mod tests {
         // A link that leads to itself: something is there and the system cannot say what.
         let fs = fs.link(format!("{ROOT}/B2/manifest.json"), "manifest.json");
         let why = refused(run_restore(&fs, "latest"));
-        assert!(
-            why.starts_with(&format!("{ROOT}/B2/manifest.json")),
-            "{why}"
-        );
+        let looked_at = Path::new(ROOT).join("B2").join("manifest.json");
+        assert!(why.starts_with(&looked_at.display().to_string()), "{why}");
         assert_eq!(fs.content("/s/a.fos").unwrap(), b"new");
         // The one that is named is still restored.
         run_restore(&fs, "B1").unwrap();
