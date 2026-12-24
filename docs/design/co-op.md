@@ -206,7 +206,8 @@ sequenceDiagram
   has left counts as nobody (P17). The rules below say what a script that means one player does to
   whom. A code mod names the player it means, so they do not apply to it.
 - **Quests are done together** (P9). Every player can complete an objective and trigger an event of
-  a quest. A stage is reached once, for all, and what it changes in the world happens once.
+  a quest. A stage is reached once, for all, as soon as its
+  condition holds for one of them, and what it changes in the world happens once.
 - **Everyone is rewarded** (P9). What the script of a quest gives "the player", also from within a
   conversation, goes in full to every player whose character is in the world at that tick: experience, caps and
   items. A unique item is given once to each of them. Who joins later does not get it afterwards.
@@ -216,8 +217,9 @@ sequenceDiagram
   falls on the acting player of that step. A condition asks the same player, so a choice that they
   cannot pay for is not open to them. Damage from a trap, a shot or a poison is no such script: it
   lands on the body it hits. When there is nobody, conditions, costs and harm are worked out for
-  each player by themselves (P17). The stage, the reward and what changes in the world still come
-  once.
+  each player by themselves (P17). The stage and what changes in the world still come once, and so
+  does the reward: every player gets it one time, as the rule above says, however many of them
+  fulfil the condition.
 - **One player leads a conversation** (P9): the one who started it. They choose, and are the acting
   player of what follows from it. The others can watch and stop watching when they want. Everyone
   who watches sees who leads, and can vote for an answer that is open to the leader. The leader

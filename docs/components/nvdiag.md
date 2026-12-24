@@ -1,6 +1,6 @@
 # nvdiag
 
-Diagnostics for every product ([ADR 0046](../adr/0046-one-component-for-diagnostics.md)): benchmark reports, stability reports, the support bundle and the run log. It may depend on `nvbase`; the engine may depend on `nvdiag-contract`. How the run log works is in [docs/design/logging.md](../design/logging.md), and how to read one in [docs/features/run-logs.md](../features/run-logs.md).
+Diagnostics for every product ([ADR 0046](../adr/0046-one-component-for-diagnostics.md)): benchmark reports, stability reports, the support bundle and the run log. It may depend on `nvbase`; the engine may depend on `nvdiag-contract`, and its programs may link `nvdiag-log`. How the run log works is in [docs/design/logging.md](../design/logging.md), and how to read one in [docs/features/run-logs.md](../features/run-logs.md).
 
 ## Crates
 

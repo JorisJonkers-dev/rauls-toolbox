@@ -81,7 +81,8 @@ classDiagram
   log, gives parts of its result to the sink, as text and as one line of JSON.
 - `ProgressSink` takes the type of its event, and `Event` is the default. The events of a product
   say more than `Event` holds: its phases, its warnings, how a run ended. So the products share the
-  trait, `NoProgress` and `CancelToken`, and each keeps its own events. Their old names for the trait
+  trait, `NoProgress` and `CancelToken`, and each keeps its own events. A job in the registry reports
+  `Event`: it translates what its product reports, so no front end knows the events of a product. Their old names for the trait
   (`Progress` in `raul-core`, `nvmod-api`, `lodwright-api` and `ttwright-api`) go with their last
   callers.
 
@@ -155,7 +156,8 @@ on in the same file.
 
 A server that cannot be reached or is busy (408, 429, 500 and up) is tried again. Any other refusal
 is final. `ResumePoint` holds the number of bytes and the validator that the server sent, such as
-its `ETag`. When the server's file has another one, the download starts again. A server that sends
+its `ETag`. When the server's file has another one, the server sends
+the whole file (`If-Range`) or refuses the range, and the download starts again. A server that sends
 no validator gives no `ResumePoint`, and then every try starts at the beginning. `length_known` says
 whether the server announced a length. Without one, and without a digest or a size from elsewhere,
 nothing would show that a file was cut off. Then the caller looks into the archive before it accepts

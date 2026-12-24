@@ -64,7 +64,7 @@ Since [ADR 0047](0047-flat-crates-folder.md) the folders are `crates/nvdiag-core
 The decision above says that the engine links the contract crate only. The owner changed that for
 the programs of the engine.
 
-- An engine crate that is a program of its own may link `nvdiag-log` and write the run log: today
+- An engine crate that is a program of its own may link `nvdiag-log` and write the run log:
   `nvengine-app`, and the host for plugin DLLs of [ADR 0050](0050-plugin-dlls-in-a-sandboxed-host.md)
   once it exists.
 - Every other engine crate uses the `tracing` macros and may depend on `nvdiag-contract` only, as

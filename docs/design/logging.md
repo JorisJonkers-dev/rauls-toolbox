@@ -23,9 +23,9 @@ and turning it off changes no result.
 | --- | --- |
 | Records with typed values, common keys, target and spans | Built |
 | Reader and query language, `raul logs`, following a log while it is written | Built |
-| A level per target, changeable while running | Built in `nvdiag-log`. No program offers it to the player yet. A filter by span and field value is refused as not supported. |
+| A level per target, changeable while running | Built in `nvdiag-log`. No program offers it to the player yet. This is the filter for what is written. It refuses a span or a field value; the query language for reading, below, has both. |
 | Writer thread, bounded queue, segments, counts of equal records | Built |
-| One run id for all programs of a run | Built in `nvdiag-log`. So far only `nvmod` writes a log. |
+| One run id for all programs of a run | Built in `nvdiag-log`. So far only `nvmod` writes a log; `nvengine-app` may (D20) and does not yet (#233). |
 | The last debug records after an error or a crash | Built |
 | A limit per mod, a mark on lines a script logged, the log window, the support bundle by query | Not built |
 
