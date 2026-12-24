@@ -1,6 +1,6 @@
 # Staging a profile
 
-Summary: build the merged `Data` folder of a Profile with `nvmod stage`.
+Summary: build the merged `Data` folder of a Profile with `raul profile stage`.
 
 Builds the merged `Data` folder of a Profile: the base game's files and then the enabled Mods from the lowest priority
 to the highest, as hard links where the file system allows it and copies elsewhere. The game never sees the Mods
@@ -14,8 +14,13 @@ manifest write changed in this pass; the rest is described only as far as read i
 ## How to use it
 
 ```sh
-nvmod stage --instance ~/fnv --profile Default          # --copy never links, --full builds all again, --json
+raul profile stage                          # the active Profile of the current Instance
+raul profile stage --profile Default --full # --copy never links, --full builds all again, --json
 ```
+
+The command shows how many files the tree will have and asks `Go on? [y/N]`; `--yes` does not ask and `--dry-run` shows
+the plan and stops. When a Mod gained or lost a file between the plan and the yes, the command refuses with "the plan is
+out of date" and builds nothing. The older command `nvmod stage --instance <dir>` still exists and follows the same rules.
 
 ## What happens
 
@@ -37,6 +42,8 @@ nvmod stage --instance ~/fnv --profile Default          # --copy never links, --
 
 ## Where it lives
 
-- Crate: [`nvmod-deploy`](../../crates/nvmod-deploy/), the command in [`nvmod-cli`](../../crates/nvmod-cli/src/stage.rs),
+- Crate: [`nvmod-deploy`](../../crates/nvmod-deploy/), the `raul` command in
+  [`raul-jobs`](../../crates/raul-jobs/src/profile.rs), the older one in [`nvmod-cli`](../../crates/nvmod-cli/src/stage.rs),
   the job in `nvmod-api`. Component: [nvmod](../components/nvmod.md).
-- Tests: 146 unit tests in the crate, `crates/nvmod-deploy/tests/`, and the system tests of `nvmod-cli`.
+- Tests: unit tests in the crate, `crates/nvmod-deploy/tests/`, the unit tests of the job, and the system tests of
+  `nvmod-cli`.

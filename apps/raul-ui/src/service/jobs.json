@@ -14318,7 +14318,7 @@
         "title": "Staged",
         "type": "object"
       },
-      "page": "profiles",
+      "page": "staging",
       "params": [
         {
           "default": false,
