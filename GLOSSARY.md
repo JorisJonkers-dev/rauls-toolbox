@@ -152,6 +152,39 @@ never published.
 **Lab**: the development test bench (`lab`) that runs tests, benchmarks and comparisons on a
 developer's machine.
 
+## Progress
+
+What a reader of the progress pages sees, from the top down
+([ADR 0057](docs/adr/0057-progress-tracks-capabilities-and-stages.md)). A reader never sees a file,
+crate or function name.
+
+**Track**: the first level. There are three: Raul, Engine and Foundations (the readers of the
+game's files that the other two build on). Project tooling is not a track.
+Not: "product", "component".
+
+**Capability**: the second level: a job a player does with Raul, such as "Sort load order", a
+part of the Engine, such as "Collision and physics", or a kind of data in Foundations, such as
+"Archives".
+Not: "area" (that is a set of paths with one owner group), nor the name of a tool.
+
+**Feature set**: the third level: the features of a capability that belong together. In a
+catalogue it is one group file.
+
+**Feature**: the last level: one thing a player can do, with a title that starts with a verb. In
+a catalogue it is one item with an id that never changes.
+
+**Stage**: how far a feature is. Each feature is in exactly one of four:
+
+- **Not built**: nothing to use yet. A feature that is put off is counted here and marked "later",
+  and so is one whose goal is reached in another way.
+- **Built**: a player can use it in `raul` or its window, and no test proves it yet. For the
+  Engine and Foundations: the code is there.
+- **Tested**: a test names it, and has not passed on all three systems yet.
+- **Proven on Linux, Windows and macOS**: a test that names it passed on all three.
+
+"n of m" counts the features that are Built or further, of all that are needed.
+Not: "covered", "tagged" or "implemented" on a page for readers; those are tally's own states.
+
 ## Work
 
 **Task**: the unit of work someone can take: one area, about a day.
@@ -164,6 +197,6 @@ Not: "tier".
 **Import**: an issue that proposes taking work from a source.
 
 **Catalogue**: the list of features of one product, with a status and the tests that cover each,
-kept by tally.
+read by tally. One catalogue feeds one track.
 
 **Owner**: the person who decides for this project and merges what needs a decision.

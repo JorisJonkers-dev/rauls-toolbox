@@ -31,7 +31,7 @@ All rows were decided by the owner on 2026-12-13 unless the status says otherwis
 | 1 | Build the best combined project. NVForever's contributor rules do not bind this project. | Decided |
 | 2 | Kim2091's New Vegas RTX (C++) may be adopted. C++ in the build is acceptable. | Decided |
 | 3 | No submodules of other projects and not a fork of any of them. Work from other projects is taken daily. | Decided |
-| 4 | Separate progress bars per kind of work and per source project. | Decided |
+| 4 | Separate progress bars per kind of work and per source project. Changed 2026-12-15 (ADR 0057): progress is shown by track, capability, feature set and feature in four stages; bars per source project move to a later page of their own. | Decided; changed |
 | 5 | Support for all old mods is kept. | Decided |
 | 6 | Everything is gathered under Raul. | Decided |
 | 7 | NVForever's co-op work is wanted. | Decided |
@@ -55,7 +55,7 @@ All rows were decided by the owner on 2026-12-13 unless the status says otherwis
 | 25 | All decisions and research are merged into one document. | Done: this file |
 | 26 | The code-mod SDK and its WIT interface are licensed GPL-3.0. Code mods built with the SDK must use a GPL-3.0-compatible licence. | Decided |
 | 27 | The naming review is accepted with its required changes, and the owner's ADRs 0004, 0026 and 0033 are reconciled in writing. | Decided; section 8.9 |
-| 28 | Progress is tracked with the owner's own tool tally (`github.com/JorisJonkers-dev/tally`, GPL-3.0-only), moved into the monorepo at `tools/tally`. One catalogue per product. Reports are rendered in CI and deployed to GitHub Pages, not committed. The fork's progress generator is retired. | Decided; section 15 |
+| 28 | Progress is tracked with the owner's own tool tally (`github.com/JorisJonkers-dev/tally`, GPL-3.0-only), moved into the monorepo (now `crates/tally`, decision 64). One catalogue per product. Reports are rendered in CI and deployed to GitHub Pages, not committed. The fork's progress generator is retired. | Decided; section 15 |
 | 29 | The repository is built locally, with no remote, until every in-scope file of phases 0 to 6 is written and every check that can run locally passes. Scope of that run: skeleton and tooling only. tally is not moved, nothing is ported or seeded, and phases 7 to 11 wait. | Decided 2026-12-13 |
 | 30 | The old `rauls-trusty-toolbox` keeps working. Phase 0 step 4 (freeze) is dropped by decision 60. | Decided 2026-12-13 |
 | 31 | The engine's crate prefix is `nvengine`. It began as a neutral placeholder and became the name (decision 59). | Decided 2026-12-13 |
@@ -209,7 +209,7 @@ Tools used by the setup:
 | [josh](https://github.com/josh-project/josh) | MIT | Splitting a directory out as its own repository, with history |
 | [determinator](https://docs.rs/determinator) and cargo-hakari (cargo-guppy project) | MIT OR Apache-2.0 | Affected crates; `workspace-hack` |
 | [cargo-nextest](https://github.com/nextest-rs/nextest) | MIT OR Apache-2.0 | Test runner, filtersets, archives |
-| [tally](https://github.com/JorisJonkers-dev/tally) (owner) | GPL-3.0-only | Feature catalogue, typed ids, progress reports; moves to `tools/tally` |
+| [tally](https://github.com/JorisJonkers-dev/tally) (owner) | GPL-3.0-only | Feature catalogue, typed ids, progress reports; is now `crates/tally` |
 | [SteamCMD](https://developer.valvesoftware.com/wiki/SteamCMD) | Valve's terms, not open source | Fallback game download |
 | [steamroom](https://docs.rs/crate/steamroom-cli/latest) | MIT OR Apache-2.0 | Rust Steam depot download as a library |
 | [DepotDownloader](https://github.com/SteamRE/DepotDownloader) | GPL-2.0 | Second fallback downloader. Only ever run as a separate program, never linked. |
@@ -854,35 +854,44 @@ Artefact classes: `public` (numbers, verdicts), `local` (frames: returned to loc
 
 ## 15. Progress tracking and GitHub Pages
 
-Progress is tracked with **tally**, the owner's own tool (GPL-3.0-only, Rust, about 6.5k lines). loot-rs, rauls-trusty-toolbox, nvmod-rs, lodwright-rs and ttwright-rs already use it in CI. The fork's own progress generator is retired. Alternatives evaluated and rejected: mantra (last release January 2025), OpenFastTrace with cargo-ovft, and trace-doc; none has typed ids, the three-OS rule or the ratchet.
+Progress is counted by **tally**, the owner's own tool (GPL-3.0-only, Rust). It is the crate `crates/tally`, and every command runs as `cargo xtask tally <command>`; tally is no program of its own here (ADR 0056). The fork's own progress generator is retired. Alternatives evaluated and rejected: mantra (last release January 2025), OpenFastTrace with cargo-ovft, and trace-doc; none has typed ids, the three-OS rule or the ratchet.
 
-How tally works:
+How it is counted:
 
-- **Catalogue.** One TOML file per group, `<area>/<group>.toml`, listing items with a status (`missing`, `partial`, `implemented`, `n/a`, `deferred`), references and evidence. One file per group is the registry-per-file remedy: parallel work rarely edits the same file. Ids are never reused; a removed item stays with `retired`.
+- **Catalogue.** One folder per product, `catalogue/<product>/`, with one TOML file per group, `<area>/<group>.toml`. A file lists items with a status (`missing`, `partial`, `implemented`, `n/a`, `deferred`), references and evidence. One file per group is the registry-per-file remedy: parallel work rarely edits the same file. Ids are never reused; a removed item stays with `retired`.
 - **Reference lists.** `ref/*.tsv`, pinned by SHA-256 in `sources.toml`. Copyright rule 6 applies: public sources only.
-- **Typed ids.** `build.rs` generates an ids module. Tests call `covers(&[ids::area::group::ITEM])`. A wrong or removed id does not compile.
-- **Results.** `tally ingest` reads nextest JUnit per OS. An item is *covered* only when a tagged test passed on Linux, Windows and macOS. Skipped, ignored and retried tests never count. Items that need game data are `gated` and shown on their own.
+- **Typed ids.** The testkit of a family generates its ids module (decision 49). Tests call `covers(&[ids::area::group::ITEM])`. A wrong or removed id does not compile.
+- **Results.** `tally ingest` reads nextest JUnit per OS. An item is *covered* only when a tagged test passed on Linux, Windows and macOS. Skipped, ignored and retried tests never count. Items that need game data are `gated`.
 - **Checks.** `tally check --base <rev>` blocks removed ids; `--ratchet <report.json>` blocks falling counts.
-- **Reports.** `tally report --format term|md|json|svg` with stacked bars per area.
+- **Source.** An item names the project its code came from with `ported_from`, an id from `ports/sources.toml` (decision 49).
 
-Changes for the monorepo:
+What a reader sees ([ADR 0057](adr/0057-progress-tracks-capabilities-and-stages.md); the words are in [GLOSSARY.md](../GLOSSARY.md#progress)):
 
-1. **tally moves to `tools/tally`**, keeping its name and its release, so its binaries stay available to other repositories. CI here runs it from the workspace.
-2. **One catalogue per product**: `catalogue/nvdata`, `nvsim`, `engine`, `raul`, `nvmod`, `loot-rs`, `lodwright`, `ttwright`, each selected with `--catalogue`. How typed ids are generated for several catalogues in one workspace is settled during the move.
-3. **A source field per item.** tally already has `origin = "original" | "ours"`. Add a field that names the source project (an id from `ports/sources.toml`), so the site can draw bars per kind of work and per source project (decision 4).
-4. **Publishing changes.** Today loot-rs's `tally-progress.yml` has a bot commit reports to `main`. Here `pages.yml` renders md, json and svg plus a small static index and deploys to GitHub Pages. Nothing is committed. History is the JSON series kept in the Pages artifact or on a `gh-pages` branch.
+- **Four levels**: Track, Capability, Feature set, Feature. The tracks are Raul, Engine and Foundations. Raul's capabilities are jobs of a player, so the features of loot, lodwright, ttwright, nvmod and nvdiag show under those jobs. A table maps catalogue ids to capabilities; no id is renamed for it.
+- **Four stages**, from tally's states:
 
-The Pages site shows:
+| Stage | tally state |
+| --- | --- |
+| Not built | `missing`, also when the goal is reached in another way (with a footnote count), and `deferred`, marked "later" |
+| Built | `implemented` |
+| Tested | tagged, or passing on some systems |
+| Proven on Linux, Windows and macOS | covered |
 
-| Group | One bar per | Read from |
-| --- | --- | --- |
-| Features per product | Catalogue area: built, has a test, tested on some OSes, tested on all | tally catalogues and JUnit |
-| Extenders | xNVSE, JIP LN, JohnnyGuitar, ShowOff, kNVSE, MCM and others | Catalogue groups with reference lists from the extenders' public documentation |
-| Per source project | Source (NVForever, nv-rs original code, fnv-coop, NUMOS and so on) | The source field; `ports/ledger/` by kind (direct, adapted, reimplementation, spec, reference) |
-| Imports | Source: commits behind upstream, open Import issues | `ports/sources.toml` pins, issue counts |
-| Game-data test levels | Corpus gates, parity scores, mod lists, golden-frame scores per backend, co-op checklist | Numbers from the lab's `progress_snapshot`, uploaded by the nightly data lane |
+- **The total** is every feature that is needed. `n/a` and retired items leave it. "n of m" counts what is Built or further. A feature that can only be tested with the game stays in the stage it reached, Built or Tested, with a footnote, until a result from the lab lifts it.
+- **One picture answers one question**, has at most two dimensions and shows no ids:
 
-The README links to the site and embeds its SVGs by URL. Raul's GUI can show the same JSON.
+| Page | One bar per |
+| --- | --- |
+| README | Track |
+| Track | Capability |
+| Capability | Feature set, then a table of the features, those not built first |
+
+- **History** is a JSON series of counts per stage, kept with the site and extended on each deploy. The trend picture is drawn from it and is on the site only.
+- **Later, on pages of their own:** progress per source project, commits behind each source, and the lab's numbers (parity scores, corpus gates, mod lists).
+
+**Nothing is committed.** `pages.yml` draws the pictures and pages on `main` and deploys them; no bot pushes and no pull request edits a progress picture. The site is one build of the front end package, GitHub Pages first (ADR 0058), and the README embeds the three track bars by address.
+
+What exists: the catalogues, the typed ids, the checks, and a workflow that draws one combined picture per catalogue (GitHub Pages is switched on with #40). Tracks and stages in tally, the new pictures, the history, the static pages and their deployment are Tasks #83 to #86 and #90.
 
 ## 16. Ticketing, claims and communication
 
@@ -1110,7 +1119,7 @@ Work in this order. Each numbered step is one pull request against `rauls-toolbo
 2. sccache, rust-cache, nextest archive and partitions, `[profile.ci]`, concurrency groups.
 3. `merge-queue.yml` and `nightly.yml`. Turn on the ruleset: merge queue, squash only, linear history, required checks. If the merge queue is not available for this account, stop and ask.
 4. Lock-diff rule, `deps` label, Renovate (weekly, grouped, with a cooldown), release-please in manifest mode.
-5. Move tally into `tools/tally` with its ledger entry. Create `catalogue/<product>/` for the products that have crates, with reference lists from public sources only. Tag the existing tests with `covers`. Add `tally check --base` to `pr.yml` and JUnit output (`report-skipped = "all"`) per OS.
+5. Move tally into `crates/tally` with its ledger entry. Create `catalogue/<product>/` for the products that have crates, with reference lists from public sources only. Tag the existing tests with `covers`. Add `tally check --base` to `pr.yml` and JUnit output (`report-skipped = "all"`) per OS.
 6. `pages.yml`: `tally ingest` per OS, `tally report` as md, json and svg, a small static index, deploy to GitHub Pages. Keep the JSON history series. Nothing is committed.
 7. Register self-hosted runners with the labels of section 11, restricted to `schedule` and `workflow_dispatch`.
 
