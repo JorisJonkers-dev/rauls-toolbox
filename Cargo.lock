@@ -3128,6 +3128,7 @@ dependencies = [
  "nvmod-mo2",
  "nvmod-plan",
  "nvmod-testkit",
+ "nvplay-contract",
  "raul-drivers",
  "raul-modlist",
  "raul-runner",

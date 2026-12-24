@@ -9,6 +9,7 @@
 
 use crate::detect::GameCopy;
 use crate::space::Space;
+use nvplay_contract::describe::Description;
 use serde::{Deserialize, Serialize};
 
 /// Free space below which the Toolbox storage check warns (the demo's 20 GB).
@@ -23,9 +24,6 @@ pub const LOD_NOT_BUILT: &str = "Far away looks flat";
 pub const TTW_ADDED: &str = "Added";
 /// How many places below the limit the plugin count starts to warn.
 pub const PLUGIN_WARN_MARGIN: usize = 25;
-/// The plugin limit of the original game's engine. It is the default of [`SetupState::plugin_limit`]; an engine
-/// without a fixed limit (ADR 0049) sets `None` there.
-pub const PLUGIN_LIMIT: usize = 255;
 
 /// Where the game folder stands.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -159,8 +157,9 @@ pub struct SetupState {
     pub out_of_order: usize,
     /// Active plugin files.
     pub plugin_count: usize,
-    /// The most plugins the chosen engine takes, `None` when it has no fixed limit (ADR 0049). The plugin count
-    /// warns [`PLUGIN_WARN_MARGIN`] places below the limit, and never when there is none.
+    /// The most plugins the chosen engine takes, `None` when it has no fixed limit (ADR 0049). The engine says it
+    /// ([`SetupState::with_engine_limits`]); Raul knows no limit of its own. The plugin count warns
+    /// [`PLUGIN_WARN_MARGIN`] places below the limit, fails above it, and does neither when there is none.
     pub plugin_limit: Option<usize>,
     /// Distant land.
     pub lod: LodState,
@@ -191,7 +190,7 @@ impl Default for SetupState {
             missing_masters: Vec::new(),
             out_of_order: 0,
             plugin_count: 0,
-            plugin_limit: Some(PLUGIN_LIMIT),
+            plugin_limit: None,
             lod: LodState::UpToDate,
             stable: true,
             update_available: false,
@@ -202,6 +201,16 @@ impl Default for SetupState {
 }
 
 impl SetupState {
+    /// Fill the limits from what the chosen engine says about itself.
+    #[must_use]
+    pub fn with_engine_limits(mut self, engine: &Description) -> Self {
+        self.plugin_limit = engine
+            .limits
+            .plugins
+            .map(|n| usize::try_from(n).unwrap_or(usize::MAX));
+        self
+    }
+
     /// Fill the game fact from what detection found; `None` is no game.
     #[must_use]
     pub fn with_game_copy(mut self, copy: Option<&GameCopy>) -> Self {
@@ -549,18 +558,24 @@ pub fn checks(state: &SetupState) -> Vec<Check> {
     });
 
     let n = state.plugin_count;
-    let (warn, reason) = match state.plugin_limit {
+    let (level, reason) = match state.plugin_limit {
         Some(limit) => (
-            n > limit.saturating_sub(PLUGIN_WARN_MARGIN),
+            if n > limit {
+                Level::Fail
+            } else if n > limit.saturating_sub(PLUGIN_WARN_MARGIN) {
+                Level::Warn
+            } else {
+                Level::Ok
+            },
             format!("{n} of {limit}"),
         ),
-        None => (false, n.to_string()),
+        None => (Level::Ok, n.to_string()),
     };
     out.push(chk(
         Id::PluginCount,
         Area::LoadOrder,
-        if warn { Level::Warn } else { Level::Ok },
-        usize::from(warn),
+        level,
+        usize::from(level != Level::Ok),
         reason,
     ));
 
@@ -962,29 +977,38 @@ mod tests {
 
     #[test]
     fn plugin_count_cases() {
-        let at = with(|s| s.plugin_count = 230);
-        assert_eq!(get(&at, CheckId::PluginCount).level, Level::Ok);
-        let over = with(|s| s.plugin_count = 231);
-        let c = get(&over, CheckId::PluginCount);
-        assert_eq!((c.level, c.reason.as_str()), (Level::Warn, "231 of 255"));
-        // not part of the Load order badge
-        assert!(badge_of(&over, Area::LoadOrder).is_none());
+        for (count, level) in [
+            (75, Level::Ok),
+            (76, Level::Warn),
+            (100, Level::Warn),
+            (101, Level::Fail),
+        ] {
+            let l = with(|s| {
+                s.plugin_limit = Some(100);
+                s.plugin_count = count;
+            });
+            let c = get(&l, CheckId::PluginCount);
+            assert_eq!(c.level, level);
+            assert_eq!(c.reason, format!("{count} of 100"));
+            assert_eq!(c.count, usize::from(level != Level::Ok));
+            // not part of the Load order badge
+            assert!(badge_of(&l, Area::LoadOrder).is_none());
+            // The engine does not take more than its limit, so Play is stopped there and not before.
+            let stopped = matches!(play_verdict(&l), PlayVerdict::Blocked(_));
+            assert_eq!(stopped, count > 100, "{count}");
+        }
     }
 
     #[test]
-    fn the_plugin_limit_is_a_parameter() {
-        // A smaller limit warns sooner and says so.
-        let low = with(|s| {
-            s.plugin_limit = Some(100);
-            s.plugin_count = 76;
-        });
-        let c = get(&low, CheckId::PluginCount);
-        assert_eq!((c.level, c.reason.as_str()), (Level::Warn, "76 of 100"));
-        let at = with(|s| {
-            s.plugin_limit = Some(100);
-            s.plugin_count = 75;
-        });
-        assert_eq!(get(&at, CheckId::PluginCount).level, Level::Ok);
+    fn the_plugin_limit_is_the_one_the_engine_says() {
+        let mut engine = Description::new("made-up-engine", "0.0.0");
+        engine.limits.plugins = Some(100);
+        let state = SetupState::default().with_engine_limits(&engine);
+        assert_eq!(state.plugin_limit, Some(100));
+        // An engine that says nothing has no limit, and neither has a setup without an engine yet.
+        engine.limits.plugins = None;
+        assert_eq!(state.with_engine_limits(&engine).plugin_limit, None);
+        assert_eq!(SetupState::default().plugin_limit, None);
         // No limit: never a warning, and the reason is the bare count.
         let none = with(|s| {
             s.plugin_limit = None;
