@@ -7,7 +7,7 @@ inputs:
     description: mise tools to install, separated by spaces. Empty installs none.
     default: ""
   cache-key:
-    description: Name of the Cargo cache. Jobs with the same name share one entry, whatever job or workflow they are in.
+    description: Name of the Cargo cache. Jobs with the same name share one entry for each system and lock file.
     default: ""
 
 runs:
@@ -25,11 +25,12 @@ runs:
 
     - shell: bash
       env:
-        SCCACHE_MODE: ${{ github.ref == 'refs/heads/main' && 'READ_WRITE' || 'READ_ONLY' }}
+        # Set here as well: the server started below keeps the mode it starts with.
+        SCCACHE_GHA_RW_MODE: ${{ github.ref == 'refs/heads/main' && 'READ_WRITE' || 'READ_ONLY' }}
       run: |
         {
           echo "SCCACHE_GHA_ENABLED=true"
-          echo "SCCACHE_GHA_RW_MODE=$SCCACHE_MODE"
+          echo "SCCACHE_GHA_RW_MODE=$SCCACHE_GHA_RW_MODE"
           echo "RUSTC_WRAPPER=sccache"
           echo "CARGO_INCREMENTAL=0"
           echo "CARGO_TERM_COLOR=always"
