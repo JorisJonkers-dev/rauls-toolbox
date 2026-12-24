@@ -16,7 +16,8 @@ pub enum Precision {
     /// Every bit counts. A replay compares this.
     Exact,
     /// A value given with [`StateHash::rounded`] counts in whole steps, so that two machines whose last bit differs
-    /// still agree. Co-op compares this.
+    /// agree, unless the value lies at the edge of a step. That costs a repair that was not needed and nothing else.
+    /// Co-op compares this.
     Rounded,
 }
 

@@ -320,8 +320,8 @@ sequenceDiagram
   rounded before hashing, so a last-bit difference in a float is not a repair. The hash is SHA-256,
   and a field that is rounded states its step next to the field (S7).
 - `repair` writes state and emits no gameplay event. What the original event led to is already part
-  of the repaired state, so scripts and mods do not run a second time. Readers get the changed
-  rows.
+  of the repaired state, so scripts and mods do not run a second time. It writes through the
+  stores like everything else, so their marks show it to readers, to the next hash and to a save.
 - A repair never comes too late. The peer asks for the state after a tick F that is a little ahead,
   goes on until it has stepped F, and waits there. The host answers when it has stepped F itself.
   The peer sets the shards, then steps several ticks in one frame until it has caught up. So a
