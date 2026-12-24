@@ -419,18 +419,37 @@ fn there(path: &Path) -> Result<bool, String> {
     }
 }
 
+/// Whether two paths that are both there are two spellings of one place: a rename that changed the letter case
+/// only, on a file system that ignores case.
+fn same_place(a: &Path, b: &Path) -> bool {
+    match (a.canonicalize(), b.canonicalize()) {
+        (Ok(real_a), Ok(real_b)) => {
+            real_a == real_b || nvmod_instance::links::same_file(a, b).unwrap_or(false)
+        }
+        _ => false,
+    }
+}
+
+/// Undoes the recorded operations, newest first. A step that is undone already is passed over, so an undo that
+/// stopped half way can be run again.
 fn undo_ops(instance: &NvmodInstance, journal: &Journal, root: &Path) -> Result<(), String> {
     for op in journal.ops.iter().rev() {
         let io = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
         match op {
-            Op::Move { from, to } => {
-                let (from, to) = (instance.root.join(from), instance.root.join(to));
-                if to.exists() && !from.exists() {
-                    if let Some(parent) = from.parent() {
-                        fs::create_dir_all(parent).map_err(|e| io(parent, e))?;
-                    }
-                    fs::rename(&to, &from).map_err(|e| io(&to, e))?;
+            Op::Move { from: old, to: new } => {
+                let (from, to) = (instance.root.join(old), instance.root.join(new));
+                if !there(&to)? {
+                    continue;
                 }
+                if there(&from)? && !same_place(&from, &to) {
+                    return Err(format!(
+                        "`{old}` is there again, so the old one, kept in `{new}`, was not put back; move or rename the new one and roll back again"
+                    ));
+                }
+                if let Some(parent) = from.parent() {
+                    fs::create_dir_all(parent).map_err(|e| io(parent, e))?;
+                }
+                fs::rename(&to, &from).map_err(|e| io(&to, e))?;
             }
             Op::Create { path } => {
                 let at = instance.root.join(path);
@@ -535,8 +554,8 @@ pub fn complete(instance: &NvmodInstance, entry: &Entry) -> Result<(), String> {
 /// Put the Instance back as the journal says it was, and mark the journal rolled back.
 ///
 /// # Errors
-/// A reason, when the journal is not one this program can follow (nothing was changed then), or when a
-/// restore step failed.
+/// A reason, when the journal is not one this program can follow (nothing was changed then), when a Mod is there
+/// again where an old one has to go back, or when a restore step failed.
 pub fn undo(instance: &NvmodInstance, entry: &Entry) -> Result<(), String> {
     let journal = &entry.journal;
     check_undo(entry)?;

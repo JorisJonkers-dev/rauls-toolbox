@@ -244,3 +244,44 @@ fn a_damaged_journal_stops_a_rollback_instead_of_undoing_an_older_change_across_
         assert_eq!(s.modlist(), b"+Three\n");
     }
 }
+
+#[test]
+fn a_mod_that_is_there_again_keeps_the_old_one_in_the_trash() {
+    let s = Scratch::new();
+    let root = &s.instance.root;
+    let mut entry = begin_kind(&s.instance, "Default", "", KIND_LIFECYCLE).unwrap();
+    let trash = format!(".nvmod/trash/{}/Kept", entry.id);
+    entry.record_move(&s.instance, "mods/Kept", &trash).unwrap();
+    fs::create_dir_all(root.join(&trash).parent().unwrap()).unwrap();
+    fs::rename(root.join("mods/Kept"), root.join(&trash)).unwrap();
+    complete(&s.instance, &entry).unwrap();
+    // The player puts another Mod of that name there by hand.
+    write_file(root, "mods/Kept/Data/new.txt", b"new");
+
+    let why = failed(rollback(&s.instance));
+    assert!(why.contains("mods/Kept") && why.contains(&trash), "{why}");
+    assert_eq!(load(&s.instance, &entry.id).unwrap().status(), "complete");
+    assert!(root.join(&trash).join("Data/kept.txt").is_file());
+    assert!(root.join("mods/Kept/Data/new.txt").is_file());
+
+    // Once the new one is out of the way, the same rollback puts the old one back.
+    fs::rename(root.join("mods/Kept"), root.join("mods/New")).unwrap();
+    rollback(&s.instance).unwrap();
+    s.assert_nothing_is_gone();
+}
+
+#[test]
+fn a_rename_of_letter_case_only_is_one_place_with_two_spellings() {
+    let s = Scratch::new();
+    let root = &s.instance.root;
+    write_file(root, "mods/Other/a.txt", b"a");
+    assert!(same_place(&root.join("mods/Kept"), &root.join("mods/Kept")));
+    assert!(!same_place(
+        &root.join("mods/Kept"),
+        &root.join("mods/Other")
+    ));
+    assert!(!same_place(
+        &root.join("mods/Kept"),
+        &root.join("mods/Gone")
+    ));
+}
