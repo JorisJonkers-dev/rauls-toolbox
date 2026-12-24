@@ -8,6 +8,7 @@ use std::fmt;
 use nvdata_resolve::FormId;
 
 use crate::ids::{ModId, PeerId, Tick};
+use crate::permission::Permission;
 
 /// Who asks for a change.
 ///
@@ -185,8 +186,8 @@ impl<C> Inbox<C> {
 pub enum Refusal {
     /// The source lacks this permission.
     NotAllowed {
-        /// The permission, by its name.
-        permission: String,
+        /// The permission.
+        permission: Permission,
     },
     /// The command cannot be done, such as giving an item to someone who is gone.
     Impossible {

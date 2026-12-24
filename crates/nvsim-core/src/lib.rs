@@ -30,6 +30,7 @@ mod event;
 mod form;
 mod hash;
 mod ids;
+mod permission;
 mod project;
 mod save;
 mod schedule;
@@ -53,6 +54,7 @@ pub use form::{
 };
 pub use hash::{HashState, Precision, StateHash};
 pub use ids::{ModId, NotAModId, PeerId, StoreId, SystemId, Tick};
+pub use permission::{Grants, Guarded, Level, Permission};
 pub use project::{Projection, ProjectionDelta, Subscription};
 pub use save::{CoreSection, DomainSection, SaveCommand, read_named, write_named};
 pub use schedule::{Access, NoOrder, Schedule, SimSystem};

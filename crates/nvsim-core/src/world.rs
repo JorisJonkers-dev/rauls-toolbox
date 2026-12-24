@@ -269,7 +269,7 @@ mod tests {
     use crate::ids::ModId;
     use crate::schedule::{Access, SimSystem};
     use crate::store::StoreKey;
-    use crate::testing::{COUNTS, Happened, Order, TOTALS, form, from, sum, world};
+    use crate::testing::{COUNTS, COUNTS_WRITE, Happened, Order, TOTALS, form, from, sum, world};
 
     /// Makes the next tick of `world` from these commands, which may come in any order.
     fn step(
@@ -378,7 +378,7 @@ mod tests {
             })
         };
         let not_allowed = Answer::Refused(Refusal::NotAllowed {
-            permission: "counts.write".to_owned(),
+            permission: COUNTS_WRITE,
         });
         assert_eq!(
             answers,

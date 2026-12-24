@@ -24,7 +24,7 @@ pub use simulation::{Setup, Simulation, StartError};
 /// One module per file of `src/domains/`, and what the build joins from them.
 mod domains {
     use nvdata_resolve::FormId;
-    use nvsim_core::{Change, Refusal, SaveCommand};
+    use nvsim_core::{Change, Guarded, Permission, Refusal, SaveCommand};
     use nvsim_save::{SaveError, SectionReader, SectionWriter, SessionKeys};
 
     include!(concat!(env!("OUT_DIR"), "/domains.rs"));
@@ -37,6 +37,12 @@ mod domains {
         /// The [`Refusal`] for the sender. Nothing was changed then.
         pub fn apply(&self, change: &mut Change<'_, Event>) -> Result<Option<FormId>, Refusal> {
             command!(self, command => command.apply(change))
+        }
+    }
+
+    impl Guarded for Command {
+        fn permission(&self) -> Permission {
+            command!(self, command => command.permission())
         }
     }
 

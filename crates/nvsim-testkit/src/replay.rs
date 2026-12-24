@@ -6,7 +6,9 @@ use nvbase_digest::Sha256;
 use nvdata_resolve::FormId;
 use nvdata_testkit::plugin_file::RecordSpec;
 use nvdata_testkit::rng::Rng;
-use nvsim_core::{CommandEnvelope, CommandSource, ModId, PeerId, Precision, SimSystem, Tick};
+use nvsim_core::{
+    CommandEnvelope, CommandSource, Grants, ModId, PeerId, Precision, SimSystem, Tick,
+};
 use nvsim_game::{Command, Event, Setup, Simulation};
 use nvsim_world::WorldCommand;
 use nvsim_world::commands::move_;
@@ -108,6 +110,12 @@ impl Replay {
             schema: schema(),
             plan_digest: [0; 32].into(),
             mods: self.mods.clone(),
+            grants: self
+                .sent
+                .iter()
+                .fold(Grants::new(), |grants, (_, envelope)| {
+                    grants.with_everything(envelope.source.clone())
+                }),
             systems,
         };
         let started = Simulation::start(setup, |plugin| self.plugins.open(plugin));

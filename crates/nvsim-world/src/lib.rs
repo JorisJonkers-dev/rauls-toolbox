@@ -22,10 +22,15 @@ mod section;
 #[cfg(test)]
 mod testing;
 
+use nvsim_core::{Level, Permission};
+
 pub use commands::WorldCommand;
 pub use events::WorldEvent;
 pub use position::{NotAPosition, Position};
 pub use section::WorldSection;
+
+/// The permission to change what is in the world, `world.write`.
+pub const WRITE: Permission = Permission::new("world", Level::Write);
 
 /// What the records of the plugins become: one module per file of `src/forms/`.
 pub mod forms {
@@ -40,7 +45,7 @@ pub mod stores {
 /// What can be asked of this domain from outside: one module per file of `src/commands/`.
 pub mod commands {
     use nvdata_resolve::FormId;
-    use nvsim_core::{Change, Refusal, SaveCommand};
+    use nvsim_core::{Change, Guarded, Permission, Refusal, SaveCommand};
     use nvsim_save::{SaveError, SectionReader, SectionWriter, SessionKeys};
 
     include!(concat!(env!("OUT_DIR"), "/commands.rs"));
@@ -56,6 +61,12 @@ pub mod commands {
             change: &mut Change<'_, E>,
         ) -> Result<Option<FormId>, Refusal> {
             world_command!(self, command => command.apply(change))
+        }
+    }
+
+    impl Guarded for WorldCommand {
+        fn permission(&self) -> Permission {
+            world_command!(self, command => command.permission())
         }
     }
 

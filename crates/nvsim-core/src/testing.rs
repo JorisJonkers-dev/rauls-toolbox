@@ -9,6 +9,7 @@ use crate::change::Change;
 use crate::command::{CommandEnvelope, CommandSource, Gate, Refusal};
 use crate::event::Origin;
 use crate::ids::{SystemId, Tick};
+use crate::permission::{Guarded, Level, Permission};
 use crate::save::SaveCommand;
 use crate::schedule::{Access, Schedule, SimSystem};
 use crate::store::StoreKey;
@@ -46,6 +47,15 @@ pub(crate) enum Happened {
     Counted(FormId, u64),
     Removed(FormId),
     Summed(u64),
+}
+
+/// What every order needs.
+pub(crate) const COUNTS_WRITE: Permission = Permission::new("counts", Level::Write);
+
+impl Guarded for Order {
+    fn permission(&self) -> Permission {
+        COUNTS_WRITE
+    }
 }
 
 /// The place of the kind among those of [`Order`], then its numbers.
@@ -147,7 +157,7 @@ impl Gate<Order> for Door {
     fn check(&self, envelope: &CommandEnvelope<Order>) -> Result<(), Refusal> {
         match envelope.source {
             CommandSource::CodeMod(_) => Err(Refusal::NotAllowed {
-                permission: "counts.write".to_owned(),
+                permission: COUNTS_WRITE,
             }),
             _ => Ok(()),
         }
@@ -176,8 +186,16 @@ pub(crate) fn stores(forms: u32) -> Stores {
 
 /// A world with these [`stores`]. It remembers 4 ticks.
 pub(crate) fn world(forms: u32) -> SimWorld<Order, Happened> {
+    world_behind(forms, Door)
+}
+
+/// The same with another gate.
+pub(crate) fn world_behind(
+    forms: u32,
+    gate: impl Gate<Order> + 'static,
+) -> SimWorld<Order, Happened> {
     let schedule = Schedule::new([Box::new(Total) as Box<dyn SimSystem<_>>]).unwrap();
-    SimWorld::new(stores(forms), schedule, apply, Door, 4).unwrap()
+    SimWorld::new(stores(forms), schedule, apply, gate, 4).unwrap()
 }
 
 pub(crate) fn from(

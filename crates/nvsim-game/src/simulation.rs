@@ -12,8 +12,8 @@ use nvdata_records::Schema;
 use nvdata_records::table::LoadedTable;
 use nvdata_resolve::{LoadOrder, PluginKey};
 use nvsim_core::{
-    CommandEnvelope, FormProblem, FormTable, Gate, KindTwice, ModId, NoOrder, NoStore, Refusal,
-    Schedule, SimLoop, SimSystem, SimWorld, Start, StoreTwice, Stores, TickClock,
+    FormProblem, FormTable, Grants, KindTwice, ModId, NoOrder, NoStore, Schedule, SimLoop,
+    SimSystem, SimWorld, Start, StoreTwice, Stores, TickClock,
 };
 use nvsim_save::{SaveFile, SaveHeader, SectionId};
 
@@ -36,6 +36,9 @@ pub struct Setup<'a> {
     pub plan_digest: Sha256,
     /// The code mods in their order, which is the same on every machine of a session.
     pub mods: Vec<ModId>,
+    /// What each source of commands may do. A code mod or a DLL that is not in it may do nothing, and neither may the
+    /// player or a tool. In a session these are the grants of the host, on every machine.
+    pub grants: Grants,
     /// Systems beside those of the domains. A test brings its own here, and a game has none.
     pub systems: Vec<Box<dyn SimSystem<Event>>>,
 }
@@ -85,6 +88,7 @@ impl Simulation {
             schema,
             plan_digest,
             mods,
+            grants,
             systems,
         } = setup;
         let mut names = BTreeSet::from([SectionId::CORE]);
@@ -98,7 +102,7 @@ impl Simulation {
         let (table, problems) = FormTable::build(&parts.kinds, &order, records, schema, open)?;
         let table = Arc::new(table);
         let stores = first_stores(&table, &parts.stores)?;
-        let world = SimWorld::new(stores, schedule, Command::apply, Open, KEEP)?;
+        let world = SimWorld::new(stores, schedule, Command::apply, grants, KEEP)?;
         let header = SaveHeader {
             plan_digest,
             plugins: order.iter().cloned().collect(),
@@ -137,15 +141,6 @@ pub fn first_stores(
         stores(&mut start);
     }
     start.finish()
-}
-
-/// Lets every command in. No command says yet which permission it needs.
-struct Open;
-
-impl Gate<Command> for Open {
-    fn check(&self, _: &CommandEnvelope<Command>) -> Result<(), Refusal> {
-        Ok(())
-    }
 }
 
 /// Why the parts of the domains do not fit together.
@@ -205,10 +200,12 @@ impl From<NoStore> for StartError {
 mod tests {
     use super::*;
     use crate::testing::{moved, setup, simulation, two_places};
+    use nvdata_resolve::FormId;
     use nvdata_testkit::plugin_file::RecordSpec;
     use nvsim_core::{
-        Access, Answer, Answered, Change, CommandSource, Form, FormError, FormKind, FormRecord,
-        Origin, StoreId, StoreKey, SystemId, Tick,
+        Access, Answer, Answered, Change, CommandEnvelope, CommandSource, EventSeq, Form,
+        FormError, FormKind, FormRecord, Level, Origin, Permission, Refusal, StoreId, StoreKey,
+        SystemId, Tick,
     };
     use nvsim_save::SaveSection;
     use nvsim_testkit::{Plugins, id, placed};
@@ -293,7 +290,7 @@ mod tests {
         let said: Vec<_> = sim
             .world()
             .events()
-            .since(nvsim_core::EventSeq(0))
+            .since(EventSeq(0))
             .unwrap()
             .map(|record| (record.origin.clone(), record.event.name()))
             .collect();
@@ -302,6 +299,68 @@ mod tests {
             seq: 1,
         };
         assert_eq!(said, [(origin, "world")]);
+    }
+
+    fn from(source: CommandSource, reference: FormId) -> CommandEnvelope<Command> {
+        CommandEnvelope {
+            source,
+            seq: 1,
+            tick: Tick(1),
+            command: moved(reference, [4.0; 3]),
+        }
+    }
+
+    #[test]
+    fn a_code_mod_without_world_write_cannot_move_a_reference() {
+        let plugins = two_places();
+        let mut setup = setup(&plugins);
+        let a_mod = |id: &str| CommandSource::CodeMod(id.parse().unwrap());
+        setup.grants = Grants::new()
+            .with(a_mod("lamps"), Permission::new("world", Level::Write))
+            .with(a_mod("doors"), Permission::new("world", Level::Read));
+        let started = Simulation::start(setup, |plugin| plugins.open(plugin));
+        let mut simulation = started.unwrap().0;
+        let sim = simulation.sim_mut();
+        let (first, second) = (id(0, 0x10), id(0, 0x11));
+        sim.queue(from(a_mod("lamps"), first)).unwrap();
+        sim.queue(from(a_mod("doors"), second)).unwrap();
+        let mut answers = Vec::new();
+        sim.run(1, |stepped| answers = stepped.report.answers);
+
+        let of = |id: &str| {
+            let answered = answers.iter().find(|answered| answered.source == a_mod(id));
+            answered.unwrap().answer.clone()
+        };
+        assert!(matches!(of("lamps"), Answer::Applied { .. }));
+        let permission = nvsim_world::WRITE;
+        let refusal = Refusal::NotAllowed { permission };
+        assert_eq!(
+            refusal.to_string(),
+            "the permission `world.write` is missing"
+        );
+        assert_eq!(of("doors"), Answer::Refused(refusal));
+        let positions = sim.world().stores().get(POSITIONS);
+        assert_eq!(positions.get(first).unwrap().xyz(), [4.0; 3]);
+        assert_eq!(positions.get(second).unwrap().xyz(), [2.0; 3]);
+    }
+
+    #[test]
+    fn a_refusal_is_not_in_the_event_log() {
+        let mut simulation = simulation(&two_places());
+        let sim = simulation.sim_mut();
+        // The lab may do everything, but not this, and the mod may do nothing.
+        let guest = CommandSource::CodeMod("doors".parse().unwrap());
+        sim.queue(from(CommandSource::Lab, id(0, 0x99))).unwrap();
+        sim.queue(from(guest, id(0, 0x10))).unwrap();
+        let mut refused = 0;
+        sim.run(1, |stepped| {
+            for answered in stepped.report.answers {
+                assert!(matches!(answered.answer, Answer::Refused(_)));
+                refused += 1;
+            }
+        });
+        assert_eq!(refused, 2);
+        assert_eq!(sim.world().events().end(), EventSeq(0));
     }
 
     /// A made-up system that writes to one store and does nothing.

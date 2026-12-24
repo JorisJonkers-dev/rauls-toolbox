@@ -16,6 +16,7 @@ Role: `domain`. No file, no clock, no process. The design is in [docs/design/eng
 | `change` | `Change`: the stores and the event log in the hands of one writer for one tick. Every change and every event made through it carries the same `Origin`, so a command, a system and a script write through the same functions of a domain |
 | `hash` | `StateHash`: one SHA-256 of the state. A type says with `HashState` what of it is state |
 | `command` | `CommandEnvelope` with its `CommandSource`; `Inbox`, which takes every command once and gives one `CommandBatch` per tick in one fixed order; `Gate`, which every command passes; and one `Answer` for each: applied, with the tick and the form it made, refused with the reason, or dropped over the limit of the gate |
+| `permission` | `Permission`: a capability and a level, written `world.write`. A command says with `Guarded` which one it needs. `Grants` says what each source has, and is the `Gate` of a game: a source without an entry may do nothing |
 | `event` | `EventLog`: one list for all domains with a number that never repeats. Every reader keeps its own position. `Origin` says who caused an event, and `began_with` follows the causes back to the first |
 | `project` | `Projection`: a kind of row made from one store. A reader holds a `Subscription` and gets a `ProjectionDelta`: everything at first, and then only what was added, changed or removed |
 | `world` | `SimWorld`: the state, the event log and the systems. It can be read from outside and changed only by a step. `Apply` is what the crate that joins the domains implements to apply its commands |
@@ -66,6 +67,12 @@ The build script of the crate calls `nvbase_discover::modules` on the folder wit
 4. The function that the caller handed in gets the world and the answers. What it queues applies in the next tick, also within the same frame, so two ticks in one frame give the same as two frames of one tick.
 
 The step itself is not public, so nothing but the loop can make one. `SimWorld::hash` is one digest of the tick and all state. A new clock makes 60 ticks a second and at most 5 in one frame. Those numbers are a choice of this engine and no fact about a game; the rate belongs to the save.
+
+## Permissions
+
+The gate looks at every command in its tick, whoever sent it. A command that is refused changes nothing, and its sender gets the permission that is missing in the `Answer`. The refusal is not in the event log, where other mods could read it. This crate writes no log: whoever runs the loop writes the refusals that a `StepReport` holds to the run log.
+
+All machines of a session need the same `Grants`, because the gate decides what a tick does. A peer is a player and may do what `CommandSource::Input` may do.
 
 ## A save
 

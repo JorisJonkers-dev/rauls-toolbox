@@ -7,7 +7,7 @@ Role: `domain`. No file, no clock, no process. The crate holds registrations and
 | Item | Is |
 | --- | --- |
 | `Command`, `Event` | One enum of the commands of every domain, and one of the events. The build joins them from the files in `src/domains/` |
-| `Setup` | What a simulation starts from: the load order, the records of its plugins and their layouts, and the order of the code mods |
+| `Setup` | What a simulation starts from: the load order, the records of its plugins and their layouts, the order of the code mods, and the `Grants` of every source of commands. Without a grant nobody may do anything, not even the player |
 | `Simulation` | The simulation of a game. `start` gives it with the list of the records that gave no form. `sim` and `sim_mut` give the `SimLoop`, which takes commands, makes ticks and shows the world. `save` gives a `SaveFile`, and `load` goes on from one |
 
 ## Saving

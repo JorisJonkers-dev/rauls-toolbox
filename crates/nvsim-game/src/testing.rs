@@ -3,6 +3,7 @@
 //! What the tests of this crate share.
 
 use nvdata_resolve::FormId;
+use nvsim_core::{CommandSource, Grants};
 use nvsim_testkit::{Plugins, placed, schema};
 use nvsim_world::WorldCommand;
 use nvsim_world::commands::move_;
@@ -17,6 +18,7 @@ pub fn setup(plugins: &Plugins) -> Setup<'_> {
         schema: schema(),
         plan_digest: [7; 32].into(),
         mods: Vec::new(),
+        grants: Grants::new().with_everything(CommandSource::Lab),
         systems: Vec::new(),
     }
 }
