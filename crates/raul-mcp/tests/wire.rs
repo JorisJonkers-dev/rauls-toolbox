@@ -119,6 +119,8 @@ fn waiting_job(saw_cancel: Arc<AtomicBool>) -> Arc<dyn Job> {
             while !cancel.is_cancelled() {
                 std::thread::sleep(Duration::from_millis(2));
             }
+            // It is only told after the way to a safe point, so that a server that does not wait for the job is seen.
+            std::thread::sleep(Duration::from_millis(100));
             saw_cancel.store(true, Ordering::SeqCst);
             Outcome::<WaitOut, Failure>::Cancelled
         },
