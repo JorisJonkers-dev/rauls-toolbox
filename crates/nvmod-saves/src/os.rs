@@ -33,7 +33,8 @@ fn with_env<R>(instance_root: &Path, f: impl FnOnce(&Env<'_>) -> R) -> R {
 /// `target`.
 ///
 /// # Errors
-/// `Refused` when the profile does not exist, or it uses the shared folder and no prefix was found.
+/// `Refused` when the profile does not exist, its `settings.ini` cannot be read, or it uses the shared folder and no
+/// prefix was found.
 pub fn locate(
     instance: &NvmodInstance,
     profile: &str,
@@ -41,19 +42,22 @@ pub fn locate(
 ) -> Result<Location, Error> {
     let dir = instance.profile_dir(profile);
     let exists = dir.is_dir();
+    let local = exists && Settings::read(&dir).map_err(Error::Refused)?.local_saves;
     decide_location(
         profile,
         &dir,
         exists,
-        exists && Settings::read(&dir).local_saves,
+        local,
         target.map(|t| t.my_games.as_path()),
     )
 }
 
 /// The saves in `dir`, sorted by name. A save whose header cannot be read is listed as `unreadable`.
-#[must_use]
-pub fn list(dir: &Path) -> Vec<SaveInfo> {
-    let mut saves = list_on(&OsFs, dir);
+///
+/// # Errors
+/// `Refused` when the folder is there and cannot be read whole.
+pub fn list(dir: &Path) -> Result<Vec<SaveInfo>, Error> {
+    let mut saves = list_on(&OsFs, dir)?;
     for save in &mut saves {
         save.modified = std::fs::metadata(dir.join(&save.name))
             .and_then(|m| m.modified())
@@ -61,7 +65,7 @@ pub fn list(dir: &Path) -> Vec<SaveInfo> {
             .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
             .and_then(|d| i64::try_from(d.as_secs()).ok());
     }
-    saves
+    Ok(saves)
 }
 
 /// Check every save of `location` against the active plugins of `profile`.
@@ -130,8 +134,10 @@ pub fn transfer(
 }
 
 /// The size and SHA-256 of every regular file directly in `dir` (links and folders are skipped).
-#[must_use]
-pub fn checksums(dir: &Path) -> Sums {
+///
+/// # Errors
+/// `Refused` when the folder, or a file in it, cannot be read.
+pub fn checksums(dir: &Path) -> Result<Sums, Error> {
     checksums_on(&OsFs, dir)
 }
 
@@ -140,12 +146,14 @@ impl Guard {
     /// saves locally, and the `saves/` of every other profile.
     ///
     /// # Errors
-    /// The Profiles cannot be read, so it is not known which folders to watch.
+    /// The Profiles, a save folder or the settings of `profile` cannot be read.
     pub fn before(
         instance: &NvmodInstance,
         profile: &str,
         target: Option<&Target>,
     ) -> Result<Guard, Error> {
+        let dir = instance.profile_dir(profile);
+        Settings::read(&dir).map_err(Error::Refused)?;
         let active = locate(instance, profile, target).ok();
         let profiles: Vec<(String, PathBuf)> = instance
             .profile_names()
@@ -162,12 +170,14 @@ impl Guard {
             profile,
             &profiles,
         );
-        Ok(Guard::take(&OsFs, profile, watches))
+        Guard::take(&OsFs, profile, watches)
     }
 
     /// Compare with the folders as they are now.
-    #[must_use]
-    pub fn after(&self) -> GuardReport {
+    ///
+    /// # Errors
+    /// A save folder cannot be read.
+    pub fn after(&self) -> Result<GuardReport, Error> {
         self.compare(&OsFs)
     }
 }

@@ -35,7 +35,8 @@ nvmod profile finish --instance ~/fnv --prefix <prefix>
   `originals/`. When that record is there and cannot be read, `apply` and `finish` are refused (exit 2) and change
   nothing. You can delete the record: a saved file of yours is never replaced by a placed one, and a file that was
   changed since then stops the run and is named, because nothing else holds the change.
-- A missing or unreadable `settings.ini` means every switch is off.
+- Without a `settings.ini` every switch is off. When `settings.ini`, `modlist.txt`, a file with INI tweaks or the folder
+  of an enabled Mod is there and cannot be read, `apply` is refused (exit 2), names it and changes nothing.
 
 ## Limits and known faults
 

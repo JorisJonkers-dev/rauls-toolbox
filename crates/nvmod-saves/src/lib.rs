@@ -106,23 +106,34 @@ pub(crate) fn is_missing(fs: &dyn FileSystem, path: &Path) -> bool {
     matches!(fs.stat(path), Err(e) if e.kind() == std::io::ErrorKind::NotFound)
 }
 
+/// What is directly in a save folder (nothing in one that is not there).
+///
+/// # Errors
+/// The folder cannot be read whole.
+pub(crate) fn entries_of(
+    fs: &dyn FileSystem,
+    dir: &Path,
+) -> Result<Vec<nvbase_files::DirEntry>, Error> {
+    if is_missing(fs, dir) {
+        return Ok(Vec::new());
+    }
+    fs.list(dir)
+        .and_then(|entries| entries.into_iter().collect())
+        .map_err(|e| {
+            Error::Refused(format!(
+                "{}; the save folder cannot be read whole",
+                io(dir, &e)
+            ))
+        })
+}
+
 /// The `.fos` saves of a folder, sorted by name (a folder that is not there has none). Links are skipped.
 ///
 /// # Errors
 /// The folder cannot be read whole.
 pub(crate) fn save_files(fs: &dyn FileSystem, dir: &Path) -> Result<Vec<(String, PathBuf)>, Error> {
-    if is_missing(fs, dir) {
-        return Ok(Vec::new());
-    }
-    let unreadable = |e: std::io::Error| {
-        Error::Refused(format!(
-            "{}; the save folder cannot be read whole",
-            io(dir, &e)
-        ))
-    };
     let mut out = Vec::new();
-    for entry in fs.list(dir).map_err(unreadable)? {
-        let entry = entry.map_err(unreadable)?;
+    for entry in entries_of(fs, dir)? {
         let is_save = Path::new(&entry.name)
             .extension()
             .is_some_and(|x| x.eq_ignore_ascii_case("fos"));

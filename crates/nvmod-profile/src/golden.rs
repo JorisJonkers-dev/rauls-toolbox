@@ -163,6 +163,62 @@ fn a_damaged_record_of_the_prefix_stops_a_run_and_keeps_your_own_file() {
 }
 
 #[test]
+fn a_choice_of_the_player_that_cannot_be_read_refuses_the_run_before_the_first_change() {
+    // More than nvmod reads of a text file.
+    for file in [
+        "profiles/A/settings.ini",
+        "profiles/A/modlist.txt",
+        "profiles/A/profile_tweaks.ini",
+        "mods/Low/INI Tweaks/a.ini",
+    ] {
+        let f = Fixture::new();
+        f.profile("A", "LocalSettings=true\r\n");
+        f.put("profiles/A/fallout.ini", FALLOUT_INI.as_bytes());
+        f.put("profiles/A/modlist.txt", b"+Low\r\n");
+        f.put("mods/Low/INI Tweaks/a.ini", b"[Display]\r\nfoo=low\r\n");
+        let path = f.root().join(file);
+        let _ = fs::remove_file(&path);
+        fs::write(&path, vec![b';'; 17 * 1024 * 1024]).unwrap();
+        let before = snapshot(f.scratch.path());
+        for dry_run in [true, false] {
+            let result = apply(&f.instance(), "A", &f.target(), dry_run);
+            let Err(Error::Refused(why)) = result else {
+                panic!("{file}: not refused: {result:?}");
+            };
+            assert!(why.starts_with(&path.display().to_string()), "{why}");
+            assert!(why.contains("nothing was changed"), "{why}");
+        }
+        assert!(snapshot(f.scratch.path()) == before, "{file}");
+        fs::remove_file(&path).unwrap();
+        apply(&f.instance(), "A", &f.target(), false).unwrap();
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_mod_or_tweak_folder_that_cannot_be_read_refuses_the_run() {
+    for folder in ["mods/Low", "mods/Low/INI Tweaks"] {
+        let f = Fixture::new();
+        f.profile("A", "");
+        f.put("profiles/A/modlist.txt", b"+Low\r\n+Gone\r\n");
+        fs::create_dir_all(f.root().join("mods/Low")).unwrap();
+        fs::create_dir_all(f.games()).unwrap();
+        fs::write(f.games().join("fallout.ini"), FALLOUT_INI).unwrap();
+        // A Mod without a folder, and one without tweaks, are no reason to stop.
+        apply(&f.instance(), "A", &f.target(), false).unwrap();
+        let path = f.root().join(folder);
+        let _ = fs::remove_dir(&path);
+        // A link to itself is there and cannot be read.
+        std::os::unix::fs::symlink(path.file_name().unwrap(), &path).unwrap();
+        let result = apply(&f.instance(), "A", &f.target(), false);
+        assert!(
+            matches!(&result, Err(Error::Refused(why)) if why.starts_with(&path.display().to_string())),
+            "{folder}: {result:?}"
+        );
+    }
+}
+
+#[test]
 fn a_record_that_was_deleted_does_not_replace_your_own_file_with_a_placed_one() {
     let (f, record) = placed_over_an_own_file();
     fs::remove_file(&record).unwrap();

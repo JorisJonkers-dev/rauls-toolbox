@@ -74,18 +74,19 @@ impl Settings {
         Ok(true)
     }
 
-    /// Read `settings.ini` of the profile folder `dir`. A missing or unreadable file means every switch is off.
-    #[must_use]
-    pub fn read(dir: &Path) -> Settings {
-        let text = nvmod_instance::find_ci(dir, "settings.ini")
-            .and_then(|p| read_limited(&p).ok())
-            .map_or_default(|b| decode(&b));
-        let ini = Ini::parse(&text);
-        Settings {
+    /// Read `settings.ini` of the profile folder `dir`. Without the file every switch is off.
+    ///
+    /// # Errors
+    /// The file is there and cannot be read: with every switch off the game would use other INIs and saves than the
+    /// player chose.
+    pub fn read(dir: &Path) -> Result<Settings, String> {
+        let bytes = crate::read_if_there(&crate::at(dir, "settings.ini"))?;
+        let ini = Ini::parse(&decode(&bytes.unwrap_or_default()));
+        Ok(Settings {
             local_settings: truthy(ini.get("General", "LocalSettings")),
             local_saves: truthy(ini.get("General", "LocalSaves")),
             archive_invalidation: truthy(ini.get("General", "AutomaticArchiveInvalidation")),
-        }
+        })
     }
 }
 
@@ -97,7 +98,7 @@ mod tests {
     fn switches_are_read_and_default_to_off() {
         let dir = std::env::temp_dir().join(format!("nvmod-settings-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        assert_eq!(Settings::read(&dir), Settings::default());
+        assert_eq!(Settings::read(&dir), Ok(Settings::default()));
         std::fs::write(
             dir.join("settings.ini"),
             "[General]\r\nLocalSettings=true\r\nLocalSaves=false\r\nAutomaticArchiveInvalidation=true\r\n",
@@ -105,11 +106,11 @@ mod tests {
         .unwrap();
         assert_eq!(
             Settings::read(&dir),
-            Settings {
+            Ok(Settings {
                 local_settings: true,
                 local_saves: false,
                 archive_invalidation: true
-            }
+            })
         );
         std::fs::remove_dir_all(&dir).unwrap();
     }
@@ -131,7 +132,7 @@ mod tests {
             std::fs::read_to_string(dir.join("settings.ini")).unwrap(),
             before.replacen("LocalSaves=false", "LocalSaves=true", 1)
         );
-        assert!(Settings::read(&dir).local_saves);
+        assert!(Settings::read(&dir).unwrap().local_saves);
         assert!(
             !Settings::set(&dir, "LocalSaves", true).unwrap(),
             "no change, no write"
@@ -183,7 +184,7 @@ mod tests {
     fn a_switch_written_as_one_reads_as_on() {
         let dir = temp("one");
         std::fs::write(dir.join("settings.ini"), "[General]\nLocalSaves=1\n").unwrap();
-        assert!(Settings::read(&dir).local_saves);
+        assert!(Settings::read(&dir).unwrap().local_saves);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -197,7 +198,7 @@ mod tests {
             1,
             "no second file"
         );
-        assert!(Settings::read(&dir).local_saves);
+        assert!(Settings::read(&dir).unwrap().local_saves);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -227,8 +228,12 @@ mod tests {
         let dir = temp("big");
         let big = vec![b'a'; 17 * 1024 * 1024];
         std::fs::write(dir.join("settings.ini"), &big).unwrap();
-        let why = Settings::set(&dir, "LocalSaves", true).unwrap_err();
-        assert!(why.contains("settings.ini"), "{why}");
+        for why in [
+            Settings::set(&dir, "LocalSaves", true).unwrap_err(),
+            Settings::read(&dir).unwrap_err(),
+        ] {
+            assert!(why.contains("settings.ini"), "{why}");
+        }
         assert_eq!(std::fs::read(dir.join("settings.ini")).unwrap(), big);
         std::fs::remove_dir_all(&dir).unwrap();
     }
@@ -236,7 +241,7 @@ mod tests {
     #[test]
     fn a_profile_with_no_settings_file_has_every_switch_off() {
         let dir = temp("none");
-        let s = Settings::read(&dir);
+        let s = Settings::read(&dir).unwrap();
         assert_eq!(
             (s.local_settings, s.local_saves, s.archive_invalidation),
             (false, false, false)

@@ -114,7 +114,8 @@ pub fn list(
             .entries
             .iter()
             .filter(|e| e.kind == EntryKind::Mod && e.state != ModState::Foreign);
-        let settings = Settings::read(&dir);
+        // One damaged file does not hide the other Profiles; `apply` names it.
+        let settings = Settings::read(&dir).unwrap_or_default();
         profiles.push(ProfileRow {
             selected: selected.as_deref() == Some(name.as_str()),
             mods_enabled: mods
@@ -418,7 +419,8 @@ pub fn set(
         dry_run: request.dry_run,
     };
     if request.dry_run {
-        let current = Settings::read(&dir);
+        let current =
+            Settings::read(&dir).map_err(|why| JobError::new(ErrorKind::Failed, SET, why))?;
         let now = match key {
             "LocalSaves" => current.local_saves,
             "LocalSettings" => current.local_settings,

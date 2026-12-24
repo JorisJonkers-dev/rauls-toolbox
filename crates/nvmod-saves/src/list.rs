@@ -3,7 +3,7 @@
 //! `saves list`: the saves of a folder with the plugin count from the header.
 
 use crate::check::read_header;
-use crate::{cosave_name, save_files};
+use crate::{Error, cosave_name, save_files};
 use nvbase_files::{FileSystem, Kind};
 use serde::Serialize;
 use std::path::Path;
@@ -29,11 +29,13 @@ pub struct SaveInfo {
     pub cosave: bool,
 }
 
-/// The saves in `dir`, sorted by name (none when the folder cannot be read). A save whose header cannot be read is listed as `unreadable`. The
-/// modification time is not known to the file system trait: it is `None` here and filled in by the caller.
-pub(crate) fn list_on(fs: &dyn FileSystem, dir: &Path) -> Vec<SaveInfo> {
-    save_files(fs, dir)
-        .unwrap_or_default()
+/// The saves in `dir`, sorted by name. A save whose header cannot be read is listed as `unreadable`. The modification
+/// time is not known to the file system trait: it is `None` here and filled in by the caller.
+///
+/// # Errors
+/// The folder is there and cannot be read whole.
+pub(crate) fn list_on(fs: &dyn FileSystem, dir: &Path) -> Result<Vec<SaveInfo>, Error> {
+    let saves = save_files(fs, dir)?
         .into_iter()
         .map(|(name, path)| {
             let (status, problem, plugins, player) = match read_header(fs, &path) {
@@ -53,7 +55,8 @@ pub(crate) fn list_on(fs: &dyn FileSystem, dir: &Path) -> Vec<SaveInfo> {
                 player,
             }
         })
-        .collect()
+        .collect();
+    Ok(saves)
 }
 
 #[cfg(test)]
@@ -66,7 +69,7 @@ mod tests {
     fn a_readable_save_shows_its_size_player_and_plugin_count() {
         let bytes = SaveBuilder::new(3).plugins(&["A.esm", "B.esp"]).build();
         let fs = MemFs::new().file_bytes("/s/Save 3.fos", bytes.clone());
-        let got = list_on(&fs, Path::new("/s"));
+        let got = list_on(&fs, Path::new("/s")).unwrap();
         assert_eq!(
             got,
             [SaveInfo {
@@ -85,7 +88,7 @@ mod tests {
     #[test]
     fn a_save_with_a_damaged_header_is_listed_as_unreadable_with_its_size() {
         let fs = MemFs::new().file_bytes("/s/Cut.fos", "FO3SAVEGAME");
-        let got = list_on(&fs, Path::new("/s"));
+        let got = list_on(&fs, Path::new("/s")).unwrap();
         assert_eq!(got.len(), 1);
         assert_eq!((got[0].status, got[0].size), ("unreadable", 11));
         assert!(got[0].problem.is_some());
@@ -102,6 +105,7 @@ mod tests {
             .file("/s/C.fos", 1)
             .file("/t/B.nvse", 1);
         let got: Vec<(String, bool)> = list_on(&fs, Path::new("/s"))
+            .unwrap()
             .into_iter()
             .map(|s| (s.name, s.cosave))
             .collect();
@@ -122,6 +126,7 @@ mod tests {
             .file("/s/a.fos", 1)
             .file("/s/notes.txt", 1);
         let names: Vec<String> = list_on(&fs, Path::new("/s"))
+            .unwrap()
             .into_iter()
             .map(|s| s.name)
             .collect();
@@ -130,6 +135,19 @@ mod tests {
 
     #[test]
     fn a_folder_that_is_not_there_lists_nothing() {
-        assert_eq!(list_on(&MemFs::new(), Path::new("/none")).len(), 0);
+        let got = list_on(&MemFs::new(), Path::new("/none")).unwrap();
+        assert_eq!(got.len(), 0);
+    }
+
+    #[test]
+    fn a_folder_that_cannot_be_read_whole_is_not_shown_as_empty() {
+        let saves = || MemFs::new().file("/s/a.fos", 1).file("/s/b.fos", 1);
+        for fs in [saves().unreadable("/s"), saves().bad_entry("/s/b.fos")] {
+            let got = list_on(&fs, Path::new("/s"));
+            assert!(
+                matches!(&got, Err(Error::Refused(why)) if why.starts_with("/s: ")),
+                "{got:?}"
+            );
+        }
     }
 }
