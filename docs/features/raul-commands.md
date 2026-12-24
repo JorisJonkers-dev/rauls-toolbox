@@ -36,10 +36,28 @@ raul-legacy nvmod-help                    # the list of those commands
 - `raul doctor` and `raul verify` run the job of `nvmod-api` that `nvmod doctor` and `nvmod verify` run, so they find the same
   things; see [doctor.md](doctor.md) and [verify-install.md](verify-install.md). `raul-legacy doctor|verify|detect` and
   `nvmod doctor|verify` are unchanged and are now duplicates of the new commands.
-- A job that changes things has two phases: a plan (what would change, and a token) and an apply. The command line runs both;
-  `--dry-run` prints the plan only. No registered job changes anything yet.
-- The settings (the `config.toml` of `raul-legacy config`) give the game folders and the one Instance; the Instance is named
-  `default` and the Profile is the active or only Profile of it.
+- A command that changes something first shows its plan: a line for each change. Then it asks `Go on? [y/N]`, and only
+  `y` or `yes` goes on. `--yes` does not ask, and `--dry-run` stops at the plan. When nobody can answer, as in a script, the
+  command refuses (exit 2) and names these two options. No command of the new program changes anything yet.
+- Such a command holds the lock of the Instance, the same one that `nvmod` and the running game take. When something else changed
+  the Instance between the plan and the answer, nothing is done and it says so.
+- When standard error is a terminal, one line there shows how far the work is. It is never part of standard output, and it
+  stays away when `--log-level` shows the log in the same place.
+- Ctrl-C asks the command to stop at its next safe point (exit 4). On Linux and macOS, SIGTERM and SIGHUP do the same.
+- Each run leaves a [log](run-logs.md). `--log-level <level>` says how much of it to show as well.
+- The settings (the `config.toml` of `raul-legacy config`) give the game folders and the Instances. The Instance under
+  `storage.root` is always there, by the name `default`. More of them go in a list, which has no command yet:
+
+  ```toml
+  [instances]
+  current = "modded"
+
+  [instances.folders]
+  modded = "/games/modded"
+  ```
+
+  A command works on the Instance that `--instance <name>` names, else on the current one. Which Profile is active is in the
+  Instance's own file, and `--profile <name>` names another one.
 - One set of exit codes, the same as the nvmod commands: 0 done, 1 a problem found, 2 refused, 3 verification failed,
   4 the job failed (also an internal error or a cancel), 5 the command line was not understood. `--help` and `--version`
   exit 0. The old new-program code 2 for a command line it did not understand is now 5.
@@ -70,4 +88,4 @@ raul-legacy nvmod-help                    # the list of those commands
   [`raul-core`](../../crates/raul-core/), [`raul-bench`](../../crates/raul-bench/).
 - Related pages: [game-discovery.md](game-discovery.md), [setup-pipeline.md](setup-pipeline.md), [launch-and-run.md](launch-and-run.md).
 - Crates of the registry: [`raul-job`](../../crates/raul-job/) (what a job is), [`raul-jobs`](../../crates/raul-jobs/) (the jobs and the runner of the window), [`raul-mcp`](../../crates/raul-mcp/) (the tool server).
-- Tests: tests in `crates/raul-cli/src/` (in process), `crates/raul/tests/program.rs` (four runs of the program) and `crates/raul/src/main.rs`; `crates/raul-cli-legacy/tests/` (cli, run, scene, ...).
+- Tests: tests in `crates/raul-cli/src/` (in process), `crates/raul/tests/program.rs` (runs of the program) and `crates/raul/src/`; `crates/raul-cli-legacy/tests/` (cli, run, scene, ...).
