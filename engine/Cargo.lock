@@ -2725,12 +2725,39 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvdiag-contract"
+version = "0.0.0"
+dependencies = [
+ "nvbase-schema",
+ "schemars",
+ "serde",
+ "serde_json",
+ "workspace-hack",
+]
+
+[[package]]
+name = "nvdiag-log"
+version = "0.0.0"
+dependencies = [
+ "nvdiag-contract",
+ "serde",
+ "serde_json",
+ "tracing",
+ "tracing-subscriber",
+ "workspace-hack",
+]
+
+[[package]]
 name = "nvengine"
 version = "0.0.0"
 dependencies = [
+ "nvdata-testkit",
+ "nvdiag-contract",
+ "nvdiag-log",
  "nvengine-app",
  "nvplay-conformance",
  "nvplay-contract",
+ "tracing",
 ]
 
 [[package]]
@@ -2738,7 +2765,12 @@ name = "nvengine-app"
 version = "0.0.0"
 dependencies = [
  "bevy",
+ "nvdata-testkit",
+ "nvdiag-contract",
+ "nvdiag-log",
  "nvengine-extenders",
+ "nvplay-contract",
+ "tracing",
 ]
 
 [[package]]

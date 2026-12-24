@@ -1,6 +1,6 @@
 # engine
 
-The engine product, the `nvengine-` family (a placeholder prefix; the engine has no name yet). This folder is its own Cargo workspace with its own lock file, because it is the only place that may link Bevy. It path-depends on the root crates of the `nvbase`, `nvdata`, `nvplay` and `nvsim` families and on nothing else from the root.
+The engine product, the `nvengine-` family (a placeholder prefix; the engine has no name yet). This folder is its own Cargo workspace with its own lock file, because it is the only place that may link Bevy. It path-depends on the root crates of the `nvbase`, `nvdata`, `nvdiag`, `nvplay` and `nvsim` families and on nothing else from the root.
 
 Every crate is one folder in `crates/`, named like its package. They are in four areas of [`areas.toml`](../areas.toml), which also names the crates that the design plans and nobody has written yet:
 

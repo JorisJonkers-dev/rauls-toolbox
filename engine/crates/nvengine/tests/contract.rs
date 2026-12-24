@@ -15,6 +15,8 @@ use nvplay_contract::protocol::ExitCode;
 fn engine(args: &[OsString]) -> EngineAnswer {
     let output = Command::new(env!("CARGO_BIN_EXE_nvengine"))
         .args(args)
+        // The logs of these runs are not for the person whose machine this is.
+        .env("NVMOD_STATE_DIR", env!("CARGO_TARGET_TMPDIR"))
         .output()
         .unwrap();
     EngineAnswer {

@@ -2,30 +2,30 @@
 
 //! What the program does for each verb of `nvplay-contract`.
 
-use std::ffi::OsString;
 use std::io::{self, Write};
 use std::path::Path;
 
 use nvplay_contract::describe::Description;
 use nvplay_contract::events::{Event, Level};
-use nvplay_contract::invoke::Invocation;
+use nvplay_contract::invoke::{Invocation, UsageError};
 use nvplay_contract::plan::{LaunchPlan, PlanProblem};
 use nvplay_contract::protocol::{ExitCode, Verb};
 
 /// The verbs that do something. `play` is not one of them: it always refuses.
 const VERBS: [Verb; 2] = [Verb::Describe, Verb::Check];
 
-/// Runs one command line. The answer for a launcher goes to `out`, words for a person to `err`.
+/// Runs one command line, or says why it is none. The answer for a launcher goes to `out`, words
+/// for a person to `err`.
 ///
 /// # Errors
 ///
 /// Returns the error of `out` or `err` when one of them cannot be written.
 pub fn run(
-    args: impl IntoIterator<Item = OsString>,
+    invocation: Result<Invocation, UsageError>,
     out: &mut dyn Write,
     err: &mut dyn Write,
 ) -> io::Result<ExitCode> {
-    let code = match Invocation::parse(args) {
+    let code = match invocation {
         Ok(Invocation::Describe) => {
             writeln!(out, "{}", description().to_json())?;
             ExitCode::Ok
@@ -66,6 +66,7 @@ fn with_events(verb: Verb, out: &mut dyn Write, plan: &Path) -> io::Result<ExitC
     writeln!(out, "{}", Event::started(verb).to_line())?;
     let (code, reasons) = check(plan);
     for message in reasons {
+        tracing::error!(reason = message, "the game cannot start");
         let level = Level::Error;
         writeln!(out, "{}", Event::Log { level, message }.to_line())?;
     }
@@ -109,12 +110,14 @@ fn check(file: &Path) -> (ExitCode, Vec<String>) {
 
 #[cfg(test)]
 mod tests {
+    use std::ffi::OsString;
+
     use super::*;
 
     /// The exit code, the answer and the words for a person.
     fn ran(args: &[OsString]) -> (ExitCode, String, String) {
         let (mut out, mut err) = (Vec::new(), Vec::new());
-        let code = run(args.iter().cloned(), &mut out, &mut err).unwrap();
+        let code = run(Invocation::parse(args.to_vec()), &mut out, &mut err).unwrap();
         let text = |bytes| String::from_utf8(bytes).unwrap();
         (code, text(out), text(err))
     }

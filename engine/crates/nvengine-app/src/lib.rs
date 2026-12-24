@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The plugin wiring of the engine.
+//! The plugin wiring of the engine, and the start of its run log.
 //!
 //! Each engine crate exports one plugin group. [`EnginePlugins`] lists those groups and holds
-//! no logic of its own.
+//! no logic of its own. [`run_log`] starts the log that every crate writes to.
 
 #![forbid(unsafe_code)]
+
+pub mod run_log;
 
 use bevy::app::{PluginGroup, PluginGroupBuilder};
 use nvengine_extenders::ExtenderPlugins;

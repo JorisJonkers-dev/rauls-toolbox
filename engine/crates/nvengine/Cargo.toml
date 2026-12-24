@@ -13,8 +13,12 @@ role = "app"
 [dependencies]
 nvengine-app = { path = "../nvengine-app" }
 nvplay-contract = { path = "../../../crates/nvplay-contract" }
+tracing.workspace = true
 
 [dev-dependencies]
+nvdata-testkit = { path = "../../../crates/nvdata-testkit" }
+nvdiag-contract = { path = "../../../crates/nvdiag-contract" }
+nvdiag-log = { path = "../../../crates/nvdiag-log" }
 nvplay-conformance = { path = "../../../crates/nvplay-conformance" }
 
 [lints]
