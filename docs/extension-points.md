@@ -1,7 +1,12 @@
 # Extension points
 
 How the engine is extended, and the one pattern to follow for each kind of extension. The
-reasons are in section 8.8 of [PLAN.md](PLAN.md).
+reasons are in section 8.8 of [PLAN.md](PLAN.md). The design that comes next is in
+[design/](design/README.md).
+
+Part of what this page describes is decided and not built yet. Such a part is marked **Decided,
+not built**. Do not look for it in the code, and do not build it on the way to something else: it
+has a Task of its own.
 
 There are five seams. A new function, system, plugin or mod interface goes through one of
 them. If none fits, stop and ask before inventing a sixth.
@@ -9,10 +14,10 @@ them. If none fits, stop and ask before inventing a sixth.
 | # | Seam | You add | Where | Skill |
 | --- | --- | --- | --- | --- |
 | 1 | Script function table | A row and a body | `crates/nvdata-script/catalogue/`, then `crates/nvsim-*/src/functions/` or `engine/crates/nvengine-extenders/src/functions/` | `add-script-function` |
-| 2 | Host traits of the simulation | A method on a host trait, or a new `nvsim` crate with its own | `crates/nvsim-*/` | `implement-system` |
+| 2 | Capability traits of the simulation | A small trait for one domain, or a new `nvsim` crate with its own | `crates/nvsim-*/` | `implement-system` |
 | 3 | Engine plugin groups | A crate that exports one plugin group | `engine/crates/nvengine-*`, one line in `nvengine-app` | `add-engine-plugin` |
 | 4 | Code mods | A function of the mod interface | `engine/crates/nvengine-modsdk/wit/mod.wit`, `engine/crates/nvengine-codemod` | `add-code-mod-interface` |
-| 5 | Data mods | Nothing in the engine: a mod is files | `crates/nvdata-vfs` decides which file wins; `nvdata-resolve` (not here yet) will decide which record wins | none |
+| 5 | Data mods | Nothing in the engine: a mod is files | `crates/nvdata-vfs` decides which file wins; `crates/nvdata-resolve` holds the load order and the ids, and gets the table that decides which record wins | none |
 
 Three rules hold for all of them.
 
@@ -26,7 +31,31 @@ Three rules hold for all of them.
 - **The simulation stays headless.** Code outside `engine/` never links Bevy. Only `engine/`
   does, and `cargo xtask deps` checks it.
 
-What exists today is the mechanism of each seam with synthetic examples. The examples are
+## The way in and out of the simulation
+
+The simulation (`nvsim`) owns the state of the game. Everything else asks it for changes and reads
+what came of them, by these four things. The whole design is in
+[engine-extension.md](design/engine-extension.md).
+
+| | What it is | Who uses it |
+| --- | --- | --- |
+| Command | A request to change something, in an envelope that says who sent it. It is checked in one place and applied at the start of a tick. | Input, the console, code mods, plugin DLLs, co-op, the lab |
+| Event | A record of something that happened, with its cause, in one ordered log | The engine, mods, co-op, tests |
+| Projection | A copy of the rows somebody subscribed to; after the first delivery only what changed | The engine, mods, co-op, tests |
+| `Mirror` | The trait by which an engine crate turns the rows of one domain into Bevy entities | Engine crates only |
+
+A script body is the one exception: it runs inside a tick and calls the functions of the domain
+directly ([section 1](#1-script-function-table)). They are the same functions that apply commands,
+so a script passes the same check and leaves the same events, with the script as their origin.
+
+The envelope, the event log, the gate and the clock are types in `crates/nvsim-core` today.
+**Decided, not built**: the world that steps, projections, and the `Mirror` trait
+([The engine mirror](design/engine-extension.md#the-engine-mirror-d15)). Until they are there, an
+engine crate keeps to section 3 and holds no state of the game.
+
+## What exists today
+
+Each seam exists as a mechanism with synthetic examples. The examples are
 marked `SYNTHETIC` and describe nothing of the game. Do not model a real entry on their names
 or numbers.
 
@@ -41,8 +70,17 @@ A script function has two halves.
   row, and reports a row without a body and a body without a row.
 
 Functions of script extenders are more rows of the same table, with the extender's id as the
-group's `origin`. The engine never loads a DLL
-([ADR 0042](adr/0042-no-windows-plugin-loading-in-the-engine.md)).
+group's `origin`.
+
+A plugin DLL of a mod can add rows too. The engine does not load it into itself: a program of its
+own, `nvengine-dllhost`, runs the DLL in a sandbox, and each script function that the DLL
+registers becomes one more row. A call waits for the answer up to a deadline. What such a function
+changes in the game goes through a command, as for a code mod
+([The DLL host](design/code-mods.md#the-dll-host)). A row that this repository has a body for
+always goes before the row of a DLL ([ADR 0050](adr/0050-plugin-dlls-in-a-sandboxed-host.md),
+which replaces the part of [ADR 0042](adr/0042-no-windows-plugin-loading-in-the-engine.md) that
+ruled DLLs out).
+**Decided, not built.**
 
 Where a body goes:
 
@@ -61,8 +99,11 @@ How to add a function:
    `nvsim_script::Body`, and one `table.register("<Name>", <body>)` line in that file's
    `register` function. A new file needs only `pub fn register(table: &mut FunctionTable)`;
    the build finds it.
-4. A body reaches the outside only through its `Host`. A client-side body asks for its part
-   with `extension::<T>(host)` and returns `CallError::HostLacks` when the host has none.
+4. A body reaches the outside only through what it is given. Today that is `Host`, of which a
+   new body uses `log` and nothing else. **Decided, not built**: the body gets a context with one small trait per
+   domain, and its row names the ones it needs, so that a missing one is found when the table is
+   built and not in the middle of a call ([section 2](#2-capability-traits-of-the-simulation)).
+   The example `example_client.rs` still asks for its part by type; do not copy that.
 5. Test the body next to it, including what it refuses. Format the file with
    `rustfmt --edition 2024 <file>`: `cargo fmt` does not find modules that only generated
    code declares.
@@ -74,22 +115,36 @@ A crate other than `nvsim-script` that holds bodies copies its `build.rs` (three
 gets one call in `nvengine_extenders::build_table`. That call is the only hand-written line
 per crate.
 
-## 2. Host traits of the simulation
+## 2. Capability traits of the simulation
 
-Every `nvsim` crate owns a small trait for what it needs from the outside. Whoever runs the
-crate implements the trait: the engine with real parts, a test with a recording fake. The
-crate never reaches for a global, a window or the engine. `nvsim_script::Host` is the model.
+Every `nvsim` crate owns small traits for what it needs from the outside. Whoever runs the
+crate implements them: the engine with real parts, a test with a recording fake. The crate never
+reaches for a global, a window or the engine.
+
+One trait serves one domain and one purpose, such as writing to the log, playing a sound or
+showing a message. A body or a system asks for the traits it needs and for no others. Each trait
+has three implementations and no more:
+
+- a **null fake** that does nothing, for a headless run;
+- a **recording fake** that keeps what was asked, for tests;
+- **one bridge** to the real thing.
+
+**Decided, not built** (D11 in [design/README.md](design/README.md), and
+[Capability traits](design/engine-extension.md#capability-traits-d11)). Today there is one trait,
+`nvsim_script::Host`, with the log and a method that hands out any type at all, and
+`RecordingHost` for tests. The traits above replace it.
 
 How to extend:
 
 1. A body or system needs something new from the outside. Check that a spec describes it.
-2. Add one method to the crate's host trait, with a default where a sensible one exists, so
-   that existing hosts keep compiling.
-3. Implement it in the crate's recording fake and in the engine's host.
-4. If only some bodies need a part and it exists only in the client, do not add a method:
-   give the part its own type and reach it through `Host::extension`.
+2. See whether it changes the state of the game. Then it is no new way out: a body calls the
+   functions of the domain, which it is given as a trait too, and everyone else sends a command.
+3. Otherwise add a method to the trait of that domain, or a trait when the domain has none. Do
+   not widen `Host` for a part that only some bodies need, and do not reach the part by its type.
+4. Write the null fake, the recording fake and the bridge in the same change, and a test that
+   uses the recording fake.
 
-A new game system is a new `nvsim-<system>` crate with its own host trait, created by the
+A new game system is a new `nvsim-<system>` crate with its own traits, created by the
 pull request that brings its spec and first caller (`implement-system` skill).
 
 ## 3. Engine plugin groups
@@ -102,7 +157,9 @@ How to add an engine crate:
 1. Create `engine/crates/nvengine-<name>/` with a README, `#![forbid(unsafe_code)]`
    and at least one test.
 2. Put the crate's behaviour in plugins. State goes in resources and components that the
-   crate owns; other crates read them, they do not reach into its systems.
+   crate owns; other crates read them, they do not reach into its systems. State of the game is
+   not among them: it belongs to the simulation, and a `Mirror` shows it (see
+   [The way in and out of the simulation](#the-way-in-and-out-of-the-simulation)).
 3. Export one `PluginGroup` that adds the crate's plugins.
 4. Add one `.add_group(<Name>Plugins)` line to `EnginePlugins` in
    `engine/crates/nvengine-app/src/lib.rs`.
@@ -138,8 +195,16 @@ How to add a function to the interface:
 A data mod is files: plugins, archives and loose files in a mod folder. Nothing in the engine
 changes when one is added. The launch plan lists the folders in priority order and
 `nvdata-vfs` decides every winner; the engine, the conflict viewer and deployment all take
-winners from it. Record overrides will be resolved once by `nvdata-resolve`, which does not
-exist yet.
+winners from it.
 
-A new precedence case is a change to `nvdata-vfs` with a unit test, after an observation has
-confirmed the case. DLL files in a mod folder are ignored and reported.
+Which version of a record counts is decided in one place too, `nvdata-resolve`. The crate holds
+the load order, the ids and the map from the ids of a file to those of a session today.
+**Decided, not built**: its table of all versions of every record, with the winner of each
+([data-and-identity.md](design/data-and-identity.md#forms-and-state)). The rule is in
+[specs/records/record-winner.md](../specs/records/record-winner.md).
+
+A new precedence case is a change with a unit test, after an observation has confirmed the case: to
+`nvdata-vfs` when it is about files, and to `nvdata-resolve` when it is about records.
+
+A DLL in a mod folder does nothing by lying there. It is reported, and it runs only when the
+player's profile lists it, in the host of [section 1](#1-script-function-table) (ADR 0050).
