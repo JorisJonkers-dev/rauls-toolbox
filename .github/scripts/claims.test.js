@@ -83,6 +83,12 @@ test('a lock file counts when the Task names no manifest of its workspace', () =
     ['engine/Cargo.lock', 'crates/a/'],
     ['engine/Cargo.lock', 'Cargo.toml'],
     ['fuzz/a/Cargo.lock', 'fuzz/a/Cargo.toml'],
+    // What the bot cannot read for certain does not excuse the lock file.
+    ['Cargo.lock', '[a-z]*.toml'],
+    ['Cargo.lock', 'crates/{a,b}/Cargo.toml'],
+    ['Cargo.lock', 'Cargo.toml/'],
+    // Quick to answer, however long the glob is.
+    ['engine/Cargo.lock', `${'**/'.repeat(300)}none`],
   ]) {
     assert.deepStrictEqual(pathsToCompare(paths), paths);
   }

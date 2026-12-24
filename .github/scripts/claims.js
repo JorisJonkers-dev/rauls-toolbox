@@ -102,9 +102,13 @@ const MANIFESTS = [
   ['Cargo.toml'], ['xtask', 'Cargo.toml'], ['workspace-hack', 'Cargo.toml'], ['crates', '*', 'Cargo.toml'],
 ];
 
-/** Whether one segment of a glob can match one segment of a manifest's path. */
+/**
+ * Whether one segment of a glob can match one segment of a manifest's path. A pattern with `[` or `{` matches nothing
+ * here, so the lock file still counts: that can refuse a claim, and never lets two Tasks change one lock file.
+ */
 function segmentMatches(pattern, name) {
-  if (name === '*' || /[[{]/.test(pattern)) return true;
+  if (/[[{]/.test(pattern)) return false;
+  if (name === '*') return true;
   const source = pattern.replace(/[.+^$()|\\\]}]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.');
   return new RegExp(`^${source}$`).test(name);
 }
@@ -119,8 +123,11 @@ function segmentsMatch(glob, path) {
 /** Whether a glob can match a manifest of the workspace in `folder`, given as segments. */
 function canHoldManifest(glob, folder) {
   const text = glob.trim().replace(/^\.\//, '');
-  // A folder, and a star at the end, stand for everything below too.
-  const segments = text.replace(/\/$/, '').split('/').concat(/[/*]$/.test(text) ? ['**'] : []);
+  // A folder stands for everything below it, and a star at the end too.
+  const below = text.endsWith('/') ? ['*', '**'] : text.endsWith('*') ? ['**'] : [];
+  // Several `**` in a row say no more than one, and would take very long to try.
+  const segments = text.replace(/\/$/, '').split('/').concat(below)
+    .filter((segment, i, all) => segment !== '**' || all[i - 1] !== '**');
   return MANIFESTS.some((manifest) => segmentsMatch(segments, [...folder, ...manifest]));
 }
 
