@@ -26,3 +26,38 @@ paths = [
 
 [areas]
 formats = "File readers"
+
+[progress]
+track = "foundations"
+name = "File readers"
+
+# By kind of data (docs/adr/0057), so a group can be split. Data loading holds what every kind needs: the load order,
+# which copy of a file counts, folders, settings, text, compressed data, and the programs and libraries next to the data.
+[progress.capabilities]
+"formats.archives" = "archives"
+"formats.data_files" = "loading"
+"formats.data_files.save_game" = "saves"
+"formats.data_files.script_scan" = "scripts"
+"formats.inflate" = "loading"
+"formats.meshes_and_images.dds_hostile_input" = "textures"
+"formats.meshes_and_images.dds_quality" = "textures"
+"formats.meshes_and_images.dds_reader" = "textures"
+"formats.meshes_and_images.dds_writer" = "textures"
+"formats.meshes_and_images.mip_chains_and_resize" = "textures"
+"formats.meshes_and_images.nif_hostile_input" = "meshes"
+"formats.meshes_and_images.nif_object_blocks" = "meshes"
+"formats.meshes_and_images.nif_placeholder_water_shape" = "meshes"
+"formats.meshes_and_images.nif_round_trip" = "meshes"
+"formats.meshes_and_images.nif_terrain_blocks" = "meshes"
+"formats.pe" = "loading"
+"formats.plugin_container" = "plugins"
+"formats.plugins.archive_extraction" = "archives"
+"formats.plugins.archive_hostile_input" = "archives"
+"formats.plugins.archive_reader" = "archives"
+"formats.plugins.archive_writer" = "archives"
+"formats.plugins.archive_writer_limits" = "archives"
+"formats.plugins.asset_resolution" = "loading"
+"formats.plugins.plugin_header_masters" = "plugins"
+"formats.plugins.stub_plugin" = "plugins"
+"formats.record_layouts" = "plugins"
+"formats.script_bytecode" = "scripts"

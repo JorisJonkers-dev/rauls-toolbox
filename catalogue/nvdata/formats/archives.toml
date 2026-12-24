@@ -7,31 +7,34 @@ origin = "ours"
 
 [[item]]
 id = "read_names"
-title = "Names are lower-cased with forward slashes"
+title = "List the files in an archive under one spelling of their names"
 status = "implemented"
+notes = "Names are lower-cased with forward slashes."
 
 [[item]]
 id = "compression"
-title = "The compression flag and the toggle bit decide compressed"
+title = "Tell which files in an archive are compressed"
 status = "implemented"
+notes = "The compression flag and the toggle bit decide compressed."
 
 [[item]]
 id = "bad_header_refused"
-title = "A wrong signature or version, truncated input and oversized counts are refused"
+title = "Refuse a damaged archive or one of another version"
 status = "implemented"
+notes = "A wrong signature or version, truncated input and oversized counts are refused."
 
 [[item]]
 id = "large_archive_cheap"
-title = "A two-gigabyte class archive costs only its directory"
+title = "List the files of a very large archive without reading what they hold"
 status = "implemented"
 
 [[item]]
 id = "never_panics"
-title = "Mutated archives never panic"
+title = "Read any damaged archive without a crash"
 status = "implemented"
 
 [[item]]
 id = "packing"
-title = "Writing BSA archives"
+title = "Pack the loose files of a Mod into an archive"
 status = "n/a"
 reason = "nvmod only reads archives; packing is not part of the MVP"

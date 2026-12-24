@@ -2,40 +2,47 @@
 # Ported-From: nvmod-rs/nvmod-catalogue
 [group]
 id = "formats.data_files"
-title = "Text, ini, save and plugin-list readers"
+title = "Text files, plugin lists and saves"
 origin = "ours"
 
 [[item]]
 id = "plugin_lists"
-title = "plugins.txt is read with names, comments, stars and a code page"
+title = "Read a plugin list, with its comments and marks"
 status = "implemented"
+notes = "plugins.txt is read with names, comments, stars and a code page."
 
 [[item]]
 id = "locked_order"
-title = "The locked-order file round-trips with its header and CRLF"
+title = "Read and write the list of plugins that keep a fixed place"
 status = "implemented"
+notes = "The locked-order file round-trips with its header and CRLF."
 
 [[item]]
 id = "ini_reader"
-title = "Ini sections, keys and Qt strings are read"
+title = "Read the settings files of Mod Organizer"
 status = "implemented"
+notes = "Ini sections, keys and Qt strings are read."
 
 [[item]]
 id = "save_game"
-title = "A save game is read; truncation is an error, not a panic"
+title = "Read the player, the level and the plugins of a save"
 status = "implemented"
+notes = "A save game is read; truncation is an error, not a panic."
 
 [[item]]
 id = "script_scan"
-title = "Scripts of a plugin are scanned for opcodes, including compressed records"
+title = "List the script functions that a plugin calls"
 status = "implemented"
+notes = "Scripts of a plugin are scanned for opcodes, including compressed records."
 
 [[item]]
 id = "text_code_pages"
-title = "Text is UTF-8 or Windows-1252, and encoding refuses what the code page lacks"
+title = "Read text in UTF-8 or Windows-1252, and write Windows-1252"
 status = "implemented"
+notes = "Text is UTF-8 or Windows-1252, and encoding refuses what the code page lacks."
 
 [[item]]
 id = "scan_bounded"
-title = "A directory scan does not follow symlinks and bounds its depth"
+title = "List the files of a Mod without following links or going too deep"
 status = "implemented"
+notes = "A directory scan does not follow symlinks and bounds its depth."

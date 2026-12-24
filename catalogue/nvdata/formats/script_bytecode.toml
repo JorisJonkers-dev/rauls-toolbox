@@ -8,54 +8,63 @@ notes = "Compiled script bytes to a tree of blocks, statements, expressions and 
 
 [[item]]
 id = "decode_statements_and_blocks"
-title = "Statements, blocks and If chains are rebuilt from compiled bytes, and every stray marker is kept in place and counted"
+title = "Turn a compiled script back into blocks and statements"
 status = "implemented"
+notes = "Statements, blocks and If chains are rebuilt from compiled bytes, and every stray marker is kept in place and counted."
 evidence = ["crates/nvdata-script/src/decode/tests.rs"]
 
 [[item]]
 id = "decode_parameters"
-title = "The parameters of a call are read by the encodings of the function table; bytes no reading explains are kept raw and counted"
+title = "Read the arguments of every script call, and keep those it cannot read"
 status = "implemented"
+notes = "The parameters of a call are read by the encodings of the function table; bytes no reading explains are kept raw and counted."
 evidence = ["crates/nvdata-script/src/decode/tests.rs"]
 
 [[item]]
 id = "decode_expressions"
-title = "A postfix expression reads as numbers, variables, references, calls and operators; a token no reading explains keeps the rest of the expression raw"
+title = "Read the calculations and conditions of a compiled script"
 status = "implemented"
+notes = "A postfix expression reads as numbers, variables, references, calls and operators; a token no reading explains keeps the rest of the expression raw."
 evidence = ["crates/nvdata-script/src/decode/tests.rs"]
 
 [[item]]
 id = "decode_limits"
-title = "A script that is too long is refused, blocks nested too deep are left out, a call with too many parameters is kept raw: nothing runs away or overflows the stack"
+title = "Limit how long and how deeply nested a compiled script may be"
 status = "implemented"
+notes = "A script that is too long is refused, blocks nested too deep are left out, a call with too many parameters is kept raw: nothing runs away or overflows the stack."
 evidence = ["crates/nvdata-script/src/decode/tests.rs", "crates/nvdata-script/tests/decode_properties.rs"]
 
 [[item]]
 id = "decode_never_panics"
-title = "Whatever the bytes, the decoder returns a tree and a report and never panics, and what it decoded flattens back to the statement count"
+title = "Read any damaged compiled script without a crash"
 status = "implemented"
+notes = "Whatever the bytes, the decoder returns a tree and a report and never panics, and what it decoded flattens back to the statement count."
 evidence = ["crates/nvdata-script/tests/decode_properties.rs"]
 
 [[item]]
 id = "function_table"
-title = "The function table is built from the catalogue; lookup by opcode and by name; a wide or repeated opcode is refused"
+title = "Look up a script function by its number or its name"
 status = "implemented"
+notes = "The function table is built from the catalogue; lookup by opcode and by name; a wide or repeated opcode is refused."
 evidence = ["crates/nvdata-script/src/table/tests.rs"]
 
 [[item]]
 id = "script_units"
-title = "The script units of a record are read with their owner, variables and reference list, and counts of what could not be read"
+title = "List the scripts of a record with their variables and references"
 status = "implemented"
+notes = "The script units of a record are read with their owner, variables and reference list, and counts of what could not be read."
 evidence = ["crates/nvdata-esm/src/script_units/tests.rs"]
 
 [[item]]
 id = "canonical_text"
-title = "A decoded program prints as canonical text, one line per statement, with ids as the caller's type prints them"
+title = "Print a compiled script as readable text"
 status = "implemented"
+notes = "A decoded program prints as canonical text, one line per statement, with ids as the caller's type prints them."
 evidence = ["crates/nvdata-script/src/decompile/tests.rs"]
 
 [[item]]
 id = "remote_script_index"
-title = "Which script a form runs, and that script's variables, as a plugin or the whole load order sees them"
+title = "Find the script that a form runs, and its variables, over the whole load order"
 status = "implemented"
+notes = "Which script a form runs, and that script's variables, as a plugin or the whole load order sees them."
 evidence = ["crates/nvdata-script/src/resolve/tests.rs"]
