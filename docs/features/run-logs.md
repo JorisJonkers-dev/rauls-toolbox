@@ -10,7 +10,7 @@ happened without opening the files. Nothing is sent anywhere.
 Built: showing the last run, one run or all of them, the filter, the time limit, the counts, and following a log while
 programs write it. Not built yet: the log window.
 
-Today the `raul` and `nvmod` commands write logs. The engine will write them too when it is linked to the log
+The `raul` and `nvmod` commands write logs, and so does the engine (`nvengine`), in the same form and folder
 ([logging](../design/logging.md)).
 
 ## How to use it
