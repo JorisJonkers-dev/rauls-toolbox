@@ -17,11 +17,15 @@ const MAX_HOPS: usize = 40;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Node {
-    File { data: Vec<u8>, private: bool },
+    File { data: Vec<u8>, mode: u32 },
     Dir,
     Link(PathBuf),
     Other,
 }
+
+/// The mode of a file that nobody chose a mode for, and of a private one.
+const PLAIN: u32 = 0o644;
+const PRIVATE: u32 = 0o600;
 
 /// One of the operations of [`FileSystem`] that changes or reads content, for [`MemFs::fail`] and [`MemFs::log`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -32,6 +36,8 @@ pub enum Op {
     CreateDirAll,
     /// [`FileSystem::create_new`].
     CreateNew,
+    /// [`FileSystem::copy_permissions`], failing on the file that gets them.
+    CopyPermissions,
     /// [`FileSystem::rename`], failing on its destination.
     Rename,
     /// [`FileSystem::remove_file`].
@@ -49,13 +55,15 @@ struct State {
     counter: u64,
 }
 
-/// An in-memory file system that can also fail on demand.
+/// An in-memory file system that can also fail on demand. It answers as a disk does on Linux; a test does the same
+/// calls on both and compares. It keeps no permissions of a folder.
 #[derive(Debug, Default)]
 pub struct MemFs {
     state: Mutex<State>,
     unreadable: BTreeSet<PathBuf>,
     bad_entries: BTreeSet<PathBuf>,
     failing: BTreeSet<(Op, PathBuf)>,
+    size: Option<u64>,
 }
 
 impl Clone for MemFs {
@@ -65,6 +73,7 @@ impl Clone for MemFs {
             unreadable: self.unreadable.clone(),
             bad_entries: self.bad_entries.clone(),
             failing: self.failing.clone(),
+            size: self.size,
         }
     }
 }
@@ -82,40 +91,134 @@ impl State {
         self.nodes.insert(path.to_path_buf(), node);
     }
 
-    /// The path with every link on it replaced by its target; the last part too when `follow_last`.
+    /// The path with every link on it replaced by its target; the last part too when `follow_last`. The last part need not
+    /// be there; every part before it must be a folder.
     fn resolve(&self, path: &Path, follow_last: bool, hops: usize) -> io::Result<PathBuf> {
         if hops > MAX_HOPS {
             return Err(io::Error::other("too many levels of symbolic links"));
         }
-        let parts: Vec<Component<'_>> = path.components().collect();
+        if path.as_os_str().is_empty() {
+            return Err(io::Error::from(io::ErrorKind::NotFound));
+        }
         let mut current = PathBuf::new();
-        for (index, part) in parts.iter().enumerate() {
-            current.push(part);
-            let last = index + 1 == parts.len();
-            if let Some(Node::Link(target)) = self.nodes.get(&current)
-                && (follow_last || !last)
-            {
-                let base = current
-                    .parent()
-                    .map_or_else(PathBuf::new, Path::to_path_buf);
-                let joined = if target.is_absolute() {
-                    target.clone()
-                } else {
-                    base.join(target)
-                };
-                current = self.resolve(&joined, true, hops + 1)?;
+        let mut parts = path.components().peekable();
+        while let Some(part) = parts.next() {
+            match part {
+                Component::Prefix(_) | Component::RootDir => current.push(part),
+                Component::CurDir => {}
+                // The folder above the root is the root. Above the start of a relative path there is nothing here.
+                Component::ParentDir => {
+                    if !current.pop() && !current.has_root() {
+                        return Err(io::Error::from(io::ErrorKind::NotFound));
+                    }
+                }
+                Component::Normal(name) => {
+                    let last = parts.peek().is_none();
+                    let link = current.join(name);
+                    current = match self.nodes.get(&link) {
+                        Some(Node::Link(target)) if follow_last || !last => {
+                            self.resolve(&current.join(target), true, hops + 1)?
+                        }
+                        _ => link,
+                    };
+                    if !last && self.at(&current)? != &Node::Dir {
+                        return Err(io::Error::from(io::ErrorKind::NotADirectory));
+                    }
+                }
             }
         }
-        Ok(current)
+        // The same path keeps the separators it was written with, so that a test reads its own names on Windows.
+        Ok(if current == path {
+            path.to_path_buf()
+        } else {
+            current
+        })
+    }
+
+    /// What is at `real`, a path without links. The root is always there, and so is the folder that relative paths
+    /// start in.
+    fn at(&self, real: &Path) -> io::Result<&Node> {
+        match self.nodes.get(real) {
+            Some(node) => Ok(node),
+            None if real.parent().is_none() => Ok(&Node::Dir),
+            None => Err(io::Error::from(io::ErrorKind::NotFound)),
+        }
+    }
+
+    /// The place for a new entry at `path`: its folder is there, and nothing is at the path itself.
+    fn free(&self, path: &Path) -> io::Result<PathBuf> {
+        let real = self.resolve(path, false, 0)?;
+        match self.at(&real) {
+            Ok(_) => Err(io::Error::from(io::ErrorKind::AlreadyExists)),
+            Err(_) => Ok(real),
+        }
+    }
+
+    fn has_entries(&self, real: &Path) -> bool {
+        self.nodes.keys().any(|path| path.parent() == Some(real))
+    }
+
+    fn create_dir_all(&mut self, dir: &Path) -> io::Result<()> {
+        let mut free = self.free(dir);
+        if let (Err(e), Some(parent)) = (&free, dir.parent())
+            && e.kind() == io::ErrorKind::NotFound
+        {
+            self.create_dir_all(parent)?;
+            free = self.free(dir);
+        }
+        match free {
+            Ok(real) => {
+                self.nodes.insert(real, Node::Dir);
+                Ok(())
+            }
+            Err(_) if matches!(self.node(dir, true), Ok((_, Node::Dir))) => Ok(()),
+            Err(e) => Err(e),
+        }
+    }
+
+    fn rename(&mut self, from: &Path, to: &Path) -> io::Result<()> {
+        let from = self.resolve(from, false, 0)?;
+        let to = self.resolve(to, false, 0)?;
+        let node = self.at(&from)?.clone();
+        if from == to {
+            return Ok(());
+        }
+        let is_dir = node == Node::Dir;
+        if is_dir && to.starts_with(&from) {
+            return Err(io::Error::from(io::ErrorKind::InvalidInput));
+        }
+        if from.starts_with(&to) {
+            return Err(io::Error::from(io::ErrorKind::DirectoryNotEmpty));
+        }
+        match self.at(&to) {
+            Ok(Node::Dir) if !is_dir => return Err(io::Error::from(io::ErrorKind::IsADirectory)),
+            Ok(Node::Dir) if self.has_entries(&to) => {
+                return Err(io::Error::from(io::ErrorKind::DirectoryNotEmpty));
+            }
+            Ok(Node::Dir) | Err(_) => {}
+            Ok(_) if is_dir => return Err(io::Error::from(io::ErrorKind::NotADirectory)),
+            Ok(_) => {}
+        }
+        self.nodes.remove(&from);
+        let below: Vec<PathBuf> = self
+            .nodes
+            .keys()
+            .filter(|path| path.starts_with(&from))
+            .cloned()
+            .collect();
+        for path in below {
+            if let (Some(moved), Ok(rest)) = (self.nodes.remove(&path), path.strip_prefix(&from)) {
+                self.nodes.insert(to.join(rest), moved);
+            }
+        }
+        self.nodes.insert(to, node);
+        Ok(())
     }
 
     fn node(&self, path: &Path, follow_last: bool) -> io::Result<(PathBuf, Node)> {
         let real = self.resolve(path, follow_last, 0)?;
-        match self.nodes.get(&real) {
-            Some(node) => Ok((real, node.clone())),
-            None if real.has_root() && real.parent().is_none() => Ok((real, Node::Dir)),
-            None => Err(io::Error::from(io::ErrorKind::NotFound)),
-        }
+        let node = self.at(&real)?.clone();
+        Ok((real, node))
     }
 }
 
@@ -147,9 +250,20 @@ impl MemFs {
     pub fn file_bytes(self, path: impl AsRef<Path>, bytes: impl Into<Vec<u8>>) -> Self {
         let node = Node::File {
             data: bytes.into(),
-            private: false,
+            mode: PLAIN,
         };
         self.with(|s| s.put(path.as_ref(), node))
+    }
+
+    /// Gives the file at `path`, which is there already, the permissions `to` as on Unix: `0o600` is private, `0o444`
+    /// is read-only.
+    #[must_use]
+    pub fn mode(self, path: impl AsRef<Path>, to: u32) -> Self {
+        self.with(|s| {
+            if let Some(Node::File { mode, .. }) = s.nodes.get_mut(path.as_ref()) {
+                *mode = to;
+            }
+        })
     }
 
     /// Adds an empty folder.
@@ -192,6 +306,14 @@ impl MemFs {
         self
     }
 
+    /// Makes a disk that holds `bytes` bytes of content in all, the files that are there already too. A new file that
+    /// does not fit fails with [`io::ErrorKind::StorageFull`] and is not made.
+    #[must_use]
+    pub fn sized(mut self, bytes: u64) -> Self {
+        self.size = Some(bytes);
+        self
+    }
+
     /// Every [`Op`] done so far with the path it was done on, in order (a rename is logged by its destination).
     #[must_use]
     pub fn log(&self) -> Vec<(Op, PathBuf)> {
@@ -207,13 +329,19 @@ impl MemFs {
         }
     }
 
-    /// Whether the file at `path` was made private (readable by its owner only).
+    /// The permissions of the file at `path` as on Unix; `None` when it is not a file.
+    #[must_use]
+    pub fn mode_of(&self, path: impl AsRef<Path>) -> Option<u32> {
+        match self.lock().node(path.as_ref(), true) {
+            Ok((_, Node::File { mode, .. })) => Some(mode),
+            _ => None,
+        }
+    }
+
+    /// Whether the file at `path` is private (nothing for anyone but its owner).
     #[must_use]
     pub fn is_private(&self, path: impl AsRef<Path>) -> bool {
-        matches!(
-            self.lock().node(path.as_ref(), true),
-            Ok((_, Node::File { private: true, .. }))
-        )
+        self.mode_of(path).is_some_and(|mode| mode & !0o700 == 0)
     }
 
     /// The paths of every file, link and other entry, sorted.
@@ -237,23 +365,16 @@ impl MemFs {
 }
 
 fn meta_of(node: &Node) -> Meta {
-    match node {
-        Node::File { data, .. } => Meta {
-            kind: Kind::File,
-            len: data.len() as u64,
-        },
-        Node::Dir => Meta {
-            kind: Kind::Dir,
-            len: 0,
-        },
-        Node::Link(target) => Meta {
-            kind: Kind::Symlink,
-            len: target.as_os_str().len() as u64,
-        },
-        Node::Other => Meta {
-            kind: Kind::Other,
-            len: 0,
-        },
+    let (kind, len) = match node {
+        Node::File { data, .. } => (Kind::File, data.len() as u64),
+        Node::Dir => (Kind::Dir, 0),
+        Node::Link(target) => (Kind::Symlink, target.as_os_str().len() as u64),
+        Node::Other => (Kind::Other, 0),
+    };
+    Meta {
+        kind,
+        len,
+        read_only: matches!(node, Node::File { mode, .. } if mode & 0o222 == 0),
     }
 }
 
@@ -265,7 +386,7 @@ impl FileSystem for MemFs {
         let state = self.lock();
         let (real, node) = state.node(dir, true)?;
         if node != Node::Dir {
-            return Err(io::Error::other("not a directory"));
+            return Err(io::Error::from(io::ErrorKind::NotADirectory));
         }
         Ok(state
             .nodes
@@ -296,93 +417,86 @@ impl FileSystem for MemFs {
             .map(|(_, node)| meta_of(&node))
     }
 
+    fn real_path(&self, path: &Path) -> io::Result<PathBuf> {
+        self.lock().node(path, true).map(|(real, _)| real)
+    }
+
     fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
         self.check(Op::Read, path)?;
         match self.lock().node(path, true)? {
             (_, Node::File { data, .. }) => Ok(data),
+            (_, Node::Dir) => Err(io::Error::from(io::ErrorKind::IsADirectory)),
             _ => Err(io::Error::other("not a file")),
         }
     }
 
     fn create_dir_all(&self, dir: &Path) -> io::Result<()> {
         self.check(Op::CreateDirAll, dir)?;
-        let mut state = self.lock();
-        match state.nodes.get(dir) {
-            Some(Node::Dir) => Ok(()),
-            Some(_) => Err(io::Error::other("not a directory")),
-            None => {
-                state.put(dir, Node::Dir);
-                Ok(())
-            }
-        }
+        self.lock().create_dir_all(dir)
     }
 
     fn create_new(&self, path: &Path, bytes: &[u8], private: bool, _sync: bool) -> io::Result<()> {
         self.check(Op::CreateNew, path)?;
         let mut state = self.lock();
-        if state.nodes.contains_key(path) {
-            return Err(io::Error::from(io::ErrorKind::AlreadyExists));
+        let real = state.free(path)?;
+        let used: u64 = state.nodes.values().map(|node| meta_of(node).len).sum();
+        if self
+            .size
+            .is_some_and(|size| used + bytes.len() as u64 > size)
+        {
+            return Err(io::Error::from(io::ErrorKind::StorageFull));
         }
-        let parent = path.parent().unwrap_or_else(|| Path::new(""));
-        if !parent.as_os_str().is_empty() && state.node(parent, true).is_err() {
-            return Err(io::Error::from(io::ErrorKind::NotFound));
-        }
-        state.put(
-            path,
+        state.nodes.insert(
+            real,
             Node::File {
                 data: bytes.to_vec(),
-                private,
+                mode: if private { PRIVATE } else { PLAIN },
             },
         );
         Ok(())
     }
 
+    fn copy_permissions(&self, from: &Path, to: &Path) -> io::Result<()> {
+        self.check(Op::CopyPermissions, to)?;
+        let mut state = self.lock();
+        let like = state.node(from, true)?.1;
+        let real = state.node(to, true)?.0;
+        if let (Node::File { mode, .. }, Some(Node::File { mode: old, .. })) =
+            (like, state.nodes.get_mut(&real))
+        {
+            *old = mode;
+        }
+        Ok(())
+    }
+
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
         self.check(Op::Rename, to)?;
-        let mut state = self.lock();
-        let Some(node) = state.nodes.remove(from) else {
-            return Err(io::Error::from(io::ErrorKind::NotFound));
-        };
-        if node == Node::Dir {
-            let below: Vec<PathBuf> = state
-                .nodes
-                .keys()
-                .filter(|path| path.starts_with(from))
-                .cloned()
-                .collect();
-            for path in below {
-                if let (Some(moved), Ok(rest)) =
-                    (state.nodes.remove(&path), path.strip_prefix(from))
-                {
-                    state.put(&to.join(rest), moved);
-                }
-            }
-        }
-        state.put(to, node);
-        Ok(())
+        self.lock().rename(from, to)
     }
 
     fn remove_dir(&self, path: &Path) -> io::Result<()> {
         self.check(Op::RemoveDir, path)?;
         let mut state = self.lock();
-        match state.nodes.get(path) {
-            None => return Err(io::Error::from(io::ErrorKind::NotFound)),
-            Some(Node::Dir) => {}
-            Some(_) => return Err(io::Error::other("not a directory")),
+        let (real, node) = state.node(path, false)?;
+        if node != Node::Dir {
+            return Err(io::Error::from(io::ErrorKind::NotADirectory));
         }
-        if state.nodes.keys().any(|p| p.parent() == Some(path)) {
-            return Err(io::Error::other("the folder is not empty"));
+        if state.has_entries(&real) {
+            return Err(io::Error::from(io::ErrorKind::DirectoryNotEmpty));
         }
-        state.nodes.remove(path);
+        state.nodes.remove(&real);
         Ok(())
     }
 
     fn remove_file(&self, path: &Path) -> io::Result<()> {
         self.check(Op::RemoveFile, path)?;
-        match self.lock().nodes.remove(path) {
-            Some(_) => Ok(()),
-            None => Err(io::Error::from(io::ErrorKind::NotFound)),
+        let mut state = self.lock();
+        let (real, node) = state.node(path, false)?;
+        if node == Node::Dir {
+            return Err(io::Error::from(io::ErrorKind::IsADirectory));
         }
+        state.nodes.remove(&real);
+        Ok(())
     }
 
     fn sync_dir(&self, dir: &Path) -> io::Result<()> {
@@ -417,6 +531,194 @@ mod tests {
         assert_eq!(names(&fs, "/r"), ["a"]);
         assert_eq!(names(&fs, "/r/a/b"), ["c.txt"]);
         assert_eq!(fs.stat(Path::new("/r/a")).unwrap().kind, Kind::Dir);
+    }
+
+    /// One call on a file system, with paths below the root of the test.
+    #[cfg(target_os = "linux")]
+    #[derive(Debug, Clone)]
+    enum Call {
+        CreateDirAll(String),
+        CreateNew(String),
+        Rename(String, String),
+        RemoveFile(String),
+        RemoveDir(String),
+        Read(String),
+        List(String),
+        Stat(String),
+        Lstat(String),
+        RealPath(String),
+        CopyPermissions(String, String),
+    }
+
+    #[cfg(target_os = "linux")]
+    impl Call {
+        /// Does the call below `root`. The answer is text without the root: what was found, or the kind of the error
+        /// where a caller may act on it.
+        fn on(&self, fs: &dyn FileSystem, root: &Path) -> Result<String, String> {
+            let at = |path: &str| root.join(path);
+            let meta = |m: Meta| format!("{:?} {} {}", m.kind, m.len, m.read_only);
+            let done = match self {
+                Self::CreateDirAll(p) => fs.create_dir_all(&at(p)).map(|()| String::new()),
+                Self::CreateNew(p) => fs
+                    .create_new(&at(p), p.as_bytes(), false, false)
+                    .map(|()| String::new()),
+                Self::Rename(from, to) => fs.rename(&at(from), &at(to)).map(|()| String::new()),
+                Self::RemoveFile(p) => fs.remove_file(&at(p)).map(|()| String::new()),
+                Self::RemoveDir(p) => fs.remove_dir(&at(p)).map(|()| String::new()),
+                Self::Read(p) => fs.read(&at(p)).map(|bytes| format!("{bytes:?}")),
+                Self::List(p) => fs.list(&at(p)).map(|entries| {
+                    let mut names: Vec<_> = entries
+                        .into_iter()
+                        .map(|e| e.map(|e| (e.name, e.kind)).unwrap())
+                        .collect();
+                    names.sort();
+                    format!("{names:?}")
+                }),
+                // The size of a folder and of a link is the system's own affair.
+                Self::Stat(p) | Self::Lstat(p) => {
+                    let found = if matches!(self, Self::Stat(_)) {
+                        fs.stat(&at(p))
+                    } else {
+                        fs.lstat(&at(p))
+                    };
+                    found.map(|m| match m.kind {
+                        Kind::File => meta(m),
+                        kind => format!("{kind:?}"),
+                    })
+                }
+                Self::RealPath(p) => fs
+                    .real_path(&at(p))
+                    .map(|real| format!("{:?}", real.strip_prefix(root))),
+                // The call is for files: a folder with the permissions of a file cannot be entered.
+                Self::CopyPermissions(_, to)
+                    if fs.stat(&at(to)).is_ok_and(|m| m.kind == Kind::Dir) =>
+                {
+                    Ok(String::new())
+                }
+                Self::CopyPermissions(from, to) => fs
+                    .copy_permissions(&at(from), &at(to))
+                    .map(|()| String::new()),
+            };
+            // `ErrorKind` has no stable name for a loop of links, so the memory says `Other`.
+            done.map_err(|e| format!("{:?}", e.kind()).replace("FilesystemLoop", "Other"))
+        }
+    }
+
+    /// Every entry below `dir` with its kind and, for a file, its content.
+    #[cfg(target_os = "linux")]
+    fn tree(fs: &dyn FileSystem, dir: &Path, prefix: &str, out: &mut Vec<String>) {
+        for entry in fs.list(dir).unwrap() {
+            let entry = entry.unwrap();
+            let name = format!("{prefix}{}", entry.name.to_string_lossy());
+            let path = dir.join(&entry.name);
+            match entry.kind {
+                Kind::File => out.push(format!("{name} = {:?}", fs.read(&path).unwrap())),
+                Kind::Dir => tree(fs, &path, &format!("{name}/"), out),
+                _ => {}
+            }
+            out.push(format!("{name}: {:?}", entry.kind));
+        }
+        out.sort();
+    }
+
+    #[cfg(target_os = "linux")]
+    fn calls() -> impl proptest::strategy::Strategy<Value = Vec<Call>> {
+        use proptest::prelude::*;
+        // Few names, so that the calls meet: `l` and `m` are links, `f` is a file and `d` a folder at the start.
+        // A `..` that would be the last part, or lead above the root of the test, is left out: on the disk that is a real
+        // folder.
+        let below = |parts: Vec<&'static str>, last: &str| {
+            let mut depth = 0;
+            let mut path = String::new();
+            for part in parts {
+                depth += if part == ".." { -1 } else { 1 };
+                if depth < 0 {
+                    depth = 0;
+                } else {
+                    path = path + part + "/";
+                }
+            }
+            path + last
+        };
+        let names = prop::sample::select(&["d", "e", "f", "l", "m"][..]);
+        let before = prop::sample::select(&["d", "e", "f", "l", "m", ".."][..]);
+        let path = (proptest::collection::vec(before, 0..4), names)
+            .prop_map(move |(parts, last)| below(parts, last))
+            .boxed();
+        let two = (path.clone(), path.clone()).boxed();
+        let one = prop_oneof![
+            path.clone().prop_map(Call::CreateDirAll),
+            path.clone().prop_map(Call::CreateNew),
+            two.clone().prop_map(|(a, b)| Call::Rename(a, b)),
+            path.clone().prop_map(Call::RemoveFile),
+            path.clone().prop_map(Call::RemoveDir),
+            path.clone().prop_map(Call::Read),
+            path.clone().prop_map(Call::List),
+            path.clone().prop_map(Call::Stat),
+            path.clone().prop_map(Call::Lstat),
+            path.prop_map(Call::RealPath),
+            two.prop_map(|(a, b)| Call::CopyPermissions(a, b)),
+        ];
+        proptest::collection::vec(one, 1..12)
+    }
+
+    #[cfg(target_os = "linux")]
+    proptest::proptest! {
+        #![proptest_config(proptest::prelude::ProptestConfig::with_cases(512))]
+        #[test]
+        fn the_memory_answers_as_the_disk_does(calls in calls()) {
+            use crate::OsFs;
+            let dir = tempfile::tempdir().unwrap();
+            let root = std::fs::canonicalize(dir.path()).unwrap();
+            std::fs::create_dir(root.join("d")).unwrap();
+            std::fs::write(root.join("f"), b"f").unwrap();
+            std::os::unix::fs::symlink("d", root.join("l")).unwrap();
+            std::os::unix::fs::symlink("f", root.join("d/m")).unwrap();
+            let memory = MemFs::new()
+                .dir(root.join("d"))
+                .file_bytes(root.join("f"), "f")
+                .link(root.join("l"), "d")
+                .link(root.join("d/m"), "f");
+            for call in &calls {
+                let (disk, fake) = (call.on(&OsFs, &root), call.on(&memory, &root));
+                proptest::prop_assert_eq!(disk, fake, "{:?} of {:?}", call, &calls);
+            }
+            let (mut disk, mut fake) = (Vec::new(), Vec::new());
+            tree(&OsFs, &root, "", &mut disk);
+            tree(&memory, &root, "", &mut fake);
+            proptest::prop_assert_eq!(disk, fake, "after {:?}", &calls);
+        }
+    }
+
+    #[test]
+    fn a_disk_of_a_size_is_full_when_it_is_reached() {
+        let fs = MemFs::new().file("/d/a", 6).sized(10);
+        let write = |name, len| fs.create_new(Path::new(name), &vec![1; len], false, false);
+        let full = write("/d/b", 5).unwrap_err();
+        assert_eq!(full.kind(), io::ErrorKind::StorageFull);
+        assert_eq!(names(&fs, "/d"), ["a"]);
+        write("/d/b", 4).unwrap();
+        assert!(write("/d/c", 1).is_err());
+        write("/d/empty", 0).unwrap();
+        // What is removed makes room.
+        fs.remove_file(Path::new("/d/a")).unwrap();
+        write("/d/c", 6).unwrap();
+        assert!(
+            fs.clone()
+                .create_new(Path::new("/d/e"), b"x", false, false)
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn a_step_up_ends_at_the_root_and_leads_nowhere_from_a_relative_path() {
+        let fs = MemFs::new().file("/a", 1).file("x", 1).file("d/y", 1);
+        assert!(fs.stat(Path::new("/../a")).is_ok());
+        assert!(fs.stat(Path::new("d/../x")).is_ok());
+        for path in ["../x", "d/../../x", "/../x"] {
+            let error = fs.stat(Path::new(path)).unwrap_err();
+            assert_eq!(error.kind(), io::ErrorKind::NotFound, "{path}");
+        }
     }
 
     #[test]

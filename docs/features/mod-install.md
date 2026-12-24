@@ -36,6 +36,8 @@ unless you name it). Without `--profile` the Instance's only Profile is used. Ev
   refuses the install (exit 2) and leaves the Instance as it was. The limits are `--max-extract-bytes` (default 32 GiB),
   `-entries` (500000), `-entry-bytes` (8 GiB), `-ratio` (500), `-depth` (64), `-operations` (4000000) and
   `-seconds` (30 minutes); a value that is not a number is a usage error (exit 5).
+- An archive with a name that Windows cannot hold is refused on every system, and the message names it: one of
+  `<>:"|?*`, a dot or a space at the end of a file or folder name, or a device name such as `CON`.
 - A wrapper folder, or a `Data` folder, around the files is removed. A plugin file name that does not fit the Windows
   code page is refused.
 - The Mod is added enabled at the top of `modlist.txt` (priority 1, the highest), unless `--after <mod>` puts it just

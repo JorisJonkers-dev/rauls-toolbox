@@ -7,9 +7,17 @@
 
 use std::fmt;
 use std::path::PathBuf;
+use std::time::Duration;
 
-use nvbase_process::CommandLine;
+use nvbase_process::{CommandLine, Limits, RunError};
 use nvplay_contract::protocol::{ExitCode, Verb};
+
+/// What an engine program may take to answer. The lab asks only what the engine can do, which is a few lines; a verb
+/// that plays a scene needs limits of its own.
+const LIMITS: Limits = Limits {
+    time: Duration::from_secs(60),
+    output: 16 * 1024 * 1024,
+};
 
 /// What an engine program answered.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -27,12 +35,20 @@ pub struct EngineReply {
 pub enum DriverError {
     /// The program could not be started.
     NotStarted,
+    /// The program ran too long or wrote too much, and was stopped.
+    Stopped,
+    /// The program ran, and the system did not say how it ended.
+    Lost,
 }
 
 impl fmt::Display for DriverError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::NotStarted => f.write_str("the engine program could not be started"),
+            Self::Stopped => {
+                f.write_str("the engine program ran too long or wrote too much, and was stopped")
+            }
+            Self::Lost => f.write_str("how the engine program ended is not known"),
         }
     }
 }
@@ -77,12 +93,14 @@ impl EngineDriver for ProgramDriver {
     fn run(&self, verb: Verb, args: &[String]) -> Result<EngineReply, DriverError> {
         let output = self
             .command_line(verb, args)
-            .to_command()
-            .stdin(std::process::Stdio::null())
-            .output()
-            .map_err(|_| DriverError::NotStarted)?;
+            .run(&LIMITS)
+            .map_err(|e| match e {
+                RunError::NotStarted(_) => DriverError::NotStarted,
+                RunError::Lost(_) => DriverError::Lost,
+                RunError::TookTooLong(_) | RunError::WroteTooMuch(_) => DriverError::Stopped,
+            })?;
         Ok(EngineReply {
-            exit_code: output.status.code(),
+            exit_code: output.code,
             stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
             stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
         })
@@ -121,6 +139,25 @@ mod tests {
         assert_eq!(
             driver.run(Verb::Describe, &[]),
             Err(DriverError::NotStarted)
+        );
+    }
+
+    /// `yes` writes its arguments over and over until it is stopped.
+    #[cfg(unix)]
+    #[test]
+    fn an_engine_that_never_stops_writing_is_stopped() {
+        let driver = ProgramDriver::new(PathBuf::from("yes"));
+        assert_eq!(driver.run(Verb::Describe, &[]), Err(DriverError::Stopped));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_engine_that_answers_is_read_whole() {
+        let driver = ProgramDriver::new(PathBuf::from("echo"));
+        let reply = driver.run(Verb::Describe, &["a b".to_owned()]).unwrap();
+        assert_eq!(
+            (reply.exit_code, reply.stdout.as_str()),
+            (Some(0), "describe a b\n")
         );
     }
 

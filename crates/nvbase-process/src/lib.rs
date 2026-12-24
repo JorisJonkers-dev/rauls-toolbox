@@ -3,7 +3,8 @@
 //! Fixed command lines for running other programs, and the one check whether a program runs.
 //!
 //! A [`CommandLine`] keeps the program and each argument as separate values. Nothing is ever
-//! joined into one string and handed to a shell, so an argument cannot become a command.
+//! joined into one string and handed to a shell, so an argument cannot become a command. [`CommandLine::run`] runs it to
+//! its end, within the [`Limits`] of its caller.
 //!
 //! The check ([`find_named`], [`find_pid`]) answers [`ProcessCheck`] or [`PidCheck`]: running, not running, or
 //! unknown. It takes its list of processes from a [`ProcessSource`]: [`HostProcesses`] on Linux, macOS and Windows,
@@ -14,6 +15,7 @@
 mod check;
 mod folder;
 mod host;
+mod run;
 
 pub use check::{
     FakeProcesses, PidCheck, ProcessCheck, ProcessEntry, ProcessSource, find_named, find_pid,
@@ -21,6 +23,7 @@ pub use check::{
 };
 pub use folder::ProcFolder;
 pub use host::{HostProcesses, source_from_env};
+pub use run::{Finished, Limits, RunError};
 
 use std::ffi::OsString;
 use std::process::Command;

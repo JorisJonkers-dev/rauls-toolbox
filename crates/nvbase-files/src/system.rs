@@ -4,7 +4,7 @@
 
 use std::ffi::OsString;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// What an entry is, without following a link unless the call says so.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -37,6 +37,9 @@ pub struct Meta {
     pub kind: Kind,
     /// Its size in bytes.
     pub len: u64,
+    /// Whether it is marked so that nobody changes it: no write permission for anyone on Unix, the read-only mark on
+    /// Windows (which says nothing about a folder).
+    pub read_only: bool,
 }
 
 /// The questions this crate asks of the disk. Implemented by [`crate::OsFs`] and [`crate::MemFs`].
@@ -60,6 +63,12 @@ pub trait FileSystem {
     /// The path does not exist.
     fn lstat(&self, path: &Path) -> io::Result<Meta>;
 
+    /// The path of the same file or folder with every link on it followed (`std::fs::canonicalize`).
+    ///
+    /// # Errors
+    /// The path does not exist, or a link on it does not resolve.
+    fn real_path(&self, path: &Path) -> io::Result<PathBuf>;
+
     /// The whole content of the file at `path`.
     ///
     /// # Errors
@@ -77,8 +86,14 @@ pub trait FileSystem {
     /// on Unix; elsewhere the folder's own rules apply). It never writes through an existing file or link.
     ///
     /// # Errors
-    /// The file exists already, or cannot be written.
+    /// The file exists already, or cannot be written. A file that could be written in part only is removed again.
     fn create_new(&self, path: &Path, bytes: &[u8], private: bool, sync: bool) -> io::Result<()>;
+
+    /// Gives the file `to` the permissions of `from`, links followed: the mode on Unix, the read-only mark on Windows.
+    ///
+    /// # Errors
+    /// One of them does not exist, or the file system keeps no permissions.
+    fn copy_permissions(&self, from: &Path, to: &Path) -> io::Result<()>;
 
     /// Moves `from` to `to`, replacing `to` in one step.
     ///
@@ -86,7 +101,7 @@ pub trait FileSystem {
     /// The move failed.
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()>;
 
-    /// Removes the file or link at `path`.
+    /// Removes the file or link at `path`, also a link to a folder. What a link points to stays.
     ///
     /// # Errors
     /// The path does not exist, or cannot be removed.
@@ -133,6 +148,10 @@ impl<T: FileSystem + ?Sized> FileSystem for &T {
         (**self).lstat(path)
     }
 
+    fn real_path(&self, path: &Path) -> io::Result<PathBuf> {
+        (**self).real_path(path)
+    }
+
     fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
         (**self).read(path)
     }
@@ -143,6 +162,10 @@ impl<T: FileSystem + ?Sized> FileSystem for &T {
 
     fn create_new(&self, path: &Path, bytes: &[u8], private: bool, sync: bool) -> io::Result<()> {
         (**self).create_new(path, bytes, private, sync)
+    }
+
+    fn copy_permissions(&self, from: &Path, to: &Path) -> io::Result<()> {
+        (**self).copy_permissions(from, to)
     }
 
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
@@ -183,9 +206,16 @@ mod tests {
         assert_eq!(by_ref.stat(Path::new("/r/a")).unwrap().len, 3);
         assert_eq!(by_ref.lstat(Path::new("/r/d")).unwrap().kind, Kind::Dir);
         assert_eq!(by_ref.read(Path::new("/r/a")).unwrap(), b"abc");
+        assert_eq!(
+            by_ref.real_path(Path::new("/r/a")).unwrap(),
+            Path::new("/r/a")
+        );
         by_ref.create_dir_all(Path::new("/r/e")).unwrap();
         by_ref
             .create_new(Path::new("/r/n"), b"n", false, true)
+            .unwrap();
+        by_ref
+            .copy_permissions(Path::new("/r/a"), Path::new("/r/n"))
             .unwrap();
         by_ref.rename(Path::new("/r/n"), Path::new("/r/m")).unwrap();
         by_ref.remove_file(Path::new("/r/m")).unwrap();

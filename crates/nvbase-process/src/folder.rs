@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! A process list read from a folder laid out like Linux's `/proc`: one folder per process id, holding `comm` (the
-//! name) and `stat`. It is `/proc` itself on Linux, and a folder a test writes anywhere else.
+//! name), `stat` and `cmdline`. It is `/proc` itself on Linux, and a folder a test writes anywhere else.
 
 use crate::check::{ProcessEntry, ProcessSource, is_ended_state, stat_state};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// The most characters of a program's name the Linux kernel keeps in `comm`.
+/// The most bytes of a program's name the Linux kernel keeps in `comm`.
 const COMM_LEN: usize = 15;
 
 /// The processes listed in a folder like `/proc`. A folder that is not there lists no process.
@@ -27,20 +27,41 @@ impl ProcFolder {
     }
 }
 
+/// The name in a `comm` file, and whether the kernel cut it short. The cut can fall behind a space, which then belongs to
+/// the name, and inside a letter, which is then left out.
+fn name_of(comm: &[u8]) -> (String, bool) {
+    let comm = comm.strip_suffix(b"\n").unwrap_or(comm);
+    let truncated = comm.len() == COMM_LEN;
+    let whole = match std::str::from_utf8(comm) {
+        Err(e) if truncated && e.error_len().is_none() => &comm[..e.valid_up_to()],
+        _ => comm,
+    };
+    (String::from_utf8_lossy(whole).into_owned(), truncated)
+}
+
+/// The file name of the program in a `cmdline` file, whose words end in a zero byte. A Windows program that Wine runs has a
+/// Windows path there. A program that has ended has nothing there, and neither has a part of the kernel.
+fn program_of(cmdline: &[u8]) -> Option<String> {
+    let path = cmdline.split(|b| *b == 0).next()?;
+    let name = path.rsplit(|b| matches!(b, b'/' | b'\\')).next()?;
+    (!name.is_empty()).then(|| String::from_utf8_lossy(name).into_owned())
+}
+
 /// One process folder, or `None` when it is not a process (no numeric name, no `comm`).
 fn entry_of(dir: &Path, file_name: &str) -> Option<ProcessEntry> {
     let pid = file_name.parse().ok()?;
-    let comm = fs::read_to_string(dir.join("comm")).ok()?;
-    let name = comm.trim().to_owned();
-    let zombie = fs::read_to_string(dir.join("stat"))
+    let (name, truncated) = name_of(&fs::read(dir.join("comm")).ok()?);
+    let program = fs::read(dir.join("cmdline")).ok();
+    let zombie = fs::read(dir.join("stat"))
         .ok()
-        .and_then(|stat| stat_state(&stat))
+        .and_then(|stat| stat_state(&String::from_utf8_lossy(&stat)))
         .is_some_and(is_ended_state);
     Some(ProcessEntry {
         pid,
-        truncated: name.chars().count() == COMM_LEN,
         name,
+        program: program.and_then(|p| program_of(&p)),
         zombie,
+        truncated,
     })
 }
 
@@ -125,7 +146,7 @@ mod tests {
     }
 
     #[test]
-    fn a_name_of_fifteen_characters_is_taken_as_cut_short() {
+    fn a_name_of_fifteen_bytes_is_taken_as_cut_short() {
         let dir = Scratch::new("long");
         proc_entry(&dir.0, "13", "modorganizer.ex", "S");
         let source = ProcFolder::new(&dir.0);
@@ -137,6 +158,64 @@ mod tests {
         proc_entry(&short.0, "13", "modorganizer", "S");
         assert_eq!(
             find_named(&ProcFolder::new(&short.0), &wanted(&["ModOrganizer.exe"])),
+            ProcessCheck::NotRunning
+        );
+    }
+
+    #[test]
+    fn a_name_is_cut_after_fifteen_bytes_whatever_they_are() {
+        for (comm, name, cut) in [
+            ("bash\n".as_bytes(), "bash", false),
+            (b"bash", "bash", false),
+            (b"two words\n", "two words", false),
+            // A space at the end is where the kernel cut, and belongs to the name.
+            (b"fourteen bytes \n", "fourteen bytes ", true),
+            // Seven letters of two bytes, and half of the next one.
+            (
+                b"\xc3\xb6\xc3\xb6\xc3\xb6\xc3\xb6\xc3\xb6\xc3\xb6\xc3\xb6\xc3\n",
+                "\u{f6}\u{f6}\u{f6}\u{f6}\u{f6}\u{f6}\u{f6}",
+                true,
+            ),
+            // Not text at all: still a program.
+            (b"a\xffb\n", "a\u{fffd}b", false),
+        ] {
+            assert_eq!(name_of(comm), (name.to_owned(), cut), "{comm:?}");
+        }
+    }
+
+    #[test]
+    fn the_program_is_the_file_name_of_the_first_word() {
+        for (cmdline, name) in [
+            (&b"/usr/bin/sleep\x0030\0"[..], Some("sleep")),
+            (b"sleep\0", Some("sleep")),
+            (
+                b"C:\\Modding\\MO 2\\ModOrganizer.exe\0--pick\0\0\0",
+                Some("ModOrganizer.exe"),
+            ),
+            (b"Z:\\games/tools\\a b.exe", Some("a b.exe")),
+            (b"", None),
+            (b"/\0x\0", None),
+        ] {
+            assert_eq!(program_of(cmdline).as_deref(), name, "{cmdline:?}");
+        }
+    }
+
+    #[test]
+    fn a_program_is_found_by_the_name_in_its_command_line() {
+        let dir = Scratch::new("cmdline");
+        proc_entry(&dir.0, "20", "MainThread", "S");
+        fs::write(
+            dir.0.join("20/cmdline"),
+            "C:\\MO2\\ModOrganizer.exe\0-p\0Test\0",
+        )
+        .unwrap();
+        let source = ProcFolder::new(&dir.0);
+        assert_eq!(
+            find_named(&source, &wanted(&["ModOrganizer.exe"])),
+            ProcessCheck::Running("modorganizer.exe".to_owned())
+        );
+        assert_eq!(
+            find_named(&source, &wanted(&["Test"])),
             ProcessCheck::NotRunning
         );
     }

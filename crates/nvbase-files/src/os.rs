@@ -4,12 +4,23 @@
 
 use std::fs;
 use std::io::{self, Read, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use crate::busy;
 use crate::system::{DirEntry, FileSystem, Kind, Meta};
 
-/// The real file system.
+/// Does `change`, and on Windows does it again for about a second while another program holds the file.
+fn when_free<T>(change: impl FnMut() -> io::Result<T>) -> io::Result<T> {
+    #[cfg(windows)]
+    let held = |error: &io::Error| busy::windows_says_busy(error.raw_os_error());
+    #[cfg(not(windows))]
+    let held = |_: &io::Error| false;
+    busy::patiently(change, held, std::thread::sleep)
+}
+
+/// The real file system. On Windows it waits about a second for a file that another program holds before a read, a rename
+/// or a removal is an error.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct OsFs;
 
@@ -29,6 +40,7 @@ fn meta_of(meta: &fs::Metadata) -> Meta {
     Meta {
         kind: kind_of(meta.file_type()),
         len: meta.len(),
+        read_only: meta.permissions().readonly(),
     }
 }
 
@@ -56,8 +68,16 @@ impl FileSystem for OsFs {
         fs::symlink_metadata(path).map(|m| meta_of(&m))
     }
 
+    fn real_path(&self, path: &Path) -> io::Result<PathBuf> {
+        fs::canonicalize(path)
+    }
+
     fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
-        fs::read(path)
+        #[cfg(windows)]
+        let held = |error: &io::Error| busy::windows_says_unreadable_now(error.raw_os_error());
+        #[cfg(not(windows))]
+        let held = |_: &io::Error| false;
+        busy::patiently(|| fs::read(path), held, std::thread::sleep)
     }
 
     fn create_dir_all(&self, dir: &Path) -> io::Result<()> {
@@ -74,23 +94,41 @@ impl FileSystem for OsFs {
         #[cfg(not(unix))]
         let _ = private;
         let mut file = options.open(path)?;
-        file.write_all(bytes)?;
-        if sync {
-            file.sync_all()?;
+        let mut written = file.write_all(bytes);
+        if written.is_ok() && sync {
+            written = file.sync_all();
         }
-        Ok(())
+        drop(file);
+        if written.is_err() {
+            // Half a file, on a full disk say, is of no use to anyone.
+            let _ = self.remove_file(path);
+        }
+        written
+    }
+
+    fn copy_permissions(&self, from: &Path, to: &Path) -> io::Result<()> {
+        fs::set_permissions(to, fs::metadata(from)?.permissions())
     }
 
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
-        fs::rename(from, to)
+        when_free(|| fs::rename(from, to))
     }
 
     fn remove_file(&self, path: &Path) -> io::Result<()> {
-        fs::remove_file(path)
+        when_free(|| {
+            // Windows removes a link to a folder, a junction too, only as a folder. The folder itself stays.
+            #[cfg(windows)]
+            if fs::symlink_metadata(path)
+                .is_ok_and(|m| std::os::windows::fs::FileTypeExt::is_symlink_dir(&m.file_type()))
+            {
+                return fs::remove_dir(path);
+            }
+            fs::remove_file(path)
+        })
     }
 
     fn remove_dir(&self, path: &Path) -> io::Result<()> {
-        fs::remove_dir(path)
+        when_free(|| fs::remove_dir(path))
     }
 
     fn read_prefix(&self, path: &Path, max: u64) -> io::Result<Vec<u8>> {
@@ -306,5 +344,214 @@ mod tests {
             .collect();
         names.sort();
         assert_eq!(names, ["state.json", "state.json.bak"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_replaced_file_keeps_its_mode_and_the_backup_has_it_too() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = disk();
+        let mode = |name: &str| {
+            let meta = fs::metadata(dir.path().join(name)).unwrap();
+            meta.permissions().mode() & 0o777
+        };
+        let path = dir.path().join("a.txt");
+        for wanted in [0o600, 0o640, 0o664, 0o755] {
+            fs::set_permissions(&path, fs::Permissions::from_mode(wanted)).unwrap();
+            let how = crate::Atomic::new().backup(".bak");
+            how.write(&OsFs, &path, b"new").unwrap();
+            assert_eq!(mode("a.txt"), wanted);
+            assert_eq!(mode("a.txt.bak"), wanted);
+        }
+        let private = crate::Atomic::new().private();
+        private.write(&OsFs, &path, b"key").unwrap();
+        assert_eq!(mode("a.txt"), 0o600);
+    }
+
+    #[test]
+    fn a_read_only_file_is_refused_and_kept() {
+        let dir = disk();
+        let path = dir.path().join("a.txt");
+        let mut permissions = fs::metadata(&path).unwrap().permissions();
+        permissions.set_readonly(true);
+        fs::set_permissions(&path, permissions.clone()).unwrap();
+        assert!(OsFs.stat(&path).unwrap().read_only);
+        let how = crate::Atomic::new().backup(".bak");
+        let error = how.write(&OsFs, &path, b"new").unwrap_err();
+        assert_eq!((error.op(), error.path()), ("replace", path.as_path()));
+        assert_eq!(error.io().kind(), io::ErrorKind::PermissionDenied);
+        assert!(error.to_string().ends_with("the file is read-only"));
+        assert_eq!(fs::read(&path).unwrap(), b"abc");
+        assert_eq!(OsFs.list(dir.path()).unwrap().len(), 2);
+        // What the file holds already needs no write.
+        let same = how.skip_unchanged().write(&OsFs, &path, b"abc");
+        assert!(!same.unwrap());
+        #[expect(
+            clippy::permissions_set_readonly_false,
+            reason = "a file in a folder of this test"
+        )]
+        permissions.set_readonly(false);
+        fs::set_permissions(&path, permissions).unwrap();
+        assert!(!OsFs.stat(&path).unwrap().read_only);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_is_replaced_and_its_target_is_kept() {
+        let dir = disk();
+        let link = dir.path().join("link.txt");
+        std::os::unix::fs::symlink("a.txt", &link).unwrap();
+        crate::Atomic::new().write(&OsFs, &link, b"new").unwrap();
+        assert_eq!(OsFs.lstat(&link).unwrap().kind, Kind::File);
+        assert_eq!(fs::read(&link).unwrap(), b"new");
+        assert_eq!(fs::read(dir.path().join("a.txt")).unwrap(), b"abc");
+        // A link to nothing is replaced too.
+        fs::remove_file(&link).unwrap();
+        std::os::unix::fs::symlink("gone", &link).unwrap();
+        crate::Atomic::new().write(&OsFs, &link, b"x").unwrap();
+        assert_eq!(fs::read(&link).unwrap(), b"x");
+    }
+
+    #[test]
+    fn a_name_as_long_as_the_system_allows_can_be_written() {
+        let dir = disk();
+        let backed_up = crate::Atomic::new().backup(".bak");
+        for (how, name) in [
+            (crate::Atomic::new(), "a".repeat(255)),
+            (crate::Atomic::new(), "\u{e9}".repeat(127)),
+            (backed_up, "b".repeat(251)),
+        ] {
+            let path = dir.path().join(name);
+            how.write(&OsFs, &path, b"one").unwrap();
+            how.write(&OsFs, &path, b"two").unwrap();
+            assert_eq!(fs::read(&path).unwrap(), b"two");
+        }
+        let backup = dir.path().join(format!("{}.bak", "b".repeat(251)));
+        assert_eq!(fs::read(backup).unwrap(), b"one");
+        assert_eq!(OsFs.list(dir.path()).unwrap().len(), 2 + 4);
+    }
+
+    /// Starts itself again with a limit of one block on the size of a file, so that a write stops half way as it does on
+    /// a full disk.
+    #[cfg(unix)]
+    #[test]
+    fn a_write_that_stops_half_way_leaves_no_file() {
+        const FOLDER: &str = "NVBASE_FILES_LIMITED_FOLDER";
+        if let Some(dir) = std::env::var_os(FOLDER) {
+            let dir = Path::new(&dir);
+            let big = vec![1; 100_000];
+            let error = OsFs.create_new(&dir.join("new"), &big, false, true);
+            assert_eq!(error.unwrap_err().kind(), io::ErrorKind::FileTooLarge);
+            let how = crate::Atomic::new().backup(".bak");
+            assert!(how.write(&OsFs, &dir.join("a.txt"), &big).is_err());
+            fs::write(dir.join("ran"), b"1").unwrap();
+            return;
+        }
+        let dir = disk();
+        fs::write(dir.path().join("a.txt.bak"), b"before").unwrap();
+        let limited = std::process::Command::new("sh")
+            .args(["-c", r#"trap "" XFSZ; ulimit -f 1; exec "$0" "$@""#])
+            .arg(std::env::current_exe().unwrap())
+            .arg("a_write_that_stops_half_way_leaves_no_file")
+            .env(FOLDER, dir.path())
+            .output()
+            .unwrap();
+        assert!(limited.status.success(), "{limited:?}");
+        let mut left: Vec<_> = OsFs.list(dir.path()).unwrap().into_iter().collect();
+        left.sort_by_key(|e| e.as_ref().unwrap().name.clone());
+        let left: Vec<_> = left.into_iter().map(|e| e.unwrap().name).collect();
+        assert_eq!(left, ["a.txt", "a.txt.bak", "ran", "sub"]);
+        assert_eq!(fs::read(dir.path().join("a.txt")).unwrap(), b"abc");
+        let backup = fs::read(dir.path().join("a.txt.bak")).unwrap();
+        assert_eq!(backup, b"before");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_walk_that_follows_links_on_the_disk_lists_every_file_once() {
+        use std::os::unix::fs::symlink;
+        let dir = disk();
+        symlink("..", dir.path().join("sub/up")).unwrap();
+        symlink("/", dir.path().join("sub/z:")).unwrap();
+        symlink(dir.path().join("sub"), dir.path().join("again")).unwrap();
+        fs::write(dir.path().join("sub/b"), b"b").unwrap();
+        let walk = crate::Walk::new().links(crate::Links::Follow);
+        let walked = walk.run(&OsFs, dir.path()).unwrap();
+        let rels: Vec<_> = walked.files.iter().map(|f| f.rel.as_str()).collect();
+        assert_eq!(rels, ["a.txt", "again/b", "sub/b"]);
+        assert!(!walked.truncated);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_link_to_a_folder_is_removed_and_the_folder_is_kept() {
+        let dir = disk();
+        let kept = dir.path().join("sub");
+        fs::write(kept.join("x"), b"x").unwrap();
+        fs::create_dir(dir.path().join("mod")).unwrap();
+        let link = dir.path().join("mod").join("link");
+        // A junction: unlike a symbolic link, everyone may make one.
+        let made = std::process::Command::new("cmd")
+            .args(["/C", "mklink", "/J"])
+            .args([&link, &kept])
+            .status();
+        assert!(made.unwrap().success());
+        assert_eq!(OsFs.lstat(&link).unwrap().kind, Kind::Symlink);
+        crate::remove_tree(&OsFs, &dir.path().join("mod")).unwrap();
+        assert!(OsFs.lstat(&link).is_err());
+        assert_eq!(fs::read(kept.join("x")).unwrap(), b"x");
+    }
+
+    /// Opens `path` as a program does that lets no other near it.
+    #[cfg(windows)]
+    fn hold(path: &Path) -> fs::File {
+        let mut options = fs::OpenOptions::new();
+        std::os::windows::fs::OpenOptionsExt::share_mode(options.read(true), 0);
+        options.open(path).unwrap()
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_file_that_is_held_for_a_moment_is_replaced_and_removed() {
+        let dir = disk();
+        let path = dir.path().join("a.txt");
+        let let_go_soon = |path: &Path| {
+            let held = hold(path);
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(100));
+                drop(held);
+            })
+        };
+        let other = let_go_soon(&path);
+        crate::Atomic::new().write(&OsFs, &path, b"new").unwrap();
+        other.join().unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"new");
+        // With a backup the file is read first.
+        let other = let_go_soon(&path);
+        let backed_up = crate::Atomic::new().backup(".bak");
+        backed_up.write(&OsFs, &path, b"newer").unwrap();
+        other.join().unwrap();
+        assert_eq!(fs::read(dir.path().join("a.txt.bak")).unwrap(), b"new");
+        let other = let_go_soon(&path);
+        OsFs.remove_file(&path).unwrap();
+        other.join().unwrap();
+        assert!(OsFs.stat(&path).is_err());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_file_that_is_held_for_good_keeps_its_content() {
+        let dir = disk();
+        let path = dir.path().join("a.txt");
+        let held = hold(&path);
+        let error = crate::Atomic::new()
+            .write(&OsFs, &path, b"new")
+            .unwrap_err();
+        assert_eq!((error.op(), error.path()), ("rename", path.as_path()));
+        assert!(OsFs.remove_file(&path).is_err());
+        drop(held);
+        assert_eq!(fs::read(&path).unwrap(), b"abc");
+        // The temporary file is gone: only the file and the folder of `disk` are there.
+        assert_eq!(OsFs.list(dir.path()).unwrap().len(), 2);
     }
 }
