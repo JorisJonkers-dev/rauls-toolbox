@@ -4,7 +4,7 @@
 
 use std::ffi::OsString;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// What an entry is, without following a link unless the call says so.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -63,6 +63,12 @@ pub trait FileSystem {
     /// The path does not exist.
     fn lstat(&self, path: &Path) -> io::Result<Meta>;
 
+    /// The path of the same file or folder with every link on it followed (`std::fs::canonicalize`).
+    ///
+    /// # Errors
+    /// The path does not exist, or a link on it does not resolve.
+    fn real_path(&self, path: &Path) -> io::Result<PathBuf>;
+
     /// The whole content of the file at `path`.
     ///
     /// # Errors
@@ -95,7 +101,7 @@ pub trait FileSystem {
     /// The move failed.
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()>;
 
-    /// Removes the file or link at `path`.
+    /// Removes the file or link at `path`, also a link to a folder. What a link points to stays.
     ///
     /// # Errors
     /// The path does not exist, or cannot be removed.
@@ -140,6 +146,10 @@ impl<T: FileSystem + ?Sized> FileSystem for &T {
 
     fn lstat(&self, path: &Path) -> io::Result<Meta> {
         (**self).lstat(path)
+    }
+
+    fn real_path(&self, path: &Path) -> io::Result<PathBuf> {
+        (**self).real_path(path)
     }
 
     fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
@@ -196,6 +206,10 @@ mod tests {
         assert_eq!(by_ref.stat(Path::new("/r/a")).unwrap().len, 3);
         assert_eq!(by_ref.lstat(Path::new("/r/d")).unwrap().kind, Kind::Dir);
         assert_eq!(by_ref.read(Path::new("/r/a")).unwrap(), b"abc");
+        assert_eq!(
+            by_ref.real_path(Path::new("/r/a")).unwrap(),
+            Path::new("/r/a")
+        );
         by_ref.create_dir_all(Path::new("/r/e")).unwrap();
         by_ref
             .create_new(Path::new("/r/n"), b"n", false, true)

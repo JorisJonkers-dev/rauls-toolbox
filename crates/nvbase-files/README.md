@@ -6,6 +6,7 @@ Folders and files behind one trait.
   (the one edge file) answers them from the disk; `MemFs` answers them from memory, for tests of any crate.
 - `Walk`: one recursive walk with an explicit link rule, error rule, depth and count caps, and an extension
   filter. Results are sorted by name, so they do not depend on the order the disk lists entries in.
+  A walk that follows links passes over one that leads back to where it is, so it always ends.
 - `Atomic`: writing a file whole or not at all: a unique temporary file next to it, flushed, renamed over it; options for a
   private file (mode 0600 from the start), a backup, flushing the folder, and skipping a write that changes nothing.
   The new file and the backup have the permissions of the file they come from. A read-only file is refused. A link is

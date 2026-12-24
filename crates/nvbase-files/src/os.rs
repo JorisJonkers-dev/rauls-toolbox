@@ -4,7 +4,7 @@
 
 use std::fs;
 use std::io::{self, Read, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::busy;
@@ -68,6 +68,10 @@ impl FileSystem for OsFs {
         fs::symlink_metadata(path).map(|m| meta_of(&m))
     }
 
+    fn real_path(&self, path: &Path) -> io::Result<PathBuf> {
+        fs::canonicalize(path)
+    }
+
     fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
         #[cfg(windows)]
         let held = |error: &io::Error| busy::windows_says_unreadable_now(error.raw_os_error());
@@ -106,7 +110,16 @@ impl FileSystem for OsFs {
     }
 
     fn remove_file(&self, path: &Path) -> io::Result<()> {
-        when_free(|| fs::remove_file(path))
+        when_free(|| {
+            // Windows removes a link to a folder, a junction too, only as a folder. The folder itself stays.
+            #[cfg(windows)]
+            if fs::symlink_metadata(path)
+                .is_ok_and(|m| std::os::windows::fs::FileTypeExt::is_symlink_dir(&m.file_type()))
+            {
+                return fs::remove_dir(path);
+            }
+            fs::remove_file(path)
+        })
     }
 
     fn remove_dir(&self, path: &Path) -> io::Result<()> {
@@ -392,6 +405,42 @@ mod tests {
         std::os::unix::fs::symlink("gone", &link).unwrap();
         crate::Atomic::new().write(&OsFs, &link, b"x").unwrap();
         assert_eq!(fs::read(&link).unwrap(), b"x");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_walk_that_follows_links_on_the_disk_lists_every_file_once() {
+        use std::os::unix::fs::symlink;
+        let dir = disk();
+        symlink("..", dir.path().join("sub/up")).unwrap();
+        symlink("/", dir.path().join("sub/z:")).unwrap();
+        symlink(dir.path().join("sub"), dir.path().join("again")).unwrap();
+        fs::write(dir.path().join("sub/b"), b"b").unwrap();
+        let walk = crate::Walk::new().links(crate::Links::Follow);
+        let walked = walk.run(&OsFs, dir.path()).unwrap();
+        let rels: Vec<_> = walked.files.iter().map(|f| f.rel.as_str()).collect();
+        assert_eq!(rels, ["a.txt", "again/b", "sub/b"]);
+        assert!(!walked.truncated);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_link_to_a_folder_is_removed_and_the_folder_is_kept() {
+        let dir = disk();
+        let kept = dir.path().join("sub");
+        fs::write(kept.join("x"), b"x").unwrap();
+        fs::create_dir(dir.path().join("mod")).unwrap();
+        let link = dir.path().join("mod").join("link");
+        // A junction: unlike a symbolic link, everyone may make one.
+        let made = std::process::Command::new("cmd")
+            .args(["/C", "mklink", "/J"])
+            .args([&link, &kept])
+            .status();
+        assert!(made.unwrap().success());
+        assert_eq!(OsFs.lstat(&link).unwrap().kind, Kind::Symlink);
+        crate::remove_tree(&OsFs, &dir.path().join("mod")).unwrap();
+        assert!(OsFs.lstat(&link).is_err());
+        assert_eq!(fs::read(kept.join("x")).unwrap(), b"x");
     }
 
     /// Opens `path` as a program does that lets no other near it.

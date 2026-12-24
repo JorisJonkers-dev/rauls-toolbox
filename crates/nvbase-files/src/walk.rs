@@ -8,14 +8,16 @@ use std::path::{Path, PathBuf};
 
 use crate::system::{FileSystem, Kind};
 
-/// How many folders deep a walk goes unless told otherwise. It ends a loop of links the walk follows.
+/// How many folders deep a walk goes unless told otherwise.
 pub const DEFAULT_MAX_DEPTH: usize = 64;
 
 /// What a walk does with a symbolic link.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Links {
     /// Treat the link as what it points to, as `Path::is_dir` does. A link that does not resolve is
-    /// listed as a file of size `0`.
+    /// listed as a file of size `0`. A link that leads back is passed over: one to a folder that holds
+    /// the link itself, or another link that the walk followed to get there. So the walk ends, and lists
+    /// no file again by going round.
     Follow,
     /// Pass over the link, as if it were not there. Folders and files that are not links are walked.
     Skip,
@@ -159,7 +161,7 @@ impl Walk {
     /// [`WalkError::Io`] with [`OnError::Fail`], [`WalkError::Refused`] with [`Links::Refuse`].
     pub fn run(&self, fs: &dyn FileSystem, root: &Path) -> Result<Walked, WalkError> {
         let mut walked = Walked::default();
-        self.visit(fs, root, "", 0, &mut walked)?;
+        self.visit(fs, root, "", &mut Vec::new(), 0, &mut walked)?;
         Ok(walked)
     }
 
@@ -183,12 +185,35 @@ impl Walk {
             .is_some_and(|e| self.extensions.contains(&e.to_ascii_lowercase()))
     }
 
+    /// The place of the folder `dir`, when the link at `path` in it leads to a folder that the walk is not inside of.
+    /// `trail` has the places that the walk left through a link.
+    fn leaves_to_elsewhere(
+        &self,
+        fs: &dyn FileSystem,
+        dir: &Path,
+        path: &Path,
+        trail: &[PathBuf],
+    ) -> Result<Option<PathBuf>, WalkError> {
+        let places = fs
+            .real_path(dir)
+            .and_then(|here| Ok((here, fs.real_path(path)?)));
+        match places {
+            Ok((here, to)) => {
+                let back =
+                    here.starts_with(&to) || trail.iter().any(|place| place.starts_with(&to));
+                Ok((!back).then_some(here))
+            }
+            Err(e) => self.fail(path, e).map(|()| None),
+        }
+    }
+
     /// Returns `Ok(true)` while the walk should go on, `Ok(false)` once the file cap ended it.
     fn visit(
         &self,
         fs: &dyn FileSystem,
         dir: &Path,
         prefix: &str,
+        trail: &mut Vec<PathBuf>,
         depth: usize,
         out: &mut Walked,
     ) -> Result<bool, WalkError> {
@@ -218,11 +243,20 @@ impl Walk {
                 kind => (kind, entry.len),
             };
             match kind {
-                Kind::Dir if depth >= self.max_depth => out.truncated = true,
                 Kind::Dir => {
-                    if !self.visit(fs, &path, &format!("{rel}/"), depth + 1, out)? {
+                    let before = trail.len();
+                    if entry.kind == Kind::Symlink {
+                        match self.leaves_to_elsewhere(fs, dir, &path, trail)? {
+                            Some(here) => trail.push(here),
+                            None => continue,
+                        }
+                    }
+                    if depth >= self.max_depth {
+                        out.truncated = true;
+                    } else if !self.visit(fs, &path, &format!("{rel}/"), trail, depth + 1, out)? {
                         return Ok(false);
                     }
+                    trail.truncate(before);
                 }
                 Kind::File if self.wants(&rel) => {
                     if self.max_files.is_some_and(|cap| out.files.len() >= cap) {
@@ -280,6 +314,58 @@ mod tests {
     fn the_default_walk_is_the_new_walk() {
         let default = Walk::default().run(&tree(), Path::new("/r")).unwrap();
         assert_eq!(default, Walk::new().run(&tree(), Path::new("/r")).unwrap());
+    }
+
+    fn follow(fs: &MemFs, root: &str) -> Vec<String> {
+        let walk = Walk::new().links(Links::Follow).on_error(OnError::Fail);
+        let walked = walk.run(fs, Path::new(root)).unwrap();
+        assert!(!walked.truncated);
+        walked.files.into_iter().map(|f| f.rel).collect()
+    }
+
+    #[test]
+    fn a_walk_that_follows_links_passes_over_a_link_to_a_folder_above_it() {
+        let fs = MemFs::new()
+            .file("/up/r/a/x", 1)
+            .file("/up/beside", 1)
+            .file("/other/y", 1)
+            .link("/up/r/a/back", "/up/r")
+            .link("/up/r/a/here", ".")
+            .link("/up/r/a/above", "/")
+            .link("/up/r/out", "/other");
+        assert_eq!(follow(&fs, "/up/r"), ["a/x", "out/y"]);
+        // It is the place of the folder that counts, and not the name that the walk came by.
+        let fs = fs.link("/by-name", "/up/r");
+        assert_eq!(follow(&fs, "/by-name"), ["a/x", "out/y"]);
+    }
+
+    #[test]
+    fn two_links_that_lead_back_do_not_multiply_the_walk() {
+        let fs = MemFs::new()
+            .file("/r/x", 1)
+            .link("/r/one", ".")
+            .link("/r/two", "/r");
+        assert_eq!(follow(&fs, "/r"), ["x"]);
+    }
+
+    #[test]
+    fn links_that_lead_to_each_other_end() {
+        let fs = MemFs::new()
+            .file("/r/a/x", 1)
+            .file("/far/b/y", 1)
+            .link("/r/a/to-b", "/far/b")
+            .link("/far/b/to-a", "/r/a")
+            .link("/far/b/again", "/r/a");
+        assert_eq!(follow(&fs, "/r"), ["a/to-b/y", "a/x"]);
+    }
+
+    #[test]
+    fn a_folder_with_two_links_to_it_is_listed_under_both() {
+        let fs = MemFs::new()
+            .file("/s/x", 1)
+            .link("/r/one", "/s")
+            .link("/r/two", "/s");
+        assert_eq!(follow(&fs, "/r"), ["one/x", "two/x"]);
     }
 
     #[test]
@@ -385,18 +471,21 @@ mod tests {
     }
 
     #[test]
-    fn follow_ends_a_loop_of_links_at_the_depth_cap() {
-        let fs = MemFs::new().file("/r/f", 1).link("/r/loop", "/r");
-        let walked = Walk::new()
-            .links(Links::Follow)
-            .max_depth(3)
-            .run(&fs, Path::new("/r"))
-            .unwrap();
-        assert!(walked.truncated);
-        assert_eq!(
-            rels(&walked),
-            ["f", "loop/f", "loop/loop/f", "loop/loop/loop/f"]
-        );
+    fn a_link_that_is_followed_counts_as_one_folder_deep() {
+        let fs = MemFs::new()
+            .file("/s/x", 1)
+            .file("/s/deep/y", 1)
+            .link("/r/loop", "/r")
+            .link("/r/out", "/s");
+        let to_depth = |depth| {
+            let walk = Walk::new().links(Links::Follow).max_depth(depth);
+            let walked = walk.run(&fs, Path::new("/r")).unwrap();
+            (walked.files.len(), walked.truncated)
+        };
+        // At depth 0 only `out` is cut off: a link that leads back leaves nothing out.
+        assert_eq!(to_depth(0), (0, true));
+        assert_eq!(to_depth(1), (1, true));
+        assert_eq!(to_depth(2), (2, false));
     }
 
     #[test]

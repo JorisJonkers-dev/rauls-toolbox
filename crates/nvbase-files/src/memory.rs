@@ -312,6 +312,10 @@ impl FileSystem for MemFs {
             .map(|(_, node)| meta_of(&node))
     }
 
+    fn real_path(&self, path: &Path) -> io::Result<PathBuf> {
+        self.lock().node(path, true).map(|(real, _)| real)
+    }
+
     fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
         self.check(Op::Read, path)?;
         match self.lock().node(path, true)? {
