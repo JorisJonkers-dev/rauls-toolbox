@@ -15,7 +15,7 @@ The `Transport` trait and its implementations, the replication core, sync rules,
 ## Paths it may edit
 
 - `crates/nvsim-net/`, `crates/nvsim-coop/`
-- `engine/net/`
+- `engine/crates/nvengine-relay/`, `engine/crates/nvengine-lobby/`
 
 It also stays inside the paths of the claimed Task, which may be narrower.
 
