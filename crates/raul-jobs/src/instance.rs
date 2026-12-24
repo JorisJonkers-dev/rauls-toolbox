@@ -689,6 +689,21 @@ pub(crate) mod tests {
             plan
         }
 
+        /// Why the job at `path` makes no plan. Asking for it changes nothing.
+        pub fn no_plan(&self, path: &[&str], request: Value) -> String {
+            let before = snapshot(&self.root());
+            let failure = match self
+                .job(path)
+                .plan(request, &mut NoProgress, &CancelToken::new())
+            {
+                Outcome::Failed(failure) => failure,
+                other => panic!("`{}` was not refused: {other:?}", path.join(" ")),
+            };
+            assert_eq!(failure.kind, FailureKind::Refused, "{failure}");
+            assert_eq!(snapshot(&self.root()), before, "a refusal changed a file");
+            failure.summary
+        }
+
         /// Applies `plan` with the job at `path`.
         pub fn apply(&self, path: &[&str], plan: Plan) -> Outcome<Done, Failure> {
             self.job(path)

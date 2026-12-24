@@ -384,6 +384,26 @@ fn restored_text(done: &SnapshotRestored) -> String {
     lines.join("\n")
 }
 
+/// The snapshot that `id` names: its own id, or `latest` for the newest one that Raul made.
+fn named<'a>(found: &'a BackupsListed, id: &str) -> Result<&'a SnapshotLine, Failure> {
+    if id == "latest" {
+        return found
+            .snapshots
+            .iter()
+            .find(|snapshot| snapshot.source == "nvmod")
+            .ok_or_else(|| Failure::refused("the profile has no snapshot yet"));
+    }
+    found
+        .snapshots
+        .iter()
+        .find(|snapshot| snapshot.id == id)
+        .ok_or_else(|| {
+            Failure::refused(format!(
+                "the profile has no snapshot `{id}` (see `raul backup list`)"
+            ))
+        })
+}
+
 /// `backup restore`.
 fn restore(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<SnapshotRequest, SnapshotRestored>(
@@ -402,22 +422,24 @@ fn restore(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
         env,
         spec,
         |instance: &KnownInstance, request: &SnapshotRequest, progress, cancel| {
-            read(&instance.folder, request.profile.as_ref(), progress, cancel).map(|found| {
-                let which = if request.id == "latest" {
-                    "the latest snapshot".to_owned()
-                } else {
-                    format!("the snapshot `{}`", request.id)
-                };
-                Planned {
-                    changes: vec![
-                        format!(
-                            "put the lists of the Profile `{}` back as {which} has them",
-                            found.profile
-                        ),
-                        "the state of now is kept as a new snapshot first".to_owned(),
-                    ],
-                    data: found,
-                }
+            let found = match read(&instance.folder, request.profile.as_ref(), progress, cancel) {
+                Outcome::Completed(found) => found,
+                Outcome::Cancelled => return Outcome::Cancelled,
+                Outcome::Failed(failure) => return Outcome::Failed(failure),
+            };
+            let id = match named(&found, &request.id) {
+                Ok(snapshot) => snapshot.id.clone(),
+                Err(failure) => return Outcome::Failed(failure),
+            };
+            Outcome::Completed(Planned {
+                changes: vec![
+                    format!(
+                        "put the lists of the Profile `{}` back as the snapshot `{id}` has them",
+                        found.profile
+                    ),
+                    "the state of now is kept as a new snapshot first".to_owned(),
+                ],
+                data: found,
             })
         },
         |instance: &KnownInstance,
@@ -476,28 +498,37 @@ fn pin(env: &Env, pin: bool) -> Result<Arc<dyn Job>, SpecError> {
         env,
         spec,
         move |instance: &KnownInstance, request: &SnapshotRequest, progress, cancel| {
-            read(&instance.folder, request.profile.as_ref(), progress, cancel).map(|found| {
-                let is_so = found
-                    .snapshots
-                    .iter()
-                    .any(|snapshot| snapshot.id == request.id && snapshot.pinned == pin);
-                let changes = if is_so {
-                    Vec::new()
-                } else if pin {
-                    vec![format!(
-                        "pin the snapshot `{}` of the Profile `{}`, so that it is kept when old ones are removed",
-                        request.id, found.profile
-                    )]
-                } else {
-                    vec![format!(
-                        "take the pin off the snapshot `{}` of the Profile `{}`",
-                        request.id, found.profile
-                    )]
-                };
-                Planned {
-                    changes,
-                    data: found,
-                }
+            let found = match read(&instance.folder, request.profile.as_ref(), progress, cancel) {
+                Outcome::Completed(found) => found,
+                Outcome::Cancelled => return Outcome::Cancelled,
+                Outcome::Failed(failure) => return Outcome::Failed(failure),
+            };
+            // Only a snapshot of Raul that can be read takes a pin, and any that is there lets go of one.
+            let Some(snapshot) = found.snapshots.iter().find(|snapshot| {
+                snapshot.id == request.id
+                    && (!pin || (snapshot.source == "nvmod" && snapshot.problem.is_none()))
+            }) else {
+                return Outcome::Failed(Failure::refused(format!(
+                    "`{}` is not a snapshot of profile `{}`",
+                    request.id, found.profile
+                )));
+            };
+            let changes = if snapshot.pinned == pin {
+                Vec::new()
+            } else if pin {
+                vec![format!(
+                    "pin the snapshot `{}` of the Profile `{}`, so that it is kept when old ones are removed",
+                    request.id, found.profile
+                )]
+            } else {
+                vec![format!(
+                    "take the pin off the snapshot `{}` of the Profile `{}`",
+                    request.id, found.profile
+                )]
+            };
+            Outcome::Completed(Planned {
+                changes,
+                data: found,
             })
         },
         move |instance: &KnownInstance,
@@ -641,8 +672,10 @@ mod tests {
         assert_eq!(
             plan.changes,
             [
-                "put the lists of the Profile `Default` back as the latest snapshot has them",
-                "the state of now is kept as a new snapshot first"
+                format!(
+                    "put the lists of the Profile `Default` back as the snapshot `{id}` has them"
+                ),
+                "the state of now is kept as a new snapshot first".to_owned()
             ]
         );
         let Outcome::Completed(done) = world.apply(&["backup", "restore"], plan) else {
@@ -660,7 +693,7 @@ mod tests {
         );
         world.ok(&["backup", "restore"], json!({"id": before}));
         assert_eq!(mods(&world)[1], "Beta disabled");
-        let why = world.refused(&["backup", "restore"], json!({"id": "nope"}));
+        let why = world.no_plan(&["backup", "restore"], json!({"id": "nope"}));
         assert!(
             why.starts_with("the profile has no snapshot `nope`"),
             "{why}"
@@ -670,6 +703,8 @@ mod tests {
     #[test]
     fn a_plan_to_restore_the_latest_snapshot_is_out_of_date_when_one_was_made_since() {
         let world = World::new();
+        let why = world.no_plan(&["backup", "restore"], json!({"id": "latest"}));
+        assert_eq!(why, "the profile has no snapshot yet");
         create(&world);
         let plan = world.plan(&["backup", "restore"], json!({"id": "latest"}));
         create(&world);
@@ -723,8 +758,10 @@ mod tests {
         assert_eq!(done.value["undo"], false);
         assert!(!done.text.contains("undo"), "{}", done.text);
         assert_eq!(ids(&world), [new]);
-        let why = world.refused(&["backup", "pin"], json!({"id": "nope"}));
-        assert_eq!(why, "`nope` is not a snapshot of profile `Default`");
+        for word in ["pin", "unpin"] {
+            let why = world.no_plan(&["backup", word], json!({"id": "nope"}));
+            assert_eq!(why, "`nope` is not a snapshot of profile `Default`");
+        }
     }
 
     #[test]

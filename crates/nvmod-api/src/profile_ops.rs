@@ -284,7 +284,8 @@ fn selection(
 /// active Profile of now, and whether the Instance file would change. The Instance file is read as it is.
 ///
 /// # Errors
-/// [`ErrorKind::Refused`] when the folder is not an Instance or it has no such Profile, in the words of [`select`].
+/// [`ErrorKind::Refused`] when the folder is not an Instance, it has no such Profile or a program uses the Instance
+/// that would change, in the words of [`select`].
 pub fn select_plan(
     request: &SelectRequest,
     progress: &mut dyn Progress,
@@ -296,7 +297,11 @@ pub fn select_plan(
     }
     progress.report(&Event::step("read-profiles", "profile.select.planning"));
     let instance = crate::open(&request.instance, false, SELECT)?;
-    selection(&instance, &request.profile).map(Outcome::Done)
+    let found = selection(&instance, &request.profile)?;
+    if found.changed {
+        refuse_when_in_use(&instance, SELECT)?;
+    }
+    Ok(Outcome::Done(found))
 }
 
 /// Record the active Profile in `nvmod-instance.json`. Only that file is written (temporary file, then a rename).

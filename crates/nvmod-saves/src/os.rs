@@ -3,7 +3,7 @@
 //! The edge of this crate: the real file system, the real safe point and game check, and the public entry points
 //! that bring them to the logic of the other files. Nothing decides here.
 
-use crate::backup::{BackupReport, RestoreReport, backup_on, restore_on};
+use crate::backup::{BackupReport, RestoreReport, backup_on, find_on, restore_on};
 use crate::check::{CheckReport, check_on};
 use crate::guard::{Guard, GuardReport, Sums, checksums_on, watch_plan};
 use crate::list::{SaveInfo, list_on};
@@ -89,6 +89,14 @@ pub fn backup(
     with_env(&instance.root, |env| {
         backup_on(env, &root(instance), profile, location, now)
     })
+}
+
+/// The id of the backup that [`restore`] puts back for `id` (or `latest`). It writes nothing.
+///
+/// # Errors
+/// `Refused` for an unknown id or another profile's backup; `Corrupt` for a backup whose manifest cannot be read.
+pub fn find_backup(instance: &NvmodInstance, profile: &str, id: &str) -> Result<String, Error> {
+    find_on(&OsFs, &root(instance), profile, id).map(|(id, _, _)| id)
 }
 
 /// Put the backup `id` (or `latest`) back into the save folder of `location`.

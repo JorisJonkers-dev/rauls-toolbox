@@ -23,7 +23,7 @@ pub use backup::{BackupReport, RestoreReport};
 pub use check::{CheckReport, SaveCheck};
 pub use guard::{Change, Guard, GuardReport};
 pub use list::SaveInfo;
-pub use os::{backup, check, checksums, list, locate, restore, transfer};
+pub use os::{backup, check, checksums, find_backup, list, locate, restore, transfer};
 pub use transfer::TransferReport;
 
 /// Why a command did nothing (or stopped).

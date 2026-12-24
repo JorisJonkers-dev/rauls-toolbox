@@ -419,6 +419,33 @@ pub fn backup(
     }))
 }
 
+/// Say which backup [`restore`] would restore, by its id, and write nothing. The files of the backup are not compared
+/// with its manifest here.
+///
+/// # Errors
+/// [`ErrorKind::Refused`] when the folder is not an Instance, the profile cannot be chosen or the backup is unknown or
+/// of another profile; [`ErrorKind::Corrupt`] when the manifest of the backup cannot be read.
+pub fn restore_plan(
+    request: &RestoreRequest,
+    progress: &mut dyn Progress,
+    cancel: &CancelToken,
+) -> Result<Outcome<String>, JobError> {
+    let _scope = cancel.scope();
+    if cancel.is_cancelled() {
+        return Ok(Outcome::Cancelled);
+    }
+    progress.report(&Event::step("find-backup", "saves.restore.planning"));
+    let instance = crate::open(&request.instance, false, RESTORE)?;
+    let profile = crate::profile(&instance, request.profile.as_deref(), RESTORE)?;
+    nvmod_saves::find_backup(&instance, &profile, &request.id)
+        .map(Outcome::Done)
+        .map_err(|e| match e {
+            Error::Refused(why) => JobError::new(ErrorKind::Refused, RESTORE, why),
+            Error::Corrupt(why) => JobError::new(ErrorKind::Corrupt, RESTORE, why),
+            Error::Failed(why) => JobError::new(ErrorKind::Failed, RESTORE, why),
+        })
+}
+
 /// Restore a backup into the save folder of a profile.
 ///
 /// # Errors

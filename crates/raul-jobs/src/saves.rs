@@ -520,6 +520,13 @@ fn restored_text(done: &SavesRestored) -> String {
     lines.join("\n")
 }
 
+/// What a plan to restore saves holds: the backup, by its id also when `latest` was asked for, and the saves there now.
+#[derive(Debug, Serialize, Deserialize)]
+struct RestoreFrom {
+    id: String,
+    now: SavesListed,
+}
+
 /// `saves restore`.
 fn restore(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = saves_spec(
@@ -540,45 +547,54 @@ fn restore(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
         env,
         spec,
         |instance: &KnownInstance, request: &SavesRestoreRequest, progress, cancel| {
-            read(
+            let now = match read(
                 &instance.folder,
                 request.profile.as_ref(),
                 request.prefix.as_ref(),
                 progress,
                 cancel,
-            )
-            .map(|found| {
-                let which = if request.id == "latest" {
-                    "the latest backup".to_owned()
-                } else {
-                    format!("the backup `{}`", request.id)
-                };
-                Planned {
+            ) {
+                Outcome::Completed(now) => now,
+                Outcome::Cancelled => return Outcome::Cancelled,
+                Outcome::Failed(failure) => return Outcome::Failed(failure),
+            };
+            let which = api::RestoreRequest {
+                instance: instance.folder.clone(),
+                profile: Some(now.profile.clone()),
+                prefix: request.prefix.clone(),
+                id: request.id.clone(),
+            };
+            carry(
+                progress,
+                cancel,
+                |progress, cancel| api::restore_plan(&which, progress, cancel),
+                |id| Planned {
                     changes: vec![
                         format!(
-                            "copy the saves of {which} back into {} for the Profile `{}`",
-                            found.folder.display(),
-                            found.profile
+                            "copy the saves of the backup `{id}` back into {} for the Profile `{}`",
+                            now.folder.display(),
+                            now.profile
                         ),
                         format!(
                             "the {} save(s) there now are copied to a new backup first",
-                            found.saves.len()
+                            now.saves.len()
                         ),
                     ],
-                    data: found,
-                }
-            })
+                    data: RestoreFrom { id, now },
+                },
+            )
         },
         |instance: &KnownInstance,
          request: SavesRestoreRequest,
-         found: SavesListed,
+         from: RestoreFrom,
          progress,
          cancel| {
             let restore = api::RestoreRequest {
                 instance: instance.folder.clone(),
-                profile: Some(found.profile),
+                profile: Some(from.now.profile),
                 prefix: request.prefix,
-                id: request.id,
+                // The backup that the plan names, also when `latest` was asked for.
+                id: from.id,
             };
             carry(
                 progress,
@@ -788,6 +804,11 @@ mod tests {
         let id = made.value["id"].as_str().unwrap().to_owned();
         world.write("profiles/Default/saves/Save 1.fos", b"played on");
         let plan = world.plan(&["saves", "restore"], json!({"id": "latest"}));
+        assert!(
+            plan.changes[0].starts_with(&format!("copy the saves of the backup `{id}` back into ")),
+            "{:?}",
+            plan.changes
+        );
         assert_eq!(
             plan.changes[1],
             "the 2 save(s) there now are copied to a new backup first"
@@ -820,9 +841,22 @@ mod tests {
                 .join("profiles/Default/save-backups")
                 .exists()
         );
+    }
+
+    #[test]
+    fn a_plan_to_restore_is_out_of_date_when_a_save_or_a_newer_backup_was_made_since() {
+        let world = with_saves();
+        let why = world.no_plan(&["saves", "restore"], json!({"id": "latest"}));
+        assert_eq!(why, "there is no save backup yet");
+        world.ok(&["saves", "backup"], json!({}));
         let plan = world.plan(&["saves", "restore"], json!({"id": "latest"}));
         world.write("profiles/Default/saves/Save 4.fos", b"made up");
         assert!(world.out_of_date(&["saves", "restore"], plan));
+        let plan = world.plan(&["saves", "restore"], json!({"id": "latest"}));
+        world.ok(&["saves", "backup"], json!({}));
+        assert!(world.out_of_date(&["saves", "restore"], plan));
+        let why = world.no_plan(&["saves", "restore"], json!({"id": "nope"}));
+        assert_eq!(why, "there is no save backup `nope`");
     }
 
     #[test]
