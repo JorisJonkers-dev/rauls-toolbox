@@ -59,12 +59,12 @@ impl<F: Form> Converter for Vec<(FormId, F)> {
 /// The form of every record in play. It is built once, when the game starts, and nothing can change it after that.
 ///
 /// The forms of one kind lie together in the order of their ids. A lookup is a binary search, and a form takes 24
-/// bytes besides its own size.
+/// bytes besides its own size. A record of which no form is made takes 16.
 #[derive(Default)]
 pub struct FormTable {
     columns: BTreeMap<FormKind, Column>,
-    /// The kind of every form, by id.
-    kinds: Vec<(FormId, FormKind)>,
+    /// The type of every record in play, by id. Not every one has a form.
+    records: Vec<(FormId, FormKind)>,
 }
 
 impl fmt::Debug for FormTable {
@@ -143,16 +143,13 @@ impl FormTable {
         }
         let converters = building.converters.into_iter();
         let columns = converters.map(|(kind, converter)| (kind, converter.finish()));
-        Ok((Self::of(columns.collect()), building.problems))
-    }
-
-    fn of(columns: BTreeMap<FormKind, Column>) -> Self {
-        let mut kinds = Vec::with_capacity(columns.values().map(|column| column.ids.len()).sum());
-        for (kind, column) in &columns {
-            kinds.extend(column.ids.iter().map(|id| (*id, *kind)));
-        }
-        kinds.sort_unstable();
-        Self { columns, kinds }
+        let records = loaded.table.objects();
+        let mut table = Self {
+            columns: columns.collect(),
+            records: records.map(|version| (version.id, version.kind)).collect(),
+        };
+        table.records.shrink_to_fit();
+        Ok((table, building.problems))
     }
 
     /// The form with this id, or nothing when there is none or it is of another kind.
@@ -179,14 +176,30 @@ impl FormTable {
     /// The kind of the form with this id, when there is one.
     #[must_use]
     pub fn kind(&self, id: FormId) -> Option<FormKind> {
-        let at = self.kinds.binary_search_by_key(&id, |(id, _)| *id).ok()?;
-        Some(self.kinds[at].1)
+        let kind = self.record_kind(id)?;
+        self.ids(kind).binary_search(&id).is_ok().then_some(kind)
+    }
+
+    /// The type of the record with this id, when it is in play.
+    pub(super) fn record_kind(&self, id: FormId) -> Option<FormKind> {
+        let at = self.records.binary_search_by_key(&id, |(id, _)| *id).ok()?;
+        Some(self.records[at].1)
     }
 
     /// The ids of all forms of a kind, in the order of the ids.
     pub fn ids_of(&self, kind: FormKind) -> impl ExactSizeIterator<Item = FormId> + use<'_> {
+        self.ids(kind).iter().copied()
+    }
+
+    fn ids(&self, kind: FormKind) -> &[FormId] {
         let column = self.columns.get(&kind);
-        column.map_or(&[][..], |column| &column.ids).iter().copied()
+        column.map_or(&[], |column| &column.ids)
+    }
+
+    /// The ids of a kind up to `id`, and those after it.
+    pub(super) fn ids_around(&self, kind: FormKind, id: FormId) -> (&[FormId], &[FormId]) {
+        let ids = self.ids(kind);
+        ids.split_at(ids.partition_point(|other| *other <= id))
     }
 }
 

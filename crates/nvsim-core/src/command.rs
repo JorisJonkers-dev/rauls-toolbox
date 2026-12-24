@@ -7,6 +7,7 @@ use std::fmt;
 
 use nvdata_resolve::FormId;
 
+use crate::hash::{HashState, StateHash};
 use crate::ids::{ModId, PeerId, Tick};
 use crate::permission::Permission;
 
@@ -48,6 +49,30 @@ impl CommandSource {
             Self::Console => (3, 0),
             Self::Lab => (4, 0),
             Self::Editor => (5, 0),
+        }
+    }
+}
+
+/// The same place among the sources on every machine, then the mod or the player.
+impl HashState for CommandSource {
+    fn hash_state(&self, hash: &mut StateHash) {
+        match self {
+            Self::Input => hash.put(&0_u8),
+            Self::Peer(peer) => {
+                hash.put(&1_u8);
+                hash.put(&peer.0);
+            }
+            Self::CodeMod(id) => {
+                hash.put(&2_u8);
+                hash.put(id.as_str());
+            }
+            Self::DllHost(id) => {
+                hash.put(&3_u8);
+                hash.put(id.as_str());
+            }
+            Self::Console => hash.put(&4_u8),
+            Self::Lab => hash.put(&5_u8),
+            Self::Editor => hash.put(&6_u8),
         }
     }
 }

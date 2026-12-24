@@ -2,14 +2,16 @@
 
 //! What the core keeps in a save, and what it asks of the domains.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroU32;
 
-use nvdata_resolve::FormId;
+use nvdata_resolve::{FormId, LocalId};
 use nvsim_save::{SaveError, SaveSection, SectionId, SectionReader, SectionWriter, SessionKeys};
 
 use crate::command::{CommandEnvelope, CommandSource, Inbox};
 use crate::event::EventSeq;
+use crate::form::Creator;
+use crate::form::made::{self, Numbers};
 use crate::ids::{ModId, PeerId, Tick};
 use crate::stores::Stores;
 
@@ -104,6 +106,8 @@ pub struct CoreSection<C> {
     pub(crate) inbox: Inbox<C>,
     pub(crate) per_second: NonZeroU32,
     pub(crate) next_event: EventSeq,
+    /// The numbers of the forms that were made in play.
+    pub(crate) numbers: Numbers,
 }
 
 impl<C> CoreSection<C> {
@@ -112,11 +116,22 @@ impl<C> CoreSection<C> {
     pub const fn tick(&self) -> Tick {
         Tick(self.inbox.next_tick().0 - 1)
     }
+
+    /// Frees the numbers of the forms made in play that are not in `named`, which is what the sections of the save
+    /// name, this one included ([`SaveFile::get_noting`](nvsim_save::SaveFile::get_noting)). Do not call it when the
+    /// save has a section that nobody here can read, because that one could name any of them.
+    pub fn free_all_but(&mut self, named: &BTreeSet<LocalId>) {
+        self.numbers.free_all_but(named);
+    }
 }
 
 /// Version 1 is the last tick, the rate as a `u32` and the number of the next event, then two lists. An item of the
 /// first is a source and the highest number that was taken from it. An item of the second is a command that waits: its
 /// tick, its source, its number and what [`SaveCommand::write`] writes.
+///
+/// Then come the numbers of the forms that were made in play, as `u32`: the first and the last of every run of spent
+/// numbers, and for each number that was given to a form its creator, which is a `bool` and a source when there is
+/// one. They are not written as forms, because this list alone does not keep a number from being freed.
 impl<C: SaveCommand> SaveSection for CoreSection<C> {
     type State = Self;
     const ID: SectionId = SectionId::CORE;
@@ -142,6 +157,24 @@ impl<C: SaveCommand> SaveSection for CoreSection<C> {
             write_source(&envelope.source, out)?;
             out.u64(envelope.seq);
             envelope.command.write(keys, out)
+        })?;
+        out.list(&state.numbers.runs, |out, (first, last)| {
+            out.u32(*first);
+            out.u32(*last);
+            Ok(())
+        })?;
+        out.list(&state.numbers.creators, |out, (number, creator)| {
+            out.u32(*number);
+            match creator {
+                Creator::Game => {
+                    out.bool(false);
+                    Ok(())
+                }
+                Creator::Source(source) => {
+                    out.bool(true);
+                    write_source(source, out)
+                }
+            }
         })
     }
 
@@ -194,6 +227,7 @@ impl<C: SaveCommand> SaveSection for CoreSection<C> {
             inbox: Inbox::restore(tick.next(), highest, waiting),
             per_second,
             next_event,
+            numbers: read_numbers(input)?,
         })
     }
 }
@@ -201,6 +235,38 @@ impl<C: SaveCommand> SaveSection for CoreSection<C> {
 /// The place of a waiting command in a save. The order of arrival is not kept, because nothing depends on it.
 fn place<C>(envelope: &CommandEnvelope<C>) -> (Tick, &CommandSource, u64) {
     (envelope.tick, &envelope.source, envelope.seq)
+}
+
+fn read_numbers(input: &mut SectionReader<'_>) -> Result<Numbers, SaveError> {
+    let mut numbers = Numbers::default();
+    input.list(|input| {
+        let (first, last) = (input.u32()?, input.u32()?);
+        // A run starts behind a free number, or it would be one with the run before it.
+        let in_place = match numbers.runs.last_key_value() {
+            Some((_, before)) => first > before + 1,
+            None => true,
+        };
+        if !in_place || first > last || last > made::LAST {
+            return Err(input.wrong(format!("{first} to {last} is no run of spent numbers")));
+        }
+        numbers.runs.insert(first, last);
+        Ok(())
+    })?;
+    input.list(|input| {
+        let number = input.u32()?;
+        let last = numbers.creators.last_key_value();
+        if !numbers.is_spent(number) || last.is_some_and(|(last, _)| *last >= number) {
+            return Err(input.wrong(format!("the creator of {number} is not in its place")));
+        }
+        let creator = if input.bool()? {
+            Creator::Source(read_source(input)?)
+        } else {
+            Creator::Game
+        };
+        numbers.creators.insert(number, creator);
+        Ok(())
+    })?;
+    Ok(numbers)
 }
 
 fn counted(input: &mut SectionReader<'_>, what: &str) -> Result<u64, SaveError> {
@@ -304,6 +370,13 @@ mod tests {
             inbox: Inbox::restore(Tick(8), sources.map(|source| (source, 5)), waiting),
             per_second: NonZeroU32::new(60).unwrap(),
             next_event: EventSeq(11),
+            numbers: Numbers {
+                runs: BTreeMap::from([(0, 3), (9, 9)]),
+                creators: BTreeMap::from([
+                    (1, Creator::Source(CommandSource::Console)),
+                    (9, Creator::Game),
+                ]),
+            },
         }
     }
 
@@ -341,6 +414,12 @@ mod tests {
             &[9, 0, 0, 0, 0, 0, 0, 0], // and for tick 9
             &[5, 5, 0, 0, 0, 0, 0, 0, 0], // number 5 of the lab,
             &[2, 1, 0, 0, 0],          // which removes the count of 1.
+            &[2, 0, 0, 0],             // Two runs of numbers are spent:
+            &[0, 0, 0, 0, 3, 0, 0, 0], // 0 to 3,
+            &[9, 0, 0, 0, 9, 0, 0, 0], // and 9.
+            &[2, 0, 0, 0],             // Two are known by their creator:
+            &[1, 0, 0, 0, 1, 4],       // the console made 1,
+            &[9, 0, 0, 0, 0],          // and the game made 9.
         ];
         let bytes = written(&core());
         assert_eq!(bytes, expected.concat());
@@ -375,6 +454,9 @@ mod tests {
             let mut bytes = bytes.clone();
             bytes.splice(at..at + old.len(), new.iter().copied());
             read(&bytes).unwrap_err().to_string()
+        };
+        let spent = |core: &mut Core, runs: &[(u32, u32)]| {
+            core.numbers.runs = runs.iter().copied().collect();
         };
         let far = Tick(LAST + 2);
         let cases = [
@@ -412,6 +494,29 @@ mod tests {
                     &[8, 0, 0, 0, 0, 0, 0, 0, 5, 4],
                 ),
                 "the command 4 of Lab cannot wait",
+            ),
+            // Two runs of numbers that touch are one, and one that ends before it starts is none.
+            (
+                told(&|core| spent(core, &[(0, 3), (4, 9)])),
+                "4 to 9 is no run of spent numbers",
+            ),
+            (
+                told(&|core| spent(core, &[(9, 1)])),
+                "9 to 1 is no run of spent numbers",
+            ),
+            (
+                told(&|core| spent(core, &[(0, made::LAST + 1)])),
+                "0 to 16777216 is no run of spent numbers",
+            ),
+            // The form 9 was made and its number is free.
+            (
+                told(&|core| spent(core, &[(0, 8)])),
+                "the creator of 9 is not in its place",
+            ),
+            // The form 1 becomes the form 9 once more.
+            (
+                changed(&[1, 0, 0, 0, 1, 4], &[9, 0, 0, 0, 1, 4]),
+                "the creator of 9 is not in its place",
             ),
         ];
         for (error, expected) in cases {

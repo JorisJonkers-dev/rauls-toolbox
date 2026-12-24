@@ -3,7 +3,7 @@
 //! A game that a seed decides.
 
 use nvbase_digest::Sha256;
-use nvdata_resolve::FormId;
+use nvdata_resolve::{FormId, LocalId};
 use nvdata_testkit::plugin_file::RecordSpec;
 use nvdata_testkit::rng::Rng;
 use nvsim_core::{
@@ -11,9 +11,9 @@ use nvsim_core::{
 };
 use nvsim_game::{Command, Event, Setup, Simulation};
 use nvsim_world::WorldCommand;
-use nvsim_world::commands::move_;
+use nvsim_world::commands::{move_, place};
 
-use crate::{Plugins, id, placed, schema};
+use crate::{Plugins, id, object, placed, schema};
 
 /// A game from a seed: its plugins, and every command that is sent to it.
 ///
@@ -33,19 +33,21 @@ impl Replay {
     /// The game of this seed.
     ///
     /// Two plugins place references, and the second one also moves some of the first. Players, mods and tools move
-    /// them about. Some commands wait for a few ticks, and some ask for what cannot be done.
+    /// them about and place more, which are moved too. Some commands wait for a few ticks, and some ask for what cannot
+    /// be done.
     #[must_use]
     pub fn from_seed(seed: u64) -> Self {
         let mut rng = Rng::new(seed);
         let base = 12 + rng.below(20);
         let more = 4 + rng.below(8);
         let mut records = |ids: &mut dyn Iterator<Item = u32>| -> Vec<RecordSpec> {
-            ids.map(|id| placed(id, 1 + rng.below(8), place(&mut rng)))
+            ids.map(|id| placed(id, 1 + rng.below(OBJECTS), a_place(&mut rng)))
                 .collect()
         };
-        let first = records(&mut (0..base).map(|at| 0x10 + at));
+        let mut first = records(&mut (0..base).map(|at| 0x10 + at));
         let again = (0..base).step_by(3).map(|at| 0x10 + at);
         let second = records(&mut again.chain((0..more).map(|at| 0x0100_0010 + at)));
+        first.extend((1..=OBJECTS).map(object));
         let plugins = Plugins::new(&[
             ("Base.esm", &[], &first),
             ("Mod.esp", &["Base.esm"], &second),
@@ -53,6 +55,8 @@ impl Replay {
         let references: Vec<FormId> = (0..base)
             .map(|at| id(0, 0x10 + at))
             .chain((0..more).map(|at| id(1, 0x10 + at)))
+            // The first that are made in play.
+            .chain((0..8).map(|number| FormId::run_time(local(number))))
             .collect();
 
         let mods: Vec<ModId> = ["lamps", "doors"].map(mod_id).into();
@@ -147,6 +151,13 @@ impl Replay {
     }
 }
 
+/// How many objects there are for a reference, from the id 1 on.
+const OBJECTS: u32 = 8;
+
+fn local(number: u32) -> LocalId {
+    LocalId::new(number).expect("a small number")
+}
+
 fn mod_id(name: &str) -> ModId {
     name.parse().expect("the id of a mod")
 }
@@ -157,21 +168,26 @@ fn pick(rng: &mut Rng, of: usize) -> usize {
 }
 
 /// A place in steps of a 16th, which a float holds exactly.
-fn place(rng: &mut Rng) -> [f32; 3] {
+fn a_place(rng: &mut Rng) -> [f32; 3] {
     [(); 3].map(|()| {
         let steps = u16::try_from(rng.below(1 << 16)).expect("16 bits");
         f32::from(steps) / 16.0 - 2048.0
     })
 }
 
-/// Moves a reference, or asks for what cannot be done: one that is not there, or a place that is none.
+/// Moves a reference or places one, or asks for what cannot be done: one that is not there, or a place that is none.
 fn command(rng: &mut Rng, references: &[FormId]) -> Command {
-    let mut to = place(rng);
+    let mut to = a_place(rng);
     let mut reference = references[pick(rng, references.len())];
     match rng.below(12) {
         0 => reference = id(0, 0x99),
         1 => reference = id(7, 0x10),
         2 => to[1] = f32::INFINITY,
+        3..6 => {
+            // One more than there are.
+            let base = id(0, 1 + rng.below(OBJECTS + 1));
+            return WorldCommand::from(place::Command { base, at: to }).into();
+        }
         _ => {}
     }
     WorldCommand::from(move_::Command { reference, to }).into()
@@ -192,7 +208,8 @@ mod tests {
         let replay = Replay::from_seed(5);
         let mut simulation = replay.start(crate::systems(None));
         let mut waited = false;
-        let (mut sources, mut applied, mut refused) = (BTreeSet::new(), 0, BTreeSet::new());
+        let (mut sources, mut refused) = (BTreeSet::new(), BTreeSet::new());
+        let (mut applied, mut created) = (0, 0);
         for now in 0..u64::from(Replay::TICKS) {
             let sim = simulation.sim_mut();
             for (at, envelope) in &replay.sent {
@@ -205,7 +222,10 @@ mod tests {
                 for answered in stepped.report.answers {
                     sources.insert(answered.source);
                     match answered.answer {
-                        Answer::Applied { .. } => applied += 1,
+                        Answer::Applied { created: new, .. } => {
+                            applied += 1;
+                            created += u32::from(new.is_some());
+                        }
                         Answer::Refused(Refusal::Impossible { reason }) => {
                             refused.insert(reason);
                         }
@@ -217,6 +237,7 @@ mod tests {
         assert!(waited, "a command waits for more than one tick");
         assert_eq!(sources.len(), 8);
         assert!(applied > 40, "{applied}");
+        assert!(created > 8, "{created}");
         assert!(refused.len() > 2, "{refused:?}");
     }
 

@@ -4,17 +4,17 @@
 
 use std::sync::Arc;
 
-use nvdata_resolve::FormId;
+use nvdata_resolve::{FormId, LocalId};
 use nvsim_core::{
     Change, EventLog, EventSeq, FormKinds, FormProblem, FormTable, Origin, Start, Stores, SystemId,
     Tick,
 };
 use nvsim_save::SessionKeys;
 use nvsim_testkit::{Plugin, Plugins, schema};
-pub use nvsim_testkit::{id, placed};
+pub use nvsim_testkit::{id, object, placed};
 
 use crate::WorldEvent;
-use crate::stores::positions::move_reference;
+use crate::stores::positions::{move_reference, place_reference};
 
 /// The forms of generated plugins.
 pub struct Game {
@@ -61,4 +61,17 @@ pub fn move_to(stores: &mut Stores, reference: FormId, xyz: [f32; 3]) {
     let mut events = log();
     let mut change = Change::new(stores, &mut events, Tick(1), origin);
     move_reference(&mut change, reference, xyz).unwrap();
+}
+
+/// Places a reference to an object that is there, and returns its id.
+pub fn place(stores: &mut Stores, base: FormId, xyz: [f32; 3]) -> FormId {
+    let origin = Origin::System(SystemId("a script"));
+    let mut events = log();
+    let mut change = Change::new(stores, &mut events, Tick(1), origin);
+    place_reference(&mut change, base, xyz).unwrap()
+}
+
+/// The id of the reference that was made in play with this number.
+pub fn made(number: u32) -> FormId {
+    FormId::run_time(LocalId::new(number).unwrap())
 }

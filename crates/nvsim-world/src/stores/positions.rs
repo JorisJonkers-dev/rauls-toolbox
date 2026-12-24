@@ -5,8 +5,8 @@
 use nvdata_resolve::FormId;
 use nvsim_core::{Change, Form, Refusal, Start, StoreKey};
 
-use crate::events::moved;
-use crate::forms::reference::ReferenceForm;
+use crate::events::{moved, placed};
+use crate::forms::reference::{ReferenceForm, is_object};
 use crate::{Position, WorldEvent};
 
 /// The position of every placed reference, also of those that nobody has moved. A reference that has none here is not
@@ -23,8 +23,40 @@ pub fn register(start: &mut Start<'_>) {
     start.store(POSITIONS, placed);
 }
 
-/// Moves a reference to X, Y and Z, and says so with one event. This is the only function that writes to
-/// [`POSITIONS`] in play: a command, a script and a system all move a reference with it, so all pass the same checks.
+/// Makes a reference to the object `base` at X, Y and Z, says so with one event, and returns its id. A command, a
+/// script and a system all place a reference with this function. From then on it is a reference like any other.
+///
+/// Every record that is not a reference itself counts as an object here. Which types of record the game can place is
+/// not checked, because the simulation does not know them yet.
+///
+/// # Errors
+///
+/// Returns [`Refusal::Impossible`] with the reason when no plugin has the object or it is a reference itself, when X, Y
+/// and Z are no position, or when there is no id left. Nothing is changed then.
+pub fn place_reference<E: From<WorldEvent>>(
+    change: &mut Change<'_, E>,
+    base: FormId,
+    xyz: [f32; 3],
+) -> Result<FormId, Refusal> {
+    let impossible = |reason| Refusal::Impossible { reason };
+    if !is_object(change.forms(), base) {
+        let reason = format!("there is no object with the id {base}");
+        return Err(impossible(reason));
+    }
+    let at = Position::new(xyz).map_err(|error| impossible(error.to_string()))?;
+    let reference = change.make(ReferenceForm { base, position: at })?;
+    change.write(POSITIONS).insert(reference, at);
+    let placed = placed::Event {
+        reference,
+        base,
+        at,
+    };
+    change.emit(WorldEvent::from(placed).into());
+    Ok(reference)
+}
+
+/// Moves a reference to X, Y and Z, and says so with one event. Nothing else moves one in play: a command, a script and
+/// a system all use this function, so all pass the same checks.
 ///
 /// A move to where the reference already stands is done and changes nothing, and nothing is said.
 ///

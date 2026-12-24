@@ -2,8 +2,12 @@
 
 //! Saving a game and going on from it.
 
+use std::collections::BTreeSet;
+
 use nvsim_core::{CoreSection, Stores};
-use nvsim_save::{Damage, Part, SaveError, SaveFile, SaveHeader, SaveSection, SessionKeys};
+use nvsim_save::{
+    Damage, Part, SaveError, SaveFile, SaveHeader, SaveSection, SectionId, SessionKeys,
+};
 
 use crate::simulation::first_stores;
 use crate::{Command, Simulation};
@@ -45,13 +49,20 @@ impl Simulation {
     /// is as it was.
     pub fn load(&mut self, mut save: SaveFile) -> Result<(), SaveError> {
         let keys = SessionKeys::new(&self.order);
-        let core = save.get::<Core>(&keys)?.ok_or(SaveError::Damaged {
+        // The forms made in play that something in the save names.
+        let mut named = BTreeSet::new();
+        let core = save.get_noting::<Core>(&keys, &mut named)?;
+        let mut core = core.ok_or(SaveError::Damaged {
             part: Part::Section(Core::ID),
             damage: Damage::Missing,
         })?;
         let mut stores = self.first_stores();
         for section in &self.sections {
-            (section.load)(&mut save, &mut stores, &keys)?;
+            (section.load)(&mut save, &mut stores, &keys, &mut named)?;
+        }
+        // A section that nobody here can read could name any form, so none is freed then.
+        if save.sections().all(|section| self.reads(section.owner())) {
+            core.free_all_but(&named);
         }
         // Nothing fails from here on.
         save.header = self.asleep.header.clone();
@@ -59,6 +70,12 @@ impl Simulation {
         self.sim.load(core, stores);
         Ok(())
     }
+
+    /// Whether this program reads the section.
+    fn reads(&self, id: &SectionId) -> bool {
+        *id == Core::ID || self.sections.iter().any(|section| section.id == *id)
+    }
+
     fn first_stores(&self) -> Stores {
         first_stores(&self.table, &self.stores).expect("the game started with these stores")
     }
@@ -67,12 +84,15 @@ impl Simulation {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{moved, setup, simulation, two_places};
+    use crate::testing::{made, moved, one_object, setup, simulation, two_places};
     use nvdata_resolve::FormId;
-    use nvsim_core::{Answer, CommandEnvelope, CommandSource, NotTaken, Precision, Refusal, Tick};
-    use nvsim_save::{Section, SectionId};
-    use nvsim_testkit::{Plugin, Plugins, id, placed};
+    use nvsim_core::{
+        Answer, CommandEnvelope, CommandSource, Creator, NotTaken, Precision, Refusal, Tick,
+    };
+    use nvsim_save::Section;
+    use nvsim_testkit::{Plugin, Plugins, id, object, placed};
     use nvsim_world::WorldSection;
+    use nvsim_world::forms::reference::ReferenceForm;
     use nvsim_world::rows::reference::ReferenceRow;
     use nvsim_world::stores::positions::POSITIONS;
 
@@ -273,6 +293,121 @@ mod tests {
         back.sim_mut().run(1, |_| ());
         let again = loaded(&[base, lamps], &back.save().unwrap());
         assert_eq!(at(&again, id(1, 0x20)), [2.0; 3]);
+    }
+
+    /// The answer to a command of the lab that places a reference to `base` at `at` in the next tick.
+    fn place(game: &mut Simulation, seq: u64, base: FormId, at: [f32; 3]) -> Answer {
+        let command = CommandEnvelope {
+            source: CommandSource::Lab,
+            seq,
+            tick: game.sim().next_tick(),
+            command: made(base, at),
+        };
+        game.sim_mut().queue(command).unwrap();
+        let mut answers = Vec::new();
+        game.sim_mut()
+            .run(1, |stepped| answers.extend(stepped.report.answers));
+        assert_eq!(answers.len(), 1);
+        answers.remove(0).answer
+    }
+
+    /// The same, and it is placed.
+    fn placed_now(game: &mut Simulation, seq: u64, base: FormId, at: [f32; 3]) -> FormId {
+        match place(game, seq, base, at) {
+            Answer::Applied {
+                created: Some(id), ..
+            } => id,
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_placed_reference_survives_a_save() {
+        let base = ("Base.esm", &[][..], &[object(7)][..]);
+        let lamps = ("Lamps.esp", &[][..], &[object(8)][..]);
+        let mut first = simulation(&Plugins::new(&[base, lamps]));
+        let chair = placed_now(&mut first, 1, id(0, 7), [1.0; 3]);
+        let lamp = placed_now(&mut first, 2, id(1, 8), [2.0; 3]);
+        let next = first.sim().next_tick().0;
+        let to = [3.0; 3];
+        first.sim_mut().queue(lab(3, next, lamp, to)).unwrap();
+        // This command waits while the game is saved.
+        let later = lab(4, next + 2, chair, to);
+        first.sim_mut().queue(later).unwrap();
+        first.sim_mut().run(1, |_| ());
+        let save = first.save().unwrap();
+
+        let mut again = loaded(&[base, lamps], &save);
+        assert_eq!(all_of(&again), all_of(&first));
+        let forms = again.sim().world().stores().forms();
+        let form = forms.get::<ReferenceForm>(lamp).unwrap();
+        assert_eq!((form.base, form.position.xyz()), (id(1, 8), [2.0; 3]));
+        let by = Creator::Source(CommandSource::Lab);
+        assert_eq!(forms.creator(lamp), Some(&by));
+        assert_eq!((at(&again, chair), at(&again, lamp)), ([1.0; 3], to));
+        again.sim_mut().run(2, |_| ());
+        assert_eq!(at(&again, chair), to);
+        let third = placed_now(&mut again, 5, id(0, 7), [4.0; 3]);
+        assert!(third > lamp && lamp > chair, "{third} is new");
+
+        // Without the plugin of its object the lamp sleeps, and nothing new gets its id.
+        let mut without = loaded(&[base], &save);
+        let forms = without.sim().world().stores().forms();
+        assert_eq!(
+            (forms.kind(lamp), forms.kind(chair).is_some()),
+            (None, true)
+        );
+        let other = placed_now(&mut without, 5, id(0, 7), [5.0; 3]);
+        assert_ne!(other, lamp);
+        let back = loaded(&[lamps, base], &without.save().unwrap());
+        assert_eq!((at(&back, lamp), at(&back, other)), (to, [5.0; 3]));
+    }
+
+    #[test]
+    fn without_a_free_id_the_command_is_refused() {
+        let mut game = simulation(&one_object());
+        let mut save = game.save().unwrap();
+        let core = save.section(&Core::ID).unwrap();
+        // The section of a new game ends with two empty lists: the numbers that are spent, and who used them.
+        let body = core.body().strip_suffix(&[0; 8]).unwrap();
+        let every: &[u8] = &[1, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xFF, 0xFF, 0, 0, 0, 0, 0];
+        let core = Section::new(Core::ID, core.version(), [body, every].concat());
+        save.insert(core);
+        let weather = Section::new(SectionId::new("weather-of-a-mod"), 9, b"rain".to_vec());
+        save.insert(weather);
+        // What the unknown section names is not known, so the load frees nothing.
+        game.load(save.clone()).unwrap();
+        let refused = place(&mut game, 1, id(0, 7), [1.0; 3]);
+        let told = "there is no id left for something new until a save is loaded";
+        match refused {
+            Answer::Refused(refusal) => assert_eq!(refusal.to_string(), told),
+            other => panic!("{other:?}"),
+        }
+        assert_eq!(game.sim().world().stores().get(POSITIONS).len(), 1);
+
+        // Everything in this one is known, and nothing in it names a form that was made.
+        save.take_unknown(&[Core::ID, WorldSection::ID]);
+        game.load(save).unwrap();
+        let first = placed_now(&mut game, 1, id(0, 7), [1.0; 3]);
+        assert_eq!(first.to_string(), "FF000000");
+    }
+
+    #[test]
+    fn an_id_that_only_a_waiting_command_names_is_not_free() {
+        let mut game = simulation(&one_object());
+        let gone = placed_now(&mut game, 1, id(0, 7), [1.0; 3]);
+        let tick = game.sim().next_tick().0 + 3;
+        let waits = lab(2, tick, gone, [2.0; 3]);
+        game.sim_mut().queue(waits).unwrap();
+        // Without the section of the world the reference is not there any more.
+        let mut save = game.save().unwrap();
+        save.take_unknown(&[Core::ID]);
+        game.load(save).unwrap();
+        assert_eq!(game.sim().world().stores().forms().kind(gone), None);
+        let new = placed_now(&mut game, 3, id(0, 7), [3.0; 3]);
+        assert_ne!(new, gone);
+        game.sim_mut().run(5, |_| ());
+        assert_eq!(at(&game, new), [3.0; 3], "the command was not for this one");
     }
 
     #[test]

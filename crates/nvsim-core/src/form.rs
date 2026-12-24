@@ -5,6 +5,7 @@
 //! A record of a plugin becomes a [`Form`] in one step, when the game starts. The [`FormTable`] holds them all, and
 //! [`Forms`] is what the simulation asks. What play changes is state in a [`Store`](crate::Store), beside the form.
 
+pub(crate) mod made;
 mod problem;
 mod record;
 mod table;
@@ -15,8 +16,10 @@ use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
 use std::fmt;
 
-use nvdata_resolve::{FormId, RecordKind};
+use nvdata_resolve::{FormId, LocalId, RecordKind};
 
+pub use made::Creator;
+use made::RunTimeForms;
 pub use problem::{FormError, FormFault, FormProblem};
 pub use record::FormRecord;
 pub use table::FormTable;
@@ -117,20 +120,36 @@ impl std::error::Error for KindTwice {}
 
 /// Every form there is. Systems and scripts ask here.
 ///
-/// It exists so that who asks does not know where a form comes from. Today every form comes from the [`FormTable`].
-/// Forms that are made while the game runs join it here, and whoever asks stays as it is. Those can change with the
-/// world, so `'a` is the borrow of the world ([`Stores::forms`](crate::Stores::forms)): a form that was asked for is
-/// never held across a change.
-#[derive(Debug, Clone, Copy)]
+/// It exists so that who asks does not know where a form comes from: a plugin, whose forms are in the [`FormTable`], or
+/// a command or a script that made it while the game ran. Those can change with the world, so `'a` is the borrow of the
+/// world ([`Stores::forms`](crate::Stores::forms)): a form that was asked for is never held across a change.
+#[derive(Clone, Copy)]
 pub struct Forms<'a> {
     table: &'a FormTable,
+    made: &'a RunTimeForms,
+}
+
+impl fmt::Debug for Forms<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Forms")
+            .field("table", self.table)
+            .finish_non_exhaustive()
+    }
 }
 
 impl<'a> Forms<'a> {
-    /// The forms of the plugins.
+    /// The forms of the plugins, and none that was made in play.
     #[must_use]
     pub const fn new(table: &'a FormTable) -> Self {
-        Self { table }
+        Self {
+            table,
+            made: &made::NONE,
+        }
+    }
+
+    /// All forms of a world.
+    pub(crate) const fn of(table: &'a FormTable, made: &'a RunTimeForms) -> Self {
+        Self { table, made }
     }
 
     /// The form with this id, or nothing when there is none or it is of another kind.
@@ -140,18 +159,49 @@ impl<'a> Forms<'a> {
     /// Panics like [`FormTable::get`].
     #[must_use]
     pub fn get<F: Form>(self, id: FormId) -> Option<&'a F> {
-        self.table.get(id)
+        if id.is_run_time() {
+            self.made.get(id)
+        } else {
+            self.table.get(id)
+        }
     }
 
     /// The kind of the form with this id, when there is one.
     #[must_use]
     pub fn kind(self, id: FormId) -> Option<FormKind> {
-        self.table.kind(id)
+        if id.is_run_time() {
+            self.made.kind(id)
+        } else {
+            self.table.kind(id)
+        }
+    }
+
+    /// The type of the record with this id, also when no form was made from it because the simulation has no form for
+    /// that type or the record is damaged. So this tells whether an object is there. A record that is marked deleted is
+    /// not. For a form that was made in play it is the kind of that form.
+    #[must_use]
+    pub fn record_kind(self, id: FormId) -> Option<FormKind> {
+        if id.is_run_time() {
+            self.made.kind(id)
+        } else {
+            self.table.record_kind(id)
+        }
+    }
+
+    /// Who made the form with this id in play. A form of a plugin was made by nobody.
+    #[must_use]
+    pub fn creator(self, id: FormId) -> Option<&'a Creator> {
+        self.made.creator(id)
     }
 
     /// The ids of all forms of a kind, in the order of the ids.
     pub fn ids_of(self, kind: FormKind) -> impl Iterator<Item = FormId> + use<'a> {
-        self.table.ids_of(kind)
+        // The ids of the forms made in play stand between those of the first 255 plugins and those of the rest.
+        let (before, after) = self.table.ids_around(kind, FormId::run_time(LocalId::MAX));
+        let plugins = |ids: &'a [FormId]| ids.iter().copied();
+        plugins(before)
+            .chain(self.made.ids_of(kind))
+            .chain(plugins(after))
     }
 }
 
@@ -159,6 +209,7 @@ impl<'a> Forms<'a> {
 mod tests {
     use super::testing::{Chest, Lid, chest, id, kinds, load};
     use super::*;
+    use nvdata_testkit::plugin_file::RecordSpec;
 
     #[test]
     fn a_table_that_is_asked_through_forms_answers_the_same() {
@@ -170,6 +221,45 @@ mod tests {
         assert_eq!(forms.kind(id(0, 0x13)), None);
         let ids: Vec<FormId> = forms.ids_of(Chest::KIND).collect();
         assert_eq!(ids, [id(0, 0x11), id(0, 0x12)]);
+    }
+
+    #[test]
+    fn a_form_made_in_play_is_asked_for_like_one_of_a_plugin() {
+        let names: Vec<String> = (0..256).map(|at| format!("p{at}.esp")).collect();
+        let records: &[RecordSpec] = &[chest(0x12, 3), RecordSpec::new(b"ROCK", 0x13)];
+        let plugins: Vec<_> = names
+            .iter()
+            .enumerate()
+            .map(|(at, name)| {
+                let records = if at % 255 == 0 { records } else { &[] };
+                (name.as_str(), &[][..], records)
+            })
+            .collect();
+        let loaded = load(&plugins);
+        let mut made = RunTimeForms::default();
+        let lid = made.make(Lid("tin".to_owned()), Creator::Game).unwrap();
+        let count = 9;
+        let own = made.make(Chest { count, lid: None }, Creator::Game);
+        let own = own.unwrap();
+
+        let forms = Forms::of(&loaded.table, &made);
+        assert_eq!(forms.get::<Chest>(own).unwrap().count, 9);
+        assert_eq!(forms.get::<Lid>(own), None);
+        assert_eq!(
+            (forms.kind(own), forms.kind(lid)),
+            (Some(Chest::KIND), Some(Lid::KIND))
+        );
+        assert_eq!(forms.record_kind(own), Some(Chest::KIND));
+        // The plugin at position 255 has the place after that of the forms made in play.
+        let ids: Vec<FormId> = forms.ids_of(Chest::KIND).collect();
+        assert_eq!(ids, [id(0, 0x12), own, id(256, 0x12)]);
+        assert!(ids.is_sorted());
+
+        // A record of which no form is made is no form, and it is there.
+        let rock = id(256, 0x13);
+        assert_eq!(forms.record_kind(rock), Some(FormKind::new(*b"ROCK")));
+        assert_eq!(forms.kind(rock), None);
+        assert_eq!(forms.record_kind(id(256, 0x14)), None);
     }
 
     #[test]

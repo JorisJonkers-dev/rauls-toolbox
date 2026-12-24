@@ -11,6 +11,7 @@ use nvdata_resolve::FormId;
 use crate::change::Change;
 use crate::command::{Answer, Answered, CommandBatch, CommandSource, Gate, Refusal};
 use crate::event::{EventLog, EventSeq, Origin};
+use crate::form::made::Numbers;
 use crate::hash::{Precision, StateHash};
 use crate::ids::{StoreId, SystemId, Tick};
 use crate::schedule::Schedule;
@@ -180,12 +181,19 @@ impl<C, E> SimWorld<C, E> {
     /// Puts the state of a save in the place of this one. `next_event` is the number of the next event in that game.
     ///
     /// For every reader this is another world.
-    pub(crate) fn load(&mut self, tick: Tick, mut stores: Stores, next_event: EventSeq) {
+    pub(crate) fn load(
+        &mut self,
+        tick: Tick,
+        mut stores: Stores,
+        numbers: Numbers,
+        next_event: EventSeq,
+    ) {
         assert!(
             stores.ids().eq(self.stores.ids()),
             "a world that has {:?} was given {stores:?}",
             self.stores
         );
+        stores.go_on_with(numbers);
         // Whoever asks a store what changed since a tick of the game before this one is told to start again.
         stores.forget_through(tick);
         // The number goes on behind every position that somebody can hold, so none of them is taken for one of this

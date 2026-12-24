@@ -8,6 +8,7 @@ use nvsim_save::{SaveError, SectionReader, SectionWriter, SessionKeys};
 use crate::change::Change;
 use crate::command::{CommandEnvelope, CommandSource, Gate, Refusal};
 use crate::event::Origin;
+use crate::form::testing::Chest;
 use crate::ids::{SystemId, Tick};
 use crate::permission::{Guarded, Level, Permission};
 use crate::save::SaveCommand;
@@ -40,6 +41,8 @@ pub(crate) enum Order {
     Remove(u32),
     /// A fault on purpose: changes a count and then refuses.
     WriteThenRefuse(u32),
+    /// Makes a chest with this count, which gets the same count in the store.
+    Make(u32),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -66,6 +69,7 @@ impl SaveCommand for Order {
             Self::Add(local, more) => (1, local, Some(more)),
             Self::Remove(local) => (2, local, None),
             Self::WriteThenRefuse(local) => (3, local, None),
+            Self::Make(count) => (4, count, None),
         };
         out.u8(kind);
         out.u32(local);
@@ -82,6 +86,7 @@ impl SaveCommand for Order {
             1 => Self::Add(local, input.u64()?),
             2 => Self::Remove(local),
             3 => Self::WriteThenRefuse(local),
+            4 => Self::Make(local),
             _ => return Err(input.wrong("there is no such order")),
         })
     }
@@ -122,6 +127,12 @@ pub(crate) fn apply(
         Order::WriteThenRefuse(local) => {
             change.write(COUNTS).insert(form(local), 0);
             Err(no_such(form(local)))
+        }
+        Order::Make(count) => {
+            let id = change.make(Chest { count, lid: None })?;
+            change.write(COUNTS).insert(id, count.into());
+            change.emit(Happened::Counted(id, count.into()));
+            Ok(Some(id))
         }
     }
 }

@@ -2,7 +2,7 @@
 
 //! The bytes of a section: little-endian values, and the length before every list and text.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use nvdata_resolve::{FormKey, LocalId, PluginKey};
 
@@ -35,6 +35,8 @@ pub struct SectionReader<'a> {
     /// The plugins that were named so far, in the order of their numbers, and the same as a set.
     plugins: Vec<PluginKey>,
     named: HashSet<PluginKey>,
+    /// The forms made in play that were read so far.
+    pub(crate) made_in_play: BTreeSet<LocalId>,
 }
 
 /// The functions of both sides for a kind of number.
@@ -177,6 +179,7 @@ impl<'a> SectionReader<'a> {
             at: 0,
             plugins: Vec::new(),
             named: HashSet::new(),
+            made_in_play: BTreeSet::new(),
         }
     }
 
@@ -257,10 +260,11 @@ impl<'a> SectionReader<'a> {
         let local = self.u32()?;
         let local = LocalId::new(local)
             .map_err(|error| self.wrong(format!("a form has no id: {error}")))?;
-        Ok(match plugin {
-            Some(plugin) => StableKey::Plugin(FormKey::new(plugin, local)),
-            None => StableKey::RunTime(local),
-        })
+        let Some(plugin) = plugin else {
+            self.made_in_play.insert(local);
+            return Ok(StableKey::RunTime(local));
+        };
+        Ok(StableKey::Plugin(FormKey::new(plugin, local)))
     }
 
     /// Reads the name of a plugin, which is the name alone, without a folder.

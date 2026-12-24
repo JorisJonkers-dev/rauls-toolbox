@@ -79,6 +79,7 @@ impl<C, E> SimLoop<C, E> {
             inbox: self.inbox.clone(),
             per_second: self.clock.per_second(),
             next_event: self.world.events().end(),
+            numbers: self.world.stores().numbers().clone(),
         }
     }
 
@@ -92,7 +93,8 @@ impl<C, E> SimLoop<C, E> {
     ///
     /// Panics when `stores` does not have the stores of this world, which is a fault in the code that made them.
     pub fn load(&mut self, core: CoreSection<C>, stores: Stores) {
-        self.world.load(core.tick(), stores, core.next_event);
+        self.world
+            .load(core.tick(), stores, core.numbers, core.next_event);
         self.clock = self.clock.with_rate(core.per_second);
         self.inbox = core.inbox;
     }
@@ -151,13 +153,14 @@ mod tests {
     use super::*;
     use crate::command::{Answer, CommandSource};
     use crate::event::EventSeq;
-    use crate::form::Forms;
+    use crate::form::testing::Chest;
+    use crate::form::{Creator, Forms};
     use crate::hash::Precision;
     use crate::project::Projection;
     use crate::store::StoreKey;
     use crate::testing::{COUNTS, Happened, Order, form, from, stores, world};
     use nvbase_digest::Sha256;
-    use nvdata_resolve::FormId;
+    use nvdata_resolve::{FormId, LocalId};
     use std::num::NonZeroU32;
 
     type Sim = SimLoop<Order, Happened>;
@@ -396,6 +399,70 @@ mod tests {
         let mut new = super::tests::sim();
         new.load(early, stores(1));
         assert_eq!(new.world().events().end(), EventSeq(0));
+    }
+
+    /// The forms that the next three commands make.
+    fn three_more(sim: &mut Sim) -> Vec<String> {
+        for seq in 1..=3 {
+            let order = from(
+                CommandSource::Editor,
+                seq,
+                sim.next_tick().0,
+                Order::Make(1),
+            );
+            sim.queue(order).unwrap();
+        }
+        let mut made = Vec::new();
+        sim.run(1, |stepped| {
+            for answered in stepped.report.answers {
+                match answered.answer {
+                    Answer::Applied { created, .. } => made.push(created.unwrap().to_string()),
+                    other => panic!("{other:?}"),
+                }
+            }
+        });
+        made
+    }
+
+    #[test]
+    fn a_load_frees_only_what_nothing_refers_to() {
+        let mut saved = sim();
+        for seq in 1..=5 {
+            let order = from(CommandSource::Lab, seq, 1, Order::Make(10));
+            saved.queue(order).unwrap();
+        }
+        saved.run(1, |_| ());
+        let core = saved.core();
+        // The domain that made them has saved the forms 1 and 4, and something names the 3. The 7 is named by a command
+        // that expects it, and was never made.
+        let made = |number| FormId::run_time(LocalId::new(number).unwrap());
+        let chest = |count| Chest { count, lid: None };
+        let mut with_two = stores(1);
+        for number in [1, 4] {
+            with_two.put_back(made(number), chest(number));
+        }
+        let mut freed = core.clone();
+        freed.free_all_but(&[1, 3, 4, 7].map(|number| made(number).local()).into());
+        let mut again = sim();
+        again.load(freed, with_two);
+        let forms = again.world().stores().forms();
+        assert_eq!(forms.get::<Chest>(made(4)), Some(&chest(4)));
+        let lab = Creator::Source(CommandSource::Lab);
+        let creators = [0, 1, 2, 3, 4].map(|number| forms.creator(made(number)).is_some());
+        assert_eq!(creators, [false, true, false, true, true]);
+        assert_eq!(forms.creator(made(4)), Some(&lab));
+        assert_eq!(three_more(&mut again), ["FF000000", "FF000002", "FF000005"]);
+
+        // Without that step nothing is free, also when nothing is there any more.
+        let mut again = sim();
+        again.load(core, stores(1));
+        assert_eq!(three_more(&mut again), ["FF000005", "FF000006", "FF000007"]);
+        // The number of a form that is there is spent, whatever the save says.
+        let mut with_one = stores(1);
+        with_one.put_back(made(0), chest(1));
+        let mut again = sim();
+        again.load(sim().core(), with_one);
+        assert_eq!(three_more(&mut again), ["FF000001", "FF000002", "FF000003"]);
     }
 
     struct Counted;

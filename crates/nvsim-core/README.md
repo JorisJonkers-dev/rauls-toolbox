@@ -7,7 +7,7 @@ Role: `domain`. No file, no clock, no process. The design is in [docs/design/eng
 | Module | Holds |
 | --- | --- |
 | `ids` | `ModId`, `PeerId`, `StoreId`, `SystemId` and `Tick` |
-| `form` | `Form`: what one type of record becomes. `FormTable` makes a form from every record in play when the game starts and never changes after that. `Forms` is what systems and scripts ask. A record that gives no form is a `FormProblem` |
+| `form` | `Form`: what one type of record becomes. `FormTable` makes a form from every record in play when the game starts and never changes after that. `Forms` is what systems and scripts ask, for these forms and for those that were made in play. A record that gives no form is a `FormProblem` |
 | `store` | `Store`: the values of one domain by form. It notes in which tick each value changed and who changed it, and `changed_since` names what a reader has to learn. Writing goes through a `StoreMut`, which carries the tick and the `Origin` |
 | `stores` | `Stores`: every store of a world under its name, beside the forms it is about. A `StoreKey` gives the store with the type of its values, and `forms` gives the forms |
 | `start` | `Start`: the stores before the first tick. The file of a store hands it over with the values that follow from the plugins |
@@ -57,6 +57,16 @@ The build script of the crate calls `nvbase_discover::modules` on the folder wit
 - A record that cannot be converted is left out, and the version of an earlier plugin does not take its place. The `FormProblem` names the plugin, the record and the subrecord. After 100 problems of one plugin the rest is counted.
 - The ids of a kind come in the order of the ids, so a system that goes through them does the same on every machine.
 
+### Forms made in play
+
+`Change::make` makes a form that no plugin has, such as a reference that a command places. Whoever asks `Forms` finds it like any other. Its id has the place 255 in the load order, which no plugin has, and a number.
+
+- **The number is settled when the command is applied**, never when it is sent. Commands apply in one order on every machine, so every machine gives the same number, and the `Answer` names the form.
+- **No number comes twice in a session.** The next form gets the lowest number that is not used up. When none is left, the command is refused and nothing is changed.
+- **Only a load frees numbers**, and only those that no section of the save names. `SaveFile::get_noting` collects the names while the sections are read, and `CoreSection::free_all_but` frees the rest. When a section that nobody here can read is in the save, nothing is freed.
+- **They are state.** The forms, the numbers and who made each form (`Creator`) are part of the hash. The domain of a kind saves its forms and gives them back with `Stores::put_back`; the section `core` holds the numbers and the makers.
+- **A system that makes a form has to state that it runs scripts**, so it runs alone. The number depends on what was made before it.
+
 ## One tick
 
 `SimLoop::advance` takes the wall time of a frame and makes the ticks that are due; `SimLoop::run` makes a number of ticks without the clock, for a replay or a machine that catches up. In every tick:
@@ -76,7 +86,7 @@ All machines of a session need the same `Grants`, because the gate decides what 
 
 ## A save
 
-`SimLoop::core` gives what a save holds of the loop: the last tick, the rate, the number of the next event, the highest number that was taken from each source, and the commands that wait. `SimLoop::load` takes that and new stores with the state of the domains, and goes on from there. It cannot fail, so whoever loads reads every section first and calls it last. The mods, the systems and the gate stay those of the program.
+`SimLoop::core` gives what a save holds of the loop: the last tick, the rate, the number of the next event, the highest number that was taken from each source, the commands that wait, and the numbers of the forms made in play. `SimLoop::load` takes that and new stores with the state of the domains, and goes on from there. It cannot fail, so whoever loads reads every section first and calls it last. The mods, the systems and the gate stay those of the program.
 
 A form that a waiting command names is not checked, neither when it is saved nor when it is loaded. When its plugin is gone, the command is refused in its tick, as it would be for any other form that is not there, and its sender gets the answer.
 

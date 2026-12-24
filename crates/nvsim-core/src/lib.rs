@@ -49,8 +49,8 @@ pub use command::{
 };
 pub use event::{EventLog, EventRecord, EventSeq, Expired, Origin};
 pub use form::{
-    Form, FormError, FormFault, FormKind, FormKinds, FormProblem, FormRecord, FormTable, Forms,
-    KindTwice,
+    Creator, Form, FormError, FormFault, FormKind, FormKinds, FormProblem, FormRecord, FormTable,
+    Forms, KindTwice,
 };
 pub use hash::{HashState, Precision, StateHash};
 pub use ids::{ModId, NotAModId, PeerId, StoreId, SystemId, Tick};

@@ -2,6 +2,9 @@
 
 //! What a domain hands over.
 
+use std::collections::BTreeSet;
+
+use nvdata_resolve::LocalId;
 use nvsim_core::{DomainSection, FormKinds, SimSystem, Start, Stores};
 use nvsim_save::{SaveError, SaveFile, SectionId, SessionKeys};
 
@@ -36,8 +39,14 @@ pub struct Kept {
     pub id: SectionId,
     /// Puts the state into a save. The section that is there holds what sleeps.
     pub save: fn(&mut SaveFile, &Stores, &SessionKeys<'_>) -> Result<(), SaveError>,
-    /// Puts the state of a save into stores that were just filled. In the save stays what has no place now.
-    pub load: fn(&mut SaveFile, &mut Stores, &SessionKeys<'_>) -> Result<(), SaveError>,
+    /// Puts the state of a save into stores that were just filled. In the save stays what has no place now. The set
+    /// gets the forms made in play that the section names.
+    pub load: fn(
+        &mut SaveFile,
+        &mut Stores,
+        &SessionKeys<'_>,
+        &mut BTreeSet<LocalId>,
+    ) -> Result<(), SaveError>,
 }
 
 impl Kept {
@@ -49,7 +58,7 @@ impl Kept {
                 let asleep = file.get::<S>(keys)?.unwrap_or_default();
                 file.put::<S>(&S::of(stores, keys, asleep)?, keys)
             },
-            load: |file, stores, keys| match file.get::<S>(keys)? {
+            load: |file, stores, keys, named| match file.get_noting::<S>(keys, named)? {
                 Some(section) => file.put::<S>(&section.restore(stores, keys), keys),
                 // The game was saved without this domain, so it starts from the plugins.
                 None => Ok(()),

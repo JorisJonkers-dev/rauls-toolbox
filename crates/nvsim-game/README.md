@@ -16,6 +16,8 @@ A save is a copy of the state at the end of a tick, so the game can go on while 
 
 A load reads every section into a new state and puts it in place last. When one section cannot be read, the error names it and the game is as it was. The plugins can have another order than in the save. What has no place now is kept as it is and goes into every later save: the state of a form whose plugin is missing, and a section that no domain of this program owns.
 
+An id of a form that was made in play is free again after a load when nothing in the save names it. A save with a section that no domain here owns frees none, because that section could name any of them.
+
 ## The same on every machine
 
 `tests/replay.rs` plays games that a seed decides and compares the hash after every tick with [tests/golden/replay.txt](tests/golden/replay.txt). The merge queue does that on Linux, macOS and Windows. A tick that depends on anything but its commands, such as the order of a hash map or a function of the system's library, fails there. After a change that is meant to change the hashes, write the file again:

@@ -7,11 +7,13 @@
 //! 1. its record becomes a [`ReferenceForm`](forms::reference::ReferenceForm) when the game starts, and never changes;
 //! 2. when the game starts, its position goes into the store [`POSITIONS`](stores::positions::POSITIONS), where play
 //!    changes it;
-//! 3. [`move_reference`](stores::positions::move_reference) is the only function that moves one. A
-//!    [`WorldCommand::Move`] calls it, and so does a script;
-//! 4. a [`WorldEvent::Moved`] says that it happened;
+//! 3. [`move_reference`](stores::positions::move_reference) is the only function that moves one, and
+//!    [`place_reference`](stores::positions::place_reference) the only one that makes a new one in play. A
+//!    [`WorldCommand`] calls them, and so does a script;
+//! 4. a [`WorldEvent`] says that it happened;
 //! 5. a [`ReferenceRow`](rows::reference::ReferenceRow) shows it to readers outside the simulation;
-//! 6. the [`WorldSection`] of a save holds the references that do not stand where their plugin puts them.
+//! 6. the [`WorldSection`] of a save holds the references that do not stand where they were put first, and those that
+//!    were made in play.
 //!
 //! Each of these is one file in the folder of its kind, and the build finds the files. The README says how to add one.
 

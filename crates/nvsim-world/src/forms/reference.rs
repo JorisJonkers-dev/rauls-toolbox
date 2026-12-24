@@ -4,16 +4,17 @@
 
 use nvdata_records::Value;
 use nvdata_resolve::FormId;
-use nvsim_core::{Form, FormError, FormKind, FormKinds, FormRecord};
+use nvsim_core::{Form, FormError, FormKind, FormKinds, FormRecord, Forms, HashState, StateHash};
 
 use crate::Position;
 
 const BASE: [u8; 4] = *b"NAME";
 const POSITION: [u8; 4] = *b"DATA";
 
-/// What a plugin says about a placed reference. A reference is one thing at one place, and its base object is what kind
-/// of thing it is, which many references share. `[documented]` for Oblivion: claim C14 of `specs/esm/form-ids.md`,
-/// which also says that creatures and characters have records of their own; they are no `ReferenceForm`.
+/// What a plugin says about a placed reference, or whoever placed it in play. A reference is one thing at one place,
+/// and its base object is what kind of thing it is, which many references share. `[documented]` for Oblivion: claim
+/// C14 of `specs/esm/form-ids.md`, which also says that creatures and characters have records of their own; they are
+/// no `ReferenceForm`.
 ///
 /// The fields come from the layout of `REFR` in `nvdata-records`, whose `NAME` and `DATA` are `[documented]` there by
 /// the definitions of xEdit. No page says it of `DATA`, so for the game it is a `[hypothesis]`: claim C12 of
@@ -21,10 +22,24 @@ const POSITION: [u8; 4] = *b"DATA";
 /// an open question there.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ReferenceForm {
-    /// The base object. That there is a form with this id is not checked.
+    /// The base object. For a reference of a plugin it is not checked that there is one.
     pub base: FormId,
-    /// Where the plugin puts it.
+    /// Where it was put first.
     pub position: Position,
+}
+
+/// A reference that was made in play is state.
+impl HashState for ReferenceForm {
+    fn hash_state(&self, hash: &mut StateHash) {
+        hash.put(&self.base);
+        hash.put(&self.position);
+    }
+}
+
+/// Whether there is an object with this id that a reference can stand for: a record that is no reference itself.
+pub(crate) fn is_object(forms: Forms<'_>, id: FormId) -> bool {
+    let kind = forms.record_kind(id);
+    kind.is_some_and(|kind| kind != ReferenceForm::KIND)
 }
 
 /// Adds the kinds of this file. The build calls it.

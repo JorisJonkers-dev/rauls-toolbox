@@ -25,6 +25,12 @@ pub fn id(slot: u32, local: u32) -> FormId {
     FormId::from_parts(slot, local).expect("a form id")
 }
 
+/// The record of an object that a reference can stand for.
+#[must_use]
+pub fn object(form_id: u32) -> RecordSpec {
+    RecordSpec::new(b"STAT", form_id)
+}
+
 /// The record of a reference to `base` that stands at `xyz`. As in every plugin, the top byte of an id counts in the
 /// masters of the file.
 #[must_use]

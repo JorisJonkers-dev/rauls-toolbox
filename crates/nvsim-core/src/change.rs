@@ -4,8 +4,10 @@
 
 use nvdata_resolve::FormId;
 
+use crate::command::Refusal;
 use crate::event::{EventLog, EventSeq, Origin};
-use crate::form::Forms;
+use crate::form::{Creator, Form, Forms};
+use crate::hash::HashState;
 use crate::ids::Tick;
 use crate::schedule::Access;
 use crate::store::{Store, StoreKey, StoreMut};
@@ -129,6 +131,32 @@ impl<'a, E> Change<'a, E> {
             .telling(self.wrote.flag())
     }
 
+    /// Makes a form that no plugin has, and gives its id. [`Change::forms`] finds it from now on, like any other form.
+    ///
+    /// The id is settled here and never earlier, so every machine that applies the same commands gives the same one.
+    /// No id comes twice in a session: only a load frees those that nothing in the save names.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Refusal::Impossible`] when no id is left. Nothing is changed then.
+    ///
+    /// # Panics
+    ///
+    /// Panics when a system asks that did not state that it runs scripts. The id depends on what was made before, so
+    /// such a system has to run alone.
+    pub fn make<F: Form + HashState>(&mut self, form: F) -> Result<FormId, Refusal> {
+        self.assert_alone("makes a form, which needs a system that runs scripts");
+        let by = match &self.origin {
+            Origin::Command { source, .. } => Creator::Source(source.clone()),
+            Origin::Script(_) | Origin::System(_) => Creator::Game,
+        };
+        let id = self.stores.make(form, by);
+        *self.wrote.flag() |= id.is_some();
+        id.ok_or_else(|| Refusal::Impossible {
+            reason: "there is no id left for something new until a save is loaded".to_owned(),
+        })
+    }
+
     /// Says what happened. The result can be the cause of later events.
     pub fn emit(&mut self, event: E) -> EventSeq {
         *self.wrote.flag() = true;
@@ -154,13 +182,7 @@ impl<'a, E> Change<'a, E> {
     ///
     /// Panics when a system asks that did not state that it runs scripts.
     pub fn for_script(&mut self, form: FormId) -> Change<'_, E> {
-        if let Some(stated) = self.stated {
-            assert!(
-                stated.may_run_scripts(),
-                "{} runs a script and did not state it",
-                self.who()
-            );
-        }
+        self.assert_alone("runs a script and did not state it");
         Change {
             stores: self.stores,
             events: self.events,
@@ -169,6 +191,12 @@ impl<'a, E> Change<'a, E> {
             stated: None,
             wrote: Wrote::There(self.wrote.flag()),
         }
+    }
+
+    /// Panics when a system is writing that did not state that it runs alone.
+    fn assert_alone(&self, does: &str) {
+        let alone = self.stated.is_none_or(Access::may_run_scripts);
+        assert!(alone, "{} {does}", self.who());
     }
 
     fn who(&self) -> String {
@@ -183,7 +211,9 @@ impl<'a, E> Change<'a, E> {
 mod tests {
     use super::*;
     use crate::command::CommandSource;
+    use crate::form::made::{LAST, Numbers};
     use crate::form::testing::{Chest, chest, load};
+    use crate::hash::Precision;
     use crate::ids::SystemId;
     use crate::store::Mark;
     use std::sync::Arc;
@@ -332,6 +362,71 @@ mod tests {
         let (mut stores, mut events) = state();
         let stated = Access::new().writes(DOORS);
         let _ = as_system(&mut stores, &mut events, &stated).for_script(form(1));
+    }
+
+    fn a_chest(count: u32) -> Chest {
+        Chest { count, lid: None }
+    }
+
+    #[test]
+    fn a_form_that_is_made_is_there_with_whoever_made_it() {
+        let (mut stores, mut events) = state();
+        let mut change = Change::new(&mut stores, &mut events, Tick(1), PLAYER);
+        assert!(!change.wrote());
+        let made = change.make(a_chest(3)).unwrap();
+        assert!(change.wrote());
+        assert_eq!(change.forms().get::<Chest>(made), Some(&a_chest(3)));
+        let of_a_script = change.for_script(made).make(a_chest(4)).unwrap();
+        let stated = Access::new().runs_scripts();
+        let of_a_system = as_system(&mut stores, &mut events, &stated).make(a_chest(5));
+        let of_a_system = of_a_system.unwrap();
+
+        let ids = [made, of_a_script, of_a_system];
+        assert_eq!(
+            ids.map(|id| id.to_string()),
+            ["FF000000", "FF000001", "FF000002"]
+        );
+        let forms = stores.forms();
+        let player = Creator::Source(CommandSource::Input);
+        let creators = [&player, &Creator::Game, &Creator::Game].map(Some);
+        assert_eq!(ids.map(|id| forms.creator(id)), creators);
+        assert_eq!(forms.creator(form(1)), None);
+    }
+
+    #[test]
+    fn an_id_is_not_used_twice_in_a_session() {
+        let (mut stores, mut events) = state();
+        // The last load freed 2 and 4, and somebody has used all but the last few of the rest.
+        stores.go_on_with(Numbers {
+            runs: [(0, 1), (3, 3), (5, LAST - 2)].into(),
+            creators: [].into(),
+        });
+        let mut made = Vec::new();
+        for tick in 1..=2 {
+            let mut change = Change::new(&mut stores, &mut events, Tick(tick), PLAYER);
+            made.push(change.make(a_chest(1)).unwrap().local().get());
+            let mut script = change.for_script(form(1));
+            made.push(script.make(a_chest(2)).unwrap().local().get());
+        }
+        assert_eq!(made, [2, 4, LAST - 1, LAST]);
+
+        let before = stores.digest(Precision::Exact);
+        let mut change = Change::new(&mut stores, &mut events, Tick(3), PLAYER);
+        let refusal = change.make(a_chest(3)).unwrap_err();
+        assert!(!change.wrote());
+        let told = "there is no id left for something new until a save is loaded";
+        assert_eq!(refusal.to_string(), told);
+        assert_eq!(stores.digest(Precision::Exact), before);
+    }
+
+    #[test]
+    #[should_panic(
+        expected = "the system `latch` makes a form, which needs a system that runs scripts"
+    )]
+    fn a_system_that_can_run_beside_others_cannot_make_a_form() {
+        let (mut stores, mut events) = state();
+        let stated = Access::new().writes(DOORS);
+        let _ = as_system(&mut stores, &mut events, &stated).make(a_chest(1));
     }
 
     #[test]

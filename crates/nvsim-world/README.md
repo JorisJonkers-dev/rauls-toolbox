@@ -9,11 +9,11 @@ This is the first domain of the simulation and the example for the next one. Eve
 | Folder or file | Holds | Here |
 | --- | --- | --- |
 | `src/forms/` | What a record becomes. It never changes. | `reference.rs`: the base object and the position |
-| `src/stores/` | State in play, and the functions that change it | `positions.rs`: where every reference stands, and `move_reference` |
-| `src/commands/` | What can be asked from outside | `move_.rs`: `WorldCommand::Move` |
-| `src/events/` | What has happened | `moved.rs`: `WorldEvent::Moved` |
+| `src/stores/` | State in play, and the functions that change it | `positions.rs`: where every reference stands, `place_reference` and `move_reference` |
+| `src/commands/` | What can be asked from outside | `move_.rs`: `WorldCommand::Move`. `place.rs`: `WorldCommand::Place` |
+| `src/events/` | What has happened | `moved.rs`: `WorldEvent::Moved`. `placed.rs`: `WorldEvent::Placed` |
 | `src/rows/` | What readers outside the simulation get | `reference.rs`: the base object and the position |
-| `src/section.rs` | The one section of this domain in a save | The references that do not stand where their plugin puts them |
+| `src/section.rs` | The one section of this domain in a save | The references that do not stand where they were put first, and those that were made in play |
 | `src/position.rs` | `Position`: three finite numbers, as the plugin file has them | |
 
 ## How to add the next thing
@@ -38,7 +38,8 @@ A new domain takes over `build.rs` and the five folder modules of `src/lib.rs`, 
 
 - **What is not in the store is not there.** A move of it is refused with a reason, and so is a move to a place with an infinite number or one that is not a number. Nothing is changed then.
 - **A move to where a reference already stands** is done, and there is no event.
+- **A placed reference is a reference.** `Place` makes one to an object of a plugin, and from then on forms, stores, rows and commands treat it like those of the plugins. An object that no plugin has is refused. Every record that is not a reference counts as an object, because the simulation does not know yet which types can be placed.
 - **The save holds only what differs.** A reference that was never moved, or that went back to its place, is not in it, so it follows its plugin when a new version of the plugin moves it. One that was moved stays where play put it.
-- **What is gone sleeps.** When the plugin of a saved reference is missing, or no longer has the reference, `WorldSection::restore` gives the entry back. `nvsim-game` keeps it and hands it to `WorldSection::of` with every save. The reference is at its place again when the plugin is back.
+- **What is gone sleeps.** When the plugin of a saved reference is missing, or no longer has the reference or the object of one that was made in play, `WorldSection::restore` gives the entry back. `nvsim-game` keeps it and hands it to `WorldSection::of` with every save. The reference is at its place again when the plugin is back.
 - **One order.** Rows come in the order of the ids, events in the order of the changes, and the forms of the section in the order of the names of their plugins and their ids there. So the section has the same bytes when the plugins change places.
 - **Both zeros are one number** in a `Position`, so equal positions have equal hashes.

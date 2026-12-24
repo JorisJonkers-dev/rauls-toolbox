@@ -402,7 +402,7 @@ fn a_form_takes_24_bytes_besides_its_own() {
         [
             column.ids.capacity(),
             forms.capacity(),
-            built.table.kinds.capacity()
+            built.table.records.capacity()
         ],
         [4, 4, 4]
     );

@@ -12,6 +12,6 @@ mod plugins;
 mod replay;
 mod systems;
 
-pub use plugins::{Plugin, Plugins, id, placed, schema};
+pub use plugins::{Plugin, Plugins, id, object, placed, schema};
 pub use replay::Replay;
 pub use systems::systems;
