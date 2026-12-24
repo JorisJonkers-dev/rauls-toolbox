@@ -82,16 +82,16 @@ No rule picks the crates to test on macOS and Windows. One was measured in Decem
 
 ### Where the time goes
 
-Measured on 24 December 2026, on the pull request #346 and in the merge queue on #344. From the opening of a pull
-request to its merge it took 35 to 45 minutes.
+Measured on 24 December 2026, on the pull request #346 and in the merge queue on #344, before the jobs were divided as
+they are now (#351). From the opening of a pull request to its merge it took 35 to 45 minutes.
 
-| Job that ends last | Time | Of which |
+| Job that ended last, before #351 | Time | Of which |
 | --- | --- | --- |
 | Pull request: Fuzz targets | 17 min | 9 min 48 s to compile every target, then 7 min to build and run the same targets |
 | Pull request: Clippy and tests (root) | 8 min 35 s | 1 min 2 s Clippy, 5 min 44 s to build the tests, 1 min 15 s to run them |
 | Merge queue: Tests (root, Windows) | 25 min 41 s | 3 min 28 s Clippy, 16 min 33 s to build the tests, 4 min 28 s to run them |
 
-Three things follow from it:
+Three things followed from it:
 
 - **The compiler cache cannot help the tests much.** 955 of the 1,326 compile steps of the Windows job are test
   programs, and those are never cached. So two runners share the packages (`packages.js` deals them out by the number of
@@ -132,7 +132,7 @@ only network use. act ran on arm64; `--container-architecture linux/amd64` was n
 | Tests (root, Linux), then with Clippy in the same job | Clippy (2 min) and 5628 tests (2.5 min) pass uncached on arm64. The job fails only at "Upload test results": `actions/upload-artifact` needs `ACTIONS_RUNTIME_TOKEN`, which act does not set unless started with `--artifact-server-path`. Act only; the workflow is right. |
 | Tests (engine, Linux), then with Clippy in the same job | The same: Clippy (1 min) and 33 tests pass, then the artifact upload fails for the same reason. |
 | Tests (macOS, Windows) | Cannot run: act has no macOS or Windows runner. |
-| Fuzz targets | Passes (`fuzz check` and `fuzz replay`). |
+| Fuzz targets | Passes (it ran `fuzz check` and `fuzz replay` then; now it runs `fuzz replay` alone). |
 | Licences and advisories | Passes. |
 | Workflow security | Passes `actionlint` and `zizmor --offline`: no error, one approved ignore (`issue_comment` in `claims.yml`). zizmor 1.33.1 still exits 12 for its 11 low-severity `self-repository` hints (`uses: ./.github/actions/setup`); the suggested `$/` spelling is rejected by actionlint 1.7.12, and `--min-severity medium` was not approved, so this is open for the owner. |
 | Secret scan | Passes, but scans 0 commits: the copy of the work folder act mounts has no commits between `BASE` and `HEAD`. Run `gitleaks git` by hand for a real result. |
