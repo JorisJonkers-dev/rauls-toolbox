@@ -67,6 +67,12 @@ fn io(path: &Path, e: &std::io::Error) -> String {
     format!("{}: {e}", path.display())
 }
 
+/// Whether the error says that nothing is there; any other one says that nobody knows.
+fn is_absent(e: &std::io::Error) -> bool {
+    use std::io::ErrorKind::{NotADirectory, NotFound};
+    matches!(e.kind(), NotFound | NotADirectory)
+}
+
 fn lexical(path: &Path) -> bool {
     !path.components().any(|c| matches!(c, Component::ParentDir))
 }
@@ -151,24 +157,41 @@ fn undo_entries(entries: &[Entry], dir: &Path) -> Result<(), String> {
 }
 
 /// Put back what a run that never finished had changed (a crash, a power cut): every journal under
-/// `.nvmod/apply-journal/` is undone and removed.
+/// `.nvmod/apply-journal/` is undone and removed. A folder without a `journal.json` is a run that stopped before its
+/// first change; it is only removed.
 ///
 /// # Errors
-/// A reason, when a before image cannot be restored (the journal is kept).
+/// A reason, when a journal cannot be read or a before image cannot be restored. The folder is kept, because it holds
+/// the only copy of the files as they were.
 pub fn recover(instance_root: &Path) -> Result<usize, String> {
     let root = instance_root.join(".nvmod").join(JOURNALS);
     let mut done = 0;
-    let mut dirs: Vec<PathBuf> = fs::read_dir(&root)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .map(|e| e.path())
-        .collect();
+    let entries = match fs::read_dir(&root) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(0),
+        entries => entries.map_err(|e| io(&root, &e))?,
+    };
+    let mut dirs = entries
+        .map(|e| e.map(|e| e.path()))
+        .collect::<Result<Vec<PathBuf>, _>>()
+        .map_err(|e| io(&root, &e))?;
     dirs.sort();
     for dir in dirs.into_iter().rev() {
-        if let Ok(text) = fs::read_to_string(dir.join("journal.json"))
-            && let Ok(journal) = serde_json::from_str::<Journal>(&text)
-        {
+        let path = dir.join("journal.json");
+        let begun = match fs::symlink_metadata(&path) {
+            Err(e) if is_absent(&e) => false,
+            Err(e) => return Err(io(&path, &e)),
+            Ok(_) => true,
+        };
+        if begun {
+            let journal: Journal = fs::read(&path)
+                .map_err(|e| e.to_string())
+                .and_then(|bytes| serde_json::from_slice(&bytes).map_err(|e| e.to_string()))
+                .map_err(|why| {
+                    format!(
+                        "{}: {why}; a run was cut off here and cannot be put back by itself. Copies of the files as they were are in that folder, each with the name of its file: copy back what you need, delete the folder and try again",
+                        path.display()
+                    )
+                })?;
             undo_entries(&journal.entries, &dir)?;
             done += 1;
         }
@@ -261,7 +284,8 @@ impl Txn {
             return Ok(());
         };
         let before = match fs::symlink_metadata(path) {
-            Err(_) => Before::Absent,
+            Err(e) if is_absent(&e) => Before::Absent,
+            Err(e) => return Err(io(path, &e)),
             Ok(m) if m.file_type().is_symlink() => Before::Link(
                 fs::read_link(path)
                     .map_err(|e| io(path, &e))?
@@ -269,7 +293,11 @@ impl Txn {
                     .to_string(),
             ),
             Ok(m) if m.is_file() => {
-                let name = format!("{:04}.bak", self.journal.entries.len());
+                // The name of the file tells a player which copy is which when the journal is damaged.
+                let of: String = path
+                    .file_name()
+                    .map_or_default(|n| n.to_string_lossy().chars().take(60).collect());
+                let name = format!("{:04}-{of}.bak", self.journal.entries.len());
                 fs::copy(path, dir.join(&name)).map_err(|e| io(path, &e))?;
                 Before::File(name)
             }
@@ -753,12 +781,51 @@ mod tests {
     }
 
     #[test]
-    fn a_journal_folder_without_a_readable_journal_is_dropped_without_counting() {
+    fn a_run_that_stopped_before_its_journal_is_dropped_without_counting() {
         let r = roots();
-        write_file(&journal_dir(&r), "0001/journal.json", b"not json");
         write_file(&journal_dir(&r), "0002/other.txt", b"x");
         assert_eq!(recover(&r.instance), Ok(0));
         assert!(!journal_dir(&r).exists());
+    }
+
+    #[test]
+    fn a_damaged_journal_is_an_error_that_keeps_the_copies_of_the_old_files() {
+        // Text that is no journal, and the empty file that a power cut can leave.
+        for damage in [&b"not json"[..], &b""[..]] {
+            let r = roots();
+            let file = r.prefix.join("f.txt");
+            fs::write(&file, b"original").unwrap();
+            let mut txn = begin(&r, false);
+            txn.write(&file, b"half way", "w").unwrap();
+            std::mem::forget(txn);
+            let run = journal_dir(&r).join("id-1");
+            fs::write(run.join("journal.json"), damage).unwrap();
+            for _ in 0..2 {
+                let why = recover(&r.instance).unwrap_err();
+                assert!(why.contains("journal.json"), "{why}");
+                assert_eq!(fs::read(run.join("0000-f.txt.bak")).unwrap(), b"original");
+            }
+            assert_eq!(fs::read(&file).unwrap(), b"half way");
+            // The player copies the file back and deletes the folder, as the message says.
+            fs::remove_dir_all(&run).unwrap();
+            assert_eq!(recover(&r.instance), Ok(0));
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_journal_that_is_a_link_to_nothing_is_not_taken_for_a_run_that_did_nothing() {
+        let r = roots();
+        let file = r.prefix.join("f.txt");
+        fs::write(&file, b"original").unwrap();
+        let mut txn = begin(&r, false);
+        txn.write(&file, b"half way", "w").unwrap();
+        std::mem::forget(txn);
+        let run = journal_dir(&r).join("id-1");
+        fs::remove_file(run.join("journal.json")).unwrap();
+        std::os::unix::fs::symlink("gone", run.join("journal.json")).unwrap();
+        assert!(recover(&r.instance).is_err());
+        assert_eq!(fs::read(run.join("0000-f.txt.bak")).unwrap(), b"original");
     }
 
     #[test]
@@ -768,10 +835,10 @@ mod tests {
         fs::write(&file, b"original").unwrap();
         let mut txn = begin(&r, false);
         txn.write(&file, b"new", "w").unwrap();
-        let image = journal_dir(&r).join("id-1/0000.bak");
+        let image = journal_dir(&r).join("id-1/0000-f.txt.bak");
         fs::remove_file(&image).unwrap();
         let why = txn.rollback().unwrap_err();
-        assert!(why.contains("0000.bak"), "{why}");
+        assert!(why.contains("0000-f.txt.bak"), "{why}");
     }
 
     #[test]
