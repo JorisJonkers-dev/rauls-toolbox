@@ -26,14 +26,41 @@ fn pins_path(instance: &NvmodInstance, profile: &str) -> PathBuf {
     backups_dir(instance, profile).join(PINS_FILE)
 }
 
-/// The ids pinned for `profile`. A missing or unreadable file pins nothing: `prune` then behaves as it always did.
+/// The ids pinned for `profile`, to show them: a file that cannot be read shows none. A change that depends on the
+/// pins ([`pin`], [`unpin`], [`remove`] and `prune`) is refused then, because it could remove a pinned snapshot.
 #[must_use]
 pub fn pinned(instance: &NvmodInstance, profile: &str) -> BTreeSet<String> {
-    fs::read_to_string(pins_path(instance, profile))
-        .ok()
-        .and_then(|text| serde_json::from_str::<Pins>(&text).ok())
-        .filter(|p| p.schema_version == PINS_SCHEMA)
-        .map_or_else(BTreeSet::new, |p| p.pinned.into_iter().collect())
+    read_pins(instance, profile).unwrap_or_default()
+}
+
+/// The ids pinned for `profile`, for a change that depends on them. No file means that nothing is pinned.
+///
+/// # Errors
+/// `Refused` when the file is there and cannot be read, is damaged, or is of a schema this nvmod does not know: which
+/// snapshots are pinned is then not known.
+pub(crate) fn read_pins(
+    instance: &NvmodInstance,
+    profile: &str,
+) -> Result<BTreeSet<String>, Error> {
+    let path = pins_path(instance, profile);
+    let refuse = |why: String| {
+        Error::Refused(format!(
+            "{}: {why}; which snapshots are pinned is not known, so nothing was changed (repair the file, or delete it and pin again what you want to keep: with nothing pinned, the next prune can remove a snapshot that was pinned)",
+            path.display()
+        ))
+    };
+    let text = match fs::read_to_string(&path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(BTreeSet::new()),
+        text => text.map_err(|e| refuse(e.to_string()))?,
+    };
+    let pins: Pins = serde_json::from_str(&text).map_err(|e| refuse(e.to_string()))?;
+    if pins.schema_version != PINS_SCHEMA {
+        return Err(refuse(format!(
+            "it is schema {}, this nvmod reads {PINS_SCHEMA}",
+            pins.schema_version
+        )));
+    }
+    Ok(pins.pinned.into_iter().collect())
 }
 
 fn write(instance: &NvmodInstance, profile: &str, ids: &BTreeSet<String>) -> Result<(), Error> {
@@ -52,7 +79,8 @@ fn write(instance: &NvmodInstance, profile: &str, ids: &BTreeSet<String>) -> Res
 /// Pins the snapshot `id` of `profile`, so `prune` keeps it. Pinning twice is fine.
 ///
 /// # Errors
-/// `Refused` when there is no snapshot of nvmod's own with that id; `Failed` when the file cannot be written.
+/// `Refused` when there is no snapshot of nvmod's own with that id, or the pins cannot be read; `Failed` when the
+/// file cannot be written.
 pub fn pin(instance: &NvmodInstance, profile: &str, id: &str) -> Result<(), Error> {
     let dir = backups_dir(instance, profile).join(id);
     if !dir.is_dir() || read_manifest(&dir).is_err() {
@@ -60,7 +88,7 @@ pub fn pin(instance: &NvmodInstance, profile: &str, id: &str) -> Result<(), Erro
             "`{id}` is not a snapshot of profile `{profile}`"
         )));
     }
-    let mut ids = pinned(instance, profile);
+    let mut ids = read_pins(instance, profile)?;
     if ids.insert(id.to_owned()) {
         write(instance, profile, &ids)?;
     }
@@ -71,9 +99,9 @@ pub fn pin(instance: &NvmodInstance, profile: &str, id: &str) -> Result<(), Erro
 /// pinned is fine.
 ///
 /// # Errors
-/// `Failed` when the file cannot be written.
+/// `Refused` when the pins cannot be read; `Failed` when the file cannot be written.
 pub fn unpin(instance: &NvmodInstance, profile: &str, id: &str) -> Result<(), Error> {
-    let mut ids = pinned(instance, profile);
+    let mut ids = read_pins(instance, profile)?;
     if ids.remove(id) {
         write(instance, profile, &ids)?;
     }
@@ -83,10 +111,10 @@ pub fn unpin(instance: &NvmodInstance, profile: &str, id: &str) -> Result<(), Er
 /// Removes the snapshot `id` of `profile` from disk.
 ///
 /// # Errors
-/// `Refused` when the snapshot is pinned (unpin it first) or does not exist; `Failed` when the folder cannot be
-/// removed.
+/// `Refused` when the snapshot is pinned (unpin it first) or does not exist, or the pins cannot be read; `Failed`
+/// when the folder cannot be removed.
 pub fn remove(instance: &NvmodInstance, profile: &str, id: &str) -> Result<(), Error> {
-    if pinned(instance, profile).contains(id) {
+    if read_pins(instance, profile)?.contains(id) {
         return Err(Error::Refused(format!("snapshot `{id}` is pinned")));
     }
     let dir = backups_dir(instance, profile).join(id);
@@ -102,7 +130,7 @@ pub fn remove(instance: &NvmodInstance, profile: &str, id: &str) -> Result<(), E
 mod scratch_tests {
     use super::*;
     use crate::scratch::scratch;
-    use crate::{create, list};
+    use crate::{Config, create, list, prune};
 
     #[test]
     fn nothing_is_pinned_until_a_pin_is_written() {
@@ -147,14 +175,40 @@ mod scratch_tests {
     }
 
     #[test]
-    fn a_pin_file_of_another_schema_or_unreadable_pins_nothing() {
-        let s = scratch();
-        let path = pins_path(&s.instance, "Default");
-        fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(&path, r#"{"schema_version": 2, "pinned": ["a"]}"#).unwrap();
-        assert_eq!(pinned(&s.instance, "Default"), BTreeSet::new());
-        fs::write(&path, "garbage").unwrap();
-        assert_eq!(pinned(&s.instance, "Default"), BTreeSet::new());
+    fn a_pin_file_that_cannot_be_read_stops_every_change_that_depends_on_it() {
+        for damage in [
+            &br#"{"schema_version": 2, "pinned": []}"#[..],
+            &b"{ half"[..],
+            &b"\xff\xfe"[..],
+        ] {
+            let s = scratch();
+            let old = create(&s.instance, "Default", 1_700_000_000, false).unwrap();
+            create(&s.instance, "Default", 1_700_000_100, false).unwrap();
+            pin(&s.instance, "Default", &old.id).unwrap();
+            let path = pins_path(&s.instance, "Default");
+            fs::write(&path, damage).unwrap();
+            let none = Config {
+                interval_secs: 0,
+                keep_newest: 0,
+                daily_days: 0,
+            };
+            let now = 1_700_000_200;
+            for error in [
+                pin(&s.instance, "Default", &old.id).unwrap_err(),
+                unpin(&s.instance, "Default", &old.id).unwrap_err(),
+                remove(&s.instance, "Default", &old.id).unwrap_err(),
+                prune(&s.instance, "Default", &none, now, true).unwrap_err(),
+                prune(&s.instance, "Default", &none, now, false).unwrap_err(),
+            ] {
+                assert!(
+                    matches!(&error, Error::Refused(why) if why.contains(PINS_FILE)),
+                    "{error:?}"
+                );
+            }
+            assert_eq!(list(&s.instance, "Default").len(), 2);
+            assert_eq!(fs::read(&path).unwrap(), damage);
+            assert_eq!(pinned(&s.instance, "Default"), BTreeSet::new());
+        }
     }
 
     #[test]

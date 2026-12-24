@@ -44,7 +44,7 @@ pub struct PruneReport {
 /// be told and a pinned snapshot are never removed; a pinned one does not use up one of the newest `keep_newest`.
 ///
 /// # Errors
-/// `Failed` when a snapshot folder cannot be removed.
+/// `Refused` when the pins cannot be read; `Failed` when a snapshot folder cannot be removed.
 pub fn prune(
     instance: &NvmodInstance,
     profile: &str,
@@ -52,13 +52,15 @@ pub fn prune(
     now: i64,
     dry_run: bool,
 ) -> Result<PruneReport, Error> {
+    // The list shows an unreadable pin file as no pins; here that would remove pinned snapshots.
+    let pins = crate::pins::read_pins(instance, profile)?;
     let listed: Vec<crate::Snapshot> = list(instance, profile)
         .into_iter()
         .filter(|s| s.source == "nvmod" && s.created_unix != 0)
         .collect();
     let all: Vec<(String, i64)> = listed
         .iter()
-        .filter(|s| !s.pinned)
+        .filter(|s| !pins.contains(&s.id))
         .map(|s| (s.id.clone(), s.created_unix))
         .collect();
     let keep = select_keep(&all, config, now);
@@ -68,7 +70,7 @@ pub fn prune(
         removed: Vec::new(),
     };
     for snapshot in &listed {
-        if snapshot.pinned || keep.contains(&snapshot.id) {
+        if pins.contains(&snapshot.id) || keep.contains(&snapshot.id) {
             report.kept.push(snapshot.id.clone());
         } else {
             if !dry_run {
