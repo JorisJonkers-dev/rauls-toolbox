@@ -3,6 +3,9 @@
 Fixed command lines for running other programs, and the one check whether a program runs.
 
 - `CommandLine` holds a program and its arguments as separate values, so nothing is ever passed through a shell.
+- `CommandLine::run` runs the program to its end, for no longer and with no more output than the `Limits` of its caller,
+  and stops it otherwise. On Linux and macOS it also stops what the program started; on Windows only the program. A
+  program that is left behind with the output open does not hold the caller.
 - `find_named` and `find_pid` answer running, not running or unknown. A caller that guards a write never takes unknown for
   not running.
 - `ProcessSource` is where the answer comes from: `HostProcesses` on this machine, `ProcFolder` for a folder laid out like
