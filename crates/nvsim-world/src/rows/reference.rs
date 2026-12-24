@@ -1,0 +1,114 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! What readers outside the simulation get of a placed reference.
+
+use nvdata_resolve::FormId;
+use nvsim_core::{Projection, StoreKey};
+
+use crate::Position;
+use crate::stores::positions::POSITIONS;
+
+/// A placed reference, for whoever shows or follows it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ReferenceRow {
+    /// Where it stands.
+    pub position: Position,
+}
+
+impl Projection for ReferenceRow {
+    type Value = Position;
+    type Row = Self;
+    const STORE: StoreKey<Position> = POSITIONS;
+
+    fn row(_: FormId, position: &Position) -> Self {
+        Self {
+            position: *position,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::commands::move_;
+    use crate::testing::{Game, id, placed};
+    use crate::{WorldCommand, WorldEvent};
+    use nvsim_core::{
+        Change, CommandEnvelope, CommandSource, Gate, Refusal, Schedule, SimLoop, SimWorld,
+        TickClock,
+    };
+
+    /// Lets everything in.
+    struct Open;
+
+    impl Gate<WorldCommand> for Open {
+        fn check(&self, _: &CommandEnvelope<WorldCommand>) -> Result<(), Refusal> {
+            Ok(())
+        }
+    }
+
+    fn row(local: u32, xyz: [f32; 3]) -> (FormId, ReferenceRow) {
+        let position = Position::new(xyz).unwrap();
+        (id(0, local), ReferenceRow { position })
+    }
+
+    /// The whole way, through the loop that makes the ticks.
+    #[test]
+    fn a_reader_gets_every_reference_and_then_those_that_moved() {
+        let records = [
+            placed(0x12, 7, [3.0; 3]),
+            placed(0x10, 7, [1.0; 3]),
+            placed(0x11, 7, [2.0; 3]),
+        ];
+        let game = Game::new(&[("Base.esm", &[], &records)]);
+        let apply =
+            |command: &WorldCommand, change: &mut Change<'_, WorldEvent>| command.apply(change);
+        let world = SimWorld::new(game.stores(), Schedule::default(), apply, Open, 4).unwrap();
+        let mut sim = SimLoop::new(world, TickClock::default(), Vec::new());
+        let (mut reader, first) = sim.world().subscribe::<ReferenceRow>();
+        assert!(first.full);
+        assert_eq!(
+            first.added,
+            [
+                row(0x10, [1.0; 3]),
+                row(0x11, [2.0; 3]),
+                row(0x12, [3.0; 3])
+            ]
+        );
+
+        for (seq, local) in [(1, 0x12), (2, 0x10), (3, 0x12)] {
+            #[allow(clippy::cast_precision_loss)]
+            let to = [seq as f32, 0.0, 0.0];
+            let reference = id(0, local);
+            sim.queue(CommandEnvelope {
+                source: CommandSource::Lab,
+                seq,
+                tick: sim.next_tick(),
+                command: WorldCommand::Move(move_::Command { reference, to }),
+            })
+            .unwrap();
+        }
+        sim.run(1, |_| ());
+        let next = sim.world().project(&mut reader);
+        assert_eq!(
+            (next.full, next.added.len(), next.removed.len()),
+            (false, 0, 0)
+        );
+        // One row for each, in the order of the ids, with where it stands in the end.
+        assert_eq!(
+            next.changed,
+            [row(0x10, [2.0, 0.0, 0.0]), row(0x12, [3.0, 0.0, 0.0])]
+        );
+        // One event for each move, in the order of the commands.
+        let events = sim.world().events().since(first.events).unwrap();
+        let moved: Vec<_> = events
+            .map(|record| match &record.event {
+                WorldEvent::Moved(moved) => (moved.reference, moved.to.xyz()[0]),
+            })
+            .collect();
+        assert_eq!(
+            moved,
+            [(id(0, 0x12), 1.0), (id(0, 0x10), 2.0), (id(0, 0x12), 3.0)]
+        );
+    }
+}
