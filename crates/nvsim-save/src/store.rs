@@ -23,7 +23,8 @@ pub trait SaveStore {
     fn write(&mut self, name: &str, bytes: &[u8]) -> io::Result<()>;
 
     /// Gives the file `from` the name `to`. A file of that name is replaced in the same step, so that at every moment
-    /// either the old or the new one is there.
+    /// either the old or the new one is there. `Ok` means that the new name is on the disk: a power cut after it does
+    /// not bring the old file back.
     ///
     /// # Errors
     ///
