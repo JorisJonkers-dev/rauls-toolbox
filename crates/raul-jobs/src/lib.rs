@@ -54,6 +54,7 @@ pub use doctor::{DoctorRequest, FailOn, check_request};
 pub use env::{Env, KnownInstance};
 pub use nvplay_install::{Places, Platform};
 pub use on_instance::{NamesInstance, on_instance};
+pub use raul_job::Plan;
 pub use runner::{RunEvent, RunHandle, RunResult, Runner, StartError, run_event_schema};
 pub use seams::{Held, InstanceLocks, Program, Programs};
 pub use verify::{VerifyRequestIn, verify_request};

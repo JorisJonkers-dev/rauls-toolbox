@@ -10,5 +10,5 @@ A job that changes an Instance is made with `on_instance`: it plans and applies 
 out of date. `Env` holds what a job needs of the machine: the known Instances and the current one, the locks, and what starts programs.
 `load_env` reads the first two from Raul's settings file; the program puts in the other two.
 
-`Runner` starts a job on a thread and gives its run events, cancel and result as plain data, with a JSON Schema of the events, for the
-window. To add a job see `docs/components/raul.md`.
+`Runner` starts a job on a thread and gives its run events, the parts of its result, cancel and result as plain data, with a JSON Schema
+of the events, for the window. A job that changes something is planned with one call and applied with another. To add a job see `docs/components/raul.md`.
