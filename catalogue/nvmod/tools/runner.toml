@@ -7,25 +7,27 @@ origin = "ours"
 
 [[item]]
 id = "no_shell"
-title = "Arguments are passed as words with no shell"
+title = "Start a tool without a shell, with its arguments passed as they are"
 status = "implemented"
 
 [[item]]
 id = "scrubbed_environment"
-title = "The environment is scrubbed"
+title = "Hide your environment variables from a tool"
 status = "implemented"
 
 [[item]]
 id = "time_and_output_limits"
-title = "A tool that runs too long or writes too much is killed"
+title = "Stop a tool that runs too long or writes too much"
 status = "implemented"
 
 [[item]]
 id = "failure_reported"
-title = "A failing tool is a tool failure with the first line of its error"
+title = "See the first line of a tool's error when it fails"
 status = "implemented"
 
 [[item]]
 id = "only_runner_spawns"
-title = "Only the runner crate starts processes"
-status = "implemented"
+title = "Start tools from one place in the code only"
+status = "n/a"
+reason = "a rule of the code, not something a player can do"
+notes = "Only the runner crate starts processes."

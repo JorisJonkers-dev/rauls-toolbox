@@ -7,42 +7,45 @@ origin = "ours"
 
 [[item]]
 id = "run_folder"
-title = "The game starts through the launcher in the run folder and its output is logged"
+title = "Start the game from its run folder, with its output in a log"
 status = "implemented"
+notes = "The game starts through the launcher in the run folder and its output is logged."
 
 [[item]]
 id = "bad_exit"
-title = "A game that ends badly ends the run badly"
+title = "Report a game that ended badly"
 status = "implemented"
 
 [[item]]
 id = "missing_viewer"
-title = "A missing viewer is refused and nothing starts"
+title = "Refuse to start when the engine program is missing"
 status = "implemented"
 
 [[item]]
 id = "exit_words"
-title = "Exit codes have plain words"
+title = "Read in plain words how the game ended"
 status = "implemented"
 
 [[item]]
 id = "stop"
-title = "Stop asks every run folder or the named one"
+title = "Stop every running game, or the one you name"
 status = "implemented"
+notes = "Stop asks every run folder or the named one."
 
 [[item]]
 id = "ttw_settings"
-title = "A TTW profile gets its game settings before the game starts"
+title = "Get the TTW game settings in place before the game starts"
 status = "implemented"
 
 [[item]]
 id = "engine_target"
-title = "The nv-rs target writes the engine's capabilities and vanilla writes none"
+title = "Tell an engine what Raul knows about its abilities"
 status = "implemented"
+notes = "The nv-rs target writes the engine's capabilities and vanilla writes none."
 
 [[item]]
 id = "real_game"
-title = "Playing the game on the built-in engine"
+title = "Play the game on the built-in engine"
 status = "implemented"
 gated = "needs the player's game data"
 

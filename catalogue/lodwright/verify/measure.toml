@@ -8,38 +8,44 @@ notes = "Tolerance bands over several runs and named landmarks (docs/components/
 
 [[item]]
 id = "bands"
-title = "lodwright bands prints the minimum and maximum of every statistic over several verify reports; a zero-width band is an exact match"
+title = "See the lowest and highest value over several reports"
 status = "implemented"
+notes = "lodwright bands prints the minimum and maximum of every statistic over several verify reports; a zero-width band is an exact match."
 evidence = ["crates/lodwright-contract/src/bands.rs"]
 
 [[item]]
 id = "landmarks"
-title = "lodwright landmarks says whether each named landmark is written, missing, excluded, without a far model or unresolved"
+title = "See whether each landmark is drawn, and why not"
 status = "implemented"
+notes = "lodwright landmarks says whether each named landmark is written, missing, excluded, without a far model or unresolved."
 evidence = ["crates/lodwright-api/src/landmarks.rs"]
 
 [[item]]
 id = "landmark_baseline"
-title = "A landmark baseline passes when nothing is lost and fails when a written landmark is gone"
+title = "See when a landmark is lost"
 status = "implemented"
+notes = "A landmark baseline passes when nothing is lost and fails when a written landmark is gone."
 evidence = ["crates/lodwright-api/src/landmarks.rs"]
 
 [[item]]
 id = "release_test_on_real_data"
-title = "A release passes the checklist on the owner's real data (docs/components/lodwright/RELEASE-TEST.md)"
-status = "implemented"
+title = "Check a release on real game data"
+status = "n/a"
+reason = "a check of the program, not something a player can do"
+notes = "A release passes the checklist on the owner's real data (docs/components/lodwright/RELEASE-TEST.md)."
 gated = "needs the game's data, which CI never has"
-evidence = ["docs/components/lodwright/RELEASE-TEST.md"]
 
 [[item]]
 id = "in_game_acceptance"
-title = "Generated blocks load and draw in the game"
+title = "See the LOD in the game"
 status = "deferred"
+notes = "Generated blocks load and draw in the game."
 reason = "An owner check in the game; no CI job has the game."
 
 [[item]]
 id = "step_timing_guard"
-title = "The terrain block and atlas steps stay within a few times their recorded cost"
-status = "implemented"
+title = "Keep the building of land as fast as it was"
+status = "n/a"
+reason = "a check of the program, not something a player can do"
+notes = "Measured by crates/lodwright-api/tests/step_bench.rs. The terrain block and atlas steps stay within a few times their recorded cost."
 gated = "runs by hand on the owner's machine: shared runners are too noisy for timing"
-evidence = ["crates/lodwright-api/tests/step_bench.rs"]

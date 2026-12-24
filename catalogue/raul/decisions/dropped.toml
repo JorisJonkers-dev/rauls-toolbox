@@ -39,5 +39,5 @@ reason = "Rule 1 of LEGAL.md. Images of Raul's own windows without game content 
 [[item]]
 id = "scene_runs_to_lab"
 title = "Scene runs for developers move to the lab"
-status = "deferred"
+status = "n/a"
 reason = "Lab tooling, not a Raul feature. Players keep the benchmark and the stability test."

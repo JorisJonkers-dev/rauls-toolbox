@@ -22,17 +22,17 @@ status = "implemented"
 
 [[item]]
 id = "unmatched"
-title = "List archives with no Mod and Mods with no archive"
+title = "List archives with no mod and mods with no archive"
 status = "implemented"
 
 [[item]]
 id = "forget_to_trash"
-title = "Forgetting an archive moves it and its meta to the trash"
+title = "Move an archive and its details to the trash"
 status = "implemented"
 
 [[item]]
 id = "other_folder"
-title = "The downloads folder can be another one"
+title = "Use another folder for the downloads"
 status = "implemented"
 
 [[item]]
@@ -43,6 +43,6 @@ reason = "parked until after the MVP; the library works on archives the player a
 
 [[item]]
 id = "update_rows"
-title = "Show which Mods have a newer version"
+title = "Show which mods have a newer version"
 status = "deferred"
 reason = "parked until after the MVP, together with Nexus downloads"

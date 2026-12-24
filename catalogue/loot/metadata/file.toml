@@ -11,67 +11,68 @@ notes_column = "Notes"
 
 [[item]]
 id = "plugins_list"
-title = "`plugins` list"
+title = "Read the rules of each plugin"
 status = "implemented"
-notes = "Entries in file order; all matching entries are merged"
+notes = "`plugins` list. Entries in file order; all matching entries are merged"
 ref = ["libloot:file.plugins"]
 
 [[item]]
 id = "globals"
-title = "`globals`"
+title = "Show general messages"
 status = "implemented"
-notes = "Messages shown with their conditions evaluated"
+notes = "`globals`. Messages shown with their conditions evaluated"
 ref = ["libloot:file.globals"]
 
 [[item]]
 id = "groups"
-title = "`groups`"
+title = "Define groups of plugins"
 status = "implemented"
-notes = "Merged by name (descriptions replaced, `after` unioned). `sort` uses libloot's group graph; `check` checks pairwise, see Groups"
+notes = "`groups`. Merged by name (descriptions replaced, `after` unioned). `sort` uses libloot's group graph; `check` checks pairwise, see Groups"
 ref = ["libloot:file.groups", "libloot:group.name", "libloot:group.description"]
 
 [[item]]
 id = "bash_tags"
-title = "`bash_tags`"
+title = "Read the list of known Bash Tags"
 status = "partial"
-notes = "Read; not used for anything"
+notes = "`bash_tags`. Read; not used for anything"
 ref = ["libloot:file.bash_tags"]
 
 [[item]]
 id = "prelude"
-title = "`prelude`"
+title = "Share common parts between masterlists"
 status = "implemented"
-notes = "A normal YAML node, so aliases into it work; `Masterlist::from_file_with_prelude` and `--prelude` replace it with a separate prelude file as libloot does (port of `replace_prelude`, libloot's tests translated)"
+notes = "`prelude`. A normal YAML node, so aliases into it work; `Masterlist::from_file_with_prelude` and `--prelude` replace it with a separate prelude file as libloot does (port of `replace_prelude`, libloot's tests translated)"
 ref = ["libloot:file.prelude"]
 evidence = ["crates/loot-core/src/metadata.rs#replace_prelude"]
 
 [[item]]
 id = "anchors_aliases"
-title = "YAML anchors, aliases"
+title = "Reuse a part of a rules file with YAML anchors"
 status = "implemented"
+notes = "YAML anchors, aliases."
 
 [[item]]
 id = "merge_keys"
-title = "YAML merge keys `<<`"
+title = "Merge parts of a rules file with YAML merge keys"
 status = "implemented"
-notes = "Used heavily by the real masterlist"
+notes = "YAML merge keys `<<`. Used heavily by the real masterlist"
 
 [[item]]
 id = "userlist"
-title = "Userlist, metadata merging of several files"
+title = "Add your own rules to the masterlist"
 status = "implemented"
-notes = "`Userlist` and `api::sort_with`, `--userlist`: merged as libloot's `plugin_metadata` with user metadata (user entries first, user group wins, lists and messages concatenated, general messages and Bash Tags after the masterlist's, groups merged by name). Compared with libloot's `load_userlist` on random worlds. Writing a userlist is the caller's"
+notes = "Userlist, metadata merging of several files. `Userlist` and `api::sort_with`, `--userlist`: merged as libloot's `plugin_metadata` with user metadata (user entries first, user group wins, lists and messages concatenated, general messages and Bash Tags after the masterlist's, groups merged by name). Compared with libloot's `load_userlist` on random worlds. Writing a userlist is the caller's"
 ref = ["libloot:plugin.merging"]
 
 [[item]]
 id = "unknown_keys"
-title = "Unknown top-level keys"
+title = "Accept rules files with entries that are not known"
 status = "implemented"
-notes = "Ignored, as LOOT does"
+notes = "Unknown top-level keys. Ignored, as LOOT does"
 ref = ["libloot:file.other_keys"]
 
 [[item]]
 id = "identity"
-title = "Masterlist identity (`blob_sha1`, `update_timestamp`)"
+title = "See which masterlist was used"
 status = "implemented"
-notes = "`Masterlist::digest()` (git blob id, as LOOT computes it) and `source()` from LOOT's `.metadata.toml`; checked on a real LOOT copy, where `digest()` equals the stored `blob_sha1`"
+notes = "Masterlist identity (`blob_sha1`, `update_timestamp`). `Masterlist::digest()` (git blob id, as LOOT computes it) and `source()` from LOOT's `.metadata.toml`; checked on a real LOOT copy, where `digest()` equals the stored `blob_sha1`"

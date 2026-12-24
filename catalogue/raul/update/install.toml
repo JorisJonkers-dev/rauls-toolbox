@@ -7,60 +7,64 @@ origin = "ours"
 
 [[item]]
 id = "download_verified"
-title = "The pinned release's asset downloads and verifies"
+title = "Download a release and verify it"
 status = "implemented"
+notes = "The pinned release's asset downloads and verifies."
 
 [[item]]
 id = "damaged_refused"
-title = "A damaged download is refused and removed"
+title = "Refuse and remove a damaged download"
 status = "implemented"
 
 [[item]]
 id = "older_refused"
-title = "An older or equal version is refused unless asked for"
+title = "Refuse an older or equal version unless you ask for it"
 status = "implemented"
 
 [[item]]
 id = "archive_paths"
-title = "Paths that leave the folder are refused"
+title = "Refuse a package that would write outside its folder"
 status = "implemented"
 
 [[item]]
 id = "keeps_previous"
-title = "An update replaces the files and keeps the previous version"
+title = "Keep the previous version after an update"
 status = "implemented"
+notes = "An update replaces the files and keeps the previous version."
 
 [[item]]
 id = "failed_check_rolls_back"
-title = "A new version that fails its check is taken out again"
+title = "Go back when the new version fails its check"
 status = "implemented"
 
 [[item]]
 id = "first_start_confirms"
-title = "The first start confirms a working new version"
+title = "Confirm a new version at its first start"
 status = "implemented"
 
 [[item]]
 id = "crash_repair"
-title = "A crash during the swap is repaired to the old version"
+title = "Get the old version back after a crash during the update"
 status = "implemented"
 
 [[item]]
 id = "rollback"
-title = "A rollback brings back every old file"
+title = "Go back to the version before, with every file"
 status = "implemented"
+notes = "A rollback brings back every old file."
 
 [[item]]
 id = "development_build"
-title = "A development build says it cannot update itself"
+title = "Learn that a development build cannot update itself"
 status = "implemented"
 
 [[item]]
 id = "appimage"
-title = "An AppImage is staged as its one file and swapped"
+title = "Update an AppImage"
 status = "implemented"
+notes = "An AppImage is staged as its one file and swapped."
 
 [[item]]
 id = "plain_refusal"
-title = "An install that cannot update says why in plain words"
+title = "Read in plain words why this install cannot update"
 status = "implemented"

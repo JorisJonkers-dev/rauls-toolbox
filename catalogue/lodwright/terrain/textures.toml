@@ -8,64 +8,73 @@ notes = "Diffuse and normal maps per block and the world settings file (docs/com
 
 [[item]]
 id = "diffuse_from_layers"
-title = "The diffuse map blends each cell's land texture layers over its base by opacity, in order"
+title = "Paint far land with the same layers as near land"
 status = "implemented"
+notes = "The diffuse map blends each cell's land texture layers over its base by opacity, in order."
 evidence = ["crates/lodwright-gen/src/diffuse.rs"]
 
 [[item]]
 id = "texture_resolution"
-title = "A land texture resolves through its texture set, falls back to its icon, and follows a later plugin's override"
+title = "Use the land textures that your mods change"
 status = "implemented"
+notes = "A land texture resolves through its texture set, falls back to its icon, and follows a later plugin's override."
 evidence = ["crates/lodwright-core/src/texture.rs"]
 
 [[item]]
 id = "normal_maps"
-title = "Normal maps follow the heights; flat ground gives the flat normal and gaps do not poison the map"
+title = "Shade far land by its slopes"
 status = "implemented"
+notes = "Normal maps follow the heights; flat ground gives the flat normal and gaps do not poison the map."
 evidence = ["crates/lodwright-gen/src/images.rs"]
 
 [[item]]
 id = "default_land_texture"
-title = "The default land texture is read from the game's ini"
+title = "Use the default land texture that the game's settings name"
 status = "implemented"
 evidence = ["crates/lodwright-gen/src/diffuse.rs"]
 
 [[item]]
 id = "land_light"
-title = "terrain.land_light darkens the composed far land the way the near land is lit"
+title = "Match the light of far land to near land"
 status = "implemented"
+notes = "terrain.land_light darkens the composed far land the way the near land is lit."
 origin = "ours"
 evidence = ["docs/components/lodwright/contracts/options/land-light.md"]
 
 [[item]]
 id = "texture_tiling"
-title = "terrain.texture_scales sets how often a land texture repeats; unlisted textures repeat once"
+title = "Set how often a land texture repeats"
 status = "implemented"
+notes = "terrain.texture_scales sets how often a land texture repeats; unlisted textures repeat once."
 origin = "ours"
 evidence = ["docs/components/lodwright/contracts/options/land-texture-tiling.md"]
 
 [[item]]
 id = "specular_alpha"
-title = "terrain.levels[].specular_alpha carries specular in the alpha of the normal maps, written as BC3"
+title = "Add shine to far land"
 status = "implemented"
+notes = "terrain.levels[].specular_alpha carries specular in the alpha of the normal maps, written as BC3."
 origin = "ours"
 evidence = ["docs/components/lodwright/contracts/options/specular-in-the-normal-map-alpha.md"]
 
 [[item]]
 id = "game_tiles_kept"
-title = "terrain.compose_shipped_tiles off: the game's own far-land tile is left to the engine where no mod changed the land"
+title = "Keep the game's own far land where no mod changed it"
 status = "implemented"
+notes = "terrain.compose_shipped_tiles off: the game's own far-land tile is left to the engine where no mod changed the land."
 origin = "ours"
 evidence = ["docs/components/lodwright/contracts/options/far-land-tiles-the-game-ships.md"]
 
 [[item]]
 id = "missing_texture_warning"
-title = "A land texture that is in no folder or archive is its own warning kind and names the path only"
+title = "See which land texture is missing"
 status = "implemented"
+notes = "A land texture that is in no folder or archive is its own warning kind and names the path only."
 evidence = ["crates/lodwright-api/src/generate.rs"]
 
 [[item]]
 id = "settings_file"
-title = "One .lod settings file per world, with the world's bounds and block sizes"
+title = "Write the LOD settings of each world"
 status = "implemented"
+notes = "One .lod settings file per world, with the world's bounds and block sizes."
 evidence = ["crates/lodwright-core/src/lod.rs"]

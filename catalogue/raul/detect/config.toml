@@ -7,50 +7,53 @@ origin = "ours"
 
 [[item]]
 id = "every_key"
-title = "Every key reads back from its name and only the Instance is read only"
+title = "Read back every setting by name, and change all but the Instance"
 status = "implemented"
 
 [[item]]
 id = "set_then_get"
-title = "set then get show the paths and the derived Instance"
+title = "Set a folder, and see it with the folders that follow from it"
 status = "implemented"
+notes = "set then get show the paths and the derived Instance."
 
 [[item]]
 id = "refuses_bad_folder"
-title = "A folder detect does not accept is refused and nothing is written"
+title = "Refuse a folder that is no game copy, and write nothing"
 status = "implemented"
 
 [[item]]
 id = "absolute_paths"
-title = "A relative path is stored as an absolute one"
+title = "Store a relative path as an absolute one"
 status = "implemented"
 
 [[item]]
 id = "newer_schema"
-title = "A newer schema version is refused and the file is left alone"
+title = "Refuse settings of a newer version, and leave them alone"
 status = "implemented"
+notes = "A newer schema version is refused and the file is left alone."
 
 [[item]]
 id = "unknown_keys_survive"
-title = "Keys this build does not know survive a set"
+title = "Keep settings that this version does not know"
 status = "implemented"
+notes = "Keys this build does not know survive a set."
 
 [[item]]
 id = "ttw_package_by_content"
-title = "The TTW package is judged by content, not by name"
+title = "Accept the TTW package by its content, not by its name"
 status = "implemented"
 
 [[item]]
 id = "free_space"
-title = "The free space of a folder is reported"
+title = "See the free space of a folder"
 status = "implemented"
 
 [[item]]
 id = "ttw_game_settings"
-title = "A TTW profile gets its game settings and a plain one keeps the defaults"
+title = "Give a TTW Profile its game settings, and leave a plain one at the defaults"
 status = "implemented"
 
 [[item]]
 id = "person_setting_kept"
-title = "A setting the person made is kept"
+title = "Keep a game setting that you made yourself"
 status = "implemented"

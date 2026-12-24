@@ -25,3 +25,17 @@ trees = "Tree LOD"
 verify = "Verify and measure"
 cli = "Command line"
 formats = "File formats"
+
+[progress]
+track = "raul"
+name = "LOD builder"
+
+[progress.capabilities]
+cli = "lod"
+contract = "lod"
+formats = "lod"
+generate = "lod"
+objects = "lod"
+terrain = "lod"
+trees = "lod"
+verify = "lod"

@@ -8,54 +8,63 @@ notes = "The lodwright binary (docs/components/lodwright/USAGE.md, lodwright --h
 
 [[item]]
 id = "version_and_help"
-title = "--version and --help exit 0; --help lists every command and the exit codes"
-status = "implemented"
-evidence = ["crates/lodwright-cli/src/lib.rs"]
+title = "Print the version, and the help with every command"
+status = "n/a"
+reason = "describes an old program, not something a player can do"
+notes = "--version and --help exit 0; --help lists every command and the exit codes."
 
 [[item]]
 id = "usage_errors"
-title = "No arguments, an unknown command or an unknown argument is a usage error with exit code 2 that names the problem"
+title = "Refuse a wrong command line, and name the problem"
 status = "implemented"
+notes = "No arguments, an unknown command or an unknown argument is a usage error with exit code 2 that names the problem."
 evidence = ["crates/lodwright-cli/src/lib.rs"]
 
 [[item]]
 id = "doctor"
-title = "doctor checks that a data folder exists and prints no path"
-status = "implemented"
-evidence = ["crates/lodwright-cli/src/lib.rs"]
+title = "Check that a data folder is there"
+status = "n/a"
+reason = "describes an old program, not something a player can do"
+notes = "doctor checks that a data folder exists and prints no path."
 
 [[item]]
 id = "plan"
-title = "plan prints what a run would build, per world and level, as text or JSON, with or without every block"
+title = "Preview what a run would build, per world and level"
 status = "implemented"
+notes = "plan prints what a run would build, per world and level, as text or JSON, with or without every block."
 evidence = ["crates/lodwright-cli/src/commands.rs"]
 
 [[item]]
 id = "heightmap"
-title = "heightmap writes a 16-bit north-up PGM of one world and refuses to write inside a git working tree"
+title = "Export the heights of a world as a picture"
 status = "implemented"
+notes = "heightmap writes a 16-bit north-up PGM of one world and refuses to write inside a git working tree."
 evidence = ["crates/lodwright-cli/src/commands.rs"]
 
 [[item]]
 id = "generate_command"
-title = "generate builds the far view from flags or from a request document and reports counts per kind"
+title = "Build LOD from options or from a request file, and see counts per kind"
 status = "implemented"
+notes = "generate builds the far view from flags or from a request document and reports counts per kind."
 evidence = ["crates/lodwright-cli/src/generate.rs"]
 
 [[item]]
 id = "schema_command"
-title = "schema <name> prints the published schema of a contract; a missing or unknown name is a usage error"
-status = "implemented"
-evidence = ["crates/lodwright-cli/src/lib.rs"]
+title = "Print the schema of a document"
+status = "n/a"
+reason = "describes an old program, not something a player can do"
+notes = "schema <name> prints the published schema of a contract; a missing or unknown name is a usage error."
 
 [[item]]
 id = "options_parsing"
-title = "Options are read in any place; --data is required where a command needs it; a load order file combines with --plugin"
+title = "Give options in any order, and combine a load order with single plugins"
 status = "implemented"
+notes = "Options are read in any place; --data is required where a command needs it; a load order file combines with --plugin."
 evidence = ["crates/lodwright-cli/src/options.rs"]
 
 [[item]]
 id = "probe"
-title = "probe reports numbers about one file (a NIF, a DDS or a flat file) and never a byte of its content"
+title = "See the numbers of one mesh or texture, never its content"
 status = "implemented"
+notes = "probe reports numbers about one file (a NIF, a DDS or a flat file) and never a byte of its content."
 evidence = ["crates/lodwright-cli/src/probe.rs"]

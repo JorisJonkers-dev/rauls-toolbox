@@ -7,60 +7,67 @@ origin = "ours"
 
 [[item]]
 id = "inferred_choices"
-title = "A FOMOD with inferable choices installs without questions"
+title = "Install a FOMOD without questions when its choices can be worked out"
 status = "implemented"
 
 [[item]]
 id = "questions"
-title = "A choice that cannot be inferred becomes a question and nothing is written"
+title = "Answer an installer's questions page by page, with nothing written before"
 status = "implemented"
+notes = "A choice that cannot be inferred becomes a question and nothing is written."
 
 [[item]]
 id = "answers_file"
-title = "An answers file completes the install"
+title = "Install a FOMOD from a file with answers"
 status = "implemented"
 
 [[item]]
 id = "bad_answers_refused"
-title = "Bad answers are refused and change nothing"
+title = "Refuse wrong answers, and change nothing"
 status = "implemented"
 
 [[item]]
 id = "terminal_session"
-title = "A terminal session asks the questions and saves the answers"
+title = "Answer the questions in the terminal, and keep the answers"
 status = "implemented"
+notes = "A terminal session asks the questions and saves the answers."
 
 [[item]]
 id = "reinstall_reconfigure"
-title = "reinstall replays the answers and reconfigure changes only what one changed answer touches"
+title = "Reinstall a mod with the same answers, or change one of them"
 status = "implemented"
+notes = "reinstall replays the answers and reconfigure changes only what one changed answer touches."
 
 [[item]]
 id = "same_answers_same_plan"
-title = "The same answers always give the same plan"
+title = "Get the same files for the same answers"
 status = "implemented"
+notes = "The same answers always give the same plan."
 
 [[item]]
 id = "destination_escape_refused"
-title = "A destination that climbs out of the Mod folder is refused"
+title = "Refuse an installer that writes outside the mod's folder"
 status = "implemented"
 
 [[item]]
 id = "event_stream"
-title = "The step-by-step event stream follows its published schema"
+title = "Follow an installer step by step from another program"
 status = "implemented"
+notes = "The step-by-step event stream follows its published schema."
 
 [[item]]
 id = "conditional_steps"
-title = "A step shown only by a flag is skipped or asked about"
+title = "Skip a step, or be asked about it, as your earlier choices say"
 status = "implemented"
 
 [[item]]
 id = "xml_encodings"
-title = "FOMOD XML in UTF-16 or with a byte-order mark is read"
+title = "Read an installer written in UTF-8 or UTF-16"
 status = "implemented"
+notes = "FOMOD XML in UTF-16 or with a byte-order mark is read."
 
 [[item]]
 id = "every_choice"
-title = "A caller can have every real choice asked, not only those that cannot be inferred"
+title = "Answer every real choice, not only those that cannot be worked out"
 status = "implemented"
+notes = "A caller can have every real choice asked, not only those that cannot be inferred."

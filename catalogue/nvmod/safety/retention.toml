@@ -7,80 +7,95 @@ origin = "ours"
 
 [[item]]
 id = "kept_rolls_back"
-title = "A change inside the window still rolls back byte for byte after a pass"
+title = "Undo a recent change also after old ones were cleaned up"
 status = "implemented"
+notes = "A change inside the window still rolls back byte for byte after a pass."
 
 [[item]]
 id = "removed_with_trash"
-title = "A change outside the window is removed with its trash folder"
+title = "Remove an old change together with its trash"
 status = "implemented"
+notes = "A change outside the window is removed with its trash folder."
 
 [[item]]
 id = "deleted_profile"
-title = "The changes of a Profile that no longer exists are kept by their age alone"
+title = "Keep the changes of a deleted Profile for a fixed time"
 status = "implemented"
+notes = "The changes of a Profile that no longer exists are kept by their age alone."
 
 [[item]]
 id = "removed_refused"
-title = "Rollback, restore and redo of a removed change are refused in plain words"
+title = "Learn in plain words that a change is too old to undo"
 status = "implemented"
+notes = "Rollback, restore and redo of a removed change are refused in plain words."
 
 [[item]]
 id = "orphan_trash"
-title = "A trash folder without a journal entry is removed"
+title = "Remove trash that belongs to no change"
 status = "implemented"
+notes = "A trash folder without a journal entry is removed."
 
 [[item]]
 id = "downloads_by_age"
-title = "A forgotten download is removed once it is older than the window"
+title = "Remove a forgotten download when it is old enough"
 status = "implemented"
+notes = "A forgotten download is removed once it is older than the window."
 
 [[item]]
 id = "running_untouched"
-title = "A change still in progress is never touched, and neither is its trash"
+title = "Leave a change that is still busy alone"
 status = "implemented"
+notes = "A change still in progress is never touched, and neither is its trash."
 
 [[item]]
 id = "only_trash_and_journal"
-title = "A pass removes nothing outside .nvmod/trash and .nvmod/journal"
+title = "Remove nothing but trash and old changes"
 status = "implemented"
+notes = "A pass removes nothing outside .nvmod/trash and .nvmod/journal."
 
 [[item]]
 id = "automatic"
-title = "The pass runs by itself after a completed change"
+title = "Clean up by itself after a change"
 status = "implemented"
+notes = "The pass runs by itself after a completed change."
 
 [[item]]
 id = "skips_walk"
-title = "The automatic pass skips the walk while nothing can be old enough"
+title = "Skip the clean-up when nothing can be old enough"
 status = "implemented"
+notes = "The automatic pass skips the walk while nothing can be old enough."
 
 [[item]]
 id = "failure_never_fails_change"
-title = "A failure of the automatic pass does not fail the change"
+title = "Finish a change also when the clean-up fails"
 status = "implemented"
 
 [[item]]
 id = "policy_file"
-title = ".nvmod/retention.json sets how many changes and days are kept"
+title = "Set how many changes and how many days are kept"
 status = "implemented"
+notes = ".nvmod/retention.json sets how many changes and days are kept."
 
 [[item]]
 id = "report_dry_run"
-title = "nvmod trash reports the size and what a pass would remove, and changes nothing"
+title = "See the size of the trash and what a clean-up would remove"
 status = "implemented"
+notes = "nvmod trash reports the size and what a pass would remove, and changes nothing."
 
 [[item]]
 id = "clean"
-title = "nvmod trash clean runs the pass now"
+title = "Clean up the trash now"
 status = "implemented"
+notes = "nvmod trash clean runs the pass now."
 
 [[item]]
 id = "empty"
-title = "nvmod trash empty removes the whole trash and the changes that owned it"
+title = "Empty the whole trash"
 status = "implemented"
+notes = "nvmod trash empty removes the whole trash and the changes that owned it."
 
 [[item]]
 id = "api_job"
-title = "The trash job reports the size, cleans and empties for a program that links nvmod"
+title = "Clean up the trash from another program"
 status = "implemented"
+notes = "The trash job reports the size, cleans and empties for a program that links nvmod."

@@ -11,114 +11,119 @@ notes_column = "Notes"
 
 [[item]]
 id = "operators"
-title = "`and`, `or`, `not`, parentheses, C-style precedence"
+title = "Combine conditions with and, or, not and parentheses"
 status = "implemented"
+notes = "`and`, `or`, `not`, parentheses, C-style precedence."
 ref = ["libloot:condition.grammar"]
 
 [[item]]
 id = "whitespace"
-title = "Whitespace and line breaks around operators and arguments"
+title = "Write a condition with spaces and line breaks where you like"
 status = "implemented"
+notes = "Whitespace and line breaks around operators and arguments."
 ref = ["libloot:condition.whitespace"]
 
 [[item]]
 id = "regex_detection"
-title = "Regex detection (`:\\*?|` in the argument)"
+title = "Write a pattern where a path is expected"
 status = "implemented"
-notes = "Only the file name part is a regex; the directory is literal"
+notes = "Regex detection (`:\\*?|` in the argument). Only the file name part is a regex; the directory is literal"
 ref = ["libloot:condition.regex_path"]
 
 [[item]]
 id = "file"
-title = "`file(path)`, `file(regex)`"
+title = "Test whether a file is there, by path or by pattern"
 status = "implemented"
-notes = "Relative to `Data`, `..` allowed, case-insensitive"
+notes = "`file(path)`, `file(regex)`. Relative to `Data`, `..` allowed, case-insensitive"
 ref = ["libloot:condition.file", "libloot:condition.file_regex"]
 
 [[item]]
 id = "active"
-title = "`active(path)`, `active(regex)`"
+title = "Test whether a plugin is active, by path or by pattern"
 status = "implemented"
-notes = "In the plugin list as active and installed"
+notes = "`active(path)`, `active(regex)`. In the plugin list as active and installed"
 ref = ["libloot:condition.active", "libloot:condition.active_regex"]
 
 [[item]]
 id = "many"
-title = "`many(regex)`, `many_active(regex)`"
+title = "Test whether more than one file or active plugin fits a pattern"
 status = "implemented"
+notes = "`many(regex)`, `many_active(regex)`."
 ref = ["libloot:condition.many", "libloot:condition.many_active"]
 
 [[item]]
 id = "file_size"
-title = "`file_size(path, size)`"
+title = "Test the size of a file"
 status = "implemented"
+notes = "`file_size(path, size)`."
 ref = ["libloot:condition.file_size"]
 
 [[item]]
 id = "readable"
-title = "`readable(path)`"
+title = "Test whether a file can be read"
 status = "implemented"
+notes = "`readable(path)`."
 ref = ["libloot:condition.readable"]
 
 [[item]]
 id = "is_master"
-title = "`is_master(path)`"
+title = "Test whether a plugin is a master"
 status = "implemented"
-notes = "Master flag of the plugin header"
+notes = "`is_master(path)`. Master flag of the plugin header"
 ref = ["libloot:condition.is_master"]
 
 [[item]]
 id = "checksum"
-title = "`checksum(path, crc)`"
+title = "Test the checksum of a file"
 status = "implemented"
-notes = "CRC-32 of the whole file; `0x` prefix accepted"
+notes = "`checksum(path, crc)`. CRC-32 of the whole file; `0x` prefix accepted"
 ref = ["libloot:condition.checksum"]
 
 [[item]]
 id = "version"
-title = "`version(path, op, version)` and the older argument order"
+title = "Test the file version of a file"
 status = "implemented"
-notes = "Plugins, in every build: the version is read from the description field (`src/version.rs`, libloot's `extract_version` and the interpreter's comparison, ported; a timestamp, `version:` and a pseudo-semver, a bare pseudo-semver, then `v` or `version:` and a number). A plugin that is not installed or not in the load order, or whose description has no version, makes the condition false, as in libloot; a plugin that cannot be read is a condition error. Executables and DLLs (fixed file version, path relative to `Data`, `..` allowed; a missing file is false) through the default cargo feature `executable-versions`; with `default-features = false` they are parsed, evaluate to \"unsupported\" and the item is not applied. All six comparators are tested on synthetic images"
+notes = "`version(path, op, version)` and the older argument order. Plugins, in every build: the version is read from the description field (`crates/loot-core/src/version.rs`, libloot's `extract_version` and the interpreter's comparison, ported; a timestamp, `version:` and a pseudo-semver, a bare pseudo-semver, then `v` or `version:` and a number). A plugin that is not installed or not in the load order, or whose description has no version, makes the condition false, as in libloot; a plugin that cannot be read is a condition error. Executables and DLLs (fixed file version, path relative to `Data`, `..` allowed; a missing file is false) through the default cargo feature `executable-versions`; with `default-features = false` they are parsed, evaluate to \"unsupported\" and the item is not applied. All six comparators are tested on synthetic images"
 ref = ["libloot:condition.version", "libloot:condition.version_reversed"]
 evidence = ["crates/loot-core/src/version.rs"]
 
 [[item]]
 id = "product_version"
-title = "`product_version(path, op, version)`"
+title = "Test the product version of a program"
 status = "implemented"
-notes = "Executables and DLLs with the default feature `executable-versions` (the `ProductVersion` string; a missing file is false); without it unsupported"
+notes = "`product_version(path, op, version)`. Executables and DLLs with the default feature `executable-versions` (the `ProductVersion` string; a missing file is false); without it unsupported"
 ref = ["libloot:condition.product_version", "libloot:condition.product_version_reversed"]
 
 [[item]]
 id = "filename_version"
-title = "`filename_version(regex, op, version)` and the other argument order"
+title = "Test the version in a file name"
 status = "implemented"
-notes = "As `loot-condition-interpreter`: a file of the path's directory whose whole name (ghost extension removed, case ignored) matches and whose single capture group, as a version, compares true. Exactly one capture group, else a syntax error. Compared with libloot on random worlds"
+notes = "`filename_version(regex, op, version)` and the other argument order. As `loot-condition-interpreter`: a file of the path's directory whose whole name (ghost extension removed, case ignored) matches and whose single capture group, as a version, compares true. Exactly one capture group, else a syntax error. Compared with libloot on random worlds"
 ref = ["libloot:condition.filename_version", "libloot:condition.filename_version_reversed"]
 
 [[item]]
 id = "description_contains"
-title = "`description_contains(path, regex)`"
+title = "Test the text of a plugin's description"
 status = "implemented"
-notes = "The plugin's description (decoded as Windows-1252, as esplugin does), case-insensitive, unanchored; false for a missing file, a non-plugin or no description. Compared with libloot on random worlds"
+notes = "`description_contains(path, regex)`. The plugin's description (decoded as Windows-1252, as esplugin does), case-insensitive, unanchored; false for a missing file, a non-plugin or no description. Compared with libloot on random worlds"
 ref = ["libloot:condition.description_contains"]
 
 [[item]]
 id = "is_executable"
-title = "`is_executable(path)`"
+title = "Test whether a file is a program"
 status = "implemented"
-notes = "True when the file reads as a PE image by this crate's bounded reader (the interpreter's rule: headers, sections and the version resource, if any, read without an error); a file the interpreter would read with absurd sizes is false here instead of being read. Every build, no feature needed"
+notes = "`is_executable(path)`. True when the file reads as a PE image by this crate's bounded reader (the interpreter's rule: headers, sections and the version resource, if any, read without an error); a file the interpreter would read with absurd sizes is false here instead of being read. Every build, no feature needed"
 ref = ["libloot:condition.is_executable"]
 
 [[item]]
 id = "version_grammar"
-title = "Version comparison grammar"
+title = "Compare versions with letters, dates and suffixes"
 status = "implemented"
-notes = "LOOT's own (Pseudosem as the interpreter implements it), ported in `src/version.rs`; no dependency. `filename_version` uses it too"
+notes = "Version comparison grammar. LOOT's own (Pseudosem as the interpreter implements it), ported in `crates/loot-core/src/version.rs`; no dependency. `filename_version` uses it too"
 ref = ["libloot:condition.version_syntax"]
 
 [[item]]
 id = "caching"
-title = "Evaluation caching"
+title = "Evaluate a repeated condition once"
 status = "implemented"
-notes = "Per sort: condition results by their text (as libloot caches them), compiled regular expressions, directory listings and checksums"
+notes = "Evaluation caching. Per sort: condition results by their text (as libloot caches them), compiled regular expressions, directory listings and checksums"

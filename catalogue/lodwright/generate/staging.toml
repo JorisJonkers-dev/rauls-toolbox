@@ -8,69 +8,79 @@ notes = "A run builds in a staging folder next to the output and swaps it in whe
 
 [[item]]
 id = "staging_and_swap"
-title = "A run builds into <output>.lodwright-staging and replaces the output folder only when every step has finished"
+title = "Replace the old LOD only when the new one is finished"
 status = "implemented"
+notes = "A run builds into <output>.lodwright-staging and replaces the output folder only when every step has finished."
 evidence = ["crates/lodwright-api/src/staging.rs"]
 
 [[item]]
 id = "cancel_keeps_the_output"
-title = "A cancelled run leaves the previous output untouched"
+title = "Cancel a run, and keep the old LOD"
 status = "implemented"
+notes = "A cancelled run leaves the previous output untouched."
 evidence = ["crates/lodwright-api/src/staging.rs"]
 
 [[item]]
 id = "kill_keeps_the_output"
-title = "A run killed over an existing output leaves that output untouched"
+title = "Keep the old LOD when a run is killed"
 status = "implemented"
+notes = "A run killed over an existing output leaves that output untouched."
 evidence = ["crates/lodwright-api/src/staging.rs"]
 
 [[item]]
 id = "resume_after_cancel"
-title = "The next run resumes a cancelled run from its checkpoint and writes what an uninterrupted run writes"
+title = "Resume a cancelled run"
 status = "implemented"
+notes = "The next run resumes a cancelled run from its checkpoint and writes what an uninterrupted run writes."
 evidence = ["crates/lodwright-api/src/staging.rs"]
 
 [[item]]
 id = "resume_after_kill"
-title = "A killed run resumes to the bytes of an uninterrupted run"
+title = "Resume a run that was killed"
 status = "implemented"
 evidence = ["crates/lodwright-api/src/staging.rs"]
 
 [[item]]
 id = "other_staging_discarded"
-title = "A staging folder of another request or other inputs, or without a checkpoint, is removed and the run starts clean"
+title = "Start clean when the settings or the plugins changed"
 status = "implemented"
+notes = "A staging folder of another request or other inputs, or without a checkpoint, is removed and the run starts clean."
 evidence = ["crates/lodwright-api/src/staging.rs"]
 
 [[item]]
 id = "killed_swap_recovered"
-title = "A swap killed between its two renames is put back by the next run"
+title = "Repair a run that was killed at the last moment"
 status = "implemented"
+notes = "A swap killed between its two renames is put back by the next run."
 evidence = ["crates/lodwright-api/src/staging.rs"]
 
 [[item]]
 id = "users_files_kept"
-title = "A file the user keeps at the top of the output folder survives a regenerate"
+title = "Keep your own files in the output folder"
 status = "implemented"
+notes = "A file the user keeps at the top of the output folder survives a regenerate."
 evidence = ["crates/lodwright-api/src/staging.rs"]
 
 [[item]]
 id = "free_space_checked"
-title = "A run that cannot fit is refused before building, with output_no_space"
+title = "Refuse a run when there is too little disk space"
 status = "implemented"
+notes = "A run that cannot fit is refused before building, with output_no_space."
 evidence = ["crates/lodwright-api/src/staging.rs"]
 
 [[item]]
 id = "run_lock"
-title = "A lock refuses two runs on one output folder"
+title = "Refuse two runs on one output folder"
 status = "missing"
 
 [[item]]
 id = "swap_marker"
-title = "A swap marker tells the next run which half of a swap it finds"
+title = "Recover from a crash at any moment of the replacement"
 status = "missing"
+notes = "A swap marker tells the next run which half of a swap it finds."
 
 [[item]]
 id = "fsync_before_swap"
-title = "Files, the checkpoint and the folders are synced before the swap"
+title = "Keep the LOD safe when the power fails"
 status = "missing"
+notes = "Files, the checkpoint and the folders are synced before the swap."

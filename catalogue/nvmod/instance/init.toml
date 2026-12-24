@@ -7,30 +7,31 @@ origin = "ours"
 
 [[item]]
 id = "init_from_base"
-title = "init builds an Instance from a game copy"
+title = "Create an Instance from a game copy"
 status = "implemented"
 
 [[item]]
 id = "init_refuses_unsupported_base"
-title = "init refuses an unsupported game copy and writes nothing"
+title = "Refuse an unsupported game copy, and write nothing"
 status = "implemented"
 
 [[item]]
 id = "init_never_overwrites"
-title = "init never overwrites an Instance, nor makes one inside the game folder"
+title = "Refuse to overwrite an Instance or to make one inside the game folder"
 status = "implemented"
 
 [[item]]
 id = "storefronts"
-title = "Steam and GOG game copies are supported; others are refused with a reason"
+title = "Use a Steam or a GOG copy, and see why another is refused"
 status = "implemented"
+notes = "Steam and GOG game copies are supported; others are refused with a reason."
 
 [[item]]
 id = "game_folder_untouched"
-title = "The game folder is never written to"
+title = "Never write to the game folder"
 status = "implemented"
 
 [[item]]
 id = "base_masters_listed"
-title = "A new Profile lists the game's masters that are present, in game order"
+title = "Start a new Profile with the masters that the game has, in the right order"
 status = "implemented"

@@ -7,48 +7,52 @@ origin = "ours"
 
 [[item]]
 id = "steam_libraries"
-title = "A New Vegas copy in a second Steam library is found"
+title = "Find a New Vegas copy in any Steam library"
 status = "implemented"
 
 [[item]]
 id = "epic"
-title = "An Epic manifest points at the install location"
+title = "Find a copy from the Epic store"
 status = "implemented"
+notes = "An Epic manifest points at the install location."
 
 [[item]]
 id = "gog"
-title = "GOG copies are found"
+title = "Find a copy from GOG"
 status = "implemented"
 
 [[item]]
 id = "fallout3_for_ttw"
-title = "Fallout 3 GOTY is found for Tale of Two Wastelands"
+title = "Find a Fallout 3 GOTY copy for Tale of Two Wastelands"
 status = "implemented"
 
 [[item]]
 id = "version_judged"
-title = "The executable version of a copy is read and judged supported or not"
+title = "See the version of a copy and whether it is supported"
 status = "implemented"
+notes = "The executable version of a copy is read and judged supported or not."
 
 [[item]]
 id = "missing_dlc"
-title = "Missing DLC are listed"
+title = "See which DLC a copy lacks"
 status = "implemented"
 
 [[item]]
 id = "reported_once"
-title = "A copy reachable from two roots is reported once"
+title = "List a copy once, also when two folders lead to it"
 status = "implemented"
+notes = "A copy reachable from two roots is reported once."
 
 [[item]]
 id = "not_a_copy"
-title = "A folder without the game is not a game copy"
+title = "Pass over a folder that does not hold the game"
 status = "implemented"
 
 [[item]]
 id = "picked_folder"
-title = "Detect on a picked folder reports the copy as JSON"
+title = "Check one folder that you name, with the answer as JSON"
 status = "implemented"
+notes = "Detect on a picked folder reports the copy as JSON."
 
 [[item]]
 id = "find_command"

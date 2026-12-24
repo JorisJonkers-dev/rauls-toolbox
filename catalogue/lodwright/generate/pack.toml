@@ -8,60 +8,70 @@ notes = "output.pack packs the generated files into one BSA with a stub plugin (
 
 [[item]]
 id = "pack_switch"
-title = "output.pack leaves one BSA archive, a stub plugin, an empty override marker and the manifest, and nothing loose"
+title = "Pack the LOD into one archive with a small plugin"
 status = "implemented"
+notes = "output.pack leaves one BSA archive, a stub plugin, an empty override marker and the manifest, and nothing loose."
 evidence = ["crates/lodwright-api/src/pack.rs"]
 
 [[item]]
 id = "pack_not_in_digests"
-title = "The pack switch changes neither the request digest nor a block digest"
+title = "Switch packing without building the blocks again"
 status = "implemented"
+notes = "The pack switch changes neither the request digest nor a block digest."
 evidence = ["crates/lodwright-contract/src/request.rs"]
 
 [[item]]
 id = "packed_output_up_to_date"
-title = "A packed output is up to date when the archive, the stub and the marker are intact; a changed archive is rebuilt"
+title = "See that a packed output is up to date, and rebuild a changed one"
 status = "implemented"
+notes = "A packed output is up to date when the archive, the stub and the marker are intact; a changed archive is rebuilt."
 evidence = ["crates/lodwright-api/src/pack.rs"]
 
 [[item]]
 id = "pack_off_goes_loose"
-title = "Switching the option off builds the loose files again and the output never holds both forms"
+title = "Go back from an archive to loose files"
 status = "implemented"
+notes = "Switching the option off builds the loose files again and the output never holds both forms."
 evidence = ["crates/lodwright-api/src/pack.rs"]
 
 [[item]]
 id = "pack_failure_is_safe"
-title = "A packing step that fails leaves the loose output as it was, with no spool and no temporary file"
+title = "Keep the loose files when packing fails"
 status = "implemented"
+notes = "A packing step that fails leaves the loose output as it was, with no spool and no temporary file."
 evidence = ["crates/lodwright-api/src/pack.rs"]
 
 [[item]]
 id = "pack_same_bytes_at_any_thread_count"
-title = "The archive is the same bytes at any thread count"
+title = "Get the same archive on any number of cores"
 status = "implemented"
+notes = "The archive is the same bytes at any thread count."
 evidence = ["crates/lodwright-api/src/pack.rs"]
 
 [[item]]
 id = "pack_progress_phase"
-title = "A pack phase sits between the last world and the manifest and the run total never goes back"
+title = "Follow the packing in the progress"
 status = "implemented"
+notes = "A pack phase sits between the last world and the manifest and the run total never goes back."
 evidence = ["crates/lodwright-api/src/pack.rs"]
 
 [[item]]
 id = "pack_compression_choice"
-title = "Only object and tree textures are stored compressed; a file listed by several worlds is packed once"
+title = "Compress only object and tree textures"
 status = "implemented"
+notes = "Only object and tree textures are stored compressed; a file listed by several worlds is packed once."
 evidence = ["crates/lodwright-api/src/pack.rs"]
 
 [[item]]
 id = "packed_output_verifies"
-title = "An archive extracted again is the same files and verifies clean; damage made before packing is found"
+title = "Check a packed output for damage"
 status = "implemented"
+notes = "An archive extracted again is the same files and verifies clean; damage made before packing is found."
 evidence = ["crates/nvdata-bsa/src/lod_extract.rs"]
 
 [[item]]
 id = "pack_by_default"
-title = "Packing is the default output form"
+title = "Pack the LOD without asking for it"
 status = "deferred"
+notes = "Packing is the default output form."
 reason = "The engine load check of the archive on the target engine decides (issue 132)."

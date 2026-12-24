@@ -7,45 +7,47 @@ origin = "ours"
 
 [[item]]
 id = "defaults"
-title = "Every option has a default and plain text"
+title = "See a default and a plain explanation for every option"
 status = "implemented"
 
 [[item]]
 id = "set_reads_back"
-title = "A set value reads back and the file holds only it"
+title = "Set an option, and keep only what you changed"
 status = "implemented"
+notes = "A set value reads back and the file holds only it."
 
 [[item]]
 id = "refused_value"
-title = "A refused value leaves the file as it was"
+title = "Refuse a wrong value, and keep the settings as they were"
 status = "implemented"
 
 [[item]]
 id = "restore_and_undo"
-title = "Restore defaults can be undone"
+title = "Restore the defaults, and undo that"
 status = "implemented"
 
 [[item]]
 id = "unknown_key"
-title = "A key that is not an option is refused by name"
+title = "Refuse an option that does not exist, by name"
 status = "implemented"
 
 [[item]]
 id = "ranges"
-title = "The ranges mirror the generator's own check"
+title = "Use the same limits for an option as the LOD builder"
 status = "implemented"
+notes = "The ranges mirror the generator's own check."
 
 [[item]]
 id = "far_shape_rules"
-title = "A far-shape rule applies only when its world is present and requested"
+title = "Apply a far-shape rule only when its world is there and asked for"
 status = "implemented"
 
 [[item]]
 id = "include_rules"
-title = "An inclusion rule applies only when its plugin is in the load order"
+title = "Apply an inclusion rule only when its plugin is in the load order"
 status = "implemented"
 
 [[item]]
 id = "applies_next_run"
-title = "A change during a run applies to the next run"
+title = "Change an option during a run, for the next run"
 status = "implemented"

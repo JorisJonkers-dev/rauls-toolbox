@@ -7,45 +7,47 @@ origin = "ours"
 
 [[item]]
 id = "list_complete"
-title = "Every add-on in the list is complete"
+title = "Choose from a list of complete add-ons"
 status = "implemented"
 
 [[item]]
 id = "lamp_glow_size"
-title = "The small lamp glow is the approved size"
+title = "Get the small lamp glow at its approved size"
 status = "implemented"
 
 [[item]]
 id = "placed_above_trigger"
-title = "The add-on goes right above its mod, its plugin after the mod's plugin"
+title = "Place an add-on right above its mod, and its plugin after the mod's plugin"
 status = "implemented"
 
 [[item]]
 id = "plugin_after_masters"
-title = "An add-on plugin without the master flag never goes among the masters: after a master trigger it follows the last master"
+title = "Load an add-on's plugin after the last master, never among them"
 status = "implemented"
+notes = "An add-on plugin without the master flag never goes among the masters: after a master trigger it follows the last master."
 
 [[item]]
 id = "off_stays_off"
-title = "A turned-off add-on stays off and a removed one is not added back"
+title = "Keep an add-on off, or removed, when you chose that"
 status = "implemented"
+notes = "A turned-off add-on stays off and a removed one is not added back."
 
 [[item]]
 id = "untouched_without_trigger"
-title = "A profile without the mod is never touched"
+title = "Leave a Profile alone when it lacks the mod an add-on is for"
 status = "implemented"
 
 [[item]]
 id = "check_never_stops_start"
-title = "The check before a game start never stops it"
+title = "Start the game also when the check of the add-ons fails"
 status = "implemented"
 
 [[item]]
 id = "added_by_setup"
-title = "Setup adds the add-on and says so"
+title = "Get the add-ons during setup, and be told about it"
 status = "implemented"
 
 [[item]]
 id = "mesh_from_numbers"
-title = "The mesh is made from numbers, not from a shipped file"
+title = "Make the add-on's mesh on your machine instead of shipping a file"
 status = "implemented"

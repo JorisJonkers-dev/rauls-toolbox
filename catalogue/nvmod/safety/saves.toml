@@ -12,13 +12,14 @@ status = "implemented"
 
 [[item]]
 id = "backup_restore"
-title = "Back up, delete and restore round-trips"
+title = "Back up, delete and restore saves"
 status = "implemented"
 
 [[item]]
 id = "restore_never_deletes"
-title = "A restore backs up what is there and never deletes"
+title = "Restore a save without losing the one that is there"
 status = "implemented"
+notes = "A restore backs up what is there and never deletes."
 
 [[item]]
 id = "transfer"
@@ -27,15 +28,16 @@ status = "implemented"
 
 [[item]]
 id = "check_missing_plugin"
-title = "check reports a save that needs a plugin the Profile lacks"
+title = "See which plugins a save needs and the Profile lacks"
 status = "implemented"
 
 [[item]]
 id = "checksums"
-title = "checksum lists the hashes of the saves"
+title = "List the checksums of the saves"
 status = "implemented"
 
 [[item]]
 id = "local_saves_folder"
-title = "The save folder follows the LocalSaves switch"
+title = "Use the save folder that the Profile's own setting says"
 status = "implemented"
+notes = "The save folder follows the LocalSaves switch."

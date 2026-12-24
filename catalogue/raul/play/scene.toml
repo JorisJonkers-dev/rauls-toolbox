@@ -7,23 +7,26 @@ origin = "ours"
 
 [[item]]
 id = "lod_pair"
-title = "A profile with a generated LOD gets the pair and the difference"
+title = "Compare pictures of a place with and without the generated LOD"
 status = "implemented"
+notes = "A profile with a generated LOD gets the pair and the difference."
 gated = "needs the engine's scene library, which is not in this repository; its tests are behind the scene feature"
 
 [[item]]
 id = "soak_and_bench"
-title = "A soak and a bench start once over the staging tree"
+title = "Run a long test and a benchmark on your own load order"
 status = "implemented"
+notes = "A soak and a bench start once over the staging tree."
 gated = "needs the engine's scene library, which is not in this repository; its tests are behind the scene feature"
 
 [[item]]
 id = "compare"
-title = "Two bench summaries are compared"
+title = "Compare two benchmark results"
 status = "implemented"
 
 [[item]]
 id = "place_files"
-title = "The place files raul carries are written and never overwritten"
+title = "Get the list of places to test, and keep your own changes to it"
 status = "implemented"
+notes = "The place files raul carries are written and never overwritten."
 gated = "needs the engine's scene library, which is not in this repository; its tests are behind the scene feature"

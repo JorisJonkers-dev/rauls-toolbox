@@ -7,60 +7,67 @@ origin = "ours"
 
 [[item]]
 id = "list_read"
-title = "A Mod list is read and its Mods keep their order"
+title = "Read a mod list with its mods in order"
 status = "implemented"
 
 [[item]]
 id = "broken_list_refused"
-title = "A list that breaks a rule is refused, with every broken rule named"
+title = "Refuse a broken mod list, with every broken rule named"
 status = "implemented"
 
 [[item]]
 id = "other_schema_refused"
-title = "A list of another schema version is refused with a plain line"
+title = "Refuse a mod list of another version in plain words"
 status = "implemented"
 
 [[item]]
 id = "beautiful_bundled"
-title = "Beautiful is carried by raul, passes the rules and holds the Lucky 38 Mods"
+title = "Start from Beautiful, a mod list that comes with Raul"
 status = "implemented"
+notes = "Beautiful is carried by raul, passes the rules and holds the Lucky 38 Mods."
 
 [[item]]
 id = "plan_present_missing"
-title = "The plan says which Mods the Instance has, lacks and the list switches off"
+title = "See which mods of a list you have, which you lack and which are off"
 status = "implemented"
+notes = "The plan says which Mods the Instance has, lacks and the list switches off."
 
 [[item]]
 id = "plan_links"
-title = "Every missing Mod comes with where to get it: a Nexus page, another link, or what to do by hand"
+title = "See where to get each missing mod: a Nexus page, another link or by hand"
 status = "implemented"
 
 [[item]]
 id = "plan_resolver"
-title = "A file id the list lacks is asked of a resolver, and the plan works without one"
+title = "Look up a file that the list does not name, and plan without it when that fails"
 status = "implemented"
+notes = "A file id the list lacks is asked of a resolver, and the plan works without one."
 
 [[item]]
 id = "command_plan"
-title = "raul modlist plan shows the plan for an Instance and a Profile, as text or JSON, and writes nothing"
+title = "See the plan for an Instance and a Profile as text or JSON, with nothing written"
 status = "implemented"
+notes = "raul modlist plan shows the plan for an Instance and a Profile, as text or JSON, and writes nothing."
 
 [[item]]
 id = "export_roundtrip"
-title = "A Profile is exported as a Mod list that the parser reads back with the same Mods, order and sources"
+title = "Export a Profile as a mod list that reads back the same"
 status = "implemented"
+notes = "A Profile is exported as a Mod list that the parser reads back with the same Mods, order and sources."
 
 [[item]]
 id = "export_manual_without_nexus_id"
-title = "A Mod with no Nexus id is exported as a manual source with a note"
+title = "Export a mod without a Nexus id as one to get by hand, with a note"
 status = "implemented"
 
 [[item]]
 id = "command_export"
-title = "raul modlist export writes a Profile as a Mod list file and writes nothing to the Instance"
+title = "Write a Profile to a mod list file, and nothing to the Instance"
 status = "implemented"
+notes = "raul modlist export writes a Profile as a Mod list file and writes nothing to the Instance."
 
 [[item]]
 id = "picks_in_list"
-title = "A Mod list carries the picks of asset groups as a group and a Mod of the list, never a file; a pick of a Mod the list lacks is an error"
+title = "Share the picks of asset groups in a mod list, never a file"
 status = "implemented"
+notes = "A Mod list carries the picks of asset groups as a group and a Mod of the list, never a file; a pick of a Mod the list lacks is an error."

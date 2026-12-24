@@ -6,15 +6,17 @@ origin = "ours"
 
 [[item]]
 id = "matches"
-title = "A query finds records by level, time, number, text, target and field"
+title = "Find log records by level, time, number, text, module and field"
 status = "implemented"
 
 [[item]]
 id = "refused_with_position"
-title = "A query that is wrong is refused with the position and what was expected"
+title = "See where a filter is wrong and what was expected there"
 status = "implemented"
+notes = "A query that is wrong is refused with the position and what was expected."
 
 [[item]]
 id = "bounded"
-title = "A query of hostile size is refused and never exhausts the stack or the memory"
+title = "Refuse a filter that is too large"
 status = "implemented"
+notes = "A query of hostile size is refused and never exhausts the stack or the memory."

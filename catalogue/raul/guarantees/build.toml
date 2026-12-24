@@ -7,60 +7,68 @@ origin = "ours"
 
 [[item]]
 id = "only_runner_starts_processes"
-title = "Only the runner crate starts a process"
-status = "implemented"
+title = "Start programs from one place in the code only"
+status = "n/a"
+reason = "a rule of the code, not something a player can do"
+notes = "Only the runner crate starts a process."
 
 [[item]]
 id = "crate_graph"
-title = "The crate graph keeps its layers"
-status = "implemented"
+title = "Keep the layers of the code apart"
+status = "n/a"
+reason = "a rule of the code, not something a player can do"
 
 [[item]]
 id = "no_game_files"
-title = "No game data or game-style file enters the repository"
-status = "implemented"
+title = "Keep game data out of the repository"
+status = "n/a"
+reason = "a rule of the code, not something a player can do"
+notes = "No game data or game-style file enters the repository."
 
 [[item]]
 id = "window_starts_no_process"
-title = "The window never starts a process"
-status = "implemented"
+title = "Start no program from the window itself"
+status = "n/a"
+reason = "a rule of the code, not something a player can do"
 
 [[item]]
 id = "no_command_text"
-title = "No page shows a command line"
+title = "Show no command line on any page"
 status = "implemented"
 
 [[item]]
 id = "no_shell"
-title = "Arguments are passed as words with no shell"
+title = "Start a program without a shell, with its arguments passed as they are"
 status = "implemented"
 
 [[item]]
 id = "scrubbed_environment"
-title = "A started program gets a scrubbed environment"
+title = "Hide your environment variables from the programs that Raul starts"
 status = "implemented"
 
 [[item]]
 id = "timeout_kills"
-title = "A program that runs too long is killed"
+title = "Stop a program that runs too long"
 status = "implemented"
 
 [[item]]
 id = "output_cap"
-title = "A program that writes past the cap is killed"
+title = "Stop a program that writes too much"
 status = "implemented"
+notes = "A program that writes past the cap is killed."
 
 [[item]]
 id = "checksum_before_start"
-title = "A checksum mismatch stops the program before it starts"
+title = "Refuse to start a program whose checksum is wrong"
 status = "implemented"
 
 [[item]]
 id = "stop_group"
-title = "A stop ends the whole process group politely"
+title = "Stop a program together with everything it started"
 status = "implemented"
+notes = "A stop ends the whole process group politely."
 
 [[item]]
 id = "game_folder_untouched"
-title = "raul never changes the game folder"
+title = "Never change the game folder"
 status = "implemented"

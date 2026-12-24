@@ -7,25 +7,28 @@ origin = "ours"
 
 [[item]]
 id = "clean"
-title = "A clean Instance exits 0 with the Doctor report and the launch plan"
+title = "Confirm a sound Instance, with the report and the launch plan"
 status = "implemented"
+notes = "A clean Instance exits 0 with the Doctor report and the launch plan."
 
 [[item]]
 id = "doctor_error_exit"
-title = "A Doctor error is exit 3 and the report still prints"
+title = "See the report also when the Instance is not sound"
 status = "implemented"
+notes = "A Doctor error is exit 3 and the report still prints."
 
 [[item]]
 id = "engine_matches_record"
-title = "An nv-rs that matches its install record is verified"
+title = "Confirm that nv-rs is the build that was installed"
 status = "implemented"
+notes = "An nv-rs that matches its install record is verified."
 
 [[item]]
 id = "engine_changed"
-title = "An nv-rs changed after its install fails verification"
+title = "See that nv-rs changed after its install"
 status = "implemented"
 
 [[item]]
 id = "writes_nothing"
-title = "verify writes nothing"
+title = "Verify an Instance without writing anything"
 status = "implemented"

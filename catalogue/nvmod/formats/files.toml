@@ -7,20 +7,22 @@ origin = "ours"
 
 [[item]]
 id = "meta_ini_edit"
-title = "Setting a key changes only its line"
+title = "Change one value in a mod's details, and keep the rest as it was"
 status = "implemented"
+notes = "Setting a key changes only its line."
 
 [[item]]
 id = "version_order"
-title = "Dotted, suffixed and date versions order"
+title = "Compare version numbers, dates and suffixes in the right order"
 status = "implemented"
 
 [[item]]
 id = "wine_paths"
-title = "A Windows drive path maps to a host path"
+title = "Read a Windows drive path on Linux and macOS"
 status = "implemented"
 
 [[item]]
 id = "categories_dat"
-title = "categories.dat names are read and its bytes survive"
+title = "Read the category names of Mod Organizer 2"
 status = "implemented"
+notes = "categories.dat names are read and its bytes survive."

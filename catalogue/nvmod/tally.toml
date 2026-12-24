@@ -43,3 +43,26 @@ run = "Running programs"
 tools = "External tools and contracts"
 api = "Library and command line"
 formats = "File readers"
+
+[progress]
+track = "raul"
+name = "Mod manager"
+
+# mods needs no line: the first word of the id is the capability.
+[progress.capabilities]
+api = "diagnose"
+doctor = "diagnose"
+formats = "mods"
+instance = "setup"
+"instance.init.game_folder_untouched" = "game_folder"
+"instance.profiles" = "mods"
+"instance.profiles.target_switch" = "play"
+plugins = "load_order"
+run = "play"
+safety = "game_folder"
+"safety.import" = "setup"
+staging = "mods"
+"staging.sweep" = "game_folder"
+"staging.tree" = "game_folder"
+tools = "setup"
+"tools.runner" = "game_folder"

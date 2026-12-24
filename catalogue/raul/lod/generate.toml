@@ -7,66 +7,69 @@ origin = "ours"
 
 [[item]]
 id = "one_mod"
-title = "One generated LOD Mod per profile, current on a second run"
+title = "Get one generated LOD mod per Profile, and no new work on a second run"
 status = "implemented"
 
 [[item]]
 id = "replaces"
-title = "A new run replaces the generated Mod"
+title = "Replace the generated mod with a new run"
 status = "implemented"
 
 [[item]]
 id = "per_profile"
-title = "Each profile has its own output folder"
+title = "Build LOD for each Profile in a folder of its own"
 status = "implemented"
 
 [[item]]
 id = "named_and_marked"
-title = "The Mod is named for its profile and marked as generated"
+title = "Recognise the generated mod by its Profile's name and its mark"
 status = "implemented"
 
 [[item]]
 id = "failed_replacement"
-title = "A failed replacement puts the old Mod back"
+title = "Get the old mod back when a replacement fails"
 status = "implemented"
 
 [[item]]
 id = "stop_resumes"
-title = "A stop adds nothing and the next run resumes"
+title = "Stop a run without adding anything, and resume it later"
 status = "implemented"
+notes = "A stop adds nothing and the next run resumes."
 
 [[item]]
 id = "git_folder_refused"
-title = "An output inside a git folder is refused before anything starts"
+title = "Refuse an output folder inside a git folder before anything starts"
 status = "implemented"
 
 [[item]]
 id = "second_run_refused"
-title = "A second generate while one runs is refused"
+title = "Refuse a second run while one is busy"
 status = "implemented"
 
 [[item]]
 id = "dry_run"
-title = "A dry run or a bad input starts nothing"
+title = "Preview a run, or have a bad input refused, and start nothing"
 status = "implemented"
 
 [[item]]
 id = "packing"
-title = "Packing gives one archive and its stub"
+title = "Pack the LOD into one archive with its small plugin"
 status = "implemented"
 
 [[item]]
 id = "refusals_exit_4"
-title = "The generator's refusals keep their codes and leave the Instance unchanged"
+title = "Get the reason when a run is refused, with the Instance unchanged"
 status = "implemented"
+notes = "The generator's refusals keep their codes and leave the Instance unchanged."
 
 [[item]]
 id = "timeout"
-title = "A run that outlasts its timeout is stopped and leaves the Mod alone"
+title = "Stop a run that takes too long, and leave the mod alone"
 status = "implemented"
 
 [[item]]
 id = "real_generation"
-title = "A real generation for the player's load order"
+title = "Build LOD for your own load order"
 status = "implemented"
+notes = "A real generation for the player's load order."
 gated = "needs the player's game data and mods"

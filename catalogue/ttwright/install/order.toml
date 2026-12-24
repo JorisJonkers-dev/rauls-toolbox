@@ -7,20 +7,21 @@ notes = "What this project adds to the installer: the order of assets that depen
 
 [[item]]
 id = "asset_order"
-title = "An asset that reads a file another asset makes runs after it; independent assets run together"
+title = "Install files in the order they need each other, and the rest at once"
 status = "implemented"
-notes = "The rule is a pure function over the manifest (read after write, write after write in manifest order, circles refused with asset_cycle)"
+notes = "An asset that reads a file another asset makes runs after it; independent assets run together. The rule is a pure function over the manifest (read after write, write after write in manifest order, circles refused with asset_cycle)"
 evidence = ["crates/ttwright-core/src/schedule.rs", "crates/ttwright-api/src/app/install_runner.rs"]
 
 [[item]]
 id = "asset_preflight"
-title = "A missing source file, a path that leaves its folder, a location or package file that is not there is found before the first write, also with --dry-run"
+title = "Find missing files and wrong paths before anything is written"
 status = "implemented"
-notes = "Pure function over the assets and the facts of the folders; a source inside an archive that cannot be opened is left to the work itself"
+notes = "A missing source file, a path that leaves its folder, a location or package file that is not there is found before the first write, also with --dry-run. Pure function over the assets and the facts of the folders; a source inside an archive that cannot be opened is left to the work itself"
 evidence = ["crates/ttwright-api/src/app/asset_check.rs"]
 
 [[item]]
 id = "unfinished_install_marker"
-title = "A destination that holds part of an install says so: the journal exists from before the first asset, names how the install stopped, and `verify --dest` fails with install_incomplete"
+title = "See that an install is not finished, and how it stopped"
 status = "implemented"
+notes = "A destination that holds part of an install says so: the journal exists from before the first asset, names how the install stopped, and `verify --dest` fails with install_incomplete."
 evidence = ["crates/ttwright-api/src/app/journal.rs", "crates/ttwright-api/src/api.rs"]

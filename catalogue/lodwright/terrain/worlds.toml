@@ -8,66 +8,76 @@ notes = "Reading worlds, cells and land heights from the load order (docs/compon
 
 [[item]]
 id = "land_heights"
-title = "A land record's VHGT decodes to 33 by 33 heights, exactly for heights on the grid"
+title = "Read the heights of the land exactly"
 status = "implemented"
+notes = "A land record's VHGT decodes to 33 by 33 heights, exactly for heights on the grid."
 evidence = ["crates/lodwright-core/src/land.rs"]
 
 [[item]]
 id = "height_raster"
-title = "The heights of a world become one raster of whole blocks with shared edge vertices"
+title = "Join the land of a world without steps"
 status = "implemented"
+notes = "The heights of a world become one raster of whole blocks with shared edge vertices."
 evidence = ["crates/lodwright-core/src/raster.rs"]
 
 [[item]]
 id = "later_plugins_override"
-title = "A later plugin overrides cells and the world record through its master index"
+title = "Follow the land changes of later plugins"
 status = "implemented"
+notes = "A later plugin overrides cells and the world record through its master index."
 evidence = ["crates/lodwright-core/src/worldspace.rs"]
 
 [[item]]
 id = "missing_master_named"
-title = "A missing master is reported by name"
+title = "See which master is missing"
 status = "implemented"
 evidence = ["crates/lodwright-core/src/worldspace.rs"]
 
 [[item]]
 id = "world_names"
-title = "A world is named by its editor id, or by its form id when it has none"
+title = "Name each world, also one without a name of its own"
 status = "implemented"
+notes = "A world is named by its editor id, or by its form id when it has none."
 evidence = ["crates/lodwright-core/src/worldspace.rs"]
 
 [[item]]
 id = "world_extent"
-title = "The extent follows the declared corners, and a world with land beyond 128 cells gets the 128-cell window of the game's files"
+title = "Follow the borders of a world, also of a very large one"
 status = "implemented"
+notes = "The extent follows the declared corners, and a world with land beyond 128 cells gets the 128-cell window of the game's files."
 evidence = ["crates/lodwright-core/src/worldspace.rs"]
 
 [[item]]
 id = "flat_cells_without_land"
-title = "Cells without land inside the extent are flat at the default land height"
+title = "Fill cells without land at the default height"
 status = "implemented"
+notes = "Cells without land inside the extent are flat at the default land height."
 evidence = ["crates/lodwright-core/src/worldspace.rs"]
 
 [[item]]
 id = "child_worlds"
-title = "A child world keeps its own data by default and takes its parent's default heights only when its flag says so and the request asks"
+title = "Build worlds that share land with another world"
 status = "implemented"
+notes = "A child world keeps its own data by default and takes its parent's default heights only when its flag says so and the request asks."
 evidence = ["crates/lodwright-core/src/worldspace.rs"]
 
 [[item]]
 id = "ttw_child_worlds"
-title = "Tale of Two Wastelands children resolve their parent through the Fallout 3 master"
+title = "Use the parent world of a Tale of Two Wastelands world"
 status = "implemented"
+notes = "Tale of Two Wastelands children resolve their parent through the Fallout 3 master."
 evidence = ["crates/lodwright-core/src/worldspace.rs"]
 
 [[item]]
 id = "seam_error"
-title = "The seam error between neighbouring cells is measured: zero for matching seams, a step shows"
+title = "Measure steps between neighbouring cells"
 status = "implemented"
+notes = "The seam error between neighbouring cells is measured: zero for matching seams, a step shows."
 evidence = ["crates/lodwright-core/src/worldspace.rs"]
 
 [[item]]
 id = "terrain_lod_eligibility"
-title = "A world gets terrain LOD only with seventeen cells with land and a display name"
+title = "Skip worlds that are too small for far land"
 status = "implemented"
+notes = "A world gets terrain LOD only with seventeen cells with land and a display name."
 evidence = ["crates/lodwright-core/src/worldspace.rs"]

@@ -7,25 +7,30 @@ origin = "ours"
 
 [[item]]
 id = "current_schema"
-title = "An Instance file carries a schema version and round-trips"
+title = "Keep the version of an Instance in its file"
 status = "implemented"
+notes = "An Instance file carries a schema version and round-trips."
 
 [[item]]
 id = "schema_migration"
-title = "A schema 1 Instance migrates on its first write, with a backup"
+title = "Bring an old Instance up to date, with a backup"
 status = "implemented"
+notes = "A schema 1 Instance migrates on its first write, with a backup."
 
 [[item]]
 id = "newer_schema_refused"
-title = "An Instance file from a newer nvmod is refused and left alone"
+title = "Refuse an Instance of a newer version, and leave it alone"
 status = "implemented"
+notes = "An Instance file from a newer nvmod is refused and left alone."
 
 [[item]]
 id = "json_schemas"
-title = "The JSON schemas of the Instance and Profile are checked in and match the code"
-status = "implemented"
+title = "Publish the schemas of the Instance and the Profile"
+status = "n/a"
+reason = "a rule of the code, not something a player can do"
+notes = "The JSON schemas of the Instance and Profile are checked in and match the code."
 
 [[item]]
 id = "windows_paths"
-title = "Windows paths in an Instance map to this machine"
+title = "Use an Instance whose paths were written on Windows"
 status = "implemented"

@@ -8,40 +8,45 @@ origin = "ours"
 
 [[item]]
 id = "check_command"
-title = "`loot-rs check`: read-only check of a load order against the masterlist rules"
+title = "Check a load order against the rules, and change nothing"
 status = "implemented"
+notes = "`loot-rs check`: read-only check of a load order against the masterlist rules."
 evidence = ["crates/loot-core/src/check.rs"]
 
 [[item]]
 id = "strict_groups"
-title = "`--strict-groups`: group order violations are hard"
+title = "Treat a wrong order of groups as an error"
 status = "implemented"
+notes = "`--strict-groups`: group order violations are hard."
 
 [[item]]
 id = "json_output"
-title = "JSON output of `sort` with an integer schema version"
+title = "Get the sorted order as JSON"
 status = "implemented"
+notes = "JSON output of `sort` with an integer schema version."
 
 [[item]]
 id = "parallel_sort"
-title = "Parallel reading of plugins with a shared memory budget, the same result for any thread count"
+title = "Sort faster on more processor cores, with the same result"
 status = "implemented"
+notes = "Parallel reading of plugins with a shared memory budget, the same result for any thread count."
 evidence = ["crates/loot-core/src/parallel.rs"]
 
 [[item]]
 id = "resource_limits"
-title = "Every size that comes from the input is bounded"
+title = "Limit the size of everything that is read"
 status = "implemented"
-notes = "docs/components/loot/RESOURCE-LIMITS.md"
+notes = "Every size that comes from the input is bounded. docs/components/loot/RESOURCE-LIMITS.md"
 
 [[item]]
 id = "home_tilde"
-title = "Copyable text writes the home directory as `~`"
+title = "Copy a message without the name of your home folder"
 status = "implemented"
+notes = "Copyable text writes the home directory as `~`."
 
 [[item]]
 id = "no_plugin_limit"
-title = "No fixed limit on the number of plugins; a caller that reads untrusted lists passes a lower one"
+title = "Sort as many plugins as a load order can hold"
 status = "implemented"
-notes = "The default is the most a load order holds (ADR 0049). Large load orders sort in seconds, see docs/components/loot/RESOURCE-LIMITS.md"
+notes = "No fixed limit on the number of plugins; a caller that reads untrusted lists passes a lower one. The default is the most a load order holds (ADR 0049). Large load orders sort in seconds, see docs/components/loot/RESOURCE-LIMITS.md"
 evidence = ["crates/loot-core/src/sort.rs", "crates/loot-core/src/sort/ranks.rs", "crates/loot-core/tests/scale.rs"]

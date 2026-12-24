@@ -7,56 +7,61 @@ origin = "ours"
 
 [[item]]
 id = "dry_run_plan"
-title = "A dry run prints the plan and changes nothing"
+title = "Preview how the game would start, and change nothing"
 status = "implemented"
+notes = "A dry run prints the plan and changes nothing."
 
 [[item]]
 id = "proton"
-title = "On Linux the game runs through Proton with the prefix, app id and staged data"
+title = "Start the original game on Linux through Proton"
 status = "implemented"
+notes = "On Linux the game runs through Proton with the prefix, app id and staged data."
 
 [[item]]
 id = "nv_rs_native"
-title = "On an nv-rs Instance the game runs natively and nothing is copied"
+title = "Play on nv-rs natively, with nothing copied"
 status = "implemented"
+notes = "On an nv-rs Instance the game runs natively and nothing is copied."
 
 [[item]]
 id = "named_program"
-title = "Only the program that is named is started"
+title = "Start only the program that you name"
 status = "implemented"
 
 [[item]]
 id = "game_agrees_with_verify"
-title = "The game entry agrees with verify"
+title = "Start the game the same way as the verification says"
 status = "implemented"
 
 [[item]]
 id = "instance_lock"
-title = "A live lock refuses every writing command; a dead one is taken over"
+title = "Refuse changes while a program runs, and go on after a crash"
 status = "implemented"
+notes = "A live lock refuses every writing command; a dead one is taken over."
 
 [[item]]
 id = "detached_run_locks"
-title = "A detached run keeps the Instance locked until the program ends"
+title = "Keep the Instance locked until a program in the background ends"
 status = "implemented"
 
 [[item]]
 id = "profile_placed_collected"
-title = "The Profile is placed in the prefix before the start and collected after"
+title = "Put the Profile in place before the game starts, and collect it after"
 status = "implemented"
 
 [[item]]
 id = "callers_launcher"
-title = "A launcher of the caller starts the program and nothing else does"
+title = "Start the program through the launcher of the program that asks"
 status = "implemented"
+notes = "A launcher of the caller starts the program and nothing else does."
 
 [[item]]
 id = "mo2_running_refuses"
-title = "A running Mod Organizer refuses the run"
+title = "Refuse to start while Mod Organizer 2 runs"
 status = "implemented"
 
 [[item]]
 id = "real_game_start"
-title = "Starting the real game on a real install"
+title = "Start the real game from a real install"
 status = "implemented"
 gated = "needs the game, a display and the player's own copy"

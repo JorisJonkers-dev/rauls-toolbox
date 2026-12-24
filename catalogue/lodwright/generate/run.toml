@@ -8,90 +8,104 @@ notes = "What one call of `lodwright generate` (or `lodwright_api::generate`) pr
 
 [[item]]
 id = "writes_lod_and_manifest"
-title = "A run writes the far view and a manifest"
+title = "Build LOD, with a list of what was written"
 status = "implemented"
+notes = "A run writes the far view and a manifest."
 evidence = ["crates/lodwright-api/src/generate.rs"]
 
 [[item]]
 id = "up_to_date"
-title = "A run with an unchanged request and unchanged plugins answers up to date and writes nothing"
+title = "Skip a run when nothing changed"
 status = "implemented"
+notes = "A run with an unchanged request and unchanged plugins answers up to date and writes nothing."
 evidence = ["crates/lodwright-api/src/generate.rs"]
 
 [[item]]
 id = "rebuilt_for_another_build"
-title = "An output written by another version or another build is rebuilt, not reported up to date"
+title = "Build again after an update of Raul"
 status = "implemented"
+notes = "An output written by another version or another build is rebuilt, not reported up to date."
 evidence = ["crates/lodwright-api/src/generate.rs"]
 
 [[item]]
 id = "terrain_blocks_kept"
-title = "Terrain blocks whose inputs did not change are kept; the others are built"
+title = "Build only the terrain that changed"
 status = "implemented"
+notes = "Terrain blocks whose inputs did not change are kept; the others are built."
 evidence = ["crates/lodwright-gen/src/terrain.rs"]
 
 [[item]]
 id = "stale_files_removed"
-title = "Files the old manifest listed that the new run neither kept nor wrote are removed"
+title = "Remove files that the new run no longer needs"
 status = "implemented"
+notes = "Files the old manifest listed that the new run neither kept nor wrote are removed."
 evidence = ["crates/lodwright-api/src/staging.rs"]
 
 [[item]]
 id = "object_and_tree_blocks_rebuilt"
-title = "Object and tree blocks are rebuilt in full whenever a run is not up to date"
+title = "Build all objects and trees again when something changed"
 status = "implemented"
+notes = "Object and tree blocks are rebuilt in full whenever a run is not up to date."
 evidence = ["docs/components/lodwright/decisions/2026-11-20-object-and-tree-blocks-are-rebuilt-in-full.md"]
 
 [[item]]
 id = "object_and_tree_blocks_reused"
-title = "Object and tree blocks are reused when their inputs did not change"
+title = "Build only the objects and trees that changed"
 status = "missing"
-notes = "They share one atlas per world, so a change anywhere rebuilds the world's objects."
+notes = "Object and tree blocks are reused when their inputs did not change. They share one atlas per world, so a change anywhere rebuilds the world's objects."
 
 [[item]]
 id = "same_bytes_at_any_thread_count"
-title = "The output files are the same bytes at any thread count"
+title = "Get the same files on any number of cores"
 status = "implemented"
+notes = "The output files are the same bytes at any thread count."
 evidence = ["crates/lodwright-gen/src/par.rs"]
 
 [[item]]
 id = "threads_option"
-title = "A thread count on the command line replaces the one in the request file"
+title = "Set the number of cores to use"
 status = "implemented"
+notes = "A thread count on the command line replaces the one in the request file."
 evidence = ["crates/lodwright-cli/src/generate.rs"]
 
 [[item]]
 id = "load_order_file"
-title = "A load order file lists the plugins; comments, blank lines and active markers are skipped; plugin names match in any case"
+title = "Give the load order as a list"
 status = "implemented"
+notes = "A load order file lists the plugins; comments, blank lines and active markers are skipped; plugin names match in any case."
 evidence = ["crates/lodwright-api/src/load.rs"]
 
 [[item]]
 id = "inputs_digest"
-title = "The inputs digest follows the plugin contents and not the folder they are in"
+title = "Move your game folder without building again"
 status = "implemented"
+notes = "The inputs digest follows the plugin contents and not the folder they are in."
 evidence = ["crates/lodwright-api/src/load.rs"]
 
 [[item]]
 id = "warnings_file"
-title = "A run with warnings leaves lodwright-warnings.json beside the manifest, one record per plugin and kind"
+title = "Read all warnings of a run in a file next to the output"
 status = "implemented"
+notes = "A run with warnings leaves lodwright-warnings.json beside the manifest, one record per plugin and kind."
 evidence = ["crates/lodwright-api/src/generate.rs"]
 
 [[item]]
 id = "warnings_capped"
-title = "The result's own warning list holds at most twenty lines and the last line counts the rest"
+title = "See the first twenty warnings and how many more there are"
 status = "implemented"
+notes = "The result's own warning list holds at most twenty lines and the last line counts the rest."
 evidence = ["crates/lodwright-api/src/generate.rs"]
 
 [[item]]
 id = "typed_errors"
-title = "A failure is a typed error with a stable code and a copy text that holds no command line"
+title = "Copy an error with a fixed code and no private data"
 status = "implemented"
+notes = "A failure is a typed error with a stable code and a copy text that holds no command line."
 evidence = ["crates/lodwright-api/src/error.rs"]
 
 [[item]]
 id = "step_profile"
-title = "The result profiles every step with its time and the files it wrote"
+title = "See how long each step took and what it wrote"
 status = "implemented"
+notes = "The result profiles every step with its time and the files it wrote."
 evidence = ["crates/lodwright-api/src/profile.rs"]

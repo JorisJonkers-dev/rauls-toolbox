@@ -7,20 +7,21 @@ origin = "ours"
 
 [[item]]
 id = "settings_change"
-title = "A settings change marks the LOD out of date until it runs again"
+title = "See that the LOD is out of date after a settings change"
 status = "implemented"
+notes = "A settings change marks the LOD out of date until it runs again."
 
 [[item]]
 id = "must_regenerate"
-title = "A settings change must regenerate"
+title = "See that a settings change needs a new LOD run"
 status = "implemented"
 
 [[item]]
 id = "nothing_changed"
-title = "Nothing changed means current"
+title = "See that the LOD is current when nothing changed"
 status = "implemented"
 
 [[item]]
 id = "reorder_may"
-title = "A reorder only may regenerate"
+title = "See that a new load order may need a new LOD run"
 status = "implemented"

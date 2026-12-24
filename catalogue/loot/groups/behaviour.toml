@@ -11,57 +11,58 @@ notes_column = "Notes"
 
 [[item]]
 id = "default_group"
-title = "Predefined `default` group"
+title = "Put a plugin without a group in the default group"
 status = "implemented"
+notes = "Predefined `default` group."
 
 [[item]]
 id = "transitive_after"
-title = "Transitive \"loads after\""
+title = "Load a group after every group that comes before it, step by step"
 status = "implemented"
-notes = "Closure over the merged definitions"
+notes = "Transitive \"loads after\". Closure over the merged definitions"
 ref = ["libloot:group.after"]
 
 [[item]]
 id = "cyclic"
-title = "Cyclic group relations"
+title = "Refuse to sort when groups load after each other in a circle"
 status = "implemented"
-notes = "`sort` refuses them with `SortError::GroupCycle`, as LOOT does. `check` ignores both directions of a cycle"
+notes = "Cyclic group relations. `sort` refuses them with `SortError::GroupCycle`, as LOOT does. `check` ignores both directions of a cycle"
 
 [[item]]
 id = "edge_dropped"
-title = "Edge dropped when it clashes with master, `after` or `req` edges"
+title = "Let a plugin's own rule go before the rule of its group"
 status = "implemented"
-notes = "In `sort`, as libloot does (`SortOutput::dropped_group_rules`). `check` checks pairwise and does not drop edges, so it can show a note that LOOT would not enforce"
+notes = "Edge dropped when it clashes with master, `after` or `req` edges. In `sort`, as libloot does (`SortOutput::dropped_group_rules`). `check` checks pairwise and does not drop edges, so it can show a note that LOOT would not enforce"
 
 [[item]]
 id = "undefined_group"
-title = "Group named but undefined"
+title = "See that a rule names a group that does not exist"
 status = "implemented"
-notes = "Reported as a note (hard with `--strict-groups`)"
+notes = "Group named but undefined. Reported as a note (hard with `--strict-groups`)"
 
 [[item]]
 id = "order_violation"
-title = "Group order violation"
+title = "See when plugins load against the order of their groups"
 status = "implemented"
-notes = "A note by default, a violation with `--strict-groups`; see [GROUPS.md](GROUPS.md)"
+notes = "Group order violation. A note by default, a violation with `--strict-groups`; see [GROUPS.md](GROUPS.md)"
 
 [[item]]
 id = "sorting"
-title = "Sorting"
+title = "Sort plugins by their groups"
 status = "implemented"
-notes = "See the Sorting section below"
+notes = "Sorting. See the Sorting section below"
 
 [[item]]
 id = "minimal_change"
-title = "Minimal-change sort (`SortMode::MinimalChange`)"
+title = "Repair an order by moving as few plugins as possible"
 status = "implemented"
-notes = "Not in libloot: keeps the given order and moves the fewest plugins that fix hard-constraint violations. Algorithm, guarantees and per-move reasons in API.md"
+notes = "Minimal-change sort (`SortMode::MinimalChange`). Not in libloot: keeps the given order and moves the fewest plugins that fix hard-constraint violations. Algorithm, guarantees and per-move reasons in API.md"
 origin = "ours"
 evidence = ["crates/loot-core/src/sort/minimal.rs"]
 
 [[item]]
 id = "master_partition"
-title = "Group order only within masters and within non-masters"
+title = "Order groups among masters and among other plugins apart"
 status = "implemented"
-notes = "A plugin with the master flag loads before every plugin without it whatever their groups, so neither `sort` nor `check` reports a group relation between the two kinds, as LOOT does not"
+notes = "Group order only within masters and within non-masters. A plugin with the master flag loads before every plugin without it whatever their groups, so neither `sort` nor `check` reports a group relation between the two kinds, as LOOT does not"
 ref = ["libloot:sorting.graphs", "libloot:sorting.group_edges"]

@@ -7,35 +7,45 @@ origin = "ours"
 
 [[item]]
 id = "schemas_equal_types"
-title = "Every schema file equals its generated schema"
-status = "implemented"
+title = "Keep every published schema the same as the program's own types"
+status = "n/a"
+reason = "a rule of the code, not something a player can do"
+notes = "Every schema file equals its generated schema."
 
 [[item]]
 id = "fixtures_valid"
-title = "Every fixture is valid against its schema"
-status = "implemented"
+title = "Check every example document against its schema"
+status = "n/a"
+reason = "a rule of the code, not something a player can do"
 
 [[item]]
 id = "events_numbered"
-title = "Every event stream is numbered from one and ends with finished"
-status = "implemented"
+title = "Number the events of a run from one and end them with a last one"
+status = "n/a"
+reason = "a rule of the code, not something a player can do"
+notes = "Every event stream is numbered from one and ends with finished."
 
 [[item]]
 id = "component_snapshots"
-title = "Every snapshot equals the pinned Component's schema"
-status = "implemented"
+title = "Keep every schema copy the same as the pinned one"
+status = "n/a"
+reason = "a rule of the code, not something a player can do"
+notes = "Every snapshot equals the pinned Component's schema."
 
 [[item]]
 id = "other_version_invalid"
-title = "A document of another version or contract is not valid"
-status = "implemented"
+title = "Refuse a document of another version or another kind"
+status = "n/a"
+reason = "a rule of the code, not something a player can do"
 
 [[item]]
 id = "ttw_result"
-title = "The TTW result carries a valid ttwright result"
-status = "implemented"
+title = "Carry the result of the TTW install in the result document"
+status = "n/a"
+reason = "a rule of the code, not something a player can do"
 
 [[item]]
 id = "lod_result"
-title = "The LOD result carries a valid lodwright result"
-status = "implemented"
+title = "Carry the result of the LOD run in the result document"
+status = "n/a"
+reason = "a rule of the code, not something a player can do"

@@ -8,12 +8,14 @@ notes = "Reading plugins (docs/components/lodwright/design.md). The archive and 
 
 [[item]]
 id = "plugin_records"
-title = "Plugins are read: header, masters, group tree, compressed records, extended subrecords, worlds, cells, land, land textures and placed references"
+title = "Read the worlds, land and objects of your plugins"
 status = "implemented"
+notes = "Plugins are read: header, masters, group tree, compressed records, extended subrecords, worlds, cells, land, land textures and placed references."
 evidence = ["crates/lodwright-core/src/plugin.rs"]
 
 [[item]]
 id = "plugin_hostile_input"
-title = "A truncated, corrupt or absurdly nested plugin is a typed error, never a panic"
+title = "Refuse a damaged plugin instead of crashing"
 status = "implemented"
+notes = "A truncated, corrupt or absurdly nested plugin is a typed error, never a panic."
 evidence = ["crates/lodwright-core/src/plugin.rs"]

@@ -7,61 +7,65 @@ origin = "ours"
 
 [[item]]
 id = "package_by_content"
-title = "A file that starts with BSA is the package whatever it is called"
+title = "Accept the TTW package whatever it is called"
 status = "implemented"
+notes = "A file that starts with BSA is the package whatever it is called."
 
 [[item]]
 id = "download_archive"
-title = "The download archive is accepted and its package unpacked"
+title = "Accept the downloaded archive, and unpack the package from it"
 status = "implemented"
 
 [[item]]
 id = "patch_archive_refused"
-title = "A patch archive is refused before anything is written"
+title = "Refuse a patch archive before anything is written"
 status = "implemented"
 
 [[item]]
 id = "space_check"
-title = "Too little space refuses before anything is unpacked"
+title = "Refuse to start when there is too little space"
 status = "implemented"
 
 [[item]]
 id = "adds_one_mod"
-title = "Success adds one Mod and enables its plugins"
+title = "Get TTW as one mod with its plugins enabled"
 status = "implemented"
 
 [[item]]
 id = "exit_codes"
-title = "Every failure maps to its exit code and leaves the Instance unchanged"
+title = "See why an install failed, with the Instance unchanged"
 status = "implemented"
+notes = "Every failure maps to its exit code and leaves the Instance unchanged."
 
 [[item]]
 id = "resume"
-title = "A cancelled install resumes"
+title = "Resume a cancelled install"
 status = "implemented"
 
 [[item]]
 id = "dry_run"
-title = "A dry run reads and checks and writes nothing"
+title = "Check everything first, and write nothing"
 status = "implemented"
+notes = "A dry run reads and checks and writes nothing."
 
 [[item]]
 id = "stop"
-title = "A stop ends the install with nothing added"
+title = "Stop an install, with nothing added"
 status = "implemented"
 
 [[item]]
 id = "inputs_from_config"
-title = "The inputs come from the configuration when no flag names them"
+title = "Take the folders from the settings when you name none"
 status = "implemented"
+notes = "The inputs come from the configuration when no flag names them."
 
 [[item]]
 id = "plugins_sorted"
-title = "The new plugins are in a valid order after the sort"
+title = "Get the new plugins in a valid order after the sort"
 status = "implemented"
 
 [[item]]
 id = "real_install"
-title = "A real install from the player's own packages and games"
+title = "Install TTW from your own package and games"
 status = "implemented"
 gated = "needs the player's Fallout 3 and New Vegas copies and the TTW package"
