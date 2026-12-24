@@ -47,7 +47,7 @@ When a job is added or its request or outcome changes:
 
 1. `cargo xtask ui-schema` in the repository writes `jobs.json`. With `--check` it only compares.
 2. `pnpm types` in the package writes `jobs.gen.ts`.
-3. A new job needs a made-up run in `src/service/mock/jobs.ts`; the compiler says so.
+3. A page that uses a new job needs a made-up run of it in `src/service/mock/jobs.ts`. Without one the demo describes the job, and its run says that the demo has no answer for it.
 
 `pnpm types` stops at a schema that the types cannot hold, such as a list with fixed first items that may be shorter or longer. A number above 2^53 loses digits in a browser. So a 64-bit number is fine for a count, a size or a time in milliseconds, and refused for a field whose name says that it is an id, a hash, a seed, a set of flags or a time in nanoseconds: send those as text.
 
