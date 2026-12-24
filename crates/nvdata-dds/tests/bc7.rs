@@ -78,11 +78,21 @@ fn a_bc7_file_shorter_than_its_blocks_is_truncated() {
     let one_block = solid_block([1, 2, 3, 4]);
     assert_eq!(
         decode_image(&dx10_file(8, 4, 98, &one_block)).unwrap_err(),
-        DdsError::Truncated
+        DdsError::Truncated {
+            part: "largest level",
+            at: 148,
+            needed: 32,
+            found: 16
+        }
     );
     assert_eq!(
         decode_image(&dx10_file(4, 4, 98, &[])[..140]).unwrap_err(),
-        DdsError::Truncated
+        DdsError::Truncated {
+            part: "DX10 header",
+            at: 128,
+            needed: 20,
+            found: 12
+        }
     );
 }
 

@@ -14,10 +14,12 @@
 //! mask the flags do not call valid, reads as opaque. Every other layout (luminance, alpha only, palettes, formats
 //! that carry no RGB flag, other bit counts) is refused with [`DdsError::UnsupportedPixelLayout`].
 
-use crate::dds::{Format, HEADER_LEN, le32, read_header};
+use crate::dds::{
+    EVERY_LEVEL, Format, HEADER_LEN, check_header, check_length, le32, level_count, read_header,
+};
 use crate::error::{DdsError, Result};
 use crate::image::{Image, check_dimensions};
-use crate::resize::{mip_count, mip_size};
+use crate::resize::mip_size;
 
 const FLAG_ALPHA_PIXELS: u32 = 0x1;
 const FLAG_FOUR_CC: u32 = 0x4;
@@ -122,20 +124,9 @@ fn parse_masks(bytes: &[u8]) -> Result<Masks> {
     Ok(masks)
 }
 
-fn check_magic(bytes: &[u8]) -> Result<()> {
-    if bytes.len() < HEADER_LEN
-        || &bytes[0..4] != b"DDS "
-        || le32(bytes, 4) != 124
-        || le32(bytes, 76) != 32
-    {
-        return Err(DdsError::BadHeader);
-    }
-    Ok(())
-}
-
 /// The layout and the size of the base level, without the mip count or the length of the data checked.
 pub(crate) fn parse_masked(bytes: &[u8]) -> Result<(u32, u32, Masks)> {
-    check_magic(bytes)?;
+    check_header(bytes)?;
     let (height, width) = (le32(bytes, 12), le32(bytes, 16));
     check_dimensions(width, height)?;
     Ok((width, height, parse_masks(bytes)?))
@@ -151,19 +142,13 @@ pub(crate) fn parse_masked(bytes: &[u8]) -> Result<(u32, u32, Masks)> {
 pub fn read_texture_header(bytes: &[u8]) -> Result<TextureHeader> {
     if bytes.len() >= HEADER_LEN && le32(bytes, 80) & FLAG_FOUR_CC == 0 {
         let (width, height, masks) = parse_masked(bytes)?;
-        let declared = le32(bytes, 28);
-        if declared.max(1) > mip_count(width, height) {
-            return Err(DdsError::BadMipCount(declared));
-        }
         let header = TextureHeader {
             width,
             height,
-            mip_count: declared.max(1),
+            mip_count: level_count(bytes, width, height)?,
             layout: Layout::Masked(masks),
         };
-        if bytes.len() - HEADER_LEN < header.data_bytes() {
-            return Err(DdsError::Truncated);
-        }
+        check_length(bytes, EVERY_LEVEL, HEADER_LEN, header.data_bytes())?;
         return Ok(header);
     }
     let h = read_header(bytes)?;

@@ -10,13 +10,15 @@ found some of them in the archives of both games ([observation](../../specs/obse
 ## State
 
 Built: `read_texture_header` and `decode_texture` read both kinds of layout. The older `read_header` and `decode` stay
-block-only, and `decode_image` reads the largest level of either kind (it also reads BC7 with a DX10 header).
+block-only, and `decode_image` reads the largest level of either kind (it also reads BC7 with a DX10 header) and looks
+at nothing else, which takes about 70 percent of the time of all levels.
 
 ## How to use it
 
 ```rust
 let header = nvdata_dds::read_texture_header(&bytes)?; // width, height, mip count, layout
 let levels = nvdata_dds::decode_texture(&bytes)?;      // every level as RGBA, largest first
+let largest = nvdata_dds::decode_image(&bytes)?;       // the largest level alone
 ```
 
 ## What happens
@@ -34,6 +36,8 @@ Uncompressed layouts that are read (the pixel format flag 0x40 is set, no `FourC
 - A row has `width * bits / 8` bytes and a level follows the one before it with no padding; a chain has the levels the
   header counts, each half the size of the one before, down to 1 by 1. The data must be at least as long as all the
   levels, or the file is refused as truncated before anything is allocated.
+- `decode_image` needs the header and the largest level only. A texture whose smaller levels are cut off, or whose level
+  count is wrong, still gives it; `decode` and `decode_texture` refuse such a file.
 - A texture smaller than 4 by 4 is read; the block rules apply to block-compressed formats only.
 - A cube map's extra faces are not read: only the first face's chain is (the header's face flags are ignored, as for
   block-compressed files).
@@ -42,7 +46,9 @@ Refused with `DdsError::UnsupportedPixelLayout { flags, bits }`: any bit count o
 without the RGB flag (luminance, alpha only, YUV, bump maps and everything else the documentation lists beyond RGB); a
 colour mask that is zero, not one run of set bits, or outside the bit count; two masks that share a bit. Refused with
 their own kinds as before: a `DX10` header (`Dx10Header`), a `FourCC` of another format (`UnsupportedFormat`), a bad
-magic or size (`BadHeader`), too little data (`Truncated`), a bad mip count, a size over the cap.
+magic or size (`BadHeader`), too little data (`Truncated`, also for a file that ends inside its header), a bad mip
+count, a size over the cap. The message says what was expected and what was found, with the place in the file: "the file
+is cut off: the largest level takes 128 bytes from offset 128, but only 72 follow".
 
 ## Limits and known faults
 
@@ -55,7 +61,7 @@ magic or size (`BadHeader`), too little data (`Truncated`), a bad mip count, a s
 ## Where it lives
 
 - Crate [`nvdata-dds`](../../crates/nvdata-dds/) (`src/masked.rs`), component [nvdata](../components/nvdata.md).
-- Generator: `nvdata_testkit::dds`. Tests: `crates/nvdata-dds/tests/masked.rs`. Fuzz: target `dds_texture` in
-  `fuzz/lodwright/`, seeds in `fuzz/lodwright/seeds/dds_texture/`.
+- Generator: `nvdata_testkit::dds`. Tests: `crates/nvdata-dds/tests/masked.rs` and `largest_level.rs`. Fuzz: target
+  `dds_texture` in `fuzz/lodwright/`, seeds in `fuzz/lodwright/seeds/dds_texture/`.
 - Lane: `crates/nvdev-systest/tests/game_data_observed_textures.rs` counts, per error kind, what the reader still
   refuses ([the real-file lane](game-data-lane.md)).

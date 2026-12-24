@@ -192,15 +192,36 @@ fn reading_refuses_each_kind_of_bad_header() {
         b[at..at + v.len()].copy_from_slice(v);
         b
     };
-    assert_eq!(read_header(&good[..100]), Err(DdsError::Truncated));
-    assert_eq!(read_header(&patch(0, b"XDS ")), Err(DdsError::BadHeader));
+    assert_eq!(
+        read_header(&good[..100]),
+        Err(DdsError::Truncated {
+            part: "header",
+            at: 0,
+            needed: 128,
+            found: 100
+        })
+    );
+    assert!(matches!(
+        read_header(&patch(0, b"XDS ")),
+        Err(DdsError::BadHeader { at: 0, .. })
+    ));
     assert_eq!(
         read_header(&patch(4, &123_u32.to_le_bytes())),
-        Err(DdsError::BadHeader)
+        Err(DdsError::BadHeader {
+            field: "header size",
+            at: 4,
+            expected: 124,
+            found: 123
+        })
     );
     assert_eq!(
         read_header(&patch(76, &31_u32.to_le_bytes())),
-        Err(DdsError::BadHeader)
+        Err(DdsError::BadHeader {
+            field: "pixel format size",
+            at: 76,
+            expected: 32,
+            found: 31
+        })
     );
     assert_eq!(
         read_header(&patch(84, b"DXT2")),
@@ -212,7 +233,7 @@ fn reading_refuses_each_kind_of_bad_header() {
     );
     assert_eq!(
         read_header(&patch(28, &9_u32.to_le_bytes())),
-        Err(DdsError::BadMipCount(9))
+        Err(DdsError::BadMipCount { count: 9, most: 4 })
     );
     assert_eq!(
         read_header(&patch(12, &0_u32.to_le_bytes())),
@@ -223,7 +244,13 @@ fn reading_refuses_each_kind_of_bad_header() {
     );
     assert_eq!(
         read_header(&good[..good.len() - 1]),
-        Err(DdsError::Truncated)
+        Err(DdsError::Truncated {
+            part: "texture with all its levels",
+            at: 128,
+            // 8 by 8 pixels are four blocks of 16 bytes, and each of the three levels after it is one.
+            needed: 112,
+            found: 111
+        })
     );
     assert_eq!(
         read_header(&patch(28, &0_u32.to_le_bytes()))

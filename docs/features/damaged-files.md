@@ -39,6 +39,7 @@ Three rules hold for every reader:
 | Scripts of a plugin | A damaged record is passed over and counted; a record or group whose size does not fit ends the group around it. The report says how many scripts were read, how many records were not, and at which byte the scan ended early. All records together may unpack to 4 GiB, and 64 MiB of compiled scripts are kept. |
 | Fields of a record | A subrecord that does not fit its layout, or that would give more than 1 048 576 values, is an error that names the field and the element. Its bytes are kept and the other subrecords are read. One record gives at most twice as many values. |
 | Meshes (`.nif`) | The mesh is refused. The message names the block, its place in the file and the place inside it. A mesh with more than 65 536 blocks is refused, and so is an object LOD mesh that names a shape or its vertices twice. |
+| Textures (`.dds`) | A tool that needs the largest level only, such as the LOD generator, reads it when a smaller level is cut off or the level count is wrong. What needs every level refuses the file. The message names the part that is missing or the field that is wrong, with its place. See [reading textures](texture-reading.md). |
 
 ## Limits and known faults
 
@@ -52,5 +53,5 @@ Three rules hold for every reader:
   size.
 - `crates/nvdata-pe` (program files), `crates/nvdata-ini`, `crates/nvdata-loadorder` (plugin lists and locks),
   `crates/nvdata-esm` (plugins and their scripts), `crates/nvdata-records` (the fields of a record),
-  `crates/nvdata-nif` (meshes).
+  `crates/nvdata-nif` (meshes), `crates/nvdata-dds` (textures).
 - Fuzz targets: `fuzz/nvdata/`, `fuzz/lodwright/` and `fuzz/nvmod/`, with seeds that `cargo xtask fuzz replay` runs.

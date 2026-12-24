@@ -65,8 +65,16 @@ fn nif_error(error: &NifError) -> (&'static str, String) {
 
 fn dds_error(error: &DdsError) -> (&'static str, String) {
     match error {
-        DdsError::Truncated => ("truncated", String::new()),
-        DdsError::BadHeader => ("bad_header", String::new()),
+        DdsError::Truncated {
+            part,
+            needed,
+            found,
+            ..
+        } => (
+            "truncated",
+            format!("{part}: {needed} bytes wanted, {found} there"),
+        ),
+        DdsError::BadHeader { at, .. } => ("bad_header", format!("at {at}")),
         DdsError::Dx10Header => ("dx10_header", String::new()),
         DdsError::UnsupportedDxgiFormat(format) => ("unsupported_dxgi_format", format!("{format}")),
         DdsError::UnsupportedFormat(four_cc) => {
@@ -75,7 +83,7 @@ fn dds_error(error: &DdsError) -> (&'static str, String) {
         DdsError::BadDimensions { width, height } => {
             ("bad_dimensions", format!("{width}x{height}"))
         }
-        DdsError::BadMipCount(count) => ("bad_mip_count", format!("{count}")),
+        DdsError::BadMipCount { count, .. } => ("bad_mip_count", format!("{count}")),
         _ => ("other", String::new()),
     }
 }

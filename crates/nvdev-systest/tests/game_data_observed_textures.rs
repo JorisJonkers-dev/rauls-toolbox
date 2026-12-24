@@ -35,13 +35,13 @@ fn archives(roots: &Roots) -> &'static Found {
 fn refusal_kind(error: &nvdata_dds::DdsError) -> &'static str {
     use nvdata_dds::DdsError;
     match error {
-        DdsError::Truncated => "truncated",
-        DdsError::BadHeader => "bad_header",
+        DdsError::Truncated { .. } => "truncated",
+        DdsError::BadHeader { .. } => "bad_header",
         DdsError::Dx10Header => "dx10_header",
         DdsError::UnsupportedDxgiFormat(_) => "unsupported_dxgi_format",
         DdsError::UnsupportedFormat(_) => "unsupported_format",
         DdsError::UnsupportedPixelLayout { .. } => "unsupported_pixel_layout",
-        DdsError::BadMipCount(_) => "bad_mip_count",
+        DdsError::BadMipCount { .. } => "bad_mip_count",
         DdsError::BadDimensions { .. } => "bad_dimensions",
         _ => "other",
     }
