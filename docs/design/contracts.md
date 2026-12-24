@@ -74,7 +74,7 @@ classDiagram
 | Data of a mod | The mod | The engine, through `migrate` | Decided by the mod |
 | Save sections | Each `nvsim` crate | The engine | All since 1.0 (D35) |
 | Co-op protocol | `nvsim-coop` | Peers | Exactly the current one |
-| Job requests and outcomes, `--json` | The crate of the job | Scripts, the window, agents | Current and previous |
+| Job requests and outcomes, `--json` | The crate of the job | The window, the tool server, scripts | No promise: they follow the program, also for scripts. The window and the tool server come with the same version of Raul ([ADR 0056](../adr/0056-one-interface-raul.md) point 7) |
 | Run log | `nvdiag-contract` | `raul logs`, the lab, bug reports | Current and previous |
 | Benchmark, stability and bundle documents | `nvdiag-contract` | Raul, the lab | Current and previous |
 | Instance, profile, picks, locks, journals | `nvmod-core` and the crate of each file | Raul | All since 1.0 (P13) |
@@ -185,4 +185,4 @@ classDiagram
 
 ## Open questions
 
-None that blocks. P13 waits for the owner.
+None that blocks.

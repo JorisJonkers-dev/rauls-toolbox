@@ -1,7 +1,7 @@
 # The engine side
 
 Status: draft for the owner's review, 2026-12-23, Task #119 of epic #113. Decisions D1, D15, D18,
-D39 and D40 are in the [README](README.md#decisions); provisional ones start with P. A type marked
+D39 and D40 are in the [README](README.md#decisions), and so are those that start with P. A type marked
 `today` exists in the code; every other name is a proposal.
 
 The engine turns the simulation into pictures and sound and turns the player's input into commands.
@@ -330,4 +330,4 @@ to the save and in co-op to the session.
 
 ## Open questions
 
-None that blocks. P11 waits for the owner.
+None that blocks.

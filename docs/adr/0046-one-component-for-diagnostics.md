@@ -58,3 +58,19 @@ Since [ADR 0047](0047-flat-crates-folder.md) the folders are `crates/nvdiag-core
   redaction rules would exist twice.
 - **Put it all in the lab.** The lab is not shipped.
 - **Put it in Raul.** The engine and the mod tools would then depend on the app.
+
+## Amendment of 2026-12-24: engine programs write the run log themselves
+
+The decision above says that the engine links the contract crate only. The owner changed that for
+the programs of the engine.
+
+- An engine crate that is a program of its own may link `nvdiag-log` and write the run log:
+  `nvengine-app`, and the host for plugin DLLs of [ADR 0050](0050-plugin-dlls-in-a-sandboxed-host.md)
+  once it exists.
+- Every other engine crate uses the `tracing` macros and may depend on `nvdiag-contract` only, as
+  before.
+- The engine still writes its other `nvdiag-contract` documents on its event stream.
+
+The reason is the crash. A program that sends its log to another one loses the last lines when it
+crashes, and those matter most. Without Raul, nothing would be kept at all. The cost is that more
+than one program opens log files; each run has files of its own, and the run id joins them.

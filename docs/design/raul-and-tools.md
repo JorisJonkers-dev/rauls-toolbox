@@ -1,7 +1,7 @@
 # Raul and the tools
 
 Status: draft for the owner's review, 2026-12-23, Task #120 of epic #113. Decision D41 is in the
-[README](README.md#decisions); provisional ones start with P. A type marked `today` exists in the
+[README](README.md#decisions), and so are those that start with P. A type marked `today` exists in the
 code; every other name is a proposal.
 
 ## The rules
@@ -54,9 +54,10 @@ classDiagram
     +jobs() Iter~Job~
     +find(name) Option~Job~
   }
-  class ProgressSink {
+  class ProgressSink~E~ {
     <<trait, today, nvbase-jobs>>
-    +report(event: &Event)
+    +report(event: &E)
+    +part(part: Part)
   }
   class CancelToken {
     <<today>>
@@ -71,18 +72,26 @@ classDiagram
   Face --> Registry
 ```
 
-- **Adding a feature to every front end** is one job in the crate of its product and one
-  registration line in that crate. The command, its help, the form in the window and the tool for
+- **Adding a feature to every front end** is one job. Its work is a function in the `-api` crate of
+  its product; its entry in the registry is in `raul-jobs`, in the file of its family, because the
+  crates of a product may not use Raul's. The command, its help, the form in the window and the tool for
   agents follow from `JobSpec`.
 - A job that changes something has a plan that can be shown first and is applied unchanged.
-- The four older progress traits (`raul-core`, `nvmod-api`, `lodwright-api`, `ttwright-api`) end in
-  `ProgressSink`. Each is first an adapter over it and is then removed with its last caller.
+- A job gives its result when it ends. One that goes on until it is stopped, such as following a
+  log, gives parts of its result to the sink, as text and as one line of JSON.
+- `ProgressSink` takes the type of its event, and `Event` is the default. The events of a product
+  say more than `Event` holds: its phases, its warnings, how a run ended. So the products share the
+  trait, `NoProgress` and `CancelToken`, and each keeps its own events. A job in the registry reports
+  `Event`: it translates what its product reports, so no front end knows the events of a product. Their old names for the trait
+  (`Progress` in `raul-core`, `nvmod-api`, `lodwright-api` and `ttwright-api`) go with their last
+  callers.
 
 ## Fetching
 
-Four traits fetch something today: `Fetcher` in `raul-core` (twice), `Fetcher` in `nvmod-tools` and
-`Fetch` in the self-update. They differ in where the bytes go, in the limit on size, and in their
-errors.
+`nvbase-fetch` has the one trait for getting a file, and `nvbase-fetch-curl` is its adapter. The
+pinned tools, the pinned masterlist, the files of a mod list, the self-update, the lists of releases
+and the download of an engine use it. The client for the API of Nexus Mods still calls curl itself,
+because it needs the headers of an answer.
 
 ```mermaid
 classDiagram
@@ -100,6 +109,7 @@ classDiagram
   class FetchDone {
     +bytes: u64
     +sha256: Digest
+    +length_known: bool
   }
   class FetchError {
     <<enum>>
@@ -117,8 +127,14 @@ classDiagram
   class ScriptedFetcher {
     <<testkit>>
   }
+  class Retries {
+    +times
+    +delay
+    +fetch(fetcher, request, into, progress, cancel) Result~FetchDone, FetchError~
+  }
   class TempFile {
-    +accept(pin: Expected, place: &Path) Result~(), Mismatch~
+    +point() Option~ResumePoint~
+    +accept(pin: Expected, place: &Path) Result~(), NotAccepted~
     +keep() for a later try
     removes itself unless accepted or kept
   }
@@ -129,16 +145,25 @@ classDiagram
   Fetcher ..> FetchError
   Fetcher ..> TempFile
   TempFile ..> FetchDone
+  Retries --> Fetcher
 ```
 
-A download goes into a temporary file that only gets its real name when it is accepted, and removes
-itself in every other case but one: a download with fewer bytes than announced is `CutOff`, and
-then the caller may keep the file and try again from there. `ResumePoint` holds the number of bytes
-and the validator that the server sent, such as its `ETag`. When the server's file has another one,
-the download starts again. When no length was announced and there is no pinned digest, the archive
-is opened as a test before it is accepted. The size limit is part of the request and not optional,
-the digest is always computed, and only the adapter knows how the bytes come. What may be fetched,
-and from where, stays with the caller.
+A download goes into a temporary file that gets its real name when it is accepted, and removes itself
+otherwise. A download with fewer bytes than announced is `CutOff`, and only then a caller keeps the
+file and tries again from there. `Retries` does that for the callers that have one address; a
+download from Nexus has a loop of its own, because it asks for a fresh link before each try, and goes
+on in the same file.
+
+A server that cannot be reached or is busy (408, 429, 500 and up) is tried again. Any other refusal
+is final. `ResumePoint` holds the number of bytes and the validator that the server sent, such as
+its `ETag`. When the server's file has another one, the server sends
+the whole file (`If-Range`) or refuses the range, and the download starts again. A server that sends
+no validator gives no `ResumePoint`, and then every try starts at the beginning. `length_known` says
+whether the server announced a length. Without one, and without a digest or a size from elsewhere,
+nothing would show that a file was cut off. Then the caller looks into the archive before it accepts
+the file, or does not take it. The size limit is part of the request and not optional, the digest is
+always computed, and only the adapter knows how the bytes come. What may be fetched, and from where,
+stays with the caller.
 
 ## Engines
 
@@ -146,24 +171,39 @@ and from where, stays with the caller.
 classDiagram
   direction LR
   class EngineAdapter {
-    <<trait>>
-    +id() EngineId
-    +describe() Result~EngineInfo, EngineError~
-    +check(plan: &LaunchPlan) Result~CheckReport, EngineError~
-    +play(plan: &LaunchPlan) Result~Running, EngineError~
-    +install(channel: Channel) Result~Installed, EngineError~
+    <<trait, raul-engine>>
+    +describe() Result~Description, EngineError~
+    +check(plan: &LaunchPlan, progress, cancel) Result~Ended, EngineError~
+    +play(plan: &LaunchPlan, progress, cancel) Result~Ended, EngineError~
   }
-  class EngineInfo {
-    +version
-    +verbs and protocol versions
-    +limits: plugins, archives
-    +settings: SettingsSchema
-    +platforms
+  class EngineError {
+    <<enum>>
+    DidNotRun
+    Lacks(verb)
+    NotOwned(reasons)
+    StalePlan(reasons)
+    Failed(reasons)
+    Contract(why)
+    Crashed(why)
+  }
+  class Ended {
+    <<enum>>
+    Done
+    Stopped
+  }
+  class Description {
+    <<nvplay-contract>>
+    +engine and engine_version
+    +verbs
+    +capabilities
+    +settings
   }
   class LaunchPlan {
     <<today, nvplay-contract>>
   }
-  class NvengineAdapter
+  class ProgramEngine {
+    <<raul-engine-nvengine>>
+  }
   class NvRsAdapter
   class OriginalAdapter {
     <<Windows>>
@@ -171,19 +211,36 @@ classDiagram
   class FakeEngine {
     <<testkit>>
   }
-  EngineAdapter <|.. NvengineAdapter
+  EngineAdapter <|.. ProgramEngine
   EngineAdapter <|.. NvRsAdapter
   EngineAdapter <|.. OriginalAdapter
   EngineAdapter <|.. FakeEngine
-  EngineAdapter ..> EngineInfo
+  EngineAdapter ..> Description
+  EngineAdapter ..> EngineError
+  EngineAdapter ..> Ended
   EngineAdapter ..> LaunchPlan
 ```
 
-- An engine that speaks `nvplay-contract` gets the plan as it is. The other adapters translate it,
-  and that is all they do: no rule about mods or load order is in an adapter.
-- Raul asks `EngineInfo` and never compares names of engines. A feature that an engine lacks is
-  shown as not available, with the reason from the engine.
-- One set of tests runs on every adapter, with a fake program in the place of the engine.
+- An engine that speaks `nvplay-contract` gets the plan as it is. The other adapters translate it. A
+  program that cannot be asked, such as the original game, has its `Description` written in the
+  adapter, and the adapter checks the plan itself. No rule about mods or load order is in an adapter.
+- Raul asks the `Description` and never compares names of engines. A feature that an engine lacks is
+  shown as not available, with the name of what is missing. The limits of an engine, such as the most
+  plugins, join the `Description` when the first engine has one to tell.
+- `nvplay-contract` defines the command line too (`Invocation`), so that a launcher and an engine
+  cannot drift apart. When more than one thing is wrong, an engine names the document first, then a
+  plan that no longer matches, then ownership. Raul can so make a new plan before it asks the player
+  anything.
+- **Stopping a game.** An engine that lists `play.stop_file` in its capabilities gets the path of a
+  stop file. Raul creates the file, and the game saves and ends. If it still runs after half a minute
+  (P16), the system asks it to end, and five seconds later it is ended by force. An engine without the
+  capability is asked by the system at once and has the half minute from then on.
+- `nvplay-conformance` holds the tests that every engine program has to pass. `nvengine` runs them on
+  itself, and so does the small engine in the tests of the adapter.
+- **Installing is not in the trait.** The original game cannot be installed by Raul, and an engine
+  that is being installed is not one that can be asked anything yet. A store of engines
+  will download, check and keep them, and hand the program to an adapter. Today `raul_core::engine`
+  does the first three.
 
 ## Mod sites and game stores
 
@@ -322,14 +379,18 @@ classDiagram
 ## Order of work
 
 1. `nvbase-fetch` with the trait, the adapter and the scripted fake; then one caller at a time.
-2. The progress traits, one product at a time.
-3. `EngineAdapter` over what `raul-core` has now (`Net` and `Probe`), then the second and third
-   engine.
+   Built.
+2. The progress traits, one product at a time. Built, but for the old names.
+3. `EngineAdapter`. The trait and the first adapter are built, and `raul-core` fetches engines with
+   `nvbase-fetch` in place of its trait `Net`. Then the store of engines, in place of `Probe`, the jobs
+   that use an engine, and the second and third engine.
 4. `ModSite` over `NexusApi`; then the direct link and the local folder.
 5. Tool files.
 
-Each step is a Task of its own and changes no behaviour before step 5.
+Each step is a Task of its own. Before step 5 a step changes no command and no document. A
+download does behave differently since step 1: it tries again, goes on where it was cut off, follows
+redirects and hears a stop at once.
 
 ## Open questions
 
-None that blocks. P12 waits for the owner.
+None that blocks.

@@ -1,7 +1,7 @@
 # Data and identity
 
 Status: draft for the owner's review, 2026-12-23, Task #117 of epic #113. Decisions D10, D28, D30,
-D34 and D35 are in the [README](README.md#decisions); provisional ones start with P. The core
+D34 and D35 are in the [README](README.md#decisions), and so are those that start with P. The core
 types of the simulation are in [engine-extension.md](engine-extension.md#core-types). A type
 marked `today` exists in the code; every other name is a proposal.
 
@@ -278,4 +278,4 @@ classDiagram
 
 ## Open questions
 
-None that blocks. P6 and P7 wait for the owner.
+None that blocks.

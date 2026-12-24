@@ -61,7 +61,7 @@ so on, separately from the decision numbers of [PLAN.md](../PLAN.md) section 3.
 | D17 | How events are stored | One ordered log for all domains, with a sequence number. Readers filter by kind. |
 | D18 | How D1 is enforced | An `xtask` check for what a tool can see (writes outside commands, unmarked Bevy state), and a review rule for whether a mark is true. |
 | D19 | The form of log files | JSON, with advanced options to parse and filter them. The proposal is in [logging.md](logging.md). |
-| D20 | How the engine writes its log | `nvengine-app` alone links `nvdiag-log`; other engine crates use the `tracing` macros. [ADR 0046](../adr/0046-one-component-for-diagnostics.md) needs an amendment for it. |
+| D20 | How the engine writes its log | The crates that are a program of their own link `nvdiag-log`: `nvengine-app` and, with P4, the DLL host. Other engine crates use the `tracing` macros. [ADR 0046](../adr/0046-one-component-for-diagnostics.md) was amended for it. |
 | D21 | How a log is filtered when read | One small query language of our own, shared by `raul logs`, the log window, the lab and the support bundle. Matching records can be printed as JSON for other tools. |
 | D22 | What a release build logs by default | `info` and above in the file. The last seconds of `debug` stay in memory and are written on an error or a crash. |
 | D23 | How a code mod reads and writes | Functions of the table that only read are answered at once. A function that changes something becomes a command for the next tick. |
@@ -85,12 +85,13 @@ so on, separately from the decision numbers of [PLAN.md](../PLAN.md) section 3.
 | D41 | Add-ons for Raul | External tools are described in a data file that anyone can share, and Raul asks before the first start. Mod sites and engines are built into this repository. |
 | D42 | Versions of public contracts | One rule: a number per contract, additions only within a major version, and readers accept the current and the previous major. Saves are the exception (D35). |
 
-## Provisional decisions
+## Decisions that were provisional
 
-Taken while the owner was away, following the recommended option. Each stands until the owner
-confirms or changes it.
+Taken while the owner was away, and answered by the owner on 2026-12-24. All of them stand, except
+P9, which the owner changed. They keep their numbers, because the pages refer to them. P17 followed
+from the new P9; the owner confirmed it the same day and added the votes.
 
-| # | Question | Provisional decision | Alternatives |
+| # | Question | Decision | Alternatives |
 | --- | --- | --- | --- |
 | P1 | When a mod's own memory is cleared | At the start of every tick, on every machine, so that no mod can come to rely on it and peers cannot differ by it. Whether this is cheap enough for Luau has to be measured. | Only after a failure; before every call |
 | P2 | Whose permissions count in co-op | The host's, for gameplay mods. A player sees them before joining, and joining means agreeing. | Each player's own, which would make peers differ |
@@ -100,9 +101,12 @@ confirms or changes it.
 | P6 | A record that cannot be converted | The game goes on without that form, and names the plugin and the record in the log and in Raul's check | Refuse to start |
 | P7 | A damaged section of a save | The player may load without it when that domain can start empty. A save whose quests are damaged is refused. The damaged bytes are kept. | Always refuse the whole save |
 | P8 | When a difference between a peer and the host is repaired | After the second comparison that differs, so that rounding does not start a repair | At once |
-| P9 | Who "the player" is for a quest script in co-op | The player whose action led to it. Without one, as with a timer, every player gets what the script gives, and the world changes once. | The host's character |
+| P9 | Who "the player" is for a quest script in co-op | Quests are shared. Every player can complete objectives and trigger quest events, and every player receives the full rewards, unique items included. Whoever starts a conversation leads it, and the others can watch. What a script takes, and the harm it does, falls on the player whose action led to it. | Only the player whose action led to it, for rewards as well; the host's character |
 | P10 | How many players a session takes at first | Four, and more when a measured session stays in the budget | Six from the start |
 | P11 | How far Bevy's renderer is hidden | Its render graph stays inside the wgpu backend, and everything else sees `SceneFrame` only | Let other crates add render passes |
 | P12 | Whether an agent that uses Raul's tool server can start external tools | No. The tool server does not offer those jobs. | Offer them after the player agreed once |
 | P13 | Exceptions to the version rule of D42, besides saves | Every Instance since 1.0 opens. The co-op protocol and the test control need the same version on both sides. | Current and previous version only |
 | P14 | Quest items in co-op | They belong to the group: every inventory shows them. This is an exception to D38. | They stay with one player, who can leave with them |
+| P15 | What is masked on standard error | Clear secrets only. Folders and file names stay readable for the person at the screen. | Everything that is masked in the file |
+| P16 | How long a game may take to save after Raul stops it | Half a minute, then it is ended | Wait until the player decides |
+| P17 | Edges of shared quests: a script while no player acted, or the one who acted has left; a conversation without a leader; what the others can do in a conversation | Its conditions, costs and harm are worked out for each player by themselves; the stage comes once, as soon as one of them fulfils its condition, and every player gets the reward of P9 one time. The first player who answers leads; when the leader leaves or dies, the conversation ends without a choice. Everyone who watches sees who leads and can vote for an answer; the leader decides. | It applies to nobody; the conversation waits until the leader is back; another player takes over |

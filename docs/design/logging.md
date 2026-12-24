@@ -1,7 +1,7 @@
 # Logging
 
-Status: draft for the owner's review, 2026-12-23, Task #114 of epic #113. Decisions D19 to D22 are
-in the [README](README.md#decisions). It builds on [ADR
+Status: draft for the owner's review, 2026-12-23, Tasks #114 and #138 of epic #113. Decisions D19
+to D22 are in the [README](README.md#decisions). It builds on [ADR
 0046](../adr/0046-one-component-for-diagnostics.md) (one component for diagnostics) and on the
 crate `nvdiag-log`. A type marked `today` exists in the code; every other name is a proposal.
 
@@ -17,19 +17,17 @@ The run log is not the event log of the simulation
 mods, co-op and replay depend on. The run log is for diagnosis: nothing in the simulation reads it,
 and turning it off changes no result.
 
-## What exists and what changes
+## What is built
 
-`nvdiag-log` already writes `logs/<run_id>.ndjson`, redacts at the writer, and keeps the last 20
-runs or 50 MiB. Six things stand in the way of filtering and of use by the engine:
-
-| Today | Target |
+| Part | State |
 | --- | --- |
-| A field without a column of its own is appended to `msg` as `key=value` | It stays a typed value under `fields` |
-| The `target` and the span names are not written | Both are in every record |
-| One level for the whole file | A level per target, span and field value, changeable while running |
-| Nothing in the workspace reads the file back | One reader and one query language for every front end |
-| Each record is written under a lock by the thread that logs; a run's file has no size limit | A bounded queue with a writer thread; a run is split into segments and has a size limit |
-| Each program makes its own run id, and the id that a runner hands to a tool is never read | One run id for all programs of a run |
+| Records with typed values, common keys, target and spans | Built |
+| Reader and query language, `raul logs`, following a log while it is written | Built |
+| A level per target, changeable while running | Built in `nvdiag-log`. No program offers it to the player yet. This is the filter for what is written. It refuses a span or a field value; the query language for reading, below, has both. |
+| Writer thread, bounded queue, segments, counts of equal records | Built |
+| One run id for all programs of a run | Built in `nvdiag-log`. So far only `nvmod` writes a log; `nvengine-app` may (D20) and does not yet (#233). |
+| The last debug records after an error or a crash | Built |
+| A limit per mod, a mark on lines a script logged, the log window, the support bundle by query | Not built |
 
 ## The record
 
@@ -57,10 +55,12 @@ runs or 50 MiB. Six things stand in the way of filtering and of use by the engin
   `duration_ms` are common keys with one meaning everywhere. They are left out when they do not
   apply, and are inherited from the enclosing spans.
 - `seq` orders the records of one program, also when two have the same time.
-- Every string value, in `fields` too, passes the redactor before it reaches the file or standard
-  error. `Debug` escaping is undone first, or a Windows path with doubled backslashes would slip
-  through. A field that is named after a secret, such as `password`, is masked whole, because its
-  value stands alone and does not look like a secret.
+- Every string value, in `fields` too, passes the redactor before it reaches the file. `Debug`
+  escaping is undone first, or a Windows path with doubled backslashes would slip through. A field
+  that is named after a secret, such as `password`, is masked whole, because its value stands alone
+  and does not look like a secret. On standard error only clear secrets are masked: an assigned
+  value, a key with a known start, a field named after a secret. Folders and file names stay
+  readable there, because the person at the screen needs them to act on a message. (P15)
 - Our own code names a form or message by its id and never logs text from the game (rule 5 of
   [AGENTS.md](../../AGENTS.md)). A script or mod can still log such text on the player's machine,
   so those lines are marked and stay out of the support bundle unless the player adds them.
@@ -173,8 +173,7 @@ these types.
 
 In the engine only the crates that are a program link `nvdiag-log` and start the session:
 `nvengine-app` and, as it runs as a process of its own, the DLL host. Every other engine crate uses
-the macros. (D20, P4) ADR 0046 now allows the engine the
-contract crate only, so it needs an amendment before this is built.
+the macros. (D20, P4) The amendment of ADR 0046 allows it.
 
 ## Flow
 
@@ -211,9 +210,10 @@ info,nvsim_script=debug,nvengine_render=warn,nvengine_codemod[deliver{mod=better
   build. The file filter, on the writer thread, decides what goes into the segments.
 - A release build writes `info` and above. The last seconds of `debug` stay in memory, bounded by
   size, and go to the file when an `error` is logged or the program panics. (D22)
-- Many crashes run no panic hook: a fault in a graphics driver, an abort, a kill. So the
-  records in memory are also written every 2 seconds to a second file of fixed size, which the next
-  start joins to the log of the crashed run and deletes otherwise (P5).
+- Many crashes run no panic hook: a fault in a graphics driver, an abort, a kill. So the records in
+  memory, at most 30 seconds and 2 MiB of them, are also written every 2 seconds to a second file,
+  `<name>.recent`, which the next start joins to the log of the crashed run (P5). `<name>.live` is
+  locked while the program runs, and that tells a crashed run from one that goes on.
 - Late records are written as one marked block, just before the `error` that caused them, with
   their original `ts` and `seq`.
 - The filter is a setting that can change while the program runs: from the console, or from Raul
@@ -222,11 +222,12 @@ info,nvsim_script=debug,nvengine_render=warn,nvengine_codemod[deliver{mod=better
 - A directive that does not parse is an error that names it, not a silent default.
 - A record that no level lets through costs one comparison. Redaction and formatting run on the
   writer thread, not on the thread that draws or steps.
-- The queue is bounded in bytes. When it is full, `trace`, `debug` and `info` records are dropped.
+- The queue holds at most 4 MiB. When it is full, `trace`, `debug` and `info` records are dropped.
   `warn` and `error` wait at most 50 ms and are then dropped too, so a stuck disk never stops the
   game. The writer states how many of each level were lost.
-- Records that are equal in everything but `ts`, `seq` and `tick` are collapsed into one with a
-  `repeated` count, written at least every 5 seconds. Two mods that log the same text stay apart.
+- Records that are equal in everything but `ts`, `seq` and `tick` are collapsed: the first is
+  written at once, and one with a `repeated` count stands for the others, at least every 5 seconds
+  and before an `error`. Two mods that log the same text stay apart.
 - A line over a mod's limit is dropped and counted. It is never an error for the mod: otherwise the
   speed of the machine would decide whether a mod is disabled.
 - The panic hook writes what is in memory and waits at most 2 seconds for the writer. When the
@@ -235,11 +236,13 @@ info,nvsim_script=debug,nvengine_render=warn,nvengine_codemod[deliver{mod=better
 ## Runs, programs and files
 
 Raul starts the engine, and the engine may start the DLL host. They share one run id, handed down
-when a program is started. Each program writes its own file, `<run_id>.<program>.<pid>`, because
-two writers in one file would mix their lines. Only the program that made the run id removes old
-runs. A segment is at most 16 MiB; above the limit for a run, its oldest segments go, but never the
-first. The reader joins the files of a run by `ts`. A session in co-op has an id of its own, a
-common key `session`, so that logs of several players can be laid side by side.
+when a program is started. The program that begins the run writes `<run_id>.ndjson`, and one that
+it starts writes `<run_id>.<program>-<pid>.ndjson`, because two writers in one file would mix their
+lines. Only the program that made the run id removes old runs, and never one that a program still
+writes. A segment is at most 8 MiB and the next one is named `.0001.ndjson` and so on. Above 32 MiB
+the oldest segments of a program go, but never the first. The reader joins the files of a run by
+`ts`; records that were kept back stay before their error. A session in co-op has an id of its own,
+a common key `session`, so that logs of several players can be laid side by side.
 
 ## Filtering when reading
 
@@ -257,29 +260,33 @@ One small query language, the same in the command, the log window, the lab and t
 
 ```
 raul logs --run last --filter 'level >= warn and has mod and not target: nvengine_render'
+raul logs --since 10m --count-by mod --count-by msg
+raul logs --run last --filter 'tick in 88000..88200' --json | jq '.records[].fields'
 raul logs --follow --filter 'mod = "better-doors"'
-raul logs --since 10m --count-by mod,msg
-raul logs --run last --filter 'tick in 88000..88200' --format json | jq .fields
 ```
 
 - Levels compare by severity, numbers as numbers, times as times. A time is written as in the
   record, with its zone. `~` finds the pattern anywhere in the value. Comparing a key that a record
   lacks is false, and so is comparing values of different types.
 - A query that does not parse is refused with the position and what was expected there.
-- `--format json` prints the matching records unchanged and no header, so other tools can read on.
+- `--json` prints the outcome like every job: the runs, the matching records as they were written,
+  the counts, and what could not be read.
+- `--follow` shows the newest records and then each new one, also of runs that start later. A line
+  that is only half written waits for its rest. With `--json` each record is then one line.
 - `--count-by` adds up `repeated`, so collapsed records count in full.
 - A line that is not a record, such as one cut off by a crash, is skipped, counted and reported. It
   never ends the read.
-- Files are read as a stream; a large log does not have to fit in memory. Only a block of late
-  records is put in order before it is shown, so `--follow` works too. It goes on across segments.
+- Files are read as a stream; a large log does not have to fit in memory. Late records are shown
+  where they were written, just before their error and with their own time.
 
 ## Tests
 
 - Parser: a table of queries with the expected tree, refusals with their position, and a fuzz
   target, since the text comes from outside.
 - Writer to reader: every field of a record survives the round trip with its type.
-- Redaction: a secret and a home path inside `fields` never reach the file or standard error, also
-  when the path is logged through `Debug` in the form of each system.
+- Redaction: a secret and a home path inside `fields` never reach the file, and a clear secret
+  never reaches standard error, also when the path is logged through `Debug` in the form of each
+  system.
 - Queue: with a blocked writer, a `warn` returns within its limit and the losses are counted.
 - A writer thread that panics does not hang the program, and the panic is in the file.
 - A program that is killed leaves its last seconds in the recent file.
@@ -289,4 +296,4 @@ raul logs --run last --filter 'tick in 88000..88200' --format json | jq .fields
 
 ## Open questions
 
-None. Q-H to Q-J were answered as D20 to D22.
+None that blocks. Q-H to Q-J were answered as D20 to D22.

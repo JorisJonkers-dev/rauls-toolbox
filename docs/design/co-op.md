@@ -1,7 +1,7 @@
 # Co-op
 
 Status: draft for the owner's review, 2026-12-23, Task #118 of epic #113. Decisions D27, D31, D33
-and D36 to D38 are in the [README](README.md#decisions); provisional ones start with P. A type
+and D36 to D38 are in the [README](README.md#decisions), and so are those that start with P. A type
 marked `today` exists in the code; every other name is a proposal.
 
 ## The rules
@@ -122,6 +122,7 @@ may join again.
 | `ShardSnapshot` of one tick | Host | Bulk |
 | Pieces of the snapshot for a newcomer | Host | Bulk |
 | `Presence`: where another player looks and moves, for display only | All | Latest |
+| `Watch`: which conversation a player watches, and the answer they vote for, for display only | All | Latest |
 | `Hello`, `Offer`, `Accept`, `Admit`, `Refuse`, `Leave` | Both | Ordered |
 
 `Presence` smooths other players between ticks. It never enters the simulation.
@@ -198,15 +199,39 @@ sequenceDiagram
 | Companions, their orders by the one who recruited them | Map marks, hotkeys, display mods |
 | Who likes or hates the group | Statistics |
 
-- A quest script written for one player gets **the acting player**: who spoke, picked up, shot, or
-  set the trap. The simulation finds them by following the causes of the event back to a command.
-  What acts later, such as a trap or a poison, keeps the player who caused it in its own state, so
-  a save or a late join does not lose them. When there is nobody, as with a timer, what the script
-  gives goes to every player, and what it changes in the world happens once (P9).
-- In a conversation the player who started it chooses. Others nearby hear it and can leave.
-- What a script gives "the player" goes to the acting player. Quest items belong to the group: they
-  lie in a shared store that every player's inventory shows and can use, so no one can leave with
-  the only key (P14).
+- **The acting player** is the one whose action led to a script: who spoke, picked up, shot, or set
+  the trap. The simulation finds them by following the causes of the event back to a command. What
+  acts later, such as a trap or a poison, keeps the player who caused it in its own state, so a
+  save or a late join does not lose them. There can be nobody, as with a timer, and a player who
+  has left counts as nobody (P17). The rules below say what a script that means one player does to
+  whom. A code mod names the player it means, so they do not apply to it.
+- **Quests are done together** (P9). Every player can complete an objective and trigger an event of
+  a quest. A stage is reached once, for all, as soon as its
+  condition holds for one of them, and what it changes in the world happens once.
+- **Everyone is rewarded** (P9). What the script of a quest gives "the player", also from within a
+  conversation, goes in full to every player whose character is in the world at that tick: experience, caps and
+  items. A unique item is given once to each of them. Who joins later does not get it afterwards.
+  What any other script gives goes to the acting player, or to everyone when there is nobody. The
+  spec of quests says which scripts belong to a quest.
+- **One player pays** (P9). What a script takes from "the player", and the harm it does to them,
+  falls on the acting player of that step. A condition asks the same player, so a choice that they
+  cannot pay for is not open to them. Damage from a trap, a shot or a poison is no such script: it
+  lands on the body it hits. When there is nobody, conditions, costs and harm are worked out for
+  each player by themselves (P17). The stage and what changes in the world still come once, and so
+  does the reward: every player gets it one time, as the rule above says, however many of them
+  fulfil the condition.
+- **One player leads a conversation** (P9): the one who started it. They choose, and are the acting
+  player of what follows from it. The others can watch and stop watching when they want. Everyone
+  who watches sees who leads, and can vote for an answer that is open to the leader. The leader
+  sees the votes and decides alone (P17). Watching and voting are a matter of the display and
+  travel in `Watch`: they never enter the simulation, only the leader's choice is a command. A conversation that
+  a script starts is led by the acting player, or without one by the first player who answers.
+  When the leader leaves or dies it ends without a choice. What it did until then stays, and it can
+  be started again like any other (P17).
+- **Quest items belong to the group** (P14). They lie in a shared store that every player's
+  inventory shows and can use, so no one can leave with the only key. This rule goes before the one
+  on rewards and costs: a quest item is given to that store and taken from it, once. The spec of
+  quests says what makes an item a quest item; any other unique item follows the rule on rewards.
 - Time is skipped when everyone who was in the session at the moment of the question agrees. The
   question and each answer are commands, so every machine counts the same votes in the same tick.
   Someone who leaves does not count any more; someone who joins comes in afterwards; no answer
@@ -227,10 +252,14 @@ and time (P10).
 - The host disappears at each stage of a tick; every peer can save, and each save can be hosted.
 - A join during a fight ends with equal hashes, also when the first copy grew too old.
 - A player who holds a quest item leaves, and the others can still use it.
+- One player leads a conversation that costs caps, and another completes the objective. The stage
+  changes once, every player has the full reward, and only the leader has paid.
+- A quest item that is given as a reward exists once, in the shared store.
+- The leader of a conversation leaves: it ends, nothing is chosen, and another player can start it.
 - A trap set by one player kills after a while, and that player is the acting one.
 - A refused command gives an answer with its `seq`, and the display goes back.
 - Recordings of commands replay to the same hashes on Linux, macOS and Windows.
 
 ## Open questions
 
-None that blocks. P8 to P10 and P14 wait for the owner.
+None that blocks.

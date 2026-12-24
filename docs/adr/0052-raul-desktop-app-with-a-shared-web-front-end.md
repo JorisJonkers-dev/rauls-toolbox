@@ -86,3 +86,19 @@ components removes the second copy.
   no window of its own, no file dialogs, and a port open on the player's machine.
 - **Electron.** Same front end, but it ships a browser with every install; Tauri uses the
   system web view and keeps the backend in Rust, where the rest of Raul is.
+
+## Amendment of 2026-12-24: rules in jobs, screen state in the front end
+
+Point 4 moved everything of the old window that is not drawing into `raul-ui-model` and
+`raul-ui-service`, and point 2 had the desktop app link the second. Since then the job registry
+([ADR 0056](0056-one-interface-raul.md)) came, with a runner that the window can use, and the demo and
+the site run in a browser without Rust. The owner decided:
+
+- A rule, a check or a change to files lives in a job, and is tested there without a window.
+- The state of a screen, such as the step of a wizard or a selection, lives in the front end, in
+  TypeScript, and is tested there. The demo, the site and the desktop app share it. A screen may
+  hide or lock a step, but the job is what refuses a request.
+- The desktop app links the registry's runner instead of `raul-ui-service`, area by area: until the
+  jobs of an area exist, that area keeps using the old crate.
+- `raul-ui-model` and `raul-ui-service` get no new code. As a job takes over what they do, that
+  part is deleted; a rule that only they know moves into the job first. Both crates go at the end.

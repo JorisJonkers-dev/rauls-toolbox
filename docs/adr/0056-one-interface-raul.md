@@ -66,3 +66,15 @@ know which program holds which action.
 - **Thin aliases.** Keeps names for scripts nobody has yet.
 - **Rename `raul-legacy` to `raul`.** One program at once, but it links family crates
   directly, which plan section 8.2 rule 4 forbids, and the work remains.
+
+## Amendment of 2026-12-24: adding and removing are separate changes
+
+Point 5 has each move add the jobs and delete the old commands in the same change. The old programs
+share a few large files, so the areas could only have moved one after another. The owner decided:
+
+- A change adds the jobs of an area to `raul`, with their tests. A second change removes the old
+  commands and moves what is left of their program tests. Both have their Task before the first
+  one starts, and the second follows as soon as the first is in.
+- In between, an area exists in two programs. The feature page names the `raul` command.
+- Nothing is removed that `raul` cannot do yet. Asset groups and picks, which had no step, move as
+  `raul picks`.
