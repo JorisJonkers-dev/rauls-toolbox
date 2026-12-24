@@ -22,7 +22,7 @@ pub mod saved;
 pub mod session;
 
 use fomod::{Answers, Env, FileState};
-use nvbase_files::{CaseFold, Links, OsFs, Walk, Want};
+use nvbase_files::{CaseFold, FileSystem, Links, OnError, OsFs, Walk, Want};
 use nvmod_instance::{NvmodInstance, find_ci};
 use nvmod_mo2::{EntryKind, ModState, Modlist};
 use serde::Serialize;
@@ -251,9 +251,24 @@ fn content_root(extracted: &Path) -> PathBuf {
 }
 
 /// Every file below `dir` as a `/` path, in name order. Links are followed, as the folder is the person's own.
-fn walk(dir: &Path, out: &mut Vec<String>) {
-    let walked = Walk::new().links(Links::Follow).run(&OsFs, dir);
-    out.extend(walked.into_iter().flat_map(|w| w.files).map(|f| f.rel));
+///
+/// # Errors
+/// A folder cannot be read, or the folders are nested deeper than a walk goes. A Mod that lacks a file would still
+/// look installed.
+fn walk(fs: &dyn FileSystem, dir: &Path) -> Result<Vec<String>, String> {
+    let walked = Walk::new()
+        .links(Links::Follow)
+        .on_error(OnError::Fail)
+        .run(fs, dir)
+        .map_err(|e| e.to_string())?;
+    if walked.truncated {
+        return Err(format!(
+            "{}: the folders are nested deeper than {} (a link may lead back into the folder)",
+            dir.display(),
+            nvbase_files::DEFAULT_MAX_DEPTH
+        ));
+    }
+    Ok(walked.files.into_iter().map(|f| f.rel).collect())
 }
 
 /// What goes where: pairs of (source file, relative destination in the Mod), in install order.
@@ -269,8 +284,7 @@ fn plan_plain(root: &Path) -> Result<Plan, String> {
     let content = find_ci(root, "data")
         .filter(|d| d.is_dir())
         .unwrap_or_else(|| root.to_path_buf());
-    let mut files = Vec::new();
-    walk(&content, &mut files);
+    let files = walk(&OsFs, &content)?;
     let plan: Plan = files.into_iter().map(|f| (content.join(&f), f)).collect();
     check_reserved(&plan)?;
     Ok(plan)
@@ -296,9 +310,7 @@ fn plan_fomod(root: &Path, items: &[fomod::FileItem]) -> Result<Plan, String> {
                     item.source
                 ));
             }
-            let mut inner = Vec::new();
-            walk(&source, &mut inner);
-            for file in inner {
+            for file in walk(&OsFs, &source)? {
                 let to = format!(
                     "{destination}{}{file}",
                     if destination.is_empty() || into_folder {
@@ -527,11 +539,10 @@ fn free_name(mods: &Path, modlist: Option<&[u8]>, name: &str) -> String {
 }
 
 /// The files of a Mod folder as `/` paths (without `meta.ini`, hidden markers' suffix kept, and `.nvmod`).
-fn existing_files(mod_dir: &Path) -> Vec<String> {
-    let mut files = Vec::new();
-    walk(mod_dir, &mut files);
+fn existing_files(mod_dir: &Path) -> Result<Vec<String>, String> {
+    let mut files = walk(&OsFs, mod_dir)?;
     files.retain(|f| !nvmod_deploy::is_mod_metadata(f));
-    files
+    Ok(files)
 }
 
 /// Install `request.archive`, or plan to.
@@ -621,6 +632,7 @@ pub fn install(request: &Request) -> Result<Report, InstallError> {
         // The Mod afterwards: what the folder holds with the new files laid over it.
         let mut by_key: std::collections::BTreeMap<String, String> =
             existing_files(&instance.mod_dir(&name))
+                .map_err(InstallError::Refused)?
                 .into_iter()
                 .map(|f| (f.to_ascii_lowercase(), f))
                 .collect();
@@ -766,6 +778,7 @@ mod unread_tests;
 #[cfg(test)]
 mod walk_tests {
     use super::*;
+    use nvbase_files::MemFs;
 
     #[test]
     fn a_mod_folder_is_listed_in_name_order_with_slash_paths() {
@@ -773,9 +786,25 @@ mod walk_tests {
         std::fs::create_dir_all(dir.path().join("meshes/a")).unwrap();
         std::fs::write(dir.path().join("meshes/a/x.nif"), b"x").unwrap();
         std::fs::write(dir.path().join("b.esp"), b"b").unwrap();
-        let mut files = Vec::new();
-        walk(dir.path(), &mut files);
+        let files = walk(&OsFs, dir.path()).unwrap();
         assert_eq!(files, ["b.esp", "meshes/a/x.nif"]);
+    }
+
+    #[test]
+    fn a_folder_that_cannot_be_read_whole_is_not_installed_in_part() {
+        let whole = || MemFs::new().file("/m/b.esp", 1).file("/m/meshes/x.nif", 1);
+        let meshes = Path::new("/m").join("meshes");
+        for (fs, named) in [
+            (whole().unreadable("/m"), Path::new("/m")),
+            (whole().unreadable("/m/meshes"), meshes.as_path()),
+            (whole().bad_entry("/m/meshes/x.nif"), meshes.as_path()),
+        ] {
+            let why = walk(&fs, Path::new("/m")).unwrap_err();
+            assert!(why.starts_with(&format!("{}: ", named.display())), "{why}");
+        }
+        let deep = "d/".repeat(nvbase_files::DEFAULT_MAX_DEPTH + 1);
+        let why = walk(&whole().file(format!("/m/{deep}y.nif"), 1), Path::new("/m")).unwrap_err();
+        assert!(why.contains("nested deeper"), "{why}");
     }
 
     #[test]

@@ -53,6 +53,8 @@ unless you name it). Without `--profile` the Instance's only Profile is used. Ev
   `--interactive` asks each open group; it cannot be combined with `--answers`.
 - The answers are saved as `mods/<name>/.nvmod/fomod-answers.json`. `reinstall` replays them against the archive the
   Mod came from (or `--archive`); `reconfigure` replays them with the answers from `--answers` or `--interactive`.
+- A folder is installed whole or not at all: one inside it that cannot be read, or that is nested deeper than 64, refuses
+  the install (exit 2) and is named. Links in it are followed.
 - `--dry-run` lists the files and writes nothing. A step that fails is rolled back by itself (exit 4); SIGTERM or SIGINT
   does the same. `nvmod rollback` removes the Mod again and restores the three profile files. A backup of the Profile
   is taken first when the newest is over an hour old ([Backups](backups.md)).
