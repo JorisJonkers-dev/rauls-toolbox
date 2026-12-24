@@ -33,7 +33,8 @@ described with them.
 2. **Guard.** Always runs. It holds every check that protects the rules: game data and images,
    the sign-off, the upstream scan of the diff, the ledger, naming and file rules, the family
    dependency rules, the two workspaces staying in step, CODEOWNERS, the feature page index, the agent projections, the
-   lock-file rule, the one-area rule and the title.
+   lock-file rule, the one-area rule and the title. It also runs the tests of the workflow scripts
+   (`node --test .github/scripts/*.test.js`).
 3. **Format, Clippy and tests.** Only when `rust` is true, and per workspace only when that
    workspace is affected. Tests run through nextest with the filterset from the plan.
 4. **macOS and Windows.** Only when the plan says the change touches a platform-sensitive
@@ -56,6 +57,16 @@ described with them.
 
 A pull request that changes only documents runs Plan, Guard and Pipeline Complete, and no Rust
 job.
+
+**What a pull request is compared with.** GitHub checks out the merge of the pull request with
+`main` as it is now. Every job that compares runs `.github/scripts/pr-base.sh` first. It sets
+`BASE` to the first parent of that merge, so only the changes of the pull request count, however
+long it has been open. The base commit in the event stays at an older `main`. The script uses it
+only when the checkout is not that merge, as in a local run with `act`, and then prints a warning.
+
+**Labels.** Plan and Guard read the labels from GitHub when they start
+(`.github/scripts/pr-labels.sh`), because the event misses a label that was set right after the
+pull request was opened. A label set later starts no run: set it, then run all jobs again.
 
 The pull request title and labels are untrusted text. They reach the scripts through
 environment variables and are never written into a script by `${{ }}`.
