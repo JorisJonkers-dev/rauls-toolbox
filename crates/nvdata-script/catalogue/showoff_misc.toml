@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# The weapon an actor has equipped, and a test for base forms.
+#
+# Every row comes from the page of the public reference that its `source` names, read as a saved copy
+# (docs/source-archive.md), and says it in the words of this project. Where a page names a parameter only by
+# its type, the row gives it a plain name. No row has an opcode: the pages state none. No row has a body
+# yet.
+
+origin = "showoff"
+
+[[function]]
+name = "GetEquippedWeapon"
+returns = "form"
+source = "https://geckwiki.com/index.php?title=GetEquippedWeapon"
+summary = "Called on an actor. Returns the base form of its equipped weapon, and the form of the bare fists when no weapon is equipped. Added in version 1.50."
+needs = ["actors", "inventory"]
+effect = "reads"
+
+[[function]]
+name = "GetEquippedWeaponRef"
+returns = "form"
+source = "https://geckwiki.com/index.php?title=GetEquippedWeaponRef"
+summary = "Called on an actor. Returns its equipped weapon as an inventory reference, or 0 when no weapon is equipped. Added in version 1.50."
+needs = ["actors", "inventory"]
+effect = "reads"
+
+[[function]]
+name = "IsBaseForm"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=IsBaseForm"
+summary = "Returns 1 when a variable holds a valid base form, and 0 otherwise."
+params = [
+    { name = "refVar", type = "form" },
+]
+needs = ["forms"]
+effect = "reads"

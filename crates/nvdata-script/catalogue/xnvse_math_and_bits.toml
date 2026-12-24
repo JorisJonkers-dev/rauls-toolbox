@@ -1,0 +1,162 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# Arithmetic on numbers and on the 32 bits of a whole number. These functions take values and return a
+# value.
+#
+# Every row comes from the page of the public reference that its `source` names, read as a saved copy
+# (docs/source-archive.md), and says it in the words of this project. Where a page names a parameter only by
+# its type, the row gives it a plain name. No row has an opcode: the pages state none. No row has a body
+# yet.
+
+origin = "xnvse"
+
+[[function]]
+name = "Floor"
+alias = "flr"
+returns = "float"
+source = "https://geckwiki.com/index.php?title=Floor"
+summary = "Returns the largest whole number that is not above the argument."
+params = [
+    { name = "float", type = "float" },
+]
+effect = "reads"
+
+[[function]]
+name = "Ceil"
+returns = "float"
+source = "https://geckwiki.com/index.php?title=Ceil"
+summary = "Returns the smallest whole number that is not below the argument."
+params = [
+    { name = "float", type = "float" },
+]
+effect = "reads"
+
+[[function]]
+name = "Exp"
+returns = "float"
+source = "https://geckwiki.com/index.php?title=Exp"
+summary = "Returns e raised to the power of the argument."
+params = [
+    { name = "float", type = "float" },
+]
+effect = "reads"
+
+[[function]]
+name = "Log10"
+returns = "float"
+source = "https://geckwiki.com/index.php?title=Log10"
+summary = "Returns the logarithm to base 10 of the argument."
+params = [
+    { name = "float", type = "float" },
+]
+effect = "reads"
+
+[[function]]
+name = "Pow"
+returns = "float"
+source = "https://geckwiki.com/index.php?title=Pow"
+summary = "Returns num1 raised to the power num2."
+params = [
+    { name = "num1", type = "float" },
+    { name = "num2", type = "float" },
+]
+effect = "reads"
+
+# No `effect` on purpose: a random number moves the state of the generator, and which capability holds the
+# generator is an open question of specs/script/function-rows.md.
+[[function]]
+name = "Rand"
+returns = "float"
+source = "https://geckwiki.com/index.php?title=Rand"
+summary = "Returns a random number between the two bounds. The result is not whole."
+params = [
+    { name = "Minimum", type = "float" },
+    { name = "Maximum", type = "float" },
+]
+
+[[function]]
+name = "LogicalAnd"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=LogicalAnd"
+summary = "Returns the bitwise AND of two whole numbers of 32 bits."
+params = [
+    { name = "first", type = "int" },
+    { name = "second", type = "int" },
+]
+effect = "reads"
+
+[[function]]
+name = "LogicalOr"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=LogicalOr"
+summary = "Returns the bitwise OR of two whole numbers of 32 bits."
+params = [
+    { name = "first", type = "int" },
+    { name = "second", type = "int" },
+]
+effect = "reads"
+
+[[function]]
+name = "LogicalXor"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=LogicalXor"
+summary = "Returns the bitwise exclusive OR of two whole numbers of 32 bits."
+params = [
+    { name = "first", type = "int" },
+    { name = "second", type = "int" },
+]
+effect = "reads"
+
+[[function]]
+name = "LogicalNot"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=LogicalNot"
+summary = "Returns a whole number with each of its 32 bits inverted."
+params = [
+    { name = "value", type = "int" },
+]
+effect = "reads"
+
+[[function]]
+name = "LeftShift"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=LeftShift"
+summary = "Returns a whole number of 32 bits moved left by a number of bits."
+params = [
+    { name = "Value", type = "int" },
+    { name = "ShiftAmount", type = "int" },
+]
+effect = "reads"
+
+[[function]]
+name = "RightShift"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=RightShift"
+summary = "Returns a whole number of 32 bits moved right by a number of bits."
+params = [
+    { name = "value", type = "int" },
+    { name = "bits", type = "int" },
+]
+effect = "reads"
+
+[[function]]
+name = "GetBit"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=GetBit"
+summary = "Returns 1 when one bit of a mask is set and 0 when it is clear. Bits count from 0."
+params = [
+    { name = "BitMask", type = "int" },
+    { name = "BitIndex", type = "int" },
+]
+effect = "reads"
+
+[[function]]
+name = "ClearBit"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=ClearBit"
+summary = "Returns a whole number with one bit cleared."
+params = [
+    { name = "ValueToChange", type = "int" },
+    { name = "BitToClear", type = "int" },
+]
+effect = "reads"

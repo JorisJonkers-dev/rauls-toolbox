@@ -69,6 +69,16 @@ pub enum Problem {
         /// The event code.
         code: u16,
     },
+    /// A row of the game or of an extender has an opcode and no evidence for it, or made-up evidence.
+    OpcodeWithoutSource {
+        /// The row's name.
+        name: String,
+    },
+    /// A row names evidence for an opcode that it does not have.
+    OpcodeSourceWithoutOpcode {
+        /// The row's name.
+        name: String,
+    },
 }
 
 impl fmt::Display for Problem {
@@ -98,6 +108,14 @@ impl fmt::Display for Problem {
             Self::DuplicateBlock { code } => write!(f, "block event {code:#06x} is in two rows"),
             Self::BadBlockName { code } => {
                 write!(f, "block event {code:#06x} has no usable name")
+            }
+            Self::OpcodeWithoutSource { name } => write!(
+                f,
+                "`{name}` has an opcode and no `opcode_source`: name the page or the observation \
+                 that states the number, or leave the opcode out"
+            ),
+            Self::OpcodeSourceWithoutOpcode { name } => {
+                write!(f, "`{name}` has an `opcode_source` and no opcode")
             }
         }
     }
@@ -145,17 +163,17 @@ impl Catalogue {
         self.groups.iter().flat_map(|group| group.blocks.iter())
     }
 
-    /// The row with this name, compared without regard to case.
+    /// The row that scripts call by this name: its name or its alias, compared without regard to case.
     #[must_use]
     pub fn by_name(&self, name: &str) -> Option<&Function> {
-        self.functions()
-            .find(|function| function.name.eq_ignore_ascii_case(name))
+        self.functions().find(|function| function.is_called(name))
     }
 
-    /// The row with this opcode.
+    /// The row with this opcode. A row without an opcode is never found this way.
     #[must_use]
     pub fn by_opcode(&self, opcode: u32) -> Option<&Function> {
-        self.functions().find(|function| function.opcode == opcode)
+        self.functions()
+            .find(|function| function.opcode == Some(opcode))
     }
 
     /// Every rule the catalogue breaks. An empty list means it is valid.
@@ -178,19 +196,18 @@ impl Catalogue {
                 });
             }
             for function in &group.functions {
-                names
-                    .entry(function.name.to_ascii_lowercase())
-                    .or_default()
-                    .push(group.name.clone());
-                opcodes
-                    .entry(function.opcode)
-                    .or_default()
-                    .push(function.name.clone());
-                if !is_id(&function.name, '_') {
-                    problems.push(Problem::BadName {
-                        name: function.name.clone(),
-                        group: group.name.clone(),
-                    });
+                // An alias is a name like any other: it must be a name, and no other row may use it.
+                for name in std::iter::once(&function.name).chain(&function.alias) {
+                    names
+                        .entry(name.to_ascii_lowercase())
+                        .or_default()
+                        .push(group.name.clone());
+                    if !is_id(name, '_') {
+                        problems.push(Problem::BadName {
+                            name: name.clone(),
+                            group: group.name.clone(),
+                        });
+                    }
                 }
                 if let Some(reason) = param_problem(function) {
                     problems.push(Problem::BadParams {
@@ -198,18 +215,12 @@ impl Catalogue {
                         reason,
                     });
                 }
-                if function.opcode > u32::from(u16::MAX) {
-                    problems.push(Problem::OpcodeTooWide {
-                        name: function.name.clone(),
-                        opcode: function.opcode,
-                    });
-                }
-                let synthetic = function.source == Source::Synthetic;
-                if synthetic != (function.opcode >= SYNTHETIC_OPCODES_FROM) {
-                    problems.push(Problem::OpcodeRange {
-                        name: function.name.clone(),
-                        opcode: function.opcode,
-                    });
+                problems.extend(opcode_problems(function));
+                if let Some(opcode) = function.opcode {
+                    opcodes
+                        .entry(opcode)
+                        .or_default()
+                        .push(function.name.clone());
                 }
             }
         }
@@ -243,6 +254,38 @@ impl Catalogue {
     }
 }
 
+/// The rules of one row's opcode. A row without one breaks none of them, unless it names evidence for it.
+fn opcode_problems(function: &Function) -> Vec<Problem> {
+    let name = || function.name.clone();
+    let Some(opcode) = function.opcode else {
+        return function
+            .opcode_source
+            .iter()
+            .map(|_| Problem::OpcodeSourceWithoutOpcode { name: name() })
+            .collect();
+    };
+    let mut problems = Vec::new();
+    if opcode > u32::from(u16::MAX) {
+        problems.push(Problem::OpcodeTooWide {
+            name: name(),
+            opcode,
+        });
+    }
+    let synthetic = function.source == Source::Synthetic;
+    if synthetic != (opcode >= SYNTHETIC_OPCODES_FROM) {
+        problems.push(Problem::OpcodeRange {
+            name: name(),
+            opcode,
+        });
+    }
+    // A made-up row has a made-up number. A real row says who states its number, and that is never "nobody".
+    let stated = matches!(&function.opcode_source, Some(source) if *source != Source::Synthetic);
+    if !synthetic && !stated {
+        problems.push(Problem::OpcodeWithoutSource { name: name() });
+    }
+    problems
+}
+
 fn param_problem(function: &Function) -> Option<&'static str> {
     if function
         .params
@@ -269,6 +312,15 @@ mod tests {
         parse_group(name, &format!("origin = \"example\"\n{rows}")).expect("a group")
     }
 
+    /// A row of an extender, as the pages give it: no opcode and no body.
+    fn real(name: &str, extra: &str) -> String {
+        format!(
+            "[[function]]\nname = \"{name}\"\nreturns = \"int\"\nsource = \"https://docs.example.org/{name}\"\nsummary = \"Made up.\"\n{extra}\n"
+        )
+    }
+
+    const OPCODE_SOURCE: &str = "opcode_source = \"observation:made-up-opcodes\"";
+
     fn row(name: &str, opcode: u32, extra: &str) -> String {
         format!(
             "[[function]]\nname = \"{name}\"\nopcode = {opcode}\nreturns = \"int\"\nsource = \"synthetic\"\nsummary = \"Made up.\"\n{extra}\n"
@@ -279,7 +331,10 @@ mod tests {
     fn a_valid_catalogue_has_no_problems_and_finds_rows_by_name_and_opcode() {
         let catalogue = Catalogue::from_groups(vec![group("one", &row("MadeUp", 0xFF10, ""))]);
         assert_eq!(catalogue.problems(), []);
-        assert_eq!(catalogue.by_name("madeup").map(|f| f.opcode), Some(0xFF10));
+        assert_eq!(
+            catalogue.by_name("madeup").map(|f| f.opcode),
+            Some(Some(0xFF10))
+        );
         assert_eq!(
             catalogue.by_opcode(0xFF10).map(|f| f.name.as_str()),
             Some("MadeUp")
@@ -317,7 +372,8 @@ mod tests {
         let synthetic_low = group("one", &row("MadeUp", 0x0010, ""));
         let real_high = group(
             "two",
-            &row("Other", 0xFF20, "").replace("synthetic", "https://docs.example.org/Other"),
+            &row("Other", 0xFF20, OPCODE_SOURCE)
+                .replace("synthetic", "https://docs.example.org/Other"),
         );
         let problems = Catalogue::from_groups(vec![synthetic_low, real_high]).problems();
         assert_eq!(problems.len(), 2);
@@ -366,7 +422,8 @@ mod tests {
     fn a_wide_opcode_a_repeated_event_and_a_bad_event_name_are_reported() {
         let wide = group(
             "one",
-            &row("Wide", 0x1_0000, "").replace("synthetic", "https://docs.example.org/Wide"),
+            &row("Wide", 0x1_0000, OPCODE_SOURCE)
+                .replace("synthetic", "https://docs.example.org/Wide"),
         );
         let events = parse_group(
             "two",
@@ -383,6 +440,89 @@ mod tests {
         for problem in &problems {
             assert_ne!(problem.to_string(), "");
         }
+    }
+
+    #[test]
+    fn rows_without_an_opcode_break_no_rule_and_are_not_found_by_opcode() {
+        let rows = format!("{}{}", real("First", ""), real("Second", ""));
+        let catalogue = Catalogue::from_groups(vec![group("one", &rows)]);
+        // Two rows without a number do not share a number.
+        assert_eq!(catalogue.problems(), []);
+        assert_eq!(catalogue.by_name("second").map(|f| f.opcode), Some(None));
+        for opcode in [0, 0x1234, 0xFF10, u32::MAX] {
+            assert_eq!(catalogue.by_opcode(opcode), None);
+        }
+    }
+
+    #[test]
+    fn the_opcode_of_a_real_row_needs_evidence_of_its_own() {
+        let none = real("NoEvidence", "opcode = 0x1234");
+        let made_up = real(
+            "MadeUpEvidence",
+            "opcode = 0x1235\nopcode_source = \"synthetic\"",
+        );
+        let stated = real("Stated", &format!("opcode = 0x1236\n{OPCODE_SOURCE}"));
+        let only_source = real("OnlySource", OPCODE_SOURCE);
+        let rows = format!("{none}{made_up}{stated}{only_source}");
+        let problems = Catalogue::from_groups(vec![group("one", &rows)]).problems();
+        assert_eq!(
+            problems,
+            [
+                Problem::OpcodeWithoutSource {
+                    name: "NoEvidence".to_owned()
+                },
+                Problem::OpcodeWithoutSource {
+                    name: "MadeUpEvidence".to_owned()
+                },
+                Problem::OpcodeSourceWithoutOpcode {
+                    name: "OnlySource".to_owned()
+                },
+            ]
+        );
+        for problem in &problems {
+            assert!(problem.to_string().contains("opcode"), "{problem}");
+        }
+        // A made-up row has a made-up number and needs no evidence for it.
+        assert_eq!(
+            Catalogue::from_groups(vec![group("two", &row("MadeUp", 0xFF10, ""))]).problems(),
+            []
+        );
+    }
+
+    #[test]
+    fn a_row_is_found_by_its_alias_and_an_alias_is_a_name_like_any_other() {
+        let rows = format!(
+            "{}{}",
+            real("MadeUpCount", "alias = \"muc\""),
+            real("Other", "")
+        );
+        let catalogue = Catalogue::from_groups(vec![group("one", &rows)]);
+        assert_eq!(catalogue.problems(), []);
+        assert_eq!(
+            catalogue.by_name("MUC").map(|f| f.name.as_str()),
+            Some("MadeUpCount")
+        );
+        // The alias of one row may not be the name or the alias of another, in any case.
+        let clash = format!(
+            "{}{}{}",
+            real("MadeUpCount", "alias = \"Other\""),
+            real("OTHER", ""),
+            real("Third", "alias = \"not a name\"")
+        );
+        let problems = Catalogue::from_groups(vec![group("one", &clash)]).problems();
+        assert_eq!(
+            problems,
+            [
+                Problem::BadName {
+                    name: "not a name".to_owned(),
+                    group: "one".to_owned()
+                },
+                Problem::DuplicateName {
+                    name: "other".to_owned(),
+                    groups: vec!["one".to_owned(), "one".to_owned()],
+                },
+            ]
+        );
     }
 
     #[test]

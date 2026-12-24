@@ -1,0 +1,224 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# References, the cells they are in, and the forms behind them.
+#
+# Every row comes from the page of the public reference that its `source` names, read as a saved copy
+# (docs/source-archive.md), and says it in the words of this project. Where a page names a parameter only by
+# its type, the row gives it a plain name. No row has an opcode: the pages state none. No row has a body
+# yet.
+
+origin = "xnvse"
+
+[[function]]
+name = "GetFirstRef"
+returns = "form"
+source = "https://geckwiki.com/index.php?title=GetFirstRef"
+summary = "Starts a scan of the references in the cell of the player and returns the first one, or 0 when there is none. The optional arguments keep one type of form, widen the scan to the cells around, and include items that were taken."
+params = [
+    { name = "FormTypeID", type = "int", optional = true },
+    { name = "CellDepth", type = "int", optional = true },
+    { name = "IncludeTakenRefs", type = "int", optional = true },
+]
+needs = ["world", "script"]
+effect = "both"
+
+[[function]]
+name = "GetNextRef"
+returns = "form"
+source = "https://geckwiki.com/index.php?title=GetNextRef"
+summary = "Returns the next reference of the scan that GetFirstRef or GetFirstRefInCell began, or 0 when none is left."
+needs = ["world", "script"]
+effect = "both"
+
+[[function]]
+name = "GetNumRefs"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=GetNumRefs"
+summary = "Returns how many references such a scan would visit in the loaded cells around the player."
+params = [
+    { name = "formType", type = "int", optional = true },
+    { name = "cellDepth", type = "int", optional = true },
+    { name = "includeTakenRefs", type = "int", optional = true },
+]
+needs = ["world"]
+effect = "reads"
+
+[[function]]
+name = "GetFirstRefInCell"
+returns = "form"
+source = "https://geckwiki.com/index.php?title=GetFirstRefInCell"
+summary = "Starts a scan as GetFirstRef does, in the named cell and not in the cell of the player."
+params = [
+    { name = "Cell", type = "form" },
+    { name = "FormTypeID", type = "int", optional = true },
+    { name = "CellDepth", type = "int", optional = true },
+    { name = "IncludeTakenRefs", type = "int", optional = true },
+]
+needs = ["world", "script"]
+effect = "both"
+
+[[function]]
+name = "GetNumRefsInCell"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=GetNumRefsInCell"
+summary = "Returns how many references a scan of the named cell would visit."
+params = [
+    { name = "cell", type = "form" },
+    { name = "formtype", type = "int", optional = true },
+    { name = "cellDepth", type = "int", optional = true },
+    { name = "includeTakenRefs", type = "int", optional = true },
+]
+needs = ["world"]
+effect = "reads"
+
+[[function]]
+name = "GetCrosshairRef"
+returns = "form"
+source = "https://geckwiki.com/index.php?title=GetCrosshairRef"
+summary = "Returns the reference under the crosshair, the one the activate control would act on, or 0 when nothing is in reach."
+needs = ["world"]
+effect = "reads"
+
+[[function]]
+name = "GetParentCell"
+alias = "gpc"
+returns = "form"
+source = "https://geckwiki.com/index.php?title=GetParentCell"
+summary = "Called on a reference. Returns the cell it is in."
+needs = ["world"]
+effect = "reads"
+
+[[function]]
+name = "GetParentWorldspace"
+alias = "gpw"
+returns = "form"
+source = "https://geckwiki.com/index.php?title=GetParentWorldspace"
+summary = "Called on a reference. Returns the worldspace it is in."
+needs = ["world"]
+effect = "reads"
+
+[[function]]
+name = "GetOwner"
+returns = "form"
+source = "https://geckwiki.com/index.php?title=GetOwner"
+summary = "Called on a reference. Returns its owner, which is a character or a faction."
+needs = ["world"]
+effect = "reads"
+
+[[function]]
+name = "GetBaseObject"
+alias = "gbo"
+returns = "form"
+source = "https://geckwiki.com/index.php?title=GetBaseObject"
+summary = "Called on a reference. Returns its base form. For an actor made from a base form that takes its data from a levelled list, that is a form made at run time."
+needs = ["world"]
+effect = "reads"
+
+[[function]]
+name = "GetBaseForm"
+alias = "gbf"
+returns = "form"
+source = "https://geckwiki.com/index.php?title=GetBaseForm"
+summary = "Called on a reference. For an actor made through a levelled list it returns the base form that was placed in the cell."
+needs = ["world"]
+effect = "reads"
+
+[[function]]
+name = "IsReference"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=IsReference"
+summary = "Returns 1 when a variable holds a valid placed reference, and 0 for a base form or for nothing."
+params = [
+    { name = "reference", type = "form" },
+]
+needs = ["forms"]
+effect = "reads"
+
+[[function]]
+name = "IsFormValid"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=IsFormValid"
+summary = "Returns 1 when a variable holds a form that exists now, a reference or a base form."
+params = [
+    { name = "refVar", type = "form" },
+]
+needs = ["forms"]
+effect = "reads"
+
+[[function]]
+name = "GetSelfAlt"
+alias = "ThisAlt"
+returns = "form"
+source = "https://geckwiki.com/index.php?title=GetSelfAlt"
+summary = "Returns the reference the script runs on, or an empty form when there is none. Added in version 6.2.8."
+needs = ["script"]
+effect = "reads"
+
+[[function]]
+name = "TempCloneForm"
+returns = "form"
+source = "https://geckwiki.com/index.php?title=TempCloneForm"
+summary = "Makes a new base form that copies a base form, the given one or that of the reference the function is called on, and returns it."
+params = [
+    { name = "ToClone", type = "form", optional = true },
+    { name = "indexToCallingScript", type = "int", optional = true },
+]
+needs = ["forms"]
+effect = "both"
+
+[[function]]
+name = "SetName"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=SetName"
+summary = "Sets the name of a base form: the given one, or that of the reference the function is called on."
+params = [
+    { name = "name", type = "text" },
+    { name = "form", type = "form", optional = true },
+]
+needs = ["forms"]
+effect = "writes"
+
+[[function]]
+name = "GetObjectType"
+alias = "GetType"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=GetObjectType"
+summary = "Returns the type code of a base form: the given one, or that of the reference the function is called on."
+params = [
+    { name = "BaseForm", type = "form", optional = true },
+]
+needs = ["forms"]
+effect = "reads"
+
+[[function]]
+name = "IsPersistent"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=IsPersistent"
+summary = "Called on a reference. Returns 1 when the reference is persistent."
+needs = ["world"]
+effect = "reads"
+
+[[function]]
+name = "GetTeleportCell"
+returns = "form"
+source = "https://geckwiki.com/index.php?title=GetTeleportCell"
+summary = "Called on a door. Returns the cell the door leads to."
+needs = ["world"]
+effect = "reads"
+
+[[function]]
+name = "GetLinkedDoor"
+returns = "form"
+source = "https://geckwiki.com/index.php?title=GetLinkedDoor"
+summary = "Called on a door. Returns the door it is paired with for travel in both directions."
+needs = ["world"]
+effect = "reads"
+
+[[function]]
+name = "GetOpenKey"
+alias = "GetKey"
+returns = "form"
+source = "https://geckwiki.com/index.php?title=GetOpenKey"
+summary = "Called on a reference that can be locked. Returns the key that opens it."
+needs = ["world"]
+effect = "reads"

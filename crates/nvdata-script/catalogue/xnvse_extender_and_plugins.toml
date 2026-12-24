@@ -1,0 +1,153 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# What a script asks about the script extender, its plugins and the load order.
+#
+# Every row comes from the page of the public reference that its `source` names, read as a saved copy
+# (docs/source-archive.md), and says it in the words of this project. Where a page names a parameter only by
+# its type, the row gives it a plain name. No row has an opcode: the pages state none. No row has a body
+# yet.
+
+origin = "xnvse"
+
+[[function]]
+name = "GetNVSEVersion"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=GetNVSEVersion"
+summary = "Returns the major version number of the script extender."
+effect = "reads"
+
+[[function]]
+name = "GetNVSERevision"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=GetNVSERevision"
+summary = "Returns the revision number within the version of the script extender."
+effect = "reads"
+
+[[function]]
+name = "GetNVSEBeta"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=GetNVSEBeta"
+summary = "Returns the beta number of the script extender, or 0 for a release that is no beta."
+effect = "reads"
+
+[[function]]
+name = "IsPluginInstalled"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=IsPluginInstalled"
+summary = "Returns 1 when a plugin of the script extender is loaded. The name is the one the plugin registers, not its file name."
+params = [
+    { name = "PluginName", type = "text" },
+]
+effect = "reads"
+
+[[function]]
+name = "GetPluginVersion"
+returns = "float"
+source = "https://geckwiki.com/index.php?title=GetPluginVersion"
+summary = "Returns the version number a plugin of the script extender registered, or -1 when no plugin of that name is loaded."
+params = [
+    { name = "PluginName", type = "text" },
+]
+effect = "reads"
+
+[[function]]
+name = "GetModIndex"
+returns = "mod_index"
+source = "https://geckwiki.com/index.php?title=GetModIndex"
+summary = "Returns the place of a plugin in the load order, by its file name. The page gives 255 for a plugin that is not loaded."
+params = [
+    { name = "modName", type = "text" },
+]
+needs = ["forms"]
+effect = "reads"
+
+[[function]]
+name = "GetNthModName"
+returns = "text"
+source = "https://geckwiki.com/index.php?title=GetNthModName"
+summary = "Returns the file name of the plugin at a place in the load order."
+params = [
+    { name = "ModIndex", type = "mod_index" },
+]
+needs = ["forms"]
+effect = "reads"
+
+[[function]]
+name = "GetNumLoadedMods"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=GetNumLoadedMods"
+summary = "Returns how many plugins are loaded."
+needs = ["forms"]
+effect = "reads"
+
+[[function]]
+name = "IsModLoaded"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=IsModLoaded"
+summary = "Returns 1 when the plugin with this file name is loaded. It answers for the official add-ons too."
+params = [
+    { name = "modName", type = "text" },
+]
+needs = ["forms"]
+effect = "reads"
+
+[[function]]
+name = "GetSourceModIndex"
+returns = "mod_index"
+source = "https://geckwiki.com/index.php?title=GetSourceModIndex"
+summary = "Returns the place in the load order of the plugin a form comes from: the given base form, or the reference the function is called on."
+params = [
+    { name = "item", type = "form", optional = true },
+]
+needs = ["forms"]
+effect = "reads"
+
+[[function]]
+name = "BuildRef"
+returns = "form"
+source = "https://geckwiki.com/index.php?title=BuildRef"
+summary = "Returns the form or reference with an id in the plugin at a place in the load order. The id is given without its load-order part."
+params = [
+    { name = "ModIndex", type = "mod_index" },
+    { name = "DecimalFormID", type = "int" },
+]
+needs = ["forms"]
+effect = "reads"
+
+[[function]]
+name = "GetGameLoaded"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=GetGameLoaded"
+summary = "Returns 1 once in each script after every load of a save, and 0 after that."
+needs = ["script"]
+effect = "both"
+
+[[function]]
+name = "GetGameRestarted"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=GetGameRestarted"
+summary = "Returns 1 once in each script in every run of the game program, and 0 after that."
+needs = ["script"]
+effect = "both"
+
+[[function]]
+name = "GetFormIDString"
+returns = "text"
+source = "https://geckwiki.com/index.php?title=GetFormIDString"
+summary = "Returns the id of a form or reference as hexadecimal text."
+params = [
+    { name = "ToGet", type = "form" },
+]
+needs = ["forms"]
+effect = "reads"
+
+[[function]]
+name = "GetLocalRefIndex"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=GetLocalRefIndex"
+summary = "Returns the part of an id that is local to its plugin, without the load-order place: of the given form, or of the reference the function is called on."
+params = [
+    { name = "Target", type = "form", optional = true },
+]
+needs = ["forms"]
+effect = "reads"

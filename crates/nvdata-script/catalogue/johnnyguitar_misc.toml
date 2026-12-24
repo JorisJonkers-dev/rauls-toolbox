@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# Arithmetic helpers, editor ids, life states and archives.
+#
+# Every row comes from the page of the public reference that its `source` names, read as a saved copy
+# (docs/source-archive.md), and says it in the words of this project. Where a page names a parameter only by
+# its type, the row gives it a plain name. No row has an opcode: the pages state none. No row has a body
+# yet.
+
+origin = "johnnyguitar"
+
+[[function]]
+name = "Clamp"
+returns = "float"
+source = "https://geckwiki.com/index.php?title=Clamp"
+summary = "Returns a number held within a lower and an upper bound."
+params = [
+    { name = "value", type = "float" },
+    { name = "min", type = "float" },
+    { name = "max", type = "float" },
+]
+effect = "reads"
+
+[[function]]
+name = "Lerp"
+returns = "float"
+source = "https://geckwiki.com/index.php?title=Lerp"
+summary = "Returns the point between v0 and v1 at the share t, where t runs from 0 to 1."
+params = [
+    { name = "v0", type = "float" },
+    { name = "v1", type = "float" },
+    { name = "t", type = "float" },
+]
+effect = "reads"
+
+[[function]]
+name = "Sign"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=Sign"
+summary = "Returns 1 or -1 by the sign of a number. The page gives no result for 0."
+params = [
+    { name = "value", type = "float" },
+]
+effect = "reads"
+
+[[function]]
+name = "GetEditorID"
+returns = "text"
+source = "https://geckwiki.com/index.php?title=GetEditorID"
+summary = "Returns the editor id of a form as text. For a reference it is the editor id of that reference."
+params = [
+    { name = "formID", type = "form" },
+]
+needs = ["forms"]
+effect = "reads"
+
+[[function]]
+name = "GetLifeState"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=GetLifeState"
+summary = "Called on an actor. Returns its life state as a number: 0 alive, 1 dying, 2 dead, 3 unconscious, 4 reanimated, 5 restrained, 6 unconscious and essential."
+needs = ["actors"]
+effect = "reads"
+
+[[function]]
+name = "IsBSALoaded"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=IsBSALoaded"
+summary = "Returns 1 when an archive, named by its path under the data folder, is loaded."
+params = [
+    { name = "bsaName", type = "text" },
+]
+needs = ["files"]
+effect = "reads"

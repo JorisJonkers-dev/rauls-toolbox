@@ -1,0 +1,103 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# Single characters as numbers, and numbers as text.
+#
+# Every row comes from the page of the public reference that its `source` names, read as a saved copy
+# (docs/source-archive.md), and says it in the words of this project. Where a page names a parameter only by
+# its type, the row gives it a plain name. No row has an opcode: the pages state none. No row has a body
+# yet.
+
+origin = "xnvse"
+
+[[function]]
+name = "ToUpper"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=ToUpper"
+summary = "Returns the code of a character in upper case."
+params = [
+    { name = "SourceCharacter", type = "int" },
+]
+effect = "reads"
+
+[[function]]
+name = "ToLower"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=ToLower"
+summary = "Returns the code of a character in lower case."
+params = [
+    { name = "SourceCharacter", type = "int" },
+]
+effect = "reads"
+
+[[function]]
+name = "IsLetter"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=IsLetter"
+summary = "Returns 1 when the character with this code is a letter."
+params = [
+    { name = "SourceCharacter", type = "int" },
+]
+effect = "reads"
+
+[[function]]
+name = "IsDigit"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=IsDigit"
+summary = "Returns 1 when the character with this code is a digit."
+params = [
+    { name = "SourceCharacter", type = "int" },
+]
+effect = "reads"
+
+[[function]]
+name = "IsPunctuation"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=IsPunctuation"
+summary = "Returns 1 when the character with this code is a punctuation mark."
+params = [
+    { name = "SourceCharacter", type = "int" },
+]
+effect = "reads"
+
+[[function]]
+name = "IsPrintable"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=IsPrintable"
+summary = "Returns 1 when the character with this code can be printed, that is, when it is no control character."
+params = [
+    { name = "SourceCharacter", type = "int" },
+]
+effect = "reads"
+
+[[function]]
+name = "CharToAscii"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=CharToAscii"
+summary = "Returns the ASCII code of the first character of a text."
+params = [
+    { name = "SourceCharacter", type = "text" },
+]
+effect = "reads"
+
+[[function]]
+name = "AsciiToChar"
+returns = "text"
+source = "https://geckwiki.com/index.php?title=AsciiToChar"
+summary = "Returns a text of the one character with this ASCII code."
+params = [
+    { name = "ASCIICode", type = "int" },
+]
+effect = "reads"
+
+[[function]]
+name = "NumToHex"
+alias = "IntToHex"
+returns = "text"
+source = "https://geckwiki.com/index.php?title=NumToHex"
+summary = "Returns a whole number as hexadecimal text, padded to a width (8 when none is given), with a prefix when asked for."
+params = [
+    { name = "ToConvert", type = "int" },
+    { name = "WidthToPadTo", type = "int", optional = true },
+    { name = "AddPrefix", type = "int", optional = true },
+]
+effect = "reads"

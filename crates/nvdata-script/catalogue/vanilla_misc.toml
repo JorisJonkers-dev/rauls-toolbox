@@ -1,0 +1,72 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# Functions of the game itself that the saved pages of the editor's reference describe. The pages state no
+# opcode.
+#
+# Every row comes from the page of the public reference that its `source` names, read as a saved copy
+# (docs/source-archive.md), and says it in the words of this project. Where a page names a parameter only by
+# its type, the row gives it a plain name. No row has an opcode: the pages state none. No row has a body
+# yet.
+
+origin = "vanilla"
+
+[[function]]
+name = "GetPCMiscStat"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=GetPCMiscStat"
+summary = "Returns one of the statistics the game counts for the player, chosen by its name."
+params = [
+    { name = "miscStat", type = "text" },
+]
+needs = ["actors"]
+effect = "reads"
+
+[[function]]
+name = "SetQuestDelay"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=SetQuestDelay"
+summary = "Sets how many seconds pass between two runs of the script of a quest; 0 stands for the default. The change is kept in the save."
+params = [
+    { name = "quest", type = "form" },
+    { name = "questDelay", type = "float" },
+]
+needs = ["quests"]
+effect = "writes"
+
+[[function]]
+name = "GetWeaponAnimType"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=GetWeaponAnimType"
+summary = "Called on an actor. Returns the number of the animation type of the weapon the actor holds."
+needs = ["actors"]
+effect = "reads"
+
+[[function]]
+name = "PlayMusic"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=PlayMusic"
+summary = "Plays a music type."
+params = [
+    { name = "musicName", type = "form" },
+]
+needs = ["sound"]
+effect = "writes"
+
+[[function]]
+name = "MenuMode"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=MenuMode_(Function)"
+summary = "Returns 1 while a menu is open, or with a menu code while that menu is open."
+params = [
+    { name = "MenuType", type = "int", optional = true },
+]
+needs = ["ui"]
+effect = "reads"
+
+# No `effect` on purpose: no capability covers the end of the running game yet (an open question of
+# specs/script/function-rows.md).
+[[function]]
+name = "ExitGame"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=ExitGame"
+summary = "Plays the credits and goes back to the main menu."

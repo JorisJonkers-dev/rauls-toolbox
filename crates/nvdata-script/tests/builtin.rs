@@ -2,7 +2,10 @@
 
 //! The catalogue that ships in the crate is valid. This is the test a new row must pass.
 
-use nvdata_script::{Catalogue, Source};
+use std::path::Path;
+
+use nvdata_script::{Capability, Catalogue, Effect, Source, counts, overview};
+use nvdata_testkit::golden::assert_golden;
 
 #[test]
 fn every_group_file_reads_and_the_catalogue_breaks_no_rule() {
@@ -47,4 +50,73 @@ fn the_example_group_is_synthetic_and_found_without_a_list() {
             .all(|function| function.source == Source::Synthetic)
     );
     assert!(catalogue.by_name("exampleadd").is_some());
+}
+
+#[test]
+fn the_example_rows_show_what_a_body_needs_and_whether_it_writes() {
+    let catalogue = Catalogue::builtin().expect("every group file reads");
+    let add = catalogue.by_name("ExampleAdd").expect("the row");
+    assert_eq!((add.needs.as_slice(), add.effect), (&[][..], Effect::Reads));
+    let beep = catalogue.by_name("ExampleClientBeep").expect("the row");
+    assert_eq!(
+        (beep.needs.as_slice(), beep.effect),
+        (&[Capability::Sound][..], Effect::Both)
+    );
+}
+
+#[test]
+fn the_overview_page_is_up_to_date() {
+    // `FUNCTIONS.md` is what a reader opens to see which functions exist and which have a body. It is written
+    // from the rows, so a changed row with an unchanged page fails here.
+    let catalogue = Catalogue::builtin().expect("every group file reads");
+    assert_golden(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("FUNCTIONS.md"),
+        &overview(&catalogue),
+    );
+}
+
+#[test]
+fn the_rows_of_the_game_and_the_extenders_come_from_documentation_and_none_is_built() {
+    let catalogue = Catalogue::builtin().expect("every group file reads");
+    let real: Vec<_> = catalogue
+        .functions()
+        .filter(|function| function.source != Source::Synthetic)
+        .collect();
+    assert!(real.len() >= 150, "{} rows", real.len());
+    for function in &real {
+        // A row from a page: the page is its evidence, and a page states no opcode.
+        assert!(
+            matches!(&function.source, Source::Documented(address) if address.starts_with("https://geckwiki.com/")),
+            "{}: {}",
+            function.name,
+            function.source
+        );
+        assert_eq!(function.opcode, None, "{}", function.name);
+        // No body exists in this repository for any of them. The table that binds bodies checks the same from
+        // its side (`BindProblem::BodyForUnbuiltRow`).
+        assert!(!function.built, "{}", function.name);
+        assert_ne!(function.origin, "example", "{}", function.name);
+    }
+    let counts = counts(&catalogue);
+    let built: usize = counts.values().map(|count| count.built).sum();
+    assert_eq!(built, 0);
+    // The origins the first rows come from.
+    let origins: Vec<&str> = counts.keys().map(String::as_str).collect();
+    assert_eq!(
+        origins,
+        ["jip-ln", "johnnyguitar", "showoff", "vanilla", "xnvse"]
+    );
+}
+
+#[test]
+fn only_a_row_that_cannot_be_sorted_yet_lacks_an_effect() {
+    // Every row of the first set was sorted, except two whose effect waits for a decision
+    // (specs/script/function-rows.md).
+    let catalogue = Catalogue::builtin().expect("every group file reads");
+    let unsorted: Vec<&str> = catalogue
+        .functions()
+        .filter(|function| function.effect == Effect::Unsorted)
+        .map(|function| function.name.as_str())
+        .collect();
+    assert_eq!(unsorted, ["ExitGame", "Rand"]);
 }

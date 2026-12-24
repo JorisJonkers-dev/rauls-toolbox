@@ -1,0 +1,181 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# Settings files of mods, time, menus and other functions of JIP LN that many scripts use.
+#
+# Every row comes from the page of the public reference that its `source` names, read as a saved copy
+# (docs/source-archive.md), and says it in the words of this project. Where a page names a parameter only by
+# its type, the row gives it a plain name. No row has an opcode: the pages state none. No row has a body
+# yet.
+
+origin = "jip-ln"
+
+[[function]]
+name = "GetINIFloat"
+returns = "float"
+source = "https://geckwiki.com/index.php?title=GetINIFloat"
+summary = "Returns the value of a key of a settings file in the Config folder of the data folder, as a number."
+params = [
+    { name = "keystring", type = "text" },
+    { name = "filename", type = "text", optional = true },
+]
+needs = ["files"]
+effect = "reads"
+
+[[function]]
+name = "SetINIFloat"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=SetINIFloat"
+summary = "Writes a number under a key of a settings file in the Config folder of the data folder, and adds the section and the key when they are missing."
+params = [
+    { name = "keystring", type = "text" },
+    { name = "value", type = "float" },
+    { name = "filename", type = "text", optional = true },
+]
+needs = ["files"]
+effect = "writes"
+
+[[function]]
+name = "GetINIString"
+returns = "text"
+source = "https://geckwiki.com/index.php?title=GetINIString"
+summary = "Returns the value of a key of a settings file in the Config folder of the data folder, as text."
+params = [
+    { name = "keystring", type = "text" },
+    { name = "filename", type = "text", optional = true },
+]
+needs = ["files"]
+effect = "reads"
+
+[[function]]
+name = "SetINIString"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=SetINIString"
+summary = "Writes a text under a key of a settings file in the Config folder of the data folder, and adds the section and the key when they are missing."
+params = [
+    { name = "keystring", type = "text" },
+    { name = "value", type = "text" },
+    { name = "filename", type = "text", optional = true },
+]
+needs = ["files"]
+effect = "writes"
+
+[[function]]
+name = "FileExists"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=FileExists"
+summary = "Returns 1 when a file exists loose under the data folder, 2 when it exists only inside an archive, and 0 when it does not exist. With isFolder it looks for a folder."
+params = [
+    { name = "filePath", type = "text" },
+    { name = "isFolder", type = "int", optional = true },
+]
+needs = ["files"]
+effect = "reads"
+
+[[function]]
+name = "GetGlobalVariable"
+returns = "float"
+source = "https://geckwiki.com/index.php?title=GetGlobalVariable"
+summary = "Reads a global that is passed as a form. It serves for the globals of other mods, which a script cannot name."
+params = [
+    { name = "global", type = "form" },
+]
+needs = ["forms"]
+effect = "reads"
+
+[[function]]
+name = "GetGameDaysPassed"
+returns = "float"
+source = "https://geckwiki.com/index.php?title=GetGameDaysPassed"
+summary = "Counts how many days of the game went by after a date of the calendar, or after the first day of the game when no date is given."
+params = [
+    { name = "year", type = "int", optional = true },
+    { name = "month", type = "int", optional = true },
+    { name = "day", type = "int", optional = true },
+]
+needs = ["time"]
+effect = "reads"
+
+[[function]]
+name = "SetGameHour"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=SetGameHour"
+summary = "Sets the hour of the day. A number above 24 also moves the time forward by whole days."
+params = [
+    { name = "gameHour", type = "float" },
+]
+needs = ["time"]
+effect = "writes"
+
+[[function]]
+name = "GetMinOf"
+returns = "float"
+source = "https://geckwiki.com/index.php?title=GetMinOf"
+summary = "Returns the smallest of two to five numbers."
+params = [
+    { name = "value1", type = "float" },
+    { name = "value2", type = "float" },
+    { name = "value3", type = "float", optional = true },
+    { name = "value4", type = "float", optional = true },
+    { name = "value5", type = "float", optional = true },
+]
+effect = "reads"
+
+[[function]]
+name = "GetMaxOf"
+returns = "float"
+source = "https://geckwiki.com/index.php?title=GetMaxOf"
+summary = "Returns the largest of two to five numbers."
+params = [
+    { name = "value1", type = "float" },
+    { name = "value2", type = "float" },
+    { name = "value3", type = "float", optional = true },
+    { name = "value4", type = "float", optional = true },
+    { name = "value5", type = "float", optional = true },
+]
+effect = "reads"
+
+[[function]]
+name = "GetActiveMenuMode"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=GetActiveMenuMode"
+summary = "Returns the menu code of the topmost open menu, the one that receives the input."
+needs = ["ui"]
+effect = "reads"
+
+[[function]]
+name = "GetUIString"
+returns = "text"
+source = "https://geckwiki.com/index.php?title=GetUIString"
+summary = "Returns the text of a trait of a menu, named by a path of menu, elements and trait."
+params = [
+    { name = "componentPath", type = "text" },
+]
+needs = ["ui"]
+effect = "reads"
+
+[[function]]
+name = "GetEquippedItemRef"
+returns = "form"
+source = "https://geckwiki.com/index.php?title=GetEquippedItemRef"
+summary = "Called on an actor. Returns the inventory reference of the item worn in an equipment slot, 0 to 19."
+params = [
+    { name = "equipSlotID", type = "int" },
+]
+needs = ["actors", "inventory"]
+effect = "reads"
+
+[[function]]
+name = "GetKiller"
+returns = "form"
+source = "https://geckwiki.com/index.php?title=GetKiller"
+summary = "Called on an actor. Returns the actor that killed it, when there is one."
+needs = ["actors"]
+effect = "reads"
+
+[[function]]
+name = "ClearActiveQuest"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=ClearActiveQuest"
+summary = "Clears the active quest of the player, and with it the quest targets on the map and the compass."
+needs = ["quests"]
+effect = "writes"

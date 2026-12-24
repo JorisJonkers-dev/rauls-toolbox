@@ -22,6 +22,9 @@ pub enum CallError {
     UnknownFunction(String),
     /// The row exists and no body is bound to it.
     NoBody(String),
+    /// A body is bound to the row, and the row does not say that it is built. The body does not run until the
+    /// row says so.
+    NotBuilt(String),
     /// The call passes too few or too many arguments.
     ArgumentCount {
         /// The function.
@@ -62,6 +65,10 @@ impl fmt::Display for CallError {
         match self {
             Self::UnknownFunction(name) => write!(f, "no function `{name}`"),
             Self::NoBody(name) => write!(f, "`{name}` has a row and no body"),
+            Self::NotBuilt(name) => write!(
+                f,
+                "`{name}` has a body, and its row does not say `built = true`"
+            ),
             Self::ArgumentCount {
                 function,
                 allowed,
@@ -96,8 +103,11 @@ impl std::error::Error for CallError {}
 /// A mismatch between rows and bodies.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub enum BindProblem {
-    /// A row has no body: scripts that call it would fail.
+    /// A row says it is built and has no body: scripts that call it would fail.
     RowWithoutBody(String),
+    /// A body is bound to a row that does not say it is built. The row must say so, so that everything that
+    /// reads the rows alone counts the function as built.
+    BodyForUnbuiltRow(String),
     /// A body was registered under a name that no row has.
     BodyWithoutRow(String),
     /// Two bodies were registered under one name. The first one is kept.
@@ -107,7 +117,13 @@ pub enum BindProblem {
 impl fmt::Display for BindProblem {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::RowWithoutBody(name) => write!(f, "`{name}` has a row and no body"),
+            Self::RowWithoutBody(name) => {
+                write!(f, "`{name}` has a row that says `built` and no body")
+            }
+            Self::BodyForUnbuiltRow(name) => write!(
+                f,
+                "`{name}` has a body, and its row does not say `built = true`"
+            ),
             Self::BodyWithoutRow(name) => {
                 write!(f, "a body is registered as `{name}`, which no row names")
             }
@@ -144,36 +160,61 @@ impl FunctionTable {
         &self.catalogue
     }
 
-    /// Binds a body to the row with this name, compared without regard to case.
+    /// Binds a body to the row that scripts call by this name: its name or its alias, compared without regard
+    /// to case.
     ///
-    /// A name that no row has, and a second body for one name, are kept as problems and
+    /// A name that no row has, and a second body for one row, are kept as problems and
     /// reported by [`FunctionTable::problems`]; registering never panics.
     pub fn register(&mut self, name: &str, body: Body) {
-        let key = name.to_ascii_lowercase();
-        if self.catalogue.by_name(name).is_none() {
+        let Some(key) = self.key(name) else {
             self.orphans.push(name.to_owned());
-        } else if let std::collections::btree_map::Entry::Vacant(slot) = self.bodies.entry(key) {
+            return;
+        };
+        if let std::collections::btree_map::Entry::Vacant(slot) = self.bodies.entry(key) {
             slot.insert(body);
         } else {
             self.duplicates.push(name.to_owned());
         }
     }
 
-    /// Whether a body is bound to this name.
+    /// The key of the row that scripts call by this name: the row's own name in lower case.
+    fn key(&self, name: &str) -> Option<String> {
+        self.catalogue
+            .by_name(name)
+            .map(|row| row.name.to_ascii_lowercase())
+    }
+
+    /// Whether a body is bound to the row that scripts call by this name.
     #[must_use]
     pub fn has_body(&self, name: &str) -> bool {
-        self.bodies.contains_key(&name.to_ascii_lowercase())
+        self.key(name)
+            .is_some_and(|key| self.bodies.contains_key(&key))
+    }
+
+    /// Whether the function is built: its row says so and a body is bound to it. Neither alone is enough.
+    #[must_use]
+    pub fn is_built(&self, name: &str) -> bool {
+        self.has_body(name) && self.catalogue.by_name(name).is_some_and(|row| row.built)
     }
 
     /// Every mismatch between rows and bodies, sorted. Call it after every crate has
-    /// registered its bodies; an empty list means every row can run.
+    /// registered its bodies; an empty list means that every row that says it is built can run, and that no
+    /// other row can.
+    ///
+    /// A row that does not say `built` and has no body is no problem: the function is documented and not built.
     #[must_use]
     pub fn problems(&self) -> Vec<BindProblem> {
         let mut problems: Vec<BindProblem> = self
             .catalogue
             .functions()
-            .filter(|function| !self.has_body(&function.name))
-            .map(|function| BindProblem::RowWithoutBody(function.name.clone()))
+            .filter_map(|function| {
+                let name = function.name.clone();
+                match (function.built, self.has_body(&function.name)) {
+                    (true, false) => Some(BindProblem::RowWithoutBody(name)),
+                    (false, true) => Some(BindProblem::BodyForUnbuiltRow(name)),
+                    (true, true) | (false, false) => None,
+                }
+            })
             .chain(
                 self.orphans
                     .iter()
@@ -238,6 +279,11 @@ impl FunctionTable {
             .bodies
             .get(&row.name.to_ascii_lowercase())
             .ok_or_else(|| CallError::NoBody(row.name.clone()))?;
+        // The word of the row decides. A body for a row that does not say `built` is a bind problem, and until
+        // it is solved the function is as little built as the page of functions says.
+        if !row.built {
+            return Err(CallError::NotBuilt(row.name.clone()));
+        }
         let allowed = (row.required_params(), row.params.len());
         if args.len() < allowed.0 || args.len() > allowed.1 {
             return Err(CallError::ArgumentCount {
@@ -284,6 +330,8 @@ opcode = 0xFF40
 returns = "int"
 source = "synthetic"
 summary = "Doubles a number."
+alias = "mud"
+built = true
 params = [{ name = "n", type = "int" }, { name = "note", type = "text", optional = true }]
 
 [[function]]
@@ -292,6 +340,13 @@ opcode = 0xFF41
 returns = "nothing"
 source = "synthetic"
 summary = "Does nothing."
+built = true
+
+[[function]]
+name = "MadeUpLater"
+returns = "nothing"
+source = "synthetic"
+summary = "A row that nobody built yet: it has no body and no opcode."
 "#;
 
     fn double(host: &mut dyn Host, args: &[Value]) -> Result<Value, CallError> {
@@ -340,6 +395,101 @@ summary = "Does nothing."
         assert_eq!(
             table.call(&mut host, "MadeUpIdle", &[]),
             Err(CallError::NoBody("MadeUpIdle".to_owned()))
+        );
+    }
+
+    #[test]
+    fn a_row_that_is_not_built_is_no_problem_and_cannot_be_called() {
+        let mut table = table();
+        table.register("MadeUpDouble", double);
+        table.register("MadeUpIdle", wrong_type);
+        assert_eq!(table.problems(), []);
+        assert!(!table.has_body("MadeUpLater"));
+        assert!(!table.is_built("MadeUpLater"));
+        assert!(table.is_built("MadeUpDouble"));
+        let mut host = RecordingHost::default();
+        assert_eq!(
+            table.call(&mut host, "MadeUpLater", &[]),
+            Err(CallError::NoBody("MadeUpLater".to_owned()))
+        );
+    }
+
+    #[test]
+    fn a_body_for_a_row_that_does_not_say_built_is_reported_and_does_not_count() {
+        let mut table = table();
+        table.register("MadeUpDouble", double);
+        table.register("MadeUpIdle", wrong_type);
+        table.register("MadeUpLater", wrong_type);
+        assert_eq!(
+            table.problems(),
+            [BindProblem::BodyForUnbuiltRow("MadeUpLater".to_owned())]
+        );
+        // The body is there, and still the function is not built until its row says so.
+        assert!(table.has_body("MadeUpLater"));
+        assert!(!table.is_built("MadeUpLater"));
+        // So the body does not run, and the error says what is missing.
+        let error = table
+            .call(&mut RecordingHost::default(), "MadeUpLater", &[])
+            .expect_err("a row that is not built");
+        assert_eq!(error, CallError::NotBuilt("MadeUpLater".to_owned()));
+        assert!(error.to_string().contains("built = true"), "{error}");
+        // A row that says built and has no body does not count either.
+        assert!(!self::table().is_built("MadeUpDouble"));
+        for problem in table.problems() {
+            assert!(problem.to_string().contains("built"), "{problem}");
+        }
+    }
+
+    #[test]
+    fn a_call_by_opcode_passes_the_same_gate_as_a_call_by_name() {
+        // A row with an opcode that does not say built: a compiled script must not run its body either.
+        let group = parse_group(
+            "made_up",
+            r#"
+origin = "example"
+
+[[function]]
+name = "MadeUpEarly"
+opcode = 0xFF50
+returns = "int"
+source = "synthetic"
+summary = "A body arrived before the row said built."
+"#,
+        )
+        .expect("a group");
+        let mut table = FunctionTable::new(Catalogue::from_groups(vec![group]));
+        let mut host = RecordingHost::default();
+        assert_eq!(
+            table.call_opcode(&mut host, 0xFF50, &[]),
+            Err(CallError::NoBody("MadeUpEarly".to_owned()))
+        );
+        table.register("MadeUpEarly", double);
+        assert_eq!(
+            table.call_opcode(&mut host, 0xFF50, &[]),
+            Err(CallError::NotBuilt("MadeUpEarly".to_owned()))
+        );
+        assert_eq!(
+            table.call(&mut host, "MadeUpEarly", &[]),
+            Err(CallError::NotBuilt("MadeUpEarly".to_owned()))
+        );
+    }
+
+    #[test]
+    fn an_alias_calls_and_binds_the_same_row() {
+        let mut table = table();
+        table.register("mud", double);
+        assert!(table.has_body("MadeUpDouble"));
+        let mut host = RecordingHost::default();
+        assert_eq!(
+            table.call(&mut host, "MUD", &[Value::Int(4)]),
+            Ok(Value::Int(8))
+        );
+        // The name after the alias is a second body for one row, not a second row.
+        table.register("MadeUpDouble", wrong_type);
+        assert!(
+            table
+                .problems()
+                .contains(&BindProblem::DuplicateBody("MadeUpDouble".to_owned()))
         );
     }
 

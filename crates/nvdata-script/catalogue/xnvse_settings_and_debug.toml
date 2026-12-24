@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# Game settings, the settings files of the game, and the debug mode of a mod.
+#
+# Every row comes from the page of the public reference that its `source` names, read as a saved copy
+# (docs/source-archive.md), and says it in the words of this project. Where a page names a parameter only by
+# its type, the row gives it a plain name. No row has an opcode: the pages state none. No row has a body
+# yet.
+
+origin = "xnvse"
+
+[[function]]
+name = "SetNumericGameSetting"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=SetNumericGameSetting"
+summary = "Sets a numeric game setting and returns 1 when it was changed, and 0 when not, for instance when no setting has that name. The change is not kept in the save."
+params = [
+    { name = "settingName", type = "text" },
+    { name = "float", type = "float" },
+]
+needs = ["settings"]
+effect = "writes"
+
+[[function]]
+name = "SetNumericIniSetting"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=SetNumericINISetting"
+summary = "Sets a numeric setting of the settings files of the game, named by setting and category, and returns 1 when it was changed and 0 when not."
+params = [
+    { name = "settingName", type = "text" },
+    { name = "newValue", type = "float" },
+]
+needs = ["settings"]
+effect = "writes"
+
+[[function]]
+name = "GetStringGameSetting"
+returns = "text"
+source = "https://geckwiki.com/index.php?title=GetStringGameSetting"
+summary = "Returns the value of a game setting that holds text."
+params = [
+    { name = "SettingName", type = "text" },
+]
+needs = ["settings"]
+effect = "reads"
+
+[[function]]
+name = "SetDebugMode"
+alias = "DBMode"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=SetDebugMode"
+summary = "Switches debug output on or off for every script of one mod: the mod of the calling script, or in the console the mod at the given place in the load order."
+params = [
+    { name = "bEnableDebugMessages", type = "int" },
+    { name = "modIndex", type = "mod_index", optional = true },
+]
+needs = ["script"]
+effect = "writes"
+
+[[function]]
+name = "GetDebugMode"
+alias = "GetDBMode"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=GetDebugMode"
+summary = "Returns whether debug mode is on for a mod: the one at the given place in the load order, or that of the calling script."
+params = [
+    { name = "modIndex", type = "mod_index", optional = true },
+]
+needs = ["script"]
+effect = "reads"

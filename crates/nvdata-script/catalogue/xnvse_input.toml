@@ -1,0 +1,257 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# Keys, mouse buttons and the controls bound to them. Keys are named by DirectX scan codes, controls by
+# control codes.
+#
+# Every row comes from the page of the public reference that its `source` names, read as a saved copy
+# (docs/source-archive.md), and says it in the words of this project. Where a page names a parameter only by
+# its type, the row gives it a plain name. No row has an opcode: the pages state none. No row has a body
+# yet.
+
+origin = "xnvse"
+
+[[function]]
+name = "IsKeyPressed"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=IsKeyPressed"
+summary = "Returns 1 while a key or mouse button is down."
+params = [
+    { name = "scanCode", type = "int" },
+    { name = "IgnoreKeyStatus", type = "int", optional = true },
+]
+needs = ["input"]
+effect = "reads"
+
+[[function]]
+name = "DisableKey"
+alias = "dk"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=DisableKey"
+summary = "Stops the presses of a key from reaching the game."
+params = [
+    { name = "scanCode", type = "int" },
+]
+needs = ["input"]
+effect = "writes"
+
+[[function]]
+name = "EnableKey"
+alias = "ek"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=EnableKey"
+summary = "Lets a key through again after DisableKey."
+params = [
+    { name = "scanCode", type = "int" },
+]
+needs = ["input"]
+effect = "writes"
+
+[[function]]
+name = "IsKeyDisabled"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=IsKeyDisabled"
+summary = "Returns 1 when a key is blocked, by DisableKey or through DisableControl."
+params = [
+    { name = "scanCode", type = "int" },
+]
+needs = ["input"]
+effect = "reads"
+
+[[function]]
+name = "GetControl"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=GetControl"
+summary = "Returns the key or button code bound to a control. The optional controlType, added in version 6.4.6, chooses the device."
+params = [
+    { name = "controlCode", type = "int" },
+    { name = "controlType", type = "int", optional = true },
+]
+needs = ["input"]
+effect = "reads"
+
+[[function]]
+name = "GetAltControl"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=GetAltControl"
+summary = "Returns the mouse button bound to a control."
+params = [
+    { name = "controlCode", type = "int" },
+]
+needs = ["input"]
+effect = "reads"
+
+[[function]]
+name = "IsControl"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=IsControl"
+summary = "Returns 1 when a key is bound to a control of the game, and 2 when a mod marked it as a control."
+params = [
+    { name = "scanCode", type = "int" },
+]
+needs = ["input"]
+effect = "reads"
+
+[[function]]
+name = "IsControlPressed"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=IsControlPressed"
+summary = "Returns 1 while the key or mouse button bound to a control is down."
+params = [
+    { name = "controlCode", type = "int" },
+    { name = "IgnoreControlStatus", type = "int", optional = true },
+]
+needs = ["input"]
+effect = "reads"
+
+[[function]]
+name = "DisableControl"
+alias = "dc"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=DisableControl"
+summary = "Blocks the key and the mouse button bound to a control."
+params = [
+    { name = "controlCode", type = "int" },
+]
+needs = ["input"]
+effect = "writes"
+
+[[function]]
+name = "EnableControl"
+alias = "ec"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=EnableControl"
+summary = "Lets a control through again after DisableControl."
+params = [
+    { name = "controlCode", type = "int" },
+]
+needs = ["input"]
+effect = "writes"
+
+[[function]]
+name = "IsControlDisabled"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=IsControlDisabled"
+summary = "Returns 1 when a script blocked a control with DisableControl."
+params = [
+    { name = "controlCode", type = "int" },
+]
+needs = ["input"]
+effect = "reads"
+
+[[function]]
+name = "TapKey"
+alias = "tk"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=TapKey"
+summary = "Makes the game see a key as pressed for one frame."
+params = [
+    { name = "scanCode", type = "int" },
+]
+needs = ["input"]
+effect = "writes"
+
+[[function]]
+name = "HoldKey"
+alias = "hk"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=HoldKey"
+summary = "Makes the game see a key as held down until ReleaseKey is called for it."
+params = [
+    { name = "scanCode", type = "int" },
+]
+needs = ["input"]
+effect = "writes"
+
+[[function]]
+name = "ReleaseKey"
+alias = "rk"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=ReleaseKey"
+summary = "Ends the hold that HoldKey began for a key."
+params = [
+    { name = "scanCode", type = "int" },
+]
+needs = ["input"]
+effect = "writes"
+
+[[function]]
+name = "TapControl"
+alias = "tc"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=TapControl"
+summary = "Taps the key or mouse button bound to a control."
+params = [
+    { name = "controlCode", type = "int" },
+]
+needs = ["input"]
+effect = "writes"
+
+[[function]]
+name = "GetKeyPress"
+alias = "gkp"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=GetKeyPress"
+summary = "Returns the scan code of one of the keys held down now, chosen by its number among them."
+params = [
+    { name = "index", type = "int" },
+    { name = "IgnoreKeyStatus", type = "int", optional = true },
+]
+needs = ["input"]
+effect = "reads"
+
+[[function]]
+name = "GetNumKeysPressed"
+alias = "gnkp"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=GetNumKeysPressed"
+summary = "Returns how many keys of the keyboard are held down now."
+params = [
+    { name = "IgnoreKeyStatus", type = "int", optional = true },
+]
+needs = ["input"]
+effect = "reads"
+
+[[function]]
+name = "GetNumMouseButtonsPressed"
+alias = "gnmbp"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=GetNumMouseButtonsPressed"
+summary = "Returns how many mouse buttons are held down now."
+needs = ["input"]
+effect = "reads"
+
+[[function]]
+name = "SetControl"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=SetControl"
+summary = "Binds a key or button code to a control. The binding goes to the settings file of the game when the player leaves the game."
+params = [
+    { name = "controlCode", type = "int" },
+    { name = "scanCode", type = "int" },
+    { name = "controlType", type = "int", optional = true },
+]
+needs = ["input", "settings"]
+effect = "writes"
+
+[[function]]
+name = "SetAltControl"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=SetAltControl"
+summary = "Binds a mouse button code to a control. The binding goes to the settings file of the game when the player leaves the game."
+params = [
+    { name = "controlCode", type = "int" },
+    { name = "scanCode", type = "int" },
+]
+needs = ["input", "settings"]
+effect = "writes"
+
+[[function]]
+name = "GetKeyName"
+returns = "text"
+source = "https://geckwiki.com/index.php?title=GetKeyName"
+summary = "Returns the name of a key, by its scan code."
+params = [
+    { name = "KeyCode", type = "int" },
+]
+needs = ["input"]
+effect = "reads"
