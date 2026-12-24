@@ -6,7 +6,7 @@
 import type { HistRow } from '../parts/RunHistory.vue'
 import type { BarItem, ListState, LogLine, MenuItem, RowParts, StatTile, TimeBar } from '../ui'
 import { computed, ref } from 'vue'
-import { act, G, inp, tick } from '../bridge'
+import { act, G, inp, tick } from '../made-up'
 import { clockBar, jobOf } from '../parts/jobs'
 import RunAct from '../parts/RunAct.vue'
 import RunHistory from '../parts/RunHistory.vue'

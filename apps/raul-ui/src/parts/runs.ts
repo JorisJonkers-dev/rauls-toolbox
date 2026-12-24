@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /* What the pages of test runs (Benchmarks, Stability) read of the legacy profile: its runs and its versions, the name a
    run goes by, the version filter of a history, and the tabs a page keeps in the legacy state. */
-import { G } from '../bridge'
+import { G } from '../made-up'
 
 export interface BenchRun {
   vid?: string | null | undefined

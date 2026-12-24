@@ -5,7 +5,7 @@
 import type { ActBtn } from '../parts/PageActs.vue'
 import type { Release, RowParts } from '../ui'
 import { computed } from 'vue'
-import { act, G, tick } from '../bridge'
+import { act, G, tick } from '../made-up'
 import { clean, opened, typed } from '../parts/folders'
 import { jobOf, stepBar } from '../parts/jobs'
 import PageActs from '../parts/PageActs.vue'

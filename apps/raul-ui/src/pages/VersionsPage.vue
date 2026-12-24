@@ -5,7 +5,7 @@
 <script setup lang="ts">
 import type { MenuItem, RowParts } from '../ui'
 import { computed } from 'vue'
-import { act, G, inp, tick } from '../bridge'
+import { act, G, inp, tick } from '../made-up'
 import { legacyList, legacyPaging } from '../parts/lists'
 import PageActs from '../parts/PageActs.vue'
 import RecSnack from '../parts/RecSnack.vue'

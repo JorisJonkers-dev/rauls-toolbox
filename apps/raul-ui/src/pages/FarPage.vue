@@ -6,7 +6,7 @@
 import type { FarFine } from '../legacy'
 import type { RowParts } from '../ui'
 import { computed, watchEffect } from 'vue'
-import { act, G, inp, tick } from '../bridge'
+import { act, G, inp, tick } from '../made-up'
 import { clockBar, jobOf } from '../parts/jobs'
 import LodAdvanced from '../parts/LodAdvanced.vue'
 import { tabDot } from '../parts/notes'

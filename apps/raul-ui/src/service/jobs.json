@@ -1,0 +1,1370 @@
+{
+  "jobs": [
+    {
+      "changes": false,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Checks an Instance, or a copy of the game, for what is wrong, and lists each finding with its severity, an id such as loadorder.missing-master and a sentence that says what to do. The Instance is named with --instance, or is the current one; --profile names the Profile. It reads only: it never changes anything and never starts anything. The exit code is 0 when no finding is at or above --fail-on (default error), 1 when one is, 2 when the folder cannot be checked.",
+      "name": "doctor",
+      "outcome_schema": {
+        "$defs": {
+          "FindingOut": {
+            "description": "One finding of the Doctor.",
+            "properties": {
+              "code": {
+                "description": "The stable identifier of the check, such as `loadorder.missing-master`.",
+                "type": "string"
+              },
+              "message": {
+                "description": "What was found and, where it helps, what to do.",
+                "type": "string"
+              },
+              "severity": {
+                "description": "How serious it is: `info`, `warning` or `error`.",
+                "type": "string"
+              },
+              "subject": {
+                "description": "What it is about: a file, a Mod or a plugin.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "severity",
+              "subject",
+              "message"
+            ],
+            "type": "object"
+          },
+          "Findings": {
+            "description": "What the Doctor found, counted and listed.",
+            "properties": {
+              "errors": {
+                "description": "How many findings are errors.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "findings": {
+                "description": "The findings, in the order the checks ran.",
+                "items": {
+                  "$ref": "#/$defs/FindingOut"
+                },
+                "type": "array"
+              },
+              "info": {
+                "description": "How many findings are information.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "warnings": {
+                "description": "How many findings are warnings.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "worst": {
+                "description": "The most serious severity found, or none when nothing was found.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "info",
+              "warnings",
+              "errors",
+              "findings"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What the Doctor says of a folder.",
+        "properties": {
+          "fail_on": {
+            "description": "The severity at or above which a finding counts as a problem.",
+            "type": "string"
+          },
+          "found": {
+            "description": "Whether a finding is at or above `fail_on`.",
+            "type": "boolean"
+          },
+          "report": {
+            "description": "The whole report, as `nvmod doctor --json` prints it."
+          },
+          "summary": {
+            "$ref": "#/$defs/Findings",
+            "description": "The findings, counted and listed."
+          },
+          "target": {
+            "description": "What was checked: `base`, `instance` or `mod-organizer-2`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target",
+          "fail_on",
+          "found",
+          "summary",
+          "report"
+        ],
+        "title": "DoctorOutcome",
+        "type": "object"
+      },
+      "page": "doctor",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window"
+          ],
+          "help": "A copy of the game to check by itself, instead of an Instance.",
+          "kind": "path",
+          "long": "base",
+          "name": "base",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": "error",
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The severity at or above which a finding counts as a problem and the exit code says so.",
+          "kind": {
+            "choice": [
+              "info",
+              "warning",
+              "error"
+            ]
+          },
+          "long": "fail-on",
+          "name": "fail_on",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance to check. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window"
+          ],
+          "help": "A masterlist file to compare the Load order with. Without it, only the plugin headers are checked.",
+          "kind": "path",
+          "long": "masterlist",
+          "name": "masterlist",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Profile to check. Without it, the current Profile, or the active or only Profile of the\nInstance.",
+          "kind": "text",
+          "long": "profile",
+          "name": "profile",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "doctor"
+      ],
+      "report": true,
+      "request_schema": {
+        "$defs": {
+          "FailOn": {
+            "description": "The severity at or above which a finding counts as a problem.",
+            "oneOf": [
+              {
+                "const": "info",
+                "description": "Every finding counts, information too.",
+                "type": "string"
+              },
+              {
+                "const": "warning",
+                "description": "A warning or an error counts.",
+                "type": "string"
+              },
+              {
+                "const": "error",
+                "description": "Only an error counts.",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `doctor` is asked.",
+        "properties": {
+          "base": {
+            "default": null,
+            "description": "A copy of the game to check by itself, instead of an Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fail_on": {
+            "$ref": "#/$defs/FailOn",
+            "default": "error",
+            "description": "The severity at or above which a finding counts as a problem and the exit code says so."
+          },
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance to check. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "masterlist": {
+            "default": null,
+            "description": "A masterlist file to compare the Load order with. Without it, only the plugin headers are checked.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "profile": {
+            "default": null,
+            "description": "The name of the Profile to check. Without it, the current Profile, or the active or only Profile of the\nInstance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "title": "DoctorRequest",
+        "type": "object"
+      },
+      "summary": "Check an Instance or a copy of the game for what is wrong.",
+      "tool_set": "player"
+    },
+    {
+      "changes": false,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Looks for installs of the game and lists each one that it finds: a folder that has the game's executable (FalloutNV.exe or Fallout3.exe) next to its Data folder. For each install it reports the game, the folder, the executable and the file version of the executable. A Data folder without the executable is not an install. It looks at the folders it is given, at the game folders of Raul's settings, and in the usual places of this machine: Steam libraries, GOG and Heroic folders, and Epic's install locations. Through the tool server it looks at the settings and the usual places only.",
+      "name": "game_find",
+      "outcome_schema": {
+        "$defs": {
+          "FoundInstall": {
+            "description": "One install that was found.",
+            "properties": {
+              "data_folder": {
+                "description": "The folder that holds the game's data files.",
+                "type": "string"
+              },
+              "executable": {
+                "description": "The game's executable.",
+                "type": "string"
+              },
+              "game": {
+                "$ref": "#/$defs/Game",
+                "description": "Which game it is."
+              },
+              "root": {
+                "description": "The folder that holds the game.",
+                "type": "string"
+              },
+              "store": {
+                "$ref": "#/$defs/StoreKind",
+                "description": "Where it came from."
+              },
+              "version": {
+                "description": "The file version of the executable, as `a.b.c.d`, or none when it has no version resource.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "game",
+              "store",
+              "root",
+              "data_folder",
+              "executable"
+            ],
+            "type": "object"
+          },
+          "Game": {
+            "description": "Which game an install is.",
+            "oneOf": [
+              {
+                "const": "new-vegas",
+                "description": "Fallout: New Vegas.",
+                "type": "string"
+              },
+              {
+                "const": "fallout3",
+                "description": "Fallout 3.",
+                "type": "string"
+              }
+            ]
+          },
+          "StoreKind": {
+            "description": "Where an install came from.",
+            "oneOf": [
+              {
+                "const": "steam",
+                "description": "A Steam library.",
+                "type": "string"
+              },
+              {
+                "const": "gog",
+                "description": "A GOG install.",
+                "type": "string"
+              },
+              {
+                "const": "epic",
+                "description": "An Epic Games install.",
+                "type": "string"
+              },
+              {
+                "const": "folder",
+                "description": "A folder the player pointed to. The store is not known.",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What the job found.",
+        "properties": {
+          "installs": {
+            "description": "The installs found, in the order of the folders, each root once.",
+            "items": {
+              "$ref": "#/$defs/FoundInstall"
+            },
+            "type": "array"
+          },
+          "looked_at": {
+            "description": "How many folders were looked at. The usual places of the machine count as one.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "installs",
+          "looked_at"
+        ],
+        "title": "FindOutput",
+        "type": "object"
+      },
+      "page": "game-discovery",
+      "params": [
+        {
+          "default": [],
+          "faces": [
+            "cli",
+            "window"
+          ],
+          "help": "A folder to look at. Repeat it for more folders. Without it, the folders of the settings and the usual places\nof the machine are looked at.",
+          "kind": "path",
+          "long": "path",
+          "name": "path",
+          "repeated": true,
+          "required": false
+        }
+      ],
+      "path": [
+        "game",
+        "find"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What to look at.",
+        "properties": {
+          "path": {
+            "default": [],
+            "description": "A folder to look at. Repeat it for more folders. Without it, the folders of the settings and the usual places\nof the machine are looked at.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "title": "FindRequest",
+        "type": "object"
+      },
+      "summary": "Find installs of the game in the folders given.",
+      "tool_set": "player"
+    },
+    {
+      "changes": false,
+      "faces": [
+        "cli",
+        "window"
+      ],
+      "help": "Shows the log of the last run, or of the runs asked for. The logs are on this machine only. The filter is a small language: compare a key with =, !=, <, <=, > or >=, as in level >= warn; ask for a module and all below it with target: name; for a range with tick in 1..9; for a pattern with msg ~ \"text\"; for a key that is there with has peer; and combine with and, or, not and parentheses. The keys are level, ts, seq, target, run_id, msg, spans, session, tick, mod, form, peer, op, step, tool, tool_version, exit_code, duration_ms and repeated, and fields.name for a value that belongs to one kind of record. Comparing a key that a record lacks is false. A line that is not a record, such as one that a crash cut off, is skipped and reported. With follow, new records are shown as they come, also those of runs that start later, until you stop the command.",
+      "name": "logs",
+      "outcome_schema": {
+        "$defs": {
+          "Level": {
+            "description": "How serious a record is. The order is from the least to the most serious.",
+            "oneOf": [
+              {
+                "const": "trace",
+                "description": "Every step, for following one thing closely.",
+                "type": "string"
+              },
+              {
+                "const": "debug",
+                "description": "Detail for finding a fault.",
+                "type": "string"
+              },
+              {
+                "const": "info",
+                "description": "What the program did.",
+                "type": "string"
+              },
+              {
+                "const": "warn",
+                "description": "Something is wrong, and the program goes on.",
+                "type": "string"
+              },
+              {
+                "const": "error",
+                "description": "Something failed.",
+                "type": "string"
+              }
+            ]
+          },
+          "LogCount": {
+            "description": "How many events had the same values.",
+            "properties": {
+              "count": {
+                "description": "The number of events. A record that stands for several equal ones counts for all of them.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "values": {
+                "description": "The value of each key asked for, in that order. A record that lacks the key has none.",
+                "items": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "values",
+              "count"
+            ],
+            "type": "object"
+          },
+          "LogRecord": {
+            "description": "One thing that happened.",
+            "properties": {
+              "duration_ms": {
+                "description": "How long something took, in milliseconds.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "exit_code": {
+                "description": "The exit code of a program or command.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "fields": {
+                "additionalProperties": true,
+                "description": "The values that belong to this record.",
+                "type": "object"
+              },
+              "form": {
+                "description": "The form it is about, as text.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "level": {
+                "$ref": "#/$defs/Level",
+                "description": "How serious it is."
+              },
+              "mod": {
+                "description": "The id of the mod it is about.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "msg": {
+                "description": "A constant text that says what happened. Values are under `fields`.",
+                "type": "string"
+              },
+              "op": {
+                "description": "The command or job, such as `mods reorder`. Never its arguments.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "peer": {
+                "description": "The co-op peer it is about.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "repeated": {
+                "description": "How many equal records this one stands for. Absent when it stands for itself.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "run_id": {
+                "description": "The run. Every program of a run has the same one.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "seq": {
+                "description": "The place of the record among those of one program in one run. Absent in version 1.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "session": {
+                "description": "The co-op session.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "spans": {
+                "description": "The names of the enclosing spans, the outermost first.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "step": {
+                "description": "The step inside the job.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "target": {
+                "description": "The module that wrote it, such as `nvsim_script::vm`. Empty in version 1.",
+                "type": "string"
+              },
+              "tick": {
+                "description": "The tick of the simulation.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "tool": {
+                "description": "The external program it is about.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "tool_version": {
+                "description": "The version of that program.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "ts": {
+                "description": "When it happened, in RFC 3339 with a zone.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "ts",
+              "level",
+              "msg"
+            ],
+            "type": "object"
+          },
+          "Unreadable": {
+            "description": "Lines of one file that are not records.",
+            "properties": {
+              "file": {
+                "description": "The name of the file. A run has more than one when it was long.",
+                "type": "string"
+              },
+              "lines": {
+                "description": "How many lines were skipped. None when the file itself could not be read to its end.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "reason": {
+                "description": "What was wrong with the first of them.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "file",
+              "reason"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What the logs say.",
+        "properties": {
+          "count_by": {
+            "description": "The keys that were counted by, when the request named any.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "counts": {
+            "description": "The counts, the highest first.",
+            "items": {
+              "$ref": "#/$defs/LogCount"
+            },
+            "type": "array"
+          },
+          "groups": {
+            "description": "How many different counts there are. More than are shown when there were too many.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "matched": {
+            "description": "How many records matched. More than are shown when there were too many.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "records": {
+            "description": "The records, the oldest first. Empty when they were counted.",
+            "items": {
+              "$ref": "#/$defs/LogRecord"
+            },
+            "type": "array"
+          },
+          "runs": {
+            "description": "The runs that were read, the oldest first.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "unreadable": {
+            "description": "What could not be read.",
+            "items": {
+              "$ref": "#/$defs/Unreadable"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "runs",
+          "matched",
+          "count_by",
+          "records",
+          "counts",
+          "groups",
+          "unreadable"
+        ],
+        "title": "LogsOutcome",
+        "type": "object"
+      },
+      "page": "run-logs",
+      "params": [
+        {
+          "default": [],
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Count the records by these keys instead of showing them, such as `mod` or `fields.hook`.",
+          "kind": "text",
+          "long": "count-by",
+          "name": "count_by",
+          "repeated": true,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Which records to show, such as `level >= warn and mod = \"better-doors\"`. Without it, all of them.",
+          "kind": "text",
+          "long": "filter",
+          "name": "filter",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": false,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Show the records that are there, and then each new one as it comes, until the job is cancelled. The records come\nas parts of the result. Without `run`, runs that start later are shown too.",
+          "kind": "switch",
+          "long": "follow",
+          "name": "follow",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The most records or counts to show. The newest records and the highest counts stay.",
+          "kind": "integer",
+          "long": "limit",
+          "name": "limit",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The run to read: `last`, `all`, or a run id or the start of one. Without it, the last run.",
+          "kind": "text",
+          "long": "run",
+          "name": "run",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Only what happened this long ago or less, such as `30s`, `10m`, `2h` or `3d`.",
+          "kind": "text",
+          "long": "since",
+          "name": "since",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "logs"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `logs` is asked.",
+        "properties": {
+          "count_by": {
+            "default": [],
+            "description": "Count the records by these keys instead of showing them, such as `mod` or `fields.hook`.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "filter": {
+            "default": null,
+            "description": "Which records to show, such as `level >= warn and mod = \"better-doors\"`. Without it, all of them.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "follow": {
+            "default": false,
+            "description": "Show the records that are there, and then each new one as it comes, until the job is cancelled. The records come\nas parts of the result. Without `run`, runs that start later are shown too.",
+            "type": "boolean"
+          },
+          "limit": {
+            "default": null,
+            "description": "The most records or counts to show. The newest records and the highest counts stay.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "run": {
+            "default": null,
+            "description": "The run to read: `last`, `all`, or a run id or the start of one. Without it, the last run.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "since": {
+            "default": null,
+            "description": "Only what happened this long ago or less, such as `30s`, `10m`, `2h` or `3d`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "title": "LogsRequest",
+        "type": "object"
+      },
+      "summary": "Show, filter and count the run logs.",
+      "tool_set": "player"
+    },
+    {
+      "changes": false,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Confirms that an Instance is sound: it runs the Doctor on the Instance, checks that the installed nv-rs is the file its install record names, and prints the launch plan of the vanilla plus xNVSE path. The Instance is named with --instance, or is the current one. It reads only. The exit code is 0 when the install is confirmed, 3 when it is not (a finding at or above --fail-on, or an nv-rs that differs from its record), 2 when the folder cannot be checked.",
+      "name": "verify",
+      "outcome_schema": {
+        "$defs": {
+          "FindingOut": {
+            "description": "One finding of the Doctor.",
+            "properties": {
+              "code": {
+                "description": "The stable identifier of the check, such as `loadorder.missing-master`.",
+                "type": "string"
+              },
+              "message": {
+                "description": "What was found and, where it helps, what to do.",
+                "type": "string"
+              },
+              "severity": {
+                "description": "How serious it is: `info`, `warning` or `error`.",
+                "type": "string"
+              },
+              "subject": {
+                "description": "What it is about: a file, a Mod or a plugin.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "severity",
+              "subject",
+              "message"
+            ],
+            "type": "object"
+          },
+          "Findings": {
+            "description": "What the Doctor found, counted and listed.",
+            "properties": {
+              "errors": {
+                "description": "How many findings are errors.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "findings": {
+                "description": "The findings, in the order the checks ran.",
+                "items": {
+                  "$ref": "#/$defs/FindingOut"
+                },
+                "type": "array"
+              },
+              "info": {
+                "description": "How many findings are information.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "warnings": {
+                "description": "How many findings are warnings.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "worst": {
+                "description": "The most serious severity found, or none when nothing was found.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "info",
+              "warnings",
+              "errors",
+              "findings"
+            ],
+            "type": "object"
+          },
+          "NvRsOut": {
+            "description": "The state of the installed nv-rs against its install record.",
+            "properties": {
+              "installed": {
+                "description": "Whether the Instance has an nv-rs install record.",
+                "type": "boolean"
+              },
+              "message": {
+                "description": "What was found, in words.",
+                "type": "string"
+              },
+              "verified": {
+                "description": "Whether the program is the file the record names.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "installed",
+              "verified",
+              "message"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What the verification of an install says.",
+        "properties": {
+          "doctor": {
+            "$ref": "#/$defs/Findings",
+            "description": "What the Doctor found on the Instance."
+          },
+          "fail_on": {
+            "description": "The severity at or above which a finding of the Doctor fails the verification.",
+            "type": "string"
+          },
+          "launch_plan": {
+            "description": "The launch plan of the vanilla plus xNVSE path, as `nvmod verify --json` prints it."
+          },
+          "nv_rs": {
+            "$ref": "#/$defs/NvRsOut",
+            "description": "The installed nv-rs against its install record."
+          },
+          "report": {
+            "description": "The whole Doctor report, as `nvmod doctor --json` prints it."
+          },
+          "verified": {
+            "description": "Whether the install is confirmed: no finding at or above `fail_on`, and nv-rs is the file its record names.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "fail_on",
+          "verified",
+          "doctor",
+          "nv_rs",
+          "launch_plan",
+          "report"
+        ],
+        "title": "VerifyOutcome",
+        "type": "object"
+      },
+      "page": "verify-install",
+      "params": [
+        {
+          "default": "error",
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The severity at or above which a finding of the Doctor fails the verification.",
+          "kind": {
+            "choice": [
+              "info",
+              "warning",
+              "error"
+            ]
+          },
+          "long": "fail-on",
+          "name": "fail_on",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance to verify. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window"
+          ],
+          "help": "A masterlist file to compare the Load order with. Without it, only the plugin headers are checked.",
+          "kind": "path",
+          "long": "masterlist",
+          "name": "masterlist",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Profile to verify. Without it, the current Profile, or the active or only Profile of the\nInstance.",
+          "kind": "text",
+          "long": "profile",
+          "name": "profile",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "verify"
+      ],
+      "report": true,
+      "request_schema": {
+        "$defs": {
+          "FailOn": {
+            "description": "The severity at or above which a finding counts as a problem.",
+            "oneOf": [
+              {
+                "const": "info",
+                "description": "Every finding counts, information too.",
+                "type": "string"
+              },
+              {
+                "const": "warning",
+                "description": "A warning or an error counts.",
+                "type": "string"
+              },
+              {
+                "const": "error",
+                "description": "Only an error counts.",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `verify` is asked.",
+        "properties": {
+          "fail_on": {
+            "$ref": "#/$defs/FailOn",
+            "default": "error",
+            "description": "The severity at or above which a finding of the Doctor fails the verification."
+          },
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance to verify. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "masterlist": {
+            "default": null,
+            "description": "A masterlist file to compare the Load order with. Without it, only the plugin headers are checked.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "profile": {
+            "default": null,
+            "description": "The name of the Profile to verify. Without it, the current Profile, or the active or only Profile of the\nInstance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "title": "VerifyRequestIn",
+        "type": "object"
+      },
+      "summary": "Confirm that an Instance is sound: the Doctor, nv-rs against its record, and the launch plan.",
+      "tool_set": "player"
+    }
+  ],
+  "run_event": {
+    "$defs": {
+      "Failure": {
+        "description": "A failed job: its kind and one line a person can read.",
+        "properties": {
+          "kind": {
+            "$ref": "#/$defs/FailureKind",
+            "description": "What kind of failure."
+          },
+          "summary": {
+            "description": "One line that says what happened. No path of the machine and no text of a game file.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "summary"
+        ],
+        "type": "object"
+      },
+      "FailureKind": {
+        "description": "The kind of a failure. A caller decides what to do (an exit code, a message class) from the\nkind and never from the text.",
+        "oneOf": [
+          {
+            "const": "invalid",
+            "description": "The request itself is wrong: a missing or unknown parameter, a value of the wrong type.",
+            "type": "string"
+          },
+          {
+            "const": "refused",
+            "description": "The job refused before it changed anything: a precondition does not hold.",
+            "type": "string"
+          },
+          {
+            "const": "corrupt",
+            "description": "What the job read is damaged or fails its checks.",
+            "type": "string"
+          },
+          {
+            "const": "failed",
+            "description": "A step failed. What the job had changed is rolled back.",
+            "type": "string"
+          },
+          {
+            "const": "internal",
+            "description": "A fault in the program: a panic, or a state that cannot occur.",
+            "type": "string"
+          }
+        ]
+      },
+      "RunResult": {
+        "description": "How a run ended, for the window.",
+        "oneOf": [
+          {
+            "description": "The job finished.",
+            "properties": {
+              "exit_code": {
+                "description": "The exit code the command line would give.",
+                "format": "uint8",
+                "maximum": 255,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "status": {
+                "const": "completed",
+                "type": "string"
+              },
+              "text": {
+                "description": "The outcome as text for a person.",
+                "type": "string"
+              },
+              "value": {
+                "description": "The outcome, as the job's outcome schema describes it."
+              }
+            },
+            "required": [
+              "status",
+              "value",
+              "text",
+              "exit_code"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The job was cancelled.",
+            "properties": {
+              "exit_code": {
+                "description": "The exit code the command line would give.",
+                "format": "uint8",
+                "maximum": 255,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "status": {
+                "const": "cancelled",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "exit_code"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The job failed.",
+            "properties": {
+              "exit_code": {
+                "description": "The exit code the command line would give.",
+                "format": "uint8",
+                "maximum": 255,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "failure": {
+                "$ref": "#/$defs/Failure",
+                "description": "Why."
+              },
+              "status": {
+                "const": "failed",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "failure",
+              "exit_code"
+            ],
+            "type": "object"
+          }
+        ]
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "One event of a run.",
+    "oneOf": [
+      {
+        "description": "The job started.",
+        "properties": {
+          "changes": {
+            "description": "Whether the job changes anything on the machine.",
+            "type": "boolean"
+          },
+          "event": {
+            "const": "started",
+            "type": "string"
+          },
+          "job": {
+            "description": "The job's name.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event",
+          "job",
+          "changes"
+        ],
+        "type": "object"
+      },
+      {
+        "description": "The job made progress.",
+        "properties": {
+          "done": {
+            "description": "Units of work finished.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "event": {
+            "const": "progress",
+            "type": "string"
+          },
+          "label": {
+            "description": "What the job is doing.",
+            "type": "string"
+          },
+          "total": {
+            "description": "Units of work in total; zero when not known.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "event",
+          "label",
+          "done",
+          "total"
+        ],
+        "type": "object"
+      },
+      {
+        "description": "The job ended. Always the last event.",
+        "properties": {
+          "event": {
+            "const": "finished",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/$defs/RunResult",
+            "description": "How it ended."
+          }
+        },
+        "required": [
+          "event",
+          "result"
+        ],
+        "type": "object"
+      }
+    ],
+    "title": "RunEvent"
+  }
+}

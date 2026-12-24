@@ -3,7 +3,7 @@
      exists is refused with its message under the field); Enter does what the main button does. -->
 <script setup lang="ts">
 import { computed } from 'vue'
-import { act, G, inp, tick } from '../bridge'
+import { act, G, inp, tick } from '../made-up'
 import { UiButton, UiDialog, UiField, UiText } from '../ui'
 
 /* a copy: the legacy state is a plain object, so a change inside it is seen only when the copy differs */

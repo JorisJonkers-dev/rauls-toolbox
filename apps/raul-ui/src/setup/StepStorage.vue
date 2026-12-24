@@ -2,7 +2,7 @@
 <!-- Setup, Storage: where mods, LOD and backups live. One question and the shared folder block, in the step's card. Next pressed with no folder marks it Required. -->
 <script setup lang="ts">
 import { computed } from 'vue'
-import { act, G, tick } from '../bridge'
+import { act, G, tick } from '../made-up'
 import { UiFolder, UiNotice, UiPanel, UiStepNav } from '../ui'
 import { useRequired } from './required'
 

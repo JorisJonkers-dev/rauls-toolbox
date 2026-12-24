@@ -4,7 +4,7 @@
 <script setup lang="ts">
 import type { KvItem } from '../ui'
 import { computed } from 'vue'
-import { act, G, tick } from '../bridge'
+import { act, G, tick } from '../made-up'
 import { UiBar, UiButton, UiDialog, UiEmpty, UiKv, UiNotice, UiPickList, UiRow, UiRows, UiSeg, UiStatus, UiTag, UiText } from '../ui'
 
 const m = computed(() => {

@@ -2,7 +2,7 @@
 <!-- Install a collection from a Nexus link: paste the link, it is checked, then what it is and where it goes. -->
 <script setup lang="ts">
 import { computed } from 'vue'
-import { act, G, inp, tick } from '../bridge'
+import { act, G, inp, tick } from '../made-up'
 import { UiBar, UiButton, UiDialog, UiField, UiKv, UiNotice, UiSeg, UiStatus, UiText } from '../ui'
 
 const m = computed(() => {

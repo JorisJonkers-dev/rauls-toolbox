@@ -3,7 +3,7 @@
      yourself), then the options pages with their big picture. -->
 <script setup lang="ts">
 import { computed } from 'vue'
-import { act, G, tick } from '../bridge'
+import { act, G, tick } from '../made-up'
 import FomodPage from '../parts/FomodPage.vue'
 import { UiButton, UiChoice, UiDialog, UiNotice, UiRow, UiRows, UiStatus, UiTag, UiText } from '../ui'
 

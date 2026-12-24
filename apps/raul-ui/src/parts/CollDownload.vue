@@ -6,7 +6,7 @@
 import type { RunItem } from '../ui'
 import type { Coll } from './collection'
 import { computed } from 'vue'
-import { G, tick } from '../bridge'
+import { G, tick } from '../made-up'
 import { etaText, UiButton, UiNotice, UiPanel } from '../ui'
 import DownloadRun from './DownloadRun.vue'
 

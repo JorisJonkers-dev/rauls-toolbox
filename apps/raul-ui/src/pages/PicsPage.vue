@@ -6,7 +6,7 @@
 <script setup lang="ts">
 import type { ActBtn } from '../parts/PageActs.vue'
 import { computed } from 'vue'
-import { act, G, tick } from '../bridge'
+import { act, G, tick } from '../made-up'
 import { clockBar, jobOf } from '../parts/jobs'
 import PageActs from '../parts/PageActs.vue'
 import {

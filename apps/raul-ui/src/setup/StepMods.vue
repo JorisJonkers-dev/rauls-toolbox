@@ -8,7 +8,7 @@
 <script setup lang="ts">
 import type { RowParts, RunItem } from '../ui'
 import { computed, ref } from 'vue'
-import { act, G, tick } from '../bridge'
+import { act, G, tick } from '../made-up'
 import DownloadRun from '../parts/DownloadRun.vue'
 import NexusRow from '../parts/NexusRow.vue'
 import {

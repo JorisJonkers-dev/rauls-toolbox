@@ -4,7 +4,7 @@
      test remember it). -->
 <script setup lang="ts">
 import { computed } from 'vue'
-import { act, G, tick } from '../bridge'
+import { act, G, tick } from '../made-up'
 import { UiButton, UiToast } from '../ui'
 
 const p = defineProps<{ where: string }>()

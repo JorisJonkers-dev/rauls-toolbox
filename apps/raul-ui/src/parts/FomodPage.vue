@@ -4,7 +4,7 @@
 <script setup lang="ts">
 import type { FomodModel } from '../legacy'
 import { computed } from 'vue'
-import { act } from '../bridge'
+import { act } from '../made-up'
 import { UiBigPicture, UiChoice, UiText } from '../ui'
 
 const p = defineProps<{ m: FomodModel }>()

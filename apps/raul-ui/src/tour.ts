@@ -4,7 +4,8 @@
    changes no state and runs no action. The tour finds the elements to highlight by their `data-tour` attribute, never by
    a class; a `data-tour` on a component says "the guided tour points here", so keep it when restyling or moving one.
    The state is the mock of bridge.ts (S, U, P()), so a field here is a read of one of those. */
-import { G } from './bridge'
+import { G } from './made-up'
+import { useRun } from './service'
 
 /* the default Game settings of the demo, to tell a changed option from an untouched one */
 const GS_DEFAULT = {
@@ -155,7 +156,7 @@ function snapshot(): TourSnapshot | null {
     gsCapSet: !!gs && gs.cap !== undefined && String(gs.cap) !== GS_DEFAULT.cap,
     gsIni: Object.keys(rec(gs?.ini)).length + Object.keys(rec(gs?.raw)).length,
     lastCheck: num(g.lastCheck),
-    docRun: num(g.docRun),
+    docRun: useRun('doctor').value.endedAt ?? 0,
     tbVer: str(g.tbVer),
     engine: str(g.engine),
   }

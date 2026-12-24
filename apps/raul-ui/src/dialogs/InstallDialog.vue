@@ -4,7 +4,7 @@
 <script setup lang="ts">
 import type { KvItem } from '../ui'
 import { computed } from 'vue'
-import { act, G, inp, tick } from '../bridge'
+import { act, G, inp, tick } from '../made-up'
 import FomodPage from '../parts/FomodPage.vue'
 import { clockBar, jobOf } from '../parts/jobs'
 import { UiBar, UiButton, UiDialog, UiKv, UiNotice, UiPickList, UiSelect, UiText, UiTimeBar } from '../ui'

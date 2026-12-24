@@ -2,7 +2,7 @@
 <!-- The Nexus key: paste it, it is saved and checked, then what Nexus said about it. -->
 <script setup lang="ts">
 import { computed } from 'vue'
-import { act, G, inp, tick } from '../bridge'
+import { act, G, inp, tick } from '../made-up'
 import { UiBar, UiButton, UiDialog, UiField, UiNotice, UiStatus, UiText } from '../ui'
 
 const m = computed(() => {

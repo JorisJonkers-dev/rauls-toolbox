@@ -5,7 +5,7 @@
 <script setup lang="ts">
 import type { AdvSetting } from '../legacy'
 import { computed } from 'vue'
-import { act, G, inp, tick } from '../bridge'
+import { act, G, inp, tick } from '../made-up'
 import { UiCheckbox, UiField, UiNotice, UiSetRow, UiSetSection, UiSwitch, UiTag } from '../ui'
 
 const UNDERSTAND = 'I understand that wrong values can leave distant land missing, slow or broken.'

@@ -5,7 +5,7 @@ import type { ComputedRef } from 'vue'
 import type { CollCounts, CollMod, InstallRun, ModList } from '../legacy'
 import type { KvItem } from '../ui'
 import { computed } from 'vue'
-import { G, tick } from '../bridge'
+import { G, tick } from '../made-up'
 
 export const TABS: [id: string, label: string][] = [
   ['ov', 'Overview'],

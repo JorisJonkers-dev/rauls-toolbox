@@ -5,7 +5,7 @@
 import type { WritableComputedRef } from 'vue'
 import type { ListState } from '../ui'
 import { computed } from 'vue'
-import { act, G, inp, tick } from '../bridge'
+import { act, G, inp, tick } from '../made-up'
 
 export function legacyList(key: string, sort: { s: string; d: 'asc' | 'desc' }): WritableComputedRef<ListState> {
   const read = (): ListState => {

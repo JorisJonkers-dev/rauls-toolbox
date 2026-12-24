@@ -2,7 +2,7 @@
 <!-- Export the profile as a collection: what goes in and stays out, the name, who it is made for, where it is saved. -->
 <script setup lang="ts">
 import { computed } from 'vue'
-import { act, G, inp, tick } from '../bridge'
+import { act, G, inp, tick } from '../made-up'
 import { UiBar, UiButton, UiDialog, UiField, UiNotice, UiPath, UiRow, UiRows, UiSeg, UiStatus, UiTag, UiText } from '../ui'
 
 const m = computed(() => {

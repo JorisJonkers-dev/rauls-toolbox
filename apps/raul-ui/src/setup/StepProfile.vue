@@ -5,7 +5,7 @@
 <script setup lang="ts">
 import type { ChoiceMeta, Mark } from '../ui'
 import { computed } from 'vue'
-import { act, G, tick } from '../bridge'
+import { act, G, tick } from '../made-up'
 import { UiChoice, UiPanel, UiStepNav } from '../ui'
 
 type Opt = [value: string, title: string, text: string]

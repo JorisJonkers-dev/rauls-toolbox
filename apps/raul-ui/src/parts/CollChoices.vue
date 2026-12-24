@@ -5,7 +5,7 @@
 <script setup lang="ts">
 import type { ListState, RowParts } from '../ui'
 import { computed } from 'vue'
-import { act, G, tick } from '../bridge'
+import { act, G, tick } from '../made-up'
 import {
   sortRows,
   UiActionBar,

@@ -2,7 +2,7 @@
 <!-- Enable a collection: only it, or on top of what is enabled. -->
 <script setup lang="ts">
 import { computed } from 'vue'
-import { act, G, tick } from '../bridge'
+import { act, G, tick } from '../made-up'
 import { UiButton, UiChoice, UiDialog } from '../ui'
 
 const v = computed(() => {

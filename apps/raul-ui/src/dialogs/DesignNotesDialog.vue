@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!-- Design notes: what this proposal changes. Each item is something that was asked for, and Go to shows it. -->
 <script setup lang="ts">
-import { act, G } from '../bridge'
+import { act, G } from '../made-up'
 import { UiButton, UiDialog, UiRow, UiRows, UiText } from '../ui'
 </script>
 

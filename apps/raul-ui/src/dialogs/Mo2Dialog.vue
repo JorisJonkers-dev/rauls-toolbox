@@ -3,7 +3,7 @@
      and whether every file is copied; then the work, the files that disagree, the failure, or what was imported. -->
 <script setup lang="ts">
 import { computed } from 'vue'
-import { act, G, inp, tick } from '../bridge'
+import { act, G, inp, tick } from '../made-up'
 import { clockBar } from '../parts/jobs'
 import Mo2Finds from '../parts/Mo2Finds.vue'
 import { UiButton, UiCheckbox, UiDialog, UiKv, UiNotice, UiPickList, UiRow, UiRows, UiSelect, UiStatus, UiText, UiTimeBar } from '../ui'

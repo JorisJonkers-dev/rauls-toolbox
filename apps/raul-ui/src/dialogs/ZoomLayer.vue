@@ -2,7 +2,7 @@
 <!-- The picture of an install option shown full size, over the dialog that opened it. -->
 <script setup lang="ts">
 import { computed } from 'vue'
-import { act, G, tick } from '../bridge'
+import { act, G, tick } from '../made-up'
 import { UiZoom } from '../ui'
 
 const m = computed(() => {

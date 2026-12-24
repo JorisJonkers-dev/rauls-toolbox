@@ -3,7 +3,7 @@
      create a new one (a name to type) or discard. Nothing is a version until it is saved. -->
 <script setup lang="ts">
 import { computed } from 'vue'
-import { act, G, inp, tick } from '../bridge'
+import { act, G, inp, tick } from '../made-up'
 import { UiButton, UiDialog, UiField, UiGroup, UiRow, UiText } from '../ui'
 
 /* a copy: the legacy state is a plain object, so a change inside it is seen only when the copy differs */

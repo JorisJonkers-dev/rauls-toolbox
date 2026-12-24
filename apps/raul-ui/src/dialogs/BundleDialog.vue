@@ -3,7 +3,7 @@
      Nothing is sent. -->
 <script setup lang="ts">
 import { computed } from 'vue'
-import { act, G, tick } from '../bridge'
+import { act, G, tick } from '../made-up'
 import { UiBar, UiButton, UiDialog, UiNotice, UiRow, UiRows, UiStatus, UiSwitch, UiTag } from '../ui'
 
 const m = computed(() => {

@@ -2,7 +2,7 @@
 /* Reading the running jobs of the legacy demo, and the time bar a job card shows for one. Call both after tick(). */
 import type { Job } from '../legacy'
 import type { TimeBar } from '../ui'
-import { G } from '../bridge'
+import { G } from '../made-up'
 import { clockT, etaText } from '../ui'
 
 function isJob(x: unknown): x is Job {

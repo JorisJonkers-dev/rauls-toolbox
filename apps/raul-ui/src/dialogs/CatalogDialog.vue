@@ -3,7 +3,7 @@
      and from a file. -->
 <script setup lang="ts">
 import { computed } from 'vue'
-import { act, G, tick } from '../bridge'
+import { act, G, tick } from '../made-up'
 import { UiButton, UiCatCard, UiCatGrid, UiDialog, UiSection, UiStatus, UiText } from '../ui'
 
 const m = computed(() => {

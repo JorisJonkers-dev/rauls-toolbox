@@ -4,7 +4,7 @@
      it did not (red, with Browse). A typed or browsed folder is checked the same way. -->
 <script setup lang="ts">
 import { computed } from 'vue'
-import { act, G, tick } from '../bridge'
+import { act, G, tick } from '../made-up'
 import { UiFindBar, UiFolder, UiPanel, UiStepNav } from '../ui'
 import { jobP, useAutoStart } from './job'
 import { useRequired } from './required'

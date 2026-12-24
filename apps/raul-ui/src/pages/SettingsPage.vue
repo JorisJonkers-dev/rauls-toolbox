@@ -4,7 +4,7 @@
 <script setup lang="ts">
 import type { RowParts } from '../ui'
 import { computed } from 'vue'
-import { act, G, tick } from '../bridge'
+import { act, G, tick } from '../made-up'
 import { clean, opened, typed } from '../parts/folders'
 import NexusRow from '../parts/NexusRow.vue'
 import {

@@ -6,7 +6,7 @@
 import type { HistRow } from '../parts/RunHistory.vue'
 import type { ChartMark, ChartRun, MenuItem, RouteMap, RowParts, StatTile } from '../ui'
 import { computed } from 'vue'
-import { act, G, tick } from '../bridge'
+import { act, G, tick } from '../made-up'
 import { rowOf, setGame, toggleGame } from '../parts/game'
 import GameRow from '../parts/GameRow.vue'
 import { clockBar, jobOf } from '../parts/jobs'

@@ -6,7 +6,7 @@
 import type { ActBtn } from '../parts/PageActs.vue'
 import type { RowParts } from '../ui'
 import { computed } from 'vue'
-import { act, G, tick } from '../bridge'
+import { act, G, tick } from '../made-up'
 import CollChoices from '../parts/CollChoices.vue'
 import CollDownload from '../parts/CollDownload.vue'
 import { TABS, useCollection } from '../parts/collection'

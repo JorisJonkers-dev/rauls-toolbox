@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: rauls-trusty-toolbox/raul-ui-bridge
-/* The state the components read and the actions they run. This file is new code, not a port: it stands in for the typed
-   service interface of ADR 0052 (Task #63 replaces it). It holds the mock state of mock.ts as one reactive object, so a
-   component that reads G renders again when an action changes it. Nothing here calls the desktop shell or any engine.
+/* The made-up state that the screens without a job read, and the actions they run (see made-up.ts). It holds the mock state of
+   mock.ts as one reactive object, so a component that reads G renders again when an action changes it. Nothing here calls the
+   desktop shell or any engine; what is real goes through src/service.
 
    A click on an element with data-act runs act(data-act, data-arg) through the document's click handler in the components
    that do it; an input with data-in hands its value to inp(). Both are thin here: only the actions in mock.ts run. */

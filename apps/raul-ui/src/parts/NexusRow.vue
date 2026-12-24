@@ -5,7 +5,7 @@
 <script setup lang="ts">
 import type { MenuItem, RowParts } from '../ui'
 import { computed, ref, watch } from 'vue'
-import { act, G, inp, tick } from '../bridge'
+import { act, G, inp, tick } from '../made-up'
 import { UiAvatar, UiButton, UiField, UiLink, UiMore, UiRow, UiStatus, UiTag } from '../ui'
 
 type Tone = '' | 'ok' | 'info' | 'warn'

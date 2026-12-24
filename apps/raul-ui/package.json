@@ -8,14 +8,16 @@
     "node": "^20.19.0 || >=22.12.0"
   },
   "scripts": {
-    "dev": "vite",
-    "build": "vue-tsc --noEmit && vite build && vite build --mode judge && vite build --mode gallery",
+    "dev": "vite --mode demo",
+    "build": "vue-tsc --noEmit && vite build --mode demo && vite build --mode judge && vite build --mode gallery",
     "lint": "eslint . --max-warnings 0",
     "lint:fix": "eslint . --fix",
     "typecheck": "vue-tsc --noEmit",
-    "verify": "pnpm lint && pnpm lint:css && pnpm check && pnpm typecheck && pnpm build",
+    "verify": "pnpm lint && pnpm lint:css && pnpm check && pnpm typecheck && pnpm test && pnpm build",
     "lint:css": "stylelint \"src/**/*.{css,vue}\" --max-warnings 0",
-    "check": "node scripts/check-components.ts"
+    "check": "node scripts/check-components.ts && node scripts/gen-types.ts --check",
+    "types": "node scripts/gen-types.ts",
+    "test": "node scripts/test.ts"
   },
   "devDependencies": {
     "@antfu/eslint-config": "10.0.0",

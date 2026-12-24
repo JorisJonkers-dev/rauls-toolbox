@@ -3,7 +3,7 @@
      the extra buttons, and Close. -->
 <script setup lang="ts">
 import { computed } from 'vue'
-import { act, G, tick } from '../bridge'
+import { act, G, tick } from '../made-up'
 import { UiButton, UiDialog, UiText } from '../ui'
 
 const m = computed(() => {

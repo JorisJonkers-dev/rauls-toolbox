@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /* The attention dot of a tab: the worst severity of the notes that point at it, with the reasons as its title. Call after tick(). */
-import { G } from '../bridge'
+import { G } from '../made-up'
 
 export function tabDot(tab: string): { sev: 'warn' | 'err'; why: string } | undefined {
   const list = G.NOTES().filter((n) => n.tab === tab)
