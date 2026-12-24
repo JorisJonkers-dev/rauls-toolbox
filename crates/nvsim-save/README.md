@@ -1,0 +1,41 @@
+# nvsim-save
+
+The engine's save file, as bytes: a header, one section per part of the simulation, and keys for forms that outlast a load order. It is the engine's own format and has nothing to do with the save files of the original game, which `nvdata-fos` reads.
+
+Role: `domain`. No file, no clock, no process: the file itself is behind the seam `SaveStore`. The design is in [docs/design/data-and-identity.md](../../docs/design/data-and-identity.md), Identity and Saves.
+
+| Item | Is |
+| --- | --- |
+| `SaveFile` | The header and the sections. `to_bytes` and `read` are the whole file; `put` and `get` are the section of one part |
+| `SaveSection` | The trait of a part: its name, its version, and how its state is written and read |
+| `SectionWriter`, `SectionReader` | The values of a section |
+| `StableKey`, `SessionKeys` | The name of a form in a save, and the way between it and the `FormId` of this session |
+| `SaveStore`, `save`, `load` | The seam for the file, and the steps in their order: write a new file, then give it the name of the old one |
+
+## Rules
+
+- **A form is stored as a `StableKey`.** The writer has no function for a `FormId`, a `FormId` does not become a key by itself, and the key of a form made in play comes from `SessionKeys` only. One thing the compiler cannot see: a section that writes the bare number of a `FormId` with `u64`. Do not do that.
+- **A section stands alone.** The names of the plugins of its forms are in the section and not in the header. So a section that no part of this program knows keeps its meaning when it is carried into a save with other plugins (`take_unknown`, then `insert`).
+- **Reading changes nothing.** `SaveSection::read` gives a new state. The caller replaces the old one when every section has been read.
+- **The same state gives the same bytes.** Sections are in the order of their names. A list needs an order of its own.
+- **Every version since 1.0 is read.** `read` gets the version of the section. A change of the layout is a new version of that section, and a change of the file around it is a new version of the file. `saves/version-1.hex` is a save of version 1, and a test reads it.
+- **The bytes can come from anyone.** A length is compared with the bytes that are left before memory is used for it, a file has at most 1 GiB, and there is a [fuzz workspace](fuzz/README.md).
+
+## The file
+
+Numbers are little-endian. A text and a list have their length before them as a `u32`: for a text its bytes in UTF-8, for a list its items.
+
+| Bytes | What |
+| --- | --- |
+| 8 | `NVENSAVE` |
+| 4 | The version of the file, 1 |
+| 4 | The length of the head |
+| | The head: the digest of the launch plan (32 bytes), the last tick (`u64`), the list of the plugins (texts), and the list of the sections. For a section: its name (text), its version (`u32`), the length of its body (`u32`) and the SHA-256 of its body |
+| 32 | The SHA-256 of everything before it |
+| | The bodies of the sections, one after another, in the order of the list |
+
+Every byte is under a digest or has one allowed value. A changed byte, a file that was cut off and a file that goes on after its end are refused, and the error names the head or the section.
+
+A form in a section is a `u32`, then for a new plugin its name, then the local id as a `u32`. The first number is 0 for a form made in play, and otherwise the number of the plugin in this section, counted from 1 in the order in which they appear.
+
+The section `core` belongs to `nvsim-core` and holds what the loop of the simulation needs to go on.

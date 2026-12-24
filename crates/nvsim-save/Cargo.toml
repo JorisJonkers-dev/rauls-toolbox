@@ -1,0 +1,25 @@
+[package]
+name = "nvsim-save"
+description = "The engine's save file as bytes: its header, one section per part of the simulation, and keys that outlast a load order"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+
+[package.metadata.raul]
+role = "domain"
+parser = true
+
+[dependencies]
+nvbase-digest = { path = "../nvbase-digest" }
+nvbase-schema = { path = "../nvbase-schema" }
+nvdata-resolve = { path = "../nvdata-resolve" }
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true
