@@ -41,7 +41,7 @@ One line per page, sorted by title.
 - [The downloads library](downloads.md): list the archives in the downloads folder with their Mod Organizer 2 state, match them to Mods, install and tidy them.
 - [The Mod list and its priority](mod-list-and-priority.md): list the Mods of a Profile, turn them on and off, move them, group them with separators, and manage their folders.
 - [The nvdata inspector](nvdata-inspector.md): dump and verify plugin, archive and mesh files for mod authors (planned; only small pieces exist today).
-- [The Raul program and its commands](raul-commands.md): what the new `raul` program does today, what the old Toolbox command line (`raul-legacy`) still does, and what is a stub.
+- [The Raul program and its commands](raul-commands.md): what the new `raul` program does today, what only the old Toolbox command line (`raul-legacy`) still does, and what is a stub.
 - [The Raul tool server](raul-mcp.md): `raul mcp` serves the jobs of the registry to an assistant over the Model Context Protocol, read and plan only, never a file path.
 - [The real-file lane](game-data-lane.md): run every reader of game files on your own game install, and get counts and no content.
 - [Undo and the trash](undo-and-trash.md): undo the last change to an Instance with `nvmod rollback`, and see or empty the trash that makes undo possible.

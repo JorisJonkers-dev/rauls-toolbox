@@ -1,16 +1,32 @@
 # The Raul program and its commands
 
-Summary: what the new `raul` program does today, what the old Toolbox command line (`raul-legacy`) still does, and what is a stub.
+Summary: what the new `raul` program does today, what only the old Toolbox command line (`raul-legacy`) still does, and what is a stub.
 
 `raul` is the player's program. Today two command lines exist side by side: the new `raul` (`crates/raul`), and the old
-Toolbox command line, built as the program `raul-legacy`, which holds nearly all the working commands.
+Toolbox command line, built as the program `raul-legacy`, which still has nearly all of its commands.
 
 ## State
 
-Partly built. The new `raul` is built from a registry of jobs ([ADR 0056](../adr/0056-one-interface-raul.md)). The
-registered jobs are `doctor`, `game find`, [`lod`](lod-generation.md) with its commands, [`logs`](run-logs.md), [`sort`](load-order-sorting.md) with `check`, `files` and `rules`, and `verify`; `raul schema` prints the JSON Schemas of the jobs, and `raul mcp` serves them, except `logs`, to an assistant
-([raul-mcp.md](raul-mcp.md)). `raul play` is not a job yet: it parses and prints `not available yet` (exit 1). The commands planned in section 8.5 of [PLAN.md](../PLAN.md) beyond these
-(`game get`, `game verify`, `account`, `engine`, `mods`, `loadorder`, `ttw`, `compat`) are not in the new program.
+Partly built. The new `raul` is built from a registry of jobs ([ADR 0056](../adr/0056-one-interface-raul.md)). These work:
+
+| Command | Page |
+| --- | --- |
+| `raul backup` | [backups.md](backups.md) |
+| `raul doctor` | [doctor.md](doctor.md) |
+| `raul game find` | [game-discovery.md](game-discovery.md) |
+| `raul instance` | [mo2-import.md](mo2-import.md) |
+| `raul lod` | [lod-generation.md](lod-generation.md), [lod-inspection.md](lod-inspection.md) |
+| `raul logs` | [run-logs.md](run-logs.md) |
+| `raul mods` | [mod-list-and-priority.md](mod-list-and-priority.md), [mod-install.md](mod-install.md) |
+| `raul plugins` | [plugin-order.md](plugin-order.md) |
+| `raul profile` | [profiles.md](profiles.md), [staging.md](staging.md) |
+| `raul saves` | [saves.md](saves.md) |
+| `raul sort` | [load-order-sorting.md](load-order-sorting.md) |
+| `raul verify` | [verify-install.md](verify-install.md) |
+
+`raul schema` prints the JSON Schemas of the jobs, and `raul mcp` serves them, except `logs`, to an assistant
+([raul-mcp.md](raul-mcp.md)). `raul play` is not a job yet: it parses and prints `not available yet` (exit 1). Of the commands
+planned in section 8.5 of [PLAN.md](../PLAN.md), `game get`, `game verify`, `account`, `engine`, `ttw` and `compat` are not in the new program.
 The old command line is complete for what it covers; the two are not merged.
 
 ## How to use it
