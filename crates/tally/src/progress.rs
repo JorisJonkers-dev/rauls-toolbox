@@ -128,36 +128,36 @@ fn no_capability(track: &Track, capability: &str, id: &str) -> String {
     )
 }
 
-/// What is wrong with the capabilities of a catalogue, as the code and the message of a check: a mapped prefix that
-/// fits no id, a mapped capability the track does not list, and a feature in the total whose capability it does not
-/// list. The table is checked in full, so that a feature that enters the total later finds its place. An unknown
-/// capability is named once, not once per feature.
-fn mistakes(cat: &Catalogue, track: &Track) -> Vec<(&'static str, String)> {
+/// The mapped prefixes that fit no id. This needs no tracks file.
+fn unused_prefixes(cat: &Catalogue) -> Vec<String> {
+    let overrides = &cat.settings.progress.capabilities;
+    overrides
+        .keys()
+        .filter(|prefix| !cat.items().any(|i| capability::fits(prefix, &i.id)))
+        .map(|p| format!("progress.capabilities maps `{p}`, but no id starts with it"))
+        .collect()
+}
+
+/// The capabilities the track does not list: those the table maps to, and those of the features in the total. The
+/// table is checked in full, so that a feature that enters the total later finds its place. An unknown capability is
+/// named once, not once per feature.
+fn unknown_capabilities(cat: &Catalogue, track: &Track) -> Vec<String> {
     let overrides = &cat.settings.progress.capabilities;
     let mut out = Vec::new();
     let mut seen = BTreeSet::new();
     for (prefix, id) in overrides {
-        if !cat.items().any(|i| capability::fits(prefix, &i.id)) {
-            out.push((
-                "capability-prefix",
-                format!("progress.capabilities maps `{prefix}`, but no id starts with it"),
-            ));
-        }
         if track.get(id).is_none() && seen.insert(id.as_str()) {
-            out.push((
-                "capability-unknown",
-                format!(
-                    "progress.capabilities maps `{prefix}` to `{id}`, which {} does not list for the track `{}`",
-                    tracks::FILE,
-                    track.id
-                ),
+            out.push(format!(
+                "progress.capabilities maps `{prefix}` to `{id}`, which {} does not list for the track `{}`",
+                tracks::FILE,
+                track.id
             ));
         }
     }
     for it in cat.items().filter(|i| i.in_total()) {
         let id = capability::of(&it.id, overrides);
         if track.get(id).is_none() && seen.insert(id) {
-            out.push(("capability-unknown", no_capability(track, id, &it.id)));
+            out.push(no_capability(track, id, &it.id));
         }
     }
     out
@@ -224,7 +224,7 @@ fn feature_sets(
 /// and so is a catalogue that names no track.
 ///
 /// # Errors
-/// When a catalogue names a track that `tracks` does not have, its capabilities have a mistake, two
+/// With every mistake found: when a file of a catalogue could not be read or does not parse, a catalogue names a track that `tracks` does not have, its capabilities have a mistake, two
 /// catalogues of a track count a feature with the same id, or its evidence files cannot be read.
 pub fn rows(
     tracks: &Tracks,
@@ -232,18 +232,35 @@ pub fn rows(
     results: Option<&Results>,
 ) -> Result<Vec<TrackRow>, Error> {
     let mut found: BTreeMap<&str, Found> = BTreeMap::new();
+    let mut errors: Vec<Error> = Vec::new();
     for (cat, sites) in catalogues {
         let Some(id) = &cat.settings.progress.track else {
             continue;
         };
-        let at = |e: String| format!("catalogue `{}`: {e}", cat.id());
-        let track = track(tracks, id).map_err(|e| Error::Data(at(e)))?;
-        if let Some((_, e)) = mistakes(cat, track).into_iter().next() {
-            return Err(Error::Data(at(e)));
+        if !cat.errors.is_empty() {
+            errors.extend_from_slice(&cat.errors);
+            continue;
         }
-        let extents = report::extents(cat).map_err(at)?;
-        let states = state::all(cat, sites, results);
-        let sets = feature_sets(cat, &states, &extents).map_err(at)?;
+        let place = format!("catalogue `{}`", cat.id());
+        let mut mistakes = unused_prefixes(cat);
+        let track = track(tracks, id);
+        match &track {
+            Ok(t) => mistakes.extend(unknown_capabilities(cat, t)),
+            Err(e) => mistakes.push(e.clone()),
+        }
+        errors.extend(mistakes.iter().map(|e| Error::Data(e.clone()).at(&place)));
+        let sets = report::extents(cat).and_then(|extents| {
+            let states = state::all(cat, sites, results);
+            feature_sets(cat, &states, &extents)
+        });
+        let (track, sets) = match (track, sets) {
+            (Ok(track), Ok(sets)) => (track, sets),
+            (_, Err(e)) => {
+                errors.push(Error::Run(e).at(&place));
+                continue;
+            }
+            (Err(_), _) => continue,
+        };
         let of_track = found.entry(track.id.as_str()).or_default();
         let list = if sets.is_empty() {
             &mut of_track.empty
@@ -255,14 +272,19 @@ pub fn rows(
             name: cat.settings.progress.name.clone(),
         });
         for row in sets.values().flatten().flat_map(|s| &s.features) {
-            if let Some(other) = of_track.seen.insert(row.id.clone(), cat.id()) {
-                return Err(Error::Data(format!(
+            let Some(other) = of_track.seen.insert(row.id.clone(), cat.id()) else {
+                continue;
+            };
+            errors.push(Error::Data(if other == cat.id() {
+                format!("{place}: the feature `{}` is defined twice", row.id)
+            } else {
+                format!(
                     "the feature `{}` is in the catalogue `{other}` and in the catalogue `{}`, so the track `{}` would count it twice",
                     row.id,
                     cat.id(),
                     track.id
-                )));
-            }
+                )
+            }));
         }
         for (capability, mut more) in sets {
             of_track
@@ -271,6 +293,9 @@ pub fn rows(
                 .or_default()
                 .append(&mut more);
         }
+    }
+    if let Some(e) = Error::all(&errors) {
+        return Err(e);
     }
     let mut out = Vec::new();
     for t in &tracks.track {
@@ -338,19 +363,14 @@ pub fn of_catalogue(
 
 /// The folders in `dir` that hold a `tally.toml`, sorted. Only a folder without that file is no catalogue; an entry
 /// that cannot be read is an error, since a catalogue may be behind it.
-fn catalogue_folders(dir: &Path) -> Result<Vec<PathBuf>, String> {
-    let at = |p: &Path, e: &io::Error| format!("{}: {e}", p.display());
+fn catalogue_folders(dir: &Path) -> Result<Vec<PathBuf>, Error> {
+    let at = |p: &Path, e: &io::Error| Error::Run(format!("{}: {e}", p.display()));
     let mut out = Vec::new();
     for entry in fs::read_dir(dir).map_err(|e| at(dir, &e))? {
         let folder = entry.map_err(|e| at(dir, &e))?.path();
-        if !fs::metadata(&folder).map_err(|e| at(&folder, &e))?.is_dir() {
-            continue;
-        }
-        let settings = folder.join("tally.toml");
-        match fs::metadata(&settings) {
-            Ok(_) => out.push(folder),
-            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
-            Err(e) => return Err(at(&settings, &e)),
+        let is_folder = fs::metadata(&folder).map_err(|e| at(&folder, &e))?.is_dir();
+        if is_folder && catalogue::is_there(&folder.join("tally.toml"))? {
+            out.push(folder);
         }
     }
     out.sort();
@@ -363,22 +383,32 @@ fn catalogue_folders(dir: &Path) -> Result<Vec<PathBuf>, String> {
 /// When a file cannot be read or does not parse, or as [`rows`]. A catalogue that names a track is never
 /// skipped because of a mistake in it, since its features would then be missing from a total.
 pub fn of_folder(root: &Path, dir: &Path, results: Option<&Results>) -> Result<Progress, Error> {
-    let tracks = tracks::load(&dir.join(tracks::FILE))?;
+    let mut errors = Vec::new();
+    let tracks = tracks::load(&dir.join(tracks::FILE)).unwrap_or_else(|e| {
+        errors.push(e);
+        Tracks::default()
+    });
     let mut read = Vec::new();
     let mut without_track = Vec::new();
     for folder in catalogue_folders(dir)? {
         // The settings alone say whether the catalogue is in a total. When it is not, its items are for `check`.
-        let settings = catalogue::load_settings(root, &folder)?;
-        if settings.progress.track.is_none() {
-            without_track.push(catalogue::folder_name(&folder));
-            continue;
+        match catalogue::load_settings(root, &folder) {
+            Err(e) => {
+                errors.push(e);
+                continue;
+            }
+            Ok(s) if s.progress.track.is_none() => {
+                without_track.push(catalogue::folder_name(&folder));
+                continue;
+            }
+            Ok(_) => {}
         }
         let cat = catalogue::load(root, &folder)?;
-        if let Some(e) = cat.errors.first() {
-            return Err(e.clone());
-        }
         let sites = scan::scan(&cat).sites;
         read.push((cat, sites));
+    }
+    if let Some(e) = Error::all(&errors) {
+        return Err(e);
     }
     let catalogues: Vec<(&Catalogue, &[Site])> =
         read.iter().map(|(c, s)| (c, s.as_slice())).collect();
@@ -402,22 +432,23 @@ pub fn check(cat: &Catalogue, out: &mut Vec<Finding>) {
             format!("{file}: progress.name, the name a reader sees for the catalogue, is not set"),
         ));
     }
+    for e in unused_prefixes(cat) {
+        out.push(Finding::error("capability-prefix", format!("{file}: {e}")));
+    }
     let tracks = match tracks::load(&tracks_file(cat)) {
         Ok(t) => t,
         Err(e) => {
-            out.push(Finding::error("tracks-file", e.to_string()));
+            out.push(Finding::of("tracks-file", &e));
             return;
         }
     };
-    let track = match track(&tracks, id) {
-        Ok(t) => t,
-        Err(e) => {
-            out.push(Finding::error("track-unknown", format!("{file}: {e}")));
-            return;
-        }
-    };
-    for (code, message) in mistakes(cat, track) {
-        out.push(Finding::error(code, format!("{file}: {message}")));
+    match track(&tracks, id) {
+        Ok(track) => out.extend(
+            unknown_capabilities(cat, track)
+                .iter()
+                .map(|e| Finding::error("capability-unknown", format!("{file}: {e}"))),
+        ),
+        Err(e) => out.push(Finding::error("track-unknown", format!("{file}: {e}"))),
     }
 }
 

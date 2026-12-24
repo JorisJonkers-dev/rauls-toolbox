@@ -140,13 +140,16 @@ fn cmd_check(mut a: Args, out: &mut dyn Write) -> Result<i32, String> {
             allow_drop,
         },
     );
-    let errors = findings.iter().filter(|f| f.level == Level::Error).count();
+    let errors = findings
+        .iter()
+        .filter(|f| f.level != Level::Warning)
+        .count();
     let warnings = findings.len() - errors;
     for f in &findings {
-        let level = if f.level == Level::Error {
-            "error"
-        } else {
+        let level = if f.level == Level::Warning {
             "warning"
+        } else {
+            "error"
         };
         let _ = writeln!(out, "{level}[{}]: {}", f.code, f.message);
     }
@@ -159,13 +162,16 @@ fn cmd_check(mut a: Args, out: &mut dyn Write) -> Result<i32, String> {
         cat.sources.source.len(),
         sc.sites.len()
     );
+    if findings.iter().any(|f| f.level == Level::Unreadable) {
+        return Ok(2);
+    }
     Ok(i32::from(errors > 0))
 }
 
-/// The rows, or nothing after naming a mistake in the catalogue data, which is exit code 1 as in `check`.
-fn rows_or_mistake<T>(rows: Result<T, Error>, err: &mut dyn Write) -> Result<Option<T>, String> {
-    match rows {
-        Ok(rows) => Ok(Some(rows)),
+/// What was read, or nothing after naming a mistake in the catalogue data, which is exit code 1 as in `check`.
+fn unless_mistake<T>(read: Result<T, Error>, err: &mut dyn Write) -> Result<Option<T>, String> {
+    match read {
+        Ok(t) => Ok(Some(t)),
         Err(Error::Data(e)) => {
             let _ = writeln!(err, "error: {e}");
             Ok(None)
@@ -207,7 +213,7 @@ fn cmd_report(mut a: Args, out: &mut dyn Write, err: &mut dyn Write) -> Result<i
             return Err("--tracks counts every feature and writes JSON: it takes no other --format, no --missing and no --origin".into());
         }
         let p = progress::of_folder(&c.root, &c.dir, results.as_ref());
-        let Some(mut p) = rows_or_mistake(p, err)? else {
+        let Some(mut p) = unless_mistake(p, err)? else {
             return Ok(1);
         };
         progress::cut(&mut p.tracks, depth);
@@ -216,6 +222,9 @@ fn cmd_report(mut a: Args, out: &mut dyn Write, err: &mut dyn Write) -> Result<i
         return Ok(0);
     }
     let cat = load(&c)?;
+    if unless_mistake(catalogue::load_settings(&c.root, &c.dir), err)?.is_none() {
+        return Ok(1);
+    }
     let sc = scan::scan(&cat);
     let o = report::Options {
         depth,
@@ -232,7 +241,7 @@ fn cmd_report(mut a: Args, out: &mut dyn Write, err: &mut dyn Write) -> Result<i
     let mut r = report::build(&cat, &sc.sites, results.as_ref(), &extents, &build);
     if format == Format::Json && !filtered {
         let rows = progress::of_catalogue(&cat, &sc.sites, results.as_ref());
-        let Some(rows) = rows_or_mistake(rows, err)? else {
+        let Some(rows) = unless_mistake(rows, err)? else {
             return Ok(1);
         };
         r.tracks = rows;

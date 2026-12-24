@@ -11,7 +11,7 @@
 //! Warnings: ignored tests that tag ids, new items without a tag, titles that are not fit for a reader (errors with
 //! `check.strict_titles`).
 
-use crate::catalogue::{self, Catalogue, Declared, GroupFile};
+use crate::catalogue::{self, Catalogue, Declared, Error, GroupFile};
 use crate::ids::tally_ids_gen as idg;
 use crate::import;
 use crate::progress;
@@ -30,6 +30,8 @@ pub const GENERATOR: &str = include_str!("idsgen.rs");
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Level {
+    /// A file could not be read, so the check could not do all of its work: exit code 2.
+    Unreadable,
     Error,
     Warning,
 }
@@ -49,6 +51,18 @@ impl Finding {
             level: Level::Error,
             code,
             message,
+        }
+    }
+    /// The finding for something that could not be read or has a mistake in it.
+    #[must_use]
+    pub fn of(code: &'static str, e: &Error) -> Self {
+        Finding {
+            level: match e {
+                Error::Data(_) => Level::Error,
+                Error::Run(_) => Level::Unreadable,
+            },
+            code,
+            message: e.to_string(),
         }
     }
     #[must_use]
@@ -823,11 +837,7 @@ fn check_settings(cat: &Catalogue, out: &mut Vec<Finding>) {
 /// Runs every check.
 #[must_use]
 pub fn run(cat: &Catalogue, scan: &Scan, o: &Options) -> Vec<Finding> {
-    let mut out: Vec<Finding> = cat
-        .errors
-        .iter()
-        .map(|e| Finding::error("parse", e.to_string()))
-        .collect();
+    let mut out: Vec<Finding> = cat.errors.iter().map(|e| Finding::of("parse", e)).collect();
     check_ids(cat, &mut out);
     check_settings(cat, &mut out);
     let d = defined(cat, &mut out);

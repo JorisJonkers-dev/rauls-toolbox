@@ -509,6 +509,107 @@ fn a_folder_without_settings_is_no_catalogue_and_settings_that_cannot_be_read_ar
 
 #[cfg(unix)]
 #[test]
+fn settings_that_are_a_link_to_nothing_are_an_error_and_not_a_catalogue_without_settings() {
+    covers(&[ids::report::format::ALL_TRACKS]);
+    let r = repo();
+    r.remove("catalogue/sorter/tally.toml");
+    std::os::unix::fs::symlink(r.path("nowhere"), r.path("catalogue/sorter/tally.toml")).unwrap();
+    let (check_code, check_out) = check(&r, "sorter");
+    for (code, text) in [
+        {
+            let (code, out, err) = r.tally(&["report", "--tracks"]);
+            (code, out + &err)
+        },
+        {
+            let (code, out, err) = one_catalogue(&r);
+            (code, out + &err)
+        },
+        (check_code, check_out),
+    ] {
+        assert_eq!(code, 2, "{text}");
+        assert!(text.contains("sorter/tally.toml: "), "{text}");
+    }
+}
+
+#[test]
+fn check_exits_2_for_a_file_it_cannot_read_also_next_to_a_mistake() {
+    covers(&[ids::cmd::cli::CHECK]);
+    let r = repo();
+    r.edit("catalogue/app/play/launch.toml", "title =", "titel =");
+    refused(&r, "app", "error[parse]");
+    r.write(
+        "catalogue/app/play/more.toml",
+        "[group]\nid = \"play.more\"\ntitle = \"More\"\norigin = \"ours\"\nitems_from = \"ref/none.tsv\"\n",
+    );
+    let (code, out) = check(&r, "app");
+    assert_eq!(code, 2, "{out}");
+    assert_eq!(out.matches("error[parse]").count(), 2, "{out}");
+}
+
+#[test]
+fn a_prefix_that_fits_no_id_is_found_also_when_the_track_is_not() {
+    covers(&[ids::check::progress::CAPABILITY]);
+    for (file, from, to, code) in [
+        (
+            "sorter/tally.toml",
+            "\"raul\"",
+            "\"rauls\"",
+            "error[track-unknown]",
+        ),
+        ("tracks.toml", "[[track]]", "[[track", "error[tracks-file]"),
+    ] {
+        let r = repo();
+        r.edit(
+            "catalogue/sorter/tally.toml",
+            "rules.list.start",
+            "rules.list.sta",
+        );
+        r.edit(&format!("catalogue/{file}"), from, to);
+        refused(&r, "sorter", "error[capability-prefix]");
+        refused(&r, "sorter", code);
+    }
+}
+
+#[test]
+fn a_report_names_every_mistake_of_every_catalogue() {
+    covers(&[ids::report::format::ALL_TRACKS]);
+    let r = repo();
+    r.edit("catalogue/app/tally.toml", "\"raul\"", "\"rauls\"");
+    r.edit("catalogue/sorter/tally.toml", "\"sort\"", "\"sorts\"");
+    r.edit(
+        "catalogue/sorter/tally.toml",
+        "\"rules.list.start\" = \"play\"",
+        "\"rules.list.sta\" = \"plays\"",
+    );
+    let (code, out, err) = r.tally(&["report", "--tracks"]);
+    assert_eq!((code, out.as_str()), (1, ""), "{err}");
+    for says in [
+        "error: 4 problems\n",
+        "catalogue `app`: progress.track names `rauls`",
+        "catalogue `sorter`: progress.capabilities maps `rules` to `sorts`",
+        "catalogue `sorter`: progress.capabilities maps `rules.list.sta`, but no id",
+        "catalogue `sorter`: progress.capabilities maps `rules.list.sta` to `plays`",
+    ] {
+        assert!(err.contains(says), "expected {says:?} in:\n{err}");
+    }
+}
+
+#[test]
+fn an_id_twice_in_one_catalogue_is_said_to_be_twice_in_it() {
+    covers(&[ids::progress::model::SHARED]);
+    let r = repo();
+    let twice = LAUNCH.to_string() + &LAUNCH[LAUNCH.find("\n[[item]]").unwrap()..];
+    r.write("catalogue/app/play/launch.toml", &twice);
+    let (code, out, err) = r.tally(&["report", "--tracks"]);
+    assert_eq!((code, out.as_str()), (1, ""), "{err}");
+    assert_eq!(
+        err,
+        "error: catalogue `app`: the feature `play.launch.start` is defined twice\n"
+    );
+}
+
+#[cfg(unix)]
+#[test]
 fn an_entry_that_cannot_be_read_is_an_error_and_not_left_out() {
     covers(&[ids::report::format::ALL_TRACKS]);
     let r = repo();
@@ -544,7 +645,9 @@ fn a_missing_tracks_file_matters_only_to_a_catalogue_with_a_track() {
     covers(&[ids::check::progress::TRACKS_FILE]);
     let r = repo();
     r.remove("catalogue/tracks.toml");
-    refused(&r, "app", "error[tracks-file]");
+    let (code, out) = check(&r, "app");
+    assert_eq!(code, 2, "{out}");
+    assert!(out.contains("error[tracks-file]"), "{out}");
     let (code, out) = check(&r, "tooling");
     assert_eq!(code, 0, "{out}");
 }

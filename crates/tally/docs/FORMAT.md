@@ -151,12 +151,14 @@ from, `empty_catalogues` those with no feature in the total. A capability or fea
 a feature set also names the catalogue's folder. Feature sets and features come in catalogue order.
 
 Two catalogues of one track may not both count a feature with the same id: `report --tracks` refuses it and names the id
-and both catalogues. `tally check` reads one catalogue at a time, so it cannot find this. An item that is n/a or retired
-in one of them is fine, so a feature can move to another catalogue.
+and both catalogues. `tally check` and `report --catalogue` read one catalogue at a time, so they cannot find this. An
+item that is n/a or retired in one of them is fine, so a feature can move to another catalogue.
 
 `report --tracks` lists a catalogue without a track in `without_track` also when its items have mistakes; those are for
-`tally check`. A mistake in a file that was read (a tracks file or settings that do not parse, an unknown track or
-capability) makes the report exit 1, as `check` does; exit 2 means that a file could not be read.
+`tally check`. A mistake in a file that was read makes a report exit 1, as `check` does: a tracks file or settings that
+do not parse and, only in a catalogue that names a track, an unknown track or capability, a mapped prefix that fits no
+id or a group file that does not parse. The report names them all. Exit 2 means that a file could not be read, also
+when there are mistakes too.
 
 ## Titles
 

@@ -20,6 +20,23 @@ pub enum Error {
 }
 
 impl Error {
+    /// All errors as one, with a line for each, or nothing when there are none. One that could not be read outweighs
+    /// the mistakes.
+    #[must_use]
+    pub fn all(errors: &[Error]) -> Option<Self> {
+        let lines: Vec<String> = errors.iter().map(ToString::to_string).collect();
+        let text = match lines.as_slice() {
+            [] => return None,
+            [one] => one.clone(),
+            many => format!("{} problems\n  {}", many.len(), many.join("\n  ")),
+        };
+        if errors.iter().any(|e| matches!(e, Error::Run(_))) {
+            Some(Error::Run(text))
+        } else {
+            Some(Error::Data(text))
+        }
+    }
+
     /// The same error with the place it is about in front.
     #[must_use]
     pub fn at(self, place: &str) -> Self {
@@ -578,16 +595,38 @@ fn read_toml<T: serde::de::DeserializeOwned>(path: &Path, root: &Path) -> Result
     toml::from_str(&text).map_err(|e| Error::Data(at(e.to_string())))
 }
 
+/// Whether there is something with this name. A link whose target is gone is there, so that reading it fails and it
+/// does not pass for a file nobody wrote.
+///
+/// # Errors
+/// When that cannot be told.
+pub fn is_there(path: &Path) -> Result<bool, Error> {
+    match fs::symlink_metadata(path) {
+        Ok(_) => Ok(true),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(e) => Err(Error::Run(format!("{}: {e}", path.display()))),
+    }
+}
+
 /// Reads only the settings of the catalogue in `dir`; the defaults when it has no `tally.toml`.
 ///
 /// # Errors
 /// When the file cannot be read or does not parse.
 pub fn load_settings(root: &Path, dir: &Path) -> Result<Settings, Error> {
     let path = dir.join("tally.toml");
-    if path.exists() {
+    if is_there(&path)? {
         read_toml(&path, root)
     } else {
         Ok(Settings::default())
+    }
+}
+
+fn load_sources(root: &Path, dir: &Path) -> Result<Sources, Error> {
+    let path = dir.join("sources.toml");
+    if is_there(&path)? {
+        read_toml(&path, root)
+    } else {
+        Ok(Sources::default())
     }
 }
 
@@ -604,15 +643,10 @@ pub fn load(root: &Path, dir: &Path) -> Result<Catalogue, String> {
         errors.push(e);
         Settings::default()
     });
-    let sources_path = dir.join("sources.toml");
-    let sources = if sources_path.exists() {
-        read_toml(&sources_path, root).unwrap_or_else(|e| {
-            errors.push(e);
-            Sources::default()
-        })
-    } else {
+    let sources = load_sources(root, dir).unwrap_or_else(|e| {
+        errors.push(e);
         Sources::default()
-    };
+    });
 
     // Top-level files other than the two settings files are mistakes: groups live in sub-directories.
     if let Ok(rd) = fs::read_dir(dir) {
