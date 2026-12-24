@@ -33,9 +33,9 @@ masters, and among the non-masters. Tests: `a_master_in_a_later_group_loads_befo
 ## Why soft is the default
 
 In LOOT a group edge is a preference that yields. LOOT drops a group edge when it would contradict a master
-relationship, a `after` or a `req` edge, or when it would create a cycle. `loot-rs` does not implement that
-dropping (see [COMPATIBILITY.md](COMPATIBILITY.md)), so it can report a group order that LOOT itself would not
-enforce. Failing a build or a mod-manager profile on that would be a false alarm, so by default a group finding is a
+relationship, a `after` or a `req` edge, or when it would create a cycle. `loot-rs sort` drops
+the same edges and names them (`dropped_group_rules`). `loot-rs check` looks at two plugins at a time and drops none
+(see [COMPATIBILITY.md](COMPATIBILITY.md)), so it can report a group order that LOOT itself would not enforce. Failing a build or a mod-manager profile on that would be a false alarm, so by default a group finding is a
 note and the exit code stays `0`.
 
 ## When to use `--strict-groups`
@@ -56,5 +56,5 @@ exit 1), `group_undefined`, `group_ok`, `group_cycle`; unit tests `strict_groups
 
 ## Not decided
 
-Whether `--strict-groups` should one day apply LOOT's edge dropping first. That needs the master flags of the
-plugins and the `after` and `req` edges in one graph, which is the sorter's job (see the library API work).
+Whether `check --strict-groups` should one day apply LOOT's edge dropping first. That needs the master flags of the
+plugins and the `after` and `req` edges in one graph. The sorter builds that graph; `check` does not.

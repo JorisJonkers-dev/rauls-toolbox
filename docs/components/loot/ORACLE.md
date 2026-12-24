@@ -5,7 +5,8 @@
 random synthetic load orders with no difference (below), and messages, Bash Tags, groups and cleaning data, conditions
 evaluated, on random worlds too (below). The real-data run compares the same things; it is run by the owner on the
 private runner, not here.** Nothing here needs the game, and CI never runs libloot: CI
-runs the self-tests of the scripts (`task scripts`) and the golden tests of the Rust side. The LOOT side runs on the
+runs the golden tests of the Rust side. Nothing in CI runs the scripts yet; run their self-tests by hand (below) when
+you change one. The runs on this page were made in the old repository `loot-rs`. The LOOT side runs on the
 owner's machine, where libloot and (for a real load order) the game files are. Do not add "expected" LOOT results to the
 repository unless they came from such a run (or can be derived from LOOT's public documentation, which for message text
 and ordering they cannot).
@@ -24,12 +25,12 @@ only by whoever runs the test:
 
 ```sh
 cargo build --release --manifest-path scripts/loot/oracle/libloot-driver/Cargo.toml
-cargo build --release
+cargo build --release -p loot-cli
 scripts/loot/oracle/random_diff.py --loot-rs target/release/loot-rs \
   --driver scripts/loot/oracle/libloot-driver/target/release/libloot-driver --count 500 --seed 1 --max-plugins 12
 ```
 
-(`task oracle:random` does the same.) A run on 2026-11-14 against libloot 0.29.7: 3,300 worlds (seeds 101 to 103, 400
+A run on 2026-11-14 against libloot 0.29.7: 3,300 worlds (seeds 101 to 103, 400
 worlds each of up to 12 plugins; seed 7, 300 worlds of up to 30; earlier unrecorded runs of 600, 800 and 400 worlds of
 up to 9, 12 and 25 plugins), **0 differences**. About nine worlds in ten are re-ordered by the sort, and about a third
 sort differently when their records and archives are removed, so the comparison does exercise the overlap edges, the
@@ -79,7 +80,7 @@ therefore writes `not (...)`.
 `crates/loot-core/tests/regex/cases.tsv` is a fixed table of plugin-name patterns and names, chosen to cover the syntax LOOT documents
 and the places where the `regex` crate and ECMAScript differ (class escapes, white space, case folding of non-ASCII
 letters, top-level alternation). Its third column is libloot's answer, produced by
-`libloot-driver --regex-table tests/regex/cases.tsv` (regress with the `iu` flags, `^{pattern}$`, as libloot compiles
+`libloot-driver --regex-table crates/loot-core/tests/regex/cases.tsv` (regress with the `iu` flags, `^{pattern}$`, as libloot compiles
 names); `crates/loot-core/tests/regex_semantics.rs` checks loot-rs against it in every CI run, without libloot. To add a case, append
 `pattern<TAB>name` (JSON strings) to a scratch file, run the driver on it under a memory cap
 (`prlimit --as=2147483648 ...`) and append its output. The table is deliberately small and hand-built: random patterns
@@ -100,7 +101,7 @@ flag, compressed records, groups nested four deep, deleted records, a record who
 that are not plugins, and 40 random sets of plugins.
 
 ```sh
-task oracle:esplugin      # cargo test --release --manifest-path scripts/loot/oracle/esplugin-diff/Cargo.toml
+cargo test --release --manifest-path scripts/loot/oracle/esplugin-diff/Cargo.toml
 ```
 
 No difference was found in the meaning of the header or of the record keys (all of the above agree). Two known
@@ -203,8 +204,8 @@ starting with `info:` says how many pairs of plugins are in a different order in
 worth a look but not a difference; everything else is a difference to explain: a bug here, or an entry in the list of
 known differences below.
 
-`python3 -I scripts/loot/oracle/<script>.py --selftest` tests each script on invented data (they run in `task scripts`);
-they say nothing about LOOT.
+`python3 -I scripts/loot/oracle/<script>.py --selftest` tests each script on invented data. The
+self-tests say nothing about LOOT.
 
 ## What a first run should answer
 
@@ -214,13 +215,14 @@ they say nothing about LOOT.
 * Is `constraint` (the `req` and `inc` condition that decides whether a file counts as present) read the way LOOT
   reads it? The golden case `req_conditional` encodes one reading.
 
-When a run on the synthetic cases exists, store LOOT's output next to the case as `tests/golden*/<case>/loot.json`
+When a run on the synthetic cases exists, store LOOT's output next to the case as
+`crates/loot-cli/tests/golden*/<case>/loot.json`
 together with the libloot version it came from (synthetic inputs only; never the output of a real load order), and make
 `compare.py` part of the golden test.
 
 ## Real load orders, privately: `oracle_run.py`
 
-`scripts/loot/oracle/oracle_run.py` (`task oracle:real`) runs `loot-rs sort` and the Rust libloot driver on the owner's real
+`scripts/loot/oracle/oracle_run.py` runs `loot-rs sort` and the Rust libloot driver on the owner's real
 load order and compares the two orders. It is local only: the paths live in `~/.config/nvmod/oracle.toml`, outside any
 repository (the script refuses a config inside a git work tree, and refuses to write its output inside one; the config
 name and the log folders are also in `.gitignore` as a second line of defence). The config format is in the script's
@@ -256,7 +258,7 @@ Three levels of output, under `~/.local/share/nvmod-oracle/<run-id>/` (mode 0700
 Status is `pass`, `fail`, `skipped` (no driver: nothing compared) or `partial` (compared and equal, but some plugins of
 the load order were not found, so fewer were compared than the order has; never a green gate). Exit codes 0, 1, 3, 4
 respectively; 2 is a usage or config error. libloot loads plugins in full, in memory, to sort them; only the order it
-produces is printed or kept. Run by hand this is phase 0 of ADR 0002's private oracle testing: it opens no issue and posts no status.
+produces is printed or kept. Run by hand this is phase 0 of the old repository's ADR 0002 (private oracle testing): it opens no issue and posts no status.
 
 ### Perturbed orders and dataset variants
 
@@ -272,16 +274,20 @@ A dataset with `variant_of = "<name>"` takes the keys of that dataset and overri
 `enabled_only = "<file of names>"`: the same plugin set with a subset enabled (for example without the survival-guide
 plugins, or vanilla New Vegas only).
 
-What the real-data evidence now covers: the sorted order, on the given order, N perturbations and the variants the owner
-configures. What it does not: messages, tags, groups and cleaning data (see the other oracle tickets), plugin contents
-beyond the order, and any dataset the owner has not configured. The invocation on the runner is
+What the real-data evidence covers: the sorted order, on the given order, N perturbations and the variants the owner
+configures; and, with `libloot_driver` set, messages, tags, groups and cleaning data on the given order. What it does
+not: plugin contents beyond the order (see `--esplugin` above), and any dataset the owner has not configured. The invocation on the runner is
 `ORACLE_PERTURBATIONS=20 python3 -I scripts/loot/oracle/oracle_run.py --config "$ORACLE_CONFIG"`.
 
 ### After a merge: the private trigger
 
-The script itself is unchanged; a private runner calls it after every push to `main` and on owner dispatch, and the
-result becomes the commit status `digest/real-data` that the release gate reads. Two workflows, because a self-hosted
-runner is never attached to a public repository:
+This is how the old repository did it. The public half, `oracle-trigger.yml`, was not carried into this repository
+([docs/ci.md](../../ci.md) says what it needs), so nothing starts the run after a merge here yet, no commit gets the status `digest/real-data`, and no check here reads
+it.
+
+There a private runner called the script after every push to `main` and on owner dispatch, and the result became the
+commit status `digest/real-data` that the release gate read. There were two workflows, because a self-hosted runner is
+never attached to a public repository:
 
 * `.github/workflows/oracle-trigger.yml` (public, GitHub-hosted, no data, no `pull_request` trigger) marks the commit
   pending and dispatches the private repository `oracle-ci`.

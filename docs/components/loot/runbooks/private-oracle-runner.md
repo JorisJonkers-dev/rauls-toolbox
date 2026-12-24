@@ -1,6 +1,11 @@
 <!-- Ported-From: loot-rs@52dfb392bbfcb3f9b8eaa935bf38c47687e2c0b4 docs/runbooks/private-oracle-runner.md -->
 # Runbook: the private runner for the real-data oracle
 
+> This runbook came with the code from the repository `loot-rs`. The public workflow it speaks of,
+> `oracle-trigger.yml`, was not carried into this repository, so the steps that start it do not work here yet.
+> [docs/ci.md](../../../ci.md) says what is missing. "This repository" below is `loot-rs`, and the ADR numbers, the
+> integration design and issue #33 are those of the old repositories.
+
 Owner only. Nothing here can be done by a contributor, a pull request or a bot, and none of it is automated by the
 repositories. Background: ADR-0002 (private data never runs beside untrusted code), `docs/components/loot/ORACLE.md` (the script) and
 section 9 and 11 of the integration design in the umbrella repository. Until every step below is done, the

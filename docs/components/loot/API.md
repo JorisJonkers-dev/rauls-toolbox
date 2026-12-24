@@ -1,13 +1,17 @@
 <!-- Ported-From: loot-rs@52dfb392bbfcb3f9b8eaa935bf38c47687e2c0b4 docs/API.md -->
 # Library API
 
-`loot_rs::api` is the part of the crate meant to be consumed by another program, for example a mod manager. The
-other modules (`check`, `cli`, `condition`, `env`, `metadata`, `overlap`, `render`, `sort`, `validate`; the readers `plugin`, `records`, `archives` and `exe_version` are now `nvdata-esm::header` (read through `loot_core::plugin_header`), `nvdata-esm::loot_records`, `nvdata-bsa::sorter_index` and `nvdata-pe::version_block`) are the implementation
-behind it and the command line; they are public so that tests and the fuzz targets can reach them, and they carry no
-stability promise.
+`loot_api::api` is the part meant to be consumed by another program, for example a mod manager. The other modules of
+`loot-api` (`archives`, `contracts`, `env`, `exe_version`, `plugin`, `records`) and all of `loot-core` (`check`,
+`condition`, `metadata`, `overlap`, `sort`, `validate` and others) are the implementation behind it; they are public so
+that the command line, tests and fuzz targets can reach them, and they carry no stability promise. The readers
+of game files are in the data family: `nvdata_esm::header`, `nvdata_esm::loot_records`, `nvdata_bsa::sorter_index` and
+`nvdata_pe::version_block`.
+
+The page came with the code from the repository `loot-rs`, where the crate was called `loot_rs`.
 
 ```rust
-use loot_rs::api::{Masterlist, PluginSlot, SortOptions, sort};
+use loot_api::api::{Masterlist, PluginSlot, SortOptions, sort};
 use std::path::Path;
 
 let masterlist = Masterlist::from_file(Path::new("masterlist.yaml"))?;
@@ -254,7 +258,7 @@ The algorithm is libloot's (see [COMPATIBILITY.md](COMPATIBILITY.md) for what is
 5. Tie-break edges that keep the current load order wherever nothing above forbids it, and a topological sort. A plugin
    therefore moves only for a reason, and sorting a sorted order changes nothing.
 
-Not supported: the userlist. The messages LOOT's application generates when it checks an install are returned apart from the masterlist's (`generated_messages`); `docs/components/loot/COMPATIBILITY.md` lists which.
+The messages LOOT's application generates when it checks an install are returned apart from the masterlist's (`generated_messages`); [COMPATIBILITY.md](COMPATIBILITY.md) lists which.
 
 ## Minimal-change sort
 
@@ -314,19 +318,19 @@ for this mode. New optional keys do not raise `schema_version`, which stays 1, a
 
 ## Versioning
 
-* `api::API_VERSION` is the version of this API: the crate version. Each release's tag (`vX.Y.Z`), its GitHub release
-  and its `CHANGELOG.md` section carry it, and a breaking change raises it as described below.
-* The crate follows semantic versioning; while it is 0.x a minor release may break the API and a patch release never
-  does. The release pull requests are made by release-please from the Conventional Commit titles, so a breaking
-  change is written as `feat!:` or has a `BREAKING CHANGE:` footer.
-* Structs in `loot_rs::api` are `#[non_exhaustive]`: build them with `new` or `Default` and read fields freely; a
-  field can be added in a minor release.
-* Enums in `loot_rs::api` are `#[non_exhaustive]`: a variant can be added in a minor release, so keep a `_` arm.
-* Cargo features are additive. `executable-versions` (see the README) changes only which conditions can be evaluated.
-* The tests in `tests/api.rs` use only `loot_rs::api` and `loot_rs::plugin::synthetic_plugin` from outside the crate; a
-  change that breaks them is a breaking change.
+* `api::API_VERSION` is the version of the crate `loot-api`. In this repository every crate has the version of the
+  workspace, which is `0.0.0` until the first release, and no crate is published. A breaking change needs its callers
+  changed in the same pull request.
+* In the old repository the crate followed semantic versioning. [The old change log](CHANGELOG-before-monorepo.md) ends
+  where this repository begins.
+* Structs in `loot_api::api` are `#[non_exhaustive]`: build them with `new` or `Default` and read fields freely; a
+  field can be added at any time.
+* Enums in `loot_api::api` are `#[non_exhaustive]`: a variant can be added at any time, so keep a `_` arm.
+* Cargo features are additive. `executable-versions` (see the [README](README.md)) changes only which conditions can be evaluated.
+* The tests in `crates/loot-api/tests/api.rs` use `loot_api::api` from outside the crate; a change that breaks them is a
+  breaking change.
 
-### Added in this version
+### Added in the last version of the old repository
 
 `SortOptions::threads`, `cache`, `cancel`, `progress`, `skip_checksums`, `skip_archives`, `skip_executable_versions`
 and their builders; `SortCache`, `CancelToken`, `Progress`, `Stage`, `ProgressHook`; `SortError::Cancelled` and
@@ -345,14 +349,14 @@ Also: `api::check` with `CheckOutput` (and its `general_findings`), `copy_text()
 
 Everything else that is missing is listed in [COMPATIBILITY.md](COMPATIBILITY.md).
 
-## Semver
+## When the sorter became libloot's
 
-The crate is 0.x. Moving from the metadata-only sorter to libloot's algorithm changes the order `sort` returns for the
+A record from the old repository. Moving from the metadata-only sorter to libloot's algorithm changed the order `sort` returns for the
 same input (a plugin that is later in the given order stays later wherever the rules allow, where the old sorter pulled
-earlier ones forward), adds the `SortError` variants `GroupCycle` and `Internal` (the enum is `#[non_exhaustive]`, so
-callers already have a wildcard arm), and replaces the `sort` module's functions (`sort::order` is now `sort::sort`
-over `PluginInput`s; that module is public for tests and carries no promise). The `api` module's signatures are
-unchanged, but `PluginResult` and `SortOutput` (both `#[non_exhaustive]`) gain fields (`generated_messages`, `bash_tags`, `generated_general_messages`), and the JSON of `loot-rs sort --json` gains the same keys. Release as a minor version.
+earlier ones forward), added the `SortError` variants `GroupCycle` and `Internal` (the enum is `#[non_exhaustive]`, so
+callers already have a wildcard arm), and replaced the `sort` module's functions (`sort::order` is now `sort::sort`
+over `PluginInput`s; that module is public for tests and carries no promise). The `api` module's signatures did
+not change, but `PluginResult` and `SortOutput` (both `#[non_exhaustive]`) gained fields (`generated_messages`, `bash_tags`, `generated_general_messages`), and the JSON of `loot-rs sort --json` gained the same keys.
 
 ## JSON contracts
 
