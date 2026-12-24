@@ -75,7 +75,7 @@ effect = "reads"
 name = "GetGlobalVariable"
 returns = "float"
 source = "https://geckwiki.com/index.php?title=GetGlobalVariable"
-summary = "Returns the value of a global variable that is given as a form. It serves for the globals of other mods, which a script cannot name."
+summary = "Reads a global that is passed as a form. It serves for the globals of other mods, which a script cannot name."
 params = [
     { name = "global", type = "form" },
 ]
@@ -86,7 +86,7 @@ effect = "reads"
 name = "GetGameDaysPassed"
 returns = "float"
 source = "https://geckwiki.com/index.php?title=GetGameDaysPassed"
-summary = "Returns the precise number of game days since a date of the calendar, or since the first day of the game without arguments."
+summary = "Counts how many days of the game went by after a date of the calendar, or after the first day of the game when no date is given."
 params = [
     { name = "year", type = "int", optional = true },
     { name = "month", type = "int", optional = true },
