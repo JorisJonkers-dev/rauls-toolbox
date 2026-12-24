@@ -39,35 +39,40 @@ pub fn logs_dir(state: &Path) -> PathBuf {
     state.join("logs")
 }
 
-/// Delete the oldest `*.ndjson` files in `logs` until at most `keep_runs` files and `keep_bytes` bytes are left
-/// (the newest file always stays). Run ids start with a UTC timestamp, so the name order is the age order.
-/// Failures are ignored: a log that cannot be removed is not a reason to fail a command.
-pub fn prune(logs: &Path, keep_runs: usize, keep_bytes: u64) {
+/// The run logs in the folder `logs`, the oldest first. Run ids start with a UTC timestamp, so the name order is
+/// the age order. A folder that is missing or cannot be read holds none.
+#[must_use]
+pub fn runs(logs: &Path) -> Vec<PathBuf> {
     let Ok(entries) = fs::read_dir(logs) else {
-        return;
+        return Vec::new();
     };
-    let mut files: Vec<(String, u64)> = entries
+    let mut files: Vec<PathBuf> = entries
         .filter_map(Result::ok)
-        .filter(|e| e.path().extension().is_some_and(|x| x == "ndjson"))
-        .map(|e| {
-            (
-                e.file_name().to_string_lossy().into_owned(),
-                e.metadata().map_or(0, |m| m.len()),
-            )
-        })
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|x| x == "ndjson"))
         .collect();
     // By run id (the name without its extension), so `x-pid` comes before its `x-pid-02`.
-    files.sort_by(|a, b| {
-        a.0.trim_end_matches(".ndjson")
-            .cmp(b.0.trim_end_matches(".ndjson"))
-    });
+    files.sort_by(|a, b| a.file_stem().cmp(&b.file_stem()));
+    files
+}
+
+/// Delete the oldest run logs in `logs` until at most `keep_runs` files and `keep_bytes` bytes are left (the newest
+/// file always stays). Failures are ignored: a log that cannot be removed is not a reason to fail a command.
+pub fn prune(logs: &Path, keep_runs: usize, keep_bytes: u64) {
+    let files: Vec<(PathBuf, u64)> = runs(logs)
+        .into_iter()
+        .map(|p| {
+            let bytes = fs::metadata(&p).map_or(0, |m| m.len());
+            (p, bytes)
+        })
+        .collect();
     let mut total: u64 = files.iter().map(|(_, n)| n).sum();
     let mut count = files.len();
-    for (name, size) in &files {
+    for (path, size) in &files {
         if count <= keep_runs.max(1) && total <= keep_bytes || count <= 1 {
             break;
         }
-        if fs::remove_file(logs.join(name)).is_ok() {
+        if fs::remove_file(path).is_ok() {
             total -= size;
         }
         count -= 1;
@@ -101,6 +106,20 @@ mod tests {
                 "keep.txt"
             ]
         );
+    }
+
+    #[test]
+    fn the_runs_are_listed_by_age_and_nothing_else_is() {
+        let dir = TempDir::new("runs-order");
+        for name in ["b-1.ndjson", "a-1-02.ndjson", "a-1.ndjson", "notes.txt"] {
+            fs::write(dir.path().join(name), "x").unwrap();
+        }
+        let names: Vec<_> = runs(dir.path())
+            .iter()
+            .map(|p| p.file_name().unwrap().to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(names, ["a-1.ndjson", "a-1-02.ndjson", "b-1.ndjson"]);
+        assert_eq!(runs(&dir.path().join("none")), Vec::<PathBuf>::new());
     }
 
     #[test]

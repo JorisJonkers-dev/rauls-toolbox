@@ -71,6 +71,12 @@ fn a_planted_token_and_an_outside_path_never_reach_the_run_log() {
     let text: String = lines
         .iter()
         .flat_map(|l| l.as_object().unwrap().values())
+        .chain(
+            lines
+                .iter()
+                .filter_map(|l| l["fields"].as_object())
+                .flat_map(|f| f.values()),
+        )
         .filter_map(serde_json::Value::as_str)
         .collect::<Vec<_>>()
         .join("\n");
@@ -91,16 +97,13 @@ fn a_planted_token_and_an_outside_path_never_reach_the_run_log() {
     );
 
     assert_eq!(lines[0]["kind"], "header");
-    assert_eq!(lines[0]["log_schema"], 1);
+    assert_eq!(lines[0]["log_schema"], 2);
     let last = lines.last().unwrap();
     for key in [
         "ts",
         "level",
         "run_id",
         "op",
-        "step",
-        "tool",
-        "tool_version",
         "exit_code",
         "duration_ms",
         "msg",

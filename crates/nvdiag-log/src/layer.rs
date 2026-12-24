@@ -8,6 +8,7 @@ use std::fs::File;
 use std::io::Write;
 use std::sync::Mutex;
 
+use nvdiag_contract::log::{CommonKeys, Level, LogLine, LogRecord, RESERVED_KEYS};
 use serde_json::{Map, Value, json};
 use tracing::field::{Field, Visit};
 use tracing::span::{Attributes, Record};
@@ -19,18 +20,10 @@ use tracing_subscriber::registry::LookupSpan;
 
 use crate::redact::Redactor;
 
-/// The fields a span or an event can carry that have a column of their own in the run log.
-const COLUMNS: [&str; 7] = [
-    "run_id",
-    "op",
-    "step",
-    "tool",
-    "tool_version",
-    "exit_code",
-    "duration_ms",
-];
-/// Columns that hold program-made text and are written as they are.
-const VERBATIM: [&str; 1] = ["run_id"];
+/// The most bytes of one text in a record. A tool's output is cut to the same size before it gets here.
+const TEXT_CAP: usize = crate::STDERR_CAP;
+/// What stands at the end of a text that was cut.
+const CUT_MARK: &str = " [cut]";
 
 /// The fields of one span or event.
 #[derive(Default)]
@@ -55,7 +48,13 @@ impl Visit for Fields {
         self.0.insert(field.name().to_owned(), json!(value));
     }
     fn record_f64(&mut self, field: &Field, value: f64) {
-        self.0.insert(field.name().to_owned(), json!(value));
+        // JSON has no NaN and no infinity; as text they stay visible.
+        let value = if value.is_finite() {
+            json!(value)
+        } else {
+            json!(value.to_string())
+        };
+        self.0.insert(field.name().to_owned(), value);
     }
 }
 
@@ -66,38 +65,100 @@ fn text(value: &Value) -> String {
     }
 }
 
-/// What the layers keep about an event: the span context merged with the event's own fields.
+/// What the layers keep about an event: the names of its spans, its message, and the fields of the spans with the
+/// event's own over them.
 struct Collected {
-    columns: BTreeMap<String, Value>,
+    spans: Vec<String>,
     message: String,
+    fields: BTreeMap<String, Value>,
 }
 
 fn collect<S>(ctx: &Context<'_, S>, event: &Event<'_>) -> Collected
 where
     S: Subscriber + for<'a> LookupSpan<'a>,
 {
-    let mut merged: BTreeMap<String, Value> = BTreeMap::new();
+    let mut spans = Vec::new();
+    let mut fields: BTreeMap<String, Value> = BTreeMap::new();
     if let Some(scope) = ctx.event_scope(event) {
         for span in scope.from_root() {
-            if let Some(fields) = span.extensions().get::<Fields>() {
-                merged.extend(fields.0.clone());
+            spans.push(span.name().to_owned());
+            if let Some(own) = span.extensions().get::<Fields>() {
+                fields.extend(own.0.clone());
             }
         }
     }
     let mut own = Fields::default();
     event.record(&mut own);
-    let mut message = own.0.remove("message").map_or_default(|v| text(&v));
-    let mut columns = BTreeMap::new();
-    for (key, value) in merged.into_iter().chain(own.0) {
-        if COLUMNS.contains(&key.as_str()) {
-            columns.insert(key, value);
-        } else {
-            // Fields without a column go to the end of the message, as `key=value`.
-            let sep = if message.is_empty() { "" } else { " " };
-            let _ = write!(message, "{sep}{key}={}", text(&value));
+    let message = own.0.remove("message").map_or_default(|v| text(&v));
+    fields.extend(own.0);
+    Collected {
+        spans,
+        message,
+        fields,
+    }
+}
+
+/// Moves the fields that every program knows to their keys. A value of the wrong type stays where it is.
+fn take_common(fields: &mut BTreeMap<String, Value>) -> CommonKeys {
+    fn string(fields: &mut BTreeMap<String, Value>, key: &str) -> Option<String> {
+        match fields.remove(key)? {
+            Value::String(value) => Some(value),
+            other => {
+                fields.insert(key.to_owned(), other);
+                None
+            }
         }
     }
-    Collected { columns, message }
+    fn number<T>(
+        fields: &mut BTreeMap<String, Value>,
+        key: &str,
+        read: fn(&Value) -> Option<T>,
+    ) -> Option<T> {
+        let value = read(fields.get(key)?)?;
+        fields.remove(key);
+        Some(value)
+    }
+    CommonKeys {
+        session: string(fields, "session"),
+        tick: number(fields, "tick", Value::as_u64),
+        mod_id: string(fields, "mod"),
+        form: string(fields, "form"),
+        peer: string(fields, "peer"),
+        op: string(fields, "op"),
+        step: string(fields, "step"),
+        tool: string(fields, "tool"),
+        tool_version: string(fields, "tool_version"),
+        exit_code: number(fields, "exit_code", Value::as_i64),
+        duration_ms: number(fields, "duration_ms", Value::as_u64),
+    }
+}
+
+/// The name of a field under `fields`: without a dot, and never one that has a place of its own in the record.
+fn field_name(name: &str) -> String {
+    let mut name = name.replace('.', "_");
+    if RESERVED_KEYS.contains(&name.as_str()) {
+        name.push('_');
+    }
+    name
+}
+
+/// The text cut to [`TEXT_CAP`] bytes at the start of a character, with a mark where it was cut.
+fn cut(mut text: String) -> String {
+    if text.len() > TEXT_CAP {
+        text.truncate(text.floor_char_boundary(TEXT_CAP));
+        text.push_str(CUT_MARK);
+    }
+    text
+}
+
+fn level_of(level: tracing::Level) -> Level {
+    match level {
+        tracing::Level::ERROR => Level::Error,
+        tracing::Level::WARN => Level::Warn,
+        tracing::Level::INFO => Level::Info,
+        tracing::Level::DEBUG => Level::Debug,
+        tracing::Level::TRACE => Level::Trace,
+    }
 }
 
 fn remember_span<S>(attrs: &Attributes<'_>, id: &Id, ctx: &Context<'_, S>)
@@ -154,13 +215,19 @@ where
         if *event.metadata().level() > self.level {
             return;
         }
-        let c = collect(&ctx, event);
-        let context = ["tool", "step"]
-            .iter()
-            .filter_map(|k| c.columns.get(*k))
-            .map(text)
+        let mut c = collect(&ctx, event);
+        let common = take_common(&mut c.fields);
+        let context = [common.tool, common.step]
+            .into_iter()
+            .flatten()
             .collect::<Vec<_>>()
             .join(" ");
+        // The run's id is in the file and says nothing on a terminal.
+        c.fields.remove("run_id");
+        for (key, value) in &c.fields {
+            let sep = if c.message.is_empty() { "" } else { " " };
+            let _ = write!(c.message, "{sep}{key}={}", text(value));
+        }
         let level = event.metadata().level().as_str().to_ascii_lowercase();
         let context = if context.is_empty() {
             String::new()
@@ -175,46 +242,90 @@ where
     }
 }
 
-/// The run log: one redacted JSON object per line, written as the events happen.
+/// The file and the number of the next record. Both are behind one lock, so the numbers rise in the file.
+struct Output {
+    file: File,
+    next: u64,
+}
+
+/// The run log: one redacted [`LogRecord`] per line, written as the events happen.
 pub struct FileLayer {
-    file: Mutex<File>,
+    output: Mutex<Output>,
+    run_id: String,
     redactor: Redactor,
     level: LevelFilter,
 }
 
 impl FileLayer {
-    /// A layer writing events up to `level` to `file`, through `redactor`.
+    /// A layer writing the events of the run `run_id` up to `level` to `file`, through `redactor`.
     #[must_use]
-    pub fn new(file: File, redactor: Redactor, level: LevelFilter) -> FileLayer {
+    pub fn new(file: File, run_id: String, redactor: Redactor, level: LevelFilter) -> FileLayer {
         FileLayer {
-            file: Mutex::new(file),
+            output: Mutex::new(Output { file, next: 0 }),
+            run_id,
             redactor,
             level,
         }
     }
 
-    /// One line of the log: the keys of the schema, every program-made text through the redactor.
-    fn line(&self, level: &str, c: &Collected) -> String {
-        let mut object = Map::new();
-        object.insert("ts".into(), Value::String(crate::time::now()));
-        object.insert("level".into(), Value::String(level.to_owned()));
-        for key in COLUMNS {
-            let value = match c.columns.get(key) {
-                Some(Value::String(s)) if VERBATIM.contains(&key) => Value::String(s.clone()),
-                Some(Value::String(s)) => Value::String(self.redactor.apply(s)),
-                Some(other) => other.clone(),
-                None => Value::Null,
-            };
-            object.insert(key.to_owned(), value);
-        }
-        object.insert("msg".into(), Value::String(self.redactor.apply(&c.message)));
-        Value::Object(object).to_string()
+    /// A text for the file: redacted first, so that no cut can hide the start of a secret, and then cut.
+    fn text(&self, text: &str) -> String {
+        cut(self.redactor.apply(text))
     }
 
-    /// Write `line` and a newline; a failing disk never fails the command.
-    pub(crate) fn write_line(&self, line: &str) {
-        if let Ok(mut file) = self.file.lock() {
-            let _ = writeln!(file, "{line}");
+    /// The record of an event: every text that a program or a mod made goes through the redactor.
+    fn record(&self, level: Level, target: &str, mut c: Collected) -> LogRecord {
+        // The span of the run carries the id too; the layer knows it for threads outside that span as well.
+        c.fields.remove("run_id");
+        let mut common = take_common(&mut c.fields);
+        for value in [
+            &mut common.session,
+            &mut common.mod_id,
+            &mut common.form,
+            &mut common.peer,
+            &mut common.op,
+            &mut common.step,
+            &mut common.tool,
+            &mut common.tool_version,
+        ]
+        .into_iter()
+        .flatten()
+        {
+            *value = self.text(value);
+        }
+        let mut record = LogRecord::new("", level, target, &self.text(&c.message));
+        record.run_id = Some(self.run_id.clone());
+        record.common = common;
+        record.spans = c.spans;
+        for (name, value) in c.fields {
+            let mut name = field_name(&name);
+            let value = match self.redactor.apply_field(&name, value) {
+                Value::String(text) => Value::String(cut(text)),
+                other => other,
+            };
+            // `a.b` and `a_b` get the same name; both are kept.
+            while record.fields.contains_key(&name) {
+                name.push('_');
+            }
+            record.fields.insert(name, value);
+        }
+        record
+    }
+
+    /// Writes a record with its time and number; a failing disk never fails the command.
+    fn write(&self, mut record: LogRecord) {
+        if let Ok(mut output) = self.output.lock() {
+            record.ts = crate::time::now();
+            record.seq = Some(output.next);
+            output.next += 1;
+            let mut line = LogLine::Record(Box::new(record.clone())).to_json();
+            if line.len() > crate::MAX_LINE {
+                // No reader takes a line this long; what happened matters more than its values.
+                record.fields = Map::new();
+                record.fields.insert("fields_cut".to_owned(), json!(true));
+                line = LogLine::Record(Box::new(record)).to_json();
+            }
+            let _ = writeln!(output.file, "{line}");
         }
     }
 }
@@ -230,11 +341,11 @@ where
         update_span(id, values, &ctx);
     }
     fn on_event(&self, event: &Event<'_>, ctx: Context<'_, S>) {
-        if *event.metadata().level() > self.level {
+        let metadata = event.metadata();
+        if *metadata.level() > self.level {
             return;
         }
-        let c = collect(&ctx, event);
-        let level = event.metadata().level().as_str().to_ascii_lowercase();
-        self.write_line(&self.line(&level, &c));
+        let collected = collect(&ctx, event);
+        self.write(self.record(level_of(*metadata.level()), metadata.target(), collected));
     }
 }

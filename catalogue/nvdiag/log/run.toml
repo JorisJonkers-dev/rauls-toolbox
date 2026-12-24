@@ -19,3 +19,18 @@ status = "implemented"
 id = "secret_never_prints"
 title = "A secret never prints its value"
 status = "implemented"
+
+[[item]]
+id = "run_log_typed"
+title = "A value that a program logs is written with its type and read back equal"
+status = "implemented"
+
+[[item]]
+id = "run_log_secret_fields"
+title = "A field named after a secret is masked whole"
+status = "implemented"
+
+[[item]]
+id = "run_log_read_back"
+title = "A log with a line that a crash cut off is read to its end"
+status = "implemented"

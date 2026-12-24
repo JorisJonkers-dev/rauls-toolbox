@@ -2148,6 +2148,7 @@ name = "nvdiag-log"
 version = "0.0.0"
 dependencies = [
  "nvdata-testkit",
+ "nvdiag-contract",
  "nvdiag-testkit",
  "serde",
  "serde_json",

@@ -1267,9 +1267,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvdiag-contract"
+version = "0.0.0"
+dependencies = [
+ "nvbase-schema",
+ "schemars",
+ "serde",
+ "serde_json",
+ "workspace-hack",
+]
+
+[[package]]
 name = "nvdiag-log"
 version = "0.0.0"
 dependencies = [
+ "nvdiag-contract",
  "serde",
  "serde_json",
  "tracing",
