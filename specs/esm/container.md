@@ -12,7 +12,7 @@ How the file of a plugin (ESM or ESP) is laid out as records, groups and subreco
 compressed record. The crate `nvdata-esm` (modules `container` and `plugin`) is written from this. What a record type
 means is not here: that is the schemas of `nvdata-records`. The zlib streams are in `specs/inflate/zlib-streams.md`.
 
-The claims below are hypotheses from the lead, except those that an observation of the player's data files has since confirmed (tag observed). The public document the lead cites for the layout (the UESP page "Tes4Mod:Mod File
+The claims below are hypotheses from the lead, except those that an observation of the player's data files has since confirmed (tag observed) and C7, which a public page states for a tool (tag documented). The public document the lead cites for the layout (the UESP page "Tes4Mod:Mod File
 Format", en.uesp.net/wiki/Tes4Mod:Mod_File_Format) could not be fetched when this was written: the server refused the
 request. When it can be read, the claims it confirms go to `documented` with its address as the source.
 
@@ -92,15 +92,15 @@ request. When it can be read, the claims it confirms go to `documented` with its
 
 ### C7
 
-- claim: The top byte of a form id is the index in the file's own list of masters; an index equal to the number of masters means the file itself.
-- tag: hypothesis
-- source: lead:nvforever@fe9e966b4c576b2809a0fd732417b2bf523808e7:docs/spec-notes/esm.md
-- method: read the lead; no player's file was opened for this spec
-- tried: rung 1: the public page named above (refused, no answer); the xEdit definitions that the lead names were not opened. Rung 2 and 3: not tried yet.
-- date: 2026-12-14
-- by: porter
-- confidence: low
-- falsified-by: A form id in a plugin of the player's whose top byte is above the number of its masters and that the game still loads.
+- claim: xEdit, a tool for the plugins of Fallout 3 and New Vegas, reads the top byte of a form id as the index in the file's own list of masters, and an index equal to or above the number of masters as the file itself (claim C20 of [form-ids](form-ids.md)). A reader of plugin files can follow this. That the game does the same is not stated on any page read.
+- tag: documented
+- source: https://tes5edit.github.io/docs/10-fo3edit-faq.html
+- method: read on 2026-12-24, question 10.4.11 of the page
+- tried: earlier: hypothesis from a lead (nvforever). Rung 1: the page named above answers it for the tool. Rung 2: observation:plugin-form-id-top-byte, claim C9, agrees for plugins of 0 or 1 master. Rung 3, for the game: the requests plugin-form-id-zero-several-masters and plugin-form-id-above-master-count are open.
+- date: 2026-12-24
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: The tool shows, for a plugin with three masters, an id with the top byte 01 as a record of the first or the third master.
 
 ### C8
 
@@ -116,7 +116,7 @@ request. When it can be read, the claims it confirms go to `documented` with its
 
 ### C9
 
-- claim: In the plugins of New Vegas and Fallout 3 the top byte of a form id is below the number of masters in 1,363 and 1,862 records, equal to it in 628,424 and 930,300, and above it in 1 and 6 records. A form id below the count names a record that the master defines in 1,324 of 1,363 and 1,862 of 1,862 cases. Two exceptions are not explained: 39 below-count ids in New Vegas that no plugin defines, and 7 above-count ids, for which no check showed whether the game loads them. Claim C7 stays a hypothesis.
+- claim: In the plugins of New Vegas and Fallout 3 the top byte of a form id is below the number of masters in 1,363 and 1,862 records, equal to it in 628,424 and 930,300, and above it in 1 and 6 records. A form id below the count names a record that the master defines in 1,324 of 1,363 and 1,862 of 1,862 cases. Two exceptions are not explained: 39 below-count ids in New Vegas that no plugin defines, and 7 above-count ids, for which no check showed whether the game loads them. The counts agree with claim C7 for plugins of 0 or 1 master.
 - tag: observed
 - source: observation:plugin-form-id-top-byte
 - method: counted in the owner's data files of New Vegas and Fallout 3, read as data and never decoded for content; the numbers are in the observation

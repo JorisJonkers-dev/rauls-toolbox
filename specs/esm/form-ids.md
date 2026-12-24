@@ -8,7 +8,7 @@ status: draft
 
 ## Scope
 
-What a form id is made of, how its top byte reads inside a file and in a running game, which ids the game hands out itself, and how base objects and placed references are told apart, as one public page states it for Oblivion. The page writes for players and for mod authors; only the rules are taken. Claim C7 of [container](container.md) is not changed; the section after the claims compares.
+What a form id is made of, how its top byte reads inside a file and in a running game, which ids the game hands out itself, and how base objects and placed references are told apart, as one public page states it for Oblivion. The page writes for players and for mod authors; only the rules are taken. Claims C16 to C20 are about Fallout 3 and New Vegas. The section after the claims compares with claim C7 of [container](container.md).
 
 ## Sources
 
@@ -20,6 +20,10 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 | UESP, Oblivion Mod:Formid | https://en.uesp.net/wiki/Oblivion_Mod:Formid | 2026-11-21 |
 | UESP, Oblivion Mod:Mod File Format/TES4 | https://en.uesp.net/wiki/Oblivion_Mod:Mod_File_Format/TES4 | 2026-11-21 |
 | GECK Wiki, Scripting for Beginners | https://geckwiki.com/index.php?title=Scripting_for_Beginners&oldid=39631 | 2026-11-21 |
+| GECK Wiki, String Formatting | https://geckwiki.com/index.php?title=String_Formatting | 2026-11-21 |
+| GECK Wiki, ReadArrayFromFile | https://geckwiki.com/index.php?title=ReadArrayFromFile | 2026-11-21 |
+| fopdoc, Conventions (documentation of the plugin formats of Fallout 3 and New Vegas) | https://tes5edit.github.io/fopdoc/Conventions.html | read 2026-12-24 |
+| Tome of xEdit, chapter 10, FAQ | https://tes5edit.github.io/docs/10-fo3edit-faq.html | read 2026-12-24 |
 
 ## Claims
 
@@ -251,14 +255,39 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 - confidence: medium
 - falsified-by: A field in the player's plugins in which the high-byte-first reading resolves more ids than the low-byte-first one.
 
+### C19
+
+- claim: A form id takes 4 bytes in a plugin of Fallout 3 and New Vegas. The pages on the plugin format and on the script functions that print or read an id write it with eight hexadecimal digits: two for the file and six for the object index. A tool or a script function that names the file separately takes the last six digits alone. No page read says how the console of the game shows it.
+- tag: documented
+- source: https://tes5edit.github.io/fopdoc/Conventions.html
+- method: read on 2026-12-24; also read https://geckwiki.com/index.php?title=String_Formatting and https://geckwiki.com/index.php?title=ReadArrayFromFile (both saved 2026-11-21)
+- tried: rung 1
+- date: 2026-12-24
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A form id shown by the console of the original New Vegas that needs more than eight digits, or a form id field in a plugin that is not 4 bytes long.
+
+### C20
+
+- claim: In a plugin of several masters, 00 stands for the first file of the master list, 01 for the second and so on; every number equal to or above the number of masters stands for the plugin itself. This is how xEdit, a tool for the plugins of Fallout 3 and New Vegas, reads the ids as they are stored in the file. The page does not say what the game does. Claim C17 shows that the files of both games fit it, for plugins of 0 or 1 master.
+- tag: documented
+- source: https://tes5edit.github.io/docs/10-fo3edit-faq.html
+- method: read on 2026-12-24, question 10.4.11 of the page
+- tried: rung 1
+- date: 2026-12-24
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: The tool shows, for a plugin with three masters, an id with the top byte 01 as a record of the first or the third master.
+
 ## Notes for the reader
 
-Claim C7 of [container](container.md) says that the top byte is the index into the file's own master list and that an index equal to the number of masters means the file itself. C3 here supports the first half for Oblivion. For the second half the page says only that the file's own objects get 01 with one master and a higher number with more; it does not name the number, and it gives no rule for a top byte above the number of masters.
+Claim C7 of [container](container.md) says that the top byte is the index into the file's own master list and that an index equal to the number of masters means the file itself. C3 here supports the first half for Oblivion. For the second half the page says only that the file's own objects get 01 with one master and a higher number with more; it does not name the number, and it gives no rule for a top byte above the number of masters. C20 names both for the tool xEdit: the number of masters and everything above it stand for the file itself. Claim C7 of [container](container.md) rests on the same page and is about the tool as well. What the game does is asked by the requests in the open questions.
 
 ## Open questions
 
-- One section of the page says that inside a plugin the top byte 00 marks an object as coming from one of the file's masters and not from the plugin; another says that with several masters the plugin's own objects move to a higher number, and the header page says the top byte follows the order of the master list. Whether 00 can stand for any master or only for the first is not settled by the two pages; both readings are kept.
-- The glossary of the wiki page calls a form id a six-digit hexadecimal number and in the next sentence gives it two leading digits for the file; the other page gives eight digits, two for the file and six for the object. Six digits fits the object index alone. Both statements are kept.
-- What does the game do with a top byte greater than the number of masters of the file? The page does not say.
+- One section of the page says that inside a plugin the top byte 00 marks an object as coming from one of the file's masters and not from the plugin; another says that with several masters the plugin's own objects move to a higher number, and the header page says the top byte follows the order of the master list. Claim C20, from a third page and about a tool, gives 00 to the first master only and agrees with the header page and with claim C3. The first sentence is kept as the other reading until a plugin with several masters is read: every plugin counted for claim C17 has 0 or 1 master. The request for the files is [plugin-form-id-several-masters](../observations/plugin-form-id-several-masters.md), the one for the game [plugin-form-id-zero-several-masters](../observations/plugin-form-id-zero-several-masters.md).
+- Settled on 2026-12-24 by claim C19: a form id has eight digits. The glossary of the wiki page calls it a six-digit number and in the next sentence gives it two leading digits for the file. Six digits is the length of the object index alone; every other page read for this file gives eight digits or 4 bytes.
+- What does the game do with a top byte greater than the number of masters of the file? The Oblivion page does not say, and claim C20 speaks of a tool. The files hold 1 such record in New Vegas and 6 in Fallout 3. The request is [plugin-form-id-above-master-count](../observations/plugin-form-id-above-master-count.md).
+- What does the game do with a record that has the prefix of a master which does not define it? New Vegas holds 39 of them (below the number of masters, not above it). The xEdit manual knows such records as injected ones, read on 2026-12-24 at https://tes5edit.github.io/docs/18-whatsnew.html. The request is [plugin-record-missing-from-master](../observations/plugin-record-missing-from-master.md).
 - Does the counter of FF ids wrap in the same way there? The page speaks of Oblivion.
 - Which further record types are placed references in New Vegas? The page names the three of Oblivion.

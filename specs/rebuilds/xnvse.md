@@ -128,6 +128,7 @@ more than a name: `GetNthPackage`, `SetNthPackage`, the four animation-list func
 
 - [xnvse-function-opcodes](../observations/xnvse-function-opcodes.md): opcode and compiled argument list per function (rung 2).
 - [xnvse-templated-tile-paths](../observations/xnvse-templated-tile-paths.md): the fault of the old trait functions that the Mod Configuration Menu depends on (rung 3).
+- [xnvse-event-handler-first-and-last](../observations/xnvse-event-handler-first-and-last.md): which handler the two priority tests call first and last (rung 3).
 - The numbers the three version queries return for the current release, and the thresholds mods use (rung 2 for the thresholds, rung 3 for the numbers).
 - The co-save: file name, what is stored for string and array variables, and when the size warning fires (rung 3).
 - The open questions at the end of each family file; most are one script fixture each on rung 3.

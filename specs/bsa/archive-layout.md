@@ -8,7 +8,7 @@ status: draft
 
 ## Scope
 
-The header, the folder and file records, the name block, the file data, the sort order and the byte order of an archive (BSA), as public pages state them. One page describes version 104 and says that Fallout 3 and New Vegas use it; another describes version 103 of Oblivion. Claims say which version they are about. A third page states how a path is prepared before its hash is taken; the arithmetic of the hash is not in this file (see the open questions). Which archive wins when two hold the same path is not on these pages.
+The header, the folder and file records, the name block, the file data, the sort order and the byte order of an archive (BSA), as public pages state them. One page describes version 104 and says that Fallout 3 and New Vegas use it; another describes version 103 of Oblivion. Claims say which version they are about. A third page states how a path is prepared before its hash is taken; the arithmetic of the hash is not in this file (see the open questions). Which archive wins when two hold the same path is not on the pages about the format; claims C24 to C28 give what three pages about modding say about that and about how a plugin gets its archive.
 
 ## Sources
 
@@ -20,6 +20,9 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 | UESP, Skyrim Mod:Archive File Format | https://en.uesp.net/w/index.php?title=Skyrim_Mod:Archive_File_Format&oldid=3098605 | 2026-11-21 |
 | UESP, Oblivion Mod:BSA File Format | https://en.uesp.net/wiki/Oblivion_Mod:BSA_File_Format | 2026-11-21 |
 | UESP, Oblivion Mod:Hash Calculation | https://en.uesp.net/wiki/Oblivion_Mod:Hash_Calculation | 2026-11-21 |
+| GECK Wiki, BSA Files | https://geckwiki.com/index.php?title=BSA_Files&oldid=39589 | 2026-11-21 |
+| GECK Wiki, Packing Assets in BSA Tutorial | https://geckwiki.com/index.php?title=Packing_Assets_in_BSA_Tutorial&oldid=40731 | 2026-11-21 |
+| Nexus Mods Wiki, LOD Generation For New Vegas and Fallout 3 | https://wiki.nexusmods.com/index.php?title=LOD_Generation_For_New_Vegas_and_Fallout_3&oldid=40231 | 2026-11-21 |
 
 ## Claims
 
@@ -313,12 +316,80 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 - confidence: medium
 - falsified-by: A name whose stored hash differs from the computed one, or a neighbour pair out of order.
 
+**Which archive wins**
+
+Two public pages contradict each other, C24 and C26. Both are kept, and the request [archive-same-file-winner](../observations/archive-same-file-winner.md) decides between them. A third page, C25, speaks only of archives with an override file.
+
+### C24
+
+- claim: The archive loaded first wins. The archives of the list sArchiveList in the settings file load first, then those of the plugins in load order, several archives of one plugin in alphabetical order. The page points out that this is the opposite of the rule for plugins. A loose file wins over archives when archive invalidation is on. The script extender plugin JIP LN can turn the order round for an archive that has an empty file with the extension override next to it.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=BSA_Files&oldid=39589
+- method: read; page last edited 2026-03-24, saved 2026-11-21
+- tried: rung 1
+- date: 2026-12-24
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A setup of the original without an extender in which the archive listed later in sArchiveList supplies a file that an archive listed earlier also holds.
+
+### C25
+
+- claim: For archives packed as this guide says, with JIP LN installed and an override file next to each archive: when two hold the same file, the archive whose plugin is lower in the load order, so loaded later, wins. The page says nothing about archives without the override file. For archives with one, claim C24 says that the order is turned round, so the two pages agree there.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=Packing_Assets_in_BSA_Tutorial&oldid=40731
+- method: read; page last edited 2026-06-26, saved 2026-11-21
+- tried: rung 1
+- date: 2026-12-24
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A setup with JIP LN and an override file next to both archives in which the archive of the plugin that loads earlier supplies a file that both hold.
+
+### C26
+
+- claim: Oblivion, Fallout 3 and New Vegas have no dependable order between archives, and the file may come from any archive that holds it; only loose files override. The page gives no measurement.
+- tag: documented
+- source: https://wiki.nexusmods.com/index.php?title=LOD_Generation_For_New_Vegas_and_Fallout_3&oldid=40231
+- method: read; page last edited 2018-11-15, saved 2026-11-21
+- tried: rung 1
+- date: 2026-12-24
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: Setups of the original in which, run after run with nothing changed, the same archive supplies the file, whatever rule picks it.
+
+**How a plugin gets its archive**
+
+### C27
+
+- claim: An archive is loaded along with a plugin when its file name begins with the file name of the plugin without the extension. More may follow after a space, so one plugin can have several archives. The page on archive files ([BSA Files](https://geckwiki.com/index.php?title=BSA_Files&oldid=39589)) gives names of the same form, with a dash between two spaces, and also allows any number per plugin.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=Packing_Assets_in_BSA_Tutorial&oldid=40731
+- method: read; page last edited 2026-06-26, saved 2026-11-21
+- tried: rung 1
+- date: 2026-12-24
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: An archive named in this way, with its plugin switched on and a master in the plugin's list, whose files the original does not find; or an archive with another name, outside the archive list, whose files it finds.
+
+### C28
+
+- claim: An archive that belongs to a plugin by its name (claim C27) is not loaded when the plugin is not switched on, or when the plugin has no master in its list. The page says this of plugins with the extension esp and esm alike. It is not about the archives named in sArchiveList, which load by claim C24 whatever plugins there are; the archives of the base master, which has no master itself, are of that kind.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=Packing_Assets_in_BSA_Tutorial&oldid=40731
+- method: read; page last edited 2026-06-26, saved 2026-11-21
+- tried: rung 1
+- date: 2026-12-24
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A plugin without a master, and an archive that belongs to it by name and is not in sArchiveList, whose file the original uses.
+
 ## Open questions
 
 - The arithmetic of the 64-bit hash. The hash page states it only as program listings taken from other projects' tools, one of them under a licence notice. A listing is not documentation by the research method, so no claim is written from them here; a page that states the arithmetic in prose is wanted.
-- The page on version 103 says in its table of the file data that the data is compressed when the second bit of the archive flags is set, while its own flag table gives compression to the third bit, 0x4, and file names to the second, 0x2. The two statements of the one page are kept side by side; the version 104 page ties compression to 0x4 and the size bit only.
-- The page on version 103 says that all numbers of a file with flag 0x40 are high byte first; the page on version 104 says the numbers after the header. Whether the header of such a file is itself high byte first is not settled. It does not matter for the PC files.
+- The page on version 103 says in its table of the file data that the data is compressed when the second bit of the archive flags is set, while its own flag table gives compression to the third bit, 0x4, and file names to the second, 0x2. For version 104 this is settled by the data of both games, claim C21 and [archive-layout-and-compression](../observations/archive-layout-and-compression.md): 0x2 is set in every archive, 0x4 in 7 of 37, and files inflate only in the archives with 0x4. The page for version 104 says the same (claim C5). For version 103 the two statements of the one page are kept side by side; no archive of Oblivion was read, and New Vegas ships none of that version.
+- The page on version 103 says that all numbers of a file with flag 0x40 are high byte first; the page on version 104 says the numbers after the header. Closed on 2026-12-24 without an answer: the flag marks an archive for the Xbox 360, no archive of the PC editions sets it (claim C21), and this project reads the PC editions only. The archive reader of this project refuses an archive with the flag.
+- Does New Vegas act on the size bit of claim C12? No shipped archive sets it (claim C21). The request is [archive-file-size-bit](../observations/archive-file-size-bit.md).
+- Are letters outside ASCII folded when a name is looked up? The pages say lower case and nothing more. This project folds A to Z only until observation says otherwise. The request is [archive-name-letters-outside-ascii](../observations/archive-name-letters-outside-ascii.md).
 - What does flag 0x80 do in version 103? The page ties it loosely to the settings bInvalidateOlderFiles and bCheckRuntimeCollisions and to flag 0x4 without saying how.
 - Which archive flags and file-type flags does New Vegas itself act on, and does it refuse an archive without 0x1 or 0x2? The pages say only that it may.
 - Does any archive shipped with New Vegas set 0x100? The version 104 page takes its example from Skyrim.
-- How do archive files and loose files rank against each other, and archives among themselves? Not on these pages.
+- How do archives rank among themselves? Claims C24 and C26 contradict each other; C25 is about archives with an override file only. The request is [archive-same-file-winner](../observations/archive-same-file-winner.md).

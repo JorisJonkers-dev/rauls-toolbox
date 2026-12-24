@@ -423,7 +423,7 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 
 ### C32
 
-- claim: `GetStringVariable` takes VarName (string) and an optional owner, or is called on a reference, and returns the text of that string variable. It exists since version 6.4.6. The page's syntax line labels the result a form, which its example contradicts.
+- claim: `GetStringVariable` takes VarName (string) and an optional owner, or is called on a reference, and returns a string: the text of that string variable. It exists since version 6.4.6. The page's description and its example, which stores the result in a string variable, both say so; the label of a form in its syntax line is taken for a slip.
 - tag: documented
 - source: https://geckwiki.com/index.php?title=GetStringVariable
 - method: read; page saved 2026-11-21

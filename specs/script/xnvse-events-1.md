@@ -567,7 +567,7 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 
 ## Open questions
 
-- Which reading of IsEventHandlerFirst and IsEventHandlerLast is right: the pages' wording of the two tests is the reverse of what the names and the ordering rule imply.
+- Which reading of IsEventHandlerFirst and IsEventHandlerLast is right: the pages' wording of the two tests is the reverse of what the names and the ordering rule imply. No newer page corrects it: both pages were last edited in June 2023, and the release notes up to 6.4.9, read on 2026-12-24, are silent. The request is [xnvse-event-handler-first-and-last](../observations/xnvse-event-handler-first-and-last.md).
 - Whether handlers set with SetEventHandler for script-defined events also survive a load, and whether SetEventHandler since 6.2.8 shares the clearing rule of the newer function when it is given a priority.
 - What SetEventHandler returns, and whether anything is registered, when the same function is registered twice with identical filters.
 - Whether a handler removed or added while its event is being dispatched takes effect for that dispatch.
