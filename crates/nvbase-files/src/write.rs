@@ -244,11 +244,22 @@ impl Atomic {
     }
 }
 
-/// The path of the temporary file for `path`: the name of the file and `.{unique}.tmp`.
+/// The most bytes that every system takes for one name.
+const LONGEST_NAME: usize = 255;
+
+/// The path of the temporary file for `path`: the name of the file and `.{unique}.tmp`. A name that is too long with
+/// that added loses its end, so that every name that can be written can be written this way.
 fn temporary(path: &Path, unique: &str) -> PathBuf {
-    let mut temp = path.as_os_str().to_owned();
-    temp.push(format!(".{unique}.tmp"));
-    PathBuf::from(temp)
+    let ending = format!(".{unique}.tmp");
+    let room = LONGEST_NAME.saturating_sub(ending.len());
+    let mut name = path.file_name().unwrap_or_default().to_owned();
+    if name.len() > room {
+        let text = name.to_string_lossy();
+        let cut = text[..text.floor_char_boundary(room)].into();
+        name = cut;
+    }
+    name.push(ending);
+    path.with_file_name(name)
 }
 
 /// Puts the temporary file `temp` in the place of `path`, or removes it.
@@ -389,6 +400,30 @@ mod tests {
             assert_eq!(fs.content("/d/a.bak").unwrap(), b"before", "{room}");
             assert_eq!(names(&fs), ["/d/a", "/d/a.bak"], "{room}");
         }
+    }
+
+    #[test]
+    fn a_long_name_is_cut_between_characters() {
+        let temp = |name: &str| {
+            let temp = temporary(&Path::new("/d").join(name), "12-3-4");
+            assert_eq!(temp.parent(), Some(Path::new("/d")));
+            temp.file_name().unwrap().to_str().unwrap().to_owned()
+        };
+        assert_eq!(temp("a.txt"), "a.txt.12-3-4.tmp");
+        // `.12-3-4.tmp` is 11 bytes, which leaves 244.
+        assert_eq!(temp(&"a".repeat(244)).len(), 255);
+        assert_eq!(temp(&"a".repeat(255)), temp(&"a".repeat(244)));
+        // Two bytes a letter: 244 bytes are 122 letters, and one byte before them leaves room for 121.
+        let letters = "\u{e9}".repeat(127);
+        assert_eq!(
+            temp(&letters),
+            format!("{}.12-3-4.tmp", "\u{e9}".repeat(122))
+        );
+        let shifted = format!("a{letters}");
+        assert_eq!(
+            temp(&shifted),
+            format!("a{}.12-3-4.tmp", "\u{e9}".repeat(121))
+        );
     }
 
     #[test]

@@ -412,6 +412,25 @@ mod tests {
         assert_eq!(fs::read(&link).unwrap(), b"x");
     }
 
+    #[test]
+    fn a_name_as_long_as_the_system_allows_can_be_written() {
+        let dir = disk();
+        let backed_up = crate::Atomic::new().backup(".bak");
+        for (how, name) in [
+            (crate::Atomic::new(), "a".repeat(255)),
+            (crate::Atomic::new(), "\u{e9}".repeat(127)),
+            (backed_up, "b".repeat(251)),
+        ] {
+            let path = dir.path().join(name);
+            how.write(&OsFs, &path, b"one").unwrap();
+            how.write(&OsFs, &path, b"two").unwrap();
+            assert_eq!(fs::read(&path).unwrap(), b"two");
+        }
+        let backup = dir.path().join(format!("{}.bak", "b".repeat(251)));
+        assert_eq!(fs::read(backup).unwrap(), b"one");
+        assert_eq!(OsFs.list(dir.path()).unwrap().len(), 2 + 4);
+    }
+
     /// Starts itself again with a limit of one block on the size of a file, so that a write stops half way as it does on
     /// a full disk.
     #[cfg(unix)]
