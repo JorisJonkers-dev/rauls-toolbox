@@ -923,6 +923,7 @@ dependencies = [
  "nvdata-esm",
  "nvdata-inflate",
  "nvdata-records",
+ "nvdata-resolve",
  "nvdata-script",
  "nvdata-text",
  "nvdata-vfs",

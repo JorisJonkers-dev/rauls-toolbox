@@ -13,11 +13,16 @@ pub const MAX_MASTERS: usize = 255;
 /// In a plugin file the top byte of a form id counts in the plugin's own master list; the
 /// byte equal to the number of masters means the plugin itself. A `MasterMap` holds the slot
 /// of each master and of the plugin, so [`MasterMap::resolve`] is one index lookup.
+///
+/// [`MasterMap::new`] refuses a plugin with a master that is not in the load order.
+/// [`MasterMap::with_missing`] takes it, and then only the ids of that master resolve to
+/// nothing.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MasterMap {
     plugin: PluginKey,
-    /// The slot of each master in the file's order, then the slot of the plugin itself.
-    slots: Vec<PluginSlot>,
+    /// The slot of each master in the file's order, or its name when the load order lacks it; then
+    /// the slot of the plugin itself.
+    slots: Vec<Result<PluginSlot, String>>,
 }
 
 impl MasterMap {
@@ -32,6 +37,43 @@ impl MasterMap {
         plugin: &PluginKey,
         masters: &[S],
     ) -> Result<Self, Error> {
+        Self::build(order, plugin, masters, |name| {
+            let key = PluginKey::new(name)?;
+            order
+                .slot_of(&key)
+                .map(Ok)
+                .ok_or_else(|| Error::MissingMaster {
+                    plugin: plugin.to_string(),
+                    master: name.to_owned(),
+                })
+        })
+    }
+
+    /// [`MasterMap::new`] for a plugin that may name masters the load order lacks: a missing
+    /// master, or a name that is no plugin name, is kept as missing ([`MasterMap::missing`]), and
+    /// [`MasterMap::resolve`] refuses the ids of that master only.
+    ///
+    /// # Errors
+    /// [`Error::TooManyMasters`] and [`Error::UnknownPlugin`], as [`MasterMap::new`].
+    pub fn with_missing<S: AsRef<str>>(
+        order: &LoadOrder,
+        plugin: &PluginKey,
+        masters: &[S],
+    ) -> Result<Self, Error> {
+        Self::build(order, plugin, masters, |name| {
+            let slot = PluginKey::new(name)
+                .ok()
+                .and_then(|key| order.slot_of(&key));
+            Ok(slot.ok_or_else(|| name.to_owned()))
+        })
+    }
+
+    fn build<S: AsRef<str>>(
+        order: &LoadOrder,
+        plugin: &PluginKey,
+        masters: &[S],
+        slot_of: impl Fn(&str) -> Result<Result<PluginSlot, String>, Error>,
+    ) -> Result<Self, Error> {
         if masters.len() > MAX_MASTERS {
             return Err(Error::TooManyMasters {
                 plugin: plugin.to_string(),
@@ -43,13 +85,9 @@ impl MasterMap {
         })?;
         let mut slots = Vec::with_capacity(masters.len() + 1);
         for master in masters {
-            let key = PluginKey::new(master.as_ref())?;
-            slots.push(order.slot_of(&key).ok_or_else(|| Error::MissingMaster {
-                plugin: plugin.to_string(),
-                master: master.as_ref().to_owned(),
-            })?);
+            slots.push(slot_of(master.as_ref())?);
         }
-        slots.push(own);
+        slots.push(Ok(own));
         Ok(Self {
             plugin: plugin.clone(),
             slots,
@@ -68,21 +106,39 @@ impl MasterMap {
         self.slots.len() - 1
     }
 
+    /// The slots of the masters that are in the load order, in the file's order.
+    pub fn masters(&self) -> impl Iterator<Item = PluginSlot> {
+        self.slots[..self.master_count()]
+            .iter()
+            .filter_map(|slot| slot.as_ref().ok().copied())
+    }
+
+    /// The masters that the load order lacks, as the plugin names them. Always empty for a map
+    /// from [`MasterMap::new`].
+    pub fn missing(&self) -> impl Iterator<Item = &str> {
+        self.slots
+            .iter()
+            .filter_map(|slot| slot.as_ref().err().map(String::as_str))
+    }
+
     /// The session id of a raw id read from this plugin.
     ///
     /// # Errors
     /// [`Error::MasterIndexOutOfRange`] when the top byte is larger than the number of
-    /// masters.
+    /// masters, and [`Error::MissingMaster`] when it names a master that the load order lacks.
     pub fn resolve(&self, raw: RawFormId) -> Result<FormId, Error> {
-        let slot = self
-            .slots
-            .get(usize::from(raw.master_index()))
-            .ok_or_else(|| Error::MasterIndexOutOfRange {
+        match self.slots.get(usize::from(raw.master_index())) {
+            Some(Ok(slot)) => Ok(FormId::new(*slot, raw.local())),
+            Some(Err(master)) => Err(Error::MissingMaster {
+                plugin: self.plugin.to_string(),
+                master: master.clone(),
+            }),
+            None => Err(Error::MasterIndexOutOfRange {
                 plugin: self.plugin.to_string(),
                 raw: raw.as_u32(),
                 masters: self.master_count(),
-            })?;
-        Ok(FormId::new(*slot, raw.local()))
+            }),
+        }
     }
 }
 
@@ -154,6 +210,42 @@ mod tests {
                 master: "Gone.esm".into()
             }
         );
+    }
+
+    #[test]
+    fn a_map_with_a_missing_master_refuses_the_ids_of_that_master_only() {
+        let (order, plugin) = setup();
+        let names = ["Gone.esm", "", "Dlc.esm"];
+        let map = MasterMap::with_missing(&order, &plugin, &names).unwrap();
+        assert_eq!(map.missing().collect::<Vec<_>>(), ["Gone.esm", ""]);
+        assert_eq!(map.master_count(), 3);
+        assert_eq!(map.masters().map(PluginSlot::get).collect::<Vec<_>>(), [1]);
+        assert_eq!(
+            map.resolve(RawFormId::new(0x0000_0010)),
+            Err(Error::MissingMaster {
+                plugin: "Patch.esp".into(),
+                master: "Gone.esm".into()
+            })
+        );
+        assert!(map.resolve(RawFormId::new(0x0100_0010)).is_err());
+        let resolved = |raw| map.resolve(RawFormId::new(raw)).unwrap().as_u64();
+        assert_eq!(resolved(0x0200_0010), 0x0100_0010);
+        assert_eq!(resolved(0x0300_0010), 0x0300_0010);
+    }
+
+    #[test]
+    fn a_map_with_no_missing_master_is_the_strict_one() {
+        let (order, plugin) = setup();
+        let names = ["mod.esp", "Base.esm"];
+        assert_eq!(
+            MasterMap::with_missing(&order, &plugin, &names),
+            MasterMap::new(&order, &plugin, &names)
+        );
+        let too_many = vec!["Base.esm"; 256];
+        assert!(matches!(
+            MasterMap::with_missing(&order, &plugin, &too_many),
+            Err(Error::TooManyMasters { count: 256, .. })
+        ));
     }
 
     #[test]
