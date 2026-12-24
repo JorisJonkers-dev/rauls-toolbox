@@ -1,6 +1,6 @@
 # 0042: The engine loads no Windows plugins
 
-- Status: Accepted
+- Status: Accepted; partly superseded by [0050](0050-plugin-dlls-in-a-sandboxed-host.md): a player can let extender plugin DLLs run in a sandboxed host process, per Profile. The engine itself still loads no DLL, and native rows stay the first choice
 - Date: 2026-12-13
 - Plan: sections 8.6 and 8.8; decisions 5 and 17; decision 54
 
