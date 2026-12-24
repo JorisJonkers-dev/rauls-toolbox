@@ -6,7 +6,8 @@ use std::collections::BTreeMap;
 use std::fmt::{Debug, Write as _};
 use std::fs::File;
 use std::io::Write;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex, RwLock};
+use std::time::Instant;
 
 use nvdiag_contract::log::{CommonKeys, Level, LogLine, LogRecord, RESERVED_KEYS};
 use serde_json::{Map, Value, json};
@@ -18,8 +19,12 @@ use tracing_subscriber::filter::LevelFilter;
 use tracing_subscriber::layer::Context;
 use tracing_subscriber::registry::LookupSpan;
 
+use crate::filter::WriteFilter;
+use crate::recent::Recent;
 use crate::redact::Redactor;
 
+/// The most detailed level that is kept in memory when the filter leaves it out of the file.
+pub const KEPT_IN_MEMORY: tracing::Level = tracing::Level::DEBUG;
 /// The most bytes of one text in a record. A tool's output is cut to the same size before it gets here.
 const TEXT_CAP: usize = crate::STDERR_CAP;
 /// What stands at the end of a text that was cut.
@@ -242,30 +247,52 @@ where
     }
 }
 
-/// The file and the number of the next record. Both are behind one lock, so the numbers rise in the file.
+/// The file, the number of the next record, and the records that wait in memory. All are behind one lock, so the
+/// numbers rise in the file.
 struct Output {
     file: File,
     next: u64,
+    recent: Recent,
 }
 
-/// The run log: one redacted [`LogRecord`] per line, written as the events happen.
-pub struct FileLayer {
+/// The run log: one redacted [`LogRecord`] per line, written as the events happen. An event that the filter leaves out
+/// stays in memory for a while when it is `debug` or above, and is written after all when an `error` follows.
+pub struct LogFile {
     output: Mutex<Output>,
+    filter: RwLock<WriteFilter>,
     run_id: String,
     redactor: Redactor,
-    level: LevelFilter,
 }
 
-impl FileLayer {
-    /// A layer writing the events of the run `run_id` up to `level` to `file`, through `redactor`.
+/// The layer over a [`LogFile`].
+pub struct FileLayer(pub Arc<LogFile>);
+
+impl LogFile {
+    /// The log of the run `run_id` in `file`, through `redactor`, with what `filter` takes.
     #[must_use]
-    pub fn new(file: File, run_id: String, redactor: Redactor, level: LevelFilter) -> FileLayer {
-        FileLayer {
-            output: Mutex::new(Output { file, next: 0 }),
+    pub fn new(file: File, run_id: String, redactor: Redactor, filter: WriteFilter) -> Self {
+        Self {
+            output: Mutex::new(Output {
+                file,
+                next: 0,
+                recent: Recent::default(),
+            }),
+            filter: RwLock::new(filter),
             run_id,
             redactor,
-            level,
         }
+    }
+
+    /// Replaces the filter.
+    pub fn set_filter(&self, filter: WriteFilter) {
+        if let Ok(mut current) = self.filter.write() {
+            *current = filter;
+        }
+    }
+
+    /// The lines that wait in memory, when they changed since the last call.
+    pub fn changed(&self) -> Option<String> {
+        self.output.lock().ok()?.recent.changed(Instant::now())
     }
 
     /// A text for the file: redacted first, so that no cut can hide the start of a secret, and then cut.
@@ -312,20 +339,30 @@ impl FileLayer {
         record
     }
 
-    /// Writes a record with its time and number; a failing disk never fails the command.
-    fn write(&self, mut record: LogRecord) {
-        if let Ok(mut output) = self.output.lock() {
-            record.ts = crate::time::now();
-            record.seq = Some(output.next);
-            output.next += 1;
-            let mut line = LogLine::Record(Box::new(record.clone())).to_json();
-            if line.len() > crate::MAX_LINE {
-                // No reader takes a line this long; what happened matters more than its values.
-                record.fields = Map::new();
-                record.fields.insert("fields_cut".to_owned(), json!(true));
-                line = LogLine::Record(Box::new(record)).to_json();
+    /// Gives a record its time and number, and writes it or keeps it. A failing disk never fails the command.
+    fn add(&self, mut record: LogRecord, write: bool) {
+        let Ok(mut output) = self.output.lock() else {
+            return;
+        };
+        record.ts = crate::time::now();
+        record.seq = Some(output.next);
+        output.next += 1;
+        let error = record.level == Level::Error;
+        let mut line = LogLine::Record(Box::new(record.clone())).to_json();
+        if line.len() > crate::MAX_LINE {
+            // No reader takes a line this long; what happened matters more than its values.
+            record.fields = Map::new();
+            record.fields.insert("fields_cut".to_owned(), json!(true));
+            line = LogLine::Record(Box::new(record)).to_json();
+        }
+        if write {
+            if error {
+                let block = output.recent.take_block(Instant::now());
+                let _ = output.file.write_all(block.as_bytes());
             }
             let _ = writeln!(output.file, "{line}");
+        } else {
+            output.recent.push(Instant::now(), line);
         }
     }
 }
@@ -342,10 +379,19 @@ where
     }
     fn on_event(&self, event: &Event<'_>, ctx: Context<'_, S>) {
         let metadata = event.metadata();
-        if *metadata.level() > self.level {
+        let (target, level) = (metadata.target(), *metadata.level());
+        let (write, off) = match self.0.filter.read() {
+            Ok(filter) => (
+                filter.takes(target, level),
+                !filter.takes(target, tracing::Level::ERROR),
+            ),
+            Err(_) => return,
+        };
+        // A module that is off stays off, also when an error follows.
+        if !write && (off || level > KEPT_IN_MEMORY) {
             return;
         }
-        let collected = collect(&ctx, event);
-        self.write(self.record(level_of(*metadata.level()), metadata.target(), collected));
+        let record = self.0.record(level_of(level), target, collect(&ctx, event));
+        self.0.add(record, write);
     }
 }

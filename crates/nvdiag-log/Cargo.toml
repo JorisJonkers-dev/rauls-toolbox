@@ -13,6 +13,7 @@ role = "service"
 edge = [
     "src/layer.rs",
     "src/reader.rs",
+    "src/recent.rs",
     "src/redact.rs",
     "src/session.rs",
     "src/state.rs",

@@ -34,3 +34,18 @@ status = "implemented"
 id = "run_log_read_back"
 title = "A log with a line that a crash cut off is read to its end"
 status = "implemented"
+
+[[item]]
+id = "run_log_filter"
+title = "Each module can have its own level in the log, also while the program runs"
+status = "implemented"
+
+[[item]]
+id = "run_log_recent"
+title = "The last debug records reach the log after an error, and not otherwise"
+status = "implemented"
+
+[[item]]
+id = "run_log_crash"
+title = "What a crashed run kept in its side file is added to its log at the next start"
+status = "implemented"
