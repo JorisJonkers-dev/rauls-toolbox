@@ -5,7 +5,7 @@ reasons are in section 11 of [PLAN.md](PLAN.md).
 
 > **Published, proven in part.** Pull requests run `pr.yml` and land through the merge queue,
 > and `pages.yml` deploys the site. No nightly run has been green yet
-> ([#267](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/267)). What is left is under
+> ([#177](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/177)). What is left is under
 > [To prove on GitHub](#to-prove-on-github) and in the issues [#37](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/37) (pull requests),
 > [#38](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/38) (guards), [#39](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/39) (queue) and [#41](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/41) (Renovate).
 
