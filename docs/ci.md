@@ -11,7 +11,7 @@ reasons are in section 11 of [PLAN.md](PLAN.md).
 
 | File | Runs on | Does |
 | --- | --- | --- |
-| `workflows/pr.yml` | Every pull request | Plans what the change affects, runs the guards, then formats, lints and tests only the affected crates |
+| `workflows/pr.yml` | Every pull request | Plans what the change affects, runs the guards, then formats, lints and tests only the affected crates, on Linux |
 | `workflows/merge-queue.yml` | The merge queue | Both workspaces in full, test levels T0 to T2, on Linux, macOS and Windows |
 | `workflows/nightly.yml` | Nightly, or by hand | Full tests on three platforms, fuzzing, mutation testing, unused dependencies |
 | `workflows/advisories.yml` | Daily, or by hand | `cargo deny check advisories` on both lock files; its own workflow so that a new advisory does not hold back the Pages deploy |
@@ -29,7 +29,7 @@ described with them.
 
 1. **Plan.** `cargo xtask affected --base <rev> --github-output` compares the pull request with
    its base and writes job flags: `rust`, `root`, `engine`, `root_filter`, `engine_filter`,
-   `all_os`, `deny` and `fuzz`.
+   `deny` and `fuzz`.
 2. **Guard.** Always runs. It holds every check that protects the rules: game data and images,
    the sign-off, the upstream scan of the diff, the ledger, naming and file rules, the family
    dependency rules, the two workspaces staying in step, CODEOWNERS, the feature page index, the agent projections, the
@@ -37,8 +37,8 @@ described with them.
    (`node --test .github/scripts/*.test.js`).
 3. **Format, Clippy and tests.** Only when `rust` is true, and per workspace only when that
    workspace is affected. Tests run through nextest with the filterset from the plan.
-4. **macOS and Windows.** Only when the plan says the change touches a platform-sensitive
-   crate, or when the pull request carries the label `all-os`.
+4. **macOS and Windows.** Only when the pull request carries the label `all-os`: the tests of
+   the affected crates. See [Which systems run where](#which-systems-run-where).
 5. **Fuzz targets.** Only when `fuzz` is true: a file under `fuzz/` or `crates/<package>/fuzz/`
    changed, or a crate that a fuzz workspace depends on is affected. `cargo xtask fuzz check`
    runs `cargo check --locked` over every fuzz workspace with the pinned toolchain and names the
@@ -57,6 +57,24 @@ described with them.
 
 A pull request that changes only documents runs Plan, Guard and Pipeline Complete, and no Rust
 job.
+
+### Which systems run where
+
+| Run | Linux | macOS and Windows |
+| --- | --- | --- |
+| Pull request | Clippy, and the tests of the affected crates | Nothing. With the label `all-os`: the tests of the affected crates |
+| Merge queue | Clippy and every test | Clippy and every test |
+| Nightly | Every test | Every test |
+
+A fault that shows only on macOS or Windows is thus found in the merge queue, and the pull request
+drops out of it. Set the label `all-os` before the queue when a change touches paths, processes,
+files that are in use, the store, or anything else that differs between systems. The label starts
+no run by itself: set it, then run all jobs again.
+
+No rule picks the crates to test on macOS and Windows. One was measured in December 2026: it marked
+93 of 100 crates, with 99.3% of the tests, as dependent on the system, so it saves almost nothing.
+
+### How a run sees the pull request
 
 **What a pull request is compared with.** GitHub checks out the merge of the pull request with
 `main` as it is now. Every job that compares runs `.github/scripts/pr-base.sh` first. It sets

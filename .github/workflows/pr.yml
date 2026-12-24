@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 #
-# Every pull request. Builds and tests only what the change can affect; the merge queue and
-# the nightly run cover everything. `Pipeline Complete` is the one required check.
+# Every pull request. Builds and tests only what the change can affect, on Linux; the label
+# `all-os` adds macOS and Windows. The merge queue and the nightly run cover everything.
+# `Pipeline Complete` is the one required check.
 name: Pull request
 
 on:
@@ -33,7 +34,6 @@ jobs:
       engine: ${{ steps.affected.outputs.engine }}
       root_filter: ${{ steps.affected.outputs.root_filter }}
       engine_filter: ${{ steps.affected.outputs.engine_filter }}
-      all_os: ${{ steps.affected.outputs.all_os }}
       deny: ${{ steps.affected.outputs.deny }}
       fuzz: ${{ steps.affected.outputs.fuzz }}
       fast_path: ${{ steps.affected.outputs.fast_path }}
@@ -214,11 +214,8 @@ jobs:
   check-os:
     name: Tests (${{ matrix.workspace }}, ${{ matrix.os }})
     needs: plan
-    # Only for platform-sensitive crates, or when the pull request carries the label `all-os`.
-    if: >
-      needs.plan.outputs.rust == 'true' &&
-      (needs.plan.outputs.all_os == 'true' ||
-       contains(fromJSON(needs.plan.outputs.labels), 'all-os'))
+    # Only with the label `all-os`. Without it macOS and Windows are first tested in the merge queue.
+    if: needs.plan.outputs.rust == 'true' && contains(fromJSON(needs.plan.outputs.labels), 'all-os')
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
