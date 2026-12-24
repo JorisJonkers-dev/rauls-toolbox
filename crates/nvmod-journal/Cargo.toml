@@ -12,6 +12,7 @@ description = "The rollback journal of an nvmod Instance: entries, backups, undo
 role = "service"
 edge = [
     "src/lib.rs",
+    "src/made.rs",
     "src/retention.rs",
     "src/undo_tests.rs",
 ]

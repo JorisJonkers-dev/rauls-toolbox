@@ -357,3 +357,184 @@ fn a_profile_whose_restore_was_cut_off_is_changed_by_nothing_but_a_restore() {
     fs::remove_file(snapshots.join("restore.journal.json")).unwrap();
     undo(&s.instance, &entry).unwrap();
 }
+
+impl Scratch {
+    /// An install of the Mod `New`, done: a plugin, a texture and a file of its own.
+    fn install(&self) -> Entry {
+        let entry = begin(&self.instance, "Default", "New").unwrap();
+        write_file(&self.instance.root, "mods/New/New.esp", b"plugin");
+        write_file(&self.instance.root, "mods/New/textures/a.txt", b"a");
+        write_file(&self.instance.root, "mods/New/meta.ini", b"[General]");
+        complete(&self.instance, &entry).unwrap();
+        entry
+    }
+
+    fn there(&self, path: &str) -> bool {
+        fs::symlink_metadata(self.instance.root.join(path)).is_ok()
+    }
+
+    /// What `report` says was kept, each path below the folder `undone` of its change, with the content of the file.
+    fn kept(&self, report: &RollbackReport) -> Vec<(String, String)> {
+        let undone = format!(".nvmod/trash/{}/undone/", report.journal);
+        let noted = load(&self.instance, &report.journal).unwrap();
+        assert_eq!(noted.kept(), report.kept, "the entry says it too");
+        let read = |path: &String| {
+            let text = fs::read_to_string(self.instance.root.join(path)).unwrap_or_default();
+            (path.strip_prefix(&undone).unwrap().to_owned(), text)
+        };
+        report.kept.iter().map(read).collect()
+    }
+}
+
+fn pairs(files: &[(&str, &str)]) -> Vec<(String, String)> {
+    let own = |(path, text): &(&str, &str)| ((*path).to_owned(), (*text).to_owned());
+    files.iter().map(own).collect()
+}
+
+#[test]
+fn an_undone_install_leaves_nothing_when_nobody_changed_the_mod() {
+    let s = Scratch::new();
+    s.install();
+    let report = rollback(&s.instance).unwrap();
+    assert!(!s.there("mods/New") && !s.there(".nvmod/trash"));
+    assert_eq!(s.kept(&report), []);
+    s.assert_nothing_is_gone();
+}
+
+#[test]
+fn an_undone_install_keeps_the_files_that_someone_added_or_changed() {
+    let s = Scratch::new();
+    s.install();
+    let root = &s.instance.root;
+    write_file(root, "mods/New/config/mine.ini", b"my settings");
+    write_file(root, "mods/New/textures/a.txt", b"painted over");
+    let report = rollback(&s.instance).unwrap();
+    assert!(!s.there("mods/New"));
+    let want = [
+        ("mods/New/config/mine.ini", "my settings"),
+        ("mods/New/textures/a.txt", "painted over"),
+    ];
+    assert_eq!(s.kept(&report), pairs(&want));
+}
+
+#[test]
+fn an_install_that_failed_leaves_nothing_and_one_that_was_cut_off_is_kept() {
+    let s = Scratch::new();
+    let half = || {
+        let entry = begin(&s.instance, "Default", "New").unwrap();
+        write_file(&s.instance.root, "mods/New/New.esp", b"half");
+        entry
+    };
+    // The run that made the files takes them back itself: nobody else can have added one.
+    undo(&s.instance, &half()).unwrap();
+    assert!(!s.there("mods/New") && !s.there(".nvmod/trash"));
+    // After a crash nobody knows what the change had made by then.
+    half();
+    let report = rollback(&s.instance).unwrap();
+    assert!(!s.there("mods/New"));
+    assert_eq!(s.kept(&report), pairs(&[("mods/New", "")]));
+    assert!(s.there(&format!("{}/New.esp", report.kept[0])));
+}
+
+#[test]
+fn what_another_kind_of_change_made_is_taken_back_the_same_way() {
+    let s = Scratch::new();
+    let root = &s.instance.root;
+    let mut entry = begin_kind(&s.instance, "Default", "", KIND_PROFILE).unwrap();
+    entry.record_create(&s.instance, "profiles/Copy").unwrap();
+    write_file(root, "profiles/Copy/modlist.txt", b"+Kept");
+    entry.record_file(&s.instance, "mods/note.txt").unwrap();
+    write_file(root, "mods/note.txt", b"note");
+    entry.record_file(&s.instance, "mods/other.txt").unwrap();
+    write_file(root, "mods/other.txt", b"other");
+    complete(&s.instance, &entry).unwrap();
+    // The player plays with the copy, and its saves are in it.
+    write_file(root, "profiles/Copy/saves/Save1.txt", b"a save");
+    write_file(root, "mods/note.txt", b"a longer note");
+    let report = rollback(&s.instance).unwrap();
+    assert!(!s.there("profiles/Copy") && !s.there("mods/note.txt") && !s.there("mods/other.txt"));
+    let want = [
+        ("mods/note.txt", "a longer note"),
+        ("profiles/Copy/saves/Save1.txt", "a save"),
+    ];
+    assert_eq!(s.kept(&report), pairs(&want));
+}
+
+#[test]
+fn an_undo_that_stopped_half_way_names_what_the_first_try_kept() {
+    let s = Scratch::new();
+    let root = &s.instance.root;
+    let mut entry = begin_kind(&s.instance, "Default", "", KIND_LIFECYCLE).unwrap();
+    let trash = format!(".nvmod/trash/{}/Gone", entry.id);
+    entry.record_move(&s.instance, "mods/Gone", &trash).unwrap();
+    write_file(root, &format!("{trash}/a.txt"), b"old");
+    entry.record_create(&s.instance, "mods/Made").unwrap();
+    write_file(root, "mods/Made/a.txt", b"a");
+    complete(&s.instance, &entry).unwrap();
+    write_file(root, "mods/Made/mine.txt", b"first");
+    write_file(root, "mods/Gone/in-the-way.txt", b"new");
+    failed(rollback(&s.instance));
+    // The player puts a file there again, clears the way and tries again.
+    write_file(root, "mods/Made/mine.txt", b"second");
+    fs::remove_dir_all(root.join("mods/Gone")).unwrap();
+    let report = rollback(&s.instance).unwrap();
+    let texts = report.kept.iter().map(|p| fs::read(root.join(p)).unwrap());
+    assert_eq!(texts.collect::<Vec<_>>(), [&b"first"[..], b"second"]);
+    assert!(s.there("mods/Gone/a.txt") && !s.there("mods/Made"));
+}
+
+#[test]
+fn the_undo_of_a_first_stage_keeps_what_a_program_wrote_in_the_tree() {
+    let s = Scratch::new();
+    let root = &s.instance.root;
+    write_file(root, "profiles/Default/modlist.txt", b"+Kept\r\n");
+    let first_stage = || {
+        let entry = begin_kind(&s.instance, "Default", "", KIND_MODS).unwrap();
+        nvmod_deploy::stage(&s.instance, "Default", Options::default()).unwrap();
+        complete(&s.instance, &entry).unwrap();
+    };
+    first_stage();
+    write_file(root, "staging/Default/data/logs/run.txt", b"a log");
+    let report = rollback(&s.instance).unwrap();
+    assert!(!s.there("staging/Default") && !s.there("staging/Default.json"));
+    let want = [("staging/Default/data/logs/run.txt", "a log")];
+    assert_eq!(s.kept(&report), pairs(&want));
+    s.assert_nothing_is_gone();
+    // A tree whose record is gone: nobody knows what is new in it, so all of it is kept.
+    first_stage();
+    fs::remove_file(root.join("staging/Default.json")).unwrap();
+    let report = rollback(&s.instance).unwrap();
+    assert!(!s.there("staging/Default"));
+    assert_eq!(s.kept(&report), pairs(&[("staging/Default", "")]));
+}
+
+#[test]
+fn a_tree_that_a_profile_change_built_is_taken_back_with_its_manifest() {
+    let s = Scratch::new();
+    let root = &s.instance.root;
+    write_file(root, "profiles/Default/modlist.txt", b"+Kept\r\n");
+    let mut entry = begin_kind(&s.instance, "Default", "", KIND_PROFILE).unwrap();
+    for path in ["staging/Default", "staging/Default.json"] {
+        entry.record_create(&s.instance, path).unwrap();
+    }
+    nvmod_deploy::stage(&s.instance, "Default", Options::default()).unwrap();
+    complete(&s.instance, &entry).unwrap();
+    write_file(root, "staging/Default/data/new.txt", b"new");
+    let report = rollback(&s.instance).unwrap();
+    assert!(!s.there("staging/Default") && !s.there("staging/Default.json"));
+    let want = [("staging/Default/data/new.txt", "new")];
+    assert_eq!(s.kept(&report), pairs(&want));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_link_in_an_installed_mod_is_kept_as_a_link_and_not_followed() {
+    let s = Scratch::new();
+    s.install();
+    let outside = s.tmp.path().join("outside");
+    std::os::unix::fs::symlink(&outside, s.instance.root.join("mods/New/link")).unwrap();
+    let report = rollback(&s.instance).unwrap();
+    s.assert_nothing_is_gone();
+    let link = s.instance.root.join(&report.kept[0]);
+    assert_eq!(fs::read_link(link).unwrap(), outside);
+}

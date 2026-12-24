@@ -695,9 +695,17 @@ fn rollback_restores_the_previous_state_and_removes_the_mod() {
         .file("Gone.esp", b"p")
         .write(&zip);
     assert_eq!(s.install(&zip, &[]).0, 0);
-    assert!(s.root().join("mods/Gone").is_dir());
-    let (code, _, err) = s.rollback();
+    // A file of the player and an output of a program: neither is of the install.
+    nvdata_testkit::write_file(&s.root(), "mods/Gone/mine.ini", b"my settings");
+    nvdata_testkit::write_file(&s.root(), "staging/Default/data/run.log", b"a log");
+    let (code, out, err) = s.rollback();
     assert_eq!(code, 0, "{err}");
+    let kept = |path: &str| {
+        let line = out.lines().find(|line| line.ends_with(path)).expect(&out);
+        std::fs::read(s.root().join(line.trim())).unwrap()
+    };
+    assert_eq!(kept("/undone/mods/Gone/mine.ini"), b"my settings");
+    assert_eq!(kept("/undone/staging/Default/data/run.log"), b"a log");
     assert!(!s.root().join("mods/Gone").exists());
     for file in ["modlist.txt", "plugins.txt", "loadorder.txt"] {
         let path = format!("profiles/Default/{file}");
