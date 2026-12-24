@@ -17,7 +17,6 @@ nvbase-paths = { path = "../nvbase-paths" }
 nvbase-digest = { path = "../nvbase-digest" }
 nvbase-files = { path = "../nvbase-files" }
 nvmod-backup = { path = "../nvmod-backup" }
-nvmod-core = { path = "../nvmod-core" }
 nvdata-fos = { path = "../nvdata-fos" }
 nvdata-loadorder = { path = "../nvdata-loadorder" }
 nvdata-vfs = { path = "../nvdata-vfs" }

@@ -109,3 +109,9 @@ inherits = "dev"
 debug = "line-tables-only"
 incremental = false
 inherits = "dev"
+
+# Every crate depends on `workspace-hack` for its features and never uses it in code.
+[workspace.metadata.cargo-machete]
+ignored = ["workspace-hack"]
+# Packages whose library has another name.
+renamed = { md-5 = "md5", meshopt-pure = "meshoptimizer" }

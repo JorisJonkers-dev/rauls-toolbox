@@ -15,8 +15,6 @@ anyhow.workspace = true
 clap.workspace = true
 nvdev-lab = { path = "../nvdev-lab" }
 rmcp = { workspace = true, features = ["macros", "schemars", "server", "transport-io"] }
-schemars.workspace = true
-serde.workspace = true
 tokio = { workspace = true, features = ["io-std", "macros", "rt"] }
 workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
 

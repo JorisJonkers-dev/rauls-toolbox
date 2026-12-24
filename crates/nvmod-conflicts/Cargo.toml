@@ -27,7 +27,6 @@ nvmod-mo2 = { path = "../nvmod-mo2" }
 nvmod-instance = { path = "../nvmod-instance" }
 nvmod-deploy = { path = "../nvmod-deploy" }
 serde.workspace = true
-serde_json.workspace = true
 workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
 
 [dev-dependencies]
