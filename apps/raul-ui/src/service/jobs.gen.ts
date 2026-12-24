@@ -3437,6 +3437,126 @@ export interface SortRulesUpdateOutcome {
   version?: string | null
 }
 
+/** What `ttw extract` is asked. */
+export interface TtwExtractRequest {
+  /** The folder to make for the files. One that is there already is refused. */
+  into: string
+  /** The package: the `.mpi` file. */
+  package: string
+}
+
+/** What `ttw extract` made. */
+export interface TtwExtractOutcome {
+  /** The new folder. */
+  folder: string
+}
+
+/** What `ttw inspect` is asked. */
+export interface TtwInspectRequest {
+  /** The package: the `.mpi` file, or the folder that it was unpacked into. */
+  package: string
+}
+
+/** A folder or an archive that a package reads beside the games. */
+export interface TtwInspectOutcomeLocation {
+  /** The name that the package gives it. */
+  name: string
+  /** Whether the package cannot be installed without it. */
+  required: boolean
+}
+
+/** What a package says about itself. */
+export interface TtwInspectOutcome {
+  /** Who made it. */
+  author?: string | null
+  /** How many files the install makes. */
+  files: number
+  /** The games that it reads. */
+  games: string[]
+  /** The other folders and archives that it reads. */
+  locations: TtwInspectOutcomeLocation[]
+  /** Why Raul does not install it. Empty when it does. */
+  problems: string[]
+  /** Its title. */
+  title?: string | null
+  /** Its version. */
+  version?: string | null
+}
+
+/** What `ttw install` is asked. */
+export interface TtwInstallRequest {
+  /** The Fallout 3 folder. Without it, the one copy that this machine has. */
+  fallout3?: string | null
+  /** The name of the Instance to install into. Without it, the current Instance. */
+  instance?: string | null
+  /** The Fallout: New Vegas folder. Without it, the game of the Instance. */
+  new_vegas?: string | null
+  /** The package: the `.mpi` file, or the download that holds it. */
+  package: string
+  /** The name of the Profile to enable the Mod in. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+  /** Go on with an install that stopped, instead of starting again. */
+  resume?: boolean
+}
+
+/** What `ttw install` did. */
+export interface TtwInstallOutcome {
+  /** How many files the Mod has. */
+  files: number
+  /** The Instance. */
+  instance: string
+  /** The Mod. */
+  mod_name: string
+  /** The plugins that were enabled, in their Load order. */
+  plugins: string[]
+  /** The Profile that the Mod is enabled in. None when it is in no Profile yet. */
+  profile?: string | null
+  /** The version of the package. */
+  version?: string | null
+  /** What did not go as planned and did not stop the install. */
+  warnings: string[]
+}
+
+/** What `ttw verify` is asked. */
+export interface TtwVerifyRequest {
+  /** The Fallout 3 folder. Without it, the one copy that this machine has. */
+  fallout3?: string | null
+  /** The name of the Instance to look at. Without it, the current Instance, if there is one. */
+  instance?: string | null
+  /** The Fallout: New Vegas folder. Without it, the game of the Instance, or the one copy that this machine has. */
+  new_vegas?: string | null
+}
+
+/** A game copy that was looked at. */
+export interface TtwVerifyOutcomeGameCopy {
+  /** Its folder. None when no copy could be chosen. */
+  folder?: string | null
+  /** Which game it is. */
+  game: string
+  /** What is wrong with it: one line for each missing file, or why no copy was chosen. Empty when nothing is. */
+  problems: string[]
+}
+
+/** An install that stopped before its end. */
+export interface TtwVerifyOutcomeUnfinished {
+  /** How many archives it made. */
+  archives: number
+  /** How many files it made. */
+  files: number
+  /** The Instance it is in. */
+  instance: string
+  /** Why it stopped, when it could still say so. */
+  reason: string[]
+}
+
+/** What `ttw verify` found. */
+export interface TtwVerifyOutcome {
+  /** The two games that the package is made of. */
+  games: TtwVerifyOutcomeGameCopy[]
+  /** The install that stopped, if there is one. */
+  unfinished?: TtwVerifyOutcomeUnfinished | null
+}
+
 /** The severity at or above which a finding counts as a problem. */
 export type VerifyRequestFailOn = 'info' | 'warning' | 'error'
 
@@ -3660,5 +3780,9 @@ export interface JobTypes {
   sort_files: { request: SortFilesRequest; outcome: SortFilesOutcome }
   sort_rules_status: { request: SortRulesStatusRequest; outcome: SortRulesStatusOutcome }
   sort_rules_update: { request: SortRulesUpdateRequest; outcome: SortRulesUpdateOutcome }
+  ttw_extract: { request: TtwExtractRequest; outcome: TtwExtractOutcome }
+  ttw_inspect: { request: TtwInspectRequest; outcome: TtwInspectOutcome }
+  ttw_install: { request: TtwInstallRequest; outcome: TtwInstallOutcome }
+  ttw_verify: { request: TtwVerifyRequest; outcome: TtwVerifyOutcome }
   verify: { request: VerifyRequest; outcome: VerifyOutcome }
 }
