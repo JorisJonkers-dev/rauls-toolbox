@@ -3,7 +3,7 @@
   "positive": [
     {
       "code": "archive.corrupt-header",
-      "message": "the archive's directory cannot be read: damaged directory: the counts need at least 76 bytes, the file has 40",
+      "message": "the archive's directory cannot be read: damaged directory: the counts need at least 75 bytes, the file has 40",
       "severity": "error",
       "subject": "Beta: Beta.bsa"
     }
