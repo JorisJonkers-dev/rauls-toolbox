@@ -43,7 +43,7 @@ judge, because the claim or the profile cannot be read, is refused.
 | `guard-git` | `xtask hook guard-git` | `git merge main` and `git merge origin/main` for everyone; with a `.claim.json`: `git commit`, `git push` or `gh pr create` on a branch other than the claim's |
 | `stop-handoff` | `xtask hook stop-handoff` | Ending a session whose `.claim.json` has no hand-off note while commits are not pushed. `cargo xtask agent handoff "<note>"` writes the note. |
 | `pre-commit` (git) | `xtask guard --staged` | Game data, images off the allow-list, oversized files |
-| `pre-commit` (git, second step) | `xtask hook git-pre-commit` | A commit on a branch other than the one `.claim.json` names |
+| `pre-commit` (git, second step) | `xtask hook git-pre-commit` | A commit on a branch other than the one `.claim.json` names, and a staged file outside its globs, whichever program wrote it. A lock file is allowed when a manifest of its workspace is staged too. In a merge commit, only a file that differs from both sides counts. A worktree with no `.claim.json` is not compared. |
 | `pre-push` (git) | `xtask hook git-pre-push` | A push when the claim in `.claim.json` is not live on GitHub (released, expired or on another branch), or when GitHub cannot be asked. Needs `gh`. The owner may set `RAUL_ALLOW_OFFLINE_PUSH=1` to push when GitHub cannot be reached; it never lets through a claim known not to be live, and nothing sets it automatically. A worktree with no `.claim.json` is not checked. |
 | `commit-msg` (git) | `xtask guard --commit-msg <file>` | A commit message without a `Signed-off-by` line |
 

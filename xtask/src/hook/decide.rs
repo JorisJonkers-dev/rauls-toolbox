@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::agents::Profile;
 use crate::claim::Lookup;
 use crate::guard::{Limits, check_file};
+use crate::pull_request::without_explained_locks;
 
 /// Paths that only generators write. Nobody edits them by hand.
 const BOT_ONLY: &[&str] = &[".github/CODEOWNERS", "workspace-hack/Cargo.toml"];
@@ -202,13 +203,22 @@ pub fn guard_write(session: &Session<'_>, raw: &str) -> Result<(), String> {
     if let Some(claim) = session.claim
         && any_glob(&claim.paths, &absolute, inside.as_deref(), session.home).is_none()
     {
-        return Err(format!(
-            "`{path}` is outside the paths of the claimed Task #{} ({})",
-            claim.issue,
-            claim.paths.join(", ")
-        ));
+        return Err(outside_claim(claim, &format!("`{path}` is")));
     }
     Ok(())
+}
+
+/// The refusal of paths outside a claim, with the way to widen it.
+fn outside_claim(claim: &Claim, what: &str) -> String {
+    format!(
+        "{what} outside the paths of the claimed Task #{issue} ({}). To widen them, edit the Paths \
+         of #{issue} and comment `/release` on it. When the bot has answered, claim it again with \
+         `/claim branch={}` and your `agent=<id>` (the bot refuses a second claim while the first is \
+         live). Then change `paths` in `.claim.json`",
+        claim.paths.join(", "),
+        claim.branch,
+        issue = claim.issue,
+    )
 }
 
 /// The words of one simple command inside a command line, without leading `NAME=value` parts.
@@ -274,7 +284,36 @@ pub fn guard_git(command: &str, claim: Option<&Claim>, branch: Option<&str>) -> 
 }
 
 /// Decides whether a commit may be made: with a claim, the branch must be the claim's.
-pub fn pre_commit(claim: Option<&Claim>, branch: Option<&str>) -> Result<(), String> {
+///
+/// `staged` holds the changed paths, with both places of a moved file. They get the check that
+/// `claim-scope` makes in CI, so a lock file with a manifest of its workspace is allowed.
+pub fn pre_commit(
+    claim: Option<&Claim>,
+    branch: Option<&str>,
+    staged: &[String],
+) -> Result<(), String> {
+    on_claimed_branch(claim, branch)?;
+    let Some(claim) = claim else {
+        return Ok(());
+    };
+    let outside: Vec<String> = without_explained_locks(staged)
+        .into_iter()
+        .filter(|path| {
+            !claim
+                .paths
+                .iter()
+                .any(|glob| glob_matches(glob, Path::new(path), Some(path), None))
+        })
+        .collect();
+    if outside.is_empty() {
+        return Ok(());
+    }
+    let verb = if outside.len() == 1 { "is" } else { "are" };
+    let what = format!("`{}` {verb}", outside.join("`, `"));
+    Err(outside_claim(claim, &what))
+}
+
+fn on_claimed_branch(claim: Option<&Claim>, branch: Option<&str>) -> Result<(), String> {
     match claim {
         Some(claim) if branch != Some(claim.branch.as_str()) => Err(format!(
             "this worktree claims Task #{} on branch `{}`, but the current branch is `{}`",
@@ -298,7 +337,7 @@ pub fn pre_push(
     lookup: &Lookup,
     offline_ok: bool,
 ) -> Result<(), String> {
-    pre_commit(claim, branch)?;
+    on_claimed_branch(claim, branch)?;
     let Some(claim) = claim else {
         return Ok(());
     };
@@ -503,10 +542,31 @@ mod tests {
     #[test]
     fn a_commit_needs_the_claims_branch() {
         let claim = claim();
-        assert!(pre_commit(Some(&claim), Some("feat/7-thing")).is_ok());
-        assert!(pre_commit(Some(&claim), Some("main")).is_err());
-        assert!(pre_commit(Some(&claim), None).is_err());
-        assert!(pre_commit(None, Some("main")).is_ok());
+        assert!(pre_commit(Some(&claim), Some("feat/7-thing"), &[]).is_ok());
+        assert!(pre_commit(Some(&claim), Some("main"), &[]).is_err());
+        assert!(pre_commit(Some(&claim), None, &[]).is_err());
+        assert!(pre_commit(None, Some("main"), &["a.md".to_owned()]).is_ok());
+    }
+
+    #[test]
+    fn a_commit_holds_only_files_of_the_claim_and_lock_files_that_a_manifest_explains() {
+        let mut claim = claim();
+        claim.paths = vec!["crates/raul/".to_owned(), "docs/*.md".to_owned()];
+        let commit = |staged: &[&str]| {
+            let staged: Vec<String> = staged.iter().map(|&path| path.to_owned()).collect();
+            pre_commit(Some(&claim), Some("feat/7-thing"), &staged)
+        };
+        assert_eq!(commit(&["crates/raul/src/lib.rs", "docs/a.md"]), Ok(()));
+        assert_eq!(commit(&["crates/raul/Cargo.toml", "Cargo.lock"]), Ok(()));
+        let refused = commit(&["docs/a.md", "xtask/a.rs", "README.md"]).unwrap_err();
+        assert!(
+            refused.starts_with("`xtask/a.rs`, `README.md` are outside"),
+            "{refused}"
+        );
+        assert!(refused.contains("`/release`"), "{refused}");
+        // No manifest of its workspace changed.
+        assert!(commit(&["docs/a.md", "Cargo.lock"]).is_err());
+        assert!(commit(&["crates/raul/Cargo.toml", "engine/Cargo.lock"]).is_err());
     }
 
     #[test]

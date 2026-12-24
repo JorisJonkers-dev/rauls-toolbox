@@ -180,6 +180,33 @@ fn worktree_of(root: &Path, raw: &str) -> Option<(PathBuf, String)> {
     Some((worktree, inside))
 }
 
+/// The paths that the next commit changes, with both places of a moved file.
+///
+/// For a merge these are the paths that differ from both sides: the rest is the work of others.
+fn staged(root: &Path) -> Result<Vec<String>> {
+    let differ_from = |side: &str| -> Result<Vec<String>> {
+        let args = [
+            "diff",
+            "--cached",
+            "--name-only",
+            "--no-renames",
+            "-z",
+            side,
+        ];
+        let text = git_text(root, &args).context("git cannot list the staged files")?;
+        let paths = text.split('\0').filter(|path| !path.is_empty());
+        Ok(paths.map(str::to_owned).collect())
+    };
+    let verify = |name: &str| git_text(root, &["rev-parse", "--verify", "--quiet", name]);
+    // Without a side, git compares with `HEAD`, and with nothing before the first commit.
+    let mut paths = differ_from("--")?;
+    if let Some(merged) = verify("MERGE_HEAD") {
+        let theirs = differ_from(&merged)?;
+        paths.retain(|path| theirs.contains(path));
+    }
+    Ok(paths)
+}
+
 /// The number of commits on `HEAD` that no remote has.
 fn unpushed_commits(root: &Path) -> usize {
     git_text(root, &["rev-list", "--count", "HEAD", "--not", "--remotes"])
@@ -208,7 +235,7 @@ fn judge(command: Command, root: &Path, event: &Event) -> Result<Result<(), Stri
     Ok(match command {
         Command::GitPreCommit => {
             let branch = git_text(root, &["rev-parse", "--abbrev-ref", "HEAD"]);
-            decide::pre_commit(claim.as_ref(), branch.as_deref())
+            decide::pre_commit(claim.as_ref(), branch.as_deref(), &staged(root)?)
         }
         Command::GitPrePush => {
             let branch = git_text(root, &["rev-parse", "--abbrev-ref", "HEAD"]);

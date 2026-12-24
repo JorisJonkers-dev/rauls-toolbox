@@ -240,3 +240,77 @@ fn a_path_through_a_link_counts_for_the_worktree_it_leads_to() {
     let why = scratch.refusal("clone", "link/docs/a.md");
     assert!(why.is_some_and(|why| why.contains("holds no claim")));
 }
+
+#[test]
+fn a_commit_with_a_file_that_a_program_wrote_outside_the_claim_is_refused() {
+    let scratch = Scratch::new("commit-hook");
+    scratch.succeeds(&[&["new", "docs"], &CLAIMED[..]].concat());
+    let worktree = scratch.folder.join("worktrees/clone/docs");
+    let git = |args: &[&str]| {
+        let out = Command::new("git")
+            .current_dir(&worktree)
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "git {args:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    };
+    let commit = || {
+        Command::new(env!("CARGO_BIN_EXE_xtask"))
+            .current_dir(&worktree)
+            .args(["hook", "git-pre-commit"])
+            .output()
+            .unwrap()
+    };
+    std::fs::create_dir_all(worktree.join("docs")).unwrap();
+    std::fs::write(worktree.join("docs/caf\u{e9} a.md"), "a").unwrap();
+    git(&["add", "docs"]);
+    let out = commit();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    // A move out of a place that is not claimed takes a file away there.
+    git(&["mv", "guard.toml", "docs/guard.toml"]);
+    let out = commit();
+    assert_eq!(out.status.code(), Some(2));
+    let why = String::from_utf8_lossy(&out.stderr);
+    assert!(why.contains("`guard.toml` is outside the paths"), "{why}");
+}
+
+#[test]
+fn a_merge_commit_may_hold_the_work_of_others_and_nothing_else_outside_the_claim() {
+    let scratch = Scratch::new("merge-hook");
+    let main = |args: &[&str]| scratch.git(args);
+    main(&["switch", "-q", "-c", "other"]);
+    std::fs::write(scratch.clone_dir().join("other.txt"), "other").unwrap();
+    main(&["add", "other.txt"]);
+    main(&["commit", "-q", "-m", "other"]);
+    main(&["switch", "-q", "-"]);
+    main(&["switch", "-q", "-c", "docs/3-x"]);
+    let claim = r#"{ "issue": 3, "branch": "docs/3-x", "paths": ["docs/"] }"#;
+    std::fs::write(scratch.clone_dir().join(".claim.json"), claim).unwrap();
+    main(&["merge", "-q", "--no-commit", "--no-ff", "other"]);
+    let hook = || {
+        let out = Command::new(env!("CARGO_BIN_EXE_xtask"))
+            .current_dir(scratch.clone_dir())
+            .args(["hook", "git-pre-commit"])
+            .output()
+            .unwrap();
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stderr).into_owned(),
+        )
+    };
+    assert_eq!(hook(), (Some(0), String::new()));
+    std::fs::write(scratch.clone_dir().join("mine.txt"), "mine").unwrap();
+    main(&["add", "mine.txt"]);
+    let (code, why) = hook();
+    assert_eq!(code, Some(2));
+    assert!(why.contains("`mine.txt` is outside"), "{why}");
+}

@@ -26,10 +26,11 @@ Load the `copyright-rules` skill first. Its stop conditions apply to every step 
 ## Rules
 
 - Whoever starts workers (a person or an orchestrating session) opens and claims one Task per worker first, then hands each worker its worktree. A worker never claims for another and never posts `/claim` itself when it was handed a worktree.
-- The git `pre-commit` hook refuses a commit on a branch other than the claim's. The `pre-push` hook asks GitHub whether the claim is still live and refuses the push when it is not. With no network it refuses too; only the owner sets `RAUL_ALLOW_OFFLINE_PUSH=1` to push anyway.
+- The git `pre-commit` hook refuses a commit on a branch other than the claim's, and one with a file outside the Paths. The `pre-push` hook asks GitHub whether the claim is still live and refuses the push when it is not. With no network it refuses too; only the owner sets `RAUL_ALLOW_OFFLINE_PUSH=1` to push anyway.
 - An agent holds one claim at a time. A person may hold three.
 - A claim lasts 24 hours for an agent and 7 days for a person.
 - Stay inside the Task's Paths. `cargo xtask claim-scope` in CI fails a pull request that leaves them, that links no Task, or whose author does not hold the claim.
+- To widen the Paths of a claimed Task: edit the Task, comment `/release`, wait for the bot's reaction, comment `/claim` again with the same branch and agent id, then change `paths` in `.claim.json`. The bot refuses a second `/claim` while the first is live, and it compares Paths only when it answers a claim.
 - Write `Fixes #<n>` in the pull request body. That line is how CI finds the Task.
 - Never @-mention people. Set `needs-owner` instead.
 
@@ -38,7 +39,3 @@ Load the `copyright-rules` skill first. Its stop conditions apply to every step 
 - The bot's reply names you as the holder and gives an expiry.
 - `.claim.json` in the worktree matches the Task's Paths.
 - A draft pull request links the Task.
-
-## Not available yet
-
-- Not available yet: the claim bot (`claims.yml`) answers once the repository is on GitHub (phase 3).

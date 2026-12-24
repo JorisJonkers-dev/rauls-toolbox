@@ -34,7 +34,7 @@ cargo xtask title "fix(nvmod-deploy): keep the old tree on a failed step"
 | `areas --base <rev> [--one] [--cross-cutting]` | Prints the areas of `areas.toml` the change touches; `--one` fails on more than one |
 | `affected --base <rev> [--github-output]` | Which crates a change can affect, as nextest filtersets and job flags |
 | `title "<title>"` | A conventional commit title; a `feat`, `fix`, `perf`, `refactor` or `test` title must name a crate or an area |
-| `lock-diff --base <rev> [--deps-label]` | Lock files change only in a dependency change |
+| `lock-diff --base <rev> [--deps-label]` | Lock files change only in a dependency change: with a manifest of their workspace, or under the label `deps` |
 | `claim <issue> [--agent <id>] [--type <type>] [--name <name>] [--base <rev>] [--worktrees <folder>]` | Not a check: posts `/claim` for the Task, waits for the bot's answer, and on a thumbs up makes the worktree with its claim file (Paths read from the issue). On a refusal it prints the bot's reason and exits non-zero |
 | `claim-scope` | A pull request links a Task its author has claimed, or is a small `no-task` fix |
 | `bench [--quick] [--mods N] [--files N] [--paths N] [--iterations N]` | Not a check: times the conflict view and the staging plan on a large synthetic mod set (default 100 mods of 2,000 files over 20,000 paths) in a release build, and prints the median of each in milliseconds. The world is made by code (`crates/nvdev-systest/examples/bench`) in the temporary folder; no game file is used. Numbers compare only on one machine; nothing is tuned yet |
@@ -68,9 +68,15 @@ cargo xtask title "fix(nvmod-deploy): keep the old tree on a failed step"
   asks for the folder. It never removes the main checkout, and it refuses a worktree with changes unless you add `--force`.
 - No work without a live claim: the agent write hook refuses an edit in a worktree with neither a claim file nor the
   `no-task` mark, whichever folder the session runs in; the git `pre-commit` hook refuses a commit on a branch other
-  than the claim's; the git `pre-push` hook asks GitHub with `gh` whether the claim is live and refuses the push when it
-  is not, or when GitHub cannot be reached. Only the owner sets `RAUL_ALLOW_OFFLINE_PUSH=1` to push without the network check.
+  than the claim's, and one with a file outside the Paths of the claim, also when a shell command wrote it; the git
+  `pre-push` hook asks GitHub with `gh` whether the claim is live and refuses the push when it is not, or when GitHub
+  cannot be reached. Only the owner sets `RAUL_ALLOW_OFFLINE_PUSH=1` to push without the network check.
 - The claim bot refuses a claim whose Paths overlap those of another live claim and names that issue.
+- `Cargo.lock` and `engine/Cargo.lock` need no line in the Paths of a Task that can change a manifest of the same workspace,
+  and do not keep two such Tasks apart. When a changed manifest explains the lock file, `claim-scope`, `areas` and the
+  `pre-commit` hook leave it out.
+- To widen the Paths of a claimed Task: edit the Task, comment `/release`, wait for the bot's answer, comment `/claim`
+  again with the same branch, and change `paths` in `.claim.json`. The bot refuses a second `/claim` while the first is live.
 
 ## What `lint` reads
 
@@ -95,6 +101,8 @@ such an item is read. Rules about the repository as a whole, and rules about whe
 
 - `lint` finds test code in the text, not with a parser. A test attribute on a field, a variant or a statement, or one
   that a macro writes, is read as shipped code.
+- In a merge commit, the `pre-commit` hook compares only the files that differ from both sides with the Paths; `claim-scope`
+  in CI compares the whole pull request.
 - The `pre-push` check needs `gh` signed in; a worktree with no `.claim.json` is not checked.
 - Two overlapping Tasks claimed within the same seconds can both be accepted: the claim bot handles one request at a time
   per issue, not per repository.
