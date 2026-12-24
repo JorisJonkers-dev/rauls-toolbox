@@ -118,8 +118,8 @@ pub(crate) fn windows_1252(bytes: &[u8]) -> String {
 ///
 /// # Errors
 /// [`HeaderError::NotAPlugin`] when the bytes are fewer than a record header, or are not a `TES4` record header,
-/// [`HeaderError::Truncated`] when the size is more than [`MAX_HEADER_DATA`] or fewer than 24 bytes start with
-/// `TES4`.
+/// [`HeaderError::Truncated`] when fewer than 24 bytes start with `TES4`, and [`HeaderError::TooLarge`] when the size
+/// is more than [`MAX_HEADER_DATA`].
 pub fn header_data_size(record_header: &[u8]) -> Result<usize, HeaderError> {
     let Some(header) = record_header.get(..RECORD_HEADER_SIZE) else {
         return Err(if record_header.starts_with(b"TES4") {
@@ -132,11 +132,10 @@ pub fn header_data_size(record_header: &[u8]) -> Result<usize, HeaderError> {
         return Err(HeaderError::NotAPlugin);
     }
     let size = u32_at(header, 4).ok_or(HeaderError::Truncated)?;
-    let size = usize::try_from(size).map_err(|_| HeaderError::Truncated)?;
-    if size > MAX_HEADER_DATA {
-        return Err(HeaderError::Truncated);
-    }
-    Ok(size)
+    usize::try_from(size)
+        .ok()
+        .filter(|size| *size <= MAX_HEADER_DATA)
+        .ok_or(HeaderError::TooLarge)
 }
 
 /// Parse the header from the start of a plugin file's bytes.

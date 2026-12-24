@@ -51,6 +51,7 @@ fn header_error(error: &std::io::Error) -> &'static str {
     {
         Some(HeaderError::NotAPlugin) => "not_a_plugin",
         Some(HeaderError::Truncated) => "truncated",
+        Some(HeaderError::TooLarge) => "too_large",
         Some(HeaderError::MissingHeaderField) => "missing_header_field",
         None => "io",
     }

@@ -40,10 +40,14 @@ Three rules hold for every reader:
 | Fields of a record | A subrecord that does not fit its layout, or that would give more than 1 048 576 values, is an error that names the field and the element. Its bytes are kept and the other subrecords are read. One record gives at most twice as many values. |
 | Meshes (`.nif`) | The mesh is refused. The message names the block, its place in the file and the place inside it. A mesh with more than 65 536 blocks is refused, and so is an object LOD mesh that names a shape or its vertices twice. |
 | Textures (`.dds`) | A tool that needs the largest level only, such as the LOD generator, reads it when a smaller level is cut off or the level count is wrong. What needs every level refuses the file. The message names the part that is missing or the field that is wrong, with its place. See [reading textures](texture-reading.md). |
+| Header of a plugin | The plugin is refused, and the message says whether the file is no plugin, ends inside its header, or has a header larger than the 4 MiB that are read. |
+| Saves (`.fos`) | The header and the plugin list are not read. The message names the field: where a divider is missing, which size is over its limit, or in which part the file ends. Only the first 16 MiB are read, and a part that ends after them is not called cut off. |
 
 ## Limits and known faults
 
 - `nvmod nvse-usage` does not show yet which plugins could not be read whole; its counts are then too low (#298).
+- The plugin sorter keeps the words of LOOT for a plugin header it cannot read. They show the first four characters of
+  the file, and do not tell a header over the limit from one that is cut off.
 - A limit can refuse a sound file that is larger than any file seen so far. The message then names the limit, so that
   it can be raised.
 
@@ -53,5 +57,5 @@ Three rules hold for every reader:
   size.
 - `crates/nvdata-pe` (program files), `crates/nvdata-ini`, `crates/nvdata-loadorder` (plugin lists and locks),
   `crates/nvdata-esm` (plugins and their scripts), `crates/nvdata-records` (the fields of a record),
-  `crates/nvdata-nif` (meshes), `crates/nvdata-dds` (textures).
+  `crates/nvdata-nif` (meshes), `crates/nvdata-dds` (textures), `crates/nvdata-fos` (saves).
 - Fuzz targets: `fuzz/nvdata/`, `fuzz/lodwright/` and `fuzz/nvmod/`, with seeds that `cargo xtask fuzz replay` runs.

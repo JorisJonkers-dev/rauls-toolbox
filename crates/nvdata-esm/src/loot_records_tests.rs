@@ -92,6 +92,26 @@ fn a_file_that_is_not_a_plugin_or_is_cut_off_is_an_error() {
 }
 
 #[test]
+fn a_file_that_is_no_plugin_is_refused_without_its_bytes() {
+    let mut names = NameIds::default();
+    let mut budget = 100;
+    let mut text = |bytes: Vec<u8>| {
+        read(bytes, "a.esp", &[], &mut names, &mut budget)
+            .unwrap_err()
+            .to_string()
+    };
+    assert_eq!(
+        text(b"SECRET MADE-UP WORDS HERE".to_vec()),
+        "not a plugin that can be read: the file does not start with a plugin header record"
+    );
+    // A header over the limit is not called cut off here either.
+    let mut large = synthetic_records(0, &[], &[]);
+    large[4..8].copy_from_slice(&u32::MAX.to_le_bytes());
+    let error = text(large);
+    assert!(error.contains("larger than 4194304 bytes"), "{error}");
+}
+
+#[test]
 fn the_limits_on_records_are_errors() {
     let bytes = synthetic_records(0, &[], &[(*b"NPC_", &[(0x800, 0), (0x801, 0), (0x802, 0)])]);
     let mut names = NameIds::default();
