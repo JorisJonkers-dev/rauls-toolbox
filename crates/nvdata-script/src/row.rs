@@ -152,6 +152,128 @@ impl<'de> Deserialize<'de> for Source {
     }
 }
 
+/// A part of the outside that a body asks for: one capability trait of the simulation
+/// (docs/design/engine-extension.md, Capability traits).
+///
+/// The set is provisional, like [`ValueType`]: a capability is added together with the first row that needs it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum Capability {
+    /// Lines for the developer in the run log.
+    Log,
+    /// Windows and messages on the player's screen.
+    Ui,
+    /// Sounds the player hears.
+    Sound,
+    /// The actors of the world and their values.
+    Actors,
+}
+
+impl Capability {
+    /// Every capability, in the order a row lists them.
+    pub const ALL: &'static [Self] = &[Self::Log, Self::Ui, Self::Sound, Self::Actors];
+
+    /// The word a row writes for the capability.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Log => "log",
+            Self::Ui => "ui",
+            Self::Sound => "sound",
+            Self::Actors => "actors",
+        }
+    }
+
+    /// Reads a capability as a row writes it.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
+        Self::ALL
+            .iter()
+            .copied()
+            .find(|capability| capability.name() == text)
+    }
+}
+
+impl fmt::Display for Capability {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+impl<'de> Deserialize<'de> for Capability {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        Self::parse(&text).ok_or_else(|| {
+            let known: Vec<&str> = Self::ALL
+                .iter()
+                .map(|capability| capability.name())
+                .collect();
+            serde::de::Error::custom(format!(
+                "`{text}` is no capability: use one of {}",
+                known.join(", ")
+            ))
+        })
+    }
+}
+
+/// Whether a function reads the state of the game or changes it.
+///
+/// A code mod is answered at once by a row that reads, gets a ticket from a row that writes, and cannot call a
+/// row that does both or that nobody sorted yet (docs/design/code-mods.md, Calling the function table).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum Effect {
+    /// The function changes nothing.
+    Reads,
+    /// The function changes something and its result says nothing about the state before.
+    Writes,
+    /// The function changes something and returns what it read.
+    Both,
+    /// Nobody sorted the row yet. What a row without `effect` is.
+    #[default]
+    Unsorted,
+}
+
+impl Effect {
+    /// Every effect.
+    pub const ALL: &'static [Self] = &[Self::Reads, Self::Writes, Self::Both, Self::Unsorted];
+
+    /// The word a row writes for the effect.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Reads => "reads",
+            Self::Writes => "writes",
+            Self::Both => "both",
+            Self::Unsorted => "unsorted",
+        }
+    }
+
+    /// Reads an effect as a row writes it.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
+        Self::ALL
+            .iter()
+            .copied()
+            .find(|effect| effect.name() == text)
+    }
+}
+
+impl fmt::Display for Effect {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+impl<'de> Deserialize<'de> for Effect {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        Self::parse(&text).ok_or_else(|| {
+            serde::de::Error::custom(format!(
+                "`{text}` is no effect: use `reads`, `writes`, `both` or `unsorted`"
+            ))
+        })
+    }
+}
+
 /// One parameter of a function.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -189,6 +311,12 @@ pub struct Function {
     pub source: Source,
     /// One sentence on what the function does.
     pub summary: String,
+    /// The capabilities the body asks for. A function of values only needs none.
+    #[serde(default)]
+    pub needs: Vec<Capability>,
+    /// Whether the function reads or writes. A row that does not say is unsorted.
+    #[serde(default)]
+    pub effect: Effect,
     /// Where the function comes from; filled from the group file.
     #[serde(skip)]
     pub origin: String,
@@ -269,7 +397,10 @@ impl std::error::Error for ParseError {}
 pub fn parse_group(name: &str, text: &str) -> Result<Group, ParseError> {
     let file: GroupFile = toml::from_str(text).map_err(|error| ParseError {
         group: name.to_owned(),
-        message: error.message().to_owned(),
+        message: match error.span() {
+            Some(span) => format!("line {}: {}", line_of(text, span.start), error.message()),
+            None => error.message().to_owned(),
+        },
     })?;
     let functions = file
         .functions
@@ -286,6 +417,11 @@ pub fn parse_group(name: &str, text: &str) -> Result<Group, ParseError> {
         functions,
         blocks: file.blocks,
     })
+}
+
+/// The line, counted from 1, that holds the byte at `offset`.
+fn line_of(text: &str, offset: usize) -> usize {
+    text.get(..offset).unwrap_or(text).matches('\n').count() + 1
 }
 
 #[cfg(test)]
@@ -431,5 +567,87 @@ source = "https://docs.example.org/blocks/MadeUpBlock"
         );
         assert!(parse_group("g", &no_source).is_err());
         assert!(parse_group("g", &ROW.replace("code = 7", "code = 70000")).is_err());
+    }
+}
+
+#[cfg(test)]
+mod needs_and_effect_tests {
+    use super::*;
+
+    const ROW: &str = r#"origin = "example"
+
+[[function]]
+name = "MadeUp"
+opcode = 0xFF10
+returns = "nothing"
+source = "synthetic"
+summary = "Does nothing."
+"#;
+
+    fn row(extra: &str) -> Result<Function, ParseError> {
+        parse_group("made_up", &format!("{ROW}{extra}\n"))
+            .map(|mut group| group.functions.remove(0))
+    }
+
+    #[test]
+    fn a_row_names_the_capabilities_it_needs() {
+        let function = row("needs = [\"ui\", \"actors\"]\neffect = \"writes\"").expect("a row");
+        assert_eq!(function.needs, [Capability::Ui, Capability::Actors]);
+        assert_eq!(function.effect, Effect::Writes);
+        // A function of values only asks for nothing.
+        assert_eq!(row("effect = \"reads\"").expect("a row").needs, []);
+        // Every capability and every effect reads back from the word it writes.
+        for capability in Capability::ALL {
+            assert_eq!(Capability::parse(capability.name()), Some(*capability));
+            assert_eq!(capability.to_string(), capability.name());
+        }
+        for effect in Effect::ALL {
+            assert_eq!(Effect::parse(effect.name()), Some(*effect));
+            assert_eq!(effect.to_string(), effect.name());
+            let text = format!("effect = \"{effect}\"");
+            assert_eq!(row(&text).expect("a row").effect, *effect);
+        }
+    }
+
+    #[test]
+    fn a_row_without_an_effect_is_unsorted() {
+        let function = row("").expect("a row");
+        assert_eq!(function.effect, Effect::Unsorted);
+        assert_eq!(function.needs, []);
+        // Naming what the body needs does not sort the row.
+        assert_eq!(
+            row("needs = [\"log\"]").expect("a row").effect,
+            Effect::Unsorted
+        );
+    }
+
+    #[test]
+    fn an_unknown_capability_or_effect_is_a_problem() {
+        let capability = row("needs = [\"log\", \"telepathy\"]").expect_err("no such capability");
+        assert!(
+            capability.message.contains("`telepathy` is no capability"),
+            "{capability}"
+        );
+        assert!(
+            capability.message.contains("log, ui, sound, actors"),
+            "{capability}"
+        );
+        // The error names the line, so the row is found in a long file.
+        assert!(capability.message.starts_with("line 9: "), "{capability}");
+        let effect = row("effect = \"reads and writes\"").expect_err("no such effect");
+        assert!(effect.message.contains("is no effect"), "{effect}");
+        assert!(effect.message.starts_with("line 9: "), "{effect}");
+        // The words are exact: no other case, and one word per place.
+        assert!(row("effect = \"Reads\"").is_err());
+        assert!(row("needs = \"ui\"").is_err());
+        assert!(row("needs = [\"UI\"]").is_err());
+    }
+
+    #[test]
+    fn the_line_of_an_error_is_counted_from_one_and_survives_a_bad_offset() {
+        assert_eq!(line_of("a\nb\nc", 0), 1);
+        assert_eq!(line_of("a\nb\nc", 2), 2);
+        assert_eq!(line_of("a\nb\nc", 4), 3);
+        assert_eq!(line_of("a\nb", 99), 2);
     }
 }

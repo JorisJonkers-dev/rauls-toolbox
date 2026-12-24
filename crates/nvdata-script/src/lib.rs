@@ -25,8 +25,8 @@ pub mod unit;
 
 pub use catalogue::{Catalogue, Problem};
 pub use row::{
-    BlockEvent, Encoding, Function, Group, Param, ParseError, Source, Trailer, ValueType,
-    parse_group,
+    BlockEvent, Capability, Effect, Encoding, Function, Group, Param, ParseError, Source, Trailer,
+    ValueType, parse_group,
 };
 
 include!(concat!(env!("OUT_DIR"), "/groups.rs"));

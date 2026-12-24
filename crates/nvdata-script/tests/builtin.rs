@@ -2,7 +2,7 @@
 
 //! The catalogue that ships in the crate is valid. This is the test a new row must pass.
 
-use nvdata_script::{Catalogue, Source};
+use nvdata_script::{Capability, Catalogue, Effect, Source};
 
 #[test]
 fn every_group_file_reads_and_the_catalogue_breaks_no_rule() {
@@ -47,4 +47,16 @@ fn the_example_group_is_synthetic_and_found_without_a_list() {
             .all(|function| function.source == Source::Synthetic)
     );
     assert!(catalogue.by_name("exampleadd").is_some());
+}
+
+#[test]
+fn the_example_rows_show_what_a_body_needs_and_whether_it_writes() {
+    let catalogue = Catalogue::builtin().expect("every group file reads");
+    let add = catalogue.by_name("ExampleAdd").expect("the row");
+    assert_eq!((add.needs.as_slice(), add.effect), (&[][..], Effect::Reads));
+    let beep = catalogue.by_name("ExampleClientBeep").expect("the row");
+    assert_eq!(
+        (beep.needs.as_slice(), beep.effect),
+        (&[Capability::Sound][..], Effect::Both)
+    );
 }

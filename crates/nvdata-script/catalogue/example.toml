@@ -13,6 +13,7 @@ opcode = 0xFF00
 returns = "int"
 source = "synthetic"
 summary = "Returns the sum of two numbers. Its body is in nvsim-script."
+effect = "reads"
 params = [
     { name = "left", type = "int" },
     { name = "right", type = "int" },
@@ -24,6 +25,8 @@ opcode = 0xFF01
 returns = "int"
 source = "synthetic"
 summary = "Counts one beep on the client and returns the count. Its body needs the client, so it is in nvengine-extenders."
+needs = ["sound"]
+effect = "both"
 params = [
     { name = "times", type = "int", optional = true },
 ]

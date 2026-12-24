@@ -2,13 +2,14 @@
 
 The script function catalogue as data, and the decoder of compiled script bytecode.
 
-A script function is one row: its name, its opcode, its parameters, what it returns, where it comes from, and the evidence for the row. Rows live in `catalogue/<group>.toml`, one file per function group. The build embeds every file of that folder, so nobody keeps a list.
+A script function is one row: its name, its opcode, its parameters, what it returns, what its body needs, whether it reads or writes, where it comes from, and the evidence for the row. Rows live in `catalogue/<group>.toml`, one file per function group. The build embeds every file of that folder, so nobody keeps a list.
 
 | Item | Purpose |
 | --- | --- |
 | `Catalogue` | Every row of every group; lookup by name (without regard to case) and by opcode; `problems()` lists every rule that is broken |
 | `Function`, `Param`, `ValueType` | One row and its parts |
 | `Source` | The evidence for a row |
+| `Capability`, `Effect` | What the body of a row asks for, and whether the function reads or writes |
 | `parse_group` | Reads one group file |
 
 The body of a row, the code that runs, lives in the crate of its domain and is bound to the row by `nvsim-script`.
@@ -40,6 +41,32 @@ Every row must state its evidence. A row without `source` does not parse, and th
 | `synthetic` | A made-up row that shows the format. Never a claim about the game. |
 
 A name, an opcode or a parameter list never comes from decompiled code, from debug symbols or from a project that translated the game (LEGAL.md, rules 2 and 6).
+
+## The `needs` and `effect` fields
+
+Both are optional. A group file with a word that is not listed here does not read, and the error names the line.
+
+`needs` lists the capabilities the body asks for. A function of values only, such as a sum, needs none.
+
+| Word | The body asks for |
+| --- | --- |
+| `log` | Lines for the developer in the run log |
+| `ui` | Windows and messages on the player's screen |
+| `sound` | Sounds the player hears |
+| `actors` | The actors of the world and their values |
+
+The list is provisional. A capability is added together with the first row that needs it.
+
+`effect` says whether the function reads or writes.
+
+| Word | Meaning | For a code mod |
+| --- | --- | --- |
+| `reads` | Changes nothing | Answered at once |
+| `writes` | Changes something; its result says nothing about the state before | Becomes a command for the next tick |
+| `both` | Changes something and returns what it read | Cannot be called |
+| `unsorted` | Nobody sorted the row yet. A row without `effect` is this. | Cannot be called |
+
+The design behind both is in [engine-extension.md](../../docs/design/engine-extension.md) (Capability traits) and [code-mods.md](../../docs/design/code-mods.md) (Calling the function table). Nothing reads the two fields yet: the table that binds bodies checks `needs` against its host when the capability traits exist.
 
 ## State
 
