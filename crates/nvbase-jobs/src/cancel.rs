@@ -6,13 +6,13 @@
 //! ([`enter`]), so a process-wide request left behind by another run does not stop it.
 
 use std::cell::RefCell;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, LazyLock};
 
 /// The reason a step reports when it stopped because the run was interrupted.
 pub const INTERRUPTED: &str = "interrupted by a termination request";
 
-static REQUESTED: AtomicBool = AtomicBool::new(false);
+static REQUESTED: LazyLock<Arc<AtomicBool>> = LazyLock::new(Arc::default);
 
 thread_local! {
     /// The stop flag of the run this thread is working for, when it was given one ([`enter`]).
@@ -53,6 +53,15 @@ impl CancelToken {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// The token behind this thread's [`requested`]: of the run it works for when it is inside a [`enter`] scope, of
+    /// the process-wide request otherwise. It is for work that waits in another thread or program, which would not see
+    /// this thread's scope.
+    #[must_use]
+    pub fn current() -> Self {
+        let own = SCOPE.with(|s| s.borrow().clone());
+        Self(own.unwrap_or_else(|| Arc::clone(&REQUESTED)))
     }
 
     /// Ask the job to stop at its next safe point. Every clone of the token sees it.
@@ -115,6 +124,7 @@ mod tests {
         reset();
         assert!(!requested());
         a_scope_obeys_its_own_flag_and_ignores_the_process_wide_request();
+        the_current_token_is_the_one_that_this_thread_obeys();
     }
 
     #[test]
@@ -143,6 +153,32 @@ mod tests {
         assert!(flag.load(Ordering::SeqCst));
         flag.store(false, Ordering::SeqCst);
         assert!(!token.is_cancelled());
+    }
+
+    // Called by the first test, so one test owns the process-wide flag.
+    fn the_current_token_is_the_one_that_this_thread_obeys() {
+        reset();
+        let whole = CancelToken::current();
+        std::thread::spawn(|| {
+            let run = CancelToken::new();
+            let scope = run.scope();
+            let current = CancelToken::current();
+            run.cancel();
+            // Another thread, which has no scope, sees the stop of this run.
+            assert!(
+                std::thread::spawn(move || current.is_cancelled())
+                    .join()
+                    .unwrap()
+            );
+            drop(scope);
+            assert!(!CancelToken::current().is_cancelled());
+        })
+        .join()
+        .unwrap();
+        assert!(!whole.is_cancelled());
+        request();
+        assert!(whole.is_cancelled());
+        reset();
     }
 
     // Called by the test above, so one test owns the process-wide flag.
