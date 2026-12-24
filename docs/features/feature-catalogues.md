@@ -37,10 +37,11 @@ they are.
 - `tally report` prints a table per area (`--depth 1`), group (`2`) or item with its tests (`3`), as `term`, `md`, `json`
   or `svg`. Without test results (`--results`) nothing counts as passing or covered. An item is covered only when a tagged
   test passed on all three systems.
-- `tally site` draws small pictures, each for a light and a dark page: one bar per track, a bar per capability of a track,
-  and a bar per feature set of a capability. A bar shows how many features are not built, built, tested and proven, and
-  "n of m" counts the ones that are built or further. It also keeps the counts of each day in a file, and draws for every
-  track how they changed, as shares of the features that are known today. The names of the files are in
+- `tally site` writes the progress pages into a folder: one page for the tracks, one per track, one per capability with a
+  table of its features, and one for the project's own tools. They need no script, and every link is relative, so the
+  folder can stand under any address. A bar shows how many features are not built, built, tested and proven, and "n of m"
+  counts the ones that are built or further. The command also keeps the counts of each day in a file, and draws for every
+  track how they changed, as shares of the features that are known today. The files and the data are described in
   [SITE.md](../../crates/tally/docs/SITE.md).
 - `tally ingest` reads nextest JUnit files or libtest output into a results file. `tally doc <file>` fills the
   `<!-- tally:group -->` tables of a document, and `--check` only compares.

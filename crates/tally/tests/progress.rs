@@ -109,6 +109,7 @@ fn a_repository_reports_every_level_of_its_tracks() {
             "empty_catalogues": [],
             "capabilities": [],
         }],
+        "tooling": [],
         "without_track": ["tooling"],
     });
     assert_eq!(got, want, "{got:#}");

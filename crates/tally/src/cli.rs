@@ -25,7 +25,7 @@ usage:
   tally report --tracks [--depth 1|2|3] [--results <file>] [--out <file>]
                                   every catalogue in the catalogue directory by track and capability, as JSON
   tally site --out <dir> --date <YYYY-MM-DD> [--history <file>] [--results <file>]
-                                  the progress of every track as pictures, and its history, into <dir>/progress
+                                  the progress pages, their pictures and their data, into <dir>/progress
   tally refs check
   tally refs fetch [--source <id>] [--cache <dir>] [--update]
   tally ingest (--junit <file> | --libtest <file>)... [--os linux|windows|macos] [--out <file>] [--append]
@@ -220,7 +220,7 @@ fn cmd_report(mut a: Args, out: &mut dyn Write, err: &mut dyn Write) -> Result<i
         let Some(mut p) = unless_mistake(p, err)? else {
             return Ok(1);
         };
-        progress::cut(&mut p.tracks, depth);
+        p.cut(depth);
         let text = serde_json::to_string_pretty(&p).map_err(|e| e.to_string())? + "\n";
         write_out(path.as_deref(), &text, out)?;
         return Ok(0);
@@ -260,21 +260,35 @@ fn cmd_site(mut a: Args, out: &mut dyn Write, err: &mut dyn Write) -> Result<i32
     let date = Date::parse(&date).map_err(|e| format!("--date: {e}"))?;
     let history = a.value("--history")?;
     a.done()?;
-    let history = history.map_or_else(|| Ok(History::default()), |p| history::load(Path::new(&p)));
+    // A forgotten option must not lose the days that the folder already has.
+    let own = Path::new(&dir).join(site::FOLDER).join(site::HISTORY);
+    let history = match history {
+        Some(named) => history::load(Path::new(&named)),
+        None if own.exists() => history::load(&own),
+        None => Ok(History::default()),
+    };
     let Some(mut history) = unless_mistake(history, err)? else {
         return Ok(1);
     };
     let p = progress::of_folder(&c.root, &c.dir, results.as_ref());
-    let Some(p) = unless_mistake(p, err)? else {
+    let Some(mut p) = unless_mistake(p, err)? else {
         return Ok(1);
     };
+    p.date = Some(date);
     if unless_mistake(history.record(date, &p).map_err(Error::Data), err)?.is_none() {
         return Ok(1);
     }
-    let mut files = site::pictures(&p);
-    files.append(&mut site::over_time(&p, &history)?);
+    let files = site::files(&p, &history)?;
     site::write(Path::new(&dir), &files)?;
-    let _ = writeln!(out, "wrote {} files under {dir}", files.len());
+    let days = match history.days().len() {
+        1 => "1 day".to_string(),
+        n => format!("{n} days"),
+    };
+    let _ = writeln!(
+        out,
+        "wrote {} files under {dir}; the history has {days}",
+        files.len()
+    );
     Ok(0)
 }
 

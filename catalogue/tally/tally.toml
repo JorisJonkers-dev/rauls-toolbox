@@ -18,7 +18,10 @@ refs = "Reference lists"
 progress = "Progress for readers"
 pictures = "Progress pictures"
 history = "Progress over time"
+site = "Progress pages"
 
 [progress]
 # Its paths are relative to its crate.
 root = "crates/tally"
+tooling = true
+name = "Feature catalogue"

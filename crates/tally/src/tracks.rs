@@ -29,6 +29,8 @@ pub struct Tracks {
 pub struct Track {
     pub id: String,
     pub title: String,
+    /// One line for a card of the progress pages.
+    pub summary: Option<String>,
     #[serde(default)]
     pub capability: Vec<Capability>,
 }
@@ -39,6 +41,8 @@ pub struct Track {
 pub struct Capability {
     pub id: String,
     pub title: String,
+    /// One line for a card of the progress pages.
+    pub summary: Option<String>,
 }
 
 impl Tracks {

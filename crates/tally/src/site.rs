@@ -1,17 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! `tally site`: the files of the progress site. Everything but [`write`] works on values, so that the pages and
-//! pictures are tested without a folder.
+//! `tally site`: the files of the progress site: the pages, their pictures and their data. Everything but [`write`]
+//! works on values. The same input gives the same bytes on every system.
 
 use crate::history::History;
+use crate::pages;
 use crate::palette::Theme;
 use crate::picture::{self, Bar};
 use crate::progress::{Progress, TrackRow};
+use crate::tracks;
 use crate::trend;
 use std::fs;
 use std::path::Path;
 
 /// The folder of the progress pages in the folder of the site.
 pub const FOLDER: &str = "progress";
+
+/// The history in [`FOLDER`], which the next run goes on from.
+pub const HISTORY: &str = "history.json";
 
 /// One file of the site.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -64,8 +69,7 @@ fn pictures_of_track(out: &mut Vec<File>, t: &TrackRow) {
 }
 
 /// The pictures of every level, light and dark: one bar per track, a bar per capability, a bar per feature set.
-#[must_use]
-pub fn pictures(p: &Progress) -> Vec<File> {
+fn pictures(p: &Progress) -> Vec<File> {
     let mut out = Vec::new();
     for t in &p.tracks {
         pictures_of_track(&mut out, t);
@@ -77,10 +81,10 @@ pub fn pictures(p: &Progress) -> Vec<File> {
 ///
 /// # Errors
 /// When the history cannot be written as JSON.
-pub fn over_time(p: &Progress, h: &History) -> Result<Vec<File>, String> {
+fn over_time(p: &Progress, h: &History) -> Result<Vec<File>, String> {
     let json = serde_json::to_string(h).map_err(|e| e.to_string())?;
     let mut out = vec![File {
-        path: format!("{FOLDER}/history.json"),
+        path: format!("{FOLDER}/{HISTORY}"),
         text: json + "\n",
     }];
     for t in &p.tracks {
@@ -92,6 +96,39 @@ pub fn over_time(p: &Progress, h: &History) -> Result<Vec<File>, String> {
             }));
         }
     }
+    Ok(out)
+}
+
+/// Every file of the site.
+///
+/// # Errors
+/// When the data cannot be written as JSON.
+pub fn files(p: &Progress, h: &History) -> Result<Vec<File>, String> {
+    let json = serde_json::to_string(p).map_err(|e| e.to_string())?;
+    let file = |path: &str, text| File {
+        path: format!("{FOLDER}/{path}"),
+        text,
+    };
+    let mut out = vec![
+        file("progress.json", json + "\n"),
+        file("style.css", pages::style()),
+        file("index.html", pages::index(p)),
+        file(
+            &format!("{}/index.html", tracks::RESERVED),
+            pages::tooling(p),
+        ),
+    ];
+    for t in &p.tracks {
+        out.push(file(&format!("{}/index.html", t.id), pages::track(p, t)));
+        for c in &t.capabilities {
+            out.push(file(
+                &format!("{}/{}/index.html", t.id, c.id),
+                pages::capability(p, t, c),
+            ));
+        }
+    }
+    out.append(&mut pictures(p));
+    out.append(&mut over_time(p, h)?);
     Ok(out)
 }
 

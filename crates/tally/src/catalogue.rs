@@ -161,6 +161,9 @@ pub struct ProgressSettings {
     /// The track of `tracks.toml` ([`crate::tracks`]) every feature belongs to; a catalogue without one shows on no
     /// track.
     pub track: Option<String>,
+    /// A program the project builds and checks itself with. It is on no track; the site has a page of its own for it.
+    #[serde(default)]
+    pub tooling: bool,
     /// The name a reader sees for the catalogue.
     pub name: Option<String>,
     /// The capability of the ids that start with a prefix, where it is not the first segment ([`crate::capability`]).

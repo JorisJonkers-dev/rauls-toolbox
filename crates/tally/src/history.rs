@@ -157,10 +157,13 @@ pub(crate) mod tests {
         Progress {
             schema: crate::progress::SCHEMA,
             tool: "tally test".into(),
+            date: None,
             results,
+            tooling: Vec::new(),
             tracks: vec![TrackRow {
                 id: "raul".into(),
                 title: "Raul".into(),
+                summary: None,
                 counts: c,
                 catalogues: Vec::new(),
                 empty_catalogues: Vec::new(),

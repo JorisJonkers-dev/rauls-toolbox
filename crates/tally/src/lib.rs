@@ -22,6 +22,7 @@ pub mod date;
 pub mod doc;
 pub mod history;
 pub mod import;
+pub mod pages;
 pub mod palette;
 pub mod picture;
 pub mod progress;

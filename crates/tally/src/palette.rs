@@ -51,6 +51,15 @@ impl Theme {
         }
     }
 
+    /// The page of the progress site. A picture has no background, so it can also be on another page.
+    #[must_use]
+    pub fn page(self) -> &'static str {
+        match self {
+            Theme::Light => "#ffffff",
+            Theme::Dark => "#0d1117",
+        }
+    }
+
     /// Footnotes, legends and dates.
     #[must_use]
     pub fn quiet(self) -> &'static str {
@@ -69,12 +78,13 @@ mod tests {
     type Rgb = [f64; 3];
     type Matrix = [Rgb; 3];
 
-    /// The pages the pictures are shown on: white and the grey of a table row, and three dark pages.
-    fn backgrounds(theme: Theme) -> &'static [&'static str] {
-        match theme {
-            Theme::Light => &["#ffffff", "#f6f8fa"],
-            Theme::Dark => &["#0d1117", "#161b22", "#1f1f1f"],
-        }
+    /// The pages the pictures are shown on: the site, the grey of a table row and two other dark pages.
+    fn backgrounds(theme: Theme) -> Vec<&'static str> {
+        let others: &[&str] = match theme {
+            Theme::Light => &["#f6f8fa"],
+            Theme::Dark => &["#161b22", "#1f1f1f"],
+        };
+        [&[theme.page()], others].concat()
     }
 
     /// What someone with each kind of colour blindness sees, as a matrix on linear RGB at full strength (Machado,

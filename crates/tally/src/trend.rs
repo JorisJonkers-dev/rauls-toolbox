@@ -142,6 +142,7 @@ mod tests {
         TrackRow {
             id: "raul".into(),
             title: "Raul".into(),
+            summary: None,
             counts: c,
             catalogues: Vec::new(),
             empty_catalogues: Vec::new(),

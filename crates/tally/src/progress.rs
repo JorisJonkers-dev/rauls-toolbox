@@ -8,6 +8,7 @@
 use crate::capability;
 use crate::catalogue::{self, Catalogue, Error, Item, Reach};
 use crate::check::{self, Finding};
+use crate::date::Date;
 use crate::import::Extent;
 use crate::report;
 use crate::results::Results;
@@ -26,19 +27,38 @@ pub const SCHEMA: &str = "tally-progress.v1";
 pub struct Progress {
     pub schema: &'static str,
     pub tool: String,
+    /// The day the counts are of; only `tally site` knows one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub date: Option<Date>,
     pub results: bool,
     pub tracks: Vec<TrackRow>,
-    /// The catalogues that name no track; their features are in no count above.
+    /// The programs the project builds and checks itself with. No track counts them.
+    pub tooling: Vec<ToolRow>,
+    /// The catalogues that name no track and are no tooling; their features are in no count above.
     pub without_track: Vec<String>,
     /// Those of `without_track` that a report of their own would refuse. `check` names the mistakes.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub broken: Vec<String>,
 }
 
+/// One catalogue of the project's own tools.
+#[derive(Clone, Debug, Serialize, PartialEq, Eq)]
+pub struct ToolRow {
+    pub id: String,
+    /// The name a reader sees; absent when the catalogue gives none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    pub counts: StageCounts,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub feature_sets: Vec<FeatureSetRow>,
+}
+
 #[derive(Clone, Debug, Serialize, PartialEq, Eq)]
 pub struct TrackRow {
     pub id: String,
     pub title: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub summary: Option<String>,
     pub counts: StageCounts,
     /// The catalogues the counts come from.
     pub catalogues: Vec<CatalogueRow>,
@@ -59,6 +79,8 @@ pub struct CatalogueRow {
 pub struct CapabilityRow {
     pub id: String,
     pub title: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub summary: Option<String>,
     pub counts: StageCounts,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub feature_sets: Vec<FeatureSetRow>,
@@ -134,6 +156,14 @@ fn no_capability(track: &Track, capability: &str, id: &str) -> String {
     )
 }
 
+/// A tool of the project is on no track, so a catalogue that says both is wrong.
+fn both(cat: &Catalogue) -> Option<String> {
+    let p = &cat.settings.progress;
+    (p.tooling && p.track.is_some()).then(|| {
+        "progress says both `track` and `tooling`; a tool of the project is on no track".into()
+    })
+}
+
 /// The mapped prefixes that fit no id. This needs no tracks file. When a group file could not be read, nobody knows
 /// which ids are in it, so nothing is said.
 fn unused_prefixes(cat: &Catalogue) -> Vec<String> {
@@ -186,12 +216,13 @@ struct Found {
     seen: BTreeMap<String, String>,
 }
 
-fn feature_sets(
-    cat: &Catalogue,
+/// The feature sets of a catalogue by the capability that `capability` gives for the id of a feature.
+fn feature_sets<'a>(
+    cat: &'a Catalogue,
     states: &[ItemState],
     extents: &BTreeMap<String, Extent>,
+    capability: impl Fn(&'a str) -> &'a str,
 ) -> Result<Sets, String> {
-    let overrides = &cat.settings.progress.capabilities;
     let items = cat.items().count();
     if items != states.len() {
         return Err(format!(
@@ -207,7 +238,7 @@ fn feature_sets(
             let Some(row) = feature(it, s, works) else {
                 continue;
             };
-            let id = capability::of(&it.id, overrides);
+            let id = capability(&it.id);
             let sets = out.entry(id.to_string()).or_default();
             if sets.last().is_none_or(|s| s.id != g.head.id) {
                 sets.push(FeatureSetRow {
@@ -279,6 +310,7 @@ fn rows(
         };
         let place = place(cat);
         let mut mistakes = unused_prefixes(cat);
+        mistakes.extend(both(cat));
         match tracks.map(|t| track(t, id)) {
             Some(Ok(t)) => mistakes.extend(unknown_capabilities(cat, t)),
             Some(Err(e)) => mistakes.push(e),
@@ -286,7 +318,9 @@ fn rows(
         }
         errors.extend(mistakes.into_iter().map(|e| Error::Data(e).at(&place)));
         let states = state::all(cat, &scan.sites, results);
-        let sets = match feature_sets(cat, &states, extents) {
+        let sets = match feature_sets(cat, &states, extents, |id| {
+            capability::of(id, &cat.settings.progress.capabilities)
+        }) {
             Ok(sets) => sets,
             Err(e) => {
                 errors.push(Error::Run(e).at(&place));
@@ -331,6 +365,7 @@ fn rows(
         let mut row = TrackRow {
             id: t.id.clone(),
             title: t.title.clone(),
+            summary: t.summary.clone(),
             counts: StageCounts::default(),
             catalogues: of_track.catalogues,
             empty_catalogues: of_track.empty,
@@ -340,14 +375,12 @@ fn rows(
             let Some(feature_sets) = of_track.sets.remove(&c.id) else {
                 continue;
             };
-            let mut counts = StageCounts::default();
-            for s in &feature_sets {
-                counts.merge(&s.counts);
-            }
+            let counts = sum(&feature_sets);
             row.counts.merge(&counts);
             row.capabilities.push(CapabilityRow {
                 id: c.id.clone(),
                 title: c.title.clone(),
+                summary: c.summary.clone(),
                 counts,
                 feature_sets,
             });
@@ -357,16 +390,52 @@ fn rows(
     out
 }
 
+fn sum(sets: &[FeatureSetRow]) -> StageCounts {
+    let mut counts = StageCounts::default();
+    for s in sets {
+        counts.merge(&s.counts);
+    }
+    counts
+}
+
+/// The row of a catalogue of the project's own tools, with its feature sets in catalogue order.
+fn tool(c: &Counted, results: Option<&Results>) -> Result<ToolRow, String> {
+    let states = state::all(&c.cat, &c.scan.sites, results);
+    // A tool has no capabilities, so all of its feature sets are in one list.
+    let sets = feature_sets(&c.cat, &states, &c.extents, |_| "")?;
+    let feature_sets: Vec<FeatureSetRow> = sets.into_values().flatten().collect();
+    Ok(ToolRow {
+        id: c.cat.id(),
+        name: c.cat.settings.progress.name.clone(),
+        counts: sum(&feature_sets),
+        feature_sets,
+    })
+}
+
 /// Leaves out the levels below `depth`: 1 keeps tracks and capabilities, 2 the feature sets too, 3 everything.
 pub fn cut(tracks: &mut [TrackRow], depth: u8) {
     for c in tracks.iter_mut().flat_map(|t| &mut t.capabilities) {
-        if depth < 2 {
-            c.feature_sets.clear();
+        cut_sets(&mut c.feature_sets, depth);
+    }
+}
+
+fn cut_sets(sets: &mut Vec<FeatureSetRow>, depth: u8) {
+    if depth < 2 {
+        sets.clear();
+    }
+    if depth < 3 {
+        for s in sets {
+            s.features.clear();
         }
-        if depth < 3 {
-            for s in &mut c.feature_sets {
-                s.features.clear();
-            }
+    }
+}
+
+impl Progress {
+    /// As [`cut`], for the tracks and the tools.
+    pub fn cut(&mut self, depth: u8) {
+        cut(&mut self.tracks, depth);
+        for t in &mut self.tooling {
+            cut_sets(&mut t.feature_sets, depth);
         }
     }
 }
@@ -437,6 +506,7 @@ pub fn of_folder(root: &Path, dir: &Path, results: Option<&Results>) -> Result<P
     let mut read = Vec::new();
     let mut without_track = Vec::new();
     let mut broken = Vec::new();
+    let mut tooling = Vec::new();
     for folder in catalogue_folders(dir, &mut errors) {
         // The settings alone say whether the catalogue is in a total.
         let Some(settings) = good(catalogue::load_settings(root, &folder), &mut errors) else {
@@ -449,6 +519,15 @@ pub fn of_folder(root: &Path, dir: &Path, results: Option<&Results>) -> Result<P
         if settings.progress.track.is_some() {
             errors.append(&mut own);
             read.extend(cat);
+            continue;
+        }
+        if settings.progress.tooling {
+            errors.append(&mut own);
+            match cat.map(|c| tool(&c, results)) {
+                Some(Ok(row)) => tooling.push(row),
+                Some(Err(e)) => errors.push(Error::Run(e)),
+                None => {}
+            }
             continue;
         }
         let id = catalogue::folder_name(&folder);
@@ -464,25 +543,34 @@ pub fn of_folder(root: &Path, dir: &Path, results: Option<&Results>) -> Result<P
         Progress {
             schema: SCHEMA,
             tool: format!("tally {}", env!("CARGO_PKG_VERSION")),
+            date: None,
             results: results.is_some(),
             tracks,
+            tooling,
             without_track,
             broken,
         },
     )
 }
 
-/// The checks of `[progress]`. A catalogue that names no track passes them, whatever else the table says.
+/// The checks of `[progress]`. A catalogue that names no track and is no tooling passes them, whatever else the table
+/// says.
 pub fn check(cat: &Catalogue, out: &mut Vec<Finding>) {
     let p = &cat.settings.progress;
     let file = cat.settings_file();
-    let Some(id) = &p.track else { return };
+    if p.track.is_none() && !p.tooling {
+        return;
+    }
     if p.name.as_deref().is_none_or(|n| n.trim().is_empty()) {
         out.push(Finding::warning(
             "track-name",
             format!("{file}: progress.name, the name a reader sees for the catalogue, is not set"),
         ));
     }
+    if let Some(e) = both(cat) {
+        out.push(Finding::error("track-tooling", format!("{file}: {e}")));
+    }
+    let Some(id) = &p.track else { return };
     for e in unused_prefixes(cat) {
         out.push(Finding::error("capability-prefix", format!("{file}: {e}")));
     }
@@ -625,8 +713,11 @@ mod tests {
             tests: Vec::new(),
             platforms: BTreeMap::new(),
         }];
-        let e = feature_sets(&cat, &one, &BTreeMap::new()).unwrap_err();
+        let e = feature_sets(&cat, &one, &BTreeMap::new(), |id| id).unwrap_err();
         assert!(e.starts_with("0 items but 1 states"), "{e}");
-        assert_eq!(feature_sets(&cat, &[], &BTreeMap::new()), Ok(Sets::new()));
+        assert_eq!(
+            feature_sets(&cat, &[], &BTreeMap::new(), |id| id),
+            Ok(Sets::new())
+        );
     }
 }
