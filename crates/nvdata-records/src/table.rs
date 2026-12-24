@@ -222,7 +222,8 @@ pub struct LoadedTable {
     /// its own plugin. For Oblivion a page says that many game settings are stored like that (claim C12 of
     /// `specs/esm/form-ids.md`).
     pub nameless: Vec<RecordVersion<RecordPlace>>,
-    /// What was wrong, in load order and for one plugin in the order of its file.
+    /// What was wrong, in load order and for one plugin in the order of its file; that all its records were left out
+    /// ([`Fault::TooManyVersions`]) comes first.
     pub problems: Vec<Problem>,
     /// By position in the load order.
     masters: Vec<Option<MasterMap>>,

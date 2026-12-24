@@ -225,6 +225,15 @@ impl Faults {
         }
     }
 
+    /// Adds a fault that must not drown among the others: it comes first, and takes the place of the last one when the
+    /// list is full.
+    pub(super) fn push_first(&mut self, fault: Fault) {
+        if self.told.len() >= self.limit && self.told.pop().is_some() {
+            self.more += 1;
+        }
+        self.told.insert(0, fault);
+    }
+
     pub(super) fn into_vec(mut self) -> Vec<Fault> {
         if self.more > 0 {
             self.told.push(Fault::More { count: self.more });

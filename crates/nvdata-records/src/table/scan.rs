@@ -67,7 +67,7 @@ impl ScannedPlugin {
     /// The master list, and what was wrong.
     pub(super) fn finish(mut self, limit: usize) -> (Option<MasterMap>, Vec<Fault>) {
         if self.left_out {
-            self.faults.push(Fault::TooManyVersions {
+            self.faults.push_first(Fault::TooManyVersions {
                 limit,
                 found: self.found,
             });

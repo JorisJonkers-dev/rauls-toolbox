@@ -610,6 +610,23 @@ fn the_problems_of_one_plugin_have_a_limit_and_the_rest_is_counted() {
 }
 
 #[test]
+fn that_all_records_were_left_out_does_not_drown_among_the_other_problems() {
+    let limits = Limits {
+        max_versions: 2,
+        max_problems: 3,
+        ..LIMITS
+    };
+    let good = (0..5).map(|n| weapon(0x10 + n));
+    let above = (0..5).map(|n| weapon(0x0900_0010 + n));
+    let records = good.chain(above).collect();
+    let loaded = load_with(&[("Bad.esm", plugin(&[], records))], limits);
+    let told = faults(&loaded);
+    assert_eq!(told.len(), 4);
+    assert_eq!(told[0].1, &Fault::TooManyVersions { limit: 2, found: 5 });
+    assert_eq!(told[3].1, &Fault::More { count: 3 });
+}
+
+#[test]
 fn a_plugin_that_nobody_read_or_could_open_is_a_problem() {
     let order = LoadOrder::from_names(["A.esm", "B.esm"]).unwrap();
     let mut all = TableLoader::new(&order, LIMITS);
