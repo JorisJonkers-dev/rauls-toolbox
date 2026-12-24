@@ -28,6 +28,14 @@ impl Scratch {
         }
     }
 
+    /// An entry that changed the Mod list from `old` to `new`.
+    fn mods_change(&self, new: &[u8]) -> Entry {
+        let entry = begin_kind(&self.instance, "Default", "", KIND_MODS).unwrap();
+        write_file(&self.instance.profile_dir("Default"), "modlist.txt", new);
+        complete(&self.instance, &entry).unwrap();
+        entry
+    }
+
     /// A finished entry with the fields of `edit` changed, as another program or a hand could have written it.
     fn written(&self, edit: &dyn Fn(&mut Journal)) -> Entry {
         let mut entry = begin(&self.instance, "Default", "Kept").unwrap();
@@ -39,6 +47,10 @@ impl Scratch {
         )
         .unwrap();
         entry
+    }
+
+    fn modlist(&self) -> Vec<u8> {
+        fs::read(self.instance.profile_dir("Default").join("modlist.txt")).unwrap()
     }
 
     fn assert_nothing_is_gone(&self) {
@@ -176,5 +188,59 @@ fn an_operation_outside_the_instance_is_refused_before_anything_is_undone() {
                 s.assert_nothing_is_gone();
             }
         }
+    }
+}
+
+#[test]
+fn a_change_that_was_cut_off_before_its_journal_was_written_is_passed_over() {
+    let s = Scratch::new();
+    let before = s.modlist();
+    let first = s.mods_change(b"+One\n");
+    s.mods_change(b"+Two\n");
+    write_file(
+        &journal_root(&s.instance).join("9999999999999999-000001-1"),
+        "backup/modlist.txt",
+        b"+Two\n",
+    );
+    // A stray file beside the entries is no change either.
+    write_file(&journal_root(&s.instance), "notes.txt", b"mine");
+    let undone = restore_to(&s.instance, "Default", &first.id).unwrap();
+    assert_eq!(undone.len(), 1);
+    assert_eq!(s.modlist(), b"+One\n");
+    assert_eq!(
+        rollback_profile(&s.instance, "Default").unwrap().journal,
+        first.id
+    );
+    assert_eq!(s.modlist(), before);
+    assert!(matches!(
+        rollback(&s.instance),
+        Err(RollbackError::Refused(_))
+    ));
+}
+
+#[test]
+fn a_damaged_journal_stops_a_rollback_instead_of_undoing_an_older_change_across_it() {
+    // Text that is no JSON, and bytes that are no text.
+    for damage in [&b"{ half"[..], &b"\xff\xfe\x00"[..]] {
+        let s = Scratch::new();
+        let first = s.mods_change(b"+One\n");
+        s.mods_change(b"+Two\n");
+        let third = s.mods_change(b"+Three\n");
+        let path = journal_root(&s.instance)
+            .join(&third.id)
+            .join("journal.json");
+        fs::write(&path, damage).unwrap();
+        for why in [
+            failed(rollback(&s.instance)),
+            failed(rollback_profile(&s.instance, "Default")),
+            failed(restore_to(&s.instance, "Default", &first.id)),
+        ] {
+            assert_eq!(
+                why.matches(&path.display().to_string()).count(),
+                1,
+                "the file is named once: {why}"
+            );
+        }
+        assert_eq!(s.modlist(), b"+Three\n");
     }
 }

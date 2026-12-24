@@ -40,6 +40,9 @@ Add `--json` to any of them. Each command takes `--instance`; `rollback` takes n
   kind, Mod and Profile.
 - Before the first step an undo checks the whole entry. A kind that this version does not know (a newer one made it), and
   a Mod name, Profile name or path that is not inside the Instance, refuse the undo and change nothing.
+- An entry whose `journal.json` cannot be read stops the rollback (exit 4), because an older change is never undone
+  across one that is unknown. An entry folder without that file is a change that was cut off before it began; it is
+  passed over.
 - `rollback` takes the Instance lock, so it is refused (exit 2) while a program started by `nvmod run` still runs.
   Nothing to undo is also exit 2 (`there is no install to roll back`). A restore step that fails exits 4 and can be run
   again after the cause is fixed. A folder that is not an Instance exits 2.
@@ -71,5 +74,5 @@ Add `--json` to any of them. Each command takes `--instance`; `rollback` takes n
   [`nvmod-api`](../../crates/nvmod-api/) (`install::rollback`, `trash::pass`), the commands in
   [`nvmod-cli`](../../crates/nvmod-cli/src/trash.rs). Component: [nvmod](../components/nvmod.md).
 - Decision: [trash retention](../components/nvmod/decisions/2026-12-12-trash-retention.md).
-- Tests: 45 unit and integration tests in `nvmod-journal` (`src/undo_tests.rs`, `tests/retention.rs`,
+- Tests: 47 unit and integration tests in `nvmod-journal` (`src/undo_tests.rs`, `tests/retention.rs`,
   `tests/old_journal.rs`) and `crates/nvmod-cli/tests/trash.rs` (12 tests).
