@@ -429,6 +429,11 @@ fn a_separator_is_added_renamed_moved_with_its_group_and_removed() {
         "{:?}",
         plan.changes
     );
+    let why = world.no_plan(
+        &["mods", "separator", "move"],
+        json!({"label": "Scenery", "position": 3}),
+    );
+    assert!(why.starts_with("a group moves to --top"), "{why}");
     let before = list(&world);
     let Outcome::Completed(_) = world.apply(&["mods", "separator", "move"], plan) else {
         panic!("not applied");
