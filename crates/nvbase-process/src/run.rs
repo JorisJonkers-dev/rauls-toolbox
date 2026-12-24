@@ -196,7 +196,8 @@ fn follow(
         let late = started.elapsed() >= limits.time;
         let quiet = last_heard.elapsed() >= LINGER || ended_at.elapsed() >= LINGER_AT_MOST;
         match ended {
-            Some(status) if whole || late || quiet => {
+            // The time was for the program. What it wrote before its end is still read, for a moment.
+            Some(status) if whole || quiet => {
                 return Ok(Finished {
                     code: status.code(),
                     stdout,
