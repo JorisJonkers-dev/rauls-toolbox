@@ -22,11 +22,12 @@ Partly built. The new `raul` is built from a registry of jobs ([ADR 0056](../adr
 | `raul profile` | [profiles.md](profiles.md), [staging.md](staging.md) |
 | `raul saves` | [saves.md](saves.md) |
 | `raul sort` | [load-order-sorting.md](load-order-sorting.md) |
+| `raul ttw` | [ttw-install.md](ttw-install.md) |
 | `raul verify` | [verify-install.md](verify-install.md) |
 
 `raul schema` prints the JSON Schemas of the jobs, and `raul mcp` serves them, except `logs`, to an assistant
 ([raul-mcp.md](raul-mcp.md)). `raul play` is not a job yet: it parses and prints `not available yet` (exit 1). Of the commands
-planned in section 8.5 of [PLAN.md](../PLAN.md), `game get`, `game verify`, `account`, `engine`, `ttw` and `compat` are not in the new program.
+planned in section 8.5 of [PLAN.md](../PLAN.md), `game get`, `game verify`, `account`, `engine` and `compat` are not in the new program.
 The old command line is complete for what it covers; the two are not merged.
 
 ## How to use it
