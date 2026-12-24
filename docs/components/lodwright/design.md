@@ -1,6 +1,11 @@
 <!-- Ported-From: lodwright-rs@683044e217d8567779cf0bde7bb0c8a86f0a6468 docs/design.md -->
 # Design
 
+> **History.** This is the first plan of the old repository `lodwright-rs`, from before most of the code was written.
+> What is built today is in the [catalogue](../../../catalogue/lodwright/), the crates are on [their page](../lodwright.md),
+> and the documents and commands are in [contracts.md](contracts.md). The states below were corrected where they said
+> that something built was missing; the open questions are kept as they were asked, except the one on archives.
+
 Source study: `docs/research/porting/the licence-and-design study` in the NV-Linux-Modding repository (licence
 reading, clean-room process, risks). The process is [clean-room.md](clean-room.md); the test strategy is
 [TESTING.md](TESTING.md). This file is the plan and the interfaces. The testkit builds the synthetic inputs (plugins with groups and compression, worldspaces, VHGT, DDS headers).
@@ -20,9 +25,11 @@ reading, clean-room process, risks). The process is [clean-room.md](clean-room.m
 
 | Crate | Role |
 | --- | --- |
-| `lodwright-core` | Library: one module per contract below. No I/O beyond what a module's reader or writer takes as `Read`/`Write` or bytes |
+| `lodwright-core` | Library: one module per part below. No I/O beyond what a module's reader or writer takes as `Read`/`Write` or bytes |
 | `lodwright-api` | The library API a caller links: `generate(request, &mut dyn Progress, &CancelToken) -> Result<GenerateOutcome, Error>`, with progress events, cooperative cancel and resume, and errors with a stable code and `copy_text()`. Prints nothing and never ends the process |
-| `lodwright-cli` | Thin binary `lodwright` over `lodwright-api` and the other crates: `generate`, `plan`, `verify`, `probe`, `heightmap`, `doctor` |
+| `lodwright-contract` | The documents that programs exchange with lodwright, and their schemas |
+| `lodwright-gen` | Block meshes, textures, object and tree LOD, and what `verify` measures |
+| `lodwright-cli` | Thin binary `lodwright` over `lodwright-api` and the other crates; `lodwright --help` lists its commands |
 | `lodwright-testkit` | Synthetic builders and reference readers for tests and fuzz seeds; the only allowed test data |
 
 ## What exists
@@ -33,17 +40,18 @@ reading, clean-room process, risks). The process is [clean-room.md](clean-room.m
 | `land` | `decode_vhgt`: 33 x 33 heights in world units from the offset and signed deltas |
 | `worldspace` | `Worldspace::from_load_order`: FormIDs resolved through master lists, later plugins override cells, bounds, seam error |
 | `raster` | `BlockGrid` (cell to block mapping) and `HeightRaster` (whole blocks, shared edge vertices, no-data, cap on size, per-block crop) |
-| `terrain` | `plan_world`: blocks per level, uniform-step decimation under a tolerance and the 16-bit vertex cap, texture sizes, paths |
+| `terrain` | `plan_world`: blocks per level, meshes under a tolerance and the 16-bit vertex cap, texture sizes, paths |
+| `tin` | The mesh of one block, by greedy insertion |
 | `layout` | output paths: meshes, textures, normal maps, `.lod`; world names checked |
-| `lod`, `dds` | contracts only (the `.lod` fields and the DDS writer wait for facts and for the owner's checks) |
+| `lod` | The settings file of a world, read and written |
+| `objects`, `trees` | Which references are drawn far away, and the tree files |
 
-CLI: `lodwright doctor | plan | heightmap` (see `--help`). `verify` is designed in TESTING.md and not built.
+The DDS writer is in `nvdata-dds`, the block meshes are in `nvdata-nif`.
 
-The terrain mesh is our own design: a regular grid with one decimation step per block, the coarsest step whose
-largest vertical error against the raster stays within `quality * 2` world units, with 16-bit indices, no sample
-with data dropped and no quad bridging a hole. It is not a copy of another tool's simplifier, and its quality number
-does not map onto another tool's. Border protection between blocks of different steps, hiding unseen faces and
-water handling are not designed yet.
+The terrain mesh is our own design from the published idea of greedy insertion: it starts from the block's border and
+adds the height sample that the mesh misses by most. The vertices on an edge are chosen along that edge alone, so two
+neighbouring blocks of one level meet. It is not a copy of another tool's simplifier, and its quality number does not
+map onto another tool's.
 
 ## Dependencies
 
@@ -71,9 +79,10 @@ Resolve from allowed inputs only; each answer becomes a provenance row.
   when both exist (`ltex-texture-set`); whether VTXT positions not listed mean zero opacity (`land-vtxt-layout`).
 
 - BSA v104: whether the file-record size counts the embedded path when archive flag 0x100 is set (`bsa-v104-data-blocks`).
-- Archive pickup: how an archive name is tied to a plugin (only "shares its name" is recorded) and whether an archive
-  without a `.override` file may replace a file of an earlier archive (`fnv-archive-loading`). `nvdata-vfs::lod_resolve`
-  implements both readings behind `ConflictRule`.
+- Archive pickup: how an archive name is tied to a plugin (only "shares its name" is recorded) and whether the archive
+  loaded first wins when two hold the same file. The owner's rule since 2026-12-24 is that it does, until the
+  [observation](../../../specs/observations/archive-same-file-winner.md) says otherwise. The code is
+  `nvdata-vfs::lod_resolve`, which #250 of this repository brings in line.
 
 - `.btr`/`.bto` container layout (believed NIF). Blocks the mesh and object writers.
 - Tree LOD: placement, file layouts and selection are settled (`docs/components/lodwright/spec/object-lod.md`, section 3); the order of trees inside

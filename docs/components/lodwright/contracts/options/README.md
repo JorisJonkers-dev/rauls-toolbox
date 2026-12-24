@@ -1,8 +1,8 @@
 <!-- Ported-From: lodwright-rs@683044e217d8567779cf0bde7bb0c8a86f0a6468 docs/contracts/options/README.md -->
 # Request option notes
 
-One file per request option (or group of options that share a mechanism), named after the topic:
-`docs/contracts/options/<topic>.md`, starting with a `### <Title>` heading. It says the dotted key, the default, the
+One file per request option (or group of options that share a mechanism), named after the topic: `<topic>.md` in this
+folder, starting with a `### <Title>` heading. It says the dotted key, the default, the
 tier and the release it was introduced in, what it does, what it does to the request digest and the block digests, and
 the source or "own design" with the row id or spec section.
 

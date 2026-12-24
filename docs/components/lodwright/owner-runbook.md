@@ -3,15 +3,16 @@
 
 The repository never holds game data, and CI never has it. Everything below runs on your machine, reads your files
 and prints numbers and file names. Nothing is written to the data folder, and nothing from your files goes into a
-commit, a pull request or an issue: paste numbers into the notes, not content.
+commit, a pull request or an issue: paste numbers into the notes, not content. The issue numbers are those of the old
+repository `lodwright-rs`.
 
-All commands run under the memory guard, for example `capped 6G lodwright ...`. Reading a large plugin (a 250 MB
+Run the commands under a memory limit, for example 6 GiB. Reading a large plugin (a 250 MB
 master) takes its size in memory for the moment it is parsed; the heights kept afterwards are about 4.3 KB per cell.
 
 ## 0. Build
 
 ```text
-cargo build --release          # binary: target/release/lodwright
+cargo build --release -p lodwright-cli   # binary: target/release/lodwright
 lodwright --help
 lodwright doctor "<data folder>"
 ```
@@ -41,8 +42,9 @@ the plugin; report the message and the plugin name (not the file).
 
 ## 2. Check the file layout rows
 
-`provenance/sources.toml` rows `lod-block-naming`, `lod-terrain-paths` and `lod-settings-path` are recorded from
-notes and not yet checked. List (do not copy) the folders of an existing LOD output of yours:
+The rows `lod-block-naming`, `lod-terrain-paths` and `lod-settings-path` of
+`notices/lodwright-rs/provenance/sources.toml` began as notes. Measurements on the game's own files corrected and
+replaced them on 2026-11-21 (row `game-lod-terrain-layout`); this section stays for a comparison with your own output. List (do not copy) the folders of an existing LOD output of yours:
 
 ```text
 find "<LOD output>" -maxdepth 4 | head -50

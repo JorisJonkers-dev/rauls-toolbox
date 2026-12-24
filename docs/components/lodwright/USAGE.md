@@ -1,14 +1,17 @@
 <!-- Ported-From: lodwright-rs@683044e217d8567779cf0bde7bb0c8a86f0a6468 docs/USAGE.md -->
 # Using lodwright
 
-The [README](README.md) is the short version. This page has how raul uses lodwright, its own commands, and how
-to download and check a release.
+The [README](README.md) is the short version. This page has how the old Toolbox uses lodwright, its own commands, and how
+to download and check a release of the old repository.
 
-## Used from raul
+This page came with the code from the repository `lodwright-rs`. Here the library is the crate `lodwright-api`, the
+program is the crate `lodwright-cli`, and nothing is published yet.
 
-raul's LOD page runs lodwright for the active profile: it reads the profile's active plugins and its staged data
+## Used from the old Toolbox
+
+The LOD page of the old Toolbox runs lodwright for the active profile: it reads the profile's active plugins and its staged data
 folder, generates terrain, objects and trees, and keeps the output as one Mod, `Generated LOD (<profile>)`, in the
-mod list. A new run replaces it and keeps its place. The LOD settings page sets the options of the request raul
+mod list. A new run replaces it and keeps its place. The LOD settings page sets the options of the request it
 sends.
 
 <p align="center">
@@ -16,7 +19,8 @@ sends.
   <em>Picture, not carried into this repository: raul's LOD settings page: worlds, terrain, land textures, water, objects and trees</em>
 </p>
 
-The same from raul's command line: `raul lod plan`, `raul lod generate` and `raul lod settings`.
+The same from the command line of this repository: `raul-legacy lod plan`, `raul-legacy lod generate` and `raul-legacy lod settings`. See
+[generating LOD](../../features/lod-generation.md).
 
 ## On its own
 
@@ -31,7 +35,9 @@ lodwright --help                                                          # ever
 `generate` reads archives and loose files, writes terrain blocks with water, terrain textures, the world settings
 file, object blocks with their atlases, tree LOD and a manifest. A second run keeps the terrain blocks whose inputs did
 not change. A request document (`lodwright schema request`) is how a program drives a run; the contracts are in
-[docs/contracts.md](contracts.md). Programs can also link the `lodwright-api` crate, as raul does.
+[contracts.md](contracts.md). Programs can also link the `lodwright-api` crate, as `raul-legacy` does.
+
+## Downloads of the old repository
 
 Each [release](https://github.com/JorisJonkers-dev/lodwright-rs/releases/latest) attaches the binary for Linux
 x86-64 and for macOS (one universal binary), with `SHA256SUMS` and the contract schemas, and publishes an OCI package
