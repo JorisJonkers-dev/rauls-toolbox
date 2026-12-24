@@ -305,6 +305,27 @@ pub(crate) fn backup_on(
     }
 }
 
+/// Finds the backup `id` (or `latest`) of `root` for `profile`: its id, its folder and its manifest. It writes nothing,
+/// and it does not compare the files with the manifest.
+///
+/// # Errors
+/// `Refused` for an unknown id or another profile's backup; `Corrupt` for a manifest that cannot be read.
+pub(crate) fn find_on(
+    fs: &dyn FileSystem,
+    root: &Path,
+    profile: &str,
+    id: &str,
+) -> Result<(String, PathBuf, Manifest), Error> {
+    let id = resolve_id(id, || backup_ids(fs, root).map(newest))?;
+    let dir = root.join(&id);
+    if !fs.stat(&dir).is_ok_and(|m| m.kind == Kind::Dir) {
+        return Err(Error::Refused(format!("there is no save backup `{id}`")));
+    }
+    let manifest = read_manifest(fs, &dir)?;
+    check_manifest(&manifest, &id, profile)?;
+    Ok((id, dir, manifest))
+}
+
 /// Put the backup `id` (or `latest`) of `root` back into the save folder of `location`.
 ///
 /// The order: find and verify the backup (`Corrupt` on any mismatch, nothing changes), refuse while the game
@@ -324,13 +345,7 @@ pub(crate) fn restore_on(
     now: i64,
 ) -> Result<RestoreReport, Error> {
     let fs = env.fs;
-    let id = resolve_id(id, || backup_ids(fs, root).map(newest))?;
-    let dir = root.join(&id);
-    if !fs.stat(&dir).is_ok_and(|m| m.kind == Kind::Dir) {
-        return Err(Error::Refused(format!("there is no save backup `{id}`")));
-    }
-    let manifest = read_manifest(fs, &dir)?;
-    check_manifest(&manifest, &id, profile)?;
+    let (id, dir, manifest) = find_on(fs, root, profile, id)?;
     for f in &manifest.files {
         check_entry_path(f)?;
         check_entry_content(f, hash_file(fs, &dir.join("files").join(&f.path)))?;
@@ -928,6 +943,14 @@ mod tests {
             "A",
             &[("a", b"2")],
         );
+        let found = |id: &str| find_on(&fs, Path::new(ROOT), "A", id).map(|(id, _, _)| id);
+        assert_eq!(found("latest").unwrap(), "B2");
+        assert_eq!(found("B1").unwrap(), "B1");
+        assert_eq!(
+            found("B3").unwrap_err(),
+            Error::Refused("there is no save backup `B3`".to_owned())
+        );
+        assert!(fs.content("/s/a").is_none(), "nothing is written");
         assert_eq!(run_restore(&fs, "latest").unwrap().restored, "B2");
         assert_eq!(fs.content("/s/a").unwrap(), b"2");
     }

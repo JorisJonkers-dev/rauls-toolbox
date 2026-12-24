@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /* The made-up runs of the jobs that Raul has. Every mod, plugin, folder and message here is invented; the shapes are those of
-   the real jobs, and the compiler checks them. A job that is new in jobs.json needs a script here before this file compiles. */
+   the real jobs, and the compiler checks them. A job without a script here is still described; its run says that the demo has no
+   answer for it. */
 import type { DoctorOutcome, DoctorOutcomeFindingOut, LogsOutcomeLogRecord } from '../jobs.gen'
 import type { JobName, OutcomeOf, RequestOf } from '../types'
 import type { End, Script, Step } from './script'
@@ -176,7 +177,7 @@ function* logs(request: RequestOf<'logs'>): Generator<Step, End<OutcomeOf<'logs'
   }
 }
 
-export const JOBS: { [N in JobName]: Script<RequestOf<N>, OutcomeOf<N>> } = {
+export const JOBS: { [N in JobName]?: Script<RequestOf<N>, OutcomeOf<N>> } = {
   doctor,
   game_find: gameFind,
   logs,

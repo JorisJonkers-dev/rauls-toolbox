@@ -1,14 +1,1044 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! The Mods of an Instance: `raul mods`. The packages add `install`, `downloads` and `overwrite` to the group.
+//!
+//! Each job is a job of `nvmod-api` with the name of an Instance in the place of its folder; the rules are there.
 
-use raul_job::SpecError;
+use std::path::Path;
+use std::sync::Arc;
+
+use nvbase_jobs::CancelToken;
+use nvmod_api::Progress;
+use nvmod_api::mods::{self as api, Change, Edit, EditReport, SeparatorOp};
+use raul_job::{Job, JobSpec, SpecError};
 
 use crate::env::Env;
 use crate::family::Family;
+use crate::instance::{Changed, Ran, Shown, changing, clean, json, reading};
 
-/// The jobs and the groups of this family. No command has moved here yet.
-#[allow(clippy::unnecessary_wraps, reason = "every family has this shape")]
-pub(crate) fn family(_env: &Env) -> Result<Family, SpecError> {
-    Ok(Family::new().group(&["mods"], "Manage the Mods of an Instance and their order."))
+mod requests;
+#[cfg(test)]
+mod tests;
+
+use requests::{
+    AdoptRequest, CategoryLine, ConflictsFound, ConflictsRequest, ModCloneRequest,
+    ModCreateRequest, ModFileRequest, ModLine, ModNoteRequest, ModRemoveRequest, ModsListRequest,
+    ModsListed, ModsNamedRequest, ModsUnlisted, OfProfileRequest, RenameRequest, ReorderRequest,
+    SeparatorAddRequest, SeparatorMoveRequest, SeparatorRemoveRequest, SeparatorRenameRequest,
+    TreeLine, TreeRequest, TreeShown, UnlistedLine, needed,
+};
+
+const PAGE: &str = "mod-list-and-priority";
+
+fn quoted(names: &[String]) -> String {
+    names
+        .iter()
+        .map(|name| format!("`{name}`"))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+fn staged_again(lines: &mut Vec<String>, files: Option<usize>) {
+    if let Some(files) = files {
+        lines.push(format!("the Staging tree was built again: {files} file(s)"));
+    }
+}
+
+/// What a report of enable, disable or reorder says.
+fn state_shown(report: &api::Report) -> Shown {
+    let mut lines = Vec::new();
+    if !report.changed.is_empty() {
+        let names = quoted(&report.changed);
+        lines.push(match report.action {
+            "enable" => format!("enable {names} in the Profile `{}`", report.profile),
+            "disable" => format!("disable {names} in the Profile `{}`", report.profile),
+            _ => format!(
+                "change the place of {names} in the Mod list of the Profile `{}`",
+                report.profile
+            ),
+        });
+        if !report.plugins_deactivated.is_empty() {
+            lines.push(format!(
+                "no longer active, because no enabled Mod has them: {}",
+                report.plugins_deactivated.join(", ")
+            ));
+        }
+        if !report.plugins_reactivated.is_empty() {
+            lines.push(format!(
+                "active again, where they were: {}",
+                report.plugins_reactivated.join(", ")
+            ));
+        }
+        staged_again(&mut lines, report.staged_files);
+    }
+    Shown {
+        profile: Some(report.profile.clone()),
+        lines,
+        undo: report.journal.is_some(),
+    }
+}
+
+/// What a report of a change to one Mod or one separator says.
+fn edit_shown(report: &EditReport) -> Shown {
+    let mut lines = Vec::new();
+    if report.status != "unchanged" {
+        // A separator is a folder whose name ends in `_separator`; a person knows it by its label.
+        let label = |name: &str| name.strip_suffix("_separator").unwrap_or(name).to_owned();
+        let name = &label(&report.name);
+        let new = &label(report.new_name.as_deref().unwrap_or_default());
+        let detail = report.detail.as_deref().unwrap_or_default();
+        lines.push(match report.action {
+            "remove" => format!("move the Mod `{name}` to the trash"),
+            "rename" => format!("rename the Mod `{name}` to `{new}`"),
+            "create" => format!("make the empty Mod `{name}`"),
+            "clone" => match detail.strip_prefix("copy of ") {
+                Some(source) => format!("copy the Mod `{source}` to `{name}`"),
+                None => format!("make the Mod `{name}` as a copy"),
+            },
+            "hide" => format!("hide the file `{detail}` of the Mod `{name}`"),
+            "unhide" => format!("show the file `{detail}` of the Mod `{name}` again"),
+            "note" if detail.is_empty() => format!("clear the note of the Mod `{name}`"),
+            "note" => format!("write the note of the Mod `{name}`"),
+            "separator-add" => format!("add the separator `{name}`"),
+            "separator-rename" => format!("rename the separator `{name}` to `{new}`"),
+            "separator-remove" => format!("remove the separator `{name}`"),
+            "separator-move" => format!("move the separator `{name}` with its group"),
+            "adopt" => format!("list the Mod `{name}` in the Profile `{}`", report.profile),
+            other => format!("{other}: `{name}`"),
+        });
+        if report.action == "clone" && !report.listed {
+            lines.push("its name makes it a backup, so it is not in the Mod list".to_owned());
+        }
+        if !report.plugins_dropped.is_empty() {
+            lines.push(format!(
+                "its plugins leave the Load order: {}",
+                report.plugins_dropped.join(", ")
+            ));
+        }
+        if !report.dependants.is_empty() {
+            lines.push(format!(
+                "active plugins of other Mods need it: {}",
+                report.dependants.join(", ")
+            ));
+        }
+        if !report.moved.is_empty() {
+            lines.push(format!("moved with the group: {}", quoted(&report.moved)));
+        }
+        if !report.passed.is_empty() {
+            lines.push(format!(
+                "these change their place because of it: {}",
+                quoted(&report.passed)
+            ));
+        }
+        if report.action == "separator-remove" && !detail.is_empty() {
+            lines.push(detail.to_owned());
+        }
+        if !report.other_profiles.is_empty() {
+            lines.push(format!(
+                "also in the Profiles: {}",
+                quoted(&report.other_profiles)
+            ));
+        }
+        for other in &report.other_profile_moves {
+            lines.push(format!(
+                "in the Profile `{}`: moves {}; these change their place: {}",
+                other.profile,
+                quoted(&other.moved),
+                quoted(&other.passed)
+            ));
+        }
+        if !report.other_profiles_unaffected.is_empty() {
+            lines.push(format!(
+                "Profiles that do not list it, left alone: {}",
+                quoted(&report.other_profiles_unaffected)
+            ));
+        }
+        staged_again(&mut lines, report.staged_files);
+    }
+    Shown {
+        profile: Some(report.profile.clone()),
+        lines,
+        undo: report.journal.is_some(),
+    }
+}
+
+/// Runs a change of the state or the place of Mods.
+fn state(
+    folder: &Path,
+    profile: Option<&String>,
+    change: Change,
+    dry_run: bool,
+    progress: &mut dyn Progress,
+    cancel: &CancelToken,
+) -> Ran<api::Report> {
+    let request = api::ChangeRequest {
+        instance: folder.to_owned(),
+        profile: profile.cloned(),
+        change,
+        dry_run,
+    };
+    api::change(&request, progress, cancel)
+}
+
+/// Runs a change to one Mod.
+fn edit(
+    folder: &Path,
+    profile: Option<&String>,
+    name: &str,
+    edit: Edit,
+    dry_run: bool,
+    progress: &mut dyn Progress,
+    cancel: &CancelToken,
+) -> Ran<EditReport> {
+    let request = api::EditRequest {
+        instance: folder.to_owned(),
+        profile: profile.cloned(),
+        name: name.to_owned(),
+        edit,
+        dry_run,
+    };
+    api::edit(&request, progress, cancel)
+}
+
+/// Runs a change to one separator.
+fn separator(
+    folder: &Path,
+    profile: Option<&String>,
+    op: SeparatorOp,
+    all_profiles: bool,
+    dry_run: bool,
+    progress: &mut dyn Progress,
+    cancel: &CancelToken,
+) -> Ran<EditReport> {
+    let request = api::SeparatorRequest {
+        instance: folder.to_owned(),
+        profile: profile.cloned(),
+        op,
+        all_profiles,
+        dry_run,
+    };
+    api::separator(&request, progress, cancel)
+}
+
+/// A job of `nvmod-api` with a dry run, as [`changing`] takes it.
+type Run<R, T> = fn(&Path, &R, bool, &mut dyn Progress, &CancelToken) -> Ran<T>;
+
+const ASKS: &str = "The command shows what it would change and asks first; --yes does not ask and --dry-run only \
+shows. One undo takes the change back.";
+
+fn help(what: &str) -> String {
+    format!("{what} {ASKS}")
+}
+
+fn listed(output: api::ListOutput) -> ModsListed {
+    ModsListed {
+        profile: output.profile,
+        mods: output
+            .mods
+            .into_iter()
+            .map(|found| ModLine {
+                position: found.row.position as u64,
+                name: found.row.name,
+                state: found.row.state.to_owned(),
+                kind: found.row.kind.to_owned(),
+                installed: found.row.installed,
+                group: found.row.group,
+                categories: found
+                    .categories
+                    .into_iter()
+                    .map(|category| CategoryLine {
+                        id: category.id,
+                        name: category.name,
+                    })
+                    .collect(),
+                generated: found.generated,
+            })
+            .collect(),
+    }
+}
+
+fn listed_text(list: &ModsListed) -> String {
+    let mut lines = vec![format!(
+        "the Mod list of the Profile `{}`: {} entr{}, the highest priority first",
+        list.profile,
+        list.mods.len(),
+        if list.mods.len() == 1 { "y" } else { "ies" }
+    )];
+    lines.extend(list.mods.iter().map(|entry| {
+        let mark = match entry.state.as_str() {
+            "enabled" => '+',
+            "disabled" => '-',
+            _ => '*',
+        };
+        let note = match (entry.kind.as_str(), entry.installed) {
+            ("separator", _) => " (separator)",
+            (_, false) => " (folder missing)",
+            _ => "",
+        };
+        format!("{:>4} {mark} {}{note}", entry.position, entry.name)
+    }));
+    lines.join("\n")
+}
+
+/// `mods list`.
+fn list(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
+    let spec = JobSpec::of::<ModsListRequest, ModsListed>(
+        &["mods", "list"],
+        "List the Mods of a Profile in the order of their priority.",
+        "Lists the Mod list of a Profile, the highest priority first: the Mod at the top wins a file that several \
+         Mods have. `+` marks an enabled Mod, `-` a disabled one and `*` an entry that is not a Mod of this Instance. \
+         With --category, only the Mods of that category. It reads only.",
+        PAGE,
+    )
+    .finish()?;
+    Ok(reading(
+        env,
+        spec,
+        |folder, request: &ModsListRequest, progress, cancel| {
+            let list = api::ListRequest {
+                instance: folder.to_owned(),
+                profile: request.profile.clone(),
+                category: request.category,
+            };
+            api::list(&list, progress, cancel)
+        },
+        |_, output| listed(output),
+        listed_text,
+        clean,
+    ))
+}
+
+/// `mods enable` and `mods disable`.
+fn switch(env: &Env, on: bool) -> Result<Arc<dyn Job>, SpecError> {
+    let (word, summary, what) = if on {
+        (
+            "enable",
+            "Enable Mods of a Profile.",
+            "Enables Mods of a Profile, so that their files are in the Staging tree. The plugins that were active \
+             before the Mod was disabled are active again, where they were. A Staging tree that exists is built \
+             again.",
+        )
+    } else {
+        (
+            "disable",
+            "Disable Mods of a Profile.",
+            "Disables Mods of a Profile: they stay installed and leave the Staging tree. A plugin that no enabled \
+             Mod has any more is no longer active. A Staging tree that exists is built again.",
+        )
+    };
+    let spec =
+        JobSpec::of::<ModsNamedRequest, Changed>(&["mods", word], summary, &help(what), PAGE)
+            .positional("mods")
+            .changes(true)
+            .finish()?;
+    let run: Run<ModsNamedRequest, api::Report> = if on {
+        |folder: &Path,
+         request: &ModsNamedRequest,
+         dry_run,
+         progress: &mut dyn Progress,
+         cancel: &CancelToken| {
+            let change = Change::Enable {
+                mods: request.mods.clone(),
+            };
+            state(
+                folder,
+                request.profile.as_ref(),
+                change,
+                dry_run,
+                progress,
+                cancel,
+            )
+        }
+    } else {
+        |folder: &Path,
+         request: &ModsNamedRequest,
+         dry_run,
+         progress: &mut dyn Progress,
+         cancel: &CancelToken| {
+            let change = Change::Disable {
+                mods: request.mods.clone(),
+            };
+            state(
+                folder,
+                request.profile.as_ref(),
+                change,
+                dry_run,
+                progress,
+                cancel,
+            )
+        }
+    };
+    changing(env, spec, run, state_shown)
+}
+
+/// `mods reorder`.
+fn reorder(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
+    let spec = JobSpec::of::<ReorderRequest, Changed>(
+        &["mods", "reorder"],
+        "Move a Mod to another place of the Mod list.",
+        &help(
+            "Moves one entry of the Mod list to another place, and so changes its priority. Give one of --top, \
+             --bottom, --before <name>, --after <name> or --position <n>. A Staging tree that exists is built again.",
+        ),
+        PAGE,
+    )
+    .positional("name")
+    .changes(true)
+    .finish()?;
+    changing(
+        env,
+        spec,
+        |folder, request: &ReorderRequest, dry_run, progress, cancel| {
+            let change = Change::Move {
+                name: request.name.clone(),
+                to: needed(request.place()?)?,
+            };
+            state(
+                folder,
+                request.profile.as_ref(),
+                change,
+                dry_run,
+                progress,
+                cancel,
+            )
+        },
+        state_shown,
+    )
+}
+
+/// `mods remove`.
+fn remove(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
+    let spec = JobSpec::of::<ModRemoveRequest, Changed>(
+        &["mods", "remove"],
+        "Move a Mod to the trash.",
+        &help(
+            "Removes a Mod: its folder goes to the trash of the Instance, its line leaves the Mod list and its \
+             plugins leave the Load order. It is refused when active plugins of other Mods need its plugins, unless \
+             --force is given.",
+        ),
+        PAGE,
+    )
+    .positional("name")
+    .changes(true)
+    .finish()?;
+    changing(
+        env,
+        spec,
+        |folder, request: &ModRemoveRequest, dry_run, progress, cancel| {
+            let remove = api::RemoveRequest {
+                instance: folder.to_owned(),
+                profile: request.profile.clone(),
+                name: request.name.clone(),
+                force: request.force,
+                dry_run,
+            };
+            api::remove(&remove, progress, cancel)
+        },
+        edit_shown,
+    )
+}
+
+/// `mods rename`.
+fn rename(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
+    let spec = JobSpec::of::<RenameRequest, Changed>(
+        &["mods", "rename"],
+        "Give a Mod a new name.",
+        &help("Gives the folder of a Mod and its line in the Mod list a new name."),
+        PAGE,
+    )
+    .positional("name")
+    .positional("to")
+    .changes(true)
+    .finish()?;
+    changing(
+        env,
+        spec,
+        |folder, request: &RenameRequest, dry_run, progress, cancel| {
+            let rename = Edit::Rename {
+                to: request.to.clone(),
+            };
+            edit(
+                folder,
+                request.profile.as_ref(),
+                &request.name,
+                rename,
+                dry_run,
+                progress,
+                cancel,
+            )
+        },
+        edit_shown,
+    )
+}
+
+/// `mods create`.
+fn create(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
+    let spec = JobSpec::of::<ModCreateRequest, Changed>(
+        &["mods", "create"],
+        "Make an empty Mod.",
+        &help(
+            "Makes an empty Mod, to put files into by hand. Its line goes to the top of the Mod list unless a place \
+             is given: --top, --bottom, --before <name>, --after <name> or --position <n>.",
+        ),
+        PAGE,
+    )
+    .positional("name")
+    .changes(true)
+    .finish()?;
+    changing(
+        env,
+        spec,
+        |folder, request: &ModCreateRequest, dry_run, progress, cancel| {
+            let create = Edit::Create {
+                to: request.place()?,
+            };
+            edit(
+                folder,
+                request.profile.as_ref(),
+                &request.name,
+                create,
+                dry_run,
+                progress,
+                cancel,
+            )
+        },
+        edit_shown,
+    )
+}
+
+/// `mods clone`.
+fn clone(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
+    let spec = JobSpec::of::<ModCloneRequest, Changed>(
+        &["mods", "clone"],
+        "Copy a Mod.",
+        &help(
+            "Copies the folder of a Mod. Without --to the copy is called `<name> backup`; a copy with such a name \
+             is a backup and is not listed in the Mod list. --hardlink makes hard links where the disk allows it.",
+        ),
+        PAGE,
+    )
+    .positional("name")
+    .changes(true)
+    .finish()?;
+    changing(
+        env,
+        spec,
+        |folder, request: &ModCloneRequest, dry_run, progress, cancel| {
+            let clone = Edit::Clone {
+                name: request.to.clone(),
+                hardlink: request.hardlink,
+            };
+            edit(
+                folder,
+                request.profile.as_ref(),
+                &request.name,
+                clone,
+                dry_run,
+                progress,
+                cancel,
+            )
+        },
+        edit_shown,
+    )
+}
+
+/// `mods hide` and `mods unhide`.
+fn hide(env: &Env, hide: bool) -> Result<Arc<dyn Job>, SpecError> {
+    let (word, summary, what) = if hide {
+        (
+            "hide",
+            "Hide a file of a Mod.",
+            "Hides one file of a Mod: the file gets the ending `.mohidden` and is no longer in the Staging tree, so \
+             the same file of another Mod, or of the game, is used.",
+        )
+    } else {
+        (
+            "unhide",
+            "Show a hidden file of a Mod again.",
+            "Takes the ending `.mohidden` off a file of a Mod again, so that it is back in the Staging tree.",
+        )
+    };
+    let spec = JobSpec::of::<ModFileRequest, Changed>(&["mods", word], summary, &help(what), PAGE)
+        .positional("name")
+        .positional("file")
+        .changes(true)
+        .finish()?;
+    let run: Run<ModFileRequest, EditReport> = if hide {
+        |folder: &Path,
+         request: &ModFileRequest,
+         dry_run,
+         progress: &mut dyn Progress,
+         cancel: &CancelToken| {
+            let hide = Edit::Hide {
+                path: request.file.clone(),
+            };
+            edit(
+                folder,
+                request.profile.as_ref(),
+                &request.name,
+                hide,
+                dry_run,
+                progress,
+                cancel,
+            )
+        }
+    } else {
+        |folder: &Path,
+         request: &ModFileRequest,
+         dry_run,
+         progress: &mut dyn Progress,
+         cancel: &CancelToken| {
+            let unhide = Edit::Unhide {
+                path: request.file.clone(),
+            };
+            edit(
+                folder,
+                request.profile.as_ref(),
+                &request.name,
+                unhide,
+                dry_run,
+                progress,
+                cancel,
+            )
+        }
+    };
+    changing(env, spec, run, edit_shown)
+}
+
+/// `mods note`.
+fn note(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
+    let spec = JobSpec::of::<ModNoteRequest, Changed>(
+        &["mods", "note"],
+        "Write the note of a Mod.",
+        &help("Writes the note of a Mod, or clears it when no text is given."),
+        PAGE,
+    )
+    .positional("name")
+    .positional("text")
+    .changes(true)
+    .finish()?;
+    changing(
+        env,
+        spec,
+        |folder, request: &ModNoteRequest, dry_run, progress, cancel| {
+            let note = Edit::Note {
+                text: request.text.clone().unwrap_or_default(),
+            };
+            edit(
+                folder,
+                request.profile.as_ref(),
+                &request.name,
+                note,
+                dry_run,
+                progress,
+                cancel,
+            )
+        },
+        edit_shown,
+    )
+}
+
+fn unlisted_text(found: &ModsUnlisted) -> String {
+    if found.mods.is_empty() {
+        return format!("the Profile `{}` lists every installed Mod", found.profile);
+    }
+    let mut lines = vec![format!(
+        "{} installed Mod(s) that the Profile `{}` does not list; `raul mods adopt` lists one",
+        found.mods.len(),
+        found.profile
+    )];
+    lines.extend(found.mods.iter().map(|entry| {
+        if entry.listed_in.is_empty() {
+            format!("  {}", entry.name)
+        } else {
+            format!(
+                "  {} (listed in {})",
+                entry.name,
+                entry.listed_in.join(", ")
+            )
+        }
+    }));
+    lines.join("\n")
+}
+
+/// `mods unlisted`.
+fn unlisted(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
+    let spec = JobSpec::of::<OfProfileRequest, ModsUnlisted>(
+        &["mods", "unlisted"],
+        "List the installed Mods that a Profile does not list.",
+        "Lists the folders under `mods/` that the Mod list of a Profile does not name, with the other Profiles that \
+         do list them. `raul mods adopt` lists one. It reads only.",
+        PAGE,
+    )
+    .finish()?;
+    Ok(reading(
+        env,
+        spec,
+        |folder, request: &OfProfileRequest, progress, cancel| {
+            let unlisted = api::UnlistedRequest {
+                instance: folder.to_owned(),
+                profile: request.profile.clone(),
+            };
+            api::unlisted(&unlisted, progress, cancel)
+        },
+        |_, output: api::UnlistedOutput| ModsUnlisted {
+            profile: output.profile,
+            mods: output
+                .mods
+                .into_iter()
+                .map(|found| UnlistedLine {
+                    name: found.name,
+                    plugins: found.plugins,
+                    listed_in: found.listed_in,
+                })
+                .collect(),
+        },
+        unlisted_text,
+        clean,
+    ))
+}
+
+/// `mods adopt`.
+fn adopt(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
+    let spec = JobSpec::of::<AdoptRequest, Changed>(
+        &["mods", "adopt"],
+        "List an installed Mod in a Profile.",
+        &help(
+            "Adds a line to the Mod list of a Profile for a Mod that is installed and not listed there. The Mod is \
+             listed disabled unless --enabled is given, at the bottom unless a place is given. Nothing else changes.",
+        ),
+        PAGE,
+    )
+    .positional("name")
+    .changes(true)
+    .finish()?;
+    changing(
+        env,
+        spec,
+        |folder, request: &AdoptRequest, dry_run, progress, cancel| {
+            let adopt = api::AdoptRequest {
+                instance: folder.to_owned(),
+                profile: request.profile.clone(),
+                name: request.name.clone(),
+                enabled: request.enabled,
+                to: request.place()?,
+                dry_run,
+            };
+            api::adopt(&adopt, progress, cancel)
+        },
+        edit_shown,
+    )
+}
+
+fn conflicts_found(
+    request: &ConflictsRequest,
+    output: nvmod_api::conflicts::ReportOutput,
+) -> ConflictsFound {
+    let report = output.report;
+    let mut lines = Vec::new();
+    for found in &report.mods {
+        if found.wins + found.losses > 0 {
+            lines.push(format!(
+                "{}: {} file(s), wins {}, loses {}",
+                found.name, found.files, found.wins, found.losses
+            ));
+        }
+    }
+    for contested in &report.conflicts {
+        let losers: Vec<&str> = contested
+            .losers
+            .iter()
+            .map(|loser| loser.name.as_str())
+            .collect();
+        lines.push(format!(
+            "  {}: {} over {}",
+            contested.path,
+            contested.winner.name,
+            losers.join(", ")
+        ));
+    }
+    ConflictsFound {
+        profile: report.profile.clone(),
+        only: request.only.clone(),
+        contested: report.conflicts.len() as u64,
+        report: json(&report),
+        lines,
+    }
+}
+
+fn conflicts_text(found: &ConflictsFound) -> String {
+    let scope = found.only.as_ref().map_or_else(
+        || format!("of the Profile `{}`", found.profile),
+        |name| format!("of the Mod `{name}` in the Profile `{}`", found.profile),
+    );
+    if found.contested == 0 {
+        return format!("no file {scope} comes from more than one source");
+    }
+    let mut lines = vec![format!(
+        "{} file(s) {scope} come from more than one source; the first one named wins",
+        found.contested
+    )];
+    lines.extend(found.lines.iter().cloned());
+    lines.join("\n")
+}
+
+/// `mods conflicts`.
+fn conflicts(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
+    let spec = JobSpec::of::<ConflictsRequest, ConflictsFound>(
+        &["mods", "conflicts"],
+        "Show the files that more than one Mod has, and which Mod wins.",
+        "Shows every file that more than one enabled Mod of a Profile has, or a Mod and the game, and whose copy the \
+         game will see: the one of the Mod with the highest priority. Each Mod is listed with how many files it wins \
+         and loses. --only shows what involves one Mod, and --archives adds the archives. It reads only; change the \
+         outcome with `raul mods reorder` or `raul mods hide`.",
+        PAGE,
+    )
+    .finish()?;
+    Ok(reading(
+        env,
+        spec,
+        |folder, request: &ConflictsRequest, progress, cancel| {
+            let report = nvmod_api::conflicts::ReportRequest {
+                instance: folder.to_owned(),
+                profile: request.profile.clone(),
+                mod_name: request.only.clone(),
+                archives: request.archives,
+            };
+            nvmod_api::conflicts::report(&report, progress, cancel)
+        },
+        conflicts_found,
+        conflicts_text,
+        clean,
+    ))
+}
+
+fn tree_text(shown: &TreeShown) -> String {
+    let scope = shown
+        .under
+        .as_ref()
+        .map_or_else(String::new, |folder| format!(" under `{folder}`"));
+    let mut lines = vec![format!(
+        "{} file(s) the game will see{scope} for the Profile `{}`",
+        shown.files.len(),
+        shown.profile
+    )];
+    lines.extend(
+        shown
+            .files
+            .iter()
+            .map(|file| format!("  {}  ({})", file.path, file.provider)),
+    );
+    lines.join("\n")
+}
+
+/// `mods tree`.
+fn tree(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
+    let spec = JobSpec::of::<TreeRequest, TreeShown>(
+        &["mods", "tree"],
+        "Show the files the game will see, and where each comes from.",
+        "Shows the files the game will see for a Profile, each with the Mod it comes from, or the game. It is what \
+         `raul profile stage` would build, and builds nothing. --under shows one folder only. It reads only.",
+        PAGE,
+    )
+    .finish()?;
+    Ok(reading(
+        env,
+        spec,
+        |folder, request: &TreeRequest, progress, cancel| {
+            let tree = nvmod_api::tree::TreeRequest {
+                instance: folder.to_owned(),
+                profile: request.profile.clone(),
+                path: request.under.clone(),
+            };
+            nvmod_api::tree::show(&tree, progress, cancel)
+        },
+        |request, output: nvmod_api::tree::TreeOutput| TreeShown {
+            profile: output.tree.profile,
+            under: request.under.clone(),
+            files: output
+                .tree
+                .entries
+                .into_iter()
+                .map(|entry| TreeLine {
+                    path: entry.path,
+                    provider: entry.provider,
+                    source_path: entry.source_path,
+                })
+                .collect(),
+        },
+        tree_text,
+        clean,
+    ))
+}
+
+/// `mods separator add`.
+fn separator_add(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
+    let spec = JobSpec::of::<SeparatorAddRequest, Changed>(
+        &["mods", "separator", "add"],
+        "Add a separator to the Mod list.",
+        &help(
+            "Adds a separator: a line of the Mod list that ends a group. The entries above it, back to the separator \
+             before, are its group. Say where it goes: --top, --bottom, --before <name>, --after <name> or \
+             --position <n>.",
+        ),
+        PAGE,
+    )
+    .positional("label")
+    .changes(true)
+    .finish()?;
+    changing(
+        env,
+        spec,
+        |folder, request: &SeparatorAddRequest, dry_run, progress, cancel| {
+            let add = SeparatorOp::Add {
+                label: request.label.clone(),
+                to: needed(request.place()?)?,
+            };
+            separator(
+                folder,
+                request.profile.as_ref(),
+                add,
+                false,
+                dry_run,
+                progress,
+                cancel,
+            )
+        },
+        edit_shown,
+    )
+}
+
+/// `mods separator rename`.
+fn separator_rename(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
+    let spec = JobSpec::of::<SeparatorRenameRequest, Changed>(
+        &["mods", "separator", "rename"],
+        "Give a separator a new label.",
+        &help("Gives a separator a new label. --all-profiles renames it in the other Profiles that have it too."),
+        PAGE,
+    )
+    .positional("label")
+    .positional("to")
+    .changes(true)
+    .finish()?;
+    changing(
+        env,
+        spec,
+        |folder, request: &SeparatorRenameRequest, dry_run, progress, cancel| {
+            let rename = SeparatorOp::Rename {
+                label: request.label.clone(),
+                to: request.to.clone(),
+            };
+            separator(
+                folder,
+                request.profile.as_ref(),
+                rename,
+                request.all_profiles,
+                dry_run,
+                progress,
+                cancel,
+            )
+        },
+        edit_shown,
+    )
+}
+
+/// `mods separator remove`.
+fn separator_remove(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
+    let spec = JobSpec::of::<SeparatorRemoveRequest, Changed>(
+        &["mods", "separator", "remove"],
+        "Remove a separator from the Mod list.",
+        &help(
+            "Removes a separator. The Mods of its group stay where they are and join the group below. \
+             --all-profiles removes it from the other Profiles that have it too.",
+        ),
+        PAGE,
+    )
+    .positional("label")
+    .changes(true)
+    .finish()?;
+    changing(
+        env,
+        spec,
+        |folder, request: &SeparatorRemoveRequest, dry_run, progress, cancel| {
+            let remove = SeparatorOp::Remove {
+                label: request.label.clone(),
+            };
+            separator(
+                folder,
+                request.profile.as_ref(),
+                remove,
+                request.all_profiles,
+                dry_run,
+                progress,
+                cancel,
+            )
+        },
+        edit_shown,
+    )
+}
+
+/// `mods separator move`.
+fn separator_move(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
+    let spec = JobSpec::of::<SeparatorMoveRequest, Changed>(
+        &["mods", "separator", "move"],
+        "Move a separator with the Mods of its group.",
+        &help(
+            "Moves a separator with every entry of its group: --top, --bottom, or --before <label> or --after \
+             <label> of another separator. A position is refused. --all-profiles moves the group in the other \
+             Profiles that have the separator too.",
+        ),
+        PAGE,
+    )
+    .positional("label")
+    .changes(true)
+    .finish()?;
+    changing(
+        env,
+        spec,
+        |folder, request: &SeparatorMoveRequest, dry_run, progress, cancel| {
+            let to_place = SeparatorOp::Move {
+                label: request.label.clone(),
+                to: needed(request.place()?)?,
+            };
+            separator(
+                folder,
+                request.profile.as_ref(),
+                to_place,
+                request.all_profiles,
+                dry_run,
+                progress,
+                cancel,
+            )
+        },
+        edit_shown,
+    )
+}
+
+/// The jobs and the groups of this family.
+pub(crate) fn family(env: &Env) -> Result<Family, SpecError> {
+    Ok(Family::new()
+        .group(&["mods"], "Manage the Mods of an Instance and their order.")
+        .group(
+            &["mods", "separator"],
+            "Group the Mod list with separators.",
+        )
+        .job(list(env)?)
+        .job(switch(env, true)?)
+        .job(switch(env, false)?)
+        .job(reorder(env)?)
+        .job(remove(env)?)
+        .job(rename(env)?)
+        .job(create(env)?)
+        .job(clone(env)?)
+        .job(hide(env, true)?)
+        .job(hide(env, false)?)
+        .job(note(env)?)
+        .job(unlisted(env)?)
+        .job(adopt(env)?)
+        .job(conflicts(env)?)
+        .job(tree(env)?)
+        .job(separator_add(env)?)
+        .job(separator_rename(env)?)
+        .job(separator_remove(env)?)
+        .job(separator_move(env)?))
 }

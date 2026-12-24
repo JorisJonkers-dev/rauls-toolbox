@@ -3,6 +3,7 @@
 //! The Mods of a profile: list them, enable or disable some, move one.
 
 use crate::{CancelToken, ErrorKind, Event, JobError, Outcome, Progress};
+pub use nvmod_install::lifecycle::Report as EditReport;
 pub use nvmod_install::lifecycle::{CategorisedRow, UnlistedRow};
 use nvmod_install::mods::{self as inner, ModsError};
 pub use nvmod_install::mods::{ModRow, Report};
@@ -15,6 +16,7 @@ const REMOVE: &str = "mods.remove";
 const UNLISTED: &str = "mods.unlisted";
 const SEPARATOR: &str = "mods.separator";
 const ADOPT: &str = "mods.adopt";
+const EDIT: &str = "mods.edit";
 
 /// What [`list`] needs.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -475,4 +477,271 @@ pub fn adopt(
     lifecycle::apply(&instance, &profile, &request.name, &action, request.dry_run)
         .map(Outcome::Done)
         .map_err(|e| lifecycle_error(ADOPT, e))
+}
+
+/// What to do to one Mod, other than to its state and its place.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case", tag = "edit")]
+pub enum Edit {
+    /// Give the folder of the Mod and its line in `modlist.txt` a new name.
+    Rename {
+        /// The new name.
+        to: String,
+    },
+    /// Make an empty Mod; the name of the request is its name.
+    Create {
+        /// Where its line goes. `None` is the top of the list.
+        #[serde(default)]
+        to: Option<Place>,
+    },
+    /// Copy the folder of the Mod.
+    Clone {
+        /// The name of the copy. `None` is `<mod> backup`, or the first free `<mod> backup<n>`.
+        #[serde(default)]
+        name: Option<String>,
+        /// Make hard links where the disk allows it, and copies elsewhere.
+        #[serde(default)]
+        hardlink: bool,
+    },
+    /// Hide a file of the Mod: it gets the suffix `.mohidden` and leaves the Staging tree.
+    Hide {
+        /// The path inside the folder of the Mod.
+        path: String,
+    },
+    /// Take the suffix `.mohidden` off a file of the Mod again.
+    Unhide {
+        /// The path inside the folder of the Mod, with or without the suffix.
+        path: String,
+    },
+    /// Set the note of the Mod. An empty text clears it.
+    Note {
+        /// The text.
+        text: String,
+    },
+}
+
+/// What [`edit`] needs.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EditRequest {
+    /// The Instance folder.
+    pub instance: PathBuf,
+    /// The profile, `None` for the only one there is.
+    #[serde(default)]
+    pub profile: Option<String>,
+    /// The Mod, by folder name.
+    pub name: String,
+    /// What to do to it.
+    pub edit: Edit,
+    /// Plan only: nothing is written.
+    #[serde(default)]
+    pub dry_run: bool,
+}
+
+/// Rename, create, copy or annotate a Mod, or hide one of its files, as `nvmod mods rename|create|clone|hide|unhide|
+/// note` do. One journal entry per change, so one `nvmod rollback` takes it back. The token is checked before the
+/// change starts; once the journaled change has begun it runs to its end.
+///
+/// # Errors
+/// [`ErrorKind::Refused`] before anything was written (no Instance or profile, an unknown Mod, a name that is exists
+/// or not usable, a file that is not there, the game or Mod Organizer 2 is running); [`ErrorKind::Failed`] when a
+/// step failed and the Instance was put back.
+pub fn edit(
+    request: &EditRequest,
+    progress: &mut dyn Progress,
+    cancel: &CancelToken,
+) -> Result<Outcome<EditReport>, JobError> {
+    use nvmod_install::lifecycle::{self, Action};
+    let _scope = cancel.scope();
+    if cancel.is_cancelled() {
+        return Ok(Outcome::Cancelled);
+    }
+    let instance = crate::open(&request.instance, true, EDIT)?;
+    let profile = crate::profile(&instance, request.profile.as_deref(), EDIT)?;
+    if cancel.is_cancelled() {
+        return Ok(Outcome::Cancelled);
+    }
+    guard(&instance, request.dry_run, EDIT)?;
+    let action = match &request.edit {
+        Edit::Rename { to } => Action::Rename { to: to.clone() },
+        Edit::Create { to } => Action::Create {
+            place: to.as_ref().map(Place::inner),
+        },
+        Edit::Clone { name, hardlink } => Action::Clone {
+            name: name.clone(),
+            hardlink: *hardlink,
+        },
+        Edit::Hide { path } => Action::Hide { path: path.clone() },
+        Edit::Unhide { path } => Action::Unhide { path: path.clone() },
+        Edit::Note { text } => Action::Note { text: text.clone() },
+    };
+    progress.report(&Event::step("edit-mod", "mods.edit.writing"));
+    lifecycle::apply(&instance, &profile, &request.name, &action, request.dry_run)
+        .map(Outcome::Done)
+        .map_err(|e| lifecycle_error(EDIT, e))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::NoProgress;
+    use nvdata_testkit::TempDir;
+    use nvmod_testkit::{BaseBuilder, snapshot};
+
+    fn instance(temp: &TempDir) -> PathBuf {
+        let base = temp.path().join("base");
+        BaseBuilder::steam().write(&base);
+        let root = temp.path().join("fnv");
+        let made = nvmod_instance::NvmodInstance::create(&root, &base).unwrap();
+        made.create_profile("Default").unwrap();
+        root
+    }
+
+    fn run(
+        root: &std::path::Path,
+        name: &str,
+        edit: Edit,
+        dry_run: bool,
+    ) -> Result<EditReport, JobError> {
+        let request = EditRequest {
+            instance: root.to_owned(),
+            profile: None,
+            name: name.to_owned(),
+            edit,
+            dry_run,
+        };
+        match edit_job(&request)? {
+            Outcome::Done(report) => Ok(report),
+            Outcome::Cancelled => panic!("cancelled"),
+        }
+    }
+
+    fn edit_job(request: &EditRequest) -> Result<Outcome<EditReport>, JobError> {
+        edit(request, &mut NoProgress, &CancelToken::new())
+    }
+
+    #[test]
+    fn an_edit_makes_renames_annotates_and_copies_a_mod_and_each_is_journaled() {
+        let temp = TempDir::new("mods-edit");
+        let root = instance(&temp);
+        let made = run(&root, "Made", Edit::Create { to: None }, false).unwrap();
+        assert_eq!((made.action, made.status), ("create", "changed"));
+        assert!(made.journal.is_some());
+        assert!(root.join("mods/Made").is_dir());
+        let renamed = run(
+            &root,
+            "Made",
+            Edit::Rename {
+                to: "Named".to_owned(),
+            },
+            false,
+        )
+        .unwrap();
+        assert_eq!(renamed.new_name.as_deref(), Some("Named"));
+        assert!(root.join("mods/Named").is_dir() && !root.join("mods/Made").exists());
+        let noted = run(
+            &root,
+            "Named",
+            Edit::Note {
+                text: "a made-up note".to_owned(),
+            },
+            false,
+        )
+        .unwrap();
+        assert_eq!(noted.action, "note");
+        let copied = run(
+            &root,
+            "Named",
+            Edit::Clone {
+                name: Some("Second".to_owned()),
+                hardlink: false,
+            },
+            false,
+        )
+        .unwrap();
+        assert_eq!(copied.action, "clone");
+        assert!(root.join("mods/Second").is_dir());
+    }
+
+    #[test]
+    fn a_file_is_hidden_and_shown_again() {
+        let temp = TempDir::new("mods-edit-hide");
+        let root = instance(&temp);
+        run(&root, "Made", Edit::Create { to: None }, false).unwrap();
+        std::fs::write(root.join("mods/Made/a.txt"), b"made up").unwrap();
+        let hide = |path: &str| Edit::Hide {
+            path: path.to_owned(),
+        };
+        run(&root, "Made", hide("a.txt"), false).unwrap();
+        assert!(root.join("mods/Made/a.txt.mohidden").is_file());
+        assert!(!root.join("mods/Made/a.txt").exists());
+        run(
+            &root,
+            "Made",
+            Edit::Unhide {
+                path: "a.txt".to_owned(),
+            },
+            false,
+        )
+        .unwrap();
+        assert!(root.join("mods/Made/a.txt").is_file());
+        let refused = run(&root, "Made", hide("nothing.txt"), false).unwrap_err();
+        assert_eq!(refused.kind, ErrorKind::Refused);
+    }
+
+    #[test]
+    fn a_dry_run_a_refusal_and_a_cancel_write_nothing() {
+        let temp = TempDir::new("mods-edit-dry");
+        let root = instance(&temp);
+        run(&root, "Made", Edit::Create { to: None }, false).unwrap();
+        let before = snapshot(temp.path());
+        let planned = run(
+            &root,
+            "Other",
+            Edit::Create {
+                to: Some(Place::Bottom),
+            },
+            true,
+        )
+        .unwrap();
+        assert_eq!(planned.status, "dry-run");
+        assert!(planned.journal.is_none());
+        let exists = run(&root, "Made", Edit::Create { to: None }, false).unwrap_err();
+        assert_eq!(exists.kind, ErrorKind::Refused);
+        let unknown = run(&root, "Nope", Edit::Rename { to: "X".to_owned() }, false).unwrap_err();
+        assert_eq!(unknown.kind, ErrorKind::Refused);
+        let token = CancelToken::new();
+        token.cancel();
+        let request = EditRequest {
+            instance: root.clone(),
+            profile: None,
+            name: "Later".to_owned(),
+            edit: Edit::Create { to: None },
+            dry_run: false,
+        };
+        assert!(matches!(
+            edit(&request, &mut NoProgress, &token),
+            Ok(Outcome::Cancelled)
+        ));
+        assert_eq!(snapshot(temp.path()), before);
+    }
+
+    #[test]
+    fn an_edit_round_trips_through_json_by_its_name() {
+        let request: EditRequest = serde_json::from_str(
+            r#"{"instance": "/games/fnv", "name": "A", "edit": {"edit": "clone"}}"#,
+        )
+        .expect("parses");
+        assert_eq!(
+            request.edit,
+            Edit::Clone {
+                name: None,
+                hardlink: false
+            }
+        );
+        let text = serde_json::to_string(&request).expect("writes");
+        assert_eq!(
+            serde_json::from_str::<EditRequest>(&text).expect("parses"),
+            request
+        );
+    }
 }

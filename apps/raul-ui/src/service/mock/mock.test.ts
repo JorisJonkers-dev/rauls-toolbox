@@ -6,8 +6,10 @@ import { mockWire } from '.'
 import { readJobs } from '../document'
 import { readEvent } from '../event'
 import { blankForm, requestOf } from '../form'
+import document from '../jobs.json' with { type: 'json' }
 import { serviceOver } from '../runs'
 import { StartError } from '../types'
+import { JOBS } from './jobs'
 
 /* plays a run to its end; stop cancels it after that many steps */
 async function play(job: string, request: Record<string, unknown>, stop = Infinity): Promise<JobEvent<unknown>[]> {
@@ -44,10 +46,7 @@ function endOf(events: JobEvent<unknown>[]): unknown {
 it('it describes the real jobs and one of a tool that this build has no types for', async () => {
   const names = (await serviceOver(mockWire()).describe()).jobs.map((j) => j.name)
   assert.deepEqual(names, [
-    'doctor',
-    'game_find',
-    'logs',
-    'verify',
+    ...document.jobs.map((j) => j.name),
     'my_helper_clean',
   ])
 })
@@ -65,13 +64,19 @@ it('a run is started, makes progress and ends with the outcome', async () => {
   assert.deepEqual(endOf(events), ['completed', 1])
 })
 
-it('every job ends well with the request of its blank form', async () => {
+it('every job that the demo plays ends well with the request of its blank form', async () => {
   const specs: JobSpec[] = readJobs(await mockWire().describe()).jobs
-  for (const spec of specs) {
+  for (const spec of specs.filter((s) => Object.hasOwn(JOBS, s.name) || s.name === 'my_helper_clean')) {
     const { request, wrong } = requestOf(spec, blankForm(spec))
     if (Object.keys(wrong).length) continue
     assert.match(JSON.stringify(endOf(await play(spec.name, request))), /completed/, spec.name)
   }
+})
+
+it('a job that the demo does not play is described, and its run says so', async () => {
+  const events = await play('mods_list', {})
+  assert.deepEqual(endOf(events), ['failed', 'refused', 2])
+  assert.match(JSON.stringify(events), /no made-up answer for `raul mods list`/)
 })
 
 it('a refusal, a failure and a wrong request end the run with their kind and exit code', async () => {

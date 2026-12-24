@@ -248,22 +248,12 @@ pub struct SelectOutput {
     pub changed: bool,
 }
 
-/// Record the active Profile in `nvmod-instance.json`. Only that file is written (temporary file, then a rename).
-///
-/// # Errors
-/// [`ErrorKind::Refused`] when the folder is not an Instance, it has no such Profile or a program uses the
-/// Instance; [`ErrorKind::Failed`] when the file could not be written (the old one is still in place).
-pub fn select(
-    request: &SelectRequest,
-    progress: &mut dyn Progress,
-    cancel: &CancelToken,
-) -> Result<Outcome<SelectOutput>, JobError> {
-    let _scope = cancel.scope();
-    if cancel.is_cancelled() {
-        return Ok(Outcome::Cancelled);
-    }
-    let mut instance = crate::open(&request.instance, true, SELECT)?;
-    let wanted = request.profile.as_str();
+/// What selecting `wanted` means for `instance`: the Profile it names (the one that matches exactly, or the only one
+/// that matches when case is ignored), the active Profile of now, and whether the Instance file would change.
+fn selection(
+    instance: &nvmod_instance::NvmodInstance,
+    wanted: &str,
+) -> Result<SelectOutput, JobError> {
     let names = instance.profiles();
     let name = names
         .iter()
@@ -281,15 +271,63 @@ pub fn select(
             )
         })?;
     let previous = instance.active_profile();
-    if previous.as_deref() == Some(name.as_str())
-        && instance.config.selected_profile.as_deref() == Some(name.as_str())
-    {
-        return Ok(Outcome::Done(SelectOutput {
-            selected: name,
-            previous,
-            changed: false,
-        }));
+    let changed = !(previous.as_deref() == Some(name.as_str())
+        && instance.config.selected_profile.as_deref() == Some(name.as_str()));
+    Ok(SelectOutput {
+        selected: name,
+        previous,
+        changed,
+    })
+}
+
+/// Say what [`select`] would do, and write nothing: the Profile the request names, as its folder is spelled, the
+/// active Profile of now, and whether the Instance file would change. The Instance file is read as it is.
+///
+/// # Errors
+/// [`ErrorKind::Refused`] when the folder is not an Instance, it has no such Profile or a program uses the Instance
+/// that would change, in the words of [`select`].
+pub fn select_plan(
+    request: &SelectRequest,
+    progress: &mut dyn Progress,
+    cancel: &CancelToken,
+) -> Result<Outcome<SelectOutput>, JobError> {
+    let _scope = cancel.scope();
+    if cancel.is_cancelled() {
+        return Ok(Outcome::Cancelled);
     }
+    progress.report(&Event::step("read-profiles", "profile.select.planning"));
+    let instance = crate::open(&request.instance, false, SELECT)?;
+    let found = selection(&instance, &request.profile)?;
+    if found.changed {
+        refuse_when_in_use(&instance, SELECT)?;
+    }
+    Ok(Outcome::Done(found))
+}
+
+/// Record the active Profile in `nvmod-instance.json`. Only that file is written (temporary file, then a rename).
+///
+/// # Errors
+/// [`ErrorKind::Refused`] when the folder is not an Instance, it has no such Profile or a program uses the
+/// Instance; [`ErrorKind::Failed`] when the file could not be written (the old one is still in place).
+pub fn select(
+    request: &SelectRequest,
+    progress: &mut dyn Progress,
+    cancel: &CancelToken,
+) -> Result<Outcome<SelectOutput>, JobError> {
+    let _scope = cancel.scope();
+    if cancel.is_cancelled() {
+        return Ok(Outcome::Cancelled);
+    }
+    let mut instance = crate::open(&request.instance, true, SELECT)?;
+    let found = selection(&instance, &request.profile)?;
+    if !found.changed {
+        return Ok(Outcome::Done(found));
+    }
+    let SelectOutput {
+        selected: name,
+        previous,
+        ..
+    } = found;
     refuse_when_in_use(&instance, SELECT)?;
     if cancel.is_cancelled() {
         return Ok(Outcome::Cancelled);
@@ -396,6 +434,57 @@ pub fn set(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::NoProgress;
+    use nvdata_testkit::TempDir;
+    use nvmod_testkit::{BaseBuilder, snapshot};
+
+    #[test]
+    fn the_plan_of_a_select_says_what_select_does_and_writes_nothing() {
+        let temp = TempDir::new("select-plan");
+        let base = temp.path().join("base");
+        BaseBuilder::steam().write(&base);
+        let root = temp.path().join("fnv");
+        let made = nvmod_instance::NvmodInstance::create(&root, &base).unwrap();
+        for name in ["First", "Second"] {
+            made.create_profile(name).unwrap();
+        }
+        let request = |name: &str| SelectRequest {
+            instance: root.clone(),
+            profile: name.to_owned(),
+        };
+        let plan = |name: &str| select_plan(&request(name), &mut NoProgress, &CancelToken::new());
+        let apply = |name: &str| select(&request(name), &mut NoProgress, &CancelToken::new());
+        let before = snapshot(temp.path());
+        let planned = plan("second").unwrap();
+        assert_eq!(
+            planned,
+            Outcome::Done(SelectOutput {
+                selected: "Second".to_owned(),
+                previous: None,
+                changed: true,
+            })
+        );
+        let refused = plan("Nope").unwrap_err();
+        assert_eq!(refused.kind, ErrorKind::Refused);
+        assert_eq!(snapshot(temp.path()), before, "a plan writes nothing");
+        assert_eq!(Err(refused), apply("Nope"));
+        assert_eq!(
+            apply("second").unwrap(),
+            planned,
+            "the apply does what the plan said"
+        );
+        let Outcome::Done(again) = plan("Second").unwrap() else {
+            panic!("no plan");
+        };
+        assert!(!again.changed, "nothing to do the second time");
+        assert_eq!(apply("Second").unwrap(), Outcome::Done(again));
+        let token = CancelToken::new();
+        token.cancel();
+        assert_eq!(
+            select_plan(&request("First"), &mut NoProgress, &token),
+            Ok(Outcome::Cancelled)
+        );
+    }
 
     #[test]
     fn the_checked_in_list_schema_is_the_generated_one() {

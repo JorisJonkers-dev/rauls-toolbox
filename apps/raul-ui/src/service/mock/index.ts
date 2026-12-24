@@ -8,6 +8,7 @@ import { readJobs } from '../document'
 import document from '../jobs.json'
 import { StartError } from '../types'
 import { JOBS } from './jobs'
+import { refused } from './script'
 import { clean, TOOL } from './tool'
 
 /* the exit code of each kind of failure (crates/raul-job/src/exit.rs) */
@@ -29,10 +30,20 @@ function check(spec: JobSpec, request: Record<string, unknown>): void {
 
 const isKnown = (job: string): job is JobName => Object.hasOwn(JOBS, job)
 /* the real runner checks only the names of the parameters too, so the request is taken at its word here */
-function play<N extends JobName>(job: N, request: Record<string, unknown>): Generator<Step, End<OutcomeOf<N>>, void> {
-  const script: Script<RequestOf<N>, OutcomeOf<N>> = JOBS[job]
+function play<N extends JobName>(job: N, request: Record<string, unknown>): Generator<Step, End<OutcomeOf<N>>, void> | null {
+  const script: Script<RequestOf<N>, OutcomeOf<N>> | undefined = JOBS[job]
   // eslint-disable-next-line ts/consistent-type-assertions
-  return script(request as RequestOf<N>)
+  return script?.(request as RequestOf<N>) ?? null
+}
+
+function* unanswered(spec: JobSpec): Generator<Step, End<never>, void> {
+  return refused(`this demo has no made-up answer for \`raul ${spec.path.join(' ')}\`; the program itself runs it`)
+}
+function stepsFor(spec: JobSpec, request: Record<string, unknown>): Generator<Step, End<unknown>, void> {
+  if (spec.name === TOOL.name) return clean(request)
+  return (isKnown(spec.name)
+    ? play(spec.name, request)
+    : null) ?? unanswered(spec)
 }
 
 export interface MockOptions {
@@ -54,9 +65,7 @@ export function mockWire(options: MockOptions = {}): Wire {
 
   async function run(id: string, spec: JobSpec, request: Record<string, unknown>, on: (event: JobEvent<unknown>) => void): Promise<void> {
     on({ event: 'started', job: spec.name, changes: spec.changes })
-    const steps: Generator<Step, End<unknown>, void> = isKnown(spec.name)
-      ? play(spec.name, request)
-      : clean(request)
+    const steps = stepsFor(spec, request)
     for (;;) {
       const step = steps.next()
       if (step.done) {

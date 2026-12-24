@@ -2,15 +2,26 @@
 
 Summary: list the Plugins of a Profile, turn them on and off, move one, or hold one at a place in the Load order.
 
-`nvmod plugins` reads and edits the Plugin list of a Profile: which Plugins exist, which are active, in what order, and
+`raul plugins` reads and edits the Plugin list of a Profile: which Plugins exist, which are active, in what order, and
 where each comes from. It is the by-hand route; the automatic route is sorting
 ([Load order sorting](load-order-sorting.md)).
 
 ## State
 
-Built. The commands are `list`, `enable`, `disable`, `move`, `lock` and `unlock`.
+Built. The commands are `list`, `enable`, `disable`, `move`, `lock` and `unlock`. The older commands `nvmod plugins …`
+still exist and follow the same rules.
 
 ## How to use it
+
+```sh
+raul plugins list                                   # the Load order, * marks an active plugin
+raul plugins disable Stones.esp                     # raul plugins enable, with --with-masters
+raul plugins move Stones.esp --after Roads.esp      # --top --bottom --before
+raul plugins lock Stones.esp 4                      # raul plugins unlock Stones.esp
+```
+
+Each of these but `list` shows what it would change and asks `Go on? [y/N]`; `--yes` does not ask and `--dry-run` shows
+the plan and stops. The older commands name the Instance and do not ask:
 
 ```sh
 nvmod plugins list --instance ~/fnv --profile Default                  # --json for scripts
@@ -51,5 +62,6 @@ the masters it needs that are missing. Every write command takes `--dry-run`.
 ## Where it lives
 
 - Crate: [`nvmod-plugins`](../../crates/nvmod-plugins/), which writes through `nvmod-sort` and `nvmod-journal`; the
-  commands in [`nvmod-cli`](../../crates/nvmod-cli/src/plugins.rs). Component: [nvmod](../components/nvmod.md).
+  `raul` commands in [`raul-jobs`](../../crates/raul-jobs/src/plugins.rs) and the older ones in
+  [`nvmod-cli`](../../crates/nvmod-cli/src/plugins.rs). Component: [nvmod](../components/nvmod.md).
 - Tests: `crates/nvmod-cli/tests/plugins.rs` and unit tests in the crate.
