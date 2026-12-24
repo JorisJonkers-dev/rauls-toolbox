@@ -566,6 +566,17 @@ mod tests {
     }
 
     #[test]
+    fn a_folder_in_the_place_of_the_backup_stays() {
+        let fs = MemFs::new()
+            .file_bytes("/d/a", "old")
+            .file_bytes("/d/a.bak/kept", "x");
+        let how = Atomic::new().backup(".bak");
+        let err = how.write(&fs, Path::new("/d/a"), b"new").unwrap_err();
+        assert_eq!(err.op(), "back up");
+        assert_eq!(names(&fs), ["/d/a", "/d/a.bak/kept"]);
+    }
+
+    #[test]
     fn the_folder_is_flushed_after_the_rename_when_asked() {
         let fs = MemFs::new();
         Atomic::new()

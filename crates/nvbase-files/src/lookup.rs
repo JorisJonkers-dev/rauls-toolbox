@@ -311,11 +311,21 @@ mod tests {
             Some("/g/Data/FalloutNV.esm".into())
         );
         assert_eq!(
-            find_path_ci(&fs, Path::new("/g/textures/../Data"), A),
-            None,
-            "a `..` does not exist in a file system with no folder of that name"
+            find_path_ci(&fs, Path::new("/g/textures/../DATA"), A),
+            Some("/g/Textures/../Data".into()),
+            "a `..` exists in every folder"
         );
         assert_eq!(find_path_ci(&fs, Path::new("/g/DATA/none"), A), None);
+    }
+
+    #[test]
+    fn a_path_with_a_step_up_is_found_on_the_disk_as_in_memory() {
+        let dir = tempfile::tempdir().unwrap();
+        for name in ["Textures", "Data"] {
+            std::fs::create_dir(dir.path().join(name)).unwrap();
+        }
+        let found = find_path_ci(&crate::OsFs, &dir.path().join("Textures/../Data"), A);
+        assert_eq!(found, Some(dir.path().join("Textures/../Data")));
     }
 
     #[test]
