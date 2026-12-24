@@ -7,8 +7,8 @@
 pub mod tracks;
 
 use std::fs;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 include!(concat!(env!("OUT_DIR"), "/tally_ids.rs"));
@@ -115,13 +115,26 @@ sha256 = "{}"
     )
 }
 
+/// A new empty folder that no other test has. Two test runs that share the temporary folder may have the same
+/// process number, so a folder that is there already belongs to someone else and stays as it is.
+pub fn new_folder(name: &str) -> PathBuf {
+    loop {
+        let n = COUNTER.fetch_add(1, Ordering::SeqCst);
+        let dir = std::env::temp_dir().join(format!("{name}-{}-{n}", std::process::id()));
+        match fs::create_dir(&dir) {
+            Ok(()) => return dir,
+            Err(e) if e.kind() == ErrorKind::AlreadyExists => {}
+            Err(e) => panic!("{}: {e}", dir.display()),
+        }
+    }
+}
+
 impl Repo {
     /// A repository whose catalogue passes every check.
     pub fn valid() -> Repo {
-        let n = COUNTER.fetch_add(1, Ordering::SeqCst);
-        let root = std::env::temp_dir().join(format!("tally-test-{}-{n}", std::process::id()));
-        let _ = fs::remove_dir_all(&root);
-        let r = Repo { root };
+        let r = Repo {
+            root: new_folder("tally-test"),
+        };
         r.write(
             "Cargo.toml",
             "[package]\nname = \"demo\"\nversion = \"0.1.0\"\n",
@@ -218,9 +231,7 @@ impl Repo {
     /// Makes the work tree a git repository with one commit (plumbing only, so no hooks run).
     pub fn commit(&self) -> String {
         let git = |args: &[&str]| {
-            let o = Command::new("git")
-                .arg("-C")
-                .arg(&self.root)
+            let o = tally::check::git_in(&self.root)
                 .args(args)
                 .env("GIT_AUTHOR_NAME", "t")
                 .env("GIT_AUTHOR_EMAIL", "t@example.invalid")
