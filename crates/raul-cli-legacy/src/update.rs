@@ -441,7 +441,8 @@ fn settle_outcome(
             );
             Some(crate::FAILED)
         }
-        Ok(Startup::Nothing | Startup::Confirmed) | Err(SwapError::Locked) => None,
+        Ok(Startup::Nothing | Startup::Confirmed)
+        | Err(SwapError::Locked | SwapError::LockUnclear(_)) => None,
         Err(e) => {
             let _ = writeln!(
                 err,
@@ -488,6 +489,7 @@ mod tests {
             Ok(Startup::Nothing),
             Ok(Startup::Confirmed),
             Err(SwapError::Locked),
+            Err(SwapError::LockUnclear("lock".into())),
         ] {
             assert_eq!(outcome(result), (None, String::new()));
         }

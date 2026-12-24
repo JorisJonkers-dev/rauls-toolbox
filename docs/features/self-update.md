@@ -45,9 +45,10 @@ Every command takes `--json`.
 - Downloads use `curl` (7.67 or newer), over HTTPS only; without `curl` a fetch fails. When the network fails it is tried
   again three times, and a file that was cut off goes on where it ended.
 - An update takes a lock file in the install's work folder. A lock left by a process that is known to be gone (the shared
-  process check of `nvbase-process`, on Linux, macOS and Windows) is taken over. On a system where the check cannot tell,
-  the lock stays and the update is refused ("another update of this install is running"); remove the file when no
-  update runs.
+  process check of `nvbase-process`, on Linux, macOS and Windows) is taken over. While its process runs, the update is
+  refused ("another update of this install is running"). When nobody can tell, because the system does not say or the
+  file holds no process id, the update is refused too and the message names the lock file: it is safe to delete when no
+  other `raul` window or command is open. Raul never takes over a lock on a guess.
 
 ## Where it lives
 
