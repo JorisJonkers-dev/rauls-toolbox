@@ -38,20 +38,27 @@ fn nif_error(error: &NifError) -> (&'static str, String) {
             ("unsupported_version", format!("{version:#010x}"))
         }
         NifError::UnsupportedEndian(marker) => ("unsupported_endian", format!("{marker}")),
-        NifError::BadCount { what, count } => ("bad_count", format!("{what} {count}")),
-        NifError::BadBlockType { block, index } => {
+        NifError::BadCount { what, count, .. } => ("bad_count", format!("{what} {count}")),
+        NifError::TooManyBlocks { count, .. } => ("too_many_blocks", format!("{count}")),
+        NifError::BadBlockType { block, index, .. } => {
             ("bad_block_type", format!("block {block}, index {index}"))
         }
         NifError::BlockSizeMismatch {
             block,
             declared,
             used,
+            ..
         } => (
             "block_size_mismatch",
             format!("block {block}, declared {declared}, used {used}"),
         ),
-        NifError::BlocksOverrun => ("blocks_overrun", String::new()),
+        NifError::BlocksOverrun { block, .. } => ("blocks_overrun", format!("block {block}")),
+        NifError::InBlock { block, error, .. } => {
+            let (kind, detail) = nif_error(error);
+            (kind, format!("block {block}, {detail}"))
+        }
         NifError::TrailingBytes(count) => ("trailing_bytes", format!("{count} bytes")),
+        NifError::NamedTwice { what, block } => ("named_twice", format!("block {block}, {what}")),
         NifError::Inconsistent(what) => ("inconsistent", (*what).to_owned()),
     }
 }

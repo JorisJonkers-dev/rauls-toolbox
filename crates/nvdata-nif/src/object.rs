@@ -11,6 +11,8 @@
     reason = "one builder for one fixed file layout"
 )]
 
+use std::collections::HashSet;
+
 use crate::block::{Body, GeometryData, NiMaterialProperty, NiTriShapeData, ObjectNet};
 use crate::error::{NifError, Result};
 use crate::file::{Block, NifFile};
@@ -20,6 +22,11 @@ use crate::terrain::{
 
 /// Segments in the table.
 pub const SEGMENTS: usize = 16;
+
+/// The longest texture path that [`read_object_shapes`] takes, in bytes. A path on Windows has at most 260 characters
+/// unless a program asks for more [documented: Microsoft, "Maximum Path Length Limitation"]; this is about twice
+/// that. Shapes may share a texture set, and each gets the paths, so a long path must not be copied for every shape.
+pub const MAX_TEXTURE_PATH: usize = 512;
 
 const TYPES: [&[u8]; 7] = [
     b"BSMultiBoundNode",
@@ -582,8 +589,13 @@ fn block_ref(bytes: &[u8], at: usize) -> Option<usize> {
 /// Read the shapes of an object block: the shapes under the root node, each with its own lighting property,
 /// texture set and data, as [`object_block_shapes`] writes them (the references are followed, not assumed).
 ///
+/// Every shape and every block of vertices may be named once, so what is returned is no larger than what the file
+/// holds.
+///
 /// # Errors
-/// [`NifError::Inconsistent`] when the file is not laid out like an object block.
+/// [`NifError::Inconsistent`] when the file is not laid out like an object block or a texture path is longer than
+/// [`MAX_TEXTURE_PATH`]; [`NifError::NamedTwice`] when a shape is named twice under the root, or the vertices of a
+/// shape by two shapes.
 pub fn read_object_shapes(file: &NifFile) -> Result<Vec<ObjectShape>> {
     const BAD: NifError = NifError::Inconsistent("not an object block");
     let Some(Body::Opaque(root)) = file.blocks.first().map(|b| &b.body) else {
@@ -600,8 +612,17 @@ pub fn read_object_shapes(file: &NifFile) -> Result<Vec<ObjectShape>> {
         return Err(BAD);
     }
     let mut shapes = Vec::with_capacity(count);
+    let mut named = HashSet::with_capacity(2 * count);
+    let mut once = |what, block| {
+        if named.insert(block) {
+            Ok(())
+        } else {
+            Err(NifError::NamedTwice { what, block })
+        }
+    };
     for k in 0..count {
         let shape = block_ref(root, children + 4 * k).ok_or(BAD)?;
+        once("a shape", shape)?;
         // a far lights shape (a plain NiTriShape, see [`FarLightsShape`]) is not an object shape
         let segmented = file.blocks.get(shape).is_some_and(|b| {
             file.header
@@ -641,10 +662,16 @@ pub fn read_object_shapes(file: &NifFile) -> Result<Vec<ObjectShape>> {
         let Some(Body::TriShapeData(d)) = file.blocks.get(data).map(|b| &b.body) else {
             return Err(BAD);
         };
+        once("the vertices of a shape", data)?;
         let mut at = 4;
         let mut paths = Vec::with_capacity(3);
         for _ in 0..3 {
             let len = block_ref(set_bytes, at).ok_or(BAD)?;
+            if len > MAX_TEXTURE_PATH {
+                return Err(NifError::Inconsistent(
+                    "a texture path of an object block is longer than 512 bytes",
+                ));
+            }
             let text = set_bytes.get(at + 4..at + 4 + len).ok_or(BAD)?;
             paths.push(String::from_utf8_lossy(text).into_owned());
             at += 4 + len;

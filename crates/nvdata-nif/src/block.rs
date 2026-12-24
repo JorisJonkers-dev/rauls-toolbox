@@ -278,7 +278,7 @@ impl Body {
     /// Bethesda streams from user version 2 of 100, whose layout differs) are kept opaque.
     ///
     /// # Errors
-    /// Truncation, counts that cannot fit, or a layout that does not use all of `bytes`.
+    /// Truncation or counts that cannot fit; the offsets count from the start of `bytes`.
     pub fn parse(name: &[u8], bytes: &[u8], profile: Profile) -> Result<(Self, usize)> {
         let mut r = Reader::new(bytes);
         let geometry_ok = profile.user_version2 < 100;

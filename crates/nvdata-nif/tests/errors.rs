@@ -5,7 +5,7 @@
 mod common;
 
 use common::build;
-use nvdata_nif::{Block, Body, NifError, NifFile, names};
+use nvdata_nif::{Block, Body, MAX_BLOCKS, NifError, NifFile, names};
 use nvdata_testkit::nif::shape_set;
 use nvdata_testkit::rng::Rng;
 use nvdata_testkit::{covers, ids};
@@ -81,11 +81,181 @@ fn a_big_endian_marker_is_refused() {
 #[test]
 fn a_block_count_larger_than_the_file_is_a_bad_count() {
     let (_, mut bytes) = sample();
-    bytes[48..52].copy_from_slice(&u32::MAX.to_le_bytes());
-    assert!(matches!(
+    bytes[48..52].copy_from_slice(&60_000_u32.to_le_bytes());
+    assert_eq!(
         NifFile::read(&bytes),
-        Err(NifError::BadCount { what: "blocks", .. })
-    ));
+        Err(NifError::BadCount {
+            what: "blocks",
+            count: 60_000,
+            at: 52,
+            room: (bytes.len() - 52) / 6,
+        })
+    );
+}
+
+#[test]
+fn too_many_blocks_are_refused_before_anything_is_reserved() {
+    covers(&[ids::formats::meshes_and_images::NIF_HOSTILE_INPUT]);
+    // Blocks of a type without a content: 6 bytes each in the file.
+    let mut file = build(&[]);
+    file.header.block_types.push(b"NiMadeUp".to_vec());
+    let empty = Block {
+        type_index: u16::try_from(file.header.block_types.len() - 1).unwrap(),
+        body: Body::Opaque(Vec::new()),
+    };
+    file.blocks.resize(MAX_BLOCKS, empty.clone());
+    let read = NifFile::read(&file.write().unwrap()).expect("as many as the limit");
+    assert_eq!(read.blocks.len(), MAX_BLOCKS);
+    file.blocks.push(empty);
+    let count = u32::try_from(MAX_BLOCKS + 1).unwrap();
+    let refused = NifError::TooManyBlocks {
+        count,
+        limit: MAX_BLOCKS,
+    };
+    assert_eq!(NifFile::read(&file.write().unwrap()), Err(refused.clone()));
+    // The number alone is enough: nothing after it is looked at.
+    let (_, mut bytes) = sample();
+    bytes[48..52].copy_from_slice(&count.to_le_bytes());
+    assert_eq!(NifFile::read(&bytes[..52]), Err(refused.clone()));
+    assert_eq!(
+        refused.to_string(),
+        "the header gives 65537 blocks (at offset 48), more than the limit of 65536"
+    );
+}
+
+/// Where the content of each block starts in the written file.
+fn block_starts(file: &NifFile, bytes: &[u8]) -> Vec<usize> {
+    let sizes: Vec<usize> = file
+        .blocks
+        .iter()
+        .map(|b| b.body.write(file.header.profile()).unwrap().len())
+        .collect();
+    let first = bytes.len() - 4 - 4 * file.roots.len() - sizes.iter().sum::<usize>();
+    sizes
+        .iter()
+        .scan(first, |at, size| {
+            let start = *at;
+            *at += size;
+            Some(start)
+        })
+        .collect()
+}
+
+#[test]
+fn an_error_in_a_block_names_its_place_in_the_file() {
+    covers(&[ids::formats::meshes_and_images::NIF_HOSTILE_INPUT]);
+    let (file, bytes) = sample();
+    let starts = block_starts(&file, &bytes);
+    let block = file
+        .blocks
+        .iter()
+        .rposition(|b| matches!(b.body, Body::TriShapeData(_)))
+        .unwrap();
+    let start = starts[block];
+    // The data of a shape: a group number, the number of vertices, two bytes of flags and a mark that vertices follow.
+    let mut damaged = bytes.clone();
+    damaged[start + 4..start + 6].copy_from_slice(&u16::MAX.to_le_bytes());
+    let size = file.blocks[block]
+        .body
+        .write(file.header.profile())
+        .unwrap()
+        .len();
+    let error = NifFile::read(&damaged).unwrap_err();
+    assert_eq!(
+        error,
+        NifError::InBlock {
+            block,
+            start,
+            error: Box::new(NifError::BadCount {
+                what: "vertices",
+                count: 65_535,
+                at: 9,
+                room: (size - 9) / 12,
+            }),
+        }
+    );
+    assert_eq!(
+        error.to_string(),
+        format!(
+            "block {block} at offset {start}: 65535 vertices should follow at offset 9 of the block (offset {} of \
+             the file), but there is room for {} at most",
+            start + 9,
+            (size - 9) / 12
+        )
+    );
+}
+
+#[test]
+fn an_error_says_what_was_expected() {
+    let within = |error| NifError::InBlock {
+        block: 3,
+        start: 800,
+        error: Box::new(error),
+    };
+    let cut = NifError::Truncated { at: 20, needed: 4 };
+    for (error, text) in [
+        (
+            cut.clone(),
+            "4 more bytes should follow at offset 20, but the data ends before that",
+        ),
+        (
+            within(cut),
+            "block 3 at offset 800: 4 more bytes should follow at offset 20 of the block (offset 820 of the file), \
+             but the block ends before that",
+        ),
+        (
+            NifError::BadMagic,
+            "the first line is not that of a Gamebryo file of version 20.2.0.7, the only one read",
+        ),
+        (
+            NifError::UnsupportedVersion(0x1401_0003),
+            "the version at offset 39 is 0x14010003, expected 0x14020007 (20.2.0.7)",
+        ),
+        (
+            NifError::UnsupportedEndian(0),
+            "the byte order marker at offset 43 is 0, expected 1 (little endian)",
+        ),
+        (
+            NifError::BadBlockType {
+                block: 0,
+                index: 200,
+                at: 130,
+                types: 5,
+            },
+            "block 0 has type number 200 (at offset 130), but the file names 5 types",
+        ),
+        (
+            NifError::BlockSizeMismatch {
+                block: 1,
+                at: 300,
+                declared: 40,
+                used: 36,
+            },
+            "block 1 at offset 300 has 40 bytes by the header, but its fields take 36",
+        ),
+        (
+            NifError::BlocksOverrun {
+                block: 1,
+                at: 300,
+                declared: 40,
+                left: 12,
+            },
+            "block 1 at offset 300 has 40 bytes by the header, but the file ends 12 bytes after its start",
+        ),
+        (
+            NifError::NamedTwice {
+                what: "a shape",
+                block: 1,
+            },
+            "block 1 is named twice as a shape, expected once",
+        ),
+        (
+            NifError::TrailingBytes(7),
+            "7 bytes after the footer, where the file should end",
+        ),
+    ] {
+        assert_eq!(error.to_string(), text);
+    }
 }
 
 #[test]
@@ -100,7 +270,9 @@ fn a_block_type_index_past_the_table_is_refused() {
         NifFile::read(&bytes),
         Err(NifError::BadBlockType {
             block: 0,
-            index: 200
+            index: 200,
+            at,
+            types: file.header.block_types.len(),
         })
     );
 }
@@ -112,7 +284,16 @@ fn block_sizes_running_past_the_file_are_refused() {
     let author = file.header.bethesda.as_ref().unwrap().1.author.len();
     let at = 52 + 4 + 1 + author + 4 + 2 + table + 2 * file.blocks.len();
     bytes[at..at + 4].copy_from_slice(&u32::MAX.to_le_bytes());
-    assert_eq!(NifFile::read(&bytes), Err(NifError::BlocksOverrun));
+    let start = block_starts(&file, &bytes)[0];
+    assert_eq!(
+        NifFile::read(&bytes),
+        Err(NifError::BlocksOverrun {
+            block: 0,
+            at: start,
+            declared: u32::MAX,
+            left: bytes.len() - start,
+        })
+    );
 }
 
 #[test]
@@ -146,14 +327,16 @@ fn random_bytes_never_panic_the_reader() {
 }
 
 #[test]
-fn single_byte_flips_of_a_valid_file_never_panic_the_reader() {
+fn one_changed_bit_of_a_valid_file_never_panics_the_reader() {
     covers(&[ids::formats::meshes_and_images::NIF_HOSTILE_INPUT]);
     let (_, bytes) = sample();
     for i in 0..bytes.len() {
-        for bit in [0x01_u8, 0x80] {
+        for bit in 0..8 {
             let mut m = bytes.clone();
-            m[i] ^= bit;
-            let _ = NifFile::read(&m);
+            m[i] ^= 1 << bit;
+            if let Err(error) = NifFile::read(&m) {
+                assert_ne!(error.to_string(), "");
+            }
         }
     }
 }
@@ -220,8 +403,12 @@ fn a_block_of_a_known_type_with_too_few_bytes_is_truncated() {
     });
     // Written under the typed name it is just bytes; reading decodes it by name and finds it short.
     let bytes = file.write().unwrap();
-    assert!(matches!(
+    assert_eq!(
         NifFile::read(&bytes),
-        Err(NifError::Truncated { .. })
-    ));
+        Err(NifError::InBlock {
+            block: 1,
+            start: block_starts(&file, &bytes)[1],
+            error: Box::new(NifError::Truncated { at: 0, needed: 4 }),
+        })
+    );
 }
