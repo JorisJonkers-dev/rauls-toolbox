@@ -107,10 +107,16 @@ impl Scratch {
 impl Scratch {
     /// Why the write hook refuses an edit of `file` by a session that runs in `session`; `None` when it allows it.
     fn refusal(&self, session: &str, file: &str) -> Option<String> {
+        self.refusal_with(session, file, &std::env::var_os("PATH").unwrap())
+    }
+
+    /// [`Scratch::refusal`] with the programs of another `PATH`.
+    fn refusal_with(&self, session: &str, file: &str, path: &std::ffi::OsStr) -> Option<String> {
         let event = serde_json::json!({ "tool_input": { "file_path": self.folder.join(file) } });
         let mut hook = Command::new(env!("CARGO_BIN_EXE_xtask"))
             .current_dir(self.folder.join(session))
             .env_remove("RAUL_PROFILE")
+            .env("PATH", path)
             .args(["hook", "guard-write"])
             .stdin(Stdio::piped())
             .stderr(Stdio::piped())
@@ -239,6 +245,26 @@ fn a_path_through_a_link_counts_for_the_worktree_it_leads_to() {
     std::os::unix::fs::symlink(scratch.clone_dir(), scratch.folder.join("link")).unwrap();
     let why = scratch.refusal("clone", "link/docs/a.md");
     assert!(why.is_some_and(|why| why.contains("holds no claim")));
+}
+
+/// A git that is too old for a question of the hook answers it with an error.
+#[cfg(unix)]
+#[test]
+fn an_edit_is_refused_when_git_cannot_say_which_clone_this_is() {
+    use std::os::unix::fs::PermissionsExt;
+    let scratch = Scratch::new("write-hook-old-git");
+    let programs = scratch.folder.join("programs");
+    std::fs::create_dir(&programs).unwrap();
+    let old = programs.join("git");
+    let usual = std::env::var("PATH").unwrap();
+    let script = format!(
+        "#!/bin/sh\ncase \"$*\" in *--git-common-dir*) exit 129;; esac\nPATH='{usual}' exec git \"$@\"\n"
+    );
+    std::fs::write(&old, script).unwrap();
+    std::fs::set_permissions(&old, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let path = format!("{}:{usual}", programs.display());
+    let why = scratch.refusal_with("clone", "notes.txt", path.as_ref());
+    assert!(why.is_some_and(|why| why.contains("git cannot say which clone")));
 }
 
 #[test]

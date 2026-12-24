@@ -164,20 +164,24 @@ fn git_text(root: &Path, args: &[&str]) -> Option<String> {
 /// The worktree of this clone that holds a file, and the path of the file inside it.
 ///
 /// One session may write in several worktrees, so the folder it runs in does not say whose claim
-/// counts. `None` when the file is in no worktree of the clone that `root` belongs to.
-fn worktree_of(root: &Path, raw: &str) -> Option<(PathBuf, String)> {
+/// counts. `None` when the file is in no worktree of the clone that `root` belongs to. An error when git cannot say
+/// which clone that is, because then nobody knows whether the file is in one.
+fn worktree_of(root: &Path, raw: &str) -> Result<Option<(PathBuf, String)>> {
     let shared_folder = |dir: &Path| {
         let args = ["rev-parse", "--path-format=absolute", "--git-common-dir"];
         git_text(dir, &args).map(|folder| real_path(Path::new(&folder)))
     };
+    let clone = shared_folder(root).context("git cannot say which clone this is")?;
     let file = real_path(&decide::resolve(root, std::env::home_dir().as_deref(), raw));
-    let folder = file.ancestors().skip(1).find(|folder| folder.is_dir())?;
-    let worktree = PathBuf::from(git_text(folder, &["rev-parse", "--show-toplevel"])?);
-    if shared_folder(&worktree)? != shared_folder(root)? {
-        return None;
-    }
-    let inside = decide::relative(&real_path(&worktree), &file)?;
-    Some((worktree, inside))
+    Ok((|| {
+        let folder = file.ancestors().skip(1).find(|folder| folder.is_dir())?;
+        let worktree = PathBuf::from(git_text(folder, &["rev-parse", "--show-toplevel"])?);
+        if shared_folder(&worktree)? != clone {
+            return None;
+        }
+        let inside = decide::relative(&real_path(&worktree), &file)?;
+        Some((worktree, inside))
+    })())
 }
 
 /// The paths that the next commit changes, with both places of a moved file.
@@ -300,16 +304,21 @@ pub fn run(args: &HookArgs) -> Result<()> {
     }
     let mut event = parse_event(&text)?;
     let mut root = git::root()?;
-    if matches!(args.command, Command::GuardWrite)
-        && let Some((worktree, inside)) = event
-            .path
-            .as_deref()
-            .and_then(|path| worktree_of(&root, path))
-    {
-        root = worktree;
-        event.path = Some(inside);
-    }
-    match decide(args.command, &root, &event)? {
+    let held = match event.path.as_deref() {
+        Some(path) if matches!(args.command, Command::GuardWrite) => worktree_of(&root, path),
+        _ => Ok(None),
+    };
+    let verdict = match held {
+        Ok(found) => {
+            if let Some((worktree, inside)) = found {
+                root = worktree;
+                event.path = Some(inside);
+            }
+            decide(args.command, &root, &event)?
+        }
+        Err(error) => Err(format!("{error:#}")),
+    };
+    match verdict {
         Ok(()) => Ok(()),
         Err(reason) => {
             eprintln!("refused: {reason}");
