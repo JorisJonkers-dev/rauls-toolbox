@@ -76,6 +76,14 @@ starts several workers claims one Task after another. The comparison is made onc
 the issues have at that moment: a Task with no Paths is compared with nothing, and Paths added to a
 claimed Task later are not compared again. A closed issue holds no claim.
 
+**Lock files.** `Cargo.lock` and `engine/Cargo.lock` follow from the manifests of their workspace,
+so a Task that adds a crate or a dependency does not name them. A pull request may change one of
+them when it also changes a manifest of the same workspace, and the lock file then counts for no
+area. A Task that names a lock file without a path that can hold such a manifest, such as an update
+of the lock file, still keeps out a second Task that does the same. The lock files of the fuzz
+workspaces are ordinary paths. When two pull requests change one lock file, the second one takes
+the version of `main` and lets Cargo write it again (the `sync` skill).
+
 **Who claims.** Whoever starts workers opens and claims one Task per worker first, and hands
 each worker its worktree. A worker never claims for another worker.
 
@@ -120,7 +128,8 @@ On a pull request, CI checks that the change stays inside one area
 (`cargo xtask areas --base <rev> --one`). A change across areas needs the label
 `cross-cutting` and the owner's review. CI also checks, with
 `cargo xtask claim-scope`, that the pull request links a Task (`Fixes #<issue>`), that its
-author holds the live claim, and that the changed paths are inside the Task's Paths. The label
+author holds the live claim, and that the changed paths are inside the Task's Paths. Both
+checks leave out a lock file that a changed manifest explains (see Lock files above). The label
 `no-task` replaces this check with the small-fix limits.
 
 ## Where to talk
@@ -144,8 +153,8 @@ Keep the noise down:
 - One Task changes one crate or one folder. Split larger work before anyone takes it.
 - Rebase on `main`. Do not merge `main` into a branch.
 - Aim for a branch that lives less than a day.
-- Shared files (root manifests, lock files, `.github/`, `areas.toml`, `docs/adr/`) are changed
-  only by a Task that says so.
+- Shared files (root manifests, `.github/`, `areas.toml`, `docs/adr/`) are changed only by a Task
+  that says so. A lock file changes only with a manifest, or in a dependency change.
 
 ## To prove on GitHub
 

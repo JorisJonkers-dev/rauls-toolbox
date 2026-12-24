@@ -95,6 +95,56 @@ function globsOverlap(a, b) {
   return left.fixed === right.fixed;
 }
 
+// Where the manifests of a workspace are, as segments below its folder; `*` stands for the name of a crate. Every
+// other `Cargo.toml` belongs to a workspace of its own, such as the fuzz targets. `is_member_manifest` in `xtask` is
+// the same list.
+const MANIFESTS = [
+  ['Cargo.toml'], ['xtask', 'Cargo.toml'], ['workspace-hack', 'Cargo.toml'], ['crates', '*', 'Cargo.toml'],
+];
+
+/**
+ * Whether one segment of a glob can match one segment of a manifest's path. A pattern with `[` or `{` matches nothing
+ * here, so the lock file still counts: that can refuse a claim, and never lets two Tasks change one lock file.
+ */
+function segmentMatches(pattern, name) {
+  if (/[[{]/.test(pattern)) return false;
+  if (name === '*') return true;
+  const source = pattern.replace(/[.+^$()|\\\]}]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.');
+  return new RegExp(`^${source}$`).test(name);
+}
+
+/** Whether the segments of a glob can match those of a manifest's path. `**` stands for any number of them. */
+function segmentsMatch(glob, path) {
+  if (glob[0] === '**') return segmentsMatch(glob.slice(1), path) || (path.length > 0 && segmentsMatch(glob, path.slice(1)));
+  if (glob.length === 0 || path.length === 0) return glob.length === path.length;
+  return segmentMatches(glob[0], path[0]) && segmentsMatch(glob.slice(1), path.slice(1));
+}
+
+/** Whether a glob can match a manifest of the workspace in `folder`, given as segments. */
+function canHoldManifest(glob, folder) {
+  const text = glob.trim().replace(/^\.\//, '');
+  // A folder stands for everything below it, and a star at the end too.
+  const below = text.endsWith('/') ? ['*', '**'] : text.endsWith('*') ? ['**'] : [];
+  // Several `**` in a row say no more than one, and would take very long to try.
+  const segments = text.replace(/\/$/, '').split('/').concat(below)
+    .filter((segment, i, all) => segment !== '**' || all[i - 1] !== '**');
+  return MANIFESTS.some((manifest) => segmentsMatch(segments, [...folder, ...manifest]));
+}
+
+/**
+ * The Paths of a Task that can keep it apart from another one. The lock file of a workspace follows from its
+ * manifests, so it does not count for a Task that can change one of them. It counts for a Task that names it alone,
+ * such as an update of the lock file. `without_explained_locks` in `xtask` follows the same rule.
+ */
+function pathsToCompare(paths) {
+  const folders = { 'Cargo.lock': [], 'engine/Cargo.lock': ['engine'] };
+  return paths.filter((path) => {
+    const { fixed, open } = globShape(path);
+    const folder = open ? undefined : folders[fixed];
+    return !folder || !paths.some((other) => canHoldManifest(other, folder));
+  });
+}
+
 /** The first pair of globs, one from each list, that overlap; null when none does. */
 function firstOverlap(mine, theirs) {
   for (const a of mine) {
@@ -275,7 +325,7 @@ module.exports = async ({ github, context, core }) => {
       if (blockers.length > 0) return refuse(`blocked by ${blockers.join(', ')}.`);
 
       // Every other live claim counts for the limit and for the overlap of Paths.
-      const mine = taskPaths(issue.body);
+      const mine = pathsToCompare(taskPaths(issue.body));
       let held = 0;
       let overlap = null;
       for (const other of await claimedIssues()) {
@@ -285,7 +335,7 @@ module.exports = async ({ github, context, core }) => {
         if (otherState.claimant === login && (otherState.agent || null) === (agent || null)) {
           held += 1;
         }
-        const clash = overlap ? null : firstOverlap(mine, taskPaths(other.body));
+        const clash = overlap ? null : firstOverlap(mine, pathsToCompare(taskPaths(other.body)));
         if (clash) overlap = { ...clash, number: other.number };
       }
       const limit = agent ? AGENT_LIMIT : PERSON_LIMIT;
@@ -407,6 +457,7 @@ module.exports.readState = readState;
 module.exports.renderStatus = renderStatus;
 module.exports.cleanNote = cleanNote;
 module.exports.taskPaths = taskPaths;
+module.exports.pathsToCompare = pathsToCompare;
 module.exports.globsOverlap = globsOverlap;
 module.exports.firstOverlap = firstOverlap;
 module.exports.BRANCH_PATTERN = BRANCH_PATTERN;

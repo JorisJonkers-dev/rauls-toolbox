@@ -128,6 +128,8 @@ jobs:
           base=$(git rev-list -1 --before='24 hours ago' HEAD || true)
           if [ -n "$base" ] && [ "$base" != "$(git rev-parse HEAD)" ]; then
             git diff "$base" HEAD -- '*.rs' > "$RUNNER_TEMP/changed.diff"
+            # cargo-mutants compares paths with those of its own workspace.
+            git diff --relative=engine "$base" HEAD -- '*.rs' > "$RUNNER_TEMP/changed-engine.diff"
           fi
           if [ -s "$RUNNER_TEMP/changed.diff" ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; fi
       - if: steps.range.outputs.changed == 'true'
@@ -137,13 +139,20 @@ jobs:
           cache-key: mutants
       - if: steps.range.outputs.changed == 'true'
         run: cargo install --locked --version 27.1.0 cargo-mutants
+      # In place, in the checkout of this runner. A copy, the default, has no `.git`, which a test of xtask needs, and the
+      # copy of the engine workspace lacks the crates of the root workspace that it is built with.
       - name: Root workspace
         if: steps.range.outputs.changed == 'true'
-        run: cargo mutants --test-tool nextest --in-diff "$RUNNER_TEMP/changed.diff"
+        run: cargo mutants --in-place --test-tool nextest --in-diff "$RUNNER_TEMP/changed.diff"
+      # A run that is killed leaves its last mutant in the sources, which the engine is built with too.
+      - name: Put the sources back
+        if: ${{ !cancelled() }}
+        run: git checkout --quiet -- .
+      # A surviving mutant in the root workspace fails the step above and does not stop this one.
       - name: Engine workspace
-        if: steps.range.outputs.changed == 'true'
+        if: ${{ !cancelled() && steps.range.outputs.changed == 'true' }}
         working-directory: engine
-        run: cargo mutants --test-tool nextest --in-diff "$RUNNER_TEMP/changed.diff"
+        run: cargo mutants --in-place --test-tool nextest --in-diff "$RUNNER_TEMP/changed-engine.diff"
 
   unused-dependencies:
     name: Unused dependencies
@@ -153,7 +162,8 @@ jobs:
         with:
           persist-credentials: false
       - run: cargo install --locked --version 0.10.1 cargo-machete
-      - run: cargo machete
+      # `workspace-hack` is generated and only sets features, so the folder is left out.
+      - run: cargo machete crates xtask fuzz
       - run: cargo machete
         working-directory: engine
 

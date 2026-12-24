@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 #
-# Every pull request. Builds and tests only what the change can affect; the merge queue and
-# the nightly run cover everything. `Pipeline Complete` is the one required check.
+# Every pull request. Builds and tests only what the change can affect, on Linux; the label
+# `all-os` adds macOS and Windows. The merge queue and the nightly run cover everything.
+# `Pipeline Complete` is the one required check.
 name: Pull request
 
 on:
@@ -16,7 +17,10 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  BASE: ${{ github.event.pull_request.base.sha }}
+  # The steps compare with BASE, which `.github/scripts/pr-base.sh` sets after the checkout: the main that the pull
+  # request is merged with in this run. The base commit of the event is only its fallback.
+  EVENT_BASE: ${{ github.event.pull_request.base.sha }}
+  EVENT_HEAD: ${{ github.event.pull_request.head.sha }}
   NEXTEST: aqua:nextest-rs/nextest/cargo-nextest
 
 jobs:
@@ -24,12 +28,12 @@ jobs:
     name: Plan
     runs-on: ubuntu-latest
     outputs:
+      labels: ${{ steps.labels.outputs.labels }}
       rust: ${{ steps.affected.outputs.rust }}
       root: ${{ steps.affected.outputs.root }}
       engine: ${{ steps.affected.outputs.engine }}
       root_filter: ${{ steps.affected.outputs.root_filter }}
       engine_filter: ${{ steps.affected.outputs.engine_filter }}
-      all_os: ${{ steps.affected.outputs.all_os }}
       deny: ${{ steps.affected.outputs.deny }}
       fuzz: ${{ steps.affected.outputs.fuzz }}
       fast_path: ${{ steps.affected.outputs.fast_path }}
@@ -38,6 +42,15 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Find the commit to compare with
+        run: bash .github/scripts/pr-base.sh
+      - name: Read the labels the pull request has now
+        id: labels
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          EVENT_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: bash .github/scripts/pr-labels.sh
       - uses: ./.github/actions/setup
         with:
           cache-key: xtask
@@ -50,7 +63,6 @@ jobs:
     env:
       # Untrusted text reaches the scripts through the environment, never by interpolation.
       PR_TITLE: ${{ github.event.pull_request.title }}
-      PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
       PR_BODY: ${{ github.event.pull_request.body }}
       PR_AUTHOR: ${{ github.event.pull_request.user.login }}
     steps:
@@ -58,6 +70,14 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Find the commit to compare with
+        run: bash .github/scripts/pr-base.sh
+      - name: Read the labels the pull request has now
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          EVENT_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: bash .github/scripts/pr-labels.sh
       - uses: ./.github/actions/setup
         with:
           cache-key: xtask
@@ -79,7 +99,7 @@ jobs:
         run: cargo xtask features --check
       - name: Agent projections can be generated
         run: cargo xtask agents sync --check
-      - name: Tests of the workflow scripts (the claim bot)
+      - name: Tests of the workflow scripts
         run: node --test .github/scripts/*.test.js
       - name: Lock files change only in dependency pull requests
         run: |
@@ -194,11 +214,8 @@ jobs:
   check-os:
     name: Tests (${{ matrix.workspace }}, ${{ matrix.os }})
     needs: plan
-    # Only for platform-sensitive crates, or when the pull request carries the label `all-os`.
-    if: >
-      needs.plan.outputs.rust == 'true' &&
-      (needs.plan.outputs.all_os == 'true' ||
-       contains(github.event.pull_request.labels.*.name, 'all-os'))
+    # Only with the label `all-os`. Without it macOS and Windows are first tested in the merge queue.
+    if: needs.plan.outputs.rust == 'true' && contains(fromJSON(needs.plan.outputs.labels), 'all-os')
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -297,6 +314,8 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Find the commit to compare with
+        run: bash .github/scripts/pr-base.sh
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           install_args: gitleaks
@@ -313,6 +332,8 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Find the commit to compare with
+        run: bash .github/scripts/pr-base.sh
       # The guard stays so that a fork without the tally crate does nothing. `hashFiles` works only in a step condition,
       # so the guard sits on each step. `cargo xtask catalogue check` runs `tally check` (in process) on every catalogue of
       # `catalogue/` from the folder its paths are relative to, and names the catalogue that fails.

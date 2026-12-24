@@ -18,6 +18,7 @@ use globset::{Glob, GlobSetBuilder};
 
 use crate::areas::Areas;
 use crate::git;
+use crate::pull_request::without_explained_locks;
 
 /// The label that marks a small fix with no Task.
 pub const NO_TASK_LABEL: &str = "no-task";
@@ -109,7 +110,7 @@ pub fn check(pull: &PullRequest) -> Vec<String> {
         )),
         Some(_) => {}
     }
-    match outside(&pull.task_paths, &pull.changed) {
+    match outside(&pull.task_paths, &without_explained_locks(&pull.changed)) {
         Ok(paths) => problems.extend(paths.into_iter().map(|path| {
             format!(
                 "{path} is outside the Paths of Task #{task} ({})",
@@ -248,13 +249,7 @@ pub fn run(args: &ClaimScopeArgs) -> Result<()> {
         .lines()
         .map(str::to_owned)
         .collect();
-    let areas = Areas::load(&root)?;
-    let mut touched: Vec<&str> = changed
-        .iter()
-        .filter_map(|path| areas.area_of(path))
-        .collect();
-    touched.sort_unstable();
-    touched.dedup();
+    let areas = Areas::load(&root)?.touched(&changed).len();
     let pull = PullRequest {
         author: args.author.clone(),
         labels: args.labels.clone(),
@@ -265,7 +260,7 @@ pub fn run(args: &ClaimScopeArgs) -> Result<()> {
             .filter(|holder| !holder.is_empty()),
         task_paths: args.task_paths.clone(),
         changed_lines: count_lines(&git_text(&root, &["diff", "--numstat", &range])?),
-        areas: touched.len(),
+        areas,
         changed,
         added,
     };
@@ -331,6 +326,38 @@ mod tests {
         let problems = check(&pull);
         assert_eq!(problems.len(), 1);
         assert!(problems[0].starts_with("xtask/src/main.rs is outside"));
+    }
+
+    #[test]
+    fn a_lock_file_with_its_manifest_is_inside_every_task() {
+        let mut pull = PullRequest {
+            task_paths: vec!["crates/nvdata-esm/".to_owned()],
+            changed: vec![
+                "crates/nvdata-esm/Cargo.toml".to_owned(),
+                "Cargo.lock".to_owned(),
+            ],
+            ..claimed()
+        };
+        assert_eq!(check(&pull), Vec::<String>::new());
+        // The manifest itself still has to be inside.
+        pull.changed.push("crates/raul/Cargo.toml".to_owned());
+        assert_eq!(check(&pull).len(), 1);
+    }
+
+    #[test]
+    fn a_lock_file_alone_is_outside_the_task() {
+        let mut pull = claimed();
+        pull.changed.push("Cargo.lock".to_owned());
+        let problems = check(&pull);
+        assert_eq!(problems.len(), 1);
+        assert!(problems[0].starts_with("Cargo.lock is outside"));
+        // A manifest of the root workspace does not explain the lock file of the engine.
+        pull.task_paths = vec!["crates/nvdata-esm/".to_owned()];
+        pull.changed = vec![
+            "crates/nvdata-esm/Cargo.toml".to_owned(),
+            "engine/Cargo.lock".to_owned(),
+        ];
+        assert!(check(&pull)[0].starts_with("engine/Cargo.lock is outside"));
     }
 
     #[test]

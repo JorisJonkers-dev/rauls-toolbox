@@ -72,6 +72,41 @@ pub fn run_title(args: &TitleArgs) -> Result<()> {
     Ok(())
 }
 
+/// The lock files of the two workspaces.
+const WORKSPACE_LOCKS: [&str; 2] = ["Cargo.lock", "engine/Cargo.lock"];
+
+/// Whether a path below the folder of a workspace is the manifest of the workspace or of a member.
+/// Every other `Cargo.toml` belongs to a workspace with a lock file of its own: the fuzz targets and
+/// some scripts. `MANIFESTS` in `.github/scripts/claims.js` is the same list.
+fn is_member_manifest(path: &str) -> bool {
+    matches!(
+        path.split('/').collect::<Vec<_>>().as_slice(),
+        ["Cargo.toml"] | ["xtask" | "workspace-hack", "Cargo.toml"] | ["crates", _, "Cargo.toml"]
+    )
+}
+
+/// Whether a change also touches a manifest of the workspace that a lock file belongs to.
+fn has_manifest(lock: &str, changed: &[String]) -> bool {
+    let workspace = lock.strip_suffix("Cargo.lock").unwrap_or_default();
+    changed
+        .iter()
+        .filter_map(|path| path.strip_prefix(workspace))
+        .any(is_member_manifest)
+}
+
+/// The changed paths that count for the scope of a change. The lock file of a workspace follows from its
+/// manifests, so it does not count when one of them changed too: otherwise every Task that adds a
+/// crate would need the lock file in its Paths, and no two of them could be claimed at once.
+/// `.github/scripts/claims.js` follows the same rule.
+#[must_use]
+pub fn without_explained_locks(changed: &[String]) -> Vec<String> {
+    changed
+        .iter()
+        .filter(|path| !WORKSPACE_LOCKS.contains(&path.as_str()) || !has_manifest(path, changed))
+        .cloned()
+        .collect()
+}
+
 /// Decides whether the lock files a change touches are allowed to change.
 ///
 /// A lock file may change only in a dependency change: one labelled `deps`, or one that also
@@ -81,13 +116,7 @@ pub fn check_locks(changed: &[String], deps_label: bool) -> Result<(), String> {
         return Ok(());
     }
     for lock in changed.iter().filter(|path| path.ends_with("Cargo.lock")) {
-        let workspace = lock.strip_suffix("Cargo.lock").unwrap_or_default();
-        let explained = changed.iter().any(|path| {
-            path.ends_with("Cargo.toml")
-                && (workspace.is_empty() && !path.starts_with("engine/")
-                    || !workspace.is_empty() && path.starts_with(workspace))
-        });
-        if !explained {
+        if !has_manifest(lock, changed) {
             return Err(format!(
                 "{lock} changed but no manifest of its workspace did. Lock files change only in a dependency change (label `deps`)."
             ));
@@ -168,5 +197,23 @@ mod tests {
             .is_ok()
         );
         assert!(check_locks(&paths(&["src/a.rs"]), false).is_ok());
+    }
+
+    #[test]
+    fn a_manifest_with_a_lock_file_of_its_own_explains_no_other_lock_file() {
+        for manifest in [
+            "fuzz/loot/Cargo.toml",
+            "crates/nvdiag-core/fuzz/Cargo.toml",
+            "scripts/loot/oracle/libloot-driver/Cargo.toml",
+        ] {
+            let changed = ["Cargo.lock".to_owned(), manifest.to_owned()];
+            assert!(check_locks(&changed, false).is_err(), "{manifest}");
+            assert_eq!(without_explained_locks(&changed), changed);
+            let own = [
+                manifest.to_owned(),
+                manifest.replace("Cargo.toml", "Cargo.lock"),
+            ];
+            assert!(check_locks(&own, false).is_ok(), "{manifest}");
+        }
     }
 }
