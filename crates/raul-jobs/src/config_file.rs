@@ -266,6 +266,13 @@ fn put(text: &str, table: &str, key: &str, value: &str) -> String {
     lines.join(end) + end
 }
 
+/// Whether both paths lead to one folder. Folders that are not there are compared by their paths.
+fn same_folder(one: &Path, other: &Path) -> bool {
+    one == other
+        || std::fs::canonicalize(one)
+            .is_ok_and(|one| std::fs::canonicalize(other).is_ok_and(|other| one == other))
+}
+
 /// The settings `text` with the Instance `name` in `folder` in the list, and as the current one.
 fn with_instance(text: &str, name: &str, folder: &Path) -> Result<String, String> {
     let settings = parse(text)?;
@@ -281,12 +288,24 @@ fn with_instance(text: &str, name: &str, folder: &Path) -> Result<String, String
                 folder.display()
             )
         })?;
-    let known = env_from(&settings, None, None, None).instances;
-    let known = known.iter().find(|instance| instance.name == name);
-    if let Some(other) = known.filter(|instance| instance.folder != folder) {
+    let instances = env_from(&settings, None, None, None).instances;
+    let known = instances.iter().find(|instance| instance.name == name);
+    if let Some(other) = known.filter(|instance| !same_folder(&instance.folder, folder)) {
         return Err(format!(
             "there is already an Instance `{name}`, in {}; choose another name",
             other.folder.display()
+        ));
+    }
+    // Two names for one Instance would make it look like two.
+    if known.is_none()
+        && let Some(other) = instances
+            .iter()
+            .find(|instance| same_folder(&instance.folder, folder))
+    {
+        return Err(format!(
+            "{} is already the Instance `{}`; use that name",
+            folder.display(),
+            other.name
         ));
     }
     let value = |text: &str| toml::Value::String(text.to_owned());
@@ -347,7 +366,8 @@ impl NewInstance {
     /// # Errors
     ///
     /// A refusal when the machine has no place for the settings, when the file cannot be read or added to, when the
-    /// name is of an Instance in another folder or cannot be a name, and when the folder is not absolute.
+    /// name is of an Instance in another folder or cannot be a name, and when the folder is not absolute or is in the
+    /// list under another name.
     pub fn plan(env: &Env, name: &str, folder: &Path) -> Result<Self, Failure> {
         let file = env.settings_file.as_ref().ok_or_else(|| {
             Failure::refused(
@@ -679,6 +699,13 @@ mod tests {
         for (text, name, folder, why) in [
             (listed.as_str(), "one", &s, "already an Instance `one`"),
             (&listed, "default", &a, "already an Instance `default`"),
+            (&listed, "two", &a, "already the Instance `one`"),
+            (
+                &listed,
+                "two",
+                &s.join("instance"),
+                "already the Instance `default`",
+            ),
             (&listed, " two", &a, "cannot be the name"),
             (&listed, "two", &PathBuf::from("rel"), "not a whole path"),
             (odd, "two", &a, "add \"two\" = "),
