@@ -173,12 +173,29 @@ impl<T> Store<T> {
     #[must_use]
     pub fn changed_since(&self, tick: Tick) -> Changes {
         let mut changes = Changes::default();
-        if self.forgotten.is_some_and(|lost| tick < lost) {
-            changes.full = true;
-            changes.added = self.rows.keys().copied().collect();
-            return changes;
-        }
-        let from = self.journal.partition_point(|entry| entry.tick <= tick);
+        changes.full = self.visit_since(Some(tick), |id, seen| match seen {
+            Seen::Added(_) => changes.added.push(id),
+            Seen::Changed(_) => changes.changed.push(id),
+            Seen::Removed => changes.removed.push(id),
+        });
+        changes
+    }
+
+    /// Calls `visit` for everything a reader has to learn that last looked at the end of `since`, or never, in the
+    /// order of the ids. Returns whether the reader has to drop what it had; everything was then visited as added.
+    pub(crate) fn visit_since<'a>(
+        &'a self,
+        since: Option<Tick>,
+        mut visit: impl FnMut(FormId, Seen<'a, T>),
+    ) -> bool {
+        let known = since.filter(|since| self.forgotten.is_none_or(|lost| *since >= lost));
+        let Some(since) = known else {
+            for (id, row) in &self.rows {
+                visit(*id, Seen::Added(&row.value));
+            }
+            return true;
+        };
+        let from = self.journal.partition_point(|entry| entry.tick <= since);
         let mut firsts: Vec<(FormId, bool)> = self
             .journal
             .range(from..)
@@ -188,15 +205,15 @@ impl<T> Store<T> {
         firsts.sort_by_key(|(id, _)| *id);
         firsts.dedup_by_key(|(id, _)| *id);
         for (id, was_there) in firsts {
-            match (was_there, self.rows.contains_key(&id)) {
-                (false, true) => changes.added.push(id),
-                (true, true) => changes.changed.push(id),
-                (true, false) => changes.removed.push(id),
+            match (was_there, self.rows.get(&id)) {
+                (false, Some(row)) => visit(id, Seen::Added(&row.value)),
+                (true, Some(row)) => visit(id, Seen::Changed(&row.value)),
+                (true, None) => visit(id, Seen::Removed),
                 // It came and went in between, and the reader never saw it.
-                (false, false) => {}
+                (false, None) => {}
             }
         }
-        changes
+        false
     }
 
     /// Forgets which forms changed up to the end of `tick`. A reader that looked before that gets everything.
@@ -224,6 +241,16 @@ impl<T: HashState> Store<T> {
         }
         hash.finish()
     }
+}
+
+/// One thing a reader learns from [`Store::visit_since`].
+pub(crate) enum Seen<'a, T> {
+    /// A form that the reader does not have.
+    Added(&'a T),
+    /// A form that the reader has, with its new value.
+    Changed(&'a T),
+    /// A form that the reader has and that is gone.
+    Removed,
 }
 
 /// A [`Store`] that can be written, for one tick and one [`Origin`].

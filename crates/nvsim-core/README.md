@@ -14,6 +14,7 @@ Role: `domain`. No file, no clock, no process. The design is in [docs/design/eng
 | `hash` | `StateHash`: one SHA-256 of the state. A type says with `HashState` what of it is state |
 | `command` | `CommandEnvelope` with its `CommandSource`; `Inbox`, which takes every command once and gives one `CommandBatch` per tick in one fixed order; `Gate`, which every command passes; and one `Answer` for each: applied, with the tick and the form it made, refused with the reason, or dropped over the limit of the gate |
 | `event` | `EventLog`: one list for all domains with a number that never repeats. Every reader keeps its own position. `Origin` says who caused an event, and `began_with` follows the causes back to the first |
+| `project` | `Projection`: a kind of row made from one store. A reader holds a `Subscription` and gets a `ProjectionDelta`: everything at first, and then only what was added, changed or removed |
 | `world` | `SimWorld`: the state, the event log and the systems. It can be read from outside and changed only by a step. `Apply` is what the crate that joins the domains implements to apply its commands |
 | `sim_loop` | `SimLoop`: a world, its `Inbox` and its `TickClock`. It is the only caller of the step |
 | `clock` | `TickClock`: turns wall time into a whole number of ticks and a fraction for drawing between two |
@@ -30,6 +31,12 @@ The same commands in the same tick give the same batch on every machine, whateve
 4. The function that the caller handed in gets the world and the answers. What it queues applies in the next tick, also within the same frame, so two ticks in one frame give the same as two frames of one tick.
 
 The step itself is not public, so nothing but the loop can make one. `SimWorld::hash` is one digest of the tick and all state. A new clock makes 60 ticks a second and at most 5 in one frame. Those numbers are a choice of this engine and no fact about a game; the rate belongs to the save.
+
+## Readers
+
+A reader outside the simulation never holds a reference into it. `SimWorld::subscribe` gives the first delivery at once, with a row for every form. `SimWorld::project` then gives what changed since the reader was last told. A row is made only for a form that changed, and only for a kind that somebody asked for. The marks of the store say what changed, so nobody keeps a second list, and the reader keeps its own place.
+
+Every delivery names its tick and its position in the event log. A reader that starts with a full delivery reads events from that position, so it misses none and sees none twice. A reader that was not told for longer than the world remembers gets a full delivery again, and so does a reader that hands its `Subscription` to another world, such as the one that a load made. A reader of the event log gets `Expired` in the same cases. Both then start from the present state.
 
 ## The order of systems
 
@@ -50,6 +57,7 @@ State lives in stores and nowhere else. A store visits its forms in the order of
 - A value that may differ in its last bit between two machines is given with `StateHash::rounded`, and its step stands next to the field. `Precision::Rounded` then counts it in whole steps; `Precision::Exact` counts every bit. Co-op compares the first, a replay the second.
 - The rounding uses division, a cast and a comparison only. Every value that is not a number counts as the same one.
 - A type never walks a hash map in `HashState`, because the order of a hash map differs between machines.
+- A rule that works with floats uses addition, subtraction, multiplication, division and the square root, which give the same bits on every machine. Functions such as the sine or a power come from the system's library and may differ in the last bit, so they have to come from one maths library of the engine instead.
 
 ## Numbers
 

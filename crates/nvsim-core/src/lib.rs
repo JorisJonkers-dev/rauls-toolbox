@@ -13,6 +13,8 @@
 //!   systems one order, from what each states with [`Access`]. Whoever writes, writes through a [`Change`].
 //! - A [`SimWorld`] owns all of that. Only a [`SimLoop`] can move it on, one tick at a time: the commands of the tick,
 //!   then the systems. The [`TickClock`] says how many ticks a piece of wall time is.
+//! - A reader outside gets owned rows: a [`Projection`] says how a row is made, and a [`ProjectionDelta`] holds what
+//!   changed since the reader was last told.
 //!
 //! The types of commands and events are parameters. Each domain crate owns its own.
 
@@ -24,6 +26,7 @@ mod command;
 mod event;
 mod hash;
 mod ids;
+mod project;
 mod schedule;
 mod sim_loop;
 mod store;
@@ -40,6 +43,7 @@ pub use command::{
 pub use event::{EventLog, EventRecord, EventSeq, Expired, Origin};
 pub use hash::{HashState, Precision, StateHash};
 pub use ids::{ModId, NotAModId, PeerId, StoreId, SystemId, Tick};
+pub use project::{Projection, ProjectionDelta, Subscription};
 pub use schedule::{Access, NoOrder, Schedule, SimSystem};
 pub use sim_loop::{SimLoop, Stepped};
 pub use store::{Changes, Mark, Store, StoreKey, StoreMut};

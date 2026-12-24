@@ -3,6 +3,7 @@
 //! One step of the simulation.
 
 use std::fmt;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use nvbase_digest::Sha256;
 use nvdata_resolve::FormId;
@@ -71,12 +72,18 @@ impl fmt::Display for NoStore {
 
 impl std::error::Error for NoStore {}
 
+/// How many worlds this program made, which gives each its own number.
+static WORLDS: AtomicU64 = AtomicU64::new(0);
+
 /// The whole simulation: its state, its event log, its systems, and what applies and checks its commands.
 ///
 /// It exists so that there is one thing that owns the state and one way to move it on. From outside it can only be
 /// read. A step is made by a [`SimLoop`](crate::SimLoop) and by nothing else, which the compiler holds: the function
 /// is not public. `C` is the command of the game and `E` its event; the core knows neither.
 pub struct SimWorld<C, E> {
+    /// Which world this is, among those of this program. It is no state: it is never hashed or saved, and only
+    /// tells a reader that its place belongs to another world, such as the one before a load.
+    id: u64,
     /// The last tick that was made.
     tick: Tick,
     stores: Stores,
@@ -120,6 +127,7 @@ impl<C, E> SimWorld<C, E> {
             return Err(NoStore { system, store });
         }
         Ok(Self {
+            id: WORLDS.fetch_add(1, Ordering::Relaxed),
             tick: Tick(0),
             stores,
             events: EventLog::new(keep, EventSeq(0)),
@@ -128,6 +136,11 @@ impl<C, E> SimWorld<C, E> {
             gate: Box::new(gate),
             keep,
         })
+    }
+
+    /// Which world this is, for [`Subscription`](crate::Subscription).
+    pub(crate) const fn id(&self) -> u64 {
+        self.id
     }
 
     /// The last tick that was made: 0 before the first.
