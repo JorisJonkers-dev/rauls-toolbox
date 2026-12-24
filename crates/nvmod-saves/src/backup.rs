@@ -4,12 +4,13 @@
 //! `.nvmod/saves-backup/<UTC time>/files/` with `manifest.json` (size and SHA-256 of every file). A restore
 //! verifies the backup first, takes a backup of the current folder, and never deletes a file the backup lacks.
 
-use crate::{Env, Error, Location, copy_atomic, hash_file, io};
+use crate::{Env, Error, Location, copy_atomic, hash_file, io, is_missing};
 use nvbase_files::{Atomic, FileSystem, Kind, remove_tree};
 use nvbase_paths::RelPath;
 use nvmod_backup::clock;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 const SCHEMA: u32 = 1;
@@ -67,29 +68,39 @@ fn is_temporary(name: &str) -> bool {
         .is_some_and(|e| e.eq_ignore_ascii_case("tmp") || e.eq_ignore_ascii_case("nvmod-tmp"))
 }
 
-/// The files below `dir` as `(path with /, source)`, sorted, and how many links were passed over.
-fn walk(fs: &dyn FileSystem, dir: &Path) -> (Vec<(String, PathBuf)>, usize) {
+/// The files below `dir` as `(path with /, source)`, sorted, and how many links were passed over. A folder that is
+/// not there has none.
+///
+/// # Errors
+/// The folder, or one below it, cannot be read whole: what it holds is then not known.
+fn walk(fs: &dyn FileSystem, dir: &Path) -> Result<(Vec<(String, PathBuf)>, usize), String> {
     fn visit(
         fs: &dyn FileSystem,
         dir: &Path,
         prefix: &str,
         out: &mut Vec<(String, PathBuf)>,
         links: &mut usize,
-    ) {
-        for entry in fs.list(dir).into_iter().flatten().flatten() {
+    ) -> Result<(), String> {
+        for entry in fs.list(dir).map_err(|e| io(dir, &e))? {
+            let entry = entry.map_err(|e| io(dir, &e))?;
             let name = format!("{prefix}{}", entry.name.to_string_lossy());
             match entry.kind {
                 Kind::Symlink => *links += 1,
-                Kind::Dir => visit(fs, &dir.join(&entry.name), &format!("{name}/"), out, links),
+                Kind::Dir => {
+                    visit(fs, &dir.join(&entry.name), &format!("{name}/"), out, links)?;
+                }
                 Kind::File if !is_temporary(&name) => out.push((name, dir.join(&entry.name))),
                 Kind::File | Kind::Other => {}
             }
         }
+        Ok(())
     }
     let (mut out, mut links) = (Vec::new(), 0);
-    visit(fs, dir, "", &mut out, &mut links);
+    if !is_missing(fs, dir) {
+        visit(fs, dir, "", &mut out, &mut links)?;
+    }
     out.sort();
-    (out, links)
+    Ok((out, links))
 }
 
 /// The id for a backup made at a time whose text is `base`: `base`, or `base-02`, `base-03`... when `taken`.
@@ -111,9 +122,12 @@ fn newest(mut ids: Vec<String>) -> Option<String> {
 }
 
 /// The id to restore: `latest` is the newest there is.
-fn resolve_id(wanted: &str, newest: impl FnOnce() -> Option<String>) -> Result<String, Error> {
+fn resolve_id(
+    wanted: &str,
+    newest: impl FnOnce() -> Result<Option<String>, Error>,
+) -> Result<String, Error> {
     let id = if wanted == "latest" {
-        newest().ok_or_else(|| Error::Refused("there is no save backup yet".to_owned()))?
+        newest()?.ok_or_else(|| Error::Refused("there is no save backup yet".to_owned()))?
     } else {
         wanted.to_owned()
     };
@@ -186,24 +200,33 @@ fn read_manifest(fs: &dyn FileSystem, dir: &Path) -> Result<Manifest, Error> {
     Ok(manifest)
 }
 
-/// The ids of the backups under `root`: the folders that hold a manifest.
-fn backup_ids(fs: &dyn FileSystem, root: &Path) -> Vec<String> {
-    fs.list(root)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter(|e| {
-            fs.stat(&root.join(&e.name).join("manifest.json"))
-                .is_ok_and(|m| m.kind == Kind::File)
-        })
-        .map(|e| e.name.to_string_lossy().into_owned())
-        .collect()
+/// The ids of the backups under `root`: the folders that hold a manifest (none when `root` is not there).
+fn backup_ids(fs: &dyn FileSystem, root: &Path) -> Result<Vec<String>, Error> {
+    if is_missing(fs, root) {
+        return Ok(Vec::new());
+    }
+    let unreadable = |e: std::io::Error| Error::Refused(io(root, &e));
+    let mut ids = Vec::new();
+    for entry in fs.list(root).map_err(unreadable)? {
+        let name = entry.map_err(unreadable)?.name;
+        let manifest = root.join(&name).join("manifest.json");
+        match fs.stat(&manifest) {
+            Ok(m) if m.kind == Kind::File => ids.push(name.to_string_lossy().into_owned()),
+            Ok(_) => {}
+            // A folder without a manifest, or a file that lies between the backups.
+            Err(e) if matches!(e.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => {}
+            // A backup that may be the newest one must not be passed over.
+            Err(e) => return Err(Error::Refused(io(&manifest, &e))),
+        }
+    }
+    Ok(ids)
 }
 
 /// Copy the save folder of `location` into a new backup under `root`.
 ///
 /// # Errors
-/// `Refused` when the save folder is not there; `Failed` when a copy fails (the partial backup is removed).
+/// `Refused` when the save folder is not there or cannot be read whole; `Failed` when a copy fails (the partial
+/// backup is removed).
 pub(crate) fn backup_on(
     env: &Env<'_>,
     root: &Path,
@@ -218,7 +241,11 @@ pub(crate) fn backup_on(
             location.dir.display()
         )));
     }
-    let (found, links) = walk(fs, &location.dir);
+    let (found, links) = walk(fs, &location.dir).map_err(|why| {
+        Error::Refused(format!(
+            "{why}; the save folder cannot be read whole, so no backup was made"
+        ))
+    })?;
     if let Some((bad, _)) = found.iter().find(|(name, _)| !RelPath::is_clean(name)) {
         return Err(Error::Refused(format!(
             "the file `{bad}` has a name a backup cannot hold (a `:`, a `\\`, a control character or a Windows device name); rename it first"
@@ -285,8 +312,9 @@ pub(crate) fn backup_on(
 /// kept.
 ///
 /// # Errors
-/// `Refused` for an unknown id, another profile's backup or a running game; `Corrupt` for a damaged backup;
-/// `Failed` when a write fails (the earlier backup of the folder is the way back).
+/// `Refused` for an unknown id, another profile's backup, a running game or a save folder that cannot be read whole
+/// (it could not be backed up first); `Corrupt` for a damaged backup; `Failed` when a write fails (the earlier backup
+/// of the folder is the way back).
 pub(crate) fn restore_on(
     env: &Env<'_>,
     root: &Path,
@@ -296,7 +324,7 @@ pub(crate) fn restore_on(
     now: i64,
 ) -> Result<RestoreReport, Error> {
     let fs = env.fs;
-    let id = resolve_id(id, || newest(backup_ids(fs, root)))?;
+    let id = resolve_id(id, || backup_ids(fs, root).map(newest))?;
     let dir = root.join(&id);
     if !fs.stat(&dir).is_ok_and(|m| m.kind == Kind::Dir) {
         return Err(Error::Refused(format!("there is no save backup `{id}`")));
@@ -312,7 +340,11 @@ pub(crate) fn restore_on(
             "the game is running (`{name}`); close it first"
         )));
     }
-    let (current, _) = walk(fs, &location.dir);
+    let (current, _) = walk(fs, &location.dir).map_err(|why| {
+        Error::Refused(format!(
+            "{why}; the save folder cannot be read whole, so it cannot be backed up first and nothing was restored"
+        ))
+    })?;
     let pre_restore = if current.is_empty() {
         None
     } else {
@@ -427,7 +459,7 @@ mod tests {
             .link("/s/l.fos", "/s/b.fos")
             .link("/s/a/l2", "/s/a")
             .other("/s/sock");
-        let (found, links) = walk(&fs, Path::new("/s"));
+        let (found, links) = walk(&fs, Path::new("/s")).unwrap();
         let names: Vec<&str> = found.iter().map(|(n, _)| n.as_str()).collect();
         assert_eq!(names, ["a/c.fos", "a/d/e.nvse", "b.fos"]);
         assert_eq!(found[0].1, Path::new("/s/a/c.fos"));
@@ -436,7 +468,10 @@ mod tests {
 
     #[test]
     fn the_walk_of_a_missing_folder_finds_nothing() {
-        assert_eq!(walk(&MemFs::new(), Path::new("/none")), (Vec::new(), 0));
+        assert_eq!(
+            walk(&MemFs::new(), Path::new("/none")).unwrap(),
+            (Vec::new(), 0)
+        );
     }
 
     #[test]
@@ -465,9 +500,12 @@ mod tests {
 
     #[test]
     fn latest_is_the_newest_and_says_so_when_there_is_none() {
-        assert_eq!(resolve_id("latest", || Some("N".to_owned())).unwrap(), "N");
         assert_eq!(
-            refused(resolve_id("latest", || None)),
+            resolve_id("latest", || Ok(Some("N".to_owned()))).unwrap(),
+            "N"
+        );
+        assert_eq!(
+            refused(resolve_id("latest", || Ok(None))),
             "there is no save backup yet"
         );
     }
@@ -480,14 +518,14 @@ mod tests {
     #[test]
     fn an_id_that_is_a_path_or_hidden_or_empty_is_not_a_backup_id() {
         for id in ["", "../x", "a/b", "a\\b", ".hidden", ".."] {
-            let why = refused(resolve_id(id, || None));
+            let why = refused(resolve_id(id, || Ok(None)));
             assert!(why.contains("is not a backup id"), "{id}: {why}");
         }
     }
 
     #[test]
     fn the_newest_backup_is_checked_for_a_good_id_too() {
-        assert!(resolve_id("latest", || Some(".bad".to_owned())).is_err());
+        assert!(resolve_id("latest", || Ok(Some(".bad".to_owned()))).is_err());
     }
 
     #[test]
@@ -585,8 +623,11 @@ mod tests {
             .file("/r/nomanifest/files/a", 1)
             .dir("/r/dirmanifest/manifest.json")
             .file("/r/loose", 1);
-        assert_eq!(backup_ids(&fs, Path::new("/r")), ["ok"]);
-        assert_eq!(backup_ids(&fs, Path::new("/none")), Vec::<String>::new());
+        assert_eq!(backup_ids(&fs, Path::new("/r")).unwrap(), ["ok"]);
+        assert_eq!(
+            backup_ids(&fs, Path::new("/none")).unwrap(),
+            Vec::<String>::new()
+        );
     }
 
     #[test]
@@ -678,7 +719,7 @@ mod tests {
         let first = run_backup(&fs).unwrap().id;
         let second = run_backup(&fs).unwrap().id;
         assert_eq!(second, format!("{first}-02"));
-        assert_eq!(backup_ids(&fs, Path::new(ROOT)).len(), 2);
+        assert_eq!(backup_ids(&fs, Path::new(ROOT)).unwrap().len(), 2);
     }
 
     #[test]
@@ -719,7 +760,75 @@ mod tests {
             .file_bytes("/s/a.fos", "a")
             .fail(Op::Rename, format!("{ROOT}/.{id}.partial/files/a.fos"));
         assert!(run_backup(&fs).is_err());
-        assert_eq!(backup_ids(&fs, Path::new(ROOT)), ["old"]);
+        assert_eq!(backup_ids(&fs, Path::new(ROOT)).unwrap(), ["old"]);
+    }
+
+    /// A save folder with one save and one more in a folder below it.
+    fn two_levels() -> MemFs {
+        MemFs::new()
+            .file_bytes("/s/a.fos", "new")
+            .file_bytes("/s/old/b.fos", "b")
+    }
+
+    #[test]
+    fn a_save_folder_that_cannot_be_read_whole_gives_no_backup_that_looks_whole() {
+        let old = Path::new("/s").join("old");
+        for (fs, named) in [
+            (two_levels().unreadable("/s"), Path::new("/s")),
+            (two_levels().unreadable("/s/old"), old.as_path()),
+            (two_levels().bad_entry("/s/old/b.fos"), old.as_path()),
+        ] {
+            let why = refused(run_backup(&fs));
+            assert!(why.starts_with(&format!("{}: ", named.display())), "{why}");
+            assert_eq!(
+                backup_ids(&fs, Path::new(ROOT)).unwrap(),
+                Vec::<String>::new()
+            );
+        }
+        assert_eq!(run_backup(&two_levels()).unwrap().files, 2);
+    }
+
+    #[test]
+    fn a_restore_does_not_write_over_saves_that_it_cannot_back_up() {
+        for fs in [
+            two_levels().unreadable("/s"),
+            two_levels().bad_entry("/s/a.fos"),
+        ] {
+            let fs = with_backup(fs, "B1", "A", &[("a.fos", b"old")]);
+            let why = refused(run_restore(&fs, "B1"));
+            assert!(why.contains("nothing was restored"), "{why}");
+            assert_eq!(fs.content("/s/a.fos").unwrap(), b"new");
+        }
+    }
+
+    #[test]
+    fn the_newest_backup_is_not_guessed_when_the_backups_cannot_be_listed() {
+        for spoil in [
+            |fs: MemFs| fs.unreadable(ROOT),
+            |fs: MemFs| fs.bad_entry(format!("{ROOT}/B2")),
+        ] {
+            let fs = with_backup(two_levels(), "B1", "A", &[("a.fos", b"1")]);
+            let fs = spoil(with_backup(fs, "B2", "A", &[("a.fos", b"2")]));
+            let why = refused(run_restore(&fs, "latest"));
+            assert!(why.starts_with(ROOT), "{why}");
+            assert_eq!(fs.content("/s/a.fos").unwrap(), b"new");
+        }
+    }
+
+    #[test]
+    fn a_newer_backup_whose_manifest_cannot_be_looked_at_is_not_passed_over() {
+        let fs = with_backup(two_levels(), "B1", "A", &[("a.fos", b"1")]);
+        // A link that leads to itself: something is there and the system cannot say what.
+        let fs = fs.link(format!("{ROOT}/B2/manifest.json"), "manifest.json");
+        let why = refused(run_restore(&fs, "latest"));
+        assert!(
+            why.starts_with(&format!("{ROOT}/B2/manifest.json")),
+            "{why}"
+        );
+        assert_eq!(fs.content("/s/a.fos").unwrap(), b"new");
+        // The one that is named is still restored.
+        run_restore(&fs, "B1").unwrap();
+        assert_eq!(fs.content("/s/a.fos").unwrap(), b"1");
     }
 
     #[test]
@@ -810,7 +919,7 @@ mod tests {
         let report = run_restore(&fs, "B1").unwrap();
         assert_eq!(report.pre_restore, None);
         assert_eq!(fs.content("/s/a.fos").unwrap(), b"a");
-        assert_eq!(backup_ids(&fs, Path::new(ROOT)), ["B1"]);
+        assert_eq!(backup_ids(&fs, Path::new(ROOT)).unwrap(), ["B1"]);
     }
 
     #[test]
@@ -862,7 +971,7 @@ mod tests {
         assert_eq!(corrupt(run_restore(&fs, "B1")), "b does not match its hash");
         assert_eq!(fs.content("/s/keep").unwrap(), b"k");
         assert!(fs.content("/s/a").is_none());
-        assert_eq!(backup_ids(&fs, Path::new(ROOT)), ["B1"]);
+        assert_eq!(backup_ids(&fs, Path::new(ROOT)).unwrap(), ["B1"]);
     }
 
     #[test]
@@ -899,7 +1008,7 @@ mod tests {
             "{why}"
         );
         assert_eq!(fs.content("/s/a").unwrap(), b"old");
-        assert_eq!(backup_ids(&fs, Path::new(ROOT)), ["B1"]);
+        assert_eq!(backup_ids(&fs, Path::new(ROOT)).unwrap(), ["B1"]);
     }
 
     #[test]
@@ -921,7 +1030,7 @@ mod tests {
         let got = restore_on(&e, Path::new(ROOT), "A", &at("/s"), "B1", NOW);
         assert_eq!(got, Err(Error::Failed("stop".to_owned())));
         assert_eq!(fs.content("/s/a").unwrap(), b"old");
-        assert_eq!(backup_ids(&fs, Path::new(ROOT)).len(), 2);
+        assert_eq!(backup_ids(&fs, Path::new(ROOT)).unwrap().len(), 2);
     }
 
     #[test]

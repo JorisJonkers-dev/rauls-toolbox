@@ -101,23 +101,40 @@ pub(crate) fn io(path: &Path, e: &std::io::Error) -> String {
     format!("{}: {e}", path.display())
 }
 
+/// Whether there is nothing at `path`. Something that cannot be looked at is there: what it holds is not known.
+pub(crate) fn is_missing(fs: &dyn FileSystem, path: &Path) -> bool {
+    matches!(fs.stat(path), Err(e) if e.kind() == std::io::ErrorKind::NotFound)
+}
+
 /// The `.fos` saves of a folder, sorted by name (a folder that is not there has none). Links are skipped.
-pub(crate) fn save_files(fs: &dyn FileSystem, dir: &Path) -> Vec<(String, PathBuf)> {
-    let mut out: Vec<(String, PathBuf)> = fs
-        .list(dir)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter(|e| e.kind == Kind::File)
-        .filter(|e| {
-            Path::new(&e.name)
-                .extension()
-                .is_some_and(|x| x.eq_ignore_ascii_case("fos"))
-        })
-        .map(|e| (e.name.to_string_lossy().into_owned(), dir.join(&e.name)))
-        .collect();
+///
+/// # Errors
+/// The folder cannot be read whole.
+pub(crate) fn save_files(fs: &dyn FileSystem, dir: &Path) -> Result<Vec<(String, PathBuf)>, Error> {
+    if is_missing(fs, dir) {
+        return Ok(Vec::new());
+    }
+    let unreadable = |e: std::io::Error| {
+        Error::Refused(format!(
+            "{}; the save folder cannot be read whole",
+            io(dir, &e)
+        ))
+    };
+    let mut out = Vec::new();
+    for entry in fs.list(dir).map_err(unreadable)? {
+        let entry = entry.map_err(unreadable)?;
+        let is_save = Path::new(&entry.name)
+            .extension()
+            .is_some_and(|x| x.eq_ignore_ascii_case("fos"));
+        if entry.kind == Kind::File && is_save {
+            out.push((
+                entry.name.to_string_lossy().into_owned(),
+                dir.join(&entry.name),
+            ));
+        }
+    }
     out.sort();
-    out
+    Ok(out)
 }
 
 /// The name of the co-save of `save` (`X.fos` has `X.nvse`).
@@ -261,6 +278,7 @@ mod tests {
             .dir("/s/d.fos")
             .link("/s/l.fos", "/s/b.fos");
         let names: Vec<String> = save_files(&fs, Path::new("/s"))
+            .unwrap()
             .into_iter()
             .map(|(n, _)| n)
             .collect();
@@ -271,14 +289,28 @@ mod tests {
     fn a_save_is_paired_with_its_path_in_the_folder() {
         let fs = MemFs::new().file("/s/x.fos", 1);
         assert_eq!(
-            save_files(&fs, Path::new("/s")),
+            save_files(&fs, Path::new("/s")).unwrap(),
             [("x.fos".to_owned(), PathBuf::from("/s/x.fos"))]
         );
     }
 
     #[test]
     fn a_folder_that_is_not_there_has_no_saves() {
-        assert_eq!(save_files(&MemFs::new(), Path::new("/none")).len(), 0);
+        assert_eq!(
+            save_files(&MemFs::new(), Path::new("/none")).unwrap().len(),
+            0
+        );
+    }
+
+    #[test]
+    fn a_folder_that_cannot_be_read_whole_is_not_a_folder_without_saves() {
+        let saves = || MemFs::new().file("/s/a.fos", 1).file("/s/b.fos", 1);
+        for fs in [saves().unreadable("/s"), saves().bad_entry("/s/b.fos")] {
+            let Err(Error::Refused(why)) = save_files(&fs, Path::new("/s")) else {
+                panic!("not refused");
+            };
+            assert!(why.starts_with("/s: "), "{why}");
+        }
     }
 
     #[test]

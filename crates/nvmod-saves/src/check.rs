@@ -120,7 +120,7 @@ pub(crate) fn check_on(
         )));
     }
     let active = active_set(&bytes);
-    let saves: Vec<SaveCheck> = save_files(fs, &location.dir)
+    let saves: Vec<SaveCheck> = save_files(fs, &location.dir)?
         .into_iter()
         .map(|(name, file)| judge(name, read_header(fs, &file), &active))
         .collect();
@@ -257,6 +257,18 @@ mod tests {
         // The file is named with `Path::display`, so its path is built with `join`, not written with `/`.
         let list = Path::new("/p/A").join("plugins.txt");
         assert!(why.starts_with(&format!("{}: ", list.display())), "{why}");
+    }
+
+    #[test]
+    fn saves_that_cannot_be_listed_are_not_called_clean() {
+        let fs = MemFs::new()
+            .file_bytes("/p/A/plugins.txt", "a.esp\r\n")
+            .file("/s/x.fos", 1)
+            .unreadable("/s");
+        let Err(Error::Refused(why)) = run(&fs) else {
+            panic!("not refused");
+        };
+        assert!(why.starts_with("/s: "), "{why}");
     }
 
     #[test]
