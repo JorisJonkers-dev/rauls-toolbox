@@ -2,7 +2,7 @@
 
 Summary: build a new Instance from one Mod Organizer 2 profile, and bring over its custom executables, without writing to the MO2 instance.
 
-`nvmod import-mo2` reads one Profile of a Mod Organizer 2 (MO2) instance and makes a new nvmod Instance from it: the
+`raul instance import-mo2` reads one Profile of a Mod Organizer 2 (MO2) instance and makes a new Instance from it: the
 Profile's lists, every Mod folder it names, and a Profile record. `nvmod exec import` reads the custom executables of an
 MO2 instance into the executables registry of an Instance. MO2 is only read.
 
@@ -14,18 +14,22 @@ findings of each run (see "What happens" and the limits).
 ## How to use it
 
 ```sh
-nvmod import-mo2 --mo2 ~/mo2/fnv --instance ~/fnv --base ~/games/fnv --profile Default   # --copy never links, --json
-nvmod exec import --mo2 ~/mo2/fnv --instance ~/fnv                                         # the custom executables
-nvmod stage --instance ~/fnv --profile Default                                             # build the Staging tree
+raul instance import-mo2 --mo2 ~/mo2/fnv --game ~/games/fnv --profile Default   # --copy never links, --json
+nvmod exec import --mo2 ~/mo2/fnv --instance ~/fnv                                # the custom executables
+raul profile stage                                                                # build the Staging tree
 ```
 
-Without `--profile` the import takes the Profile MO2 last selected, or the only one there is; with several and no
-selection it refuses and names them.
+The new Instance goes to the folder that the settings of Raul give for its name: the current Instance, or the one that
+`--instance <name>` names ([Instances and profiles](profiles.md)). The command shows what it would do and asks
+`Go on? [y/N]`; `--yes` does not ask and `--dry-run` shows the plan and stops. Without `--profile` the import takes the
+Profile MO2 last selected, or the only one there is; with several and no selection it refuses and names them.
+
+The older command `nvmod import-mo2 --mo2 <dir> --instance <dir> --base <dir>` still exists and follows the same rules.
 
 ## What happens
 
 - The MO2 instance needs a `ModOrganizer.ini`. The new Instance folder must not exist and must not lie inside the MO2
-  instance. `--base` is the base copy of the game (Steam or GOG) as for `nvmod init`
+  instance. `--game` is the base copy of the game (Steam or GOG) as for `raul instance init`
   ([Profiles](profiles.md)).
 - Before anything is written the three lists are checked against each other. The import is refused (exit 1, nothing
   written) when `plugins.txt` or `loadorder.txt` is missing, a Plugin is active but not in `loadorder.txt`, the active
@@ -49,8 +53,10 @@ selection it refuses and names them.
 
 ## Limits and known faults
 
+- The plan of `raul instance import-mo2` says what will be imported and where to, and reads nothing: every refusal comes
+  after the yes, and nothing is written then.
 - The Instance file records no selected Profile after an import; a command with no `--profile` works when the Instance
-  has one Profile, and otherwise needs `nvmod profile select`.
+  has one Profile, and otherwise needs `raul profile select`.
 - The MO2 Overwrite folder is not copied: move its files into a Mod in MO2 first.
 - Only one Profile is imported per run.
 - Under Wine only `Z:` maps by default; a path on another drive is a finding and the entry is left out.
@@ -59,7 +65,8 @@ selection it refuses and names them.
 ## Where it lives
 
 - Crates: [`nvmod-mo2`](../../crates/nvmod-mo2/) (reading and import), [`nvmod-plan`](../../crates/nvmod-plan/src/registry.rs)
-  (`import_mo2` of the registry), the jobs in [`nvmod-api`](../../crates/nvmod-api/src/import_mo2.rs), the commands in
+  (`import_mo2` of the registry), the job in [`nvmod-api`](../../crates/nvmod-api/src/import_mo2.rs), the `raul` command in
+  [`raul-jobs`](../../crates/raul-jobs/src/instance.rs), the older commands in
   [`nvmod-cli`](../../crates/nvmod-cli/src/import.rs). Component: [nvmod](../components/nvmod.md).
-- Tests: 30 in `nvmod-mo2`; `crates/nvmod-cli/tests/import_mo2.rs` (12 tests) and the registry import test in
-  `tests/run.rs`. The fixtures are written in code.
+- Tests: 30 in `nvmod-mo2`; `crates/raul-jobs/src/instance/tests.rs`; `crates/nvmod-cli/tests/import_mo2.rs` (12 tests) and
+  the registry import test in `tests/run.rs`. The fixtures are written in code.
