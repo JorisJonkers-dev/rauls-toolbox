@@ -1,0 +1,114 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! From wall time to ticks.
+
+use std::num::NonZeroU32;
+use std::time::Duration;
+
+const SECOND: u128 = 1_000_000_000;
+
+/// Counts how many ticks are due. The length of a tick never changes with the speed of the machine; a slow machine
+/// makes several ticks in one frame, and a very slow one runs behind real time instead of skipping what happens in
+/// the game.
+#[derive(Debug, Clone)]
+pub struct TickClock {
+    per_second: NonZeroU32,
+    most_at_once: NonZeroU32,
+    /// The time that is not a whole tick yet, in nanoseconds times the rate. In this unit a tick is exactly
+    /// [`SECOND`], so nothing is lost by rounding, however long the game runs.
+    rest: u128,
+}
+
+/// What a piece of wall time amounts to.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Advance {
+    /// How many ticks to make now.
+    pub ticks: u32,
+    /// How many ticks were due but are not made, because the machine cannot keep up.
+    pub skipped: u64,
+    /// How far the time is between the last tick and the next, from 0 up to 1. Drawing uses it; the simulation never
+    /// sees it.
+    pub fraction: f32,
+}
+
+impl TickClock {
+    /// A clock with `per_second` ticks in a second that asks for at most `most_at_once` in one call.
+    #[must_use]
+    pub const fn new(per_second: NonZeroU32, most_at_once: NonZeroU32) -> Self {
+        Self {
+            per_second,
+            most_at_once,
+            rest: 0,
+        }
+    }
+
+    /// Adds the wall time since the last call.
+    pub fn advance(&mut self, wall: Duration) -> Advance {
+        self.rest += wall.as_nanos() * u128::from(self.per_second.get());
+        let due = self.rest / SECOND;
+        self.rest %= SECOND;
+        let ticks = u32::try_from(due)
+            .unwrap_or(u32::MAX)
+            .min(self.most_at_once.get());
+        Advance {
+            ticks,
+            skipped: u64::try_from(due - u128::from(ticks)).unwrap_or(u64::MAX),
+            fraction: self.fraction(),
+        }
+    }
+
+    fn fraction(&self) -> f32 {
+        // In steps of a 65,536th, which a float holds exactly, so the result stays below 1.
+        let steps = u16::try_from(self.rest * 65_536 / SECOND).unwrap_or(u16::MAX);
+        f32::from(steps) / 65_536.0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use proptest::prelude::*;
+
+    fn clock(per_second: u32, most: u32) -> TickClock {
+        TickClock::new(
+            NonZeroU32::new(per_second).unwrap(),
+            NonZeroU32::new(most).unwrap(),
+        )
+    }
+
+    #[test]
+    fn a_tick_is_due_when_its_time_is_full() {
+        let mut clock = clock(30, 10);
+        let first = clock.advance(Duration::from_millis(25));
+        assert_eq!((first.ticks, first.fraction), (0, 0.75));
+        let second = clock.advance(Duration::from_millis(25));
+        assert_eq!((second.ticks, second.fraction), (1, 0.5));
+    }
+
+    #[test]
+    fn a_machine_that_cannot_keep_up_runs_behind() {
+        let mut clock = clock(60, 4);
+        let late = clock.advance(Duration::from_secs(2));
+        assert_eq!((late.ticks, late.skipped), (4, 116));
+        assert_eq!(clock.advance(Duration::ZERO).ticks, 0);
+        let longest = clock.advance(Duration::MAX);
+        assert_eq!((longest.ticks, longest.skipped), (4, u64::MAX));
+    }
+
+    proptest! {
+        #[test]
+        fn the_same_time_gives_the_same_ticks_however_it_is_cut(
+            rate in 1_u32..500,
+            pieces in proptest::collection::vec(0_u64..50_000_000, 0..200),
+        ) {
+            let mut cut = clock(rate, u32::MAX);
+            let ticks: u64 = pieces
+                .iter()
+                .map(|&nanos| u64::from(cut.advance(Duration::from_nanos(nanos)).ticks))
+                .sum();
+            let whole = clock(rate, u32::MAX).advance(Duration::from_nanos(pieces.iter().sum()));
+            prop_assert_eq!(ticks, u64::from(whole.ticks));
+            prop_assert!((0.0..1.0).contains(&whole.fraction));
+        }
+    }
+}
