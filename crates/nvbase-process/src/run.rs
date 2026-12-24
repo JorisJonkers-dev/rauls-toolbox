@@ -195,9 +195,8 @@ fn follow(
         }
         let late = started.elapsed() >= limits.time;
         let quiet = last_heard.elapsed() >= LINGER || ended_at.elapsed() >= LINGER_AT_MOST;
-        match ended {
-            // The time was for the program. What it wrote before its end is still read, for a moment.
-            Some(status) if whole || quiet => {
+        match (ended, next(ended.is_some(), whole || quiet, late)) {
+            (Some(status), Next::Done) => {
                 return Ok(Finished {
                     code: status.code(),
                     stdout,
@@ -205,9 +204,29 @@ fn follow(
                     whole,
                 });
             }
-            None if late => return Err(RunError::TookTooLong(limits.time)),
+            (_, Next::TooLong) => return Err(RunError::TookTooLong(limits.time)),
             _ => {}
         }
+    }
+}
+
+/// What [`follow`] does after a look at the program.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Next {
+    /// Nothing more is to come.
+    Done,
+    /// The program did not end in its time.
+    TooLong,
+    GoOn,
+}
+
+/// The time is for the program. What it wrote before its end is still read, for a moment, also when the time is over by
+/// then.
+fn next(ended: bool, read: bool, late: bool) -> Next {
+    match (ended, read, late) {
+        (true, true, _) => Next::Done,
+        (true, false, _) | (false, _, false) => Next::GoOn,
+        (false, _, true) => Next::TooLong,
     }
 }
 
@@ -226,5 +245,27 @@ fn stop(child: &mut Child) {
     let asked = Instant::now();
     while matches!(child.try_wait(), Ok(None)) && asked.elapsed() < GONE {
         std::thread::sleep(LOOK);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_time_limit_is_for_the_program_and_not_for_reading_its_answer() {
+        let (over, unread) = (true, false);
+        assert_eq!(next(true, unread, over), Next::GoOn);
+        assert_eq!(next(true, true, over), Next::Done);
+        assert_eq!(next(false, unread, over), Next::TooLong);
+        assert_eq!(next(false, true, over), Next::TooLong);
+    }
+
+    #[test]
+    fn within_the_time_limit_only_the_end_of_the_program_counts() {
+        let (over, read) = (false, true);
+        assert_eq!(next(false, read, over), Next::GoOn);
+        assert_eq!(next(true, false, over), Next::GoOn);
+        assert_eq!(next(true, read, over), Next::Done);
     }
 }

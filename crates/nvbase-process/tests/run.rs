@@ -67,19 +67,6 @@ fn the_program_with_a_role() {
             }
             std::process::exit(5);
         }
-        "ends and leaves a late answer" => {
-            let _left = program("answers late", "").to_command().spawn().unwrap();
-            std::thread::sleep(Duration::from_millis(word.parse().unwrap()));
-            std::process::exit(0);
-        }
-        "answers late" => {
-            for _ in 0..34 {
-                std::thread::sleep(Duration::from_millis(50));
-                let _ = out.write_all(b".");
-                let _ = out.flush();
-            }
-            writeln!(out, "late answer").unwrap();
-        }
         "ends by itself" => std::process::abort(),
         other => panic!("no role `{other}`"),
     }
@@ -174,23 +161,4 @@ fn a_program_left_behind_that_goes_on_writing_does_not_hold_the_caller() {
     let done = left.run(&PLENTY).unwrap();
     assert!(started.elapsed() < Duration::from_secs(12));
     assert_eq!((done.code, done.whole), (Some(0), false));
-}
-
-/// The program ends in time and its output stays open past the limit. The answer is read as long as with any other limit.
-#[test]
-fn a_program_that_ended_in_time_is_read_past_its_time_limit() {
-    let short = Limits {
-        time: Duration::from_millis(1500),
-        ..PLENTY
-    };
-    let started = Instant::now();
-    let done = program("ends and leaves a late answer", "1300").run(&short);
-    // A machine too slow to start the program twice within the limit says nothing about the rule.
-    let done = match done {
-        Err(RunError::TookTooLong(_)) => return,
-        done => done.unwrap(),
-    };
-    assert!(started.elapsed() < SOON);
-    assert_eq!(done.code, Some(0));
-    assert!(String::from_utf8_lossy(&done.stdout).contains("late answer"));
 }
