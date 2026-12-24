@@ -33,6 +33,7 @@ lodwright-gen = { path = "../lodwright-gen" }
 lodwright-contract = { path = "../lodwright-contract" }
 nvdata-bsa = { path = "../nvdata-bsa" }
 nvdata-esm = { path = "../nvdata-esm" }
+schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 fs4.workspace = true
