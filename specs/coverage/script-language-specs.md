@@ -48,7 +48,9 @@ Pages the spec files of this group name in their Sources tables; the saved date 
 
 | Observation | Status | Date | Question | First sentence of the result |
 | --- | --- | --- | --- | --- |
-| - | - | - | - | - |
+| [script-disabled-reference-unloaded-cell](../observations/script-disabled-reference-unloaded-cell.md) | open | 2026-12-24 | Does the GameMode block of an object script run on a disabled reference while the cell of the reference is not loaded? | Not run yet. |
+| [script-int-variable-width](../observations/script-int-variable-width.md) | open | 2026-12-24 | Does an int variable give back exactly every whole number of up to 53 bits that is stored in it, in play and after a save and a load, and if not, from which size on does it lose something? Larger numbers are not asked: the extender hands numbers over in double precision, so nothing larger can be told apart. | Not run yet. |
+| [script-reference-equality](../observations/script-reference-equality.md) | open | 2026-12-24 | Does the equal operator of the original find two ref variables equal exactly when they hold the same reference, or can it find two different references equal? | Not run yet. |
 
 ## Open contradictions
 
