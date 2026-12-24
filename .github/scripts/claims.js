@@ -95,6 +95,28 @@ function globsOverlap(a, b) {
   return left.fixed === right.fixed;
 }
 
+/** Whether a glob can match a manifest that lies below `folder`. */
+function canHoldManifest(glob, folder) {
+  const { fixed, open } = globShape(glob);
+  if (!open) return fixed.startsWith(folder) && /(^|\/)Cargo\.toml$/.test(fixed);
+  return fixed.startsWith(folder) || folder.startsWith(fixed);
+}
+
+/**
+ * The Paths of a Task that can keep it apart from another one. The lock file of a workspace follows from its
+ * manifests, so it does not count for a Task that can change one of them. It counts for a Task that names it alone,
+ * such as an update of the lock file. `without_explained_locks` in `xtask` follows the same rule.
+ */
+function pathsToCompare(paths) {
+  const engine = (glob) => canHoldManifest(glob, 'engine/');
+  const root = (glob) => !globShape(glob).fixed.startsWith('engine/') && canHoldManifest(glob, '');
+  const explained = { 'Cargo.lock': root, 'engine/Cargo.lock': engine };
+  return paths.filter((path) => {
+    const holds = explained[globShape(path).fixed];
+    return !holds || globShape(path).open || !paths.some(holds);
+  });
+}
+
 /** The first pair of globs, one from each list, that overlap; null when none does. */
 function firstOverlap(mine, theirs) {
   for (const a of mine) {
@@ -275,7 +297,7 @@ module.exports = async ({ github, context, core }) => {
       if (blockers.length > 0) return refuse(`blocked by ${blockers.join(', ')}.`);
 
       // Every other live claim counts for the limit and for the overlap of Paths.
-      const mine = taskPaths(issue.body);
+      const mine = pathsToCompare(taskPaths(issue.body));
       let held = 0;
       let overlap = null;
       for (const other of await claimedIssues()) {
@@ -285,7 +307,7 @@ module.exports = async ({ github, context, core }) => {
         if (otherState.claimant === login && (otherState.agent || null) === (agent || null)) {
           held += 1;
         }
-        const clash = overlap ? null : firstOverlap(mine, taskPaths(other.body));
+        const clash = overlap ? null : firstOverlap(mine, pathsToCompare(taskPaths(other.body)));
         if (clash) overlap = { ...clash, number: other.number };
       }
       const limit = agent ? AGENT_LIMIT : PERSON_LIMIT;
@@ -407,6 +429,7 @@ module.exports.readState = readState;
 module.exports.renderStatus = renderStatus;
 module.exports.cleanNote = cleanNote;
 module.exports.taskPaths = taskPaths;
+module.exports.pathsToCompare = pathsToCompare;
 module.exports.globsOverlap = globsOverlap;
 module.exports.firstOverlap = firstOverlap;
 module.exports.BRANCH_PATTERN = BRANCH_PATTERN;

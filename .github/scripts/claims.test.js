@@ -8,7 +8,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const claims = require('./claims.js');
-const { globsOverlap, firstOverlap, taskPaths, readState, renderStatus } = claims;
+const { globsOverlap, firstOverlap, taskPaths, pathsToCompare, readState, renderStatus } = claims;
 
 test('a folder overlaps what is below it and the other way round', () => {
   assert.ok(globsOverlap('xtask/src/hook/', 'xtask/src/hook/decide.rs'));
@@ -54,6 +54,28 @@ test('a glob that starts with a star keeps it, and a fence with a language is no
   const body = '### Paths\n\n```text\n**/Cargo.toml\n* *.md\n```\n';
   assert.deepStrictEqual(taskPaths(body), ['**/Cargo.toml', '*.md']);
   assert.ok(firstOverlap(taskPaths(body), ['docs/a.md']));
+});
+
+test('a lock file does not count for a Task that can change a manifest of its workspace', () => {
+  for (const paths of [['crates/a/'], ['crates/a/Cargo.toml'], ['Cargo.toml'], ['crates/**'], ['**/Cargo.toml']]) {
+    assert.deepStrictEqual(pathsToCompare(['Cargo.lock', ...paths]), paths);
+  }
+  for (const paths of [['engine/crates/a/'], ['engine/Cargo.toml'], ['engine/'], ['**/Cargo.toml']]) {
+    assert.deepStrictEqual(pathsToCompare([...paths, './engine/Cargo.lock']), paths);
+  }
+});
+
+test('a lock file counts when the Task names no manifest of its workspace', () => {
+  for (const paths of [
+    ['Cargo.lock'],
+    ['Cargo.lock', 'crates/a/src/lib.rs'],
+    ['Cargo.lock', 'engine/crates/a/'],
+    ['engine/Cargo.lock', 'crates/a/'],
+    ['engine/Cargo.lock', 'Cargo.toml'],
+    ['fuzz/a/Cargo.lock', 'fuzz/a/Cargo.toml'],
+  ]) {
+    assert.deepStrictEqual(pathsToCompare(paths), paths);
+  }
 });
 
 /** A GitHub with these issues; `claims` maps an issue number to the state of its claim. */
@@ -128,6 +150,15 @@ test('a claim that overlaps nothing, or only a released claim, is accepted', asy
     assert.strictEqual(readState(body).agent, 'w2');
     assert.deepStrictEqual(reactions, ['+1']);
   }
+});
+
+test('two Tasks that each add a crate can be claimed at once, two updates of the lock file cannot', async () => {
+  const crates = await claimSecond('Cargo.lock\ncrates/a/', 'Cargo.lock\ncrates/b/', live('w1'));
+  assert.deepStrictEqual(crates.reactions, ['+1']);
+  const update = await claimSecond('Cargo.lock\ncrates/a/', 'Cargo.lock', live('w1'));
+  assert.deepStrictEqual(update.reactions, ['+1']);
+  const updates = await claimSecond('Cargo.lock', 'Cargo.lock', live('w1'));
+  assert.deepStrictEqual(updates.reactions, ['-1']);
 });
 
 test('the limit is still held: one live claim per agent id', async () => {

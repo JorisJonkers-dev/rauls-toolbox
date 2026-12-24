@@ -11,6 +11,7 @@ use clap::Args;
 use serde::Deserialize;
 
 use crate::git;
+use crate::pull_request::without_explained_locks;
 
 /// The contents of `areas.toml`.
 #[derive(Debug, Deserialize)]
@@ -67,6 +68,15 @@ impl Areas {
         self.prefixes()
             .find(|(_, prefix)| matches(prefix, path))
             .map(|(area, _)| area)
+    }
+
+    /// The areas a change touches. A lock file that follows from a changed manifest counts for none.
+    #[must_use]
+    pub fn touched(&self, changed: &[String]) -> BTreeSet<&str> {
+        without_explained_locks(changed)
+            .iter()
+            .filter_map(|path| self.area_of(path))
+            .collect()
     }
 
     /// The names of all areas, in file order.
@@ -148,10 +158,7 @@ pub fn run(args: &AreasArgs) -> Result<()> {
     let root = git::root()?;
     let areas = Areas::load(&root)?;
     let changed = git::all_changed_paths(&root, &args.base)?;
-    let touched: BTreeSet<&str> = changed
-        .iter()
-        .filter_map(|path| areas.area_of(path))
-        .collect();
+    let touched = areas.touched(&changed);
     for area in &touched {
         println!("{area}");
     }
@@ -221,6 +228,28 @@ mod tests {
         assert_eq!(areas.area_of("crates/ab/lib.rs"), None);
         let paths = ["stray.txt".to_owned(), "LEGAL.md".to_owned()];
         assert_eq!(unmapped(&areas, &paths), ["stray.txt"]);
+    }
+
+    #[test]
+    fn a_lock_file_counts_as_an_area_only_without_a_manifest_of_its_workspace() {
+        let text = format!(
+            "{SAMPLE}\n[[area]]\nname = \"build\"\npaths = [\"Cargo.lock\", \"engine/Cargo.lock\"]\n"
+        );
+        let areas = areas(&text).unwrap();
+        let touched = |changed: &[&str]| -> Vec<String> {
+            let changed: Vec<String> = changed.iter().map(|path| (*path).to_owned()).collect();
+            let found = areas.touched(&changed);
+            found.into_iter().map(str::to_owned).collect()
+        };
+        assert_eq!(touched(&["crates/a/Cargo.toml", "Cargo.lock"]), ["a"]);
+        assert_eq!(
+            touched(&["crates/a/src/lib.rs", "Cargo.lock"]),
+            ["a", "build"]
+        );
+        assert_eq!(
+            touched(&["crates/a/Cargo.toml", "engine/Cargo.lock"]),
+            ["a", "build"]
+        );
     }
 
     #[test]
