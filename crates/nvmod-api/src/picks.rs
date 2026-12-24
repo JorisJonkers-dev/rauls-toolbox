@@ -7,9 +7,9 @@ use crate::{CancelToken, ErrorKind, Event, JobError, Outcome, Progress};
 use nvbase_files::OsFs;
 use nvdata_loadorder::pluginlist::parse_plugin_list;
 use nvmod_assets::{
-    EditError, GroupId, GroupsReport, ModDir, ModId, PickRow, Picks, RuleSet, UseTable, classify,
-    clear_picks, groups_report, list_mods, load_checked, preview, read_mesh_table, read_offerings,
-    resolve, save_picks, set_pick,
+    EditError, GroupId, GroupsReport, ModDir, ModId, PickRow, Picks, UseTable, classify,
+    clear_picks, groups_report, list_mods, load_checked, load_rules, preview, read_mesh_table,
+    read_offerings, resolve, save_picks, set_pick,
 };
 use nvmod_conflicts::archives::load_order;
 use nvmod_core::Profile;
@@ -85,7 +85,8 @@ pub struct ListOutput {
     pub profile: String,
     /// The picks in order, strongest first within a group.
     pub picks: Vec<PickRow>,
-    /// Picks that do not fit the rule set or the Profile's mods, one sentence each.
+    /// Picks that do not fit the rule set or the Profile's mods, and why the asset rules of the Instance are not in
+    /// use when they cannot be read, one sentence each.
     pub problems: Vec<String>,
 }
 
@@ -143,6 +144,14 @@ fn refused(job: &'static str, why: impl std::fmt::Display) -> JobError {
 
 fn edit_refused(job: &'static str, error: &EditError) -> JobError {
     refused(job, error)
+}
+
+/// The refusal of a change. A group that is not there may be one of the asset rules that are not in use.
+fn unknown_or_refused(job: &'static str, error: &EditError, rules: Option<&str>) -> JobError {
+    match (error, rules) {
+        (EditError::UnknownGroup(_), Some(why)) => refused(job, format!("{error}. {why}")),
+        _ => edit_refused(job, error),
+    }
 }
 
 /// The Profile record to put the picks in when the Profile has none yet: its mods and plugin lists as they are.
@@ -205,13 +214,15 @@ pub fn list(
     progress.report(&Event::step("read-picks", "picks.list.reading"));
     let opened = open(target, false, LIST)?;
     let dir = opened.instance.profile_dir(&opened.profile);
-    let checked = load_checked(&OsFs, &dir, &RuleSet::shipped(), &ids(&opened.mods))
+    let rules = load_rules(&OsFs, &opened.instance.root);
+    let checked = load_checked(&OsFs, &dir, &rules.rule_set, &ids(&opened.mods))
         .map_err(|e| refused(LIST, e))?;
+    let picks = checked.problems.iter().map(ToString::to_string);
     Ok(Outcome::Done(ListOutput {
         schema_version: SCHEMA_VERSION,
         profile: opened.profile,
         picks: rows(&checked.picks),
-        problems: checked.problems.iter().map(ToString::to_string).collect(),
+        problems: rules.problem.into_iter().chain(picks).collect(),
     }))
 }
 
@@ -254,15 +265,16 @@ pub fn set(
     let opened = open(&request.target, true, SET)?;
     let dir = opened.instance.profile_dir(&opened.profile);
     let stored = nvmod_assets::load_picks(&OsFs, &dir).map_err(|e| refused(SET, e))?;
+    let rules = load_rules(&OsFs, &opened.instance.root);
     let (edited, changed) = set_pick(
         &stored,
-        &RuleSet::shipped(),
+        &rules.rule_set,
         &ids(&opened.mods),
         &request.group,
         &request.mod_name,
         request.fallback,
     )
-    .map_err(|e| edit_refused(SET, &e))?;
+    .map_err(|e| unknown_or_refused(SET, &e, rules.problem.as_deref()))?;
     if changed {
         save_picks(&OsFs, &dir, &edited, &|| {
             fresh_record(&opened.instance, &opened.profile, &opened.mods)
@@ -330,19 +342,21 @@ pub fn groups(
     if cancel.is_cancelled() {
         return Ok(Outcome::Cancelled);
     }
-    let rule_set = RuleSet::shipped();
+    let opened = open(&request.target, false, GROUPS)?;
+    let rules = load_rules(&OsFs, &opened.instance.root);
+    let rule_set = rules.rule_set;
     let only = match &request.group {
         Some(text) => {
             let id = GroupId::new(text)
                 .map_err(|e| refused(GROUPS, EditError::BadGroup(text.clone(), e)))?;
             if rule_set.group(&id).is_none() {
-                return Err(refused(GROUPS, EditError::UnknownGroup(text.clone())));
+                let error = EditError::UnknownGroup(text.clone());
+                return Err(unknown_or_refused(GROUPS, &error, rules.problem.as_deref()));
             }
             Some(id)
         }
         None => None,
     };
-    let opened = open(&request.target, false, GROUPS)?;
     let dir = opened.instance.profile_dir(&opened.profile);
     let checked =
         load_checked(&OsFs, &dir, &rule_set, &ids(&opened.mods)).map_err(|e| refused(GROUPS, e))?;
@@ -378,6 +392,7 @@ pub fn groups(
         &preview,
         &resolution,
     );
+    report.problems.extend(rules.problem);
     report.problems.extend(listing.problems.iter().cloned());
     report.problems.extend(listing.not_loaded(&loaded));
     if let Some(id) = only {

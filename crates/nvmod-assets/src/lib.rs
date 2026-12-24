@@ -61,5 +61,8 @@ pub use ruleset::{
     GroupDef, MAX_BYTES, PathRule, Placement, Prefer, Rule, RuleSet, RuleSetError, SCHEMA_VERSION,
     UseRule, VariantRule,
 };
-pub use store::{CheckedPicks, PROFILE_FILE, StoreError, load_checked, load_picks, save_picks};
+pub use store::{
+    CheckedPicks, InstanceRules, PROFILE_FILE, RULES_FILE, StoreError, load_checked, load_picks,
+    load_rules, save_picks,
+};
 pub use stored::{StoredError, from_stored, to_stored};

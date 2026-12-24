@@ -12,7 +12,7 @@ one. The lint holds every file that is not an edge file to the purity of a domai
 
 | Module | Holds |
 | --- | --- |
-| `ruleset` | `RuleSet`: versioned data (`schema_version`, `rule_set_version`), a validating loader, ordered path rules (folder prefix, name pattern, kind of file), variant rules (suffixes of normal and glow maps follow the base texture), use rules, `layered` for a player's corrections. `RuleSet::shipped()` reads `rules/default.toml`. |
+| `ruleset` | `RuleSet`: versioned data (`schema_version`, `rule_set_version`), a validating loader, ordered path rules (folder prefix, name pattern, kind of file), variant rules (suffixes of normal and glow maps follow the base texture), use rules, `layered` for a player's corrections and `over`, which reads a player's file on top of a set. `RuleSet::shipped()` reads `rules/default.toml`. |
 | `classify` | `classify(files, rule_set, uses)`: every file in exactly one group, with the deciding rule (`Decision`); `UseTable` is the input "path to kinds of record or mesh that refer to it"; disagreements between path and use rules are reported. |
 | `picks` | `Picks` (ordered, validated, serde with `schema_version`), `PickRule` (group and mod identity, for a mod list), `PickRanks` (the picks as `nvdata-vfs` override ranks). |
 | `resolve` | `resolve(sources, picks, classification, mesh_textures)`: winners, order of copies, reason (`Reason`) and `Warning`s. |
@@ -40,7 +40,7 @@ The wiring slice is built: the Profile stores picks (`profile.json`, schema 2), 
 `PickOrder` (as ranks of `nvdata-vfs`), the launch plan digest covers picks (`nvplay-contract`), `nvmod picks` and
 `nvmod groups` run as jobs of `nvmod-api`, and a mod list carries picks (`raul-modlist`). The
 edge files are `read.rs` (the mod folder, textures, meshes), `gather.rs` (the offerings for the
-groups view) and `store.rs` (the Profile record). `edit.rs` holds the two edits of the picks,
+groups view) and `store.rs` (the Profile record, and `load_rules`: the player's rules in `asset-rules.toml` of the Instance in front of the shipped ones; staging, the conflict view and the picks jobs take their rules from it). `edit.rs` holds the two edits of the picks,
 `order.rs` the picks as the override ranks every site gives `nvdata-vfs` (it orders nothing itself), `report.rs` the groups view data.
 
 ## Follow-up
@@ -50,7 +50,6 @@ groups view) and `store.rs` (the Profile record). `edit.rs` holds the two edits 
 2. LOD marked stale when a changed group feeds it.
 3. Interface: a groups view and pick editing in the window; `raul` takes the commands over
    (ADR 0056).
-4. A per-Instance rule set file and where it is stored.
-5. The engine reads the picks from the launch plan.
-6. Apply the picks of a mod list when `raul` installs it (the list carries them, and
+4. The engine reads the picks from the launch plan.
+5. Apply the picks of a mod list when `raul` installs it (the list carries them, and
    `raul_modlist::picks::import_picks` reads them).

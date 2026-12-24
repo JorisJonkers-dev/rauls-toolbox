@@ -124,6 +124,10 @@ pub struct Report {
     pub mods: Vec<ModConflict>,
     /// Every contested path once, in path order.
     pub conflicts: Vec<Contested>,
+    /// What was not used to make the report, one sentence each: the asset rules of the Instance when their file
+    /// cannot be read. Absent when there is nothing to say.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub problems: Vec<String>,
     /// Enabled Mods left out of the report (a generated Mod), one reason each; absent when none was.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub excluded: Vec<Excluded>,
@@ -257,29 +261,34 @@ pub(crate) fn builder_of(layers: &[Layer], order: &PickOrder) -> nvdata_vfs::Vfs
     builder
 }
 
-/// The order the `picks` of a Profile give to the copies of the files of `layers`: files are classified by the
-/// shipped rule set, and a layer named Overwrite stays on top. No picks gives an order that changes nothing.
+/// The order the `picks` of a Profile give to the copies of the files of `layers`: files are classified by
+/// `rule_set`, and a layer named Overwrite stays on top. No picks gives an order that changes nothing.
 #[must_use]
-pub fn pick_order(picks: &Picks, layers: &[Layer]) -> PickOrder {
+pub fn pick_order(picks: &Picks, rule_set: &RuleSet, layers: &[Layer]) -> PickOrder {
     PickOrder::for_paths(
         picks,
-        &RuleSet::shipped(),
+        rule_set,
         layers
             .iter()
             .flat_map(|layer| layer.files.iter().map(String::as_str)),
     )
 }
 
-/// The picks stored in `profile`, and the order they give to `layers`.
+/// The order that the picks stored in `profile` give to `layers` under the asset rules of the Instance, and why the
+/// rules of the player are not in it.
 fn stored_order(
     instance: &NvmodInstance,
     profile: &str,
     layers: &[Layer],
-) -> Result<PickOrder, ConflictError> {
+) -> Result<(PickOrder, Option<String>), ConflictError> {
     let dir = instance.profile_dir(profile);
     let picks = nvmod_assets::load_picks(&nvbase_files::OsFs, &dir)
         .map_err(|e| ConflictError::Refused(format!("{}: {e}", dir.display())))?;
-    Ok(pick_order(&picks, layers))
+    let rules = nvmod_assets::load_rules(&nvbase_files::OsFs, &instance.root);
+    if picks.is_empty() {
+        return Ok((PickOrder::none(), rules.problem));
+    }
+    Ok((pick_order(&picks, &rules.rule_set, layers), rules.problem))
 }
 
 /// Compute the conflicts of `layers` (highest priority first). Base layers are left out.
@@ -374,6 +383,7 @@ pub fn analyze_with(profile: &str, layers: &[Layer], order: &PickOrder) -> Repor
         profile: profile.to_owned(),
         mods,
         conflicts,
+        problems: Vec::new(),
         excluded: Vec::new(),
         archives: None,
     }
@@ -447,8 +457,9 @@ pub fn provider_file(
 /// See [`scan`].
 pub fn conflicts(instance: &NvmodInstance, profile: &str) -> Result<Report, ConflictError> {
     let (layers, excluded) = without_generated(instance, scan(instance, profile, false)?);
-    let order = stored_order(instance, profile, &layers)?;
+    let (order, problem) = stored_order(instance, profile, &layers)?;
     let mut report = analyze_with(profile, &layers, &order);
+    report.problems.extend(problem);
     report.excluded = excluded;
     Ok(report)
 }
@@ -463,8 +474,9 @@ pub fn conflicts_with_archives(
     profile: &str,
 ) -> Result<Report, ConflictError> {
     let (layers, excluded) = without_generated(instance, scan(instance, profile, false)?);
-    let order = stored_order(instance, profile, &layers)?;
+    let (order, problem) = stored_order(instance, profile, &layers)?;
     let mut report = analyze_with(profile, &layers, &order);
+    report.problems.extend(problem);
     report.excluded = excluded;
     report.archives = Some(archives::archive_report(instance, profile, &layers));
     Ok(report)
@@ -491,7 +503,7 @@ pub fn audit_archives(
 /// See [`scan`].
 pub fn tree(instance: &NvmodInstance, profile: &str) -> Result<Tree, ConflictError> {
     let layers = scan(instance, profile, true)?;
-    let order = stored_order(instance, profile, &layers)?;
+    let (order, _) = stored_order(instance, profile, &layers)?;
     Ok(tree_of_with(profile, &layers, &order))
 }
 
@@ -646,7 +658,7 @@ mod tests {
         let plain = analyze("P", &layers);
         assert_eq!(winner(&plain, "textures/landscape/roads/a.dds"), "top");
         let chosen = picks(&[("roads", "low")]);
-        let order = pick_order(&chosen, &layers);
+        let order = pick_order(&chosen, &RuleSet::shipped(), &layers);
         let picked = analyze_with("P", &layers, &order);
         assert_eq!(winner(&picked, "textures/landscape/roads/a.dds"), "low");
         assert_eq!(
@@ -675,7 +687,11 @@ mod tests {
             layer("mid", &[ROAD]),
             layer("low", &["textures/landscape/roads/other.dds"]),
         ];
-        let order = pick_order(&picks(&[("roads", "low"), ("roads", "mid")]), &layers);
+        let order = pick_order(
+            &picks(&[("roads", "low"), ("roads", "mid")]),
+            &RuleSet::shipped(),
+            &layers,
+        );
         assert_eq!(
             winner(
                 &analyze_with("P", &layers, &order),
@@ -683,7 +699,7 @@ mod tests {
             ),
             "mid"
         );
-        let order = pick_order(&picks(&[("roads", "low")]), &layers);
+        let order = pick_order(&picks(&[("roads", "low")]), &RuleSet::shipped(), &layers);
         assert_eq!(
             winner(
                 &analyze_with("P", &layers, &order),
@@ -707,6 +723,7 @@ mod tests {
         ];
         let order = pick_order(
             &picks(&[("roads", "low"), ("architecture", "low")]),
+            &RuleSet::shipped(),
             &layers,
         );
         let tree = tree_of_with("P", &layers, &order);
@@ -729,7 +746,11 @@ mod tests {
             files: vec![ROAD.to_owned()],
         };
         let layers = [layer("top", &[ROAD]), base];
-        let order = pick_order(&picks(&[("roads", "elsewhere")]), &layers);
+        let order = pick_order(
+            &picks(&[("roads", "elsewhere")]),
+            &RuleSet::shipped(),
+            &layers,
+        );
         let tree = tree_of_with("P", &layers, &order);
         assert_eq!(tree.entries[0].provider, "top");
     }
@@ -768,7 +789,7 @@ mod tests {
             #[test]
             fn with_no_picks_the_report_and_the_tree_are_what_they_were(layers in layers()) {
                 covers(&[ids::staging::asset_groups::NO_PICKS_CHANGES_NOTHING]);
-                let order = pick_order(&Picks::default(), &layers);
+                let order = pick_order(&Picks::default(), &RuleSet::shipped(), &layers);
                 prop_assert!(order.is_none());
                 prop_assert_eq!(analyze("P", &layers), analyze_with("P", &layers, &order));
                 prop_assert_eq!(tree_of("P", &layers), tree_of_with("P", &layers, &order));

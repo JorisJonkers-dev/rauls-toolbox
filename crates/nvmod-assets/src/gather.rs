@@ -255,6 +255,8 @@ mod tests {
     use super::*;
     use crate::classify::{UseTable, classify};
     use crate::facts::testbytes::{dds, nif};
+    use crate::picks::{Pick, Picks};
+    use crate::resolve::{Warning, resolve};
     use crate::ruleset::RuleSet;
     use nvbase_files::MemFs;
 
@@ -433,6 +435,39 @@ mod tests {
         let offerings = read_offerings(&fs, &listing, &classification, &everything);
         assert_eq!(offerings.len(), 1);
         assert_eq!(offerings[0].facts.size, 5);
+    }
+
+    #[test]
+    fn a_mesh_that_names_a_texture_only_the_game_has_gives_no_warning() {
+        nvmod_testkit::covers(&[nvmod_testkit::ids::staging::asset_groups::PICK_WARNINGS]);
+        let mesh = nif(&["textures\\landscape\\rocks\\rock_a.dds"]);
+        let fs = MemFs::new()
+            .file_bytes(format!("/base/Data/{SHARED_TEXTURE}"), dds(16))
+            .file_bytes(format!("/mods/Odd/{CROSS_MESH}"), mesh)
+            .dir("/mods/Crisp");
+        let mods = [CRISP, ODD].map(|name| ModDir {
+            id: ModId::new(name).unwrap(),
+            dir: PathBuf::from(format!("/mods/{name}")),
+        });
+        let rocks = Pick {
+            group: GroupId::new("rocks").unwrap(),
+            mod_id: ModId::new(ODD).unwrap(),
+        };
+        let picks = Picks::new(vec![rocks]).unwrap();
+        let warnings = |fs: &MemFs| {
+            let listing = list_mods(fs, &mods, &skip_meta);
+            let classification = classify(listing.paths(), &RuleSet::shipped(), &UseTable::new());
+            let table = read_mesh_table(fs, &listing, &classification, &everything);
+            assert!(table.textures(CROSS_MESH).is_some());
+            resolve(&listing.sources(&[]), &picks, &classification, &table).warnings
+        };
+        assert_eq!(warnings(&fs), []);
+        // The same texture in another mod does give one.
+        let fs = fs.file_bytes(format!("/mods/Crisp/{SHARED_TEXTURE}"), dds(16));
+        assert!(matches!(
+            warnings(&fs)[..],
+            [Warning::MeshTextureFromOtherMod { .. }]
+        ));
     }
 
     #[test]

@@ -29,6 +29,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+pub use nvmod_assets::RULES_FILE as ASSET_RULES_FILE;
 pub use plan::{Collision, is_mod_metadata, mod_files};
 pub use records::Record;
 pub use sweep::PROTECT_FILE;
@@ -276,9 +277,18 @@ fn plan_without(
     if overwrite.is_dir() {
         inputs.overwrite = Some(walked(&overwrite));
     }
+    let rules = nvmod_assets::load_rules(&nvbase_files::OsFs, &instance.root);
+    if let Some(why) = rules.problem {
+        findings.push(Finding::new(
+            "stage.asset-rules-refused",
+            Severity::Warning,
+            nvmod_assets::RULES_FILE,
+            why,
+        ));
+    }
     let order = nvmod_assets::PickOrder::for_paths(
         &picks,
-        &nvmod_assets::RuleSet::shipped(),
+        &rules.rule_set,
         inputs
             .base
             .iter()

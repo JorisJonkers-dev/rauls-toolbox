@@ -25,14 +25,15 @@ What works:
   picks and how many files it wins. It prints the warnings and the disagreements.
 - The Staging tree, the conflict view and the virtual Data tree take their winners from one
   place, `nvdata-vfs`, so they agree. With no picks they are exactly what they were.
+- An Instance may have a file with rules of your own, `asset-rules.toml`. They go in front of the
+  shipped rules, and staging, the conflict view and the commands follow them.
 - The launch plan carries the picks and its digest covers them.
 - A mod list carries the picks as rules (a group and the id of a Mod of the list, never a
   file); a rule that names a Mod the list lacks is refused with a sentence.
 
 **Not built yet:** no window offers the groups or the picks; nothing reads the use table from
 plugins and meshes, so a texture in an odd folder lands in `other` instead of with the object
-that uses it; LOD is not marked stale when a changed group feeds it; the rule set is the shipped
-one only (no per-Instance rule set file); `raul` does not apply the picks of a list it installs
+that uses it; LOD is not marked stale when a changed group feeds it; `raul` does not apply the picks of a list it installs
 (the list carries them, and `nvmod picks set` applies them by hand); the engine does not take the
 picks from the launch plan yet.
 
@@ -123,18 +124,53 @@ The third line is the look "roads of one mod, rocks of another, the rest by prio
 - **The warning.** When a mesh won through a pick refers to a texture that another mod wins,
   Raul warns: the mesh may not fit that texture. The warning says whether the mesh's own mod
   has a copy of the texture. Two more warnings: a pick that selects nothing (the mod has no
-  file in the group), and a pick that wins nothing (earlier picks cover every file).
-- **A rule set that cannot be read** is refused whole, with the reason; the shipped rule set
-  stays in use.
+  file in the group), and a pick that wins nothing (earlier picks cover every file). A mesh that
+  names a texture which only the game has gives no warning.
+- **Rules that cannot be read.** When `asset-rules.toml` has a mistake, Raul uses none of it. The
+  shipped rules stay in use, and `nvmod groups`, `nvmod picks list`, `nvmod conflicts` and
+  `nvmod stage` say what is wrong.
 
-### How to correct a rule set
+### How to correct a rule
 
-A file in the wrong group is a wrong rule, not a wrong pick. Copy the shipped rule set, or
-write a small one, and put your rules in front: your rules are read first, so they win over the
-shipped ones. Change a group's `on_disagreement` to `"use"` where the use rules know better
-than the folders. Rules are data in a TOML file with a `schema_version`; the loader names the
-rule that is wrong. A rule set holds folders, name patterns and kinds of record, never names
-taken from a game file.
+A file in the wrong group is a wrong rule, not a wrong pick. Put your own rules in the file
+`asset-rules.toml` in the folder of the Instance, next to `nvmod-instance.json`. They are read
+first, so they win over the shipped ones. They hold for every Profile of the Instance.
+
+```toml
+schema_version = 1
+id = "my-rules"
+rule_set_version = 1
+title = "My rules"
+
+# Everything in this folder is a road.
+[[rule]]
+group = "roads"
+folder = "textures/made-up/tarmac"
+
+# A group of your own, for textures with "sign" in their name.
+[[group]]
+id = "signs"
+title = "Signs"
+
+[[rule]]
+group = "signs"
+name = "*sign*"
+file_kind = "texture"
+```
+
+- The four lines at the top are required.
+- A `[[rule]]` names a group and at least one of `folder` (that folder and everything below it),
+  `name` (a pattern for the name of the file, without its folder) and `file_kind` (`texture` or
+  `mesh`). With more than one of them, all must fit. The first rule that fits decides.
+- You may name the shipped groups. A `[[group]]` with the id of a shipped group changes its title
+  and its `on_disagreement`: `"use"` where the use rules know better than the folders.
+- The [shipped rules](../../crates/nvmod-assets/rules/default.toml) show every kind of rule.
+
+After a change run `nvmod groups` to see where the files are now. The next start builds the Staging
+tree again. When you *delete* the file, run `nvmod stage` yourself: Raul does not notice that at the
+start.
+
+Rules hold folders, name patterns and kinds of record, never names taken from a game file.
 
 ## Limits and known faults
 

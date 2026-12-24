@@ -61,6 +61,9 @@ fn print_report(report: &Report, json: bool, out: &mut dyn Write) -> u8 {
         report.profile,
         report.conflicts.len()
     );
+    for problem in &report.problems {
+        let _ = writeln!(out, "  {problem}");
+    }
     for left_out in &report.excluded {
         let _ = writeln!(out, "  {}", left_out.reason);
     }

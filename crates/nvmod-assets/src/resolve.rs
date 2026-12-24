@@ -55,7 +55,8 @@ impl Layer {
 /// One source of files: a mod's loose folder, or one of its archives.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Source {
-    /// The mod. The game's own data folder is a source too, with its own id.
+    /// The mod. The game's own data folder is not a source: a texture that only the game has is then
+    /// won by nobody here, and a picked mesh that names it gives no [`Warning`].
     pub mod_id: ModId,
     /// Loose or archive.
     pub layer: Layer,

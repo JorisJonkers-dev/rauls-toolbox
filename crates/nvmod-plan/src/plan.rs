@@ -546,7 +546,7 @@ fn profile_of(plan: &RunPlan) -> String {
 }
 
 /// Decide what happens to the Staging tree of `profile` before a run: built when missing, rebuilt when
-/// `modlist.txt`, `profile.json`, the `mods` folder or `overwrite` is newer than the tree's manifest or when
+/// `modlist.txt`, `profile.json`, the asset rules, the `mods` folder or `overwrite` is newer than the tree's manifest or when
 /// `force`, kept otherwise, and left alone when `skip`. A change inside a Mod's own folder does not move the
 /// `mods` folder's time; `--restage` is for that.
 #[must_use]
@@ -576,6 +576,7 @@ pub fn plan_staging(
     let inputs = [
         instance.profile_dir(profile).join("modlist.txt"),
         instance.profile_dir(profile).join("profile.json"),
+        instance.root.join(nvmod_deploy::ASSET_RULES_FILE),
         instance.root.join("mods"),
         instance.root.join("overwrite"),
     ];
@@ -605,6 +606,35 @@ pub fn plan_staging(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use nvdata_testkit::{TempDir, write_file};
+    use nvmod_testkit::BaseBuilder;
+
+    #[test]
+    fn a_change_of_the_asset_rules_after_the_tree_was_built_builds_it_again() {
+        let base = TempDir::new("plan-rules-base");
+        BaseBuilder::steam().write(base.path());
+        let dir = TempDir::new("plan-rules");
+        let root = dir.path().join("fnv");
+        let instance = NvmodInstance::create(&root, base.path()).expect("create the Instance");
+        for list in ["modlist.txt", "plugins.txt", "loadorder.txt"] {
+            write_file(&root, &format!("profiles/Default/{list}"), b"");
+        }
+        nvmod_deploy::stage(&instance, "Default", nvmod_deploy::Options::default()).unwrap();
+        let action = || plan_staging(&instance, "Default", false, false);
+        assert_eq!(action(), StagingAction::Current);
+        let rules = root.join(nvmod_deploy::ASSET_RULES_FILE);
+        std::fs::write(&rules, "").unwrap();
+        // Later than the tree on every file system, also one that keeps whole seconds.
+        let later = std::time::SystemTime::now() + std::time::Duration::from_secs(10);
+        let file = std::fs::File::options().write(true).open(&rules).unwrap();
+        file.set_modified(later).unwrap();
+        assert_eq!(
+            action(),
+            StagingAction::Rebuild {
+                reason: "asset-rules.toml changed after the tree was built".to_owned()
+            }
+        );
+    }
 
     #[test]
     fn arguments_split_on_spaces_and_group_in_quotes() {
