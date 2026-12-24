@@ -279,3 +279,141 @@ impl ManifestLoader {
         manifest.checks.clone().unwrap_or_default()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::{Value, json};
+
+    fn manifest(value: Value) -> TtwManifest {
+        ManifestLoader::load_from_bytes(value.to_string().as_bytes()).unwrap()
+    }
+
+    fn code(error: &anyhow::Error) -> ErrorCode {
+        error.downcast_ref::<InstallError>().unwrap().code
+    }
+
+    fn folder(name: &str, value: &str) -> Value {
+        json!({"Name": name, "Type": 0, "Value": value})
+    }
+
+    #[test]
+    fn a_manifest_is_read_from_its_file_also_with_a_byte_order_mark() {
+        let dir = ttwright_testkit::TempDir::new("manifest");
+        let path = dir.join("a.json");
+        let error = ManifestLoader::load_from_file(&path).unwrap_err();
+        assert_eq!(code(&error), ErrorCode::ManifestMissing);
+        std::fs::write(
+            &path,
+            b"\xEF\xBB\xBF{\"Package\": {\"Title\": \"Synthetic\"}}",
+        )
+        .unwrap();
+        let read = ManifestLoader::load_from_file(&path).unwrap();
+        assert_eq!(read.package.unwrap().title.as_deref(), Some("Synthetic"));
+        std::fs::write(&path, b"{").unwrap();
+        let error = ManifestLoader::load_from_file(&path).unwrap_err();
+        assert_eq!(code(&error), ErrorCode::ManifestInvalid);
+    }
+
+    #[test]
+    fn an_empty_manifest_has_nothing_and_is_not_an_error() {
+        for empty in [
+            json!({}),
+            json!({"Assets": [], "Locations": [], "Variables": []}),
+        ] {
+            let m = manifest(empty);
+            assert!(ManifestLoader::parse_assets(&m).unwrap().is_empty());
+            assert!(ManifestLoader::get_locations(&m, 0).unwrap().is_empty());
+            assert!(ManifestLoader::get_variables(&m, 0).unwrap().is_empty());
+            assert!(
+                ManifestLoader::get_bsa_target_locations(&m)
+                    .unwrap()
+                    .is_empty()
+            );
+            assert!(ManifestLoader::get_checks(&m).is_empty());
+            assert_eq!(ManifestLoader::select_best_profile(&m), 0);
+        }
+    }
+
+    #[test]
+    fn an_asset_knows_its_place_and_one_that_cannot_be_read_stops_all() {
+        let whole = json!([0, 0, "", 0, 0, 1, "a.txt"]);
+        let assets =
+            ManifestLoader::parse_assets(&manifest(json!({"Assets": [whole, whole]}))).unwrap();
+        assert_eq!(assets.iter().map(|a| a.index).collect::<Vec<_>>(), [0, 1]);
+        for bad in [
+            json!("text"),
+            json!([0, 0]),
+            json!([0, "x", "", 0, 0, 1, "a.txt"]),
+        ] {
+            let m = manifest(json!({"Assets": [whole, bad]}));
+            let error = ManifestLoader::parse_assets(&m).unwrap_err();
+            assert_eq!(code(&error), ErrorCode::ManifestInvalid);
+            assert!(error.to_string().starts_with("asset 1"), "{error}");
+        }
+    }
+
+    #[test]
+    fn a_profile_that_is_not_there_is_an_error() {
+        let m = manifest(json!({
+            "Locations": [[folder("a", "x")], [folder("b", "y")]],
+            "Variables": [[{"Name": "V", "Type": 0, "Value": "v"}]],
+        }));
+        let second = ManifestLoader::get_locations(&m, 1).unwrap();
+        assert_eq!(second[0].name.as_deref(), Some("b"));
+        assert!(ManifestLoader::get_locations(&m, 2).is_err());
+        assert_eq!(ManifestLoader::get_variables(&m, 0).unwrap().len(), 1);
+        assert!(ManifestLoader::get_variables(&m, 1).is_err());
+    }
+
+    #[test]
+    fn the_first_profile_is_left_only_for_one_without_folders_of_another_machine() {
+        let fixed = folder("out", r"C:\Users\Author\out");
+        let open = folder("out", "%DESTINATION%");
+        let archive = json!({"Name": "In.bsa", "Type": 1, "Value": r"C:\In.bsa"});
+        for (profiles, best) in [
+            (json!([[open], [fixed]]), 0),
+            (json!([[fixed], [open]]), 1),
+            // The second is no better, the third is. The path of an archive to read does not count.
+            (
+                json!([[fixed], [folder("out", "D:/out")], [open, archive]]),
+                2,
+            ),
+            (json!([[fixed], [folder("out", "relative")]]), 0),
+            (json!([[fixed]]), 0),
+            (json!([[archive], [open]]), 0),
+        ] {
+            let m = manifest(json!({"Locations": profiles}));
+            assert_eq!(
+                ManifestLoader::select_best_profile(&m),
+                best,
+                "{:?}",
+                m.locations
+            );
+        }
+    }
+
+    #[test]
+    fn the_archives_to_write_come_from_the_first_profile_that_has_any() {
+        let names = |m: &TtwManifest| -> Vec<String> {
+            ManifestLoader::get_bsa_target_locations(m)
+                .unwrap()
+                .into_iter()
+                .filter_map(|l| l.name)
+                .collect()
+        };
+        let target = |name: &str, value: &str, flags: Value| json!({"Name": name, "Type": 2, "Value": value, "ArchiveFlags": flags});
+        // The first has no archive with flags, so its folder with the name of an archive does not count either.
+        let m = manifest(json!({"Locations": [
+            [folder("Old.bsa", "%DESTINATION%"), target("no flags", "a.bsa", Value::Null)],
+            [target("one", r"%DESTINATION%\One.BSA", json!(3)), target("no archive", "x.txt", json!(3))],
+        ]}));
+        assert_eq!(names(&m), ["one"]);
+        // The older style: a folder with the name of an archive.
+        let m = manifest(json!({"Locations": [
+            [folder("Out", "%DESTINATION%")],
+            [folder("Old.BSA", "%DESTINATION%")],
+        ]}));
+        assert_eq!(names(&m), ["Old.BSA"]);
+    }
+}

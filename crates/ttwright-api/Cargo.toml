@@ -17,7 +17,6 @@ edge = [
     "src/api.rs",
     "src/app/install_runner.rs",
     "src/app/journal.rs",
-    "src/config_files.rs",
     "src/services/archive/bsa/writer.rs",
     "src/services/archive/mpi/extractor.rs",
     "src/services/archive/open.rs",
@@ -34,6 +33,7 @@ edge = [
 anyhow.workspace = true
 ba2.workspace = true
 dirs.workspace = true
+fs4.workspace = true
 hex.workspace = true
 nvbase-paths = { path = "../nvbase-paths" }
 nvbase-files = { path = "../nvbase-files" }
@@ -60,22 +60,10 @@ workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
 [target.'cfg(windows)'.dependencies]
 cc.workspace = true
 
-[target.'cfg(unix)'.dependencies]
-libc.workspace = true
-
 [dev-dependencies]
 nvdata-testkit = { path = "../nvdata-testkit" }
 serde_json.workspace = true
 ttwright-testkit = { path = "../ttwright-testkit" }
 
-# Not `workspace = true`: the workspace forbids unsafe_code, and this crate needs it (see "Unsafe" in README.md).
-# These are the workspace lints except unsafe_code, plus the source's unsafe_op_in_unsafe_fn = "deny".
-[lints.rust]
-missing_docs = "warn"
-unsafe_op_in_unsafe_fn = "deny"
-
-[lints.clippy]
-pedantic = { level = "warn", priority = -1 }
-
-[lints.cargo]
-unused_dependencies = "allow"
+[lints]
+workspace = true

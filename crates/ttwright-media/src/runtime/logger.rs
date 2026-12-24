@@ -89,21 +89,6 @@ impl Logger {
         })
     }
 
-    /// Initialize a simple console-only logger (for commands that don't need file logging)
-    pub fn init_console_only() -> Result<()> {
-        // Default to WARN for external crates, INFO for our crate
-        let env_filter = EnvFilter::try_from_default_env()
-            .unwrap_or_else(|_| EnvFilter::new("warn,ttwright_core=info,ttwright=info"));
-
-        tracing_subscriber::registry()
-            .with(env_filter)
-            .with(fmt::layer().with_target(false))
-            .try_init()
-            .context("Failed to initialize tracing subscriber")?;
-
-        Ok(())
-    }
-
     /// Get the log directory path (next to executable, or the user's data
     /// directory when the executable lives somewhere read-only)
     fn get_log_directory() -> Result<PathBuf> {
@@ -158,32 +143,6 @@ impl Logger {
     /// Get the path to the current log file
     pub fn log_path(&self) -> &PathBuf {
         &self.log_path
-    }
-
-    /// Log installation completion summary
-    pub fn log_summary(
-        &self,
-        success: usize,
-        failed: usize,
-        bsa_created: usize,
-        bsa_failed: usize,
-    ) {
-        tracing::info!("=== Installation Summary ===");
-        tracing::info!("Assets processed: {} success, {} failed", success, failed);
-        tracing::info!(
-            "BSA archives: {} created, {} failed",
-            bsa_created,
-            bsa_failed
-        );
-        tracing::info!(
-            "Completed at: {}",
-            now_local()
-                .format(format_description!(
-                    "[year]-[month]-[day] [hour]:[minute]:[second]"
-                ))
-                .unwrap_or_default()
-        );
-        tracing::info!("Log saved to: {}", self.log_path.display());
     }
 
     /// List recent log files

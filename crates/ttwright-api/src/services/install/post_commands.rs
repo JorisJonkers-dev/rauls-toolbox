@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: ttwright-rs/ttwright-core
 use super::ManifestLoader;
+use crate::services::find_file_case_insensitive;
 use crate::services::runtime::Containment;
 use anyhow::{Context, Result};
 use std::path::{Component, Path, PathBuf};
@@ -84,7 +85,7 @@ impl ManifestLoader {
                 let path = target.path;
                 // The last line of defence, on the final path (links and `..` resolved).
                 guard.check(&path)?;
-                if path.exists() {
+                if let Some(path) = on_disk(&path, &guard)? {
                     std::fs::remove_file(&path)
                         .with_context(|| format!("Failed to delete: {}", path.display()))?;
                     tracing::info!("  Deleted: {}", path.display());
@@ -92,14 +93,11 @@ impl ManifestLoader {
             }
             Command::Rename { old, new_name } => {
                 let old_path = old.path;
-                let new_path = old_path
-                    .parent()
-                    .unwrap_or(std::path::Path::new("."))
-                    .join(&new_name);
                 guard.check(&old_path)?;
-                guard.check(&new_path)?;
 
-                if old_path.exists() {
+                if let Some(old_path) = on_disk(&old_path, &guard)? {
+                    let new_path = old_path.with_file_name(&new_name);
+                    guard.check(&new_path)?;
                     std::fs::rename(&old_path, &new_path).with_context(|| {
                         format!(
                             "Failed to rename: {} -> {}",
@@ -120,6 +118,16 @@ impl ManifestLoader {
 
         Ok(())
     }
+}
+
+/// The file that `path` names, or `None` when there is none. A command is written for Windows, where the case of a
+/// name does not matter, so a file whose name differs in case only is that file.
+fn on_disk(path: &Path, guard: &Containment) -> Result<Option<PathBuf>> {
+    let found = find_file_case_insensitive(path);
+    if let Some(found) = &found {
+        guard.check(found)?;
+    }
+    Ok(found)
 }
 
 fn parse_command(cmd: &str, destination: &str) -> Result<Command> {
@@ -362,5 +370,49 @@ mod tests {
         assert_eq!((success, failed), (0, 1));
         assert!(file.exists());
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// Run one command in `dir` and say how it ended: (done, failed).
+    fn run(dir: &ttwright_testkit::TempDir, command: &str) -> (usize, usize) {
+        let commands = [PostCommand {
+            value: Some(command.to_owned()),
+            wait: false,
+            hidden: false,
+            extra: serde_json::Map::new(),
+        }];
+        ManifestLoader::execute_post_commands(&commands, &dir.path().display().to_string()).unwrap()
+    }
+
+    #[test]
+    fn a_command_finds_its_file_whatever_the_case_of_its_name() {
+        let dir = ttwright_testkit::TempDir::new("post-case");
+        ttwright_testkit::write(&dir.join("Sub/Old.BSA"), b"synthetic");
+        ttwright_testkit::write(&dir.join("Sub/Gone.txt"), b"synthetic");
+        let rename = r#"CMD /C REN "%DESTINATION%\sub\old.bsa" "New.bsa""#;
+        assert_eq!(run(&dir, rename), (1, 0));
+        assert!(!dir.join("Sub/Old.BSA").exists() && dir.join("Sub/New.bsa").is_file());
+        assert_eq!(
+            run(&dir, r#"cmd.exe /c DEL "%DESTINATION%\sub\gone.TXT""#),
+            (1, 0)
+        );
+        assert!(!dir.join("Sub/Gone.txt").exists());
+        // A resumed install runs the commands again: a file that is gone already is no failure.
+        assert_eq!(run(&dir, rename), (1, 0));
+        assert!(dir.join("Sub/New.bsa").is_file());
+    }
+
+    #[test]
+    fn a_command_that_cannot_be_done_is_counted_as_failed() {
+        let dir = ttwright_testkit::TempDir::new("post-bad");
+        ttwright_testkit::write(&dir.join("folder/inside.txt"), b"synthetic");
+        for command in [
+            "copy a b",
+            r#"ren "%DESTINATION%\only-one-name""#,
+            // `del` works on files. It must not take a folder with it.
+            r#"del "%DESTINATION%\folder""#,
+        ] {
+            assert_eq!(run(&dir, command), (0, 1), "{command}");
+        }
+        assert!(dir.join("folder/inside.txt").is_file());
     }
 }

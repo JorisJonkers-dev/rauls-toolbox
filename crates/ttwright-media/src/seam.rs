@@ -31,8 +31,7 @@ impl AssetRun for Run {
         assets: &[Asset],
         progress: &(dyn Fn(usize, usize, &str) + Send + Sync),
     ) -> Result<ProcessingStats> {
-        self.0
-            .process_assets_streaming_with_callback(assets, progress)
+        self.0.process_assets(assets, progress)
     }
 }
 

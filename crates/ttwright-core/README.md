@@ -8,9 +8,7 @@ other MPI packages, a rewrite of [SulfurNitride/TTW_Linux_Installer](https://git
 The crates are released together with one version number, so use the same version of every `ttwright-*` crate you depend on.
 You need your own copy of the games; no game files are included.
 
-Role: `domain`. The crate does no input or output: it holds plain values and the functions over them. The methods that
-read or write files (`InstallConfig::validate`, `from_file`, `save_to_file`) live in `ttwright-api`, as the trait
-`InstallConfigFiles`.
+Role: `domain`. The crate does no input or output: it holds plain values and the functions over them.
 
 ```sh
 cargo add ttwright-core

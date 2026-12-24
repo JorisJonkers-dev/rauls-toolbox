@@ -321,27 +321,6 @@ impl LocationResolver {
 
         resolved
     }
-
-    /// Print location summary for debugging
-    pub fn print_locations(&self) {
-        tracing::info!("\nLocations:");
-        for (i, loc) in self.locations.iter().enumerate() {
-            let type_name = match loc.loc_type {
-                0 => "Directory",
-                1 => "BSA Source",
-                2 => "BSA Target",
-                _ => "Unknown",
-            };
-            let resolved = self.resolve_path(i as i32).unwrap_or_default();
-            tracing::info!(
-                "  [{}] {} ({}): {}",
-                i,
-                loc.name.as_deref().unwrap_or("?"),
-                type_name,
-                resolved.display()
-            );
-        }
-    }
 }
 
 /// A [`RedirectedFile`] for the file meant at `meant` and written at `written` (inside `destination`).
@@ -412,10 +391,7 @@ fn is_windows_absolute_path(path: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::LocationResolver;
-    use crate::app::DeclaredLocation;
-    use std::path::PathBuf;
-    use ttwright_core::models::{InstallConfig, Location};
+    use super::*;
 
     fn declared(index: usize, name: &str, path: Option<PathBuf>) -> DeclaredLocation {
         DeclaredLocation {
@@ -539,5 +515,173 @@ mod tests {
             resolver().resolve_path(1).unwrap(),
             PathBuf::from(r"D:\Games\TTW Output")
         );
+    }
+
+    fn location(name: &str, kind: i32, value: &str) -> Location {
+        Location {
+            name: Some(name.to_owned()),
+            loc_type: kind,
+            value: Some(value.to_owned()),
+            create_folder: None,
+            archive_type: None,
+            archive_flags: None,
+            files_flags: None,
+            archive_compressed: None,
+            extra: serde_json::Map::new(),
+        }
+    }
+
+    /// The folders of a machine without drive letters, so that a test reads the same on every system.
+    fn here() -> InstallConfig {
+        InstallConfig {
+            fallout3_root: "/games/fo3".to_owned(),
+            falloutnv_root: "/games/fo3/nested/fnv".to_owned(),
+            oblivion_root: "/games/tes4".to_owned(),
+            destination_path: "/out".to_owned(),
+            mpi_package_path: String::new(),
+        }
+    }
+
+    fn variable(name: &str, kind: i32, value: &str) -> Variable {
+        Variable {
+            name: Some(name.to_owned()),
+            var_type: kind,
+            value: Some(value.to_owned()),
+            exclude_delimiter: false,
+            extra: serde_json::Map::new(),
+        }
+    }
+
+    #[test]
+    fn a_variable_of_the_manifest_may_name_others_and_never_replaces_the_destination() {
+        let resolver = LocationResolver::new(
+            vec![
+                location("a", 0, "%INNER%/x"),
+                location("b", 0, "%DESTINATION%"),
+                location("c", 0, "%FNVDATA%"),
+                location("d", 0, "%LOOP%"),
+            ],
+            here(),
+        )
+        .with_variables(&[
+            variable("OUTER", 0, "/base"),
+            variable("INNER", 0, "%OUTER%/inner"),
+            variable("Destination", 0, "/of/the/author"),
+            // What the registry of Windows says is not known here: the folder given for the game is used.
+            variable("FNVDATA", 4, r"HKLM\Software\Synthetic"),
+            // Two that name each other end after a few rounds, and stay unresolved.
+            variable("LOOP", 0, "%POOL%"),
+            variable("POOL", 0, "%LOOP%"),
+        ]);
+        let path = |at| resolver.resolve_path(at).unwrap();
+        assert_eq!(path(0), Path::new("/base/inner/x"));
+        assert_eq!(path(1), Path::new("/out"));
+        assert_eq!(path(2), Path::new("/games/fo3/nested/fnv").join("Data"));
+        assert!(path(3).to_string_lossy().contains('%'));
+    }
+
+    #[test]
+    fn every_game_has_its_two_names_for_its_folder_and_its_data() {
+        for (name, folder) in [
+            ("%FO3ROOT%|%FALLOUT3ROOT%", "/games/fo3"),
+            ("%FO3DATA%|%FALLOUT3DATA%", "/games/fo3/Data"),
+            ("%FNVROOT%|%FALLOUTNVROOT%", "/games/fo3/nested/fnv"),
+            ("%FNVDATA%|%FALLOUTNVDATA%", "/games/fo3/nested/fnv/Data"),
+            ("%TES4ROOT%|%OBLIVIONROOT%", "/games/tes4"),
+            ("%TES4DATA%|%OBLIVIONDATA%", "/games/tes4/Data"),
+        ] {
+            for name in name.split('|') {
+                let resolver = LocationResolver::new(vec![location("x", 0, name)], here());
+                assert_eq!(
+                    resolver.resolve_path(0).unwrap(),
+                    Path::new(folder),
+                    "{name}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_location_that_the_manifest_does_not_have_is_an_error() {
+        let resolver = resolver();
+        for index in [-1, 3, i32::MAX] {
+            assert!(resolver.resolve_path(index).is_err());
+            assert!(resolver.get_location(index).is_err());
+            assert!(resolver.place(index, "a").is_err());
+            assert!(!resolver.is_bsa_location(index) && !resolver.is_bsa_creation_location(index));
+        }
+    }
+
+    #[test]
+    fn an_archive_to_read_has_no_folder_and_one_to_write_has_the_folder_it_goes_in() {
+        let resolver = LocationResolver::new(
+            vec![
+                location("read", 1, "%FO3DATA%/In.bsa"),
+                location("write", 2, "%DESTINATION%/sub/Out.bsa"),
+            ],
+            here(),
+        );
+        assert!(resolver.is_bsa_location(0) && !resolver.is_bsa_creation_location(0));
+        assert!(!resolver.is_bsa_location(1) && resolver.is_bsa_creation_location(1));
+        assert_eq!(
+            resolver.get_bsa_path(0).unwrap(),
+            Path::new("/games/fo3").join("Data/In.bsa")
+        );
+        assert!(resolver.get_bsa_path(1).is_err());
+        assert!(resolver.get_directory_path(0).is_err());
+        assert_eq!(
+            resolver.get_directory_path(1).unwrap(),
+            Path::new("/out/sub")
+        );
+    }
+
+    #[test]
+    fn a_file_outside_the_destination_goes_below_the_game_folder_it_was_meant_for() {
+        let dir = ttwright_testkit::TempDir::new("resolver-place");
+        let out = dir.join("out");
+        let config = InstallConfig {
+            destination_path: out.display().to_string(),
+            ..here()
+        };
+        let resolver = LocationResolver::new(
+            vec![
+                location("inside", 0, "%DESTINATION%/sub"),
+                location("data", 0, "%FO3DATA%"),
+                // Inside the folders of two games: the nearest one counts.
+                location("nested", 0, "%FNVROOT%/./x/../Data"),
+                location("My: folder!", 0, "/elsewhere"),
+                location("///", 0, "/elsewhere"),
+            ],
+            config,
+        );
+        let placed = resolver.place(0, r"a\b.txt").unwrap();
+        assert_eq!(
+            (placed.path, placed.redirected_from),
+            (out.join("sub/a/b.txt"), None)
+        );
+        let redirected = out.join(REDIRECT_DIR);
+        for (at, name, below) in [
+            (1, "data", "Data/b.txt"),
+            (2, "nested", "Data/b.txt"),
+            (3, "My: folder!", "My__folder/b.txt"),
+            (4, "///", "location/b.txt"),
+        ] {
+            let placed = resolver.place(at, "b.txt").unwrap();
+            assert_eq!(placed.path, redirected.join(below), "{name}");
+            let (from, meant) = placed.redirected_from.unwrap();
+            assert_eq!(from, name);
+            assert!(meant.ends_with("b.txt") && !meant.starts_with(&out));
+        }
+        for path in ["../b.txt", "", "/b.txt"] {
+            assert!(resolver.place(0, path).is_err() && resolver.place(1, path).is_err());
+        }
+        let record = redirected_file(
+            RedirectedStep::Asset,
+            "data".to_owned(),
+            Path::new("/games/b.txt"),
+            &redirected.join("Data/b.txt"),
+            &out,
+        );
+        assert_eq!(record.written_to, format!("{REDIRECT_DIR}/Data/b.txt"));
     }
 }

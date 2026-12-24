@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: ttwright-rs/ttwright-core
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result};
 use md5::Md5;
 use sha1::{Digest, Sha1};
 use std::collections::HashSet;
@@ -8,7 +8,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::app::Journal;
-use crate::services::LocationResolver;
+use crate::services::{LocationResolver, find_file_case_insensitive};
 use ttwright_core::models::{Asset, Check};
 use ttwright_core::path_utils::safe_join;
 
@@ -378,7 +378,7 @@ impl<'a> FileVerifier<'a> {
             return;
         }
 
-        let required_bytes = required_mb as u64 * 1_048_576; // Convert MB to bytes
+        let required_bytes = required_mb.unsigned_abs().saturating_mul(1_048_576);
 
         let path = match self.resolver.resolve_path(check.loc) {
             Ok(p) => p,
@@ -457,11 +457,8 @@ impl<'a> FileVerifier<'a> {
         let path_str = path.to_string_lossy().to_lowercase();
 
         // Check for problematic paths (Program Files on Windows)
-        let is_problematic = path_str.contains("program files")
-            || path_str.contains("programfiles")
-            || path_str.contains("program files (x86)");
-
-        let _expected_good = !check.inverted; // inverted=false means path should be good
+        let is_problematic =
+            path_str.contains("program files") || path_str.contains("programfiles");
 
         if is_problematic == check.inverted {
             // If inverted and problematic, or not inverted and not problematic = PASS
@@ -483,7 +480,8 @@ impl<'a> FileVerifier<'a> {
         }
     }
 
-    /// Resolve the file path for a check
+    /// The file a check is about. The manifest is written for Windows, where the case of a name does not matter, so
+    /// a file whose name differs in case only is that file.
     fn resolve_check_path(&self, check: &Check) -> Result<PathBuf> {
         let base_path = self
             .resolver
@@ -498,7 +496,8 @@ impl<'a> FileVerifier<'a> {
         // Normalize path separators
         let normalized = file_name.replace('\\', "/");
 
-        safe_join(&base_path, &normalized)
+        let path = safe_join(&base_path, &normalized)?;
+        Ok(find_file_case_insensitive(&path).unwrap_or(path))
     }
 }
 
@@ -510,7 +509,6 @@ pub fn compute_sha1(data: &[u8]) -> String {
     hex::encode(result)
 }
 
-/// Compute MD5 hash of data and return as lowercase hex string
 /// CRC-32 (IEEE, the zip and PNG polynomial) as 8 lower-case hex digits.
 pub fn compute_crc32(data: &[u8]) -> String {
     let mut crc = 0xFFFF_FFFFu32;
@@ -524,6 +522,7 @@ pub fn compute_crc32(data: &[u8]) -> String {
     format!("{:08x}", !crc)
 }
 
+/// Compute MD5 hash of data and return as lowercase hex string
 pub fn compute_md5(data: &[u8]) -> String {
     let mut hasher = Md5::new();
     hasher.update(data);
@@ -531,60 +530,16 @@ pub fn compute_md5(data: &[u8]) -> String {
     hex::encode(result)
 }
 
-/// Compute SHA1 hash of a file
-pub fn compute_file_sha1(path: &Path) -> Result<String> {
-    let data =
-        fs::read(path).with_context(|| format!("Failed to read file: {}", path.display()))?;
-    Ok(compute_sha1(&data))
-}
-
-/// Get available disk space at path
+/// The bytes a new file can use where `path` is, or would be made: the nearest folder above it that exists tells.
 fn get_available_space(path: &Path) -> Result<u64> {
-    // Find an existing parent directory
-    let mut check_path = path.to_path_buf();
-    while !check_path.exists() {
-        check_path = match check_path.parent() {
-            Some(p) => p.to_path_buf(),
-            None => bail!("Cannot find existing path for space check"),
-        };
-    }
-
-    #[cfg(unix)]
-    {
-        use std::ffi::CString;
-        use std::mem::MaybeUninit;
-
-        let path_cstr = CString::new(check_path.to_string_lossy().as_bytes())
-            .context("Invalid path for space check")?;
-
-        let mut stat: MaybeUninit<libc::statvfs> = MaybeUninit::uninit();
-
-        let result = unsafe { libc::statvfs(path_cstr.as_ptr(), stat.as_mut_ptr()) };
-
-        if result == 0 {
-            let stat = unsafe { stat.assume_init() };
-            // f_bavail = blocks available to unprivileged users
-            // f_frsize = fragment size (actual block size)
-            // The field widths differ per platform (u32 blocks on macOS, u64 on Linux); widen both before
-            // multiplying so the product cannot overflow either.
-            #[allow(clippy::useless_conversion)]
-            let available = u64::from(stat.f_bavail) * u64::from(stat.f_frsize);
-            Ok(available)
-        } else {
-            bail!("statvfs failed for {}", check_path.display())
-        }
-    }
-
-    #[cfg(windows)]
-    {
-        // On Windows, just return a large value to pass the check
-        // The actual Windows implementation would use GetDiskFreeSpaceExW
-        // but that requires winapi crate
-        Ok(u64::MAX)
-    }
-
-    #[cfg(not(any(unix, windows)))]
-    {
-        Ok(u64::MAX) // Skip check on unknown platforms
-    }
+    let existing = path
+        .ancestors()
+        .find(|folder| folder.exists())
+        .context("Cannot find existing path for space check")?;
+    fs4::available_space(existing)
+        .with_context(|| format!("Cannot read the free space of {}", existing.display()))
 }
+
+#[cfg(test)]
+#[path = "file_verifier_tests.rs"]
+mod tests;

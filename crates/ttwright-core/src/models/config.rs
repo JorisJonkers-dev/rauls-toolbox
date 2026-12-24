@@ -38,20 +38,28 @@ impl InstallConfig {
     pub fn oblivion_data(&self) -> PathBuf {
         Path::new(&self.oblivion_root).join("Data")
     }
+}
 
-    /// Print configuration summary
-    pub fn print_summary(&self) {
-        tracing::info!("Installation Configuration:");
-        if !self.fallout3_root.is_empty() {
-            tracing::info!("  Fallout 3:   {}", self.fallout3_root);
-        }
-        if !self.falloutnv_root.is_empty() {
-            tracing::info!("  Fallout NV:  {}", self.falloutnv_root);
-        }
-        if !self.oblivion_root.is_empty() {
-            tracing::info!("  Oblivion:    {}", self.oblivion_root);
-        }
-        tracing::info!("  Output:      {}", self.destination_path);
-        tracing::info!("  MPI Package: {}", self.mpi_package_path);
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_data_folder_of_each_game_is_below_its_own_folder() {
+        let config = InstallConfig {
+            fallout3_root: "a".to_owned(),
+            falloutnv_root: "b".to_owned(),
+            oblivion_root: "c".to_owned(),
+            ..InstallConfig::default()
+        };
+        let folders = [
+            config.fallout3_data(),
+            config.falloutnv_data(),
+            config.oblivion_data(),
+        ];
+        assert_eq!(
+            folders,
+            ["a", "b", "c"].map(|root| Path::new(root).join("Data"))
+        );
     }
 }

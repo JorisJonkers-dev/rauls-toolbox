@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: ttwright-rs/ttwright-core
 use std::fs::File;
-use std::io::Write;
 use std::num::NonZero;
 use std::path::Path;
-use std::process::{Command, Stdio};
 
 use anyhow::{Context, Result, bail};
 use hound::{SampleFormat, WavSpec, WavWriter};
@@ -535,10 +533,6 @@ impl AudioProcessor {
             return Ok(input_data.to_vec());
         }
 
-        if Self::use_ffmpeg_audio_backend() {
-            return self.process_ogg_resample_ffmpeg(input_data);
-        }
-
         let decoded = self
             .decode_bytes(input_data, Some("ogg"))
             .context("Failed to decode OGG")?;
@@ -571,66 +565,6 @@ impl AudioProcessor {
         Ok(info.codec_is_vorbis
             && info.sample_rate == Some(self.target_sample_rate)
             && info.channels.is_some_and(|channels| channels > 0))
-    }
-
-    fn use_ffmpeg_audio_backend() -> bool {
-        std::env::var("TTW_AUDIO_BACKEND")
-            .is_ok_and(|backend| backend.eq_ignore_ascii_case("ffmpeg"))
-    }
-
-    fn process_ogg_resample_ffmpeg(&self, input_data: &[u8]) -> Result<Vec<u8>> {
-        let mut child = Command::new("ffmpeg")
-            .args([
-                "-hide_banner",
-                "-loglevel",
-                "error",
-                "-f",
-                "ogg",
-                "-i",
-                "pipe:0",
-                "-map",
-                "0:a:0",
-                "-vn",
-                "-ar",
-                &self.target_sample_rate.to_string(),
-                "-c:a",
-                "libvorbis",
-                "-q:a",
-                &self.ffmpeg_vorbis_quality().to_string(),
-                "-f",
-                "ogg",
-                "pipe:1",
-            ])
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .context("Failed to start ffmpeg for OggEnc2")?;
-
-        {
-            let stdin = child
-                .stdin
-                .as_mut()
-                .context("Failed to open ffmpeg stdin")?;
-            stdin
-                .write_all(input_data)
-                .context("Failed to write input audio to ffmpeg")?;
-        }
-
-        let output = child
-            .wait_with_output()
-            .context("Failed to wait for ffmpeg")?;
-        if !output.status.success() {
-            let stderr = String::from_utf8_lossy(&output.stderr);
-            bail!("ffmpeg OggEnc2 failed: {}", stderr.trim());
-        }
-
-        Ok(output.stdout)
-    }
-
-    fn ffmpeg_vorbis_quality(&self) -> String {
-        let quality = (self.ogg_quality * 10.0).clamp(-1.0, 10.0);
-        format!("{quality:.2}")
     }
 
     /// Process AudioEnc operation: convert to specified format
@@ -1054,5 +988,118 @@ mod tests {
                 .unwrap_err();
             assert!(e.to_string().contains("only takes"), "{params}: {e}");
         }
+    }
+
+    /// The loudest sample of `audio`, from 0 to 1.
+    fn peak(audio: &DecodedAudio) -> f32 {
+        audio.samples.iter().fold(0.0, |most, s| most.max(s.abs()))
+    }
+
+    fn seconds(audio: &DecodedAudio) -> f32 {
+        audio.samples.len() as f32 / audio.channels as f32 / audio.sample_rate as f32
+    }
+
+    fn convert(params: &str, input: &[u8], from: &str, to: AudioFormat) -> Result<DecodedAudio> {
+        let processor = AudioProcessor::new().with_params(params)?;
+        let made = processor.process_audio_conversion(input, Some(from), to)?;
+        processor.decode_bytes(&made, Some(to.name()))
+    }
+
+    #[test]
+    fn every_format_keeps_the_length_the_loudness_and_the_channels_at_another_rate() {
+        for channels in [1, 2] {
+            let source = sine_wav(channels, 48_000, 0.5);
+            for (format, params) in [
+                (AudioFormat::Ogg, "-f:24000 -q:5"),
+                (AudioFormat::Wav, "-f:24000"),
+                (AudioFormat::Mp3, "-f:24000 -b:128"),
+            ] {
+                let made = convert(params, &source, "wav", format).unwrap();
+                assert_eq!(
+                    (made.channels, made.sample_rate),
+                    (usize::from(channels), 24_000)
+                );
+                // An MP3 file has a delay of some frames at both ends.
+                let off = (seconds(&made) - 0.5).abs();
+                assert!(off < 0.15, "{format:?}: {off} seconds off");
+                // The tone has a peak of 12000 of 32767.
+                assert!(
+                    (peak(&made) - 0.366).abs() < 0.05,
+                    "{format:?}: {}",
+                    peak(&made)
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_resample_operation_copies_a_file_that_has_the_rate_and_makes_the_others() {
+        let processor = AudioProcessor::new().with_params("-f:44100 -q:5").unwrap();
+        let source = processor
+            .process_audio_conversion(&sine_wav(2, 44_100, 0.5), Some("wav"), AudioFormat::Ogg)
+            .unwrap();
+        assert_eq!(processor.process_ogg_resample(&source).unwrap(), source);
+        let half = AudioProcessor::new().with_params("-f:22050 -q:5").unwrap();
+        let made = half.process_ogg_resample(&source).unwrap();
+        let made = half.decode_bytes(&made, Some("ogg")).unwrap();
+        assert_eq!((made.channels, made.sample_rate), (2, 22_050));
+        assert!((seconds(&made) - 0.5).abs() < 0.05, "{}", seconds(&made));
+        // A file that is no Ogg Vorbis is made into one, also when it has the rate.
+        let made = processor
+            .process_ogg_resample(&sine_wav(1, 44_100, 0.5))
+            .unwrap();
+        assert!(made.starts_with(b"OggS"));
+        assert!(processor.process_ogg_resample(b"no audio").is_err());
+    }
+
+    #[test]
+    fn a_sound_without_samples_is_an_empty_sound_and_no_panic() {
+        let empty = sine_wav(1, 44_100, 0.0);
+        for format in [AudioFormat::Ogg, AudioFormat::Wav, AudioFormat::Mp3] {
+            for params in ["", "-f:22050"] {
+                AudioProcessor::new()
+                    .with_params(params)
+                    .unwrap()
+                    .process_audio_conversion(&empty, Some("wav"), format)
+                    .unwrap_or_else(|e| panic!("{format:?} {params}: {e:#}"));
+            }
+        }
+    }
+
+    #[test]
+    fn a_sound_with_more_than_two_channels_is_refused_where_two_are_the_most() {
+        let source = sine_wav(3, 44_100, 0.1);
+        for (params, format) in [("-c:2", AudioFormat::Wav), ("", AudioFormat::Mp3)] {
+            assert!(convert(params, &source, "wav", format).is_err(), "{params}");
+        }
+        assert_eq!(
+            convert("", &source, "wav", AudioFormat::Wav)
+                .unwrap()
+                .channels,
+            3
+        );
+    }
+
+    #[test]
+    fn a_refused_parameter_is_named_in_the_message() {
+        let Err(error) = AudioProcessor::new().with_params("-q:5 -b:100") else {
+            panic!("the bit rate 100 is not one of the list");
+        };
+        assert!(
+            error.to_string().starts_with("audio parameter `-b:100`: "),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn a_format_is_known_by_its_extension_in_any_case() {
+        for format in [AudioFormat::Ogg, AudioFormat::Wav, AudioFormat::Mp3] {
+            assert_eq!(AudioFormat::from_extension(format.name()), Some(format));
+            assert_eq!(
+                AudioFormat::from_extension(&format.name().to_uppercase()),
+                Some(format)
+            );
+        }
+        assert_eq!(AudioFormat::from_extension("xwm"), None);
     }
 }

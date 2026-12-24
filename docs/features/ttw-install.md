@@ -40,6 +40,10 @@ install logs), `contracts` and `schema` (the JSON documents).
 - A cancelled or failed run keeps its work folder and says so; the same command with `--resume` continues. A journal in
   the destination (`.ttwright-journal.json`) lets `ttwright` skip files and archives already written; it refuses a journal of
   another package or other game copies (`resume_mismatch`). A failed step of adding the Mod is rolled back.
+- An archive is written only when every file that goes into it was made. When one fails, the archive counts as failed and
+  `--resume` makes it again.
+- A file that a game archive does not hold fails, with the name of the file and of the archive.
+- The checks and the steps at the end of a package find a file whatever the case of its name, as on Windows.
 - `ttwright` writes only inside `--dest`. A file the manifest aims outside it goes under `_ttwright_game_root/` and is
   listed in the result.
 - Package versions 3.3 and 3.4 of the TTW package are supported; another version is refused with `unsupported_version`

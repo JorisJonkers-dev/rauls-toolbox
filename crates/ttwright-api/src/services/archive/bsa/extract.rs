@@ -1,53 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: ttwright-rs/ttwright-core
 use crate::services::archive::open::{open_bytes, open_file};
-use crate::services::system_memory::SystemMemory;
 use anyhow::{Context, Result, bail};
 use ba2::ByteSlice;
 use ba2::tes4::Archive;
-use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
-use tracing::info;
+use std::collections::HashSet;
+use std::path::Path;
 
-/// The most bytes the fallback reader extracts for one file.
-const FALLBACK_CAP: u64 = 1024 * 1024 * 1024;
-
-/// Handles reading from and writing to BSA archives
-///
-/// Note: Archives are opened fresh for each extraction to avoid lifetime issues.
-/// This is slightly slower but ensures memory safety.
-pub struct BsaHandler {
-    /// Track which BSA paths have been accessed (for diagnostics)
-    accessed_bsas: HashMap<String, usize>,
-}
+/// Reads the archives (BSA) of the games.
+pub struct BsaHandler;
 
 impl BsaHandler {
-    pub fn new() -> Self {
-        Self {
-            accessed_bsas: HashMap::new(),
-        }
-    }
-
-    /// Extract a file from a BSA archive
-    pub fn extract_file(&mut self, bsa_path: &Path, file_path: &str) -> Result<Vec<u8>> {
-        let bsa_key = bsa_path.to_string_lossy().to_string();
-
-        // Track access count for diagnostics
-        *self.accessed_bsas.entry(bsa_key).or_insert(0) += 1;
-
-        // Open archive fresh each time (avoids lifetime issues with caching)
-        match open_file(bsa_path) {
-            Ok((archive, options)) => find_in_archive(&archive, &options, file_path),
-            Err(refused) => nvdata_bsa::installer_archive::extract_file_with_directory_reader(
-                bsa_path,
-                file_path,
-                FALLBACK_CAP,
-            )
-            .ok_or_else(|| refused.context(format!("Failed to open BSA: {}", bsa_path.display()))),
-        }
-    }
-
     /// Extract a file from a BSA archive held in memory.
     ///
     /// # Errors
@@ -57,217 +20,41 @@ impl BsaHandler {
         find_in_archive(&archive, &options, file_path)
     }
 
-    /// Check if a file exists in a BSA archive
-    pub fn file_exists(&mut self, bsa_path: &Path, file_path: &str) -> Result<bool> {
-        match self.extract_file(bsa_path, file_path) {
-            Ok(_) => Ok(true),
-            Err(e) if e.to_string().contains("not found") => Ok(false),
-            Err(e) => Err(e),
-        }
-    }
-
-    /// Clear tracking data (no-op now that caching is removed, kept for API compatibility)
-    pub fn clear_cache(&mut self) {
-        self.accessed_bsas.clear();
-    }
-
-    /// Get access statistics for diagnostics
-    pub fn access_stats(&self) -> &HashMap<String, usize> {
-        &self.accessed_bsas
-    }
-}
-
-impl Default for BsaHandler {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-/// Smart BSA extraction cache with memory limits
-///
-/// Pre-extracts files from BSAs in batches to avoid repeated BSA parsing.
-/// Automatically limits memory usage based on system RAM.
-pub struct BsaExtractCache {
-    /// Cached file data: (bsa_path, file_path) -> data
-    cache: HashMap<(PathBuf, String), Vec<u8>>,
-    /// Current cache size in bytes
-    current_size: AtomicUsize,
-    /// Maximum cache size in bytes
-    max_size: usize,
-    /// Total system RAM in bytes (for reference)
-    system_ram: u64,
-}
-
-impl BsaExtractCache {
-    /// Create a new cache with smart memory limits
-    /// Uses minimum of: 10GB hard cap, or 80% of system RAM
-    pub fn new() -> Self {
-        let system_ram = SystemMemory::read().total; // in bytes
-
-        const HARD_CAP: usize = 10 * 1024 * 1024 * 1024; // 10GB
-        let soft_cap = ((system_ram as f64) * 0.8) as usize;
-        let max_size = std::cmp::min(HARD_CAP, soft_cap);
-
-        info!(
-            "BSA cache initialized: system RAM = {:.1}GB, cache limit = {:.1}GB",
-            system_ram as f64 / 1024.0 / 1024.0 / 1024.0,
-            max_size as f64 / 1024.0 / 1024.0 / 1024.0
-        );
-
-        Self {
-            cache: HashMap::new(),
-            current_size: AtomicUsize::new(0),
-            max_size,
-            system_ram,
-        }
-    }
-
-    /// Create cache with a specific size limit (for testing)
-    pub fn with_limit(max_bytes: usize) -> Self {
-        Self {
-            cache: HashMap::new(),
-            current_size: AtomicUsize::new(0),
-            max_size: max_bytes,
-            system_ram: SystemMemory::read().total,
-        }
-    }
-
-    /// Get current cache size in bytes
-    pub fn current_size(&self) -> usize {
-        self.current_size.load(Ordering::Relaxed)
-    }
-
-    /// Get max cache size in bytes
-    pub fn max_size(&self) -> usize {
-        self.max_size
-    }
-
-    /// Check if adding data would exceed the limit
-    pub fn would_exceed(&self, additional_bytes: usize) -> bool {
-        self.current_size() + additional_bytes > self.max_size
-    }
-
-    /// Check current system memory pressure
-    /// Returns true if we should flush cache (available RAM < 20% of total)
-    pub fn memory_pressure(&self) -> bool {
-        let available = SystemMemory::read().available;
-        let threshold = (self.system_ram as f64 * 0.2) as u64;
-        available < threshold
-    }
-
-    /// Pre-extract multiple files from a single BSA
-    /// Returns number of files extracted, or error
-    pub fn extract_batch(&mut self, bsa_path: &Path, file_paths: &[&str]) -> Result<usize> {
-        // Open BSA once with proper options for decompression
-        let (archive, options) = open_file(bsa_path)
-            .with_context(|| format!("Failed to open BSA: {}", bsa_path.display()))?;
-        let compression_options: ba2::tes4::FileCompressionOptions = (&options).into();
-
-        // Build a set of normalized paths we need
-        let mut needed: HashSet<String> = file_paths
-            .iter()
-            .map(|p| p.replace('/', "\\").to_lowercase())
-            .collect();
-
-        let mut extracted = 0;
-        let bsa_pathbuf = bsa_path.to_path_buf();
-
-        // Iterate through archive and extract matching files
-        for (dir_key, folder) in archive.iter() {
-            if needed.is_empty() {
-                break;
-            }
-
-            let dir_name = String::from_utf8_lossy(dir_key.name().as_bytes()).to_lowercase();
-
-            for (file_key, file) in folder.iter() {
-                let file_name = String::from_utf8_lossy(file_key.name().as_bytes()).to_lowercase();
-                let full_path = if dir_name.is_empty() || dir_name == "." {
-                    file_name.clone()
-                } else {
-                    format!("{}\\{}", dir_name, file_name)
-                };
-
-                if needed.remove(&full_path) {
-                    let data = if file.is_decompressed() {
-                        file.as_bytes().to_vec()
-                    } else {
-                        file.decompress(&compression_options)?.as_bytes().to_vec()
-                    };
-
-                    let data_size = data.len();
-
-                    // Check memory limit
-                    if self.would_exceed(data_size) {
-                        // Don't extract more if we'd exceed limit
-                        info!("BSA cache limit reached, stopping batch extraction");
-                        return Ok(extracted);
-                    }
-
-                    // Also check system memory pressure
-                    if extracted > 0 && extracted % 1000 == 0 && self.memory_pressure() {
-                        info!("System memory pressure detected, stopping batch extraction");
-                        return Ok(extracted);
-                    }
-
-                    // Add to cache
-                    // Use original case for the key (find it in file_paths)
-                    let original_path = file_paths
-                        .iter()
-                        .find(|p| p.replace('/', "\\").to_lowercase() == full_path)
-                        .map(|s| s.to_string())
-                        .unwrap_or_else(|| full_path.clone());
-
-                    self.cache
-                        .insert((bsa_pathbuf.clone(), original_path), data);
-                    self.current_size.fetch_add(data_size, Ordering::Relaxed);
-                    extracted += 1;
-                }
+    /// The files that the archive at `path` holds, each as [`archive_key`] writes it.
+    ///
+    /// # Errors
+    /// When the archive cannot be opened or is damaged.
+    pub fn files(path: &Path) -> Result<HashSet<String>> {
+        let (archive, _) =
+            open_file(path).with_context(|| format!("Failed to open BSA: {}", path.display()))?;
+        let mut files = HashSet::new();
+        for (folder_name, folder) in &archive {
+            for (name, _) in folder {
+                files.insert(entry_key(
+                    folder_name.name().as_bytes(),
+                    name.name().as_bytes(),
+                ));
             }
         }
-
-        Ok(extracted)
-    }
-
-    /// Get a file from cache
-    pub fn get(&self, bsa_path: &Path, file_path: &str) -> Option<&Vec<u8>> {
-        self.cache
-            .get(&(bsa_path.to_path_buf(), file_path.to_string()))
-    }
-
-    /// Take a file from cache (removes it)
-    pub fn take(&mut self, bsa_path: &Path, file_path: &str) -> Option<Vec<u8>> {
-        if let Some(data) = self
-            .cache
-            .remove(&(bsa_path.to_path_buf(), file_path.to_string()))
-        {
-            self.current_size.fetch_sub(data.len(), Ordering::Relaxed);
-            Some(data)
-        } else {
-            None
-        }
-    }
-
-    /// Clear the cache
-    pub fn clear(&mut self) {
-        self.cache.clear();
-        self.current_size.store(0, Ordering::Relaxed);
-    }
-
-    /// Get number of cached files
-    pub fn len(&self) -> usize {
-        self.cache.len()
-    }
-
-    /// Check if cache is empty
-    pub fn is_empty(&self) -> bool {
-        self.cache.is_empty()
+        Ok(files)
     }
 }
 
-impl Default for BsaExtractCache {
-    fn default() -> Self {
-        Self::new()
+/// A path in an archive as it is compared: with `\`, and in lower case.
+pub fn archive_key(path: &str) -> String {
+    path.replace('/', "\\").to_lowercase()
+}
+
+/// The [`archive_key`] of a file from the names that an archive stores. A file without a folder is in the folder `.`.
+pub fn entry_key(folder: &[u8], name: &[u8]) -> String {
+    let (folder, name) = (
+        String::from_utf8_lossy(folder),
+        String::from_utf8_lossy(name),
+    );
+    if folder.is_empty() || folder == "." {
+        archive_key(&name)
+    } else {
+        archive_key(&format!("{folder}\\{name}"))
     }
 }
 
@@ -278,48 +65,24 @@ fn find_in_archive(
     file_path: &str,
 ) -> Result<Vec<u8>> {
     let compression_options: ba2::tes4::FileCompressionOptions = options.into();
-
-    // Normalize path separators (BSA uses backslashes)
-    let normalized_path = file_path.replace('/', "\\");
-
-    // Parse directory and file name
-    let (dir_name, file_name) = if let Some(idx) = normalized_path.rfind('\\') {
-        (&normalized_path[..idx], &normalized_path[idx + 1..])
-    } else {
-        ("", normalized_path.as_str())
-    };
-
-    // Search for the file
-    for (dir_key, folder) in archive.iter() {
-        let current_dir = String::from_utf8_lossy(dir_key.name().as_bytes());
-
-        if current_dir.eq_ignore_ascii_case(dir_name) {
-            for (file_key, file) in folder.iter() {
-                let current_file = String::from_utf8_lossy(file_key.name().as_bytes());
-
-                if current_file.eq_ignore_ascii_case(file_name) {
-                    let data = if file.is_decompressed() {
-                        file.as_bytes().to_vec()
-                    } else {
-                        file.decompress(&compression_options)?.as_bytes().to_vec()
-                    };
-                    return Ok(data);
-                }
+    let wanted = archive_key(file_path);
+    for (folder_name, folder) in archive {
+        for (name, file) in folder {
+            if entry_key(folder_name.name().as_bytes(), name.name().as_bytes()) == wanted {
+                return if file.is_decompressed() {
+                    Ok(file.as_bytes().to_vec())
+                } else {
+                    Ok(file.decompress(&compression_options)?.as_bytes().to_vec())
+                };
             }
         }
     }
-
-    bail!(
-        "File not found in BSA: {} (searched for dir='{}', file='{}')",
-        file_path,
-        dir_name,
-        file_name
-    );
+    bail!("File not found in BSA: {file_path}")
 }
 
 #[cfg(test)]
 mod tests {
-    use super::BsaHandler;
+    use super::*;
     use crate::services::BsaBuilder;
 
     fn synthetic_bsa(compressed: bool) -> Vec<u8> {
@@ -330,33 +93,6 @@ mod tests {
         builder.add_file("meshes\\synthetic\\cube.nif", b"cube".to_vec());
         builder.add_file("textures/synthetic/a.dds", vec![7u8; 4096]);
         builder.build_to_bytes().unwrap()
-    }
-
-    #[test]
-    fn a_small_dummy_archive_that_ba2_refuses_is_read_through_the_directory_reader() {
-        let dir = nvdata_testkit::TempDir::new("extract-dummy");
-        let bytes =
-            nvdata_testkit::lod_bsa::archive_with_an_unterminated_empty_folder_name("e.bin");
-        nvdata_testkit::write_file(dir.path(), "dummy.bsa", &bytes);
-        let path = dir.path().join("dummy.bsa");
-        let mut handler = BsaHandler::new();
-        assert_eq!(
-            handler.extract_file(&path, "e.bin").unwrap(),
-            Vec::<u8>::new()
-        );
-        // A file it does not hold is still an error, and the first one: the open of `ba2` failed.
-        let error = handler.extract_file(&path, "other.bin").unwrap_err();
-        assert!(error.to_string().contains("Failed to open BSA"), "{error}");
-    }
-
-    #[test]
-    fn input_that_neither_reader_takes_gives_the_error_of_ba2() {
-        let dir = nvdata_testkit::TempDir::new("extract-garbage");
-        nvdata_testkit::write_file(dir.path(), "x.bsa", b"not an archive at all");
-        let error = BsaHandler::new()
-            .extract_file(&dir.path().join("x.bsa"), "a.bin")
-            .unwrap_err();
-        assert!(error.to_string().contains("Failed to open BSA"), "{error}");
     }
 
     #[test]
@@ -388,23 +124,15 @@ mod tests {
     }
 
     #[test]
-    fn a_file_on_disk_reads_back_and_is_counted() {
-        let dir = std::env::temp_dir().join(format!("ttwright_bsa_{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+    fn the_files_of_an_archive_are_listed_and_one_without_a_folder_is_too() {
+        let dir = ttwright_testkit::TempDir::new("extract-list");
         let path = dir.join("synthetic.bsa");
-        std::fs::write(&path, synthetic_bsa(true)).unwrap();
-        let mut handler = BsaHandler::new();
-        assert!(
-            handler
-                .file_exists(&path, "meshes/synthetic/cube.nif")
-                .unwrap()
-        );
-        assert!(
-            !handler
-                .file_exists(&path, "meshes/synthetic/none.nif")
-                .unwrap()
-        );
-        assert_eq!(handler.access_stats().values().sum::<usize>(), 2);
-        std::fs::remove_dir_all(dir).unwrap();
+        ttwright_testkit::write(&path, &synthetic_bsa(true));
+        let files = BsaHandler::files(&path).unwrap();
+        let wanted = ["Meshes/Synthetic/CUBE.nif", r"textures\synthetic\a.dds"].map(archive_key);
+        assert_eq!(files, HashSet::from(wanted));
+        let error = BsaHandler::files(&dir.join("none.bsa")).unwrap_err();
+        assert!(error.to_string().contains("none.bsa"), "{error}");
+        assert_eq!(entry_key(b".", b"Root.TXT"), archive_key("root.txt"));
     }
 }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: ttwright-rs/ttwright-core
 // Seeded 2026-12-14: tighten in a follow-up Task.
+#![forbid(unsafe_code)]
 #![allow(
     missing_docs,
     clippy::assert_is_empty,
@@ -35,11 +36,9 @@
 
 pub mod api;
 pub mod app;
-pub mod config_files;
 pub mod media;
 pub mod services;
 
 pub use app::*;
-pub use config_files::*;
 pub use media::*;
 pub use services::*;
