@@ -7,9 +7,20 @@ use std::io::{self, Read, Write};
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use crate::busy;
 use crate::system::{DirEntry, FileSystem, Kind, Meta};
 
-/// The real file system.
+/// Does `change`, and on Windows does it again for about a second while another program holds the file.
+fn when_free<T>(change: impl FnMut() -> io::Result<T>) -> io::Result<T> {
+    #[cfg(windows)]
+    let held = |error: &io::Error| busy::windows_says_busy(error.raw_os_error());
+    #[cfg(not(windows))]
+    let held = |_: &io::Error| false;
+    busy::patiently(change, held, std::thread::sleep)
+}
+
+/// The real file system. On Windows it waits about a second for a file that another program holds before a read, a rename
+/// or a removal is an error.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct OsFs;
 
@@ -57,7 +68,11 @@ impl FileSystem for OsFs {
     }
 
     fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
-        fs::read(path)
+        #[cfg(windows)]
+        let held = |error: &io::Error| busy::windows_says_unreadable_now(error.raw_os_error());
+        #[cfg(not(windows))]
+        let held = |_: &io::Error| false;
+        busy::patiently(|| fs::read(path), held, std::thread::sleep)
     }
 
     fn create_dir_all(&self, dir: &Path) -> io::Result<()> {
@@ -82,15 +97,15 @@ impl FileSystem for OsFs {
     }
 
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
-        fs::rename(from, to)
+        when_free(|| fs::rename(from, to))
     }
 
     fn remove_file(&self, path: &Path) -> io::Result<()> {
-        fs::remove_file(path)
+        when_free(|| fs::remove_file(path))
     }
 
     fn remove_dir(&self, path: &Path) -> io::Result<()> {
-        fs::remove_dir(path)
+        when_free(|| fs::remove_dir(path))
     }
 
     fn read_prefix(&self, path: &Path, max: u64) -> io::Result<Vec<u8>> {
@@ -306,5 +321,58 @@ mod tests {
             .collect();
         names.sort();
         assert_eq!(names, ["state.json", "state.json.bak"]);
+    }
+
+    /// Opens `path` as a program does that lets no other near it.
+    #[cfg(windows)]
+    fn hold(path: &Path) -> fs::File {
+        let mut options = fs::OpenOptions::new();
+        std::os::windows::fs::OpenOptionsExt::share_mode(options.read(true), 0);
+        options.open(path).unwrap()
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_file_that_is_held_for_a_moment_is_replaced_and_removed() {
+        let dir = disk();
+        let path = dir.path().join("a.txt");
+        let let_go_soon = |path: &Path| {
+            let held = hold(path);
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(100));
+                drop(held);
+            })
+        };
+        let other = let_go_soon(&path);
+        crate::Atomic::new().write(&OsFs, &path, b"new").unwrap();
+        other.join().unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"new");
+        // With a backup the file is read first.
+        let other = let_go_soon(&path);
+        let backed_up = crate::Atomic::new().backup(".bak");
+        backed_up.write(&OsFs, &path, b"newer").unwrap();
+        other.join().unwrap();
+        assert_eq!(fs::read(dir.path().join("a.txt.bak")).unwrap(), b"new");
+        let other = let_go_soon(&path);
+        OsFs.remove_file(&path).unwrap();
+        other.join().unwrap();
+        assert!(OsFs.stat(&path).is_err());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_file_that_is_held_for_good_keeps_its_content() {
+        let dir = disk();
+        let path = dir.path().join("a.txt");
+        let held = hold(&path);
+        let error = crate::Atomic::new()
+            .write(&OsFs, &path, b"new")
+            .unwrap_err();
+        assert_eq!((error.op(), error.path()), ("rename", path.as_path()));
+        assert!(OsFs.remove_file(&path).is_err());
+        drop(held);
+        assert_eq!(fs::read(&path).unwrap(), b"abc");
+        // The temporary file is gone: only the file and the folder of `disk` are there.
+        assert_eq!(OsFs.list(dir.path()).unwrap().len(), 2);
     }
 }
