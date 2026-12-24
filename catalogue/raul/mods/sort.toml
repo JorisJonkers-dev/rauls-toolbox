@@ -7,25 +7,26 @@ origin = "ours"
 
 [[item]]
 id = "masterlist_pinned"
-title = "The masterlist is pinned by checksum"
+title = "Sort with a masterlist whose checksum is pinned"
 status = "implemented"
 
 [[item]]
 id = "hash_checked"
-title = "A file with a wrong checksum is never stored"
+title = "Refuse a download with a wrong checksum"
 status = "implemented"
 
 [[item]]
 id = "fetch_option"
-title = "--fetch-masterlist becomes a masterlist file for nvmod's sort"
+title = "Fetch the masterlist as part of a sort"
 status = "implemented"
+notes = "--fetch-masterlist becomes a masterlist file for nvmod's sort."
 
 [[item]]
 id = "missing_masterlist"
-title = "A missing masterlist stops the sort step"
+title = "Stop the sort when the masterlist is missing"
 status = "implemented"
 
 [[item]]
 id = "preview_apply_undo"
-title = "A sort is previewed, applied and undone byte for byte"
+title = "Preview a sort, apply it and undo it exactly"
 status = "implemented"

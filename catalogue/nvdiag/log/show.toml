@@ -6,15 +6,16 @@ origin = "ours"
 
 [[item]]
 id = "shown"
-title = "The records of a run are shown, and a line that is not one is reported"
+title = "Show the records of a run, and which lines are damaged"
 status = "implemented"
 
 [[item]]
 id = "filtered"
-title = "A query, a time and a limit narrow what is shown"
+title = "Narrow the records with a filter, a time and a limit"
 status = "implemented"
+notes = "A query, a time and a limit narrow what is shown."
 
 [[item]]
 id = "counted"
-title = "Records are counted by any key, with their repeats"
+title = "Count records by any key"
 status = "implemented"

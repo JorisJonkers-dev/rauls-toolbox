@@ -8,36 +8,41 @@ notes = "limits.memory_mib scales the terrain workers and never changes a byte (
 
 [[item]]
 id = "workers_scale_to_the_budget"
-title = "Each world's terrain step gets as many workers as the budget leaves room for, never fewer than one"
+title = "Use as many workers as the memory allows"
 status = "implemented"
+notes = "Each world's terrain step gets as many workers as the budget leaves room for, never fewer than one."
 evidence = ["crates/lodwright-api/src/budget.rs"]
 
 [[item]]
 id = "budget_changes_no_byte"
-title = "A run under a low budget writes the same files and the same manifest as one without"
+title = "Get the same files with little memory"
 status = "implemented"
+notes = "A run under a low budget writes the same files and the same manifest as one without."
 evidence = ["crates/lodwright-api/src/budget.rs"]
 
 [[item]]
 id = "preflight_refusal"
-title = "A run whose plugins alone suggest more than the budget is refused as memory_limit before anything is read"
+title = "Refuse a run before it starts when its plugins alone need too much memory"
 status = "implemented"
+notes = "A run whose plugins alone suggest more than the budget is refused as memory_limit before anything is read."
 evidence = ["crates/lodwright-api/src/budget.rs"]
 
 [[item]]
 id = "many_worlds_stay_under_the_cap"
-title = "A run over sixty worlds stays under its budget: worlds are walked one at a time"
+title = "Build many worlds within the memory limit"
 status = "implemented"
+notes = "A run over sixty worlds stays under its budget: worlds are walked one at a time."
 evidence = ["crates/lodwright-core/src/worldspace.rs"]
 
 [[item]]
 id = "peak_memory_on_linux"
-title = "The result reports the peak memory where the platform says (Linux)"
+title = "See how much memory a run used, on Linux"
 status = "implemented"
+notes = "The result reports the peak memory where the platform says (Linux)."
 evidence = ["crates/lodwright-contract/src/result.rs"]
 
 [[item]]
 id = "memory_cap_option"
-title = "A memory cap option bounds the whole run, not only the terrain workers"
+title = "Limit the memory of the whole run"
 status = "missing"
-notes = "The budget is a target; streaming of large plugins is not built."
+notes = "A memory cap option bounds the whole run, not only the terrain workers. The budget is a target; streaming of large plugins is not built."

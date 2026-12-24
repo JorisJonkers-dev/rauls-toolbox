@@ -7,43 +7,52 @@ origin = "ours"
 
 [[item]]
 id = "version"
-title = "--version prints the package version"
-status = "implemented"
+title = "Print the version of the mod manager"
+status = "n/a"
+reason = "describes an old program, not something a player can do"
 
 [[item]]
 id = "help"
-title = "No arguments print the help, which lists the exit codes"
-status = "implemented"
+title = "Print the help, with the exit codes"
+status = "n/a"
+reason = "describes an old program, not something a player can do"
 
 [[item]]
 id = "unknown_command"
-title = "An unknown command is a usage error"
-status = "implemented"
+title = "Refuse an unknown command as a usage error"
+status = "n/a"
+reason = "describes an old program, not something a player can do"
 
 [[item]]
 id = "removed_commands"
-title = "Removed commands are unknown commands"
-status = "implemented"
+title = "Refuse the commands that were removed"
+status = "n/a"
+reason = "describes an old program, not something a player can do"
 
 [[item]]
 id = "transcripts_replay"
-title = "Recorded command transcripts replay against the build"
-status = "implemented"
+title = "Answer recorded commands the same way as before"
+status = "n/a"
+reason = "describes an old program, not something a player can do"
+notes = "Recorded command transcripts replay against the build."
 
 [[item]]
 id = "option_parsing"
-title = "An unknown option or a missing value is an error"
-status = "implemented"
+title = "Refuse an unknown option or a missing value"
+status = "n/a"
+reason = "describes an old program, not something a player can do"
 
 [[item]]
 id = "run_log"
-title = "Each command leaves a redacted run log and keeps its output"
+title = "Keep a log of each command, with private data masked"
 status = "implemented"
+notes = "Each command leaves a redacted run log and keeps its output."
 
 [[item]]
 id = "log_level"
-title = "--log-level is taken out wherever it stands"
+title = "Set how much the log says, anywhere on the command line"
 status = "implemented"
+notes = "--log-level is taken out wherever it stands."
 
 [[item]]
 id = "run_outside_cli"

@@ -8,95 +8,109 @@ notes = "Selection of placed references for object LOD (docs/components/lodwrigh
 
 [[item]]
 id = "flagged_statics"
-title = "Only statics flagged visible when distant become instances; the plugin that sets the flag is the one that counts"
+title = "Draw the objects that are marked as visible from far"
 status = "implemented"
+notes = "Only statics flagged visible when distant become instances; the plugin that sets the flag is the one that counts."
 evidence = ["crates/lodwright-core/src/objects.rs"]
 
 [[item]]
 id = "high_priority"
-title = "High Priority LOD is read from the base object as well as the reference; bit 16 on an activator is not it"
+title = "Follow the high priority mark of an object"
 status = "implemented"
+notes = "High Priority LOD is read from the base object as well as the reference; bit 16 on an activator is not it."
 evidence = ["crates/lodwright-core/src/objects.rs"]
 
 [[item]]
 id = "disabled_references"
-title = "A reference disabled when the game starts is left out; a persistent one still counts, as in the game's own blocks"
+title = "Leave out objects that are off when the game starts, except persistent ones"
 status = "implemented"
+notes = "A reference disabled when the game starts is left out; a persistent one still counts, as in the game's own blocks."
 evidence = ["crates/lodwright-core/src/objects.rs"]
 
 [[item]]
 id = "enable_parents"
-title = "A reference follows the start state of its enable parent chain, across worlds and plugins"
+title = "Follow the objects that switch other objects on and off"
 status = "implemented"
+notes = "A reference follows the start state of its enable parent chain, across worlds and plugins."
 evidence = ["crates/lodwright-core/src/objects.rs"]
 
 [[item]]
 id = "deleted_references"
-title = "A reference a later plugin deletes drops out and a third plugin can place it again"
+title = "Follow plugins that delete an object or put it back"
 status = "implemented"
+notes = "A reference a later plugin deletes drops out and a third plugin can place it again."
 evidence = ["crates/lodwright-core/src/objects.rs"]
 
 [[item]]
 id = "static_collections"
-title = "A static collection keeps its parts and placements; a collection with parts is not also drawn as its own model"
+title = "Draw static collections with all their parts"
 status = "implemented"
+notes = "A static collection keeps its parts and placements; a collection with parts is not also drawn as its own model."
 evidence = ["crates/lodwright-core/src/plugin.rs"]
 
 [[item]]
 id = "temporary_references"
-title = "A temporary reference goes to the block of its cell"
+title = "Draw a temporary object in the block of its cell"
 status = "implemented"
 evidence = ["crates/lodwright-core/src/plugin.rs"]
 
 [[item]]
 id = "exclusion_rules"
-title = "inclusion rules exclude objects by plugin, record or model glob, and keep only listed plugins"
+title = "Leave out objects by plugin, record or model"
 status = "implemented"
+notes = "inclusion rules exclude objects by plugin, record or model glob, and keep only listed plugins."
 evidence = ["crates/lodwright-gen/src/filter.rs"]
 
 [[item]]
 id = "include_rules"
-title = "inclusion.include_rules takes objects nothing marks visible from far into object LOD, by model pattern, plugin and record type"
+title = "Draw objects that nothing marks as visible from far, by your own rules"
 status = "implemented"
+notes = "inclusion.include_rules takes objects nothing marks visible from far into object LOD, by model pattern, plugin and record type."
 origin = "ours"
 evidence = ["docs/components/lodwright/contracts/options/far-view-include-rules.md"]
 
 [[item]]
 id = "include_rules_respect_enable_parents"
-title = "An include rule takes a reference by the start state of its enable parent"
+title = "Leave out an included object that is off when the game starts"
 status = "implemented"
+notes = "An include rule takes a reference by the start state of its enable parent."
 origin = "ours"
 evidence = ["docs/components/lodwright/decisions/2026-11-24-far-view-draws-what-stands-at-the-start.md"]
 
 [[item]]
 id = "rule_generate_option"
-title = "An include rule's generate option gives far shapes to its objects only"
+title = "Make far shapes only for the objects of one rule"
 status = "implemented"
+notes = "An include rule's generate option gives far shapes to its objects only."
 origin = "ours"
 evidence = ["docs/components/lodwright/decisions/2026-11-24-a-generate-option-on-each-include-rule.md"]
 
 [[item]]
 id = "far_model_without_flag"
-title = "objects.far_model_without_flag takes unflagged references that have a far model and stand when the game starts"
+title = "Draw objects that have a far model and no mark"
 status = "implemented"
+notes = "objects.far_model_without_flag takes unflagged references that have a far model and stand when the game starts."
 origin = "ours"
 evidence = ["docs/components/lodwright/contracts/options/far-models-without-the-far-view-flag.md"]
 
 [[item]]
 id = "far_lights"
-title = "objects.far_lights writes the steady lights near drawn objects as one marked unlit light-point shape per block"
+title = "See steady lights from far away"
 status = "implemented"
+notes = "objects.far_lights writes the steady lights near drawn objects as one marked unlit light-point shape per block."
 origin = "ours"
 evidence = ["docs/components/lodwright/contracts/options/far-light-points.md"]
 
 [[item]]
 id = "far_lights_unlit_lamps"
-title = "objects.far_lights gives every copy of a lamp model a point at its head when the load order lights only some copies"
+title = "See every copy of a lamp lit from far away"
 status = "implemented"
+notes = "objects.far_lights gives every copy of a lamp model a point at its head when the load order lights only some copies."
 origin = "ours"
 evidence = ["docs/components/lodwright/contracts/options/far-light-points.md"]
 
 [[item]]
 id = "terrain_cell_rules"
-title = "Inclusion rules per plugin apply to terrain cells"
+title = "Choose by plugin which land counts"
 status = "missing"
+notes = "Inclusion rules per plugin apply to terrain cells."

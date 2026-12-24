@@ -37,15 +37,16 @@ status = "implemented"
 
 [[item]]
 id = "settings"
-title = "Profile switches (LocalSaves, LocalSettings, AutomaticArchiveInvalidation)"
+title = "Switch a Profile's own saves, own settings and archive invalidation"
 status = "implemented"
+notes = "Profile switches (LocalSaves, LocalSettings, AutomaticArchiveInvalidation)."
 
 [[item]]
 id = "name_rules"
-title = "Unusable Profile names are refused with a reason"
+title = "Refuse a Profile name that cannot be used, with the reason"
 status = "implemented"
 
 [[item]]
 id = "target_switch"
-title = "An Instance targets vanilla or nv-rs"
+title = "Choose the original game or nv-rs for an Instance"
 status = "implemented"

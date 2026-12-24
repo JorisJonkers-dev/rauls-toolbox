@@ -7,45 +7,49 @@ origin = "ours"
 
 [[item]]
 id = "round_trip"
-title = "Create, change, restore gives the files back byte for byte"
+title = "Restore a Profile exactly as it was"
 status = "implemented"
+notes = "Create, change, restore gives the files back byte for byte."
 
 [[item]]
 id = "saves_on_request"
-title = "Saves are in a snapshot only on request"
+title = "Add the saves to a backup when you ask for it"
 status = "implemented"
 
 [[item]]
 id = "damaged_refused"
-title = "A damaged snapshot is refused and nothing changes"
+title = "Refuse a damaged backup, and change nothing"
 status = "implemented"
 
 [[item]]
 id = "failed_restore_puts_back"
-title = "A failed restore puts the Profile back"
+title = "Get the Profile back when a restore fails"
 status = "implemented"
 
 [[item]]
 id = "refused_while_running"
-title = "A restore is refused while a run of the Instance is alive"
+title = "Refuse a restore while a program runs"
 status = "implemented"
+notes = "A restore is refused while a run of the Instance is alive."
 
 [[item]]
 id = "automatic_snapshot"
-title = "An automatic snapshot is taken when the last one is older than the interval"
+title = "Get a backup by itself when the last one is too old"
 status = "implemented"
+notes = "An automatic snapshot is taken when the last one is older than the interval."
 
 [[item]]
 id = "retention"
-title = "prune keeps the newest and one per day"
+title = "Keep the newest backups and one per day"
 status = "implemented"
 
 [[item]]
 id = "pinned"
-title = "A pinned snapshot survives prune and is removed only after it is unpinned"
+title = "Pin a backup, so that it stays until you unpin it"
 status = "implemented"
+notes = "A pinned snapshot survives prune and is removed only after it is unpinned."
 
 [[item]]
 id = "mo2_backups"
-title = "Mod Organizer's own timestamped backups are listed and restorable"
+title = "List and restore the backups that Mod Organizer 2 made"
 status = "implemented"

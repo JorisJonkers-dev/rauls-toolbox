@@ -7,63 +7,66 @@ origin = "ours"
 
 [[item]]
 id = "list_priority"
-title = "List the Mods in priority order, with their categories"
+title = "List the mods in priority order, with their categories"
 status = "implemented"
 
 [[item]]
 id = "enable_disable"
-title = "Turn Mods on and off"
+title = "Turn mods on and off"
 status = "implemented"
 
 [[item]]
 id = "reorder"
-title = "Change which Mod wins"
+title = "Change which mod wins"
 status = "implemented"
 
 [[item]]
 id = "remove"
-title = "Remove a Mod; rollback brings it back"
+title = "Remove a mod; rollback brings it back"
 status = "implemented"
 
 [[item]]
 id = "remove_dependants"
-title = "Removing a Mod other plugins need names the dependants and needs --force"
+title = "Remove a mod that others need only when you insist, and see which they are"
 status = "implemented"
+notes = "Removing a Mod other plugins need names the dependants and needs --force."
 
 [[item]]
 id = "rename"
-title = "Rename a Mod"
+title = "Rename a mod"
 status = "implemented"
 
 [[item]]
 id = "create"
-title = "Create an empty Mod"
+title = "Create an empty mod"
 status = "implemented"
 
 [[item]]
 id = "clone"
-title = "Clone a Mod, optionally with hard links"
+title = "Clone a mod, optionally with hard links"
 status = "implemented"
 
 [[item]]
 id = "hide_unhide"
-title = "Hide and unhide one file of a Mod"
+title = "Hide and unhide one file of a mod"
 status = "implemented"
 
 [[item]]
 id = "notes"
-title = "Notes on a Mod are kept in meta.ini"
+title = "Write a note on a mod"
 status = "implemented"
+notes = "Notes on a Mod are kept in meta.ini."
 
 [[item]]
 id = "separators"
-title = "Separators in MO2's form"
+title = "Divide the mod list with separators"
 status = "implemented"
 
 [[item]]
 id = "groups_by_separator"
-title = "A separator closes its group: the entries above it, back to the previous separator; the rest belong to none"
+title = "Group the mods between two separators"
 status = "implemented"
+notes = "A separator closes its group: the entries above it, back to the previous separator; the rest belong to none."
 
 [[item]]
 id = "separator_move"
@@ -77,50 +80,56 @@ status = "implemented"
 
 [[item]]
 id = "move_mod_between_groups"
-title = "Move a Mod into a group, out of one or into an empty one with one reorder step"
+title = "Move a mod into a group, out of one or into an empty one with one reorder step"
 status = "implemented"
 
 [[item]]
 id = "unlisted_mods"
-title = "List the installed Mods a profile does not list"
+title = "List the installed mods that a Profile does not show"
 status = "implemented"
 
 [[item]]
 id = "adopt"
-title = "List an installed Mod in a profile, disabled unless asked, as one undoable step"
+title = "Add an installed mod to a Profile's list, in one step that you can undo"
 status = "implemented"
+notes = "List an installed Mod in a profile, disabled unless asked, as one undoable step."
 
 [[item]]
 id = "categories"
-title = "Categories are set, listed and filtered"
+title = "Set, list and filter by categories"
 status = "implemented"
 
 [[item]]
 id = "disable_deactivates_plugins"
-title = "Disabling a Mod takes out the plugins only it provides, never base plugins"
+title = "Turn off a mod together with the plugins that only it has"
 status = "implemented"
+notes = "Disabling a Mod takes out the plugins only it provides, never base plugins."
 
 [[item]]
 id = "enable_restores_plugins"
-title = "Enabling a Mod puts back the plugins its disable took out"
+title = "Turn on a mod together with the plugins it had"
 status = "implemented"
+notes = "Enabling a Mod puts back the plugins its disable took out."
 
 [[item]]
 id = "running_game_refuses_change"
-title = "A running game of the Instance refuses a change, not a dry run"
+title = "Refuse a change while the game runs, but not a preview"
 status = "implemented"
+notes = "A running game of the Instance refuses a change, not a dry run."
 
 [[item]]
 id = "failed_step_restores"
-title = "A failing step puts everything back"
+title = "Put everything back when a step fails"
 status = "implemented"
 
 [[item]]
 id = "modlist_format"
-title = "modlist.txt prefixes, separators and foreign entries are read as MO2 writes them"
+title = "Read a mod list with separators as Mod Organizer 2 writes it"
 status = "implemented"
+notes = "modlist.txt prefixes, separators and foreign entries are read as MO2 writes them."
 
 [[item]]
 id = "meta_ini_kept"
-title = "meta.ini comes back byte for byte when nothing changed"
+title = "Keep a mod's details exactly as they were when nothing changed"
 status = "implemented"
+notes = "meta.ini comes back byte for byte when nothing changed."

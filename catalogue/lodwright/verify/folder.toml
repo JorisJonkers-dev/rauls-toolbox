@@ -8,66 +8,77 @@ notes = "lodwright verify checks an output folder and compares it with a referen
 
 [[item]]
 id = "structure_checks"
-title = "verify checks the formats of terrain blocks, object blocks, tree blocks, textures and settings files, and finds damage"
+title = "Check a LOD folder for damage"
 status = "implemented"
+notes = "verify checks the formats of terrain blocks, object blocks, tree blocks, textures and settings files, and finds damage."
 evidence = ["crates/lodwright-gen/src/verify.rs"]
 
 [[item]]
 id = "exit_codes"
-title = "verify exits 0 clean, 1 with findings, 2 on a usage error and 3 on an unreadable folder"
+title = "Tell a clean folder from one with problems by the exit code"
 status = "implemented"
+notes = "verify exits 0 clean, 1 with findings, 2 on a usage error and 3 on an unreadable folder."
 evidence = ["crates/lodwright-cli/src/lib.rs"]
 
 [[item]]
 id = "reference_blocks_by_name"
-title = "With --reference, blocks present on both sides are compared by name in lower case"
+title = "Compare a LOD folder with another one"
 status = "implemented"
+notes = "With --reference, blocks present on both sides are compared by name in lower case."
 evidence = ["crates/lodwright-gen/src/verify.rs"]
 
 [[item]]
 id = "water_iou"
-title = "verify measures the water overlap (IoU) of every block with water on either side and fails a block under --water-iou"
+title = "Compare the far water of two folders"
 status = "implemented"
+notes = "verify measures the water overlap (IoU) of every block with water on either side and fails a block under --water-iou."
 evidence = ["crates/lodwright-gen/src/verify.rs"]
 
 [[item]]
 id = "terrain_height_difference"
-title = "verify compares terrain heights on a 33 by 33 grid and fails a block over --height-tolerance"
+title = "Compare the land heights of two folders"
 status = "implemented"
+notes = "verify compares terrain heights on a 33 by 33 grid and fails a block over --height-tolerance."
 evidence = ["crates/lodwright-gen/src/verify.rs"]
 
 [[item]]
 id = "object_agreement"
-title = "verify counts the vertices of an object block with no counterpart in the reference, in any order"
+title = "Compare the far objects of two folders"
 status = "implemented"
+notes = "verify counts the vertices of an object block with no counterpart in the reference, in any order."
 evidence = ["crates/lodwright-gen/src/verify.rs"]
 
 [[item]]
 id = "texture_correlation"
-title = "verify reports the Pearson correlation of each block's diffuse and normal map with the reference's"
+title = "Compare the land textures of two folders"
 status = "implemented"
+notes = "verify reports the Pearson correlation of each block's diffuse and normal map with the reference's."
 evidence = ["crates/lodwright-gen/src/correlation.rs"]
 
 [[item]]
 id = "far_metrics"
-title = "verify reports position, UV and silhouette errors of object blocks and the use of each atlas"
+title = "Measure the errors in far objects and the use of each sheet"
 status = "implemented"
+notes = "verify reports position, UV and silhouette errors of object blocks and the use of each atlas."
 evidence = ["crates/lodwright-gen/src/metrics.rs"]
 
 [[item]]
 id = "known_differences"
-title = "--known-differences moves listed differences out of the failures and reports a listed path that no longer differs as stale"
+title = "Accept differences that you know, and see which are gone"
 status = "implemented"
+notes = "--known-differences moves listed differences out of the failures and reports a listed path that no longer differs as stale."
 evidence = ["crates/lodwright-cli/src/known.rs"]
 
 [[item]]
 id = "reports_hold_no_game_data"
-title = "A report holds file names and numbers only, never content read from a file"
+title = "Share a report without game data"
 status = "implemented"
+notes = "A report holds file names and numbers only, never content read from a file."
 evidence = ["crates/lodwright-cli/src/commands.rs"]
 
 [[item]]
 id = "refuses_git_working_trees"
-title = "verify refuses a folder or reference inside a git working tree unless --allow-in-repo is given for that run"
+title = "Refuse to check a folder inside a git folder"
 status = "implemented"
+notes = "verify refuses a folder or reference inside a git working tree unless --allow-in-repo is given for that run."
 evidence = ["crates/lodwright-cli/src/commands.rs"]

@@ -7,80 +7,90 @@ origin = "ours"
 
 [[item]]
 id = "healthy"
-title = "A healthy setup has no warnings or errors"
+title = "Get a clean report for a healthy setup"
 status = "implemented"
 
 [[item]]
 id = "bad_plugin_files"
-title = "Bad plugin files are each named"
+title = "See each bad plugin file by name"
 status = "implemented"
 
 [[item]]
 id = "shadowed_dll"
-title = "A DLL in two Mods is reported as shadowed"
+title = "See that two mods bring the same DLL"
 status = "implemented"
 
 [[item]]
 id = "catalogue_rules"
-title = "Catalogue rules: requirements, conflicts, replacements and ini settings"
+title = "See a plugin's missing requirements, conflicts, replacements and settings"
 status = "implemented"
+notes = "Catalogue rules: requirements, conflicts, replacements and ini settings."
 
 [[item]]
 id = "missing_master_wrong_order"
-title = "A missing master and a wrong load order are reported, and a sort fixes them"
+title = "See a missing master or a wrong load order, and fix it with a sort"
 status = "implemented"
+notes = "A missing master and a wrong load order are reported, and a sort fixes them."
 
 [[item]]
 id = "file_times"
-title = "File times that no longer encode the order are noticed"
+title = "See that file times no longer follow the load order"
 status = "implemented"
 
 [[item]]
 id = "profile_problems"
-title = "Problems of a Profile are reported"
+title = "See the problems of a Profile"
 status = "implemented"
 
 [[item]]
 id = "ttw_ini_values"
-title = "A TTW Profile with the game's default ini gets one finding per key"
+title = "See each game setting that TTW needs and the Profile lacks"
 status = "implemented"
+notes = "A TTW Profile with the game's default ini gets one finding per key."
 
 [[item]]
 id = "no_staging_tree"
-title = "The Doctor says when no Staging tree was built"
+title = "See that the mods were not staged yet"
 status = "implemented"
+notes = "The Doctor says when no Staging tree was built."
 
 [[item]]
 id = "lowercase_collisions"
-title = "Mods whose files collide after lower-casing are reported"
+title = "See mods whose files differ only in upper and lower case"
 status = "implemented"
+notes = "Mods whose files collide after lower-casing are reported."
 
 [[item]]
 id = "unswept_tree"
-title = "A tree a program wrote into and nobody swept is reported"
+title = "See that a program left files behind in the staged mods"
 status = "implemented"
+notes = "A tree a program wrote into and nobody swept is reported."
 
 [[item]]
 id = "lock_violation"
-title = "A lock that a sort would violate is reported"
+title = "See a lock that a sort would break"
 status = "implemented"
 
 [[item]]
 id = "base_masters_repair"
-title = "Base masters a Profile lacks are named and the repair fixes it"
+title = "See which game masters a Profile lacks, and repair that"
 status = "implemented"
+notes = "Base masters a Profile lacks are named and the repair fixes it."
 
 [[item]]
 id = "fail_on_threshold"
-title = "--fail-on sets the severity that makes the exit code non-zero"
+title = "Choose from which severity a finding counts as a failure"
 status = "implemented"
+notes = "--fail-on sets the severity that makes the exit code non-zero."
 
 [[item]]
 id = "json_report"
-title = "--json prints the report as stable JSON"
+title = "Get the report as JSON"
 status = "implemented"
+notes = "--json prints the report as stable JSON."
 
 [[item]]
 id = "old_instance_read_only"
-title = "The Doctor opens a schema 1 Instance without writing"
+title = "Check an Instance of an older version without changing it"
 status = "implemented"
+notes = "The Doctor opens a schema 1 Instance without writing."

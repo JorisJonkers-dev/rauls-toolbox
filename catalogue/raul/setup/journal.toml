@@ -7,40 +7,44 @@ origin = "ours"
 
 [[item]]
 id = "written_each_step"
-title = "The journal is written after each finished step"
+title = "Record each finished step of the setup"
 status = "implemented"
 
 [[item]]
 id = "resume"
-title = "An interrupted setup resumes at the first unfinished step"
+title = "Resume an interrupted setup at the first unfinished step"
 status = "implemented"
 
 [[item]]
 id = "restart"
-title = "A restart forgets the finished steps"
+title = "Start the setup over"
 status = "implemented"
+notes = "A restart forgets the finished steps."
 
 [[item]]
 id = "remove"
-title = "Remove deletes the journal and the next run starts afresh"
+title = "Clear the setup's record, so that the next run starts afresh"
 status = "implemented"
+notes = "Remove deletes the journal and the next run starts afresh."
 
 [[item]]
 id = "nvmod_takeover"
-title = "An unfinished nvmod setup is taken over once and resumes where it stopped"
+title = "Take over a setup that the old mod manager left unfinished"
 status = "implemented"
+notes = "An unfinished nvmod setup is taken over once and resumes where it stopped."
 
 [[item]]
 id = "older_migrated"
-title = "A journal of an older version is migrated after a copy is kept"
+title = "Bring the record of an older version up to date, and keep a copy of it"
 status = "implemented"
 
 [[item]]
 id = "newer_refused"
-title = "A journal of a newer version is refused and left as it is"
+title = "Refuse the record of a newer version, and leave it as it is"
 status = "implemented"
 
 [[item]]
 id = "atomic_write"
-title = "A half-written file never replaces the journal"
+title = "Keep the record whole when a write is cut off"
 status = "implemented"
+notes = "A half-written file never replaces the journal."

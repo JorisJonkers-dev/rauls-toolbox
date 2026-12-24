@@ -18,3 +18,10 @@ paths = [
 
 [areas]
 log = "Run log"
+
+[progress]
+track = "raul"
+name = "Run logs"
+
+[progress.capabilities]
+log = "diagnose"

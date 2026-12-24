@@ -6,15 +6,16 @@ origin = "ours"
 
 [[item]]
 id = "round_trip"
-title = "A record is read back as it was written, with the type of every value"
+title = "Read a log record back as it was written"
 status = "implemented"
 
 [[item]]
 id = "old_version_read"
-title = "A log of the version before is read"
+title = "Read a log of the version before"
 status = "implemented"
 
 [[item]]
 id = "bad_line_reported"
-title = "A line that is cut off, malformed or too new is refused with the reason"
+title = "See which line of a log is damaged, and why"
 status = "implemented"
+notes = "A line that is cut off, malformed or too new is refused with the reason."

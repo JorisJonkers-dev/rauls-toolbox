@@ -11,22 +11,23 @@ notes_column = "Notes"
 
 [[item]]
 id = "types"
-title = "Message types `say`, `warn`, `error`"
+title = "Tell notes, warnings and errors apart"
 status = "implemented"
+notes = "Message types `say`, `warn`, `error`."
 ref = ["libloot:message.type"]
 
 [[item]]
 id = "localised"
-title = "Localised content"
+title = "Read messages in your language"
 status = "implemented"
-notes = "`SortOptions::languages`: libloot's `select_message_content` per language, then English, then the first text; compared with libloot on random worlds with regional codes"
+notes = "Localised content. `SortOptions::languages`: libloot's `select_message_content` per language, then English, then the first text; compared with libloot on random worlds with regional codes"
 ref = ["libloot:message.content", "libloot:localised.text", "libloot:localised.lang"]
 
 [[item]]
 id = "subs"
-title = "`subs` substitution"
+title = "Fill in the blanks of a message"
 status = "implemented"
-notes = "`{0}`, `{1}`, ..."
+notes = "`subs` substitution. `{0}`, `{1}`, ..."
 ref = ["libloot:message.subs"]
 
 [[item]]

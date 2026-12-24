@@ -7,42 +7,45 @@ origin = "ours"
 
 [[item]]
 id = "first_run"
-title = "First run sorts the load order and sets the engine target"
+title = "Sort the load order and choose the engine on the first run"
 status = "implemented"
 
 [[item]]
 id = "mods_page"
-title = "The Mods page lists, changes and removes mods"
+title = "List, change and remove mods on the Mods page"
 status = "implemented"
 
 [[item]]
 id = "lod_page"
-title = "The LOD page generates and finds a second run current"
+title = "Build LOD on the LOD page, and see that a second run has nothing to do"
 status = "implemented"
+notes = "The LOD page generates and finds a second run current."
 
 [[item]]
 id = "ttw_flow"
-title = "The TTW flow reviews with a dry run, then installs"
+title = "Review a TTW install as a dry run, then install it"
 status = "implemented"
 
 [[item]]
 id = "settings_save"
-title = "A changed setting is saved through raul config set"
+title = "Save a changed setting from the window"
 status = "implemented"
+notes = "A changed setting is saved through raul config set."
 
 [[item]]
 id = "update_button"
-title = "The update button sits beside the version and checks for updates"
+title = "Check for updates with the button beside the version"
 status = "implemented"
 
 [[item]]
 id = "play_blocked"
-title = "A blocked Play explains itself and offers the fix"
+title = "See why Play is blocked, with the fix beside it"
 status = "implemented"
+notes = "A blocked Play explains itself and offers the fix."
 
 [[item]]
 id = "actions_are_commands"
-title = "Every action of the window is a command of the command line"
+title = "Do everything the window does on the command line too"
 status = "implemented"
 
 [[item]]

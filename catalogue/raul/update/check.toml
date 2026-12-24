@@ -7,30 +7,32 @@ origin = "ours"
 
 [[item]]
 id = "off_by_default"
-title = "Update checks are off until the person turns them on"
+title = "Choose yourself whether Raul checks for updates"
 status = "implemented"
+notes = "Update checks are off until the person turns them on."
 
 [[item]]
 id = "newer_offered"
-title = "A newer release is offered"
+title = "Hear about a newer release"
 status = "implemented"
 
 [[item]]
 id = "no_drafts"
-title = "Drafts and pre-releases are never offered"
+title = "Get no drafts and no pre-releases"
 status = "implemented"
 
 [[item]]
 id = "https_only"
-title = "The check asks for HTTPS only and ignores the person's curlrc"
+title = "Check over HTTPS only, whatever your own settings of the download program say"
 status = "implemented"
+notes = "The check asks for HTTPS only and ignores the person's curlrc."
 
 [[item]]
 id = "failure_says_why"
-title = "A failing check says why"
+title = "See why a check for updates failed"
 status = "implemented"
 
 [[item]]
 id = "remembered"
-title = "Turning checks on is remembered"
+title = "Keep the choice to check for updates"
 status = "implemented"

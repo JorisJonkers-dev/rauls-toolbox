@@ -8,66 +8,77 @@ notes = "Schemas of record types with a confidence and an origin per field, type
 
 [[item]]
 id = "schema_loader"
-title = "A layout file loads one record type with its subrecords, named types, common subrecords and header flag bits; a repeated definition, key or bad signature is refused; an overlay replaces a record whole"
+title = "Describe the layout of a record type in a file"
 status = "implemented"
+notes = "A layout file loads one record type with its subrecords, named types, common subrecords and header flag bits; a repeated definition, key or bad signature is refused; an overlay replaces a record whole."
 evidence = ["crates/nvdata-records/src/schema/tests.rs"]
 
 [[item]]
 id = "schema_origins"
-title = "Every subrecord states a confidence and an origin (public definitions, a public format document or a reading of the player's own files); a layout with another basis or none is refused; layouts that disagree are both kept"
+title = "State where each part of a record layout comes from and how sure it is"
 status = "implemented"
+notes = "Every subrecord states a confidence and an origin (public definitions, a public format document or a reading of the player's own files); a layout with another basis or none is refused; layouts that disagree are both kept."
 evidence = ["crates/nvdata-records/src/schema/tests.rs"]
 
 [[item]]
 id = "decode_primitives"
-title = "Every primitive reads little-endian into a typed value; form ids stay as the file stores them and floats keep their bits"
+title = "Read the basic values of a record, such as numbers and form ids"
 status = "implemented"
+notes = "Every primitive reads little-endian into a typed value; form ids stay as the file stores them and floats keep their bits."
 evidence = ["crates/nvdata-records/src/decode/tests.rs"]
 
 [[item]]
 id = "decode_structures"
-title = "Structs, optional trailing fields, arrays (rest, fixed, prefixed), enums, flags and size-chosen unions decode into typed values"
+title = "Read the lists, choices and nested parts of a record as values"
 status = "implemented"
+notes = "Structs, optional trailing fields, arrays (rest, fixed, prefixed), enums, flags and size-chosen unions decode into typed values."
 evidence = ["crates/nvdata-records/src/decode/tests.rs"]
 
 [[item]]
 id = "decode_errors"
-title = "Data that does not fit its layout is an error with the path of the field and a kind, and the bytes stay available"
+title = "See which field of a record does not fit its layout, and why"
 status = "implemented"
+notes = "Data that does not fit its layout is an error with the path of the field and a kind, and the bytes stay available."
 evidence = ["crates/nvdata-records/src/decode/tests.rs"]
 
 [[item]]
 id = "decode_limits"
-title = "A count past the data, an element of no bytes and types nested too deep are refused and never loop or overflow the stack"
+title = "Refuse a record whose counts or nesting would never end"
 status = "implemented"
+notes = "A count past the data, an element of no bytes and types nested too deep are refused and never loop or overflow the stack."
 evidence = ["crates/nvdata-records/src/decode/tests.rs"]
 
 [[item]]
 id = "decode_coverage"
-title = "A record decodes to ok, partial or failed and the counts of records and subrecords by type state what a schema explains of the data"
+title = "See how much of a plugin the record layouts explain"
 status = "implemented"
+notes = "A record decodes to ok, partial or failed and the counts of records and subrecords by type state what a schema explains of the data."
 evidence = ["crates/nvdata-records/src/decode/tests.rs"]
 
 [[item]]
 id = "encode_round_trip"
-title = "What decodes encodes back to the same bytes, subrecord by subrecord and for the whole payload of a record"
+title = "Write a record back exactly as it was read"
 status = "implemented"
+notes = "What decodes encodes back to the same bytes, subrecord by subrecord and for the whole payload of a record."
 evidence = ["crates/nvdata-records/src/encode/tests.rs"]
 
 [[item]]
 id = "encode_refusals"
-title = "A value that does not fit its layout, a character the code page cannot hold or a count that does not match is refused with the path"
+title = "Refuse a value that a record cannot hold, with the field named"
 status = "implemented"
+notes = "A value that does not fit its layout, a character the code page cannot hold or a count that does not match is refused with the path."
 evidence = ["crates/nvdata-records/src/encode/tests.rs"]
 
 [[item]]
 id = "builtin_layouts"
-title = "The shipped layouts of New Vegas and Fallout 3 load, validate, name their origins and decode a made-up record"
+title = "Use the ready-made record layouts for New Vegas and Fallout 3"
 status = "implemented"
+notes = "The shipped layouts of New Vegas and Fallout 3 load, validate, name their origins and decode a made-up record."
 evidence = ["crates/nvdata-records/tests/builtin.rs"]
 
 [[item]]
 id = "decode_properties"
-title = "Any bytes decode without panicking under every shipped layout, and a value that decodes encodes back to the same bytes"
+title = "Read any damaged record without a crash"
 status = "implemented"
+notes = "Any bytes decode without panicking under every shipped layout, and a value that decodes encodes back to the same bytes."
 evidence = ["crates/nvdata-records/tests/properties.rs"]

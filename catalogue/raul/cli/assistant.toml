@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "cli.assistant"
+title = "Raul for an assistant"
+origin = "ours"
+notes = "The tool server of raul mcp (docs/features/raul-mcp.md)."
+
+[[item]]
+id = "tools"
+title = "Let an assistant run the checks of Raul and read their results"
+status = "implemented"
+evidence = ["crates/raul-mcp/src/pure.rs#pub fn tools("]
+
+[[item]]
+id = "read_only"
+title = "Keep an assistant from changing anything"
+status = "implemented"
+evidence = ["crates/raul-mcp/src/pure.rs#fn listed("]
+
+[[item]]
+id = "no_paths"
+title = "Refuse a file or folder that an assistant names by its path"
+status = "implemented"
+evidence = ["crates/raul-mcp/src/pure.rs#pub fn prepare("]
+
+[[item]]
+id = "progress"
+title = "Follow a check from the assistant, and cancel it"
+status = "implemented"
+evidence = ["crates/raul-mcp/src/drive.rs#pub async fn drive("]
+
+[[item]]
+id = "reasons"
+title = "Read in the assistant why a check was refused"
+status = "implemented"
+evidence = ["crates/raul-mcp/src/pure.rs#fn failure_text("]

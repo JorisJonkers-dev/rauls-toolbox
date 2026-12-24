@@ -7,15 +7,18 @@ origin = "ours"
 
 [[item]]
 id = "add_edit_remove"
-title = "exec add, edit and remove round-trip"
+title = "Add, edit and remove programs to run"
 status = "implemented"
+notes = "exec add, edit and remove round-trip."
 
 [[item]]
 id = "unique_titles"
-title = "Titles are unique ignoring case and not reserved"
+title = "Refuse two programs with the same title"
 status = "implemented"
+notes = "Titles are unique ignoring case and not reserved."
 
 [[item]]
 id = "import_mapped_paths"
-title = "import lists mapped paths and refuses other drives"
+title = "Import the programs of Mod Organizer 2"
 status = "implemented"
+notes = "import lists mapped paths and refuses other drives."

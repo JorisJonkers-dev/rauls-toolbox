@@ -7,50 +7,56 @@ origin = "ours"
 
 [[item]]
 id = "apply_places_profile"
-title = "apply places the Profile in the prefix"
+title = "Put a Profile in the place where the game looks"
 status = "implemented"
 
 [[item]]
 id = "local_settings"
-title = "LocalSettings places the five inis and off puts the player's own back"
+title = "Use a Profile's own game settings, and get yours back when that is off"
 status = "implemented"
+notes = "LocalSettings places the five inis and off puts the player's own back."
 
 [[item]]
 id = "initweaks_merge"
-title = "Ini tweaks of the Mods merge in priority order"
+title = "Merge the settings that mods bring, in the order of the mods"
 status = "implemented"
+notes = "Ini tweaks of the Mods merge in priority order."
 
 [[item]]
 id = "local_saves_redirect"
-title = "LocalSaves redirects the save folder and restores it byte for byte"
+title = "Keep a Profile's saves apart, and get your own save folder back exactly"
 status = "implemented"
+notes = "LocalSaves redirects the save folder and restores it byte for byte."
 
 [[item]]
 id = "apply_idempotent"
-title = "Applying twice changes nothing and A, B, A leaves the prefix as the first A"
+title = "Switch between Profiles and back without leaving a trace"
 status = "implemented"
+notes = "Applying twice changes nothing and A, B, A leaves the prefix as the first A."
 
 [[item]]
 id = "finish_collects"
-title = "finish collects what the game wrote"
+title = "Collect what the game wrote"
 status = "implemented"
 
 [[item]]
 id = "cut_off_run_recovered"
-title = "A run that was cut off is put back by the next one"
+title = "Repair what a run left behind when it was cut off"
 status = "implemented"
+notes = "A run that was cut off is put back by the next one."
 
 [[item]]
 id = "archive_invalidation"
-title = "The invalidation archive reaches a staged tree"
+title = "Stage the archive that archive invalidation needs"
 status = "implemented"
 
 [[item]]
 id = "dry_run"
-title = "A dry run writes nothing and a missing prefix is refused"
+title = "Preview the change, and refuse a folder that is not there"
 status = "implemented"
+notes = "A dry run writes nothing and a missing prefix is refused."
 
 [[item]]
 id = "nothing_outside"
-title = "Nothing is written outside the Instance and the named prefix"
+title = "Write nothing outside the Instance and the folder you named"
 status = "implemented"

@@ -7,25 +7,29 @@ origin = "ours"
 
 [[item]]
 id = "old_journal"
-title = "A journal in the old format is still rolled back"
+title = "Undo a change that an older version recorded"
 status = "implemented"
+notes = "A journal in the old format is still rolled back."
 
 [[item]]
 id = "schema_rollback"
-title = "rollback restores a schema 1 file byte for byte"
+title = "Undo a change to an Instance of an older version exactly"
 status = "implemented"
+notes = "rollback restores a schema 1 file byte for byte."
 
 [[item]]
 id = "sigterm_install"
-title = "SIGTERM during an install rolls the step back"
+title = "Get everything back when an install is stopped from outside"
 status = "implemented"
+notes = "SIGTERM during an install rolls the step back."
 
 [[item]]
 id = "sigterm_lists"
-title = "SIGTERM during a Mods change or a sort restores the Profile files"
+title = "Get the lists back when a change or a sort is stopped from outside"
 status = "implemented"
+notes = "SIGTERM during a Mods change or a sort restores the Profile files."
 
 [[item]]
 id = "sigterm_import"
-title = "SIGTERM during an import removes the new Instance"
+title = "Remove the new Instance when an import is stopped from outside"
 status = "implemented"

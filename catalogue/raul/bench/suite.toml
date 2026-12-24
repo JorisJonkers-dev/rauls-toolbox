@@ -7,31 +7,31 @@ origin = "ours"
 
 [[item]]
 id = "quick_suite"
-title = "The quick suite measures sorting, plugin reading and mod install"
+title = "Measure sorting, plugin reading and mod installs in one quick run"
 status = "implemented"
 
 [[item]]
 id = "skip_reason"
-title = "A tool that is missing is skipped with a reason"
+title = "Skip a tool that is missing, with the reason"
 status = "implemented"
 
 [[item]]
 id = "markdown_report"
-title = "The Markdown report has a row for every result and skip"
+title = "Get a report with a row for every result and every skip"
 status = "implemented"
 
 [[item]]
 id = "regression_threshold"
-title = "A result slower than the threshold is a regression"
+title = "See which results became slower than the threshold"
 status = "implemented"
 
 [[item]]
 id = "warns_not_fails"
-title = "A regression warns and does not fail"
+title = "Get a warning, not a failure, when a result became slower"
 status = "implemented"
 
 [[item]]
 id = "frame_time"
-title = "Frame-time capture along a fixed camera path"
+title = "Measure frame times along a fixed camera path"
 status = "missing"
 notes = "needs a scripted camera in the engine"

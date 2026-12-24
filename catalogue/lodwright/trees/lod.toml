@@ -8,55 +8,63 @@ notes = "Tree list, blocks and atlas from the billboards mods ship (docs/compone
 
 [[item]]
 id = "list_blocks_and_atlas"
-title = "A world's trees are written as a list file, one block per cell group and one atlas"
+title = "Build the far trees of each world"
 status = "implemented"
+notes = "A world's trees are written as a list file, one block per cell group and one atlas."
 evidence = ["crates/lodwright-gen/src/trees.rs"]
 
 [[item]]
 id = "blocks_align_to_the_world_corner"
-title = "Tree blocks align to the world corner; cells below it are out of range"
+title = "Place tree blocks where the game looks for them"
 status = "implemented"
+notes = "Tree blocks align to the world corner; cells below it are out of range."
 evidence = ["crates/lodwright-core/src/trees.rs"]
 
 [[item]]
 id = "only_flagged_bases"
-title = "Only flagged bases become tree types; hidden or fallen references leave empty blocks"
+title = "Draw only trees that are marked for the distance and are there"
 status = "implemented"
+notes = "Only flagged bases become tree types; hidden or fallen references leave empty blocks."
 evidence = ["crates/lodwright-core/src/trees.rs"]
 
 [[item]]
 id = "billboard_names"
-title = "Billboard names use the defining plugin, the model stem and the form id without load index"
+title = "Find the picture of each tree by its plugin and model"
 status = "implemented"
+notes = "Billboard names use the defining plugin, the model stem and the form id without load index."
 evidence = ["crates/lodwright-gen/src/trees.rs"]
 
 [[item]]
 id = "shared_atlas_rectangles"
-title = "Identical billboards share one atlas rectangle and the output is repeatable"
+title = "Store the same tree picture once"
 status = "implemented"
+notes = "Identical billboards share one atlas rectangle and the output is repeatable."
 evidence = ["crates/lodwright-gen/src/trees.rs"]
 
 [[item]]
 id = "swamp_atlas"
-title = "A DLC4 world uses the swamp atlas; a world without billboards writes nothing"
+title = "Use the swamp trees in the world that needs them"
 status = "implemented"
+notes = "A DLC4 world uses the swamp atlas; a world without billboards writes nothing."
 evidence = ["crates/lodwright-gen/src/trees.rs"]
 
 [[item]]
 id = "settings_bounds"
-title = "The settings file overrides the bounds only for the sizes it states"
+title = "Set the size of single tree pictures"
 status = "implemented"
+notes = "The settings file overrides the bounds only for the sizes it states."
 evidence = ["crates/lodwright-gen/src/trees.rs"]
 
 [[item]]
 id = "tree_order_in_block"
-title = "The order of trees inside a block is the game's own"
+title = "Put the trees of a block in the game's order"
 status = "partial"
 notes = "Types, positions, scales and form ids agree as sets; the order is open, and the rotation is derived from the form id."
 evidence = ["docs/components/lodwright/gap-list.md"]
 
 [[item]]
 id = "tree_density"
-title = "trees.density keeps a fixed subset of the trees by form id, hides the rest in their blocks, and at 1 changes no file"
+title = "Thin out far trees"
 status = "implemented"
+notes = "trees.density keeps a fixed subset of the trees by form id, hides the rest in their blocks, and at 1 changes no file."
 evidence = ["crates/lodwright-core/src/trees.rs"]

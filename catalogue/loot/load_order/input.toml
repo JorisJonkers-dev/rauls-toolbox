@@ -10,41 +10,43 @@ notes_column = "Notes"
 
 [[item]]
 id = "plugins_txt_active"
-title = "`plugins.txt`, active-only style"
+title = "Read a list that names only the active plugins"
 status = "implemented"
+notes = "`plugins.txt`, active-only style."
 
 [[item]]
 id = "plugins_txt_star"
-title = "`plugins.txt`, `*` style"
+title = "Read a list that marks active plugins with a star"
 status = "implemented"
+notes = "`plugins.txt`, `*` style."
 
 [[item]]
 id = "loadorder_txt"
-title = "`loadorder.txt`"
+title = "Read the list with the full load order"
 status = "missing"
-notes = "Not read; give a `plugins.txt` in load order"
+notes = "`loadorder.txt`. Not read; give a `plugins.txt` in load order"
 
 [[item]]
 id = "ghosted"
-title = "Ghosted plugins (`.ghost`)"
+title = "Read plugins that another tool ghosted"
 status = "implemented"
-notes = "`X.esp.ghost` in a data directory counts as `X.esp`; names are not rewritten in `plugins.txt`"
+notes = "Ghosted plugins (`.ghost`). `X.esp.ghost` in a data directory counts as `X.esp`; names are not rewritten in `plugins.txt`"
 
 [[item]]
 id = "data_dirs"
-title = "Game directory, additional data directories"
+title = "Read plugins from the game folder and from extra folders"
 status = "implemented"
-notes = "`SortOptions::game_dir` and `additional_data_dirs`, or `--game-dir` and `--extra-data`; additional directories first, then `Data`; `..` is the game directory. See API.md"
+notes = "Game directory, additional data directories. `SortOptions::game_dir` and `additional_data_dirs`, or `--game-dir` and `--extra-data`; additional directories first, then `Data`; `..` is the game directory. See API.md"
 
 [[item]]
 id = "case_names"
-title = "Names differing only in case"
+title = "Get a warning when two file names differ only in upper and lower case"
 status = "implemented"
 label = "warning"
-notes = "Reported in `warnings`; matching stays case-insensitive"
+notes = "Names differing only in case. Reported in `warnings`; matching stays case-insensitive"
 
 [[item]]
 id = "master_flag_rules"
-title = "Master flag / master list sort rules"
+title = "Keep masters first, by their flag and by the list of masters"
 status = "missing"
-notes = "See `fnvorder check` in NV-Linux-Modding"
+notes = "Master flag / master list sort rules. See `fnvorder check` in NV-Linux-Modding"

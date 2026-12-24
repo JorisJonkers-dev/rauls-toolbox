@@ -7,50 +7,64 @@ origin = "ours"
 
 [[item]]
 id = "typed_jobs"
-title = "Typed jobs for the Mods list and change, sort, plugins, install, saves, backup, stage and profile"
-status = "implemented"
+title = "Run every action as a job with a checked request"
+status = "n/a"
+reason = "a rule of the code, not something a player can do"
+notes = "Typed jobs for the Mods list and change, sort, plugins, install, saves, backup, stage and profile."
 
 [[item]]
 id = "progress_events"
-title = "Jobs report progress events"
-status = "implemented"
+title = "Report the progress of a job"
+status = "n/a"
+reason = "a rule of the code, not something a player can do"
 
 [[item]]
 id = "cancel_before_start"
-title = "A used cancel token stops every job before it touches the Instance"
-status = "implemented"
+title = "Cancel a job before it touches the Instance"
+status = "n/a"
+reason = "a rule of the code, not something a player can do"
+notes = "A used cancel token stops every job before it touches the Instance."
 
 [[item]]
 id = "cancel_is_a_result"
-title = "A cancelled job is a result and writes nothing"
-status = "implemented"
+title = "Report a cancelled job as cancelled, with nothing written"
+status = "n/a"
+reason = "a rule of the code, not something a player can do"
 
 [[item]]
 id = "copyable_refusals"
-title = "A refusal carries copyable text"
-status = "implemented"
+title = "Copy the text of a refusal"
+status = "n/a"
+reason = "a rule of the code, not something a player can do"
 
 [[item]]
 id = "json_requests"
-title = "Every request round-trips through JSON and takes documented defaults"
-status = "implemented"
+title = "Write a request as JSON, with documented defaults"
+status = "n/a"
+reason = "a rule of the code, not something a player can do"
+notes = "Every request round-trips through JSON and takes documented defaults."
 
 [[item]]
 id = "stable_error_codes"
-title = "An error kind has a stable code"
-status = "implemented"
+title = "Recognise a kind of error by a code that does not change"
+status = "n/a"
+reason = "a rule of the code, not something a player can do"
 
 [[item]]
 id = "api_version"
-title = "The API version is the release version"
-status = "implemented"
+title = "Give the library the version of the release"
+status = "n/a"
+reason = "a rule of the code, not something a player can do"
 
 [[item]]
 id = "scoped_cancel"
-title = "A process-wide cancel does not stop a job with its own token"
-status = "implemented"
+title = "Cancel one job without stopping another"
+status = "n/a"
+reason = "a rule of the code, not something a player can do"
+notes = "A process-wide cancel does not stop a job with its own token."
 
 [[item]]
 id = "doctor_job"
-title = "The Doctor job checks a game copy or an Instance and honours fail-on"
+title = "Check a game copy or an Instance, and choose what counts as a failure"
 status = "implemented"
+notes = "The Doctor job checks a game copy or an Instance and honours fail-on."

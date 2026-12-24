@@ -38,3 +38,33 @@ release = "Packages"
 backup = "Back up and restore"
 diagnose = "Diagnose"
 decisions = "Dropped or moved by decision"
+
+[progress]
+track = "raul"
+name = "Raul"
+
+# play, setup, mods, lod, ttw, update and diagnose need no line: the first word of the id is the capability.
+# decisions has none: no feature of it counts.
+[progress.capabilities]
+backup = "game_folder"
+bench = "benchmark"
+cli = "diagnose"
+contracts = "diagnose"
+detect = "find_game"
+"detect.config" = "setup"
+"detect.config.ttw_game_settings" = "play"
+"detect.config.person_setting_kept" = "play"
+guarantees = "game_folder"
+gui = "setup"
+"gui.pages.mods_page" = "mods"
+"gui.pages.mod_install_page" = "mods"
+"gui.pages.load_order_page" = "load_order"
+"gui.pages.lod_page" = "lod"
+"gui.pages.lod_settings_page" = "lod"
+"gui.pages.ttw_flow" = "ttw"
+"gui.pages.play_blocked" = "play"
+"gui.pages.update_button" = "update"
+"mods.instance" = "game_folder"
+"mods.sort" = "load_order"
+"play.scene" = "benchmark"
+release = "update"

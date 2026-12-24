@@ -7,75 +7,85 @@ origin = "ours"
 
 [[item]]
 id = "run_log_redaction"
-title = "A planted token and an outside path never reach the run log"
+title = "Keep secrets and private folders out of the log"
 status = "implemented"
+notes = "A planted token and an outside path never reach the run log."
 
 [[item]]
 id = "run_log_rotation"
-title = "The twenty-first run removes the oldest log"
+title = "Keep the last twenty logs"
 status = "implemented"
+notes = "The twenty-first run removes the oldest log."
 
 [[item]]
 id = "secret_never_prints"
-title = "A secret never prints its value"
+title = "Never print a secret"
 status = "implemented"
 
 [[item]]
 id = "run_log_typed"
-title = "A value that a program logs is written with its type and read back equal"
+title = "Keep the type of every value in the log"
 status = "implemented"
+notes = "A value that a program logs is written with its type and read back equal."
 
 [[item]]
 id = "run_log_secret_fields"
-title = "A field named after a secret is masked whole"
+title = "Mask a value that is named after a secret"
 status = "implemented"
 
 [[item]]
 id = "run_log_read_back"
-title = "A log with a line that a crash cut off is read to its end"
+title = "Read a log to its end after a crash cut off a line"
 status = "implemented"
 
 [[item]]
 id = "run_log_filter"
-title = "Each module can have its own level in the log, also while the program runs"
+title = "Set the log level of each part, also while the program runs"
 status = "implemented"
 
 [[item]]
 id = "run_log_recent"
-title = "The last debug records reach the log after an error, and not otherwise"
+title = "Get the last debug records in the log after an error"
 status = "implemented"
 
 [[item]]
 id = "run_log_crash"
-title = "What a crashed run kept in its side file is added to its log at the next start"
+title = "Get the last records of a crashed run in its log"
 status = "implemented"
+notes = "What a crashed run kept in its side file is added to its log at the next start."
 
 [[item]]
 id = "run_log_bounded"
-title = "Logging never waits long: without room a record is lost, counted and reported"
+title = "Never wait long for the log, and see how many records were lost"
 status = "implemented"
+notes = "Logging never waits long: without room a record is lost, counted and reported."
 
 [[item]]
 id = "run_log_segments"
-title = "A run is split into files of limited size, and the first and the newest are kept"
+title = "Limit the size of a log, and keep its first and newest parts"
 status = "implemented"
+notes = "A run is split into files of limited size, and the first and the newest are kept."
 
 [[item]]
 id = "run_log_programs"
-title = "A program that another one starts writes its own log in the same run, and the logs are read as one"
+title = "Read the logs of all programs of a run as one"
 status = "implemented"
+notes = "A program that another one starts writes its own log in the same run, and the logs are read as one."
 
 [[item]]
 id = "run_log_repeated"
-title = "Equal records in a short time are written once and then as a count"
+title = "See records that repeat in a short time once, with a count"
 status = "implemented"
+notes = "Equal records in a short time are written once and then as a count."
 
 [[item]]
 id = "run_log_screen"
-title = "Secrets are masked on standard error, and folders stay readable there"
+title = "Mask secrets in the log lines on the screen, and keep folders readable there"
 status = "implemented"
+notes = "Secrets are masked on standard error, and folders stay readable there."
 
 [[item]]
 id = "run_log_followed"
-title = "A log is followed while programs write it, also into new files and by programs that join"
+title = "Follow a log while programs write it"
 status = "implemented"
+notes = "A log is followed while programs write it, also into new files and by programs that join."

@@ -13,7 +13,8 @@ status = "implemented"
 [[item]]
 id = "questions"
 title = "Answer a FOMOD's questions page by page, and let the answers decide the install"
-status = "implemented"
+status = "n/a"
+reason = "counted once, as the feature of the same id in nvmod"
 
 [[item]]
 id = "unanswered"

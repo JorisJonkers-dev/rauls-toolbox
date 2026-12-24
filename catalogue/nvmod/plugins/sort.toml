@@ -7,70 +7,81 @@ origin = "ours"
 
 [[item]]
 id = "proposal_only"
-title = "sort prints a proposal and writes nothing without --apply"
+title = "Preview the sorted order, and write nothing"
 status = "implemented"
+notes = "sort prints a proposal and writes nothing without --apply."
 
 [[item]]
 id = "apply"
-title = "--apply writes both lists and encodes the order in file times"
+title = "Apply the sorted order to the lists and the file times"
 status = "implemented"
+notes = "--apply writes both lists and encodes the order in file times."
 
 [[item]]
 id = "idempotent"
-title = "Applying twice gives the same order and changes nothing"
+title = "Sort twice, and get the same order"
 status = "implemented"
+notes = "Applying twice gives the same order and changes nothing."
 
 [[item]]
 id = "rollback"
-title = "rollback undoes a sort"
+title = "Undo a sort"
 status = "implemented"
 
 [[item]]
 id = "minimal_mode"
-title = "--mode minimal moves only what a rule forces"
+title = "Move only the plugins that a rule forces to move"
 status = "implemented"
+notes = "--mode minimal moves only what a rule forces."
 
 [[item]]
 id = "contradicting_rules_refused"
-title = "Rules that contradict each other are refused"
+title = "Refuse rules that contradict each other"
 status = "implemented"
 
 [[item]]
 id = "pinned_masterlist"
-title = "The pinned LOOT masterlist is fetched, verified, stored and used"
+title = "Sort with the pinned LOOT masterlist"
 status = "implemented"
+notes = "The pinned LOOT masterlist is fetched, verified, stored and used."
 
 [[item]]
 id = "masterlist_checksum"
-title = "A masterlist that does not match its checksum is not used"
+title = "Refuse a masterlist with a wrong checksum"
 status = "implemented"
 
 [[item]]
 id = "requirement_messages"
-title = "A plugin's requirement on an extender is one error line, or a note on nv-rs"
+title = "See which script extender a plugin needs"
 status = "implemented"
+notes = "A plugin's requirement on an extender is one error line, or a note on nv-rs."
 
 [[item]]
 id = "engine_provided_requirements"
-title = "On nv-rs, a script extender the engine builds in is provided by the engine, however the masterlist asks for it"
+title = "Count what nv-rs has built in as present"
 status = "implemented"
+notes = "On nv-rs, a script extender the engine builds in is provided by the engine, however the masterlist asks for it."
 
 [[item]]
 id = "keep_order"
-title = "keep-order stamps the file times and leaves the order alone"
+title = "Keep the order you have, and write it into the file times"
 status = "implemented"
+notes = "keep-order stamps the file times and leaves the order alone."
 
 [[item]]
 id = "progress_stages"
-title = "A sort reports each stage of loot-rs with counts"
+title = "Follow the stages of a sort"
 status = "implemented"
+notes = "A sort reports each stage of loot-rs with counts."
 
 [[item]]
 id = "run_fixes_times"
-title = "A run fixes plugin times that do not follow the load order"
+title = "Repair the file times before the game starts"
 status = "implemented"
+notes = "A run fixes plugin times that do not follow the load order."
 
 [[item]]
 id = "needs_staging"
-title = "A Profile without a Staging tree is refused with the stage command"
+title = "Learn that the mods must be staged before a sort"
 status = "implemented"
+notes = "A Profile without a Staging tree is refused with the stage command."

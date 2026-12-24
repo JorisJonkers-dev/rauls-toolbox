@@ -8,102 +8,118 @@ notes = "Every document is a contract with a schema (docs/components/lodwright/c
 
 [[item]]
 id = "name_and_version_checked"
-title = "A document names its contract and schema version; a reader refuses another name or an unsupported version"
-status = "implemented"
-evidence = ["crates/lodwright-contract/src/schema.rs"]
+title = "Refuse a document of another kind or version"
+status = "n/a"
+reason = "a rule of the code, not something a player can do"
+notes = "A document names its contract and schema version; a reader refuses another name or an unsupported version."
 
 [[item]]
 id = "schemas_published"
-title = "Each contract's JSON schema is committed under schemas/, equals the generated one and is printed by lodwright schema"
-status = "implemented"
-evidence = ["crates/lodwright-contract/schemas/lodwright-request.v1.json"]
+title = "Publish the schema of every document"
+status = "n/a"
+reason = "a rule of the code, not something a player can do"
+notes = "Each contract's JSON schema is committed under schemas/, equals the generated one and is printed by lodwright schema."
 
 [[item]]
 id = "unknown_keys_ignored"
-title = "A reader ignores keys it does not know"
-status = "implemented"
-evidence = ["crates/lodwright-contract/src/schema.rs"]
+title = "Ignore keys that this version does not know"
+status = "n/a"
+reason = "a rule of the code, not something a player can do"
 
 [[item]]
 id = "open_enums"
-title = "A value an open enum does not know reads as other"
-status = "implemented"
-evidence = ["crates/lodwright-contract/src/event.rs"]
+title = "Read a new value as \"other\""
+status = "n/a"
+reason = "a rule of the code, not something a player can do"
+notes = "A value an open enum does not know reads as other."
 
 [[item]]
 id = "handshake"
-title = "lodwright contracts --json and --version --json list every contract this build emits and its versions"
-status = "implemented"
-evidence = ["crates/lodwright-cli/src/lib.rs"]
+title = "List the documents and versions that this build writes"
+status = "n/a"
+reason = "a rule of the code, not something a player can do"
+notes = "lodwright contracts --json and --version --json list every contract this build emits and its versions."
 
 [[item]]
 id = "plan_document"
-title = "The plan document lists the worlds, the blocks and the capabilities of this build"
+title = "Read the plan as JSON, with the worlds and the blocks"
 status = "implemented"
+notes = "The plan document lists the worlds, the blocks and the capabilities of this build."
 evidence = ["crates/lodwright-contract/src/plan.rs"]
 
 [[item]]
 id = "result_document"
-title = "The result document carries the status, the counts and the exit code that follows the status"
+title = "Read the result as JSON, with the counts and the exit code"
 status = "implemented"
+notes = "The result document carries the status, the counts and the exit code that follows the status."
 evidence = ["crates/lodwright-contract/src/result.rs"]
 
 [[item]]
 id = "request_document"
-title = "A request document drives a run; omitted fields take their defaults and each bad value is refused with its name"
+title = "Describe a run in a file, and see each wrong value by name"
 status = "implemented"
+notes = "A request document drives a run; omitted fields take their defaults and each bad value is refused with its name."
 evidence = ["crates/lodwright-contract/src/request.rs"]
 
 [[item]]
 id = "request_digest_is_stable"
-title = "A default request keeps the digest it was released with, wherever the data folder is"
+title = "Recognise the default request in any folder and in a newer version"
 status = "implemented"
+notes = "A default request keeps the digest it was released with, wherever the data folder is."
 evidence = ["crates/lodwright-contract/src/digest.rs"]
 
 [[item]]
 id = "new_options_keep_old_digests"
-title = "An option added after 0.4.2 is optional, is not written while it holds its default and then changes no digest"
+title = "Recognise an old request after a new option was added"
 status = "implemented"
+notes = "An option added after 0.4.2 is optional, is not written while it holds its default and then changes no digest."
 evidence = ["docs/components/lodwright/contracts.md"]
 
 [[item]]
 id = "digest_function"
-title = "Digests are SHA-256 over length-prefixed parts, so a different split gives a different digest"
-status = "implemented"
-evidence = ["crates/lodwright-contract/src/digest.rs"]
+title = "Tell two different requests apart"
+status = "n/a"
+reason = "a rule of the code, not something a player can do"
+notes = "Digests are SHA-256 over length-prefixed parts, so a different split gives a different digest."
 
 [[item]]
 id = "manifest_document"
-title = "The manifest lists every file with its size and digest, sorted, and round-trips"
+title = "List every built file with its size and checksum"
 status = "implemented"
+notes = "The manifest lists every file with its size and digest, sorted, and round-trips."
 evidence = ["crates/lodwright-contract/src/manifest.rs"]
 
 [[item]]
 id = "verify_document"
-title = "The verify document names its contract and version and reads back"
+title = "Read the result of a check as JSON"
 status = "implemented"
+notes = "The verify document names its contract and version and reads back."
 evidence = ["crates/lodwright-contract/src/verify.rs"]
 
 [[item]]
 id = "defaults_document"
-title = "lodwright defaults --json lists every request option with its default, range, tier and the release that added it, read from the code that applies them"
+title = "List every option with its default, its range and its cost"
 status = "implemented"
+notes = "lodwright defaults --json lists every request option with its default, range, tier and the release that added it, read from the code that applies them."
 evidence = ["crates/lodwright-api/src/defaults.rs"]
 
 [[item]]
 id = "documents_on_stdout"
-title = "With --json the result or the error document goes to stdout, never to stderr, and holds no data path or plugin content"
+title = "Get the result as JSON without private folders or plugin content"
 status = "implemented"
+notes = "With --json the result or the error document goes to stdout, never to stderr, and holds no data path or plugin content."
 evidence = ["crates/lodwright-cli/src/failure.rs"]
 
 [[item]]
 id = "plan_estimate"
-title = "lodwright plan --json carries an estimate of the terrain output size in bytes and an expected duration, from the plan's blocks and documented constants"
+title = "See an estimate of the size and the duration before a run"
 status = "implemented"
+notes = "lodwright plan --json carries an estimate of the terrain output size in bytes and an expected duration, from the plan's blocks and documented constants."
 evidence = ["crates/lodwright-contract/src/plan.rs"]
 
 [[item]]
 id = "reserved_far_view_settings"
-title = "far_view.view_distance and far_view.far_plants are accepted, checked and marked reserved in the defaults; they change no byte and no digest"
+title = "Accept the settings for view distance and far plants before they work"
 status = "implemented"
+notes = "far_view.view_distance and far_view.far_plants are accepted, checked and marked reserved in the defaults; they change no byte and no digest."
 evidence = ["crates/lodwright-contract/src/request.rs"]

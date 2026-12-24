@@ -8,72 +8,82 @@ notes = "Terrain LOD blocks at levels 4, 8, 16 and 32 (docs/components/lodwright
 
 [[item]]
 id = "levels"
-title = "Blocks are planned at the four levels 4, 8, 16 and 32 cells; a world gets only the levels its width allows"
+title = "Build land in four levels of detail"
 status = "implemented"
+notes = "Blocks are planned at the four levels 4, 8, 16 and 32 cells; a world gets only the levels its width allows."
 evidence = ["crates/lodwright-core/src/terrain.rs"]
 
 [[item]]
 id = "adaptive_mesh"
-title = "Each block is meshed by greedy insertion under a height tolerance, from source samples only"
+title = "Build land with detail only where it is needed"
 status = "implemented"
+notes = "Each block is meshed by greedy insertion under a height tolerance, from source samples only."
 evidence = ["crates/lodwright-core/src/tin.rs"]
 
 [[item]]
 id = "vertex_cap"
-title = "A block never has more than 32767 vertices: the tolerance is raised until it fits"
+title = "Limit the points of a land block"
 status = "implemented"
+notes = "A block never has more than 32767 vertices: the tolerance is raised until it fits."
 evidence = ["crates/lodwright-core/src/tin.rs"]
 
 [[item]]
 id = "shared_edge_vertices"
-title = "Neighbouring blocks share identical vertices along their common edge"
+title = "Join neighbouring land blocks without gaps"
 status = "implemented"
+notes = "Neighbouring blocks share identical vertices along their common edge."
 evidence = ["crates/lodwright-core/src/tin.rs"]
 
 [[item]]
 id = "no_triangles_over_holes"
-title = "Ground without data gets no triangles"
+title = "Leave holes where there is no land"
 status = "implemented"
+notes = "Ground without data gets no triangles."
 evidence = ["crates/lodwright-core/src/tin.rs"]
 
 [[item]]
 id = "block_names_and_paths"
-title = "Block files are named from the world, level and block coordinates the game's tree uses"
+title = "Name land blocks as the game expects"
 status = "implemented"
+notes = "Block files are named from the world, level and block coordinates the game's tree uses."
 evidence = ["crates/lodwright-core/src/layout.rs"]
 
 [[item]]
 id = "grid_starts_at_the_minimum_corner"
-title = "The block grid starts at the cell of the world's minimum corner, as the game's own tree does"
+title = "Start the blocks at the corner where the game starts them"
 status = "implemented"
+notes = "The block grid starts at the cell of the world's minimum corner, as the game's own tree does."
 evidence = ["crates/lodwright-core/src/raster.rs"]
 
 [[item]]
 id = "skirts"
-title = "Skirts under every border vertex close the gap to a neighbouring block of the same or another level"
+title = "Close the gaps between levels of detail"
 status = "implemented"
+notes = "Skirts under every border vertex close the gap to a neighbouring block of the same or another level."
 origin = "ours"
 evidence = ["crates/lodwright-core/src/terrain.rs"]
 
 [[item]]
 id = "faces_under_the_water_dropped"
-title = "terrain.drop_under_water leaves out terrain faces the water hides"
+title = "Leave out land that the water hides"
 status = "implemented"
+notes = "terrain.drop_under_water leaves out terrain faces the water hides."
 origin = "ours"
 evidence = ["crates/lodwright-core/src/terrain.rs"]
 
 [[item]]
 id = "unseen_faces_hidden"
-title = "Faces that cannot be seen are hidden (optimize unseen)"
+title = "Leave out land that nobody can see"
 status = "missing"
+notes = "Faces that cannot be seen are hidden (optimize unseen)."
 
 [[item]]
 id = "per_block_quality_tuning"
-title = "Per-block quality is tuned against the game's own blocks"
+title = "Match the quality of the game's own land blocks"
 status = "missing"
 
 [[item]]
 id = "empty_world_writes_nothing"
-title = "A world with no land writes nothing; a world name that is not a folder name is refused"
+title = "Skip a world without land, and refuse a name that cannot be a folder"
 status = "implemented"
 evidence = ["crates/lodwright-gen/src/terrain.rs"]

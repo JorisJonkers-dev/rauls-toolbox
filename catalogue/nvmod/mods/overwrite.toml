@@ -7,17 +7,17 @@ origin = "ours"
 
 [[item]]
 id = "list"
-title = "List the files in Overwrite with the Mods that hold the same path"
+title = "List the files in Overwrite with the mods that hold the same path"
 status = "implemented"
 
 [[item]]
 id = "create_mod"
-title = "Move all or matching files into a new Mod"
+title = "Move all or matching files into a new mod"
 status = "implemented"
 
 [[item]]
 id = "move_into_mod"
-title = "Move a file or folder into a Mod"
+title = "Move a file or folder into a mod"
 status = "implemented"
 
 [[item]]
@@ -27,10 +27,11 @@ status = "implemented"
 
 [[item]]
 id = "sync"
-title = "sync moves what has one provider and refuses an ambiguous file"
+title = "Move each file back to the one mod that has it, and refuse when two do"
 status = "implemented"
+notes = "sync moves what has one provider and refuses an ambiguous file."
 
 [[item]]
 id = "failure_puts_back"
-title = "A failure in the middle puts everything back"
+title = "Put everything back when a move fails halfway"
 status = "implemented"

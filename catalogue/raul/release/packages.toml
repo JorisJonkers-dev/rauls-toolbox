@@ -7,12 +7,12 @@ origin = "ours"
 
 [[item]]
 id = "signed"
-title = "Signed Windows and macOS packages"
+title = "Install Raul from a signed package on Windows and macOS"
 status = "missing"
 notes = "packages are unsigned until signing is set up"
 
 [[item]]
 id = "real_hardware_check"
-title = "A full run on real Windows and macOS computers"
-status = "deferred"
-reason = "needs real Windows and macOS hardware"
+title = "Prove a full run on real Windows and macOS computers"
+status = "n/a"
+reason = "a check of the program, not something a player can do; it needs real Windows and macOS hardware"

@@ -7,55 +7,67 @@ origin = "ours"
 
 [[item]]
 id = "fetch_verified"
-title = "A pinned tool is fetched, checksum and attestation verified, and stored by hash"
+title = "Fetch an external tool and check where it came from"
 status = "implemented"
+notes = "A pinned tool is fetched, checksum and attestation verified, and stored by hash."
 
 [[item]]
 id = "checksum_mismatch"
-title = "A checksum mismatch installs nothing"
+title = "Refuse a tool with a wrong checksum"
 status = "implemented"
+notes = "A checksum mismatch installs nothing."
 
 [[item]]
 id = "attestation_failure"
-title = "A failed attestation leaves no file behind"
+title = "Refuse a tool whose origin cannot be proven, and leave no file"
 status = "implemented"
+notes = "A failed attestation leaves no file behind."
 
 [[item]]
 id = "retries"
-title = "A network failure is retried three times, a malformed response is not"
+title = "Try a download again when the network fails"
 status = "implemented"
+notes = "A network failure is retried three times, a malformed response is not."
 
 [[item]]
 id = "pin_bump_safe"
-title = "A pin bump never overwrites the tool in use"
+title = "Update a tool without breaking the one in use"
 status = "implemented"
+notes = "A pin bump never overwrites the tool in use."
 
 [[item]]
 id = "third_party_trust"
-title = "A third-party tool without a pinned checksum is refused until the owner trusts it"
+title = "Decide yourself whether to trust a tool without a known checksum"
 status = "implemented"
+notes = "A third-party tool without a pinned checksum is refused until the owner trusts it."
 
 [[item]]
 id = "lock_rules"
-title = "A lock that breaks the rules is refused with the reason"
+title = "Refuse a wrong list of tools, with the reason"
 status = "implemented"
+notes = "A lock that breaks the rules is refused with the reason."
 
 [[item]]
 id = "linked_loot_rs"
-title = "loot-rs is linked, and the lock records the tag Cargo.toml depends on"
-status = "implemented"
+title = "Record which version of the sorter is built in"
+status = "n/a"
+reason = "a rule of the code, not something a player can do"
+notes = "loot-rs is linked, and the lock records the tag Cargo.toml depends on."
 
 [[item]]
 id = "runner_rechecks"
-title = "The runner rechecks the checksum on every call"
+title = "Check a tool again each time it starts"
 status = "implemented"
+notes = "The runner rechecks the checksum on every call."
 
 [[item]]
 id = "offline_verify"
-title = "list and verify need no network"
+title = "List and check the tools without a network"
 status = "implemented"
 
 [[item]]
 id = "sha256"
-title = "SHA-256 digests are correct"
-status = "implemented"
+title = "Compute checksums correctly"
+status = "n/a"
+reason = "a rule of the code, not something a player can do"
+notes = "SHA-256 digests are correct."

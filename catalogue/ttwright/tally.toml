@@ -26,3 +26,10 @@ install = "TTW installs"
 kind = "contracts"
 path = "target/contracts.json"
 groups = ["install.features"]
+
+[progress]
+track = "raul"
+name = "TTW installer"
+
+[progress.capabilities]
+install = "ttw"

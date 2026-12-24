@@ -7,10 +7,11 @@ origin = "ours"
 
 [[item]]
 id = "lock_excludes"
-title = "Two holders exclude each other until the first lets go"
+title = "Keep two programs from changing an Instance at once"
 status = "implemented"
+notes = "Two holders exclude each other until the first lets go."
 
 [[item]]
 id = "crashed_lock_taken_over"
-title = "A lock left by a crashed process is taken over"
+title = "Go on after a crash that left the Instance locked"
 status = "implemented"

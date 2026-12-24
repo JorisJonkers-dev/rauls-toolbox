@@ -7,35 +7,39 @@ origin = "ours"
 
 [[item]]
 id = "version_json"
-title = "version --json names the Toolbox version"
+title = "Print the version as JSON"
 status = "implemented"
 
 [[item]]
 id = "version_text"
-title = "version prints one line"
+title = "Print the version in one line"
 status = "implemented"
 
 [[item]]
 id = "unknown_command"
-title = "An unknown command exits with the usage code"
+title = "Refuse an unknown command with an exit code of its own"
 status = "implemented"
 
 [[item]]
 id = "nvmod_commands"
-title = "A command raul does not own is run by nvmod"
-status = "implemented"
+title = "Run the commands of the mod manager through the old program"
+status = "n/a"
+reason = "describes an old program, not something a player can do"
 
 [[item]]
 id = "own_commands"
-title = "Every own command is routed to the Toolbox"
-status = "implemented"
+title = "Run each command of the program's own, and pass the others on"
+status = "n/a"
+reason = "describes an old program, not something a player can do"
 
 [[item]]
 id = "program_name"
-title = "The program is called raul in what nvmod prints"
-status = "implemented"
+title = "Show one program name in every message"
+status = "n/a"
+reason = "describes an old program, not something a player can do"
+notes = "The program is called raul in what nvmod prints."
 
 [[item]]
 id = "support_bundle"
-title = "The support bundle holds exactly its items and hides names on request"
+title = "Make a support bundle that holds only the listed items and hides names on request"
 status = "implemented"

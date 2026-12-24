@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "cli.schema"
+title = "Raul for your own scripts"
+origin = "ours"
+notes = "raul schema (docs/features/raul-commands.md)."
+
+[[item]]
+id = "every_command"
+title = "Print the JSON Schema of what every job takes and answers"
+status = "implemented"
+evidence = ["crates/raul-cli/src/lib.rs#fn schema("]
+
+[[item]]
+id = "one_command"
+title = "Print the JSON Schema of what one job takes and answers"
+status = "implemented"
+evidence = ["crates/raul-cli/src/lib.rs#fn schema("]

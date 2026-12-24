@@ -33,3 +33,16 @@ test = "crates/loot-cli/tests/golden_sort.rs::every_case_prints_what_its_golden_
 [[data]]
 files = "crates/loot-cli/tests/golden_app/*/covers.toml"
 test = "crates/loot-cli/tests/golden_app.rs::every_message_is_what_the_loot_application_showed"
+
+[progress]
+track = "raul"
+name = "Load order sorting"
+
+# load_order needs no line: the first word of the id is the capability.
+[progress.capabilities]
+conditions = "load_order"
+groups = "load_order"
+metadata = "load_order"
+output = "load_order"
+sorting = "load_order"
+tool = "load_order"

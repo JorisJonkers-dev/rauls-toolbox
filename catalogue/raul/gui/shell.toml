@@ -7,17 +7,17 @@ origin = "ours"
 
 [[item]]
 id = "pages_in_order"
-title = "The registry has every page in order"
+title = "See every page in a fixed order"
 status = "implemented"
 
 [[item]]
 id = "number_keys"
-title = "Number keys open the pages in order"
+title = "Open a page with its number key"
 status = "implemented"
 
 [[item]]
 id = "fits_window"
-title = "Every page fits its window at the smallest and a large size"
+title = "Use every page at the smallest and at a large window size"
 status = "implemented"
 
 [[item]]
@@ -28,20 +28,21 @@ retired = "No test compares pictures: they change with every change of the look.
 
 [[item]]
 id = "overlays_by_keyboard"
-title = "The palette and the Shortcuts overlay open and close with the keyboard"
+title = "Open and close the palette and the list of shortcuts with the keyboard"
 status = "implemented"
 
 [[item]]
 id = "theme_contrast"
-title = "Text reads on every surface"
+title = "Read the text well on every background"
 status = "implemented"
 
 [[item]]
 id = "fonts_licensed"
-title = "The bundled font comes with its licence"
-status = "implemented"
+title = "Ship the font together with its licence"
+status = "n/a"
+reason = "a rule of the code, not something a player can do"
 
 [[item]]
 id = "plain_errors"
-title = "Every error has a plain detail line"
+title = "Read every error in plain words"
 status = "implemented"

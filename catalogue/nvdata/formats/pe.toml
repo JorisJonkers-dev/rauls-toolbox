@@ -2,40 +2,42 @@
 # Ported-From: nvmod-rs/nvmod-catalogue
 [group]
 id = "formats.pe"
-title = "PE files"
+title = "Programs and libraries"
 origin = "ours"
 
 [[item]]
 id = "plugin_exports"
-title = "An NVSE plugin is recognised with its exports and imports"
+title = "Recognise a script extender plugin and list what it needs and offers"
 status = "implemented"
+notes = "An NVSE plugin is recognised with its exports and imports."
 
 [[item]]
 id = "version_struct"
-title = "The plugin's version struct is read from its exported data"
+title = "Read the version that a script extender plugin states"
 status = "implemented"
 
 [[item]]
 id = "large_address_flag"
-title = "The version resource and the large-address-aware flag are read"
+title = "Read the version of a program and whether it can use more than 2 GB of memory"
 status = "implemented"
 
 [[item]]
 id = "sixty_four_bit"
-title = "A 64-bit DLL is read but is not a 32-bit image"
+title = "Tell a 64-bit library from a 32-bit one"
 status = "implemented"
 
 [[item]]
 id = "damaged_tables"
-title = "A damaged table is an issue and the rest still reads"
+title = "Read the rest of a program file when one part is damaged"
 status = "implemented"
 
 [[item]]
 id = "not_pe_refused"
-title = "A file that is not a PE file is refused with a reason"
+title = "Refuse a file that is not a program or library, with the reason"
 status = "implemented"
 
 [[item]]
 id = "hostile_input_bounded"
-title = "Hostile input never panics and reads stay inside the file"
+title = "Read any damaged program file without a crash"
 status = "implemented"
+notes = "Hostile input never panics and reads stay inside the file."

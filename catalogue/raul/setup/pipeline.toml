@@ -7,58 +7,67 @@ origin = "ours"
 
 [[item]]
 id = "fresh_order"
-title = "A fresh setup runs every planned step in the order nvmod's setup used"
+title = "Run every planned step of a fresh setup in order"
 status = "implemented"
+notes = "A fresh setup runs every planned step in the order nvmod's setup used."
 
 [[item]]
 id = "smallest_plan"
-title = "The smallest plan is init, profile, stage, sort, verify"
+title = "Set up with no more than an Instance, a Profile, staging, a sort and a check"
 status = "implemented"
+notes = "The smallest plan is init, profile, stage, sort, verify."
 
 [[item]]
 id = "imported_keeps_order"
-title = "An imported Instance keeps its load order and is stamped"
+title = "Keep the load order of an imported Instance"
 status = "implemented"
+notes = "An imported Instance keeps its load order and is stamped."
 
 [[item]]
 id = "dry_run"
-title = "A dry run plans and writes nothing"
+title = "Preview the setup, and write nothing"
 status = "implemented"
+notes = "A dry run plans and writes nothing."
 
 [[item]]
 id = "typed_failure"
-title = "A failing step stops the run with a typed error and no command line"
+title = "See which step failed and why, in plain words"
 status = "implemented"
+notes = "A failing step stops the run with a typed error and no command line."
 
 [[item]]
 id = "failure_cleans_up"
-title = "A failing step removes what the run made"
+title = "Remove what a failed step made"
 status = "implemented"
 
 [[item]]
 id = "stop_request"
-title = "A stop request ends the run at the next step"
+title = "Stop the setup at the next step"
 status = "implemented"
+notes = "A stop request ends the run at the next step."
 
 [[item]]
 id = "rar_refused"
-title = "A RAR archive is refused in plain words and nothing is installed"
+title = "Refuse a RAR archive in plain words, and install nothing"
 status = "implemented"
 
 [[item]]
 id = "engine_capabilities"
-title = "The built-in engine's capabilities are written for the doctor"
+title = "Write down what the built-in engine can do, for the doctor"
 status = "implemented"
 
 [[item]]
 id = "cli_transcripts"
-title = "raul setup answers the transcripts nvmod's setup recorded"
-status = "implemented"
+title = "Answer the setup command as the old program did"
+status = "n/a"
+reason = "a rule of the code, not something a player can do"
+notes = "raul setup answers the transcripts nvmod's setup recorded."
 
 [[item]]
 id = "typed_request"
-title = "The setup options make a typed request"
-status = "implemented"
+title = "Pass the options of the setup as one checked request"
+status = "n/a"
+reason = "a rule of the code, not something a player can do"
 
 [[item]]
 id = "mount_plan"
