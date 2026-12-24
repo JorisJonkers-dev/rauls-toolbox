@@ -1,0 +1,34 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! The engine's save file, as bytes.
+//!
+//! - A [`SaveFile`] has a [`SaveHeader`] and one [`Section`] per part of the simulation. A part implements
+//!   [`SaveSection`]; it alone knows what the bytes of its section mean. A section that no part of this program owns is
+//!   carried along as it is.
+//! - A form is stored as a [`StableKey`], because a [`FormId`](nvdata_resolve::FormId) means another form as soon as the
+//!   load order changes. [`SessionKeys`] turns one into the other.
+//! - [`save`] and [`load`] move a file through a [`SaveStore`]: first to a new name, then over the old file.
+//!
+//! The bytes can come from anyone, so reading never panics, reserves no memory on the word of the file, and refuses a
+//! file in which a single byte was changed. The layout is in the README of this crate.
+//!
+//! This is the engine's own format. It has nothing to do with the save files of the original game.
+
+#![forbid(unsafe_code)]
+
+mod bytes;
+mod error;
+mod file;
+mod key;
+mod section;
+mod store;
+
+#[cfg(test)]
+mod fixtures;
+
+pub use bytes::{SectionReader, SectionWriter};
+pub use error::{Damage, Part, SaveError};
+pub use file::{SaveFile, SaveHeader};
+pub use key::{SessionKeys, StableKey};
+pub use section::{SaveSection, Section, SectionId};
+pub use store::{NotASaveName, SaveName, SaveStore, Step, StoreError, load, save};

@@ -71,6 +71,13 @@ impl Sha256 {
     }
 }
 
+/// The digest whose bytes [`Sha256::as_bytes`] gave, for a file that stores the bytes and not the text.
+impl From<[u8; LEN]> for Sha256 {
+    fn from(bytes: [u8; LEN]) -> Self {
+        Self(bytes)
+    }
+}
+
 impl fmt::Display for Sha256 {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         for byte in self.0 {
@@ -249,6 +256,7 @@ mod tests {
             prop_assert_eq!(text.len(), 64);
             prop_assert!(text.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)));
             prop_assert_eq!(text.parse::<Sha256>().unwrap(), digest);
+            prop_assert_eq!(Sha256::from(*digest.as_bytes()), digest);
         }
 
         // The helper every nvmod crate kept for itself: `sha2` and a `{:02x}` fold. The one

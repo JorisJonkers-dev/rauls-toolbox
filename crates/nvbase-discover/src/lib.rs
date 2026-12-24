@@ -7,9 +7,11 @@
 //!
 //! - [`data_files`] writes Rust code that embeds every data file of a folder;
 //! - [`modules`] writes Rust code that declares every Rust file of a folder as a module and
-//!   calls one function of each.
+//!   calls one function of each;
+//! - [`joined_enum`] writes an enum with one variant for every Rust file of a folder, which
+//!   holds the type that the file exports.
 //!
-//! Both sort by file name, so the result does not depend on the file system's order. Both
+//! All sort by file name, so the result does not depend on the file system's order. All
 //! return the `cargo::rerun-if-changed` lines to print, so that adding a file rebuilds.
 //!
 //! Use it as a build dependency only.
@@ -48,10 +50,24 @@ impl Generated {
     }
 }
 
-/// Whether a file stem can be a Rust module name: lower case letters, digits and `_`, not
-/// starting with a digit.
+/// The words of Rust that no module can be called.
+const KEYWORDS: &[&str] = &[
+    "_", "abstract", "as", "async", "await", "become", "box", "break", "const", "continue",
+    "crate", "do", "dyn", "else", "enum", "extern", "false", "final", "fn", "for", "gen", "if",
+    "impl", "in", "let", "loop", "macro", "match", "mod", "move", "mut", "override", "priv", "pub",
+    "ref", "return", "self", "static", "struct", "super", "trait", "true", "try", "type", "typeof",
+    "unsafe", "unsized", "use", "virtual", "where", "while", "yield",
+];
+
+/// Whether a file stem can be a Rust module name: an id that is no word of the language.
 #[must_use]
 pub fn is_module_name(stem: &str) -> bool {
+    is_id(stem) && !KEYWORDS.contains(&stem)
+}
+
+/// Whether a file stem can be the id of an entry: lower case letters, digits and `_`, not
+/// starting with a digit.
+fn is_id(stem: &str) -> bool {
     let mut chars = stem.chars();
     chars
         .next()
@@ -61,10 +77,12 @@ pub fn is_module_name(stem: &str) -> bool {
 
 /// The files of `dir` with the given extension, sorted by name. Folders and other files are
 /// skipped. A file whose stem is not a module name is an error: the stem is the entry's id.
-fn entries(dir: &Path, extension: &str, skip: &[&str]) -> io::Result<Vec<(String, PathBuf)>> {
+fn entries(dir: &Path, extension: &str) -> io::Result<Vec<(String, PathBuf)>> {
     let mut found = Vec::new();
-    for entry in std::fs::read_dir(dir)? {
-        let path = entry?.path();
+    let unread =
+        |error: io::Error| io::Error::new(error.kind(), format!("{}: {error}", dir.display()));
+    for entry in std::fs::read_dir(dir).map_err(unread)? {
+        let path = entry.map_err(unread)?.path();
         if !path.is_file() || path.extension().and_then(|e| e.to_str()) != Some(extension) {
             continue;
         }
@@ -73,22 +91,36 @@ fn entries(dir: &Path, extension: &str, skip: &[&str]) -> io::Result<Vec<(String
             .and_then(|stem| stem.to_str())
             .unwrap_or_default()
             .to_owned();
-        if skip.contains(&stem.as_str()) {
-            continue;
-        }
-        if !is_module_name(&stem) {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                format!(
-                    "{}: name the file with lower case letters, digits and `_` only",
-                    path.display()
-                ),
+        if !is_id(&stem) {
+            return Err(invalid(
+                &path,
+                "name the file with lower case letters, digits and `_` only",
             ));
         }
         found.push((stem, path));
     }
     found.sort();
     Ok(found)
+}
+
+/// The files of `dir` that become modules: every `*.rs` except `mod.rs`.
+fn rust_files(dir: &Path) -> io::Result<Vec<(String, PathBuf)>> {
+    let mut found = entries(dir, "rs")?;
+    found.retain(|(stem, _)| stem != "mod");
+    match found.iter().find(|(stem, _)| !is_module_name(stem)) {
+        Some((stem, path)) => Err(invalid(
+            path,
+            &format!("a module cannot be called `{stem}`, a word of Rust"),
+        )),
+        None => Ok(found),
+    }
+}
+
+fn invalid(path: &Path, problem: &str) -> io::Error {
+    io::Error::new(
+        io::ErrorKind::InvalidInput,
+        format!("{}: {problem}", path.display()),
+    )
 }
 
 fn watch(dir: &Path, found: &[(String, PathBuf)]) -> Vec<PathBuf> {
@@ -106,7 +138,7 @@ fn watch(dir: &Path, found: &[(String, PathBuf)]) -> Vec<PathBuf> {
 ///
 /// Returns the I/O error when the folder cannot be read or a file name is not an id.
 pub fn data_files(dir: &Path, extension: &str, const_name: &str) -> io::Result<Generated> {
-    let found = entries(dir, extension, &[])?;
+    let found = entries(dir, extension)?;
     let mut code = format!(
         "/// Every `*.{extension}` file of the folder: its stem and its text.\npub const {const_name}: &[(&str, &str)] = &[\n"
     );
@@ -134,7 +166,7 @@ pub fn data_files(dir: &Path, extension: &str, const_name: &str) -> io::Result<G
 ///
 /// Returns the I/O error when the folder cannot be read or a file name is not a module name.
 pub fn modules(dir: &Path, function: &str, target_type: &str) -> io::Result<Generated> {
-    let found = entries(dir, "rs", &["mod"])?;
+    let found = rust_files(dir)?;
     let mut code = String::new();
     for (stem, path) in &found {
         let _ = writeln!(
@@ -159,6 +191,101 @@ pub fn modules(dir: &Path, function: &str, target_type: &str) -> io::Result<Gene
         watch: watch(dir, &found),
         names: found.into_iter().map(|(stem, _)| stem).collect(),
     })
+}
+
+/// Joins one type of every `*.rs` file of `dir`, except `mod.rs`, into one enum.
+///
+/// The code defines `pub enum <name>` with one variant for each file, in the order of the file
+/// names. The variant is named like the file, in upper camel case, and holds the type `part` of
+/// that file: with `part` = `Command`, the file `wide_world.rs` gives
+/// `WideWorld(wide_world::Command)`. Each part converts into the enum with `From`, `NAMES` is the
+/// list of the file names, and `name` says which file a value comes from.
+///
+/// The enum derives `Debug`, `Clone` and `PartialEq`, so every part has to have them. The code
+/// does not declare the modules: [`modules`] over the same folder does, once, however many enums
+/// a crate joins from it. Include both in the same Rust module.
+///
+/// # Errors
+///
+/// Returns the I/O error when the folder cannot be read or is empty, when a file name is not a
+/// module name, or when two files would give the same variant. It names the folder or the file.
+pub fn joined_enum(dir: &Path, name: &str, part: &str) -> io::Result<Generated> {
+    let found = rust_files(dir)?;
+    if found.is_empty() {
+        return Err(invalid(dir, "no `*.rs` file for a variant"));
+    }
+    let mut variants: Vec<(String, &str)> = Vec::new();
+    for (stem, path) in &found {
+        let variant = camel_case(stem);
+        if !variant.starts_with(|first: char| first.is_ascii_uppercase()) {
+            return Err(invalid(path, "the name gives no name for a variant"));
+        }
+        if let Some((_, other)) = variants.iter().find(|(known, _)| *known == variant) {
+            return Err(invalid(
+                path,
+                &format!("the variant would be `{variant}`, like that of `{other}.rs`"),
+            ));
+        }
+        variants.push((variant, stem));
+    }
+
+    let mut code = format!(
+        "/// One variant for every file of the folder, in the order of their names.\n\
+         #[derive(Debug, Clone, PartialEq)]\n\
+         pub enum {name} {{\n"
+    );
+    for (variant, stem) in &variants {
+        // Writing to a `String` cannot fail.
+        let _ = writeln!(
+            code,
+            "    /// From `{stem}.rs`.\n    {variant}({stem}::{part}),"
+        );
+    }
+    let _ = write!(
+        code,
+        "}}\n\n\
+         impl {name} {{\n    \
+             /// The names of the files, in the order of the variants.\n    \
+             #[rustfmt::skip]\n    \
+             pub const NAMES: &'static [&'static str] = &[\n"
+    );
+    for (_, stem) in &variants {
+        let _ = writeln!(code, "        {stem:?},");
+    }
+    code.push_str(
+        "    ];\n\n    \
+             /// The name of the file that this variant comes from, one of [`Self::NAMES`].\n    \
+             #[must_use]\n    \
+             pub const fn name(&self) -> &'static str {\n        \
+                 match self {\n",
+    );
+    for (variant, stem) in &variants {
+        let _ = writeln!(code, "            Self::{variant}(_) => {stem:?},");
+    }
+    code.push_str("        }\n    }\n}\n");
+    for (variant, stem) in &variants {
+        let _ = write!(
+            code,
+            "\nimpl From<{stem}::{part}> for {name} {{\n    \
+                 fn from(part: {stem}::{part}) -> Self {{\n        \
+                     Self::{variant}(part)\n    }}\n}}\n"
+        );
+    }
+    Ok(Generated {
+        code,
+        watch: watch(dir, &found),
+        names: found.into_iter().map(|(stem, _)| stem).collect(),
+    })
+}
+
+/// `wide_world` as `WideWorld`.
+fn camel_case(stem: &str) -> String {
+    stem.split('_')
+        .flat_map(|word| {
+            let (first, rest) = word.split_at(word.len().min(1));
+            [first.to_ascii_uppercase(), rest.to_owned()]
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -230,8 +357,59 @@ mod tests {
     }
 
     #[test]
-    fn a_missing_folder_is_an_error() {
-        let dir = folder(&[]);
-        assert!(data_files(&dir.path().join("none"), "toml", "GROUPS").is_err());
+    fn a_missing_folder_is_an_error_that_names_it() {
+        let none = folder(&[]).path().join("none");
+        let error = data_files(&none, "toml", "GROUPS").unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::NotFound);
+        assert!(error.to_string().contains(&*none.to_string_lossy()));
+    }
+
+    /// The message of the refusal of a folder with these files.
+    fn refusal(files: &[&str]) -> String {
+        let dir = folder(files);
+        joined_enum(dir.path(), "Command", "Command")
+            .expect_err("refused")
+            .to_string()
+    }
+
+    #[test]
+    fn an_enum_has_one_variant_per_file_in_name_order() {
+        let dir = folder(&["world.rs", "actor.rs", "mod.rs", "mod_data.rs", "notes.md"]);
+        std::fs::create_dir(dir.path().join("golden")).expect("a folder");
+        let generated = joined_enum(dir.path(), "Event", "Happened").expect("generated");
+        assert_eq!(generated.names, ["actor", "mod_data", "world"]);
+        assert_eq!(generated.watch.len(), 4);
+        let places: Vec<_> = [
+            "pub enum Event {",
+            "    Actor(actor::Happened),",
+            "    ModData(mod_data::Happened),",
+            "    World(world::Happened),",
+        ]
+        .map(|line| generated.code.find(line).expect(line))
+        .into();
+        assert!(places.is_sorted());
+    }
+
+    #[test]
+    fn a_file_name_that_is_no_module_name_is_refused() {
+        for name in ["Bad.rs", "9lives.rs", "with-dash.rs", "move.rs", "_.rs"] {
+            assert!(refusal(&["good.rs", name]).contains(name), "{name}");
+        }
+        assert!(modules(folder(&["type.rs"]).path(), "register", "Table").is_err());
+        assert!(data_files(folder(&["type.toml"]).path(), "toml", "GROUPS").is_ok());
+    }
+
+    #[test]
+    fn a_file_that_cannot_be_a_variant_of_its_own_is_refused() {
+        let twice = refusal(&["mod_data.rs", "mod__data.rs"]);
+        assert!(twice.contains("mod_data.rs") && twice.contains("mod__data.rs"));
+        for name in ["__.rs", "_1.rs"] {
+            assert!(refusal(&[name]).contains(name), "{name}");
+        }
+    }
+
+    #[test]
+    fn an_enum_of_an_empty_folder_is_refused() {
+        assert!(refusal(&["mod.rs", "notes.md"]).contains("no `*.rs` file"));
     }
 }
