@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "progress.model"
+title = "Tracks, capabilities and stages"
+origin = "ours"
+
+[[item]]
+id = "tracks"
+title = "Tracks and capabilities have the titles and the order of the tracks file"
+status = "implemented"
+
+[[item]]
+id = "capability"
+title = "The first segment of an id is its capability, and the longest mapped prefix overrides it"
+status = "implemented"
+
+[[item]]
+id = "shared"
+title = "Several catalogues feed one capability, and one group may feed several"
+status = "implemented"
+
+[[item]]
+id = "stages"
+title = "Every state is in one of four stages: not built, built, tested, proven"
+status = "implemented"
+
+[[item]]
+id = "needs_game"
+title = "A feature that needs the game is built or tested, never proven, and counted in a footnote"
+status = "implemented"
+
+[[item]]
+id = "works"
+title = "A feature that works another way is not built, and counted in a footnote"
+status = "implemented"
+
+[[item]]
+id = "later"
+title = "A deferred feature is not built, stays in the total and is marked later"
+status = "implemented"
+
+[[item]]
+id = "total"
+title = "A total leaves out only features that are not needed or retired"
+status = "implemented"

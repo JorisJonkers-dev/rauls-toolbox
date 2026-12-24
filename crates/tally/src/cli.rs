@@ -2,13 +2,13 @@
 // Ported-From: tally/tally
 //! The command line. Exit codes: 0 success, 1 a check failed, 2 the command could not run (usage, files).
 
-use crate::catalogue::{self, Catalogue, Origin};
+use crate::catalogue::{self, Catalogue, Error, Origin};
 use crate::check::{self, Level};
 use crate::ids::tally_ids_gen as idg;
 use crate::report::{self, Format};
 use crate::results::{self, Results, Run};
 use crate::state::Counts;
-use crate::{doc, refs, scan};
+use crate::{doc, progress, refs, scan};
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -20,6 +20,8 @@ usage:
   tally check  [--base <git rev>] [--results <file>] [--ratchet <report.json>] [--allow-drop <n>]
   tally report [--depth 1|2|3] [--format term|md|json|svg] [--missing] [--origin original|ours]
                [--results <file>] [--out <file>]
+  tally report --tracks [--depth 1|2|3] [--results <file>] [--out <file>]
+                                  every catalogue in the catalogue directory by track and capability, as JSON
   tally refs check
   tally refs fetch [--source <id>] [--cache <dir>] [--update]
   tally ingest (--junit <file> | --libtest <file>)... [--os linux|windows|macos] [--out <file>] [--append]
@@ -29,6 +31,7 @@ usage:
   tally --version
 
 common options: --root <dir> (the repository, default .), --catalogue <dir> (default <root>/catalogue)
+`--help` after any command prints this text
 ";
 
 struct Args {
@@ -137,13 +140,16 @@ fn cmd_check(mut a: Args, out: &mut dyn Write) -> Result<i32, String> {
             allow_drop,
         },
     );
-    let errors = findings.iter().filter(|f| f.level == Level::Error).count();
+    let errors = findings
+        .iter()
+        .filter(|f| f.level != Level::Warning)
+        .count();
     let warnings = findings.len() - errors;
     for f in &findings {
-        let level = if f.level == Level::Error {
-            "error"
-        } else {
+        let level = if f.level == Level::Warning {
             "warning"
+        } else {
+            "error"
         };
         let _ = writeln!(out, "{level}[{}]: {}", f.code, f.message);
     }
@@ -156,11 +162,27 @@ fn cmd_check(mut a: Args, out: &mut dyn Write) -> Result<i32, String> {
         cat.sources.source.len(),
         sc.sites.len()
     );
+    if findings.iter().any(|f| f.level == Level::Unreadable) {
+        return Ok(2);
+    }
     Ok(i32::from(errors > 0))
 }
 
-fn cmd_report(mut a: Args, out: &mut dyn Write) -> Result<i32, String> {
+/// What was read, or nothing after naming a mistake in the catalogue data, which is exit code 1 as in `check`.
+fn unless_mistake<T>(read: Result<T, Error>, err: &mut dyn Write) -> Result<Option<T>, String> {
+    match read {
+        Ok(t) => Ok(Some(t)),
+        Err(Error::Data(e)) => {
+            let _ = writeln!(err, "error: {e}");
+            Ok(None)
+        }
+        Err(Error::Run(e)) => Err(e),
+    }
+}
+
+fn cmd_report(mut a: Args, out: &mut dyn Write, err: &mut dyn Write) -> Result<i32, String> {
     let c = ctx(&mut a)?;
+    let by_track = a.flag("--tracks");
     let depth = match a.value("--depth")?.as_deref() {
         None | Some("2") => 2,
         Some("1") => 1,
@@ -168,6 +190,7 @@ fn cmd_report(mut a: Args, out: &mut dyn Write) -> Result<i32, String> {
         Some(d) => return Err(format!("--depth is 1, 2 or 3, not `{d}`")),
     };
     let format = match a.value("--format")?.as_deref() {
+        None if by_track => Format::Json,
         None | Some("term") => Format::Term,
         Some("md") => Format::Md,
         Some("json") => Format::Json,
@@ -184,8 +207,24 @@ fn cmd_report(mut a: Args, out: &mut dyn Write) -> Result<i32, String> {
     let results = load_results(a.value("--results")?)?;
     let path = a.value("--out")?;
     a.done()?;
-    let cat = load(&c)?;
-    let sc = scan::scan(&cat);
+    let filtered = missing || origin.is_some();
+    if by_track {
+        if format != Format::Json || filtered {
+            return Err("--tracks counts every feature and writes JSON: it takes no other --format, no --missing and no --origin".into());
+        }
+        let p = progress::of_folder(&c.root, &c.dir, results.as_ref());
+        let Some(mut p) = unless_mistake(p, err)? else {
+            return Ok(1);
+        };
+        progress::cut(&mut p.tracks, depth);
+        let text = serde_json::to_string_pretty(&p).map_err(|e| e.to_string())? + "\n";
+        write_out(path.as_deref(), &text, out)?;
+        return Ok(0);
+    }
+    let read = progress::of_catalogue(load(&c)?, results.as_ref());
+    let Some((read, rows)) = unless_mistake(read, err)? else {
+        return Ok(1);
+    };
     let o = report::Options {
         depth,
         format,
@@ -197,8 +236,12 @@ fn cmd_report(mut a: Args, out: &mut dyn Write) -> Result<i32, String> {
         depth: if format == Format::Svg { 3 } else { depth },
         ..o.clone()
     };
-    let extents = report::extents(&cat)?;
-    let r = report::build(&cat, &sc.sites, results.as_ref(), &extents, &build);
+    let sites = &read.scan.sites;
+    let mut r = report::build(&read.cat, sites, results.as_ref(), &read.extents, &build);
+    if format == Format::Json && !filtered {
+        r.tracks = rows;
+        progress::cut(&mut r.tracks, depth);
+    }
     write_out(path.as_deref(), &report::render(&r, &o), out)?;
     Ok(0)
 }
@@ -356,9 +399,13 @@ pub fn run(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
         rest.remove(0)
     };
     let a = Args { rest };
+    if a.rest.iter().any(|w| w == "--help" || w == "-h") {
+        let _ = out.write_all(USAGE.as_bytes());
+        return 0;
+    }
     let result = match cmd.as_str() {
         "check" => cmd_check(a, out),
-        "report" => cmd_report(a, out),
+        "report" => cmd_report(a, out, err),
         "refs" => cmd_refs(a, out),
         "ingest" => cmd_ingest(a, out),
         "ids" => cmd_ids(a, out),

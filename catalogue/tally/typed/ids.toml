@@ -12,7 +12,7 @@ status = "implemented"
 
 [[item]]
 id = "covers_log"
-title = "covers() appends to TALLY_COVERS_LOG when it is set"
+title = "A tag is written to the log TALLY_COVERS_LOG names, when it is set"
 status = "implemented"
 
 [[item]]

@@ -3,12 +3,63 @@
 //! The catalogue of one repository: `catalogue/tally.toml` (settings), `catalogue/sources.toml` (pinned reference
 //! lists), `catalogue/ref/*.tsv` (the lists) and one TOML file per group in sub-directories.
 
-use crate::ids::tally_ids_gen as idg;
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::fmt;
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
+
+/// Why something could not be read or reported.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Error {
+    /// A mistake in what a file of the catalogue says; the file itself could be read.
+    Data(String),
+    /// A file could not be read, or something could not be run.
+    Run(String),
+}
+
+impl Error {
+    /// All errors as one, with a line for each, or nothing when there are none. One that could not be read outweighs
+    /// the mistakes.
+    #[must_use]
+    pub fn all(errors: &[Error]) -> Option<Self> {
+        let lines: Vec<String> = errors.iter().map(ToString::to_string).collect();
+        let text = match lines.as_slice() {
+            [] => return None,
+            [one] => one.clone(),
+            many => format!("{} problems\n  {}", many.len(), many.join("\n  ")),
+        };
+        if errors.iter().any(|e| matches!(e, Error::Run(_))) {
+            Some(Error::Run(text))
+        } else {
+            Some(Error::Data(text))
+        }
+    }
+
+    /// The same error with the place it is about in front.
+    #[must_use]
+    pub fn at(self, place: &str) -> Self {
+        match self {
+            Error::Data(e) => Error::Data(format!("{place}: {e}")),
+            Error::Run(e) => Error::Run(format!("{place}: {e}")),
+        }
+    }
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Error::Data(e) | Error::Run(e) => f.write_str(e),
+        }
+    }
+}
+
+impl From<String> for Error {
+    fn from(e: String) -> Self {
+        Error::Run(e)
+    }
+}
 
 /// Where a feature comes from: the original program the repository reimplements, or this project.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, PartialOrd, Ord, serde::Serialize)]
@@ -74,6 +125,36 @@ pub struct Settings {
     pub map: Vec<CoverMaps>,
     #[serde(default)]
     pub evidence: Vec<Evidence>,
+    #[serde(default)]
+    pub check: CheckSettings,
+    #[serde(default)]
+    pub progress: ProgressSettings,
+}
+
+/// `[check]`: how strict `tally check` is.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CheckSettings {
+    /// A title that is not fit for a reader ([`crate::titles`]) is an error; a warning when false.
+    #[serde(default)]
+    pub strict_titles: bool,
+}
+
+/// `[progress]`: where the features show on the progress pages ([`crate::progress`]).
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ProgressSettings {
+    /// The folder the catalogue's paths are relative to, when `report --tracks` reads it from the root of the
+    /// repository with the others. A report of its own gets that folder as `--root`.
+    pub root: Option<String>,
+    /// The track of `tracks.toml` ([`crate::tracks`]) every feature belongs to; a catalogue without one shows on no
+    /// track.
+    pub track: Option<String>,
+    /// The name a reader sees for the catalogue.
+    pub name: Option<String>,
+    /// The capability of the ids that start with a prefix, where it is not the first segment ([`crate::capability`]).
+    #[serde(default)]
+    pub capabilities: crate::capability::Overrides,
 }
 
 /// Covers maps (`[[map]]`): each file matching `files` is a TSV of `test<TAB>covers[<TAB>table]` rows
@@ -352,6 +433,14 @@ pub struct Item {
     pub file: String,
 }
 
+impl Item {
+    /// Counted in a total: neither not needed nor retired.
+    #[must_use]
+    pub fn in_total(&self) -> bool {
+        self.retired.is_none() && self.declared != Declared::NotApplicable
+    }
+}
+
 /// A group with its items.
 #[derive(Clone, Debug)]
 pub struct Group {
@@ -383,7 +472,9 @@ pub struct Catalogue {
     pub sources: Sources,
     pub groups: Vec<Group>,
     /// Problems found while reading: a file that does not parse is reported here so the other checks still run.
-    pub errors: Vec<String>,
+    pub errors: Vec<Error>,
+    /// Whether every group file and list was read. When not, `groups` may lack an id that a file does have.
+    pub complete: bool,
 }
 
 impl Catalogue {
@@ -417,6 +508,19 @@ impl Catalogue {
         (self.package(), file.to_string())
     }
 
+    /// The settings file as a message names it.
+    #[must_use]
+    pub fn settings_file(&self) -> String {
+        format!("{}/tally.toml", rel(&self.root, &self.dir))
+    }
+
+    /// The name of the catalogue's folder (`loot` for `catalogue/loot`), which with a feature's id names the feature
+    /// among all catalogues.
+    #[must_use]
+    pub fn id(&self) -> String {
+        folder_name(&self.dir)
+    }
+
     /// The display name.
     #[must_use]
     pub fn name(&self) -> String {
@@ -426,6 +530,15 @@ impl Catalogue {
             .clone()
             .unwrap_or_else(|| self.package())
     }
+}
+
+/// The last part of a catalogue's path, or the whole path when it has no name (`.`).
+#[must_use]
+pub fn folder_name(dir: &Path) -> String {
+    dir.file_name()
+        .unwrap_or(dir.as_os_str())
+        .to_string_lossy()
+        .into_owned()
 }
 
 /// Path relative to `root` with `/` separators.
@@ -438,7 +551,7 @@ pub fn rel(root: &Path, path: &Path) -> String {
         .join("/")
 }
 
-fn package_from_cargo(root: &Path) -> Option<String> {
+pub(crate) fn package_from_cargo(root: &Path) -> Option<String> {
     let text = fs::read_to_string(root.join("Cargo.toml")).ok()?;
     let value: toml::Table = toml::from_str(&text).ok()?;
     value
@@ -452,9 +565,10 @@ fn package_from_cargo(root: &Path) -> Option<String> {
 ///
 /// # Errors
 /// When the file cannot be read or has no header.
-pub fn read_list(path: &Path) -> Result<Vec<RefRow>, String> {
-    let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    parse_list(&text).map_err(|e| format!("{}: {e}", path.display()))
+pub fn read_list(path: &Path) -> Result<Vec<RefRow>, Error> {
+    let at = |e: String| format!("{}: {e}", path.display());
+    let text = fs::read_to_string(path).map_err(|e| Error::Run(at(e.to_string())))?;
+    parse_list(&text).map_err(|e| Error::Data(at(e)))
 }
 
 /// Parses the text of a reference list.
@@ -486,24 +600,80 @@ pub fn parse_list(text: &str) -> Result<Vec<RefRow>, String> {
     Ok(rows)
 }
 
-fn read_toml<T: serde::de::DeserializeOwned>(
-    path: &Path,
-    errors: &mut Vec<String>,
-    root: &Path,
-) -> Option<T> {
-    let text = match fs::read_to_string(path) {
-        Ok(t) => t,
-        Err(e) => {
-            errors.push(format!("{}: {e}", rel(root, path)));
-            return None;
+fn read_toml<T: serde::de::DeserializeOwned>(path: &Path, root: &Path) -> Result<T, Error> {
+    let at = |e: String| format!("{}: {}", rel(root, path), e.trim_end());
+    let text = fs::read_to_string(path).map_err(|e| Error::Run(at(e.to_string())))?;
+    toml::from_str(&text).map_err(|e| Error::Data(at(e.to_string())))
+}
+
+/// Whether there is something with this name. A link whose target is gone is there, so that reading it fails and it
+/// does not pass for a file nobody wrote.
+///
+/// # Errors
+/// When that cannot be told.
+pub fn is_there(path: &Path) -> Result<bool, Error> {
+    match fs::symlink_metadata(path) {
+        Ok(_) => Ok(true),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(e) => Err(unread(path, &e)),
+    }
+}
+
+/// The error for a path that could not be read.
+pub(crate) fn unread(path: &Path, e: &io::Error) -> Error {
+    Error::Run(format!("{}: {e}", path.display()))
+}
+
+/// What is in a folder, sorted, each with whether it is a folder itself. What cannot be read goes to `errors`, also a
+/// link to nothing: a whole area may have been behind it.
+pub(crate) fn list(dir: &Path, errors: &mut Vec<Error>) -> Vec<(PathBuf, bool)> {
+    let mut out = Vec::new();
+    let entries: io::Result<Vec<fs::DirEntry>> = fs::read_dir(dir).and_then(Iterator::collect);
+    match entries {
+        Ok(entries) => {
+            for path in entries.iter().map(fs::DirEntry::path) {
+                match fs::metadata(&path) {
+                    Ok(m) => out.push((path, m.is_dir())),
+                    Err(e) => errors.push(unread(&path, &e)),
+                }
+            }
         }
-    };
-    match toml::from_str(&text) {
-        Ok(v) => Some(v),
-        Err(e) => {
-            errors.push(format!("{}: {}", rel(root, path), e.to_string().trim_end()));
-            None
+        Err(e) => errors.push(unread(dir, &e)),
+    }
+    out.sort();
+    out
+}
+
+/// The group files below a folder of an area.
+fn group_files(dir: &Path, out: &mut Vec<PathBuf>, errors: &mut Vec<Error>) {
+    for (path, is_dir) in list(dir, errors) {
+        if is_dir {
+            group_files(&path, out, errors);
+        } else if path.extension().is_some_and(|e| e == "toml") {
+            out.push(path);
         }
+    }
+}
+
+/// Reads only the settings of the catalogue in `dir`; the defaults when it has no `tally.toml`.
+///
+/// # Errors
+/// When the file cannot be read or does not parse.
+pub fn load_settings(root: &Path, dir: &Path) -> Result<Settings, Error> {
+    let path = dir.join("tally.toml");
+    if is_there(&path)? {
+        read_toml(&path, root)
+    } else {
+        Ok(Settings::default())
+    }
+}
+
+fn load_sources(root: &Path, dir: &Path) -> Result<Sources, Error> {
+    let path = dir.join("sources.toml");
+    if is_there(&path)? {
+        read_toml(&path, root)
+    } else {
+        Ok(Sources::default())
     }
 }
 
@@ -516,39 +686,46 @@ pub fn load(root: &Path, dir: &Path) -> Result<Catalogue, String> {
         return Err(format!("no catalogue directory at {}", dir.display()));
     }
     let mut errors = Vec::new();
-    let settings_path = dir.join("tally.toml");
-    let settings = if settings_path.exists() {
-        read_toml(&settings_path, &mut errors, root).unwrap_or_default()
-    } else {
+    let settings = load_settings(root, dir).unwrap_or_else(|e| {
+        errors.push(e);
         Settings::default()
-    };
-    let sources_path = dir.join("sources.toml");
-    let sources = if sources_path.exists() {
-        read_toml(&sources_path, &mut errors, root).unwrap_or_default()
-    } else {
+    });
+    let sources = load_sources(root, dir).unwrap_or_else(|e| {
+        errors.push(e);
         Sources::default()
-    };
+    });
 
-    // Top-level files other than the two settings files are mistakes: groups live in sub-directories.
-    if let Ok(rd) = fs::read_dir(dir) {
-        let mut names: Vec<PathBuf> = rd.filter_map(|e| e.ok().map(|e| e.path())).collect();
-        names.sort();
-        for p in names {
-            let is_toml = p.extension().is_some_and(|e| e == "toml");
-            let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
-            if p.is_file() && is_toml && name != "tally.toml" && name != "sources.toml" {
-                errors.push(format!(
-                    "{}: group files belong in a sub-directory named after the area",
-                    rel(root, &p)
-                ));
-            }
+    // The group files are the ones the generator of the ids reads (`idsgen::group_files`), which stops at what it
+    // cannot read. Top-level files other than the two settings files are mistakes: groups live in sub-directories. No
+    // id is expected in them, so they leave the catalogue complete.
+    let before = errors.len();
+    let mut files = Vec::new();
+    let mut misplaced = Vec::new();
+    for (p, is_dir) in list(dir, &mut errors) {
+        let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
+        if is_dir && name != "ref" {
+            group_files(&p, &mut files, &mut errors);
+        } else if !is_dir
+            && p.extension().is_some_and(|e| e == "toml")
+            && name != "tally.toml"
+            && name != "sources.toml"
+        {
+            misplaced.push(Error::Data(format!(
+                "{}: group files belong in a sub-directory named after the area",
+                rel(root, &p)
+            )));
         }
     }
+    files.sort();
 
     let mut groups = Vec::new();
-    for file in idg::group_files(dir)? {
-        let Some(gf) = read_toml::<GroupFile>(&file, &mut errors, root) else {
-            continue;
+    for file in files {
+        let gf: GroupFile = match read_toml(&file, root) {
+            Ok(gf) => gf,
+            Err(e) => {
+                errors.push(e);
+                continue;
+            }
         };
         let file_rel = rel(root, &file);
         let mut items: Vec<Item> = gf
@@ -622,7 +799,7 @@ pub fn load(root: &Path, dir: &Path) -> Result<Catalogue, String> {
                         });
                     }
                 }
-                Err(e) => errors.push(format!("{file_rel}: items_from: {e}")),
+                Err(e) => errors.push(e.at(&format!("{file_rel}: items_from"))),
             }
         }
         groups.push(Group {
@@ -631,12 +808,15 @@ pub fn load(root: &Path, dir: &Path) -> Result<Catalogue, String> {
             items,
         });
     }
+    let complete = errors.len() == before;
+    errors.append(&mut misplaced);
     Ok(Catalogue {
         root: root.to_path_buf(),
         dir: dir.to_path_buf(),
         settings,
         sources,
         groups,
+        complete,
         errors,
     })
 }

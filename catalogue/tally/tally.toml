@@ -15,3 +15,8 @@ report = "Reports"
 results = "Results"
 typed = "Typed ids"
 refs = "Reference lists"
+progress = "Progress for readers"
+
+[progress]
+# Its paths are relative to its crate.
+root = "crates/tally"

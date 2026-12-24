@@ -7,8 +7,9 @@
 //! `#[ignore]`). That is enough because the ids are typed constants: the compiler already proves that every
 //! `ids::...` path exists, and tally only needs to know which test names which id.
 
-use crate::catalogue::{Catalogue, rel};
+use crate::catalogue::{Catalogue, Error, is_there, rel, unread};
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 
 /// Where a test lives: the file (relative to the repository root) and the function name.
@@ -332,7 +333,8 @@ pub struct TestFn {
 pub struct Scan {
     pub sites: Vec<Site>,
     pub tests: Vec<TestFn>,
-    pub errors: Vec<String>,
+    /// What could not be read or has a mistake; its tags are not in `sites`.
+    pub errors: Vec<Error>,
 }
 
 /// Scans one Rust source: the `covers` calls and the test functions.
@@ -444,18 +446,38 @@ pub fn scan_source(file: &str, src: &str) -> (Vec<Site>, Vec<TestFn>) {
     (sites, tests)
 }
 
-/// The files that `pattern` (relative to `root`, `/` separated, `*` for one whole or partial segment) matches.
-#[must_use]
-pub fn glob(root: &Path, pattern: &str) -> Vec<PathBuf> {
+/// What is in a folder, sorted. A folder that cannot be listed goes to `errors`.
+fn names(dir: &Path, errors: &mut Vec<Error>) -> Vec<PathBuf> {
+    let entries: io::Result<Vec<fs::DirEntry>> = fs::read_dir(dir).and_then(Iterator::collect);
+    let mut out: Vec<PathBuf> = match entries {
+        Ok(entries) => entries.iter().map(fs::DirEntry::path).collect(),
+        Err(e) => {
+            errors.push(unread(dir, &e));
+            Vec::new()
+        }
+    };
+    out.sort();
+    out
+}
+
+/// The files that `pattern` (relative to `root`, `/` separated, `*` for one whole or partial segment) matches. What
+/// matches so far and cannot be read goes to `errors`; the last part is not looked into, so a link to nothing that has
+/// the name is in the result.
+fn glob(root: &Path, pattern: &str, errors: &mut Vec<Error>) -> Vec<PathBuf> {
     let mut current = vec![root.to_path_buf()];
     for seg in pattern.split('/').filter(|s| !s.is_empty()) {
         let mut next = Vec::new();
         for dir in &current {
+            match fs::metadata(dir) {
+                Ok(m) if m.is_dir() => {}
+                Ok(_) => continue,
+                Err(e) => {
+                    errors.push(unread(dir, &e));
+                    continue;
+                }
+            }
             if seg.contains('*') {
-                let Ok(rd) = fs::read_dir(dir) else { continue };
-                let mut names: Vec<PathBuf> = rd.filter_map(|e| e.ok().map(|e| e.path())).collect();
-                names.sort();
-                for p in names {
+                for p in names(dir, errors) {
                     if p.file_name()
                         .and_then(|n| n.to_str())
                         .is_some_and(|n| wildcard(seg, n))
@@ -465,14 +487,16 @@ pub fn glob(root: &Path, pattern: &str) -> Vec<PathBuf> {
                 }
             } else {
                 let p = dir.join(seg);
-                if p.exists() {
-                    next.push(p);
+                match is_there(&p) {
+                    Ok(true) => next.push(p),
+                    Ok(false) => {}
+                    Err(e) => errors.push(e),
                 }
             }
         }
         current = next;
     }
-    current.into_iter().filter(|p| p.is_file()).collect()
+    current.into_iter().filter(|p| !p.is_dir()).collect()
 }
 
 fn wildcard(pattern: &str, name: &str) -> bool {
@@ -489,13 +513,10 @@ fn wildcard(pattern: &str, name: &str) -> bool {
     }
 }
 
-fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
-    let Ok(rd) = fs::read_dir(dir) else { return };
-    let mut names: Vec<PathBuf> = rd.filter_map(|e| e.ok().map(|e| e.path())).collect();
-    names.sort();
-    for p in names {
+fn rust_files(dir: &Path, out: &mut Vec<PathBuf>, errors: &mut Vec<Error>) {
+    for p in names(dir, errors) {
         if p.is_dir() {
-            rust_files(&p, out);
+            rust_files(&p, out, errors);
         } else if p.extension().is_some_and(|e| e == "rs") {
             out.push(p);
         }
@@ -599,17 +620,24 @@ pub fn map_rows(file: &str, text: &str) -> Result<Vec<Site>, String> {
     Ok(out)
 }
 
-/// Everything the repository tags: `covers` calls in the scan paths and the data case files. Problems with data
-/// case files (unreadable, no `covers` list, a bad test reference) are in [`Scan::errors`].
+/// Everything the repository tags: `covers` calls in the scan paths, the data case files and the covers maps.
+/// Problems with these files (unreadable, no `covers` list, a bad test reference) are in [`Scan::errors`].
 #[must_use]
 pub fn scan(cat: &Catalogue) -> Scan {
     let mut sites = Vec::new();
     let mut tests = Vec::new();
     let mut errors = Vec::new();
+    let settings = cat.settings_file();
     let generator = cat.settings.ids.generator.clone().unwrap_or_default();
     for path in &cat.settings.scan.paths {
         let mut files = Vec::new();
-        rust_files(&cat.root.join(path), &mut files);
+        let folder = cat.root.join(path);
+        // `check::settings` names a path that is no folder.
+        match is_there(&folder) {
+            Ok(true) => rust_files(&folder, &mut files, &mut errors),
+            Ok(false) => {}
+            Err(e) => errors.push(e),
+        }
         for f in files {
             let file = rel(&cat.root, &f);
             if file == generator {
@@ -621,42 +649,42 @@ pub fn scan(cat: &Catalogue) -> Scan {
                     sites.extend(s);
                     tests.extend(t);
                 }
-                Err(e) => errors.push(format!("{file}: {e}")),
+                Err(e) => errors.push(Error::Run(format!("{file}: {e}"))),
             }
         }
     }
     for data in &cat.settings.data {
         let Some((test_file, function)) = data.test.rsplit_once("::") else {
-            errors.push(format!(
-                "catalogue/tally.toml: data test `{}` must be `<file>::<function>`",
+            errors.push(Error::Data(format!(
+                "{settings}: data test `{}` must be `<file>::<function>`",
                 data.test
-            ));
+            )));
             continue;
         };
-        let files = glob(&cat.root, &data.files);
+        let files = glob(&cat.root, &data.files, &mut errors);
         if files.is_empty() {
-            errors.push(format!(
-                "catalogue/tally.toml: data files `{}` match nothing",
+            errors.push(Error::Data(format!(
+                "{settings}: data files `{}` match nothing",
                 data.files
-            ));
+            )));
         }
         for f in files {
             let file = rel(&cat.root, &f);
             let parsed = fs::read_to_string(&f)
-                .map_err(|e| e.to_string())
+                .map_err(|e| Error::Run(e.to_string()))
                 .and_then(|t| {
                     toml::from_str::<toml::Table>(&t)
-                        .map_err(|e| e.to_string().trim_end().to_string())
+                        .map_err(|e| Error::Data(e.to_string().trim_end().to_string()))
                 });
             let table = match parsed {
                 Ok(t) => t,
                 Err(e) => {
-                    errors.push(format!("{file}: {e}"));
+                    errors.push(e.at(&file));
                     continue;
                 }
             };
             let Some(list) = table.get("covers").and_then(toml::Value::as_array) else {
-                errors.push(format!("{file}: no `covers = [...]` list"));
+                errors.push(Error::Data(format!("{file}: no `covers = [...]` list")));
                 continue;
             };
             let mut ids = Vec::new();
@@ -692,12 +720,12 @@ pub fn scan(cat: &Catalogue) -> Scan {
         tests.iter().map(|t| t.test.file.clone()).collect();
     let mut extra_files: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
     for map in &cat.settings.map {
-        let files = glob(&cat.root, &map.files);
+        let files = glob(&cat.root, &map.files, &mut errors);
         if files.is_empty() {
-            errors.push(format!(
-                "catalogue/tally.toml: map files `{}` match nothing",
+            errors.push(Error::Data(format!(
+                "{settings}: map files `{}` match nothing",
                 map.files
-            ));
+            )));
         }
         for f in files {
             let file = rel(&cat.root, &f);
@@ -711,9 +739,9 @@ pub fn scan(cat: &Catalogue) -> Scan {
                             sites.push(site);
                         }
                     }
-                    Err(e) => errors.push(e),
+                    Err(e) => errors.push(Error::Data(e)),
                 },
-                Err(e) => errors.push(format!("{file}: {e}")),
+                Err(e) => errors.push(Error::Run(format!("{file}: {e}"))),
             }
         }
     }
@@ -721,14 +749,19 @@ pub fn scan(cat: &Catalogue) -> Scan {
     // they are outside the scan paths; their own covers() calls are not taken from there.
     for file in extra_files.difference(&scanned) {
         if escapes_root(file) {
-            errors.push(format!(
+            errors.push(Error::Data(format!(
                 "{file}: a covers map names a file outside the repository"
-            ));
+            )));
             continue;
         }
-        if let Ok(src) = fs::read_to_string(cat.root.join(file)) {
-            let (_, t) = scan_source(file, &src);
-            tests.extend(t);
+        match fs::read_to_string(cat.root.join(file)) {
+            Ok(src) => {
+                let (_, t) = scan_source(file, &src);
+                tests.extend(t);
+            }
+            // `check` names a test that is in no file.
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+            Err(e) => errors.push(Error::Run(format!("{file}: {e}"))),
         }
     }
     let ignored: std::collections::BTreeMap<TestRef, bool> =

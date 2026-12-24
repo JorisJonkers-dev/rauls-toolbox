@@ -626,7 +626,9 @@ fn a_missing_evidence_file_is_refused() {
         "id\n",
     );
     r.remove("data/implemented.tsv");
-    r.fails_with("evidence-file");
+    let (code, out) = r.check(&[]);
+    assert_eq!(code, 2, "{out}");
+    assert!(out.contains("error[evidence-file]"), "{out}");
 }
 
 /// A group of three engine functions; the ledger says the first and the third are done.

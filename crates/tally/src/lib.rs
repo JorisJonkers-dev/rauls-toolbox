@@ -14,17 +14,22 @@
     clippy::too_many_lines
 )]
 
+pub mod capability;
 pub mod catalogue;
 pub mod check;
 pub mod cli;
 pub mod doc;
 pub mod import;
+pub mod progress;
 pub mod refs;
 pub mod report;
 pub mod results;
 pub mod scan;
 pub mod sha256;
+pub mod stage;
 pub mod state;
+pub mod titles;
+pub mod tracks;
 
 /// The ids generator (std only); repositories include a copy of this file from build.rs.
 pub mod ids {

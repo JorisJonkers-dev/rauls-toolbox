@@ -64,7 +64,8 @@ those lines without a TOML parser, and `tally check` fails when the two readers 
 | passing | a tagging test passed on at least one OS and none failed there |
 | covered | a tagging test passed, and none failed, on Linux, Windows and macOS |
 | gated | implemented, but needs something CI does not have; never covered, shown on its own |
-| n/a, deferred | out of the count, listed with their reason |
+| deferred | not built, put off for the stated reason; stays in the total |
+| n/a | not needed; out of the total, listed with its reason |
 | retired | not shown; the id stays reserved |
 
 A skipped or ignored test never counts, and neither does a test that needed a retry (`flakyFailure`). Results come
@@ -77,6 +78,106 @@ from cargo-nextest JUnit (`[profile.ci.junit]`, `report-skipped = "all"`) or fro
 `target/<profile>/build/<package>/<hash>/out/` layout; in the older `deps/` layout a library's unit tests are named
 by their crate, and an integration test gets no package and never counts (it could be any package's). Doc tests, benches and
 a case whose result word got mixed up with other output never count.
+
+A total is every item that is not n/a and not retired.
+
+## Tracks, capabilities and stages
+
+The report per area is the maintainers' view, in tally's own states; the progress pages are the reader's view, in the
+levels and stages below.
+
+The progress pages show a reader four levels: track, capability, feature set (a group) and feature (an item). They
+come from two places.
+
+`tracks.toml` sits next to the catalogue folders (`catalogue/tracks.toml` for `catalogue/loot/`). It lists the tracks
+and the capabilities of each, with their titles, in the order a reader sees them. Ids are unique in their list.
+
+```toml
+[[track]]
+id = "raul"
+title = "Raul"
+
+[[track.capability]]
+id = "manage_mods"
+title = "Manage mods"
+```
+
+A catalogue names its track in its own `tally.toml`:
+
+```toml
+[progress]
+track = "raul"             # a track of tracks.toml
+name = "Mod management"    # the name a reader sees; a warning when a catalogue with a track has none
+root = "crates/app"        # optional: where the catalogue's paths start, for `report --tracks`, when that is not the
+                           # root of the repository
+
+[progress.capabilities]    # optional: id prefix = capability
+cli = "manage_mods"
+"cli.game" = "find_game"
+```
+
+The first segment of a feature's id is its capability. `[progress.capabilities]` overrides that by id prefix (whole
+segments, up to the full id), and the longest prefix that fits wins. So no id changes, several catalogues can feed one
+capability, and one group can be split over several. `tally check` fails when the tracks file is missing or wrong, the
+track is unknown, a mapped prefix fits no id, or a mapped capability or the capability of a feature in the total is
+not listed for the track.
+A catalogue without a track loads and passes as before, whatever else `[progress]` says, and shows on no track.
+
+Each feature is in exactly one stage, so the four counts add up to the total:
+
+| Stage | States | JSON |
+| --- | --- | --- |
+| Not built | missing (also when it works another way), deferred | `not_built` |
+| Built | implemented, gated without a test | `built` |
+| Tested | tagged, passing, gated with a test | `tested` |
+| Proven on Linux, Windows and macOS | covered | `proven` |
+
+`tally report --format json` adds `tracks` to the report of a catalogue that names one (not with `--missing` or
+`--origin`, whose counts are no totals). `tally report --tracks` reads every catalogue in the catalogue directory and
+writes one `tally-progress.v1` document, with the same rows over all of them:
+
+```text
+schema, tool, results
+tracks[]          id, title, counts, catalogues[] and empty_catalogues[] (id; name, optional)
+  capabilities[]  id, title, counts
+    feature_sets[]  id, catalogue, title, counts                 (--depth 2, the default, and 3)
+      features[]    id, title, stage, later, works_another_way, needs_game   (--depth 3)
+without_track[]   the catalogues that name no track
+broken[]          those of without_track that a report of their own refuses; only when there are any
+```
+
+`counts` holds `total`, the four stages, `usable` (built or further: the n of "n of m", where m is `total`), and two
+footnote counts that are part of the stages: `works_another_way` (of `not_built`) and `needs_game` (gated: of `built`
+and `tested`). The three marks of a feature are there only when true; `later` means deferred. A `name` is there only
+when the catalogue gives one. A track that a catalogue names is always there: `catalogues` holds those its counts come
+from, `empty_catalogues` those with no feature in the total. A capability or feature set without one is left out. A group id is unique in its catalogue only, so
+a feature set also names the catalogue's folder. Feature sets and features come in catalogue order.
+
+Two catalogues of one track may not both count a feature with the same id: `report --tracks` refuses it and names the id
+and both catalogues. `tally check` and `report --catalogue` read one catalogue at a time, so they cannot find this. An
+item that is n/a or retired in one of them is fine, so a feature can move to another catalogue.
+
+A report stops when something it counts from cannot be read or parsed; everything else is found by `tally check`,
+which CI runs on every catalogue. This holds in every format, with `--missing` and with `--origin`. What a report counts
+from is the settings, `sources.toml`, the group files and their lists, the files with tags, the evidence files with
+works states or shares and, for a catalogue with a track, `tracks.toml` with the track and the capabilities in it.
+Settings that would leave tests or evidence out without a word count as not parsed: `scan.paths` that is empty or names
+no folder, an unknown importer, area or group, and `works` or `share_column` for an importer other than `tsv`.
+
+A report exits 1 for a mistake and 2 when something could not be read, also next to a mistake; a link to nothing cannot
+be read. It names all it finds in one run. Only of a catalogue whose settings do not parse `report --tracks` reads no
+more, because nobody knows its track.
+
+`report --tracks` names a catalogue without a track in `without_track` and counts nothing from it, so a mistake in it
+stops no report but its own. It is then in `broken` too, a key that is there only when it names one. A repository where
+no catalogue names a track needs no `tracks.toml`.
+
+## Titles
+
+A reader sees the title of a feature, so it says what a player can do, starting with a verb. `tally check` warns about
+a title that is empty or only the id, or that names a file (`plugins.txt`), a crate (a package of `crates/` or
+`engine/crates/` with a `-` in its name) or a function (`name(...)`, `a::b`). `strict_titles` turns the warning into an
+error. Whether a title starts with a verb is for the review.
 
 ## Tags in tests
 
@@ -159,6 +260,12 @@ total = true                       # default; false shows only the per-area rows
 leave_out_of_total = ["engine"]    # areas the first row ("All areas except ...") does not count
 works_label = "works another way" # default; how reports name items that work another way (evidence `works`)
 share_label = "done"               # default; the second bar reads "<share_label> share", "N% <share_label> on average"
+
+[check]
+strict_titles = false    # default; true makes a title that is not fit for a reader an error
+
+[progress]               # see "Tracks, capabilities and stages"
+track = "raul"
 
 [[evidence]]             # an importer whose rows must agree with the declared states
 kind = "tsv"             # tsv, ledger, capabilities or contracts

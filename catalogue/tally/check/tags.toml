@@ -12,12 +12,12 @@ status = "implemented"
 
 [[item]]
 id = "path"
-title = "covers() takes full ids:: constant paths only"
+title = "A tag names each id by the full path of its constant"
 status = "implemented"
 
 [[item]]
 id = "outside_test"
-title = "covers() is called inside a test function"
+title = "A tag is inside a test function"
 status = "implemented"
 
 [[item]]
