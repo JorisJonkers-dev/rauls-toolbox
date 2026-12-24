@@ -158,8 +158,9 @@ enum Codec {
 /// A relative path made of normal components only, with `\` read as a separator (Windows archivers write it).
 ///
 /// # Errors
-/// The path is empty, absolute, names a drive, holds a `:` (an alternate data stream on Windows), uses a Windows
-/// device name such as `CON` or `COM1` as a component stem, climbs with `..` or holds a control character.
+/// The path is empty, absolute, names a drive, climbs with `..`, holds a control character, or cannot be written on
+/// Windows as it is: a `:` or one of `<>"|?*`, a component that ends with a dot or a space, or one whose stem is a
+/// device name such as `CON` or `COM1`.
 pub fn safe_relative(name: &str) -> Result<PathBuf, String> {
     RelPath::parse_strict(name)
         .map(|path| path.under(Path::new("")))
@@ -170,6 +171,12 @@ pub fn safe_relative(name: &str) -> Result<PathBuf, String> {
             RelPathError::Absolute => format!("path `{name}` is absolute"),
             RelPathError::Colon => format!("path `{name}` holds a `:`"),
             RelPathError::ParentStep => format!("path `{name}` escapes the Mod folder"),
+            RelPathError::Character => {
+                format!("path `{name}` holds one of `<>\"|?*`, which Windows cannot hold in a name")
+            }
+            RelPathError::Ending => format!(
+                "path `{name}` has a name that ends with a dot or a space, which Windows drops"
+            ),
             RelPathError::Reserved => format!("path `{name}` uses a reserved Windows name"),
             RelPathError::Empty => "an entry has an empty path".to_owned(),
         })
@@ -295,9 +302,9 @@ impl Meter {
     }
 }
 
-/// Windows drops trailing dots and spaces from a name and compares names without regard to case, so two file paths
-/// that differ only that way are the same file there. Each folder and file seen is kept under its folded name;
-/// folders that differ only in case are allowed, files (and a file against a folder) are not.
+/// Windows compares names without regard to case, so two file paths that differ only that way are the same file there.
+/// Each folder and file seen is kept under its folded name; folders that differ only in case are allowed, files (and a
+/// file against a folder) are not.
 #[derive(Default)]
 struct Names {
     seen: HashMap<String, (String, bool)>,
@@ -310,11 +317,6 @@ impl Names {
             .components()
             .map(|c| c.as_os_str().to_string_lossy().into_owned())
             .collect();
-        if parts.iter().any(|p| p.ends_with('.') || p.ends_with(' ')) {
-            return Err(format!(
-                "path `{name}` has a name that ends with a dot or a space, which Windows drops"
-            ));
-        }
         let mut prefix = String::new();
         for (i, part) in parts.iter().enumerate() {
             if i > 0 {

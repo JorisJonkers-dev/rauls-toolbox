@@ -21,7 +21,7 @@ pub struct RelPath(String);
 pub enum RelPathError {
     /// The path is empty.
     Empty,
-    /// The path starts at a root or a drive.
+    /// The path starts at a root or a drive, or has a drive in it.
     Absolute,
     /// The path has a `..` part.
     ParentStep,
@@ -29,6 +29,10 @@ pub enum RelPathError {
     Control,
     /// The path holds a `:`, which names a drive or an alternate data stream on Windows (strict reading only).
     Colon,
+    /// The path holds one of `<>"|?*`, which Windows cannot hold in a name (strict reading only).
+    Character,
+    /// A part ends in a dot or a space (strict reading only). Windows leaves them out, so the file gets another name.
+    Ending,
     /// A part is a Windows device name such as `CON` or `COM1`, with or without an extension (strict reading
     /// only).
     Reserved,
@@ -42,6 +46,10 @@ impl fmt::Display for RelPathError {
             Self::ParentStep => "the path steps out of its folder with `..`",
             Self::Control => "the path holds a control character",
             Self::Colon => "the path holds a `:`",
+            Self::Character => {
+                "the path holds one of `<>\"|?*`, which Windows cannot hold in a name"
+            }
+            Self::Ending => "a part of the path ends in a dot or a space, which Windows leaves out",
             Self::Reserved => "the path uses a reserved Windows name",
         })
     }
@@ -50,10 +58,57 @@ impl fmt::Display for RelPathError {
 impl std::error::Error for RelPathError {}
 
 /// The names Windows keeps for devices.
-const RESERVED: [&str; 22] = [
-    "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8",
-    "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+const RESERVED: [&str; 30] = [
+    "CON",
+    "PRN",
+    "AUX",
+    "NUL",
+    "COM1",
+    "COM2",
+    "COM3",
+    "COM4",
+    "COM5",
+    "COM6",
+    "COM7",
+    "COM8",
+    "COM9",
+    "LPT1",
+    "LPT2",
+    "LPT3",
+    "LPT4",
+    "LPT5",
+    "LPT6",
+    "LPT7",
+    "LPT8",
+    "LPT9",
+    "CONIN$",
+    "CONOUT$",
+    "COM\u{b9}",
+    "COM\u{b2}",
+    "COM\u{b3}",
+    "LPT\u{b9}",
+    "LPT\u{b2}",
+    "LPT\u{b3}",
 ];
+
+/// Whether `part` starts with a drive, such as `C:`. Joined to a folder on Windows, it takes the place of the folder.
+fn starts_with_drive(part: &str) -> bool {
+    part.as_bytes().get(1) == Some(&b':')
+}
+
+/// Whether Windows can hold a file called `part` under exactly this name.
+fn check_for_windows(part: &str) -> Result<(), RelPathError> {
+    let stem = part.split('.').next().unwrap_or(part).trim_end_matches(' ');
+    if part.contains(['<', '>', '"', '|', '?', '*']) {
+        Err(RelPathError::Character)
+    } else if part.ends_with(['.', ' ']) {
+        Err(RelPathError::Ending)
+    } else if RESERVED.iter().any(|r| stem.eq_ignore_ascii_case(r)) {
+        Err(RelPathError::Reserved)
+    } else {
+        Ok(())
+    }
+}
 
 impl RelPath {
     /// Parses a path that may use `/` or `\` between its parts.
@@ -62,10 +117,10 @@ impl RelPath {
     ///
     /// # Errors
     ///
-    /// Returns a [`RelPathError`] when the path is empty, absolute or has a `..` part.
+    /// Returns a [`RelPathError`] when the path is empty, absolute, or has a `..` or a drive anywhere in it.
     pub fn parse(input: &str) -> Result<Self, RelPathError> {
         let is_separator = |c: char| c == '/' || c == '\\';
-        if input.starts_with(is_separator) || input.as_bytes().get(1) == Some(&b':') {
+        if input.starts_with(is_separator) {
             return Err(RelPathError::Absolute);
         }
         let mut parts = Vec::new();
@@ -73,6 +128,7 @@ impl RelPath {
             match part {
                 "" | "." => {}
                 ".." => return Err(RelPathError::ParentStep),
+                name if starts_with_drive(name) => return Err(RelPathError::Absolute),
                 name => parts.push(name),
             }
         }
@@ -83,11 +139,12 @@ impl RelPath {
     }
 
     /// Like [`RelPath::parse`], and also refuses what cannot be a file name on every system a mod may be
-    /// unpacked on: a control character, a `:` anywhere, and a part whose stem before the first `.` is a Windows
-    /// device name (`CON`, `PRN`, `AUX`, `NUL`, `COM1` to `COM9`, `LPT1` to `LPT9`, in any case).
+    /// unpacked on: a control character, a `:` anywhere, one of `<>"|?*`, a part that ends in a dot or a space (Windows
+    /// leaves those out, and the file gets another name), and a part whose stem before the first `.` is a Windows
+    /// device name (`CON`, `PRN`, `AUX`, `NUL`, `COM1` to `COM9`, `LPT1` to `LPT9`, `CONIN$`, `CONOUT$`, in any case).
     ///
     /// The checks run in this order, and the first that fails names the error: control character, absolute,
-    /// colon, then each part in turn (`..`, then device name).
+    /// colon, then each part in turn (`..`, then a character, an ending or a name that Windows does not take).
     ///
     /// # Errors
     ///
@@ -97,7 +154,7 @@ impl RelPath {
             return Err(RelPathError::Control);
         }
         let unified = input.replace('\\', "/");
-        if unified.starts_with('/') || unified.as_bytes().get(1) == Some(&b':') {
+        if unified.starts_with('/') || starts_with_drive(&unified) {
             return Err(RelPathError::Absolute);
         }
         if unified.contains(':') {
@@ -109,10 +166,7 @@ impl RelPath {
                 "" | "." => {}
                 ".." => return Err(RelPathError::ParentStep),
                 name => {
-                    let stem = name.split('.').next().unwrap_or(name);
-                    if RESERVED.iter().any(|r| stem.eq_ignore_ascii_case(r)) {
-                        return Err(RelPathError::Reserved);
-                    }
+                    check_for_windows(name)?;
                     parts.push(name);
                 }
             }
@@ -204,6 +258,44 @@ mod tests {
     }
 
     #[test]
+    fn a_drive_inside_a_path_is_refused() {
+        // On Windows a part that names a drive replaces everything before it when it is joined.
+        for p in ["a/C:/x", "a\\b\\d:", "a/z:evil.txt", "./C:x"] {
+            assert_eq!(RelPath::parse(p), Err(RelPathError::Absolute), "{p}");
+            assert_eq!(RelPath::parse_strict(p), Err(RelPathError::Colon), "{p}");
+        }
+        assert_eq!(RelPath::parse("a/bc:d").unwrap().as_str(), "a/bc:d");
+    }
+
+    #[test]
+    fn strict_reading_refuses_a_character_windows_cannot_hold() {
+        for c in ['<', '>', '"', '|', '?', '*'] {
+            let p = format!("textures/a{c}b.dds");
+            assert_eq!(RelPath::parse_strict(&p), Err(RelPathError::Character));
+            assert!(!RelPath::is_clean(&p));
+            assert!(RelPath::parse(&p).is_ok());
+        }
+    }
+
+    #[test]
+    fn strict_reading_refuses_a_part_that_ends_in_a_dot_or_a_space() {
+        for p in [
+            "a.",
+            "a ",
+            "textures /a.dds",
+            "x/...",
+            "x/.. /y",
+            "a. .",
+            "con ",
+        ] {
+            assert_eq!(RelPath::parse_strict(p), Err(RelPathError::Ending), "{p}");
+        }
+        for p in [" a", ".hidden", "read me .txt", "a..b"] {
+            assert_eq!(RelPath::parse_strict(p).unwrap().as_str(), p, "{p}");
+        }
+    }
+
+    #[test]
     fn strict_reading_accepts_what_the_plain_reading_accepts_when_the_names_are_ordinary() {
         let plain = "Meshes\\Armor//./a.x";
         assert_eq!(RelPath::parse_strict(plain), RelPath::parse(plain));
@@ -254,6 +346,11 @@ mod tests {
             "a/com1.tar.gz",
             "LPT9",
             "x/prn.y/z",
+            "aux .txt",
+            "conin$",
+            "CONOUT$.log",
+            "com\u{b9}",
+            "LPT\u{b3}.dds",
         ] {
             assert_eq!(RelPath::parse_strict(p), Err(RelPathError::Reserved), "{p}");
         }
@@ -314,6 +411,8 @@ mod tests {
             RelPathError::ParentStep,
             RelPathError::Control,
             RelPathError::Colon,
+            RelPathError::Character,
+            RelPathError::Ending,
             RelPathError::Reserved,
         ];
         let texts: std::collections::BTreeSet<String> =
@@ -406,7 +505,7 @@ mod tests {
     proptest::proptest! {
         #[test]
         fn an_accepted_strict_path_is_clean_stays_below_its_root_and_reads_back_the_same(
-            input in "[a-zA-Z0-9 ._:/\\\\-]{0,24}"
+            input in "[a-zA-Z0-9 ._:/?|\\\\-]{0,24}"
         ) {
             if let Ok(path) = RelPath::parse_strict(&input) {
                 proptest::prop_assert!(RelPath::is_clean(path.as_str()));
@@ -414,7 +513,8 @@ mod tests {
                 let root = Path::new("root");
                 proptest::prop_assert!(path.under(root).starts_with(root));
                 proptest::prop_assert!(!path.as_str().split('/').any(|p| p.is_empty() || p == "." || p == ".."));
-                proptest::prop_assert!(!path.as_str().contains([':', '\\']));
+                proptest::prop_assert!(!path.as_str().contains([':', '\\', '?', '|']));
+                proptest::prop_assert!(!path.as_str().split('/').any(|p| p.ends_with(['.', ' '])));
             }
         }
 
