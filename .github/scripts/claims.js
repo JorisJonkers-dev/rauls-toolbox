@@ -95,11 +95,33 @@ function globsOverlap(a, b) {
   return left.fixed === right.fixed;
 }
 
-/** Whether a glob can match a manifest that lies below `folder`. */
+// Where the manifests of a workspace are, as segments below its folder; `*` stands for the name of a crate. Every
+// other `Cargo.toml` belongs to a workspace of its own, such as the fuzz targets. `is_member_manifest` in `xtask` is
+// the same list.
+const MANIFESTS = [
+  ['Cargo.toml'], ['xtask', 'Cargo.toml'], ['workspace-hack', 'Cargo.toml'], ['crates', '*', 'Cargo.toml'],
+];
+
+/** Whether one segment of a glob can match one segment of a manifest's path. */
+function segmentMatches(pattern, name) {
+  if (name === '*' || /[[{]/.test(pattern)) return true;
+  const source = pattern.replace(/[.+^$()|\\\]}]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.');
+  return new RegExp(`^${source}$`).test(name);
+}
+
+/** Whether the segments of a glob can match those of a manifest's path. `**` stands for any number of them. */
+function segmentsMatch(glob, path) {
+  if (glob[0] === '**') return segmentsMatch(glob.slice(1), path) || (path.length > 0 && segmentsMatch(glob, path.slice(1)));
+  if (glob.length === 0 || path.length === 0) return glob.length === path.length;
+  return segmentMatches(glob[0], path[0]) && segmentsMatch(glob.slice(1), path.slice(1));
+}
+
+/** Whether a glob can match a manifest of the workspace in `folder`, given as segments. */
 function canHoldManifest(glob, folder) {
-  const { fixed, open } = globShape(glob);
-  if (!open) return fixed.startsWith(folder) && /(^|\/)Cargo\.toml$/.test(fixed);
-  return fixed.startsWith(folder) || folder.startsWith(fixed);
+  const text = glob.trim().replace(/^\.\//, '');
+  // A folder, and a star at the end, stand for everything below too.
+  const segments = text.replace(/\/$/, '').split('/').concat(/[/*]$/.test(text) ? ['**'] : []);
+  return MANIFESTS.some((manifest) => segmentsMatch(segments, [...folder, ...manifest]));
 }
 
 /**
@@ -108,12 +130,11 @@ function canHoldManifest(glob, folder) {
  * such as an update of the lock file. `without_explained_locks` in `xtask` follows the same rule.
  */
 function pathsToCompare(paths) {
-  const engine = (glob) => canHoldManifest(glob, 'engine/');
-  const root = (glob) => !globShape(glob).fixed.startsWith('engine/') && canHoldManifest(glob, '');
-  const explained = { 'Cargo.lock': root, 'engine/Cargo.lock': engine };
+  const folders = { 'Cargo.lock': [], 'engine/Cargo.lock': ['engine'] };
   return paths.filter((path) => {
-    const holds = explained[globShape(path).fixed];
-    return !holds || globShape(path).open || !paths.some(holds);
+    const { fixed, open } = globShape(path);
+    const folder = open ? undefined : folders[fixed];
+    return !folder || !paths.some((other) => canHoldManifest(other, folder));
   });
 }
 

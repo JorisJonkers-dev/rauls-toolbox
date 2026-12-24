@@ -330,11 +330,14 @@ mod tests {
 
     #[test]
     fn a_lock_file_with_its_manifest_is_inside_every_task() {
-        let mut pull = claimed();
-        pull.changed.extend([
-            "crates/data/nvdata-esm/Cargo.toml".to_owned(),
-            "Cargo.lock".to_owned(),
-        ]);
+        let mut pull = PullRequest {
+            task_paths: vec!["crates/nvdata-esm/".to_owned()],
+            changed: vec![
+                "crates/nvdata-esm/Cargo.toml".to_owned(),
+                "Cargo.lock".to_owned(),
+            ],
+            ..claimed()
+        };
         assert_eq!(check(&pull), Vec::<String>::new());
         // The manifest itself still has to be inside.
         pull.changed.push("crates/raul/Cargo.toml".to_owned());
@@ -349,8 +352,9 @@ mod tests {
         assert_eq!(problems.len(), 1);
         assert!(problems[0].starts_with("Cargo.lock is outside"));
         // A manifest of the root workspace does not explain the lock file of the engine.
+        pull.task_paths = vec!["crates/nvdata-esm/".to_owned()];
         pull.changed = vec![
-            "crates/data/nvdata-esm/Cargo.toml".to_owned(),
+            "crates/nvdata-esm/Cargo.toml".to_owned(),
             "engine/Cargo.lock".to_owned(),
         ];
         assert!(check(&pull)[0].starts_with("engine/Cargo.lock is outside"));

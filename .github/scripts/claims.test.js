@@ -57,7 +57,10 @@ test('a glob that starts with a star keeps it, and a fence with a language is no
 });
 
 test('a lock file does not count for a Task that can change a manifest of its workspace', () => {
-  for (const paths of [['crates/a/'], ['crates/a/Cargo.toml'], ['Cargo.toml'], ['crates/**'], ['**/Cargo.toml']]) {
+  for (const paths of [
+    ['crates/a/'], ['crates/a/Cargo.toml'], ['Cargo.toml'], ['crates/**'], ['**/Cargo.toml'], ['crates/a-*'],
+    ['crates/a/*.toml'], ['xtask/'], ['workspace-hack/'],
+  ]) {
     assert.deepStrictEqual(pathsToCompare(['Cargo.lock', ...paths]), paths);
   }
   for (const paths of [['engine/crates/a/'], ['engine/Cargo.toml'], ['engine/'], ['**/Cargo.toml']]) {
@@ -69,6 +72,13 @@ test('a lock file counts when the Task names no manifest of its workspace', () =
   for (const paths of [
     ['Cargo.lock'],
     ['Cargo.lock', 'crates/a/src/lib.rs'],
+    ['Cargo.lock', 'crates/a/src/'],
+    ['Cargo.lock', 'crates/a/src/*.rs'],
+    ['Cargo.lock', 'docs/'],
+    // The fuzz workspaces and some scripts have a lock file of their own.
+    ['Cargo.lock', 'fuzz/a/'],
+    ['Cargo.lock', 'crates/a/fuzz/Cargo.toml'],
+    ['Cargo.lock', 'scripts/loot/oracle/a/Cargo.toml'],
     ['Cargo.lock', 'engine/crates/a/'],
     ['engine/Cargo.lock', 'crates/a/'],
     ['engine/Cargo.lock', 'Cargo.toml'],
