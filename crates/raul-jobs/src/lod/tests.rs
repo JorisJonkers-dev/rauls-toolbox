@@ -139,9 +139,10 @@ impl Scratch {
         request
     }
 
-    /// `text` with the temporary folder taken out.
+    /// `text` with the temporary folder taken out, and its paths written alike on every system.
     fn clean(&self, text: &str) -> String {
         text.replace(&self.temp.path().display().to_string(), "<temp>")
+            .replace('\\', "/")
     }
 
     /// What the command line prints, and its exit code.
