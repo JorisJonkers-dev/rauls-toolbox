@@ -162,7 +162,8 @@ jobs:
         with:
           persist-credentials: false
       - run: cargo install --locked --version 0.10.1 cargo-machete
-      - run: cargo machete
+      # `workspace-hack` is generated and only sets features, so the folder is left out.
+      - run: cargo machete crates xtask fuzz
       - run: cargo machete
         working-directory: engine
 
