@@ -47,7 +47,8 @@ The older command `nvmod saves` still exists and follows the same rules. It take
   temporary file and a rename. It never deletes a file that the backup lacks.
 - `backup`, `restore`, `transfer` and `check` are refused (exit 2) and write nothing when a save folder is there and
   cannot be read whole. A `restore` could not keep the saves it is about to replace otherwise. A save folder that is not
-  there is empty, and a `restore` into it goes on. `restore latest` is refused when the backups cannot be listed.
+  there is empty, and a `restore` into it goes on. `restore latest` is refused when the backups cannot be
+  listed or the manifest of one cannot be looked at; a backup that is named by its id is still restored.
 - `transfer <from> <to>` copies each save with its co-save. A save without its co-save is refused unless `--force`;
   a file that would overwrite a different file is always refused; the same two Profiles, or nothing to copy, is
   refused. When a copy fails, the files already made are removed.
