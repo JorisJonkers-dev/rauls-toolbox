@@ -8,7 +8,7 @@ status: draft
 
 ## Scope
 
-The spec files of this group, counted by the rule of [the map](README.md#how-the-counts-are-made): 6 spec files, 196 claims (176 documented, 0 observed, 0 analysed, 20 hypothesis, 0 refuted). Counts, names, ids and the files' own question sentences only; what a claim says is in its spec file. Open questions are quoted from the spec files and the observation files; none is answered here.
+The spec files of this group, counted by the rule of [the map](README.md#how-the-counts-are-made): 6 spec files, 207 claims (173 documented, 0 observed, 0 analysed, 34 hypothesis, 0 refuted). Counts, names, ids and the files' own question sentences only; what a claim says is in its spec file. Open questions are quoted from the spec files and the observation files; none is answered here.
 
 Function and event pages of script extenders that these files cite for a fact about the original game stay on the to-do lists of their own groups: what the function itself does has no claim yet.
 
@@ -17,12 +17,12 @@ Function and event pages of script extenders that these files cite for a fact ab
 | Spec file | Claims | documented | observed | analysed | hypothesis | refuted | Open questions |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | [actors/actor-values.md](../actors/actor-values.md) | 44 | 40 | 0 | 0 | 4 | 0 | 9 |
-| [combat/hit-damage.md](../combat/hit-damage.md) | 41 | 39 | 0 | 0 | 2 | 0 | 11 |
-| [quests/stages-and-objectives.md](../quests/stages-and-objectives.md) | 27 | 26 | 0 | 0 | 1 | 0 | 10 |
-| [dialogue/conditions-and-topics.md](../dialogue/conditions-and-topics.md) | 33 | 29 | 0 | 0 | 4 | 0 | 11 |
-| [inventory/leveled-lists.md](../inventory/leveled-lists.md) | 21 | 15 | 0 | 0 | 6 | 0 | 6 |
-| [world/time-and-cell-reset.md](../world/time-and-cell-reset.md) | 30 | 27 | 0 | 0 | 3 | 0 | 8 |
-| **Total** | 196 | 176 | 0 | 0 | 20 | 0 | 55 |
+| [combat/hit-damage.md](../combat/hit-damage.md) | 46 | 37 | 0 | 0 | 9 | 0 | 11 |
+| [quests/stages-and-objectives.md](../quests/stages-and-objectives.md) | 28 | 26 | 0 | 0 | 2 | 0 | 11 |
+| [dialogue/conditions-and-topics.md](../dialogue/conditions-and-topics.md) | 35 | 28 | 0 | 0 | 7 | 0 | 13 |
+| [inventory/leveled-lists.md](../inventory/leveled-lists.md) | 23 | 15 | 0 | 0 | 8 | 0 | 6 |
+| [world/time-and-cell-reset.md](../world/time-and-cell-reset.md) | 31 | 27 | 0 | 0 | 4 | 0 | 9 |
+| **Total** | 207 | 173 | 0 | 0 | 34 | 0 | 59 |
 
 ## Pages cited
 
@@ -89,7 +89,6 @@ Pages the spec files of this group name in their Sources tables; the saved date 
 | GECK Wiki, GetArmorDT | https://geckwiki.com/index.php?title=GetArmorDT&oldid=34303 | 2026-11-21 | hit-damage |
 | GECK Wiki, GetArmorEffectiveDT | https://geckwiki.com/index.php?title=GetArmorEffectiveDT&oldid=38507 | 2026-11-21 | hit-damage |
 | GECK Wiki, GetArmorEffectiveDR | https://geckwiki.com/index.php?title=GetArmorEffectiveDR&oldid=38508 | 2026-11-21 | hit-damage |
-| GECK Wiki, One:OnDamageCalcDTGet | https://geckwiki.com/index.php?title=One:OnDamageCalcDTGet&oldid=41169 | 2026-11-21 | hit-damage |
 | GECK Wiki, GetAmmoEffectTraitNumeric | https://geckwiki.com/index.php?title=GetAmmoEffectTraitNumeric&oldid=31821 | 2026-11-21 | hit-damage |
 | fopdoc, AMEF | https://tes5edit.github.io/fopdoc/FalloutNV/Records/AMEF.html | read 2026-12-24 | hit-damage |
 | GECK Wiki, One:OnDamageLimbCalc | https://geckwiki.com/index.php?title=One:OnDamageLimbCalc&oldid=41175 | 2026-11-21 | hit-damage |
@@ -99,7 +98,6 @@ Pages the spec files of this group name in their Sources tables; the saved date 
 | GECK Wiki, SetDamageToArmorMaxPercent | https://geckwiki.com/index.php?title=SetDamageToArmorMaxPercent&oldid=38701 | 2026-11-21 | hit-damage |
 | GECK Wiki, GetWeaponOnHitSetting | https://geckwiki.com/index.php?title=GetWeaponOnHitSetting&oldid=20897 | 2026-11-21 | hit-damage |
 | GECK Wiki, ITR:OnPreHitDamage | https://geckwiki.com/index.php?title=ITR:OnPreHitDamage&oldid=40986 | 2026-11-21 | hit-damage |
-| Nexus Mods, lStewieAl's Tweaks and Engine Fixes (documentation tab) | https://www.nexusmods.com/newvegas/mods/66347?tab=docs | 2026-11-21 | hit-damage |
 | GECK Wiki, OnHit | https://geckwiki.com/index.php?title=OnHit&oldid=32832 | 2026-11-21 | hit-damage |
 | GECK Wiki, OnHitWith | https://geckwiki.com/index.php?title=OnHitWith&oldid=32847 | 2026-11-21 | hit-damage |
 | GECK Wiki, GetHitExtendedFlag | https://geckwiki.com/index.php?title=GetHitExtendedFlag&oldid=36572 | 2026-11-21 | hit-damage |
@@ -117,7 +115,6 @@ Pages the spec files of this group name in their Sources tables; the saved date 
 | GECK Wiki, SetOnQuestStageEventHandler | https://geckwiki.com/index.php?title=SetOnQuestStageEventHandler&oldid=23746 | 2026-11-21 | stages-and-objectives |
 | GECK Wiki, SetStageAlt | https://geckwiki.com/index.php?title=SetStageAlt&oldid=32203 | 2026-11-21 | stages-and-objectives |
 | GECK Wiki, GetQuestObjectives | https://geckwiki.com/index.php?title=GetQuestObjectives&oldid=31228 | 2026-11-21 | stages-and-objectives |
-| GECK Wiki, ShowOff:OnQuestAdded | https://geckwiki.com/index.php?title=ShowOff:OnQuestAdded&oldid=34075 | 2026-11-21 | stages-and-objectives |
 | GECK Wiki, ClearActiveQuest | https://geckwiki.com/index.php?title=ClearActiveQuest&oldid=34078 | 2026-11-21 | stages-and-objectives |
 | GECK Wiki, GetActiveQuest | https://geckwiki.com/index.php?title=GetActiveQuest&oldid=40600 | 2026-11-21 | stages-and-objectives |
 | GECK Wiki, AddObjectiveTarget | https://geckwiki.com/index.php?title=AddObjectiveTarget&oldid=40734 | 2026-11-21 | stages-and-objectives |
@@ -193,8 +190,8 @@ Pages the spec files of this group name in their Sources tables; the saved date 
 | fopdoc, CELL | https://tes5edit.github.io/fopdoc/FalloutNV/Records/CELL.html | read 2026-12-24 | time-and-cell-reset |
 | GECK Wiki, AddItemOwnership | https://geckwiki.com/index.php?title=AddItemOwnership&oldid=39133 | 2026-11-21 | time-and-cell-reset |
 | GECK Wiki, SetOwnershipTemp | https://geckwiki.com/index.php?title=SetOwnershipTemp&oldid=32455 | 2026-11-21 | time-and-cell-reset |
-| GECK Wiki, SendStealingAlarm | https://geckwiki.com/index.php?title=SendStealingAlarm&oldid=32950 | 2026-11-21 | time-and-cell-reset |
 | GECK Wiki, PostalOut:OnSteal | https://geckwiki.com/index.php?title=PostalOut:OnSteal&oldid=40150 | 2026-11-21 | time-and-cell-reset |
+| GECK Wiki, SendStealingAlarm | https://geckwiki.com/index.php?title=SendStealingAlarm&oldid=32950 | 2026-11-21 | time-and-cell-reset |
 | fopdoc, CLMT | https://tes5edit.github.io/fopdoc/FalloutNV/Records/CLMT.html | read 2026-12-24 | time-and-cell-reset |
 | GECK Wiki, GetClimateTraitNumeric | https://geckwiki.com/index.php?title=GetClimateTraitNumeric&oldid=36623 | 2026-11-21 | time-and-cell-reset |
 | GECK Wiki, GetClimateNthWeatherChance | https://geckwiki.com/index.php?title=GetClimateNthWeatherChance&oldid=2348 | 2026-11-21 | time-and-cell-reset |
@@ -223,6 +220,7 @@ Pages the spec files of this group name in their Sources tables; the saved date 
 | [combat-limb-damage](../observations/combat-limb-damage.md) | open | 2026-12-24 | How large is the damage to a limb next to the damage to health, and what does a limb factor of 0 or below do? | Not run yet. |
 | [combat-skill-and-condition](../observations/combat-skill-and-condition.md) | open | 2026-12-24 | How do the skill of the attacker and the condition of the weapon change the damage, and do the settings with Cond in their name take part? | Not run yet. |
 | [combat-threshold-and-resistance](../observations/combat-threshold-and-resistance.md) | open | 2026-12-24 | How much health does a hit take from a target with a known Damage Threshold and Damage Resistance? | Not run yet. |
+| [dialogue-condition-byte](../observations/dialogue-condition-byte.md) | open | 2026-12-24 | Which bits of the first byte of a condition hold the kind of the comparison? | Not run yet. |
 | [dialogue-condition-groups](../observations/dialogue-condition-groups.md) | open | 2026-12-24 | How does the game read a list of conditions in which AND and OR are mixed, an empty list, and a condition on a reference that does not exist? | Not run yet. |
 | [dialogue-line-choice](../observations/dialogue-line-choice.md) | open | 2026-12-24 | When several lines of the greeting pass their conditions, which one is said? | Not run yet. |
 | [leveled-draw](../observations/leveled-draw.md) | open | 2026-12-24 | How does a list choose among its entries, when does it give nothing, and what do its three marks do? | Not run yet. |
@@ -230,6 +228,7 @@ Pages the spec files of this group name in their Sources tables; the saved date 
 | [quest-complete-stage](../observations/quest-complete-stage.md) | open | 2026-12-24 | When a stage with the mark Complete Quest is set, does its result script run, and does the quest go on running? | Not run yet. |
 | [quest-objective-states](../observations/quest-objective-states.md) | open | 2026-12-24 | What do the functions that show and complete an objective do to an objective in each of its four states, and what does each do to the quest? | Not run yet. |
 | [quest-stage-items](../observations/quest-stage-items.md) | open | 2026-12-24 | When a stage with several items is set, which items run, in which order, and what does a second setting do? | Not run yet. |
+| [theft-alarm-and-karma](../observations/theft-alarm-and-karma.md) | open | 2026-12-24 | When the player takes an item of somebody else, when is the owner alarmed, when does the player lose karma, and how much? | Not run yet. |
 
 ## Open contradictions
 
@@ -240,7 +239,7 @@ Statements of two pages that a spec file keeps side by side (the file says both 
 | [actors/actor-values.md](../actors/actor-values.md) | C25 | [actor-value-limits](../observations/actor-value-limits.md) |
 | [actors/actor-values.md](../actors/actor-values.md) | C30 | [actor-value-carry-limit](../observations/actor-value-carry-limit.md) |
 | [combat/hit-damage.md](../combat/hit-damage.md) | C7 | [combat-skill-and-condition](../observations/combat-skill-and-condition.md) |
-| [combat/hit-damage.md](../combat/hit-damage.md) | C29 | [combat-hit-location-numbers](../observations/combat-hit-location-numbers.md) |
+| [combat/hit-damage.md](../combat/hit-damage.md) | C31 | [combat-hit-location-numbers](../observations/combat-hit-location-numbers.md) |
 | [quests/stages-and-objectives.md](../quests/stages-and-objectives.md) | C8 | [quest-complete-stage](../observations/quest-complete-stage.md) |
 | [quests/stages-and-objectives.md](../quests/stages-and-objectives.md) | C16 | [quest-complete-stage](../observations/quest-complete-stage.md) |
 | [world/time-and-cell-reset.md](../world/time-and-cell-reset.md) | C9 | [cell-expiry-start](../observations/cell-expiry-start.md) |
@@ -270,30 +269,33 @@ Every bullet under "Open questions" in the spec files, by file and number, as th
 | [combat/hit-damage.md](../combat/hit-damage.md) | 8 | The factor of a power attack, of a special attack in V.A.T.S., and what the wear of a weapon is for each shot. |
 | [combat/hit-damage.md](../combat/hit-damage.md) | 9 | How the damage of an explosion falls off with the distance. |
 | [combat/hit-damage.md](../combat/hit-damage.md) | 10 | What a limb factor of 0 or below does. |
-| [combat/hit-damage.md](../combat/hit-damage.md) | 11 | The numbers of the parts of the body (C29 and C30). |
+| [combat/hit-damage.md](../combat/hit-damage.md) | 11 | The numbers of the parts of the body (C31 and C32). |
 | [quests/stages-and-objectives.md](../quests/stages-and-objectives.md) | 1 | Whether the result script of a stage with the mark Complete Quest runs (C16 and C17), and whether the quest runs on (C7 and C8). |
 | [quests/stages-and-objectives.md](../quests/stages-and-objectives.md) | 2 | Which items of a stage run, and in which order the marks and the script are applied. |
 | [quests/stages-and-objectives.md](../quests/stages-and-objectives.md) | 3 | What becomes of an objective that is completed and was never shown, or that is hidden after it was completed. |
 | [quests/stages-and-objectives.md](../quests/stages-and-objectives.md) | 4 | Whether the result script of a stage has finished when the next line of the script that set the stage runs. |
 | [quests/stages-and-objectives.md](../quests/stages-and-objectives.md) | 5 | Whether setting a stage starts a quest that was stopped when that stage was already set before, and what GetStage returns before any stage was set. |
 | [quests/stages-and-objectives.md](../quests/stages-and-objectives.md) | 6 | Whether the targets of an objective that is completed are still shown on the compass. |
-| [quests/stages-and-objectives.md](../quests/stages-and-objectives.md) | 7 | When the script of a quest runs for the first time after the quest was started, and what becomes of the rest of the delay when it is changed. |
-| [quests/stages-and-objectives.md](../quests/stages-and-objectives.md) | 8 | What the next quest of an item does. |
-| [quests/stages-and-objectives.md](../quests/stages-and-objectives.md) | 9 | What the reset of a quest puts back: stages, objectives, variables. |
-| [quests/stages-and-objectives.md](../quests/stages-and-objectives.md) | 10 | The order in which the scripts of several quests run in the same frame. |
-| [dialogue/conditions-and-topics.md](../dialogue/conditions-and-topics.md) | 1 | Whether OR binds more tightly than AND everywhere, and what an empty list and a missing reference give (C10 and C11). |
-| [dialogue/conditions-and-topics.md](../dialogue/conditions-and-topics.md) | 2 | Which line of a topic is said when several could be (C25 and C26). |
-| [dialogue/conditions-and-topics.md](../dialogue/conditions-and-topics.md) | 3 | Whether the conditions after the first one that fails are still evaluated. |
-| [dialogue/conditions-and-topics.md](../dialogue/conditions-and-topics.md) | 4 | How the comparison treats two floating point numbers that are nearly equal. |
-| [dialogue/conditions-and-topics.md](../dialogue/conditions-and-topics.md) | 5 | What decides a speech challenge: the skill needed for each difficulty stands on no saved page. |
-| [dialogue/conditions-and-topics.md](../dialogue/conditions-and-topics.md) | 6 | What the marks Low Intelligence and High Intelligence ask of the player: the pages give the names alone. |
-| [dialogue/conditions-and-topics.md](../dialogue/conditions-and-topics.md) | 7 | Which end of the priorities comes first in the list of the player, how a tie is decided, and what counts for a topic with lines of several quests. |
-| [dialogue/conditions-and-topics.md](../dialogue/conditions-and-topics.md) | 8 | What happens when no greeting passes: whether the actor says nothing or the conversation does not open. |
-| [dialogue/conditions-and-topics.md](../dialogue/conditions-and-topics.md) | 9 | Whether Say Once A Day means 24 hours or the date of the calendar. |
-| [dialogue/conditions-and-topics.md](../dialogue/conditions-and-topics.md) | 10 | On whom a condition runs when the bit for the target is set and the field on whom it runs names somebody else. |
-| [dialogue/conditions-and-topics.md](../dialogue/conditions-and-topics.md) | 11 | What Info Refusal, Run For Rumors and Always Darken do beyond their names. |
-| [inventory/leveled-lists.md](../inventory/leveled-lists.md) | 1 | How an entry is drawn, when the chance of nothing is tested, and what the marks 2 and 4 do (C9 to C12). |
-| [inventory/leveled-lists.md](../inventory/leveled-lists.md) | 2 | What the two settings on the difference of levels do (C13), and with which value the game comes. |
+| [quests/stages-and-objectives.md](../quests/stages-and-objectives.md) | 7 | The name of the INI setting behind the 5 seconds, and which file holds it. |
+| [quests/stages-and-objectives.md](../quests/stages-and-objectives.md) | 8 | When the script of a quest runs for the first time after the quest was started, and what becomes of the rest of the delay when it is changed. |
+| [quests/stages-and-objectives.md](../quests/stages-and-objectives.md) | 9 | What the next quest of an item does. |
+| [quests/stages-and-objectives.md](../quests/stages-and-objectives.md) | 10 | What the reset of a quest puts back: stages, objectives, variables. |
+| [quests/stages-and-objectives.md](../quests/stages-and-objectives.md) | 11 | The order in which the scripts of several quests run in the same frame. |
+| [dialogue/conditions-and-topics.md](../dialogue/conditions-and-topics.md) | 1 | Whether OR binds more tightly than AND everywhere, and what an empty list and a missing reference give (C11 and C12). |
+| [dialogue/conditions-and-topics.md](../dialogue/conditions-and-topics.md) | 2 | Which bits of the first byte hold the comparison. |
+| [dialogue/conditions-and-topics.md](../dialogue/conditions-and-topics.md) | 3 | Which lists are evaluated in every frame, and at which moments the others are. |
+| [dialogue/conditions-and-topics.md](../dialogue/conditions-and-topics.md) | 4 | Which line of a topic is said when several could be (C27 and C28), whether a line said once is said once for everybody, and when a choice is shown (C24). |
+| [dialogue/conditions-and-topics.md](../dialogue/conditions-and-topics.md) | 5 | Whether the conditions after the first one that fails are still evaluated. |
+| [dialogue/conditions-and-topics.md](../dialogue/conditions-and-topics.md) | 6 | How the comparison treats two floating point numbers that are nearly equal. |
+| [dialogue/conditions-and-topics.md](../dialogue/conditions-and-topics.md) | 7 | What decides a speech challenge: the skill needed for each difficulty stands on no saved page. |
+| [dialogue/conditions-and-topics.md](../dialogue/conditions-and-topics.md) | 8 | What the marks Low Intelligence and High Intelligence ask of the player: the pages give the names alone. |
+| [dialogue/conditions-and-topics.md](../dialogue/conditions-and-topics.md) | 9 | Which end of the priorities comes first in the list of the player, how a tie is decided, and what counts for a topic with lines of several quests. |
+| [dialogue/conditions-and-topics.md](../dialogue/conditions-and-topics.md) | 10 | What happens when no greeting passes: whether the actor says nothing or the conversation does not open. |
+| [dialogue/conditions-and-topics.md](../dialogue/conditions-and-topics.md) | 11 | Whether Say Once A Day means 24 hours or the date of the calendar. |
+| [dialogue/conditions-and-topics.md](../dialogue/conditions-and-topics.md) | 12 | On whom a condition runs when the bit for the target is set and the field on whom it runs names somebody else. |
+| [dialogue/conditions-and-topics.md](../dialogue/conditions-and-topics.md) | 13 | What Info Refusal, Run For Rumors and Always Darken do beyond their names. |
+| [inventory/leveled-lists.md](../inventory/leveled-lists.md) | 1 | Which entries a list without the mark 1 draws from (C8), how an entry is drawn, when the chance of nothing is tested, and what the marks 2 and 4 do (C10 to C13). |
+| [inventory/leveled-lists.md](../inventory/leveled-lists.md) | 2 | What the two settings on the difference of levels do (C14), and with which value the game comes. |
 | [inventory/leveled-lists.md](../inventory/leveled-lists.md) | 3 | Which level counts for items in a container and for items that a script adds: the level of the player or that of the zone. |
 | [inventory/leveled-lists.md](../inventory/leveled-lists.md) | 4 | By how much each difficulty moves the level. |
 | [inventory/leveled-lists.md](../inventory/leveled-lists.md) | 5 | Whether the level of a zone is fixed again after the zone has been reset, and what the level of an actor with a factor is in a zone. |
@@ -301,21 +303,22 @@ Every bullet under "Open questions" in the spec files, by file and number, as th
 | [world/time-and-cell-reset.md](../world/time-and-cell-reset.md) | 1 | From which moment the three days run (C8 and C9). |
 | [world/time-and-cell-reset.md](../world/time-and-cell-reset.md) | 2 | What a reset restores and what happens to the things of the player (C16 and C20). |
 | [world/time-and-cell-reset.md](../world/time-and-cell-reset.md) | 3 | Which owner counts when a reference, its container and its cell name different ones (C25). |
-| [world/time-and-cell-reset.md](../world/time-and-cell-reset.md) | 4 | Whether the clock stands still in normal play. |
-| [world/time-and-cell-reset.md](../world/time-and-cell-reset.md) | 5 | For exterior cells no page says whether each cell has a time of its own when the player walks along its border. |
-| [world/time-and-cell-reset.md](../world/time-and-cell-reset.md) | 6 | How the next weather is drawn, how often, and in which order region, cell and worldspace are asked. |
-| [world/time-and-cell-reset.md](../world/time-and-cell-reset.md) | 7 | How many days a month has in the game, and whether leap years exist. |
-| [world/time-and-cell-reset.md](../world/time-and-cell-reset.md) | 8 | Whether an expired cell with a quest reference in it is reset. |
+| [world/time-and-cell-reset.md](../world/time-and-cell-reset.md) | 4 | Whether a theft that is noticed costs karma too, and how much. |
+| [world/time-and-cell-reset.md](../world/time-and-cell-reset.md) | 5 | Whether the clock stands still in normal play. |
+| [world/time-and-cell-reset.md](../world/time-and-cell-reset.md) | 6 | For exterior cells no page says whether each cell has a time of its own when the player walks along its border. |
+| [world/time-and-cell-reset.md](../world/time-and-cell-reset.md) | 7 | How the next weather is drawn, how often, and in which order region, cell and worldspace are asked. |
+| [world/time-and-cell-reset.md](../world/time-and-cell-reset.md) | 8 | How many days a month has in the game, and whether leap years exist. |
+| [world/time-and-cell-reset.md](../world/time-and-cell-reset.md) | 9 | Whether an expired cell with a quest reference in it is reset. |
 
 ## Still hypothesis
 
-20 claims of this group are tagged hypothesis.
+34 claims of this group are tagged hypothesis.
 
 | Spec file | Claim ids |
 | --- | --- |
 | [actors/actor-values.md](../actors/actor-values.md) | C17, C21, C34, C38 |
-| [combat/hit-damage.md](../combat/hit-damage.md) | C9, C26 |
-| [quests/stages-and-objectives.md](../quests/stages-and-objectives.md) | C19 |
-| [dialogue/conditions-and-topics.md](../dialogue/conditions-and-topics.md) | C10, C11, C25, C26 |
-| [inventory/leveled-lists.md](../inventory/leveled-lists.md) | C9, C10, C11, C12, C13, C18 |
-| [world/time-and-cell-reset.md](../world/time-and-cell-reset.md) | C16, C20, C25 |
+| [combat/hit-damage.md](../combat/hit-damage.md) | C9, C12, C21, C26, C28, C34, C36, C42, C46 |
+| [quests/stages-and-objectives.md](../quests/stages-and-objectives.md) | C19, C24 |
+| [dialogue/conditions-and-topics.md](../dialogue/conditions-and-topics.md) | C4, C11, C12, C21, C24, C27, C28 |
+| [inventory/leveled-lists.md](../inventory/leveled-lists.md) | C8, C10, C11, C12, C13, C14, C18, C20 |
+| [world/time-and-cell-reset.md](../world/time-and-cell-reset.md) | C16, C20, C25, C28 |

@@ -216,7 +216,7 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 - claim: The base value of a derived value is worked out from the statistics. Some derived values also have a field in the record of the actor, and then the number in the field is added to the result.
 - tag: documented
 - source: https://geckwiki.com/index.php?title=Stats_List&oldid=35783
-- method: read; page saved 2026-11-21; also read https://tes5edit.github.io/fopdoc/FalloutNV/Records/NPC_.html (read 2026-12-24); the record page has a field for base health
+- method: read; page saved 2026-11-21; also read https://tes5edit.github.io/fopdoc/FalloutNV/Records/NPC_.html (read 2026-12-24); the first page says that the number typed in the editor is added to the derived one; the record page has the field for base health
 - tried: rung 1
 - date: 2026-12-24
 - by: JorisJonkers-dev
@@ -273,7 +273,7 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 
 ### C18
 
-- claim: Points of a skill that come from reading a skill book are not an effect, and the permanent modifier does not show them. The page does not say which part holds them.
+- claim: The points that a skill book gives are not applied as an effect. The function that returns the modifiers of an actor value leaves them out. The page does not say which part of the value holds them.
 - tag: documented
 - source: https://geckwiki.com/index.php?title=GetActorValueModifier&oldid=29341
 - method: read; page saved 2026-11-21
@@ -560,7 +560,7 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 - claim: At an entry point a perk starts from the number the rule has at that moment. An entry can add to it, multiply it, or set it. The conditions of an entry are tested on the owner of the perk, and for some entry points also on a weapon, a target, an attacker or an item.
 - tag: documented
 - source: https://geckwiki.com/index.php?title=GetPerkModifier&oldid=29952
-- method: read; page saved 2026-11-21; also read https://tes5edit.github.io/fopdoc/FalloutNV/Records/PERK.html (read 2026-12-24); setting a number is shown by the example that turns a feature on from 0
+- method: read; page saved 2026-11-21; also read https://tes5edit.github.io/fopdoc/FalloutNV/Records/PERK.html (read 2026-12-24); the page has an example of each of the three; the one for setting turns a feature on from 0
 - tried: rung 1
 - date: 2026-12-24
 - by: JorisJonkers-dev

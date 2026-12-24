@@ -25,7 +25,7 @@ What is the critical chance of a hit, given Luck, the critical chance of the att
 
 ## Hypothesis
 
-The chance is the Critical Chance of the attacker times the factor of the weapon, divided by the fire rate for an automatic weapon. A sneak attack multiplies it by fCombatSneakAttackBonusMult. A result above 100 counts as 100.
+The chance is the Critical Chance of the attacker times the factor of the weapon, divided by the fire rate for an automatic weapon. A sneak attack multiplies it by fCombatSneakAttackBonusMult; only the player does one, and only while crouching. A result above 100 counts as 100.
 
 ## Tried above
 
@@ -33,7 +33,7 @@ The chance is the Critical Chance of the attacker times the factor of the weapon
 
 ## Inputs
 
-The original game with xNVSE, JIP LN and the 1111 plugin, a new game, normal difficulty, all perks removed. Read the chance in the event of the critical chance, so that one shot gives one reading and nobody has to count critical hits. Start from Luck 5, a weapon factor of 1, a single-shot gun and a hit in the open. Change one thing at a time and fire once: Luck 1 and 10; a weapon factor of 0, 2, 5 and 100; an automatic gun with the factor 1; a sneak attack; a sneak attack with the factor 0. Read the Critical Chance of the player and the settings fAVDCritLuckBase, fAVDCritLuckMult and fCombatSneakAttackBonusMult each time.
+The original game with xNVSE, JIP LN and the 1111 plugin, a new game, normal difficulty, all perks removed. Read the chance in the event of the critical chance, so that one shot gives one reading and nobody has to count critical hits. Start from Luck 5, a weapon factor of 1, a single-shot gun and a hit in the open. Change one thing at a time and fire once: Luck 1 and 10; a weapon factor of 0, 2, 5 and 100; an automatic gun with the factor 1; a sneak attack; a sneak attack with the factor 0; an attack while standing on a target that has not noticed the player. Last, let another person who crouches and whom nobody has noticed fire once at a third person. Read the Critical Chance of the player and the settings fAVDCritLuckBase, fAVDCritLuckMult and fCombatSneakAttackBonusMult each time.
 
 ## Recorded values
 
@@ -44,16 +44,19 @@ The original game with xNVSE, JIP LN and the 1111 plugin, a new game, normal dif
 | weapon_factor | float | none | Critical factor of the weapon |
 | fire_rate | float | shots per second | Fire rate of the weapon |
 | automatic | bool | none | Whether the weapon is automatic |
-| sneak_attack | bool | none | Whether the hit is a sneak attack |
+| attacker | enum | none | The player or another person |
+| crouching | bool | none | Whether the attacker crouches |
+| noticed | bool | none | Whether the target has noticed the attacker |
+| sneak_attack | bool | none | Whether the event calls the hit a sneak attack |
 | chance | float | percent | The chance in the event |
 
 ## Expected
 
-The chance equals the product in every row, cut to 100 where the product is larger, and is 0 for a factor of 0 in a sneak attack too.
+The chance equals the product in every row, cut to 100 where the product is larger, and is 0 for a factor of 0 in a sneak attack too. The shot while standing and the shot of the other person are no sneak attacks and have the chance of an ordinary shot.
 
 ## Proved wrong by
 
-A row that is off by more than 0.1 while the product is below 100, or a chance above 0 with a factor of 0.
+A row that is off by more than 0.1 while the product is below 100, or a chance above 0 with a factor of 0. A shot of the other person with the factor of a sneak attack means that the rule holds for everybody.
 
 ## Result
 

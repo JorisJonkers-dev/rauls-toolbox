@@ -98,15 +98,15 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 
 ### C5
 
-- claim: A condition of 0 belongs to an entry that is itself a list. Another number there makes the list give less often.
+- claim: When a script adds a list to a list, the new entry should have a condition of 0, as such entries of the game itself have. With another number the inner list may give less often.
 - tag: documented
 - source: https://geckwiki.com/index.php?title=LeveledListAddForm&oldid=31805
-- method: read; page saved 2026-11-21; the page says this of entries that a script adds
+- method: read; page saved 2026-11-21
 - tried: rung 1
 - date: 2026-12-24
 - by: JorisJonkers-dev
 - confidence: medium
-- falsified-by: An entry that is a list, with a condition of 1, that gives as often as one with 0.
+- falsified-by: An entry that a script adds and that is a list, with a condition of 1, that gives as often as one with 0.
 
 ### C6
 
@@ -124,19 +124,31 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 
 ### C7
 
-- claim: Without the mark 1 the list gives an entry of the highest level that is not above the level that counts. In the example of a tutorial a level of 10 meets entries for three levels, and the one for level 9 is taken.
+- claim: In the example of a tutorial a level of 10 meets a list with entries for three levels. The entry for level 9 is taken, as the nearest.
 - tag: documented
 - source: https://geckwiki.com/index.php?title=Bethsoft_Tutorial_NPC_population&oldid=34424
-- method: read; page saved 2026-11-21; also read https://geckwiki.com/index.php?title=GetLeveledListFlags&oldid=31601 (saved 2026-11-21)
+- method: read; page saved 2026-11-21
 - tried: rung 1
 - date: 2026-12-24
 - by: JorisJonkers-dev
 - confidence: medium
-- falsified-by: A list with entries for the levels 1, 5 and 9 that gives the entry for 5 at a level of 10.
+- falsified-by: The list of the example at a level of 10 that gives another entry.
 
 ### C8
 
-- claim: With the mark 1 every entry whose level is not above the level that counts can be drawn, within the limit of C13.
+- claim: Without the mark 1 a list draws from the entries of the highest level that is not above the level that counts.
+- tag: hypothesis
+- source: none
+- method: not measured yet; the request is [leveled-draw](../observations/leveled-draw.md)
+- tried: rung 1: the tutorial gives one example; the mark 1 has the name calculate from all levels up to the level of the player, and no page says what happens without it
+- date: 2026-12-24
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A list with entries for the levels 1, 5 and 9 that gives the entry for 5 at a level of 10.
+
+### C9
+
+- claim: With the mark 1 every entry whose level is not above the level that counts can be drawn, within the limit of C14.
 - tag: documented
 - source: https://geckwiki.com/index.php?title=GetLeveledListFlags&oldid=31601
 - method: read; page saved 2026-11-21; also read https://tes5edit.github.io/fopdoc/FalloutNV/Records/LVLI.html (read 2026-12-24)
@@ -146,9 +158,9 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 - confidence: medium
 - falsified-by: A list with this mark that never gives an entry of a lower level in many draws.
 
-### C9
+### C10
 
-- claim: Entries that can be drawn are drawn with equal chance. An entry that stands in the list twice counts twice. C21 is an exception.
+- claim: Entries that can be drawn are drawn with equal chance. An entry that stands in the list twice counts twice. C23 is an exception.
 - tag: hypothesis
 - source: none
 - method: not measured yet; the request is [leveled-draw](../observations/leveled-draw.md)
@@ -158,7 +170,7 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 - confidence: low
 - falsified-by: A list with two entries of the same level that gives them in a ratio far from one to one.
 
-### C10
+### C11
 
 - claim: The chance of nothing is a percentage and is tested once for each draw from a list; 100 and more give nothing. A list inside a list tests its own chance as well. When no entry has a level low enough, the list gives nothing.
 - tag: hypothesis
@@ -170,7 +182,7 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 - confidence: low
 - falsified-by: A list with a chance of 50 and one inside it with 50 that gives nothing in about half of the draws, and not in three quarters.
 
-### C11
+### C12
 
 - claim: When a list is asked for a count above 1, it draws once and gives the entry that many times. With the mark 2 it draws again for each one, with a new chance of nothing. The count of the entry multiplies what is drawn. For an entry that is a list, the inner list is drawn once for each of the count.
 - tag: hypothesis
@@ -182,7 +194,7 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 - confidence: low
 - falsified-by: A list without the mark 2, asked for ten, that gives two kinds of item.
 
-### C12
+### C13
 
 - claim: With the mark 4 every entry is given with its count, whatever its level, and the chance of nothing is still tested once for the whole list.
 - tag: hypothesis
@@ -194,9 +206,9 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 - confidence: low
 - falsified-by: A list with the mark 4 that leaves out an entry of a level above the one that counts.
 
-### C13
+### C14
 
-- claim: Two settings limit how far below the level that counts an entry may lie: iLevItemLevelDifferenceMax for items and iLevCreaLevelDifferenceMax for creatures. An entry further below is not drawn.
+- claim: In a list with the mark 1 two settings limit how far below the level that counts an entry may lie: iLevItemLevelDifferenceMax for items and iLevCreaLevelDifferenceMax for creatures. An entry further below is not drawn. A list without the mark takes its entry by C8, however far below it lies.
 - tag: hypothesis
 - source: none
 - method: not measured yet; the request is [leveled-draw](../observations/leveled-draw.md)
@@ -204,13 +216,13 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 - date: 2026-12-24
 - by: JorisJonkers-dev
 - confidence: low
-- falsified-by: A list with the mark 1 that goes on giving an entry whose level is further below than the setting.
+- falsified-by: A list with the mark 1 that goes on giving an entry whose level is further below than the setting, or a list without the mark whose only entry lies further below and that gives nothing.
 
 **The level that counts**
 
-### C14
+### C15
 
-- claim: For an actor from a list the level comes from the encounter zone of the place. Outside a zone it is the level of the player.
+- claim: For an actor from a list the level comes from the level of the player and the encounter zone of the cell together.
 - tag: documented
 - source: https://geckwiki.com/index.php?title=Bethsoft_Tutorial_NPC_population&oldid=34424
 - method: read; page saved 2026-11-21
@@ -218,9 +230,9 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 - date: 2026-12-24
 - by: JorisJonkers-dev
 - confidence: medium
-- falsified-by: An actor from a list in a zone of level 10 that is drawn by the level of a player of level 2.
+- falsified-by: An actor from a list in a zone with a lowest level of 10 that is drawn by the level of a player of level 2.
 
-### C15
+### C16
 
 - claim: An encounter zone has a lowest level, an owner with a rank, and two marks: never resets (1), and match the player below the lowest level (2). A zone can belong to a cell, to a worldspace or to a single placed object.
 - tag: documented
@@ -232,9 +244,9 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 - confidence: medium
 - falsified-by: A zone in the data files with a mark other than these two.
 
-### C16
+### C17
 
-- claim: The level of a zone is the level of the player, but at least its lowest level. A player of level 2 in a zone with a lowest level of 10 meets actors as a player of level 10 would.
+- claim: An encounter zone gives its place a lowest level. A player of level 2 in a zone with a lowest level of 10 meets actors from lists as a player of level 10 would.
 - tag: documented
 - source: https://geckwiki.com/index.php?title=Bethsoft_Tutorial_NPC_population&oldid=34424
 - method: read; page saved 2026-11-21
@@ -242,9 +254,21 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 - date: 2026-12-24
 - by: JorisJonkers-dev
 - confidence: medium
-- falsified-by: A zone with a lowest level of 10 that has the level 2 after a player of level 2 has entered it.
+- falsified-by: A zone with a lowest level of 10 in which a player of level 2 meets actors of the level 2.
 
-### C17
+### C18
+
+- claim: Above the lowest level the zone has the level of the player at the first entry, and nothing limits it at the top. Outside of every zone the level of the player counts.
+- tag: hypothesis
+- source: none
+- method: not measured yet; the request is [leveled-zone-level](../observations/leveled-zone-level.md)
+- tried: rung 1: the tutorial speaks of a lowest level and of the level of the player, and gives an example only for a player below the lowest level
+- date: 2026-12-24
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A zone with a lowest level of 10 that has another level than 30 after a player of level 30 has entered it for the first time.
+
+### C19
 
 - claim: The level is fixed when the player enters the zone for the first time. It does not change at later visits, whatever the level of the player. The pages do not say whether a reset of the zone fixes it anew.
 - tag: documented
@@ -256,7 +280,7 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 - confidence: medium
 - falsified-by: A zone whose level is higher at the second visit.
 
-### C18
+### C20
 
 - claim: With the mark match the player below the lowest level, the zone takes the level of the player even when it is lower.
 - tag: hypothesis
@@ -268,7 +292,7 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 - confidence: low
 - falsified-by: A zone with this mark and a lowest level of 10 that has the level 10 for a player of level 2.
 
-### C19
+### C21
 
 - claim: A placed marker for an actor from a list has a difficulty: none, easy, medium, hard or boss. It moves the level away from the level of the zone. Easy takes any actor of the list that counts as easy, and not the nearest one.
 - tag: documented
@@ -280,7 +304,7 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 - confidence: medium
 - falsified-by: A marker with easy that always gives the same actor from a list with several easy ones.
 
-### C20
+### C22
 
 - claim: A person whose template is a list of people takes parts of its data from the actor that is drawn. With the mark for the player's level the level of an actor is a factor times the level of the player, between a lowest and a highest level. The pages give neither the rounding nor the meaning of a highest level of 0, nor whether the level of the zone takes the place of the player's.
 - tag: documented
@@ -292,7 +316,7 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 - confidence: medium
 - falsified-by: An actor with a factor of 0.75 and a lowest level of 5 who has the level 3 for a player of level 4.
 
-### C21
+### C23
 
 - claim: A fault of New Vegas, which Fallout 3 does not have: when an entry of a list is an actor template, that entry is chosen nearly every time. The page does not say whether it means an actor who has a template or one who is used as one.
 - tag: documented
@@ -306,8 +330,8 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 
 ## Open questions
 
-- How an entry is drawn, when the chance of nothing is tested, and what the marks 2 and 4 do (C9 to C12). Request: [leveled-draw](../observations/leveled-draw.md).
-- What the two settings on the difference of levels do (C13), and with which value the game comes. Request: [leveled-draw](../observations/leveled-draw.md).
+- Which entries a list without the mark 1 draws from (C8), how an entry is drawn, when the chance of nothing is tested, and what the marks 2 and 4 do (C10 to C13). Request: [leveled-draw](../observations/leveled-draw.md).
+- What the two settings on the difference of levels do (C14), and with which value the game comes. Request: [leveled-draw](../observations/leveled-draw.md).
 - Which level counts for items in a container and for items that a script adds: the level of the player or that of the zone. The tutorial speaks of actors alone. Request: [leveled-zone-level](../observations/leveled-zone-level.md).
 - By how much each difficulty moves the level. The tutorial points to a page on difficulty modifiers that is not saved. Request: [leveled-zone-level](../observations/leveled-zone-level.md).
 - Whether the level of a zone is fixed again after the zone has been reset, and what the level of an actor with a factor is in a zone.

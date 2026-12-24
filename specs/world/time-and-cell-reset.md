@@ -46,8 +46,8 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 | GECK Wiki, AddItemOwnership | https://geckwiki.com/index.php?title=AddItemOwnership&oldid=39133 | 2026-11-21 |
 | fopdoc, COED | https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/COED.html | read 2026-12-24 |
 | GECK Wiki, SetOwnershipTemp | https://geckwiki.com/index.php?title=SetOwnershipTemp&oldid=32455 | 2026-11-21 |
-| GECK Wiki, SendStealingAlarm | https://geckwiki.com/index.php?title=SendStealingAlarm&oldid=32950 | 2026-11-21 |
 | GECK Wiki, PostalOut:OnSteal | https://geckwiki.com/index.php?title=PostalOut:OnSteal&oldid=40150 | 2026-11-21 |
+| GECK Wiki, SendStealingAlarm | https://geckwiki.com/index.php?title=SendStealingAlarm&oldid=32950 | 2026-11-21 |
 | fopdoc, CLMT | https://tes5edit.github.io/fopdoc/FalloutNV/Records/CLMT.html | read 2026-12-24 |
 | GECK Wiki, GetClimateTraitNumeric | https://geckwiki.com/index.php?title=GetClimateTraitNumeric&oldid=36623 | 2026-11-21 |
 | GECK Wiki, GetClimateNthWeatherChance | https://geckwiki.com/index.php?title=GetClimateNthWeatherChance&oldid=2348 | 2026-11-21 |
@@ -151,10 +151,10 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 
 ### C8
 
-- claim: Time runs from the moment at which the cell was left and is compared in whole game hours. The cell has expired when the whole hours passed in the game, less the hour of leaving, reach the setting.
+- claim: Time runs from the moment at which the cell was left and is compared in whole game hours. The cell has expired when the whole hours passed in the game, less the hour of leaving, reach the setting, so 72 whole hours are enough.
 - tag: documented
 - source: https://geckwiki.com/index.php?title=IsCellExpiredEx&oldid=41281
-- method: read; page saved 2026-11-21; also read https://geckwiki.com/index.php?title=GetExteriorCellState&oldid=41302 (saved 2026-11-21); the page is about a function that gives the rule of the original; whether exactly 72 hours are enough follows from the words of the second page
+- method: read; page saved 2026-11-21; also read https://geckwiki.com/index.php?title=GetExteriorCellState&oldid=41302 (saved 2026-11-21); the first page gives the comparison and says that it is the one of the original; the second says that the hours have to reach the setting
 - tried: rung 1
 - date: 2026-12-24
 - by: JorisJonkers-dev
@@ -385,19 +385,31 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 
 ### C27
 
-- claim: Taking an item of another is a theft. When the owner notices, an alarm is raised; when he does not, the player loses karma. How much, and whether a noticed theft costs karma too, stands on no saved page.
+- claim: A theft costs the player karma. A script can also report a theft: the owner gets an alarm as if the item had been stolen, and the thief loses karma when the owner does not detect him. No page says how much karma it is.
 - tag: documented
-- source: https://geckwiki.com/index.php?title=SendStealingAlarm&oldid=32950
-- method: read; page saved 2026-11-21; also read https://geckwiki.com/index.php?title=PostalOut:OnSteal&oldid=40150 (saved 2026-11-21); the page describes a function that sends the alarm as if an item had been stolen
+- source: https://geckwiki.com/index.php?title=PostalOut:OnSteal&oldid=40150
+- method: read; page saved 2026-11-21; also read https://geckwiki.com/index.php?title=SendStealingAlarm&oldid=32950 (saved 2026-11-21)
 - tried: rung 1
 - date: 2026-12-24
 - by: JorisJonkers-dev
 - confidence: medium
 - falsified-by: A theft without a witness and without a loss of karma.
 
+### C28
+
+- claim: A theft follows the rule of that function: the owner is alarmed when he detects the thief, the thief loses karma when he does not, and never both.
+- tag: hypothesis
+- source: none
+- method: not measured yet; the request is [theft-alarm-and-karma](../observations/theft-alarm-and-karma.md)
+- tried: rung 1: the page describes the function and compares it to a theft; it does not describe the theft itself
+- date: 2026-12-24
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A theft that the owner sees and that costs karma, or one that nobody sees and after which the owner is alarmed.
+
 **Weather**
 
-### C28
+### C29
 
 - claim: A climate has a list of kinds of weather, each with a chance or a global variable, the times of sunrise and sunset, and a number for how fast the weather changes. The times are stored in one byte each and read in minutes; no page gives the factor between the two.
 - tag: documented
@@ -409,7 +421,7 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 - confidence: medium
 - falsified-by: A climate for which GetClimateTraitNumeric returns the byte of the record itself as the minutes of sunrise.
 
-### C29
+### C30
 
 - claim: A cell, a worldspace and a region can each have a say in the weather. A region has a priority and a mark for overriding.
 - tag: documented
@@ -421,7 +433,7 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 - confidence: medium
 - falsified-by: A region in the data files with weather and without a priority.
 
-### C30
+### C31
 
 - claim: A new kind of weather fades in. The time comes from a value of the weather itself and is at most 30 real seconds.
 - tag: documented
@@ -438,6 +450,7 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 - From which moment the three days run (C8 and C9). Request: [cell-expiry-start](../observations/cell-expiry-start.md).
 - What a reset restores and what happens to the things of the player (C16 and C20). Request: [cell-reset-contents](../observations/cell-reset-contents.md).
 - Which owner counts when a reference, its container and its cell name different ones (C25). Request: [cell-ownership-order](../observations/cell-ownership-order.md).
+- Whether a theft that is noticed costs karma too, and how much. Request: [theft-alarm-and-karma](../observations/theft-alarm-and-karma.md).
 - Whether the clock stands still in normal play. [jip-utility](../script/jip-utility.md) C19 describes a repair for a fault that stops days passed and hour outside of waiting, sleep and travel; that file says that the engine follows the running clock of C1. The page does not say in which games the fault appears.
 - For exterior cells no page says whether each cell has a time of its own when the player walks along its border. The function for one exterior cell suggests it.
 - How the next weather is drawn, how often, and in which order region, cell and worldspace are asked. No saved page says it, and this file therefore states no rule.

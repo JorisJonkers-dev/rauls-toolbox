@@ -48,7 +48,7 @@ Statements of two pages that a spec file keeps side by side (the file says both 
 | --- | --- | --- |
 | [bsa/archive-layout.md](../bsa/archive-layout.md) | Q2 | "The page on version 103 says in ..." |
 | [bsa/archive-layout.md](../bsa/archive-layout.md) | Q3 | "The page on version 103 says that ..." |
-| [bsa/archive-layout.md](../bsa/archive-layout.md) | Q9 | "How do archives rank among themselves? ..." |
+| [bsa/archive-layout.md](../bsa/archive-layout.md) | Q9, claims C24 and C26 | "How do archives rank among themselves? ..." |
 
 ## Questions left for the running game and for the next pages
 

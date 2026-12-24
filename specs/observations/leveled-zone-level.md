@@ -25,7 +25,7 @@ Which level counts for actors, for items in containers and for items that a scri
 
 ## Hypothesis
 
-Actors and containers use the level of the zone, scripts that of the player. Easy draws from all levels up to that of the zone; medium, hard and boss multiply the level of the zone, each by more than the one before. The mark on matching the player takes the lowest level away.
+Actors and containers use the level of the zone, scripts that of the player. The level of the zone is that of the player at the first entry, but at least its lowest level; outside a zone the level of the player counts. Easy draws from all levels up to that of the zone; medium, hard and boss multiply the level of the zone, each by more than the one before. The mark on matching the player takes the lowest level away.
 
 ## Tried above
 

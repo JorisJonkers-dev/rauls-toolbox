@@ -29,7 +29,6 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 | GECK Wiki, SetOnQuestStageEventHandler | https://geckwiki.com/index.php?title=SetOnQuestStageEventHandler&oldid=23746 | 2026-11-21 |
 | GECK Wiki, SetStageAlt | https://geckwiki.com/index.php?title=SetStageAlt&oldid=32203 | 2026-11-21 |
 | GECK Wiki, GetQuestObjectives | https://geckwiki.com/index.php?title=GetQuestObjectives&oldid=31228 | 2026-11-21 |
-| GECK Wiki, ShowOff:OnQuestAdded | https://geckwiki.com/index.php?title=ShowOff:OnQuestAdded&oldid=34075 | 2026-11-21 |
 | GECK Wiki, ClearActiveQuest | https://geckwiki.com/index.php?title=ClearActiveQuest&oldid=34078 | 2026-11-21 |
 | GECK Wiki, GetActiveQuest | https://geckwiki.com/index.php?title=GetActiveQuest&oldid=40600 | 2026-11-21 |
 | GECK Wiki, AddObjectiveTarget | https://geckwiki.com/index.php?title=AddObjectiveTarget&oldid=40734 | 2026-11-21 |
@@ -65,10 +64,10 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 
 ### C3
 
-- claim: The record of a quest holds the marks, a priority from 0 to 255, a delay for its script in seconds, conditions, stages and objectives. The marks in the record are Start Game Enabled, Allow Repeated Conversation Topics and Allow Repeated Stages; the public description of the record calls two more bits unknown.
+- claim: The record of a quest holds the marks, a priority from 0 to 255, a delay for its script in seconds, conditions, stages and objectives. The marks in the record are Start Game Enabled, Allow Repeated Conversation Topics and Allow Repeated Stages; the public description of the record calls two more bits unknown. As bits, the three stand at the places 0, 2 and 3, and the unknown two at 1 and 4. The places 2 and 3 are the numbers of the same two states in C1, and place 0 is that of running. Place 4, set running at a reset, comes with Start Game Enabled (C2). The record page has no mark for completed, shown and failed.
 - tag: documented
 - source: https://tes5edit.github.io/fopdoc/FalloutNV/Records/QUST.html
-- method: read 2026-12-24
+- method: read 2026-12-24; the places are the powers of two in the values that the page gives
 - tried: rung 1
 - date: 2026-12-24
 - by: JorisJonkers-dev
@@ -77,10 +76,10 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 
 ### C4
 
-- claim: The states are written into the save when the game first meets the quest. A later change in the plugin has no effect on that save.
+- claim: The states are written into the save when the game first meets the quest. From then on a change of the marks in the plugin has no effect on that save. A quest that the save has not met yet takes its marks from the plugin, also when the save is an old one (C2).
 - tag: documented
 - source: https://geckwiki.com/index.php?title=SetQuestFlag&oldid=38688
-- method: read; page saved 2026-11-21
+- method: read; page saved 2026-11-21; also read https://geckwiki.com/index.php?title=Quest_and_Dialogue_Tutorial&oldid=34382 (saved 2026-11-21)
 - tried: rung 1
 - date: 2026-12-24
 - by: JorisJonkers-dev
@@ -151,10 +150,10 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 
 ### C10
 
-- claim: The delay of 5 seconds that a quest script has by default comes from an INI setting, which the pages do not name. A delay that a script sets is kept in the saved game. What the delay does is in the file on script types.
+- claim: By default a quest script runs every 5 seconds. The page of the function that changes the delay says that this number is based on an INI setting, without its name, and that a delay of 0 means the default. A delay that a script sets is kept in the saved game. What the delay does is in the file on script types.
 - tag: documented
-- source: https://geckwiki.com/index.php?title=Quest_scripts&oldid=31536
-- method: read; page saved 2026-11-21; also read https://geckwiki.com/index.php?title=SetQuestDelay&oldid=39437 (saved 2026-11-21)
+- source: https://geckwiki.com/index.php?title=SetQuestDelay&oldid=39437
+- method: read; page saved 2026-11-21; also read https://geckwiki.com/index.php?title=Quest_scripts&oldid=31536 (saved 2026-11-21)
 - tried: rung 1
 - date: 2026-12-24
 - by: JorisJonkers-dev
@@ -237,15 +236,15 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 
 ### C17
 
-- claim: The result script of the last stage of a quest gives the reward, although that stage is marked Complete Quest.
+- claim: In the quest that another tutorial builds, the result script of the last stage gives the reward, and that stage is marked Complete Quest.
 - tag: documented
 - source: https://geckwiki.com/index.php?title=Bethsoft_Tutorial_Basic_Quest&oldid=35638
-- method: read; page saved 2026-11-21; the tutorial builds its quest this way; it contradicts the claim before this one
+- method: read; page saved 2026-11-21; it contradicts the claim before this one
 - tried: rung 1
 - date: 2026-12-24
 - by: JorisJonkers-dev
 - confidence: medium
-- falsified-by: The same measurement with a global that stays as it was.
+- falsified-by: The quest of the tutorial, played to its end, after which the player has no more experience than before.
 
 ### C18
 
@@ -311,17 +310,29 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 
 ### C23
 
-- claim: A quest appears in the Pip-Boy when its first objective is shown.
+- claim: In the quest that a tutorial builds, a stage shows the first objective, and from that moment the quest and the objective are in the Pip-Boy.
 - tag: documented
 - source: https://geckwiki.com/index.php?title=Bethsoft_Tutorial_Basic_Quest&oldid=35638
-- method: read; page saved 2026-11-21; also read https://geckwiki.com/index.php?title=ShowOff:OnQuestAdded&oldid=34075 (saved 2026-11-21); the second page says that the event comes when the quest first appears; the first shows a quest that appears with its objective
+- method: read; page saved 2026-11-21
 - tried: rung 1
 - date: 2026-12-24
 - by: JorisJonkers-dev
 - confidence: medium
-- falsified-by: A quest whose stage is set, without an objective, and that is in the list of quests.
+- falsified-by: The quest of the tutorial, whose first stage is set and that is missing from the list of quests.
 
 ### C24
+
+- claim: A quest is put on the list of the Pip-Boy when its first objective is shown, and not before.
+- tag: hypothesis
+- source: none
+- method: not measured yet; the request is [quest-objective-states](../observations/quest-objective-states.md)
+- tried: rung 1: one tutorial shows a quest that appears with its first objective; the page of an event says that a quest first appears at some moment and not at which
+- date: 2026-12-24
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A quest that runs and has a stage set, without an objective, and that is in the list of quests.
+
+### C25
 
 - claim: The number of an objective is from 0 to 255 by a tutorial. The record holds it as a 32-bit number. The number of a stage is a 16-bit number in the record. The pages do not agree on the largest number of an objective.
 - tag: documented
@@ -333,7 +344,7 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 - confidence: medium
 - falsified-by: An objective with a number above 255 in the data files of the game.
 
-### C25
+### C26
 
 - claim: A target is a placed object that lasts, or a placed actor. Each target has its own conditions, and an objective can have several targets. One mark makes the marker on the compass ignore locks.
 - tag: documented
@@ -345,7 +356,7 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 - confidence: medium
 - falsified-by: A target in the data files that names something other than a placed object, projectile, creature or person.
 
-### C26
+### C27
 
 - claim: The targets of the quest that the player has made active are shown on the map and on the compass. The player has at most one active quest.
 - tag: documented
@@ -357,7 +368,7 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 - confidence: medium
 - falsified-by: Two quests whose targets are on the compass at the same time.
 
-### C27
+### C28
 
 - claim: Targets can be added to and taken from an objective by an extender only while the objective is shown.
 - tag: documented
@@ -377,6 +388,7 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 - Whether the result script of a stage has finished when the next line of the script that set the stage runs. No saved page says it.
 - Whether setting a stage starts a quest that was stopped when that stage was already set before, and what GetStage returns before any stage was set.
 - Whether the targets of an objective that is completed are still shown on the compass.
+- The name of the INI setting behind the 5 seconds, and which file holds it. No saved page gives it.
 - When the script of a quest runs for the first time after the quest was started, and what becomes of the rest of the delay when it is changed. No saved page says it.
 - What the next quest of an item does. The record names it, and no saved page explains it.
 - What the reset of a quest puts back: stages, objectives, variables. The page Quest Data Tab and the pages of StartQuest, StopQuest, ResetQuest and CompleteQuest are not saved.
