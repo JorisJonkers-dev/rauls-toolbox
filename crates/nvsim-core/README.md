@@ -9,12 +9,25 @@ Role: `domain`. No file, no clock, no process. The design is in [docs/design/eng
 | `ids` | `ModId`, `PeerId`, `StoreId`, `SystemId` and `Tick` |
 | `store` | `Store`: the values of one domain by form. It notes in which tick each value changed and who changed it, and `changed_since` names what a reader has to learn. Writing goes through a `StoreMut`, which carries the tick and the `Origin` |
 | `stores` | `Stores`: every store of a world under its name. A `StoreKey` gives the store with the type of its values |
+| `schedule` | `SimSystem`: a part of the simulation that runs once per tick and keeps nothing itself. `Access` says which stores it reads and writes, what it runs after, and whether it may run scripts. `Schedule` puts the systems in one order |
+| `change` | `Change`: the stores and the event log in the hands of one writer for one tick. Every change and every event made through it carries the same `Origin`, so a command, a system and a script write through the same functions of a domain |
 | `hash` | `StateHash`: one SHA-256 of the state. A type says with `HashState` what of it is state |
 | `command` | `CommandEnvelope` with its `CommandSource`; `Inbox`, which takes every command once and gives one `CommandBatch` per tick in one fixed order; `Gate`, which every command passes; and an `Answer` for each |
 | `event` | `EventLog`: one list for all domains with a number that never repeats. Every reader keeps its own position. `Origin` says who caused an event, and `began_with` follows the causes back to the first |
 | `clock` | `TickClock`: turns wall time into a whole number of ticks and a fraction for drawing between two |
 
 The same commands in the same tick give the same batch on every machine, whatever order they arrived in. That is what co-op and replay build on.
+
+## The order of systems
+
+The order follows from what the systems state and from their names, never from the order in which they were added:
+
+1. A system runs after those it names with `Access::after`.
+2. A system that reads a store runs after the systems that write to it, unless an order between the two is stated.
+3. Two systems that write to one store need an order between them, stated or by way of other systems. Without one the schedule is refused, and so is a circle. A system that runs scripts counts as a writer of every store.
+4. Where that leaves a choice, the name decides.
+
+A system gets only the stores it stated; touching another one is a fault that stops the program at once, in every build. `Schedule::stages` cuts the order into groups whose systems do not touch what another of the group writes. A system that runs scripts is a group of its own. Today the groups run one after another.
 
 ## State and its hash
 
