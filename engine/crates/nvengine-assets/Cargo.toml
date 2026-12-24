@@ -1,0 +1,25 @@
+[package]
+name = "nvengine-assets"
+description = "Files of the game as engine assets: one source over nvdata-vfs, converters, placeholders and a report"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[package.metadata.raul]
+role = "adapter"
+
+[dependencies]
+bevy = { workspace = true, features = ["bevy_asset", "bevy_image", "multi_threaded"] }
+nvdata-bsa = { path = "../../../crates/nvdata-bsa" }
+nvdata-dds = { path = "../../../crates/nvdata-dds" }
+nvdata-vfs = { path = "../../../crates/nvdata-vfs" }
+tracing.workspace = true
+wgpu-types.workspace = true
+
+[dev-dependencies]
+nvdata-testkit = { path = "../../../crates/nvdata-testkit" }
+
+[lints]
+workspace = true

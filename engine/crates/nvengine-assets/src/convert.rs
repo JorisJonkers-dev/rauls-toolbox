@@ -1,0 +1,56 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! What turns the bytes of a file into an engine asset. Reading a format is the work of an
+//! `nvdata` crate; a converter only turns its result into the asset. One file per format.
+
+mod dds;
+
+use std::fmt::Debug;
+use std::hash::Hash;
+
+use bevy::asset::Asset;
+
+pub use dds::DdsConverter;
+
+/// An engine asset that is made from files of the game.
+pub trait EngineAsset: Asset {
+    /// What the asset is used for, as far as that changes how a file is read or what stands in for
+    /// it. One file may be loaded for two uses, and is then two assets.
+    type Kind: Copy + Debug + Eq + Hash + Send + Sync;
+
+    /// What is shown when the file is missing or refused. It is made here, never read from a file.
+    fn placeholder(kind: Self::Kind) -> Self;
+}
+
+/// What a converter knows besides the bytes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct ConvertCtx<K> {
+    /// What the asset is used for.
+    pub kind: K,
+}
+
+impl<K> ConvertCtx<K> {
+    pub(crate) const fn new(kind: K) -> Self {
+        Self { kind }
+    }
+}
+
+/// Reads one file format.
+pub trait Converter: 'static {
+    /// The extension of the files, in lower case and without a dot.
+    const EXTENSION: &'static str;
+    /// The asset it makes.
+    type Out: EngineAsset;
+
+    /// Turns the bytes of a file into the asset. The bytes may come from any mod, so nothing about
+    /// them can be trusted.
+    ///
+    /// # Errors
+    ///
+    /// Returns what is wrong with the file, for the player to read.
+    fn convert(
+        bytes: &[u8],
+        ctx: &ConvertCtx<<Self::Out as EngineAsset>::Kind>,
+    ) -> Result<Self::Out, String>;
+}

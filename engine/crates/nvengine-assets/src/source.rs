@@ -1,0 +1,462 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! The one place where the engine gets a file of the game.
+
+use std::collections::HashMap;
+use std::fmt;
+use std::fs::File;
+use std::io::{self, BufReader, Read as _};
+use std::path::{Path, PathBuf};
+
+use nvdata_bsa::lod_error::Error as ArchiveError;
+use nvdata_bsa::lod_reader::Archive;
+use nvdata_vfs::{
+    ArchiveListing, ArchiveTier, PathRefused, Problem, Provider, SourceKind, VPath, Vfs, VfsBuilder,
+};
+
+/// The most bytes of one file. The largest texture that `nvdata-dds` reads, with a byte for each
+/// pixel and all its levels, fits; a file above it is a mistake.
+pub const MAX_FILE: u64 = 512 * 1024 * 1024;
+
+/// Where the files of the game are. Which copy of a file wins is not decided here: `nvdata-vfs`
+/// decides it from this order.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Layers {
+    /// Folders of loose files with the name of their mod, the lowest priority first. The first one
+    /// is the folder of the game.
+    pub folders: Vec<(String, PathBuf)>,
+    /// Archives in the order in which the game loads them.
+    pub archives: Vec<PathBuf>,
+    /// The folder of the files that the game or a mod wrote at run time.
+    pub overwrite: Option<PathBuf>,
+}
+
+/// Who provides a file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SourceName {
+    /// The mod, by the name that [`Layers::folders`] gives it.
+    pub mod_name: String,
+    /// The archive that holds the file, when it is not a loose one.
+    pub archive: Option<String>,
+}
+
+impl fmt::Display for SourceName {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.mod_name)?;
+        match &self.archive {
+            Some(archive) => write!(f, " ({archive})"),
+            None => Ok(()),
+        }
+    }
+}
+
+/// Why a file of the game cannot be used.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AssetError {
+    /// No mod has the file.
+    Missing,
+    /// The text is not the path of a file of the game.
+    Path(PathRefused),
+    /// The file cannot be read from the disk.
+    Read(io::ErrorKind),
+    /// The file is larger than [`MAX_FILE`].
+    TooLarge,
+    /// The archive is damaged, or the file in it is.
+    Archive(ArchiveError),
+    /// No converter reads files with this extension.
+    NoConverter(String),
+    /// The converter refused the file.
+    Format(String),
+    /// The converter stopped with a panic, which is a mistake in the engine.
+    Crashed,
+}
+
+impl fmt::Display for AssetError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Missing => f.write_str("no mod has the file"),
+            Self::Path(reason) => reason.fmt(f),
+            Self::Read(kind) => write!(f, "the file cannot be read: {kind}"),
+            Self::TooLarge => write!(f, "the file is larger than {MAX_FILE} bytes"),
+            Self::Archive(error) => write!(f, "the archive: {error}"),
+            Self::NoConverter(extension) => {
+                write!(f, "the engine does not read `{extension}` files here")
+            }
+            Self::Format(reason) => f.write_str(reason),
+            Self::Crashed => f.write_str("the engine failed on the file"),
+        }
+    }
+}
+
+impl std::error::Error for AssetError {}
+
+/// A file of the game that cannot be used, and whose it is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AssetProblem {
+    /// The path of the file, in the one spelling of `nvdata-vfs` when it is a path.
+    pub path: String,
+    /// Who provides it, when somebody does.
+    pub from: Option<SourceName>,
+    /// What is wrong.
+    pub reason: AssetError,
+}
+
+/// An archive whose index was read.
+#[derive(Debug)]
+struct Opened {
+    /// Its path as text. `nvdata-vfs` knows it by this name, because two mods may have an archive
+    /// of the same file name.
+    name: String,
+    path: PathBuf,
+    from: SourceName,
+    index: Archive,
+}
+
+impl ArchiveListing for Opened {
+    fn name(&self) -> &str {
+        &self.name
+    }
+
+    fn files(&self) -> Vec<String> {
+        let entries = self.index.entries().iter();
+        entries.map(|entry| entry.path().to_owned()).collect()
+    }
+}
+
+/// Opens files of the game by their path, and names the mod that provides each.
+///
+/// Every method takes `&self`, so many threads can read at the same time.
+#[derive(Debug, Default)]
+pub struct AssetSource {
+    vfs: Vfs,
+    archives: HashMap<String, Opened>,
+    refused: Vec<AssetProblem>,
+}
+
+fn file_name(path: &Path) -> String {
+    let name = path.file_name().unwrap_or(path.as_os_str());
+    name.to_string_lossy().into_owned()
+}
+
+/// The mod of an archive is the one whose folder it is in.
+fn owner(path: &Path, folders: &[(String, PathBuf)]) -> SourceName {
+    let folder = path.parent().unwrap_or(path);
+    let known = folders.iter().find(|(_, root)| root == folder);
+    SourceName {
+        mod_name: known.map_or_else(|| file_name(folder), |(name, _)| name.clone()),
+        archive: Some(file_name(path)),
+    }
+}
+
+fn read_index(path: &Path) -> Result<Archive, AssetError> {
+    let file = File::open(path).map_err(|error| AssetError::Read(error.kind()))?;
+    Archive::open(&mut BufReader::new(file)).map_err(AssetError::Archive)
+}
+
+fn read_loose(path: &Path) -> Result<Vec<u8>, AssetError> {
+    let read = || {
+        let mut bytes = Vec::new();
+        let file = File::open(path)?;
+        file.take(MAX_FILE + 1).read_to_end(&mut bytes)?;
+        io::Result::Ok(bytes)
+    };
+    let bytes = read().map_err(|error| AssetError::Read(error.kind()))?;
+    if bytes.len() as u64 > MAX_FILE {
+        return Err(AssetError::TooLarge);
+    }
+    Ok(bytes)
+}
+
+impl AssetSource {
+    /// Looks through the folders and reads the index of every archive. This takes a while for a
+    /// large game, so it belongs in the start of the engine and not in a frame.
+    ///
+    /// An archive that cannot be read is left out whole, and [`AssetSource::refused`] names it.
+    #[must_use]
+    pub fn mount(layers: &Layers) -> Self {
+        let mut builder = VfsBuilder::new();
+        for (name, root) in &layers.folders {
+            builder = builder.loose_folder(name, root);
+        }
+        if let Some(root) = &layers.overwrite {
+            builder = builder.overwrite_folder(root);
+        }
+        let mut archives = HashMap::new();
+        let mut refused = Vec::new();
+        for path in &layers.archives {
+            let name = path.to_string_lossy().into_owned();
+            let from = owner(path, &layers.folders);
+            match read_index(path) {
+                Ok(index) => {
+                    let opened = Opened {
+                        name: name.clone(),
+                        path: path.clone(),
+                        from,
+                        index,
+                    };
+                    // One tier for all: the order of the layers is already the one of loading.
+                    builder = builder.archive(ArchiveTier::Plugin, &opened);
+                    archives.insert(name, opened);
+                }
+                Err(reason) => {
+                    tracing::warn!(
+                        "mod" = from.mod_name,
+                        archive = from.archive,
+                        reason = %reason,
+                        "an archive cannot be read, so its files are missing"
+                    );
+                    refused.push(AssetProblem {
+                        path: file_name(path),
+                        from: Some(from),
+                        reason,
+                    });
+                }
+            }
+        }
+        Self {
+            vfs: builder.build(),
+            archives,
+            refused,
+        }
+    }
+
+    /// The archives that could not be read.
+    #[must_use]
+    pub fn refused(&self) -> &[AssetProblem] {
+        &self.refused
+    }
+
+    /// What was found in the folders and archives and cannot be a file of the game.
+    #[must_use]
+    pub fn problems(&self) -> &[Problem] {
+        self.vfs.problems()
+    }
+
+    fn winner(&self, path: &str) -> Result<&Provider, AssetError> {
+        VPath::new(path).map_err(AssetError::Path)?;
+        self.vfs.winner(path).ok_or(AssetError::Missing)
+    }
+
+    fn archive_of(&self, provider: &Provider) -> Option<&Opened> {
+        match provider.kind {
+            SourceKind::Archive(_) => self.archives.get(&provider.source),
+            SourceKind::Loose | SourceKind::Overwrite => None,
+        }
+    }
+
+    /// Who provides the file at `path`: the owner of the copy that wins. `None` when nobody does.
+    #[must_use]
+    pub fn provider(&self, path: &str) -> Option<SourceName> {
+        let provider = self.winner(path).ok()?;
+        Some(self.archive_of(provider).map_or_else(
+            || SourceName {
+                mod_name: provider.source.clone(),
+                archive: None,
+            },
+            |opened| opened.from.clone(),
+        ))
+    }
+
+    /// The bytes of the file at `path`, in any case and with either separator: the copy that wins.
+    ///
+    /// This reads the disk. In a frame, ask [`AssetLoader`](crate::AssetLoader) instead.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`AssetError`] when nobody has the file, when it is too large, or when it cannot be
+    /// read. A copy that loses is never used in its place.
+    pub fn open(&self, path: &str) -> Result<Vec<u8>, AssetError> {
+        let provider = self.winner(path)?;
+        if let Some(path) = &provider.disk_path {
+            return read_loose(path);
+        }
+        let opened = self.archive_of(provider).ok_or(AssetError::Missing)?;
+        let entry = opened.index.find(&provider.spelling);
+        let entry = entry.ok_or(AssetError::Missing)?;
+        // A file of its own for each read, so that the threads do not wait for each other.
+        let mut file = File::open(&opened.path).map_err(|error| AssetError::Read(error.kind()))?;
+        let read = opened.index.extract(&mut file, entry, MAX_FILE);
+        read.map_err(|error| match error {
+            ArchiveError::TooLarge { .. } => AssetError::TooLarge,
+            ArchiveError::Io(kind) => AssetError::Read(kind),
+            error => AssetError::Archive(error),
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use nvdata_testkit::TempDir;
+    use nvdata_testkit::lod_bsa::BsaBuilder;
+    use nvdata_testkit::modfolder::ModFolder;
+
+    use super::*;
+
+    const FILE: &str = "textures/made/up.dds";
+
+    fn folder(dir: &TempDir, name: &str, files: &[(&str, &[u8])]) -> (String, PathBuf) {
+        let folder = ModFolder::new(dir.path().join(name));
+        let add = |folder: ModFolder, file: &(&str, &[u8])| folder.file(file.0, file.1);
+        (name.to_owned(), files.iter().fold(folder, add).write())
+    }
+
+    /// Writes an archive with one file into the folder of a mod.
+    fn archive(root: &Path, name: &str, path: &str, bytes: &[u8]) -> PathBuf {
+        let archive = root.join(name);
+        std::fs::write(&archive, BsaBuilder::new().file(path, bytes).build()).unwrap();
+        archive
+    }
+
+    #[test]
+    fn a_loose_file_of_the_last_mod_wins_in_any_spelling() {
+        let dir = TempDir::new("assets-loose");
+        let layers = Layers {
+            folders: vec![
+                folder(&dir, "Game", &[("Textures/Made/UP.dds", b"game")]),
+                folder(&dir, "Low", &[(FILE, b"low")]),
+                folder(&dir, "High", &[("textures/MADE/up.DDS", b"high")]),
+            ],
+            ..Layers::default()
+        };
+        let source = AssetSource::mount(&layers);
+        assert_eq!(source.open("TEXTURES\\made\\Up.dds").unwrap(), b"high");
+        assert_eq!(source.provider(FILE).unwrap().to_string(), "High");
+    }
+
+    #[test]
+    fn a_file_in_an_archive_is_read_and_named_with_the_mod_of_the_archive() {
+        let dir = TempDir::new("assets-archive");
+        let game = folder(&dir, "Game", &[]);
+        let roads = folder(&dir, "Better Roads", &[]);
+        let bytes: Vec<u8> = (0..=255).cycle().take(5000).collect();
+        let packed = BsaBuilder::new().compressed().file(FILE, &bytes).build();
+        let archive = roads.1.join("Roads.bsa");
+        std::fs::write(&archive, packed).unwrap();
+        let source = AssetSource::mount(&Layers {
+            folders: vec![game, roads],
+            archives: vec![archive],
+            ..Layers::default()
+        });
+        assert_eq!(source.open(FILE).unwrap(), bytes);
+        let provider = source.provider(FILE).unwrap();
+        assert_eq!(provider.to_string(), "Better Roads (Roads.bsa)");
+    }
+
+    #[test]
+    fn archives_of_one_name_in_two_mods_are_kept_apart() {
+        let dir = TempDir::new("assets-names");
+        let (a, b) = (folder(&dir, "A", &[]), folder(&dir, "B", &[]));
+        let archives = vec![
+            archive(&a.1, "Main.bsa", "meshes/a.nif", b"of a"),
+            archive(&b.1, "Main.bsa", "meshes/b.nif", b"of b"),
+        ];
+        let source = AssetSource::mount(&Layers {
+            folders: vec![a, b],
+            archives,
+            ..Layers::default()
+        });
+        assert_eq!(source.open("meshes/a.nif").unwrap(), b"of a");
+        assert_eq!(source.open("meshes/b.nif").unwrap(), b"of b");
+        let provider = source.provider("meshes/a.nif").unwrap();
+        assert_eq!(provider.mod_name, "A");
+    }
+
+    #[test]
+    fn of_two_archives_the_one_that_nvdata_vfs_names_is_read() {
+        struct Names(&'static str);
+        impl ArchiveListing for Names {
+            fn name(&self) -> &str {
+                self.0
+            }
+            fn files(&self) -> Vec<String> {
+                vec![FILE.to_owned()]
+            }
+        }
+        // The rule may change there; here only the answer counts.
+        let rule = VfsBuilder::new()
+            .archive(ArchiveTier::Plugin, &Names("first"))
+            .archive(ArchiveTier::Plugin, &Names("second"))
+            .build();
+        let expected = &rule.winner(FILE).unwrap().source;
+
+        let dir = TempDir::new("assets-two");
+        let game = folder(&dir, "Game", &[]);
+        let archives = ["first", "second"]
+            .map(|name| archive(&game.1, &format!("{name}.bsa"), FILE, name.as_bytes()));
+        let source = AssetSource::mount(&Layers {
+            folders: vec![game],
+            archives: archives.to_vec(),
+            ..Layers::default()
+        });
+        assert_eq!(source.open(FILE).unwrap(), expected.as_bytes());
+    }
+
+    #[test]
+    fn a_loose_file_wins_over_an_archive_and_a_file_of_the_overwrite_folder_over_both() {
+        let dir = TempDir::new("assets-kinds");
+        let game = folder(&dir, "Game", &[(FILE, b"loose")]);
+        let mut layers = Layers {
+            archives: vec![archive(&game.1, "Game.bsa", FILE, b"packed")],
+            folders: vec![game],
+            overwrite: None,
+        };
+        assert_eq!(AssetSource::mount(&layers).open(FILE).unwrap(), b"loose");
+        layers.overwrite = Some(folder(&dir, "written", &[(FILE, b"written")]).1);
+        let source = AssetSource::mount(&layers);
+        assert_eq!(source.open(FILE).unwrap(), b"written");
+        assert_eq!(source.provider(FILE).unwrap().mod_name, "overwrite");
+    }
+
+    #[test]
+    fn a_damaged_archive_is_left_out_and_named_with_its_mod() {
+        let dir = TempDir::new("assets-damaged");
+        let good = folder(&dir, "Good", &[]);
+        let bad = folder(&dir, "Bad", &[]);
+        let whole = BsaBuilder::new().file("meshes/b.nif", b"b").build();
+        let cut = bad.1.join("Cut.bsa");
+        std::fs::write(&cut, &whole[..whole.len() - 8]).unwrap();
+        let gone = bad.1.join("Gone.bsa");
+        let source = AssetSource::mount(&Layers {
+            archives: vec![cut, gone, archive(&good.1, "Good.bsa", FILE, b"good")],
+            folders: vec![good, bad],
+            ..Layers::default()
+        });
+        assert_eq!(source.open(FILE).unwrap(), b"good");
+        assert_eq!(source.open("meshes/b.nif"), Err(AssetError::Missing));
+        let refused: Vec<_> = source.refused().iter().collect();
+        assert!(matches!(refused[0].reason, AssetError::Archive(_)));
+        assert_eq!(refused[1].reason, AssetError::Read(io::ErrorKind::NotFound));
+        let named = refused[0].from.as_ref().unwrap().to_string();
+        assert_eq!(named, "Bad (Cut.bsa)");
+    }
+
+    #[test]
+    fn a_file_that_nobody_has_or_that_is_no_path_is_an_error() {
+        let source = AssetSource::default();
+        assert_eq!(source.open(FILE), Err(AssetError::Missing));
+        let outside = source.open("../secret").unwrap_err();
+        assert_eq!(outside, AssetError::Path(PathRefused::ParentPart));
+        assert_eq!(source.provider("../secret"), None);
+    }
+
+    #[test]
+    fn a_file_that_went_away_is_an_error_and_not_the_copy_of_another_mod() {
+        let dir = TempDir::new("assets-gone");
+        let low = folder(&dir, "Low", &[(FILE, b"low")]);
+        let high = folder(&dir, "High", &[(FILE, b"high")]);
+        let file = high.1.join(FILE);
+        let source = AssetSource::mount(&Layers {
+            folders: vec![low, high],
+            ..Layers::default()
+        });
+        std::fs::remove_file(file).unwrap();
+        let error = source.open(FILE).unwrap_err();
+        assert_eq!(error, AssetError::Read(io::ErrorKind::NotFound));
+    }
+
+    #[test]
+    fn an_archive_in_a_folder_of_no_mod_is_named_by_that_folder() {
+        let from = owner(Path::new("/made/up/Data/A.bsa"), &[]);
+        assert_eq!(from.to_string(), "Data (A.bsa)");
+    }
+}

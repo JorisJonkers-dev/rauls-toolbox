@@ -1,0 +1,416 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! Loads files of the game as engine assets, away from the thread that draws.
+
+use std::any::type_name;
+use std::collections::HashMap;
+use std::marker::PhantomData;
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::sync::Arc;
+
+use bevy::app::{App, Plugin, PreUpdate};
+use bevy::asset::{AssetId, Assets, Handle};
+use bevy::ecs::resource::Resource;
+use bevy::ecs::system::{Res, ResMut, SystemParam};
+use bevy::tasks::{IoTaskPool, Task, TaskPool, block_on};
+use nvdata_vfs::VPath;
+
+use crate::convert::{ConvertCtx, Converter, EngineAsset};
+use crate::report::AssetReport;
+use crate::source::{AssetError, AssetProblem, AssetSource};
+
+/// The files of the running game. It is empty until the program puts the files of a game here, and
+/// that comes before the first asset is loaded.
+#[derive(Resource, Debug, Clone, Default)]
+pub struct GameFiles(pub Arc<AssetSource>);
+
+/// One file for one use.
+type Key<A> = (String, <A as EngineAsset>::Kind);
+
+type Convert<A> = fn(&[u8], &ConvertCtx<<A as EngineAsset>::Kind>) -> Result<A, String>;
+
+struct Loading<A: EngineAsset> {
+    key: Key<A>,
+    task: Task<Result<A, AssetProblem>>,
+}
+
+enum Known<A: EngineAsset> {
+    /// The handle keeps the place of the asset until there is something in it.
+    Loading(Handle<A>),
+    /// Bevy forgets the asset when nobody holds a handle any more.
+    Loaded(AssetId<A>),
+}
+
+/// The assets of one type that are being loaded, those that were, and what reads them.
+#[derive(Resource)]
+pub struct Loads<A: EngineAsset> {
+    converters: HashMap<&'static str, Convert<A>>,
+    loading: Vec<Loading<A>>,
+    known: HashMap<Key<A>, Known<A>>,
+}
+
+impl<A: EngineAsset> Default for Loads<A> {
+    fn default() -> Self {
+        Self {
+            converters: HashMap::new(),
+            loading: Vec::new(),
+            known: HashMap::new(),
+        }
+    }
+}
+
+impl<A: EngineAsset> Loads<A> {
+    /// How many files are being loaded. A loading screen waits until this is zero.
+    #[must_use]
+    pub fn pending(&self) -> usize {
+        self.loading.len()
+    }
+}
+
+/// Gives an engine asset for a file of the game.
+#[derive(SystemParam)]
+pub struct AssetLoader<'w, A: EngineAsset> {
+    files: Res<'w, GameFiles>,
+    assets: ResMut<'w, Assets<A>>,
+    loads: ResMut<'w, Loads<A>>,
+}
+
+impl<A: EngineAsset> AssetLoader<'_, A> {
+    /// The asset for the file at `path`, in any case and with either separator.
+    ///
+    /// The handle is there at once and the asset some frames later, because the file is read on
+    /// another thread. When the file is missing or refused, a placeholder is there instead and
+    /// [`AssetReport`] says why. Asking again gives the same asset, as long as somebody holds it.
+    pub fn load(&mut self, path: &str, kind: A::Kind) -> Handle<A> {
+        let key = (one_spelling(path), kind);
+        let known = match self.loads.known.get(&key) {
+            Some(Known::Loading(handle)) => Some(handle.clone()),
+            Some(Known::Loaded(id)) => self.assets.get_strong_handle(*id),
+            None => None,
+        };
+        if let Some(handle) = known {
+            return handle;
+        }
+        let handle = self.assets.reserve_handle();
+        let source = Arc::clone(&self.files.0);
+        let path = key.0.clone();
+        let extension = path.rsplit_once('.').map_or("", |(_, extension)| extension);
+        let extension = extension.to_owned();
+        let convert = self.loads.converters.get(extension.as_str()).copied();
+        // The pool is there when Bevy's own plugin made it, and made here otherwise.
+        let task = IoTaskPool::get_or_init(TaskPool::default).spawn(async move {
+            let convert = convert.ok_or(AssetError::NoConverter(extension));
+            read(&source, &path, convert, kind).map_err(|reason| AssetProblem {
+                from: source.provider(&path),
+                path,
+                reason,
+            })
+        });
+        let known = Known::Loading(handle.clone());
+        self.loads.known.insert(key.clone(), known);
+        self.loads.loading.push(Loading { key, task });
+        handle
+    }
+}
+
+/// The one spelling of a path, so that a file is loaded and reported once. A text that is no path
+/// stays as it is, and the source refuses it.
+fn one_spelling(path: &str) -> String {
+    VPath::new(path).map_or_else(|_| path.to_owned(), |path| path.as_str().to_owned())
+}
+
+fn read<A: EngineAsset>(
+    source: &AssetSource,
+    path: &str,
+    convert: Result<Convert<A>, AssetError>,
+    kind: A::Kind,
+) -> Result<A, AssetError> {
+    let bytes = source.open(path)?;
+    let convert = convert?;
+    let ctx = ConvertCtx::new(kind);
+    // A converter has no state that a panic could leave half done.
+    let result = catch_unwind(AssertUnwindSafe(|| convert(&bytes, &ctx)));
+    let result = result.map_err(|_| AssetError::Crashed)?;
+    result.map_err(AssetError::Format)
+}
+
+/// Puts every asset that is ready in its place, or its placeholder.
+fn finish<A: EngineAsset>(
+    mut loads: ResMut<Loads<A>>,
+    mut assets: ResMut<Assets<A>>,
+    mut report: ResMut<AssetReport>,
+) {
+    if loads.loading.is_empty() {
+        return;
+    }
+    let Loads { loading, known, .. } = &mut *loads;
+    for Loading { key, task } in loading.extract_if(.., |one| one.task.is_finished()) {
+        let asset = block_on(task).unwrap_or_else(|problem| {
+            report.add(problem);
+            A::placeholder(key.1)
+        });
+        let Some(Known::Loading(handle)) = known.get(&key) else {
+            continue;
+        };
+        let id = handle.id();
+        // The handle in `known` kept the place, so there is always one.
+        let _ = assets.insert(id, asset);
+        known.insert(key, Known::Loaded(id));
+    }
+}
+
+/// Adds one converter. `C::Out` has to be an asset of the app already.
+pub struct ConverterPlugin<C>(PhantomData<fn() -> C>);
+
+impl<C> Default for ConverterPlugin<C> {
+    fn default() -> Self {
+        Self(PhantomData)
+    }
+}
+
+impl<C: Converter> Plugin for ConverterPlugin<C> {
+    fn build(&self, app: &mut App) {
+        if !app.world().contains_resource::<Loads<C::Out>>() {
+            app.init_resource::<Loads<C::Out>>()
+                .add_systems(PreUpdate, finish::<C::Out>);
+        }
+        let mut loads = app.world_mut().resource_mut::<Loads<C::Out>>();
+        loads.converters.insert(C::EXTENSION, C::convert);
+    }
+
+    fn name(&self) -> &str {
+        type_name::<C>()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+    use std::thread::{self, ThreadId};
+
+    use bevy::app::Update;
+    use bevy::asset::{Asset, AssetApp};
+    use bevy::image::Image;
+    use bevy::reflect::TypePath;
+    use nvdata_testkit::TempDir;
+    use nvdata_testkit::dds::{Layout, masked_file};
+    use nvdata_testkit::modfolder::ModFolder;
+
+    use super::*;
+    use crate::source::Layers;
+    use crate::{AssetPlugins, TextureKind};
+
+    const FILE: &str = "textures/made/up.dds";
+
+    /// A texture of one pixel with this value in red.
+    fn texture(red: u32) -> Vec<u8> {
+        masked_file(1, 1, 1, &Layout::XRGB8888, |_, _, _| red << 16)
+    }
+
+    /// A mod with its files.
+    type Mod<'a> = (&'a str, &'a [(&'a str, &'a [u8])]);
+
+    /// An app with the files of these mods, the lowest priority first.
+    fn app(dir: &TempDir, mods: &[Mod]) -> App {
+        let folder = |(name, files): &Mod| -> (String, PathBuf) {
+            let folder = ModFolder::new(dir.path().join(name));
+            let add = |folder: ModFolder, file: &(&str, &[u8])| folder.file(file.0, file.1);
+            ((*name).to_owned(), files.iter().fold(folder, add).write())
+        };
+        let source = AssetSource::mount(&Layers {
+            folders: mods.iter().map(folder).collect(),
+            ..Layers::default()
+        });
+        let mut app = App::new();
+        app.add_plugins(AssetPlugins)
+            .insert_resource(GameFiles(Arc::new(source)));
+        app
+    }
+
+    fn load<A: EngineAsset>(app: &mut App, path: &str, kind: A::Kind) -> Handle<A> {
+        let mut state = bevy::ecs::system::SystemState::<AssetLoader<A>>::new(app.world_mut());
+        let world = app.world_mut();
+        state.get_mut(world).unwrap().load(path, kind)
+    }
+
+    /// Runs updates until no file is being loaded.
+    fn settle<A: EngineAsset>(app: &mut App) {
+        while app.world().resource::<Loads<A>>().pending() > 0 {
+            app.update();
+            thread::yield_now();
+        }
+    }
+
+    fn red(app: &App, handle: &Handle<Image>) -> u8 {
+        let images = app.world().resource::<Assets<Image>>();
+        images.get(handle).unwrap().data.as_ref().unwrap()[0]
+    }
+
+    fn is_placeholder(app: &App, handle: &Handle<Image>) -> bool {
+        let images = app.world().resource::<Assets<Image>>();
+        let expected = Image::placeholder(TextureKind::Colour);
+        images.get(handle).unwrap().data == expected.data
+    }
+
+    fn problems(app: &App) -> Vec<AssetProblem> {
+        let report = app.world().resource::<AssetReport>();
+        report.problems().cloned().collect()
+    }
+
+    #[test]
+    fn the_file_of_the_winning_mod_is_loaded() {
+        let dir = TempDir::new("loader-winner");
+        let (low, high) = (texture(10), texture(20));
+        let mut app = app(
+            &dir,
+            &[("Low", &[(FILE, &low)]), ("High", &[(FILE, &high)])],
+        );
+        let handle = load(&mut app, "Textures\\Made\\UP.dds", TextureKind::Colour);
+        settle::<Image>(&mut app);
+        assert_eq!(red(&app, &handle), 20);
+        assert_eq!(problems(&app), []);
+    }
+
+    #[test]
+    fn a_missing_file_gives_a_placeholder_and_a_report() {
+        let dir = TempDir::new("loader-missing");
+        let mut app = app(&dir, &[("Game", &[])]);
+        let handle = load(&mut app, "Textures/Gone.dds", TextureKind::Colour);
+        settle::<Image>(&mut app);
+        assert!(is_placeholder(&app, &handle));
+        let missing = AssetProblem {
+            path: "textures/gone.dds".to_owned(),
+            from: None,
+            reason: AssetError::Missing,
+        };
+        assert_eq!(problems(&app), [missing]);
+    }
+
+    #[test]
+    fn a_damaged_file_is_named_with_its_mod() {
+        let dir = TempDir::new("loader-damaged");
+        let (good, bad) = (texture(10), &texture(20)[..100]);
+        let mut app = app(&dir, &[("Good", &[(FILE, &good)]), ("Bad", &[(FILE, bad)])]);
+        let handle = load(&mut app, FILE, TextureKind::Colour);
+        settle::<Image>(&mut app);
+        assert!(is_placeholder(&app, &handle));
+        let [problem] = &problems(&app)[..] else {
+            panic!("one problem")
+        };
+        assert_eq!(problem.from.as_ref().unwrap().mod_name, "Bad");
+        assert!(matches!(problem.reason, AssetError::Format(_)));
+    }
+
+    #[test]
+    fn a_text_that_is_no_path_and_a_file_of_another_format_are_refused() {
+        let dir = TempDir::new("loader-refused");
+        let mut app = app(&dir, &[("Game", &[("textures/a.tga", b"a")])]);
+        let handles = ["../a.dds", "textures/a.tga"]
+            .map(|path| load::<Image>(&mut app, path, TextureKind::Colour));
+        settle::<Image>(&mut app);
+        assert!(handles.iter().all(|handle| is_placeholder(&app, handle)));
+        let reasons: Vec<_> = problems(&app).into_iter().map(|one| one.reason).collect();
+        assert!(matches!(reasons[0], AssetError::Path(_)), "{reasons:?}");
+        assert_eq!(reasons[1], AssetError::NoConverter("tga".to_owned()));
+    }
+
+    #[test]
+    fn a_file_is_one_asset_while_somebody_holds_it_and_is_read_again_after_that() {
+        let dir = TempDir::new("loader-once");
+        let first = texture(10);
+        let mut app = app(&dir, &[("Game", &[(FILE, &first)])]);
+        let while_loading = [FILE, "TEXTURES/made/up.dds"]
+            .map(|path| load::<Image>(&mut app, path, TextureKind::Colour));
+        assert_eq!(while_loading[0], while_loading[1]);
+        settle::<Image>(&mut app);
+        std::fs::write(dir.path().join("Game").join(FILE), texture(20)).unwrap();
+        let loaded = load(&mut app, FILE, TextureKind::Colour);
+        assert_eq!(loaded, while_loading[0]);
+        assert_eq!(red(&app, &loaded), 10);
+
+        drop((while_loading, loaded));
+        app.update();
+        let again = load(&mut app, FILE, TextureKind::Colour);
+        settle::<Image>(&mut app);
+        assert_eq!(red(&app, &again), 20);
+    }
+
+    #[test]
+    fn one_file_for_two_uses_is_two_assets() {
+        let dir = TempDir::new("loader-uses");
+        let file = texture(10);
+        let mut app = app(&dir, &[("Game", &[(FILE, &file)])]);
+        let colour = load::<Image>(&mut app, FILE, TextureKind::Colour);
+        let values = load::<Image>(&mut app, FILE, TextureKind::Values);
+        settle::<Image>(&mut app);
+        let images = app.world().resource::<Assets<Image>>();
+        let format = |handle| images.get(handle).unwrap().texture_descriptor.format;
+        assert_ne!(format(&colour), format(&values));
+    }
+
+    #[test]
+    fn a_system_can_ask_for_an_asset() {
+        let dir = TempDir::new("loader-system");
+        let mut app = app(&dir, &[("Game", &[])]);
+        app.add_systems(Update, |mut loader: AssetLoader<Image>| {
+            loader.load(FILE, TextureKind::Colour);
+        });
+        app.update();
+        settle::<Image>(&mut app);
+        assert_eq!(problems(&app).len(), 1);
+    }
+
+    /// SYNTHETIC. An asset of a made-up format that says where it was made, and whose converter
+    /// panics on an empty file.
+    #[derive(Asset, TypePath)]
+    struct Made(Option<ThreadId>);
+
+    impl EngineAsset for Made {
+        type Kind = ();
+        fn placeholder((): ()) -> Self {
+            Self(None)
+        }
+    }
+
+    struct MadeConverter;
+
+    impl Converter for MadeConverter {
+        const EXTENSION: &'static str = "made";
+        type Out = Made;
+        fn convert(bytes: &[u8], _: &ConvertCtx<()>) -> Result<Made, String> {
+            assert!(!bytes.is_empty(), "a mistake in the converter");
+            Ok(Made(Some(thread::current().id())))
+        }
+    }
+
+    fn with_made(dir: &TempDir) -> App {
+        let mut app = app(dir, &[("Game", &[("a.made", b"a"), ("empty.made", b"")])]);
+        app.init_asset::<Made>()
+            .add_plugins(ConverterPlugin::<MadeConverter>::default());
+        app
+    }
+
+    #[test]
+    fn a_file_is_read_away_from_the_thread_that_draws() {
+        let dir = TempDir::new("loader-thread");
+        let mut app = with_made(&dir);
+        let handle = load::<Made>(&mut app, "a.made", ());
+        settle::<Made>(&mut app);
+        let made = app.world().resource::<Assets<Made>>();
+        let reader = made.get(&handle).unwrap().0.unwrap();
+        assert_ne!(reader, thread::current().id());
+    }
+
+    #[test]
+    fn a_converter_that_panics_costs_one_asset_and_not_the_game() {
+        let dir = TempDir::new("loader-panic");
+        let mut app = with_made(&dir);
+        let broken = load::<Made>(&mut app, "empty.made", ());
+        let whole = load::<Made>(&mut app, "a.made", ());
+        settle::<Made>(&mut app);
+        let made = app.world().resource::<Assets<Made>>();
+        assert!(made.get(&broken).unwrap().0.is_none());
+        assert!(made.get(&whole).unwrap().0.is_some());
+        assert_eq!(problems(&app)[0].reason, AssetError::Crashed);
+    }
+}
