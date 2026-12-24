@@ -5,7 +5,7 @@
 //! space of a folder.
 
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::Duration;
 
 use nvbase_fetch_curl::CurlFetcher;
@@ -28,6 +28,37 @@ impl InstanceLocks for LockFiles {
     }
 }
 
+/// How many programs run that a job started.
+static RUNNING: Mutex<usize> = Mutex::new(0);
+/// Told whenever one of them has ended.
+static ENDED: Condvar = Condvar::new();
+
+/// Counts a program as running for as long as this lives.
+struct Counted;
+
+impl Counted {
+    fn new() -> Self {
+        *RUNNING.lock().unwrap_or_else(PoisonError::into_inner) += 1;
+        Self
+    }
+}
+
+impl Drop for Counted {
+    fn drop(&mut self) {
+        *RUNNING.lock().unwrap_or_else(PoisonError::into_inner) -= 1;
+        ENDED.notify_all();
+    }
+}
+
+/// Waits until no program runs that a job started, for `limit` at most. Returns whether none runs any more.
+pub fn programs_ended(limit: Duration) -> bool {
+    let running = RUNNING.lock().unwrap_or_else(PoisonError::into_inner);
+    let (running, _) = ENDED
+        .wait_timeout_while(running, limit, |running| *running > 0)
+        .unwrap_or_else(PoisonError::into_inner);
+    *running == 0
+}
+
 /// Starts programs with the runner of the Toolbox.
 #[derive(Debug)]
 struct Started;
@@ -41,6 +72,7 @@ impl Programs for Started {
     ) -> Outcome<i32, Failure> {
         // The runner obeys the token of the run that this thread works for.
         let _scope = cancel.scope();
+        let _counted = Counted::new();
         let mut runner = Runner {
             // A tool may work for hours, and the game runs as long as somebody plays.
             timeout: Duration::MAX,

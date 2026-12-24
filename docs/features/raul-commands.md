@@ -43,7 +43,10 @@ raul-legacy nvmod-help                    # the list of those commands
   the Instance between the plan and the answer, nothing is done and it says so.
 - When standard error is a terminal, one line there shows how far the work is. It is never part of standard output, and it
   stays away when `--log-level` shows the log in the same place.
-- Ctrl-C asks the command to stop at its next safe point (exit 4). On Linux and macOS, SIGTERM and SIGHUP do the same.
+- Ctrl-C asks the command to stop at its next safe point (exit 4). On Linux and macOS, SIGTERM and SIGHUP do the same. A second
+  Ctrl-C ends the program at once, also with exit 4, and says that work may be left half done. A tool that it has started still
+  gets the rest of its 5 seconds to end. The lock file and the journal of the
+  Instance stay as they are: the next command takes the lock over, and an undo puts back what was half changed.
 - Each run leaves a [log](run-logs.md). `--log-level <level>` says how much of it to show as well.
 - The settings (the `config.toml` of `raul-legacy config`) give the game folders and the Instances. The Instance under
   `storage.root` is always there, by the name `default`. More of them go in a list, which has no command yet:

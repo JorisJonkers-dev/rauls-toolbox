@@ -7,6 +7,7 @@
 
 mod log;
 mod seams;
+mod stop;
 
 use std::ffi::OsString;
 use std::process::ExitCode;
@@ -19,9 +20,7 @@ fn run(args: &[OsString]) -> u8 {
         return raul_cli::run_with(args, &env);
     };
     let session = log::start(args, &registry, &env);
-    // Ctrl-C, and SIGTERM and SIGHUP on Unix, ask the command to stop at its next safe point. Without the handler they
-    // would end the program at once, which is what they do when it cannot be installed.
-    if let Err(error) = ctrlc::set_handler(nvbase_jobs::cancel::request) {
+    if let Err(error) = stop::install() {
         tracing::warn!("Ctrl-C ends the program without a safe point: {error}");
     }
     let code = raul_cli::run_with(args, &env);

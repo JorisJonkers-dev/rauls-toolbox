@@ -24,6 +24,9 @@ tracing.workspace = true
 workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
 
 [dev-dependencies]
+nvmod-instance = { path = "../nvmod-instance" }
+nvmod-journal = { path = "../nvmod-journal" }
+nvmod-testkit = { path = "../nvmod-testkit" }
 serde_json.workspace = true
 nvplay-testkit = { path = "../nvplay-testkit" }
 tempfile.workspace = true
