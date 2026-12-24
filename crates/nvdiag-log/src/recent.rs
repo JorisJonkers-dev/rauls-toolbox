@@ -14,6 +14,7 @@ use std::time::{Duration, Instant};
 use nvdiag_contract::log::{LateMark, LogLine, LogRecord};
 
 use crate::reader::{LogReader, ReadItem};
+use crate::state::runs;
 
 /// How long a record is kept.
 pub const KEEP_FOR: Duration = Duration::from_secs(30);
@@ -158,7 +159,11 @@ pub fn recover(logs: &Path) {
             Err(TryLockError::WouldBlock | TryLockError::Error(_)) => continue,
         }
         let recent = live.with_extension("recent");
-        if join(&live.with_extension("ndjson"), &recent).is_ok() {
+        let run = runs(logs)
+            .into_iter()
+            .find(|run| live.file_stem().is_some_and(|stem| stem == run.id.as_str()));
+        // Without a log there is nothing to add to.
+        if run.is_none_or(|run| join(&run.files, &recent).is_ok()) {
             let _ = fs::remove_file(&recent);
             let _ = fs::remove_file(live.with_extension("recent-new"));
             drop(lock);
@@ -179,8 +184,8 @@ fn records(path: &Path, mut each: impl FnMut(u64, Box<LogRecord>)) -> io::Result
     Ok(())
 }
 
-/// Adds the records of `recent` that the log lacks to its end.
-fn join(log: &Path, recent: &Path) -> io::Result<()> {
+/// Adds the records of `recent` that no file of the log has to the end of the last one.
+fn join(files: &[PathBuf], recent: &Path) -> io::Result<()> {
     // A crash may have come before the newer version got the name of the older one.
     let mut kept = BTreeMap::new();
     for path in [recent, &recent.with_extension("recent-new")] {
@@ -191,25 +196,23 @@ fn join(log: &Path, recent: &Path) -> io::Result<()> {
             read => read?,
         }
     }
-    match records(log, |seq, _| {
-        kept.remove(&seq);
-    }) {
-        // The log itself is gone, so there is nothing to add to.
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
-        read => read?,
+    for file in files {
+        records(file, |seq, _| {
+            kept.remove(&seq);
+        })?;
     }
     let block = block(kept.values().map(String::as_str));
-    if block.is_empty() {
+    let (false, Some(last)) = (block.is_empty(), files.last()) else {
         return Ok(());
-    }
-    let mut file = OpenOptions::new().read(true).append(true).open(log)?;
-    let mut last = *b"\n";
+    };
+    let mut file = OpenOptions::new().read(true).append(true).open(last)?;
+    let mut end = *b"\n";
     if file.seek(SeekFrom::End(0))? > 0 {
         file.seek(SeekFrom::End(-1))?;
-        file.read_exact(&mut last)?;
+        file.read_exact(&mut end)?;
     }
     // The crash may have cut the last line off.
-    let start = if last == *b"\n" { "" } else { "\n" };
+    let start = if end == *b"\n" { "" } else { "\n" };
     file.write_all(format!("{start}{block}").as_bytes())
 }
 
@@ -300,6 +303,24 @@ mod tests {
         assert_eq!(names(dir.path()), ["run.ndjson"]);
         recover(dir.path());
         assert_eq!(numbers(&log).len(), 4);
+    }
+
+    #[test]
+    fn records_are_added_to_the_last_file_of_a_run() {
+        let dir = TempDir::new("recent-segments");
+        let first = dir.path().join("run.ndjson");
+        let last = dir.path().join("run.0001.ndjson");
+        fs::write(&first, line(1) + "\n").unwrap();
+        fs::write(&last, line(3) + "\n").unwrap();
+        fs::write(
+            first.with_extension("recent"),
+            format!("{}\n{}\n", line(1), line(2)),
+        )
+        .unwrap();
+        fs::write(first.with_extension("live"), "").unwrap();
+        recover(dir.path());
+        assert_eq!(numbers(&first), [Some(1)]);
+        assert_eq!(numbers(&last), [Some(3), None, Some(2)]);
     }
 
     #[test]

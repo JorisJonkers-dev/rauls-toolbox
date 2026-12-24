@@ -6,27 +6,29 @@
 //! ([`Redactor`]) and rotated to the last [`KEEP_RUNS`] runs or [`KEEP_BYTES`]. Nothing is sent anywhere.
 //!
 //! The lines are the documents of [`nvdiag_contract::log`]: a header, then records with typed values. [`LogReader`]
-//! reads them back, also those of the version before, and [`runs`] lists the files.
+//! reads them back, also those of the version before, and [`runs`] lists the runs with their files.
 #![forbid(unsafe_code)]
 
 mod filter;
 mod layer;
+mod queue;
 mod reader;
 mod recent;
 mod redact;
 mod secret;
+mod segments;
 mod session;
 mod state;
 mod time;
+mod writer;
 
 pub use filter::{FilterError, WriteFilter};
-pub use layer::{FileLayer, LogFile, StderrLayer};
 pub use nvdiag_contract::log::LOG_SCHEMA_VERSION;
 pub use reader::{LogReader, MAX_LINE, ReadItem};
 pub use redact::{KEY_MASK, PATH_MASK, Redactor};
 pub use secret::{REDACTED, Secret};
 pub use session::{Config, Session, run_id};
-pub use state::{KEEP_BYTES, KEEP_RUNS, logs_dir, prune, runs, state_dir};
+pub use state::{KEEP_BYTES, KEEP_RUNS, Run, logs_dir, prune, runs, state_dir};
 
 /// The most bytes of a tool's standard error written to the run log per call.
 pub const STDERR_CAP: usize = 64 * 1024;

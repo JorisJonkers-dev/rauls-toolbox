@@ -3,13 +3,13 @@
 //! The job that shows the run logs.
 
 use std::collections::{BTreeMap, VecDeque};
-use std::path::{Path as FilePath, PathBuf};
+use std::path::Path as FilePath;
 use std::time::Duration;
 
 use nvbase_jobs::{CancelToken, Event, Failure, Outcome, ProgressSink};
 use nvdiag_contract::log::{LogLine, LogRecord};
 use nvdiag_core::query::{LogQuery, Moment, Path};
-use nvdiag_log::{LogReader, ReadItem};
+use nvdiag_log::{LogReader, ReadItem, Run};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -47,11 +47,11 @@ pub struct LogCount {
     pub count: u64,
 }
 
-/// Lines of one log that are not records.
+/// Lines of one file that are not records.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Unreadable {
-    /// The run.
-    pub run: String,
+    /// The name of the file. A run has more than one when it was long.
+    pub file: String,
     /// How many lines were skipped. None when the file itself could not be read to its end.
     pub lines: Option<u64>,
     /// What was wrong with the first of them.
@@ -92,31 +92,23 @@ fn duration(text: &str) -> Option<Duration> {
     number.checked_mul(seconds).map(Duration::from_secs)
 }
 
-fn id_of(file: &FilePath) -> String {
-    file.file_stem()
-        .unwrap_or_default()
-        .to_string_lossy()
-        .into_owned()
-}
-
-/// The files that the request names, the oldest first. The last run is the last one before this very run.
-fn choose(files: Vec<PathBuf>, run: &str) -> Result<Vec<PathBuf>, Failure> {
-    let mut files = files;
+/// The runs that the request names, the oldest first. The last run is the last one before this very run.
+fn choose(mut runs: Vec<Run>, run: &str) -> Result<Vec<Run>, Failure> {
     match run {
-        "all" => Ok(files),
-        "last" => files
+        "all" => Ok(runs),
+        "last" => runs
             .into_iter()
-            .rfind(|file| nvdiag_log::run_id() != Some(id_of(file).as_str()))
-            .map(|file| vec![file])
+            .rfind(|run| nvdiag_log::run_id() != Some(run.id.as_str()))
+            .map(|run| vec![run])
             .ok_or_else(|| Failure::refused("there is no run log yet")),
         id => {
-            if let Some(exact) = files.iter().find(|file| id_of(file) == id) {
+            if let Some(exact) = runs.iter().find(|run| run.id == id) {
                 return Ok(vec![exact.clone()]);
             }
-            files.retain(|file| !id.is_empty() && id_of(file).starts_with(id));
-            match files.len() {
+            runs.retain(|run| !id.is_empty() && run.id.starts_with(id));
+            match runs.len() {
                 0 => Err(Failure::refused(format!("there is no run log `{id}`"))),
-                1 => Ok(files),
+                1 => Ok(runs),
                 n => Err(Failure::refused(format!(
                     "`{id}` is the start of {n} run ids; give more of it"
                 ))),
@@ -256,7 +248,11 @@ impl Found {
         }
         if let Some(reason) = reason {
             self.unreadable.push(Unreadable {
-                run: id_of(file),
+                file: file
+                    .file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .into_owned(),
                 lines: whole.then_some(skipped),
                 reason,
             });
@@ -282,17 +278,21 @@ pub fn logs(
     cancel: &CancelToken,
 ) -> Outcome<LogsOutcome, Failure> {
     let run = request.run.as_deref().unwrap_or("last");
-    let (wanted, files) = match Wanted::read(request, now)
+    let (wanted, runs) = match Wanted::read(request, now)
         .and_then(|wanted| Ok((wanted, choose(nvdiag_log::runs(folder), run)?)))
     {
         Ok(read) => read,
         Err(failure) => return Outcome::Failed(failure),
     };
-    let total = u64::try_from(files.len()).unwrap_or(u64::MAX);
+    let total = u64::try_from(runs.len()).unwrap_or(u64::MAX);
     let mut found = Found::default();
-    for (done, file) in (0_u64..).zip(&files) {
-        progress.report(&Event::new(id_of(file), done, total));
-        match found.read(file, &wanted, cancel) {
+    for (done, run) in (0_u64..).zip(&runs) {
+        progress.report(&Event::new(run.id.clone(), done, total));
+        match run
+            .files
+            .iter()
+            .try_for_each(|file| found.read(file, &wanted, cancel))
+        {
             Ok(()) => {}
             Err(Stop::Cancelled) => return Outcome::Cancelled,
             Err(Stop::TooManyGroups) => {
@@ -311,7 +311,7 @@ pub fn logs(
     let groups = u64::try_from(counts.len()).unwrap_or(u64::MAX);
     counts.truncate(wanted.limit);
     Outcome::Completed(LogsOutcome {
-        runs: files.iter().map(|file| id_of(file)).collect(),
+        runs: runs.into_iter().map(|run| run.id).collect(),
         matched: found.matched,
         count_by: request.count_by.clone(),
         records: found.records.into(),
@@ -325,6 +325,7 @@ pub fn logs(
 mod tests {
     use super::*;
     use nvdata_testkit::TempDir;
+    use std::path::PathBuf;
 
     fn file(lines: usize) -> (TempDir, PathBuf) {
         let dir = TempDir::new("logs-unit");

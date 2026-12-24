@@ -15,9 +15,11 @@ edge = [
     "src/reader.rs",
     "src/recent.rs",
     "src/redact.rs",
+    "src/segments.rs",
     "src/session.rs",
     "src/state.rs",
     "src/time.rs",
+    "src/writer.rs",
 ]
 
 [dependencies]

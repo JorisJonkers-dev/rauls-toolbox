@@ -200,3 +200,18 @@ fn a_cancelled_job_stops() {
     );
     assert_eq!(outcome, Outcome::Cancelled);
 }
+
+#[test]
+fn every_file_of_a_long_run_is_read_in_order() {
+    covers(&[ids::log::show::SHOWN]);
+    let dir = folder();
+    let id = "20260101T112000000-3";
+    let one = |n: u32, msg: &str| record(n, Level::Info, "", msg);
+    write(dir.path(), &format!("{id}.0002"), &[one(3, "third")], "x");
+    write(dir.path(), id, &[one(1, "first")], "");
+    write(dir.path(), &format!("{id}.0001"), &[one(2, "second")], "");
+    let outcome = ask(&dir, &LogsRequest::default()).unwrap();
+    assert_eq!(outcome.runs, [id]);
+    assert_eq!(messages(&outcome), ["first", "second", "third"]);
+    assert_eq!(outcome.unreadable[0].file, format!("{id}.0002.ndjson"));
+}

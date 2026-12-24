@@ -5,22 +5,22 @@
 use std::fs::{self, File, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, OnceLock};
-use std::thread::JoinHandle;
 use std::time::{Instant, SystemTime};
 
-use nvdiag_contract::log::{LOG_SCHEMA_VERSION, LogHeader, LogLine};
+use nvdiag_contract::log::{LOG_SCHEMA_VERSION, LogHeader};
 use tracing::span::EnteredSpan;
 use tracing_subscriber::filter::LevelFilter;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::{Registry, reload};
 
 use crate::filter::WriteFilter;
-use crate::layer::{FileLayer, KEPT_IN_MEMORY, LogFile, StderrLayer};
-use crate::recent::{SYNC_EVERY, SideFile, recover};
+use crate::layer::{FileLayer, KEPT_IN_MEMORY, StderrLayer};
+use crate::recent::recover;
 use crate::redact::Redactor;
+use crate::segments::{Limits, Segments};
 use crate::state::{KEEP_BYTES, KEEP_RUNS, logs_dir, prune, state_dir};
+use crate::writer::{LogFile, WAIT_FOR_WRITER, Writer, on_writer_thread};
 
 /// The program that the header names.
 const PROGRAM: &str = "nvmod";
@@ -59,43 +59,8 @@ pub struct Session {
     log: Option<Arc<LogFile>>,
     most: Option<reload::Handle<LevelFilter, Registry>>,
     stderr_level: LevelFilter,
-    side: Option<SideWriter>,
+    writer: Option<Writer>,
     _span: Option<EnteredSpan>,
-}
-
-/// The thread that writes the side file. It ends when this is dropped, and takes the side file with it.
-struct SideWriter {
-    stop: Option<mpsc::Sender<()>>,
-    thread: Option<JoinHandle<()>>,
-}
-
-impl SideWriter {
-    fn start(log: Arc<LogFile>, path: &Path) -> Option<Self> {
-        let (stop, stopped) = mpsc::channel();
-        let mut side = SideFile::of(path);
-        let thread = std::thread::Builder::new()
-            .name("run-log".to_owned())
-            .spawn(move || {
-                while stopped.recv_timeout(SYNC_EVERY) == Err(RecvTimeoutError::Timeout) {
-                    // A failing disk never fails the program.
-                    let _ = log.changed().map(|text| side.write(&text));
-                }
-            })
-            .ok()?;
-        Some(Self {
-            stop: Some(stop),
-            thread: Some(thread),
-        })
-    }
-}
-
-impl Drop for SideWriter {
-    fn drop(&mut self) {
-        drop(self.stop.take());
-        if let Some(thread) = self.thread.take() {
-            let _ = thread.join();
-        }
-    }
 }
 
 /// The most detailed level that anything needs: the file, the memory or standard error.
@@ -143,13 +108,14 @@ impl Session {
         let mut id = format!("{}-{}", crate::time::compact(now), std::process::id());
         let state = config.state_dir.clone().unwrap_or_else(state_dir);
         let logs = logs_dir(&state);
-        let mut file = config
+        let file = config
             .write_file
             .then(|| create_log(&logs, &mut id))
             .flatten();
-        let log_path = file.is_some().then(|| logs.join(format!("{id}.ndjson")));
-        if let Some(f) = file.as_mut() {
-            let header = LogLine::Header(LogHeader {
+        let first = logs.join(format!("{id}.ndjson"));
+        let log_path = file.is_some().then(|| first.clone());
+        let segments = file.map(|file| {
+            let header = LogHeader {
                 log_schema: LOG_SCHEMA_VERSION,
                 run_id: id.clone(),
                 program: PROGRAM.to_owned(),
@@ -159,9 +125,9 @@ impl Session {
                 arch: std::env::consts::ARCH.to_owned(),
                 gpu: None,
                 segment: 0,
-            });
-            let _ = writeln!(f, "{}", header.to_json());
-        }
+            };
+            Segments::start(first.clone(), file, header, Limits::NORMAL)
+        });
         let _ = RUN_ID.set(id.clone());
         let file_level = if config.stderr_level > LevelFilter::INFO {
             config.stderr_level
@@ -169,12 +135,18 @@ impl Session {
             LevelFilter::INFO
         };
         let filter = WriteFilter::level(file_level);
-        let max = if file.is_some() {
+        let max = if segments.is_some() {
             most(&filter, config.stderr_level)
         } else {
             config.stderr_level
         };
-        let log = file.map(|f| Arc::new(LogFile::new(f, id.clone(), config.redactor, filter)));
+        let log = segments
+            .is_some()
+            .then(|| Arc::new(LogFile::new(first, id.clone(), config.redactor, filter)));
+        let writer = log
+            .clone()
+            .zip(segments)
+            .and_then(|(log, segments)| Writer::start(log, segments));
         let (max, handle) = reload::Layer::new(max);
         let subscriber = tracing_subscriber::registry()
             .with(max)
@@ -183,10 +155,7 @@ impl Session {
         let installed = tracing::subscriber::set_global_default(subscriber).is_ok();
         let span =
             installed.then(|| tracing::info_span!("run", run_id = %id, op = %config.op).entered());
-        install_panic_hook(log_path.clone());
-        let side = installed
-            .then(|| SideWriter::start(log.clone()?, log_path.as_deref()?))
-            .flatten();
+        install_panic_hook(log_path.clone(), log.clone());
         Session {
             run_id: id,
             started: Instant::now(),
@@ -194,7 +163,7 @@ impl Session {
             log,
             most: installed.then_some(handle),
             stderr_level: config.stderr_level,
-            side,
+            writer,
             _span: span,
         }
     }
@@ -231,16 +200,28 @@ impl Session {
             duration_ms,
             "command finished"
         );
-        drop(self.side);
+        drop(self.writer);
     }
 }
 
 /// On a panic: log it, say that it is a bug, where the run log is and how to make a support bundle, then run the
 /// hook that was there (the exit code stays the one a panic always had).
-fn install_panic_hook(log_path: Option<PathBuf>) {
+fn install_panic_hook(log_path: Option<PathBuf>, log: Option<Arc<LogFile>>) {
     let previous = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
-        tracing::error!(panic = %info, "the program panicked");
+        match &log {
+            Some(log) if on_writer_thread() => {
+                // The message of the panic may hold the very text that the redactor could not deal with.
+                let place = info.location().map_or_default(ToString::to_string);
+                log.write_directly(&format!("the writer of the log panicked at {place}"));
+            }
+            _ => tracing::error!(panic = %info, "the program panicked"),
+        }
+        if let Some(log) = &log
+            && !on_writer_thread()
+        {
+            let _ = log.flush(WAIT_FOR_WRITER);
+        }
         let mut err = std::io::stderr().lock();
         let _ = writeln!(err, "nvmod: this is a bug in nvmod.");
         if let Some(path) = &log_path {

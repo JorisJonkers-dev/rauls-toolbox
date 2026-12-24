@@ -49,3 +49,13 @@ status = "implemented"
 id = "run_log_crash"
 title = "What a crashed run kept in its side file is added to its log at the next start"
 status = "implemented"
+
+[[item]]
+id = "run_log_bounded"
+title = "Logging never waits long: without room a record is lost, counted and reported"
+status = "implemented"
+
+[[item]]
+id = "run_log_segments"
+title = "A run is split into files of limited size, and the first and the newest are kept"
+status = "implemented"
