@@ -9,6 +9,9 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
+/// A track may not have this id: `tally site` keeps its folder for the page of the project's own tools.
+pub const RESERVED: &str = "tooling";
+
 /// The name of the file.
 pub const FILE: &str = "tracks.toml";
 
@@ -26,6 +29,8 @@ pub struct Tracks {
 pub struct Track {
     pub id: String,
     pub title: String,
+    /// One line for a card of the progress pages.
+    pub summary: Option<String>,
     #[serde(default)]
     pub capability: Vec<Capability>,
 }
@@ -36,6 +41,8 @@ pub struct Track {
 pub struct Capability {
     pub id: String,
     pub title: String,
+    /// One line for a card of the progress pages.
+    pub summary: Option<String>,
 }
 
 impl Tracks {
@@ -82,6 +89,11 @@ pub fn parse(text: &str) -> Result<Tracks, String> {
             .iter()
             .map(|t| (t.id.as_str(), t.title.as_str())),
     )?;
+    if tracks.get(RESERVED).is_some() {
+        return Err(format!(
+            "a track may not have the id `{RESERVED}`, which is the page of the project's own tools"
+        ));
+    }
     for t in &tracks.track {
         check_list(
             &format!("track `{}`: capability", t.id),
@@ -162,6 +174,7 @@ mod tests {
             (track.replace("raul", "Raul-1"), "must be lower-case"),
             (track.replace("\"Raul\"", "\" \""), "empty title"),
             (format!("{track}colour = 1\n"), "unknown field"),
+            (track.replace("raul", "tooling"), "may not have the id"),
         ] {
             let e = parse(&text).unwrap_err();
             assert!(e.contains(says), "{e}");

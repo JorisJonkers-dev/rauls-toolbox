@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "pictures.trend"
+title = "Trend"
+origin = "ours"
+
+[[item]]
+id = "share"
+title = "A trend draws every day as a share of the features of today"
+status = "implemented"
+
+[[item]]
+id = "days"
+title = "A trend starts on the first day of its track and keeps the time between two days"
+status = "implemented"

@@ -459,6 +459,53 @@ fn refs_check_passes_on_good_pins_and_fails_on_a_changed_list() {
     assert_eq!(code, 1, "{out}");
 }
 
+#[test]
+fn refs_check_fails_when_the_sources_do_not_parse() {
+    covers(&[ids::cmd::cli::REFS_CHECK]);
+    let r = Repo::valid();
+    r.write("catalogue/sources.toml", "[[source]]\nid = \"up\"\n");
+    let (code, out, _) = r.tally(&["refs", "check"]);
+    assert_eq!(code, 1, "{out}");
+    assert!(out.contains("sources.toml"), "{out}");
+    assert!(out.contains("tally refs check: 1 errors"), "{out}");
+}
+
+/// Git tells its hooks and the commands of `git rebase --exec` which repository they belong to. A command with `-C`
+/// follows that and not its folder.
+#[test]
+fn the_repository_of_a_git_hook_is_neither_read_nor_changed() {
+    covers(&[ids::check::history::REMOVED]);
+    let hook = Repo::valid();
+    hook.commit();
+    // Git takes a folder that is not called `.git` for one without a work tree, and would write that down.
+    let git = hook.path("hook.git");
+    std::fs::rename(hook.path(".git"), &git).unwrap();
+    let files = || ["config", "index"].map(|f| std::fs::read(git.join(f)).unwrap());
+    let before = files();
+    let child = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "check_reads_the_base_in_its_own_repository"])
+        .env("GIT_DIR", &git)
+        .env("GIT_INDEX_FILE", git.join("index"))
+        .output()
+        .unwrap();
+    assert!(
+        files() == before,
+        "the test changed the repository of the hook"
+    );
+    let said = String::from_utf8_lossy(&child.stdout);
+    assert!(child.status.success(), "{said}");
+}
+
+/// Also run by the test above, as a hook would run it.
+#[test]
+fn check_reads_the_base_in_its_own_repository() {
+    covers(&[ids::check::history::REMOVED]);
+    let r = Repo::valid();
+    let base = r.commit();
+    let (code, out, err) = r.tally(&["check", "--base", &base]);
+    assert_eq!(code, 0, "{out}{err}");
+}
+
 fn file_url(p: &std::path::Path) -> String {
     let s = p.to_string_lossy().replace('\\', "/");
     if s.starts_with('/') {

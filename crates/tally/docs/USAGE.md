@@ -24,6 +24,7 @@ add it to a repository, and how to work on it.
 - **Reports**: `--depth 1` areas, `2` groups, `3` items with their tests; `term`, `md`, `json`
   (`tally-report.v1`) or `svg` (one stacked bar per area and for the headline, in plain words: tested on all OSes (covered), tested on some OSes (passing), has a test (tagged), built (implemented) and not built yet (missing or deferred), with the count of each; the JSON keeps the state names); `--missing`, `--origin original|ours`;
   `--tracks` writes every catalogue by track and capability in four stages, as JSON (`tally-progress.v1`);
+  `tally site` writes them as pages, pictures and data ([docs/SITE.md](SITE.md));
   `[report]` in `tally.toml` hides the first row or leaves large areas out of it (docs/FORMAT.md).
 
 ## Commands
@@ -35,6 +36,7 @@ library in its own process (`cargo xtask tally check` and so on). The lines belo
 tally check  [--base <git rev>] [--results <file>] [--ratchet <report.json>] [--allow-drop <n>]
 tally report [--depth 1|2|3] [--format term|md|json|svg] [--missing] [--origin original|ours] [--results <file>] [--out <file>]
 tally report --tracks [--depth 1|2|3] [--results <file>] [--out <file>]
+tally site --out <dir> --date <YYYY-MM-DD> [--history <file>] [--results <file>]
 tally refs check
 tally refs fetch [--source <id>] [--cache <dir>] [--update]
 tally ingest (--junit <file> | --libtest <file>)... [--os linux|windows|macos] [--out <file>] [--append]

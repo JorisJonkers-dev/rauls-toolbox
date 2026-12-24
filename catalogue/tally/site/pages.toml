@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "site.pages"
+title = "Pages"
+origin = "ours"
+
+[[item]]
+id = "data"
+title = "The site has the counts and features of every level as data, in the documented form"
+status = "implemented"
+
+[[item]]
+id = "levels"
+title = "There is a page of the tracks, one per track and one per capability"
+status = "implemented"
+
+[[item]]
+id = "links"
+title = "Every link is relative and leads to a file of the site, and no page needs a script"
+status = "implemented"
+
+[[item]]
+id = "features"
+title = "A capability lists its features, the ones that are not built first, with their stage and notes"
+status = "implemented"
+
+[[item]]
+id = "words"
+title = "A page shows titles and no id, and says when there are no test results"
+status = "implemented"
+
+[[item]]
+id = "tooling"
+title = "The project's own tools have a page of their own, linked from the foot, and are on no track"
+status = "implemented"

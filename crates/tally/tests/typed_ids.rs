@@ -4,8 +4,12 @@
 
 mod common;
 
-use common::{covers, ids};
+use common::{covers, ids, new_folder};
 use tally::ids::tally_ids_gen as idg;
+
+/// The module that build.rs wrote, as it was when this test was built. The folder it was written to can be in a build
+/// cache that other work shares and cleans, so no test reads it.
+const MODULE: &str = include_str!(concat!(env!("OUT_DIR"), "/tally_ids.rs"));
 
 #[test]
 fn a_constant_holds_its_dotted_id() {
@@ -17,8 +21,8 @@ fn a_constant_holds_its_dotted_id() {
 fn covers_appends_one_line_per_id_when_the_log_is_set() {
     covers(&[ids::typed::ids::COVERS_LOG]);
     // The variable is set for a child run of this test binary (setting it here would need `unsafe`).
-    let path = std::env::temp_dir().join(format!("tally-covers-log-{}", std::process::id()));
-    let _ = std::fs::remove_file(&path);
+    let dir = new_folder("tally-covers-log");
+    let path = dir.join("log.tsv");
     let status = std::process::Command::new(std::env::current_exe().unwrap())
         .args(["--exact", "covers_log_child", "--test-threads", "1"])
         .env("TALLY_COVERS_LOG", &path)
@@ -26,7 +30,7 @@ fn covers_appends_one_line_per_id_when_the_log_is_set() {
         .unwrap();
     assert!(status.success());
     let text = std::fs::read_to_string(&path).unwrap();
-    let _ = std::fs::remove_file(&path);
+    let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(text, "covers_log_child\ttyped.ids.covers_log\n");
 }
 
@@ -111,8 +115,7 @@ fn tally_builds_its_own_ids_from_its_own_catalogue() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let groups = idg::read_catalogue(&root.join("../../catalogue/tally")).unwrap();
     let src = idg::module_source(&groups).unwrap();
-    let built = std::fs::read_to_string(concat!(env!("OUT_DIR"), "/tally_ids.rs")).unwrap();
-    assert_eq!(src, built);
+    assert_eq!(src, MODULE);
 }
 
 #[test]
@@ -137,16 +140,40 @@ fn tally_passes_its_own_check() {
     assert!(text.contains("0 errors, 0 warnings"), "{text}");
 }
 
+#[test]
+fn a_folder_of_another_test_is_left_alone() {
+    let first = new_folder("tally-folder");
+    std::fs::write(first.join("mine"), "x").unwrap();
+    // The names that this process would take next are taken by someone else.
+    let (_, n) = first.to_str().unwrap().rsplit_once('-').unwrap();
+    let n: usize = n.parse().unwrap();
+    let parent = first.parent().unwrap();
+    let theirs: Vec<_> = (n + 1..n + 4)
+        .map(|n| parent.join(format!("tally-folder-{}-{n}", std::process::id())))
+        .collect();
+    for dir in &theirs {
+        let _ = std::fs::create_dir(dir);
+        std::fs::write(dir.join("theirs"), "x").unwrap();
+    }
+    let second = new_folder("tally-folder");
+    assert_eq!(std::fs::read_dir(&second).unwrap().count(), 0);
+    assert!(first.join("mine").exists());
+    assert!(theirs.iter().all(|dir| dir.join("theirs").exists()));
+    for dir in theirs.iter().chain([&first, &second]) {
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
 fn compile(body: &str) -> (bool, String) {
-    let dir = std::env::temp_dir().join(format!(
-        "tally-compile-{}-{}",
-        std::process::id(),
-        body.len()
-    ));
-    std::fs::create_dir_all(&dir).unwrap();
-    let module = concat!(env!("OUT_DIR"), "/tally_ids.rs").replace('\\', "/");
+    let dir = new_folder("tally-compile");
     let src = dir.join("main.rs");
-    std::fs::write(&src, format!("mod t {{\n    include!(\"{module}\");\n}}\nuse t::{{covers, ids, Id}};\nfn main() {{\n    {body}\n}}\n")).unwrap();
+    std::fs::write(
+        &src,
+        format!(
+            "mod t {{\n{MODULE}\n}}\nuse t::{{covers, ids, Id}};\nfn main() {{\n    {body}\n}}\n"
+        ),
+    )
+    .unwrap();
     let rustc = std::env::var("RUSTC").unwrap_or_else(|_| "rustc".into());
     let out = std::process::Command::new(rustc)
         .args([

@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "history.series"
+title = "Series"
+origin = "ours"
+
+[[item]]
+id = "counts"
+title = "The history keeps the counts of each stage per track and day, and no share"
+status = "implemented"
+
+[[item]]
+id = "day"
+title = "A later run of a day replaces it, and a day before the last one is refused"
+status = "implemented"
+
+[[item]]
+id = "date"
+title = "A date is a day that exists, and a reader sees its month in words"
+status = "implemented"
+
+[[item]]
+id = "file"
+title = "A history that cannot be read or has a mistake stops the site, so no day is lost"
+status = "implemented"

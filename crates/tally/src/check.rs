@@ -624,10 +624,32 @@ fn check_tags(scan: &Scan, d: &Defined, out: &mut Vec<Finding>) {
 /// The ids of the catalogue at a git revision: (live, retired, aliases).
 type BaseIds = (BTreeSet<String>, BTreeSet<String>, BTreeSet<String>);
 
+/// With these, git tells its hooks and the commands of `git rebase --exec` which repository they belong to. A command
+/// follows them and not its folder, so it would read, or change, another repository than the one that is asked for.
+const ANOTHER_REPOSITORY: [&str; 8] = [
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_COMMON_DIR",
+    "GIT_INDEX_FILE",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_NAMESPACE",
+    "GIT_PREFIX",
+];
+
+/// Git in the repository of `root`, also when tally runs in a git hook of another one.
+#[must_use]
+pub fn git_in(root: &Path) -> Command {
+    let mut git = Command::new("git");
+    git.arg("-C").arg(root);
+    for name in ANOTHER_REPOSITORY {
+        git.env_remove(name);
+    }
+    git
+}
+
 fn git(root: &Path, args: &[&str]) -> Result<String, String> {
-    let out = Command::new("git")
-        .arg("-C")
-        .arg(root)
+    let out = git_in(root)
         .args(args)
         .output()
         .map_err(|e| format!("git: {e}"))?;

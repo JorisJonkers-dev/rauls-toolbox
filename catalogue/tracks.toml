@@ -4,6 +4,7 @@
 [[track]]
 id = "raul"
 title = "Raul"
+summary = "The mod manager: set up the game, manage its mods and play."
 
 [[track.capability]]
 id = "find_game"
@@ -52,6 +53,7 @@ title = "Update Raul"
 [[track]]
 id = "engine"
 title = "Engine"
+summary = "A new engine that runs the game from your own copy of its files."
 
 [[track.capability]]
 id = "rendering"
@@ -120,6 +122,7 @@ title = "Co-op"
 [[track]]
 id = "foundations"
 title = "Foundations"
+summary = "What reads the files of the game and its mods, for the mod manager and the engine."
 
 [[track.capability]]
 id = "plugins"

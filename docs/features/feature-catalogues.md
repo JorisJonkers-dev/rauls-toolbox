@@ -18,6 +18,7 @@ cargo xtask catalogue check                       # every catalogue; name the on
 cargo xtask catalogue check --base origin/main    # also fail when an id is gone without `retired` or an alias
 cargo xtask tally report --depth 1 --catalogue catalogue/loot # progress per area, in the terminal
 cargo xtask tally report --depth 3 --missing --format md --catalogue catalogue/nvmod
+cargo xtask tally site --out target/site --date 2026-12-24   # the progress of every track, in target/site/progress
 ```
 
 In a test, tag what it proves with the ids module that `build.rs` makes from the catalogue; a wrong or removed id does not
@@ -36,13 +37,19 @@ they are.
 - `tally report` prints a table per area (`--depth 1`), group (`2`) or item with its tests (`3`), as `term`, `md`, `json`
   or `svg`. Without test results (`--results`) nothing counts as passing or covered. An item is covered only when a tagged
   test passed on all three systems.
+- `tally site` writes the progress pages into a folder: one page for the tracks, one per track, one per capability with a
+  table of its features, and one for the project's own tools. They need no script, and every link is relative, so the
+  folder can stand under any address. A bar shows how many features are not built, built, tested and proven, and "n of m"
+  counts the ones that are built or further. The command also keeps the counts of each day in a file, and draws for every
+  track how they changed, as shares of the features that are known today. The files and the data are described in
+  [SITE.md](../../crates/tally/docs/SITE.md).
 - `tally ingest` reads nextest JUnit files or libtest output into a results file. `tally doc <file>` fills the
   `<!-- tally:group -->` tables of a document, and `--check` only compares.
 - `cargo xtask catalogue check` runs `tally check` (the library, in the same process) on each folder with a `tally.toml` and names each
   catalogue that fails. Paths in a catalogue are relative to the repository root, except `tally`'s own, which is relative to
   its crate. The `ttwright` catalogue first reads `target/contracts.json`, which the task writes by running
   `ttwright contracts --json`.
-- `cargo xtask tally <command>` runs any tally command (`check`, `report`, `refs`, `ingest`, `ids`, `doc`, `help`) in the same process
+- `cargo xtask tally <command>` runs any tally command (`check`, `report`, `site`, `refs`, `ingest`, `ids`, `doc`, `help`) in the same process
   through the library; tally is no program of its own. Its options, output and exit codes (0 ok, 1 findings, 2 error or usage)
   are those of the old program.
 - `cargo xtask catalogue prepare` writes only those generated files, so that `tally report` can run.

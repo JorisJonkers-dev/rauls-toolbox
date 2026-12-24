@@ -92,12 +92,14 @@ The progress pages show a reader four levels: track, capability, feature set (a 
 come from two places.
 
 `tracks.toml` sits next to the catalogue folders (`catalogue/tracks.toml` for `catalogue/loot/`). It lists the tracks
-and the capabilities of each, with their titles, in the order a reader sees them. Ids are unique in their list.
+and the capabilities of each, with their titles, in the order a reader sees them. Ids are unique in their list, and no
+track may have the id `tooling`. Both take an optional `summary`, one line for the progress site.
 
 ```toml
 [[track]]
 id = "raul"
 title = "Raul"
+summary = "The mod manager."   # optional
 
 [[track.capability]]
 id = "manage_mods"
@@ -124,6 +126,8 @@ capability, and one group can be split over several. `tally check` fails when th
 track is unknown, a mapped prefix fits no id, or a mapped capability or the capability of a feature in the total is
 not listed for the track.
 A catalogue without a track loads and passes as before, whatever else `[progress]` says, and shows on no track.
+A catalogue of a program that the project builds and checks itself with says `tooling = true` in place of `track`. No
+track counts it; the progress site has a page of its own for such catalogues ([SITE.md](SITE.md)).
 
 Each feature is in exactly one stage, so the four counts add up to the total:
 
@@ -151,21 +155,23 @@ writes one `tally-progress.v1` document, with the same rows over all of them:
 
 ```text
 schema, tool, results
-tracks[]          id, title, counts, catalogues[] and empty_catalogues[] (id; name, optional)
-  capabilities[]  id, title, counts
+tracks[]          id, title, summary (optional), counts, catalogues[] and empty_catalogues[] (id; name, optional)
+  capabilities[]  id, title, summary (optional), counts
     feature_sets[]  id, catalogue, title, counts                 (--depth 2, the default, and 3)
       features[]    id, title, stage, later, works_another_way, needs_game, reach   (--depth 3)
-without_track[]   the catalogues that name no track
+tooling[]         id, name (optional), counts, feature_sets[]: the catalogues with `tooling = true`
+without_track[]   the catalogues that name no track and are no tooling
 broken[]          those of without_track that a report of their own refuses; only when there are any
 ```
 
 `counts` holds `total`, the four stages, `usable` (built or further: the n of "n of m", where m is `total`), and two
 footnote counts that are part of the stages: `works_another_way` (of `not_built`) and `needs_game` (gated: of `built`
 and `tested`). The three marks of a feature are there only when true; `later` means deferred. `reach` is there only for a
-feature that is built in the old programs only, and is then `old programs`. A `name` is there only
-when the catalogue gives one. A track that a catalogue names is always there: `catalogues` holds those its counts come
-from, `empty_catalogues` those with no feature in the total. A capability or feature set without one is left out. A group id is unique in its catalogue only, so
-a feature set also names the catalogue's folder. Feature sets and features come in catalogue order.
+feature that is built in the old programs only, and is then `old programs`. A `name` is there only when the catalogue
+gives one. Every track of `tracks.toml` is there: `catalogues` holds those its counts come from, `empty_catalogues`
+those that name it with no feature in the total. The report of one catalogue has only its own track. A capability or
+feature set without a feature is left out. A group id is unique in its catalogue only, so a feature set also names the
+catalogue's folder. Feature sets and features come in catalogue order.
 
 Two catalogues of one track may not both count a feature with the same id: `report --tracks` refuses it and names the id
 and both catalogues. `tally check` and `report --catalogue` read one catalogue at a time, so they cannot find this. An
