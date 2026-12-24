@@ -16,6 +16,8 @@
 //! Every change is checked before it is saved, by the option's range and then by the generator's own
 //! `Request::validate` on the request the settings give; a refused change leaves the file as it was.
 
+mod preview;
+
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
@@ -26,6 +28,8 @@ use serde_json::{Value, json};
 use toml::Table;
 
 use super::{SETTINGS_FILE, Settings};
+
+pub use preview::{Difference, Edit, Preview, preview};
 
 /// The Contract name of the document `raul lod settings ... --json` prints.
 pub const CONTRACT: &str = "raul-lod-settings";
@@ -1301,6 +1305,56 @@ fn change(action: ChangeAction, keys: Vec<String>, changed: bool) -> Change {
     }
 }
 
+/// `table` with option `key` set to `value`, checked.
+fn with(table: &Table, key: &str, value: &Value) -> Result<Table, Refusal> {
+    let d =
+        descriptor(key).ok_or_else(|| Refusal::new(RefusalCode::UnknownKey, Some(key), None))?;
+    let value = to_toml(d, value)?;
+    check_value(d, &value)?;
+    let mut table = table.clone();
+    put(&mut table, key, value);
+    check_table(&table)?;
+    Ok(table)
+}
+
+/// `table` without `key`, checked, or `None` when the table does not have it.
+fn without(table: &Table, key: &str) -> Result<Option<Table>, Refusal> {
+    let mut table = table.clone();
+    if !remove(&mut table, key) {
+        if descriptor(key).is_none() {
+            return Err(Refusal::new(RefusalCode::UnknownKey, Some(key), None));
+        }
+        return Ok(None);
+    }
+    check_table(&table)?;
+    Ok(Some(table))
+}
+
+/// The keys of `table` that Restore defaults removes, in the order of [`OPTIONS`].
+fn restored_keys(table: &Table) -> Result<Vec<String>, Refusal> {
+    check_table(table)?;
+    let mut all = Vec::new();
+    leaves(table, "", &mut all);
+    let mut keys: Vec<String> = all
+        .into_iter()
+        .map(|(k, _)| k)
+        .filter(|k| descriptor(k).is_some_and(|d| d.restores))
+        .collect();
+    keys.sort_by_key(|k| OPTIONS.iter().position(|d| d.key == k));
+    Ok(keys)
+}
+
+/// The file that the restore point of `at` holds.
+fn read_previous(at: &ProfileSettings) -> Result<Vec<u8>, Refusal> {
+    std::fs::read(at.previous()).map_err(|e| {
+        if e.kind() == std::io::ErrorKind::NotFound {
+            Refusal::new(RefusalCode::NothingToUndo, None, None)
+        } else {
+            Refusal::new(RefusalCode::Unreadable, None, Some(e.to_string()))
+        }
+    })
+}
+
 /// Set option `key` to `value` (JSON: a bool, a number or a list of strings). Setting the default value writes it:
 /// it then counts as changed, and Restore defaults removes it.
 ///
@@ -1308,14 +1362,8 @@ fn change(action: ChangeAction, keys: Vec<String>, changed: bool) -> Change {
 ///
 /// The key is not an option, the value is refused, or the file cannot be read or written. Nothing changed then.
 pub fn set(at: &ProfileSettings, key: &str, value: &Value) -> Result<Change, Refusal> {
-    let d =
-        descriptor(key).ok_or_else(|| Refusal::new(RefusalCode::UnknownKey, Some(key), None))?;
-    let (mut table, _) = read_table(&at.file)?;
-    let value = to_toml(d, value)?;
-    check_value(d, &value)?;
-    let before = table.clone();
-    put(&mut table, key, value);
-    check_table(&table)?;
+    let (before, _) = read_table(&at.file)?;
+    let table = with(&before, key, value)?;
     let changed = table != before;
     if changed {
         save(&at.file, &table)?;
@@ -1333,17 +1381,13 @@ pub fn set(at: &ProfileSettings, key: &str, value: &Value) -> Result<Change, Ref
 ///
 /// The file cannot be read, what is left is refused, or the file cannot be written. Nothing changed then.
 pub fn unset(at: &ProfileSettings, key: &str) -> Result<Change, Refusal> {
-    let (mut table, exists) = read_table(&at.file)?;
-    if !remove(&mut table, key) {
-        if descriptor(key).is_none() {
-            return Err(Refusal::new(RefusalCode::UnknownKey, Some(key), None));
-        }
+    let (table, exists) = read_table(&at.file)?;
+    let Some(table) = without(&table, key)? else {
         let mut c = change(ChangeAction::Unset, vec![key.to_owned()], false);
         c.restore_point = at.restore_point();
         c.file_removed = !exists;
         return Ok(c);
-    }
-    check_table(&table)?;
+    };
     let removed = save(&at.file, &table)?;
     drop_restore_point(at)?;
     let mut c = change(ChangeAction::Unset, vec![key.to_owned()], true);
@@ -1360,15 +1404,7 @@ pub fn unset(at: &ProfileSettings, key: &str) -> Result<Change, Refusal> {
 /// The file cannot be read, holds a key or value that is refused, or cannot be written. Nothing changed then.
 pub fn reset(at: &ProfileSettings, dry_run: bool) -> Result<Change, Refusal> {
     let (mut table, exists) = read_table(&at.file)?;
-    check_table(&table)?;
-    let mut all = Vec::new();
-    leaves(&table, "", &mut all);
-    let mut keys: Vec<String> = all
-        .into_iter()
-        .map(|(k, _)| k)
-        .filter(|k| descriptor(k).is_some_and(|d| d.restores))
-        .collect();
-    keys.sort_by_key(|k| OPTIONS.iter().position(|d| d.key == k));
+    let keys = restored_keys(&table)?;
     let mut c = change(ChangeAction::Reset, keys.clone(), false);
     c.dry_run = dry_run;
     if dry_run || keys.is_empty() {
@@ -1395,20 +1431,7 @@ pub fn reset(at: &ProfileSettings, dry_run: bool) -> Result<Change, Refusal> {
 ///
 /// There is no restore point, or it cannot be put back. Nothing changed then.
 pub fn undo(at: &ProfileSettings) -> Result<Change, Refusal> {
-    let previous = at.previous();
-    let bytes = match std::fs::read(&previous) {
-        Ok(b) => b,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            return Err(Refusal::new(RefusalCode::NothingToUndo, None, None));
-        }
-        Err(e) => {
-            return Err(Refusal::new(
-                RefusalCode::Unreadable,
-                None,
-                Some(e.to_string()),
-            ));
-        }
-    };
+    let bytes = read_previous(at)?;
     let (now, _) = read_table(&at.file).unwrap_or_default();
     let then: Table = String::from_utf8_lossy(&bytes).parse().unwrap_or_default();
     let mut keys: Vec<String> = OPTIONS

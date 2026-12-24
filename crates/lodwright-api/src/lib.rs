@@ -29,14 +29,18 @@ mod budget;
 mod defaults;
 mod error;
 mod generate;
+pub mod heightmap;
 pub mod landmarks;
 pub mod load;
 mod pack;
+pub mod probe;
 pub mod process;
 mod profile;
 mod progress;
 mod shipped;
 mod staging;
+pub mod terrain_plan;
+pub mod verify;
 
 /// The identity of this generator build: its version and a hash of the code and lock file that decide what a run
 /// writes. An output whose manifest names another build is rebuilt whole (#422).
@@ -44,7 +48,7 @@ pub const BUILD: &str = env!("LODWRIGHT_BUILD");
 
 pub use defaults::request_defaults;
 pub use error::Error;
-pub use generate::{GenerateOutcome, GenerateRequest, generate};
+pub use generate::{GenerateOutcome, GenerateRequest, check_output, generate};
 pub use lodwright_contract::{API_CONTRACT, API_VERSION};
 pub use process::{peak_memory_mib, process_cpu_ms, reset_peak_memory};
 pub use progress::{CancelToken, NoProgress, Progress, ProgressEvent, ProgressSink, Step};

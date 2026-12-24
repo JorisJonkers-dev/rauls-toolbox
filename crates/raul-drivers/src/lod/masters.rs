@@ -11,7 +11,7 @@ use lodwright_api::load::find_plugin;
 use serde::{Deserialize, Serialize};
 
 /// Why a plugin cannot be loaded: one master it needs and what is wrong with it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Needed {
     /// The master's file name, as the plugin names it.
     pub master: String,
@@ -21,7 +21,7 @@ pub struct Needed {
 }
 
 /// A plugin left out of the LOD.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct LeftOut {
     /// The plugin.
     pub plugin: String,

@@ -84,6 +84,25 @@ impl LodOutcome {
     }
 }
 
+/// What a run renames the LOD Mod `name` aside to while it puts the new one in.
+fn previous_name(name: &str) -> String {
+    format!("{name} previous")
+}
+
+/// Refuses when the folder `mods` has a Mod called `name`, or called what a run renames it aside to, that is not
+/// generated LOD.
+pub(super) fn check_name(mods: &Path, name: &str) -> Result<(), String> {
+    [name, &previous_name(name)]
+        .into_iter()
+        .find(|n| find_ci(mods, n).is_some() && !marker::is_generated(mods, n))
+        .map_or(Ok(()), |taken| {
+            Err(format!(
+                "a Mod named `{taken}` is in the Instance and is not generated LOD; rename or remove it, then generate \
+                 again"
+            ))
+        })
+}
+
 fn result(req: &LodRequest) -> LodResult {
     LodResult {
         schema_version: SCHEMA_VERSION,
@@ -198,7 +217,7 @@ fn change(instance: &NvmodInstance, profile: &str, change: &Change) -> Result<()
 /// goes; alone it is the only copy, stopped between the rename and the install, and is renamed back.
 fn recover(instance: &NvmodInstance, profile: &str, name: &str) -> Result<(), String> {
     let mods = instance.root.join("mods");
-    let previous = format!("{name} previous");
+    let previous = previous_name(name);
     if find_ci(&mods, &previous).is_none() {
         return Ok(());
     }
@@ -223,9 +242,9 @@ struct Replaced {
 /// copy an interrupted run renamed aside), or the old shared one when the Profile lists that instead.
 fn replaced_meta(instance: &NvmodInstance, profile: &str, name: &str) -> Option<Vec<u8>> {
     let mods = instance.root.join("mods");
-    let legacy_previous = format!("{LEGACY_MOD_NAME} previous");
+    let legacy_previous = previous_name(LEGACY_MOD_NAME);
     let dir = find_ci(&mods, name)
-        .or_else(|| find_ci(&mods, &format!("{name} previous")))
+        .or_else(|| find_ci(&mods, &previous_name(name)))
         .or_else(|| listed(instance, profile, LEGACY_MOD_NAME).and(find_ci(&mods, LEGACY_MOD_NAME)))
         // An interrupted run of the old shared Mod left only its renamed-aside copy.
         .or_else(|| {
@@ -247,7 +266,7 @@ fn replace_mod(
     source: &Path,
 ) -> Result<(u64, Vec<String>), String> {
     let mods = instance.root.join("mods");
-    let previous = format!("{name} previous");
+    let previous = previous_name(name);
     recover(instance, profile, name)?;
     recover(instance, profile, LEGACY_MOD_NAME)?;
     let replaced = if find_ci(&mods, name).is_some() {
@@ -563,6 +582,32 @@ pub fn generate_with_cancel(
     generate_stopped(req, cancel, Stop::Process, emit)
 }
 
+/// Builds the LOD that `job` asks for, in the folders that it names itself: no Instance is read or changed. It stops when
+/// `cancel` says so, and with an error after `timeout`; the next run goes on from what it finished.
+///
+/// # Errors
+///
+/// As [`lodwright_api::generate`], and `timed_out`.
+pub fn generate_in_folder(
+    job: &GenerateRequest,
+    cancel: &CancelToken,
+    timeout: Duration,
+    emit: &mut dyn FnMut(Event),
+) -> Result<GenerateOutcome, lodwright_api::Error> {
+    let stopped = || cancel.is_cancelled();
+    let run = inproc::generate_with_events(job, cancel, Stop::Run(&stopped), timeout, emit);
+    match run.answer {
+        Ok(GenerateOutcome::Cancelled) if run.timed_out => Err(lodwright_api::Error::new(
+            "timed_out",
+            format!(
+                "LOD generation ran longer than {} seconds and was stopped; the next run goes on where it was",
+                timeout.as_secs()
+            ),
+        )),
+        answer => answer,
+    }
+}
+
 #[allow(clippy::too_many_lines)] // one flow: plan, run, read, keep
 fn generate_stopped(
     req: &LodRequest,
@@ -595,14 +640,8 @@ fn generate_stopped(
     let mods = instance.root.join("mods");
     // The Mod name, and the name an interrupted run renames it aside to, must be ours before anything replaces,
     // renames or removes them. The old shared name's backup is ours by name: that Mod had no marker.
-    let previous = format!("{name} previous");
-    if let Some(taken) = [&name, &previous]
-        .into_iter()
-        .find(|n| find_ci(&mods, n).is_some() && !marker::is_generated(&mods, n))
-    {
-        let why = format!(
-            "a Mod named `{taken}` is in the Instance and is not generated LOD; rename or remove it, then generate again; nothing changed"
-        );
+    if let Err(why) = check_name(&mods, &name) {
+        let why = format!("{why}; nothing changed");
         return fail(r, Status::Refused, LodErrorCode::PlanRefused, None, why);
     }
     // One run per Profile: held until this run ends, released by the system if the process dies.
@@ -861,5 +900,48 @@ fn generate_stopped(
                 format!("putting the LOD into the Instance failed and was rolled back: {why}");
             fail(r, Status::Failed, LodErrorCode::AddModFailed, None, why)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use lodwright_testkit::land::Heights;
+    use lodwright_testkit::world::{SyntheticWorld, world_plugin};
+    use nvdata_testkit::TempDir;
+
+    #[test]
+    fn a_run_without_an_instance_that_outlasts_its_time_is_an_error_and_the_next_one_finishes() {
+        let dir = TempDir::new("raul-lod-folder");
+        let world = SyntheticWorld::new(0xB00, "Island").cell(0, 0, Heights::flat(16.0));
+        std::fs::write(
+            dir.path().join("Island.esm"),
+            world_plugin(&[], &world, false),
+        )
+        .unwrap();
+        let out = TempDir::new("raul-lod-folder-out");
+        let mut request = LodwrightRequest::new(
+            dir.path().to_str().unwrap(),
+            &["Island.esm"],
+            out.path().join("lod").to_str().unwrap(),
+        );
+        request.objects.enabled = false;
+        request.trees.enabled = false;
+        request.terrain.land_textures = false;
+        let mut job = GenerateRequest::new(request);
+        job.allow_in_repo = true;
+        let run = |time| generate_in_folder(&job, &CancelToken::new(), time, &mut |_| ());
+        let late = run(Duration::ZERO).unwrap_err();
+        assert_eq!(late.code, "timed_out");
+        assert!(matches!(
+            run(Duration::from_secs(600)),
+            Ok(GenerateOutcome::Done { .. })
+        ));
+        let cancel = CancelToken::new();
+        cancel.cancel();
+        assert!(matches!(
+            generate_in_folder(&job, &cancel, Duration::from_secs(600), &mut |_| ()),
+            Ok(GenerateOutcome::Cancelled)
+        ));
     }
 }

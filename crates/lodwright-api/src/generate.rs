@@ -7,8 +7,8 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use lodwright_contract::{
-    BlockCounts, MANIFEST_FILE, Manifest, ManifestBlock, ManifestFile, Request, ResultDoc, Status,
-    WARNINGS_FILE, WarningRecord, WarningsFile, Written, sha256_digest,
+    BlockCounts, LevelRequest, MANIFEST_FILE, Manifest, ManifestBlock, ManifestFile, Request,
+    ResultDoc, Status, WARNINGS_FILE, WarningRecord, WarningsFile, Written, sha256_digest,
 };
 use lodwright_core::terrain::{LevelSettings, TerrainSettings};
 use lodwright_core::worldspace::Worldspace;
@@ -96,14 +96,13 @@ fn specular_warnings(tiles: &lodwright_gen::LandTiles) -> Vec<String> {
         .collect()
 }
 
-fn terrain_settings(request: &Request) -> TerrainSettings {
-    if request.terrain.levels.is_empty() {
+/// The settings of the terrain levels that a request lists, the defaults when it lists none.
+pub(crate) fn terrain_settings(levels: &[LevelRequest]) -> TerrainSettings {
+    if levels.is_empty() {
         return TerrainSettings::default();
     }
     TerrainSettings {
-        levels: request
-            .terrain
-            .levels
+        levels: levels
             .iter()
             .map(|l| LevelSettings {
                 level: l.level,
@@ -137,9 +136,9 @@ fn resolve(p: &Path) -> std::path::PathBuf {
     }
 }
 
-/// Whether `path` (the output folder) lies inside a git working tree, judged both by its own path and by the folder
-/// it resolves to: a link that sits in a working tree or points into one is refused.
-fn inside_git_tree(path: &Path) -> bool {
+/// Whether `path` (a folder, or a file) lies inside a git working tree, judged both by its own path and by what it
+/// resolves to: a link that sits in a working tree or points into one is refused.
+pub(crate) fn inside_git_tree(path: &Path) -> bool {
     let absolute = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
     // the folder itself counts too: an output folder that is a working tree's root is inside it
     [absolute.clone(), resolve(&absolute)]
@@ -165,6 +164,36 @@ fn refuse_output(request: &Request, allow_in_repo: bool) -> Result<(), Error> {
         ));
     }
     Ok(())
+}
+
+/// Refuses an output folder that holds files of somebody else, unless the job may replace them.
+fn refuse_foreign_files(job: &GenerateRequest, has_manifest: bool) -> Result<(), Error> {
+    if has_manifest || job.overwrite || !non_empty(Path::new(&job.request.output_dir)) {
+        return Ok(());
+    }
+    Err(Error::new(
+        "output_not_empty",
+        "the output folder is not empty and has no manifest",
+    ))
+}
+
+/// What [`generate`] refuses about the request and its output folder, before it reads a plugin. A preview calls it.
+///
+/// # Errors
+/// `request_invalid`, `output_in_repo`, `output_in_data` or `output_not_empty`.
+pub fn check_output(job: &GenerateRequest) -> Result<(), Error> {
+    check_request(job)?;
+    refuse_foreign_files(
+        job,
+        read_manifest(Path::new(&job.request.output_dir)).is_some(),
+    )
+}
+
+fn check_request(job: &GenerateRequest) -> Result<(), Error> {
+    job.request
+        .validate()
+        .map_err(|e| Error::new("request_invalid", "the request is not valid").with_detail(e))?;
+    refuse_output(&job.request, job.allow_in_repo)
 }
 
 /// Add warnings to the document, keeping at most twenty lines and a last line that counts the rest.
@@ -384,10 +413,7 @@ pub fn generate(
 ) -> Result<GenerateOutcome, Error> {
     let request = &job.request;
     let version = env!("CARGO_PKG_VERSION");
-    request
-        .validate()
-        .map_err(|e| Error::new("request_invalid", "the request is not valid").with_detail(e))?;
-    refuse_output(request, job.allow_in_repo)?;
+    check_request(job)?;
     let (data, out) = (
         Path::new(&request.data_folder),
         Path::new(&request.output_dir),
@@ -467,12 +493,7 @@ pub fn generate(
             result: Box::new(doc),
         });
     }
-    if old.is_none() && non_empty(out) && !job.overwrite {
-        return Err(Error::new(
-            "output_not_empty",
-            "the output folder is not empty and has no manifest",
-        ));
-    }
+    refuse_foreign_files(job, old.is_some())?;
     if cancel.is_cancelled() {
         return Ok(GenerateOutcome::Cancelled);
     }
@@ -494,7 +515,7 @@ pub fn generate(
             }
         }
     }
-    let terrain_levels: Vec<u32> = terrain_settings(request)
+    let terrain_levels: Vec<u32> = terrain_settings(&request.terrain.levels)
         .levels
         .iter()
         .map(|l| l.level)
@@ -524,7 +545,7 @@ pub fn generate(
     };
     let resolver = lodwright_core::texture::TextureResolver::from_load_order(&loaded.plugins)
         .map_err(|e| load_order_error(&e))?;
-    let settings = terrain_settings(request);
+    let settings = terrain_settings(&request.terrain.levels);
     // validate() has checked that every key is eight hex digits
     let texture_scales: BTreeMap<u32, f32> = request
         .terrain

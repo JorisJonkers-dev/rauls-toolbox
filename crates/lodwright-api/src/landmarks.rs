@@ -21,7 +21,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
-use crate::load::{load_plugins_with, select_worlds};
+use crate::load::{load_plugins_with, read_text, select_worlds};
 
 /// The contract name of the report document.
 pub const LANDMARKS_CONTRACT: &str = "lodwright-landmarks";
@@ -127,6 +127,30 @@ pub fn parse_landmarks(text: &str) -> Result<Vec<Landmark>, String> {
         });
     }
     Ok(list)
+}
+
+/// The landmarks of the file `file` (see [`parse_landmarks`]).
+///
+/// # Errors
+/// `landmarks_unreadable` or `landmarks_invalid`.
+pub fn read_landmarks(file: &Path) -> Result<Vec<Landmark>, Error> {
+    let text = read_text(file).map_err(|e| {
+        Error::new("landmarks_unreadable", "cannot read the landmark file").with_detail(e)
+    })?;
+    parse_landmarks(&text).map_err(|e| Error::new("landmarks_invalid", e))
+}
+
+/// A report that was saved before.
+///
+/// # Errors
+/// `report_unreadable`, or `report_invalid` when the file is not such a report.
+pub fn read_report(file: &Path) -> Result<LandmarksDoc, Error> {
+    let text = read_text(file).map_err(|e| {
+        Error::new("report_unreadable", "cannot read the saved report").with_detail(e)
+    })?;
+    serde_json::from_str(&text).map_err(|e| {
+        Error::new("report_invalid", "the file is not a landmark report").with_detail(e.to_string())
+    })
 }
 
 /// What the report says of one landmark.

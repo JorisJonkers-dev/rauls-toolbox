@@ -2,19 +2,10 @@
 // Ported-From: lodwright-rs/lodwright-cli
 //! The `probe` command: numbers and structure of one file, never its content.
 
-use std::io::{Read, Write};
+use std::io::Write;
 use std::path::Path;
 
-use lodwright_core::probe::{self, MAX_FILE_BYTES, Value, flat};
-
-/// Which reader to use.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Kind {
-    Nif,
-    Dds,
-    Settings,
-    Dtl,
-}
+use lodwright_api::probe::{Kind, probe};
 
 /// Parsed arguments of `probe`.
 #[derive(Debug)]
@@ -55,16 +46,10 @@ fn parse(args: &[&str]) -> Result<Arguments, String> {
     let [kind, file] = positional.as_slice() else {
         return Err("probe takes a kind (nif, dds, settings or dtl) and one file".into());
     };
-    let kind = match *kind {
-        "nif" => Kind::Nif,
-        "dds" => Kind::Dds,
-        "settings" => Kind::Settings,
-        "dtl" => Kind::Dtl,
-        other => {
-            return Err(format!(
-                "unknown kind {other:?}: use nif, dds, settings or dtl"
-            ));
-        }
+    let Some(kind) = Kind::parse(kind) else {
+        return Err(format!(
+            "unknown kind {kind:?}: use nif, dds, settings or dtl"
+        ));
     };
     Ok(Arguments {
         kind,
@@ -74,64 +59,15 @@ fn parse(args: &[&str]) -> Result<Arguments, String> {
     })
 }
 
-/// Whether `file` or any folder above it holds a `.git` entry.
-fn inside_git_tree(file: &Path) -> bool {
-    let absolute = std::fs::canonicalize(file).unwrap_or_else(|_| file.to_path_buf());
-    absolute
-        .parent()
-        .into_iter()
-        .flat_map(Path::ancestors)
-        .any(|dir| dir.join(".git").exists())
-}
-
-fn read_report(arguments: &Arguments) -> Result<Value, String> {
-    let path = Path::new(&arguments.file);
-    let metadata =
-        std::fs::metadata(path).map_err(|e| format!("cannot read the file: {}", e.kind()))?;
-    if !metadata.is_file() {
-        return Err("not a regular file".into());
-    }
-    let open =
-        || std::fs::File::open(path).map_err(|e| format!("cannot read the file: {}", e.kind()));
-    match arguments.kind {
-        Kind::Settings | Kind::Dtl => {
-            let mut head = Vec::new();
-            open()?
-                .take(flat::LEADING_BYTES as u64)
-                .read_to_end(&mut head)
-                .map_err(|e| format!("cannot read the file: {}", e.kind()))?;
-            flat::probe(metadata.len(), &head).map_err(|e| e.to_string())
-        }
-        Kind::Nif | Kind::Dds => {
-            if metadata.len() > MAX_FILE_BYTES {
-                return Err("the file is too large to probe".into());
-            }
-            let mut data = Vec::new();
-            open()?
-                .take(MAX_FILE_BYTES)
-                .read_to_end(&mut data)
-                .map_err(|e| format!("cannot read the file: {}", e.kind()))?;
-            let report = if arguments.kind == Kind::Nif {
-                probe::nif::probe(&data)
-            } else {
-                probe::dds::probe(&data)
-            };
-            report.map_err(|e| e.to_string())
-        }
-    }
-}
-
 /// Run `probe` with `args` (after the command name), printing the report to `out`.
 pub fn run(args: &[&str], out: &mut dyn Write) -> Result<(), Outcome> {
     let arguments = parse(args).map_err(Outcome::Usage)?;
-    if !arguments.allow_in_repo && inside_git_tree(Path::new(&arguments.file)) {
-        return Err(Outcome::Failed(
-            "refusing to read a file inside a git working tree (a report about game data must not be taken from a repository checkout); \
-             pass --allow-in-repo to override"
-                .into(),
-        ));
-    }
-    let report = read_report(&arguments).map_err(Outcome::Failed)?;
+    let report = probe(
+        arguments.kind,
+        Path::new(&arguments.file),
+        arguments.allow_in_repo,
+    )
+    .map_err(|failure| Outcome::Failed(crate::failure::reason(&failure)))?;
     let text = if arguments.json {
         report.to_json() + "\n"
     } else {

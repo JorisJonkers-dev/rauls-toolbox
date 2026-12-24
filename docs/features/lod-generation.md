@@ -1,49 +1,67 @@
 # Generating LOD
 
-Summary: build the distant view (terrain, water, objects, trees) for a Profile with `raul-legacy lod` or `lodwright`.
+Summary: build the distant view (terrain, water, objects, trees) for a Profile, or for plugins in a folder, with `raul lod`.
 
 lodwright reads a Load order and the files of a Data folder and writes LOD: terrain blocks with water, terrain
-textures, the world settings file, object blocks with atlases, tree LOD and a manifest. `raul-legacy lod generate` does this for
-a Profile and keeps the output as the Mod `Generated LOD (<Profile>)`.
+textures, the world settings file, object blocks with atlases, tree LOD and a manifest. `raul lod generate` does this
+for a Profile and keeps the output as the Mod `Generated LOD (<Profile>)`.
 
 ## State
 
-The `raul` commands on this page are in `raul-legacy`, the old Toolbox command line, until it and `raul` merge.
-
-Built. `lodwright plan`, `generate`, `schema`, `defaults` and the Raul commands `lod plan`, `generate`, `mods`, `estimate`,
-`masters` and `settings` exist. Loading the generated blocks in the game has not been checked by a test; that is
+Built. The commands on this page are in the new `raul`. The older forms, `raul-legacy lod` and the program `lodwright`,
+still work and go later. Loading the generated blocks in the game has not been checked by a test; that is
 marked "owner only" in [the gap list](../components/lodwright/gap-list.md).
 
 ## How to use it
 
 ```sh
-raul-legacy lod settings show --instance ~/raul/inst --profile Default
-raul-legacy lod settings set output.trees false --instance ~/raul/inst --profile Default
-raul-legacy lod plan --instance ~/raul/inst --profile Default       # the request that would be sent; nothing runs
-raul-legacy lod estimate --instance ~/raul/inst --profile Default   # expected size and time (terrain only)
-raul-legacy lod generate --instance ~/raul/inst --profile Default --world MadeUpWorld
-lodwright plan --data ~/data-folder --load-order plugins.txt          # on its own: blocks per level, counts
-lodwright generate --data ~/data-folder --load-order plugins.txt --out ~/lod-out
+raul lod settings show                          # every setting with its value and its default
+raul lod settings set output.trees false        # shows the change, asks, then writes it
+raul lod settings unset output.trees            # the default again
+raul lod settings reset                         # every default again
+raul lod settings undo                          # takes back the last reset
+raul lod request                                # what a run would be asked to build; nothing runs
+raul lod masters                                # the plugins that are left out because a master is missing
+raul lod estimate                               # the expected size and time
+raul lod plan                                   # blocks, triangles and size of the terrain, for each world
+raul lod generate                               # shows the plan, asks, then builds
+raul lod generate --world MadeUpWorld --dry-run # only shows the plan
+raul lod mods                                   # the generated LOD in the Profile, and whether it is out of date
+raul lod plan --data Data --plugins plugins.txt
+raul lod generate --data Data --plugins plugins.txt --out lod-out --leave-out trees   # no Instance
 ```
+
+Each command for a Profile takes `--instance` and `--profile`; without them it works on the current Instance and its
+active Profile. `raul-legacy lod plan` is `raul lod request` now, because `raul lod plan` plans the terrain. A request
+file is not an input any more: `--data`, `--plugins` and `--out` take its place.
 
 ## What happens
 
-- `lod plan` builds the request from the Profile's active plugins, its Staging tree and `raul-lod.toml` in the Profile's
-  folder, checks it against the published schema and prints it. `lod mods` lists the generated LOD Mods the Profile has.
+- `raul lod request` builds the request from the active plugins of the Profile, its Staging tree and `raul-lod.toml` in
+  the folder of the Profile, checks it against the published schema and shows it. A Profile without a Staging tree is
+  refused, with the command that builds one.
+- `raul lod generate` first says what it builds, how large that is and how long it takes, which plugins are left out, and
+  whether it adds the Mod or takes the place of the one before. A plan is refused when the plugins or the settings changed
+  since it was made.
+- Before a run it compares the size with the free space where the LOD is built, and refuses when that is too little. For
+  files that size is the terrain only, so with objects and trees keep more free. For a
+  Profile it counts the size twice, because the LOD is built in a folder of its own and copied into the Mod.
+- A run can be stopped. The Mod then stays as it was, and the next run goes on with the blocks that are done.
 - `lod generate` builds in a folder next to the output and replaces the output only when it is complete. The Mod it
   replaces gives the new one its place and its enabled state; a new Mod goes on top, enabled. If the new Mod cannot be added,
   the old one is put back. A run that stops early leaves the Mod as it was.
 - An output folder inside a git working tree is refused unless `--allow-in-repo` (this run) or the Profile's
   `allow_in_repo` setting allows it. `--timeout-secs` (default two hours, at most a week) is checked between terrain blocks,
-  worlds and steps. `--dry-run` writes nothing.
+  worlds and steps. `--dry-run` shows the plan and builds nothing.
 - A second run with the same request and plugins does nothing; when only some inputs changed, terrain blocks whose inputs
   did not change are kept.
-- `lod settings set` checks a value first; a refused value changes nothing. `reset` removes every generation setting
+- `raul lod settings set` checks a value first; a refused value changes nothing. `reset` removes every generation setting
   (`allow_in_repo` stays) and keeps the old file as `raul-lod.toml.previous`; `undo` puts it back, one level.
-- `--json` prints `raul-events` lines. Exit codes follow `raul-legacy ttw`: 0 success, 2 refused or unsupported,
-  4 failed or cancelled. `lodwright` exits 0 ok, 1 failed, 2 usage, 3 unsupported; with no data, plugins and `--out`
-  (or request) it answers `unsupported` (exit 3) and writes nothing.
-- `lodwright generate --events FILE` writes one JSON line per finished terrain, object and tree block.
+- With files the LOD goes into the folder of `--out`, and no Instance is read or changed. A folder with other files is
+  refused unless `--overwrite` is given; then those files stay. `--leave-out` leaves out `land-textures`, `water`, `objects`
+  or `trees`. A Profile says this in its LOD settings, and packs its LOD into an archive unless `output.pack` is off.
+- `--json` prints the outcome as one document. Exit codes: 0 done, 2 refused, 3 a file that is damaged, 4 failed or
+  stopped, 5 a wrong command line.
 
 ### Packed LOD, and when you may still see the original distant land
 
@@ -68,7 +86,7 @@ files and JIP LN is not in the Profile. Raul does not change anything by itself.
 
 ## Limits and known faults
 
-- `lod estimate` covers terrain only; objects and trees are not in lodwright's plan.
+- `raul lod plan` covers terrain only, with the levels as the LOD settings of the Profile have them. Without a recorded build `raul lod estimate` reads its figures from that plan.
 - The gap list names the open items: in-game load check, hiding unseen faces, per-block quality tuning,
   a memory cap option and streaming of large plugins.
 
@@ -78,6 +96,6 @@ files and JIP LN is not in the Profile. Raul does not change anything by itself.
   [`docs/components/lodwright/`](../components/lodwright/README.md). See also [lod-inspection.md](lod-inspection.md).
 - Crates: [`lodwright-cli`](../../crates/lodwright-cli/), [`lodwright-api`](../../crates/lodwright-api/),
   [`lodwright-gen`](../../crates/lodwright-gen/), [`lodwright-core`](../../crates/lodwright-core/),
-  [`raul-drivers`](../../crates/raul-drivers/src/lod.rs), [`raul-cli-legacy`](../../crates/raul-cli-legacy/src/lod.rs).
-- Tests: `crates/raul-cli-legacy/tests/lod.rs`, `lod_generate.rs`, `lod_settings.rs`, `lod_stop.rs`; the tests of the
-  `lodwright-*` crates; catalogue [`catalogue/lodwright/`](../../catalogue/lodwright/).
+  [`raul-drivers`](../../crates/raul-drivers/src/lod.rs), [`raul-jobs`](../../crates/raul-jobs/src/lod.rs).
+- Tests: `crates/raul-jobs/src/lod/tests.rs`; `crates/raul-cli-legacy/tests/lod.rs`, `lod_generate.rs`,
+  `lod_settings.rs`, `lod_stop.rs`; the tests of the `lodwright-*` crates; catalogue [`catalogue/lodwright/`](../../catalogue/lodwright/).

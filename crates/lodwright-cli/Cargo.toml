@@ -17,8 +17,6 @@ name = "lodwright"
 path = "src/main.rs"
 
 [dependencies]
-lodwright-core = { path = "../lodwright-core" }
-lodwright-gen = { path = "../lodwright-gen" }
 lodwright-contract = { path = "../lodwright-contract" }
 lodwright-api = { path = "../lodwright-api" }
 serde.workspace = true
@@ -26,6 +24,8 @@ serde_json.workspace = true
 workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
 
 [dev-dependencies]
+lodwright-core = { path = "../lodwright-core" }
+lodwright-gen = { path = "../lodwright-gen" }
 nvdata-dds = { path = "../nvdata-dds" }
 nvdata-nif = { path = "../nvdata-nif" }
 lodwright-testkit = { path = "../lodwright-testkit" }

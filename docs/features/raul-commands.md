@@ -8,9 +8,9 @@ Toolbox command line, built as the program `raul-legacy`, which holds nearly all
 ## State
 
 Partly built. The new `raul` is built from a registry of jobs ([ADR 0056](../adr/0056-one-interface-raul.md)). The
-registered jobs are `doctor`, `game find`, [`logs`](run-logs.md), [`sort`](load-order-sorting.md) with `check`, `files` and `rules`, and `verify`; `raul schema` prints the JSON Schemas of the jobs, and `raul mcp` serves them, except `logs`, to an assistant
+registered jobs are `doctor`, `game find`, [`lod`](lod-generation.md) with its commands, [`logs`](run-logs.md), [`sort`](load-order-sorting.md) with `check`, `files` and `rules`, and `verify`; `raul schema` prints the JSON Schemas of the jobs, and `raul mcp` serves them, except `logs`, to an assistant
 ([raul-mcp.md](raul-mcp.md)). `raul play` is not a job yet: it parses and prints `not available yet` (exit 1). The commands planned in section 8.5 of [PLAN.md](../PLAN.md) beyond these
-(`game get`, `game verify`, `account`, `engine`, `mods`, `loadorder`, `lod`, `ttw`, `compat`) are not in the new program.
+(`game get`, `game verify`, `account`, `engine`, `mods`, `loadorder`, `ttw`, `compat`) are not in the new program.
 The old command line is complete for what it covers; the two are not merged.
 
 ## How to use it

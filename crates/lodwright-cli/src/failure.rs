@@ -13,7 +13,8 @@ pub fn reason(failure: &Failure) -> String {
         text.push_str(detail);
     }
     match failure.code {
-        "output_in_repo" => text.push_str("; pass --allow-in-repo to override"),
+        "output_in_repo" | "file_in_repo" => text.push_str("; pass --allow-in-repo to override"),
+        "folder_in_repo" => text.push_str(", or pass --allow-in-repo for this run"),
         "output_not_empty" => text.push_str(": use an empty folder or pass --overwrite"),
         "no_plugins" => text.push_str(": use --plugin NAME (repeatable) or --load-order FILE"),
         _ => {}
