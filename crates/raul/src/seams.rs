@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! What the program puts behind the seams of the jobs: the lock of an Instance, which `nvmod` and the launcher take
-//! too, the one runner that starts programs and hands them the id of this run, and the free space of a folder.
+//! too, the one runner that starts programs and hands them the id of this run, `curl` for the network, and the free
+//! space of a folder.
 
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
+use nvbase_fetch_curl::CurlFetcher;
 use nvbase_jobs::{CancelToken, Failure, Outcome};
 use raul_core::instance_lock::{InstanceGuard, LockRefused};
 use raul_jobs::{Env, Held, InstanceLocks, Program, Programs};
@@ -70,11 +72,14 @@ impl Programs for Started {
     }
 }
 
-/// `env` with the seams filled in.
+/// `env` with the seams filled in, and the folders that `raul-core` knows.
 pub fn fill(env: Env) -> Env {
     Env {
+        data: raul_core::data::folder(),
+        tools: Some(raul_core::pinned::Store::default_location()),
         locks: Some(Arc::new(LockFiles)),
         programs: Some(Arc::new(Started)),
+        fetcher: Some(Arc::new(CurlFetcher::default())),
         free_space: Some(raul_core::space::free_bytes),
         ..env
     }
@@ -97,6 +102,16 @@ mod tests {
         assert!(refused.summary.contains("in use"), "{refused}");
         drop(held);
         assert!(env.lock(temp.path(), "sort").is_ok());
+    }
+
+    #[test]
+    fn the_program_may_lock_start_and_fetch_and_knows_its_folders() {
+        let env = fill(Env::default());
+        assert!(env.locks.is_some() && env.programs().is_ok());
+        let fetcher = format!("{:?}", env.fetcher().unwrap());
+        assert!(fetcher.contains("curl"), "{fetcher}");
+        assert_eq!(env.data, raul_core::data::folder());
+        assert!(env.tools.is_some());
     }
 
     #[test]

@@ -2,9 +2,9 @@
 
 //! What the jobs may read of the machine they run on, as plain values: where Raul's settings file is, which game
 //! folders and Instances the settings name, and which Instance is current. What a job does to the machine through
-//! another crate is a seam here: the lock of an Instance, the start of a program and the free space of a folder. A face
-//! builds one `Env` when the program starts and passes it to [`crate::registry`]; no entry reads the environment or the
-//! disk for it.
+//! another crate is a seam here: the lock of an Instance, the start of a program, the network and the free space of a
+//! folder. A face builds one `Env` when the program starts and passes it to [`crate::registry`]; no entry reads the
+//! environment or the disk for it.
 //!
 //! A job takes an Instance and a Profile by name. [`Env::resolve_instance`] turns the name of an Instance (or its
 //! absence) into a folder, with no disk access. Which Profile is active is in the Instance's own file and nowhere
@@ -16,7 +16,7 @@ use std::sync::Arc;
 use nvbase_jobs::Failure;
 use nvplay_install::Places;
 
-use crate::seams::{Held, InstanceLocks, Programs};
+use crate::seams::{Fetches, Held, InstanceLocks, Programs};
 
 /// An Instance that Raul knows, by its name.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -45,10 +45,17 @@ pub struct Env {
     pub current_instance: Option<String>,
     /// The folder of the run logs, which `logs` reads. None in a program that must not look.
     pub logs: Option<PathBuf>,
+    /// The folder where Raul keeps its own data, such as the engines. None when the machine has no place for it.
+    pub data: Option<PathBuf>,
+    /// The store of the tools and data files with a pinned version, which `nvmod` uses too. None in a program that
+    /// must not look.
+    pub tools: Option<PathBuf>,
     /// The locks of the Instances. Without them every job that changes an Instance refuses.
     pub locks: Option<Arc<dyn InstanceLocks>>,
     /// Starts programs. None in a program that must not start any.
     pub programs: Option<Arc<dyn Programs>>,
+    /// Fetches files. None in a program that must not reach the network.
+    pub fetcher: Option<Arc<dyn Fetches>>,
     /// Tells how many bytes are free where a folder is, or nothing when the system does not say. None in a program
     /// that must not look. An answer that is not known stops no job.
     pub free_space: Option<fn(&Path) -> Option<u64>>,
@@ -133,10 +140,24 @@ impl Env {
             .as_deref()
             .ok_or_else(|| Failure::refused("this program starts no other programs"))
     }
+
+    /// What fetches files.
+    ///
+    /// # Errors
+    ///
+    /// A refusal when this program fetches none.
+    pub fn fetcher(&self) -> Result<&dyn Fetches, Failure> {
+        self.fetcher
+            .as_deref()
+            .ok_or_else(|| Failure::refused("this program fetches no files"))
+    }
 }
 
 #[cfg(test)]
 mod tests {
+    use nvbase_fetch::{FetchRequest, ScriptedFetcher, Step, TempFile};
+    use nvbase_jobs::{CancelToken, NoProgress};
+
     use super::*;
 
     fn instance(name: &str) -> KnownInstance {
@@ -226,11 +247,33 @@ mod tests {
     }
 
     #[test]
-    fn a_program_without_locks_or_without_programs_says_so() {
+    fn a_program_without_locks_programs_or_a_network_says_so() {
         let env = Env::default();
         let failure = env.lock(Path::new("/i"), "x").err().unwrap();
         assert!(failure.summary.contains("cannot lock an Instance"));
         let failure = env.programs().err().unwrap();
         assert!(failure.summary.contains("starts no other programs"));
+        let failure = env.fetcher().err().unwrap();
+        assert!(failure.summary.contains("fetches no files"));
+    }
+
+    #[test]
+    fn a_job_fetches_with_what_the_program_put_in() {
+        let script = Arc::new(ScriptedFetcher::new([Step::file("made up")]));
+        let env = Env {
+            fetcher: Some(script.clone()),
+            ..Env::default()
+        };
+        let temp = tempfile::tempdir().unwrap();
+        let mut file = TempFile::create(&temp.path().join("list")).unwrap();
+        let request = FetchRequest::new("https://example.invalid/list".parse().unwrap(), 100);
+        let done = env
+            .clone()
+            .fetcher()
+            .unwrap()
+            .fetch(&request, &mut file, &mut NoProgress, &CancelToken::new())
+            .unwrap();
+        assert_eq!(done.bytes, 7);
+        assert_eq!(script.asked(), [request]);
     }
 }

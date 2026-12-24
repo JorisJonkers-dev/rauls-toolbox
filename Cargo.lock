@@ -3012,6 +3012,7 @@ name = "raul"
 version = "0.0.0"
 dependencies = [
  "ctrlc",
+ "nvbase-fetch-curl",
  "nvbase-jobs",
  "nvdiag-log",
  "nvplay-testkit",
@@ -3217,19 +3218,34 @@ dependencies = [
 name = "raul-jobs"
 version = "0.0.0"
 dependencies = [
+ "insta",
+ "lodwright-api",
+ "lodwright-contract",
+ "lodwright-testkit",
+ "loot-api",
+ "nvbase-fetch",
+ "nvbase-files",
  "nvbase-jobs",
  "nvbase-time",
+ "nvdata-testkit",
  "nvdiag-api",
  "nvmod-api",
  "nvmod-testkit",
+ "nvplay-contract",
  "nvplay-install",
  "nvplay-testkit",
+ "raul-core",
+ "raul-drivers",
+ "raul-engine",
  "raul-job",
  "schemars",
  "serde",
  "serde_json",
  "tempfile",
  "toml",
+ "ttwright-api",
+ "ttwright-contract",
+ "ttwright-testkit",
  "workspace-hack",
 ]
 

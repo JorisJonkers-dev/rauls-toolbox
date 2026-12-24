@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! What the jobs need of other crates and do not reach themselves: the lock of an Instance and the start of a program.
-//! The program that builds the [`crate::Env`] puts the real ones in; a test puts in its own.
+//! What the jobs need of other crates and do not reach themselves: the lock of an Instance, the start of a program and
+//! the network. The program that builds the [`crate::Env`] puts the real ones in; a test puts in its own.
 
 use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::fmt::Debug;
 use std::path::{Path, PathBuf};
 
+use nvbase_fetch::Fetcher;
 use nvbase_jobs::{CancelToken, Failure, Outcome};
 
 /// Something that is held until it is dropped.
@@ -25,6 +26,12 @@ pub trait InstanceLocks: Debug + Send + Sync {
     /// A refusal when someone else holds the lock, such as the running game, and a failure when it cannot be taken.
     fn lock(&self, folder: &Path, command: &str) -> Result<Box<dyn Held>, Failure>;
 }
+
+/// Fetches files, for every job at once. Each [`Fetcher`] that can be shared between threads is one: the real one, and
+/// `nvbase_fetch::ScriptedFetcher` in a test.
+pub trait Fetches: Fetcher + Debug + Send + Sync {}
+
+impl<T: Fetcher + Debug + Send + Sync> Fetches for T {}
 
 /// A program to start.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

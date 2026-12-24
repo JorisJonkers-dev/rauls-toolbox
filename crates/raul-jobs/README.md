@@ -11,7 +11,8 @@ out of date. A job of `nvmod-api` becomes one of these with `carry` in `src/nvmo
 its result over.
 
 `Env` holds what a job needs of the machine. `load_env` reads the known Instances and the current one from Raul's settings file. The program
-puts in the locks, what starts programs, and what tells the free space of a folder.
+puts in the locks, what starts programs, what fetches files, what tells the free space of a folder, and the folders of Raul's own data and of
+the tools with a pinned version.
 
 `Runner` starts a job on a thread and gives its run events, the parts of its result, cancel and result as plain data, with a JSON Schema
 of the events, for the window. A job that changes something is planned with one call and applied with another. To add a job see `docs/components/raul.md`.

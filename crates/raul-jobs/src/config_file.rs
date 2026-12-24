@@ -17,11 +17,16 @@
 //! Both keys are optional and came after version 1 of the file, which stays version 1: a build that does not know them
 //! leaves them alone. The Instance in `storage.root` is always in the list, by the name `default`, and is the current
 //! one as long as `current` does not name another. Which Profile is active is not here but in the Instance's own file.
+//!
+//! [`NewInstance`] adds an Instance to the list. It changes lines of the text and leaves the others as they are, because
+//! the file is the player's: their comments, their order and the keys that this build does not know stay.
 
 use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
+use nvbase_files::{Atomic, OsFs};
+use nvbase_jobs::Failure;
 use nvplay_install::{Places, Platform};
 
 use crate::env::{Env, KnownInstance};
@@ -101,6 +106,11 @@ pub fn parse(text: &str) -> Result<Settings, String> {
     })
 }
 
+/// Whether a person can type `name` for an Instance.
+fn can_be_a_name(name: &str) -> bool {
+    !name.is_empty() && name.trim() == name && !name.contains(char::is_control)
+}
+
 /// The list of Instances and the name of the current one.
 fn instances(table: &toml::Table) -> Result<(BTreeMap<String, PathBuf>, Option<String>), String> {
     let Some(section) = table.get("instances") else {
@@ -118,7 +128,7 @@ fn instances(table: &toml::Table) -> Result<(BTreeMap<String, PathBuf>, Option<S
             .as_table()
             .ok_or("[instances.folders] is not a table")?;
         for (name, folder) in list {
-            if name.trim() != name || name.is_empty() || name.contains(char::is_control) {
+            if !can_be_a_name(name) {
                 return Err(format!(
                     "instances.folders: {name:?} cannot be the name of an Instance"
                 ));
@@ -214,6 +224,182 @@ fn read(file: &Path) -> Result<Settings, String> {
         Ok(text) => parse(&text).map_err(|why| format!("{}: {why}", file.display())),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Settings::default()),
         Err(error) => Err(format!("{}: {error}", file.display())),
+    }
+}
+
+/// `text` with `key = value` in the table `table`: the line of the key is changed, or one is added under the header of
+/// the table, or the table is added at the end. `key` and `value` are TOML. It knows only the usual way to write a
+/// file, so the caller checks the result.
+fn put(text: &str, table: &str, key: &str, value: &str) -> String {
+    let end = if text.contains("\r\n") { "\r\n" } else { "\n" };
+    let mut lines: Vec<String> = text.lines().map(str::to_owned).collect();
+    let header = format!("[{table}]");
+    let of_header = |line: &String| line.split('#').next().map(str::trim) == Some(&header);
+    if let Some(at) = lines.iter().position(of_header) {
+        let body = &lines[at + 1..];
+        let length = body
+            .iter()
+            .position(|line| line.trim_start().starts_with('['))
+            .unwrap_or(body.len());
+        let found = body[..length].iter().position(|line| {
+            line.split_once('=')
+                .is_some_and(|(name, _)| name.trim() == key)
+        });
+        if let Some(found) = found {
+            let line = &mut lines[at + 1 + found];
+            // The comment begins at the first `#` that has a whole value before it.
+            let comment = line
+                .match_indices('#')
+                .map(|(from, _)| from)
+                .find(|from| line[..*from].parse::<toml::Table>().is_ok())
+                .map_or_else(String::new, |from| format!(" {}", &line[from..]));
+            *line = format!("{key} = {value}{comment}");
+        } else {
+            lines.insert(at + 1, format!("{key} = {value}"));
+        }
+    } else {
+        if lines.last().is_some_and(|line| !line.is_empty()) {
+            lines.push(String::new());
+        }
+        lines.extend([header, format!("{key} = {value}")]);
+    }
+    lines.join(end) + end
+}
+
+/// The settings `text` with the Instance `name` in `folder` in the list, and as the current one.
+fn with_instance(text: &str, name: &str, folder: &Path) -> Result<String, String> {
+    let settings = parse(text)?;
+    if !can_be_a_name(name) {
+        return Err(format!("{name:?} cannot be the name of an Instance"));
+    }
+    let path = folder
+        .to_str()
+        .filter(|_| folder.is_absolute())
+        .ok_or_else(|| {
+            format!(
+                "{} is not a whole path that the settings can hold",
+                folder.display()
+            )
+        })?;
+    let known = env_from(&settings, None, None, None).instances;
+    let known = known.iter().find(|instance| instance.name == name);
+    if let Some(other) = known.filter(|instance| instance.folder != folder) {
+        return Err(format!(
+            "there is already an Instance `{name}`, in {}; choose another name",
+            other.folder.display()
+        ));
+    }
+    let value = |text: &str| toml::Value::String(text.to_owned());
+    let mut wanted: toml::Table = text.parse().map_err(|error| format!("{error}"))?;
+    let mut changed = text.to_owned();
+    let section = wanted
+        .entry("instances")
+        .or_insert_with(|| toml::Table::new().into())
+        .as_table_mut()
+        .ok_or("[instances] is not a table")?;
+    if known.is_none() {
+        let list = section
+            .entry("folders")
+            .or_insert_with(|| toml::Table::new().into())
+            .as_table_mut()
+            .ok_or("[instances.folders] is not a table")?;
+        list.insert(name.to_owned(), value(path));
+        let (key, path) = (value(name).to_string(), value(path).to_string());
+        changed = put(&changed, "instances.folders", &key, &path);
+    }
+    if settings.current_instance.as_deref() != Some(name) {
+        section.insert("current".to_owned(), value(name));
+        changed = put(&changed, "instances", "current", &value(name).to_string());
+    }
+    // The text may be written in a way that `put` does not know. Only the change that was meant may come out of it.
+    if changed.parse::<toml::Table>().ok().as_ref() != Some(&wanted) {
+        return Err(format!(
+            "the list of Instances is written in a way that cannot be added to; add {} = {} under [instances.folders] yourself",
+            value(name),
+            value(path)
+        ));
+    }
+    Ok(changed)
+}
+
+/// The text of `file`, or nothing when there is no such file.
+fn text_of(file: &Path) -> Result<Option<String>, Failure> {
+    match std::fs::read_to_string(file) {
+        Ok(text) => Ok(Some(text)),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(Failure::failed(format!("{}: {error}", file.display()))),
+    }
+}
+
+/// An Instance for the list in the settings, where it is also the current one: worked out by [`NewInstance::plan`],
+/// written by [`NewInstance::write`], and taken back by [`NewInstance::undo`] when the Instance could not be made.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewInstance {
+    file: PathBuf,
+    before: Option<String>,
+    after: String,
+}
+
+impl NewInstance {
+    /// Works out how the settings file of `env` lists the Instance `name` in `folder`. It writes nothing. An Instance
+    /// that is in the list already with this folder only becomes the current one.
+    ///
+    /// # Errors
+    ///
+    /// A refusal when the machine has no place for the settings, when the file cannot be read or added to, when the
+    /// name is of an Instance in another folder or cannot be a name, and when the folder is not absolute.
+    pub fn plan(env: &Env, name: &str, folder: &Path) -> Result<Self, Failure> {
+        let file = env.settings_file.as_ref().ok_or_else(|| {
+            Failure::refused(
+                "this machine has no place for Raul's settings, so no Instance can be listed",
+            )
+        })?;
+        // A link to the file stays a link: what it points to is replaced.
+        let file = std::fs::canonicalize(file).unwrap_or_else(|_| file.clone());
+        let before = text_of(&file)?;
+        let text = before.as_deref().unwrap_or("schema_version = 1\n");
+        let after = with_instance(text, name, folder)
+            .map_err(|why| Failure::refused(format!("{}: {why}", file.display())))?;
+        Ok(Self {
+            file,
+            before,
+            after,
+        })
+    }
+
+    /// Writes the settings file, in one step.
+    ///
+    /// # Errors
+    ///
+    /// A refusal when the file has changed since the plan, and a failure when it cannot be written.
+    pub fn write(&self) -> Result<(), Failure> {
+        self.replace(self.before.as_deref(), Some(&self.after))
+    }
+
+    /// Puts the settings file back as it was before [`NewInstance::write`].
+    ///
+    /// # Errors
+    ///
+    /// A refusal when the file has changed since it was written, and a failure when it cannot be written.
+    pub fn undo(&self) -> Result<(), Failure> {
+        self.replace(Some(&self.after), self.before.as_deref())
+    }
+
+    fn replace(&self, from: Option<&str>, to: Option<&str>) -> Result<(), Failure> {
+        if text_of(&self.file)?.as_deref() != from {
+            return Err(Failure::refused(format!(
+                "{} was changed in the meantime, so it was left as it is",
+                self.file.display()
+            )));
+        }
+        let failed = |error: String| Failure::failed(format!("{}: {error}", self.file.display()));
+        match to {
+            Some(text) => Atomic::new()
+                .write(&OsFs, &self.file, text.as_bytes())
+                .map(|_| ())
+                .map_err(|error| failed(error.io().to_string())),
+            None => std::fs::remove_file(&self.file).map_err(|error| failed(error.to_string())),
+        }
     }
 }
 
@@ -453,6 +639,109 @@ mod tests {
         ] {
             assert_eq!(parse(text).unwrap_err(), why, "{text}");
         }
+    }
+
+    #[test]
+    fn an_instance_is_added_and_the_rest_of_the_file_stays() {
+        let (a, b) = (abs("a"), abs("b # c"));
+        let text = "# mine\nfuture = 3 # keep\n\n[instances] # my games\nnew = 1\ncurrent = 'o#e' # last\n\n[instances.folders]\n# the first\n'o#e' = '@'\n\n[game]\n"
+            .replace('@', &a.display().to_string());
+        let added = with_instance(&text, "Two of Them", &b).unwrap();
+        let mut left: Vec<&str> = text.lines().collect();
+        left.retain(|line| !added.lines().any(|other| other == *line));
+        assert_eq!(
+            left,
+            ["current = 'o#e' # last"],
+            "the one line that changed"
+        );
+        assert!(added.contains("= \"Two of Them\" # last\n"), "{added}");
+        let (listed, current) = known(&parse(&added).unwrap());
+        assert_eq!(current.as_deref(), Some("Two of Them"));
+        assert_eq!(
+            listed,
+            [("Two of Them".to_owned(), b.clone()), ("o#e".to_owned(), a)]
+        );
+        // The ends of the lines stay as well, and the same Instance again changes nothing.
+        let windows = with_instance(&text.replace('\n', "\r\n"), "Two of Them", &b).unwrap();
+        assert_eq!(windows, added.replace('\n', "\r\n"));
+        assert_eq!(with_instance(&added, "Two of Them", &b).unwrap(), added);
+    }
+
+    #[test]
+    fn an_instance_that_cannot_be_added_is_refused_with_the_reason() {
+        let (a, s) = (abs("a"), abs("s"));
+        let listed = format!(
+            "[storage]\nroot = '{}'\n[instances.folders]\none = '{}'\n",
+            s.display(),
+            a.display()
+        );
+        let odd = "instances = { folders = {} }\n";
+        for (text, name, folder, why) in [
+            (listed.as_str(), "one", &s, "already an Instance `one`"),
+            (&listed, "default", &a, "already an Instance `default`"),
+            (&listed, " two", &a, "cannot be the name"),
+            (&listed, "two", &PathBuf::from("rel"), "not a whole path"),
+            (odd, "two", &a, "add \"two\" = "),
+            ("schema_version = 2", "two", &a, "newer"),
+        ] {
+            let said = with_instance(text, name, folder).unwrap_err();
+            assert!(said.contains(why), "{name}: {said}");
+        }
+        // The Instance of `storage.root` is known without a line in the list, and gets none.
+        let current = with_instance(&listed, "default", &s.join("instance")).unwrap();
+        assert_eq!(known(&parse(&current).unwrap()), {
+            let one = ("one".to_owned(), a);
+            let default = ("default".to_owned(), s.join("instance"));
+            (vec![default, one], Some("default".to_owned()))
+        });
+        assert!(!current.contains("\"default\" ="), "{current}");
+    }
+
+    #[test]
+    fn a_new_instance_is_written_and_undone_and_never_over_a_change_of_someone_else() {
+        let temp = tempfile::tempdir().unwrap();
+        let file = temp.path().join("config").join(FILE_NAME);
+        let env = Env {
+            settings_file: Some(file.clone()),
+            ..Env::default()
+        };
+        let new = NewInstance::plan(&env, "one", temp.path()).unwrap();
+        assert!(!file.exists(), "a plan writes nothing");
+        new.write().unwrap();
+        let (listed, current) = known(&read(&file).unwrap());
+        assert_eq!(listed, [("one".to_owned(), temp.path().to_owned())]);
+        assert_eq!(current.as_deref(), Some("one"));
+        assert!(new.write().is_err(), "it is not the file of the plan now");
+        new.undo().unwrap();
+        assert!(!file.exists(), "there was none before");
+
+        std::fs::write(&file, "# mine\n").unwrap();
+        let new = NewInstance::plan(&env, "one", temp.path()).unwrap();
+        new.write().unwrap();
+        std::fs::write(&file, "# changed\n").unwrap();
+        let refused = new.undo().unwrap_err();
+        assert!(refused.summary.contains("in the meantime"), "{refused}");
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "# changed\n");
+
+        let nowhere = NewInstance::plan(&Env::default(), "one", temp.path()).unwrap_err();
+        assert!(nowhere.summary.contains("no place"), "{nowhere}");
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn a_settings_file_behind_a_link_is_changed_and_the_link_stays() {
+        let temp = tempfile::tempdir().unwrap();
+        let (real, link) = (temp.path().join("real.toml"), temp.path().join(FILE_NAME));
+        std::fs::write(&real, "# mine\n").unwrap();
+        std::os::unix::fs::symlink(&real, &link).unwrap();
+        let env = Env {
+            settings_file: Some(link.clone()),
+            ..Env::default()
+        };
+        let new = NewInstance::plan(&env, "one", temp.path()).unwrap();
+        new.write().unwrap();
+        assert!(link.is_symlink());
+        assert!(std::fs::read_to_string(&real).unwrap().contains("one"));
     }
 
     #[test]

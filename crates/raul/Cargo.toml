@@ -12,6 +12,7 @@ role = "app"
 
 [dependencies]
 ctrlc = { workspace = true, features = ["termination"] }
+nvbase-fetch-curl = { path = "../nvbase-fetch-curl" }
 nvbase-jobs = { path = "../nvbase-jobs" }
 nvdiag-log = { path = "../nvdiag-log" }
 raul-cli = { path = "../raul-cli" }
