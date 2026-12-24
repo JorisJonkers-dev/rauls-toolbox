@@ -9,7 +9,8 @@ use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// The states tally reports, from least to most done. `Gated`, `NotApplicable`, `Deferred` and `Retired` are
-/// outside that line: gated items are implemented but can never be covered by CI; the last three are not counted.
+/// outside that line: gated items are implemented but can never be covered by CI; deferred items are not built and
+/// stay in the total; the other two leave it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Hash)]
 #[serde(rename_all = "lowercase")]
 pub enum State {
@@ -44,10 +45,7 @@ impl State {
     /// Counted in the denominator.
     #[must_use]
     pub fn counted(self) -> bool {
-        !matches!(
-            self,
-            State::NotApplicable | State::Deferred | State::Retired
-        )
+        !matches!(self, State::NotApplicable | State::Retired)
     }
 
     /// Implemented in any way (gated included).
@@ -157,7 +155,8 @@ pub fn all(cat: &Catalogue, sites: &[Site], results: Option<&Results>) -> Vec<It
 /// Counts of a set of items.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, serde::Deserialize)]
 pub struct Counts {
-    /// Items in the denominator (not n/a, deferred or retired).
+    /// Items in the denominator: every one that is not n/a or retired, so `implemented`, `missing` and `deferred`
+    /// add up to it.
     pub total: usize,
     pub missing: usize,
     /// Implemented in any way, gated included.
@@ -170,6 +169,7 @@ pub struct Counts {
     pub covered: usize,
     pub gated: usize,
     pub not_applicable: usize,
+    /// Not built, and put off on purpose; in the total, apart from `missing`.
     pub deferred: usize,
     /// Missing items that work another way (evidence `works`); they stay in `missing` too.
     #[serde(default, skip_serializing_if = "is_zero")]
@@ -182,10 +182,19 @@ fn is_zero(n: &usize) -> bool {
 }
 
 impl Counts {
+    /// Items that are not built: missing or deferred.
+    #[must_use]
+    pub fn not_built(&self) -> usize {
+        self.missing + self.deferred
+    }
+
     pub fn add(&mut self, s: State) {
         match s {
             State::NotApplicable => self.not_applicable += 1,
-            State::Deferred => self.deferred += 1,
+            State::Deferred => {
+                self.total += 1;
+                self.deferred += 1;
+            }
             State::Retired => {}
             _ => {
                 self.total += 1;

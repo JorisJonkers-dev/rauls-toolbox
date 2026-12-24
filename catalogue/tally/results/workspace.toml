@@ -7,7 +7,7 @@ origin = "ours"
 
 [[item]]
 id = "package"
-title = "A test file belongs to the package of the nearest Cargo.toml above it"
+title = "A test file belongs to the package of the nearest manifest above it"
 status = "implemented"
 
 [[item]]

@@ -32,7 +32,7 @@ status = "implemented"
 
 [[item]]
 id = "top_level"
-title = "Group files sit in sub-directories, not next to tally.toml"
+title = "Group files sit in sub-directories, not next to the settings file"
 status = "implemented"
 
 [[item]]

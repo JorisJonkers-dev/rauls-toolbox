@@ -54,3 +54,13 @@ status = "implemented"
 id = "share"
 title = "An area whose items have shares gets a second bar: the average done share and the share that works another way"
 status = "implemented"
+
+[[item]]
+id = "tracks"
+title = "The JSON of a catalogue with a track has its tracks, capabilities, feature sets and features"
+status = "implemented"
+
+[[item]]
+id = "all_tracks"
+title = "--tracks reports every catalogue of a folder by track, and names the catalogues without one"
+status = "implemented"

@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "check.titles"
+title = "Titles for a reader"
+origin = "ours"
+
+[[item]]
+id = "id"
+title = "A title that is only the id is found"
+status = "implemented"
+
+[[item]]
+id = "names"
+title = "A title that names a file, a crate or a function is found"
+status = "implemented"
+
+[[item]]
+id = "strict"
+title = "A bad title is a warning, and an error with check.strict_titles"
+status = "implemented"

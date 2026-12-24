@@ -1,0 +1,523 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! Tracks, capabilities and stages through the command line: the JSON reports and the checks.
+
+mod common;
+
+use common::{Repo, covers, ids};
+use serde_json::{Value, json};
+
+const TRACKS: &str = r#"[[track]]
+id = "raul"
+title = "Raul"
+
+[[track.capability]]
+id = "sort"
+title = "Sort load order"
+
+[[track.capability]]
+id = "play"
+title = "Play"
+
+[[track]]
+id = "engine"
+title = "Engine"
+
+[[track.capability]]
+id = "saves"
+title = "Saves"
+"#;
+
+const RULES: &str = r#"[group]
+id = "rules.list"
+title = "Sorting rules"
+origin = "ours"
+
+[[item]]
+id = "sort"
+title = "Sort the plugins"
+status = "implemented"
+
+[[item]]
+id = "explain"
+title = "Explain the order"
+status = "deferred"
+reason = "after the first release"
+
+[[item]]
+id = "start"
+title = "Start the game sorted"
+status = "partial"
+gated = "needs the game"
+
+[[item]]
+id = "old"
+title = "Sort by hand"
+status = "implemented"
+retired = "nobody needs it"
+
+[[item]]
+id = "other"
+title = "Sort other games"
+status = "n/a"
+reason = "New Vegas only"
+
+[[item]]
+id = "undo"
+title = "Undo a sort"
+"#;
+
+const LAUNCH: &str = r#"[group]
+id = "play.launch"
+title = "Starting the game"
+origin = "ours"
+
+[[item]]
+id = "start"
+title = "Start the game"
+status = "implemented"
+"#;
+
+const TEST: &str = "#[test]\nfn it_sorts() {\n    covers(&[ids::rules::list::SORT]);\n}\n";
+
+/// Settings of a catalogue whose tests are in `paths`; each fixture catalogue sees only its own tags.
+fn settings(paths: &str, progress: &str) -> String {
+    format!("[scan]\npaths = [\"{paths}\"]\n\n[ids]\ngenerator = \"\"\n\n{progress}")
+}
+
+/// Two catalogues of the track `raul` that share the capability `play`, one without a track, and the tracks file.
+fn repo() -> Repo {
+    let r = Repo::valid();
+    std::fs::remove_dir_all(r.path("catalogue")).unwrap();
+    r.write("src/lib.rs", TEST);
+    r.write("catalogue/tracks.toml", TRACKS);
+    r.write(
+        "catalogue/sorter/tally.toml",
+        &settings("src", "[progress]\ntrack = \"raul\"\nname = \"Sorting\"\n\n[progress.capabilities]\nrules = \"sort\"\n\"rules.list.start\" = \"play\"\n",
+        ),
+    );
+    r.write("catalogue/sorter/rules/list.toml", RULES);
+    r.write(
+        "catalogue/app/tally.toml",
+        &settings("tests", "[progress]\ntrack = \"raul\"\n"),
+    );
+    r.write("catalogue/app/play/launch.toml", LAUNCH);
+    r.write("catalogue/tooling/tally.toml", &settings("tests", ""));
+    r.write("catalogue/tooling/play/launch.toml", LAUNCH);
+    r
+}
+
+fn report(r: &Repo, args: &[&str]) -> Value {
+    let mut all = vec!["report"];
+    all.extend_from_slice(args);
+    let (code, out, err) = r.tally(&all);
+    assert_eq!(code, 0, "{out}{err}");
+    serde_json::from_str(&out).unwrap()
+}
+
+fn sorter(r: &Repo, args: &[&str]) -> Value {
+    let mut all = vec!["--catalogue", "catalogue/sorter", "--format", "json"];
+    all.extend_from_slice(args);
+    report(r, &all)
+}
+
+fn check(r: &Repo, name: &str) -> (i32, String) {
+    r.check(&["--catalogue", &format!("catalogue/{name}")])
+}
+
+fn refused(r: &Repo, name: &str, says: &str) {
+    let (code, out) = check(r, name);
+    assert_eq!(code, 1, "{out}");
+    assert!(out.contains(says), "expected {says:?} in:\n{out}");
+}
+
+#[test]
+fn a_repository_reports_every_level_of_its_tracks() {
+    covers(&[
+        ids::report::format::ALL_TRACKS,
+        ids::progress::model::SHARED,
+        ids::progress::model::LATER,
+        ids::progress::model::TOTAL,
+        ids::progress::model::NEEDS_GAME,
+        ids::progress::model::TRACKS,
+    ]);
+    let got = report(&repo(), &["--tracks", "--depth", "3"]);
+    let want = json!({
+        "schema": "tally-progress.v1",
+        "tool": format!("tally {}", env!("CARGO_PKG_VERSION")),
+        "results": false,
+        "tracks": [{
+            "id": "raul",
+            "title": "Raul",
+            "counts": {"total": 5, "not_built": 2, "built": 2, "tested": 1, "proven": 0, "usable": 3, "works_another_way": 0, "needs_game": 1},
+            "catalogues": [{"id": "app"}, {"id": "sorter", "name": "Sorting"}],
+            "empty_catalogues": [],
+            "capabilities": [
+                {
+                    "id": "sort",
+                    "title": "Sort load order",
+                    "counts": {"total": 3, "not_built": 2, "built": 0, "tested": 1, "proven": 0, "usable": 1, "works_another_way": 0, "needs_game": 0},
+                    "feature_sets": [{
+                        "id": "rules.list",
+                        "catalogue": "sorter",
+                        "title": "Sorting rules",
+                        "counts": {"total": 3, "not_built": 2, "built": 0, "tested": 1, "proven": 0, "usable": 1, "works_another_way": 0, "needs_game": 0},
+                        "features": [
+                            {"id": "rules.list.sort", "title": "Sort the plugins", "stage": "tested"},
+                            {"id": "rules.list.explain", "title": "Explain the order", "stage": "not_built", "later": true},
+                            {"id": "rules.list.undo", "title": "Undo a sort", "stage": "not_built"},
+                        ],
+                    }],
+                },
+                {
+                    "id": "play",
+                    "title": "Play",
+                    "counts": {"total": 2, "not_built": 0, "built": 2, "tested": 0, "proven": 0, "usable": 2, "works_another_way": 0, "needs_game": 1},
+                    "feature_sets": [
+                        {
+                            "id": "play.launch",
+                            "catalogue": "app",
+                            "title": "Starting the game",
+                            "counts": {"total": 1, "not_built": 0, "built": 1, "tested": 0, "proven": 0, "usable": 1, "works_another_way": 0, "needs_game": 0},
+                            "features": [{"id": "play.launch.start", "title": "Start the game", "stage": "built"}],
+                        },
+                        {
+                            "id": "rules.list",
+                            "catalogue": "sorter",
+                            "title": "Sorting rules",
+                            "counts": {"total": 1, "not_built": 0, "built": 1, "tested": 0, "proven": 0, "usable": 1, "works_another_way": 0, "needs_game": 1},
+                            "features": [{"id": "rules.list.start", "title": "Start the game sorted", "stage": "built", "needs_game": true}],
+                        },
+                    ],
+                },
+            ],
+        }],
+        "without_track": ["tooling"],
+    });
+    assert_eq!(got, want, "{got:#}");
+}
+
+#[test]
+fn the_json_report_of_one_catalogue_carries_its_track_to_the_asked_depth() {
+    covers(&[ids::report::format::TRACKS]);
+    let r = repo();
+    let play = |v: &Value| v["tracks"][0]["capabilities"][1].clone();
+    let one = play(&sorter(&r, &["--depth", "1"]));
+    assert_eq!(one["counts"]["total"], 1);
+    assert!(one.get("feature_sets").is_none(), "{one}");
+    let two = play(&sorter(&r, &[]));
+    assert_eq!(two["feature_sets"][0]["id"], "rules.list");
+    assert!(two["feature_sets"][0].get("features").is_none(), "{two}");
+    let three = play(&sorter(&r, &["--depth", "3"]));
+    assert_eq!(
+        three["feature_sets"][0]["features"][0]["id"],
+        "rules.list.start"
+    );
+}
+
+#[test]
+fn a_filtered_report_and_a_catalogue_without_a_track_have_no_tracks() {
+    covers(&[ids::report::format::TRACKS]);
+    let r = repo();
+    for args in [&["--missing"][..], &["--origin", "ours"][..]] {
+        assert!(sorter(&r, args).get("tracks").is_none(), "{args:?}");
+    }
+    let tooling = report(
+        &r,
+        &["--catalogue", "catalogue/tooling", "--format", "json"],
+    );
+    assert!(tooling.get("tracks").is_none(), "{tooling}");
+}
+
+#[test]
+fn a_deferred_item_stays_in_the_totals_and_reads_as_not_built() {
+    covers(&[ids::progress::model::LATER, ids::progress::model::TOTAL]);
+    let r = repo();
+    let v = sorter(&r, &[]);
+    assert_eq!(v["totals"]["total"], 4);
+    assert_eq!(v["totals"]["missing"], 1);
+    assert_eq!(v["totals"]["deferred"], 1);
+    assert_eq!(v["totals"]["not_applicable"], 1);
+    let (_, md, _) = r.tally(&[
+        "report",
+        "--catalogue",
+        "catalogue/sorter",
+        "--format",
+        "md",
+        "--depth",
+        "3",
+    ]);
+    let header = "| | Built | Has a test | Tested on some OSes | Tested on all OSes | Not built yet | Needs the game to test | Not needed |\n";
+    assert!(md.starts_with(header), "{md}");
+    assert!(
+        md.contains("| **Total** | 2/4 | 1 | 0 | 0 | 2 | 1 | 1 |"),
+        "{md}"
+    );
+    assert!(
+        md.contains("`rules.list.explain` | not built yet, later |"),
+        "{md}"
+    );
+    let (_, svg, _) = r.tally(&[
+        "report",
+        "--catalogue",
+        "catalogue/sorter",
+        "--format",
+        "svg",
+    ]);
+    assert!(svg.contains("2 not built yet"), "{svg}");
+    assert!(svg.contains("1 not needed"), "{svg}");
+}
+
+#[test]
+fn a_feature_that_works_another_way_is_not_built_with_a_footnote_count() {
+    covers(&[ids::progress::model::WORKS]);
+    let r = repo();
+    r.write(
+        "state.tsv",
+        "id\tstate\nrules.list.sort\tdone\nrules.list.start\tdone\nrules.list.undo\tfallback\n",
+    );
+    let text = r.read("catalogue/sorter/tally.toml")
+        + "\n[[evidence]]\nkind = \"tsv\"\npath = \"state.tsv\"\nstatus_column = \"state\"\nimplemented = [\"done\"]\nworks = [\"fallback\"]\n";
+    r.write("catalogue/sorter/tally.toml", &text);
+    let v = sorter(&r, &["--depth", "3"]);
+    let sort = &v["tracks"][0]["capabilities"][0];
+    assert_eq!(sort["counts"]["not_built"], 2, "{sort}");
+    assert_eq!(sort["counts"]["works_another_way"], 1, "{sort}");
+    assert_eq!(
+        sort["feature_sets"][0]["features"][2]["works_another_way"],
+        true
+    );
+}
+
+#[test]
+fn a_tagged_feature_that_needs_the_game_is_tested_also_when_the_test_passed_everywhere() {
+    covers(&[ids::progress::model::NEEDS_GAME]);
+    let r = repo();
+    r.write(
+        "src/lib.rs",
+        &TEST.replace("SORT]", "SORT, ids::rules::list::START]"),
+    );
+    let cases = r#"[{"suite":"demo","name":"it_sorts","outcome":"pass"}]"#;
+    let runs: Vec<String> = ["linux", "windows", "macos"]
+        .iter()
+        .map(|os| format!(r#"{{"os":"{os}","cases":{cases}}}"#))
+        .collect();
+    r.write(
+        "results.json",
+        &format!(
+            r#"{{"schema":"tally-results.v1","runs":[{}]}}"#,
+            runs.join(",")
+        ),
+    );
+    let results = r.path("results.json").to_string_lossy().into_owned();
+    let v = sorter(&r, &["--depth", "3", "--results", &results]);
+    let caps = &v["tracks"][0]["capabilities"];
+    let start = &caps[1]["feature_sets"][0]["features"][0];
+    assert_eq!(start["id"], "rules.list.start");
+    assert_eq!(start["stage"], "tested", "{start}");
+    assert_eq!(start["needs_game"], true, "{start}");
+    let sort = &caps[0]["feature_sets"][0]["features"][0];
+    assert_eq!(sort["stage"], "proven", "{sort}");
+}
+
+#[test]
+fn a_catalogue_with_nothing_in_its_total_is_named_and_its_track_stays_with_zero_counts() {
+    covers(&[ids::report::format::ALL_TRACKS]);
+    let r = repo();
+    r.edit("catalogue/app/tally.toml", "\"raul\"", "\"engine\"");
+    r.write(
+        "catalogue/app/play/launch.toml",
+        &LAUNCH.replace("implemented", "n/a\"\nreason = \"dropped"),
+    );
+    let v = report(&r, &["--tracks"]);
+    let engine = &v["tracks"][1];
+    assert_eq!(engine["id"], "engine", "{v}");
+    assert_eq!(engine["counts"]["total"], 0);
+    assert_eq!(engine["catalogues"], json!([]));
+    assert_eq!(engine["empty_catalogues"], json!([{"id": "app"}]));
+    assert_eq!(v["without_track"], json!(["tooling"]));
+}
+
+#[test]
+fn a_mapping_without_a_track_is_not_checked() {
+    covers(&[ids::check::progress::CAPABILITY]);
+    let r = repo();
+    r.write(
+        "catalogue/tooling/tally.toml",
+        &settings("tests", "[progress.capabilities]\nnothing = \"play\"\n"),
+    );
+    let (code, out) = check(&r, "tooling");
+    assert_eq!(code, 0, "{out}");
+}
+
+#[test]
+fn tracks_takes_no_filter_and_no_other_format() {
+    covers(&[ids::report::format::ALL_TRACKS]);
+    let r = repo();
+    for args in [
+        &["--missing"][..],
+        &["--origin", "ours"][..],
+        &["--format", "svg"][..],
+    ] {
+        let mut all = vec!["report", "--tracks"];
+        all.extend_from_slice(args);
+        let (code, _, err) = r.tally(&all);
+        assert_eq!(code, 2, "{args:?}");
+        assert!(err.contains("--tracks counts every feature"), "{err}");
+    }
+}
+
+#[test]
+fn a_broken_catalogue_fails_the_report_and_is_not_left_out() {
+    covers(&[ids::report::format::ALL_TRACKS]);
+    for (file, from, to, exit, says) in [
+        ("app/tally.toml", "track =", "trakc =", 2, "unknown field"),
+        (
+            "app/tally.toml",
+            "\"raul\"",
+            "\"rauls\"",
+            1,
+            "catalogue `app`: progress.track names `rauls`",
+        ),
+        (
+            "sorter/tally.toml",
+            "\"sort\"",
+            "\"sorts\"",
+            1,
+            "catalogue `sorter`: `rules.list.sort` belongs to the capability `sorts`",
+        ),
+        ("tracks.toml", "title = \"Play\"", "", 2, "missing field"),
+    ] {
+        let r = repo();
+        r.edit(&format!("catalogue/{file}"), from, to);
+        let (code, _, err) = r.tally(&["report", "--tracks"]);
+        assert_eq!(code, exit, "{err}");
+        assert_eq!(err.contains("usage:"), exit == 2, "{err}");
+        assert!(err.contains(says), "expected {says:?} in:\n{err}");
+    }
+    // The report of one catalogue gives the same answer.
+    let r = repo();
+    r.edit("catalogue/sorter/tally.toml", "\"raul\"", "\"rauls\"");
+    let (code, out, _) = r.tally(&[
+        "report",
+        "--catalogue",
+        "catalogue/sorter",
+        "--format",
+        "json",
+    ]);
+    assert_eq!((code, out.as_str()), (1, ""));
+}
+
+#[test]
+fn a_catalogue_that_names_a_good_track_passes_and_is_warned_without_a_reader_name() {
+    covers(&[ids::check::progress::TRACK]);
+    let r = repo();
+    let (code, out) = check(&r, "sorter");
+    assert_eq!(code, 0, "{out}");
+    assert!(!out.contains("track-name"), "{out}");
+    let (code, out) = check(&r, "app");
+    assert_eq!(code, 0, "{out}");
+    assert!(out.contains("warning[track-name]"), "{out}");
+}
+
+#[test]
+fn an_unknown_track_is_refused_with_the_known_ones() {
+    covers(&[ids::check::progress::TRACK]);
+    let r = repo();
+    r.edit("catalogue/app/tally.toml", "\"raul\"", "\"rauls\"");
+    refused(&r, "app", "error[track-unknown]");
+    refused(&r, "app", "(`raul`, `engine`)");
+}
+
+#[test]
+fn a_missing_tracks_file_matters_only_to_a_catalogue_with_a_track() {
+    covers(&[ids::check::progress::TRACKS_FILE]);
+    let r = repo();
+    r.remove("catalogue/tracks.toml");
+    refused(&r, "app", "error[tracks-file]");
+    let (code, out) = check(&r, "tooling");
+    assert_eq!(code, 0, "{out}");
+}
+
+#[test]
+fn a_capability_the_track_does_not_list_is_refused_once() {
+    covers(&[ids::check::progress::CAPABILITY]);
+    let r = repo();
+    r.edit("catalogue/sorter/tally.toml", "rules = \"sort\"\n", "");
+    let (code, out) = check(&r, "sorter");
+    assert_eq!(code, 1, "{out}");
+    assert_eq!(out.matches("error[capability-unknown]").count(), 1, "{out}");
+}
+
+#[test]
+fn a_mapping_to_a_capability_the_track_does_not_list_is_refused_also_for_a_feature_not_needed() {
+    covers(&[ids::check::progress::CAPABILITY]);
+    let r = repo();
+    r.edit(
+        "catalogue/sorter/tally.toml",
+        "\"rules.list.start\"",
+        "\"rules.list.other\" = \"nowhere\"\n\"rules.list.start\"",
+    );
+    refused(&r, "sorter", "maps `rules.list.other` to `nowhere`");
+}
+
+#[test]
+fn a_mapped_prefix_without_an_id_is_refused() {
+    covers(&[ids::check::progress::CAPABILITY]);
+    let r = repo();
+    r.edit(
+        "catalogue/sorter/tally.toml",
+        "rules.list.start",
+        "rules.list.sta",
+    );
+    refused(&r, "sorter", "error[capability-prefix]");
+}
+
+#[test]
+fn a_feature_outside_the_total_needs_no_capability() {
+    covers(&[ids::check::progress::CAPABILITY]);
+    let r = repo();
+    r.edit("catalogue/app/tally.toml", "\"raul\"", "\"engine\"");
+    r.write(
+        "catalogue/app/play/launch.toml",
+        &LAUNCH.replace("implemented", "n/a\"\nreason = \"dropped"),
+    );
+    let (code, out) = check(&r, "app");
+    assert_eq!(code, 0, "{out}");
+}
+
+#[test]
+fn a_bad_title_is_a_warning_until_the_catalogue_asks_for_an_error() {
+    covers(&[ids::check::titles::STRICT]);
+    let r = repo();
+    r.edit(
+        "catalogue/tooling/play/launch.toml",
+        "Start the game",
+        "Run start.sh",
+    );
+    let (code, out) = check(&r, "tooling");
+    assert_eq!(code, 0, "{out}");
+    assert!(
+        out.contains("warning[title]") && out.contains("names the file `start.sh`"),
+        "{out}"
+    );
+    r.write(
+        "catalogue/tooling/tally.toml",
+        &settings("tests", "[check]\nstrict_titles = true\n"),
+    );
+    refused(&r, "tooling", "error[title]");
+}
+
+#[test]
+fn help_after_a_command_prints_the_usage() {
+    covers(&[ids::cmd::cli::HELP]);
+    let r = repo();
+    for args in [
+        &["report", "--help"][..],
+        &["check", "-h"][..],
+        &["report", "--depth", "1", "--help"][..],
+    ] {
+        let (code, out, err) = r.tally(args);
+        assert_eq!((code, err.as_str()), (0, ""), "{args:?}");
+        assert!(out.contains("usage:"), "{out}");
+    }
+}

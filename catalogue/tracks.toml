@@ -1,0 +1,158 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The tracks of the progress pages and the capabilities of each, in the order a reader sees them (docs/adr/0057).
+# Read by tally; the format is in crates/tally/docs/FORMAT.md.
+[[track]]
+id = "raul"
+title = "Raul"
+
+[[track.capability]]
+id = "find_game"
+title = "Find the game"
+
+[[track.capability]]
+id = "setup"
+title = "Set up"
+
+[[track.capability]]
+id = "mods"
+title = "Manage mods"
+
+[[track.capability]]
+id = "load_order"
+title = "Sort load order"
+
+[[track.capability]]
+id = "game_folder"
+title = "Keep the game folder safe"
+
+[[track.capability]]
+id = "lod"
+title = "Build LOD"
+
+[[track.capability]]
+id = "ttw"
+title = "Install TTW"
+
+[[track.capability]]
+id = "play"
+title = "Play"
+
+[[track.capability]]
+id = "diagnose"
+title = "Diagnose"
+
+[[track.capability]]
+id = "benchmark"
+title = "Benchmark"
+
+[[track.capability]]
+id = "update"
+title = "Update Raul"
+
+[[track]]
+id = "engine"
+title = "Engine"
+
+[[track.capability]]
+id = "rendering"
+title = "Rendering"
+
+[[track.capability]]
+id = "world_streaming"
+title = "World and streaming"
+
+[[track.capability]]
+id = "distant_lod"
+title = "Distant land and LOD"
+
+[[track.capability]]
+id = "physics"
+title = "Collision and physics"
+
+[[track.capability]]
+id = "animation"
+title = "Animation"
+
+[[track.capability]]
+id = "actors_ai"
+title = "Actors and AI"
+
+[[track.capability]]
+id = "gameplay"
+title = "Gameplay systems"
+
+[[track.capability]]
+id = "ui_menus"
+title = "UI and menus"
+
+[[track.capability]]
+id = "audio_video"
+title = "Audio and video"
+
+[[track.capability]]
+id = "scripting"
+title = "Scripting and extenders"
+
+[[track.capability]]
+id = "saves"
+title = "Saves"
+
+[[track.capability]]
+id = "input"
+title = "Input"
+
+[[track.capability]]
+id = "modding"
+title = "Modding interface"
+
+[[track.capability]]
+id = "platform"
+title = "Platform"
+
+[[track.capability]]
+id = "tools"
+title = "Tools"
+
+[[track.capability]]
+id = "coop"
+title = "Co-op"
+
+[[track]]
+id = "foundations"
+title = "Foundations"
+
+[[track.capability]]
+id = "plugins"
+title = "Plugins and records"
+
+[[track.capability]]
+id = "archives"
+title = "Archives"
+
+[[track.capability]]
+id = "meshes"
+title = "Meshes"
+
+[[track.capability]]
+id = "textures"
+title = "Textures"
+
+[[track.capability]]
+id = "collision"
+title = "Collision data"
+
+[[track.capability]]
+id = "animations"
+title = "Animations"
+
+[[track.capability]]
+id = "saves"
+title = "Saves"
+
+[[track.capability]]
+id = "scripts"
+title = "Scripts"
+
+[[track.capability]]
+id = "loading"
+title = "Data loading"

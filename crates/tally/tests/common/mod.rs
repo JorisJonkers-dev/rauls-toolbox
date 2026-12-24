@@ -24,14 +24,14 @@ reference = "up"
 
 [[item]]
 id = "file"
-title = "`file(path)`"
+title = "Find a `file`"
 status = "implemented"
 ref = ["up:file"]
 evidence = ["src/lib.rs#pub fn file"]
 
 [[item]]
 id = "active"
-title = "`active(path)`"
+title = "Find an `active` plugin"
 status = "partial"
 label = "supported, except regex"
 ref = ["up:active"]

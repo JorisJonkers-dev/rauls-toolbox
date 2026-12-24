@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "check.progress"
+title = "Tracks and capabilities"
+origin = "ours"
+
+[[item]]
+id = "tracks_file"
+title = "A tracks file that is missing or wrong is an error for a catalogue that names a track"
+status = "implemented"
+
+[[item]]
+id = "track"
+title = "A catalogue names a track that exists, and is warned when it has no reader name"
+status = "implemented"
+
+[[item]]
+id = "capability"
+title = "Every feature in the total has a capability its track lists, and every mapped prefix fits an id"
+status = "implemented"

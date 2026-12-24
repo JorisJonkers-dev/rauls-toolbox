@@ -17,7 +17,7 @@ status = "implemented"
 
 [[item]]
 id = "capabilities"
-title = "nv-rs .fork/capabilities.json: implemented extender commands as evidence"
+title = "The capabilities document of nv-rs: implemented extender commands as evidence"
 status = "implemented"
 
 [[item]]

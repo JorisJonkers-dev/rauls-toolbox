@@ -256,7 +256,7 @@ fn the_markdown_report_has_a_row_per_group_and_item_tables() {
     );
     assert!(
         out.contains(
-            "| `file(path)` | `cond.func.file` | has a test | `src/lib.rs::file_finds_a_file` |"
+            "| Find a `file` | `cond.func.file` | has a test | `src/lib.rs::file_finds_a_file` |"
         ),
         "{out}"
     );
@@ -428,7 +428,7 @@ fn doc_replaces_the_marked_block_with_the_group_table() {
     let text = r.read("COMPAT.md");
     assert!(text.starts_with("# Compat\n\nBefore.\n\n<!-- tally:group cond.func -->\n| Feature | Status | Notes | Id |"), "{text}");
     assert!(
-        text.contains("| `active(path)` | supported, except regex |  | `active` |"),
+        text.contains("| Find an `active` plugin | supported, except regex |  | `active` |"),
         "{text}"
     );
     assert!(text.ends_with("<!-- tally:end -->\n\nAfter.\n"), "{text}");

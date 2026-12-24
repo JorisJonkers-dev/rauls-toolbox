@@ -49,3 +49,8 @@ status = "implemented"
 id = "usage"
 title = "Wrong arguments exit 2 with the usage"
 status = "implemented"
+
+[[item]]
+id = "help"
+title = "--help after any command prints the usage and exits 0"
+status = "implemented"

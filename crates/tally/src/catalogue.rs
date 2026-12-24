@@ -74,6 +74,33 @@ pub struct Settings {
     pub map: Vec<CoverMaps>,
     #[serde(default)]
     pub evidence: Vec<Evidence>,
+    #[serde(default)]
+    pub check: CheckSettings,
+    #[serde(default)]
+    pub progress: ProgressSettings,
+}
+
+/// `[check]`: how strict `tally check` is.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CheckSettings {
+    /// A title that is not fit for a reader ([`crate::titles`]) is an error; a warning when false.
+    #[serde(default)]
+    pub strict_titles: bool,
+}
+
+/// `[progress]`: where the features show on the progress pages ([`crate::progress`]).
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ProgressSettings {
+    /// The track of `tracks.toml` ([`crate::tracks`]) every feature belongs to; a catalogue without one shows on no
+    /// track.
+    pub track: Option<String>,
+    /// The name a reader sees for the catalogue.
+    pub name: Option<String>,
+    /// The capability of the ids that start with a prefix, where it is not the first segment ([`crate::capability`]).
+    #[serde(default)]
+    pub capabilities: crate::capability::Overrides,
 }
 
 /// Covers maps (`[[map]]`): each file matching `files` is a TSV of `test<TAB>covers[<TAB>table]` rows
@@ -352,6 +379,14 @@ pub struct Item {
     pub file: String,
 }
 
+impl Item {
+    /// Counted in a total: neither not needed nor retired.
+    #[must_use]
+    pub fn in_total(&self) -> bool {
+        self.retired.is_none() && self.declared != Declared::NotApplicable
+    }
+}
+
 /// A group with its items.
 #[derive(Clone, Debug)]
 pub struct Group {
@@ -417,6 +452,15 @@ impl Catalogue {
         (self.package(), file.to_string())
     }
 
+    /// The name of the catalogue's folder (`loot` for `catalogue/loot`), which with a feature's id names the feature
+    /// among all catalogues.
+    #[must_use]
+    pub fn id(&self) -> String {
+        self.dir
+            .file_name()
+            .map_or_else(|| self.name(), |n| n.to_string_lossy().into_owned())
+    }
+
     /// The display name.
     #[must_use]
     pub fn name(&self) -> String {
@@ -438,7 +482,7 @@ pub fn rel(root: &Path, path: &Path) -> String {
         .join("/")
 }
 
-fn package_from_cargo(root: &Path) -> Option<String> {
+pub(crate) fn package_from_cargo(root: &Path) -> Option<String> {
     let text = fs::read_to_string(root.join("Cargo.toml")).ok()?;
     let value: toml::Table = toml::from_str(&text).ok()?;
     value

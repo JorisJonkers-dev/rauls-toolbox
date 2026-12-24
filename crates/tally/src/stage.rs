@@ -1,0 +1,158 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! The four stages a reader sees, and the totals rule: a total is every feature, without those not needed and those
+//! retired. Each feature is in exactly one stage, so the four counts add up to the total.
+
+use crate::state::{ItemState, State};
+use serde::Serialize;
+
+/// How far a feature is, in a reader's words.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Hash)]
+#[serde(rename_all = "snake_case")]
+pub enum Stage {
+    NotBuilt,
+    Built,
+    Tested,
+    /// Proven on Linux, Windows and macOS.
+    Proven,
+}
+
+impl Stage {
+    /// The stage of a feature; nothing for one that is not needed or retired, which is in no total.
+    ///
+    /// A feature that needs the game to be proven is Tested when a test tags it and Built otherwise, never Proven.
+    #[must_use]
+    pub fn of(s: &ItemState) -> Option<Stage> {
+        match s.state {
+            State::Missing | State::Deferred => Some(Stage::NotBuilt),
+            State::Implemented => Some(Stage::Built),
+            State::Gated if s.tests.is_empty() => Some(Stage::Built),
+            State::Tagged | State::Passing | State::Gated => Some(Stage::Tested),
+            State::Covered => Some(Stage::Proven),
+            State::NotApplicable | State::Retired => None,
+        }
+    }
+}
+
+/// How many features are in each stage, how many are usable, and the two footnotes of a bar.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct StageCounts {
+    /// Every feature: the sum of the four stages.
+    pub total: usize,
+    pub not_built: usize,
+    pub built: usize,
+    pub tested: usize,
+    pub proven: usize,
+    /// Built or further: the "n" of "n of m", where m is the total.
+    pub usable: usize,
+    /// Of `not_built`: features that work another way.
+    pub works_another_way: usize,
+    /// Of `built` and `tested`: features that need the game to be proven.
+    pub needs_game: usize,
+}
+
+impl StageCounts {
+    /// Counts one feature.
+    pub fn add(&mut self, stage: Stage, works_another_way: bool, needs_game: bool) {
+        self.total += 1;
+        match stage {
+            Stage::NotBuilt => self.not_built += 1,
+            Stage::Built => self.built += 1,
+            Stage::Tested => self.tested += 1,
+            Stage::Proven => self.proven += 1,
+        }
+        self.usable += usize::from(stage != Stage::NotBuilt);
+        self.works_another_way += usize::from(works_another_way);
+        self.needs_game += usize::from(needs_game);
+    }
+
+    /// Adds the counts of another set of features.
+    pub fn merge(&mut self, o: &StageCounts) {
+        self.total += o.total;
+        self.not_built += o.not_built;
+        self.built += o.built;
+        self.tested += o.tested;
+        self.proven += o.proven;
+        self.usable += o.usable;
+        self.works_another_way += o.works_another_way;
+        self.needs_game += o.needs_game;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::own::{covers, ids};
+    use crate::scan::TestRef;
+    use std::collections::BTreeMap;
+
+    fn state(state: State, tagged: bool) -> ItemState {
+        let tests = if tagged {
+            vec![TestRef {
+                file: "tests/a.rs".into(),
+                function: "a".into(),
+            }]
+        } else {
+            Vec::new()
+        };
+        ItemState {
+            id: "a.b.c".into(),
+            state,
+            tests,
+            platforms: BTreeMap::new(),
+        }
+    }
+
+    #[test]
+    fn every_state_is_in_its_stage() {
+        covers(&[ids::progress::model::STAGES]);
+        for (s, tagged, stage) in [
+            (State::Missing, false, Stage::NotBuilt),
+            (State::Deferred, false, Stage::NotBuilt),
+            (State::Implemented, false, Stage::Built),
+            (State::Tagged, true, Stage::Tested),
+            (State::Passing, true, Stage::Tested),
+            (State::Covered, true, Stage::Proven),
+        ] {
+            assert_eq!(Stage::of(&state(s, tagged)), Some(stage), "{s:?}");
+        }
+    }
+
+    #[test]
+    fn a_feature_that_needs_the_game_is_built_or_tested_and_never_proven() {
+        covers(&[ids::progress::model::NEEDS_GAME]);
+        assert_eq!(Stage::of(&state(State::Gated, false)), Some(Stage::Built));
+        assert_eq!(Stage::of(&state(State::Gated, true)), Some(Stage::Tested));
+    }
+
+    #[test]
+    fn a_feature_that_is_not_needed_or_retired_has_no_stage() {
+        covers(&[ids::progress::model::TOTAL]);
+        assert_eq!(Stage::of(&state(State::NotApplicable, false)), None);
+        assert_eq!(Stage::of(&state(State::Retired, false)), None);
+    }
+
+    #[test]
+    fn the_four_stages_add_up_to_the_total_and_the_footnotes_do_not_add_to_it() {
+        covers(&[ids::progress::model::TOTAL]);
+        let mut a = StageCounts::default();
+        a.add(Stage::NotBuilt, true, false);
+        a.add(Stage::Built, false, true);
+        let mut b = StageCounts::default();
+        b.add(Stage::Tested, false, false);
+        b.add(Stage::Proven, false, false);
+        b.merge(&a);
+        assert_eq!(
+            b,
+            StageCounts {
+                total: 4,
+                not_built: 1,
+                built: 1,
+                tested: 1,
+                proven: 1,
+                usable: 3,
+                works_another_way: 1,
+                needs_game: 1,
+            }
+        );
+    }
+}

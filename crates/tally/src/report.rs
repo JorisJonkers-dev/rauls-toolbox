@@ -5,6 +5,7 @@
 
 use crate::catalogue::{Catalogue, Origin};
 use crate::import::{Extent, Share};
+use crate::progress::TrackRow;
 use crate::results::Results;
 use crate::scan::Site;
 use crate::state::{self, Counts, State};
@@ -156,6 +157,10 @@ pub struct Report {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub headline: Option<Headline>,
     pub areas: Vec<AreaRow>,
+    /// The same items by track and capability, in four stages ([`crate::progress`]). Empty for a catalogue that names
+    /// no track, and for a filtered report, whose counts would not be totals.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tracks: Vec<TrackRow>,
     /// `report.works_label` and `report.share_label`.
     #[serde(skip)]
     pub works_label: String,
@@ -291,6 +296,7 @@ pub fn build(
         totals,
         headline,
         areas,
+        tracks: Vec::new(),
         works_label: cat.settings.report.works_label.clone(),
         share_label: cat.settings.report.share_label.clone(),
     }
@@ -361,7 +367,7 @@ fn line(c: &Counts, works_label: &str) -> String {
         String::new()
     };
     let main = format!(
-        "{:>4}/{:<4} implemented [{}]  {:>4} tagged  {:>4} passing  {:>4} covered  {:>4} missing  {:>3} gated  {:>3} n/a+deferred",
+        "{:>4}/{:<4} implemented [{}]  {:>4} tagged  {:>4} passing  {:>4} covered  {:>4} missing  {:>3} gated  {:>3} deferred  {:>3} n/a",
         c.implemented,
         c.total,
         bar(c.implemented, c.total, 20),
@@ -370,7 +376,8 @@ fn line(c: &Counts, works_label: &str) -> String {
         c.covered,
         c.missing,
         c.gated,
-        c.not_applicable + c.deferred
+        c.deferred,
+        c.not_applicable
     );
     main + &works
 }
@@ -509,9 +516,9 @@ fn md(r: &Report, o: &Options) -> String {
             c.tagged,
             c.passing,
             c.covered,
-            c.missing,
+            c.not_built(),
             c.gated,
-            c.not_applicable + c.deferred
+            c.not_applicable
         );
     };
     if let Some(h) = &r.headline {
@@ -617,7 +624,8 @@ fn plain_state(s: State) -> &'static str {
         State::Passing => "tested on some OSes",
         State::Covered => "tested on all OSes",
         State::Gated => "needs the game to test",
-        State::NotApplicable | State::Deferred => "not needed",
+        State::Deferred => "not built yet, later",
+        State::NotApplicable => "not needed",
         State::Retired => "retired",
     }
 }
@@ -749,7 +757,7 @@ fn segments(c: &Counts) -> [(&'static str, usize); 6] {
         (PALE, c.tagged.saturating_sub(c.passing)),
         (BUILT, c.implemented.saturating_sub(c.tagged)),
         (WORKS, c.works),
-        (TRACK, c.missing.saturating_sub(c.works)),
+        (TRACK, c.not_built().saturating_sub(c.works)),
     ]
 }
 
@@ -941,7 +949,7 @@ fn svg(r: &Report) -> String {
             (PASSING, c.passing, "tested on some OSes"),
             (PALE, c.tagged, "have a test"),
             (BUILT, c.implemented, "built"),
-            (TRACK, c.missing, "not built yet"),
+            (TRACK, c.not_built(), "not built yet"),
         ];
         let works_text = format!("of them: {}", r.works_label);
         let works_entry = [(WORKS, c.works, works_text.as_str())];
@@ -966,7 +974,7 @@ fn svg(r: &Report) -> String {
             );
             x += w + 18;
         }
-        let left_out = c.not_applicable + c.deferred;
+        let left_out = c.not_applicable;
         if left_out > 0 || c.gated > 0 {
             let mut note = Vec::new();
             if c.gated > 0 {

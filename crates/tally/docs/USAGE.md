@@ -20,9 +20,10 @@ add it to a repository, and how to work on it.
   reference names a row; implementation evidence agrees with the catalogue; tags name live ids, inside tests, with
   full paths; covers-map rows (`[[map]]`, tests in files the repository does not edit) name existing tests; no more than ten ids per test without a `covers-table:` reason; with `--base`, no id disappears
   without `retired` or an alias and a retired id stays retired; with `--ratchet`, the covered and tagged counts do
-  not drop (unless `--allow-drop`). Warnings: tags in ignored tests, new implemented items without a tag.
+  not drop (unless `--allow-drop`). The track and capabilities a catalogue names exist. Warnings: tags in ignored tests, new implemented items without a tag, titles that are not fit for a reader (an error with `strict_titles`).
 - **Reports**: `--depth 1` areas, `2` groups, `3` items with their tests; `term`, `md`, `json`
-  (`tally-report.v1`) or `svg` (one stacked bar per area and for the headline, in plain words: tested on all OSes (covered), tested on some OSes (passing), has a test (tagged), built (implemented) and not built yet (missing), with the count of each; the JSON keeps the state names); `--missing`, `--origin original|ours`;
+  (`tally-report.v1`) or `svg` (one stacked bar per area and for the headline, in plain words: tested on all OSes (covered), tested on some OSes (passing), has a test (tagged), built (implemented) and not built yet (missing or deferred), with the count of each; the JSON keeps the state names); `--missing`, `--origin original|ours`;
+  `--tracks` writes every catalogue by track and capability in four stages, as JSON (`tally-progress.v1`);
   `[report]` in `tally.toml` hides the first row or leaves large areas out of it (docs/FORMAT.md).
 
 ## Commands
@@ -33,6 +34,7 @@ library in its own process (`cargo xtask tally check` and so on). The lines belo
 ```text
 tally check  [--base <git rev>] [--results <file>] [--ratchet <report.json>] [--allow-drop <n>]
 tally report [--depth 1|2|3] [--format term|md|json|svg] [--missing] [--origin original|ours] [--results <file>] [--out <file>]
+tally report --tracks [--depth 1|2|3] [--results <file>] [--out <file>]
 tally refs check
 tally refs fetch [--source <id>] [--cache <dir>] [--update]
 tally ingest (--junit <file> | --libtest <file>)... [--os linux|windows|macos] [--out <file>] [--append]
@@ -41,7 +43,7 @@ tally ids --generator <path>    # the generator copy build.rs includes
 tally doc <file> [--check]      # fill the <!-- tally:group <id> --> tables of a hand-written document
 ```
 
-Common options: `--root <dir>` (default `.`), `--catalogue <dir>` (default `<root>/catalogue`). Exit codes: 0 fine,
+`--help` after any command prints the usage. Common options: `--root <dir>` (default `.`), `--catalogue <dir>` (default `<root>/catalogue`). Exit codes: 0 fine,
 1 a check failed, 2 the command could not run.
 
 ## Using it in a repository

@@ -6,16 +6,20 @@
 //! this tally; pins match; every reference row has an item and every item reference has a row; implementation
 //! evidence agrees with the catalogue; tests name only ids that exist, from inside a test, with the full
 //! `ids::` path; no test tags more than ten ids without a `covers-table:` reason; no id of the base revision is
-//! gone without `retired` or an alias; the covered (and tagged) count does not drop below the ratchet.
-//! Warnings: ignored tests that tag ids, new items without a tag.
+//! gone without `retired` or an alias; the covered (and tagged) count does not drop below the ratchet; the track and
+//! the capabilities a catalogue names exist.
+//! Warnings: ignored tests that tag ids, new items without a tag, titles that are not fit for a reader (errors with
+//! `check.strict_titles`).
 
 use crate::catalogue::{self, Catalogue, Declared, GroupFile};
 use crate::ids::tally_ids_gen as idg;
 use crate::import;
+use crate::progress;
 use crate::refs;
 use crate::results::Results;
 use crate::scan::Scan;
 use crate::state::{self, Counts};
+use crate::titles;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
@@ -831,6 +835,8 @@ pub fn run(cat: &Catalogue, scan: &Scan, o: &Options) -> Vec<Finding> {
     check_refs(cat, &mut out);
     check_evidence(cat, scan, &mut out);
     check_tags(scan, &d, &mut out);
+    progress::check(cat, &mut out);
+    titles::check(cat, &mut out);
     if let Some(rev) = &o.base {
         check_base(cat, scan, &d, rev, &mut out);
     }

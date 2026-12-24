@@ -7,7 +7,7 @@ origin = "ours"
 
 [[item]]
 id = "reader"
-title = "The build.rs line reader and the TOML reader see the same ids"
+title = "The generator's line reader and the TOML reader see the same ids"
 status = "implemented"
 
 [[item]]
