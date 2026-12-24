@@ -13,11 +13,12 @@
 //! finished step left behind (nvmod's witnesses), and the `sort` step an imported Instance skips reports no
 //! would-change counts.
 
+use nvbase_jobs::ProgressSink;
 use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
-use super::{CancelToken, Event, Outcome, Planned, Progress, Request, SkipReason, Step};
+use super::{CancelToken, Event, Outcome, Planned, Request, SkipReason, Step};
 use crate::journal::{self, Journal};
 
 /// The exit code of a run that did what it was asked.
@@ -423,7 +424,7 @@ struct Reporter<'a, 'b> {
     started: Option<(Step, usize)>,
 }
 
-impl Progress for Reporter<'_, '_> {
+impl ProgressSink<Event> for Reporter<'_, '_> {
     fn report(&mut self, event: &Event) {
         match event {
             Event::Planned { steps } => {

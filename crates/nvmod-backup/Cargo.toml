@@ -26,7 +26,6 @@ nvbase-paths = { path = "../nvbase-paths" }
 nvbase-time = { path = "../nvbase-time" }
 nvbase-digest = { path = "../nvbase-digest" }
 nvbase-files = { path = "../nvbase-files" }
-nvmod-core = { path = "../nvmod-core" }
 nvmod-instance = { path = "../nvmod-instance" }
 nvmod-plan = { path = "../nvmod-plan" }
 nvmod-deploy = { path = "../nvmod-deploy" }

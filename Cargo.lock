@@ -1374,6 +1374,7 @@ dependencies = [
  "lodwright-gen",
  "lodwright-testkit",
  "nvbase-files",
+ "nvbase-jobs",
  "nvbase-paths",
  "nvdata-bsa",
  "nvdata-dds",
@@ -2067,8 +2068,6 @@ dependencies = [
  "clap",
  "nvdev-lab",
  "rmcp",
- "schemars",
- "serde",
  "tempfile",
  "tokio",
  "workspace-hack",
@@ -2272,7 +2271,6 @@ dependencies = [
  "nvbase-process",
  "nvbase-time",
  "nvdata-testkit",
- "nvmod-core",
  "nvmod-deploy",
  "nvmod-instance",
  "nvmod-plan",
@@ -2303,6 +2301,7 @@ dependencies = [
  "loot-api",
  "loot-cli",
  "nvbase-digest",
+ "nvbase-fetch-curl",
  "nvbase-files",
  "nvbase-jobs",
  "nvbase-process",
@@ -2318,14 +2317,12 @@ dependencies = [
  "nvmod-conflicts",
  "nvmod-core",
  "nvmod-deploy",
- "nvmod-doctor",
  "nvmod-install",
  "nvmod-instance",
  "nvmod-mo2",
  "nvmod-plan",
  "nvmod-plugins",
  "nvmod-profile",
- "nvmod-saves",
  "nvmod-sort",
  "nvmod-testkit",
  "nvmod-tools",
@@ -2353,7 +2350,6 @@ dependencies = [
  "nvmod-testkit",
  "proptest",
  "serde",
- "serde_json",
  "workspace-hack",
 ]
 
@@ -2536,7 +2532,6 @@ version = "0.0.0"
 dependencies = [
  "nvdata-loadorder",
  "nvmod-conflicts",
- "nvmod-core",
  "nvmod-instance",
  "nvmod-journal",
  "nvmod-sort",
@@ -2558,7 +2553,6 @@ dependencies = [
  "nvdata-text",
  "nvdata-vfs",
  "nvmod-backup",
- "nvmod-core",
  "nvmod-deploy",
  "nvmod-instance",
  "nvmod-mo2",
@@ -2593,7 +2587,6 @@ dependencies = [
  "nvdata-testkit",
  "nvdata-vfs",
  "nvmod-backup",
- "nvmod-core",
  "nvmod-instance",
  "nvmod-profile",
  "nvmod-testkit",
@@ -2636,13 +2629,23 @@ version = "0.0.0"
 dependencies = [
  "jsonschema",
  "nvbase-digest",
+ "nvbase-fetch",
+ "nvbase-jobs",
  "nvdata-testkit",
- "nvmod-core",
  "nvmod-runner",
  "nvmod-testkit",
  "serde",
  "serde_json",
  "toml",
+ "workspace-hack",
+]
+
+[[package]]
+name = "nvplay-conformance"
+version = "0.0.0"
+dependencies = [
+ "nvdata-testkit",
+ "nvplay-contract",
  "workspace-hack",
 ]
 
@@ -3025,7 +3028,6 @@ dependencies = [
  "nvmod-testkit",
  "raul-testkit",
  "serde",
- "serde_json",
  "workspace-hack",
 ]
 
@@ -3056,6 +3058,8 @@ dependencies = [
  "lodwright-api",
  "lodwright-testkit",
  "loot-core",
+ "nvbase-fetch",
+ "nvbase-fetch-curl",
  "nvbase-jobs",
  "nvbase-keys",
  "nvbase-paths",
@@ -3091,7 +3095,10 @@ dependencies = [
  "flate2",
  "jsonschema",
  "keyring-core",
+ "nvbase-digest",
+ "nvbase-fetch",
  "nvbase-files",
+ "nvbase-jobs",
  "nvbase-keys",
  "nvbase-paths",
  "nvbase-process",
@@ -3157,11 +3164,32 @@ dependencies = [
  "toml",
  "ttwright-api",
  "ttwright-contract",
- "ttwright-core",
  "ttwright-media",
  "ttwright-testkit",
  "workspace-hack",
  "zip",
+]
+
+[[package]]
+name = "raul-engine"
+version = "0.0.0"
+dependencies = [
+ "nvbase-jobs",
+ "nvplay-contract",
+ "workspace-hack",
+]
+
+[[package]]
+name = "raul-engine-nvengine"
+version = "0.0.0"
+dependencies = [
+ "nvbase-jobs",
+ "nvplay-conformance",
+ "nvplay-contract",
+ "raul-engine",
+ "raul-runner",
+ "tempfile",
+ "workspace-hack",
 ]
 
 [[package]]
@@ -3267,6 +3295,7 @@ name = "raul-ui-service"
 version = "0.0.0"
 dependencies = [
  "lodwright-testkit",
+ "nvbase-fetch-curl",
  "nvbase-files",
  "nvbase-jobs",
  "nvbase-keys",
@@ -3274,7 +3303,6 @@ dependencies = [
  "nvdata-text",
  "nvmod-api",
  "nvmod-backup",
- "nvmod-core",
  "nvmod-install",
  "nvmod-instance",
  "nvmod-journal",
@@ -4342,6 +4370,7 @@ dependencies = [
  "lz4_flex",
  "md-5",
  "nvbase-files",
+ "nvbase-jobs",
  "nvbase-paths",
  "nvdata-bsa",
  "nvdata-testkit",

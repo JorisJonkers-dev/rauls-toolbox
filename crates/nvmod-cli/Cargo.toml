@@ -22,11 +22,11 @@ path = "src/main.rs"
 [dependencies]
 nvbase-process = { path = "../nvbase-process" }
 nvbase-digest = { path = "../nvbase-digest" }
+nvbase-fetch-curl = { path = "../nvbase-fetch-curl" }
 nvbase-files = { path = "../nvbase-files" }
 nvbase-jobs = { path = "../nvbase-jobs" }
 nvmod-core = { path = "../nvmod-core" }
 nvmod-catalog = { path = "../nvmod-catalog" }
-nvmod-doctor = { path = "../nvmod-doctor" }
 nvdata-esm = { path = "../nvdata-esm" }
 nvdata-loadorder = { path = "../nvdata-loadorder" }
 nvmod-instance = { path = "../nvmod-instance" }
@@ -35,7 +35,6 @@ nvmod-conflicts = { path = "../nvmod-conflicts" }
 nvmod-backup = { path = "../nvmod-backup" }
 nvmod-plugins = { path = "../nvmod-plugins" }
 nvmod-profile = { path = "../nvmod-profile" }
-nvmod-saves = { path = "../nvmod-saves" }
 nvmod-plan = { path = "../nvmod-plan" }
 nvmod-mo2 = { path = "../nvmod-mo2" }
 nvmod-install = { path = "../nvmod-install" }

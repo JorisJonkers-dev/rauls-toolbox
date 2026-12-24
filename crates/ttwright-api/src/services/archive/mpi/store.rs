@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: ttwright-rs/ttwright-core
 use anyhow::{Context, Result};
+use ba2::ByteSlice;
 use ba2::tes4::Archive;
-use ba2::{Borrowed, ByteSlice, Reader};
 use indicatif::ProgressBar;
 use rayon::prelude::*;
 use std::collections::HashMap;
@@ -15,6 +15,7 @@ use super::LZ4_FRAME_MAGIC;
 use super::archive_progress_style;
 use super::extractor::MpiExtractor;
 use super::normalize_mpi_path;
+use crate::services::archive::open::{open_bytes, open_file};
 
 /// In-memory MPI package store.
 ///
@@ -39,7 +40,8 @@ impl MpiStore {
             mpi_path.file_name().unwrap_or_default().to_string_lossy()
         );
 
-        let (archive, options) = Archive::read(mpi_path).context("Failed to open MPI archive")?;
+        let (archive, options) = open_file(mpi_path)
+            .with_context(|| format!("Failed to open MPI archive {}", mpi_path.display()))?;
         let store = Self::from_archive(&archive, &options, true);
 
         tracing::info!(
@@ -54,10 +56,9 @@ impl MpiStore {
     /// Read an MPI package held in memory. Entries that do not decompress are left out, as [`Self::load`] does.
     ///
     /// # Errors
-    /// When the bytes are not an MPI (TES4 archive) at all.
+    /// When the bytes are not an MPI (TES4 archive) at all, or its file table is damaged.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self> {
-        let (archive, options) =
-            Archive::read(Borrowed(bytes)).context("Failed to open MPI archive")?;
+        let (archive, options) = open_bytes(bytes).context("Failed to open MPI archive")?;
         Ok(Self::from_archive(&archive, &options, false))
     }
 
@@ -197,8 +198,29 @@ mod tests {
 
 #[cfg(test)]
 mod disk_tests {
-    use super::MpiStore;
+    use super::{MpiExtractor, MpiStore};
     use crate::services::BsaBuilder;
+
+    #[test]
+    fn a_damaged_package_is_an_error_that_names_the_file_and_the_damage() {
+        let dir = nvdata_testkit::TempDir::new("mpi-damaged");
+        let mut builder = BsaBuilder::new();
+        builder.add_file("_package/index.json", b"{}".to_vec());
+        let mut bytes = builder.build_to_bytes().unwrap();
+        // The size of the only file: behind the header, one folder record, the folder name and the hash of the file.
+        let size_at = 36 + 16 + 1 + "_package\0".len() + 8;
+        bytes[size_at..size_at + 4].copy_from_slice(&0u32.to_le_bytes());
+        nvdata_testkit::write_file(dir.path(), "made-up.mpi", &bytes);
+        let path = dir.path().join("made-up.mpi");
+
+        let loaded = MpiStore::load(&path).err().unwrap();
+        let extracted = MpiExtractor::extract_to(&path, &dir.path().join("out")).unwrap_err();
+        for error in [loaded, extracted] {
+            let text = format!("{error:#}");
+            assert!(text.contains(&path.display().to_string()), "{text}");
+            assert!(text.contains("the file is damaged"), "{text}");
+        }
+    }
 
     #[test]
     fn a_package_on_disk_loads_like_one_in_memory() {

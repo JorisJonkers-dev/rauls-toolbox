@@ -5,21 +5,19 @@
 //! published release that is newer than the running one; drafts and pre-releases are never offered.
 
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 
-use raul_runner::{Call, NETWORK_ENV, Runner};
+use nvbase_fetch::Fetcher;
 use semver::Version;
 use serde::{Deserialize, Serialize};
+
+use crate::selfupdate::fetch::{text, words};
 
 /// Where the Toolbox's releases are listed.
 pub const RELEASES_URL: &str =
     "https://api.github.com/repos/JorisJonkers-dev/rauls-trusty-toolbox/releases?per_page=20";
 
-/// How long `curl` may take for the release list (its own `--max-time`); the Runner's timeout backs it up.
-pub const FETCH_TIMEOUT_SECS: u64 = 30;
-
-/// The largest release list accepted, in bytes; `curl` stops at it and the Runner kills a program that writes more.
-pub const MAX_LIST_BYTES: usize = 4 * 1024 * 1024;
+/// The largest release list accepted, in bytes.
+pub const MAX_LIST_BYTES: u64 = 4 * 1024 * 1024;
 
 /// A release newer than the running one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -262,80 +260,14 @@ pub fn newer_release(current: &str, releases_json: &str) -> Result<Option<Releas
     Ok(newer_releases(current, releases_json)?.into_iter().next())
 }
 
-/// The `curl` arguments that fetch `url`: HTTPS only (redirects too), no `.curlrc`, a time and size limit, and
-/// nothing that identifies the person beyond what any `curl` sends.
-#[must_use]
-pub fn curl_args(url: &str) -> Vec<String> {
-    [
-        // Must come first: ignore the person's `.curlrc`.
-        "--disable",
-        "--silent",
-        "--show-error",
-        "--fail",
-        "--location",
-        "--proto",
-        "=https",
-        "--proto-redir",
-        "=https",
-        "--max-time",
-        &FETCH_TIMEOUT_SECS.to_string(),
-        "--max-filesize",
-        &MAX_LIST_BYTES.to_string(),
-        "--header",
-        "Accept: application/vnd.github+json",
-        "--header",
-        "User-Agent: raul-toolbox",
-        url,
-    ]
-    .map(str::to_owned)
-    .to_vec()
-}
-
-/// The Runner the update check uses: the default scrubbed environment plus the proxy and certificate variables
-/// a network client needs, a timeout a little past `curl`'s own, and output capped at [`MAX_LIST_BYTES`].
-#[must_use]
-pub fn runner() -> Runner {
-    Runner {
-        timeout: Duration::from_secs(FETCH_TIMEOUT_SECS + 15),
-        max_output: MAX_LIST_BYTES,
-        ..Runner::default()
-    }
-    .inherit(NETWORK_ENV)
-}
-
-/// Run `curl` for `url` and return its answer, or the plain words of why it failed (the address, the cause and what
-/// to do, not the exit code alone).
-///
-/// # Errors
-/// When `curl` cannot be started, runs too long or writes too much, or ends with a failure.
-pub fn run_curl(
-    runner: &Runner,
-    curl: &Path,
-    url: &str,
-    args: &[std::ffi::OsString],
-) -> Result<raul_runner::Output, String> {
-    let out = runner
-        .run_any(&Call::new("curl", curl, args))
-        .map_err(|e| e.to_string())?;
-    if out.exit_code == 0 {
-        Ok(out)
-    } else {
-        Err(crate::netfail::explain(url, out.exit_code, &out.stderr))
-    }
-}
-
-/// Fetch the release list with `curl` through `runner` and return every release newer than `current`, newest first.
+/// Fetches the release list and returns every release newer than `current`, newest first.
 ///
 /// # Errors
 ///
-/// When `curl` cannot be started, fails, runs too long or writes too much, or its answer is not a release list.
-pub fn check(runner: &Runner, curl: &Path, current: &str) -> Result<Vec<Release>, String> {
-    let args: Vec<std::ffi::OsString> = curl_args(RELEASES_URL)
-        .into_iter()
-        .map(Into::into)
-        .collect();
-    let out = run_curl(runner, curl, RELEASES_URL, &args)?;
-    newer_releases(current, &String::from_utf8_lossy(&out.stdout))
+/// When it cannot be fetched, is too large, or is not a release list.
+pub fn check(fetcher: &dyn Fetcher, current: &str) -> Result<Vec<Release>, String> {
+    let list = text(fetcher, RELEASES_URL, MAX_LIST_BYTES).map_err(words)?;
+    newer_releases(current, &list)
 }
 
 #[cfg(test)]

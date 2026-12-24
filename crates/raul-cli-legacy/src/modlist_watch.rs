@@ -12,11 +12,15 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+
 use std::time::Duration;
 
+use nvbase_fetch::{Expected, FetchRequest, Fetcher};
+use nvbase_fetch_curl::CurlFetcher;
+use nvbase_jobs::{CancelToken, NoProgress};
 use nvmod_api::downloads::downloads_dir;
 use raul_core::context::Context;
-use raul_core::nexus::download::{CurlFetcher, Fetcher};
+use raul_core::nexus::download::{LARGEST, part_of};
 use raul_modlist::ModList;
 use raul_modlist::plan::{self, Acquire, NoResolver};
 use raul_modlist::store::{HashCache, cache_path};
@@ -359,9 +363,7 @@ fn fetch_direct(
     out: &mut dyn Write,
     report: &mut Report,
 ) -> (usize, usize) {
-    let curl = CurlFetcher {
-        curl: PathBuf::from("curl"),
-    };
+    let curl = CurlFetcher::default();
     let (mut got, mut failed) = (0, 0);
     let mut left = Vec::new();
     for w in std::mem::take(wanted) {
@@ -421,18 +423,22 @@ fn download(
     if dest.is_file() && looks_whole(&dest) {
         return Ok(());
     }
-    let partial = staging.join(format!("{name}.raul-part"));
-    let result = fetcher
-        .fetch(url, &partial)
+    let address = url
+        .parse()
+        .map_err(|e: nvbase_fetch::BadUrl| e.to_string())?;
+    let mut into = part_of(&dest).map_err(|e| e.to_string())?;
+    let request = FetchRequest::new(address, LARGEST);
+    fetcher
+        .fetch(
+            &request,
+            &mut into,
+            &mut NoProgress,
+            &CancelToken::current(),
+        )
+        .map_err(|e| e.to_string())?;
+    verify_whole(into.path(), sha256)?;
+    into.accept(Expected::NotPinned, &dest)
         .map_err(|e| e.to_string())
-        .and_then(|()| verify_whole(&partial, sha256));
-    match result {
-        Ok(()) => std::fs::rename(&partial, &dest).map_err(|e| e.to_string()),
-        Err(why) => {
-            let _ = std::fs::remove_file(&partial);
-            Err(why)
-        }
-    }
 }
 
 /// Whether the file at `path` is an intact archive: it has the SHA-256 the list names, when the list names one, and

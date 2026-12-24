@@ -14,5 +14,8 @@ role = "app"
 nvengine-app = { path = "../nvengine-app" }
 nvplay-contract = { path = "../../../crates/nvplay-contract" }
 
+[dev-dependencies]
+nvplay-conformance = { path = "../../../crates/nvplay-conformance" }
+
 [lints]
 workspace = true

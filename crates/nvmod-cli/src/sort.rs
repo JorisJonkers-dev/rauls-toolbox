@@ -24,7 +24,8 @@ fn fetch_masterlist(
     args: &Args,
     instance: &NvmodInstance,
 ) -> Result<std::path::PathBuf, (u8, String)> {
-    use nvmod_tools::{Acquire, AcquireError, Curl, Lock, Store, Trust, builtin_lock};
+    use nvbase_fetch_curl::CurlFetcher;
+    use nvmod_tools::{Acquire, AcquireError, Lock, Store, Trust, builtin_lock};
     let refused = |why: String| (REFUSED, why);
     let lock = match args.option("lock") {
         None => builtin_lock(),
@@ -44,11 +45,9 @@ fn fetch_masterlist(
         args.option("store")
             .map_or_else(Store::default_location, std::path::PathBuf::from),
     );
-    let curl = Curl {
-        program: args
-            .option("curl")
-            .map_or_else(|| "curl".into(), std::path::PathBuf::from),
-    };
+    let curl = args
+        .option("curl")
+        .map_or_else(CurlFetcher::default, CurlFetcher::new);
     let gh = args
         .option("gh")
         .map_or_else(|| "gh".into(), std::path::PathBuf::from);

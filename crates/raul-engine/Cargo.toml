@@ -1,0 +1,20 @@
+[package]
+name = "raul-engine"
+description = "One trait for every engine that Raul can start, and the reading of an engine's answer"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+
+[package.metadata.raul]
+role = "domain"
+
+[dependencies]
+nvbase-jobs = { path = "../nvbase-jobs" }
+nvplay-contract = { path = "../nvplay-contract" }
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[lints]
+workspace = true

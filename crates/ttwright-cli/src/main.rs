@@ -25,7 +25,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
-use ttwright_api::api::{self, CancelToken, InstallJob, InstallOutput, Progress};
+use ttwright_api::api::{self, CancelToken, InstallJob, InstallOutput, ProgressSink};
 use ttwright_contract::{
     DocumentKind, ErrorCode, Event, EventLine, Handshake, ResultDoc, Status, schema_json, to_line,
 };
@@ -238,7 +238,7 @@ fn main() -> ExitCode {
 /// Where events go in JSON mode, and the log lines for people.
 struct Events(Option<Box<dyn Write + Send>>);
 
-impl Progress for Events {
+impl ProgressSink<Event> for Events {
     fn report(&mut self, event: &Event) {
         if let Event::Warning { message } = event {
             tracing::warn!("{}", message);

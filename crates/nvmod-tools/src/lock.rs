@@ -107,10 +107,8 @@ fn is_sha256(text: &str) -> bool {
 
 /// Only `https`, or `http` to this machine (for the fake release server of the tests), may be a tool's URL.
 fn url_allowed(url: &str) -> bool {
-    url.starts_with("https://")
-        || url.starts_with("http://127.0.0.1:")
-        || url.starts_with("http://127.0.0.1/")
-        || url.starts_with("http://localhost:")
+    // The type allows nothing else.
+    url.parse::<nvbase_fetch::Url>().is_ok()
 }
 
 impl Lock {
@@ -314,6 +312,7 @@ url = "https://example.com/tool"
             "http://example.com/x",
             "ftp://example.com/x",
             "file:///tmp/x",
+            "http://127.0.0.1.example.com/x",
             "/tmp/x",
         ] {
             let text = download("").replace("https://example.com/lodwright", url);

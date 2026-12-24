@@ -2,10 +2,8 @@
 // Ported-From: lodwright-rs/lodwright-api
 //! Progress events and the cancel token of a call.
 
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
-
 use lodwright_contract::BlockKind;
+pub use nvbase_jobs::{CancelToken, NoProgress, ProgressSink};
 use serde::{Deserialize, Serialize};
 
 /// A step of a run.
@@ -420,48 +418,9 @@ fn scaled(width: u64, done: u64, total: u64) -> u64 {
 
 /// Receives the progress of a call. Terrain blocks finish on worker threads, so a receiver is `Send`; the call
 /// hands it one event at a time.
-pub trait Progress: Send {
-    /// One event.
-    fn report(&mut self, event: &ProgressEvent);
-}
+pub trait Progress: ProgressSink<ProgressEvent> + Send {}
 
-impl<F: FnMut(&ProgressEvent) + Send> Progress for F {
-    fn report(&mut self, event: &ProgressEvent) {
-        self(event);
-    }
-}
-
-/// A receiver that drops every event.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct NoProgress;
-
-impl Progress for NoProgress {
-    fn report(&mut self, _: &ProgressEvent) {}
-}
-
-/// Asks a running call to stop. Clones share one flag: cancel from any thread, and the call stops at its next safe
-/// point (before the next terrain block, world or step).
-#[derive(Debug, Clone, Default)]
-pub struct CancelToken(Arc<AtomicBool>);
-
-impl CancelToken {
-    /// A token that is not cancelled.
-    #[must_use]
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    /// Ask the call to stop.
-    pub fn cancel(&self) {
-        self.0.store(true, Ordering::Relaxed);
-    }
-
-    /// Whether [`CancelToken::cancel`] was called on this token or a clone.
-    #[must_use]
-    pub fn is_cancelled(&self) -> bool {
-        self.0.load(Ordering::Relaxed)
-    }
-}
+impl<T: ProgressSink<ProgressEvent> + Send + ?Sized> Progress for T {}
 
 #[cfg(test)]
 mod tests {

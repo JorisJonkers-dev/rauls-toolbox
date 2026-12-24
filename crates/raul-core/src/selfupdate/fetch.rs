@@ -1,18 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: rauls-trusty-toolbox/raul-core
-//! The real [`Fetch`]: `curl` through the Runner, HTTPS only, nothing sent that identifies the person (ADR-0005,
-//! ADR-0020). It runs only when the caller asks for a download.
+//! Fetching the files of a release through the [`Fetcher`] that the program hands in. Nothing is sent that identifies
+//! the person (ADR-0005, ADR-0020), and it runs only when the caller asks for a download.
 
-use std::ffi::OsString;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::Duration;
 
-use raul_runner::{Call, NETWORK_ENV, Runner};
+use nvbase_fetch::{
+    BadHeader, BadUrl, Expected, FetchError, FetchRequest, Fetcher, Header, Retries, TempFile,
+};
+use nvbase_jobs::{CancelToken, NoProgress};
 
-use super::verify::{Error, Fetch, REPO, Release};
+use super::verify::{Error, REPO, Release};
 
-/// How long an asset may take to download.
-pub const ASSET_TIMEOUT: Duration = Duration::from_mins(20);
+/// How often a download is tried again when the network fails.
+const RETRIES: Retries = Retries {
+    times: 3,
+    delay: Duration::from_secs(1),
+};
 
 /// The address of the release page's description of the release tagged `tag`.
 #[must_use]
@@ -20,111 +25,85 @@ pub fn release_url(tag: &str) -> String {
     format!("https://api.github.com/repos/{REPO}/releases/tags/{tag}")
 }
 
-/// The `curl` arguments that write `url` to `to`: the person's `.curlrc` ignored, HTTPS only (redirects too), a time
-/// limit, and a size limit that makes `curl` stop at `limit` bytes.
-#[must_use]
-pub fn curl_args(url: &str, to: &Path, limit: u64) -> Vec<OsString> {
-    let mut args: Vec<OsString> = [
-        // Must come first: ignore the person's `.curlrc`.
-        "--disable",
-        "--silent",
-        "--show-error",
-        "--fail",
-        "--location",
-        "--proto",
-        "=https",
-        "--proto-redir",
-        "=https",
-        "--max-time",
-        &ASSET_TIMEOUT.as_secs().to_string(),
-        "--max-filesize",
-        &limit.to_string(),
-        "--header",
-        "Accept: application/octet-stream, application/vnd.github+json",
-        "--output",
-    ]
-    .map(OsString::from)
-    .to_vec();
-    // The path goes as it is: a name that is not UTF-8 stays what it is.
-    args.push(to.as_os_str().to_owned());
-    args.push(url.into());
-    args
+/// Downloads `url` to the file `to`, which gets at most `limit` bytes and is only there when the download is whole. What
+/// it must be is for the caller to check.
+///
+/// # Errors
+/// [`Error::TooBig`] past the limit, [`Error::Fetch`] otherwise.
+pub fn get(fetcher: &dyn Fetcher, url: &str, to: &Path, limit: u64) -> Result<(), Error> {
+    let name = to.file_name().unwrap_or_default().to_string_lossy();
+    let folder = to.parent().unwrap_or(Path::new("."));
+    fetched(fetcher, url, folder, &name, limit)?
+        .accept(Expected::NotPinned, to)
+        .map_err(|e| Error::Fetch(format!("{}: {e}", to.display())))
 }
 
-/// `curl` as a [`Fetch`].
-#[derive(Debug, Clone)]
-pub struct CurlFetch {
-    /// The `curl` program.
-    pub curl: PathBuf,
+/// The text at `url`, of at most `limit` bytes.
+///
+/// # Errors
+/// As [`get`], and [`Error::Fetch`] when it is not text.
+pub fn text(fetcher: &dyn Fetcher, url: &str, limit: u64) -> Result<String, Error> {
+    let file = fetched(fetcher, url, &std::env::temp_dir(), "raul", limit)?;
+    std::fs::read_to_string(file.path())
+        .map_err(|e| Error::Fetch(format!("The answer of {url} cannot be read: {e}")))
 }
 
-impl Default for CurlFetch {
-    fn default() -> Self {
-        Self {
-            curl: PathBuf::from("curl"),
-        }
+/// The words of a fetch that failed, for a caller that has no error of its own for it.
+pub(crate) fn words(error: Error) -> String {
+    match error {
+        Error::Fetch(why) => why,
+        other => other.to_string(),
     }
 }
 
-impl Fetch for CurlFetch {
-    fn get(&self, url: &str, to: &Path, limit: u64) -> Result<(), Error> {
-        let runner = Runner {
-            timeout: ASSET_TIMEOUT + Duration::from_secs(30),
-            ..Runner::default()
-        }
-        .inherit(NETWORK_ENV);
-        let args = curl_args(url, to, limit);
-        // `curl` stops at the size limit by itself (exit 63) and the file is checked once more here. Whatever fails,
-        // no partial file stays behind.
-        let result = self.run(&runner, &args, url, to, limit);
-        if result.is_err() {
-            let _ = std::fs::remove_file(to);
-        }
-        result
-    }
-}
-
-impl CurlFetch {
-    fn run(
-        &self,
-        runner: &Runner,
-        args: &[OsString],
-        url: &str,
-        to: &Path,
-        limit: u64,
-    ) -> Result<(), Error> {
-        runner
-            .run_any(&Call::new("curl", &self.curl, args))
-            .map_err(|_| Error::Fetch("the connection failed".to_owned()))
-            .and_then(|out| {
-                if out.exit_code == 63 {
-                    Err(Error::TooBig(url.to_owned()))
-                } else if out.exit_code != 0 {
-                    Err(Error::Fetch(crate::netfail::explain(
-                        url,
-                        out.exit_code,
-                        &out.stderr,
-                    )))
-                } else {
-                    Ok(())
-                }
-            })?;
-        match std::fs::metadata(to) {
-            Ok(m) if m.len() <= limit => Ok(()),
-            Ok(_) => Err(Error::TooBig(url.to_owned())),
-            Err(e) => Err(Error::Fetch(e.to_string())),
-        }
-    }
+/// Downloads `url` into a file in `folder` that goes when it is not accepted.
+fn fetched(
+    fetcher: &dyn Fetcher,
+    url: &str,
+    folder: &Path,
+    name: &str,
+    limit: u64,
+) -> Result<TempFile, Error> {
+    let address = url
+        .parse()
+        .map_err(|e: BadUrl| Error::Fetch(e.to_string()))?;
+    let mut request = FetchRequest::new(address, limit);
+    request.headers = vec![
+        Header::new(
+            "Accept",
+            "application/octet-stream, application/vnd.github+json",
+        )
+        .map_err(|e: BadHeader| Error::Fetch(e.to_string()))?,
+    ];
+    let mut into = TempFile::create_in(folder, &format!(".fetching-{name}"), "").map_err(|e| {
+        Error::Fetch(format!(
+            "The answer of {url} cannot be kept in {}: {e}",
+            folder.display()
+        ))
+    })?;
+    RETRIES
+        .fetch(
+            fetcher,
+            request,
+            &mut into,
+            &mut NoProgress,
+            &CancelToken::current(),
+        )
+        .map_err(|e| match e {
+            FetchError::TooLarge { .. } => Error::TooBig(url.to_owned()),
+            other => Error::Fetch(crate::netfail::explain_fetch(url, &other)),
+        })?;
+    Ok(into)
 }
 
 /// The description of the release tagged `tag`, fetched into `work`.
 ///
 /// # Errors
 /// [`Error::Fetch`] when it cannot be fetched or read.
-pub fn release(fetch: &dyn Fetch, tag: &str, work: &Path) -> Result<Release, Error> {
+pub fn release(fetcher: &dyn Fetcher, tag: &str, work: &Path) -> Result<Release, Error> {
     std::fs::create_dir_all(work).map_err(|e| Error::Fetch(format!("{}: {e}", work.display())))?;
     let file = work.join("release.json");
-    fetch.get(&release_url(tag), &file, 4 * 1024 * 1024)?;
+    get(fetcher, &release_url(tag), &file, 4 * 1024 * 1024)?;
     let text = std::fs::read_to_string(&file).map_err(|e| Error::Fetch(e.to_string()));
     let _ = std::fs::remove_file(&file);
     serde_json::from_str(&text?).map_err(|_| {
@@ -135,55 +114,41 @@ pub fn release(fetch: &dyn Fetch, tag: &str, work: &Path) -> Result<Release, Err
 #[cfg(test)]
 mod tests {
     use super::*;
+    use nvbase_fetch::{FetchDone, ScriptedFetcher, Step};
+    use nvbase_jobs::ProgressSink;
 
     #[test]
-    fn the_curl_arguments_are_https_only_ignore_curlrc_and_limit_the_size() {
-        let args = curl_args("https://github.com/x", Path::new("/tmp/out"), 1234);
-        assert_eq!(
-            args[0], "--disable",
-            "the person's .curlrc is ignored first"
-        );
-        for pair in [
-            ["--proto", "=https"],
-            ["--proto-redir", "=https"],
-            ["--max-filesize", "1234"],
-            ["--output", "/tmp/out"],
-        ] {
-            assert!(args.windows(2).any(|w| w == pair), "{pair:?}");
-        }
-        assert_eq!(args.last().unwrap(), "https://github.com/x");
-        assert!(!args.iter().any(|a| {
-            let a = a.to_string_lossy().to_lowercase();
-            a.contains("cookie") || a.contains("user-agent")
-        }));
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn a_failed_download_leaves_no_partial_file() {
+    fn a_failed_download_leaves_no_file_and_a_good_one_only_the_whole_file() {
         let t = nvdata_testkit::TempDir::new("fetch-partial");
         let out = t.path().join("asset");
-        // A stand-in `curl` that writes part of the file and then fails, as a dropped connection does.
-        let curl = nvmod_testkit::write_script(
-            t.path(),
-            "curl",
-            &format!("echo partial > '{}'\nexit 18", out.display()),
+        let files = || std::fs::read_dir(t.path()).unwrap().count();
+        let url = "https://github.com/x";
+        let refused = ScriptedFetcher::new([Step::Fails(FetchError::Refused(404))]);
+        let Err(Error::Fetch(why)) = get(&refused, url, &out, 1024) else {
+            panic!("a refusal is a failed download");
+        };
+        assert!(why.contains(url) && why.contains("404"), "{why}");
+        assert_eq!(files(), 0);
+        let large = ScriptedFetcher::new([Step::file("too large")]);
+        assert_eq!(
+            get(&large, url, &out, 5),
+            Err(Error::TooBig(url.to_owned()))
         );
-        let got = CurlFetch { curl }.get("https://github.com/x", &out, 1024);
-        assert!(got.is_err());
-        assert!(!out.exists(), "the partial file is removed");
-        // And one that succeeds keeps its file.
-        let ok = nvmod_testkit::write_script(
-            t.path(),
-            "curl-ok",
-            &format!("echo fine > '{}'", out.display()),
-        );
-        assert!(
-            CurlFetch { curl: ok }
-                .get("https://github.com/x", &out, 1024)
-                .is_ok()
-        );
-        assert!(out.is_file());
+        assert_eq!(files(), 0);
+        let good = ScriptedFetcher::new([Step::file("fine")]);
+        get(&good, url, &out, 1024).unwrap();
+        assert_eq!(std::fs::read(&out).unwrap(), b"fine");
+        assert_eq!(files(), 1);
+    }
+
+    #[test]
+    fn nothing_that_identifies_the_person_is_sent() {
+        let t = nvdata_testkit::TempDir::new("fetch-headers");
+        let fetcher = ScriptedFetcher::new([Step::file("x")]);
+        get(&fetcher, "https://github.com/x", &t.path().join("a"), 9).unwrap();
+        let asked = fetcher.asked();
+        let names: Vec<_> = asked[0].headers.iter().map(Header::name).collect();
+        assert_eq!(names, ["Accept"]);
     }
 
     #[test]
@@ -197,9 +162,15 @@ mod tests {
     #[test]
     fn a_release_page_answer_is_read_and_a_bad_one_is_refused() {
         struct Say(&'static str);
-        impl Fetch for Say {
-            fn get(&self, _: &str, to: &Path, _: u64) -> Result<(), Error> {
-                std::fs::write(to, self.0).map_err(|e| Error::Fetch(e.to_string()))
+        impl Fetcher for Say {
+            fn fetch(
+                &self,
+                request: &FetchRequest,
+                into: &mut TempFile,
+                progress: &mut dyn ProgressSink,
+                cancel: &CancelToken,
+            ) -> Result<FetchDone, FetchError> {
+                ScriptedFetcher::new([Step::file(self.0)]).fetch(request, into, progress, cancel)
             }
         }
         let t = nvdata_testkit::TempDir::new("fetch-release");

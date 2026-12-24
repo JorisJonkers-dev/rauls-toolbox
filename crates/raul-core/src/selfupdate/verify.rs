@@ -1,17 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: rauls-trusty-toolbox/raul-core
-//! Checking a release before anything of it is installed (ADR-0020): the release is pinned by tag and id, the asset
+//! Checking a release before anything of it is installed (ADR-0020): the release is pinned by its tag, the asset
 //! must match its line in the release's `SHA256SUMS`, and the sums must not change between two fetches. Releases are
 //! not signed, so this catches damage and mix-ups, not someone who controls the release (see the ADR). Everything
-//! outside is behind [`Fetch`], so tests use synthetic releases and no network.
+//! outside is behind [`Fetcher`], so tests use synthetic releases and no network.
 
 use std::fmt::{self, Write as _};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
+use nvbase_fetch::Fetcher;
 use semver::Version;
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
+
+use super::fetch::get;
 
 /// The repository whose releases are read.
 pub const REPO: &str = "JorisJonkers-dev/rauls-trusty-toolbox";
@@ -154,10 +157,11 @@ pub fn accept(release: &Release, running: &str, allow_older: bool) -> Result<Ver
     if release.draft {
         return Err(Error::NotThatRelease("it is a draft".to_owned()));
     }
-    if release.prerelease {
+    let offered = release.version()?;
+    // The mark on the release page can be forgotten; the version says it too.
+    if release.prerelease || !offered.pre.is_empty() {
         return Err(Error::NotThatRelease("it is a pre-release".to_owned()));
     }
-    let offered = release.version()?;
     let current = Version::parse(running)
         .map_err(|_| Error::NotThatRelease("the running version is not a version".to_owned()))?;
     if offered <= current && !allow_older {
@@ -217,15 +221,6 @@ pub fn hash_file(path: &Path) -> Result<String, Error> {
         }))
 }
 
-/// Where fetched bytes come from. The one real implementation reads over HTTPS; tests use a fake.
-pub trait Fetch {
-    /// Download `url` to the file `to`, writing at most `limit` bytes.
-    ///
-    /// # Errors
-    /// [`Error::TooBig`] past the limit, [`Error::Fetch`] otherwise.
-    fn get(&self, url: &str, to: &Path, limit: u64) -> Result<(), Error>;
-}
-
 /// What a verified download is.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Downloaded {
@@ -244,7 +239,7 @@ pub struct Downloaded {
 /// # Errors
 /// Any [`Error`]; nothing is left in `work` that looks like a verified download when one is returned (the file is removed).
 pub fn download(
-    fetch: &dyn Fetch,
+    fetcher: &dyn Fetcher,
     release: &Release,
     running: &str,
     allow_older: bool,
@@ -270,19 +265,34 @@ pub fn download(
     let second = work.join("SHA256SUMS.2");
     let file = work.join(asset);
     let run = || -> Result<String, Error> {
-        fetch.get(&sums_asset.browser_download_url, &first, MAX_SUMS_BYTES)?;
+        get(
+            fetcher,
+            &sums_asset.browser_download_url,
+            &first,
+            MAX_SUMS_BYTES,
+        )?;
         let sums = parse_sums(&std::fs::read_to_string(&first).map_err(|e| io(&first, &e))?)?;
         let expected = sums
             .iter()
             .find(|(n, _)| n == asset)
             .map(|(_, h)| h.clone())
             .ok_or_else(|| Error::BadSums(format!("{asset} is not in the list")))?;
-        fetch.get(&wanted.browser_download_url, &file, MAX_ASSET_BYTES)?;
+        get(
+            fetcher,
+            &wanted.browser_download_url,
+            &file,
+            MAX_ASSET_BYTES,
+        )?;
         let actual = hash_file(&file)?;
         if actual != expected {
             return Err(Error::Mismatch(asset.to_owned()));
         }
-        fetch.get(&sums_asset.browser_download_url, &second, MAX_SUMS_BYTES)?;
+        get(
+            fetcher,
+            &sums_asset.browser_download_url,
+            &second,
+            MAX_SUMS_BYTES,
+        )?;
         let a = std::fs::read(&first).map_err(|e| io(&first, &e))?;
         let b = std::fs::read(&second).map_err(|e| io(&second, &e))?;
         if a != b {
@@ -309,6 +319,8 @@ pub fn download(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use nvbase_fetch::{FetchDone, FetchError, FetchRequest, ScriptedFetcher, Step, TempFile};
+    use nvbase_jobs::{CancelToken, ProgressSink};
     use nvdata_testkit::TempDir;
     use raul_testkit::{covers, ids};
     use std::cell::RefCell;
@@ -322,8 +334,15 @@ mod tests {
         second_sums: Option<Vec<u8>>,
     }
 
-    impl Fetch for Fake {
-        fn get(&self, url: &str, to: &Path, limit: u64) -> Result<(), Error> {
+    impl Fetcher for Fake {
+        fn fetch(
+            &self,
+            request: &FetchRequest,
+            into: &mut TempFile,
+            progress: &mut dyn ProgressSink,
+            cancel: &CancelToken,
+        ) -> Result<FetchDone, FetchError> {
+            let url = request.url.as_str();
             let nth = self.asked.borrow().iter().filter(|u| *u == url).count();
             self.asked.borrow_mut().push(url.to_owned());
             let mut bytes = self
@@ -331,17 +350,14 @@ mod tests {
                 .borrow()
                 .get(url)
                 .cloned()
-                .ok_or_else(|| Error::Fetch("404".to_owned()))?;
+                .ok_or(FetchError::Refused(404))?;
             if nth >= 1
                 && url.ends_with("/SHA256SUMS")
                 && let Some(other) = &self.second_sums
             {
                 bytes.clone_from(other);
             }
-            if bytes.len() as u64 > limit {
-                return Err(Error::TooBig(url.to_owned()));
-            }
-            std::fs::write(to, bytes).map_err(|e| Error::Fetch(e.to_string()))
+            ScriptedFetcher::new([Step::file(bytes)]).fetch(request, into, progress, cancel)
         }
     }
 
@@ -442,6 +458,11 @@ mod tests {
             accept(&r, "1.0.0", false),
             Err(Error::NotThatRelease(_))
         ));
+        assert_eq!(
+            accept(&release("v2.0.0-rc.1"), "1.0.0", true),
+            Err(Error::NotThatRelease("it is a pre-release".to_owned())),
+            "a release page without the mark"
+        );
         let r = release("latest");
         let f = fake(&r, b"x", &hash(b"x"));
         assert!(matches!(

@@ -7,10 +7,12 @@
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+use nvbase_fetch::Fetcher;
+use nvbase_fetch_curl::CurlFetcher;
 use raul_core::build_info;
 use raul_core::context::Context;
 use raul_core::data;
-use raul_core::engine::{self, Channel, Curl, Net, Probe, Program};
+use raul_core::engine::{self, Channel, Probe, Program};
 use raul_core::instance_lock::InstanceGuard;
 use raul_drivers::events::Event;
 use serde_json::{Value, json};
@@ -26,13 +28,10 @@ pub(crate) fn run(ctx: &Context, args: &[String], out: &mut dyn Write, err: &mut
         let _ = writeln!(err, "raul: the data folder cannot be found");
         return crate::FAILED;
     };
-    let net = Curl {
-        program: "curl".into(),
-    };
     let instance = configured_instance(ctx);
     run_with(
         &root,
-        &net,
+        &CurlFetcher::default(),
         &Program,
         engine::system_marker(),
         engine::TESTED,
@@ -51,7 +50,7 @@ pub(crate) fn run(ctx: &Context, args: &[String], out: &mut dyn Write, err: &mut
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn run_with(
     root: &Path,
-    net: &dyn Net,
+    fetcher: &dyn Fetcher,
     probe: &dyn Probe,
     system: &str,
     tested: &[&str],
@@ -83,7 +82,7 @@ pub(crate) fn run_with(
             (doc, format!("engine: {}", describe_status(&s, development)))
         }),
         ["status", "--check"] => {
-            status_checked(root, net, system, tested, development).map(|(doc, s)| {
+            status_checked(root, fetcher, system, tested, development).map(|(doc, s)| {
                 let text = describe_status(&s, development);
                 (doc, format!("engine: {text}"))
             })
@@ -110,13 +109,13 @@ pub(crate) fn run_with(
         }
         ["update"] => {
             return update(
-                root, net, probe, system, tested, instance, None, json, out, err,
+                root, fetcher, probe, system, tested, instance, None, json, out, err,
             );
         }
         ["update", "--to", version] => {
             return update(
                 root,
-                net,
+                fetcher,
                 probe,
                 system,
                 tested,
@@ -161,7 +160,7 @@ fn locked<T>(
 #[allow(clippy::too_many_arguments)]
 fn update(
     root: &Path,
-    net: &dyn Net,
+    fetcher: &dyn Fetcher,
     probe: &dyn Probe,
     system: &str,
     tested: &[&str],
@@ -182,7 +181,7 @@ fn update(
     let result = locked(instance, || {
         engine::update(
             root,
-            net,
+            fetcher,
             probe,
             system,
             tested,
@@ -260,7 +259,7 @@ fn finish(
 /// cannot be read is an error, so the person hears why nothing is offered.
 fn status_checked(
     root: &Path,
-    net: &dyn Net,
+    fetcher: &dyn Fetcher,
     system: &str,
     tested: &[&str],
     development: bool,
@@ -273,14 +272,14 @@ fn status_checked(
         doc["development"] = json!(true);
         return Ok((doc, s));
     }
-    let list = net.text(engine::RELEASES_URL)?;
+    let list = engine::read(fetcher, engine::RELEASES_URL)?;
     let all = engine::candidates(&list, system)?;
     let offered = engine::offered(&all, s.channel, tested).map(|c| {
         // The notes are optional: a manifest that cannot be read leaves the offer without them.
         let notes = c
             .manifest_url
             .as_deref()
-            .and_then(|url| net.text(url).ok())
+            .and_then(|url| engine::read(fetcher, url).ok())
             .and_then(|text| engine::manifest_notes(&text).ok())
             .unwrap_or_default();
         json!({ "version": c.version, "kind": c.kind, "notes": notes })
@@ -310,16 +309,22 @@ fn describe_status(s: &engine::Status, development: bool) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use nvbase_fetch::{FetchDone, FetchError, FetchRequest, TempFile};
+    use nvbase_jobs::{CancelToken, ProgressSink};
     use nvdata_testkit::TempDir;
 
+    /// Nothing can be fetched.
     struct NoNet;
 
-    impl Net for NoNet {
-        fn text(&self, url: &str) -> Result<String, String> {
-            Err(format!("offline in tests: {url}"))
-        }
-        fn file(&self, url: &str, _: &Path) -> Result<(), String> {
-            Err(format!("offline in tests: {url}"))
+    impl Fetcher for NoNet {
+        fn fetch(
+            &self,
+            _: &FetchRequest,
+            _: &mut TempFile,
+            _: &mut dyn ProgressSink,
+            _: &CancelToken,
+        ) -> Result<FetchDone, FetchError> {
+            Err(FetchError::Offline("offline in tests".to_owned()))
         }
     }
 

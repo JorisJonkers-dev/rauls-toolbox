@@ -21,7 +21,7 @@ mod verify;
 pub use acquire::{Acquire, AcquireError, Acquired, Pin, pin_of};
 pub use capabilities::{Capabilities, CapabilitiesError, Coverage};
 pub use contract::{Contract, ContractError, SNAPSHOTS, Snapshot, builtin};
-pub use fetch::{Curl, FetchError, Fetcher, RETRIES, TIMEOUT_SECS, get_with_retries};
+pub use fetch::RETRIES;
 pub use lock::{
     Asset, AttestationPin, Kind, LOCK_SCHEMA_VERSION, Lock, SourcePin, ToolEntry, builtin_lock,
     platform,
@@ -34,4 +34,4 @@ pub use runner::{Negotiation, call_contract, call_negotiated};
 pub use source::{SourceCheck, verify_source_build};
 pub use store::{Store, StoreState, exe_file};
 pub use trust::{Confirmed, TRUST_FILE, Trust};
-pub use verify::{Attestation, VerifyError, check_sha256, fetch_bytes, verify_attestation};
+pub use verify::{Attestation, VerifyError, check_sha256, verify_attestation};

@@ -20,6 +20,7 @@ edge = [
     "src/config_files.rs",
     "src/services/archive/bsa/writer.rs",
     "src/services/archive/mpi/extractor.rs",
+    "src/services/archive/open.rs",
     "src/services/install/file_attrs.rs",
     "src/services/install/file_verifier.rs",
     "src/services/install/game_detector.rs",
@@ -36,6 +37,7 @@ dirs.workspace = true
 hex.workspace = true
 nvbase-paths = { path = "../nvbase-paths" }
 nvbase-files = { path = "../nvbase-files" }
+nvbase-jobs = { path = "../nvbase-jobs" }
 indicatif.workspace = true
 lz4_flex.workspace = true
 md-5.workspace = true

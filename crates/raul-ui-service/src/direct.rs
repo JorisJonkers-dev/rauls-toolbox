@@ -933,7 +933,8 @@ fn fetch_masterlist_file(
     lock: Option<&Path>,
     store: Option<&Path>,
 ) -> Result<raul_core::pinned::Masterlist, JobError> {
-    use raul_core::pinned::{CurlFetcher, MasterlistPin, masterlist_or_stored};
+    use nvbase_fetch_curl::CurlFetcher;
+    use raul_core::pinned::{MasterlistPin, masterlist_or_stored};
     let pin = MasterlistPin {
         lock: lock.map(Path::to_path_buf),
         store: store.map(Path::to_path_buf),

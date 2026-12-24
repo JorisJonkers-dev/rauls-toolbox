@@ -37,7 +37,6 @@ sha2.workspace = true
 toml.workspace = true
 ttwright-api = { path = "../ttwright-api" }
 ttwright-contract = { path = "../ttwright-contract" }
-ttwright-core = { path = "../ttwright-core" }
 ttwright-media = { path = "../ttwright-media" }
 workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
 zip.workspace = true

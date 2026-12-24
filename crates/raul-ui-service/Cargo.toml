@@ -20,12 +20,12 @@ default = []
 scene = ["raul-cli-legacy/scene"]
 
 [dependencies]
+nvbase-fetch-curl = { path = "../nvbase-fetch-curl" }
 nvbase-jobs = { path = "../nvbase-jobs" }
 nvbase-files = { path = "../nvbase-files" }
 nvdata-text = { path = "../nvdata-text" }
 nvmod-api = { path = "../nvmod-api" }
 nvmod-backup = { path = "../nvmod-backup" }
-nvmod-core = { path = "../nvmod-core" }
 nvmod-install = { path = "../nvmod-install" }
 nvmod-instance = { path = "../nvmod-instance" }
 nvmod-journal = { path = "../nvmod-journal" }

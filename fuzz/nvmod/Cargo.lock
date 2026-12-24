@@ -1152,6 +1152,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvbase-fetch"
+version = "0.0.0"
+dependencies = [
+ "nvbase-digest",
+ "nvbase-jobs",
+ "workspace-hack",
+]
+
+[[package]]
 name = "nvbase-files"
 version = "0.0.0"
 dependencies = [
@@ -1454,7 +1463,8 @@ version = "0.0.0"
 dependencies = [
  "jsonschema",
  "nvbase-digest",
- "nvmod-core",
+ "nvbase-fetch",
+ "nvbase-jobs",
  "nvmod-runner",
  "serde",
  "serde_json",

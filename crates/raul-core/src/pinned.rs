@@ -12,149 +12,32 @@
 //! nvmod-rs kept (`NVMOD_TOOLS_DIR`, else the user's data folder under `nvmod/tools`), so a file fetched earlier is
 //! found again.
 //!
-//! The request goes out through `curl` started by the one Runner (ADR-0007), which every supported system has and
-//! which gives `https`, redirects, a hard timeout and `file://` without a TLS stack in the Toolbox. An in-process
-//! HTTPS client is a later decision (an ADR comes before any HTTP crate). An entry that pins a build attestation is
+//! The request goes out through the [`Fetcher`] that the caller hands in. An entry that pins a build attestation is
 //! refused: this build checks checksums only.
 
 use std::collections::BTreeMap;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use raul_runner::{Call, NETWORK_ENV, Runner, ToolError, sha256_hex};
+use nvbase_digest::Sha256;
+use nvbase_fetch::{Expected, FetchError, FetchRequest, Fetcher, Retries, TempFile, Url};
+use nvbase_jobs::{CancelToken, NoProgress};
+use raul_runner::sha256_hex;
 use serde::Deserialize;
 
 /// The tool of the lock that pins the masterlist.
 pub const MASTERLIST_TOOL: &str = "loot-masterlist-falloutnv";
 
-/// The time one request may take.
-pub const TIMEOUT_SECS: u32 = 60;
 /// How often a failed request is tried again after the first try.
 pub const RETRIES: u32 = 3;
-/// The largest response accepted.
+/// The largest file accepted.
 const MAX_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 /// The file name of the Instance's confirmations.
 pub const TRUST_FILE: &str = "tools.trust.toml";
 
 /// The pin file that ships with the Toolbox.
 const BUILTIN_LOCK: &str = include_str!("../data/pinned.lock.toml");
-
-/// Why a request gave no usable answer.
-#[derive(Debug, PartialEq, Eq)]
-pub enum FetchError {
-    /// The answer is not a well-formed response (not HTTP, or cut short). Never retried.
-    Malformed(String),
-    /// The server or the network failed or timed out. Retried.
-    Transient(String),
-    /// Retrying cannot help (the client program is missing, the URL is not usable).
-    Fatal(String),
-}
-
-/// Something that fetches the bytes behind a URL.
-pub trait Fetcher {
-    /// Fetch `url`.
-    ///
-    /// # Errors
-    /// See [`FetchError`].
-    fn get(&self, url: &str) -> Result<Vec<u8>, FetchError>;
-}
-
-/// The `curl` command line as a [`Fetcher`].
-#[derive(Debug, Clone)]
-pub struct CurlFetcher {
-    /// The `curl` program.
-    pub program: PathBuf,
-}
-
-impl Default for CurlFetcher {
-    fn default() -> Self {
-        Self {
-            program: PathBuf::from("curl"),
-        }
-    }
-}
-
-impl CurlFetcher {
-    /// The `curl` arguments that write the body of `url` to standard output.
-    #[must_use]
-    pub fn args(url: &str) -> Vec<String> {
-        [
-            "--silent",
-            "--show-error",
-            "--fail",
-            "--location",
-            "--proto",
-            "=http,https,file",
-            "--proto-redir",
-            "=http,https",
-            "--max-time",
-            &TIMEOUT_SECS.to_string(),
-            "--max-filesize",
-            &MAX_BYTES.to_string(),
-            url,
-        ]
-        .map(str::to_owned)
-        .to_vec()
-    }
-}
-
-impl Fetcher for CurlFetcher {
-    fn get(&self, url: &str) -> Result<Vec<u8>, FetchError> {
-        // curl has its own `--max-time`; the runner's timeout only backs it up.
-        let runner = Runner {
-            timeout: Duration::from_secs(u64::from(TIMEOUT_SECS) + 30),
-            max_output: usize::try_from(MAX_BYTES).unwrap_or(usize::MAX),
-            ..Runner::default()
-        }
-        .inherit(NETWORK_ENV)
-        .inherit(&["HOME"]);
-        let args: Vec<std::ffi::OsString> = Self::args(url).into_iter().map(Into::into).collect();
-        let out = runner
-            .run_any(&Call::new("curl", &self.program, &args))
-            .map_err(|e| match e {
-                ToolError::Failed { reason, .. } if reason.starts_with("cannot start") => {
-                    FetchError::Fatal(reason)
-                }
-                other => FetchError::Transient(format!("{url}: {other}")),
-            })?;
-        if out.exit_code == 0 {
-            return Ok(out.stdout);
-        }
-        let why = crate::netfail::explain(url, out.exit_code, &out.stderr);
-        if !crate::netfail::worth_retrying(&out.stderr) {
-            // An answer that says no (403, 404) stays no: retrying only spends the rate limit.
-            return Err(FetchError::Fatal(why));
-        }
-        Err(match out.exit_code {
-            // 1 unsupported or unparsable reply, 8 weird reply, 18 partial file, 61 bad encoding.
-            1 | 8 | 18 | 61 => FetchError::Malformed(why),
-            // 3 bad URL, 37 a file:// that cannot be read.
-            3 | 37 => FetchError::Fatal(why),
-            _ => FetchError::Transient(why),
-        })
-    }
-}
-
-/// Fetch `url`, trying again up to [`RETRIES`] times after a transient failure, waiting `delay` between tries.
-///
-/// # Errors
-/// The last error. A malformed or fatal error ends the attempts at once.
-pub fn get_with_retries(
-    fetcher: &dyn Fetcher,
-    url: &str,
-    delay: Duration,
-) -> Result<Vec<u8>, FetchError> {
-    let mut tries = 0;
-    loop {
-        match fetcher.get(url) {
-            Err(FetchError::Transient(_)) if tries < RETRIES => {
-                tries += 1;
-                std::thread::sleep(delay);
-            }
-            other => return other,
-        }
-    }
-}
 
 /// Why a pinned file was not obtained.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -249,10 +132,8 @@ fn is_sha256(text: &str) -> bool {
 
 /// Only `https`, or `http` to this machine (for a test's release server), may be a URL of the lock.
 fn url_allowed(url: &str) -> bool {
-    url.starts_with("https://")
-        || url.starts_with("http://127.0.0.1:")
-        || url.starts_with("http://127.0.0.1/")
-        || url.starts_with("http://localhost:")
+    // The type allows nothing else.
+    url.parse::<Url>().is_ok()
 }
 
 impl Lock {
@@ -460,20 +341,20 @@ impl Store {
             .map(|(_, path)| path)
     }
 
-    fn put(&self, sha256: &str, name: &str, bytes: &[u8]) -> Result<PathBuf, String> {
-        let target = self.path(sha256, name);
-        let io = |e: std::io::Error| format!("{}: {e}", target.display());
-        std::fs::create_dir_all(target.parent().unwrap_or(&self.root)).map_err(io)?;
-        let temp = self.root.join(format!(
-            ".fetching-{}-{}",
-            std::process::id(),
-            &sha256[..16.min(sha256.len())]
-        ));
-        std::fs::write(&temp, bytes).map_err(io)?;
-        std::fs::rename(&temp, &target).map_err(|e| {
-            let _ = std::fs::remove_file(&temp);
-            io(e)
-        })?;
+    /// An empty file in the store for a download. It removes itself unless [`Store::put`] takes it.
+    fn temp(&self, name: &str) -> Result<TempFile, String> {
+        std::fs::create_dir_all(&self.root)
+            .and_then(|()| TempFile::create_in(&self.root, &format!(".fetching-{name}"), ""))
+            .map_err(|e| format!("{}: {e}", self.root.display()))
+    }
+
+    /// Keeps `file`, whose content was checked, under its hash.
+    fn put(&self, sha256: Sha256, name: &str, file: TempFile) -> Result<PathBuf, String> {
+        let target = self.path(&sha256.to_hex(), name);
+        std::fs::create_dir_all(target.parent().unwrap_or(&self.root))
+            .map_err(|e| format!("{}: {e}", target.display()))?;
+        file.accept(Expected::Sha256(sha256), &target)
+            .map_err(|e| format!("{}: {e}", target.display()))?;
         Ok(target)
     }
 }
@@ -541,16 +422,29 @@ impl Fetch<'_> {
         if self.store.verified(expected, &entry.name) {
             return Ok(self.store.path(expected, &entry.name));
         }
-        let bytes =
-            get_with_retries(self.fetcher, &asset.url, self.retry_delay).map_err(|e| match e {
-                FetchError::Malformed(why) => {
-                    PinnedError::Verification(format!("malformed response: {why}"))
+        let url = &asset.url;
+        let failed = |why: String| PinnedError::Failed(format!("fetch failed: {why}"));
+        let address = url.parse().map_err(|e| failed(format!("{url}: {e}")))?;
+        let mut temp = self.store.temp(&entry.name).map_err(PinnedError::Failed)?;
+        let retries = Retries {
+            times: RETRIES,
+            delay: self.retry_delay,
+        };
+        let done = retries
+            .fetch(
+                self.fetcher,
+                FetchRequest::new(address, MAX_BYTES),
+                &mut temp,
+                &mut NoProgress,
+                &CancelToken::current(),
+            )
+            .map_err(|e| match e {
+                FetchError::Io(e) if e.kind() == ErrorKind::InvalidData => {
+                    PinnedError::Verification(format!("malformed response: {url}: {e}"))
                 }
-                FetchError::Transient(why) | FetchError::Fatal(why) => {
-                    PinnedError::Failed(format!("fetch failed: {why}"))
-                }
+                other => failed(crate::netfail::explain_fetch(url, &other)),
             })?;
-        let actual = sha256_hex(&bytes);
+        let actual = done.sha256.to_hex();
         if !actual.eq_ignore_ascii_case(expected) {
             return Err(PinnedError::Verification(format!(
                 "checksum mismatch for {}: {source} says {expected}, the download is {actual}",
@@ -558,7 +452,7 @@ impl Fetch<'_> {
             )));
         }
         self.store
-            .put(expected, &entry.name, &bytes)
+            .put(done.sha256, &entry.name, temp)
             .map_err(PinnedError::Failed)
     }
 }
@@ -572,7 +466,7 @@ pub struct Masterlist {
     pub fallback_note: Option<String>,
 }
 
-/// [`masterlist_with`], and when the fetch fails (not when the lock, the trust rules or a checksum refuse) the
+/// [`masterlist`], and when the fetch fails (not when the lock, the trust rules or a checksum refuse) the
 /// newest masterlist an earlier fetch left in the store, with a note that says why and which one it is.
 ///
 /// # Errors
@@ -582,7 +476,7 @@ pub fn masterlist_or_stored(
     pin: &MasterlistPin,
     fetcher: &dyn Fetcher,
 ) -> Result<Masterlist, PinnedError> {
-    match masterlist_with(instance, pin, fetcher) {
+    match masterlist(instance, pin, fetcher) {
         Ok(file) => Ok(Masterlist {
             file,
             fallback_note: None,
@@ -611,8 +505,6 @@ pub struct MasterlistPin {
     pub lock: Option<PathBuf>,
     /// A store folder of the person's own, instead of the default.
     pub store: Option<PathBuf>,
-    /// The `curl` program, instead of the one on `PATH`.
-    pub curl: Option<PathBuf>,
     /// The wait between retries, instead of one second.
     pub retry_delay: Option<Duration>,
 }
@@ -622,21 +514,7 @@ pub struct MasterlistPin {
 ///
 /// # Errors
 /// See [`PinnedError`]: a missing pin is a refusal, a bad checksum a verification failure, a failed fetch a failure.
-pub fn masterlist(instance: &Path, pin: &MasterlistPin) -> Result<PathBuf, PinnedError> {
-    masterlist_with(
-        instance,
-        pin,
-        &CurlFetcher {
-            program: pin.curl.clone().unwrap_or_else(|| PathBuf::from("curl")),
-        },
-    )
-}
-
-/// [`masterlist`] with `fetcher` instead of `curl`.
-///
-/// # Errors
-/// As [`masterlist`].
-pub fn masterlist_with(
+pub fn masterlist(
     instance: &Path,
     pin: &MasterlistPin,
     fetcher: &dyn Fetcher,
@@ -670,9 +548,10 @@ pub fn masterlist_with(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use nvbase_fetch::{ScriptedFetcher, Step};
     use nvdata_testkit::TempDir;
     use raul_testkit::{covers, ids};
-    use std::cell::Cell;
+    use std::io;
 
     const BODY: &[u8] = b"abc";
     const HASH: &str = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
@@ -683,25 +562,17 @@ mod tests {
         )
     }
 
-    struct Fixed(Vec<Result<Vec<u8>, FetchError>>, Cell<usize>);
-
-    impl Fixed {
-        fn new(answers: Vec<Result<Vec<u8>, FetchError>>) -> Self {
-            Fixed(answers, Cell::new(0))
-        }
+    /// A server that answers each request with the next of `bodies`.
+    fn serves<const N: usize>(bodies: [&[u8]; N]) -> ScriptedFetcher {
+        ScriptedFetcher::new(bodies.map(Step::file))
     }
 
-    impl Fetcher for Fixed {
-        fn get(&self, _url: &str) -> Result<Vec<u8>, FetchError> {
-            let at = self.1.get();
-            self.1.set(at + 1);
-            match &self.0[at.min(self.0.len() - 1)] {
-                Ok(bytes) => Ok(bytes.clone()),
-                Err(FetchError::Malformed(w)) => Err(FetchError::Malformed(w.clone())),
-                Err(FetchError::Transient(w)) => Err(FetchError::Transient(w.clone())),
-                Err(FetchError::Fatal(w)) => Err(FetchError::Fatal(w.clone())),
-            }
-        }
+    fn fails<const N: usize>(errors: [FetchError; N]) -> ScriptedFetcher {
+        ScriptedFetcher::new(errors.map(Step::Fails))
+    }
+
+    fn forbidden() -> ScriptedFetcher {
+        fails([FetchError::Refused(403)])
     }
 
     struct Rig {
@@ -719,32 +590,20 @@ mod tests {
             MasterlistPin {
                 lock: Some(self.dir.path().join("lock.toml")),
                 store: Some(self.dir.path().join("store")),
-                curl: None,
                 retry_delay: Some(Duration::ZERO),
             }
         }
 
         fn get(&self, fetcher: &dyn Fetcher) -> Result<PathBuf, PinnedError> {
-            masterlist_with(self.dir.path(), &self.pin(), fetcher)
-        }
-    }
-
-    struct Forbidden;
-
-    impl Fetcher for Forbidden {
-        fn get(&self, url: &str) -> Result<Vec<u8>, FetchError> {
-            Err(FetchError::Fatal(crate::netfail::explain(
-                url,
-                56,
-                "curl: (56) The requested URL returned error: 403",
-            )))
+            masterlist(self.dir.path(), &self.pin(), fetcher)
         }
     }
 
     #[test]
     fn a_403_names_the_url_and_what_to_do_and_is_not_retried() {
         let rig = Rig::new(&lock_text("", &format!("sha256 = \"{HASH}\"")));
-        let e = rig.get(&Forbidden).unwrap_err();
+        // The script has one answer, so a second request would panic.
+        let e = rig.get(&forbidden()).unwrap_err();
         let PinnedError::Failed(why) = e else {
             panic!("{e:?}")
         };
@@ -761,10 +620,10 @@ mod tests {
         let rig = Rig::new(&lock_text("", &format!("sha256 = \"{HASH}\"")));
         let old = b"older masterlist";
         let old_hash = sha256_hex(old);
-        let stored = Store::new(rig.dir.path().join("store"))
-            .put(&old_hash, MASTERLIST_TOOL, old)
-            .unwrap();
-        let got = masterlist_or_stored(rig.dir.path(), &rig.pin(), &Forbidden).unwrap();
+        let stored = Store::new(rig.dir.path().join("store")).path(&old_hash, MASTERLIST_TOOL);
+        std::fs::create_dir_all(stored.parent().unwrap()).unwrap();
+        std::fs::write(&stored, old).unwrap();
+        let got = masterlist_or_stored(rig.dir.path(), &rig.pin(), &forbidden()).unwrap();
         assert_eq!(got.file, stored);
         let note = got.fallback_note.unwrap();
         assert!(
@@ -777,23 +636,14 @@ mod tests {
     fn with_nothing_stored_a_failed_fetch_stays_an_error_and_a_good_one_has_no_note() {
         let rig = Rig::new(&lock_text("", &format!("sha256 = \"{HASH}\"")));
         assert!(matches!(
-            masterlist_or_stored(rig.dir.path(), &rig.pin(), &Forbidden),
+            masterlist_or_stored(rig.dir.path(), &rig.pin(), &forbidden()),
             Err(PinnedError::Failed(_))
         ));
-        let ok = masterlist_or_stored(
-            rig.dir.path(),
-            &rig.pin(),
-            &Fixed::new(vec![Ok(BODY.to_vec())]),
-        )
-        .unwrap();
+        let ok = masterlist_or_stored(rig.dir.path(), &rig.pin(), &serves([BODY])).unwrap();
         assert_eq!(ok.fallback_note, None);
         let bad = Rig::new(&lock_text("", &format!("sha256 = \"{}\"", "0".repeat(64))));
         assert!(matches!(
-            masterlist_or_stored(
-                bad.dir.path(),
-                &bad.pin(),
-                &Fixed::new(vec![Ok(BODY.to_vec())])
-            ),
+            masterlist_or_stored(bad.dir.path(), &bad.pin(), &serves([BODY])),
             Err(PinnedError::Verification(_))
         ));
     }
@@ -828,32 +678,32 @@ mod tests {
     #[test]
     fn a_pinned_file_is_fetched_checked_and_kept_under_its_hash() {
         let rig = Rig::new(&lock_text("", &format!("sha256 = \"{HASH}\"")));
-        let fetcher = Fixed::new(vec![Ok(BODY.to_vec())]);
+        let fetcher = serves([BODY]);
         let path = rig.get(&fetcher).unwrap();
         assert_eq!(std::fs::read(&path).unwrap(), BODY);
         assert!(path.to_string_lossy().contains(HASH));
         // Found again without a request.
-        let again = rig.get(&Fixed::new(vec![Err(FetchError::Fatal("offline".into()))]));
+        let again = rig.get(&serves([]));
         assert_eq!(again.unwrap(), path);
-        assert_eq!(fetcher.1.get(), 1);
+        assert_eq!(fetcher.asked().len(), 1);
     }
 
     #[test]
     fn a_stored_file_that_no_longer_matches_its_hash_is_fetched_again() {
         let rig = Rig::new(&lock_text("", &format!("sha256 = \"{HASH}\"")));
-        let path = rig.get(&Fixed::new(vec![Ok(BODY.to_vec())])).unwrap();
+        let path = rig.get(&serves([BODY])).unwrap();
         std::fs::write(&path, b"tampered").unwrap();
-        let fetcher = Fixed::new(vec![Ok(BODY.to_vec())]);
+        let fetcher = serves([BODY]);
         let path = rig.get(&fetcher).unwrap();
         assert_eq!(std::fs::read(path).unwrap(), BODY);
-        assert_eq!(fetcher.1.get(), 1);
+        assert_eq!(fetcher.asked().len(), 1);
     }
 
     #[test]
     fn a_wrong_checksum_stores_nothing_and_says_both_hashes() {
         covers(&[ids::mods::sort::HASH_CHECKED]);
         let rig = Rig::new(&lock_text("", &format!("sha256 = \"{HASH}\"")));
-        let why = rig.get(&Fixed::new(vec![Ok(b"abd".to_vec())])).unwrap_err();
+        let why = rig.get(&serves([b"abd"])).unwrap_err();
         let PinnedError::Verification(text) = &why else {
             panic!("{why:?}");
         };
@@ -865,45 +715,38 @@ mod tests {
     }
 
     #[test]
-    fn a_transient_failure_is_retried_and_a_malformed_or_fatal_one_is_not() {
-        let rig = Rig::new(&lock_text("", &format!("sha256 = \"{HASH}\"")));
-        let flaky = Fixed::new(vec![
-            Err(FetchError::Transient("busy".into())),
-            Err(FetchError::Transient("busy".into())),
-            Ok(BODY.to_vec()),
+    fn a_failure_that_can_pass_is_retried_and_one_that_stays_is_not() {
+        let rig = || Rig::new(&lock_text("", &format!("sha256 = \"{HASH}\"")));
+        let offline = || FetchError::Offline("down".to_owned());
+        let flaky = ScriptedFetcher::new([
+            Step::Fails(FetchError::Refused(503)),
+            Step::Fails(offline()),
+            Step::file(BODY),
         ]);
-        assert!(rig.get(&flaky).is_ok());
-        assert_eq!(flaky.1.get(), 3);
-        let down = Fixed::new(vec![Err(FetchError::Transient("down".into()))]);
-        let Err(PinnedError::Failed(why)) =
-            Rig::new(&lock_text("", &format!("sha256 = \"{HASH}\""))).get(&down)
-        else {
+        assert!(rig().get(&flaky).is_ok());
+        let down = fails([offline(), offline(), offline(), offline()]);
+        let Err(PinnedError::Failed(why)) = rig().get(&down) else {
             panic!("a failed fetch is a failure");
         };
-        assert!(why.contains("down"));
-        assert_eq!(down.1.get(), 1 + RETRIES as usize);
-        for (answer, verification) in [
-            (FetchError::Malformed("cut".into()), true),
-            (FetchError::Fatal("no curl".into()), false),
-        ] {
-            let once = Fixed::new(vec![Err(answer)]);
-            let got = Rig::new(&lock_text("", &format!("sha256 = \"{HASH}\"")))
-                .get(&once)
-                .unwrap_err();
+        assert!(why.contains("down"), "{why}");
+        assert_eq!(down.asked().len(), 1 + RETRIES as usize);
+        for (kind, verification) in [(ErrorKind::InvalidData, true), (ErrorKind::NotFound, false)] {
+            let once = fails([FetchError::Io(io::Error::new(kind, "x"))]);
+            let got = rig().get(&once).unwrap_err();
             assert_eq!(matches!(got, PinnedError::Verification(_)), verification);
-            assert_eq!(once.1.get(), 1);
+            assert_eq!(once.asked().len(), 1);
         }
     }
 
     #[test]
     fn a_file_without_a_pinned_checksum_needs_the_instance_to_confirm_that_version() {
         let rig = Rig::new(&lock_text("", ""));
-        let fetcher = Fixed::new(vec![Ok(BODY.to_vec())]);
+        let fetcher = serves([BODY]);
         let Err(PinnedError::Refused(why)) = rig.get(&fetcher) else {
             panic!("refused without a confirmation");
         };
         assert!(why.contains("no pinned checksum"), "{why}");
-        assert_eq!(fetcher.1.get(), 0, "nothing was requested");
+        assert_eq!(fetcher.asked().len(), 0, "nothing was requested");
         let confirm = |version: &str| {
             std::fs::write(
                 rig.dir.path().join(TRUST_FILE),
@@ -923,7 +766,7 @@ mod tests {
         let rig = Rig::new(&lock_text("", &format!("sha256 = \"{HASH}\"")));
         for text in ["confirmed = 5", "schema_version = 7\n"] {
             std::fs::write(rig.dir.path().join(TRUST_FILE), text).unwrap();
-            let got = rig.get(&Fixed::new(vec![Ok(BODY.to_vec())]));
+            let got = rig.get(&serves([BODY]));
             assert!(matches!(got, Err(PinnedError::Refused(_))), "{text}");
         }
     }
@@ -934,7 +777,7 @@ mod tests {
             "attestation = { repository = \"o/r\" }",
             &format!("sha256 = \"{HASH}\""),
         ));
-        let Err(PinnedError::Refused(why)) = rig.get(&Fixed::new(vec![Ok(BODY.to_vec())])) else {
+        let Err(PinnedError::Refused(why)) = rig.get(&serves([BODY])) else {
             panic!("refused");
         };
         assert!(why.contains("attestation"), "{why}");
@@ -942,7 +785,7 @@ mod tests {
             "schema_version = 1\n[[tool]]\nname = \"{MASTERLIST_TOOL}\"\nversion = \"1\"\nkind = \"linked\"\n"
         ));
         assert!(matches!(
-            linked.get(&Fixed::new(vec![Ok(BODY.to_vec())])),
+            linked.get(&serves([BODY])),
             Err(PinnedError::Refused(_))
         ));
     }
@@ -952,14 +795,14 @@ mod tests {
         let other = Rig::new(
             "schema_version = 1\n[[tool]]\nname = \"other\"\nversion = \"1\"\nkind = \"third-party\"\n[tool.assets.any]\nurl = \"https://e.test/x\"\n",
         );
-        let Err(PinnedError::Refused(why)) = other.get(&Fixed::new(vec![Ok(BODY.to_vec())])) else {
+        let Err(PinnedError::Refused(why)) = other.get(&serves([BODY])) else {
             panic!("refused");
         };
         assert!(why.contains(MASTERLIST_TOOL), "{why}");
         let mut pin = other.pin();
         pin.lock = Some(other.dir.path().join("missing.toml"));
         assert!(matches!(
-            masterlist_with(other.dir.path(), &pin, &Fixed::new(vec![Ok(Vec::new())])),
+            masterlist(other.dir.path(), &pin, &serves([])),
             Err(PinnedError::Refused(_))
         ));
     }
@@ -994,50 +837,6 @@ mod tests {
         ] {
             let why = Lock::parse(&text).unwrap_err();
             assert!(why.contains(word), "{word}: {why}");
-        }
-    }
-
-    #[test]
-    fn the_curl_command_line_has_the_timeout_and_ends_with_the_url() {
-        let args = CurlFetcher::args("http://h/x").join(" ");
-        assert!(args.contains("--max-time 60"), "{args}");
-        assert!(args.ends_with("http://h/x"));
-    }
-
-    #[test]
-    fn a_file_url_is_read_by_curl_and_a_missing_one_or_a_missing_curl_is_fatal() {
-        let t = TempDir::new("raul-curl-file");
-        let file = t.path().join("body");
-        std::fs::write(&file, b"hello").unwrap();
-        let url = format!("file://{}", file.display());
-        assert_eq!(CurlFetcher::default().get(&url), Ok(b"hello".to_vec()));
-        let nope = format!("file://{}", t.path().join("nope").display());
-        assert!(matches!(
-            CurlFetcher::default().get(&nope),
-            Err(FetchError::Fatal(_))
-        ));
-        let no_curl = CurlFetcher {
-            program: t.path().join("no-such-curl"),
-        };
-        assert!(matches!(no_curl.get(&url), Err(FetchError::Fatal(_))));
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn the_exit_code_of_curl_decides_whether_the_failure_is_retried() {
-        let t = TempDir::new("raul-curl-exit");
-        for (code, malformed, fatal) in [(18, true, false), (37, false, true), (28, false, false)] {
-            let curl = nvmod_testkit::write_script(
-                t.path(),
-                &format!("curl-{code}"),
-                &format!("echo no >&2\nexit {code}"),
-            );
-            match (CurlFetcher { program: curl }).get("https://h/x") {
-                Err(FetchError::Malformed(_)) => assert!(malformed, "{code}"),
-                Err(FetchError::Fatal(_)) => assert!(fatal, "{code}"),
-                Err(FetchError::Transient(_)) => assert!(!malformed && !fatal, "{code}"),
-                other => panic!("{code}: {other:?}"),
-            }
         }
     }
 }

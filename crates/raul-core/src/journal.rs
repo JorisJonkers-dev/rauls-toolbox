@@ -20,6 +20,7 @@
 //! The journal has one writer at a time, the setup job, as the configuration file has. The Toolbox has no
 //! Instance lock yet, so the journal does not claim one.
 
+use nvbase_jobs::ProgressSink;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
@@ -680,7 +681,7 @@ struct Recording<'a> {
     failed: Option<Error>,
 }
 
-impl Progress for Recording<'_> {
+impl ProgressSink<Event> for Recording<'_> {
     fn report(&mut self, event: &Event) {
         match event {
             Event::Planned { steps } => {

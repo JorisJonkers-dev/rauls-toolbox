@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: rauls-trusty-toolbox/raul-core
 //! The steps the person takes (ADR-0020): download and verify and stage an update, install what was staged, go back.
-//! Each step is a function over an install folder and an injected [`Fetch`] or check, so the command line and the
+//! Each step is a function over an install folder and an injected [`Fetcher`] or check, so the command line and the
 //! window call the same code and the tests need no network and no second program.
 
 use std::path::{Path, PathBuf};
 
+use nvbase_fetch::Fetcher;
 use serde::{Deserialize, Serialize};
 
 use super::extract::{self, Limits};
@@ -13,7 +14,7 @@ use super::fetch;
 use super::install;
 use super::layout::Layout;
 use super::swap;
-use super::verify::{self, Fetch};
+use super::verify;
 
 const STAGED: &str = "staged.json";
 const DOWNLOAD: &str = "download";
@@ -151,7 +152,7 @@ pub fn staged(root: &Path) -> Result<Option<Staged>, Error> {
 /// not check out, [`Error::Unpack`] when the archive is refused, [`Error::Io`] otherwise. The staging folder is emptied
 /// when anything fails.
 pub fn download(
-    fetch_with: &dyn Fetch,
+    fetch_with: &dyn Fetcher,
     layout: &Layout,
     tag: &str,
     running: &str,
@@ -382,7 +383,9 @@ mod tests {
     use super::*;
     use crate::selfupdate::extract::INVENTORY;
     use crate::selfupdate::layout::{Os, Reason};
-    use crate::selfupdate::verify::{Asset, Error as VerifyError, REPO, Release, SUMS};
+    use crate::selfupdate::verify::{Asset, REPO, Release, SUMS};
+    use nvbase_fetch::{FetchDone, FetchError, FetchRequest, ScriptedFetcher, Step, TempFile};
+    use nvbase_jobs::{CancelToken, ProgressSink};
     use nvdata_testkit::{TempDir, write_file};
     use nvmod_testkit::TarBuilder;
     use raul_testkit::{covers, ids};
@@ -392,15 +395,17 @@ mod tests {
 
     struct Fake(RefCell<HashMap<String, Vec<u8>>>);
 
-    impl Fetch for Fake {
-        fn get(&self, url: &str, to: &Path, _limit: u64) -> Result<(), VerifyError> {
-            let bytes = self
-                .0
-                .borrow()
-                .get(url)
-                .cloned()
-                .ok_or_else(|| VerifyError::Fetch("404".into()))?;
-            std::fs::write(to, bytes).map_err(|e| VerifyError::Fetch(e.to_string()))
+    impl Fetcher for Fake {
+        fn fetch(
+            &self,
+            request: &FetchRequest,
+            into: &mut TempFile,
+            progress: &mut dyn ProgressSink,
+            cancel: &CancelToken,
+        ) -> Result<FetchDone, FetchError> {
+            let bytes = self.0.borrow().get(request.url.as_str()).cloned();
+            let bytes = bytes.ok_or(FetchError::Refused(404))?;
+            ScriptedFetcher::new([Step::file(bytes)]).fetch(request, into, progress, cancel)
         }
     }
 

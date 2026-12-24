@@ -47,4 +47,4 @@ pub use error::Error;
 pub use generate::{GenerateOutcome, GenerateRequest, generate};
 pub use lodwright_contract::{API_CONTRACT, API_VERSION};
 pub use process::{peak_memory_mib, process_cpu_ms, reset_peak_memory};
-pub use progress::{CancelToken, NoProgress, Progress, ProgressEvent, Step};
+pub use progress::{CancelToken, NoProgress, Progress, ProgressEvent, ProgressSink, Step};

@@ -1,0 +1,30 @@
+[package]
+name = "raul-engine-nvengine"
+description = "Starts an engine program that speaks nvplay-contract"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+
+[package.metadata.raul]
+role = "adapter"
+
+[dependencies]
+nvbase-jobs = { path = "../nvbase-jobs" }
+nvplay-contract = { path = "../nvplay-contract" }
+raul-engine = { path = "../raul-engine" }
+raul-runner = { path = "../raul-runner" }
+tempfile.workspace = true
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+nvplay-conformance = { path = "../nvplay-conformance" }
+
+[[test]]
+name = "program"
+harness = false
+
+[lints]
+workspace = true

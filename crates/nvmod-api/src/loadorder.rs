@@ -170,7 +170,7 @@ fn propose(
     let hook_cancel = cancel.clone();
     let options = SortOptions::default()
         .with_mode(mode.to_loot())
-        .with_cancel(cancel.to_loot())
+        .with_cancel(crate::job::loot_token(cancel))
         .with_progress(ProgressHook::new(move |p| {
             if !hook_cancel.is_cancelled() {
                 let _ = send.send(p);

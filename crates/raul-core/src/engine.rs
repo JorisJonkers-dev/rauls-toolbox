@@ -10,14 +10,14 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 
-use raul_runner::{Call, NETWORK_ENV, Runner};
+use nvbase_fetch::Fetcher;
+use raul_runner::{Call, Runner};
 use semver::Version;
 use serde::{Deserialize, Serialize};
 
 use crate::selfupdate::extract::{self, Limits};
-use crate::selfupdate::fetch::{ASSET_TIMEOUT, curl_args};
+use crate::selfupdate::fetch::{get, text, words};
 use crate::selfupdate::verify;
 
 /// Where the engine's releases are listed.
@@ -49,6 +49,12 @@ pub const BUILT_IN_VERSION: &str = env!("NV_RS_VERSION");
 
 /// The largest archive accepted, in bytes.
 pub const MAX_ARCHIVE_BYTES: u64 = 2 * 1024 * 1024 * 1024;
+
+/// The largest answer accepted that is read as text (the release list, a manifest), in bytes.
+pub const MAX_TEXT_BYTES: u64 = 4 * 1024 * 1024;
+
+/// The largest list of checksums accepted, in bytes.
+const MAX_SUMS_BYTES: u64 = 1024 * 1024;
 
 /// The part of an asset's name that says which system it is for.
 #[must_use]
@@ -443,19 +449,12 @@ pub fn rollback(root: &Path) -> Result<Status, String> {
     status(root)
 }
 
-/// The network the engine calls use: a text read (the release list) and a file download.
-pub trait Net {
-    /// The text at `url`.
-    ///
-    /// # Errors
-    /// The plain words of why it could not be read.
-    fn text(&self, url: &str) -> Result<String, String>;
-
-    /// Downloads `url` into the file `to`.
-    ///
-    /// # Errors
-    /// The plain words of why it could not be downloaded.
-    fn file(&self, url: &str, to: &Path) -> Result<(), String>;
+/// The text at `url`: the release list, or a release's manifest.
+///
+/// # Errors
+/// The plain words of why it could not be read.
+pub fn read(fetcher: &dyn Fetcher, url: &str) -> Result<String, String> {
+    text(fetcher, url, MAX_TEXT_BYTES).map_err(words)
 }
 
 /// The engine program: asks it what it is.
@@ -471,36 +470,6 @@ pub trait Probe {
     /// # Errors
     /// The plain words of why the check failed or could not run.
     fn check(&self, binary: &Path, instance: &Path) -> Result<(), String>;
-}
-
-/// `curl` as a [`Net`], through the Runner (HTTPS only, nothing that identifies the person).
-#[derive(Debug, Clone)]
-pub struct Curl {
-    /// The `curl` program.
-    pub program: PathBuf,
-}
-
-impl Net for Curl {
-    fn text(&self, url: &str) -> Result<String, String> {
-        let args: Vec<std::ffi::OsString> = crate::update::curl_args(url)
-            .into_iter()
-            .map(Into::into)
-            .collect();
-        let out = crate::update::runner()
-            .run(&Call::new("curl", &self.program, &args))
-            .map_err(|e| e.to_string())?;
-        String::from_utf8(out.stdout).map_err(|e| e.to_string())
-    }
-
-    fn file(&self, url: &str, to: &Path) -> Result<(), String> {
-        let args = curl_args(url, to, MAX_ARCHIVE_BYTES);
-        let runner = Runner {
-            timeout: ASSET_TIMEOUT + Duration::from_mins(1),
-            ..Runner::default()
-        }
-        .inherit(NETWORK_ENV);
-        crate::update::run_curl(&runner, &self.program, url, &args).map(|_| ())
-    }
 }
 
 /// The engine program as a [`Probe`]: runs `describe --json` through the Runner.
@@ -569,7 +538,7 @@ pub struct Installed {
 #[allow(clippy::too_many_arguments)]
 pub fn update(
     root: &Path,
-    net: &dyn Net,
+    fetcher: &dyn Fetcher,
     probe: &dyn Probe,
     system: &str,
     tested: &[&str],
@@ -586,7 +555,7 @@ pub fn update(
         phase: "download",
         message: "Looking for the engine".to_owned(),
     });
-    let list = net.text(RELEASES_URL)?;
+    let list = read(fetcher, RELEASES_URL)?;
     let all = candidates(&list, system)?;
     let chosen = match to {
         Some(v) => {
@@ -625,7 +594,7 @@ pub fn update(
     } else {
         let stage = root.join(format!(".staging-{}", chosen.version));
         let _ = fs::remove_dir_all(&stage);
-        let result = install_into(&stage, root, &chosen, net, probe, instance, progress);
+        let result = install_into(&stage, root, &chosen, fetcher, probe, instance, progress);
         let _ = fs::remove_dir_all(&stage);
         result?;
     }
@@ -646,7 +615,7 @@ fn install_into(
     stage: &Path,
     root: &Path,
     chosen: &Candidate,
-    net: &dyn Net,
+    fetcher: &dyn Fetcher,
     probe: &dyn Probe,
     instance: &Path,
     progress: &mut dyn FnMut(Progress),
@@ -659,8 +628,8 @@ fn install_into(
         phase: "download",
         message: format!("Downloading engine {}", chosen.version),
     });
-    net.file(&chosen.sums_url, &sums)?;
-    net.file(&chosen.archive_url, &archive)?;
+    get(fetcher, &chosen.sums_url, &sums, MAX_SUMS_BYTES).map_err(words)?;
+    get(fetcher, &chosen.archive_url, &archive, MAX_ARCHIVE_BYTES).map_err(words)?;
     progress(Progress {
         phase: "verify",
         message: "Checking the download".to_owned(),
@@ -729,6 +698,8 @@ fn find_program(unpacked: &Path) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use nvbase_fetch::{FetchDone, FetchError, FetchRequest, ScriptedFetcher, Step, TempFile};
+    use nvbase_jobs::{CancelToken, ProgressSink};
     use nvdata_testkit::TempDir;
     use std::cell::RefCell;
     use std::collections::BTreeMap;
@@ -935,25 +906,23 @@ mod tests {
     }
 
     struct FakeNet {
-        text: BTreeMap<String, String>,
         files: BTreeMap<String, Vec<u8>>,
         asked: RefCell<Vec<String>>,
     }
 
-    impl Net for FakeNet {
-        fn text(&self, url: &str) -> Result<String, String> {
+    impl Fetcher for FakeNet {
+        fn fetch(
+            &self,
+            request: &FetchRequest,
+            into: &mut TempFile,
+            progress: &mut dyn ProgressSink,
+            cancel: &CancelToken,
+        ) -> Result<FetchDone, FetchError> {
+            let url = request.url.as_str();
             self.asked.borrow_mut().push(url.to_owned());
-            self.text
-                .get(url)
-                .cloned()
-                .ok_or_else(|| format!("no fake for {url}"))
-        }
-        fn file(&self, url: &str, to: &Path) -> Result<(), String> {
-            let bytes = self
-                .files
-                .get(url)
-                .ok_or_else(|| format!("no fake for {url}"))?;
-            fs::write(to, bytes).map_err(|e| e.to_string())
+            let file = self.files.get(url).cloned();
+            let file = file.ok_or(FetchError::Refused(404))?;
+            ScriptedFetcher::new([Step::file(file)]).fetch(request, into, progress, cancel)
         }
     }
 
@@ -996,8 +965,8 @@ mod tests {
     }
 
     fn net_with(archive_bytes: Vec<u8>, sums_text: String) -> FakeNet {
-        let text = BTreeMap::from([(RELEASES_URL.to_owned(), LIST.to_owned())]);
         let files = BTreeMap::from([
+            (RELEASES_URL.to_owned(), LIST.into()),
             ("https://example.invalid/a27.tgz".to_owned(), archive_bytes),
             (
                 "https://example.invalid/s27".to_owned(),
@@ -1005,7 +974,6 @@ mod tests {
             ),
         ]);
         FakeNet {
-            text,
             files,
             asked: RefCell::new(Vec::new()),
         }
@@ -1133,14 +1101,13 @@ mod tests {
                 .contains("did not describe")
         );
         let broken = FakeNet {
-            text: BTreeMap::new(),
             files: BTreeMap::new(),
             asked: RefCell::new(Vec::new()),
         };
         assert!(
             run_update(dir.path(), &broken, &probe, &["0.27.0"], None)
                 .unwrap_err()
-                .contains("no fake")
+                .contains("HTTP 404")
         );
     }
 
@@ -1179,8 +1146,8 @@ mod tests {
 
     fn windows_net(archive_bytes: Vec<u8>, sums_text: String) -> FakeNet {
         FakeNet {
-            text: BTreeMap::from([(RELEASES_URL.to_owned(), LIST_WINDOWS.to_owned())]),
             files: BTreeMap::from([
+                (RELEASES_URL.to_owned(), LIST_WINDOWS.into()),
                 ("https://example.invalid/w28.zip".to_owned(), archive_bytes),
                 (
                     "https://example.invalid/sw28".to_owned(),

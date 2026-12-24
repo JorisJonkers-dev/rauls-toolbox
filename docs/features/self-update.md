@@ -42,7 +42,8 @@ Every command takes `--json`.
 ## Limits and known faults
 
 - Only release builds update.
-- Downloads use `curl`, over HTTPS only; without `curl` a fetch fails.
+- Downloads use `curl` (7.67 or newer), over HTTPS only; without `curl` a fetch fails. When the network fails it is tried
+  again three times, and a file that was cut off goes on where it ended.
 - An update takes a lock file in the install's work folder. A lock left by a process that is known to be gone (the shared
   process check of `nvbase-process`, on Linux, macOS and Windows) is taken over. On a system where the check cannot tell,
   the lock stays and the update is refused ("another update of this install is running"); remove the file when no

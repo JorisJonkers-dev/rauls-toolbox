@@ -29,6 +29,8 @@ scene = []
 nvbase-paths = { path = "../nvbase-paths" }
 ctrlc = { workspace = true, features = ["termination"] }
 loot-core = { path = "../loot-core" }
+nvbase-fetch = { path = "../nvbase-fetch" }
+nvbase-fetch-curl = { path = "../nvbase-fetch-curl" }
 nvbase-jobs = { path = "../nvbase-jobs" }
 nvmod-api = { path = "../nvmod-api" }
 nvmod-cli = { path = "../nvmod-cli" }

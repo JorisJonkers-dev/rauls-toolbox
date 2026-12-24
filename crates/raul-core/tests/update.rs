@@ -2,9 +2,8 @@
 // Ported-From: rauls-trusty-toolbox/raul-core
 //! The opt-in update check against the Toolbox's GitHub Releases (ADR-0005).
 
-use raul_core::update::{
-    FETCH_TIMEOUT_SECS, MAX_LIST_BYTES, Settings, curl_args, newer_release, runner, unstamped,
-};
+use nvbase_fetch::{FetchError, Header, ScriptedFetcher, Step};
+use raul_core::update::{MAX_LIST_BYTES, RELEASES_URL, Settings, check, newer_release, unstamped};
 use raul_testkit::{covers, ids};
 
 const RELEASES: &str = r#"[
@@ -168,131 +167,33 @@ fn a_running_version_that_is_not_semver_is_an_error() {
 }
 
 #[test]
-fn curl_is_asked_for_https_only_without_the_persons_curlrc() {
+fn the_check_asks_for_the_release_list_over_https_and_reads_the_answer() {
     covers(&[ids::update::check::HTTPS_ONLY]);
-    let args = curl_args("https://example.invalid/releases");
-    assert_eq!(args[0], "--disable");
-    let joined = args.join(" ");
-    assert!(
-        joined.contains("--proto =https --proto-redir =https"),
-        "{joined}"
-    );
-    assert!(joined.contains("--max-time 30"), "{joined}");
-    assert_eq!(args.last().unwrap(), "https://example.invalid/releases");
+    let fetcher = ScriptedFetcher::new([Step::file(RELEASES)]);
+    let newer = check(&fetcher, "0.1.0").unwrap().remove(0);
+    assert_eq!(newer.version, "0.2.0");
+    let asked = fetcher.asked();
+    assert_eq!(asked.len(), 1);
+    assert_eq!(asked[0].url.as_str(), RELEASES_URL);
+    assert!(RELEASES_URL.starts_with("https://"));
+    let names: Vec<_> = asked[0].headers.iter().map(Header::name).collect();
+    assert_eq!(names, ["Accept"], "nothing about the person");
 }
 
 #[test]
-fn the_update_runner_has_limits() {
-    let r = runner();
-    assert_eq!(r.max_output, MAX_LIST_BYTES);
-    assert!(r.timeout > std::time::Duration::from_secs(FETCH_TIMEOUT_SECS));
+fn a_check_that_fails_names_the_address_and_what_to_do() {
+    covers(&[ids::update::check::FAILURE_SAYS_WHY]);
+    let refused = ScriptedFetcher::new([Step::Fails(FetchError::Refused(403))]);
+    let e = check(&refused, "0.1.0").unwrap_err();
+    assert!(e.contains(RELEASES_URL) && e.contains("HTTP 403"), "{e}");
+    assert!(e.contains("try again in about"), "{e}");
 }
 
-#[cfg(unix)]
-mod through_the_runner {
-    use std::time::Duration;
-
-    use raul_core::update::{RELEASES_URL, check, runner};
-    use raul_runner::Runner;
-    use raul_testkit::{covers, ids};
-
-    use super::RELEASES;
-
-    fn fake_curl(dir: &nvdata_testkit::TempDir, body: &str) -> std::path::PathBuf {
-        nvmod_testkit::write_script(dir.path(), "curl", body)
-    }
-
-    #[test]
-    fn the_check_runs_curl_with_an_argument_vector_and_reads_its_answer() {
-        let dir = nvdata_testkit::TempDir::new("raul-update-curl");
-        let args = dir.path().join("args");
-        let curl = fake_curl(
-            &dir,
-            &format!(
-                "printf '%s\\n' \"$@\" > '{}'\ncat <<'EOF'\n{RELEASES}\nEOF",
-                args.display()
-            ),
-        );
-        let newer = check(&runner(), &curl, "0.1.0").unwrap().remove(0);
-        assert_eq!(newer.version, "0.2.0");
-        let seen = std::fs::read_to_string(&args).unwrap();
-        assert_eq!(seen.lines().next(), Some("--disable"), "{seen}");
-        assert_eq!(seen.lines().last(), Some(RELEASES_URL), "{seen}");
-    }
-
-    #[test]
-    fn curl_sees_a_scrubbed_environment() {
-        let dir = nvdata_testkit::TempDir::new("raul-update-env");
-        let env = dir.path().join("env");
-        let curl = fake_curl(&dir, &format!("env > '{}'\necho '[]'", env.display()));
-        assert_eq!(check(&runner(), &curl, "0.1.0").unwrap(), Vec::new());
-        let text = std::fs::read_to_string(&env).unwrap();
-        let names: Vec<&str> = text.lines().filter_map(|l| l.split('=').next()).collect();
-        assert!(names.contains(&"PATH"), "{text}");
-        assert!(text.contains("LC_ALL=C"), "{text}");
-        for private in ["HOME", "USER", "LOGNAME", "XDG_CONFIG_HOME"] {
-            assert!(!names.contains(&private), "{private} reached curl: {text}");
-        }
-    }
-
-    #[test]
-    fn a_failing_curl_is_reported() {
-        covers(&[ids::update::check::FAILURE_SAYS_WHY]);
-        let dir = nvdata_testkit::TempDir::new("raul-update-fail");
-        let curl = fake_curl(
-            &dir,
-            "echo 'curl: (22) The requested URL returned error: 403' >&2\nexit 22",
-        );
-        let e = check(&runner(), &curl, "0.1.0").unwrap_err();
-        assert!(e.contains("HTTP 403") && e.contains(RELEASES_URL), "{e}");
-    }
-
-    #[test]
-    fn a_curl_that_hangs_is_stopped_at_the_timeout() {
-        let dir = nvdata_testkit::TempDir::new("raul-update-hang");
-        let curl = fake_curl(&dir, "exec sleep 30");
-        let quick = Runner {
-            timeout: Duration::from_millis(300),
-            ..runner()
-        };
-        let e = check(&quick, &curl, "0.1.0").unwrap_err();
-        assert!(e.contains("ran longer than"), "{e}");
-    }
-
-    #[test]
-    fn a_curl_that_writes_too_much_is_stopped_at_the_cap() {
-        let dir = nvdata_testkit::TempDir::new("raul-update-cap");
-        let curl = fake_curl(
-            &dir,
-            "while :; do echo xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx; done",
-        );
-        let small = Runner {
-            max_output: 1024,
-            ..runner()
-        };
-        let e = check(&small, &curl, "0.1.0").unwrap_err();
-        assert!(e.contains("cap"), "{e}");
-    }
-
-    #[test]
-    fn a_403_from_github_names_the_address_and_the_wait_not_the_curl_code() {
-        let dir = nvdata_testkit::TempDir::new("raul-update-403");
-        let curl = fake_curl(
-            &dir,
-            "echo 'curl: (56) The requested URL returned error: 403' >&2\nexit 56",
-        );
-        let e = check(&runner(), &curl, "0.1.0").unwrap_err();
-        assert!(e.contains(RELEASES_URL), "{e}");
-        assert!(e.contains("try again in about"), "{e}");
-        assert!(!e.contains("curl failed"), "{e}");
-    }
-
-    #[test]
-    fn a_missing_curl_is_reported() {
-        let dir = nvdata_testkit::TempDir::new("raul-update-missing");
-        let e = check(&runner(), &dir.path().join("curl"), "0.1.0").unwrap_err();
-        assert!(e.contains("cannot start"), "{e}");
-    }
+#[test]
+fn a_release_list_that_is_too_large_is_refused() {
+    let large = vec![b' '; usize::try_from(MAX_LIST_BYTES).unwrap() + 1];
+    let e = check(&ScriptedFetcher::new([Step::file(large)]), "0.1.0").unwrap_err();
+    assert!(e.contains("bigger"), "{e}");
 }
 
 #[test]
