@@ -751,6 +751,12 @@ fn escapes(path: &str) -> bool {
 pub(crate) fn settings(cat: &Catalogue) -> Vec<Finding> {
     let file = cat.settings_file();
     let mut out = Vec::new();
+    if let Some(root) = cat.settings.progress.root.as_deref().filter(|r| escapes(r)) {
+        out.push(Finding::error(
+            "path-escape",
+            format!("{file} progress.root: `{root}` must be a relative path inside the repository, without `..`"),
+        ));
+    }
     for p in &cat.settings.scan.paths {
         if !escapes(p) && !cat.root.join(p).is_dir() {
             out.push(Finding::error(

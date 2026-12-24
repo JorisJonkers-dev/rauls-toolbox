@@ -143,7 +143,7 @@ tracks[]          id, title, counts, catalogues[] and empty_catalogues[] (id; na
     feature_sets[]  id, catalogue, title, counts                 (--depth 2, the default, and 3)
       features[]    id, title, stage, later, works_another_way, needs_game   (--depth 3)
 without_track[]   the catalogues that name no track
-broken[]          those of without_track that cannot be read or parsed; only when there are any
+broken[]          those of without_track that a report of their own refuses; only when there are any
 ```
 
 `counts` holds `total`, the four stages, `usable` (built or further: the n of "n of m", where m is `total`), and two

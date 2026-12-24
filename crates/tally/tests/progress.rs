@@ -1113,4 +1113,20 @@ fn a_catalogue_of_one_crate_says_where_its_paths_start_when_all_are_read_togethe
     );
     let v = report(&r, &["--tracks"]);
     assert_eq!(v["tracks"][0]["counts"]["tested"], 1, "{v:#}");
+    r.edit(
+        "catalogue/sorter/tally.toml",
+        "root = \"crates/sorter\"",
+        "root = \"crates/../crates/sorter\"",
+    );
+    for args in [
+        &["report", "--tracks"][..],
+        &["check", "--catalogue", "catalogue/sorter"],
+    ] {
+        let (code, out, err) = r.tally(args);
+        assert_eq!(code, 1, "{out}{err}");
+        assert!(
+            format!("{out}{err}").contains("progress.root"),
+            "{out}{err}"
+        );
+    }
 }
