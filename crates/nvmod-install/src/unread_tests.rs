@@ -138,3 +138,36 @@ fn a_note_makes_the_meta_file_that_is_not_there() {
     let meta = fs::read_to_string(s.instance.root.join("mods/Roads/meta.ini")).unwrap();
     assert!(meta.contains("mine"), "{meta}");
 }
+
+#[test]
+fn a_profile_whose_list_cannot_be_read_stops_a_change_of_all_profiles() {
+    let s = scratch();
+    let root = &s.instance.root;
+    let own = b"+Roads\r\n-Maps_separator\r\n";
+    write_file(root, "profiles/Default/modlist.txt", own);
+    write_file(root, "mods/Maps_separator/meta.ini", b"[General]\r\n");
+    s.instance.create_profile("Other").unwrap();
+    let other = too_large(own);
+    fs::write(root.join("profiles/Other/modlist.txt"), &other).unwrap();
+    // A profile without a list has nothing to change.
+    fs::create_dir(root.join("profiles/Third")).unwrap();
+    let action = Action::SeparatorRemove { all_profiles: true };
+    let why = refused(apply(&s.instance, "Default", "Maps", &action, false));
+    assert!(
+        why.contains("profile `Other`") && why.contains("nothing was changed"),
+        "{why}"
+    );
+    assert_eq!(
+        fs::read(root.join("profiles/Default/modlist.txt")).unwrap(),
+        own
+    );
+    assert!(root.join("mods/Maps_separator").is_dir());
+
+    fs::write(root.join("profiles/Other/modlist.txt"), own).unwrap();
+    let report = apply(&s.instance, "Default", "Maps", &action, false).unwrap();
+    assert_eq!(report.other_profiles, ["Other"]);
+    assert_eq!(
+        fs::read(root.join("profiles/Other/modlist.txt")).unwrap(),
+        b"+Roads\r\n"
+    );
+}
