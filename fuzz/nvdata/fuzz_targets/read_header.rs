@@ -22,10 +22,12 @@ fuzz_target!(|data: &[u8]| {
         assert!(RECORD_HEADER_LEN + header.masters.len() * FIELD_HEADER_LEN <= bytes.len());
         let _ = header.master_names(nvdata_esm::Encoding::Utf8Lossy);
         let _ = header.master_names(nvdata_esm::Encoding::Windows1252);
-        // What the strict rules accept, the tolerant ones read the same.
+        // What the strict rules accept, the tolerant ones read the same. Compared as text: the version can be a
+        // number that is not equal to itself (NaN), and then two equal headers would not be equal either.
+        let tolerant = nvdata_esm::read_header_with(&bytes, nvdata_esm::Rules::TOLERANT);
         assert_eq!(
-            nvdata_esm::read_header_with(&bytes, nvdata_esm::Rules::TOLERANT).as_ref(),
-            Ok(&header)
+            format!("{tolerant:?}"),
+            format!("{:?}", Ok::<_, ()>(&header))
         );
     }
     let _ = nvdata_esm::read_header_with(&bytes, nvdata_esm::Rules::LODWRIGHT);
