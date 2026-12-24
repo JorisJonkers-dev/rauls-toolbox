@@ -170,8 +170,10 @@ jobs:
       - run: cargo fmt --all --check
         working-directory: engine
 
-  check:
-    name: Clippy and tests (${{ matrix.workspace }}, Linux)
+  # Clippy for all three systems on one Linux runner, so that a fault that only macOS or Windows compiles is found here
+  # and not in the merge queue.
+  clippy:
+    name: Clippy (${{ matrix.workspace }}, three systems)
     needs: plan
     if: needs.plan.outputs.rust == 'true'
     runs-on: ubuntu-latest
@@ -181,7 +183,6 @@ jobs:
         workspace: [root, engine]
     env:
       AFFECTED: ${{ matrix.workspace == 'root' && needs.plan.outputs.root || needs.plan.outputs.engine }}
-      FILTER: ${{ matrix.workspace == 'root' && needs.plan.outputs.root_filter || needs.plan.outputs.engine_filter }}
       DIR: ${{ matrix.workspace == 'root' && '.' || 'engine' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -190,29 +191,63 @@ jobs:
       - if: env.AFFECTED == 'true'
         uses: ./.github/actions/setup
         with:
-          tools: ${{ env.NEXTEST }}
           cache-key: ${{ matrix.workspace }}
-      - name: Clippy
+      - name: Clippy for Linux
         if: env.AFFECTED == 'true'
         working-directory: ${{ env.DIR }}
         run: cargo clippy --workspace --all-targets --profile ci -- -D warnings
+      - name: Clippy for Windows and macOS
+        if: env.AFFECTED == 'true'
+        working-directory: ${{ env.DIR }}
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/clippy-other-systems.sh"
+
+  check:
+    name: Tests (${{ matrix.slice.workspace }} ${{ matrix.slice.part }} of ${{ matrix.slice.parts }}, Linux)
+    needs: plan
+    if: needs.plan.outputs.rust == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        slice:
+          - { workspace: root, part: 1, parts: 2 }
+          - { workspace: root, part: 2, parts: 2 }
+          - { workspace: engine, part: 1, parts: 1 }
+    env:
+      AFFECTED: ${{ matrix.slice.workspace == 'root' && needs.plan.outputs.root || needs.plan.outputs.engine }}
+      FILTER: ${{ matrix.slice.workspace == 'root' && needs.plan.outputs.root_filter || needs.plan.outputs.engine_filter }}
+      DIR: ${{ matrix.slice.workspace == 'root' && '.' || 'engine' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: env.AFFECTED == 'true'
+        uses: ./.github/actions/setup
+        with:
+          tools: ${{ env.NEXTEST }}
+          cache-key: ${{ matrix.slice.workspace }}
       - name: Tests of the affected crates
         if: env.AFFECTED == 'true'
         working-directory: ${{ env.DIR }}
-        run: >
-          cargo nextest run --workspace --tests --cargo-profile ci --profile ci
-          --config-file "$GITHUB_WORKSPACE/.config/nextest.toml"
-          --no-tests=pass -E "$FILTER"
+        # Named, because only then does a command that fails inside a pipe fail the step.
+        shell: bash
+        run: |
+          packages=$(cargo metadata --no-deps --format-version 1 --locked |
+            node "$GITHUB_WORKSPACE/.github/scripts/packages.js" ${{ matrix.slice.part }} ${{ matrix.slice.parts }})
+          if [ "$packages" = none ]; then echo "Nothing to test in this part."; exit 0; fi
+          read -ra packages <<<"$packages"
+          cargo nextest run "${packages[@]}" --tests --cargo-profile ci --profile ci \
+            --config-file "$GITHUB_WORKSPACE/.config/nextest.toml" --no-tests=pass
       - name: Upload test results (numbers only)
         if: always() && env.AFFECTED == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: junit-${{ matrix.workspace }}-linux
+          name: junit-${{ matrix.slice.workspace }}-${{ matrix.slice.part }}-linux
           path: ${{ env.DIR }}/target/nextest/ci/junit.xml
           if-no-files-found: ignore
 
   check-os:
-    name: Tests (${{ matrix.workspace }}, ${{ matrix.os }})
+    name: Tests (${{ matrix.slice.workspace }} ${{ matrix.slice.part }} of ${{ matrix.slice.parts }}, ${{ matrix.os }})
     needs: plan
     # Only with the label `all-os`. Without it macOS and Windows are first tested in the merge queue.
     if: needs.plan.outputs.rust == 'true' && contains(fromJSON(needs.plan.outputs.labels), 'all-os')
@@ -221,11 +256,14 @@ jobs:
       fail-fast: false
       matrix:
         os: [macos-latest, windows-latest]
-        workspace: [root, engine]
+        slice:
+          - { workspace: root, part: 1, parts: 2 }
+          - { workspace: root, part: 2, parts: 2 }
+          - { workspace: engine, part: 1, parts: 1 }
     env:
-      AFFECTED: ${{ matrix.workspace == 'root' && needs.plan.outputs.root || needs.plan.outputs.engine }}
-      FILTER: ${{ matrix.workspace == 'root' && needs.plan.outputs.root_filter || needs.plan.outputs.engine_filter }}
-      DIR: ${{ matrix.workspace == 'root' && '.' || 'engine' }}
+      AFFECTED: ${{ matrix.slice.workspace == 'root' && needs.plan.outputs.root || needs.plan.outputs.engine }}
+      FILTER: ${{ matrix.slice.workspace == 'root' && needs.plan.outputs.root_filter || needs.plan.outputs.engine_filter }}
+      DIR: ${{ matrix.slice.workspace == 'root' && '.' || 'engine' }}
     defaults:
       run:
         shell: bash
@@ -237,26 +275,30 @@ jobs:
         uses: ./.github/actions/setup
         with:
           tools: ${{ env.NEXTEST }}
-          cache-key: ${{ matrix.workspace }}
+          cache-key: ${{ matrix.slice.workspace }}
       - name: Tests of the affected crates
         if: env.AFFECTED == 'true'
         working-directory: ${{ env.DIR }}
-        run: >
-          cargo nextest run --workspace --tests --cargo-profile ci --profile ci
-          --config-file "$GITHUB_WORKSPACE/.config/nextest.toml"
-          --no-tests=pass -E "$FILTER"
+        run: |
+          packages=$(cargo metadata --no-deps --format-version 1 --locked |
+            node "$GITHUB_WORKSPACE/.github/scripts/packages.js" ${{ matrix.slice.part }} ${{ matrix.slice.parts }})
+          if [ "$packages" = none ]; then echo "Nothing to test in this part."; exit 0; fi
+          read -ra packages <<<"$packages"
+          cargo nextest run "${packages[@]}" --tests --cargo-profile ci --profile ci \
+            --config-file "$GITHUB_WORKSPACE/.config/nextest.toml" --no-tests=pass
       - name: Upload test results (numbers only)
         if: always() && env.AFFECTED == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: junit-${{ matrix.workspace }}-${{ matrix.os }}
+          name: junit-${{ matrix.slice.workspace }}-${{ matrix.slice.part }}-${{ matrix.os }}
           path: ${{ env.DIR }}/target/nextest/ci/junit.xml
           if-no-files-found: ignore
 
-  # Every fuzz target is compiled with the pinned toolchain, so that a rename or a signature change
+  # Every fuzz target is built with the pinned toolchain, so that a rename or a signature change
   # cannot leave a target broken until the nightly run, and every committed seed is replayed through
-  # its target. It starts when a fuzz folder changed or a
-  # crate that a fuzz workspace fuzzes is affected. cargo-fuzz and nightly are not needed.
+  # its target. `fuzz check` is not run as well: it would compile every target a second time. The job
+  # starts when a fuzz folder changed or a crate that a fuzz workspace fuzzes is affected. cargo-fuzz
+  # and nightly are not needed.
   fuzz:
     name: Fuzz targets
     needs: plan
@@ -269,9 +311,7 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           cache-key: fuzz
-      - name: Every target of every fuzz workspace compiles
-        run: cargo xtask fuzz check
-      - name: Every committed seed runs through its target without a panic
+      - name: Every target builds, and every committed seed runs through its target without a panic
         run: cargo xtask fuzz replay
 
   deny:
@@ -348,7 +388,7 @@ jobs:
   complete:
     name: Pipeline Complete
     if: always()
-    needs: [plan, guard, fmt, check, check-os, fuzz, deny, workflow-security, secrets, tally]
+    needs: [plan, guard, fmt, clippy, check, check-os, fuzz, deny, workflow-security, secrets, tally]
     runs-on: ubuntu-latest
     steps:
       # A skipped job is fine: the plan decided that the change cannot affect it.

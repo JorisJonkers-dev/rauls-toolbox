@@ -38,16 +38,20 @@ described with them.
    lock-file rule, the one-area rule and the title. It also runs the tests of the workflow scripts
    (`node --test .github/scripts/*.test.js`).
 3. **Format, Clippy and tests.** Only when `rust` is true, and per workspace only when that
-   workspace is affected. Tests run through nextest with the filterset from the plan.
+   workspace is affected. Clippy runs in a job of its own on Linux and checks all three systems
+   (`.github/scripts/clippy-other-systems.sh`): what only macOS or Windows compiles, such as an
+   import that is used on Linux alone, is refused here and not in the merge queue. The tests run
+   through nextest. Two runners share the packages of the root workspace, and Cargo builds only the
+   packages of the plan (`.github/scripts/packages.js`).
 4. **macOS and Windows.** Only when the pull request carries the label `all-os`: the tests of
    the affected crates. See [Which systems run where](#which-systems-run-where).
 5. **Fuzz targets.** Only when `fuzz` is true: a file under `fuzz/` or `crates/<package>/fuzz/`
-   changed, or a crate that a fuzz workspace depends on is affected. `cargo xtask fuzz check`
-   runs `cargo check --locked` over every fuzz workspace with the pinned toolchain and names the
-   workspace and target that fails. `cargo xtask fuzz replay` then builds each target as its
-   libFuzzer binary and runs every committed seed (`<fuzz workspace>/seeds/<target>/`) through it
-   once; a panic or a failed assertion fails the job and names the target and the seed. Neither
-   needs `cargo-fuzz` or nightly. A target with no seed fails the replay.
+   changed, or a crate that a fuzz workspace depends on is affected. `cargo xtask fuzz replay`
+   builds each target with `--locked` and the pinned toolchain as its libFuzzer binary, and runs
+   every committed seed (`<fuzz workspace>/seeds/<target>/`) through it once. A target that does not
+   build, a panic or a failed assertion fails the job and is named. It needs neither `cargo-fuzz`
+   nor nightly. A target with no seed fails the replay. `cargo xtask fuzz check` only compiles the
+   targets; it is for the desk, and CI does not run it, because it would compile everything twice.
 6. **Licences and advisories.** Only when a manifest or a lock file changed.
 7. **Workflow security and secrets.** Always. `actionlint` and `zizmor --offline` (configuration
    `.github/zizmor.yml`) read the workflow files; `gitleaks git` (configuration `.gitleaks.toml`)
@@ -64,17 +68,37 @@ job.
 
 | Run | Linux | macOS and Windows |
 | --- | --- | --- |
-| Pull request | Clippy, and the tests of the affected crates | Nothing. With the label `all-os`: the tests of the affected crates |
-| Merge queue | Clippy and every test | Clippy and every test |
+| Pull request | Clippy, and the tests of the affected crates | Clippy, from Linux. With the label `all-os`: the tests of the affected crates |
+| Merge queue | Clippy and every test | Clippy, from Linux, and every test |
 | Nightly | Every test | Every test |
 
-A fault that shows only on macOS or Windows is thus found in the merge queue, and the pull request
+A test that fails only on macOS or Windows is thus found in the merge queue, and the pull request
 drops out of it. Set the label `all-os` before the queue when a change touches paths, processes,
 files that are in use, the store, or anything else that differs between systems. The label starts
 no run by itself: set it, then run all jobs again.
 
 No rule picks the crates to test on macOS and Windows. One was measured in December 2026: it marked
 93 of 100 crates, with 99.3% of the tests, as dependent on the system, so it saves almost nothing.
+
+### Where the time goes
+
+Measured on 24 December 2026, on the pull request #346 and in the merge queue on #344. From the opening of a pull
+request to its merge it took 35 to 45 minutes.
+
+| Job that ends last | Time | Of which |
+| --- | --- | --- |
+| Pull request: Fuzz targets | 17 min | 9 min 48 s to compile every target, then 7 min to build and run the same targets |
+| Pull request: Clippy and tests (root) | 8 min 35 s | 1 min 2 s Clippy, 5 min 44 s to build the tests, 1 min 15 s to run them |
+| Merge queue: Tests (root, Windows) | 25 min 41 s | 3 min 28 s Clippy, 16 min 33 s to build the tests, 4 min 28 s to run them |
+
+Three things follow from it:
+
+- **The compiler cache cannot help the tests much.** 955 of the 1,326 compile steps of the Windows job are test
+  programs, and those are never cached. So two runners share the packages (`packages.js` deals them out by the number of
+  their programs), and a job does one thing.
+- **The store of the cache is small.** GitHub keeps 10 GB. Pull requests had filled 4.9 GB of it with copies of the tools
+  that no other run can read, which pushed out what `main` had saved. Only a run on `main` writes now.
+- **Only a run on `main` can fill the cache of the fuzz targets**, so the nightly run has the job as well.
 
 ### How a run sees the pull request
 
@@ -105,8 +129,8 @@ only network use. act ran on arm64; `--container-architecture linux/amd64` was n
 | Plan | Passes. |
 | Guard | Every step passes except the two that judge the pull request itself, which correctly refuse the event: "one area" (this branch spans nine areas; passes with the label `cross-cutting` in the event) and "links a claimed Task" (needs a `Fixes #n` and the GitHub API). |
 | Format | Passes. |
-| Clippy and tests (root, Linux) | Clippy (2 min) and 5628 tests (2.5 min) pass uncached on arm64. The job fails only at "Upload test results": `actions/upload-artifact` needs `ACTIONS_RUNTIME_TOKEN`, which act does not set unless started with `--artifact-server-path`. Act only; the workflow is right. |
-| Clippy and tests (engine, Linux) | The same: Clippy (1 min) and 33 tests pass, then the artifact upload fails for the same reason. |
+| Tests (root, Linux), then with Clippy in the same job | Clippy (2 min) and 5628 tests (2.5 min) pass uncached on arm64. The job fails only at "Upload test results": `actions/upload-artifact` needs `ACTIONS_RUNTIME_TOKEN`, which act does not set unless started with `--artifact-server-path`. Act only; the workflow is right. |
+| Tests (engine, Linux), then with Clippy in the same job | The same: Clippy (1 min) and 33 tests pass, then the artifact upload fails for the same reason. |
 | Tests (macOS, Windows) | Cannot run: act has no macOS or Windows runner. |
 | Fuzz targets | Passes (`fuzz check` and `fuzz replay`). |
 | Licences and advisories | Passes. |

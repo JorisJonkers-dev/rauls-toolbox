@@ -36,16 +36,43 @@ jobs:
       - run: cargo fmt --all --check
         working-directory: engine
 
+  # Clippy for all three systems, on Linux: the runners of macOS and Windows only build and run the tests.
+  clippy:
+    name: Clippy (${{ matrix.workspace }}, three systems)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        workspace: [root, engine]
+    env:
+      DIR: ${{ matrix.workspace == 'root' && '.' || 'engine' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          cache-key: ${{ matrix.workspace }}
+      - name: Clippy for Linux
+        working-directory: ${{ env.DIR }}
+        run: cargo clippy --workspace --all-targets --profile ci -- -D warnings
+      - name: Clippy for Windows and macOS
+        working-directory: ${{ env.DIR }}
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/clippy-other-systems.sh"
+
   test:
-    name: Tests (${{ matrix.workspace }}, ${{ matrix.os }})
+    name: Tests (${{ matrix.slice.workspace }} ${{ matrix.slice.part }} of ${{ matrix.slice.parts }}, ${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
-        workspace: [root, engine]
+        slice:
+          - { workspace: root, part: 1, parts: 2 }
+          - { workspace: root, part: 2, parts: 2 }
+          - { workspace: engine, part: 1, parts: 1 }
     env:
-      DIR: ${{ matrix.workspace == 'root' && '.' || 'engine' }}
+      DIR: ${{ matrix.slice.workspace == 'root' && '.' || 'engine' }}
     defaults:
       run:
         shell: bash
@@ -56,21 +83,21 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           tools: aqua:nextest-rs/nextest/cargo-nextest
-          cache-key: ${{ matrix.workspace }}
-      - name: Clippy
-        working-directory: ${{ env.DIR }}
-        run: cargo clippy --workspace --all-targets --profile ci -- -D warnings
+          cache-key: ${{ matrix.slice.workspace }}
       - name: Tests
         working-directory: ${{ env.DIR }}
-        run: >
-          cargo nextest run --workspace --tests --cargo-profile ci --profile ci
-          --config-file "$GITHUB_WORKSPACE/.config/nextest.toml"
+        run: |
+          packages=$(cargo metadata --no-deps --format-version 1 --locked |
+            node "$GITHUB_WORKSPACE/.github/scripts/packages.js" ${{ matrix.slice.part }} ${{ matrix.slice.parts }})
+          read -ra packages <<<"$packages"
+          cargo nextest run "${packages[@]}" --tests --cargo-profile ci --profile ci \
+            --config-file "$GITHUB_WORKSPACE/.config/nextest.toml"
 
   complete:
     # The same name as in pr.yml, so one required check covers both events.
     name: Pipeline Complete
     if: always()
-    needs: [guard, test]
+    needs: [guard, clippy, test]
     runs-on: ubuntu-latest
     steps:
       - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
