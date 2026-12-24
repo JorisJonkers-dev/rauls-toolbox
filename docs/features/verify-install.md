@@ -19,6 +19,7 @@ the owner has recorded an answer on whether the scan may read compiled scripts.
 ```sh
 raul verify                                        # the current Instance and Profile of the settings
 raul verify --instance default --profile Main --fail-on warning
+raul verify --catalog ./my-plugins.json            # check the script extender plugins against a catalogue of your own
 nvmod verify --instance ~/fnv --profile Default --masterlist ./masterlist.yaml --fail-on warning
 nvmod pe ~/games/fnv/FalloutNV.exe                       # format, large address aware, versions, NVSE entry points
 nvmod catalog --instance ~/fnv                           # the plugins nvmod knows, with what provides each one
@@ -37,7 +38,10 @@ nvmod nvse-usage --instance ~/fnv --profile Default --plugin-names ./names.tsv
   `info`) and nv-rs, if installed, matches its record. A mismatch, a record without a checksum or a missing program fails it.
   No nv-rs install is reported, not failed. The report is printed in both cases.
 - `raul verify` names the Instance and the Profile, as [`raul doctor`](doctor.md) does, and prints the report on standard output
-  when it is not confirmed too. It has no `--catalog` and no `--proton` yet; `--masterlist` is for the command line only.
+  when it is not confirmed too. `--catalog <file>` names a catalogue that is read in place of the one Raul brings; one that
+  cannot be read refuses the run and is named. It is for the command line only, and `--masterlist` is for the command
+  line and the window: the tool server takes names, never a path. Raul offers no path through Proton, so there is no
+  `--proton`.
 - Exit codes of `verify`: 0 confirmed, 2 refused (not an Instance, no usable Profile, unreadable catalogue), 3 not
   confirmed, 5 command line not understood.
 - `pe` reads one file without running it: format, whether it is large address aware, file and product version, whether
@@ -60,7 +64,7 @@ nvmod nvse-usage --instance ~/fnv --profile Default --plugin-names ./names.tsv
 
 ## Where it lives
 
-- Job: `verify` in [`raul-jobs`](../../crates/raul-jobs/src/doctor.rs), over `nvmod_api::uniform`.
+- Job: `verify` in [`raul-jobs`](../../crates/raul-jobs/src/verify.rs), over `nvmod_api::uniform`.
 - Crates: [`nvmod-api`](../../crates/nvmod-api/src/verify.rs), [`nvmod-doctor`](../../crates/nvmod-doctor/),
   [`nvmod-catalog`](../../crates/nvmod-catalog/), [`nvdata-pe`](../../crates/nvdata-pe/), the commands in
   [`nvmod-cli`](../../crates/nvmod-cli/src/verify.rs) (`catalog.rs`, `pe.rs`, `nvse_usage.rs`). Component:

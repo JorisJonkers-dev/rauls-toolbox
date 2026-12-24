@@ -28,6 +28,8 @@ pub struct VerifyRequestIn {
     pub fail_on: FailOn,
     /// A masterlist file to compare the Load order with. Without it, only the plugin headers are checked.
     pub masterlist: Option<PathBuf>,
+    /// A catalogue file to check the script extender plugins against, in place of the one that nvmod brings.
+    pub catalog: Option<PathBuf>,
 }
 
 /// The request of `nvmod-api` that the verification `request` means in `env`.
@@ -43,7 +45,7 @@ pub fn verify_request(env: &Env, request: &VerifyRequestIn) -> Result<VerifyRequ
             .clone(),
         profile: request.profile.clone(),
         masterlist: request.masterlist.clone(),
-        catalog: None,
+        catalog: request.catalog.clone(),
         proton: None,
         fail_on: request.fail_on.severity(),
     })
@@ -78,6 +80,8 @@ pub fn verify(env: Env) -> Result<Arc<dyn Job>, SpecError> {
     )
     .path_param("masterlist")
     .param_faces("masterlist", Faces::only(Face::Cli).with(Face::Window))
+    .path_param("catalog")
+    .param_faces("catalog", Faces::only(Face::Cli))
     .report(true)
     .finish()?;
     Ok(Arc::new(Entry::new(
@@ -117,12 +121,14 @@ mod tests {
             fail_on: FailOn::Info,
             profile: Some("Main".to_owned()),
             masterlist: Some(PathBuf::from("/m")),
+            catalog: Some(PathBuf::from("/c")),
             ..VerifyRequestIn::default()
         };
         let built = verify_request(&env, &request).unwrap();
         assert_eq!(built.instance, PathBuf::from("/i/one"));
         assert_eq!(built.profile.as_deref(), Some("Main"));
         assert_eq!(built.masterlist, Some(PathBuf::from("/m")));
+        assert_eq!(built.catalog, Some(PathBuf::from("/c")));
         assert_eq!(built.fail_on, Severity::Info);
     }
 
@@ -139,5 +145,52 @@ mod tests {
             "{}",
             rendered.stderr
         );
+    }
+
+    #[test]
+    fn a_catalogue_that_cannot_be_read_is_refused_by_name_with_exit_2() {
+        let base = tempfile::tempdir().unwrap();
+        nvmod_testkit::BaseBuilder::steam().write(base.path());
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("one");
+        let new = nvmod_api::init::CreateRequest {
+            instance: root.clone(),
+            base: base.path().to_path_buf(),
+        };
+        let no_stop = CancelToken::new();
+        nvmod_api::init::create(&new, &mut nvmod_api::NoProgress, &no_stop).unwrap();
+        let profile = nvmod_api::profile::CreateRequest {
+            instance: root.clone(),
+            name: Some("Main".to_owned()),
+        };
+        nvmod_api::profile::create(&profile, &mut nvmod_api::NoProgress, &no_stop).unwrap();
+        let job = verify(env_with(&[("one", root.to_str().unwrap())], Some("one"))).unwrap();
+        let missing = dir.path().join("no-catalogue.json");
+        let broken = dir.path().join("broken.json");
+        std::fs::write(&broken, "{ half").unwrap();
+        for file in [&missing, &broken] {
+            let rendered = run(&job, json!({ "catalog": file }));
+            assert_eq!(rendered.code, ExitCode::Refused, "{rendered:?}");
+        }
+        assert!(
+            run(&job, json!({ "catalog": missing }))
+                .stderr
+                .contains("no-catalogue.json")
+        );
+        // Without the option the shipped catalogue is read, and the check itself runs.
+        assert_ne!(run(&job, json!({})).code, ExitCode::Refused);
+    }
+
+    #[test]
+    fn only_the_command_line_names_a_catalogue_file() {
+        let job = verify(Env::default()).unwrap();
+        let offered = |face| {
+            job.spec()
+                .params_for(face)
+                .any(|param| param.name == "catalog")
+        };
+        assert!(offered(Face::Cli));
+        assert!(!offered(Face::Window));
+        assert!(!offered(Face::Mcp));
     }
 }
