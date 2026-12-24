@@ -20,7 +20,40 @@ Added on 2026-12-14, with the clean-room sources ([ADR 0048](adr/0048-third-part
 None.
 
 Waiting rows of the plan for the single `raul` ([research/one-interface-2026-12-14.md](research/one-interface-2026-12-14.md), section 15)
-are listed in its "Decisions" section: questions 4, 6, 7, 8 and 11 have no answer yet and keep their recommendation as a default.
+are listed in its "Decisions" section: questions 6, 8 and 11 have no answer yet and keep their recommendation as a default.
+
+## Settled on 2026-12-24
+
+The owner's answers on conflicts between Tasks, records and code. The provisional decisions of the design were
+answered the same day and are in [design/README.md](design/README.md#decisions-that-were-provisional).
+
+| Row | Outcome | Where |
+| --- | --- | --- |
+| Command tree of `raul` (question 4) | The tree of section 12, plus `raul picks` for asset groups and picks. The owner's answer. | [research/one-interface-2026-12-14.md](research/one-interface-2026-12-14.md), section 12 |
+| Several Instances, and the current Profile | `config.toml` holds a named list of Instances and which one is current. The active Profile stays in the Instance's own file. This replaces the row of 2026-12-15 on two keys. The owner's answer. | Task #196 |
+| Choice of engine | Per Instance, by the names `nvengine`, `nv-rs` and `original`. Raul checks a Profile against the engine. The owner's answer. | [ADR 0049](adr/0049-no-fixed-limit-on-plugins-and-mods.md) |
+| One area per step (question 7) | Adding the jobs of an area and removing the old commands are separate changes. The owner's answer. | [ADR 0056](adr/0056-one-interface-raul.md), amendment |
+| Where screen logic lives | Rules in jobs, screen state in the front end. `raul-ui-model` and `raul-ui-service` go piece by piece. The owner's answer. | [ADR 0052](adr/0052-raul-desktop-app-with-a-shared-web-front-end.md), amendment |
+| Stability of `--json` | The output follows the program. A format is pinned only for files and for what another program reads. The owner's answer. | [ADR 0056](adr/0056-one-interface-raul.md), point 7 |
+| `nvplay-api` | Not made. `raul play` is a job in `raul-jobs` over the engine adapters of `raul-engine`. This replaces the later part of the row of 2026-12-14. The owner's answer. | [design/raul-and-tools.md](design/raul-and-tools.md) |
+| What Built means for Raul | A feature is Built when it can be used in the new `raul` or its window. Code that only the old programs reach is not Built. "n of m" counts Built and further. The owner's answer. | [ADR 0057](adr/0057-progress-tracks-capabilities-and-stages.md) |
+| Features to capabilities | A table maps them by id prefix. No id is renamed. The owner's answer. | Tasks #83, #87 and #88 |
+| First version of Raul | The core mod manager: find the game, set up, mods, Profiles, sort, stage, play and diagnose. The command line first. The owner's answer. | Task #92 |
+| Systems that a pull request is tested on | Linux, unless it carries the label `all-os`. The merge queue tests all three. The owner's answer. | Task #110 |
+| Two archives with the same file | The one loaded first wins, until observed. This replaces the row of 2026-12-15. The owner's answer. | [specs/observations/archive-same-file-winner.md](../specs/observations/archive-same-file-winner.md), Tasks #30 and #235 |
+| Research for the engine map | Public documentation and the outlines that exist (D5). Code of other projects is not opened for it. The owner's answer. | Tasks #69 to #72 |
+| Rows of the script function table | A row may exist without code and is then marked as not built. The opcode is optional. The owner's answer. | Task #21 |
+
+Answered earlier on their issues, and written down here now:
+
+| Row | Outcome | Where |
+| --- | --- | --- |
+| Collections with asset picks | `raul-modlist/1` stays. Older readers ignore picks. The version goes up when a reader must act on them. The owner's answer. | Issue #46 |
+| Staging and `profile.json` | Staging refuses a Profile whose `profile.json` cannot be read or has a newer schema. The owner's answer. | Issue #47 |
+| `picks set` | The chosen mod becomes the strongest; `--fallback` makes it the weakest. The owner's answer. | Issue #48 |
+| Name of the duplicate error | `DuplicatePath`. The owner's answer. | Issue #49 |
+| Exit codes of `cargo xtask tally` | Tally keeps its own: 0, 1 and 2. The set 0 to 5 is for `raul`. The owner's answer. | Issue #50 |
+| Case folding inside archives | ASCII letters only until an observation says otherwise. The owner's answer. | Issue #55 |
 
 ## Settled on 2026-12-15
 

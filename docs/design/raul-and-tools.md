@@ -72,8 +72,9 @@ classDiagram
   Face --> Registry
 ```
 
-- **Adding a feature to every front end** is one job in the crate of its product and one
-  registration line in that crate. The command, its help, the form in the window and the tool for
+- **Adding a feature to every front end** is one job. Its work is a function in the `-api` crate of
+  its product; its entry in the registry is in `raul-jobs`, in the file of its family, because the
+  crates of a product may not use Raul's. The command, its help, the form in the window and the tool for
   agents follow from `JobSpec`.
 - A job that changes something has a plan that can be shown first and is applied unchanged.
 - A job gives its result when it ends. One that goes on until it is stopped, such as following a
