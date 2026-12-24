@@ -5,7 +5,7 @@
 //! It checks the variables, runs `cargo nextest run --profile game-data` for every crate that has a
 //! `tests/game_data*.rs` file with `NVENGINE_GAME_DATA_REQUIRED=1`, and writes a summary of counts to the
 //! report folder. The tests write their own files there (`<test>.counts` for the runner, `<test>.txt` private,
-//! with file names); the summary holds numbers only. See `docs/testing.md`, "The game-data lane".
+//! with a line per file but no name); the summary holds numbers only. See `docs/testing.md`, "The game-data lane".
 //!
 //! The run is timed, and where the platform has a `time` program that reports the largest resident size of a
 //! process (`/usr/bin/time -l` on macOS, `-v` on Linux) the run goes through it, so that the summary can say

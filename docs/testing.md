@@ -245,12 +245,12 @@ A new reader joins by adding one function to the test file of its crate (or a ne
 
 ### What may be printed
 
-Counts, verdict classes, error kinds, sizes, times, and for a failing file of the game's own
-folders its base name. Never a path of a machine, never a byte, string, record, texture or mesh
-from inside a game or mod file, and never the text of an error that may quote the file. The name
-of a file of the mods root is written to the private report only, which stays on the machine
-(rule 1 of [LEGAL.md](../LEGAL.md)). The summary and the port report carry counts and classes
-only. Peak memory is measured per run by the task (the largest resident size of a process of the
+Counts, verdict classes, error kinds, sizes and times. Never the name of a file, never a path of a
+machine, never a byte, string, record, texture or mesh from inside a game or mod file, and never
+the text of an error or of a panic that may quote the file. The private report, which stays on the
+machine (rule 1 of [LEGAL.md](../LEGAL.md)), names no file either: it gives the root, the size in
+bytes and the offset of each failure, and whoever has the files finds the one that failed by its
+size. The summary and the port report carry counts and classes only. Peak memory is measured per run by the task (the largest resident size of a process of the
 run), and per file where the platform reports it in a file (Linux).
 
 ### How a finding becomes a unit test
