@@ -98,7 +98,7 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 - claim: `GetCurrentObjective` needs no calling reference.
 - tag: hypothesis
 - source: none
-- method: The syntax line of the page shows a calling reference; the description does not use one, and the family spec xnvse-factions-perks-quests notes the same. The row has no field for the calling reference, so it states neither.
+- method: The syntax line of the page shows a calling reference; the description does not use one, and the family spec xnvse-factions-perks-quests notes the same. The summary of the row therefore does not say "Called on", unlike the rows whose page is clear about it.
 - tried: rung 1: the page of GetCurrentObjective and that family spec.
 - date: 2026-12-24
 - by: JorisJonkers-dev
@@ -120,7 +120,7 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 ## Open questions
 
 - The opcode of every function that has a row. No reference page states one; the request [xnvse-function-opcodes](../observations/xnvse-function-opcodes.md) asks for those of the script extender.
-- Whether a function is called on a reference, may be, or never is. The pages show it on the syntax line, and not always in agreement with the description (C6). A row has no field for it yet and says it in its summary.
+- Whether a function is called on a reference, may be, or never is. The pages show it on the syntax line, and not always in agreement with the description (C6). A row has no field for it yet. Where the page is clear, the summary of the row says "Called on"; where it is not, the summary leaves it out and a claim here says why (C6).
 - Which capability holds the random number generator. `Rand` has a row without an effect until that is decided, because a random number changes what the next call returns on every machine of a session.
 - What `ExitGame` needs. It ends the running game, which no capability of the table covers yet; its row has no effect either.
 - How a row states a parameter that is an expression, a user-defined function, an array, a string variable or a list of values for a format string. The functions the saved pages use most are of this kind (`Let`, `SetEventHandler`, `Eval`, `Call`, `Print`, the array and string variable functions, `MessageEx`), and none of them has a row.

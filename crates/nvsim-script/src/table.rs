@@ -441,6 +441,40 @@ summary = "A row that nobody built yet: it has no body and no opcode."
     }
 
     #[test]
+    fn a_call_by_opcode_passes_the_same_gate_as_a_call_by_name() {
+        // A row with an opcode that does not say built: a compiled script must not run its body either.
+        let group = parse_group(
+            "made_up",
+            r#"
+origin = "example"
+
+[[function]]
+name = "MadeUpEarly"
+opcode = 0xFF50
+returns = "int"
+source = "synthetic"
+summary = "A body arrived before the row said built."
+"#,
+        )
+        .expect("a group");
+        let mut table = FunctionTable::new(Catalogue::from_groups(vec![group]));
+        let mut host = RecordingHost::default();
+        assert_eq!(
+            table.call_opcode(&mut host, 0xFF50, &[]),
+            Err(CallError::NoBody("MadeUpEarly".to_owned()))
+        );
+        table.register("MadeUpEarly", double);
+        assert_eq!(
+            table.call_opcode(&mut host, 0xFF50, &[]),
+            Err(CallError::NotBuilt("MadeUpEarly".to_owned()))
+        );
+        assert_eq!(
+            table.call(&mut host, "MadeUpEarly", &[]),
+            Err(CallError::NotBuilt("MadeUpEarly".to_owned()))
+        );
+    }
+
+    #[test]
     fn an_alias_calls_and_binds_the_same_row() {
         let mut table = table();
         table.register("mud", double);

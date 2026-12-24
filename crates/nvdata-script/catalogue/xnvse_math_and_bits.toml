@@ -62,6 +62,8 @@ params = [
 ]
 effect = "reads"
 
+# No `effect` on purpose: a random number moves the state of the generator, and which capability holds the
+# generator is an open question of specs/script/function-rows.md.
 [[function]]
 name = "Rand"
 returns = "float"

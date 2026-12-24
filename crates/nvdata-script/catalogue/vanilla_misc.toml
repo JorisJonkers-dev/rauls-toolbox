@@ -63,6 +63,8 @@ params = [
 needs = ["ui"]
 effect = "reads"
 
+# No `effect` on purpose: no capability covers the end of the running game yet (an open question of
+# specs/script/function-rows.md).
 [[function]]
 name = "ExitGame"
 returns = "nothing"

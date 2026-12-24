@@ -128,7 +128,7 @@ name = "AuxiliaryVariableErase"
 alias = "AuxVarErase"
 returns = "int"
 source = "https://geckwiki.com/index.php?title=AuxiliaryVariableErase"
-summary = "Removes one element of an auxiliary variable, or the whole variable without an index or with -1, and returns how many elements are left. The variable belongs to the given form, or to the reference the function is called on."
+summary = "Removes one element of an auxiliary variable and returns how many elements are left. Without an index, or with -1, it removes the whole variable: here -1 does not stand for the last element, as it does in the functions that read. The variable belongs to the given form, or to the reference the function is called on."
 params = [
     { name = "varName", type = "text" },
     { name = "index", type = "int", optional = true },
