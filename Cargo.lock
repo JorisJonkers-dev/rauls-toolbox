@@ -3151,6 +3151,8 @@ name = "raul-jobs"
 version = "0.0.0"
 dependencies = [
  "nvbase-jobs",
+ "nvbase-time",
+ "nvdiag-api",
  "nvmod-api",
  "nvmod-testkit",
  "nvplay-install",

@@ -29,6 +29,7 @@ One line per page, sorted by title.
 - [Pinned tools](pinned-tools.md): list, fetch, verify, trust and run the external tools and data files that `tools.lock.toml` pins, each checked by SHA-256.
 - [Placing a profile for a launch](profile-launch.md): place a Profile in a Wine prefix before a launch, collect afterwards, edit its switches.
 - [Reading textures](texture-reading.md): read the header and every mip level of a DDS texture, block-compressed or uncompressed (16, 24 and 32 bits), with `nvdata-dds`.
+- [Run logs](run-logs.md): show, filter and count what the programs wrote while they ran, with `raul logs`.
 - [Run the game or a tool](launch-and-run.md): start the game, nv-rs or a registered tool through the Staging tree of a Profile with `nvmod run`, and keep a registry of tools.
 - [Saves: list, back up, restore, transfer, check](saves.md): list the saves of a Profile, back them up with hashes, restore, copy them to another Profile, and check their Plugins.
 - [Setting up an Instance in one run](setup-pipeline.md): turn a base copy into a modded, checked Instance with `raul-legacy setup`, resumable after an interruption.

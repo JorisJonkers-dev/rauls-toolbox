@@ -16,6 +16,8 @@ workspace = true
 
 [dependencies]
 nvbase-jobs = { path = "../nvbase-jobs" }
+nvbase-time = { path = "../nvbase-time" }
+nvdiag-api = { path = "../nvdiag-api" }
 nvmod-api = { path = "../nvmod-api" }
 nvplay-install = { path = "../nvplay-install" }
 raul-job = { path = "../raul-job" }
