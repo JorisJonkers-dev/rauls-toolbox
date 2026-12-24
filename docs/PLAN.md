@@ -663,7 +663,7 @@ Once per machine:
 
 ```
 mbx setup && mbx doctor
-mbx settings set target.evict_first .claude/worktrees
+mbx settings set target.evict_first <the folder of the worktrees, section 12.4>
 mbx settings set scheduler.tests true
 mbx settings set scheduler.reserve_cpus 2        # keep the desktop responsive
 mbx settings set gc.max_total_size 150GiB        # adjust to disk
@@ -673,17 +673,17 @@ Rules for every agent, stated in `AGENTS.md`: always run `mise exec -- cargo …
 
 ### 12.4 Worktrees: `cargo xtask agent`
 
-Worktrees live at `<repo>/.claude/worktrees/<name>/` (gitignored). This is Claude Code's default location, so its cleanup sweep and mbx's `evict_first` both apply. The branch name comes from the claim (section 16): `<type>/<issue>-<slug>`.
+Worktrees live outside the repository, next to the clone: `<parent>/worktrees/<clone>/<name>/` for a clone at `<parent>/<clone>` (changed 2026-12-24; first `.claude/worktrees/` inside the clone). `--worktrees <folder>` names another folder. The branch name comes from the claim (section 16): `<type>/<issue>-<slug>`.
 
 `cargo xtask agent new <name> [--base <ref>]`:
 
-1. `git worktree add .claude/worktrees/<name> -b <branch> <base>`.
+1. `git worktree add <folder of the worktrees>/<name> -b <branch> <base>`.
 2. Copy `.worktreeinclude` entries, so non-Claude agents get the same files, and run `cargo xtask agents sync` in the worktree.
 3. Write `.env.agent` with `CARGO_TERM_PROGRESS_WHEN=never` and, only in fallback mode, `CARGO_BUILD_JOBS` and `NEXTEST_TEST_THREADS` set to cores divided by expected agents.
 4. Run `mise trust`, then `mise exec -- cargo check --workspace` to seed from the store. Print `mbx explain --last` if hits are low.
-5. Print launch lines: `claude --worktree <name>`, or `cd` plus `codex` or `opencode`.
+5. Print launch lines: `cd` into the worktree, then `claude`, `codex` or `opencode`.
 
-Companions: `xtask agent list`, `xtask agent rm <name>` (`git worktree remove`; mbx collects the target), `xtask agent doctor` (`mbx doctor`, `mbx cache stats`). The same logic is registered as the `WorktreeCreate` hook, so `claude --worktree` and `xtask` behave the same.
+Companions: `xtask agent list`, `xtask agent rm <name>` (`git worktree remove`; mbx collects the target), `xtask agent doctor` (`mbx doctor`, `mbx cache stats`). The same logic can be registered as the `WorktreeCreate` hook, which is not done yet; until then `claude --worktree` makes its worktree inside the clone, so use `xtask agent new`.
 
 **Why agents cannot corrupt each other.** Each worktree has its own target and incremental state. The shared store is content-addressed, edited crates are never published, and restores are reflinks or read-only hard links. The remote cache is read-only for agents.
 
@@ -874,8 +874,8 @@ What a reader sees ([ADR 0057](adr/0057-progress-tracks-capabilities-and-stages.
 
 | Stage | tally state |
 | --- | --- |
-| Not built | `missing`, also when the goal is reached in another way (with a footnote count), and `deferred`, marked "later" |
-| Built | `implemented` |
+| Not built | `missing` and `deferred`, the last marked "later"; also when the goal is reached in another way or the feature works only in the old programs (both with a footnote count) |
+| Built | `implemented` or `partial` |
 | Tested | tagged, or passing on some systems |
 | Proven on Linux, Windows and macOS | covered |
 
@@ -893,7 +893,7 @@ What a reader sees ([ADR 0057](adr/0057-progress-tracks-capabilities-and-stages.
 
 **Nothing is committed.** `pages.yml` draws the pictures and pages on `main` and deploys them; no bot pushes and no pull request edits a progress picture. The site is one build of the front end package, GitHub Pages first (ADR 0058), and the README embeds the three track bars by address.
 
-What exists: the catalogues, the typed ids, the checks, and a workflow that draws one combined picture per catalogue (GitHub Pages is switched on with #40). Tracks and stages in tally, the new pictures, the history, the static pages and their deployment are Tasks #83 to #86 and #90.
+What exists: the catalogues, the typed ids, the checks, the counts per track, capability and stage in tally, and a workflow that draws one combined picture per catalogue for GitHub Pages. Still to come: the new pictures, the history and the static pages (#84 to #86), their deployment (#90), and the mark for features that only the old programs have (#253).
 
 ## 16. Ticketing, claims and communication
 

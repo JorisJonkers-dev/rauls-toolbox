@@ -175,8 +175,8 @@ a catalogue it is one item with an id that never changes.
 
 **Stage**: how far a feature is. Each feature is in exactly one of four:
 
-- **Not built**: nothing to use yet. A feature that is put off is counted here and marked "later",
-  and so is one whose goal is reached in another way.
+- **Not built**: nothing to use yet. A feature that is put off is counted here and marked "later".
+  So is one whose goal is reached in another way, and one that works only in the old programs.
 - **Built**: a player can use it in `raul` or its window, and no test proves it yet. For the
   Engine and Foundations: the code is there.
 - **Tested**: a test names it, and has not passed on all three systems yet.
