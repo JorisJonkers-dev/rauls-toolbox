@@ -27,7 +27,7 @@ check. The decision is [ADR 0044](adr/0044-every-crate-has-a-role.md).
 | `contract` | Versioned documents that cross a process or a disk, and their schemas | None | `nvplay-contract`, `nvengine-modsdk` |
 | `service` | Use cases: one job from request to outcome, written against the domain and against seams | Only in its edge files | `nvplay-install`, `nvdata-vfs`, later every `-api` crate |
 | `adapter` | One outside system behind a seam: a store, a network, an engine program, the GPU, Bevy | Yes | `nvengine-extenders`, later `raul-store-steam`, `raul-engine-*` |
-| `driver` | What takes commands from a person or a program: a command line, a window, a tool server | Yes | `raul-cli`, later `raul-gui` |
+| `driver` | What takes commands from a person or a program: a command line, a window, a tool server | Yes | `raul-cli` |
 | `app` | The wiring: picks adapters and hands them to services. A binary, or the library a binary is a thin shell around | Yes | `raul`, `nvengine`, `nvengine-app` |
 | `testkit` | Generators and fakes for tests | Yes | `nvdata-testkit`, `nvplay-testkit` |
 | `support` | Build helpers and development tooling. Never shipped | Yes | `nvbase-discover`, `xtask`, the lab crates |
@@ -137,7 +137,7 @@ crates.
 | Playing | `nvplay-contract`, `nvplay-ownership` | `nvplay-install` | | |
 | Simulation | `nvsim-*`: every game system, with host traits as seams | | | |
 | Mod management | `nvmod-core`, `nvmod-contract` and the model crates | `nvmod-api` and the job crates | `nvmod-deploy`, `nvmod-downloads` | |
-| Raul | `raul-ui-model`, `raul-contract` | `raul-jobs`, `raul-ui-service` | `raul-store-*`, `raul-engine-*` | `raul-cli`, `raul-gui`; `raul` |
+| Raul | `raul-ui-model`, `raul-contract` | `raul-jobs`, `raul-ui-service` | `raul-store-*`, `raul-engine-*` | `raul-cli`; `raul`, later the desktop shell around the front end in `apps/raul-ui/` ([ADR 0052](adr/0052-raul-desktop-app-with-a-shared-web-front-end.md)) |
 | Engine | `nvengine-modsdk` | `nvengine-codemod` | every Bevy-facing crate: `nvengine-render`, `-audio`, `-extenders` | `nvengine-app`, `nvengine` |
 
 Two notes on the engine. The simulation is the engine's domain, and it never links Bevy
