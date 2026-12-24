@@ -36,7 +36,7 @@ library in its own process (`cargo xtask tally check` and so on). The lines belo
 tally check  [--base <git rev>] [--results <file>] [--ratchet <report.json>] [--allow-drop <n>]
 tally report [--depth 1|2|3] [--format term|md|json|svg] [--missing] [--origin original|ours] [--results <file>] [--out <file>]
 tally report --tracks [--depth 1|2|3] [--results <file>] [--out <file>]
-tally site --out <dir> [--results <file>]
+tally site --out <dir> --date <YYYY-MM-DD> [--history <file>] [--results <file>]
 tally refs check
 tally refs fetch [--source <id>] [--cache <dir>] [--update]
 tally ingest (--junit <file> | --libtest <file>)... [--os linux|windows|macos] [--out <file>] [--append]

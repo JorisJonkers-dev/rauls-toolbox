@@ -18,7 +18,7 @@ cargo xtask catalogue check                       # every catalogue; name the on
 cargo xtask catalogue check --base origin/main    # also fail when an id is gone without `retired` or an alias
 cargo xtask tally report --depth 1 --catalogue catalogue/loot # progress per area, in the terminal
 cargo xtask tally report --depth 3 --missing --format md --catalogue catalogue/nvmod
-cargo xtask tally site --out target/site          # the progress pictures of every track, in target/site/progress
+cargo xtask tally site --out target/site --date 2026-12-24   # the progress of every track, in target/site/progress
 ```
 
 In a test, tag what it proves with the ids module that `build.rs` makes from the catalogue; a wrong or removed id does not
@@ -39,7 +39,8 @@ they are.
   test passed on all three systems.
 - `tally site` draws small pictures, each for a light and a dark page: one bar per track, a bar per capability of a track,
   and a bar per feature set of a capability. A bar shows how many features are not built, built, tested and proven, and
-  "n of m" counts the ones that are built or further. The names of the files are in
+  "n of m" counts the ones that are built or further. It also keeps the counts of each day in a file, and draws for every
+  track how they changed, as shares of the features that are known today. The names of the files are in
   [SITE.md](../../crates/tally/docs/SITE.md).
 - `tally ingest` reads nextest JUnit files or libtest output into a results file. `tally doc <file>` fills the
   `<!-- tally:group -->` tables of a document, and `--check` only compares.

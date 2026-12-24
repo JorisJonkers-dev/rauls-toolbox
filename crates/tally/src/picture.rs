@@ -245,19 +245,7 @@ pub fn bars(theme: Theme, title: &str, rows: &[Bar]) -> String {
 mod tests {
     use super::*;
     use crate::own::{covers, ids};
-
-    fn counts(not_built: usize, built: usize, tested: usize, proven: usize) -> StageCounts {
-        let mut c = StageCounts::default();
-        for (n, stage) in [not_built, built, tested, proven]
-            .into_iter()
-            .zip(Stage::ALL)
-        {
-            for _ in 0..n {
-                c.add(stage, false, false);
-            }
-        }
-        c
-    }
+    use crate::stage::counts;
 
     fn row(name: &str, counts: StageCounts) -> Bar {
         Bar {

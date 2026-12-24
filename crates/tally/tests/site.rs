@@ -5,13 +5,16 @@ mod common;
 
 use common::tracks::repo;
 use common::{Repo, covers, ids};
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::path::Path;
 
 /// Writes the site of `r`; returns (exit code, output, errors).
 fn site(r: &Repo, args: &[&str]) -> (i32, String, String) {
     let out = r.path("site").to_string_lossy().into_owned();
     let mut all = vec!["site", "--out", &out];
+    if !args.contains(&"--date") {
+        all.extend_from_slice(&["--date", "2026-12-24"]);
+    }
     all.extend_from_slice(args);
     r.tally(&all)
 }
@@ -51,7 +54,7 @@ fn the_site_has_a_light_and_a_dark_picture_of_every_level() {
     assert_eq!(code, 0, "{out}{err}");
     let pictures: Vec<String> = written(&r)
         .into_iter()
-        .filter(|f| f.ends_with("-light.svg"))
+        .filter(|f| f.ends_with("-light.svg") && !f.contains("/trend-"))
         .collect();
     assert_eq!(
         pictures,
@@ -144,10 +147,88 @@ fn a_mistake_in_a_catalogue_writes_no_site() {
 fn a_site_needs_a_folder_it_can_write() {
     covers(&[ids::cmd::cli::SITE]);
     let r = repo();
-    let (code, _, err) = r.tally(&["site"]);
-    assert_eq!(code, 2);
-    assert!(err.contains("site needs --out <dir>"), "{err}");
+    for (args, says) in [
+        (&["site"][..], "site needs --out <dir>"),
+        (
+            &["site", "--out", "x"][..],
+            "site needs --date <YYYY-MM-DD>",
+        ),
+        (
+            &["site", "--out", "x", "--date", "24-12-2026"][..],
+            "--date: `24-12-2026` is not a day",
+        ),
+    ] {
+        let (code, _, err) = r.tally(args);
+        assert_eq!(code, 2);
+        assert!(err.contains(says), "{err}");
+    }
     r.write("site", "a file in the place of the folder");
     let (code, _, err) = site(&r, &[]);
     assert_eq!(code, 2, "{err}");
+}
+
+#[test]
+fn the_history_goes_on_from_the_last_site_and_the_trend_shows_it() {
+    covers(&[
+        ids::history::series::DAY,
+        ids::history::series::COUNTS,
+        ids::pictures::trend::DAYS,
+    ]);
+    let r = repo();
+    assert_eq!(site(&r, &["--date", "2026-12-23"]).0, 0);
+    let live = r.path("site/progress/history.json");
+    let live = live.to_string_lossy().into_owned();
+    // One more feature on the next day.
+    r.edit(
+        "catalogue/sorter/rules/list.toml",
+        "title = \"Undo a sort\"\n",
+        "title = \"Undo a sort\"\nstatus = \"implemented\"\n",
+    );
+    let (code, _, err) = site(&r, &["--history", &live]);
+    assert_eq!(code, 0, "{err}");
+    let h: Value = serde_json::from_str(&r.read("site/progress/history.json")).unwrap();
+    let raul = |built: usize, not_built: usize| {
+        json!({
+            "engine": {"not_built": 0, "built": 0, "tested": 0, "proven": 0},
+            "raul": {"not_built": not_built, "built": built, "tested": 1, "proven": 0},
+        })
+    };
+    assert_eq!(
+        h,
+        json!({"schema": "tally-history.v1", "days": [
+            {"date": "2026-12-23", "results": false, "tracks": raul(2, 2)},
+            {"date": "2026-12-24", "results": false, "tracks": raul(3, 1)},
+        ]})
+    );
+    let trend = r.read("site/progress/raul/trend-light.svg");
+    assert!(trend.contains(">23 December 2026<"), "{trend}");
+    assert!(trend.contains(">4 of 5<"), "{trend}");
+    assert!(!r.path("site/progress/engine").exists());
+}
+
+#[test]
+fn a_history_that_cannot_be_used_stops_the_site_and_changes_nothing() {
+    covers(&[ids::history::series::FILE, ids::history::series::DAY]);
+    let r = repo();
+    assert_eq!(site(&r, &[]).0, 0);
+    let before = r.read("site/progress/history.json");
+    let live = r.path("site/progress/history.json");
+    let live = live.to_string_lossy().into_owned();
+    let gone = r.path("gone.json").to_string_lossy().into_owned();
+    r.write("broken.json", "{\"schema\": \"tally-history.v1\"}");
+    let broken = r.path("broken.json").to_string_lossy().into_owned();
+    for (args, code, says) in [
+        (&["--history", &gone][..], 2, "gone.json: "),
+        (&["--history", &broken][..], 1, "missing field `days`"),
+        (
+            &["--history", &live, "--date", "2026-12-23"][..],
+            1,
+            "goes up to 2026-12-24",
+        ),
+    ] {
+        let (got, _, err) = site(&r, args);
+        assert_eq!(got, code, "{err}");
+        assert!(err.contains(says), "{err}");
+        assert_eq!(r.read("site/progress/history.json"), before);
+    }
 }

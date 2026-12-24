@@ -4,6 +4,8 @@
 
 use crate::catalogue::{self, Catalogue, Error, Origin};
 use crate::check::{self, Level};
+use crate::date::Date;
+use crate::history::{self, History};
 use crate::ids::tally_ids_gen as idg;
 use crate::report::{self, Format};
 use crate::results::{self, Results, Run};
@@ -22,8 +24,8 @@ usage:
                [--results <file>] [--out <file>]
   tally report --tracks [--depth 1|2|3] [--results <file>] [--out <file>]
                                   every catalogue in the catalogue directory by track and capability, as JSON
-  tally site --out <dir> [--results <file>]
-                                  the pictures of every track, capability and feature set, into <dir>/progress
+  tally site --out <dir> --date <YYYY-MM-DD> [--history <file>] [--results <file>]
+                                  the progress of every track as pictures, and its history, into <dir>/progress
   tally refs check
   tally refs fetch [--source <id>] [--cache <dir>] [--update]
   tally ingest (--junit <file> | --libtest <file>)... [--os linux|windows|macos] [--out <file>] [--append]
@@ -252,12 +254,25 @@ fn cmd_site(mut a: Args, out: &mut dyn Write, err: &mut dyn Write) -> Result<i32
     let c = ctx(&mut a)?;
     let results = load_results(a.value("--results")?)?;
     let dir = a.value("--out")?.ok_or("site needs --out <dir>")?;
+    let date = a
+        .value("--date")?
+        .ok_or("site needs --date <YYYY-MM-DD>, the day the counts are of")?;
+    let date = Date::parse(&date).map_err(|e| format!("--date: {e}"))?;
+    let history = a.value("--history")?;
     a.done()?;
+    let history = history.map_or_else(|| Ok(History::default()), |p| history::load(Path::new(&p)));
+    let Some(mut history) = unless_mistake(history, err)? else {
+        return Ok(1);
+    };
     let p = progress::of_folder(&c.root, &c.dir, results.as_ref());
     let Some(p) = unless_mistake(p, err)? else {
         return Ok(1);
     };
-    let files = site::pictures(&p);
+    if unless_mistake(history.record(date, &p).map_err(Error::Data), err)?.is_none() {
+        return Ok(1);
+    }
+    let mut files = site::pictures(&p);
+    files.append(&mut site::over_time(&p, &history)?);
     site::write(Path::new(&dir), &files)?;
     let _ = writeln!(out, "wrote {} files under {dir}", files.len());
     Ok(0)

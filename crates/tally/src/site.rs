@@ -2,9 +2,11 @@
 //! `tally site`: the files of the progress site. Everything but [`write`] works on values, so that the pages and
 //! pictures are tested without a folder.
 
+use crate::history::History;
 use crate::palette::Theme;
 use crate::picture::{self, Bar};
 use crate::progress::{Progress, TrackRow};
+use crate::trend;
 use std::fs;
 use std::path::Path;
 
@@ -69,6 +71,28 @@ pub fn pictures(p: &Progress) -> Vec<File> {
         pictures_of_track(&mut out, t);
     }
     out
+}
+
+/// The history with today in it, and the trend picture of every track that has a feature.
+///
+/// # Errors
+/// When the history cannot be written as JSON.
+pub fn over_time(p: &Progress, h: &History) -> Result<Vec<File>, String> {
+    let json = serde_json::to_string(h).map_err(|e| e.to_string())?;
+    let mut out = vec![File {
+        path: format!("{FOLDER}/history.json"),
+        text: json + "\n",
+    }];
+    for t in &p.tracks {
+        for theme in Theme::ALL {
+            let text = trend::trend(theme, t, h);
+            out.extend(text.map(|text| File {
+                path: format!("{FOLDER}/{}/trend-{}.svg", t.id, theme.name()),
+                text,
+            }));
+        }
+    }
+    Ok(out)
 }
 
 /// Writes the files under `dir`, folders included. A file that is already there is replaced; others stay.

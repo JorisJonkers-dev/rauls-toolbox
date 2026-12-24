@@ -115,6 +115,21 @@ impl StageCounts {
     }
 }
 
+/// Counts of this many features in each stage, for the tests of the pictures and the history.
+#[cfg(test)]
+pub(crate) fn counts(not_built: usize, built: usize, tested: usize, proven: usize) -> StageCounts {
+    let mut c = StageCounts::default();
+    for (n, stage) in [not_built, built, tested, proven]
+        .into_iter()
+        .zip(Stage::ALL)
+    {
+        for _ in 0..n {
+            c.add(stage, false, false);
+        }
+    }
+    c
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

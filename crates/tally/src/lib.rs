@@ -18,7 +18,9 @@ pub mod capability;
 pub mod catalogue;
 pub mod check;
 pub mod cli;
+pub mod date;
 pub mod doc;
+pub mod history;
 pub mod import;
 pub mod palette;
 pub mod picture;
@@ -33,6 +35,7 @@ pub mod stage;
 pub mod state;
 pub mod titles;
 pub mod tracks;
+pub mod trend;
 
 /// The ids generator (std only); repositories include a copy of this file from build.rs.
 pub mod ids {
