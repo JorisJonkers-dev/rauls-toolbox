@@ -1465,7 +1465,6 @@ dependencies = [
  "nvbase-digest",
  "nvbase-fetch",
  "nvbase-jobs",
- "nvmod-core",
  "nvmod-runner",
  "serde",
  "serde_json",
