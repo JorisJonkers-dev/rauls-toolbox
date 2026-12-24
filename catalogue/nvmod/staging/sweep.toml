@@ -7,35 +7,42 @@ origin = "ours"
 
 [[item]]
 id = "to_overwrite"
-title = "A file a program created goes to Overwrite with its folders"
+title = "Collect the files that a program made in the Overwrite folder"
 status = "implemented"
+notes = "A file a program created goes to Overwrite with its folders."
 
 [[item]]
 id = "replaced_file"
-title = "A replaced file keeps the Mod intact and its new content lands in Overwrite"
+title = "Keep a mod whole when a program replaces one of its files"
 status = "implemented"
+notes = "A replaced file keeps the Mod intact and its new content lands in Overwrite."
 
 [[item]]
 id = "deleted_restored"
-title = "A deleted file is restored from its provider and reported"
+title = "Get a file back that a program deleted"
 status = "implemented"
+notes = "A deleted file is restored from its provider and reported."
 
 [[item]]
 id = "protect"
-title = "A protected file written in place is staged as a copy from then on"
+title = "Protect a file from programs that write into it"
 status = "implemented"
+notes = "A protected file written in place is staged as a copy from then on."
 
 [[item]]
 id = "custom_target"
-title = "A custom target takes the output instead of Overwrite"
+title = "Collect a program's files in a mod of your choice"
 status = "implemented"
+notes = "A custom target takes the output instead of Overwrite."
 
 [[item]]
 id = "repeatable"
-title = "An interrupted sweep gives the same tree when it runs again"
+title = "Collect the files again after an interruption, with the same result"
 status = "implemented"
+notes = "An interrupted sweep gives the same tree when it runs again."
 
 [[item]]
 id = "never_rolled_back"
-title = "A sweep is never rolled back, so what a program wrote is never lost"
+title = "Keep what a program wrote, also when you undo a change"
 status = "implemented"
+notes = "A sweep is never rolled back, so what a program wrote is never lost."
