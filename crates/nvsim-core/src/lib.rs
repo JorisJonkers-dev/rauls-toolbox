@@ -7,20 +7,45 @@
 //!   [`Answer`].
 //! - An **event** says what happened. The [`EventLog`] is one list for all domains, and every reader keeps its own
 //!   position in it.
-//! - The [`TickClock`] turns wall time into ticks.
+//! - **State** lives in a [`Store`] per domain, and all of them are in [`Stores`]. A store knows what changed and who
+//!   changed it. [`StateHash`] turns all state into one digest that is the same on every machine.
+//! - A **system** ([`SimSystem`]) is a part of the simulation that runs once per tick. The [`Schedule`] gives the
+//!   systems one order, from what each states with [`Access`]. Whoever writes, writes through a [`Change`].
+//! - A [`SimWorld`] owns all of that. Only a [`SimLoop`] can move it on, one tick at a time: the commands of the tick,
+//!   then the systems. The [`TickClock`] says how many ticks a piece of wall time is.
+//! - A reader outside gets owned rows: a [`Projection`] says how a row is made, and a [`ProjectionDelta`] holds what
+//!   changed since the reader was last told.
 //!
 //! The types of commands and events are parameters. Each domain crate owns its own.
 
 #![forbid(unsafe_code)]
 
+mod change;
 mod clock;
 mod command;
 mod event;
+mod hash;
 mod ids;
+mod project;
+mod schedule;
+mod sim_loop;
+mod store;
+mod stores;
+#[cfg(test)]
+mod testing;
+mod world;
 
+pub use change::Change;
 pub use clock::{Advance, TickClock};
 pub use command::{
     Answer, Answered, CommandBatch, CommandEnvelope, CommandSource, Gate, Inbox, NotTaken, Refusal,
 };
 pub use event::{EventLog, EventRecord, EventSeq, Expired, Origin};
-pub use ids::{ModId, NotAModId, PeerId, SystemId, Tick};
+pub use hash::{HashState, Precision, StateHash};
+pub use ids::{ModId, NotAModId, PeerId, StoreId, SystemId, Tick};
+pub use project::{Projection, ProjectionDelta, Subscription};
+pub use schedule::{Access, NoOrder, Schedule, SimSystem};
+pub use sim_loop::{SimLoop, Stepped};
+pub use store::{Changes, Mark, Store, StoreKey, StoreMut};
+pub use stores::{StoreTwice, Stores};
+pub use world::{Apply, NoStore, SimWorld, StepReport};

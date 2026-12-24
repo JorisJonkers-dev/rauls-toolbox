@@ -1,0 +1,159 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! A made-up game for the tests of this crate: forms that hold a count, and one system that adds the counts up.
+
+use nvdata_resolve::FormId;
+
+use crate::change::Change;
+use crate::command::{CommandEnvelope, CommandSource, Gate, Refusal};
+use crate::event::Origin;
+use crate::ids::{SystemId, Tick};
+use crate::schedule::{Access, Schedule, SimSystem};
+use crate::store::StoreKey;
+use crate::stores::Stores;
+use crate::world::SimWorld;
+
+/// The count of every form.
+pub(crate) const COUNTS: StoreKey<u64> = StoreKey::new("test.counts");
+/// The sum of all counts, under [`SUM`].
+pub(crate) const TOTALS: StoreKey<u64> = StoreKey::new("test.totals");
+
+pub(crate) fn form(local: u32) -> FormId {
+    FormId::from_parts(1, local).unwrap()
+}
+
+/// The form that holds the sum.
+pub(crate) fn sum() -> FormId {
+    form(0)
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Order {
+    /// Gives a form a count, and makes the form when it has none.
+    Set(u32, u64),
+    /// Adds to the count of a form that has one.
+    Add(u32, u64),
+    /// Takes the count of a form away.
+    Remove(u32),
+    /// A fault on purpose: changes a count and then refuses.
+    WriteThenRefuse(u32),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Happened {
+    Counted(FormId, u64),
+    Removed(FormId),
+    Summed(u64),
+}
+
+fn no_such(id: FormId) -> Refusal {
+    Refusal::Impossible {
+        reason: format!("{id:?} has no count"),
+    }
+}
+
+pub(crate) fn apply(
+    order: &Order,
+    change: &mut Change<'_, Happened>,
+) -> Result<Option<FormId>, Refusal> {
+    match *order {
+        Order::Set(local, count) => {
+            let id = form(local);
+            let made = change.write(COUNTS).insert(id, count).is_none();
+            change.emit(Happened::Counted(id, count));
+            Ok(made.then_some(id))
+        }
+        Order::Add(local, more) => {
+            let id = form(local);
+            let mut counts = change.write(COUNTS);
+            let count = counts.get_mut(id).ok_or_else(|| no_such(id))?;
+            *count = count.wrapping_add(more);
+            let count = *count;
+            change.emit(Happened::Counted(id, count));
+            Ok(None)
+        }
+        Order::Remove(local) => {
+            let id = form(local);
+            change.write(COUNTS).remove(id).ok_or_else(|| no_such(id))?;
+            change.emit(Happened::Removed(id));
+            Ok(None)
+        }
+        Order::WriteThenRefuse(local) => {
+            change.write(COUNTS).insert(form(local), 0);
+            Err(no_such(form(local)))
+        }
+    }
+}
+
+/// Adds all counts up, once per tick.
+pub(crate) struct Total;
+
+impl SimSystem<Happened> for Total {
+    fn id(&self) -> SystemId {
+        SystemId("total")
+    }
+
+    fn access(&self) -> Access {
+        Access::new().reads(COUNTS).writes(TOTALS)
+    }
+
+    fn run(&self, change: &mut Change<'_, Happened>) {
+        let total = change
+            .read(COUNTS)
+            .iter()
+            .fold(0_u64, |total, (_, count)| total.wrapping_add(*count));
+        if change.read(TOTALS).get(sum()) != Some(&total) {
+            change.write(TOTALS).insert(sum(), total);
+            change.emit(Happened::Summed(total));
+        }
+    }
+}
+
+/// Lets players do everything and mods nothing, and looks at no more than three commands of the console in a tick.
+pub(crate) struct Door;
+
+impl Gate<Order> for Door {
+    fn check(&self, envelope: &CommandEnvelope<Order>) -> Result<(), Refusal> {
+        match envelope.source {
+            CommandSource::CodeMod(_) => Err(Refusal::NotAllowed {
+                permission: "counts.write".to_owned(),
+            }),
+            _ => Ok(()),
+        }
+    }
+
+    fn most_in_a_tick(&self, source: &CommandSource) -> u32 {
+        match source {
+            CommandSource::Console => 3,
+            _ => u32::MAX,
+        }
+    }
+}
+
+/// A world in which the forms 1 to `forms` start with the count 10. It remembers 4 ticks.
+pub(crate) fn world(forms: u32) -> SimWorld<Order, Happened> {
+    let mut stores = Stores::new();
+    stores.add(COUNTS).unwrap();
+    stores.add(TOTALS).unwrap();
+    let loader = Origin::System(SystemId("loader"));
+    let mut counts = stores.get_mut(COUNTS).at(Tick(0), &loader);
+    for local in 1..=forms {
+        counts.insert(form(local), 10);
+    }
+    let schedule = Schedule::new([Box::new(Total) as Box<dyn SimSystem<_>>]).unwrap();
+    SimWorld::new(stores, schedule, apply, Door, 4).unwrap()
+}
+
+pub(crate) fn from(
+    source: CommandSource,
+    seq: u64,
+    tick: u64,
+    order: Order,
+) -> CommandEnvelope<Order> {
+    CommandEnvelope {
+        source,
+        seq,
+        tick: Tick(tick),
+        command: order,
+    }
+}

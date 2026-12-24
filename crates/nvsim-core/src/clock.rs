@@ -31,7 +31,24 @@ pub struct Advance {
     pub fraction: f32,
 }
 
+/// 60 ticks in a second, and at most 5 of them in one call. Both numbers are a choice of this engine, not a fact about
+/// any game. The rate belongs to the save: a new rate counts from the next load.
+impl Default for TickClock {
+    fn default() -> Self {
+        Self::new(
+            NonZeroU32::MIN.saturating_add(59),
+            NonZeroU32::MIN.saturating_add(4),
+        )
+    }
+}
+
 impl TickClock {
+    /// How many ticks a second has. A save keeps this number.
+    #[must_use]
+    pub const fn per_second(&self) -> NonZeroU32 {
+        self.per_second
+    }
+
     /// A clock with `per_second` ticks in a second that asks for at most `most_at_once` in one call.
     #[must_use]
     pub const fn new(per_second: NonZeroU32, most_at_once: NonZeroU32) -> Self {
@@ -93,6 +110,15 @@ mod tests {
         assert_eq!(clock.advance(Duration::ZERO).ticks, 0);
         let longest = clock.advance(Duration::MAX);
         assert_eq!((longest.ticks, longest.skipped), (4, u64::MAX));
+    }
+
+    #[test]
+    fn a_clock_of_its_own_choice_makes_60_ticks_a_second_and_at_most_5_at_once() {
+        let mut clock = TickClock::default();
+        assert_eq!(clock.per_second().get(), 60);
+        assert_eq!(clock.advance(Duration::from_millis(50)).ticks, 3);
+        let late = clock.advance(Duration::from_secs(1));
+        assert_eq!((late.ticks, late.skipped), (5, 55));
     }
 
     proptest! {

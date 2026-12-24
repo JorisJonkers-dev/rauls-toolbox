@@ -5,6 +5,8 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
+use nvdata_resolve::FormId;
+
 use crate::ids::{ModId, PeerId, Tick};
 
 /// Who asks for a change.
@@ -206,23 +208,37 @@ impl fmt::Display for Refusal {
 
 impl std::error::Error for Refusal {}
 
-/// The one place where permission is checked, whatever the source.
-pub trait Gate<C> {
+/// The one place where it is decided whether a command may enter, whatever the source.
+pub trait Gate<C>: Send + Sync {
     /// Decides whether the source may do this.
     ///
     /// # Errors
     ///
     /// Returns the [`Refusal`] that the sender gets.
     fn check(&self, envelope: &CommandEnvelope<C>) -> Result<(), Refusal>;
+
+    /// How many commands of one source are looked at in one tick. Those after that are dropped, and their sender is
+    /// told. Without an answer of its own a gate sets no limit.
+    fn most_in_a_tick(&self, source: &CommandSource) -> u32 {
+        let _ = source;
+        u32::MAX
+    }
 }
 
-/// What became of a command.
+/// What became of a command. Every command gets exactly one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Answer {
     /// It was applied.
-    Applied,
+    Applied {
+        /// The tick in which it was applied.
+        tick: Tick,
+        /// The form that it made, when it made one.
+        created: Option<FormId>,
+    },
     /// It was not, and this is why.
     Refused(Refusal),
+    /// Its source sent more in one tick than the gate lets in. It was not looked at.
+    Dropped,
 }
 
 /// An answer, addressed to the sender.
@@ -256,25 +272,8 @@ impl<C> CommandBatch<C> {
         &self.ordered
     }
 
-    /// Lets every command through `gate` and applies it with `apply`. A command that is refused
-    /// does not stop those after it. `apply` has to find out whether it can do the command before it changes anything,
-    /// because nothing is taken back here.
-    pub fn apply<W>(
-        self,
-        world: &mut W,
-        gate: &impl Gate<C>,
-        mut apply: impl FnMut(&mut W, &CommandEnvelope<C>) -> Result<(), Refusal>,
-    ) -> Vec<Answered> {
+    /// The commands in their order, to apply them.
+    pub(crate) fn into_commands(self) -> Vec<CommandEnvelope<C>> {
         self.ordered
-            .into_iter()
-            .map(|envelope| {
-                let result = gate.check(&envelope).and_then(|()| apply(world, &envelope));
-                Answered {
-                    source: envelope.source,
-                    seq: envelope.seq,
-                    answer: result.map_or_else(Answer::Refused, |()| Answer::Applied),
-                }
-            })
-            .collect()
     }
 }
