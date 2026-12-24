@@ -110,10 +110,12 @@ impl Family {
 /// dependency behind the feature `lab`, which is off by default (`roles::check_lab`).
 /// `xtask` to `tally`: the entry point runs the catalogue tool in its own process (`cargo xtask tally`, step T of
 /// docs/research/one-interface-2026-12-14.md, decision 6).
+/// `xtask` to `nvdev-synth`: a dev-dependency, for the test that runs the guard over a synthetic world.
 const EXCEPTIONS: &[(&str, &str)] = &[
     ("nvengine-testctl", "nvdev-testctl-proto"),
     ("raul", "nvdev-lab"),
     ("xtask", "tally"),
+    ("xtask", "nvdev-synth"),
 ];
 
 /// Checks one dependency edge between two crates of this repository.
@@ -232,6 +234,7 @@ mod tests {
             ("nvdev-lab", "raul-jobs"),
             ("nvengine-testctl", "nvdev-testctl-proto"),
             ("raul", "nvdev-lab"),
+            ("xtask", "nvdev-synth"),
             ("nvbase-paths", "workspace-hack"),
         ] {
             assert_eq!(check_edge(from, to), Ok(()), "{from} -> {to}");
@@ -258,9 +261,25 @@ mod tests {
             ("raul-jobs", "nvdev-lab"),
             ("raul-mcp", "nvdev-lab"),
             ("raul", "nvdev-mcp"),
+            ("xtask", "nvdev-systest"),
         ] {
             assert!(check_edge(from, to).is_err(), "{from} -> {to}");
         }
+    }
+
+    #[test]
+    fn xtask_uses_the_synthetic_worlds_in_its_tests_only() {
+        // An edge does not say which section of the manifest it comes from. As a normal dependency
+        // the worlds, and the format crates below them, would be compiled before every `cargo xtask`.
+        let manifest: toml::Table = include_str!("../Cargo.toml").parse().unwrap();
+        let names = |section: &str| {
+            manifest[section]
+                .as_table()
+                .unwrap()
+                .contains_key("nvdev-synth")
+        };
+        assert!(names("dev-dependencies"));
+        assert!(!names("dependencies"));
     }
 
     #[test]

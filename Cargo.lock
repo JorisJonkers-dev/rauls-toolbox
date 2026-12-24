@@ -4990,6 +4990,7 @@ dependencies = [
  "anyhow",
  "clap",
  "globset",
+ "nvdev-synth",
  "serde",
  "serde_json",
  "tally",
