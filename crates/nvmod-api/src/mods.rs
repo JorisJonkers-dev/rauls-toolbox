@@ -286,7 +286,8 @@ pub struct UnlistedOutput {
 /// yet). Separators and MO2's backup folders are left out. Reads only.
 ///
 /// # Errors
-/// [`ErrorKind::Refused`] when the folder is not an Instance or the profile cannot be chosen.
+/// [`ErrorKind::Refused`] when the folder is not an Instance, the profile cannot be chosen, or a list or the `mods`
+/// folder cannot be read.
 pub fn unlisted(
     request: &UnlistedRequest,
     progress: &mut dyn Progress,
@@ -299,7 +300,8 @@ pub fn unlisted(
     progress.report(&Event::step("read-mods", "mods.unlisted.reading"));
     let instance = crate::open(&request.instance, false, UNLISTED)?;
     let profile = crate::profile(&instance, request.profile.as_deref(), UNLISTED)?;
-    let mods = nvmod_install::lifecycle::unlisted(&instance, &profile);
+    let mods = nvmod_install::lifecycle::unlisted(&instance, &profile)
+        .map_err(|e| lifecycle_error(UNLISTED, e))?;
     Ok(Outcome::Done(UnlistedOutput { profile, mods }))
 }
 

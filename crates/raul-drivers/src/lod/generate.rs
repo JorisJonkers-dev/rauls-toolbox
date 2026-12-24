@@ -422,6 +422,18 @@ fn activate_stub(instance: &NvmodInstance, profile: &str, name: &str) -> Activat
     out
 }
 
+/// Whether a Profile other than `profile` lists the old shared Mod. One that cannot be read may list it, so it counts.
+fn others_list_the_old(instance: &NvmodInstance, profile: &str) -> bool {
+    let Ok(profiles) = instance.profile_names() else {
+        return true;
+    };
+    profiles.iter().filter(|p| *p != profile).any(|other| {
+        let list = std::fs::read(instance.profile_dir(other).join("modlist.txt"));
+        let unknown = list.is_err_and(|e| e.kind() != std::io::ErrorKind::NotFound);
+        unknown || listed(instance, other, LEGACY_MOD_NAME).is_some()
+    })
+}
+
 /// Takes the replaced Mod out once the new one is in place: the Profile's renamed-aside copy is removed; the old
 /// shared Mod is removed, or only disabled in this Profile while another Profile lists it. Returns a warning for each
 /// step that did not work (the new Mod is in either way).
@@ -434,11 +446,7 @@ fn drop_replaced(
     let mut warnings = Vec::new();
     match replaced {
         Some(r) if r.legacy => {
-            let elsewhere = instance
-                .profiles()
-                .iter()
-                .any(|p| p != profile && listed(instance, p, LEGACY_MOD_NAME).is_some());
-            let done = if elsewhere {
+            let done = if others_list_the_old(instance, profile) {
                 change(
                     instance,
                     profile,
@@ -908,7 +916,47 @@ mod tests {
     use super::*;
     use lodwright_testkit::land::Heights;
     use lodwright_testkit::world::{SyntheticWorld, world_plugin};
-    use nvdata_testkit::TempDir;
+    use nvdata_testkit::{TempDir, write_file};
+    use nvmod_testkit::BaseBuilder;
+
+    #[test]
+    fn the_old_shared_mod_stays_while_it_is_not_known_whether_another_profile_lists_it() {
+        let replaced = Replaced {
+            line: LEGACY_MOD_NAME.to_owned(),
+            enabled: Some(true),
+            legacy: true,
+        };
+        let stays = |others: &dyn Fn(&NvmodInstance)| {
+            let dir = TempDir::new("raul-lod-old");
+            let game = dir.path().join("game");
+            BaseBuilder::steam().write(&game);
+            let instance = NvmodInstance::create(&dir.path().join("inst"), &game).unwrap();
+            instance.create_profile("Mine").unwrap();
+            let list = format!("+{LEGACY_MOD_NAME}\r\n");
+            write_file(
+                &instance.profile_dir("Mine"),
+                "modlist.txt",
+                list.as_bytes(),
+            );
+            let old = instance.mod_dir(LEGACY_MOD_NAME);
+            write_file(&old, "Textures/far.dds", b"x");
+            others(&instance);
+            let warnings = drop_replaced(&instance, "Mine", Some(&replaced), "");
+            assert_eq!(warnings, Vec::<String>::new());
+            assert_ne!(listed(&instance, "Mine", LEGACY_MOD_NAME), Some(true));
+            old.exists()
+        };
+        assert!(!stays(&|_| ()));
+        assert!(!stays(&|i| i.create_profile("Other").unwrap()));
+        // A folder in the place of the list: it is there, and nobody can read it.
+        assert!(stays(&|i| {
+            std::fs::create_dir_all(i.profile_dir("Other").join("modlist.txt")).unwrap();
+        }));
+        #[cfg(unix)]
+        assert!(stays(&|i| {
+            std::os::unix::fs::symlink("/no/such/drive", i.profile_dir("Other")).unwrap();
+        }));
+    }
 
     #[test]
     fn a_run_without_an_instance_that_outlasts_its_time_is_an_error_and_the_next_one_finishes() {

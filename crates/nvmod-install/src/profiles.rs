@@ -73,9 +73,16 @@ fn refuse<T>(why: impl Into<String>) -> Result<T, ModsError> {
     Err(ModsError::Refused(why.into()))
 }
 
+/// [`NvmodInstance::profile_names`], for a change that is refused when they cannot be read.
+pub(crate) fn names(instance: &NvmodInstance) -> Result<Vec<String>, ModsError> {
+    instance
+        .profile_names()
+        .map_err(|e| ModsError::Refused(e.to_string()))
+}
+
 /// The folder name of `wanted`: an exact match, or the one that matches ignoring case.
 fn resolve(instance: &NvmodInstance, wanted: &str) -> Result<String, ModsError> {
-    let names = instance.profiles();
+    let names = names(instance)?;
     if names.iter().any(|n| n == wanted) {
         return Ok(wanted.to_owned());
     }
@@ -161,8 +168,7 @@ fn renamed_record(bytes: &[u8], name: &str) -> Option<Vec<u8>> {
 fn new_name_free(instance: &NvmodInstance, from: &str, to: &str) -> Result<(), ModsError> {
     check_profile_name(to).map_err(ModsError::Refused)?;
     // A new spelling of the same name (`foo` to `Foo`) is not a clash with itself.
-    let clash = instance
-        .profiles()
+    let clash = names(instance)?
         .into_iter()
         .any(|n| n.eq_ignore_ascii_case(to) && (n != from || from == to));
     if clash {

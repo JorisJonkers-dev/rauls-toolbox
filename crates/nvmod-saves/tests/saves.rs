@@ -216,7 +216,7 @@ fn the_guard_watches_the_profiles_and_the_shared_folder_of_the_instance() {
     f.save("B", "Other.fos", b"other profile");
     f.save("Shared", "Shared.fos", b"shared");
     let target = f.target();
-    let guard = Guard::before(&f.instance(), "A", Some(&target));
+    let guard = Guard::before(&f.instance(), "A", Some(&target)).unwrap();
     f.save("A", "Save 2.fos", b"two");
     f.save("B", "Other.fos", b"damaged");
     f.save("Shared", "Shared.fos", b"damaged");

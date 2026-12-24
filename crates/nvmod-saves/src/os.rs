@@ -138,11 +138,18 @@ pub fn checksums(dir: &Path) -> Sums {
 impl Guard {
     /// Take the checksums for a run of `profile`: the folder it saves to, the shared `Saves` folder when it
     /// saves locally, and the `saves/` of every other profile.
-    #[must_use]
-    pub fn before(instance: &NvmodInstance, profile: &str, target: Option<&Target>) -> Guard {
+    ///
+    /// # Errors
+    /// The Profiles cannot be read, so it is not known which folders to watch.
+    pub fn before(
+        instance: &NvmodInstance,
+        profile: &str,
+        target: Option<&Target>,
+    ) -> Result<Guard, Error> {
         let active = locate(instance, profile, target).ok();
         let profiles: Vec<(String, PathBuf)> = instance
-            .profiles()
+            .profile_names()
+            .map_err(|e| Error::Refused(e.to_string()))?
             .into_iter()
             .map(|name| {
                 let dir = instance.profile_dir(&name);
@@ -155,7 +162,7 @@ impl Guard {
             profile,
             &profiles,
         );
-        Guard::take(&OsFs, profile, watches)
+        Ok(Guard::take(&OsFs, profile, watches))
     }
 
     /// Compare with the folders as they are now.

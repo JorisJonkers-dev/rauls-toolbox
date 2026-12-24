@@ -457,6 +457,9 @@ fn renamed_line(line: &str, to: &str) -> String {
     }
 }
 
+/// Another profile and the bytes of its `modlist.txt`, or the reason it cannot be read.
+type OtherList = (String, Result<Vec<u8>, String>);
+
 struct Ctx<'a> {
     instance: &'a NvmodInstance,
     profile: &'a str,
@@ -875,16 +878,15 @@ impl Ctx<'_> {
     }
 
     /// The `modlist.txt` of every other profile that has one, as `(profile, bytes)`, or the reason it cannot be read.
-    fn other_lists(&self) -> Vec<(String, Result<Vec<u8>, String>)> {
-        self.instance
-            .profiles()
+    fn other_lists(&self) -> Result<Vec<OtherList>, ModsError> {
+        let others = crate::profiles::names(self.instance)?
             .into_iter()
             .filter(|p| p != self.profile)
             .filter_map(|p| {
                 let path = self.instance.profile_dir(&p).join("modlist.txt");
                 Some((p, crate::read_if_there(&path).transpose()?))
-            })
-            .collect()
+            });
+        Ok(others.collect())
     }
 
     /// Plan `edit` on the `modlist.txt` of every other profile, all or nothing: when one profile cannot take the
@@ -896,7 +898,7 @@ impl Ctx<'_> {
         edit: impl Fn(&[u8]) -> Result<Other, ModsError>,
     ) -> Result<(), ModsError> {
         let mut refused = Vec::new();
-        for (profile, bytes) in self.other_lists() {
+        for (profile, bytes) in self.other_lists()? {
             let bytes = match bytes {
                 Ok(bytes) => bytes,
                 Err(why) => {
@@ -1101,37 +1103,39 @@ pub struct UnlistedRow {
 
 /// The Mod folders of the Instance that `profile`'s `modlist.txt` does not list, sorted by name. Separators, MO2's
 /// backup folders and anything that is not a folder are left out. Reads only.
-#[must_use]
-pub fn unlisted(instance: &NvmodInstance, profile: &str) -> Vec<UnlistedRow> {
+///
+/// # Errors
+/// `Refused` when the Profiles, the `modlist.txt` of one of them or the `mods` folder cannot be read: a Mod would be shown
+/// as listed nowhere.
+pub fn unlisted(instance: &NvmodInstance, profile: &str) -> Result<Vec<UnlistedRow>, ModsError> {
     let read = |p: &str| {
-        Modlist::parse(&decode(
-            &fs::read(instance.profile_dir(p).join("modlist.txt")).unwrap_or_default(),
-        ))
+        crate::read_if_there(&instance.profile_dir(p).join("modlist.txt"))
+            .map(|bytes| Modlist::parse(&decode(&bytes.unwrap_or_default())))
+            .map_err(ModsError::Refused)
     };
-    let own = read(profile);
-    let others: Vec<(String, Modlist)> = instance
-        .profiles()
+    let own = read(profile)?;
+    let others = crate::profiles::names(instance)?
         .into_iter()
         .filter(|p| p != profile)
-        .map(|p| {
-            let list = read(&p);
-            (p, list)
-        })
-        .collect();
+        .map(|p| read(&p).map(|list| (p, list)))
+        .collect::<Result<Vec<(String, Modlist)>, _>>()?;
     let lists = |list: &Modlist, name: &str| {
         list.entries
             .iter()
             .any(|e| e.name.eq_ignore_ascii_case(name))
     };
-    let mut rows: Vec<UnlistedRow> = fs::read_dir(instance.root.join("mods"))
+    let mods = instance.root.join("mods");
+    let folders = match fs::read_dir(&mods).and_then(Iterator::collect::<Result<Vec<_>, _>>) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+        folders => folders.map_err(|e| ModsError::Refused(format!("{}: {e}", mods.display())))?,
+    };
+    let mut rows: Vec<UnlistedRow> = folders
         .into_iter()
-        .flatten()
-        .flatten()
         .filter(|e| e.path().is_dir())
         .map(|e| e.file_name().to_string_lossy().into_owned())
         .filter(|n| !n.ends_with("_separator") && !is_backup_name(n) && !lists(&own, n))
         .map(|name| UnlistedRow {
-            plugins: plugins_of(&instance.root.join("mods").join(&name)),
+            plugins: plugins_of(&mods.join(&name)),
             listed_in: others
                 .iter()
                 .filter(|(_, list)| lists(list, &name))
@@ -1141,7 +1145,7 @@ pub fn unlisted(instance: &NvmodInstance, profile: &str) -> Vec<UnlistedRow> {
         })
         .collect();
     rows.sort_by(|a, b| a.name.cmp(&b.name));
-    rows
+    Ok(rows)
 }
 
 /// One category of a Mod as `mods list` reports it.

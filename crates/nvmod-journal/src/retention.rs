@@ -248,13 +248,26 @@ fn trash_root(instance: &NvmodInstance) -> PathBuf {
 /// report says what a real pass would remove.
 ///
 /// A thing that cannot be removed is listed in [`Report::failures`] and the pass goes on with the next one.
-#[must_use]
-pub fn pass(instance: &NvmodInstance, mode: Mode, now_ms: u64, dry_run: bool) -> Report {
+///
+/// # Errors
+/// The Profiles or the journal cannot be read. What to keep is not known then, and nothing was removed.
+pub fn pass(
+    instance: &NvmodInstance,
+    mode: Mode,
+    now_ms: u64,
+    dry_run: bool,
+) -> Result<Report, String> {
     run(instance, mode, now_ms, dry_run, true)
 }
 
 #[allow(clippy::too_many_lines)]
-fn run(instance: &NvmodInstance, mode: Mode, now_ms: u64, dry_run: bool, sizes: bool) -> Report {
+fn run(
+    instance: &NvmodInstance,
+    mode: Mode,
+    now_ms: u64,
+    dry_run: bool,
+    sizes: bool,
+) -> Result<Report, String> {
     let journal = journal_root(instance);
     let trash = trash_root(instance);
     let policy = match mode {
@@ -282,11 +295,19 @@ fn run(instance: &NvmodInstance, mode: Mode, now_ms: u64, dry_run: bool, sizes: 
 
     // Journal entries, newest first. Per Profile what goes is always the oldest part of its history: once one
     // entry goes, every older one of that Profile goes too, so a rollback never steps over a gap.
-    let mut ids = read_ids(instance);
+    let mut ids = read_ids(instance)?;
     ids.sort();
+    let known: HashSet<String> = ids.iter().cloned().collect();
     // The number protects the history of a Profile that exists (and the Instance's own entries, which name no
     // Profile). A Profile that is gone gets no new entries, so its old ones would stay for ever.
-    let live: HashSet<String> = instance.profiles().into_iter().collect();
+    let live: HashSet<String> = match mode {
+        Mode::Retain(_) => instance
+            .profile_names()
+            .map_err(|e| e.to_string())?
+            .into_iter()
+            .collect(),
+        Mode::Empty => HashSet::new(),
+    };
     let mut seen: HashMap<String, usize> = HashMap::new();
     let mut cut: HashSet<String> = HashSet::new();
     let mut measured: HashMap<String, (u64, u64)> = HashMap::new();
@@ -340,14 +361,13 @@ fn run(instance: &NvmodInstance, mode: Mode, now_ms: u64, dry_run: bool, sizes: 
         if name == DOWNLOADS {
             continue;
         }
-        let owned = journal.join(&name).is_dir();
         let size = match measured.get(&name) {
             Some(size) => *size,
             None => size_of(&trash.join(&name)),
         };
         report.trash_bytes += size.0;
         report.trash_files += size.1;
-        if !owned {
+        if !known.contains(&name) {
             report.removed.push(Removed {
                 what: What::Orphan,
                 at_ms: at_ms_from_id(&name),
@@ -419,7 +439,7 @@ fn run(instance: &NvmodInstance, mode: Mode, now_ms: u64, dry_run: bool, sizes: 
         }
     }
     report.freed_bytes = report.removed.iter().map(|r| r.bytes).sum();
-    report
+    Ok(report)
 }
 
 /// The automatic pass, which [`crate::complete`] runs after every journaled change: the policy of the Instance at
@@ -429,19 +449,21 @@ pub fn after_change(instance: &NvmodInstance) {
 }
 
 /// [`after_change`] at the time `now_ms`. Returns `None` when the walk was skipped: the last pass found that
-/// nothing can be due before a time that has not come yet (at the earliest an hour later), or the policy cannot be
-/// read. The trash is not measured, so the sizes of the report are 0.
+/// nothing can be due before a time that has not come yet (at the earliest an hour later), or the policy, the
+/// Profiles or the journal cannot be read. The trash is not measured, so the sizes of the report are 0.
 pub fn after_change_at(instance: &NvmodInstance, now_ms: u64) -> Option<Report> {
-    let policy = load_policy(instance)
-        .inspect_err(|why| tracing::warn!(op = "retention", "no old changes were removed: {why}"))
-        .ok()?;
+    let nothing =
+        |why: &String| tracing::warn!(op = "retention", "no old changes were removed: {why}");
+    let policy = load_policy(instance).inspect_err(nothing).ok()?;
     let state: Option<State> = fs::read_to_string(state_file(instance))
         .ok()
         .and_then(|text| serde_json::from_str(&text).ok());
     if state.is_some_and(|s| s.policy == policy && s.checked_ms <= now_ms && now_ms < s.next_ms) {
         return None;
     }
-    let report = run(instance, Mode::Retain(policy), now_ms, false, false);
+    let report = run(instance, Mode::Retain(policy), now_ms, false, false)
+        .inspect_err(nothing)
+        .ok()?;
     for why in &report.failures {
         tracing::warn!(
             op = "retention",

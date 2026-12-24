@@ -148,7 +148,7 @@ pub fn check_base(dir: &Path) -> Result<BaseReport, String> {
 /// given, else from the plugin headers only; file times) and its NVSE plugins against `catalog`.
 ///
 /// # Errors
-/// The reason, when the base copy is refused or `profile` names no profile of the Instance.
+/// The reason, when the base copy is refused, `profile` names no profile of the Instance or the Profiles cannot be read.
 pub fn check_instance(
     instance: &NvmodInstance,
     profile: Option<&str>,
@@ -157,7 +157,8 @@ pub fn check_instance(
 ) -> Result<BaseReport, String> {
     let mut report = check_base(&instance.config.base)?;
     report.target = Some(instance.config.target);
-    let resolved = if profile.is_none() && instance.profiles().is_empty() {
+    let names = instance.profile_names().map_err(|why| why.to_string())?;
+    let resolved = if profile.is_none() && names.is_empty() {
         None
     } else {
         Some(

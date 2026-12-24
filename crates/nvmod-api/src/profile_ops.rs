@@ -101,7 +101,10 @@ pub fn list(
     progress.report(&Event::step("list-profiles", "profile.list.reading"));
     let selected = instance.active_profile();
     let mut profiles = Vec::new();
-    for name in instance.profiles() {
+    let names = instance
+        .profile_names()
+        .map_err(|e| JobError::new(ErrorKind::Refused, LIST, e.to_string()))?;
+    for name in names {
         if cancel.is_cancelled() {
             return Ok(Outcome::Cancelled);
         }
@@ -254,7 +257,9 @@ fn selection(
     instance: &nvmod_instance::NvmodInstance,
     wanted: &str,
 ) -> Result<SelectOutput, JobError> {
-    let names = instance.profiles();
+    let names = instance
+        .profile_names()
+        .map_err(|e| JobError::new(ErrorKind::Refused, SELECT, e.to_string()))?;
     let name = names
         .iter()
         .find(|n| n.as_str() == wanted)

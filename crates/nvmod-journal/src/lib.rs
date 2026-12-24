@@ -686,16 +686,7 @@ pub fn rollback(instance: &NvmodInstance) -> Result<RollbackReport, RollbackErro
 
 /// The ids of every entry, newest first (none when no change was ever made).
 fn ids_newest_first(instance: &NvmodInstance) -> Result<Vec<String>, RollbackError> {
-    let root = journal_root(instance);
-    let failed = |e: std::io::Error| RollbackError::Failed(format!("{}: {e}", root.display()));
-    let entries = match fs::read_dir(&root) {
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-        entries => entries.map_err(failed)?,
-    };
-    let mut ids = entries
-        .map(|e| e.map(|e| e.file_name().to_string_lossy().into_owned()))
-        .collect::<Result<Vec<String>, _>>()
-        .map_err(failed)?;
+    let mut ids = read_ids(instance).map_err(RollbackError::Failed)?;
     ids.sort();
     ids.reverse();
     Ok(ids)
@@ -721,14 +712,18 @@ fn journal_of(instance: &NvmodInstance, id: &str) -> Result<Option<Journal>, Rol
     })
 }
 
-/// Read every journal id under the instance's journal root.
-fn read_ids(instance: &NvmodInstance) -> Vec<String> {
-    fs::read_dir(journal_root(instance))
-        .into_iter()
-        .flatten()
-        .flatten()
-        .map(|e| e.file_name().to_string_lossy().into_owned())
-        .collect()
+/// Read every journal id under the instance's journal root (none when no change was ever made).
+fn read_ids(instance: &NvmodInstance) -> Result<Vec<String>, String> {
+    let root = journal_root(instance);
+    let failed = |e: std::io::Error| format!("{}: {e}", root.display());
+    let entries = match fs::read_dir(&root) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        entries => entries.map_err(failed)?,
+    };
+    entries
+        .map(|e| e.map(|e| e.file_name().to_string_lossy().into_owned()))
+        .collect::<Result<_, _>>()
+        .map_err(failed)
 }
 
 /// Load and parse one journal file.
@@ -743,7 +738,7 @@ fn read_journal(path: &Path) -> Result<Journal, String> {
 #[must_use]
 pub fn list(instance: &NvmodInstance, profile: &str) -> Vec<EntrySummary> {
     let root = journal_root(instance);
-    let mut ids = read_ids(instance);
+    let mut ids = read_ids(instance).unwrap_or_default();
     ids.sort();
     ids.into_iter()
         .filter_map(|id| {
@@ -810,14 +805,15 @@ pub fn rollback_profile(
 /// that is still in progress is never removed.
 ///
 /// # Errors
-/// A reason, when a journal or trash folder could not be removed.
+/// A reason, when the Profiles or the journal could not be read (nothing was removed then), or a journal or trash folder
+/// could not be removed.
 pub fn prune(instance: &NvmodInstance, keep_per_profile: usize) -> Result<(), String> {
     let policy = retention::Policy {
         keep_entries: keep_per_profile,
         keep_days: 0,
     };
     let now = retention::now_ms();
-    let report = retention::pass(instance, retention::Mode::Retain(policy), now, false);
+    let report = retention::pass(instance, retention::Mode::Retain(policy), now, false)?;
     match report.failures.first() {
         Some(why) => Err(why.clone()),
         None => Ok(()),

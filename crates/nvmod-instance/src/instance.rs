@@ -157,10 +157,11 @@ impl NvmodInstance {
         self.write_config(config)
     }
 
-    /// The active Profile: the recorded one when its folder exists, else the only Profile there is, else `None`.
+    /// The active Profile: the recorded one when its folder exists, else the only Profile there is, else `None`. Also
+    /// `None` while the Profiles cannot be read; [`NvmodInstance::resolve_profile`] says why.
     #[must_use]
     pub fn active_profile(&self) -> Option<String> {
-        let names = self.profiles();
+        let names = self.profile_names().ok()?;
         if let Some(chosen) = &self.config.selected_profile
             && names.iter().any(|n| n == chosen)
         {
@@ -237,27 +238,60 @@ impl NvmodInstance {
         self.root.join("staging").join(name)
     }
 
-    /// The names of the profile folders, sorted.
+    /// The names of the profile folders, sorted. None when the Instance has no `profiles` folder.
+    ///
+    /// # Errors
+    /// `Refused` when the folder, or something in it, cannot be read. An empty or shorter list would then say that a
+    /// Profile is gone, and what belongs to it could be removed.
+    pub fn profile_names(&self) -> Result<Vec<String>, InstanceError> {
+        use std::io::ErrorKind::NotFound;
+        let dir = self.root.join("profiles");
+        let refused = |path: &Path, e: &std::io::Error| {
+            InstanceError::Refused(format!(
+                "{}: {e}; so it is not known which Profiles the Instance has. Make it readable and try again",
+                path.display()
+            ))
+        };
+        let entries = match std::fs::read_dir(&dir) {
+            Err(e) if e.kind() == NotFound => return Ok(Vec::new()),
+            entries => entries.map_err(|e| refused(&dir, &e))?,
+        };
+        let mut names = Vec::new();
+        for entry in entries {
+            let entry = entry.map_err(|e| refused(&dir, &e))?;
+            match std::fs::metadata(entry.path()) {
+                Ok(meta) if meta.is_dir() => {
+                    names.push(entry.file_name().to_string_lossy().into_owned());
+                }
+                // A file beside the Profiles.
+                Ok(_) => {}
+                Err(e) if e.kind() == NotFound && entry.path().is_symlink() => {
+                    let why = "a link to something that is not there, maybe on a drive that is not connected";
+                    return Err(refused(&entry.path(), &std::io::Error::other(why)));
+                }
+                // Removed since the folder was listed.
+                Err(e) if e.kind() == NotFound => {}
+                Err(e) => return Err(refused(&entry.path(), &e)),
+            }
+        }
+        names.sort();
+        Ok(names)
+    }
+
+    /// The names of the profile folders that can be read, sorted.
     #[must_use]
     pub fn profiles(&self) -> Vec<String> {
-        let mut names: Vec<String> = std::fs::read_dir(self.root.join("profiles"))
-            .into_iter()
-            .flatten()
-            .flatten()
-            .filter(|e| e.path().is_dir())
-            .map(|e| e.file_name().to_string_lossy().into_owned())
-            .collect();
-        names.sort();
-        names
+        self.profile_names().unwrap_or_default()
     }
 
     /// The profile a command works on: `wanted` when given and present, else the active Profile (the one
     /// `nvmod profile select` recorded, or the only profile there is).
     ///
     /// # Errors
-    /// `Refused` when `wanted` names no profile, when there is none, or when there are several and none is named.
+    /// `Refused` when `wanted` names no profile, when there is none, when there are several and none is named, or when the
+    /// Profiles cannot be read.
     pub fn resolve_profile(&self, wanted: Option<&str>) -> Result<String, InstanceError> {
-        let names = self.profiles();
+        let names = self.profile_names()?;
         match (wanted, names.as_slice()) {
             (Some(name), _) if names.iter().any(|n| n == name) => Ok(name.to_owned()),
             (Some(name), _) => Err(InstanceError::Refused(format!(
@@ -435,8 +469,48 @@ mod tests {
         std::fs::create_dir(i.profile_dir("B")).unwrap();
         let why = i.resolve_profile(None).unwrap_err().to_string();
         assert!(why.contains("A, B"), "{why}");
-        assert_eq!(i.profiles(), ["A", "B"]);
+        assert_eq!(i.profile_names().unwrap(), ["A", "B"]);
         assert!(i.mod_dir("M").ends_with("mods/M") && i.staging_dir("A").ends_with("staging/A"));
+    }
+
+    #[test]
+    fn profiles_that_cannot_be_read_are_not_taken_for_profiles_that_are_gone() {
+        let base = TempDir::new("inst-unread-base");
+        BaseBuilder::steam().write(base.path());
+        let scratch = TempDir::new("inst-unread");
+        let i = NvmodInstance::create(&scratch.path().join("i"), base.path()).unwrap();
+        i.create_profile("A").unwrap();
+        let dir = i.root.join("profiles");
+        // A file beside the Profiles is none.
+        std::fs::write(dir.join("notes.txt"), "mine").unwrap();
+        assert_eq!(i.profile_names().unwrap(), ["A"]);
+        let refused = |path: PathBuf| {
+            for why in [
+                i.profile_names().unwrap_err(),
+                i.resolve_profile(None).unwrap_err(),
+                i.resolve_profile(Some("A")).unwrap_err(),
+            ] {
+                assert!(matches!(why, InstanceError::Refused(_)), "{why:?}");
+                assert!(
+                    why.to_string().starts_with(&path.display().to_string()),
+                    "{why}"
+                );
+            }
+        };
+        #[cfg(unix)]
+        {
+            // One Profile that cannot be read is not left out of the list: a link to itself, and one to a drive that is not
+            // connected.
+            for target in ["Link", "nowhere"] {
+                std::os::unix::fs::symlink(target, dir.join("Link")).unwrap();
+                refused(dir.join("Link"));
+                std::fs::remove_file(dir.join("Link")).unwrap();
+            }
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(i.profile_names().unwrap(), Vec::<String>::new());
+        std::fs::write(&dir, "in the way").unwrap();
+        refused(dir);
     }
 
     #[test]

@@ -5,7 +5,7 @@
 
 use nvdata_testkit::{TempDir, write_file};
 use nvmod_instance::NvmodInstance;
-use nvmod_journal::retention::{Mode, Policy, What, after_change_at, load_policy, pass};
+use nvmod_journal::retention::{self, Mode, Policy, Report, What, after_change_at, load_policy};
 use nvmod_journal::{RollbackError, begin_kind, complete, list, load, redo, restore_to, rollback};
 use nvmod_testkit::{BaseBuilder, snapshot};
 use nvmod_testkit::{covers, ids};
@@ -89,6 +89,12 @@ impl Scratch {
     }
 }
 
+/// A pass over an Instance that can be read.
+fn pass(instance: &NvmodInstance, mode: Mode, now_ms: u64, dry_run: bool) -> Report {
+    retention::pass(instance, mode, now_ms, dry_run)
+        .expect("the Profiles and the journal are readable")
+}
+
 fn keep(entries: usize, days: u32) -> Mode {
     Mode::Retain(Policy {
         keep_entries: entries,
@@ -140,6 +146,28 @@ fn a_damaged_retention_json_removes_nothing_and_is_named() {
     std::fs::remove_file(&file).unwrap();
     let report = after_change_at(&s.instance, NOW + 30 * DAY).unwrap();
     assert_eq!(report.removed.len(), 5);
+}
+
+#[test]
+fn a_pass_removes_nothing_while_the_profiles_or_the_journal_cannot_be_read() {
+    let mut s = Scratch::new();
+    let removal = s.removal("Default", 20 * DAY, "Old", b"old");
+    // A file in the place of a folder cannot be listed, on every system.
+    for folder in ["profiles", ".nvmod/journal"] {
+        let (path, away) = (s.root().join(folder), s.root().join("away"));
+        fs::rename(&path, &away).unwrap();
+        fs::write(&path, b"in the way").unwrap();
+        for dry_run in [true, false] {
+            let why = retention::pass(&s.instance, keep(1, 14), NOW, dry_run).unwrap_err();
+            assert!(why.starts_with(&path.display().to_string()), "{why}");
+        }
+        assert_eq!(after_change_at(&s.instance, NOW), None);
+        fs::remove_file(&path).unwrap();
+        fs::rename(&away, &path).unwrap();
+        assert!(s.journal(&removal).exists() && s.trash(&removal).exists());
+    }
+    // Both can be read again, and the newest change of a Profile is still kept.
+    assert_eq!(pass(&s.instance, keep(1, 14), NOW, false).removed, []);
 }
 
 #[test]

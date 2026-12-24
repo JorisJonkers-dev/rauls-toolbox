@@ -1028,7 +1028,8 @@ fn a_pinned_snapshot_survives_prune_and_is_removed_only_after_it_is_unpinned() {
 
 /// The only profile of the scratch Instance.
 fn nvmod_instance_profile(instance: &NvmodInstance) -> String {
-    instance.profiles().into_iter().next().expect("a profile")
+    let names = instance.profile_names().expect("the Profiles");
+    names.into_iter().next().expect("a profile")
 }
 
 #[test]
