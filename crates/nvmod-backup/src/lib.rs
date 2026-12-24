@@ -159,8 +159,8 @@ pub(crate) fn read_manifest(dir: &Path) -> Result<Manifest, Error> {
 /// Take a snapshot of `profile` at the time `now`.
 ///
 /// # Errors
-/// `Refused` for a missing profile or a file that is not a regular file or is too large; `Failed` when a copy
-/// fails (nothing is left behind).
+/// `Refused` for a missing profile, a file that is not a regular file or is too large, or a folder of the profile
+/// that cannot be read; `Failed` when a copy fails (nothing is left behind).
 pub fn create(
     instance: &NvmodInstance,
     profile: &str,
@@ -173,7 +173,8 @@ pub fn create(
             "the Instance has no profile `{profile}`"
         )));
     }
-    let wanted = files::collect(&profile_dir, with_saves).map_err(Error::Refused)?;
+    let wanted =
+        files::collect(&nvbase_files::OsFs, &profile_dir, with_saves).map_err(Error::Refused)?;
     let parent = backups_dir(instance, profile);
     fs::create_dir_all(&parent).map_err(|e| Error::Failed(io(&parent, &e)))?;
     let base = clock::format_utc(now);
@@ -655,7 +656,7 @@ mod tests {
     #[test]
     fn copying_a_file_that_is_gone_is_an_error_naming_it() {
         let s = scratch();
-        let wanted = files::collect(&s.profile(), false).unwrap();
+        let wanted = files::collect(&nvbase_files::OsFs, &s.profile(), false).unwrap();
         fs::remove_file(s.profile().join("plugins.txt")).unwrap();
         let (relative, source) = wanted.iter().find(|(r, _)| r == "plugins.txt").unwrap();
         let target = s.profile().join("copy-of-plugins");
