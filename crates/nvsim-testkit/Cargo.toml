@@ -1,0 +1,21 @@
+[package]
+name = "nvsim-testkit"
+description = "What the tests of the simulation share: generated plugins with their record table"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+
+[package.metadata.raul]
+role = "testkit"
+
+[dependencies]
+nvdata-records = { path = "../nvdata-records" }
+nvdata-resolve = { path = "../nvdata-resolve" }
+nvdata-testkit = { path = "../nvdata-testkit" }
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[lints]
+workspace = true

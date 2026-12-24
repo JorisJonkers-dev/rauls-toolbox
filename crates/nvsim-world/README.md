@@ -12,7 +12,7 @@ This is the first domain of the simulation and the example for the next one. Eve
 | `src/stores/` | State in play, and the functions that change it | `positions.rs`: where every reference stands, and `move_reference` |
 | `src/commands/` | What can be asked from outside | `move_.rs`: `WorldCommand::Move` |
 | `src/events/` | What has happened | `moved.rs`: `WorldEvent::Moved` |
-| `src/rows/` | What readers outside the simulation get | `reference.rs`: the position |
+| `src/rows/` | What readers outside the simulation get | `reference.rs`: the base object and the position |
 | `src/section.rs` | The one section of this domain in a save | The references that do not stand where their plugin puts them |
 | `src/position.rs` | `Position`: three finite numbers, as the plugin file has them | |
 
@@ -25,12 +25,12 @@ Take only the parts that the thing needs.
 3. **An event**: a file in `src/events/` with `pub struct Event`. The file `moved.rs` becomes `WorldEvent::Moved`. Who did it is not in the event: the log knows.
 4. **The function that makes the change**: one function in the file of the store. It takes a `Change`, checks everything first, then writes and then emits the event. Commands, scripts and systems all call it, so a rule stands in one place.
 5. **A command**: a file in `src/commands/` with `pub struct Command` and its `apply`, which calls that function. Its values come from outside and are not checked yet. The file `move_.rs` becomes `WorldCommand::Move`; a word of Rust gets a `_` at its end.
-6. **A row**: a file in `src/rows/` with the struct and its `Projection`.
+6. **A row**: a file in `src/rows/` with the struct and its `Projection`. It is made from one store and from the forms.
 7. **The save**: a field in `WorldSection` for what differs from the plugin, in `of`, `restore`, `write` and `read`. That is a new `VERSION`. `read` gets the version of the section in the file and leaves the field empty when that version did not have it yet, so it goes on reading the older ones.
 
 `cargo fmt` does not find the files in these folders. Format one with `rustfmt --edition 2024 <file>`.
 
-Whoever puts the game together calls `forms::register`, `stores::register` and `WorldCommand::apply`, and for a save `WorldSection`. Its own event has to come `From` a `WorldEvent`.
+[`nvsim-game`](../nvsim-game/README.md) puts the domains together. Its file `src/domains/world.rs` hands over the parts of this one.
 
 A new domain takes over `build.rs` and the five folder modules of `src/lib.rs`, with its own names in them.
 

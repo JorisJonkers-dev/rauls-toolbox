@@ -2,10 +2,12 @@
 
 //! The stores of a game before its first tick.
 
+use std::sync::Arc;
+
 use nvdata_resolve::FormId;
 
 use crate::event::Origin;
-use crate::form::Forms;
+use crate::form::{FormTable, Forms};
 use crate::hash::HashState;
 use crate::ids::{SystemId, Tick};
 use crate::store::StoreKey;
@@ -29,10 +31,10 @@ impl<'a> Start<'a> {
 
     /// A game with these forms and without a store.
     #[must_use]
-    pub fn new(forms: Forms<'a>) -> Self {
+    pub fn new(table: &'a Arc<FormTable>) -> Self {
         Self {
-            forms,
-            stores: Stores::new(),
+            forms: Forms::new(table),
+            stores: Stores::with_forms(Arc::clone(table)),
             twice: None,
         }
     }
@@ -72,7 +74,6 @@ impl<'a> Start<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::form::FormTable;
 
     const WEIGHT: StoreKey<u32> = StoreKey::new("test.weight");
     const NAME: StoreKey<String> = StoreKey::new("test.name");
@@ -83,8 +84,8 @@ mod tests {
 
     #[test]
     fn a_store_starts_with_its_values_and_nobody_in_play_has_changed_them() {
-        let table = FormTable::default();
-        let mut start = Start::new(Forms::new(&table));
+        let table = Arc::default();
+        let mut start = Start::new(&table);
         start.store(WEIGHT, [(form(2), 20), (form(1), 10)]);
         start.store(NAME, []);
         let stores = start.finish().unwrap();
@@ -98,8 +99,8 @@ mod tests {
 
     #[test]
     fn the_first_store_whose_name_is_taken_is_told() {
-        let table = FormTable::default();
-        let mut start = Start::new(Forms::new(&table));
+        let table = Arc::default();
+        let mut start = Start::new(&table);
         start.store(WEIGHT, []);
         start.store(NAME, []);
         start.store(WEIGHT, [(form(1), 10)]);

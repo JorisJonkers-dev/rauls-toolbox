@@ -1,0 +1,348 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! A simulation of all domains, from its start.
+
+use std::fmt;
+use std::io::{self, Read, Seek};
+use std::sync::Arc;
+
+use nvdata_records::Schema;
+use nvdata_records::table::LoadedTable;
+use nvdata_resolve::{LoadOrder, PluginKey};
+use nvsim_core::{
+    CommandEnvelope, FormProblem, FormTable, Gate, KindTwice, ModId, NoOrder, NoStore, Refusal,
+    Schedule, SimLoop, SimSystem, SimWorld, Start, StoreTwice, TickClock,
+};
+
+use crate::{Command, Event, Parts};
+
+/// How many ticks events and marks are remembered before the present one: a second at the usual rate. A reader that
+/// falls further behind starts again from the present state.
+const KEEP: u64 = 60;
+
+/// What a simulation starts from.
+pub struct Setup<'a> {
+    /// The plugins in their order.
+    pub order: LoadOrder,
+    /// The records of these plugins.
+    pub records: &'a LoadedTable,
+    /// The layouts of the records.
+    pub schema: &'a Schema,
+    /// The code mods in their order, which is the same on every machine of a session.
+    pub mods: Vec<ModId>,
+    /// Systems beside those of the domains. A test brings its own here, and a game has none.
+    pub systems: Vec<Box<dyn SimSystem<Event>>>,
+}
+
+/// The simulation of a game: every domain, with one state, one event log and one order of the systems.
+///
+/// It exists so that everything that runs the simulation starts the same one: the engine, a server without a window
+/// and the lab.
+#[derive(Debug)]
+pub struct Simulation {
+    sim: SimLoop<Command, Event>,
+}
+
+impl Simulation {
+    /// The simulation before its first tick, with everything where the plugins put it. `open` gives the file of a
+    /// plugin.
+    ///
+    /// A record that gives no form is a [`FormProblem`], and the game starts without that form.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`StartError`] when the parts of the domains do not fit together. That is a fault in the code and no
+    /// plugin can cause it.
+    pub fn start<R: Read + Seek>(
+        setup: Setup<'_>,
+        open: impl FnMut(&PluginKey) -> io::Result<R>,
+    ) -> Result<(Self, Vec<FormProblem>), StartError> {
+        Self::of(Parts::of_every_domain(), setup, open)
+    }
+
+    fn of<R: Read + Seek>(
+        mut parts: Parts,
+        setup: Setup<'_>,
+        open: impl FnMut(&PluginKey) -> io::Result<R>,
+    ) -> Result<(Self, Vec<FormProblem>), StartError> {
+        let Setup {
+            order,
+            records,
+            schema,
+            mods,
+            systems,
+        } = setup;
+        parts.systems.extend(systems);
+        let schedule = Schedule::new(parts.systems)?;
+        let (table, problems) = FormTable::build(&parts.kinds, &order, records, schema, open)?;
+        let table = Arc::new(table);
+        let mut start = Start::new(&table);
+        parts.stores.iter().for_each(|store| store(&mut start));
+        let world = SimWorld::new(start.finish()?, schedule, Command::apply, Open, KEEP)?;
+        let sim = SimLoop::new(world, TickClock::default(), mods);
+        Ok((Self { sim }, problems))
+    }
+
+    /// The loop, to read the world and to see what is due.
+    #[must_use]
+    pub const fn sim(&self) -> &SimLoop<Command, Event> {
+        &self.sim
+    }
+
+    /// The loop, to queue commands and to make ticks.
+    pub const fn sim_mut(&mut self) -> &mut SimLoop<Command, Event> {
+        &mut self.sim
+    }
+}
+
+/// Lets every command in. No command says yet which permission it needs.
+struct Open;
+
+impl Gate<Command> for Open {
+    fn check(&self, _: &CommandEnvelope<Command>) -> Result<(), Refusal> {
+        Ok(())
+    }
+}
+
+/// Why the parts of the domains do not fit together.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum StartError {
+    /// Two kinds of form are made from one type of record.
+    Kind(KindTwice),
+    /// Two stores have one name.
+    Store(StoreTwice),
+    /// The systems have no order.
+    Order(NoOrder),
+    /// A system states a store that no domain has.
+    NoStore(NoStore),
+}
+
+impl fmt::Display for StartError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Kind(error) => error.fmt(f),
+            Self::Store(error) => error.fmt(f),
+            Self::Order(error) => error.fmt(f),
+            Self::NoStore(error) => error.fmt(f),
+        }
+    }
+}
+
+impl std::error::Error for StartError {}
+
+impl From<KindTwice> for StartError {
+    fn from(error: KindTwice) -> Self {
+        Self::Kind(error)
+    }
+}
+
+impl From<StoreTwice> for StartError {
+    fn from(error: StoreTwice) -> Self {
+        Self::Store(error)
+    }
+}
+
+impl From<NoOrder> for StartError {
+    fn from(error: NoOrder) -> Self {
+        Self::Order(error)
+    }
+}
+
+impl From<NoStore> for StartError {
+    fn from(error: NoStore) -> Self {
+        Self::NoStore(error)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::{moved, setup, simulation, two_places};
+    use nvdata_testkit::plugin_file::RecordSpec;
+    use nvsim_core::{
+        Access, Answer, Answered, Change, CommandSource, Form, FormError, FormKind, FormRecord,
+        Origin, StoreId, StoreKey, SystemId, Tick,
+    };
+    use nvsim_testkit::{Plugins, id, placed};
+    use nvsim_world::forms::reference::ReferenceForm;
+    use nvsim_world::rows::reference::ReferenceRow;
+    use nvsim_world::stores::positions::POSITIONS;
+
+    #[test]
+    fn a_generated_plugin_starts_a_simulation() {
+        let plugins = Plugins::new(&[
+            ("Base.esm", &[], &[placed(0x10, 7, [1.0; 3])]),
+            (
+                "Mod.esp",
+                &["Base.esm"],
+                &[
+                    placed(0x10, 8, [2.0; 3]),
+                    placed(0x0100_0011, 7, [3.0; 3]),
+                    RecordSpec::new(b"REFR", 0x0100_0012),
+                ],
+            ),
+        ]);
+        let started = Simulation::start(setup(&plugins), |plugin| plugins.open(plugin));
+        let (simulation, problems) = started.unwrap();
+        let said: Vec<_> = problems.iter().map(ToString::to_string).collect();
+        assert_eq!(
+            said,
+            ["Mod.esp: REFR Mod.esp:000012 is left out: it has no NAME"]
+        );
+        let world = simulation.sim().world();
+        assert_eq!(world.tick(), Tick(0));
+        assert_eq!(world.schedule().order().count(), 0);
+        let (_, first) = world.subscribe::<ReferenceRow>();
+        let rows: Vec<_> = first
+            .added
+            .iter()
+            .map(|(id, row)| (*id, row.base, row.position.xyz()))
+            .collect();
+        assert_eq!(
+            rows,
+            [
+                (id(0, 0x10), id(0, 8), [2.0; 3]),
+                (id(1, 0x11), id(0, 7), [3.0; 3])
+            ]
+        );
+    }
+
+    #[test]
+    fn a_move_from_the_lab_is_applied_and_reported() {
+        let mut simulation = simulation(&two_places());
+        let sim = simulation.sim_mut();
+        let (mut reader, _) = sim.world().subscribe::<ReferenceRow>();
+        let (there, gone) = (id(0, 0x10), id(0, 0x99));
+        let lab = |seq, reference| CommandEnvelope {
+            source: CommandSource::Lab,
+            seq,
+            tick: Tick(1),
+            command: moved(reference, [4.0, 5.0, 6.0]),
+        };
+        sim.queue(lab(1, there)).unwrap();
+        sim.queue(lab(2, gone)).unwrap();
+        let mut answers = Vec::new();
+        sim.run(1, |stepped| answers = stepped.report.answers);
+
+        let answered = |seq, answer| Answered {
+            source: CommandSource::Lab,
+            seq,
+            answer,
+        };
+        let (tick, created) = (Tick(1), None);
+        let reason = "there is no placed reference with the id 00000099".to_owned();
+        assert_eq!(
+            answers,
+            [
+                answered(1, Answer::Applied { tick, created }),
+                answered(2, Answer::Refused(Refusal::Impossible { reason })),
+            ]
+        );
+        let changed = sim.world().project(&mut reader).changed;
+        assert_eq!(changed.len(), 1);
+        assert_eq!(changed[0].1.position.xyz(), [4.0, 5.0, 6.0]);
+        let said: Vec<_> = sim
+            .world()
+            .events()
+            .since(nvsim_core::EventSeq(0))
+            .unwrap()
+            .map(|record| (record.origin.clone(), record.event.name()))
+            .collect();
+        let origin = Origin::Command {
+            source: CommandSource::Lab,
+            seq: 1,
+        };
+        assert_eq!(said, [(origin, "world")]);
+    }
+
+    /// A made-up system that writes to one store and does nothing.
+    struct Writes(&'static str, StoreKey<u8>);
+
+    impl SimSystem<Event> for Writes {
+        fn id(&self) -> SystemId {
+            SystemId(self.0)
+        }
+
+        fn access(&self) -> Access {
+            Access::new().writes(self.1)
+        }
+
+        fn run(&self, _: &mut Change<'_, Event>) {}
+    }
+
+    /// A second form for the records of a placed reference.
+    struct Another;
+
+    impl Form for Another {
+        const KIND: FormKind = ReferenceForm::KIND;
+
+        fn from_record(_: &FormRecord<'_>) -> Result<Self, FormError> {
+            Ok(Self)
+        }
+    }
+
+    /// The error of a start with one part that does not fit.
+    fn refused(spoil: impl FnOnce(&mut Parts)) -> StartError {
+        let plugins = two_places();
+        let mut parts = Parts::of_every_domain();
+        spoil(&mut parts);
+        let started = Simulation::of(parts, setup(&plugins), |plugin| plugins.open(plugin));
+        started.unwrap_err()
+    }
+
+    #[test]
+    fn parts_that_do_not_fit_together_are_found_at_the_start() {
+        let nowhere = StoreKey::new("test.nowhere");
+        let kind = refused(|parts| parts.kinds.add::<Another>());
+        assert!(matches!(kind, StartError::Kind(twice) if twice.kind == ReferenceForm::KIND));
+        let store = refused(|parts| parts.stores.push(parts.stores[0]));
+        assert_eq!(store, StartError::Store(StoreTwice(POSITIONS.id())));
+        let order = refused(|parts| {
+            parts.systems.push(Box::new(Writes("one", nowhere)));
+            parts.systems.push(Box::new(Writes("two", nowhere)));
+        });
+        assert!(matches!(
+            order,
+            StartError::Order(NoOrder::TwoWriters { .. })
+        ));
+        let missing = refused(|parts| parts.systems.push(Box::new(Writes("one", nowhere))));
+        let (system, store) = (SystemId("one"), StoreId("test.nowhere"));
+        assert_eq!(missing, StartError::NoStore(NoStore { system, store }));
+        for error in [kind, StartError::Store(StoreTwice(store)), order, missing] {
+            let shown = error.to_string();
+            assert!(shown.contains('`'), "it names what does not fit: {shown}");
+        }
+    }
+
+    #[test]
+    fn the_systems_of_the_caller_run_too() {
+        let plugins = two_places();
+        let mut setup = setup(&plugins);
+        setup.systems = vec![Box::new(Slide)];
+        let started = Simulation::start(setup, |plugin| plugins.open(plugin));
+        let mut simulation = started.unwrap().0;
+        simulation.sim_mut().run(3, |_| ());
+        let positions = simulation.sim().world().stores().get(POSITIONS);
+        assert_eq!(positions.get(id(0, 0x10)).unwrap().xyz(), [4.0, 1.0, 1.0]);
+    }
+
+    /// Moves a reference by one in every tick, with the function of its domain.
+    struct Slide;
+
+    impl SimSystem<Event> for Slide {
+        fn id(&self) -> SystemId {
+            SystemId("slide")
+        }
+
+        fn access(&self) -> Access {
+            Access::new().writes(POSITIONS)
+        }
+
+        fn run(&self, change: &mut Change<'_, Event>) {
+            let reference = id(0, 0x10);
+            let [x, y, z] = change.read(POSITIONS).get(reference).unwrap().xyz();
+            nvsim_world::stores::positions::move_reference(change, reference, [x + 1.0, y, z])
+                .unwrap();
+        }
+    }
+}

@@ -9,7 +9,7 @@ Role: `domain`. No file, no clock, no process. The design is in [docs/design/eng
 | `ids` | `ModId`, `PeerId`, `StoreId`, `SystemId` and `Tick` |
 | `form` | `Form`: what one type of record becomes. `FormTable` makes a form from every record in play when the game starts and never changes after that. `Forms` is what systems and scripts ask. A record that gives no form is a `FormProblem` |
 | `store` | `Store`: the values of one domain by form. It notes in which tick each value changed and who changed it, and `changed_since` names what a reader has to learn. Writing goes through a `StoreMut`, which carries the tick and the `Origin` |
-| `stores` | `Stores`: every store of a world under its name. A `StoreKey` gives the store with the type of its values |
+| `stores` | `Stores`: every store of a world under its name, beside the forms it is about. A `StoreKey` gives the store with the type of its values, and `forms` gives the forms |
 | `start` | `Start`: the stores before the first tick. The file of a store hands it over with the values that follow from the plugins |
 | `schedule` | `SimSystem`: a part of the simulation that runs once per tick and keeps nothing itself. `Access` says which stores it reads and writes, what it runs after, and whether it may run scripts. `Schedule` puts the systems in one order |
 | `change` | `Change`: the stores and the event log in the hands of one writer for one tick. Every change and every event made through it carries the same `Origin`, so a command, a system and a script write through the same functions of a domain |
@@ -68,7 +68,7 @@ The step itself is not public, so nothing but the loop can make one. `SimWorld::
 
 ## Readers
 
-A reader outside the simulation never holds a reference into it. `SimWorld::subscribe` gives the first delivery at once, with a row for every form. `SimWorld::project` then gives what changed since the reader was last told. A row is made only for a form that changed, and only for a kind that somebody asked for. The marks of the store say what changed, so nobody keeps a second list, and the reader keeps its own place.
+A reader outside the simulation never holds a reference into it. `SimWorld::subscribe` gives the first delivery at once, with a row for every form. `SimWorld::project` then gives what changed since the reader was last told. A row is made from the value in one store and from the forms, only for a form that changed, and only for a kind that somebody asked for. The marks of the store say what changed, so nobody keeps a second list, and the reader keeps its own place.
 
 Every delivery names its tick and its position in the event log. A reader that starts with a full delivery reads events from that position, so it misses none and sees none twice. A reader that was not told for longer than the world remembers gets a full delivery again, and so does a reader that hands its `Subscription` to another world, such as the one that a load made. A reader of the event log gets `Expired` in the same cases. Both then start from the present state.
 

@@ -5,6 +5,7 @@
 use nvdata_resolve::FormId;
 
 use crate::event::{EventLog, EventSeq, Origin};
+use crate::form::Forms;
 use crate::ids::Tick;
 use crate::schedule::Access;
 use crate::store::{Store, StoreKey, StoreMut};
@@ -82,6 +83,12 @@ impl<'a, E> Change<'a, E> {
     #[must_use]
     pub const fn origin(&self) -> &Origin {
         &self.origin
+    }
+
+    /// Every form there is. What it gives cannot be held while something is written: ask again after that.
+    #[must_use]
+    pub fn forms(&self) -> Forms<'_> {
+        self.stores.forms()
     }
 
     /// A store, to read it.
@@ -176,8 +183,10 @@ impl<'a, E> Change<'a, E> {
 mod tests {
     use super::*;
     use crate::command::CommandSource;
+    use crate::form::testing::{Chest, chest, load};
     use crate::ids::SystemId;
     use crate::store::Mark;
+    use std::sync::Arc;
 
     const DOORS: StoreKey<bool> = StoreKey::new("test.doors");
     const LOCKS: StoreKey<u8> = StoreKey::new("test.locks");
@@ -201,6 +210,20 @@ mod tests {
     fn open(change: &mut Change<'_, &'static str>, door: FormId) {
         change.write(DOORS).insert(door, true);
         change.emit("opened");
+    }
+
+    #[test]
+    fn a_writer_sees_the_forms_of_its_world() {
+        let loaded = load(&[("Base.esm", &[], &[chest(0x12, 3)])]);
+        let mut stores = Stores::with_forms(Arc::new(loaded.table));
+        let mut events = EventLog::new(1, EventSeq(0));
+        let mut change: Change<'_, ()> = Change::new(&mut stores, &mut events, Tick(1), PLAYER);
+        let of_the_plugin = |change: &Change<'_, ()>| {
+            let id = FormId::from_parts(0, 0x12).unwrap();
+            change.forms().get::<Chest>(id).map(|chest| chest.count)
+        };
+        assert_eq!(of_the_plugin(&change), Some(3));
+        assert_eq!(of_the_plugin(&change.for_script(form(1))), Some(3));
     }
 
     #[test]

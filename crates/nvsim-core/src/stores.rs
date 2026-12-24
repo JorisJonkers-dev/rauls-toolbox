@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! Every store of a world, by name.
+//! Every store of a world, by name, and the forms that the stores say something about.
 
 use std::any::Any;
 use std::collections::BTreeMap;
 use std::fmt;
+use std::sync::Arc;
 
 use nvbase_digest::Sha256;
 
+use crate::form::{FormTable, Forms};
 use crate::hash::{HashState, Precision, StateHash};
 use crate::ids::{StoreId, Tick};
 use crate::store::{Store, StoreKey};
@@ -40,12 +42,14 @@ impl fmt::Display for StoreTwice {
 
 impl std::error::Error for StoreTwice {}
 
-/// All state of a simulation: every [`Store`] under its name.
+/// All state of a simulation: every [`Store`] under its name, beside the forms that it is about.
 ///
 /// It exists so that the core can hash, save and watch all state without knowing a domain. A domain crate adds its
 /// stores when the game starts and asks for them with the same [`StoreKey`].
 #[derive(Default)]
 pub struct Stores {
+    /// Shared, because nothing changes it: a load fills new stores for the same forms.
+    table: Arc<FormTable>,
     by_name: BTreeMap<StoreId, Box<dyn AnyStore>>,
 }
 
@@ -56,10 +60,25 @@ impl fmt::Debug for Stores {
 }
 
 impl Stores {
-    /// No store yet.
+    /// No store yet, and no form.
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// No store yet, for the forms of `table`.
+    #[must_use]
+    pub fn with_forms(table: Arc<FormTable>) -> Self {
+        Self {
+            table,
+            by_name: BTreeMap::new(),
+        }
+    }
+
+    /// Every form there is.
+    #[must_use]
+    pub fn forms(&self) -> Forms<'_> {
+        Forms::new(&self.table)
     }
 
     /// Adds an empty store.

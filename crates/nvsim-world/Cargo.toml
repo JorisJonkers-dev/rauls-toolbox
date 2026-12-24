@@ -24,6 +24,7 @@ nvbase-discover = { path = "../nvbase-discover" }
 
 [dev-dependencies]
 nvdata-testkit = { path = "../nvdata-testkit" }
+nvsim-testkit = { path = "../nvsim-testkit" }
 
 [lints]
 workspace = true

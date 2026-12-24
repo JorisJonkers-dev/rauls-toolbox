@@ -3,14 +3,17 @@
 //! What readers outside the simulation get of a placed reference.
 
 use nvdata_resolve::FormId;
-use nvsim_core::{Projection, StoreKey};
+use nvsim_core::{Forms, Projection, StoreKey};
 
 use crate::Position;
+use crate::forms::reference::ReferenceForm;
 use crate::stores::positions::POSITIONS;
 
 /// A placed reference, for whoever shows or follows it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ReferenceRow {
+    /// The base object: what kind of thing it is.
+    pub base: FormId,
     /// Where it stands.
     pub position: Position,
 }
@@ -20,8 +23,14 @@ impl Projection for ReferenceRow {
     type Row = Self;
     const STORE: StoreKey<Position> = POSITIONS;
 
-    fn row(_: FormId, position: &Position) -> Self {
+    /// # Panics
+    ///
+    /// Panics when something has a position and is no reference. Every function that writes to [`POSITIONS`] keeps to
+    /// that, so it is a fault in the code of this crate.
+    fn row(id: FormId, position: &Position, forms: Forms<'_>) -> Self {
+        let form = forms.get::<ReferenceForm>(id);
         Self {
+            base: form.expect("what has a position is a reference").base,
             position: *position,
         }
     }
@@ -47,18 +56,18 @@ mod tests {
         }
     }
 
-    fn row(local: u32, xyz: [f32; 3]) -> (FormId, ReferenceRow) {
-        let position = Position::new(xyz).unwrap();
-        (id(0, local), ReferenceRow { position })
+    fn row(local: u32, base: u32, xyz: [f32; 3]) -> (FormId, ReferenceRow) {
+        let (base, position) = (id(0, base), Position::new(xyz).unwrap());
+        (id(0, local), ReferenceRow { base, position })
     }
 
     /// The whole way, through the loop that makes the ticks.
     #[test]
     fn a_reader_gets_every_reference_and_then_those_that_moved() {
         let records = [
-            placed(0x12, 7, [3.0; 3]),
+            placed(0x12, 9, [3.0; 3]),
             placed(0x10, 7, [1.0; 3]),
-            placed(0x11, 7, [2.0; 3]),
+            placed(0x11, 8, [2.0; 3]),
         ];
         let game = Game::new(&[("Base.esm", &[], &records)]);
         let apply =
@@ -70,9 +79,9 @@ mod tests {
         assert_eq!(
             first.added,
             [
-                row(0x10, [1.0; 3]),
-                row(0x11, [2.0; 3]),
-                row(0x12, [3.0; 3])
+                row(0x10, 7, [1.0; 3]),
+                row(0x11, 8, [2.0; 3]),
+                row(0x12, 9, [3.0; 3])
             ]
         );
 
@@ -97,7 +106,7 @@ mod tests {
         // One row for each, in the order of the ids, with where it stands in the end.
         assert_eq!(
             next.changed,
-            [row(0x10, [2.0, 0.0, 0.0]), row(0x12, [3.0, 0.0, 0.0])]
+            [row(0x10, 7, [2.0, 0.0, 0.0]), row(0x12, 9, [3.0, 0.0, 0.0])]
         );
         // One event for each move, in the order of the commands.
         let events = sim.world().events().since(first.events).unwrap();

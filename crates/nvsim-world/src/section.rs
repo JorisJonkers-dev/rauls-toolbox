@@ -4,7 +4,7 @@
 
 use std::collections::BTreeMap;
 
-use nvsim_core::{Forms, Start, Stores, Tick};
+use nvsim_core::{Start, Stores, Tick};
 use nvsim_save::{
     SaveError, SaveSection, SectionId, SectionReader, SectionWriter, SessionKeys, StableKey,
 };
@@ -31,12 +31,8 @@ impl WorldSection {
     /// # Errors
     ///
     /// Returns [`SaveError::UnknownForm`] when the state has a form that is not of the session of `keys`.
-    pub fn of(
-        stores: &Stores,
-        forms: Forms<'_>,
-        keys: &SessionKeys<'_>,
-        asleep: &Self,
-    ) -> Result<Self, SaveError> {
+    pub fn of(stores: &Stores, keys: &SessionKeys<'_>, asleep: &Self) -> Result<Self, SaveError> {
+        let forms = stores.forms();
         let mut section = asleep.clone();
         for (id, position) in stores.get(POSITIONS).iter() {
             let placed = forms.get::<ReferenceForm>(id).map(|form| form.position);
@@ -137,7 +133,7 @@ mod tests {
 
     /// The bytes of the section for this state.
     fn saved(game: &Game, stores: &Stores, asleep: &WorldSection) -> Vec<u8> {
-        let section = WorldSection::of(stores, game.forms(), &game.keys(), asleep).unwrap();
+        let section = WorldSection::of(stores, &game.keys(), asleep).unwrap();
         let mut save = empty_save();
         save.put::<WorldSection>(&section, &game.keys()).unwrap();
         save.section(&WorldSection::ID).unwrap().body().to_vec()

@@ -2722,6 +2722,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvsim-game"
+version = "0.0.0"
+dependencies = [
+ "nvbase-discover",
+ "nvdata-records",
+ "nvdata-resolve",
+ "nvdata-testkit",
+ "nvsim-core",
+ "nvsim-testkit",
+ "nvsim-world",
+ "workspace-hack",
+]
+
+[[package]]
 name = "nvsim-save"
 version = "0.0.0"
 dependencies = [
@@ -2742,6 +2756,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvsim-testkit"
+version = "0.0.0"
+dependencies = [
+ "nvdata-records",
+ "nvdata-resolve",
+ "nvdata-testkit",
+ "workspace-hack",
+]
+
+[[package]]
 name = "nvsim-world"
 version = "0.0.0"
 dependencies = [
@@ -2751,6 +2775,7 @@ dependencies = [
  "nvdata-testkit",
  "nvsim-core",
  "nvsim-save",
+ "nvsim-testkit",
  "workspace-hack",
 ]
 

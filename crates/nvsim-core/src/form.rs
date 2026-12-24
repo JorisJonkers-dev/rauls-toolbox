@@ -9,7 +9,7 @@ mod problem;
 mod record;
 mod table;
 #[cfg(test)]
-mod testing;
+pub(crate) mod testing;
 
 use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
@@ -119,7 +119,7 @@ impl std::error::Error for KindTwice {}
 ///
 /// It exists so that who asks does not know where a form comes from. Today every form comes from the [`FormTable`].
 /// Forms that are made while the game runs join it here, and whoever asks stays as it is. Those can change with the
-/// world, so whoever hands `Forms` to a system ties `'a` to its borrow of the world: a form that was asked for is then
+/// world, so `'a` is the borrow of the world ([`Stores::forms`](crate::Stores::forms)): a form that was asked for is
 /// never held across a change.
 #[derive(Debug, Clone, Copy)]
 pub struct Forms<'a> {

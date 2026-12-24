@@ -86,7 +86,7 @@ mod tests {
             ),
         ]);
         assert_eq!(game.problems, []);
-        let reference = |id| game.forms().get::<ReferenceForm>(id).cloned();
+        let reference = |id| game.table.get::<ReferenceForm>(id).cloned();
         let form = |base, xyz| ReferenceForm {
             base,
             position: Position::new(xyz).unwrap(),
@@ -131,7 +131,7 @@ mod tests {
             let start = format!("Base.esm: REFR Base.esm:{local} is left out: {why}");
             assert!(problem.starts_with(&start), "{problem}");
         }
-        let left: Vec<_> = game.forms().ids_of(ReferenceForm::KIND).collect();
+        let left: Vec<_> = game.table.ids_of(ReferenceForm::KIND).collect();
         assert_eq!(left, [id(0, 6)]);
     }
 
