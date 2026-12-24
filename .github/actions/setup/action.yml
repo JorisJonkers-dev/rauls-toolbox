@@ -7,7 +7,7 @@ inputs:
     description: mise tools to install, separated by spaces. Empty installs none.
     default: ""
   cache-key:
-    description: Extra key for the Cargo cache, so jobs do not share one entry.
+    description: Name of the Cargo cache. Jobs with the same name share one entry for each system and lock file.
     default: ""
 
 runs:
@@ -24,9 +24,13 @@ runs:
     - uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
 
     - shell: bash
+      env:
+        # Set here as well: the server started below keeps the mode it starts with.
+        SCCACHE_GHA_RW_MODE: ${{ github.ref == 'refs/heads/main' && 'READ_WRITE' || 'READ_ONLY' }}
       run: |
         {
           echo "SCCACHE_GHA_ENABLED=true"
+          echo "SCCACHE_GHA_RW_MODE=$SCCACHE_GHA_RW_MODE"
           echo "RUSTC_WRAPPER=sccache"
           echo "CARGO_INCREMENTAL=0"
           echo "CARGO_TERM_COLOR=always"
@@ -42,12 +46,13 @@ runs:
           } >> "$GITHUB_ENV"
         fi
 
-    # Written only from main and the merge queue, so pull requests cannot fill the cache with
-    # one-off entries (docs/PLAN.md, section 11).
+    # Read by every run and written only from main. GitHub lets a run read the entries of its own branch and of
+    # main, so what a pull request or the merge queue writes helps no other run and pushes out what main wrote.
+    # `shared-key` leaves the job out of the name: a pull request reads what the nightly run of main saved.
     - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       with:
         workspaces: |
           . -> target
           engine -> target
-        key: ${{ inputs.cache-key }}
-        save-if: ${{ github.ref == 'refs/heads/main' || github.event_name == 'merge_group' }}
+        shared-key: ${{ inputs.cache-key }}
+        save-if: ${{ github.ref == 'refs/heads/main' }}
