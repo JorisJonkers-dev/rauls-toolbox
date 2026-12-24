@@ -433,6 +433,18 @@ fn gather_answers(request: &Request) -> Result<Answers, String> {
 }
 
 /// Where a step may fail: an injected failure (`NVMOD_FAIL_AT`) or a termination request.
+/// The bytes of the file at `path`, `None` when there is none.
+///
+/// # Errors
+/// The file is there and cannot be read. What it holds is then not known, so the caller must not write over it.
+pub(crate) fn read_if_there(path: &Path) -> Result<Option<Vec<u8>>, String> {
+    match nvdata_vfs::limited::read_limited(path) {
+        Ok(bytes) => Ok(Some(bytes)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(format!("{}: {e}", path.display())),
+    }
+}
+
 /// The `gameName` of a `meta.ini` nvmod writes: the Nexus game domain of Fallout: New Vegas.
 const META_GAME_NAME: &str = "newvegas";
 
@@ -442,7 +454,7 @@ const META_GAME_NAME: &str = "newvegas";
 /// name and writes only `gameName`.
 fn write_meta(mod_dir: &Path, archive: &Path) -> Result<(), String> {
     let path = mod_dir.join("meta.ini");
-    let mut meta = nvmod_mo2::metaini::MetaIni::parse(&fs::read(&path).unwrap_or_default());
+    let mut meta = nvmod_mo2::metaini::MetaIni::parse(&read_if_there(&path)?.unwrap_or_default());
     meta.set("General", "gameName", META_GAME_NAME);
     if archive.is_file() {
         let file = archive
@@ -670,9 +682,10 @@ pub fn install(request: &Request) -> Result<Report, InstallError> {
     let outcome = (|| -> Result<usize, String> {
         fail_point("mod")?;
         let mod_dir = instance.mod_dir(&name);
-        let old_meta = existing_folder
-            .as_ref()
-            .and_then(|_| fs::read(mod_dir.join("meta.ini")).ok());
+        let old_meta = match &existing_folder {
+            Some(_) => read_if_there(&mod_dir.join("meta.ini"))?,
+            None => None,
+        };
         if let Some(on_disk) = &existing_folder {
             // The old folder goes to the journal's trash, so a rollback puts it back whole.
             let (from, to) = (
@@ -748,6 +761,8 @@ pub fn install(request: &Request) -> Result<Report, InstallError> {
     }
 }
 
+#[cfg(test)]
+mod unread_tests;
 #[cfg(test)]
 mod walk_tests {
     use super::*;

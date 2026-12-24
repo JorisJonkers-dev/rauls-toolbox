@@ -45,6 +45,8 @@ unless you name it). Without `--profile` the Instance's only Profile is used. Ev
 - A Mod of that name already exists: the install is refused (exit 2) unless `--on-conflict` says `replace` (keeps priority,
   enabled state, Plugin states and `meta.ini`; the old folder goes to the trash), `merge` (new files over the folder) or
   `rename` (`<name> 2`, `<name> 3`).
+- When the `meta.ini` of the old Mod is there and cannot be read, `replace` and `merge` fail (exit 4) and the old Mod
+  stays, because its notes and ids would be lost.
 - A FOMOD whose choices can be inferred installs with no questions; the report lists what was chosen and why. When
   a choice cannot be inferred, nothing is written and the command exits 1 with the questions (`--json`: status
   `questions`). `--answers` completes it; wrong answers (too many, an unknown option, bad JSON) are refused with exit 2.

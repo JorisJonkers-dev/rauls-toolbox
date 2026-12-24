@@ -767,9 +767,18 @@ impl Ctx<'_> {
         Ok(())
     }
 
-    fn meta_write(&self, plan: &mut Plan, folder: &str, edit: impl FnOnce(&mut MetaIni)) {
+    /// Plan `edit` on the Mod's `meta.ini`. A file that is there and cannot be read is refused: written again from
+    /// nothing, it would lose the notes, the version and everything else in it.
+    fn meta_write(
+        &self,
+        plan: &mut Plan,
+        folder: &str,
+        edit: impl FnOnce(&mut MetaIni),
+    ) -> Result<(), ModsError> {
         let path = self.mods.join(folder).join("meta.ini");
-        let old = read_limited(&path).unwrap_or_default();
+        let old = crate::read_if_there(&path)
+            .map_err(ModsError::Refused)?
+            .unwrap_or_default();
         let mut meta = MetaIni::parse(&old);
         edit(&mut meta);
         let bytes = meta.to_bytes();
@@ -779,6 +788,7 @@ impl Ctx<'_> {
                 bytes,
             });
         }
+        Ok(())
     }
 
     fn note(&self, plan: &mut Plan, target: &str, text: &str) -> Result<(), ModsError> {
@@ -794,7 +804,7 @@ impl Ctx<'_> {
             } else {
                 meta.set("General", "notes", &quote_value(text));
             }
-        });
+        })?;
         plan.detail = Some(text.to_owned());
         Ok(())
     }
@@ -827,7 +837,7 @@ impl Ctx<'_> {
             } else {
                 meta.set("General", "category", &quote_value(&value));
             }
-        });
+        })?;
         plan.detail = Some(value);
         Ok(())
     }
