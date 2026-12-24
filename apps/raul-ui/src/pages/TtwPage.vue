@@ -3,7 +3,7 @@
      (parts/TtwInstall) fed from the page's own state, and the page actions in the page bar. -->
 <script setup lang="ts">
 import { computed } from 'vue'
-import { act, G, tick } from '../bridge'
+import { act, G, tick } from '../made-up'
 import { typed } from '../parts/folders'
 import { jobOf } from '../parts/jobs'
 import { TTW_GB } from '../parts/ttw'

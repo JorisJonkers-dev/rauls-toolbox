@@ -4,7 +4,7 @@
      later. While mods are still to install, LOD waits: it is built from the mods, so the step says so and Next goes on. -->
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { act, G, tick } from '../bridge'
+import { act, G, tick } from '../made-up'
 import { STEP_ROW, UiButton, UiLodHero, UiNotice, UiPanel, UiRow, UiRows, UiSeg, UiStatus, UiStepNav, UiStepProgress } from '../ui'
 import { jobP } from './job'
 import { useRequired } from './required'

@@ -30,28 +30,34 @@ function singleFile(): Plugin {
   }
 }
 
-/* `vite build` makes the demo (dist/index.html); `vite build --mode judge` the judge page (dist/judge/judge.html) and
-   `vite build --mode gallery` the component gallery (dist/gallery/gallery.html) */
-export default defineConfig(({ mode }) => ({
-  base: './',
-  plugins: [
-    vue(),
-    singleFile(),
-  ],
-  build: {
-    outDir: mode === 'production'
-      ? 'dist'
-      : `dist/${mode}`,
-    emptyOutDir: mode === 'production',
-    /* Vite 8 names the Rolldown input here; rollupOptions is a deprecated alias */
-    rolldownOptions: {
-      input: mode === 'production'
-        ? 'index.html'
-        : `${mode}.html`,
+/* `vite build --mode demo` makes the demo (dist/index.html), `--mode judge` the judge page (dist/judge/judge.html) and
+     `--mode gallery` the component gallery (dist/gallery/gallery.html). There is no build without a mode: only the demo may hold
+     made-up jobs, so it is never what somebody gets by leaving something out. */
+const BUILDS = ['demo', 'judge', 'gallery']
+
+export default defineConfig(({ command, mode }) => {
+  if (command === 'build' && !BUILDS.includes(mode)) throw new Error(`no build \`${mode}\`: give --mode ${BUILDS.join(', ')}`)
+  return {
+    base: './',
+    plugins: [
+      vue(),
+      singleFile(),
+    ],
+    build: {
+      outDir: mode === 'demo'
+        ? 'dist'
+        : `dist/${mode}`,
+      emptyOutDir: mode === 'demo',
+      /* Vite 8 names the Rolldown input here; rollupOptions is a deprecated alias */
+      rolldownOptions: {
+        input: mode === 'demo'
+          ? 'index.html'
+          : `${mode}.html`,
+      },
+      cssCodeSplit: false,
+      assetsInlineLimit: 100000000,
+      modulePreload: false,
+      target: 'es2022',
     },
-    cssCodeSplit: false,
-    assetsInlineLimit: 100000000,
-    modulePreload: false,
-    target: 'es2022',
-  },
-}))
+  }
+})

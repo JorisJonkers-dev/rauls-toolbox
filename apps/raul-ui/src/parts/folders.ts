@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /* What a folder field does with a path typed into it, shared by Settings and System. */
-import { G } from '../bridge'
+import { G } from '../made-up'
 
 /* a path of the legacy state that holds no value: shown as empty */
 export function clean(p?: string): string {

@@ -4,7 +4,7 @@
      is missing turns red and shakes. -->
 <script setup lang="ts">
 import { computed } from 'vue'
-import { act, G, tick } from '../bridge'
+import { act, G, tick } from '../made-up'
 import { jobOf } from '../parts/jobs'
 import { TTW_GB } from '../parts/ttw'
 import TtwInstall from '../parts/TtwInstall.vue'

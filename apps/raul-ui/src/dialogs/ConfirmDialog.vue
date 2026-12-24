@@ -3,7 +3,7 @@
      that does it (red when it deletes). Every "Delete …?", "Go back to …?", "Quit …?" is this dialog with its data. -->
 <script setup lang="ts">
 import { computed } from 'vue'
-import { act, G, tick } from '../bridge'
+import { act, G, tick } from '../made-up'
 import { UiButton, UiDialog, UiRow, UiRows, UiStatus, UiText } from '../ui'
 
 const m = computed(() => {

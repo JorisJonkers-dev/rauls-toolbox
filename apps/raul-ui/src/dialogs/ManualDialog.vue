@@ -4,7 +4,7 @@
      watches, and Back, Skip or Next, Install now. Closing keeps the work. -->
 <script setup lang="ts">
 import { computed } from 'vue'
-import { act, G, tick } from '../bridge'
+import { act, G, tick } from '../made-up'
 import DownloadRun from '../parts/DownloadRun.vue'
 import { UiButton, UiDialog, UiFolder, UiQuestion } from '../ui'
 

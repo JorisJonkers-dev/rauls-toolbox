@@ -6,7 +6,7 @@
 import type { BarSeg, KvItem, RowParts } from '../ui'
 import type { Coll } from './collection'
 import { computed } from 'vue'
-import { G, tick } from '../bridge'
+import { G, tick } from '../made-up'
 import {
   UiBar,
   UiButton,

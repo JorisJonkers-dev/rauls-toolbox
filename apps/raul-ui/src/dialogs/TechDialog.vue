@@ -2,7 +2,7 @@
 <!-- Technical info: the versions and rules the Toolbox runs with. -->
 <script setup lang="ts">
 import { computed } from 'vue'
-import { act, G, tick } from '../bridge'
+import { act, G, tick } from '../made-up'
 import { UiButton, UiDialog, UiKv } from '../ui'
 
 const v = computed(() => {

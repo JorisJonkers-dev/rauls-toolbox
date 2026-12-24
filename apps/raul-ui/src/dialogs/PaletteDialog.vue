@@ -3,7 +3,7 @@
      it with the arrow keys; Enter and a click run the row. -->
 <script setup lang="ts">
 import { computed } from 'vue'
-import { act, G, inp, tick } from '../bridge'
+import { act, G, inp, tick } from '../made-up'
 import { UiPalette } from '../ui'
 
 const m = computed(() => {

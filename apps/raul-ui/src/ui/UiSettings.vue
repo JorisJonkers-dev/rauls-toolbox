@@ -13,6 +13,7 @@ providePlace('gset')
 <style>
 .ui-settings {
   display: block;
+  width: 100%;
   max-width: 920px;
 
   /* in the middle of the page, as the settings of a game are */

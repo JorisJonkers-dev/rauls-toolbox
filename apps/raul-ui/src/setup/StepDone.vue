@@ -3,7 +3,7 @@
      LOD) with its state at the end of the line. Next goes to Home. -->
 <script setup lang="ts">
 import { computed } from 'vue'
-import { act, G, tick } from '../bridge'
+import { act, G, tick } from '../made-up'
 import { UiPanel, UiRow, UiRows, UiStatus, UiStepNav } from '../ui'
 
 interface Part { name: string; kind: string; label: string }

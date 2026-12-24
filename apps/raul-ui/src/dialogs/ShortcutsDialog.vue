@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!-- The keys of the app: one row per shortcut, the key cap first. -->
 <script setup lang="ts">
-import { act, G } from '../bridge'
+import { act, G } from '../made-up'
 import { UiButton, UiDialog, UiKbd, UiRow, UiRows } from '../ui'
 </script>
 

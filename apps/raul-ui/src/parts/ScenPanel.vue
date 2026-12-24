@@ -3,7 +3,7 @@
      sample history. The legacy state holds them; this draws them. -->
 <script setup lang="ts">
 import { computed } from 'vue'
-import { act, G, tick } from '../bridge'
+import { act, G, tick } from '../made-up'
 import { UiButton, UiFloat, UiRow, UiRows, UiSwitch } from '../ui'
 
 const rows = computed(() => {

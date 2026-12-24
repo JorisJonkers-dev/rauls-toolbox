@@ -5,7 +5,7 @@
      goes between the head and the bar (a folder), #acts holds the buttons at the end of the head. -->
 <script setup lang="ts">
 import type { RunItem } from '../ui'
-import { act } from '../bridge'
+import { act } from '../made-up'
 import { UiDownloadRun } from '../ui'
 
 defineProps<{

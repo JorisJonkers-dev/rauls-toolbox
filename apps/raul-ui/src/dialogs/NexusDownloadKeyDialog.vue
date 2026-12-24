@@ -2,7 +2,7 @@
 <!-- Connect Nexus to download automatically: a Premium key, or the manual guide. -->
 <script setup lang="ts">
 import { computed } from 'vue'
-import { act, G, inp, tick } from '../bridge'
+import { act, G, inp, tick } from '../made-up'
 import { UiButton, UiDialog, UiField, UiText } from '../ui'
 
 const draft = computed(() => {

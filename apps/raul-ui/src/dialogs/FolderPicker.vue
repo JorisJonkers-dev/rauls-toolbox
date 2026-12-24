@@ -4,7 +4,7 @@
 <script setup lang="ts">
 import type { PickItem } from '../ui'
 import { computed, onMounted, ref } from 'vue'
-import { act, G, tick } from '../bridge'
+import { act, G, tick } from '../made-up'
 import { UiButton, UiDialog, UiEmpty, UiPickList } from '../ui'
 
 const d = computed(() => {

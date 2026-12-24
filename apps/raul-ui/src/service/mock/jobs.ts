@@ -1,0 +1,184 @@
+// SPDX-License-Identifier: GPL-3.0-only
+/* The made-up runs of the jobs that Raul has. Every mod, plugin, folder and message here is invented; the shapes are those of
+   the real jobs, and the compiler checks them. A job that is new in jobs.json needs a script here before this file compiles. */
+import type { DoctorOutcome, DoctorOutcomeFindingOut, LogsOutcomeLogRecord } from '../jobs.gen'
+import type { JobName, OutcomeOf, RequestOf } from '../types'
+import type { End, Script, Step } from './script'
+import { failed, refused, stepsOf } from './script'
+
+const INSTANCE = 'Demo'
+const FINDINGS: DoctorOutcomeFindingOut[] = [
+  {
+    code: 'loadorder.missing-master',
+    severity: 'error',
+    subject: 'Lantern Patch.esp',
+    message: 'Needs Lantern Core.esm, which is not in the load order. Install Lantern Core or disable this plugin.',
+  },
+  {
+    code: 'extender.version-unknown',
+    severity: 'warning',
+    subject: 'script extender',
+    message: 'The version cannot be read. Install the script extender again.',
+  },
+  {
+    code: 'game.no-backup',
+    severity: 'info',
+    subject: 'game folder',
+    message: 'There is no copy of the game folder. Make one to go back to.',
+  },
+]
+const CHECKS = [
+  'Reading the game folder',
+  'Reading the mods',
+  'Reading the load order',
+  'Checking the script extender',
+  'Checking the engine',
+]
+const RANK = ['info', 'warning', 'error']
+
+function findings(): DoctorOutcome['summary'] {
+  const count = (severity: string): number => FINDINGS.filter((f) => f.severity === severity).length
+  return {
+    errors: count('error'),
+    warnings: count('warning'),
+    info: count('info'),
+    worst: 'error',
+    findings: FINDINGS,
+  }
+}
+const lines = (): string => FINDINGS.map((f) => `${f.severity}\t${f.code}\t${f.subject}: ${f.message}`).join('\n')
+function unknown(instance: string | null | undefined): End<never> | null {
+  return instance && instance !== INSTANCE
+    ? refused(`there is no Instance \`${instance}\` in the settings; this demo has one, \`${INSTANCE}\``)
+    : null
+}
+
+function* doctor(request: RequestOf<'doctor'>): Generator<Step, End<OutcomeOf<'doctor'>>, void> {
+  if (request.base && (request.instance || request.profile)) {
+    return {
+      failure: { kind: 'invalid', summary: 'a base copy is checked by itself: give a base, or an Instance and a Profile, not both' },
+    }
+  }
+  const no = unknown(request.instance)
+  if (no) return no
+  yield* stepsOf(CHECKS)
+  const fail_on = request.fail_on ?? 'error'
+  const found = FINDINGS.some((f) => RANK.indexOf(f.severity) >= RANK.indexOf(fail_on))
+  return {
+    value: {
+      target: request.base ? 'base' : 'instance',
+      fail_on,
+      found,
+      summary: findings(),
+      report: null,
+    },
+    text: lines(),
+    exit: found ? 1 : 0,
+  }
+}
+
+function* verify(request: RequestOf<'verify'>): Generator<Step, End<OutcomeOf<'verify'>>, void> {
+  const no = unknown(request.instance)
+  if (no) return no
+  yield* stepsOf([...CHECKS, 'Comparing the engine with its install record'])
+  return {
+    value: {
+      fail_on: request.fail_on ?? 'error',
+      verified: false,
+      doctor: findings(),
+      nv_rs: { installed: false, verified: true, message: 'nv-rs is not installed' },
+      launch_plan: null,
+      report: null,
+    },
+    text: `not confirmed\n${lines()}`,
+    exit: 3,
+  }
+}
+
+const ROOT = '/games/New Vegas'
+function* gameFind(request: RequestOf<'game_find'>): Generator<Step, End<OutcomeOf<'game_find'>>, void> {
+  const folders = request.path ?? []
+  yield* stepsOf([...folders, 'The usual places of this machine'])
+  return {
+    value: {
+      installs: [
+        {
+          game: 'new-vegas',
+          store: 'steam',
+          root: ROOT,
+          data_folder: `${ROOT}/Data`,
+          executable: `${ROOT}/FalloutNV.exe`,
+          version: '1.4.0.525',
+        },
+      ],
+      looked_at: folders.length + 1,
+    },
+    text: `${ROOT}\tnew-vegas\t1.4.0.525`,
+    exit: 0,
+  }
+}
+
+const RUN = 'demo-run'
+const SAID: [LogsOutcomeLogRecord['level'], string, string | null][] = [
+  ['info', 'the game started', null],
+  ['info', 'a mod was loaded', 'lantern-core'],
+  ['warn', 'a texture is larger than it needs to be', 'better-doors'],
+  ['info', 'a save was written', null],
+  ['error', 'a script stopped', 'lantern-patch'],
+]
+function record(n: number): LogsOutcomeLogRecord {
+  const [level, msg, mod] = SAID[n % SAID.length] ?? ['info', 'nothing happened', null]
+  return {
+    ts: new Date(Date.UTC(2026, 0, 1, 12, 0, n)).toISOString(),
+    level,
+    msg,
+    mod,
+    run_id: RUN,
+    seq: n,
+  }
+}
+function line(r: LogsOutcomeLogRecord): string {
+  return `${r.ts} ${r.level.padEnd(5)} ${r.msg}${r.mod
+    ? ` mod=${r.mod}`
+    : ''}`
+}
+
+function* logs(request: RequestOf<'logs'>): Generator<Step, End<OutcomeOf<'logs'>>, void> {
+  if (request.filter || request.since || request.count_by?.length) {
+    return refused('this demo shows made-up records and cannot filter or count them')
+  }
+  if (request.run && request.run !== 'last' && request.run !== 'all' && !RUN.startsWith(request.run)) {
+    return failed(`there is no run \`${request.run}\`; this demo has one, \`${RUN}\``)
+  }
+  /* it follows until it is cancelled, as the real job does */
+  for (let n = 0; request.follow; n++) {
+    const r = record(n)
+    yield {
+      text: line(r),
+      value: r,
+    }
+  }
+  yield* stepsOf(['Reading the run logs'])
+  const all = SAID.map((_, n) => record(n))
+  const records = all.slice(Math.max(0, all.length - (request.limit ?? all.length)))
+  return {
+    value: {
+      count_by: [],
+      counts: [],
+      groups: 0,
+      matched: all.length,
+      records,
+      runs: [RUN],
+      unreadable: [],
+    },
+    text: records.map(line).join('\n'),
+    exit: 0,
+  }
+}
+
+export const JOBS: { [N in JobName]: Script<RequestOf<N>, OutcomeOf<N>> } = {
+  doctor,
+  game_find: gameFind,
+  logs,
+  verify,
+}

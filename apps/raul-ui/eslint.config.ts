@@ -42,12 +42,25 @@ const RAW_HTML = [
   'dd',
 ]
 
+/* the folders that only put the shared components together */
+const PAGES = [
+  'src/pages',
+  'src/setup',
+  'src/parts',
+  'src/dialogs',
+]
+
 export default antfu(
   {
     vue: true,
     typescript: true,
     formatters: false,
-    ignores: ['dist/**', 'node_modules/**'],
+    ignores: [
+      'dist/**',
+      'node_modules/**',
+      'src/service/jobs.gen.ts',
+      'src/service/jobs.json',
+    ],
   },
   {
     rules: {
@@ -81,6 +94,11 @@ export default antfu(
         { assertionStyle: 'never' },
       ],
     },
+  },
+  {
+    /* the tests run with the runner of Node (scripts/test.ts), which needs no package */
+    files: ['**/*.test.ts'],
+    rules: { 'test/no-import-node-test': 'off' },
   },
   {
     files: ['**/*.vue'],
@@ -125,12 +143,31 @@ export default antfu(
     },
   },
   {
-    files: [
-      'src/pages/**/*.vue',
-      'src/setup/**/*.vue',
-      'src/parts/**/*.vue',
-      'src/dialogs/**/*.vue',
-    ],
+    files: PAGES.map((folder) => `${folder}/**/*.{ts,vue}`),
+    rules: {
+      /* a page reads jobs through src/service and nothing else reaches the program; what a page still makes up comes from
+         made-up.ts, so the import says so */
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            { regex: 'service/', message: 'Import from ../service only.' },
+            { regex: '(bridge|mock)$', message: 'Import from ../made-up, so it shows that the page is not real yet.' },
+            {
+              group: ['@tauri-apps/*'],
+              message: 'Only a wire of the service talks to the desktop shell.',
+            },
+          ],
+        },
+      ],
+      'no-restricted-globals': [
+        'error',
+        { name: 'fetch', message: 'A page reads nothing itself: use a job.' },
+      ],
+    },
+  },
+  {
+    files: PAGES.map((folder) => `${folder}/**/*.vue`),
     rules: {
       'vue/no-restricted-html-elements': [
         'error',

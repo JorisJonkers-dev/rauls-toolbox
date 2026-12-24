@@ -6,7 +6,7 @@
 import type { HomeCheck } from '../legacy'
 import type { RowParts, TimeBar } from '../ui'
 import { computed } from 'vue'
-import { act, G, tick } from '../bridge'
+import { act, G, tick } from '../made-up'
 import { runProf } from '../parts/runs'
 import {
   UiButton,

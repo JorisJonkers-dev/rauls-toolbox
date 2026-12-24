@@ -7,7 +7,7 @@ import type { GsLine } from '../legacy'
 import type { GameOpt } from '../parts/GameRow.vue'
 import type { IniLine, IniSection } from '../ui'
 import { computed } from 'vue'
-import { act, G, inp, tick } from '../bridge'
+import { act, G, inp, tick } from '../made-up'
 import { rowOf, setGame, toggleGame } from '../parts/game'
 import GameRow from '../parts/GameRow.vue'
 import {

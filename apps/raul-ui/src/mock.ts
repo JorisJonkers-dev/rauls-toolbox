@@ -2,8 +2,8 @@
 // Ported-From: rauls-trusty-toolbox/raul-ui-mock
 /* The mock state of the front end: plain data made up for the demo, one profile of invented mods, one collection and a
    finished setup. It is new code, not a port: it answers the reads the components make, and nothing in it comes from the
-   game or a mod. Task #63 replaces it with the typed service interface, so every value here is a plain value a service
-   could return. The actions in A are the few the demo clicks through; the others do nothing yet. */
+   game or a mod. A screen stops reading it when its jobs exist (see made-up.ts), so every value here is a plain value a
+   job could return. The actions in A are the few the demo clicks through; the others do nothing yet. */
 import type { CollMod, Group, Legacy, ModList, Profile, Version } from './legacy'
 
 const NOW = 1_800_000_000_000
@@ -185,6 +185,7 @@ const NAV: Legacy['NAV'] = [
   [
     'Raul',
     [
+      ['commands', 'Commands', 'term'],
       ['system', 'System', 'info'],
       ['settings', 'Settings', 'gear'],
     ],
@@ -464,8 +465,6 @@ export function createMock(): Legacy {
     nxKept: () => ['', ''],
     fbGet: () => ({}),
     fbSet: nop,
-    docItems: () => ({}),
-    DOC: [],
     plural: (n, word) => `${n} ${word}${n === 1
       ? ''
       : 's'}`,

@@ -6,18 +6,22 @@
 <script setup lang="ts">
 import type { Component } from 'vue'
 import { computed } from 'vue'
-import { G, tick } from './bridge'
 import { DIALOGS } from './dialogs'
 import PaletteDialog from './dialogs/PaletteDialog.vue'
 import ZoomLayer from './dialogs/ZoomLayer.vue'
+import { G, tick } from './made-up'
 import { PAGES_VUE } from './pages'
 import MenuLayer from './parts/MenuLayer.vue'
 import ScenPanel from './parts/ScenPanel.vue'
 import ToastLayer from './parts/ToastLayer.vue'
+import { isMadeUp } from './service'
 import { STEPS_VUE } from './setup'
 import { changesBar, navGroups, playButton } from './shell'
-import { UiActionBar, UiButton, UiFooter, UiHero, UiSetupLayout, UiSidebar, UiStepper, UiTipLayer, UiTopBar, UiWelcomeMark } from './ui'
+import { UiActionBar, UiButton, UiFooter, UiHero, UiSetupLayout, UiSidebar, UiStatus, UiStepper, UiTipLayer, UiTopBar, UiWelcomeMark } from './ui'
 
+/* said on every screen, all the time: nobody may take the made-up results for their own */
+const DEMO = 'Demo data: nothing here is checked or changed on your computer'
+const madeUp = isMadeUp()
 /* the open dialog, when Vue draws it; the legacy overlay draws the others */
 const dialog = computed(() => {
   tick()
@@ -106,7 +110,7 @@ function goStep(i: number): void {
         <component :is="view.vue" v-else-if="view.vue" />
       </UiSetupLayout>
     </main>
-    <UiFooter />
+    <UiFooter><UiStatus v-if="madeUp" kind="warn" :label="DEMO" /></UiFooter>
     <component :is="dialog" v-if="dialog" />
     <PaletteDialog />
     <ZoomLayer />
@@ -140,7 +144,7 @@ function goStep(i: number): void {
         <UiButton kind="ghost" icon="x" act="vbarX" title="Dismiss" />
       </UiActionBar>
     </main>
-    <UiFooter />
+    <UiFooter><UiStatus v-if="madeUp" kind="warn" :label="DEMO" /></UiFooter>
     <component :is="dialog" v-if="dialog" />
     <PaletteDialog />
     <ZoomLayer />
@@ -152,11 +156,11 @@ function goStep(i: number): void {
 
 <style>
 /* The app shell: the window's content is a grid, the top bar over everything, the sidebar and the page side by side, the
-   footer under everything. #app is the element the legacy markup (body.html) leaves for it. The legacy script finds the
-   page by main, mscroll and wiz. */
+   footer under everything. It is as high as the window, so that a long page scrolls and the footer stays in view. The legacy
+   script finds the page by main, mscroll and wiz. */
 [id="app"] {
   display: grid;
-  flex: 1;
+  height: 100%;
   grid-template-rows: 52px 1fr 28px;
   grid-template-columns: 184px 1fr;
   min-height: 0;

@@ -1,7 +1,7 @@
 import type { RunItem } from './ui/UiDownloadRun.vue'
 // SPDX-License-Identifier: GPL-3.0-only
 /* The state the components read: the shapes of the state and the models of the demo, typed here. The mock of mock.ts provides
-   them, and the service interface that replaces it (Task #63) must return the same shapes. Only what is used is typed here. */
+   them. A screen whose jobs exist reads the generated types of src/service instead. Only what is used is typed here. */
 export interface MenuItem { title?: string | undefined; head?: string; label?: string; note?: string; icon?: string; act?: string; arg?: string; dis?: boolean | number; cur?: boolean; danger?: number; sep?: number }
 /* the open menu: what it is for, the data-k of its trigger, which edge it lines up with, and its items */
 interface MenuModel { id: string; anchor: string; alignLeft: boolean; scroll: boolean; label: string; items: MenuItem[] }
@@ -31,7 +31,6 @@ interface GameSettings {
   sessions: Session[]
   /* the game window of a benchmark: head, min or full */
   benchWin?: string
-  docRun?: number | null
   ttwUpdate?: boolean
 }
 /* a finding of the Mod Organizer 2 import: how bad, what it is about, what it says, and its code */
@@ -528,8 +527,6 @@ export interface Legacy {
   fbGet: (id: string, d?: { s?: string; d?: string }) => { s?: string; d?: string; q?: string; f?: string; x?: Record<string, string> }
   fbSet: (id: string, patch: Record<string, unknown>) => void
   /* Doctor: the checks as items by id, in groups; plural(2, 'problem') is '2 problems' */
-  docItems: (p: unknown) => Record<string, { n: string; st: string; t?: string; fix?: [label: string, act: string, arg: string] }>
-  DOC: [title: string, ids: string[]][]
   plural: (n: number, word: string) => string
   /* Stability: the places of the last run, the log lines of a run, the tested state, the two tests, a date and a version name */
   stabPlaces: (p: unknown) => StabPlace[]

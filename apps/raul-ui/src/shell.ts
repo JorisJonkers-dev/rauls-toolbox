@@ -2,7 +2,7 @@
 /* What the shell components show, read from the legacy state: the sidebar's pages with their dots and spinners, the Play
    button, the unsaved-changes bar. The components themselves only draw. */
 import type { NavGroup } from './ui/types'
-import { G } from './bridge'
+import { G } from './made-up'
 
 export function navGroups(): NavGroup[] {
   const { U } = G

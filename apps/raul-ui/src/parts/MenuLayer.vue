@@ -5,7 +5,7 @@
 <script setup lang="ts">
 import type { MenuItem } from '../ui'
 import { computed, ref, watchPostEffect } from 'vue'
-import { G, tick } from '../bridge'
+import { G, tick } from '../made-up'
 import { UiMenu } from '../ui'
 
 const m = computed(() => {

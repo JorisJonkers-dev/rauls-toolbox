@@ -1,95 +1,80 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-<!-- Doctor, built only from the shared components: one checklist, problems first, each with its fix. The status and the time of
-     the last run sit in the page bar; before the first run the page says what a run checks. While a run is going the checks
-     come in one by one, in their own order. -->
+<!-- Doctor, built only from the shared components: the findings of the job `doctor`, problems first. The status and the time of
+     the last run sit in the page bar; before the first run the page says what a run does. While a run is going a bar shows the
+     check it is at. -->
 <script setup lang="ts">
+import type { DoctorOutcomeFindingOut } from '../service'
 import type { RowParts } from '../ui'
 import { computed } from 'vue'
-import { G, tick } from '../bridge'
-import { jobOf } from '../parts/jobs'
-import { UiButton, UiEmpty, UiPage, UiPageBar, UiRow, UiRows, UiStatus } from '../ui'
+import { barOf, endedText, endOf, UNANSWERED } from '../parts/jobRun'
+import { isBusy, useRun } from '../service'
+import { UiButton, UiEmpty, UiJobCard, UiNotice, UiPage, UiPageBar, UiRow, UiRows, UiStatus } from '../ui'
 
 const ROW: RowParts = {
-  meta: ['260px'],
-  acts: '150px',
+  meta: ['140px'],
 }
-const RANK: Record<string, number> = { fail: 0, warn: 1, info: 2, ok: 3 }
-
-interface Check {
-  key: string
-  name: string
-  state: [kind: string, label: string]
-  fix: [label: string, act: string, arg: string] | null
+/* the order of the severities, and how each looks; one that this build does not know comes last */
+const LOOK: Record<string, [rank: number, kind: string, label: string]> = {
+  error: [0, 'fail', 'Problem'],
+  warning: [1, 'warn', 'Warning'],
+  info: [2, 'info', 'Note'],
+}
+const lookOf = (f: DoctorOutcomeFindingOut): [number, string, string] => LOOK[f.severity] ?? [3, 'off', f.severity]
+function plural(n: number, word: string): string {
+  return `${n} ${word}${n === 1
+    ? ''
+    : 's'}`
 }
 
+const run = useRun('doctor')
 const v = computed(() => {
-  tick()
-  const { S } = G
-  const p = G.P()
-  const it = p
-    ? G.docItems(p)
-    : {}
-  const keys = G.DOC.flatMap((g) => g[1])
-  const ran = S.g.docRun ?? 0
-  const j = jobOf('doctor')
-  const at = j
-    ? Math.floor(j.p * keys.length)
-    : keys.length
-  const items = keys.map((k, i) => {
-    const x = it[k]
-    return {
-      k,
-      i,
-      x,
-      done: !!ran && (!j || i < at),
-      cur: !!j && i === at,
-    }
-  })
-  const rank = (st?: string): number => RANK[st ?? ''] ?? 4
-  const list = j || !ran
-    ? items
-    : items.slice().sort((a, b) => rank(a.x?.st) - rank(b.x?.st) || a.i - b.i)
-  const f = items.filter((x) => x.done && x.x?.st === 'fail').length
-  const w = items.filter((x) => x.done && x.x?.st === 'warn').length
+  const state = run.value
+  const busy = isBusy(state.phase)
+  const found = state.value?.summary
   const status: [string, string][] = []
-  if (j) {
-    status.push(['run', `Checking ${Math.min(keys.length, at + 1)} of ${keys.length}`])
-  } else if (ran && f) {
+  if (busy) {
+    status.push([
+      'run',
+      state.phase === 'stopping'
+        ? 'Stopping'
+        : 'Checking',
+    ])
+  }
+  if (found?.errors) {
     status.push([
       'fail',
-      G.plural(f, 'problem'),
+      plural(found.errors, 'problem'),
     ])
   }
-  if (!j && ran && w) {
+  if (found?.warnings) {
     status.push([
       'warn',
-      G.plural(w, 'warning'),
+      plural(found.warnings, 'warning'),
     ])
   }
-  if (!j && ran && !f && !w) status.push(['ok', 'All good'])
-  const checks: Check[] = list.map((c) => ({
-    key: c.k,
-    name: c.x?.n ?? c.k,
-    state: c.cur
-      ? ['run', 'Checking…']
-      : !c.done
-          ? ['wait', 'Not checked']
-          : [c.x?.st ?? 'off', c.x?.t ?? ''],
-    fix: c.done && c.x?.fix && c.x.st !== 'ok'
-      ? c.x.fix
-      : null,
-  }))
+  if (found && !found.errors && !found.warnings) status.push(['ok', 'All good'])
   return {
-    ran: !!ran,
-    running: !!j,
+    busy,
+    unanswered: state.unanswered,
     status,
-    note: ran && !j
-      ? `Ran ${G.ago(ran)} · ${p?.name ?? ''}`
-      : '',
-    names: items.map((c) => c.x?.n ?? c.k).join(' · '),
-    checks,
+    ran: state.phase !== 'idle',
+    note: endedText(state),
+    bar: barOf(state),
+    /* a completed run speaks through its findings, when it has them */
+    end: found
+      ? null
+      : endOf(state),
+    findings: (found?.findings ?? [])
+      .map((f) => ({
+        ...f,
+        look: lookOf(f),
+      }))
+      .sort((a, b) => a.look[0] - b.look[0]),
   }
 })
+function start(): void {
+  void run.start({})
+}
 </script>
 
 <template>
@@ -98,20 +83,26 @@ const v = computed(() => {
       <UiPageBar icon="doctor" title="Doctor" :note="v.note">
         <template #status><UiStatus v-for="s in v.status" :key="s[1]" :kind="s[0]" :label="s[1]" /></template>
         <template #actions>
-          <UiButton v-if="v.running" kind="ghost" label="Cancel" act="cancelJob" arg="doctor" />
-          <UiButton v-else-if="v.ran" icon="refresh" label="Run again" act="docRun" />
-          <UiButton v-else kind="primary" icon="refresh" label="Run all checks" act="docRun" data-tour="doctor-run" />
+          <UiButton v-if="v.busy" kind="ghost" label="Cancel" @click="run.cancel()" />
+          <UiButton v-else-if="v.ran" icon="refresh" label="Run again" @click="start" />
+          <UiButton v-else kind="primary" icon="refresh" label="Run all checks" data-tour="doctor-run" @click="start" />
         </template>
       </UiPageBar>
     </template>
 
-    <UiEmpty v-if="!v.ran && !v.running" text="Run the checks to see how your setup is doing" :detail="v.names" />
+    <UiNotice v-if="v.unanswered" kind="warn" :text="UNANSWERED.text" :details="UNANSWERED.details" />
+    <UiJobCard v-if="v.busy" kind="doctor" title="Checking your setup" :bar="v.bar" />
+    <UiNotice v-else-if="v.end" :kind="v.end.kind" :text="v.end.text" />
+    <UiEmpty
+      v-else-if="!v.ran" text="Run the checks to see how your setup is doing"
+      detail="It looks at the game folder, your mods, the load order, the script extender and the engine. It changes nothing."
+    />
+    <UiEmpty v-else-if="!v.findings.length" text="Nothing to report" detail="Every check passed." />
     <UiRows v-else>
-      <UiRow v-for="c in v.checks" :key="c.key" :parts="ROW" :name="c.name">
-        <template #meta0><UiStatus :kind="c.state[0]" :label="c.state[1]" /></template>
-        <template #acts>
-          <UiButton v-if="c.fix" sm :label="c.fix[0]" :act="c.fix[1]" :arg="c.fix[2]" />
-        </template>
+      <UiRow
+        v-for="(f, i) in v.findings" :key="i" :parts="ROW" :name="f.subject" :note="f.code" :sub="f.message" tall
+      >
+        <template #meta0><UiStatus :kind="f.look[1]" :label="f.look[2]" /></template>
       </UiRow>
     </UiRows>
   </UiPage>

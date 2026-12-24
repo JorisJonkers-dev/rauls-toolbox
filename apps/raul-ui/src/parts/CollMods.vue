@@ -6,7 +6,7 @@
 import type { RowParts } from '../ui'
 import type { Coll } from './collection'
 import { computed } from 'vue'
-import { act, G, inp, tick } from '../bridge'
+import { act, G, inp, tick } from '../made-up'
 import {
   UiButton,
   UiChip,

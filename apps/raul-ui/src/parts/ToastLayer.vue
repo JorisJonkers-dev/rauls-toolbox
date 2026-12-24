@@ -3,7 +3,7 @@
      state holds them and runs their timers (it pauses a timer while the pointer or focus is on a toast); this only draws. -->
 <script setup lang="ts">
 import { computed } from 'vue'
-import { act, G, tick } from '../bridge'
+import { act, G, tick } from '../made-up'
 import { UiButton, UiToast, UiToasts } from '../ui'
 
 const m = computed(() => {

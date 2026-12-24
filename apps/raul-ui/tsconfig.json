@@ -7,13 +7,15 @@
     "moduleResolution": "bundler",
     "resolveJsonModule": true,
     "types": ["node"],
+    "allowImportingTsExtensions": true,
     "strict": true,
     "exactOptionalPropertyTypes": true,
     "noUncheckedIndexedAccess": true,
+    "noEmit": true,
     "esModuleInterop": true,
     "isolatedModules": true,
     "skipLibCheck": true
   },
-  "include": ["src/**/*.ts", "src/**/*.vue", "env.d.ts", "vite.config.ts", "eslint.config.ts"],
+  "include": ["src/**/*.ts", "src/**/*.vue", "scripts/**/*.ts", "env.d.ts", "vite.config.ts", "eslint.config.ts"],
   "exclude": ["node_modules", "dist"]
 }

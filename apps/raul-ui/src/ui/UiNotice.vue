@@ -2,9 +2,11 @@
 <!-- The gallery's notice: icon, one short sentence, a Details link when there is more, at most one action on the line
      (#action). Details opens the shared dialog with the text (#details, or details) and any more buttons (#more).
      inline: the text sits under the sentence (in a dialog, or where a title and a line belong together) and there is no
-     Details link; #action may hold several buttons, kept at the end. -->
+     Details link; #action may hold several buttons, kept at the end.
+     focus: it takes the focus when it appears, for a question about what the player just did. The notice takes it and not its
+     button, so a key that is held down does not answer the question. -->
 <script setup lang="ts">
-import { computed, inject, ref, useSlots } from 'vue'
+import { computed, inject, onMounted, ref, useSlots, useTemplateRef } from 'vue'
 import { PLACE, providePlace, toValue } from './context'
 import UiButton from './UiButton.vue'
 import UiDialog from './UiDialog.vue'
@@ -20,6 +22,7 @@ const p = defineProps<{
   inline?: boolean | undefined
   /* spin: the icon turns, for a notice about work that is going on (kind acc) */
   spin?: boolean | undefined
+  focus?: boolean | undefined
 }>()
 
 /* in a panel the notice brings no margin of its own: the panel's gap is its room */
@@ -39,15 +42,19 @@ const role = computed(() => p.kind === 'err' || p.kind === 'warn'
   ? 'alert'
   : 'status')
 const open = ref(false)
+const box = useTemplateRef<HTMLElement>('box')
+onMounted(() => {
+  if (p.focus) box.value?.focus()
+})
 </script>
 
 <template>
-  <div v-if="inline" class="ui-notice ui-inl" :class="[`ui-n-${kind}`, where === 'panel' && 'ui-notice-in-panel']" :role="role">
+  <div v-if="inline" ref="box" :tabindex="focus ? -1 : undefined" class="ui-notice ui-inl" :class="[`ui-n-${kind}`, where === 'panel' && 'ui-notice-in-panel']" :role="role">
     <UiIcon :name="icon ?? ICON[kind]" :cls="spin ? 'spin' : ''" />
     <span class="ui-nb"><span class="ui-nt">{{ text }}</span><span v-if="details || $slots.details" class="ui-nd"><slot name="details">{{ details }}</slot></span></span>
     <span v-if="$slots.action" class="ui-na"><slot name="action" /></span>
   </div>
-  <div v-else class="ui-notice" :class="[`ui-n-${kind}`, where === 'panel' && 'ui-notice-in-panel']" :role="role">
+  <div v-else ref="box" :tabindex="focus ? -1 : undefined" class="ui-notice" :class="[`ui-n-${kind}`, where === 'panel' && 'ui-notice-in-panel']" :role="role">
     <UiIcon :name="icon ?? ICON[kind]" :cls="spin ? 'spin' : ''" />
     <span class="ui-nt" :title="text">{{ text }}</span>
     <UiLink v-if="more" label="Details" in-notice @click="open = true" />

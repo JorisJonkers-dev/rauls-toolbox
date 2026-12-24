@@ -5,7 +5,7 @@
 import type { InstallRun } from '../legacy'
 import type { Coll } from './collection'
 import { computed } from 'vue'
-import { G, tick } from '../bridge'
+import { G, tick } from '../made-up'
 import {
   hit,
   pageSlice,

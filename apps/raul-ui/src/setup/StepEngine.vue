@@ -4,7 +4,7 @@
      it turns red and shakes and the row says Required. A failed download offers Try again on the row. -->
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { act, G, tick } from '../bridge'
+import { act, G, tick } from '../made-up'
 import { STEP_ROW, UiButton, UiNotice, UiPanel, UiRow, UiRows, UiStatus, UiStepNav, UiStepProgress } from '../ui'
 import { jobP, useAutoStart } from './job'
 import { useRequired } from './required'

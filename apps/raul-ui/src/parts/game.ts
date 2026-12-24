@@ -2,7 +2,7 @@
 /* The game options as rows, for the pages that show them (Game settings, and the settings of a benchmark). */
 import type { GsField } from '../legacy'
 import type { GameOpt } from './GameRow.vue'
-import { act, G, inp } from '../bridge'
+import { act, G, inp } from '../made-up'
 
 /* an option with its value and choices; saved shows the saved game settings instead of the ones being edited */
 export function rowOf(f: GsField, saved = false): GameOpt {
