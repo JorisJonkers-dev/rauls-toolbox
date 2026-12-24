@@ -28,6 +28,10 @@ nvmod profile finish --instance ~/fnv --prefix <prefix>
 - `apply` writes only in the Instance and the named prefix, through a transaction with a journal; a failed or interrupted
   run is rolled back, and what apply displaces is backed up. The next `apply` or `finish` copies back what the game
   changed. `--dry-run` writes nothing.
+- What is placed in a prefix is recorded in `.nvmod/prefix/<key>/state.json`, and your own files are saved beside it in
+  `originals/`. When that record is there and cannot be read, `apply` and `finish` are refused (exit 2) and change
+  nothing. You can delete the record: a saved file of yours is never replaced by a placed one, and a file that was
+  changed since then stops the run and is named, because nothing else holds the change.
 - A missing or unreadable `settings.ini` means every switch is off.
 
 ## Limits and known faults
