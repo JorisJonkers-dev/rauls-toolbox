@@ -364,8 +364,10 @@ struct Activated {
     warnings: Vec<String>,
 }
 
-/// An enabled packed LOD Mod's stub is active and last in the Load order, so the game registers the archive it names
-/// and the archive's files win over every other far view. Installing a Mod does not activate a plugin the Profile
+/// An enabled packed LOD Mod's stub is active and last in the Load order, so the game registers the archive it names.
+/// Of the archives with a marker the last one wins, so with JIP LN its files win over every other far view; without
+/// JIP LN an archive loaded before it keeps the files both have, and the Doctor says so
+/// (`archive.packed-lod-loses`). Installing a Mod does not activate a plugin the Profile
 /// already knew (an earlier LOD Mod's stub of the same name, kept inactive after that Mod was turned off or
 /// replaced), so this is done here. A stub that cannot be placed gives a warning; the Mod is in either way.
 fn activate_stub(instance: &NvmodInstance, profile: &str, name: &str) -> Activated {

@@ -40,13 +40,16 @@
 //! kind = "weapon"
 //! group = "other"
 //! ```
+//!
+//! A player's own file ([`RuleSet::over`]) goes in front of a set and may lean on it: it needs no
+//! `[file_kinds]` and no `other`, and its rules may name the groups of that set.
 
 use std::collections::BTreeSet;
 use std::fmt;
 
 use globset::{GlobBuilder, GlobMatcher};
 use nvbase_schema::{Unsupported, check};
-use nvdata_vfs::VPath;
+use nvdata_precedence::VPath;
 use serde::Deserialize;
 
 use crate::id::{FileKind, GroupId, NameRefused, UseKind};
@@ -350,7 +353,7 @@ struct RawRuleSet {
     id: String,
     rule_set_version: u32,
     title: String,
-    file_kinds: RawKinds,
+    file_kinds: Option<RawKinds>,
     #[serde(default, rename = "group")]
     groups: Vec<RawGroup>,
     #[serde(default, rename = "rule")]
@@ -386,6 +389,22 @@ impl RuleSet {
     ///
     /// [`RuleSetError`] for anything the module documentation says is refused.
     pub fn parse(text: &str) -> Result<Self, RuleSetError> {
+        Self::read(text, None)
+    }
+
+    /// Reads a player's rule file and puts it in front of `base` ([`RuleSet::layered`]). The file
+    /// may leave `[file_kinds]` and the group `other` out, and its rules may name the groups of
+    /// `base`.
+    ///
+    /// # Errors
+    ///
+    /// [`RuleSetError`] as for [`RuleSet::parse`]: the file is refused whole.
+    pub fn over(text: &str, base: &Self) -> Result<Self, RuleSetError> {
+        Ok(Self::layered(&Self::read(text, Some(base))?, base))
+    }
+
+    /// [`RuleSet::parse`], or with a `base` the file that goes in front of it.
+    fn read(text: &str, base: Option<&Self>) -> Result<Self, RuleSetError> {
         if text.len() > MAX_BYTES {
             return Err(RuleSetError::TooLarge(text.len()));
         }
@@ -404,8 +423,16 @@ impl RuleSet {
         if raw.rule_set_version == 0 {
             return Err(RuleSetError::VersionZero);
         }
-        let texture_extensions = extensions(raw.file_kinds.texture)?;
-        let mesh_extensions = extensions(raw.file_kinds.mesh)?;
+        let file_kinds = match raw.file_kinds {
+            Some(kinds) => kinds,
+            None if base.is_some() => RawKinds {
+                texture: Vec::new(),
+                mesh: Vec::new(),
+            },
+            None => return Err(RuleSetError::Syntax("missing field `file_kinds`".into())),
+        };
+        let texture_extensions = extensions(file_kinds.texture)?;
+        let mesh_extensions = extensions(file_kinds.mesh)?;
         if let Some(both) = texture_extensions
             .iter()
             .find(|extension| mesh_extensions.contains(extension))
@@ -428,10 +455,13 @@ impl RuleSet {
                 on_disagreement: group.on_disagreement,
             });
         }
-        if !groups.iter().any(|group| group.id.is_other()) {
+        if base.is_none() && !groups.iter().any(|group| group.id.is_other()) {
             return Err(RuleSetError::NoOtherGroup);
         }
-        let known = |id: &GroupId| groups.iter().any(|group| &group.id == id);
+        let known = |id: &GroupId| {
+            groups.iter().any(|group| &group.id == id)
+                || base.is_some_and(|base| base.group(id).is_some())
+        };
 
         let mut rules = Vec::new();
         for (index, raw_rule) in raw.rules.into_iter().enumerate() {
@@ -483,8 +513,9 @@ impl RuleSet {
 
     /// Puts a player's rule set in front of a base one: the player's rules and use rules come
     /// first, so they win; a group of the player's with the id of a base group replaces its title and
-    /// policy; new groups are added; the extension lists are joined. The result is named after
-    /// both and takes the player's version.
+    /// policy; new groups are added; the extension lists are joined, and an extension that the
+    /// two sides give a different kind has the player's. The result is named after both and takes
+    /// the player's version.
     #[must_use]
     pub fn layered(player: &Self, base: &Self) -> Self {
         let mut groups = base.groups.clone();
@@ -494,16 +525,20 @@ impl RuleSet {
                 None => groups.push(group.clone()),
             }
         }
-        let join = |first: &[String], second: &[String]| {
-            let all: BTreeSet<&String> = first.iter().chain(second).collect();
+        // The player's extensions of one kind, and those of the base that the player has not made
+        // the other kind.
+        let join = |mine: &[String], other_kind: &[String], theirs: &[String]| {
+            let kept = theirs.iter().filter(|e| !other_kind.contains(e));
+            let all: BTreeSet<&String> = mine.iter().chain(kept).collect();
             all.into_iter().cloned().collect::<Vec<_>>()
         };
+        let (textures, meshes) = (&player.texture_extensions, &player.mesh_extensions);
         Self {
             id: format!("{}+{}", player.id, base.id),
             version: player.version,
             title: player.title.clone(),
-            texture_extensions: join(&player.texture_extensions, &base.texture_extensions),
-            mesh_extensions: join(&player.mesh_extensions, &base.mesh_extensions),
+            texture_extensions: join(textures, meshes, &base.texture_extensions),
+            mesh_extensions: join(meshes, textures, &base.mesh_extensions),
             groups,
             rules: player.rules.iter().chain(&base.rules).cloned().collect(),
             use_rules: player
@@ -1076,6 +1111,64 @@ group = "extra"
             .map(|r| r.kind.as_str())
             .collect();
         assert_eq!(kinds, ["b", "a"]);
+    }
+
+    /// The head of a player's file, which names no kinds of file and no groups.
+    const MINE: &str =
+        "schema_version = 1\nid = \"mine\"\nrule_set_version = 1\ntitle = \"My rules\"\n";
+
+    #[test]
+    fn a_file_over_a_set_may_name_its_groups_and_its_rules_come_first() {
+        covers(&[ids::staging::asset_groups::PLAYER_RULES]);
+        let base = set("[[rule]]\ngroup = \"roads\"\nfolder = \"x\"\n");
+        let text = format!("{MINE}[[rule]]\ngroup = \"rocks\"\nfolder = \"x/odd\"\n");
+        let rules = RuleSet::over(&text, &base).unwrap();
+        assert_eq!(group_of(&rules, "x/odd/a.dds").as_deref(), Some("rocks"));
+        assert_eq!(group_of(&rules, "x/a.dds").as_deref(), Some("roads"));
+        assert_eq!(rules.kind_of("a.dds"), FileKind::Texture);
+        assert_eq!(rules.groups().len(), base.groups().len());
+        // Alone the same text is no rule set.
+        assert!(matches!(
+            RuleSet::parse(&text),
+            Err(RuleSetError::Syntax(why)) if why.contains("file_kinds")
+        ));
+    }
+
+    #[test]
+    fn the_example_of_the_feature_page_is_a_file_that_raul_reads() {
+        let page = include_str!("../../../docs/features/asset-groups-and-picks.md");
+        let (_, rest) = page.split_once("```toml\n").unwrap();
+        let (example, _) = rest.split_once("```").unwrap();
+        let rules = RuleSet::over(example, &RuleSet::shipped()).unwrap();
+        for (path, group) in [
+            ("textures/made-up/tarmac/a.dds", "roads"),
+            ("textures/any/big_sign_2.dds", "signs"),
+        ] {
+            assert_eq!(group_of(&rules, path).as_deref(), Some(group), "{path}");
+        }
+    }
+
+    #[test]
+    fn a_file_over_a_set_is_refused_whole_for_one_bad_rule() {
+        let base = set("");
+        let text = format!(
+            "{MINE}[[rule]]\ngroup = \"rocks\"\nfolder = \"x\"\n[[rule]]\ngroup = \"nogroup\"\nfolder = \"y\"\n"
+        );
+        assert_eq!(
+            RuleSet::over(&text, &base).unwrap_err(),
+            RuleSetError::UnknownGroup {
+                at: "rule 2".into(),
+                group: "nogroup".into()
+            }
+        );
+    }
+
+    #[test]
+    fn the_kind_a_player_gives_an_extension_replaces_that_of_the_base() {
+        let text = format!("{MINE}[file_kinds]\nmesh = [\"dds\"]\n");
+        let rules = RuleSet::over(&text, &set("")).unwrap();
+        assert_eq!(rules.kind_of("a.dds"), FileKind::Mesh);
+        assert_eq!(rules.kind_of("a.nif"), FileKind::Mesh);
     }
 
     #[test]

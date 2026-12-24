@@ -42,7 +42,7 @@ impl std::error::Error for PathRefused {}
 ///
 /// Returns [`PathRefused`] when the path is absolute, has a `..` part or a control character,
 /// or has no parts.
-pub(crate) fn parts(raw: &str) -> Result<Vec<&str>, PathRefused> {
+pub fn parts(raw: &str) -> Result<Vec<&str>, PathRefused> {
     if raw.chars().any(char::is_control) {
         return Err(PathRefused::ControlCharacter);
     }

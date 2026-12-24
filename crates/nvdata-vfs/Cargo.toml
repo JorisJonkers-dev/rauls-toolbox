@@ -14,6 +14,7 @@ parser = true
 
 [dependencies]
 nvdata-bsa = { path = "../nvdata-bsa" }
+nvdata-precedence = { path = "../nvdata-precedence" }
 workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
 
 [dev-dependencies]

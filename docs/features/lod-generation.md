@@ -45,6 +45,27 @@ lodwright generate --data ~/data-folder --load-order plugins.txt --out ~/lod-out
   (or request) it answers `unsupported` (exit 3) and writes nothing.
 - `lodwright generate --events FILE` writes one JSON line per finished terrain, object and tree block.
 
+### Packed LOD, and when you may still see the original distant land
+
+Raul packs the LOD it generates into one archive, `Lodwright LOD.bsa`, with a small Plugin that makes the game open it
+and an empty file `Lodwright LOD.override`. (`lodwright` on its own writes loose files unless the request asks for an
+archive.)
+
+The game opens its own archives before this one, and some of them hold files with the same names. Of two archives with the
+same file the game uses the one it opened first. Public documentation says so (`[documented: geckwiki.com "BSA Files"]`); **nobody has verified it in the game yet**.
+So on the original game you may still see the original distant land, in all places or only in some.
+
+Two things help. You need only one of them:
+
+- **Install JIP LN**, a plugin for the script extender. It reads the `.override` file and lets the new archive win. You do
+  not have to generate the LOD again.
+- **Turn packing off** and generate the LOD again. The files are then loose files in the Mod, and a loose file wins over
+  every archive while archive invalidation is on:
+  `raul-legacy lod settings set output.pack false --instance ~/raul/inst --profile Default`.
+
+`raul doctor` warns with `archive.packed-lod-loses` when the packed LOD and an archive that loads before it hold the same
+files and JIP LN is not in the Profile. Raul does not change anything by itself.
+
 ## Limits and known faults
 
 - `lod estimate` covers terrain only; objects and trees are not in lodwright's plan.

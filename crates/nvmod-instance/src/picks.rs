@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! Reads and writes the picks of a Profile in its `profile.json` (the Profile record of
-//! `nvmod-core`, schema 2), through [`FileSystem`]. The edge file of the picks: it reads and
-//! writes, and hands plain values to the pure conversions.
+//! `nvmod-core`, schema 2), and reads the asset rules of an Instance, through [`FileSystem`]. An edge
+//! file: the rules themselves are in `nvmod-assets`.
 
 use std::fmt;
 use std::io;
@@ -11,13 +11,67 @@ use std::path::Path;
 use nvbase_files::{Atomic, FileSystem};
 use nvmod_core::{LoadError, Profile, load_profile};
 
-use crate::id::ModId;
-use crate::picks::{PickProblem, Picks};
-use crate::ruleset::RuleSet;
-use crate::stored::{StoredError, from_stored, to_stored};
+use nvmod_assets::{
+    MAX_BYTES, ModId, PickProblem, Picks, RuleSet, RuleSetError, StoredError, from_stored,
+    to_stored,
+};
 
-/// The file of a profile folder that holds the Profile record.
-pub const PROFILE_FILE: &str = "profile.json";
+use crate::PROFILE_FILE;
+
+/// The file in the folder of an Instance that holds the player's own asset rules.
+pub const RULES_FILE: &str = "asset-rules.toml";
+
+/// The asset rules of an Instance.
+#[derive(Debug, Clone)]
+pub struct InstanceRules {
+    /// The player's rules in front of the shipped ones, or the shipped ones alone.
+    pub rule_set: RuleSet,
+    /// Why the player's file is not in use: one sentence, when there is a file and it is refused.
+    pub problem: Option<String>,
+}
+
+/// The asset rules of the Instance in `instance_dir`: those of its [`RULES_FILE`] in front of the
+/// shipped ones. A file that cannot be read as rules is refused whole, and the shipped rules stay
+/// in use.
+#[must_use]
+pub fn load_rules(fs: &dyn FileSystem, instance_dir: &Path) -> InstanceRules {
+    let shipped = RuleSet::shipped();
+    match read_rules(fs, &instance_dir.join(RULES_FILE), &shipped) {
+        Ok(rules) => InstanceRules {
+            rule_set: rules.unwrap_or(shipped),
+            problem: None,
+        },
+        Err(why) => InstanceRules {
+            rule_set: shipped,
+            problem: Some(format!(
+                "{RULES_FILE} of the Instance is not used, only the rules that Raul ships: {why}"
+            )),
+        },
+    }
+}
+
+/// `None` when there is no file.
+fn read_rules(
+    fs: &dyn FileSystem,
+    path: &Path,
+    shipped: &RuleSet,
+) -> Result<Option<RuleSet>, String> {
+    let size = match fs.stat(path) {
+        Ok(meta) => usize::try_from(meta.len).unwrap_or(usize::MAX),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error.to_string()),
+    };
+    if size > MAX_BYTES {
+        return Err(RuleSetError::TooLarge(size).to_string());
+    }
+    let bytes = fs.read(path).map_err(|error| error.to_string())?;
+    let text = String::from_utf8(bytes).map_err(|_| "it is not UTF-8 text".to_owned())?;
+    // Some editors put a byte order mark in front.
+    let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
+    RuleSet::over(text, shipped)
+        .map(Some)
+        .map_err(|error| error.to_string())
+}
 
 /// Why picks were not read or written.
 #[derive(Debug)]
@@ -129,9 +183,8 @@ pub fn save_picks(
 mod tests {
     #![allow(clippy::assert_is_empty)]
     use super::*;
-    use crate::id::{GroupId, ModId};
-    use crate::picks::Pick;
     use nvbase_files::MemFs;
+    use nvmod_assets::{GroupId, Pick};
     use nvmod_testkit::{covers, ids};
 
     const DIR: &str = "/i/profiles/Default";
@@ -154,6 +207,43 @@ mod tests {
 
     fn text(fs: &MemFs) -> String {
         String::from_utf8(fs.content(format!("{DIR}/{PROFILE_FILE}")).unwrap()).unwrap()
+    }
+
+    const RULES: &str = "\u{feff}schema_version = 1\nid = \"mine\"\nrule_set_version = 1\ntitle = \"Mine\"\n[[rule]]\ngroup = \"roads\"\nfolder = \"textures/odd\"\n";
+
+    fn rules_of(fs: &MemFs) -> (Option<String>, Option<String>) {
+        let loaded = load_rules(fs, Path::new("/i"));
+        let place = loaded.rule_set.place("textures/odd/a.dds");
+        (place.map(|p| p.group.to_string()), loaded.problem)
+    }
+
+    #[test]
+    fn the_rules_of_an_instance_go_in_front_of_the_shipped_ones() {
+        covers(&[ids::staging::asset_groups::PLAYER_RULES]);
+        assert_eq!(rules_of(&MemFs::new().dir("/i")), (None, None));
+        let fs = MemFs::new().file_bytes(format!("/i/{RULES_FILE}"), RULES);
+        assert_eq!(rules_of(&fs), (Some("roads".to_owned()), None));
+    }
+
+    #[test]
+    fn rules_that_cannot_be_read_are_refused_whole_with_the_reason() {
+        covers(&[ids::staging::asset_groups::PLAYER_RULES_REFUSED]);
+        let bad = RULES.to_owned() + "[[rule]]\ngroup = \"nogroup\"\nfolder = \"x\"\n";
+        let huge = "#".repeat(MAX_BYTES + 1);
+        let files: [(Vec<u8>, &str); 4] = [
+            (bad.into_bytes(), "rule 2 names the group `nogroup`"),
+            (vec![0xff, 0xfe], "not UTF-8"),
+            (b"rule = 1".to_vec(), "cannot be read"),
+            (huge.into_bytes(), "the limit is"),
+        ];
+        for (bytes, word) in files {
+            let fs = MemFs::new().file_bytes(format!("/i/{RULES_FILE}"), bytes);
+            let (group, problem) = rules_of(&fs);
+            assert_eq!(group, None, "{word}");
+            let problem = problem.unwrap();
+            assert!(problem.starts_with(RULES_FILE), "{problem}");
+            assert!(problem.contains(word), "{problem}");
+        }
     }
 
     #[test]

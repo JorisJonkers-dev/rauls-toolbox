@@ -16,12 +16,14 @@ edge = [
     "src/instance.rs",
     "src/links.rs",
     "src/masters.rs",
+    "src/picks.rs",
     "src/storefront.rs",
 ]
 
 [dependencies]
 nvbase-files = { path = "../nvbase-files" }
 nvbase-jobs = { path = "../nvbase-jobs" }
+nvmod-assets = { path = "../nvmod-assets" }
 nvmod-catalog = { path = "../nvmod-catalog" }
 nvmod-core = { path = "../nvmod-core" }
 serde.workspace = true

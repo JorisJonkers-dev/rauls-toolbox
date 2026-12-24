@@ -171,8 +171,11 @@ on over a loose output keeps every block (`blocks.up_to_date` counts them) and o
   and tree textures are stored compressed, everything else stored (a performance choice, not a format fact). The
   empty `.override` marker is written for every load order, so that the archive wins over an earlier archive holding
   the same paths: without it, a load order whose own archive ships far blocks keeps those. Checked on one view in the
-  engine port only. On the original game the marker works only with the JIP LN plugin; without it the earlier archive
-  can still win, and loose output (`output.pack` off) is the way to get the generated files drawn. `manifest.json` is never in the archive. The
+  engine port only. On the original game only the JIP LN plugin reads the marker
+  (`[documented: https://geckwiki.com/index.php?title=BSA_Files&oldid=39589]`). Without it the archive loaded first wins,
+  by the same page and not verified in the game, and loose output (`output.pack` off) is the way to get the generated
+  files drawn. When a run reads its source files, it honours the marker of an archive only when the data folder has
+  `NVSE/Plugins/jip_nvse.dll`. `manifest.json` is never in the archive. The
   archive base name is fixed, `Lodwright LOD`.
 * Packing runs last, in the staging folder, and the staging folder replaces the output only when the run succeeds: a
   run killed or failing during packing leaves the previous output exactly as it was (`pack_failed`, `pack_too_large`

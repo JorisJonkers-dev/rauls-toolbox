@@ -61,6 +61,9 @@ fn print_report(report: &Report, json: bool, out: &mut dyn Write) -> u8 {
         report.profile,
         report.conflicts.len()
     );
+    for problem in &report.problems {
+        let _ = writeln!(out, "  {problem}");
+    }
     for left_out in &report.excluded {
         let _ = writeln!(out, "  {}", left_out.reason);
     }
@@ -141,6 +144,9 @@ fn print_archives(archives: &nvmod_conflicts::archives::ArchiveReport, out: &mut
             losers.join(", "),
             c.rule
         );
+    }
+    if let Some(advice) = archives.advice {
+        let _ = writeln!(out, "{advice}");
     }
 }
 

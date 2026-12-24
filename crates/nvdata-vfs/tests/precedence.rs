@@ -57,10 +57,10 @@ fn among_loose_folders_the_one_added_last_wins() {
     assert_eq!(vfs.problems(), []);
 }
 
-// Requirement 1: archives by tier, then by the order they were added in.
+// Requirement 1: the archive loaded first wins, inside a tier and between tiers.
 
 #[test]
-fn archives_are_ordered_by_tier_whatever_order_they_are_added_in() {
+fn the_archive_loaded_first_wins_whatever_order_the_tiers_are_added_in() {
     let file = "sound/made-up.wav";
     let vfs = VfsBuilder::new()
         .archive(
@@ -84,17 +84,17 @@ fn archives_are_ordered_by_tier_whatever_order_they_are_added_in() {
     assert_eq!(
         sources(&vfs, file),
         [
-            "ini one",
-            "ini two",
-            "patch",
+            "second plugin",
             "first plugin",
-            "second plugin"
+            "patch",
+            "ini two",
+            "ini one"
         ]
     );
-    assert_eq!(winner(&vfs, file), "second plugin");
+    assert_eq!(winner(&vfs, file), "ini one");
     assert_eq!(
         vfs.winner(file).unwrap().kind,
-        SourceKind::Archive(ArchiveTier::Plugin)
+        SourceKind::Archive(ArchiveTier::IniList)
     );
     assert_eq!(vfs.winner(file).unwrap().disk_path, None);
 }

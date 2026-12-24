@@ -2690,6 +2690,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvdata-precedence"
+version = "0.0.0"
+dependencies = [
+ "workspace-hack",
+]
+
+[[package]]
 name = "nvdata-script"
 version = "0.0.0"
 dependencies = [
@@ -2721,6 +2728,7 @@ name = "nvdata-vfs"
 version = "0.0.0"
 dependencies = [
  "nvdata-bsa",
+ "nvdata-precedence",
  "workspace-hack",
 ]
 

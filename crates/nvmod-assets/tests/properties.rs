@@ -72,19 +72,20 @@ proptest! {
         for (path, resolved) in &resolution.files {
             prop_assert!(resolved.winner.rank.is_none());
             prop_assert_eq!(&resolved.reason, &Reason::NoPick);
-            // The reference: strongest layer, then the latest source.
+            // The reference: the latest loose source; without one, the archive that loads first.
             let mut best: Option<(u8, usize, &Source)> = None;
             for (index, source) in list.iter().enumerate() {
                 let has = source.files.iter().any(|f| nvdata_vfs::VPath::new(f).unwrap().as_str() == path);
                 if !has { continue; }
-                let layer = match source.layer {
-                    nvmod_assets::Layer::Archive(nvdata_vfs::ArchiveTier::IniList) => 0,
-                    nvmod_assets::Layer::Archive(nvdata_vfs::ArchiveTier::Patch) => 1,
-                    nvmod_assets::Layer::Archive(nvdata_vfs::ArchiveTier::Plugin) => 2,
-                    nvmod_assets::Layer::Loose => 3,
+                let last = list.len();
+                let (layer, place) = match source.layer {
+                    nvmod_assets::Layer::Loose => (3, index),
+                    nvmod_assets::Layer::Archive(nvdata_vfs::ArchiveTier::IniList) => (2, last - index),
+                    nvmod_assets::Layer::Archive(nvdata_vfs::ArchiveTier::Patch) => (1, last - index),
+                    nvmod_assets::Layer::Archive(nvdata_vfs::ArchiveTier::Plugin) => (0, last - index),
                 };
-                if best.is_none_or(|(l, i, _)| (layer, index) > (l, i)) {
-                    best = Some((layer, index, source));
+                if best.is_none_or(|(l, p, _)| (layer, place) > (l, p)) {
+                    best = Some((layer, place, source));
                 }
             }
             let (_, _, expected) = best.unwrap();

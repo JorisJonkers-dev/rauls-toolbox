@@ -83,3 +83,13 @@ status = "implemented"
 id = "pick_commands"
 title = "A player sets, lists and clears the picks of a Profile, and views the groups, by command; a pick that cannot be made is refused and writes nothing"
 status = "implemented"
+
+[[item]]
+id = "player_rules"
+title = "The asset rules of an Instance go in front of the shipped ones, and staging, the conflict view and the picks commands follow them"
+status = "implemented"
+
+[[item]]
+id = "player_rules_refused"
+title = "A file of asset rules that cannot be read is refused whole with the reason, and the shipped rules stay in use"
+status = "implemented"

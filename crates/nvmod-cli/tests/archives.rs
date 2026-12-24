@@ -174,12 +174,12 @@ fn archives_lists_the_loose_and_archive_losers_with_provider_names() {
     );
     let conflicts = a["conflicts"].as_array().unwrap();
     let by_path = |p: &str| conflicts.iter().find(|c| c["path"] == p).unwrap();
-    // Archive against archive: the last loaded wins, and the losers follow from the strongest down.
+    // Archive against archive: the first loaded wins, and the losers follow from the strongest down.
     let rock = by_path("meshes/fake/rock.nif");
     assert_eq!(rock["rule"], "archive-load-order");
-    assert_eq!(rock["winner"]["archive"], "Beta.bsa");
+    assert_eq!(rock["winner"]["archive"], "Gamma - Main.bsa");
     assert_eq!(rock["losers"][0]["archive"], "Alpha.bsa");
-    assert_eq!(rock["losers"][1]["archive"], "Gamma - Main.bsa");
+    assert_eq!(rock["losers"][1]["archive"], "Beta.bsa");
     assert_eq!(rock["unverified"], true);
     // Loose against archive.
     let dds = by_path("textures/fake/a.dds");

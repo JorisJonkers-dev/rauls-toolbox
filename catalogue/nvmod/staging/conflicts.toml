@@ -51,6 +51,11 @@ title = "Archive invalidation problems are reported"
 status = "implemented"
 
 [[item]]
+id = "archive_packed_lod"
+title = "Packed LOD that loses to an archive loaded before it is reported, unless JIP LN reads its marker"
+status = "implemented"
+
+[[item]]
 id = "archive_corrupt_header"
 title = "A corrupt archive header is reported"
 status = "implemented"

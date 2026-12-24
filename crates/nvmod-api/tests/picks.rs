@@ -1,14 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The picks jobs on a scratch Instance written as files in code: set, list, clear and the groups view.
 
-use nvdata_testkit::{TempDir, write_file};
+use nvdata_testkit::{BsaBuilder, TempDir, write_file};
+use nvmod_api::conflicts::{ReportRequest, report};
 use nvmod_api::picks::{ClearRequest, GroupsRequest, SetRequest, Target, clear, groups, list, set};
 use nvmod_api::{CancelToken, ErrorKind, NoProgress};
+use nvmod_assets::GroupsReport;
+use nvmod_deploy::Options;
 use nvmod_instance::NvmodInstance;
+use nvmod_instance::picks::RULES_FILE;
 use nvmod_testkit::{BaseBuilder, covers, ids};
 use std::fs;
+use std::path::Path;
 
 const ROAD: &str = "textures/landscape/roads/road_a.dds";
+const WALL: &str = "textures/architecture/wall.dds";
 
 struct Lab {
     _base: TempDir,
@@ -271,4 +277,130 @@ fn the_groups_view_shows_the_offers_and_the_winner_under_the_picks() {
         &CancelToken::new(),
     );
     assert_eq!(refused.unwrap_err().kind, ErrorKind::Refused);
+}
+
+#[test]
+fn between_archives_the_groups_view_goes_by_the_load_order_and_names_an_archive_that_does_not_load()
+{
+    covers(&[ids::staging::asset_groups::PICK_COMMANDS]);
+    let lab = lab();
+    let root = &lab.instance.root;
+    let wall = "textures\\architecture\\wall.dds";
+    for (name, archive) in [
+        ("Crisp", "Crisp.bsa"),
+        ("Weathered", "Weathered.bsa"),
+        ("Weathered", "Idle.bsa"),
+    ] {
+        let bsa = BsaBuilder::new().file(wall, 8).bytes();
+        write_file(root, &format!("mods/{name}/{archive}"), &bsa);
+    }
+    let winner = |order: &str| {
+        for list in ["plugins.txt", "loadorder.txt"] {
+            write_file(root, &format!("profiles/Default/{list}"), order.as_bytes());
+        }
+        let request = GroupsRequest {
+            target: lab.target(),
+            group: Some("architecture".to_owned()),
+        };
+        let report = groups(&request, &mut NoProgress, &CancelToken::new())
+            .unwrap()
+            .done()
+            .unwrap();
+        assert_eq!(report.problems.len(), 1, "{:?}", report.problems);
+        assert!(report.problems[0].contains("`Idle.bsa`"));
+        let winners = report.groups[0].mods.iter().filter(|m| m.wins == 1);
+        winners.map(|m| m.mod_id.clone()).collect::<Vec<_>>()
+    };
+    // Crisp is above Weathered in the mod list, and that does not matter here.
+    assert_eq!(winner("Weathered.esp\r\nCrisp.esp\r\n"), ["Weathered"]);
+    assert_eq!(winner("Crisp.esp\r\nWeathered.esp\r\n"), ["Crisp"]);
+}
+
+fn run_groups(lab: &Lab, group: Option<&str>) -> GroupsReport {
+    let request = GroupsRequest {
+        target: lab.target(),
+        group: group.map(str::to_owned),
+    };
+    let done = groups(&request, &mut NoProgress, &CancelToken::new());
+    done.unwrap().done().unwrap()
+}
+
+fn view(lab: &Lab) -> nvmod_conflicts::Report {
+    let request = ReportRequest {
+        instance: lab.instance.root.clone(),
+        profile: None,
+        mod_name: None,
+        archives: false,
+    };
+    let done = report(&request, &mut NoProgress, &CancelToken::new());
+    done.unwrap().done().unwrap().report
+}
+
+#[test]
+fn the_rules_of_the_instance_decide_the_group_in_staging_and_in_every_view() {
+    covers(&[
+        ids::staging::asset_groups::PLAYER_RULES,
+        ids::staging::asset_groups::PLAYER_RULES_REFUSED,
+    ]);
+    let lab = lab();
+    let root = &lab.instance.root;
+    for name in ["Crisp", "Weathered"] {
+        write_file(root, &format!("mods/{name}/{WALL}"), name.as_bytes());
+    }
+    run_set(&lab, "roads", "Weathered", false).unwrap();
+    // The Mod that has the wall in the view, the one in the Staging tree, and what each says about the rules.
+    let wall = || {
+        let view = view(&lab);
+        let row = view.conflicts.iter().find(|c| c.path == WALL).unwrap();
+        let staged = nvmod_deploy::stage(&lab.instance, "Default", Options::default()).unwrap();
+        let file = Path::new(&staged.tree).join(WALL);
+        let mut said = view.problems.clone();
+        said.extend(staged.findings.iter().map(|f| f.message.clone()));
+        said.extend(run_groups(&lab, None).problems);
+        let listed = list(&lab.target(), &mut NoProgress, &CancelToken::new());
+        said.extend(listed.unwrap().done().unwrap().problems);
+        let winner = fs::read_to_string(file).unwrap();
+        (row.winner.name.clone(), winner, said)
+    };
+    let crisp = || ("Crisp".to_owned(), "Crisp".to_owned());
+    let (seen, staged, said) = wall();
+    assert_eq!(((seen, staged), said), (crisp(), Vec::new()));
+
+    let rules = "schema_version = 1\nid = \"mine\"\nrule_set_version = 1\ntitle = \"Mine\"\n\
+                 [[group]]\nid = \"walls\"\ntitle = \"Walls\"\n\
+                 [[rule]]\ngroup = \"roads\"\nfolder = \"textures/architecture\"\n";
+    write_file(root, RULES_FILE, rules.as_bytes());
+    let (seen, staged, said) = wall();
+    assert_eq!((seen.as_str(), staged.as_str()), ("Weathered", "Weathered"));
+    assert_eq!(said, Vec::<String>::new());
+    let roads = &run_groups(&lab, Some("roads")).groups[0];
+    let row = roads.mods.iter().find(|m| m.mod_id == "Weathered").unwrap();
+    assert_eq!(row.wins, 2);
+    // A group that only the player's rules have can be picked.
+    run_set(&lab, "walls", "Crisp", false).unwrap();
+
+    write_file(
+        root,
+        RULES_FILE,
+        rules.replace("\"roads\"", "\"road\"").as_bytes(),
+    );
+    let (seen, staged, said) = wall();
+    assert_eq!((seen, staged), crisp());
+    let reasons = said.iter().filter(|s| s.contains("group `road`"));
+    assert_eq!(reasons.count(), 4, "{said:?}");
+    let refused = run_set(&lab, "walls", "Weathered", false).unwrap_err();
+    assert!(refused.summary.contains("no group `walls`"));
+    assert!(refused.summary.contains(RULES_FILE), "{}", refused.summary);
+}
+
+#[test]
+fn rules_that_are_refused_are_named_in_a_profile_without_a_pick() {
+    covers(&[ids::staging::asset_groups::PLAYER_RULES_REFUSED]);
+    let lab = lab();
+    write_file(&lab.instance.root, RULES_FILE, b"schema_version = 1\n");
+    let staged = nvmod_deploy::stage(&lab.instance, "Default", Options::default()).unwrap();
+    let mut said = view(&lab).problems;
+    said.extend(staged.findings.into_iter().map(|f| f.message));
+    let reasons = said.iter().filter(|s| s.contains(RULES_FILE));
+    assert_eq!(reasons.count(), 2, "{said:?}");
 }

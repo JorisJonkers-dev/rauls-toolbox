@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! The readers: the file list of a mod folder and of its archives, the facts of its textures and
-//! the texture paths of its meshes, through [`FileSystem`]. This is the edge file of the crate:
-//! it reads and hands plain values to the pure functions. No decision is made here.
+//! the texture paths of its meshes, through [`FileSystem`]. An edge file: it
+//! reads and hands plain values to the pure functions. No decision is made here.
 
 use std::fmt;
+use std::io::Cursor;
 use std::path::Path;
 
 use nvbase_files::{FileSystem, OnError, Walk, WalkError};
 
-use crate::facts::{mesh_texture_paths, texture_facts};
-use crate::preview::FileFacts;
+use nvdata_bsa::Directory;
+use nvmod_assets::{FileFacts, mesh_texture_paths, texture_facts};
 
 /// The largest file read whole for its facts, in bytes. A bigger file has its size and no facts.
 pub const MAX_FACTS_BYTES: u64 = 256 << 20;
@@ -69,6 +70,21 @@ fn is_archive(rel: &str) -> bool {
             .is_some_and(|ext| ext.eq_ignore_ascii_case("bsa"))
 }
 
+/// The directory of the archive at `path`, which has `size` bytes. The directory stands at the start of an archive, so
+/// an archive of some gigabytes is not read whole: a part that is too short is read again, four times as long.
+fn directory_of(fs: &dyn FileSystem, path: &Path, size: u64) -> Result<Directory, String> {
+    let mut most = 1 << 20;
+    loop {
+        let start = fs
+            .read_prefix(path, most)
+            .map_err(|error| error.to_string())?;
+        match nvdata_bsa::read_directory(&mut Cursor::new(&start), size) {
+            Err(_) if most < size.min(MAX_FACTS_BYTES) => most *= 4,
+            read => return read.map_err(|error| error.to_string()),
+        }
+    }
+}
+
 /// The files of the mod folder `root`: loose files (those `skip` names are left out, for the
 /// metadata of a mod manager) and the directory of every `.bsa` archive at the top of the folder.
 /// An archive that cannot be read is listed with its problem; the rest is still listed.
@@ -88,31 +104,27 @@ pub fn read_mod_files(
             continue;
         }
         if is_archive(&found.rel) {
-            let listing = fs
-                .read(&found.path)
-                .map_err(|error| error.to_string())
-                .and_then(|bytes| {
-                    nvdata_bsa::read_bytes(&bytes).map_err(|error| error.to_string())
+            result
+                .archives
+                .push(match directory_of(fs, &found.path, found.size) {
+                    Ok(directory) => ArchiveFiles {
+                        archive: found.rel,
+                        files: directory
+                            .files
+                            .into_iter()
+                            .map(|entry| ModFile {
+                                path: entry.path,
+                                size: u64::from(entry.size),
+                            })
+                            .collect(),
+                        problem: None,
+                    },
+                    Err(problem) => ArchiveFiles {
+                        archive: found.rel,
+                        files: Vec::new(),
+                        problem: Some(problem),
+                    },
                 });
-            result.archives.push(match listing {
-                Ok(directory) => ArchiveFiles {
-                    archive: found.rel,
-                    files: directory
-                        .files
-                        .into_iter()
-                        .map(|entry| ModFile {
-                            path: entry.path,
-                            size: u64::from(entry.size),
-                        })
-                        .collect(),
-                    problem: None,
-                },
-                Err(problem) => ArchiveFiles {
-                    archive: found.rel,
-                    files: Vec::new(),
-                    problem: Some(problem),
-                },
-            });
         } else {
             result.loose.push(ModFile {
                 path: found.rel,
@@ -192,6 +204,18 @@ mod tests {
         assert_eq!(files.archives[0].archive, "Pack.BSA");
         assert_eq!(names(&files.archives[0].files), ["textures/roads/a.dds"]);
         assert_eq!(files.archives[0].problem, None);
+    }
+
+    #[test]
+    fn a_directory_longer_than_the_first_part_is_read_whole() {
+        let name = |at: usize| format!("textures\\{at:05}{}.dds", "x".repeat(200));
+        let bsa = (0..8000).fold(BsaBuilder::new(), |bsa, at| bsa.file(&name(at), 4));
+        let bytes = bsa.bytes();
+        assert!(bytes.len() > 1 << 20);
+        let fs = MemFs::new().file_bytes("/m/Pack.bsa", bytes);
+        let files = read_mod_files(&fs, Path::new("/m"), &skip_none).unwrap();
+        assert_eq!(files.archives[0].problem, None);
+        assert_eq!(files.archives[0].files.len(), 8000);
     }
 
     #[test]

@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use nvbase_schema::{Unsupported, check};
-use nvdata_vfs::{OverrideRank, SourceKind, VPath};
+use nvdata_precedence::{OverrideRank, SourceKind, VPath};
 use serde::{Deserialize, Serialize};
 
 use crate::classify::Classification;

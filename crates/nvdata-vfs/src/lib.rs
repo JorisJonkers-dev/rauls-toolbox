@@ -9,13 +9,12 @@
 mod build;
 pub mod limited;
 pub mod lod_resolve;
-mod path;
 mod scan;
 pub mod subtree;
 mod vfs;
 
 pub use build::VfsBuilder;
-pub use path::{PathRefused, VPath};
-pub use vfs::{
-    ArchiveListing, ArchiveTier, OverrideRank, Problem, Provider, SourceKind, Vfs, WriteRefused,
+pub use nvdata_precedence::{
+    ArchiveStrength, ArchiveTier, OverrideRank, PathRefused, SourceKind, VPath,
 };
+pub use vfs::{ArchiveListing, Problem, Provider, Vfs, WriteRefused};

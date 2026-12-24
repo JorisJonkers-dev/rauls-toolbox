@@ -4,7 +4,9 @@
 //!
 //! Raul sorts every file of every mod into one named asset group (roads, rocks, architecture and
 //! so on) by a rule set that is data, and a Profile may pick, per group, the mod that wins it.
-//! This crate is the pure part of that, with no input and output:
+//! This crate is the rules of that, with no input and output: `nvmod-instance` reads and writes the
+//! picks and the rules of an Instance, `nvmod-conflicts` reads the files of the mods.
+//!
 //!
 //! - [`RuleSet`]: the versioned rule file and its validating loader; [`RuleSet::shipped`] is the
 //!   set Raul ships.
@@ -17,39 +19,31 @@
 //!   two agree (a property test in `tests/agree_with_vfs.rs` holds them to it).
 //! - [`preview`]: facts per group and mod for the conflict view.
 //!
-//! Paths are folded by [`nvdata_vfs::VPath`], the one folding rule.
+//! Paths are folded by [`nvdata_precedence::VPath`], the one folding rule.
 
 #![forbid(unsafe_code)]
 
 mod classify;
 mod edit;
 mod facts;
-mod gather;
 mod id;
 mod order;
 mod picks;
 mod preview;
-mod read;
 mod report;
 mod resolve;
 mod ruleset;
-mod store;
 mod stored;
 
 pub use classify::{Classification, Decision, Disagreement, Placed, UseTable, classify};
 pub use edit::{EditError, clear_picks, set_pick};
 pub use facts::{format_name, mesh_texture_paths, texture_facts};
-pub use gather::{Listed, Listing, ModDir, list_mods, read_mesh_table, read_offerings};
 pub use id::{
     EmptyModId, FileKind, GroupId, MAX_NAME, ModId, ModIdentity, NameRefused, OTHER, UseKind,
 };
 pub use order::PickOrder;
 pub use picks::{PICKS_SCHEMA_VERSION, Pick, PickProblem, PickRanks, PickRule, Picks, PicksError};
 pub use preview::{FileFacts, ModFacts, Offering, Preview, TextureFacts, preview};
-pub use read::{
-    ArchiveFiles, MAX_FACTS_BYTES, ModFile, ModFiles, ReadError, read_file_facts,
-    read_mesh_textures, read_mod_files,
-};
 pub use report::{
     DimensionRow, DisagreementRow, FormatRow, GroupRow, GroupsReport, ModRow, PickRow, WarningRow,
     groups_report,
@@ -61,5 +55,4 @@ pub use ruleset::{
     GroupDef, MAX_BYTES, PathRule, Placement, Prefer, Rule, RuleSet, RuleSetError, SCHEMA_VERSION,
     UseRule, VariantRule,
 };
-pub use store::{CheckedPicks, PROFILE_FILE, StoreError, load_checked, load_picks, save_picks};
 pub use stored::{StoredError, from_stored, to_stored};

@@ -6,7 +6,7 @@ use std::path::Path;
 
 use nvbase_files::MemFs;
 use nvdev_synth::picks::{CRISP, CROSS_MESH, ODD, SHARED_TEXTURE, WEATHERED, files};
-use nvmod_assets::{read_file_facts, read_mesh_textures, read_mod_files};
+use nvmod_conflicts::groups::{read_file_facts, read_mesh_textures, read_mod_files};
 
 fn mod_fs(name: &str) -> MemFs {
     let mut fs = MemFs::new();

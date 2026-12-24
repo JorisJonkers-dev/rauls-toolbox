@@ -7,7 +7,7 @@
 
 use std::collections::BTreeMap;
 
-use nvdata_vfs::VPath;
+use nvdata_precedence::VPath;
 
 use crate::classify::Classification;
 use crate::id::{FileKind, GroupId, ModId};
