@@ -17,6 +17,7 @@ paths = [
   "crates/nvdata-loadorder",
   "crates/nvdata-nif",
   "crates/nvdata-pe",
+  "crates/nvdata-precedence",
   "crates/nvdata-records",
   "crates/nvdata-script",
   "crates/nvdata-testkit",
