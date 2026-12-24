@@ -447,10 +447,15 @@ fn restore(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
          found: BackupsListed,
          progress,
          cancel| {
+            // The snapshot that the plan names, also when `latest` was asked for.
+            let id = match named(&found, &request.id) {
+                Ok(snapshot) => snapshot.id.clone(),
+                Err(failure) => return Outcome::Failed(failure),
+            };
             let restore = api::RestoreRequest {
                 instance: instance.folder.clone(),
                 profile: Some(found.profile),
-                id: request.id,
+                id,
                 now: None,
             };
             carry(
@@ -706,12 +711,18 @@ mod tests {
         let why = world.no_plan(&["backup", "restore"], json!({"id": "latest"}));
         assert_eq!(why, "the profile has no snapshot yet");
         create(&world);
+        let newest = create(&world);
         let plan = world.plan(&["backup", "restore"], json!({"id": "latest"}));
+        assert!(
+            plan.changes[0].contains(&format!("`{newest}`")),
+            "{:?}",
+            plan.changes
+        );
         create(&world);
         assert!(world.out_of_date(&["backup", "restore"], plan));
         assert_eq!(
             ids(&world).len(),
-            2,
+            3,
             "no snapshot of the state before was made"
         );
     }
