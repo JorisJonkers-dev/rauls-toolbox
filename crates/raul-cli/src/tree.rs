@@ -16,6 +16,13 @@ pub const OWN_COMMANDS: [&str; 3] = ["mcp", "play", "schema"];
 /// What a person sees after `--json` in the help.
 const JSON_HELP: &str = "Print the outcome as JSON instead of text.";
 
+/// The option of every command that says how much of the run log also goes to standard error. The command line only
+/// checks the word: the program that starts the log reads it before anything else runs.
+pub const LOG_LEVEL: &str = "log-level";
+
+/// The levels of [`LOG_LEVEL`], from nothing to everything.
+pub const LOG_LEVELS: [&str; 6] = ["off", "error", "warn", "info", "debug", "trace"];
+
 /// What a person sees after `--dry-run` in the help of a job that changes things.
 const DRY_RUN_HELP: &str = "Print what would change and change nothing.";
 
@@ -207,6 +214,15 @@ pub fn command_tree(registry: &Registry) -> Result<Command, String> {
         .version(env!("CARGO_PKG_VERSION"))
         .about(
             "Raul: mod manager and launcher for Fallout: New Vegas. Unofficial and unaffiliated.",
+        )
+        .arg(
+            Arg::new(LOG_LEVEL)
+                .long(LOG_LEVEL)
+                .global(true)
+                .num_args(1)
+                .value_name("LEVEL")
+                .value_parser(PossibleValuesParser::new(LOG_LEVELS))
+                .help("How much of the run log to show on standard error. The default is warn."),
         )
         .subcommand_required(true)
         .arg_required_else_help(true)
@@ -439,6 +455,25 @@ mod tests {
             read(&["raul", "order", "3", "--jsno"]).is_err(),
             "a misspelt option is not a mod"
         );
+    }
+
+    #[test]
+    fn the_log_level_goes_before_or_after_the_command_and_is_one_of_the_words() {
+        let tree = command_tree(&registry()).unwrap();
+        let level = |line: &[&str]| {
+            let matches = tree.clone().try_get_matches_from(line).ok()?;
+            innermost(&matches).1.get_one::<String>(LOG_LEVEL).cloned()
+        };
+        assert_eq!(
+            level(&["raul", "--log-level", "info", "schema"]).as_deref(),
+            Some("info")
+        );
+        assert_eq!(
+            level(&["raul", "schema", "--log-level=off"]).as_deref(),
+            Some("off")
+        );
+        assert_eq!(level(&["raul", "schema"]), None);
+        assert_eq!(level(&["raul", "schema", "--log-level", "loud"]), None);
     }
 
     #[test]

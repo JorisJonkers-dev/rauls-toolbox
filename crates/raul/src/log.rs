@@ -15,8 +15,32 @@ use tracing::level_filters::LevelFilter;
 /// `schema` only prints what is built in.
 const QUIET: [&str; 2] = ["logs", "schema"];
 
-/// The variable that says how much of the log also goes to standard error. `nvmod` has the same one.
+/// The variable that says how much of the log also goes to standard error when the command line does not. `nvmod` has
+/// the same one.
 const LEVEL: &str = "NVMOD_LOG";
+
+/// Takes the option for the level out of `args`, because it may stand before the command, and returns the other words
+/// and the level. A word that is no level is left to the command line, which refuses it. After `--` there are values
+/// only.
+fn take_level(args: &[OsString]) -> (Vec<OsString>, Option<LevelFilter>) {
+    let option = format!("--{}", raul_cli::LOG_LEVEL);
+    let (mut rest, mut level) = (Vec::new(), None);
+    let mut words = args.iter();
+    while let Some(word) = words.next() {
+        let text = word.to_string_lossy();
+        if text == "--" {
+            rest.push(word.clone());
+            rest.extend(words.by_ref().cloned());
+        } else if text == option {
+            level = words.next().and_then(|value| value.to_str()?.parse().ok());
+        } else if let Some(value) = text.strip_prefix(&format!("{option}=")) {
+            level = value.parse().ok();
+        } else {
+            rest.push(word.clone());
+        }
+    }
+    (rest, level)
+}
 
 /// The words of `args` that name a command, without the name of the program, and never an option or a value: a value
 /// may be the name of a Mod.
@@ -81,10 +105,11 @@ fn redactor(redactor: Redactor, args: &[OsString], registry: &Registry, env: &En
 /// Starts the run log of the command line `args`, or joins the run of the program that started this one. The caller
 /// ends it with [`Session::finish`].
 pub fn start(args: &[OsString], registry: &Registry, env: &Env) -> Session {
-    let command = command_of(args, registry);
-    let level = std::env::var(LEVEL).ok().and_then(|word| word.parse().ok());
+    let (args, level) = take_level(args);
+    let command = command_of(&args, registry);
+    let level = level.or_else(|| std::env::var(LEVEL).ok()?.parse().ok());
     Session::start(Config {
-        write_file: writes_log(&command, args),
+        write_file: writes_log(&command, &args),
         op: if command.is_empty() {
             "raul".to_owned()
         } else {
@@ -92,7 +117,7 @@ pub fn start(args: &[OsString], registry: &Registry, env: &Env) -> Session {
         },
         version: env!("CARGO_PKG_VERSION").to_owned(),
         state_dir: None,
-        redactor: redactor(Redactor::new().with_home(), args, registry, env),
+        redactor: redactor(Redactor::new().with_home(), &args, registry, env),
         stderr_level: level.unwrap_or(LevelFilter::WARN),
     })
 }
@@ -122,6 +147,35 @@ mod tests {
         assert_eq!(command("raul game mcp"), "game");
         assert_eq!(command("raul --version"), "");
         assert_eq!(command("raul secret"), "");
+    }
+
+    #[test]
+    fn the_level_is_taken_out_wherever_it_stands_and_never_from_the_values() {
+        let take = |words| {
+            let (rest, level) = take_level(&line(words));
+            let rest: Vec<_> = rest.iter().map(|word| word.to_str().unwrap()).collect();
+            (rest.join(" "), level)
+        };
+        let doctor = || "raul doctor --json".to_owned();
+        let debug = Some(LevelFilter::DEBUG);
+        assert_eq!(
+            take("raul --log-level debug doctor --json"),
+            (doctor(), debug)
+        );
+        assert_eq!(
+            take("raul doctor --log-level=debug --json"),
+            (doctor(), debug)
+        );
+        assert_eq!(
+            take("raul doctor --json --log-level loud"),
+            (doctor(), None)
+        );
+        assert_eq!(take("raul doctor --json --log-level"), (doctor(), None));
+        let after = "raul doctor -- --log-level debug";
+        assert_eq!(take(after), (after.to_owned(), None));
+        for word in raul_cli::LOG_LEVELS {
+            assert!(word.parse::<LevelFilter>().is_ok(), "{word}");
+        }
     }
 
     #[test]

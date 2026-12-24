@@ -300,7 +300,7 @@ impl SpecDraft {
 }
 
 /// Names the command line uses for its own options.
-const RESERVED: [&str; 3] = ["json", "help", "version"];
+const RESERVED: [&str; 4] = ["json", "help", "version", "log_level"];
 
 /// The rules of the parameters with a place.
 fn check_places(params: &[ParamSpec]) -> Result<(), String> {

@@ -10,7 +10,7 @@ happened without opening the files. Nothing is sent anywhere.
 Built: showing the last run, one run or all of them, the filter, the time limit, the counts, and following a log while
 programs write it. Not built yet: the log window.
 
-Today the `nvmod` commands write logs. The engine will write them too when it is linked to the log
+Today the `raul` and `nvmod` commands write logs. The engine will write them too when it is linked to the log
 ([logging](../design/logging.md)).
 
 ## How to use it
@@ -23,6 +23,7 @@ raul logs --run all --since 2h --count-by mod --count-by msg    # what happens m
 raul logs --run 20261223T1401 --limit 1000         # one run, by the start of its id
 raul logs --filter 'tick in 88000..88200' --json   # for other programs
 raul logs --follow --filter 'level >= warn'        # go on while a program runs, until Ctrl+C
+raul doctor --log-level debug                      # show the log of this command while it runs
 ```
 
 ## What happens
@@ -57,12 +58,19 @@ raul logs --follow --filter 'level >= warn'        # go on while a program runs,
 - The exit code is 0 when the logs were read, also when nothing matches, 2 when the run does not exist, and 5 when the
   filter or another option cannot be read.
 
+- `raul` puts the name of the command in the log and never its values. `raul logs`, `raul schema` and `--help` write no
+  log, so looking at the last run does not become the last run. A program that `raul` starts writes into the same run.
+- `--log-level` works on every `raul` command and says what also goes to standard error: `off`, `error`, `warn` (the
+  default), `info`, `debug` or `trace`. The variable `NVMOD_LOG` says the same when the option is not there. `debug` and
+  `trace` put more into the file too.
+
 ## Limits and known faults
 
 - The last 20 runs are kept, and at most 50 MB.
 - Logs of the older layout are read too. In those, values are part of the message, so a filter on `fields` does not
   find them.
-- Secrets and folders are masked when a log is written, not when it is read.
+- Secrets and folders are masked when a log is written, not when it is read. `raul` writes `~` for the home folder,
+  `$INSTANCE` for an Instance, `$GAME` for the folder of a game and `$GIVEN` for a path on the command line.
 - The tool server for assistants does not offer this job.
 
 ## Where it lives

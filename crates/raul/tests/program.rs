@@ -159,6 +159,22 @@ fn a_command_leaves_a_run_log_and_looking_at_it_leaves_none() {
     assert_eq!(logs(temp.path()), written);
 }
 
+#[test]
+fn the_log_goes_to_standard_error_by_the_option_or_else_by_the_variable() {
+    let temp = tempfile::tempdir().expect("temp dir");
+    let seen = |args: &[&str], variable: &str| {
+        let out = program(temp.path())
+            .args(args)
+            .env("NVMOD_LOG", variable)
+            .output()
+            .expect("raul runs");
+        text(&out.stderr).contains("command finished")
+    };
+    assert!(seen(&["--log-level", "info", "doctor"], "off"));
+    assert!(seen(&["doctor"], "info"));
+    assert!(!seen(&["doctor", "--log-level", "warn"], "info"));
+}
+
 /// Starts `args`, reads the first line of its output, sends the signal, and gives the exit code and standard error.
 #[cfg(unix)]
 fn signalled(home: &Path, args: &[&str], input: &str, signal: &str) -> (Option<i32>, String) {

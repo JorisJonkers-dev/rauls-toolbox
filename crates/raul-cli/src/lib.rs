@@ -29,7 +29,7 @@ use raul_job::{
 use serde_json::Value;
 
 pub use console::Console;
-pub use tree::{OWN_COMMANDS, command_tree, tool_sets};
+pub use tree::{LOG_LEVEL, LOG_LEVELS, OWN_COMMANDS, command_tree, tool_sets};
 
 /// Writes `text` and ignores a closed stream: there is nobody left to tell.
 fn put(stream: &mut dyn Write, text: &str) {
@@ -186,6 +186,11 @@ where
         }
     };
     let (path, inner) = tree::innermost(&matches);
+    if let Some("info" | "debug" | "trace") = inner.get_one::<String>(LOG_LEVEL).map(String::as_str)
+    {
+        // The log then says what happens, on the same stream. A line that is written over would cut through it.
+        console.terminal = false;
+    }
     match path.first().map(String::as_str) {
         Some("play") => {
             put(console.err, "raul play: not available yet\n");
@@ -585,6 +590,19 @@ mod tests {
             err,
             format!("\rplanning\rmoving 1/2 (50%)\r{}\r", " ".repeat(16))
         );
+    }
+
+    #[test]
+    fn a_log_on_the_terminal_replaces_the_progress() {
+        let disk = made_up_disk(&["a"]);
+        let registry = crate::fixtures::changing_registry(&disk);
+        let shown = |level: &str| {
+            let mut line = MOVE.to_vec();
+            line.extend(["--yes", "--log-level", level]);
+            go_with(&line, &registry, |console| console.terminal = true).2
+        };
+        assert_eq!(shown("info"), "");
+        assert!(shown("warn").contains("planning"));
     }
 
     #[test]
