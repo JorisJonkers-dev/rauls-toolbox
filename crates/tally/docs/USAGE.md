@@ -44,7 +44,7 @@ tally doc <file> [--check]      # fill the <!-- tally:group <id> --> tables of a
 ```
 
 `--help` after any command prints the usage. Common options: `--root <dir>` (default `.`), `--catalogue <dir>` (default `<root>/catalogue`). Exit codes: 0 fine,
-1 a check failed, 2 the command could not run.
+1 a check failed or a report found a mistake in a catalogue, 2 the command could not run or a file could not be read.
 
 ## Using it in a repository
 

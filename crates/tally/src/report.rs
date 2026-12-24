@@ -3,7 +3,7 @@
 //! `tally report`: areas (depth 1), groups (depth 2) and items with their tests (depth 3), as terminal text,
 //! Markdown, JSON (`tally-report.v1`) or SVG bars.
 
-use crate::catalogue::{Catalogue, Origin};
+use crate::catalogue::{Catalogue, Error, Origin};
 use crate::import::{Extent, Share};
 use crate::progress::TrackRow;
 use crate::results::Results;
@@ -168,33 +168,37 @@ pub struct Report {
     pub share_label: String,
 }
 
-/// What the `tsv` evidence files that set `works` or `share_column` say, by full item id.
-///
-/// # Errors
-/// When such a file cannot be read or is malformed.
-pub fn extents(cat: &Catalogue) -> Result<BTreeMap<String, Extent>, String> {
+/// What the `tsv` evidence files that set `works` or `share_column` say, by full item id. A file that cannot be read
+/// or has a mistake goes to `errors`.
+pub fn extents(cat: &Catalogue, errors: &mut Vec<Error>) -> BTreeMap<String, Extent> {
     let mut out = BTreeMap::new();
     for ev in &cat.settings.evidence {
         if ev.kind != "tsv" || (ev.works.is_empty() && ev.share_column.is_none()) {
             continue;
         }
-        let text = std::fs::read_to_string(cat.root.join(&ev.path))
-            .map_err(|e| format!("evidence {}: {e}", ev.path))?;
+        let at = format!("evidence {}", ev.path);
+        let read = std::fs::read_to_string(cat.root.join(&ev.path))
+            .map_err(|e| Error::Run(e.to_string()))
+            .and_then(|text| crate::import::tsv_extents(&text, ev).map_err(Error::Data));
+        let rows = match read {
+            Ok(rows) => rows,
+            Err(e) => {
+                errors.push(e.at(&at));
+                continue;
+            }
+        };
         let in_scope = |id: &str| {
             ev.groups.is_empty() || ev.groups.iter().any(|g| id.starts_with(&format!("{g}.")))
         };
-        for (id, x) in crate::import::tsv_extents(&text, ev)
-            .map_err(|e| format!("evidence {}: {e}", ev.path))?
-        {
+        for (id, x) in rows {
             if in_scope(&id) && out.insert(id.clone(), x).is_some() {
-                return Err(format!(
-                    "evidence {}: `{id}` already has a works state or share from another evidence file",
-                    ev.path
-                ));
+                errors.push(Error::Data(format!(
+                    "{at}: `{id}` already has a works state or share from another evidence file"
+                )));
             }
         }
     }
-    Ok(out)
+    out
 }
 
 /// Builds the report data. Depth decides how much is kept: areas only, groups, or items too. `extents` (from

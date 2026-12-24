@@ -64,3 +64,8 @@ status = "implemented"
 id = "all_tracks"
 title = "--tracks reports every catalogue of a folder by track, and names the catalogues without one"
 status = "implemented"
+
+[[item]]
+id = "whole"
+title = "A report in any format stops when something it counts from cannot be read or has a mistake"
+status = "implemented"

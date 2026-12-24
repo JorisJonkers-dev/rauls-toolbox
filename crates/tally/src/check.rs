@@ -16,6 +16,7 @@ use crate::ids::tally_ids_gen as idg;
 use crate::import;
 use crate::progress;
 use crate::refs;
+use crate::report;
 use crate::results::Results;
 use crate::scan::Scan;
 use crate::state::{self, Counts};
@@ -412,9 +413,17 @@ fn check_evidence(cat: &Catalogue, scan: &Scan, out: &mut Vec<Finding>) {
             _ => {}
         }
     }
+    let mut files = Vec::new();
     for ev in &cat.settings.evidence {
-        check_evidence_import(cat, ev, out);
+        check_evidence_import(cat, ev, &mut files);
     }
+    if files.iter().all(|f| f.code != "evidence-file") {
+        // Every file is right by itself, so what is left are two files that say something about one item.
+        let mut errors = Vec::new();
+        report::extents(cat, &mut errors);
+        files.extend(errors.iter().map(|e| Finding::of("evidence-import", e)));
+    }
+    out.append(&mut files);
 }
 
 fn check_evidence_import(cat: &Catalogue, ev: &catalogue::Evidence, out: &mut Vec<Finding>) {
@@ -440,16 +449,16 @@ fn check_evidence_import(cat: &Catalogue, ev: &catalogue::Evidence, out: &mut Ve
         ));
     }
     let rows = match fs::read_to_string(cat.root.join(&ev.path))
-        .map_err(|e| e.to_string())
+        .map_err(|e| Error::Run(e.to_string()))
         .and_then(|text| {
             if ev.kind == "tsv" {
-                import::tsv_extents(&text, ev)?;
+                import::tsv_extents(&text, ev).map_err(Error::Data)?;
             }
-            read(&text, ev)
+            read(&text, ev).map_err(Error::Data)
         }) {
         Ok(rows) => rows,
         Err(e) => {
-            out.push(Finding::error("evidence-file", format!("{at}: {e}")));
+            out.push(Finding::of("evidence-file", &e.at(&at)));
             return;
         }
     };
@@ -500,11 +509,7 @@ fn check_evidence_import(cat: &Catalogue, ev: &catalogue::Evidence, out: &mut Ve
 }
 
 fn check_tags(scan: &Scan, d: &Defined, out: &mut Vec<Finding>) {
-    out.extend(
-        scan.errors
-            .iter()
-            .map(|e| Finding::error("tag-data", e.clone())),
-    );
+    out.extend(scan.errors.iter().map(|e| Finding::of("tag-data", e)));
     let tests: BTreeSet<String> = scan.tests.iter().map(|t| t.test.to_string()).collect();
     for s in &scan.sites {
         let at = format!("{}:{}", s.file, s.line);

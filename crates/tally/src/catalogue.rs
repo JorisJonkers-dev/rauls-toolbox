@@ -3,11 +3,11 @@
 //! The catalogue of one repository: `catalogue/tally.toml` (settings), `catalogue/sources.toml` (pinned reference
 //! lists), `catalogue/ref/*.tsv` (the lists) and one TOML file per group in sub-directories.
 
-use crate::ids::tally_ids_gen as idg;
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::fmt;
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 
 /// Why something could not be read or reported.
@@ -470,6 +470,8 @@ pub struct Catalogue {
     pub groups: Vec<Group>,
     /// Problems found while reading: a file that does not parse is reported here so the other checks still run.
     pub errors: Vec<Error>,
+    /// Whether every group file and list was read. When not, `groups` may lack an id that a file does have.
+    pub complete: bool,
 }
 
 impl Catalogue {
@@ -604,7 +606,43 @@ pub fn is_there(path: &Path) -> Result<bool, Error> {
     match fs::symlink_metadata(path) {
         Ok(_) => Ok(true),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
-        Err(e) => Err(Error::Run(format!("{}: {e}", path.display()))),
+        Err(e) => Err(unread(path, &e)),
+    }
+}
+
+/// The error for a path that could not be read.
+pub(crate) fn unread(path: &Path, e: &io::Error) -> Error {
+    Error::Run(format!("{}: {e}", path.display()))
+}
+
+/// What is in a folder, sorted, each with whether it is a folder itself. What cannot be read goes to `errors`, also a
+/// link to nothing: a whole area may have been behind it.
+pub(crate) fn list(dir: &Path, errors: &mut Vec<Error>) -> Vec<(PathBuf, bool)> {
+    let mut out = Vec::new();
+    let entries: io::Result<Vec<fs::DirEntry>> = fs::read_dir(dir).and_then(Iterator::collect);
+    match entries {
+        Ok(entries) => {
+            for path in entries.iter().map(fs::DirEntry::path) {
+                match fs::metadata(&path) {
+                    Ok(m) => out.push((path, m.is_dir())),
+                    Err(e) => errors.push(unread(&path, &e)),
+                }
+            }
+        }
+        Err(e) => errors.push(unread(dir, &e)),
+    }
+    out.sort();
+    out
+}
+
+/// The group files below a folder of an area.
+fn group_files(dir: &Path, out: &mut Vec<PathBuf>, errors: &mut Vec<Error>) {
+    for (path, is_dir) in list(dir, errors) {
+        if is_dir {
+            group_files(&path, out, errors);
+        } else if path.extension().is_some_and(|e| e == "toml") {
+            out.push(path);
+        }
     }
 }
 
@@ -648,24 +686,31 @@ pub fn load(root: &Path, dir: &Path) -> Result<Catalogue, String> {
         Sources::default()
     });
 
-    // Top-level files other than the two settings files are mistakes: groups live in sub-directories.
-    if let Ok(rd) = fs::read_dir(dir) {
-        let mut names: Vec<PathBuf> = rd.filter_map(|e| e.ok().map(|e| e.path())).collect();
-        names.sort();
-        for p in names {
-            let is_toml = p.extension().is_some_and(|e| e == "toml");
-            let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
-            if p.is_file() && is_toml && name != "tally.toml" && name != "sources.toml" {
-                errors.push(Error::Data(format!(
-                    "{}: group files belong in a sub-directory named after the area",
-                    rel(root, &p)
-                )));
-            }
+    // The group files are the ones the generator of the ids reads (`idsgen::group_files`), which stops at what it
+    // cannot read. Top-level files other than the two settings files are mistakes: groups live in sub-directories.
+    let before = errors.len();
+    let mut files = Vec::new();
+    let mut misplaced = Vec::new();
+    for (p, is_dir) in list(dir, &mut errors) {
+        let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
+        if is_dir && name != "ref" {
+            group_files(&p, &mut files, &mut errors);
+        } else if !is_dir
+            && p.extension().is_some_and(|e| e == "toml")
+            && name != "tally.toml"
+            && name != "sources.toml"
+        {
+            misplaced.push(Error::Data(format!(
+                "{}: group files belong in a sub-directory named after the area",
+                rel(root, &p)
+            )));
         }
     }
+    files.sort();
+    errors.append(&mut misplaced);
 
     let mut groups = Vec::new();
-    for file in idg::group_files(dir)? {
+    for file in files {
         let gf: GroupFile = match read_toml(&file, root) {
             Ok(gf) => gf,
             Err(e) => {
@@ -760,6 +805,7 @@ pub fn load(root: &Path, dir: &Path) -> Result<Catalogue, String> {
         settings,
         sources,
         groups,
+        complete: errors.len() == before,
         errors,
     })
 }

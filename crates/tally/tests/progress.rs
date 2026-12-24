@@ -735,3 +735,231 @@ fn help_after_a_command_prints_the_usage() {
         assert!(out.contains("usage:"), "{out}");
     }
 }
+
+/// Runs the report of one catalogue in every format, and filtered; each must refuse with `code`, print no report and
+/// name every one of `says`.
+fn no_format_reports(r: &Repo, name: &str, code: i32, says: &[&str]) {
+    let dir = format!("catalogue/{name}");
+    for args in [
+        &["--format", "term"][..],
+        &["--format", "md"][..],
+        &["--format", "json"][..],
+        &["--format", "svg"][..],
+        &["--missing"][..],
+        &["--origin", "ours"][..],
+    ] {
+        let mut all = vec!["report", "--catalogue", dir.as_str()];
+        all.extend_from_slice(args);
+        let (got, out, err) = r.tally(&all);
+        assert_eq!((got, out.as_str()), (code, ""), "{args:?}: {err}");
+        for s in says {
+            assert!(err.contains(s), "{args:?}: expected {s:?} in:\n{err}");
+        }
+    }
+}
+
+const CASES: &str =
+    "\n[[data]]\nfiles = \"cases/*/covers.toml\"\ntest = \"src/lib.rs::it_sorts\"\n";
+
+#[test]
+fn every_format_refuses_a_catalogue_with_a_mistake_also_one_without_a_track() {
+    covers(&[ids::report::format::WHOLE]);
+    for name in ["app", "tooling"] {
+        let r = repo();
+        r.write(&format!("catalogue/{name}/sources.toml"), "oops");
+        let group = format!("catalogue/{name}/play/launch.toml");
+        r.edit(&group, "title =", "titel =");
+        let says = &["2 problems", "sources.toml: ", "launch.toml: "];
+        no_format_reports(&r, name, 1, says);
+    }
+    let r = repo();
+    r.edit("catalogue/app/tally.toml", "\"raul\"", "\"rauls\"");
+    no_format_reports(&r, "app", 1, &["progress.track names `rauls`"]);
+}
+
+#[test]
+fn a_report_refuses_evidence_with_a_mistake_and_exits_2_for_evidence_it_cannot_read() {
+    covers(&[ids::report::format::WHOLE, ids::cmd::cli::CHECK]);
+    let r = repo();
+    let evidence = "\n[[evidence]]\nkind = \"tsv\"\npath = \"state.tsv\"\nkey_column = \"id\"\nstatus_column = \"s\"\nimplemented = [\"yes\"]\nworks = [\"other\"]\n";
+    for name in ["app", "tooling"] {
+        let file = format!("catalogue/{name}/tally.toml");
+        r.write(&file, &(r.read(&file) + evidence));
+    }
+    r.write("state.tsv", "id\tstatus\nplay.launch.start\tyes\n");
+    let says = &["evidence state.tsv: "][..];
+    no_format_reports(&r, "app", 1, says);
+    no_format_reports(&r, "tooling", 1, says);
+    assert_eq!(r.tally(&["report", "--tracks"]).0, 1);
+    assert_eq!(check(&r, "app").0, 1);
+    // Each file is right by itself, but both say something about one feature.
+    let twice = "id\ts\nplay.launch.start\tother\n";
+    r.write("state.tsv", twice);
+    r.write("again.tsv", twice);
+    let file = "catalogue/app/tally.toml";
+    let once = r.read(file);
+    r.write(
+        file,
+        &(once.clone() + &evidence.replace("state.tsv", "again.tsv")),
+    );
+    no_format_reports(
+        &r,
+        "app",
+        1,
+        &["evidence again.tsv: `play.launch.start` already"],
+    );
+    refused(&r, "app", "error[evidence-import]: evidence again.tsv: ");
+    r.write(file, &once);
+    r.remove("state.tsv");
+    no_format_reports(&r, "app", 2, says);
+    assert_eq!(r.tally(&["report", "--tracks"]).0, 2);
+    assert_eq!(check(&r, "app").0, 2);
+}
+
+#[test]
+fn a_report_refuses_tags_it_cannot_read_and_does_not_count_the_feature_as_untested() {
+    covers(&[ids::report::format::WHOLE, ids::report::format::ALL_TRACKS]);
+    let r = repo();
+    let file = "catalogue/sorter/tally.toml";
+    r.write(file, &(r.read(file) + CASES));
+    r.write("cases/readme.txt", "a file next to the cases");
+    r.write("cases/one/covers.toml", "covers = [\"rules.list.undo\"]\n");
+    assert_eq!(one_catalogue(&r).0, 0);
+    r.write("cases/two/covers.toml", "covers = [");
+    no_format_reports(&r, "sorter", 1, &["cases/two/covers.toml: "]);
+    let (code, out, err) = r.tally(&["report", "--tracks"]);
+    assert_eq!((code, out.as_str()), (1, ""), "{err}");
+    assert!(err.contains("catalogue `sorter`: cases/two/"), "{err}");
+    assert_eq!(check(&r, "sorter").0, 1);
+    r.remove("cases/two/covers.toml");
+    // A file in the place of a folder: it is there, and it cannot be listed.
+    r.edit(file, "[\"src\"]", "[\"src\", \"src/lib.rs\"]");
+    no_format_reports(&r, "sorter", 2, &["src/lib.rs: "]);
+    assert_eq!(check(&r, "sorter").0, 2);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_link_to_nothing_is_an_error_and_not_an_empty_area_or_a_missing_case() {
+    covers(&[ids::report::format::WHOLE, ids::report::format::ALL_TRACKS]);
+    let link = |r: &Repo, at: &str| {
+        std::os::unix::fs::symlink(r.path("nowhere"), r.path(at)).unwrap();
+    };
+    for at in ["catalogue/app/saves", "catalogue/app/play/more"] {
+        let r = repo();
+        link(&r, at);
+        no_format_reports(&r, "app", 2, &[at]);
+        let (code, out, err) = r.tally(&["report", "--tracks"]);
+        assert_eq!((code, out.as_str()), (2, ""), "{err}");
+        assert_eq!(check(&r, "app").0, 2);
+    }
+    for at in ["cases/two", "cases/one/covers.toml"] {
+        let r = repo();
+        let file = "catalogue/sorter/tally.toml";
+        r.write(file, &(r.read(file) + CASES));
+        r.write("cases/zero/covers.toml", "covers = [\"rules.list.undo\"]\n");
+        r.write("cases/one/readme.txt", "");
+        link(&r, at);
+        no_format_reports(&r, "sorter", 2, &[at]);
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_catalogue_folder_that_cannot_be_listed_is_an_error() {
+    use std::os::unix::fs::PermissionsExt as _;
+    covers(&[ids::report::format::WHOLE, ids::report::format::ALL_TRACKS]);
+    let mode = |r: &Repo, dir: &str, mode| {
+        std::fs::set_permissions(r.path(dir), std::fs::Permissions::from_mode(mode)).unwrap();
+    };
+    for dir in ["catalogue/app", "catalogue/app/play"] {
+        let r = repo();
+        mode(&r, dir, 0o111);
+        // The administrator can list every folder, so there is nothing to see then.
+        let listed = std::fs::read_dir(r.path(dir)).is_ok();
+        let one = r.tally(&["report", "--catalogue", "catalogue/app"]);
+        let all = r.tally(&["report", "--tracks"]);
+        mode(&r, dir, 0o755);
+        if listed {
+            return;
+        }
+        for (code, out, err) in [one, all] {
+            assert_eq!((code, out.as_str()), (2, ""), "{err}");
+            assert!(err.contains(dir), "{err}");
+        }
+    }
+}
+
+#[test]
+fn a_report_names_the_mistakes_of_every_layer_at_once() {
+    covers(&[ids::report::format::ALL_TRACKS]);
+    let r = repo();
+    // The tracks file, the settings of one catalogue, and a prefix and a group file of the others.
+    r.edit(
+        "catalogue/tracks.toml",
+        "title = \"Engine\"",
+        "titel = \"Engine\"",
+    );
+    r.write("catalogue/tooling/tally.toml", "[progress");
+    r.edit(
+        "catalogue/sorter/tally.toml",
+        "\"rules.list.start\"",
+        "\"rules.list.sta\"",
+    );
+    r.edit("catalogue/app/play/launch.toml", "title =", "titel =");
+    let (code, out, err) = r.tally(&["report", "--tracks"]);
+    assert_eq!((code, out.as_str()), (1, ""), "{err}");
+    for says in [
+        "tracks.toml: ",
+        "tooling/tally.toml: ",
+        "maps `rules.list.sta`, but no id",
+        "app/play/launch.toml: ",
+    ] {
+        assert!(err.contains(says), "expected {says:?} in:\n{err}");
+    }
+}
+
+#[test]
+fn a_broken_group_file_hides_no_other_mistake_of_its_catalogue_and_adds_none() {
+    covers(&[
+        ids::report::format::ALL_TRACKS,
+        ids::check::progress::CAPABILITY,
+    ]);
+    let r = repo();
+    r.write("catalogue/sorter/rules/broken.toml", "[group");
+    let file = "catalogue/sorter/tally.toml";
+    r.edit(file, "\"raul\"", "\"rauls\"");
+    r.edit(
+        file,
+        "\"rules.list.start\"",
+        "\"rules.broken\" = \"play\"\n\"rules.list.start\"",
+    );
+    let (code, _, err) = r.tally(&["report", "--tracks"]);
+    assert_eq!(code, 1, "{err}");
+    assert!(err.contains("rules/broken.toml: "), "{err}");
+    assert!(err.contains("progress.track names `rauls`"), "{err}");
+    // The ids of the broken file are not known, so nobody can say that none starts with the prefix.
+    assert!(!err.contains("no id starts with it"), "{err}");
+    let (_, out) = check(&r, "sorter");
+    assert!(out.contains("error[track-unknown]"), "{out}");
+    assert!(!out.contains("capability-prefix"), "{out}");
+}
+
+#[test]
+fn a_repository_without_a_track_needs_no_tracks_file() {
+    covers(&[ids::report::format::ALL_TRACKS]);
+    let r = repo();
+    for name in ["app", "sorter"] {
+        std::fs::remove_dir_all(r.path(&format!("catalogue/{name}"))).unwrap();
+    }
+    r.edit(
+        "catalogue/tracks.toml",
+        "title = \"Engine\"",
+        "titel = \"Engine\"",
+    );
+    assert_eq!(r.tally(&["report", "--tracks"]).0, 1);
+    r.remove("catalogue/tracks.toml");
+    let v = report(&r, &["--tracks"]);
+    assert_eq!(v["tracks"], json!([]));
+    assert_eq!(v["without_track"], json!(["tooling"]));
+}

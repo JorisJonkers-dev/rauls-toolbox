@@ -154,11 +154,16 @@ Two catalogues of one track may not both count a feature with the same id: `repo
 and both catalogues. `tally check` and `report --catalogue` read one catalogue at a time, so they cannot find this. An
 item that is n/a or retired in one of them is fine, so a feature can move to another catalogue.
 
-`report --tracks` lists a catalogue without a track in `without_track` also when its items have mistakes; those are for
-`tally check`. A mistake in a file that was read makes a report exit 1, as `check` does: a tracks file or settings that
-do not parse and, only in a catalogue that names a track, an unknown track or capability, a mapped prefix that fits no
-id or a group file that does not parse. The report names them all. Exit 2 means that a file could not be read, also
-when there are mistakes too.
+A report counts from all of a catalogue or stops, the same in every format, with `--missing` and with `--origin`. It
+exits 1 for a mistake in what it counts from, as `check` does: settings, a tracks file, `sources.toml`, a group file, a
+data case, a covers map or an evidence file with works states or shares that does not parse, an unknown track or
+capability, or a mapped prefix that fits no id. It exits 2 when one of them could not be read, also next to a mistake,
+and a link to nothing is such a file. It names all it finds in one run; only of a catalogue whose settings do not parse
+it reads no more, because nobody knows its track. The other findings, such as a tag with an unknown id, are for
+`tally check`.
+
+`report --tracks` lists a catalogue without a track in `without_track` and reads only its settings, so a mistake in its
+items is for `tally check` and for its own report. A repository where no catalogue names a track needs no `tracks.toml`.
 
 ## Titles
 

@@ -23,7 +23,7 @@ title = "Sort load order"
 
 [[track.capability]]
 id = "game_folder"
-title = "Keep the game folder safe"
+title = "Keep your game and mods safe"
 
 [[track.capability]]
 id = "lod"

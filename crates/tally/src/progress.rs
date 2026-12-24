@@ -11,14 +11,12 @@ use crate::check::Finding;
 use crate::import::Extent;
 use crate::report;
 use crate::results::Results;
-use crate::scan::{self, Site};
+use crate::scan::{self, Scan};
 use crate::stage::{Stage, StageCounts};
 use crate::state::{self, ItemState, State};
 use crate::tracks::{self, Track, Tracks};
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
-use std::fs;
-use std::io;
 use std::path::{Path, PathBuf};
 
 pub const SCHEMA: &str = "tally-progress.v1";
@@ -128,8 +126,12 @@ fn no_capability(track: &Track, capability: &str, id: &str) -> String {
     )
 }
 
-/// The mapped prefixes that fit no id. This needs no tracks file.
+/// The mapped prefixes that fit no id. This needs no tracks file. When a group file could not be read, nobody knows
+/// which ids are in it, so nothing is said.
 fn unused_prefixes(cat: &Catalogue) -> Vec<String> {
+    if !cat.complete {
+        return Vec::new();
+    }
     let overrides = &cat.settings.progress.capabilities;
     overrides
         .keys()
@@ -218,50 +220,67 @@ fn feature_sets(
     Ok(out)
 }
 
+/// A catalogue with everything its counts come from.
+pub struct Counted {
+    pub cat: Catalogue,
+    pub scan: Scan,
+    pub extents: BTreeMap<String, Extent>,
+}
+
+impl Counted {
+    /// Reads the tags and the evidence of a catalogue. What could not be read or has a mistake, in the catalogue's
+    /// own files too, goes to `errors`: its features would be missing from a count, or in the wrong place in it.
+    fn read(cat: Catalogue, errors: &mut Vec<Error>) -> Self {
+        let place = place(&cat);
+        errors.extend_from_slice(&cat.errors);
+        let scan = scan::scan(&cat);
+        let mut more = scan.errors.clone();
+        let extents = report::extents(&cat, &mut more);
+        errors.extend(more.into_iter().map(|e| e.at(&place)));
+        Counted { cat, scan, extents }
+    }
+}
+
+fn place(cat: &Catalogue) -> String {
+    format!("catalogue `{}`", cat.id())
+}
+
 /// The rows of all levels for some catalogues. Tracks and capabilities come in the order of `tracks.toml`, feature
 /// sets by catalogue and then in catalogue order, features in catalogue order. A track that a catalogue
 /// names is always there, also with zero counts; a capability or feature set with no feature in its total is left out,
 /// and so is a catalogue that names no track.
 ///
-/// # Errors
-/// With every mistake found: when a file of a catalogue could not be read or does not parse, a catalogue names a track that `tracks` does not have, its capabilities have a mistake, two
-/// catalogues of a track count a feature with the same id, or its evidence files cannot be read.
-pub fn rows(
-    tracks: &Tracks,
-    catalogues: &[(&Catalogue, &[Site])],
+/// Every mistake goes to `errors`, and the rows are right only when there is none: a catalogue names a track that
+/// `tracks` does not have, its capabilities have a mistake, or two catalogues of a track count a feature with the same
+/// id. Without `tracks`, whose own mistake the caller names, the other mistakes are still found.
+fn rows(
+    tracks: Option<&Tracks>,
+    catalogues: &[Counted],
     results: Option<&Results>,
-) -> Result<Vec<TrackRow>, Error> {
+    errors: &mut Vec<Error>,
+) -> Vec<TrackRow> {
     let mut found: BTreeMap<&str, Found> = BTreeMap::new();
-    let mut errors: Vec<Error> = Vec::new();
-    for (cat, sites) in catalogues {
+    for Counted { cat, scan, extents } in catalogues {
         let Some(id) = &cat.settings.progress.track else {
             continue;
         };
-        if !cat.errors.is_empty() {
-            errors.extend_from_slice(&cat.errors);
-            continue;
-        }
-        let place = format!("catalogue `{}`", cat.id());
+        let place = place(cat);
         let mut mistakes = unused_prefixes(cat);
-        let track = track(tracks, id);
-        match &track {
-            Ok(t) => mistakes.extend(unknown_capabilities(cat, t)),
-            Err(e) => mistakes.push(e.clone()),
+        match tracks.map(|t| track(t, id)) {
+            Some(Ok(t)) => mistakes.extend(unknown_capabilities(cat, t)),
+            Some(Err(e)) => mistakes.push(e),
+            None => {}
         }
-        errors.extend(mistakes.iter().map(|e| Error::Data(e.clone()).at(&place)));
-        let sets = report::extents(cat).and_then(|extents| {
-            let states = state::all(cat, sites, results);
-            feature_sets(cat, &states, &extents)
-        });
-        let (track, sets) = match (track, sets) {
-            (Ok(track), Ok(sets)) => (track, sets),
-            (_, Err(e)) => {
+        errors.extend(mistakes.into_iter().map(|e| Error::Data(e).at(&place)));
+        let states = state::all(cat, &scan.sites, results);
+        let sets = match feature_sets(cat, &states, extents) {
+            Ok(sets) => sets,
+            Err(e) => {
                 errors.push(Error::Run(e).at(&place));
                 continue;
             }
-            (Err(_), _) => continue,
         };
-        let of_track = found.entry(track.id.as_str()).or_default();
+        let of_track = found.entry(id.as_str()).or_default();
         let list = if sets.is_empty() {
             &mut of_track.empty
         } else {
@@ -279,10 +298,9 @@ pub fn rows(
                 format!("{place}: the feature `{}` is defined twice", row.id)
             } else {
                 format!(
-                    "the feature `{}` is in the catalogue `{other}` and in the catalogue `{}`, so the track `{}` would count it twice",
+                    "the feature `{}` is in the catalogue `{other}` and in the catalogue `{}`, so the track `{id}` would count it twice",
                     row.id,
-                    cat.id(),
-                    track.id
+                    cat.id()
                 )
             }));
         }
@@ -294,11 +312,8 @@ pub fn rows(
                 .append(&mut more);
         }
     }
-    if let Some(e) = Error::all(&errors) {
-        return Err(e);
-    }
     let mut out = Vec::new();
-    for t in &tracks.track {
+    for t in tracks.iter().flat_map(|t| &t.track) {
         let Some(mut of_track) = found.remove(t.id.as_str()) else {
             continue;
         };
@@ -328,7 +343,7 @@ pub fn rows(
         }
         out.push(row);
     }
-    Ok(out)
+    out
 }
 
 /// Leaves out the levels below `depth`: 1 keeps tracks and capabilities, 2 the feature sets too, 3 everything.
@@ -345,80 +360,96 @@ pub fn cut(tracks: &mut [TrackRow], depth: u8) {
     }
 }
 
-/// The rows of one catalogue, or none when it names no track.
+/// `value`, or all the errors as one.
+fn unless<T>(errors: &[Error], value: T) -> Result<T, Error> {
+    Error::all(errors).map_or(Ok(value), Err)
+}
+
+/// Everything the report of one catalogue counts from, and its rows; no row when it names no track. The report is
+/// the same check in every format.
 ///
 /// # Errors
-/// When the tracks file cannot be read, or as [`rows`].
+/// With every mistake found: when the tracks file of a catalogue with a track, a file of the catalogue, a tag or its
+/// evidence cannot be read or has a mistake, or as [`rows`].
 pub fn of_catalogue(
-    cat: &Catalogue,
-    sites: &[Site],
+    cat: Catalogue,
     results: Option<&Results>,
-) -> Result<Vec<TrackRow>, Error> {
-    if cat.settings.progress.track.is_none() {
-        return Ok(Vec::new());
-    }
-    let tracks = tracks::load(&tracks_file(cat))?;
-    rows(&tracks, &[(cat, sites)], results)
+) -> Result<(Counted, Vec<TrackRow>), Error> {
+    let mut errors = Vec::new();
+    let tracks = cat
+        .settings
+        .progress
+        .track
+        .as_ref()
+        .and_then(|_| good(tracks::load(&tracks_file(&cat)), &mut errors));
+    let one = [Counted::read(cat, &mut errors)];
+    let rows = rows(tracks.as_ref(), &one, results, &mut errors);
+    let [one] = one;
+    unless(&errors, (one, rows))
+}
+
+/// What was read, or nothing after its error went to `errors`.
+fn good<T>(read: Result<T, Error>, errors: &mut Vec<Error>) -> Option<T> {
+    read.map_err(|e| errors.push(e)).ok()
 }
 
 /// The folders in `dir` that hold a `tally.toml`, sorted. Only a folder without that file is no catalogue; an entry
 /// that cannot be read is an error, since a catalogue may be behind it.
-fn catalogue_folders(dir: &Path) -> Result<Vec<PathBuf>, Error> {
-    let at = |p: &Path, e: &io::Error| Error::Run(format!("{}: {e}", p.display()));
+fn catalogue_folders(dir: &Path, errors: &mut Vec<Error>) -> Vec<PathBuf> {
     let mut out = Vec::new();
-    for entry in fs::read_dir(dir).map_err(|e| at(dir, &e))? {
-        let folder = entry.map_err(|e| at(dir, &e))?.path();
-        let is_folder = fs::metadata(&folder).map_err(|e| at(&folder, &e))?.is_dir();
-        if is_folder && catalogue::is_there(&folder.join("tally.toml"))? {
+    for (folder, is_dir) in catalogue::list(dir, errors) {
+        if is_dir && good(catalogue::is_there(&folder.join("tally.toml")), errors) == Some(true) {
             out.push(folder);
         }
     }
-    out.sort();
-    Ok(out)
+    out
+}
+
+/// The tracks file in `dir`. A repository where no catalogue names a track (`needed` is false) may go without it.
+fn tracks_in(dir: &Path, needed: bool) -> Result<Tracks, Error> {
+    let file = dir.join(tracks::FILE);
+    if needed || catalogue::is_there(&file)? {
+        tracks::load(&file)
+    } else {
+        Ok(Tracks::default())
+    }
 }
 
 /// Reads every catalogue under `dir` (one folder with a `tally.toml` each) and the tracks file in it.
 ///
 /// # Errors
-/// When a file cannot be read or does not parse, or as [`rows`]. A catalogue that names a track is never
-/// skipped because of a mistake in it, since its features would then be missing from a total.
+/// With every mistake found, when a file cannot be read or does not parse, or as [`rows`]. A catalogue that names a
+/// track is never skipped because of a mistake in it, since its features would then be missing from a total.
 pub fn of_folder(root: &Path, dir: &Path, results: Option<&Results>) -> Result<Progress, Error> {
     let mut errors = Vec::new();
-    let tracks = tracks::load(&dir.join(tracks::FILE)).unwrap_or_else(|e| {
-        errors.push(e);
-        Tracks::default()
-    });
     let mut read = Vec::new();
     let mut without_track = Vec::new();
-    for folder in catalogue_folders(dir)? {
+    for folder in catalogue_folders(dir, &mut errors) {
         // The settings alone say whether the catalogue is in a total. When it is not, its items are for `check`.
-        match catalogue::load_settings(root, &folder) {
-            Err(e) => {
-                errors.push(e);
-                continue;
-            }
-            Ok(s) if s.progress.track.is_none() => {
-                without_track.push(catalogue::folder_name(&folder));
-                continue;
-            }
-            Ok(_) => {}
+        let Some(settings) = good(catalogue::load_settings(root, &folder), &mut errors) else {
+            continue;
+        };
+        if settings.progress.track.is_none() {
+            without_track.push(catalogue::folder_name(&folder));
+        } else if let Some(cat) = good(
+            catalogue::load(root, &folder).map_err(Error::Run),
+            &mut errors,
+        ) {
+            read.push(Counted::read(cat, &mut errors));
         }
-        let cat = catalogue::load(root, &folder)?;
-        let sites = scan::scan(&cat).sites;
-        read.push((cat, sites));
     }
-    if let Some(e) = Error::all(&errors) {
-        return Err(e);
-    }
-    let catalogues: Vec<(&Catalogue, &[Site])> =
-        read.iter().map(|(c, s)| (c, s.as_slice())).collect();
-    Ok(Progress {
-        schema: SCHEMA,
-        tool: format!("tally {}", env!("CARGO_PKG_VERSION")),
-        results: results.is_some(),
-        tracks: rows(&tracks, &catalogues, results)?,
-        without_track,
-    })
+    let tracks = good(tracks_in(dir, !read.is_empty()), &mut errors);
+    let tracks = rows(tracks.as_ref(), &read, results, &mut errors);
+    unless(
+        &errors,
+        Progress {
+            schema: SCHEMA,
+            tool: format!("tally {}", env!("CARGO_PKG_VERSION")),
+            results: results.is_some(),
+            tracks,
+            without_track,
+        },
+    )
 }
 
 /// The checks of `[progress]`. A catalogue that names no track passes them, whatever else the table says.
@@ -468,6 +499,7 @@ mod tests {
             sources: Sources::default(),
             groups: Vec::new(),
             errors: Vec::new(),
+            complete: true,
         };
         let one = [ItemState {
             id: "a.b.c".into(),

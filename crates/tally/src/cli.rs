@@ -221,11 +221,10 @@ fn cmd_report(mut a: Args, out: &mut dyn Write, err: &mut dyn Write) -> Result<i
         write_out(path.as_deref(), &text, out)?;
         return Ok(0);
     }
-    let cat = load(&c)?;
-    if unless_mistake(catalogue::load_settings(&c.root, &c.dir), err)?.is_none() {
+    let read = progress::of_catalogue(load(&c)?, results.as_ref());
+    let Some((read, rows)) = unless_mistake(read, err)? else {
         return Ok(1);
-    }
-    let sc = scan::scan(&cat);
+    };
     let o = report::Options {
         depth,
         format,
@@ -237,13 +236,9 @@ fn cmd_report(mut a: Args, out: &mut dyn Write, err: &mut dyn Write) -> Result<i
         depth: if format == Format::Svg { 3 } else { depth },
         ..o.clone()
     };
-    let extents = report::extents(&cat)?;
-    let mut r = report::build(&cat, &sc.sites, results.as_ref(), &extents, &build);
+    let sites = &read.scan.sites;
+    let mut r = report::build(&read.cat, sites, results.as_ref(), &read.extents, &build);
     if format == Format::Json && !filtered {
-        let rows = progress::of_catalogue(&cat, &sc.sites, results.as_ref());
-        let Some(rows) = unless_mistake(rows, err)? else {
-            return Ok(1);
-        };
         r.tracks = rows;
         progress::cut(&mut r.tracks, depth);
     }
