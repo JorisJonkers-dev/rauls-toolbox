@@ -38,3 +38,14 @@ impl From<wide_world::Command> for Command {
         Self::WideWorld(part)
     }
 }
+
+/// Gives `$result` for the part of `$value`, whichever file it comes from.
+#[allow(unused_macros)]
+macro_rules! command {
+    ($value:expr, $part:ident => $result:expr) => {
+        match $value {
+            Command::Door($part) => $result,
+            Command::WideWorld($part) => $result,
+        }
+    };
+}

@@ -14,7 +14,6 @@ This is the first domain of the simulation and the example for the next one. Eve
 | `src/events/` | What has happened | `moved.rs`: `WorldEvent::Moved` |
 | `src/rows/` | What readers outside the simulation get | `reference.rs`: the position |
 | `src/section.rs` | The one section of this domain in a save | The references that do not stand where their plugin puts them |
-| `src/start.rs` | `start`: fills the stores from the forms when a game starts | |
 | `src/position.rs` | `Position`: three finite numbers, as the plugin file has them | |
 
 ## How to add the next thing
@@ -31,9 +30,9 @@ Take only the parts that the thing needs.
 
 `cargo fmt` does not find the files in these folders. Format one with `rustfmt --edition 2024 <file>`.
 
-Whoever puts the game together calls `forms::register`, `start` and `WorldCommand::apply`, and for a save `WorldSection`. Its own event has to come `From` a `WorldEvent`.
+Whoever puts the game together calls `forms::register`, `stores::register` and `WorldCommand::apply`, and for a save `WorldSection`. Its own event has to come `From` a `WorldEvent`.
 
-A new domain takes over `build.rs`, `src/start.rs` and the five folder modules of `src/lib.rs`, with its own names in them.
+A new domain takes over `build.rs` and the five folder modules of `src/lib.rs`, with its own names in them.
 
 ## Rules of this domain
 

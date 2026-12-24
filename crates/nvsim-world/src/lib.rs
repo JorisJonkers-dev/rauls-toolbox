@@ -5,8 +5,8 @@
 //! One kind of thing goes the whole way here, a placed reference:
 //!
 //! 1. its record becomes a [`ReferenceForm`](forms::reference::ReferenceForm) when the game starts, and never changes;
-//! 2. [`start`] puts the position of every reference into the store
-//!    [`POSITIONS`](stores::positions::POSITIONS), where play changes it;
+//! 2. when the game starts, its position goes into the store [`POSITIONS`](stores::positions::POSITIONS), where play
+//!    changes it;
 //! 3. [`move_reference`](stores::positions::move_reference) is the only function that moves one. A
 //!    [`WorldCommand::Move`] calls it, and so does a script;
 //! 4. a [`WorldEvent::Moved`] says that it happened;
@@ -19,7 +19,6 @@
 
 mod position;
 mod section;
-mod start;
 #[cfg(test)]
 mod testing;
 
@@ -27,7 +26,6 @@ pub use commands::WorldCommand;
 pub use events::WorldEvent;
 pub use position::{NotAPosition, Position};
 pub use section::WorldSection;
-pub use start::{Start, start};
 
 /// What the records of the plugins become: one module per file of `src/forms/`.
 pub mod forms {
@@ -41,7 +39,24 @@ pub mod stores {
 
 /// What can be asked of this domain from outside: one module per file of `src/commands/`.
 pub mod commands {
+    use nvdata_resolve::FormId;
+    use nvsim_core::{Change, Refusal};
+
     include!(concat!(env!("OUT_DIR"), "/commands.rs"));
+
+    impl WorldCommand {
+        /// Applies the command and returns the form that it made, when it made one.
+        ///
+        /// # Errors
+        ///
+        /// The [`Refusal`] for the sender. Nothing was changed then.
+        pub fn apply<E: From<crate::WorldEvent>>(
+            &self,
+            change: &mut Change<'_, E>,
+        ) -> Result<Option<FormId>, Refusal> {
+            world_command!(self, command => command.apply(change))
+        }
+    }
 }
 
 /// What this domain says has happened: one module per file of `src/events/`.

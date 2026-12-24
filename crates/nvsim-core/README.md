@@ -10,6 +10,7 @@ Role: `domain`. No file, no clock, no process. The design is in [docs/design/eng
 | `form` | `Form`: what one type of record becomes. `FormTable` makes a form from every record in play when the game starts and never changes after that. `Forms` is what systems and scripts ask. A record that gives no form is a `FormProblem` |
 | `store` | `Store`: the values of one domain by form. It notes in which tick each value changed and who changed it, and `changed_since` names what a reader has to learn. Writing goes through a `StoreMut`, which carries the tick and the `Origin` |
 | `stores` | `Stores`: every store of a world under its name. A `StoreKey` gives the store with the type of its values |
+| `start` | `Start`: the stores before the first tick. The file of a store hands it over with the values that follow from the plugins |
 | `schedule` | `SimSystem`: a part of the simulation that runs once per tick and keeps nothing itself. `Access` says which stores it reads and writes, what it runs after, and whether it may run scripts. `Schedule` puts the systems in one order |
 | `change` | `Change`: the stores and the event log in the hands of one writer for one tick. Every change and every event made through it carries the same `Origin`, so a command, a system and a script write through the same functions of a domain |
 | `hash` | `StateHash`: one SHA-256 of the state. A type says with `HashState` what of it is state |

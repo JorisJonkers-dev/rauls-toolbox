@@ -5,8 +5,9 @@ Build-script helpers that find entries as files, so that nobody keeps a list by 
 | Function | Gives |
 | --- | --- |
 | `data_files(dir, extension, const_name)` | Code that embeds every data file of a folder as `(stem, text)` |
-| `modules(dir, function, target_type)` | Code that declares every Rust file of a folder as a module and calls one function of each |
-| `joined_enum(dir, name, part)` | Code that joins the type `part` of every Rust file of a folder into one enum, with a `From` for each and the list of names |
+| `declared(dir)` | Code that declares every Rust file of a folder as a module |
+| `modules(dir, function, target_type)` | The same, and code that calls one function of each |
+| `joined_enum(dir, name, part)` | Code that joins the type `part` of every Rust file of a folder into one enum, with a `From` for each, the list of names, and a macro that hands a value to its part |
 
 All sort by file name and return the paths to watch. `Generated::emit` writes the code to
 `OUT_DIR` and prints the `cargo::rerun-if-changed` lines.
@@ -31,7 +32,18 @@ nvbase_discover::joined_enum(&domains, "Event", "Event")?.emit("event.rs")
 ```
 
 Include the three files in one module. The file `wide_world.rs` becomes the variant `Command::WideWorld`. What the code
-looks like is in [tests/joined/golden/command.rs](tests/joined/golden/command.rs).
+looks like is in [tests/joined/golden/command.rs](tests/joined/golden/command.rs). When the files have nothing to
+register, `declared` declares them, and `Generated::and` puts both pieces of code into one file.
+
+The macro is called like the enum. It calls a function that every part has, below the place where the code is included:
+
+```rust
+impl Command {
+    pub fn apply(&self, world: &mut World) {
+        command!(self, part => part.apply(world));
+    }
+}
+```
 
 `cargo fmt` does not find modules that are declared only in generated code. Format them with
 `rustfmt --edition 2024 <file>` (see the guide).

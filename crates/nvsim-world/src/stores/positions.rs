@@ -3,11 +3,11 @@
 //! Where every placed reference stands in play.
 
 use nvdata_resolve::FormId;
-use nvsim_core::{Change, Form, Refusal, StoreKey};
+use nvsim_core::{Change, Form, Refusal, Start, StoreKey};
 
 use crate::events::moved;
 use crate::forms::reference::ReferenceForm;
-use crate::{Position, Start, WorldEvent};
+use crate::{Position, WorldEvent};
 
 /// The position of every placed reference, also of those that nobody has moved. A reference that has none here is not
 /// in the world.
@@ -57,6 +57,27 @@ mod tests {
     use nvsim_core::{EventSeq, Origin, SystemId, Tick};
 
     const RULE: Origin = Origin::System(SystemId("a rule"));
+
+    #[test]
+    fn a_game_starts_with_every_reference_where_its_plugin_puts_it() {
+        let game = Game::new(&[
+            ("Base.esm", &[], &[placed(0x12, 1, [1.0, 2.0, 3.0])]),
+            ("Mod.esp", &[], &[placed(0x11, 1, [4.0, 5.0, 6.0])]),
+        ]);
+        let stores = game.stores();
+        let positions: Vec<_> = stores
+            .get(POSITIONS)
+            .iter()
+            .map(|(id, position)| (id, position.xyz()))
+            .collect();
+        assert_eq!(
+            positions,
+            [
+                (id(0, 0x12), [1.0, 2.0, 3.0]),
+                (id(1, 0x11), [4.0, 5.0, 6.0])
+            ]
+        );
+    }
 
     #[test]
     fn a_position_that_is_no_place_is_refused_and_nothing_moves() {

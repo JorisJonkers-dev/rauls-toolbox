@@ -6,3 +6,9 @@
 pub struct Command {
     pub hours: u32,
 }
+
+impl Command {
+    pub fn hours(&self) -> u32 {
+        self.hours
+    }
+}

@@ -4,14 +4,13 @@
 
 use std::collections::BTreeMap;
 
-use nvsim_core::{Forms, Stores, Tick};
+use nvsim_core::{Forms, Start, Stores, Tick};
 use nvsim_save::{
     SaveError, SaveSection, SectionId, SectionReader, SectionWriter, SessionKeys, StableKey,
 };
 
 use crate::Position;
 use crate::forms::reference::ReferenceForm;
-use crate::start::AT_START;
 use crate::stores::positions::POSITIONS;
 
 /// The section `world`: what play has changed in the stores of this domain. A domain has one section with one version,
@@ -48,9 +47,9 @@ impl WorldSection {
         Ok(section)
     }
 
-    /// Puts the state of a save into stores that [`start`](crate::start) has just filled. A reference of the save stands
-    /// where it was, also when its plugin has put it elsewhere since. One that is not in the save stands where its
-    /// plugin puts it today.
+    /// Puts the state of a save into stores that a [`Start`] has just filled. A reference of the save stands where it
+    /// was, also when its plugin has put it elsewhere since. One that is not in the save stands where its plugin puts
+    /// it today.
     ///
     /// Returns what has no place now, because the plugin is missing or no longer has the reference. It is asleep: hand
     /// it to [`WorldSection::of`] with every save, and it is back when the plugin is.
@@ -60,7 +59,7 @@ impl WorldSection {
     /// Panics when these stores were changed in a tick already.
     #[must_use = "what is asleep is lost when the next save is made without it"]
     pub fn restore(mut self, stores: &mut Stores, keys: &SessionKeys<'_>) -> Self {
-        let mut positions = stores.get_mut(POSITIONS).at(Tick(0), &AT_START);
+        let mut positions = stores.get_mut(POSITIONS).at(Tick(0), &Start::ORIGIN);
         self.moved.retain(|key, position| {
             let id = keys.from_stable(key);
             match id.filter(|id| positions.get(*id).is_some()) {

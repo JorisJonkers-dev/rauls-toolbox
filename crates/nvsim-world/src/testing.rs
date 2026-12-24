@@ -10,8 +10,8 @@ use nvdata_records::{Game as Layouts, Schema};
 use nvdata_resolve::{FormId, LoadOrder, PluginKey};
 use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
 use nvsim_core::{
-    Change, EventLog, EventSeq, FormKinds, FormProblem, FormTable, Forms, Origin, Stores, SystemId,
-    Tick,
+    Change, EventLog, EventSeq, FormKinds, FormProblem, FormTable, Forms, Origin, Start, Stores,
+    SystemId, Tick,
 };
 use nvsim_save::SessionKeys;
 
@@ -79,9 +79,9 @@ impl Game {
 
     /// The stores of this game when it starts.
     pub fn stores(&self) -> Stores {
-        let mut stores = Stores::new();
-        crate::start(&mut stores, self.forms()).unwrap();
-        stores
+        let mut start = Start::new(self.forms());
+        crate::stores::register(&mut start);
+        start.finish().unwrap()
     }
 }
 

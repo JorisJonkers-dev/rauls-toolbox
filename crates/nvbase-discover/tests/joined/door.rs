@@ -6,3 +6,11 @@
 pub enum Command {
     Open,
 }
+
+impl Command {
+    pub fn hours(&self) -> u32 {
+        match self {
+            Self::Open => 0,
+        }
+    }
+}
