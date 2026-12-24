@@ -16,21 +16,33 @@ window runner all take the job from the registry; none of them has a list of its
 
 1. Write the work as a function `(Request, &mut dyn ProgressSink, &CancelToken) -> Outcome<Out, Failure>` in the crate that owns it
    (`nvbase-jobs` types). Request and Out derive `Serialize`, `Deserialize` and `JsonSchema`; every field has a doc line.
-2. In `raul-jobs`, add a module with `JobSpec::of::<Request, Out>(path, summary, help, page)`: set `.tool_set()`, `.changes(true)` when the job
-   changes anything, `.path_param("name")` for a parameter that names a file (never offered to an assistant), then `.finish()`.
-3. Wrap it in `Entry::new(spec, run, text, verdict)`: how the outcome prints as text, and whether it is clean, a problem or unverified.
-4. Add the entry to `raul_jobs::registry`, and the group summary if the first word is new. A duplicate name or path is refused.
+2. In `raul-jobs`, open the file of the family, such as `src/mods.rs` for `raul mods`, and add `JobSpec::of::<Request, Out>(path, summary, help, page)`: set `.tool_set()`, `.changes(true)` when the job
+   changes anything, `.path_param("name")` for a parameter that names a file (never offered to an assistant),
+   `.positional("name")` for a value that a person types without the name of the option, then `.finish()`.
+3. Wrap it in `Entry::new(spec, run, text, verdict)`: how the outcome prints as text, and whether it is clean, a problem or unverified. A
+   job that changes an Instance is made with `on_instance` instead (below). `carry` in `src/nvmod.rs` runs a job of `nvmod-api`
+   and brings its progress, its cancel, its error and its result over.
+4. Add it to what `family` in that file returns. The summaries of the groups are there already, and a group without a job shows nowhere.
+   A command may be a job and a group at once, such as `sort` next to `sort check`. A duplicate name or path is refused.
 5. Write the page in `docs/features/` that the spec names, with the command in it, and run `cargo xtask features`.
 6. Test the function and the text in the crate; the registry test checks help, page and schemas for every job.
 
 ## The job environment
 
 `raul_jobs::Env` is what the jobs know about this machine: the settings file and any problem reading it, the game folders of
-the settings, the usual places to look for the game (`Places`), the known Instances by name, and the current Instance and
-Profile by name. `raul_jobs::load_env()` builds it from the settings file (`settings.rs`, the one edge file of the crate); the
-resolution of a name to a folder (`Env::resolve_instance`, `resolve_profile`) is pure and tested alone. A job takes names; the
-folder comes from the `Env`. A parameter that names a path is for the command line and the window only (`.path_param`).
-`raul_cli::run_with(args, &env)` runs with an `Env` made by a test.
+the settings, the usual places to look for the game (`Places`), the known Instances by name, and which one is current.
+`raul_jobs::load_env()` builds it from the settings file (`config_file.rs`, the one edge file of the crate); the
+resolution of a name to a folder (`Env::resolve_instance`) is pure and tested alone. Which Profile is active is in the Instance's own
+file, so a job passes the name of a Profile on as it is. A job takes names; the folder comes from the `Env`. A parameter that
+names a path is for the command line and the window only (`.path_param`). `raul_cli::run_with(args, &env)` runs with an `Env` made by a test.
+
+What a job does through another crate is a seam in `Env`: the lock of an Instance, the start of a program, the network and the
+free space of a folder. `crates/raul/src/seams.rs` puts the real ones in, together with the folder of Raul's data and the store
+of the pinned tools. A job says what is missing when a program left one out.
+
+`NewInstance` adds an Instance to the settings and makes it the current one. It plans, writes and undoes, and changes single lines
+of the file, so the player's comments stay. Write it after the
+Instance is made: a program that is killed in between then leaves no name without an Instance. An `Env` does not change: a program that goes on after that loads it again.
 
 ## Jobs that change things: plan, then apply
 
@@ -42,11 +54,25 @@ A job that changes anything is a `ChangingEntry` (in `raul-job`) and has two fun
 2. `apply(Request, P, progress, cancel) -> Outcome<Out, Failure>` does the changes. `Job::apply` refuses a plan made for
    another job and a plan whose token does not match its content ("the plan was changed after it was made; make it again").
 
-The command line runs both phases; `--dry-run` (added by the command tree to every job that has a plan; a request type may
-not have a parameter of that name) prints the plan and stops. The tool server lists only the plan of such a job, as the
-read-only tool `<name>_plan` (`plan_tool_name`), and refuses the job itself. `spec.report(true)` marks a job whose text is a
+A job that changes something and has no plan says why in its spec (`.no_plan(reason)`); without that the registry refuses it.
+
+`on_instance(env, spec, plan, apply, text, verdict)` makes such a job for an Instance, which the parameter `instance` names. Each phase takes
+the lock of the Instance and lets it go after, so nobody waits while the question stands. Before the apply it plans again and refuses when the answer is another one, so the lines and the
+data of a plan say everything it depends on and nothing that differs by itself, such as the time.
+
+The command line shows the plan, asks, and applies it. `--yes` does not ask, and `--dry-run` prints the plan and stops. The command
+tree adds both to every job that has a plan; a request type may not have a parameter with one of these names. The runner of the
+window plans with one call and applies with another. In the player's set the tool server lists only the plan of such a job, as the
+read-only tool `<name>_plan` (`plan_tool_name`), and refuses the job itself; the set of the lab offers both. `spec.report(true)` marks a job whose text is a
 report: it is printed on standard output also when the verdict is a problem or unverified. No registered job changes
 anything yet; the fake job in the tests of `raul-job`, `raul-cli` and `raul-mcp` shows the shape.
+
+## The run log and a stop
+
+`raul` starts the [run log](../features/run-logs.md) before the command and names it after the command, never after a value. Ctrl-C cancels
+the token of the command, and the job stops at its next safe point. A second Ctrl-C ends the program where it is: the lock file and
+the journal of the Instance stay, so the next command takes the lock over and an undo works. Signals within 300 ms count as one. When
+a job has started a program through the seam, `raul` waits until that has ended, so that nothing writes on after the lock is free.
 
 ## Crates of the registry
 
