@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The jobs of `raul doctor` and `raul verify`: the Doctor and the verification of an install, over the jobs of
-//! `nvmod-api`. This module turns names into folders with the [`Env`] and hands the checks their request; the checks
-//! are not here.
+//! The job of `raul doctor`: the Doctor, over the job of `nvmod-api`. This module turns names into folders with the
+//! [`Env`] and hands the checks their request; the checks are not here.
 
 use std::path::PathBuf;
 use std::str::FromStr;
@@ -10,13 +9,13 @@ use std::sync::Arc;
 
 use nvbase_jobs::{CancelToken, Failure, Outcome, ProgressSink};
 use nvmod_api::doctor::{CheckRequest, Severity, Target};
-use nvmod_api::uniform::{DoctorOutcome, VerifyOutcome};
-use nvmod_api::verify::VerifyRequest;
+use nvmod_api::uniform::DoctorOutcome;
 use raul_job::{Entry, Face, Faces, Job, JobSpec, SpecError, Verdict};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::env::Env;
+use crate::family::Family;
 
 /// The severity at or above which a finding counts as a problem.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -32,7 +31,7 @@ pub enum FailOn {
 }
 
 impl FailOn {
-    fn severity(self) -> Severity {
+    pub(crate) fn severity(self) -> Severity {
         let word = match self {
             Self::Info => "info",
             Self::Warning => "warning",
@@ -48,28 +47,12 @@ impl FailOn {
 pub struct DoctorRequest {
     /// The name of the Instance to check. Without it, the current Instance.
     pub instance: Option<String>,
-    /// The name of the Profile to check. Without it, the current Profile, or the active or only Profile of the
-    /// Instance.
+    /// The name of the Profile to check. Without it, the active Profile of the Instance, or the only one it has.
     pub profile: Option<String>,
     /// The severity at or above which a finding counts as a problem and the exit code says so.
     pub fail_on: FailOn,
     /// A copy of the game to check by itself, instead of an Instance.
     pub base: Option<PathBuf>,
-    /// A masterlist file to compare the Load order with. Without it, only the plugin headers are checked.
-    pub masterlist: Option<PathBuf>,
-}
-
-/// What `verify` is asked.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(default, deny_unknown_fields)]
-pub struct VerifyRequestIn {
-    /// The name of the Instance to verify. Without it, the current Instance.
-    pub instance: Option<String>,
-    /// The name of the Profile to verify. Without it, the current Profile, or the active or only Profile of the
-    /// Instance.
-    pub profile: Option<String>,
-    /// The severity at or above which a finding of the Doctor fails the verification.
-    pub fail_on: FailOn,
     /// A masterlist file to compare the Load order with. Without it, only the plugin headers are checked.
     pub masterlist: Option<PathBuf>,
 }
@@ -96,7 +79,7 @@ pub fn check_request(env: &Env, request: &DoctorRequest) -> Result<CheckRequest,
                 .resolve_instance(request.instance.as_deref())?
                 .folder
                 .clone(),
-            profile: env.resolve_profile(request.profile.as_deref()),
+            profile: request.profile.clone(),
             game: None,
             masterlist: request.masterlist.clone(),
             catalog: None,
@@ -104,25 +87,6 @@ pub fn check_request(env: &Env, request: &DoctorRequest) -> Result<CheckRequest,
     };
     Ok(CheckRequest {
         target,
-        fail_on: request.fail_on.severity(),
-    })
-}
-
-/// The request of `nvmod-api` that the verification `request` means in `env`.
-///
-/// # Errors
-///
-/// A refusal when the Instance is not known (see [`Env::resolve_instance`]).
-pub fn verify_request(env: &Env, request: &VerifyRequestIn) -> Result<VerifyRequest, Failure> {
-    Ok(VerifyRequest {
-        instance: env
-            .resolve_instance(request.instance.as_deref())?
-            .folder
-            .clone(),
-        profile: env.resolve_profile(request.profile.as_deref()),
-        masterlist: request.masterlist.clone(),
-        catalog: None,
-        proton: None,
         fail_on: request.fail_on.severity(),
     })
 }
@@ -136,26 +100,11 @@ fn doctor_verdict(found: bool) -> Verdict {
     }
 }
 
-/// An install that is not confirmed is unverified (exit 3).
-fn verify_verdict(verified: bool) -> Verdict {
-    if verified {
-        Verdict::Clean
-    } else {
-        Verdict::Unverified
-    }
-}
-
 const DOCTOR_HELP: &str = "Checks an Instance, or a copy of the game, for what is wrong, and lists each finding with \
 its severity, an id such as loadorder.missing-master and a sentence that says what to do. The Instance is named with \
 --instance, or is the current one; --profile names the Profile. It reads only: it never changes anything and never \
 starts anything. The exit code is 0 when no finding is at or above --fail-on (default error), 1 when one is, 2 when \
 the folder cannot be checked.";
-
-const VERIFY_HELP: &str = "Confirms that an Instance is sound: it runs the Doctor on the Instance, checks that the \
-installed nv-rs is the file its install record names, and prints the launch plan of the vanilla plus xNVSE path. The \
-Instance is named with --instance, or is the current one. It reads only. The exit code is 0 when the install is \
-confirmed, 3 when it is not (a finding at or above --fail-on, or an nv-rs that differs from its record), 2 when the \
-folder cannot be checked.";
 
 /// `doctor`: the Doctor over an Instance or a base copy.
 ///
@@ -191,40 +140,13 @@ pub fn doctor(env: Env) -> Result<Arc<dyn Job>, SpecError> {
     )))
 }
 
-/// `verify`: the verification of an install.
-///
-/// # Errors
-///
-/// Fails when the spec is malformed, which a test of this crate rules out.
-pub fn verify(env: Env) -> Result<Arc<dyn Job>, SpecError> {
-    let spec = JobSpec::of::<VerifyRequestIn, VerifyOutcome>(
-        &["verify"],
-        "Confirm that an Instance is sound: the Doctor, nv-rs against its record, and the launch plan.",
-        VERIFY_HELP,
-        "verify-install",
-    )
-    .path_param("masterlist")
-    .param_faces("masterlist", Faces::only(Face::Cli).with(Face::Window))
-    .report(true)
-    .finish()?;
-    Ok(Arc::new(Entry::new(
-        spec,
-        move |request: VerifyRequestIn,
-              progress: &mut dyn ProgressSink,
-              cancel: &CancelToken|
-              -> Outcome<VerifyOutcome, Failure> {
-            match verify_request(&env, &request) {
-                Ok(check) => nvmod_api::uniform::verify(&check, progress, cancel),
-                Err(failure) => Outcome::Failed(failure),
-            }
-        },
-        |outcome: &VerifyOutcome| outcome.text.clone(),
-        |outcome: &VerifyOutcome| verify_verdict(outcome.verified),
-    )))
+/// The jobs of this family.
+pub(crate) fn family(env: &Env) -> Result<Family, SpecError> {
+    Ok(Family::new().job(doctor(env.clone())?))
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::path::Path;
 
     use nvbase_jobs::NoProgress;
@@ -233,8 +155,10 @@ mod tests {
 
     use super::*;
     use crate::env::KnownInstance;
+    use crate::verify::{VerifyRequestIn, verify, verify_request, verify_verdict};
 
-    fn env_with(instances: &[(&str, &str)], current: Option<&str>) -> Env {
+    /// An [`Env`] that knows `instances`, as `(name, folder)`.
+    pub fn env_with(instances: &[(&str, &str)], current: Option<&str>) -> Env {
         Env {
             instances: instances
                 .iter()
@@ -244,7 +168,6 @@ mod tests {
                 })
                 .collect(),
             current_instance: current.map(str::to_owned),
-            current_profile: Some("Main".to_owned()),
             ..Env::default()
         }
     }
@@ -253,7 +176,8 @@ mod tests {
         nvmod_testkit::BaseBuilder::steam().write(folder);
     }
 
-    fn run(job: &Arc<dyn Job>, request: Value) -> raul_job::Rendered {
+    /// Runs a job as the command line does, without `--json`.
+    pub fn run(job: &Arc<dyn Job>, request: Value) -> raul_job::Rendered {
         let outcome = run_guarded(job.as_ref(), request, &mut NoProgress, &CancelToken::new());
         render(job.spec(), &outcome, Format::Text)
     }
@@ -324,7 +248,8 @@ mod tests {
         };
         assert_eq!(
             (folder, profile.as_deref()),
-            (PathBuf::from("/i/two"), Some("Main"))
+            (PathBuf::from("/i/two"), None),
+            "the Instance knows its active Profile"
         );
         assert_eq!(current.fail_on, Severity::Error);
     }
@@ -383,21 +308,6 @@ mod tests {
     }
 
     #[test]
-    fn a_verify_request_carries_the_folder_the_profile_and_the_severity() {
-        let env = env_with(&[("one", "/i/one")], None);
-        let request = VerifyRequestIn {
-            fail_on: FailOn::Info,
-            masterlist: Some(PathBuf::from("/m")),
-            ..VerifyRequestIn::default()
-        };
-        let built = verify_request(&env, &request).unwrap();
-        assert_eq!(built.instance, PathBuf::from("/i/one"));
-        assert_eq!(built.profile.as_deref(), Some("Main"));
-        assert_eq!(built.masterlist, Some(PathBuf::from("/m")));
-        assert_eq!(built.fail_on, Severity::Info);
-    }
-
-    #[test]
     fn the_doctor_job_reports_a_clean_base_copy_on_standard_output_with_exit_0() {
         let dir = tempfile::tempdir().unwrap();
         base_copy(dir.path());
@@ -446,21 +356,6 @@ mod tests {
         if found {
             assert_eq!(rendered.code.code(), 1);
         }
-    }
-
-    #[test]
-    fn a_folder_that_is_not_an_instance_is_refused_by_verify_with_exit_2() {
-        let dir = tempfile::tempdir().unwrap();
-        let env = env_with(&[("one", dir.path().to_str().unwrap())], Some("one"));
-        let job = verify(env).unwrap();
-        let rendered = run(&job, json!({}));
-        assert_eq!(rendered.code, ExitCode::Refused, "{rendered:?}");
-        assert_eq!(rendered.stdout, "");
-        assert!(
-            rendered.stderr.starts_with("raul verify: refused:"),
-            "{}",
-            rendered.stderr
-        );
     }
 
     #[test]

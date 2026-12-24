@@ -9,7 +9,7 @@ version.workspace = true
 
 [package.metadata.raul]
 role = "service"
-edge = ["src/settings.rs"]
+edge = ["src/config_file.rs"]
 
 [lints]
 workspace = true

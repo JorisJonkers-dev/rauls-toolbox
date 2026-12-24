@@ -1,16 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! What the jobs may read of the machine they run on, as plain values: where Raul's settings file is, which game
-//! folders and Instances the settings name, and which Instance and Profile are current. A face builds one `Env` when
-//! the program starts and passes it to [`crate::registry`]; no entry reads the environment or the disk for it.
+//! folders and Instances the settings name, and which Instance is current. What a job does to the machine through
+//! another crate is a seam here: the lock of an Instance and the start of a program. A face builds one `Env` when the
+//! program starts and passes it to [`crate::registry`]; no entry reads the environment or the disk for it.
 //!
-//! A job takes an Instance and a Profile by name. [`Env::resolve_instance`] and [`Env::resolve_profile`] turn the
-//! name (or its absence) into a folder, with no disk access.
+//! A job takes an Instance and a Profile by name. [`Env::resolve_instance`] turns the name of an Instance (or its
+//! absence) into a folder, with no disk access. Which Profile is active is in the Instance's own file and nowhere
+//! else, so a job passes the name of a Profile on as it is, and none leaves the choice to the Instance.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use nvbase_jobs::Failure;
 use nvplay_install::Places;
+
+use crate::seams::{Held, InstanceLocks, Programs};
 
 /// An Instance that Raul knows, by its name.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -37,11 +42,12 @@ pub struct Env {
     pub instances: Vec<KnownInstance>,
     /// The name of the current Instance, which a job uses when it is not told one.
     pub current_instance: Option<String>,
-    /// The name of the current Profile, which a job uses when it is not told one. None leaves the choice to the
-    /// Instance: its active Profile, or the only one it has.
-    pub current_profile: Option<String>,
     /// The folder of the run logs, which `logs` reads. None in a program that must not look.
     pub logs: Option<PathBuf>,
+    /// The locks of the Instances. Without them every job that changes an Instance refuses.
+    pub locks: Option<Arc<dyn InstanceLocks>>,
+    /// Starts programs. None in a program that must not start any.
+    pub programs: Option<Arc<dyn Programs>>,
 }
 
 impl Env {
@@ -92,18 +98,36 @@ impl Env {
         match (&self.settings_problem, &self.settings_file) {
             (Some(problem), _) => format!("no Instance is set up: the settings cannot be read: {problem}"),
             (None, Some(_)) => {
-                "no Instance is set up: `storage.root` is not set in the settings (see `raul-legacy config`)".to_owned()
+                "no Instance is set up: the settings have no list of Instances and no `storage.root` (see `raul-legacy config`)".to_owned()
             }
             (None, None) => "no Instance is set up: this machine has no settings file".to_owned(),
         }
     }
 
-    /// The Profile a job works on: the one called `name`, or without a name the current one, or none, which leaves
-    /// the choice to the Instance.
-    #[must_use]
-    pub fn resolve_profile(&self, name: Option<&str>) -> Option<String> {
-        name.map(str::to_owned)
-            .or_else(|| self.current_profile.clone())
+    /// Takes the lock of the Instance in `folder` for the command `command`. It is held until the result is dropped.
+    /// A job on a known Instance is made with [`crate::on_instance()`], which does this.
+    ///
+    /// # Errors
+    ///
+    /// A refusal when this program has no locks, and what [`InstanceLocks::lock`] says otherwise.
+    pub fn lock(&self, folder: &Path, command: &str) -> Result<Box<dyn Held>, Failure> {
+        let Some(locks) = &self.locks else {
+            return Err(Failure::refused(
+                "this program cannot lock an Instance, so it changes none",
+            ));
+        };
+        locks.lock(folder, command)
+    }
+
+    /// What starts programs.
+    ///
+    /// # Errors
+    ///
+    /// A refusal when this program starts none.
+    pub fn programs(&self) -> Result<&dyn Programs, Failure> {
+        self.programs
+            .as_deref()
+            .ok_or_else(|| Failure::refused("this program starts no other programs"))
     }
 }
 
@@ -188,7 +212,7 @@ mod tests {
             env.resolve_instance(None)
                 .unwrap_err()
                 .summary
-                .contains("`storage.root` is not set")
+                .contains("no `storage.root`")
         );
         env.settings_problem = Some("not valid".to_owned());
         assert_eq!(
@@ -198,11 +222,11 @@ mod tests {
     }
 
     #[test]
-    fn a_profile_by_name_wins_over_the_current_one_and_none_is_left_to_the_instance() {
-        let mut env = Env::default();
-        assert_eq!(env.resolve_profile(None), None);
-        env.current_profile = Some("Main".to_owned());
-        assert_eq!(env.resolve_profile(None).as_deref(), Some("Main"));
-        assert_eq!(env.resolve_profile(Some("Alt")).as_deref(), Some("Alt"));
+    fn a_program_without_locks_or_without_programs_says_so() {
+        let env = Env::default();
+        let failure = env.lock(Path::new("/i"), "x").err().unwrap();
+        assert!(failure.summary.contains("cannot lock an Instance"));
+        let failure = env.programs().err().unwrap();
+        assert!(failure.summary.contains("starts no other programs"));
     }
 }
