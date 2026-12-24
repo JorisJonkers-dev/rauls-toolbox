@@ -47,6 +47,6 @@ notes = "Names differing only in case. Reported in `warnings`; matching stays ca
 
 [[item]]
 id = "master_flag_rules"
-title = "Check that masters come first, by their flag and by the list of masters"
+title = "Keep masters first, by their flag and by the list of masters"
 status = "missing"
 notes = "Master flag / master list sort rules. See `fnvorder check` in NV-Linux-Modding"

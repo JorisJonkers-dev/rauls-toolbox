@@ -154,7 +154,7 @@ under Wine by the owner (issue #38); until then they are checked against LOOT's 
 | Read plugins that another tool ghosted | supported | Ghosted plugins (`.ghost`). `X.esp.ghost` in a data directory counts as `X.esp`; names are not rewritten in `plugins.txt` | `ghosted` |
 | Read plugins from the game folder and from extra folders | supported | Game directory, additional data directories. `SortOptions::game_dir` and `additional_data_dirs`, or `--game-dir` and `--extra-data`; additional directories first, then `Data`; `..` is the game directory. See API.md | `data_dirs` |
 | Get a warning when two file names differ only in upper and lower case | warning | Names differing only in case. Reported in `warnings`; matching stays case-insensitive | `case_names` |
-| Check that masters come first, by their flag and by the list of masters | unsupported | Master flag / master list sort rules. See `fnvorder check` in NV-Linux-Modding | `master_flag_rules` |
+| Keep masters first, by their flag and by the list of masters | unsupported | Master flag / master list sort rules. See `fnvorder check` in NV-Linux-Modding | `master_flag_rules` |
 <!-- tally:end -->
 
 ## Not-ported messages
