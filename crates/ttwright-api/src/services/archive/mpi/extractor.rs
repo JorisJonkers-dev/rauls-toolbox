@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: ttwright-rs/ttwright-core
 use anyhow::{Context, Result};
-use ba2::tes4::Archive;
-use ba2::{ByteSlice, Reader};
+use ba2::ByteSlice;
 use indicatif::ProgressBar;
 use rayon::prelude::*;
 use std::collections::HashSet;
@@ -12,6 +11,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::LZ4_FRAME_MAGIC;
 use super::archive_progress_style;
+use crate::services::archive::open::open_file;
 use ttwright_core::path_utils::safe_join;
 /// Extracts .mpi files (BSA archives) to a temporary directory
 pub struct MpiExtractor;
@@ -100,8 +100,8 @@ impl MpiExtractor {
         let temp_dir = output_dir.to_path_buf();
 
         {
-            let (archive, options) =
-                Archive::read(mpi_path).context("Failed to open MPI archive")?;
+            let (archive, options) = open_file(mpi_path)
+                .with_context(|| format!("Failed to open MPI archive {}", mpi_path.display()))?;
             let compression_options: ba2::tes4::FileCompressionOptions = (&options).into();
 
             struct FileEntry<'a> {
