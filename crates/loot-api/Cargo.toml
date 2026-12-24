@@ -17,6 +17,7 @@ edge = [
     "src/exe_version.rs",
     "src/files.rs",
     "src/load.rs",
+    "src/on_files.rs",
     "src/plugin.rs",
     "src/records.rs",
 ]

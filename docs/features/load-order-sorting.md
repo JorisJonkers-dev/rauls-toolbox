@@ -5,34 +5,52 @@ Summary: sort the plugins of a Profile by the masterlist, with no limit on their
 ## What it is
 
 Load order sorting puts the plugins of a Profile in the order the masterlist's rules and the plugins' own
-master lists ask for. It is `loot-rs sort` (a port of the plugin graph of the libloot library), and the **Load
-order** page of Raul uses it. Sorting reads the plugins and the masterlist and writes nothing; Raul applies the
-result only when the person asks.
+master lists ask for. The rules are a port of the plugin graph of the libloot library. A sort shows the moves first
+and writes them only when the person says yes, and one undo takes the whole sort back.
 
 ## State
 
-The `raul` commands on this page are in `raul-legacy`, the old Toolbox command line, until it and `raul` merge.
-
-Built. There is no fixed limit on the number of plugins (ADR 0049). The only bounds are the most a load order can
-hold, memory and a budget of work that grows with the square of the load order.
+Built. `raul sort` and the commands below it are in the new `raul`. The older forms, `raul-legacy sort`,
+`raul-legacy loot rules` and `loot-rs`, still work and go later. There is no fixed limit on the number of plugins
+(ADR 0049). The only bounds are the most a load order can hold, memory and a budget of work that grows with the square
+of the load order.
 
 ## How to use it
 
-```text
-loot-rs sort --masterlist <masterlist.yaml> --plugins <plugins.txt> --data <Data dir> [--json] [--mode full|minimal]
-loot-rs check --masterlist <masterlist.yaml> --plugins <plugins.txt> --data <Data dir> [--strict-groups]
+```sh
+raul sort                                  # show the moves for the active Profile, ask, then write them
+raul sort --dry-run                        # only show them
+raul sort --profile Main --mode minimal    # move only the plugins that break a rule
+raul sort --mode keep                      # keep the order, and set the plugin file times to it
+raul sort check                            # what the rules say about the order as it is; exit 1 when one is broken
+raul sort rules status                     # which rules Raul pins, and how old the ones here are
+raul sort rules update                     # fetch the pinned rules, so that a later sort needs no network
+raul sort files --masterlist masterlist.yaml --plugins plugins.txt --data Data   # a Load order in files
+raul sort check --masterlist masterlist.yaml --plugins plugins.txt --data Data   # check that one
 ```
 
-`sort` prints the sorted order, with the messages, Bash Tags and findings that apply. `--mode minimal` keeps the
-given order wherever the rules allow and moves as few plugins as it can. `check` does not sort: it reports which
-rules the given order breaks. In Raul, `raul-legacy sort --instance <dir> --fetch-masterlist` shows the moves and
-`--apply` writes them.
+A sort needs the Staging tree of the Profile, because it reads the plugins there. Without one it refuses, and names the
+command that builds it. `--masterlist <file>` sorts with a file of your own in the place of the pinned one.
+
+`raul sort files` prints the sorted order, the moves and what the rules say, and writes nothing. It and `raul sort check`
+also take `--userlist`, `--prelude`, `--game-dir`, `--extra-data`, `--language` and `--strict-groups`. The old
+`loot-rs sort` and `loot-rs check` take the same files.
 
 A program that links `loot-api` sorts with `api::sort`. It can pass a lower limit on the number of plugins with
 `SortOptions::with_max_plugins`, for a caller that does not trust its list.
 
 ## What happens
 
+- `raul sort` lists each plugin that moves, with its old and its new place and the rule that moves it. A plugin that only
+  shifts because another one passed it is not listed. A yes writes exactly the order that was shown. When something changed
+  the order in between, nothing is written and it says so.
+- The write is `plugins.txt`, `loadorder.txt` and the file times of the plugins in the Staging tree, as one entry in the
+  journal of the Instance: `nvmod rollback` takes it back. A sorted order is left alone.
+- The rules are the masterlist version that Raul pins. A sort fetches it when it is not on this machine and checks its
+  checksum. When the fetch fails, a sort uses an older one that is here, and a line says so. A preview may fetch the
+  rules; it writes nothing in the Instance.
+- `raul sort` ends with exit code 0 also when a rule stays broken, such as a missing requirement: the text lists it. `raul
+  sort check` and `raul sort files` end with 1 then.
 - Plugins with the master flag come first, then the others. Inside each part the order follows the header masters,
   the masterlist's `req` and `after` rules, the groups, the records and archive files two plugins both change, and
   last the names. Where no rule orders two plugins, they keep the order they were given in.
@@ -76,5 +94,6 @@ these numbers, so that a slow machine does not fail them.
 
 [Component page](../components/loot.md), [resource limits](../components/loot/RESOURCE-LIMITS.md),
 [ADR 0049](../adr/0049-no-fixed-limit-on-plugins-and-mods.md). Crates: `loot-core` (`src/sort.rs`,
-`src/sort/ranks.rs`), `loot-api`, `loot-cli`. Tests: `crates/loot-core/tests/scale.rs`,
+`src/sort/ranks.rs`), `loot-api`, `loot-cli`, `nvmod-api`
+(`src/sort_apply.rs`), `raul-core` (`src/sort_rules.rs`), `raul-jobs` (`src/sort.rs`). Tests: `crates/loot-core/tests/scale.rs`,
 `crates/nvdev-systest/tests/loot_synthetic.rs`.

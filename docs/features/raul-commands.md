@@ -7,8 +7,8 @@ Toolbox command line, built as the program `raul-legacy`, which holds nearly all
 
 ## State
 
-Partly built. The new `raul` is built from a registry of jobs ([ADR 0056](../adr/0056-one-interface-raul.md)). Four jobs are
-registered, `doctor`, `game find`, [`logs`](run-logs.md) and `verify`; `raul schema` prints the JSON Schemas of the jobs, and `raul mcp` serves them, except `logs`, to an assistant
+Partly built. The new `raul` is built from a registry of jobs ([ADR 0056](../adr/0056-one-interface-raul.md)). The
+registered jobs are `doctor`, `game find`, [`logs`](run-logs.md), [`sort`](load-order-sorting.md) with `check`, `files` and `rules`, and `verify`; `raul schema` prints the JSON Schemas of the jobs, and `raul mcp` serves them, except `logs`, to an assistant
 ([raul-mcp.md](raul-mcp.md)). `raul play` is not a job yet: it parses and prints `not available yet` (exit 1). The commands planned in section 8.5 of [PLAN.md](../PLAN.md) beyond these
 (`game get`, `game verify`, `account`, `engine`, `mods`, `loadorder`, `lod`, `ttw`, `compat`) are not in the new program.
 The old command line is complete for what it covers; the two are not merged.
@@ -22,6 +22,7 @@ raul game find --path /path/to/nv-copy --json   # the same as JSON; --json works
 raul schema game_find                      # the request and outcome schemas of one job
 raul mcp                                   # the tool server for an assistant, on standard input and output
 raul doctor                                # check the current Instance; exit 1 when a finding counts
+raul sort --dry-run                        # show how the Load order would be sorted
 raul verify --instance default             # confirm an Instance; exit 3 when it is not confirmed
 raul play --profile Made-Up               # not available yet, exit 1
 raul-legacy --help                        # the Toolbox's own commands
@@ -38,7 +39,7 @@ raul-legacy nvmod-help                    # the list of those commands
   `nvmod doctor|verify` are unchanged and are now duplicates of the new commands.
 - A command that changes something first shows its plan: a line for each change. Then it asks `Go on? [y/N]`, and only
   `y` or `yes` goes on. `--yes` does not ask, and `--dry-run` stops at the plan. When nobody can answer, as in a script, the
-  command refuses (exit 2) and names these two options. No command of the new program changes anything yet.
+  command refuses (exit 2) and names these two options.
 - Such a command holds the lock of the Instance, the same one that `nvmod` and the running game take. When something else changed
   the Instance between the plan and the answer, nothing is done and it says so.
 - When standard error is a terminal, one line there shows how far the work is. It is never part of standard output, and it

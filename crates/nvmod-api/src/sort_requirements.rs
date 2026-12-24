@@ -11,7 +11,7 @@
 //! and its general "You have installed an NVSE plugin but NVSE was not found!" error. Nothing else about a vanilla
 //! Instance changes.
 
-use loot_api::api::{Message, MessageKind, SortOutput};
+use loot_api::api::{CheckOutput, Message, MessageKind, PluginResult, SortOutput};
 use nvmod_catalog::{Catalog, Kind, Plugin};
 use nvmod_core::Target;
 use nvmod_tools::Capabilities;
@@ -197,7 +197,36 @@ pub fn adjust(
     target: Target,
     caps: Option<&Capabilities>,
 ) {
-    for plugin in &mut output.plugins {
+    let general = [
+        &mut output.general_messages,
+        &mut output.generated_general_messages,
+    ];
+    adjust_lines(&mut output.plugins, general, catalog, target, caps);
+}
+
+/// [`adjust`] for a check of the order as it is.
+pub fn adjust_check(
+    output: &mut CheckOutput,
+    catalog: &Catalog,
+    target: Target,
+    caps: Option<&Capabilities>,
+) {
+    let general = [
+        &mut output.general_messages,
+        &mut output.generated_general_messages,
+    ];
+    adjust_lines(&mut output.plugins, general, catalog, target, caps);
+}
+
+/// The lines of the plugins, and the masterlist's and the generated general messages.
+fn adjust_lines(
+    plugins: &mut [PluginResult],
+    [general, generated]: [&mut Vec<Message>; 2],
+    catalog: &Catalog,
+    target: Target,
+    caps: Option<&Capabilities>,
+) {
+    for plugin in plugins {
         let stated: Vec<Requirement> = plugin
             .messages
             .iter()
@@ -220,15 +249,8 @@ pub fn adjust(
         plugin.messages.extend(notes);
     }
     if target == Target::NvRs {
-        let notes = on_nv_rs(
-            [
-                &mut output.general_messages,
-                &mut output.generated_general_messages,
-            ],
-            catalog,
-            caps,
-        );
-        output.general_messages.extend(notes);
+        let notes = on_nv_rs([&mut *general, generated], catalog, caps);
+        general.extend(notes);
     }
 }
 
