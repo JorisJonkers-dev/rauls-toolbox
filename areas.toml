@@ -65,7 +65,7 @@ paths = ["crates/nvdiag-*/", "catalogue/nvdiag/"]
 
 [[area]]
 name = "nvsim"
-paths = ["crates/nvsim-*/"]
+paths = ["crates/nvsim-*/", "catalogue/nvsim/"]
 
 [[area]]
 name = "loot"
@@ -99,25 +99,46 @@ paths = ["crates/nvdev-*/"]
 name = "nvengine"
 paths = ["catalogue/nvengine/"]
 
+# The engine. A crate has its area before it exists, so that adding one edits no shared file. The client crates are in
+# `engine-app` because each of them adds one line to `nvengine-app`, and a change stays in one area.
 [[area]]
 name = "engine-app"
-paths = ["engine/crates/nvengine/", "engine/crates/nvengine-app/", "engine/crates/nvengine-systest/"]
-
-[[area]]
-name = "engine-client"
-paths = ["engine/client/"]
+paths = [
+    "engine/crates/nvengine/",
+    "engine/crates/nvengine-app/",
+    "engine/crates/nvengine-systest/",
+    "engine/crates/nvengine-testctl/",
+    "engine/crates/nvengine-testkit/",
+    # The foundation.
+    "engine/crates/nvengine-assets/",
+    "engine/crates/nvengine-input/",
+    "engine/crates/nvengine-loop/",
+    "engine/crates/nvengine-settings/",
+    # The world: the mirror and the crates that implement it.
+    "engine/crates/nvengine-actors/",
+    "engine/crates/nvengine-items/",
+    "engine/crates/nvengine-mirror/",
+    "engine/crates/nvengine-world/",
+    # What a player sees and hears.
+    "engine/crates/nvengine-audio/",
+    "engine/crates/nvengine-render/",
+    "engine/crates/nvengine-render-remix/",
+    "engine/crates/nvengine-sky/",
+    "engine/crates/nvengine-ui/",
+    "engine/crates/nvengine-video/",
+]
 
 [[area]]
 name = "engine-modding"
-paths = ["engine/crates/nvengine-codemod/", "engine/crates/nvengine-extenders/", "engine/crates/nvengine-modsdk/"]
+paths = ["engine/crates/nvengine-codemod/", "engine/crates/nvengine-dllhost/", "engine/crates/nvengine-dllhost-proto/", "engine/crates/nvengine-extenders/", "engine/crates/nvengine-modsdk/"]
 
 [[area]]
 name = "engine-net"
-paths = ["engine/net/"]
+paths = ["engine/crates/nvengine-lobby/", "engine/crates/nvengine-relay/"]
 
 [[area]]
 name = "engine-ffi"
-paths = ["engine/ffi/"]
+paths = ["engine/crates/nvengine-numos-sys/", "engine/crates/nvengine-remix-sys/"]
 
 [[area]]
 name = "registry"

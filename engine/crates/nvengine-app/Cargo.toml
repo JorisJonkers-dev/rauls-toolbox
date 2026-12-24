@@ -12,7 +12,14 @@ role = "app"
 
 [dependencies]
 bevy.workspace = true
+nvdiag-log = { path = "../../../crates/nvdiag-log" }
 nvengine-extenders = { path = "../nvengine-extenders" }
+nvplay-contract = { path = "../../../crates/nvplay-contract" }
+tracing.workspace = true
+
+[dev-dependencies]
+nvdata-testkit = { path = "../../../crates/nvdata-testkit" }
+nvdiag-contract = { path = "../../../crates/nvdiag-contract" }
 
 [lints]
 workspace = true
