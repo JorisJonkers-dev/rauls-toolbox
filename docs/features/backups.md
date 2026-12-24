@@ -31,6 +31,7 @@ given.
 The older command `nvmod backup` still exists and follows the same rules. It takes the folder of the Instance
 (`--instance <dir>`) and does not ask. `install`, `mods` and `sort --apply` take a snapshot first when the newest one
 is older than an hour. The defaults (an hour, the newest 10, one per day for 14 days) change in `.nvmod/backups.json`.
+While that file is there and cannot be read, `prune` is refused (exit 2), names it and removes nothing.
 
 ## What happens
 

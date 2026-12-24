@@ -53,8 +53,8 @@ Add `--json` to any of them. Each command takes `--instance`; `rollback` takes n
   Folders in `.nvmod/trash` with no journal entry go too, and so do forgotten downloads older than 14 days
   (`.nvmod/trash/downloads/`). An entry that is in progress or cannot be read is never touched. The pass skips the walk while
   the last one found that nothing can be due yet (never less than an hour) and the policy is the same.
-- Change the numbers in `.nvmod/retention.json`: `{"keep_entries": 20, "keep_days": 14}`. A missing or unreadable file
-  gives the defaults.
+- Change the numbers in `.nvmod/retention.json`: `{"keep_entries": 20, "keep_days": 14}`. Without the file the defaults
+  count. While the file cannot be read, nothing is removed: `trash` and `trash clean` are refused (exit 2) and name it.
 - `trash` with no word measures the trash and lists what the next pass would remove; it changes nothing. `trash clean`
   runs the pass now; `--keep` and `--days` set the numbers for this run only. `trash empty` removes every trash folder
   and, for each Profile, the journal entries up to the newest one that has files in the trash, because an older entry

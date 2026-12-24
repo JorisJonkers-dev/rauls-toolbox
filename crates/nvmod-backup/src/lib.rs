@@ -68,13 +68,24 @@ impl Default for Config {
     }
 }
 
-/// The configuration of the Instance; the defaults when the file is missing or cannot be read.
-#[must_use]
-pub fn load_config(instance: &NvmodInstance) -> Config {
-    fs::read_to_string(instance.root.join(".nvmod").join("backups.json"))
-        .ok()
-        .and_then(|t| serde_json::from_str(&t).ok())
-        .unwrap_or_default()
+/// The configuration of the Instance; the defaults when there is no file.
+///
+/// # Errors
+/// `Refused` when the file is there and cannot be read: the player asked for other numbers than the defaults, and a
+/// `prune` with the defaults could remove what they wanted to keep.
+pub fn load_config(instance: &NvmodInstance) -> Result<Config, Error> {
+    let path = instance.root.join(".nvmod").join("backups.json");
+    let read = match fs::read(&path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Config::default()),
+        Err(e) => Err(e.to_string()),
+        Ok(bytes) => serde_json::from_slice(&bytes).map_err(|e| e.to_string()),
+    };
+    read.map_err(|why| {
+        Error::Refused(format!(
+            "{}: {why}; so it is not known which snapshots to keep, and nothing was removed. Repair the file, or delete it to use the defaults",
+            path.display()
+        ))
+    })
 }
 
 /// One file of a snapshot.
@@ -651,17 +662,33 @@ mod tests {
     #[test]
     fn the_config_defaults_and_reads_what_the_instance_file_says() {
         let s = scratch();
-        assert_eq!(load_config(&s.instance), Config::default());
+        assert_eq!(load_config(&s.instance), Ok(Config::default()));
         let file = s.instance.root.join(".nvmod/backups.json");
         fs::create_dir_all(file.parent().unwrap()).unwrap();
         fs::write(&file, r#"{"keep_newest": 3}"#).unwrap();
-        let c = load_config(&s.instance);
+        let c = load_config(&s.instance).unwrap();
         assert_eq!(
             (c.keep_newest, c.interval_secs, c.daily_days),
             (3, 3600, 14)
         );
-        fs::write(&file, "garbage").unwrap();
-        assert_eq!(load_config(&s.instance), Config::default());
+    }
+
+    #[test]
+    fn a_config_that_is_there_and_cannot_be_read_is_not_taken_for_the_defaults() {
+        let s = scratch();
+        let file = s.instance.root.join(".nvmod/backups.json");
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        let refused = || match load_config(&s.instance).unwrap_err() {
+            Error::Refused(why) => assert!(why.starts_with(&file.display().to_string()), "{why}"),
+            other => panic!("{other:?}"),
+        };
+        for damage in [r#"{"keep_newest": 300"#, r#"{"keep_newest": "300"}"#, ""] {
+            fs::write(&file, damage).unwrap();
+            refused();
+        }
+        fs::remove_file(&file).unwrap();
+        fs::create_dir(&file).unwrap();
+        refused();
     }
 
     #[test]

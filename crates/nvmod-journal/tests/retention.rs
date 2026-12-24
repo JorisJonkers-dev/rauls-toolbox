@@ -102,10 +102,10 @@ fn the_defaults_are_twenty_changes_and_fourteen_days() {
     let s = Scratch::new();
     assert_eq!(
         load_policy(&s.instance),
-        Policy {
+        Ok(Policy {
             keep_entries: 20,
             keep_days: 14
-        }
+        })
     );
 }
 
@@ -116,11 +116,30 @@ fn retention_json_sets_the_numbers_and_a_missing_key_keeps_its_default() {
     write_file(&s.root(), ".nvmod/retention.json", br#"{"keep_days": 3}"#);
     assert_eq!(
         load_policy(&s.instance),
-        Policy {
+        Ok(Policy {
             keep_entries: 20,
             keep_days: 3
-        }
+        })
     );
+}
+
+#[test]
+fn a_damaged_retention_json_removes_nothing_and_is_named() {
+    let mut s = Scratch::new();
+    let file = s.root().join(".nvmod/retention.json");
+    for age in 0..25 {
+        s.entry("Default", age, "complete");
+    }
+    for damage in [r#"{"keep_days": 300"#, r#"{"keep_days": "300"}"#, ""] {
+        write_file(&s.root(), ".nvmod/retention.json", damage.as_bytes());
+        let why = load_policy(&s.instance).unwrap_err();
+        assert!(why.starts_with(&file.display().to_string()), "{why}");
+        // The pass after a change does not fall back on fourteen days.
+        assert_eq!(after_change_at(&s.instance, NOW + 30 * DAY), None);
+    }
+    std::fs::remove_file(&file).unwrap();
+    let report = after_change_at(&s.instance, NOW + 30 * DAY).unwrap();
+    assert_eq!(report.removed.len(), 5);
 }
 
 #[test]

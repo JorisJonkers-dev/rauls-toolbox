@@ -342,6 +342,17 @@ fn empty_removes_the_whole_trash_and_the_change_that_owned_it() {
 }
 
 #[test]
+fn a_damaged_retention_json_refuses_a_clean_and_names_the_file() {
+    let s = Scratch::new();
+    s.remove_plain();
+    write_file(&s.root(), ".nvmod/retention.json", b"{\"keep_days\": 300");
+    let before = s.tree();
+    let (code, _, err) = s.run(&["trash", "clean"], &[("NVMOD_NOW", &in_thirty_days())]);
+    assert!(code == 2 && err.contains("retention.json"), "{code}: {err}");
+    assert_eq!(s.tree(), before);
+}
+
+#[test]
 fn a_command_line_that_trash_does_not_understand_exits_5() {
     covers(&[ids::safety::retention::CLEAN]);
     let s = Scratch::new();

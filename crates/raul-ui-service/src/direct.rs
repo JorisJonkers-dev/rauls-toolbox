@@ -1465,7 +1465,7 @@ impl AutoSnapshot {
     fn take(root: &Path, profile: Option<&str>) -> Option<Self> {
         let instance = nvmod_instance::NvmodInstance::open_read_only(root).ok()?;
         let profile = instance.resolve_profile(profile).ok()?;
-        let config = nvmod_backup::load_config(&instance);
+        let config = nvmod_backup::load_config(&instance).unwrap_or_default();
         let before = nvmod_backup::presence(&instance);
         let taken =
             nvmod_backup::auto(&instance, &profile, nvmod_backup::clock::now(), &config).ok()??;

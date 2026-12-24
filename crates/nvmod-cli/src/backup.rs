@@ -318,7 +318,12 @@ pub(crate) fn around(
     let Ok(profile) = instance.resolve_profile(value_of(args, "--profile")) else {
         return command(err);
     };
-    let config = nvmod_backup::load_config(&instance);
+    // A snapshot too many costs less than none, so a damaged file does not stop this one.
+    let config = nvmod_backup::load_config(&instance).unwrap_or_else(|e| {
+        let (Error::Refused(why) | Error::Corrupt(why) | Error::Failed(why)) = e;
+        let _ = writeln!(err, "nvmod: warning: {why}");
+        nvmod_backup::Config::default()
+    });
     let before = nvmod_backup::presence(&instance);
     let taken = match nvmod_backup::auto(&instance, &profile, clock::now(), &config) {
         Ok(taken) => taken,

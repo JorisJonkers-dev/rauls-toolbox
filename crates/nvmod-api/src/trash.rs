@@ -59,8 +59,8 @@ pub struct PassRequest {
 /// the entries left alone because they are in progress or unreadable (`untouched`).
 ///
 /// # Errors
-/// [`ErrorKind::Refused`] when the folder is not an Instance; [`ErrorKind::Failed`] when something could not be
-/// removed (everything else that was due is removed).
+/// [`ErrorKind::Refused`] when the folder is not an Instance or the file that says what to keep cannot be read;
+/// [`ErrorKind::Failed`] when something could not be removed (everything else that was due is removed).
 pub fn pass(
     request: &PassRequest,
     progress: &mut dyn Progress,
@@ -79,7 +79,8 @@ pub fn pass(
     let mode = if request.action == Action::Empty {
         Mode::Empty
     } else {
-        let mut policy = retention::load_policy(&instance);
+        let mut policy = retention::load_policy(&instance)
+            .map_err(|why| JobError::new(ErrorKind::Refused, PASS, why))?;
         if let Some(n) = request.keep_entries {
             policy.keep_entries = n;
         }

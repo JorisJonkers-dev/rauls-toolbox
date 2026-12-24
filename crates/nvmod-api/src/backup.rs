@@ -187,8 +187,8 @@ pub fn list(
 /// Remove the snapshots that the retention policy does not keep.
 ///
 /// # Errors
-/// [`ErrorKind::Refused`] when the folder is not an Instance or the profile cannot be chosen;
-/// [`ErrorKind::Failed`] when a snapshot folder cannot be removed.
+/// [`ErrorKind::Refused`] when the folder is not an Instance, the profile cannot be chosen, or the file that says what to
+/// keep cannot be read; [`ErrorKind::Failed`] when a snapshot folder cannot be removed.
 pub fn prune(
     request: &PruneRequest,
     progress: &mut dyn Progress,
@@ -204,7 +204,12 @@ pub fn prune(
         return Ok(Outcome::Cancelled);
     }
     progress.report(&Event::step("prune-snapshots", "backup.prune.pruning"));
-    let mut config = nvmod_backup::load_config(&instance);
+    let failed = |e: BackupError| match e {
+        BackupError::Refused(why) => JobError::new(ErrorKind::Refused, PRUNE, why),
+        BackupError::Corrupt(why) => JobError::new(ErrorKind::Corrupt, PRUNE, why),
+        BackupError::Failed(why) => JobError::new(ErrorKind::Failed, PRUNE, why),
+    };
+    let mut config = nvmod_backup::load_config(&instance).map_err(failed)?;
     if let Some(n) = request.keep {
         config.keep_newest = n;
     }
@@ -215,13 +220,8 @@ pub fn prune(
         return Ok(Outcome::Cancelled);
     }
     let now = request.now.unwrap_or_else(clock::now);
-    let report = nvmod_backup::prune(&instance, &profile, &config, now, request.dry_run).map_err(
-        |e| match e {
-            BackupError::Refused(why) => JobError::new(ErrorKind::Refused, PRUNE, why),
-            BackupError::Corrupt(why) => JobError::new(ErrorKind::Corrupt, PRUNE, why),
-            BackupError::Failed(why) => JobError::new(ErrorKind::Failed, PRUNE, why),
-        },
-    )?;
+    let report =
+        nvmod_backup::prune(&instance, &profile, &config, now, request.dry_run).map_err(failed)?;
     Ok(Outcome::Done(PruneOutput {
         profile,
         dry_run: report.dry_run,

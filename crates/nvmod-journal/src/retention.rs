@@ -57,13 +57,24 @@ impl Policy {
     }
 }
 
-/// The policy of the Instance; the defaults when `.nvmod/retention.json` is missing or cannot be read.
-#[must_use]
-pub fn load_policy(instance: &NvmodInstance) -> Policy {
-    fs::read_to_string(instance.root.join(".nvmod").join(POLICY_FILE))
-        .ok()
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_default()
+/// The policy of the Instance; the defaults when there is no `.nvmod/retention.json`.
+///
+/// # Errors
+/// The file is there and cannot be read: the player asked for other numbers than the defaults, and a pass with the
+/// defaults could remove what they wanted to keep.
+pub fn load_policy(instance: &NvmodInstance) -> Result<Policy, String> {
+    let path = instance.root.join(".nvmod").join(POLICY_FILE);
+    let read = match fs::read(&path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Policy::default()),
+        Err(e) => Err(e.to_string()),
+        Ok(bytes) => serde_json::from_slice(&bytes).map_err(|e| e.to_string()),
+    };
+    read.map_err(|why| {
+        format!(
+            "{}: {why}; so it is not known which changes to keep, and nothing was removed. Repair the file, or delete it to use the defaults",
+            path.display()
+        )
+    })
 }
 
 /// What a pass removes.
@@ -248,7 +259,8 @@ fn run(instance: &NvmodInstance, mode: Mode, now_ms: u64, dry_run: bool, sizes: 
     let trash = trash_root(instance);
     let policy = match mode {
         Mode::Retain(policy) => policy,
-        Mode::Empty => load_policy(instance),
+        // The numbers are only shown: an emptied trash keeps nothing.
+        Mode::Empty => load_policy(instance).unwrap_or_default(),
     };
     let size_of = |path: &Path| if sizes { measure(path) } else { (0, 0) };
     let mut report = Report {
@@ -417,10 +429,12 @@ pub fn after_change(instance: &NvmodInstance) {
 }
 
 /// [`after_change`] at the time `now_ms`. Returns `None` when the walk was skipped: the last pass found that
-/// nothing can be due before a time that has not come yet (at the earliest an hour later). The trash is not
-/// measured, so the sizes of the report are 0.
+/// nothing can be due before a time that has not come yet (at the earliest an hour later), or the policy cannot be
+/// read. The trash is not measured, so the sizes of the report are 0.
 pub fn after_change_at(instance: &NvmodInstance, now_ms: u64) -> Option<Report> {
-    let policy = load_policy(instance);
+    let policy = load_policy(instance)
+        .inspect_err(|why| tracing::warn!(op = "retention", "no old changes were removed: {why}"))
+        .ok()?;
     let state: Option<State> = fs::read_to_string(state_file(instance))
         .ok()
         .and_then(|text| serde_json::from_str(&text).ok());
@@ -450,10 +464,14 @@ pub(crate) fn gone(instance: &NvmodInstance, id: &str) -> String {
     if at_ms_from_id(id) == 0 {
         return format!("there is no journal `{id}`");
     }
-    let policy = load_policy(instance);
-    format!(
-        "journal `{id}` is no longer kept and cannot be rolled back: a change older than {} days is removed with \
-         its trash, except the newest {} of a Profile that exists",
-        policy.keep_days, policy.keep_entries
-    )
+    let kept = load_policy(instance).map_or_else(
+        |_| "old changes are removed with their trash".to_owned(),
+        |policy| {
+            format!(
+                "a change older than {} days is removed with its trash, except the newest {} of a Profile that exists",
+                policy.keep_days, policy.keep_entries
+            )
+        },
+    );
+    format!("journal `{id}` is no longer kept and cannot be rolled back: {kept}")
 }
