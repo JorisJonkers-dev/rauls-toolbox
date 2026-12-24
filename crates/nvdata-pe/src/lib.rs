@@ -12,7 +12,9 @@
 //! - offsets are added with checked arithmetic, and a relative virtual address is only followed when one section
 //!   holds all the bytes asked for;
 //! - the headers decide whether the file is usable at all ([`PeError`]); a broken export, import or version table
-//!   only adds a line to [`PeReport::issues`], and the rest of the report stays valid.
+//!   only adds a line to [`PeReport::issues`], and the rest of the report stays valid;
+//! - one name that cannot be read is left out of its table and counted in that line; it does not take the other
+//!   names with it.
 //!
 //! `unsafe_code` is forbidden in this crate. The one input the parser reads from memory it does not own is the
 //! file's bytes, copied out bounded.
@@ -45,6 +47,8 @@ pub const MAX_EXPORT_FUNCTIONS: u32 = 65_536;
 pub const MAX_IMPORT_DLLS: u32 = 512;
 /// Longest name read (a symbol or a DLL name), in bytes.
 pub const MAX_NAME: usize = 256;
+/// What is said of a name longer than [`MAX_NAME`] bytes.
+const NAME_TOO_LONG: &str = "name is longer than 256 bytes";
 /// Most entries looked at in one resource directory table.
 pub const MAX_TABLE_ENTRIES: u16 = 256;
 /// Most resource directory tables read while looking for the version block.
@@ -123,7 +127,8 @@ impl<R: ReadAt> Image<'_, R> {
             .ok_or("read is outside the file")
     }
 
-    /// A NUL-terminated name at `rva`, at most [`MAX_NAME`] bytes, never reading past its section or the file.
+    /// A NUL-terminated name at `rva`, at most [`MAX_NAME`] bytes and the NUL, never reading past its section or
+    /// the file.
     fn read_name(&mut self, rva: u32) -> Result<String, &'static str> {
         let section = self
             .sections
@@ -134,16 +139,19 @@ impl<R: ReadAt> Image<'_, R> {
         let offset = u64::from(section.raw_offset) + u64::from(rva - section.virtual_address);
         let in_file = self.source.len().saturating_sub(offset);
         let room = usize::try_from(in_section.min(u32::try_from(in_file).unwrap_or(u32::MAX)))
-            .unwrap_or(MAX_NAME)
-            .min(MAX_NAME);
+            .unwrap_or(usize::MAX)
+            .min(MAX_NAME + 1);
         let bytes = self
             .source
             .read_at(offset, room)
             .ok_or("name is outside the file")?;
-        let end = bytes
-            .iter()
-            .position(|&b| b == 0)
-            .ok_or("name is not terminated")?;
+        let end = bytes.iter().position(|&b| b == 0).ok_or({
+            if bytes.len() > MAX_NAME {
+                NAME_TOO_LONG
+            } else {
+                "name is not terminated"
+            }
+        })?;
         Ok(String::from_utf8_lossy(&bytes[..end]).into_owned())
     }
 }
@@ -267,6 +275,36 @@ fn read_sections<R: ReadAt>(source: &mut R, at: u64, count: u16) -> Result<Vec<S
         .collect())
 }
 
+/// The names of a table that were left out, counted by reason in the order in which the reasons came up.
+#[derive(Default)]
+struct LeftOut(Vec<(&'static str, usize)>);
+
+impl LeftOut {
+    fn add(&mut self, why: &'static str) {
+        match self.0.iter_mut().find(|(known, _)| *known == why) {
+            Some((_, count)) => *count += 1,
+            None => self.0.push((why, 1)),
+        }
+    }
+
+    /// The line for [`PeReport::issues`] about a table of `total` names, when one was left out.
+    fn issue(&self, table: &str, total: usize) -> Option<String> {
+        if self.0.is_empty() {
+            return None;
+        }
+        let count: usize = self.0.iter().map(|(_, count)| count).sum();
+        let reasons: Vec<String> = self
+            .0
+            .iter()
+            .map(|(why, count)| format!("{why} ({count})"))
+            .collect();
+        Some(format!(
+            "{table}: {count} of {total} names could not be read: {}",
+            reasons.join(", ")
+        ))
+    }
+}
+
 /// What the data directories hold.
 struct Tables {
     exports: Vec<Export>,
@@ -275,7 +313,8 @@ struct Tables {
     version_struct: Option<VersionStruct>,
 }
 
-/// Read the export, import and resource directories. A broken one adds a line to `issues` and reads as empty.
+/// Read the export, import and resource directories. A broken one adds a line to `issues` and reads as what could
+/// be read of it.
 fn read_tables<R: ReadAt>(
     image: &mut Image<'_, R>,
     directories: &[(u32, u32)],
@@ -288,17 +327,14 @@ fn read_tables<R: ReadAt>(
             .filter(|&(rva, size)| rva != 0 && size != 0)
     };
     let exports = match directory(0) {
-        Some(dir) => read_exports(image, dir).unwrap_or_else(|why| {
+        Some(dir) => read_exports(image, dir, issues).unwrap_or_else(|why| {
             issues.push(format!("exports: {why}"));
             Vec::new()
         }),
         None => Vec::new(),
     };
     let imports = match directory(1) {
-        Some((rva, _)) => read_imports(image, rva).unwrap_or_else(|why| {
-            issues.push(format!("imports: {why}"));
-            Vec::new()
-        }),
+        Some((rva, _)) => read_imports(image, rva, issues),
         None => Vec::new(),
     };
     let versions = match directory(2) {
@@ -356,9 +392,11 @@ fn machine_name(machine: u16) -> String {
     }
 }
 
+/// The named exports. A name that cannot be read is left out, and one line of `issues` counts them.
 fn read_exports<R: ReadAt>(
     image: &mut Image<'_, R>,
     (rva, size): (u32, u32),
+    issues: &mut Vec<String>,
 ) -> Result<Vec<Export>, &'static str> {
     let head = image.read_rva(rva, 40)?;
     let field = |at| u32_at(&head, at).ok_or("export directory is cut off");
@@ -375,37 +413,71 @@ fn read_exports<R: ReadAt>(
     let names = image.read_rva(names_rva, 4 * name_count)?;
     let ordinals = image.read_rva(ordinals_rva, 2 * name_count)?;
     let mut exports = Vec::with_capacity(name_count);
-    for n in 0..name_count {
+    let mut left_out = LeftOut::default();
+    let mut read = |n: usize| -> Result<Export, &'static str> {
         let name_at = u32_at(&names, 4 * n).ok_or("name table is cut off")?;
         let ordinal = usize::from(u16_at(&ordinals, 2 * n).ok_or("ordinal table is cut off")?);
         let address = u32_at(&functions, 4 * ordinal).ok_or("export ordinal is out of range")?;
-        exports.push(Export {
+        Ok(Export {
             name: image.read_name(name_at)?,
             rva: address,
             forwarded: address >= rva && u64::from(address) < u64::from(rva) + u64::from(size),
-        });
+        })
+    };
+    for n in 0..name_count {
+        match read(n) {
+            Ok(export) => exports.push(export),
+            Err(why) => left_out.add(why),
+        }
     }
+    issues.extend(left_out.issue("exports", name_count));
     Ok(exports)
 }
 
+/// The names of the imported DLLs. A name that cannot be read is left out, and a list that ends early keeps what
+/// was read of it; a line of `issues` says so.
 fn read_imports<R: ReadAt>(
     image: &mut Image<'_, R>,
     rva: u32,
-) -> Result<Vec<String>, &'static str> {
+    issues: &mut Vec<String>,
+) -> Vec<String> {
     let mut dlls = Vec::new();
-    for n in 0..MAX_IMPORT_DLLS {
-        let at = rva
-            .checked_add(20 * n)
-            .ok_or("import table address overflows")?;
-        let descriptor = image.read_rva(at, 20)?;
-        let field = |at| u32_at(&descriptor, at).ok_or("import descriptor is cut off");
-        let (lookup, name, first_thunk) = (field(0)?, field(12)?, field(16)?);
-        if lookup == 0 && name == 0 && first_thunk == 0 {
-            return Ok(dlls);
+    let mut left_out = LeftOut::default();
+    let mut entries = 0;
+    let end = loop {
+        match read_import(image, rva, entries) {
+            Ok(None) => break None,
+            Err(why) => break Some(why),
+            Ok(Some(_)) if entries == MAX_IMPORT_DLLS => break Some("too many imported DLLs"),
+            Ok(Some(name)) => match image.read_name(name) {
+                Ok(name) => dlls.push(name),
+                Err(why) => left_out.add(why),
+            },
         }
-        dlls.push(image.read_name(name)?);
+        entries += 1;
+    };
+    issues.extend(left_out.issue("imports", entries as usize));
+    if let Some(why) = end {
+        issues.push(format!(
+            "imports: the list ends early, after {entries} entries: {why}"
+        ));
     }
-    Err("too many imported DLLs")
+    dlls
+}
+
+/// The address of the name in import descriptor `n` of the table at `rva`: `None` for the one that ends the table.
+fn read_import<R: ReadAt>(
+    image: &mut Image<'_, R>,
+    rva: u32,
+    n: u32,
+) -> Result<Option<u32>, &'static str> {
+    let at = rva
+        .checked_add(20 * n)
+        .ok_or("import table address overflows")?;
+    let descriptor = image.read_rva(at, 20)?;
+    let field = |at| u32_at(&descriptor, at).ok_or("import descriptor is cut off");
+    let (lookup, name, first_thunk) = (field(0)?, field(12)?, field(16)?);
+    Ok((lookup != 0 || name != 0 || first_thunk != 0).then_some(name))
 }
 
 /// The file version, the product version and the `ProductVersion` string of a version resource.

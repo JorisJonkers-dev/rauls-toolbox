@@ -9,6 +9,7 @@ One line per page, sorted by title.
 - [Bug report bundle](bug-report.md): write one zip with the versions, system, folders, Mod and plugin lists, Doctor report and recent logs for a bug report (`raul-legacy support-bundle`, `raul-legacy report bug`).
 - [Checking generated LOD](lod-inspection.md): check a generated LOD folder against the game's formats and inspect single files with `raul lod verify`, `probe`, `landmarks`, `bands` and `heightmap`.
 - [Contributor checks](contributor-checks.md): the `cargo xtask` commands that check a change to this repository before and in a pull request.
+- [Damaged files](damaged-files.md): what the readers of game files, plugins, saves, textures, meshes and lists do with a file that is damaged, cut off or made to do harm.
 - [Development lab](lab.md): a small command line (`lab`) and tool server that make synthetic plugins and check an engine, keeping results outside the repository.
 - [Editing the Plugin list by hand](plugin-order.md): list the Plugins of a Profile, turn them on and off, move one, or hold one at a place in the Load order.
 - [Engines, saved versions and stable points](engines-and-versions.md): choose and update the engine program, save and restore versions of a Profile, mark a stable point, update the LOOT rules, and keep Raul's add-ons (`raul-legacy engine`, `versions`, `stable`, `loot rules`, `addons`).

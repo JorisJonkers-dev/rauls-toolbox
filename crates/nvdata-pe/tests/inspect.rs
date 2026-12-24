@@ -195,6 +195,80 @@ fn a_damaged_export_table_is_an_issue_and_the_rest_still_reads() {
 }
 
 #[test]
+fn a_long_export_name_does_not_hide_the_plugin() {
+    covers(&[ids::formats::pe::DAMAGED_TABLES]);
+    // One name of the longest length that is read, and one that is a byte longer.
+    let (longest, longer) = ("b".repeat(256), "a".repeat(257));
+    let good = PeBuilder::nvse_plugin()
+        .export_code(&longest)
+        .export_code(&longer)
+        .build();
+    let report = inspect_bytes(&good).unwrap();
+    let names: Vec<_> = report.exports.iter().map(|e| e.name.as_str()).collect();
+    assert_eq!(names, ["NVSEPlugin_Load", "NVSEPlugin_Query", &longest]);
+    assert!(report.nvse.has_query && report.nvse.has_load);
+    assert_eq!(
+        report.issues,
+        ["exports: 1 of 4 names could not be read: name is longer than 256 bytes (1)"]
+    );
+
+    // An ordinal past the address table and a name outside every section, each beside names that read.
+    let export = table_offset(&good, 0);
+    let at = |field: usize| {
+        let rva = u32::from_le_bytes(good[export + field..export + field + 4].try_into().unwrap());
+        0x400 + rva as usize - 0x1000
+    };
+    let mut file = good.clone();
+    file[at(36) + 2 * 3 + 1] = 0xFF;
+    set_u32(&mut file, at(32) + 4 * 2, 0xFFFF_FFF0);
+    let report = inspect_bytes(&file).unwrap();
+    assert!(report.nvse.has_query && report.nvse.has_load);
+    assert_eq!(report.exports.len(), 2);
+    assert_eq!(
+        report.issues,
+        [
+            "exports: 2 of 4 names could not be read: name is not inside a section (1), \
+             export ordinal is out of range (1)"
+        ]
+    );
+}
+
+#[test]
+fn a_bad_import_name_does_not_hide_the_others() {
+    covers(&[ids::formats::pe::DAMAGED_TABLES]);
+    let long = "x".repeat(300);
+    let file = PeBuilder::dll()
+        .import("KERNEL32.dll")
+        .import(&long)
+        .import(&long)
+        .import("VCRUNTIME140.dll")
+        .build();
+    let report = inspect_bytes(&file).unwrap();
+    assert_eq!(report.imports, ["KERNEL32.dll", "VCRUNTIME140.dll"]);
+    assert_eq!(
+        report.issues,
+        ["imports: 2 of 4 names could not be read: name is longer than 256 bytes (2)"]
+    );
+
+    // A list with no end: what was read before the end of the section stays.
+    let mut file = PeBuilder::dll()
+        .import("KERNEL32.dll")
+        .import("VCRUNTIME140.dll")
+        .build();
+    let imports = table_offset(&file, 1);
+    set_u32(&mut file, DIRECTORIES + 8, 0x1000 + 0x200 - 40);
+    let list = file[imports..imports + 40].to_vec();
+    file[0x600 - 40..0x600].copy_from_slice(&list);
+    set_u32(&mut file, 0x80 + 24 + 224 + 8, 0x200); // section virtual size
+    let report = inspect_bytes(&file).unwrap();
+    assert_eq!(report.imports, ["KERNEL32.dll", "VCRUNTIME140.dll"]);
+    assert_eq!(
+        report.issues,
+        ["imports: the list ends early, after 2 entries: address is not inside a section"]
+    );
+}
+
+#[test]
 fn an_unterminated_name_is_an_issue() {
     let good = PeBuilder::nvse_plugin().build();
     let start = find(&good, b"NVSEPlugin_Load");

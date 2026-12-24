@@ -1,0 +1,48 @@
+# Damaged files
+
+Summary: what the readers of game files, plugins, saves, textures, meshes and lists do with a file that is damaged, cut off or made to do harm.
+
+Files come from the game, from mods and from programs that stopped halfway. The readers of the `nvdata` crates treat
+each one as if a stranger made it. A damaged file never stops a program and never makes it use much memory or time.
+
+## State
+
+Built for the kinds of file in the table below.
+
+## How to use it
+
+Nothing to call. Raul, the Doctor, the sorter and the LOD tools read every file this way. An example: the Doctor on a
+DLL with one export name it cannot read.
+
+```text
+exports: 1 of 4 names could not be read: name is longer than 256 bytes (1)
+```
+
+The DLL is still known as an NVSE plugin, because the other three names were read.
+
+## What happens
+
+Three rules hold for every reader:
+
+1. **What can be read is given, and what is left out is said.** Where the parts of a file do not depend on each other,
+   one bad part does not hide the others.
+2. **A size in a file is a claim.** It is compared with the bytes that are there, and with a limit of the reader, before
+   memory is used for it.
+3. **A message names the place and not the content.** It gives the field, the line or the offset, and what was
+   expected. It never repeats bytes or text from the file.
+
+| File | When it is damaged |
+| --- | --- |
+| Program files (`.exe`, `.dll`) | A name in the export or import table that cannot be read is left out and counted, with the reason. An import list with no end keeps the names before the place where it breaks. The product version ends at its first zero. |
+
+## Limits and known faults
+
+- A limit can refuse a sound file that is larger than any file seen so far. The message then names the limit, so that
+  it can be raised.
+
+## Where it lives
+
+- Component [nvdata](../components/nvdata.md); every limit is a named constant of the crate, with the reason for its
+  size.
+- `crates/nvdata-pe` (program files).
+- Fuzz targets: `fuzz/nvdata/`, `fuzz/lodwright/` and `fuzz/nvmod/`, with seeds that `cargo xtask fuzz replay` runs.
