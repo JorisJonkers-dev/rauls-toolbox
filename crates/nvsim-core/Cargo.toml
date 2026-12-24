@@ -13,10 +13,13 @@ role = "domain"
 
 [dependencies]
 nvbase-digest = { path = "../nvbase-digest" }
+nvdata-esm = { path = "../nvdata-esm" }
+nvdata-records = { path = "../nvdata-records" }
 nvdata-resolve = { path = "../nvdata-resolve" }
 workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
 
 [dev-dependencies]
+nvdata-testkit = { path = "../nvdata-testkit" }
 proptest.workspace = true
 
 [[bench]]

@@ -7,6 +7,7 @@ Role: `domain`. No file, no clock, no process. The design is in [docs/design/eng
 | Module | Holds |
 | --- | --- |
 | `ids` | `ModId`, `PeerId`, `StoreId`, `SystemId` and `Tick` |
+| `form` | `Form`: what one type of record becomes. `FormTable` makes a form from every record in play when the game starts and never changes after that. `Forms` is what systems and scripts ask. A record that gives no form is a `FormProblem` |
 | `store` | `Store`: the values of one domain by form. It notes in which tick each value changed and who changed it, and `changed_since` names what a reader has to learn. Writing goes through a `StoreMut`, which carries the tick and the `Origin` |
 | `stores` | `Stores`: every store of a world under its name. A `StoreKey` gives the store with the type of its values |
 | `schedule` | `SimSystem`: a part of the simulation that runs once per tick and keeps nothing itself. `Access` says which stores it reads and writes, what it runs after, and whether it may run scripts. `Schedule` puts the systems in one order |
@@ -20,6 +21,38 @@ Role: `domain`. No file, no clock, no process. The design is in [docs/design/eng
 | `clock` | `TickClock`: turns wall time into a whole number of ticks and a fraction for drawing between two |
 
 The same commands in the same tick give the same batch on every machine, whatever order they arrived in. That is what co-op and replay build on.
+
+## Forms
+
+`FormTable::build` takes the record table of `nvdata-records`, the layouts of the game and a function that opens the file of a plugin; this crate opens none itself. It reads the version in play of every record that has a form kind, so a record that is marked deleted gives no form.
+
+A form kind is one file in the crate of its domain, for example `src/forms/chest.rs` for records of the made-up type `CHST`:
+
+```rust
+pub struct Chest {
+    pub key: Option<FormId>,
+}
+
+impl Form for Chest {
+    const KIND: FormKind = FormKind::new(*b"CHST");
+
+    fn from_record(record: &FormRecord<'_>) -> Result<Self, FormError> {
+        let key = record.need(*b"KEYF")?;
+        Ok(Self { key: record.form_id(*b"KEYF", &key)? })
+    }
+}
+
+pub fn register(kinds: &mut FormKinds) {
+    kinds.add::<Chest>();
+}
+```
+
+The build script of the crate calls `nvbase_discover::modules` on the folder with `register` and `nvsim_core::FormKinds`, as `nvsim-script` does for its functions, so a new kind edits no other file.
+
+- One type of record has one form. Two kinds for the same type are refused before anything is read, with both names. A type that has no kind is skipped and is no problem.
+- A converter names a subrecord and gets its value by the layout. An id in it becomes a `FormId` through the masters of the plugin that holds the record. An id of 0 names no form. `[documented]` for the texture lists of land in Oblivion (claim C18 of [cell-world-land-oblivion](../../specs/records/cell-world-land-oblivion.md)), `[hypothesis]` for every other field.
+- A record that cannot be converted is left out, and the version of an earlier plugin does not take its place. The `FormProblem` names the plugin, the record and the subrecord. After 100 problems of one plugin the rest is counted.
+- The ids of a kind come in the order of the ids, so a system that goes through them does the same on every machine.
 
 ## One tick
 
