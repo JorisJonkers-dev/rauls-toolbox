@@ -529,15 +529,20 @@ fn load_state(txn: &txn::Txn, dir: &Path) -> Result<State, String> {
     Ok(state)
 }
 
+/// The folders that a run writes in, and that the recovery of one may write in: the Instance and the named prefix.
+fn roots(instance: &NvmodInstance, target: &Target) -> Vec<PathBuf> {
+    vec![instance.root.clone(), target.root.clone()]
+}
+
 fn execute(
     instance: &NvmodInstance,
     target: &Target,
     profile: Option<&str>,
     dry_run: bool,
 ) -> Result<(Report, Vec<PathBuf>), Error> {
-    let roots = vec![instance.root.clone(), target.root.clone()];
     let dir = state_dir(instance, target);
-    let txn = txn::Txn::begin(&instance.root, roots, dry_run).map_err(Error::Failed)?;
+    let txn =
+        txn::Txn::begin(&instance.root, roots(instance, target), dry_run).map_err(Error::Failed)?;
     let state = match load_state(&txn, &dir) {
         Ok(state) => state,
         Err(why) => {
@@ -633,14 +638,14 @@ fn refuse_read_only(paths: &[PathBuf]) -> Result<(), Error> {
     Ok(())
 }
 
-fn guard(instance: &NvmodInstance, dry_run: bool) -> Result<(), Error> {
+fn guard(instance: &NvmodInstance, target: &Target, dry_run: bool) -> Result<(), Error> {
     if let Some(name) = nvmod_backup::game_running(&instance.root) {
         return Err(Error::Refused(format!(
             "the game is running (`{name}`); close it first"
         )));
     }
     if !dry_run {
-        txn::recover(&instance.root).map_err(Error::Failed)?;
+        txn::recover(&instance.root, &roots(instance, target)).map_err(Error::Failed)?;
     }
     Ok(())
 }
@@ -667,7 +672,7 @@ pub fn apply(
         )));
     }
     nvmod_instance::restore_note::check_finished(instance, profile).map_err(Error::Refused)?;
-    guard(instance, dry_run)?;
+    guard(instance, target, dry_run)?;
     // A dry pass first: it finds every refusal and every file to be written before the first write.
     let (plan, touched) = execute(instance, target, Some(profile), true)?;
     let mut check = touched;
@@ -686,6 +691,6 @@ pub fn apply(
 /// # Errors
 /// As [`apply`].
 pub fn finish(instance: &NvmodInstance, target: &Target, dry_run: bool) -> Result<Report, Error> {
-    guard(instance, dry_run)?;
+    guard(instance, target, dry_run)?;
     execute(instance, target, None, dry_run).map(|(r, _)| r)
 }

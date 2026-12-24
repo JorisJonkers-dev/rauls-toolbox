@@ -571,7 +571,10 @@ fn a_run_that_was_cut_off_is_put_back_by_the_next_one() {
         {"path": made.display().to_string(), "before": {"kind": "absent"}},
     ]});
     fs::write(jdir.join("journal.json"), journal.to_string()).unwrap();
-    assert_eq!(crate::txn::recover(&f.root()).unwrap(), 1);
+    assert_eq!(
+        crate::txn::recover(&f.root(), &[f.root(), f.prefix()]).unwrap(),
+        1
+    );
     let after = snapshot(f.scratch.path());
     assert_eq!(
         after.get("inst/profiles/A/fallout.ini"),
