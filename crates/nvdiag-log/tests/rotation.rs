@@ -24,6 +24,9 @@ fn the_twenty_first_run_removes_the_oldest() {
     let state = TempDir::new("rotation");
     let first = start(&state).log_path().unwrap().to_owned();
     assert!(first.exists());
+    // A run is named after the millisecond it starts in. If all 21 fell into one, the last could take the name that
+    // the removal of the first has just freed.
+    std::thread::sleep(std::time::Duration::from_millis(5));
     let mut paths = vec![first.clone()];
     for _ in 0..19 {
         paths.push(start(&state).log_path().unwrap().to_owned());
