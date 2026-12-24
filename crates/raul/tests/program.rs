@@ -122,7 +122,11 @@ fn mcp_lists_the_player_tools_on_standard_output_and_nothing_else() {
         .iter()
         .map(|tool| tool["name"].as_str().expect("a name"))
         .collect();
-    assert_eq!(names, ["doctor", "game_find", "verify"]);
+    // Which jobs are tools, and in what order, is tested in `raul-mcp`.
+    for name in ["doctor", "game_find", "verify"] {
+        let listed = names.iter().filter(|listed| **listed == name).count();
+        assert_eq!(listed, 1, "{name} in {names:?}");
+    }
 }
 
 /// The names of the run logs.

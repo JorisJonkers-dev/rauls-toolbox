@@ -681,17 +681,20 @@ mod tests {
 
     #[test]
     fn schema_prints_every_job_and_the_run_events_or_one_job() {
-        let (code, out, err) = go(&["schema"], &real());
+        let registry = real();
+        let (code, out, err) = go(&["schema"], &registry);
         assert_eq!((code, err.as_str()), (0, ""));
         let document: Value = serde_json::from_str(&out).unwrap();
-        let names: Vec<&str> = document["jobs"]
-            .as_array()
-            .unwrap()
+        let printed = document["jobs"].as_array().unwrap();
+        let names: Vec<&str> = printed
             .iter()
             .map(|job| job["name"].as_str().unwrap())
             .collect();
-        assert_eq!(names, ["doctor", "game_find", "logs", "verify"]);
-        assert_eq!(document["jobs"][1]["outcome_schema"]["type"], "object");
+        let held: Vec<&str> = registry.specs().map(|spec| spec.name.as_str()).collect();
+        assert_eq!(names, held);
+        for job in printed {
+            assert_eq!(job["outcome_schema"]["type"], "object", "{}", job["name"]);
+        }
         assert!(document["run_event"].to_string().contains("finished"));
         let (code, out, _) = go(&["schema", "game_find"], &real());
         assert_eq!(code, 0);

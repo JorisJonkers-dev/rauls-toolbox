@@ -11,7 +11,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use nvbase_jobs::{CancelToken, Event, Failure, Outcome, ProgressSink};
-use raul_job::{ChangingEntry, Entry, Faces, Job, JobSpec, Planned, Registry, ToolSet, Verdict};
+use raul_job::{
+    ChangingEntry, Entry, Face, Faces, Job, JobSpec, Planned, Registry, ToolSet, Verdict,
+};
 use raul_jobs::Env;
 use raul_mcp::ServeError;
 use schemars::JsonSchema;
@@ -133,7 +135,16 @@ async fn the_server_lists_the_player_tool_and_runs_it_with_progress() {
         known_game_folders: vec![game.root.clone(), temp.path().join("empty")],
         ..Env::default()
     };
-    let mut wire = Wire::start(raul_jobs::registry(&env).unwrap());
+    let registry = raul_jobs::registry(&env).unwrap();
+    // A job that changes something is listed by its plan. The exact list, with made-up jobs, is tested in `pure.rs`.
+    let expected: Vec<String> = registry
+        .visible(Face::Mcp, ToolSet::Player)
+        .map(|job| {
+            let end = if job.spec().changes { "_plan" } else { "" };
+            format!("{}{end}", job.spec().name)
+        })
+        .collect();
+    let mut wire = Wire::start(registry);
     wire.initialize().await;
 
     wire.send(&json!({"jsonrpc":"2.0","id":2,"method":"tools/list"}))
@@ -144,15 +155,17 @@ async fn the_server_lists_the_player_tool_and_runs_it_with_progress() {
         .iter()
         .map(|tool| tool["name"].as_str().unwrap())
         .collect();
-    assert_eq!(names, ["doctor", "game_find", "verify"]);
-    assert_eq!(tools[1]["inputSchema"]["properties"], json!({}));
+    assert_eq!(names, expected);
+    let properties_of = |name: &str| {
+        let tool = tools.iter().find(|tool| tool["name"] == name).unwrap();
+        tool["inputSchema"]["properties"].as_object().unwrap()
+    };
+    assert!(properties_of("game_find").is_empty());
     for tool in tools {
         assert_eq!(tool["annotations"]["readOnlyHint"], true);
     }
-    for index in [0, 2] {
-        let properties = tools[index]["inputSchema"]["properties"]
-            .as_object()
-            .unwrap();
+    for name in ["doctor", "verify"] {
+        let properties = properties_of(name);
         assert!(properties.contains_key("instance") && properties.contains_key("fail_on"));
         assert!(!properties.contains_key("base") && !properties.contains_key("masterlist"));
     }

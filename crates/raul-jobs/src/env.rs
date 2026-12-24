@@ -2,8 +2,9 @@
 
 //! What the jobs may read of the machine they run on, as plain values: where Raul's settings file is, which game
 //! folders and Instances the settings name, and which Instance is current. What a job does to the machine through
-//! another crate is a seam here: the lock of an Instance and the start of a program. A face builds one `Env` when the
-//! program starts and passes it to [`crate::registry`]; no entry reads the environment or the disk for it.
+//! another crate is a seam here: the lock of an Instance, the start of a program and the free space of a folder. A face
+//! builds one `Env` when the program starts and passes it to [`crate::registry`]; no entry reads the environment or the
+//! disk for it.
 //!
 //! A job takes an Instance and a Profile by name. [`Env::resolve_instance`] turns the name of an Instance (or its
 //! absence) into a folder, with no disk access. Which Profile is active is in the Instance's own file and nowhere
@@ -48,6 +49,9 @@ pub struct Env {
     pub locks: Option<Arc<dyn InstanceLocks>>,
     /// Starts programs. None in a program that must not start any.
     pub programs: Option<Arc<dyn Programs>>,
+    /// Tells how many bytes are free where a folder is, or nothing when the system does not say. None in a program
+    /// that must not look. An answer that is not known stops no job.
+    pub free_space: Option<fn(&Path) -> Option<u64>>,
 }
 
 impl Env {

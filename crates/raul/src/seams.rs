@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! What the program puts behind the seams of the jobs: the lock of an Instance, which `nvmod` and the launcher take
-//! too, and the one runner that starts programs and hands them the id of this run.
+//! too, the one runner that starts programs and hands them the id of this run, and the free space of a folder.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -75,6 +75,7 @@ pub fn fill(env: Env) -> Env {
     Env {
         locks: Some(Arc::new(LockFiles)),
         programs: Some(Arc::new(Started)),
+        free_space: Some(raul_core::space::free_bytes),
         ..env
     }
 }
@@ -96,6 +97,14 @@ mod tests {
         assert!(refused.summary.contains("in use"), "{refused}");
         drop(held);
         assert!(env.lock(temp.path(), "sort").is_ok());
+    }
+
+    #[test]
+    fn the_free_space_of_a_folder_is_known_and_that_of_a_folder_that_is_not_there_does_not_fail() {
+        let temp = tempfile::tempdir().unwrap();
+        let free = fill(Env::default()).free_space.unwrap();
+        assert!(free(temp.path()).is_some());
+        let _ = free(&temp.path().join("not/there"));
     }
 
     #[cfg(unix)]

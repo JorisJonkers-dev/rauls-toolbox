@@ -8,7 +8,7 @@
 //! its family; the command line, the tool server and the window show it with no further code.
 //!
 //! A job that changes an Instance is made with [`on_instance()`], which takes the lock and refuses a plan that is out
-//! of date. What a job needs of the machine is in [`Env`].
+//! of date. The module `nvmod` carries a job of `nvmod-api` over. What a job needs of the machine is in [`Env`].
 
 #![forbid(unsafe_code)]
 
@@ -26,6 +26,7 @@ mod lod;
 mod logs;
 mod modlist;
 mod mods;
+mod nvmod;
 mod on_instance;
 mod packages;
 mod picks;
@@ -136,6 +137,7 @@ pub fn registry(env: &Env) -> Result<Registry, BuildError> {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
     use std::sync::Arc;
 
     use nvbase_jobs::{Failure, Outcome};
@@ -146,20 +148,32 @@ mod tests {
     #[derive(serde::Serialize, schemars::JsonSchema)]
     struct Out {}
 
+    /// A family with one made-up job at `path`.
+    fn made_up(path: &[&str]) -> Family {
+        let spec = JobSpec::of::<DoctorRequest, Out>(path, "S.", "H.", "p").finish();
+        Family::new().job(Arc::new(Entry::new(
+            spec.unwrap(),
+            |_: DoctorRequest, _, _| Outcome::<Out, Failure>::Completed(Out {}),
+            |_| String::new(),
+            |_| Verdict::Clean,
+        )))
+    }
+
     #[test]
-    fn the_registry_builds_and_lists_its_jobs_by_name() {
-        let registry = registry(&Env::default()).unwrap();
-        let names: Vec<&str> = registry.specs().map(|spec| spec.name.as_str()).collect();
-        assert_eq!(names, ["doctor", "game_find", "logs", "verify"]);
-        assert_eq!(
-            registry.groups(),
-            [(
-                vec!["game".to_owned()],
-                "Find and check the game's files.".to_owned()
-            )]
-        );
-        assert_eq!(registry.visible(Face::Mcp, ToolSet::Player).count(), 3);
-        assert_eq!(registry.visible(Face::Mcp, ToolSet::Lab).count(), 0);
+    fn the_registry_has_every_job_of_every_family_once_and_by_its_command() {
+        let env = Env::default();
+        let given: BTreeSet<Vec<String>> = families(&env)
+            .unwrap()
+            .into_iter()
+            .flat_map(|family| family.jobs)
+            .map(|job| job.spec().path.clone())
+            .collect();
+        let listed: Vec<Vec<String>> = registry(&env)
+            .unwrap()
+            .specs()
+            .map(|spec| spec.path.clone())
+            .collect();
+        assert_eq!(listed, given.into_iter().collect::<Vec<_>>());
     }
 
     #[test]
@@ -181,55 +195,25 @@ mod tests {
 
     #[test]
     fn the_same_entry_twice_is_refused_by_name_and_path() {
-        let game = || game::family(&Env::default()).unwrap();
-        let error = build(vec![game(), game()]).unwrap_err();
-        assert_eq!(error, RegistryError::DuplicatePath("game find".to_owned()));
+        let family = || made_up(&["toys", "find"]).group(&["toys"], "Toys.");
+        let error = build(vec![family(), family()]).unwrap_err();
+        assert_eq!(error, RegistryError::DuplicatePath("toys find".to_owned()));
     }
 
     #[test]
     fn a_group_without_a_job_is_nowhere_and_shows_when_another_family_puts_a_job_in_it() {
-        let env = Env::default();
-        let mods = || mods::family(&env).unwrap();
-        assert!(mods().jobs.is_empty() && !mods().groups.is_empty());
-        let empty = build(vec![mods()]).unwrap();
+        let toys = || Family::new().group(&["toys"], "Made-up toys.");
+        let empty = build(vec![toys(), made_up(&["other"])]).unwrap();
         assert_eq!(empty.groups(), []);
-        assert_eq!(empty.schema_document()["jobs"], serde_json::json!([]));
-        let spec =
-            JobSpec::of::<DoctorRequest, Out>(&["mods", "install"], "S.", "H.", "p").finish();
-        let install = Entry::new(
-            spec.unwrap(),
-            |_: DoctorRequest, _, _| Outcome::<Out, Failure>::Completed(Out {}),
-            |_| String::new(),
-            |_| Verdict::Clean,
-        );
-        let packages = Family::new().job(Arc::new(install));
-        let registry = build(vec![mods(), packages]).unwrap();
-        assert_eq!(registry.groups(), mods().groups);
-    }
-
-    #[test]
-    fn nothing_of_a_family_without_a_command_is_in_the_registry() {
-        let env = Env::default();
-        let registry = registry(&env).unwrap();
-        let schema = registry.schema_document().to_string();
-        let mut planned = 0;
-        for (group, summary) in families(&env)
-            .unwrap()
-            .into_iter()
-            .filter(|family| family.jobs.is_empty())
-            .flat_map(|family| family.groups)
-        {
-            planned += 1;
-            assert!(!registry.groups().iter().any(|(path, _)| *path == group));
-            assert!(!registry.specs().any(|spec| spec.path.starts_with(&group)));
-            assert!(!schema.contains(&summary), "{group:?}");
-        }
-        assert!(planned > 0, "every family has a command: this test can go");
+        let schema = empty.schema_document().to_string();
+        assert!(!schema.contains("Made-up toys."), "{schema}");
+        let filled = build(vec![toys(), made_up(&["toys", "find"])]).unwrap();
+        assert_eq!(filled.groups(), toys().groups);
     }
 
     #[test]
     fn no_two_families_give_a_summary_for_the_same_group() {
-        let mut seen = std::collections::BTreeSet::new();
+        let mut seen = BTreeSet::new();
         for (path, _) in families(&Env::default())
             .unwrap()
             .into_iter()
@@ -239,13 +223,15 @@ mod tests {
         }
     }
 
+    /// The tool server lists a job that changes nothing by its name, and one that changes something by its plan.
     #[test]
-    fn a_job_that_changes_nothing_is_what_the_player_set_lists() {
-        for spec in registry(&Env::default()).unwrap().specs() {
+    fn a_job_for_the_tool_server_changes_nothing_or_has_a_plan_to_list() {
+        for job in registry(&Env::default()).unwrap().jobs() {
+            let spec = job.spec();
             if spec.tool_set == ToolSet::Player && spec.faces.contains(Face::Mcp) {
                 assert!(
-                    !spec.changes,
-                    "{} changes something and is a player tool",
+                    !spec.changes || job.plans(),
+                    "{} changes something and has no plan, so no tool lists it: leave the tool server out of its faces",
                     spec.name
                 );
             }
