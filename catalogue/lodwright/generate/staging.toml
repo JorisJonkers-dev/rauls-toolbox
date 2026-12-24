@@ -38,6 +38,7 @@ evidence = ["crates/lodwright-api/src/staging.rs"]
 id = "resume_after_kill"
 title = "Resume a run that was killed, with the same result"
 status = "implemented"
+notes = "A killed run resumes to the bytes of an uninterrupted run."
 evidence = ["crates/lodwright-api/src/staging.rs"]
 
 [[item]]

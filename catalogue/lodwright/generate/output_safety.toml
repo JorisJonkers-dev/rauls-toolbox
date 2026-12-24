@@ -17,6 +17,7 @@ evidence = ["crates/lodwright-api/src/generate.rs"]
 id = "inside_data_folder_refused"
 title = "Refuse to write inside the game's Data folder, also through a link"
 status = "implemented"
+notes = "An output folder inside the data folder, or a link into it, is refused."
 evidence = ["crates/lodwright-api/src/generate.rs"]
 
 [[item]]
