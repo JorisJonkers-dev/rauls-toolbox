@@ -44,6 +44,10 @@ pub struct ParamSpec {
     pub default: Option<Value>,
     /// The faces that may pass this parameter.
     pub faces: Faces,
+    /// The place of the value on a command line, counted from 1, for a parameter that is given without an option:
+    /// `raul mods enable <mod>`. None for a parameter that is an option.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub place: Option<usize>,
 }
 
 /// Why a schema cannot be turned into parameters.
@@ -210,6 +214,7 @@ pub fn params_of(schema: &Value) -> Result<Vec<ParamSpec>, ParamsError> {
                     .to_owned(),
                 default: node.get("default").cloned(),
                 faces: Faces::ALL,
+                place: None,
             })
         })
         .collect()

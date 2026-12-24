@@ -77,6 +77,6 @@ pnpm lint         # eslint; pnpm lint:css for the styles; pnpm verify runs them 
 
 ## Known limits
 
-- The runner of the window in `raul-jobs` does not send partial results or the plan of a job yet (#242). So partial results are seen in the mock only, and before a job changes something the window asks for a second click without showing what will change.
+- The runner of the window in `raul-jobs` sends partial results and makes the plan of a job, but no page asks for a plan yet, and the runner refuses to start a job that has one without it. So before a job changes something the demo asks for a second click without showing what will change.
 - Most screens still show made-up state, and most of their actions do nothing; see [the feature page](../features/front-end-demo.md).
 - Node is not pinned by the repository's `mise.toml`, so the build uses the Node on the machine. Vite 8 needs Node `^20.19.0 || >=22.12.0`; the scripts are TypeScript files that Node runs itself, which needs 22.18 or later.

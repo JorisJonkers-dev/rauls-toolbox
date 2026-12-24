@@ -258,6 +258,16 @@ impl Session {
     }
 }
 
+/// What a person reads after a panic of `program`: that it is a bug, where the run log is, and how to report it.
+fn panic_text(program: &str, log_path: Option<&Path>) -> String {
+    let log = log_path.map_or_else(String::new, |path| {
+        format!("{program}: the run log is {}\n", path.display())
+    });
+    format!(
+        "{program}: this is a bug in {program}.\n{log}{program}: `raul-legacy support-bundle` collects what a bug report needs; nothing is sent anywhere.\n"
+    )
+}
+
 /// On a panic: log it, say that it is a bug, where the run log is and how to make a support bundle, then run the
 /// hook that was there (the exit code stays the one a panic always had).
 fn install_panic_hook(log_path: Option<PathBuf>, log: Option<Arc<LogFile>>) {
@@ -276,16 +286,9 @@ fn install_panic_hook(log_path: Option<PathBuf>, log: Option<Arc<LogFile>>) {
         {
             let _ = log.flush(WAIT_FOR_WRITER);
         }
-        let mut err = std::io::stderr().lock();
-        let _ = writeln!(err, "nvmod: this is a bug in nvmod.");
-        if let Some(path) = &log_path {
-            let _ = writeln!(err, "nvmod: the run log is {}", path.display());
-        }
-        let _ = writeln!(
-            err,
-            "nvmod: `nvmod support-bundle` collects what a bug report needs; nothing is sent anywhere."
-        );
-        drop(err);
+        let _ = std::io::stderr()
+            .lock()
+            .write_all(panic_text(&program(), log_path.as_deref()).as_bytes());
         previous(info);
     }));
 }
@@ -334,6 +337,21 @@ mod tests {
         );
         // Removing old runs is left to the program that began the run.
         assert_eq!(crate::state::runs(&logs).len(), KEEP_RUNS + 1);
+    }
+
+    #[test]
+    fn after_a_panic_the_program_that_runs_is_named_and_the_log_only_when_there_is_one() {
+        let text = panic_text("raul", Some(Path::new("/s/run.ndjson")));
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(
+            lines[..2],
+            [
+                "raul: this is a bug in raul.",
+                "raul: the run log is /s/run.ndjson"
+            ]
+        );
+        assert!(lines[2].starts_with("raul: ") && lines.len() == 3, "{text}");
+        assert!(!panic_text("raul", None).contains("run log"));
     }
 
     #[test]

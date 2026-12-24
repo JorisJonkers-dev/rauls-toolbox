@@ -17,7 +17,8 @@ raul mcp --tools player  # the same, spelled out
 raul schema game_find    # the request and outcome schemas of a tool
 ```
 
-Add `raul mcp` as the command of an MCP server in the assistant's settings. The server ends when its input ends.
+Add `raul mcp` as the command of an MCP server in the assistant's settings. The server ends when its input ends, and on Ctrl-C.
+It first asks the jobs that still run to stop at a safe point and waits for them.
 
 ## What happens
 
@@ -27,7 +28,8 @@ Add `raul mcp` as the command of an MCP server in the assistant's settings. The 
   never by path. `game find` takes its folders from the settings of the player and the usual places (Steam, GOG, Heroic, Epic),
   so called through MCP it looks there only. `doctor` and `verify` name an Instance and a Profile by name.
 - A job that changes something is reached by its plan only: for each such job in the set the server lists a read-only tool
-  `<name>_plan` that returns what would change and a token, and changes nothing. No tool applies a plan. No such job exists yet.
+  `<name>_plan` that returns what would change and a token, and changes nothing. No tool of the player's set applies a plan. No such
+  job exists yet.
 - A job runs in the process. While it runs, progress goes to the assistant when it asks for it, and a cancel from the
   assistant stops the job.
 - A job that finishes with a problem (for example, no install found) is a tool result with the outcome, not a protocol error.
@@ -38,8 +40,9 @@ Add `raul mcp` as the command of an MCP server in the assistant's settings. The 
 ## Limits and known faults
 
 - The tool `verify` does not take a catalogue or a Proton program yet.
-- Only the player's tool set exists. The lab tools stay in the crate `nvdev-mcp`, outside this program.
-- No tool changes anything. A changing job is offered as its plan; the window or the command line applies it.
+- Only the player's tool set has jobs, so it is the only one that `--tools` takes. The lab tools are in the crate `nvdev-mcp`,
+  outside this program. A set for the lab may offer jobs that change something; the tool then says so in its hints.
+- No tool of the player's set changes anything. A changing job is offered as its plan; the window or the command line applies it.
 
 ## Where it lives
 

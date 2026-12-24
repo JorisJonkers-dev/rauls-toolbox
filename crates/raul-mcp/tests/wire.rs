@@ -11,10 +11,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use nvbase_jobs::{CancelToken, Event, Failure, Outcome, ProgressSink};
-use raul_job::{ChangingEntry, Entry, Faces, Job, JobSpec, Planned, Registry, ToolSet, Verdict};
+use raul_job::{
+    ChangingEntry, Entry, Face, Faces, Job, JobSpec, Planned, Registry, ToolSet, Verdict,
+};
 use raul_jobs::Env;
-use raul_mcp::JobServer;
-use rmcp::ServiceExt;
+use raul_mcp::ServeError;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -25,21 +26,25 @@ const WAIT: Duration = Duration::from_secs(20);
 struct Wire {
     writer: WriteHalf<DuplexStream>,
     reader: BufReader<ReadHalf<DuplexStream>>,
+    /// Stops the server.
+    stop: CancelToken,
+    server: tokio::task::JoinHandle<Result<(), ServeError>>,
 }
 
 impl Wire {
     fn start(registry: Registry) -> Self {
         let (client, server) = tokio::io::duplex(64 * 1024);
-        let handler = JobServer::new(Arc::new(registry), ToolSet::Player);
-        tokio::spawn(async move {
-            if let Ok(running) = handler.serve(server).await {
-                let _ = running.waiting().await;
-            }
+        let stop = CancelToken::new();
+        let token = stop.clone();
+        let server = tokio::spawn(async move {
+            raul_mcp::serve(Arc::new(registry), ToolSet::Player, &token, server).await
         });
         let (reader, writer) = tokio::io::split(client);
         Self {
             writer,
             reader: BufReader::new(reader),
+            stop,
+            server,
         }
     }
 
@@ -114,6 +119,8 @@ fn waiting_job(saw_cancel: Arc<AtomicBool>) -> Arc<dyn Job> {
             while !cancel.is_cancelled() {
                 std::thread::sleep(Duration::from_millis(2));
             }
+            // It is only told after the way to a safe point, so that a server that does not wait for the job is seen.
+            std::thread::sleep(Duration::from_millis(100));
             saw_cancel.store(true, Ordering::SeqCst);
             Outcome::<WaitOut, Failure>::Cancelled
         },
@@ -130,7 +137,16 @@ async fn the_server_lists_the_player_tool_and_runs_it_with_progress() {
         known_game_folders: vec![game.root.clone(), temp.path().join("empty")],
         ..Env::default()
     };
-    let mut wire = Wire::start(raul_jobs::registry(&env).unwrap());
+    let registry = raul_jobs::registry(&env).unwrap();
+    // A job that changes something is listed by its plan. The exact list, with made-up jobs, is tested in `pure.rs`.
+    let expected: Vec<String> = registry
+        .visible(Face::Mcp, ToolSet::Player)
+        .map(|job| {
+            let end = if job.spec().changes { "_plan" } else { "" };
+            format!("{}{end}", job.spec().name)
+        })
+        .collect();
+    let mut wire = Wire::start(registry);
     wire.initialize().await;
 
     wire.send(&json!({"jsonrpc":"2.0","id":2,"method":"tools/list"}))
@@ -141,15 +157,17 @@ async fn the_server_lists_the_player_tool_and_runs_it_with_progress() {
         .iter()
         .map(|tool| tool["name"].as_str().unwrap())
         .collect();
-    assert_eq!(names, ["doctor", "game_find", "verify"]);
-    assert_eq!(tools[1]["inputSchema"]["properties"], json!({}));
+    assert_eq!(names, expected);
+    let properties_of = |name: &str| {
+        let tool = tools.iter().find(|tool| tool["name"] == name).unwrap();
+        tool["inputSchema"]["properties"].as_object().unwrap()
+    };
+    assert!(properties_of("game_find").is_empty());
     for tool in tools {
         assert_eq!(tool["annotations"]["readOnlyHint"], true);
     }
-    for index in [0, 2] {
-        let properties = tools[index]["inputSchema"]["properties"]
-            .as_object()
-            .unwrap();
+    for name in ["doctor", "verify"] {
+        let properties = properties_of(name);
         assert!(properties.contains_key("instance") && properties.contains_key("fail_on"));
         assert!(!properties.contains_key("base") && !properties.contains_key("masterlist"));
     }
@@ -219,16 +237,7 @@ async fn a_path_cannot_be_passed_and_a_missing_folder_is_a_tool_error() {
 #[tokio::test]
 async fn the_clients_cancel_reaches_the_running_job() {
     let saw_cancel = Arc::new(AtomicBool::new(false));
-    let registry = Registry::new(vec![waiting_job(Arc::clone(&saw_cancel))], vec![]).unwrap();
-    let mut wire = Wire::start(registry);
-    wire.initialize().await;
-    wire.call(5, "wait", &json!({}), Some(1)).await;
-    loop {
-        let note = wire.next().await;
-        if note["method"] == "notifications/progress" {
-            break;
-        }
-    }
+    let mut wire = wire_with_a_running_job(&saw_cancel).await;
     wire.send(&json!({"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":5,"reason":"test"}})).await;
     tokio::time::timeout(WAIT, async {
         while !saw_cancel.load(Ordering::SeqCst) {
@@ -237,6 +246,44 @@ async fn the_clients_cancel_reaches_the_running_job() {
     })
     .await
     .expect("the job never saw the cancel");
+}
+
+/// Starts the waiting job on a server and returns when the job runs.
+async fn wire_with_a_running_job(saw_cancel: &Arc<AtomicBool>) -> Wire {
+    let registry = Registry::new(vec![waiting_job(Arc::clone(saw_cancel))], vec![]).unwrap();
+    let mut wire = Wire::start(registry);
+    wire.initialize().await;
+    wire.call(5, "wait", &json!({}), Some(1)).await;
+    while wire.next().await["method"] != "notifications/progress" {}
+    wire
+}
+
+#[tokio::test]
+async fn a_stop_of_the_program_and_the_end_of_the_input_end_the_server_after_its_jobs() {
+    for client_goes_away in [false, true] {
+        let saw_cancel = Arc::new(AtomicBool::new(false));
+        let wire = wire_with_a_running_job(&saw_cancel).await;
+        let Wire {
+            writer,
+            reader,
+            stop,
+            server,
+        } = wire;
+        let mut kept = None;
+        if client_goes_away {
+            drop((writer, reader));
+        } else {
+            kept = Some((writer, reader));
+            stop.cancel();
+        }
+        let ended = tokio::time::timeout(WAIT, server)
+            .await
+            .expect("the server never ended")
+            .unwrap();
+        assert!(ended.is_ok(), "{ended:?}");
+        assert!(saw_cancel.load(Ordering::SeqCst), "the job ended first");
+        drop(kept);
+    }
 }
 
 #[derive(Debug, Default, Deserialize, JsonSchema)]

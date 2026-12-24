@@ -9,25 +9,59 @@ version.workspace = true
 
 [package.metadata.raul]
 role = "service"
-edge = ["src/settings.rs"]
+edge = ["src/config_file.rs"]
+
+# Nothing uses these yet. They are here so that the families of commands can land in any order without a change of this
+# file and of the lock file. The ticket next to each brings the use and takes the line out.
+[package.metadata.cargo-machete]
+ignored = [
+    "insta",              # #7, #8
+    "lodwright-api",      # #8
+    "lodwright-contract", # #8
+    "lodwright-testkit",  # #8
+    "loot-api",           # #7
+    "nvdata-testkit",     # #7, #8
+    "nvplay-contract",    # #10
+    "raul-core",          # #7, #9, #11
+    "raul-drivers",       # #9
+    "raul-engine",        # #10
+    "ttwright-api",       # #9
+    "ttwright-contract",  # #9
+    "ttwright-testkit",   # #9
+]
 
 [lints]
 workspace = true
 
 [dependencies]
+lodwright-api = { path = "../lodwright-api" }
+lodwright-contract = { path = "../lodwright-contract" }
+loot-api = { path = "../loot-api" }
+nvbase-fetch = { path = "../nvbase-fetch" }
+nvbase-files = { path = "../nvbase-files" }
 nvbase-jobs = { path = "../nvbase-jobs" }
 nvbase-time = { path = "../nvbase-time" }
 nvdiag-api = { path = "../nvdiag-api" }
 nvmod-api = { path = "../nvmod-api" }
+nvplay-contract = { path = "../nvplay-contract" }
 nvplay-install = { path = "../nvplay-install" }
+raul-core = { path = "../raul-core" }
+raul-drivers = { path = "../raul-drivers" }
+raul-engine = { path = "../raul-engine" }
 raul-job = { path = "../raul-job" }
 schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 toml.workspace = true
+ttwright-api = { path = "../ttwright-api" }
+ttwright-contract = { path = "../ttwright-contract" }
 workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
 
 [dev-dependencies]
+insta.workspace = true
+lodwright-testkit = { path = "../lodwright-testkit" }
+nvdata-testkit = { path = "../nvdata-testkit" }
 nvmod-testkit = { path = "../nvmod-testkit" }
 nvplay-testkit = { path = "../nvplay-testkit" }
 tempfile.workspace = true
+ttwright-testkit = { path = "../ttwright-testkit" }

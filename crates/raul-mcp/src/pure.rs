@@ -13,34 +13,35 @@ use rmcp::ErrorData;
 use rmcp::model::{CallToolResult, ContentBlock, JsonObject, Tool, ToolAnnotations};
 use serde_json::Value;
 
-/// Whether the tool server lists the job: the face is shown, the tool set is the server's, and the job changes
-/// nothing. The player's tool set reads and plans only.
+/// Whether the tool server lists the job itself: the face is shown, the tool set is the server's, and the job changes
+/// nothing or is of the lab. The player's tool set reads and plans only.
 fn listed(job: &dyn Job, tool_set: ToolSet) -> bool {
     let spec = job.spec();
-    spec.faces.contains(Face::Mcp) && spec.tool_set == tool_set && !spec.changes
+    let may_change = tool_set == ToolSet::Lab;
+    spec.faces.contains(Face::Mcp) && spec.tool_set == tool_set && (may_change || !spec.changes)
 }
 
 /// Whether the tool server lists the plan of the job: the face is shown, the tool set is the server's, and the job
-/// changes things and has a plan. The plan is the only part of such a job that a tool reaches.
+/// changes things and has a plan. In the player's set the plan is the only part of such a job that a tool reaches.
 fn planned(job: &dyn Job, tool_set: ToolSet) -> bool {
     let spec = job.spec();
     spec.faces.contains(Face::Mcp) && spec.tool_set == tool_set && spec.changes && job.plans()
 }
 
 /// The tools of `tool_set`, in the order of the registry: each job that changes nothing, and for each job that
-/// changes things and has a plan, a tool that only plans (`<name>_plan`).
+/// changes things and has a plan, a tool that only plans (`<name>_plan`). The lab's set also has the jobs that change
+/// things; their hints say so, and a client can ask before it calls one.
 #[must_use]
 pub fn tools(registry: &Registry, tool_set: ToolSet) -> Vec<Tool> {
     registry
         .jobs()
         .iter()
-        .filter(|job| listed(job.as_ref(), tool_set) || planned(job.as_ref(), tool_set))
-        .map(|job| {
-            let description = if listed(job.as_ref(), tool_set) {
-                tool_description(job.spec())
-            } else {
-                plan_tool_description(job.spec())
-            };
+        .flat_map(|job| {
+            let direct = listed(job.as_ref(), tool_set).then(|| tool_description(job.spec()));
+            let plan = planned(job.as_ref(), tool_set).then(|| plan_tool_description(job.spec()));
+            direct.into_iter().chain(plan)
+        })
+        .map(|description| {
             let mut tool = Tool::new(
                 description.name,
                 description.description,
@@ -51,7 +52,7 @@ pub fn tools(registry: &Registry, tool_set: ToolSet) -> Vec<Tool> {
             tool.annotations = Some(
                 ToolAnnotations::with_title(description.title)
                     .read_only(description.read_only)
-                    .destructive(false)
+                    .destructive(!description.read_only)
                     .idempotent(description.read_only)
                     .open_world(false),
             );
@@ -65,8 +66,8 @@ pub fn tools(registry: &Registry, tool_set: ToolSet) -> Vec<Tool> {
 ///
 /// # Errors
 ///
-/// An invalid-params error when there is no such tool in the set, when the job changes something on the machine
-/// (it is refused, never run: only its plan is a tool), or when the arguments name a parameter the tool server may
+/// An invalid-params error when there is no such tool in the set, when the job changes something on the machine and
+/// the set is the player's (it is refused, never run: only its plan is a tool), or when the arguments name a parameter the tool server may
 /// not pass, leave out a required one or are not an object.
 pub fn prepare(
     registry: &Registry,
@@ -172,9 +173,12 @@ mod tests {
     }
 
     fn entry(path: &[&str], changes: bool, set: ToolSet, faces: Faces) -> Arc<dyn Job> {
-        let spec = JobSpec::of::<Req, Out>(path, "Does a thing.", "Long help.", "page")
+        let mut draft = JobSpec::of::<Req, Out>(path, "Does a thing.", "Long help.", "page");
+        if changes {
+            draft = draft.changes(true).no_plan("Under test.");
+        }
+        let spec = draft
             .param_faces("folder", Faces::only(Face::Cli))
-            .changes(changes)
             .tool_set(set)
             .faces(faces)
             .finish()
@@ -459,6 +463,43 @@ mod tests {
         }
 
         #[test]
+        fn the_lab_offers_a_job_that_changes_things_next_to_its_plan() {
+            let disk = Arc::new(Mutex::new(Vec::new()));
+            let lab = Registry::new(
+                vec![
+                    mover_in(&disk, ToolSet::Lab, Faces::ALL),
+                    entry(&["write"], true, ToolSet::Lab, Faces::ALL),
+                ],
+                vec![(vec!["files".to_owned()], "Files.".to_owned())],
+            )
+            .unwrap();
+            let listed = tools(&lab, ToolSet::Lab);
+            let hints: Vec<(&str, Option<bool>, Option<bool>)> = listed
+                .iter()
+                .map(|tool| {
+                    let hints = tool.annotations.as_ref().unwrap();
+                    (
+                        tool.name.as_ref(),
+                        hints.read_only_hint,
+                        hints.destructive_hint,
+                    )
+                })
+                .collect();
+            assert_eq!(
+                hints,
+                [
+                    ("files_move", Some(false), Some(true)),
+                    ("files_move_plan", Some(true), Some(false)),
+                    ("write", Some(false), Some(true)),
+                ]
+            );
+            let phase = |name| prepare(&lab, ToolSet::Lab, name, None).unwrap().2;
+            assert_eq!(phase("files_move"), Phase::Run);
+            assert_eq!(phase("files_move_plan"), Phase::Plan);
+            assert_eq!(phase("write"), Phase::Run);
+        }
+
+        #[test]
         fn a_plan_is_listed_only_in_its_own_tool_set_and_only_when_the_job_shows_the_mcp_face() {
             let disk = Arc::new(Mutex::new(Vec::new()));
             let group = vec![(vec!["files".to_owned()], "Files.".to_owned())];
@@ -468,7 +509,7 @@ mod tests {
             )
             .unwrap();
             assert_eq!(tools(&lab, ToolSet::Player).len(), 0);
-            assert_eq!(tools(&lab, ToolSet::Lab).len(), 1);
+            assert_eq!(tools(&lab, ToolSet::Lab).len(), 2);
             assert!(prepare(&lab, ToolSet::Player, "files_move_plan", None).is_err());
             let cli_only = Registry::new(
                 vec![mover_in(&disk, ToolSet::Player, Faces::only(Face::Cli))],

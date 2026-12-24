@@ -45,17 +45,15 @@ export type OutcomeOf<N extends string> = N extends JobName ? JobTypes[N]['outco
 
 export type Failure = RunEventFailure
 export type Progress = Extract<RunEvent, { event: 'progress' }>
-type SentPart = Extract<RunEvent, { event: 'part' }>
+/** A part of the result that is ready before the job ends, such as a new line of a log that is followed. */
+export type Part = Extract<RunEvent, { event: 'part' }>
 /**
- * A part of the result that is ready before the job ends, such as a new line of a log that is followed. The jobs give parts
- * today, but the runner of the window (crates/raul-jobs/src/runner.rs) does not send them yet, so the shape is written here.
- * As soon as the generated RunEvent has a part, that one is taken.
+ * How a run ended. `planned` is left out: only the first phase of a job with a plan ends so, no page starts one yet, and the
+ * runner refuses to start such a job without its plan. The reader takes it for an end that it cannot read.
  */
-export type Part = [SentPart] extends [never] ? { event: 'part'; text: string; value: unknown } : SentPart
-/** How a run ended. */
 export type RunResult<T>
   = | (Omit<Extract<RunEventRunResult, { status: 'completed' }>, 'value'> & { value: T })
-    | Exclude<RunEventRunResult, { status: 'completed' }>
+    | Exclude<RunEventRunResult, { status: 'completed' | 'planned' }>
 export interface Finished<T> { event: 'finished'; result: RunResult<T> }
 /** One event of a run: `started`, then any number of `progress` and `part`, then one `finished`. */
 export type JobEvent<T> = Exclude<RunEvent, { event: 'part' | 'finished' }> | Part | Finished<T>

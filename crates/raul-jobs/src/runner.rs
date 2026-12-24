@@ -3,14 +3,20 @@
 //! The runner the window calls: one call per job, by name, with a JSON request, and a stream of events.
 //!
 //! A run happens on a thread of its own. The caller reads [`RunEvent`]s from the handle, one `started`, any number of
-//! `progress` and one `finished`, and may call [`RunHandle::cancel`] at any time.
+//! `progress` and `part`, and one `finished`, and may call [`RunHandle::cancel`] at any time.
+//!
+//! A job that changes something is two runs: [`Runner::plan`], which ends with the plan to show, and after a yes
+//! [`Runner::apply`] with that plan.
 
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread::JoinHandle;
 
-use nvbase_jobs::{CancelToken, Event, Failure, Outcome};
-use raul_job::{ArgError, ExitCode, Face, Registry, request_from_json, run_guarded};
+use nvbase_jobs::{CancelToken, Event, Failure, Outcome, Part, ProgressSink};
+use raul_job::{
+    ArgError, Done, ExitCode, Face, Job, Plan, Registry, apply_guarded, plan_guarded,
+    request_from_json, run_guarded,
+};
 use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::Value;
@@ -24,6 +30,15 @@ pub enum RunResult {
         /// The outcome, as the job's outcome schema describes it.
         value: Value,
         /// The outcome as text for a person.
+        text: String,
+        /// The exit code the command line would give.
+        exit_code: u8,
+    },
+    /// The job was planned and nothing was changed: what a run of [`Runner::plan`] ends with.
+    Planned {
+        /// The plan, to give back to [`Runner::apply`] as it is.
+        plan: Plan,
+        /// The plan as text for a person.
         text: String,
         /// The exit code the command line would give.
         exit_code: u8,
@@ -62,6 +77,14 @@ pub enum RunEvent {
         /// Units of work in total; zero when not known.
         total: u64,
     },
+    /// The job has a part of its result already, such as a line of a log that it follows. What the job finishes with
+    /// does not repeat it.
+    Part {
+        /// The part as the command line prints it.
+        text: String,
+        /// The part as `--json` prints it.
+        value: Value,
+    },
     /// The job ended. Always the last event.
     Finished {
         /// How it ended.
@@ -82,6 +105,10 @@ pub enum StartError {
     UnknownJob(String),
     /// The request does not fit the job's parameters.
     BadRequest(ArgError),
+    /// The job changes nothing, so it has no plan.
+    NoPlan(String),
+    /// The job changes something, and has a plan to show first.
+    NeedsPlan(String),
 }
 
 impl std::fmt::Display for StartError {
@@ -89,6 +116,8 @@ impl std::fmt::Display for StartError {
         match self {
             Self::UnknownJob(name) => write!(f, "no job `{name}` for the window"),
             Self::BadRequest(error) => write!(f, "the request is wrong: {error}"),
+            Self::NoPlan(name) => write!(f, "`{name}` has no plan"),
+            Self::NeedsPlan(name) => write!(f, "`{name}` changes something: plan it, then apply"),
         }
     }
 }
@@ -132,25 +161,60 @@ pub struct Runner {
     registry: Arc<Registry>,
 }
 
-fn result_of(outcome: &Outcome<raul_job::Done, Failure>) -> RunResult {
-    let exit_code = ExitCode::of_outcome(outcome).code();
+/// How a run ended that did the work of its job.
+fn done(outcome: Outcome<Done, Failure>) -> RunResult {
+    let exit_code = ExitCode::of_outcome(&outcome).code();
     match outcome {
         Outcome::Completed(done) => RunResult::Completed {
-            value: done.value.clone(),
-            text: done.text.clone(),
+            value: done.value,
+            text: done.text,
             exit_code,
         },
         Outcome::Cancelled => RunResult::Cancelled { exit_code },
-        Outcome::Failed(failure) => RunResult::Failed {
-            failure: failure.clone(),
-            exit_code,
-        },
+        Outcome::Failed(failure) => RunResult::Failed { failure, exit_code },
     }
 }
 
-fn send(events: &Sender<RunEvent>, event: RunEvent) {
-    // The window may have dropped the handle; the job runs to its end all the same.
-    let _ = events.send(event);
+/// How a run ended that only planned.
+fn planned(outcome: Outcome<Plan, Failure>) -> RunResult {
+    match outcome {
+        Outcome::Completed(plan) => RunResult::Planned {
+            text: plan.text(),
+            plan,
+            exit_code: ExitCode::Ok.code(),
+        },
+        Outcome::Cancelled => done(Outcome::Cancelled),
+        Outcome::Failed(failure) => done(Outcome::Failed(failure)),
+    }
+}
+
+/// The events of one run.
+struct Events(Sender<RunEvent>);
+
+impl Events {
+    fn send(&self, event: RunEvent) {
+        // The window may have dropped the handle; the job runs to its end all the same.
+        let _ = self.0.send(event);
+    }
+}
+
+impl ProgressSink for Events {
+    fn report(&mut self, event: &Event) {
+        self.send(RunEvent::Progress {
+            label: event.label.clone(),
+            done: event.done,
+            total: event.total,
+        });
+    }
+
+    fn part(&mut self, part: Part<'_>) {
+        self.send(RunEvent::Part {
+            text: part.text.to_owned(),
+            // A part is one JSON value by contract. Should it not be, its words are not lost.
+            value: serde_json::from_str(part.json)
+                .unwrap_or_else(|_| Value::String(part.json.to_owned())),
+        });
+    }
 }
 
 impl Runner {
@@ -166,55 +230,87 @@ impl Runner {
         self.registry.schema_document()
     }
 
+    fn job(&self, name: &str) -> Result<Arc<dyn Job>, StartError> {
+        self.registry
+            .by_name(name)
+            .filter(|job| job.spec().faces.contains(Face::Window))
+            .cloned()
+            .ok_or_else(|| StartError::UnknownJob(name.to_owned()))
+    }
+
     /// Starts the job `name` with `request` on a thread of its own.
     ///
     /// # Errors
     ///
-    /// Fails when no job of this name is shown to the window, or the request names a parameter the window may not
-    /// pass or leaves out a required one.
+    /// Fails when no job of this name is shown to the window, when the request names a parameter the window may not
+    /// pass or leaves out a required one, and when the job has a plan that must be shown first.
     pub fn start(&self, name: &str, request: &Value) -> Result<RunHandle, StartError> {
-        let job = self
-            .registry
-            .by_name(name)
-            .filter(|job| job.spec().faces.contains(Face::Window))
-            .ok_or_else(|| StartError::UnknownJob(name.to_owned()))?
-            .clone();
-        let request =
-            request_from_json(job.spec(), Face::Window, request).map_err(StartError::BadRequest)?;
-        let (sender, events) = channel();
-        let cancel = CancelToken::new();
-        let token = cancel.clone();
-        let thread = std::thread::spawn(move || {
-            send(
-                &sender,
-                RunEvent::Started {
-                    job: job.spec().name.clone(),
-                    changes: job.spec().changes,
-                },
-            );
-            let mut sink = |event: &Event| {
-                send(
-                    &sender,
-                    RunEvent::Progress {
-                        label: event.label.clone(),
-                        done: event.done,
-                        total: event.total,
-                    },
-                );
-            };
-            let outcome = run_guarded(job.as_ref(), request, &mut sink, &token);
-            send(
-                &sender,
-                RunEvent::Finished {
-                    result: result_of(&outcome),
-                },
-            );
+        let job = self.job(name)?;
+        if job.plans() {
+            return Err(StartError::NeedsPlan(name.to_owned()));
+        }
+        let request = fitting(job.as_ref(), request)?;
+        Ok(spawn(job, move |job, progress, cancel| {
+            done(run_guarded(job, request, progress, cancel))
+        }))
+    }
+
+    /// Starts the first phase of the job `name`, which changes nothing. Its result is the plan.
+    ///
+    /// # Errors
+    ///
+    /// Fails as [`Runner::start`] does, and when the job has no plan.
+    pub fn plan(&self, name: &str, request: &Value) -> Result<RunHandle, StartError> {
+        let job = self.job(name)?;
+        if !job.plans() {
+            return Err(StartError::NoPlan(name.to_owned()));
+        }
+        let request = fitting(job.as_ref(), request)?;
+        Ok(spawn(job, move |job, progress, cancel| {
+            planned(plan_guarded(job, request, progress, cancel))
+        }))
+    }
+
+    /// Starts the second phase: does what `plan`, the result of an earlier [`Runner::plan`], lists. The job refuses a
+    /// plan that was changed or is out of date.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the job of the plan is not shown to the window.
+    pub fn apply(&self, plan: Plan) -> Result<RunHandle, StartError> {
+        let job = self.job(&plan.job)?;
+        Ok(spawn(job, move |job, progress, cancel| {
+            done(apply_guarded(job, plan, progress, cancel))
+        }))
+    }
+}
+
+/// `request` as the job reads it, when the window may give it.
+fn fitting(job: &dyn Job, request: &Value) -> Result<Value, StartError> {
+    request_from_json(job.spec(), Face::Window, request).map_err(StartError::BadRequest)
+}
+
+/// Does `work` with `job` on a thread of its own and sends its events.
+fn spawn(
+    job: Arc<dyn Job>,
+    work: impl FnOnce(&dyn Job, &mut dyn ProgressSink, &CancelToken) -> RunResult + Send + 'static,
+) -> RunHandle {
+    let (sender, events) = channel();
+    let cancel = CancelToken::new();
+    let token = cancel.clone();
+    let thread = std::thread::spawn(move || {
+        let mut events = Events(sender);
+        events.send(RunEvent::Started {
+            job: job.spec().name.clone(),
+            changes: job.spec().changes,
         });
-        Ok(RunHandle {
-            events,
-            cancel,
-            thread: Some(thread),
-        })
+        let result = work(job.as_ref(), &mut events, &token);
+        events.send(RunEvent::Finished { result });
+    });
+    RunHandle {
+        events,
+        cancel,
+        thread: Some(thread),
     }
 }
 
@@ -223,8 +319,8 @@ mod tests {
     use std::sync::mpsc::RecvTimeoutError;
     use std::time::Duration;
 
-    use nvbase_jobs::{FailureKind, ProgressSink};
-    use raul_job::{Entry, Faces, Job, JobSpec, Verdict};
+    use nvbase_jobs::FailureKind;
+    use raul_job::{Entry, Faces, JobSpec, Verdict};
     use serde::Deserialize;
     use serde_json::json;
 
@@ -233,7 +329,7 @@ mod tests {
     #[derive(Debug, Deserialize, JsonSchema)]
     #[serde(default, deny_unknown_fields)]
     struct Req {
-        /// How the fake job behaves: `count`, `refuse`, `panic` or `wait`.
+        /// How the fake job behaves: `count`, `follow`, `refuse`, `panic` or `wait`.
         mode: String,
         /// Only the command line may pass this.
         secret: String,
@@ -264,6 +360,13 @@ mod tests {
             spec,
             |request: Req, progress: &mut dyn ProgressSink, cancel: &CancelToken| {
                 assert_ne!(request.mode, "panic", "made up");
+                if request.mode == "follow" {
+                    let json = r#"{"line":1}"#;
+                    progress.part(Part { text: "one", json });
+                    let json = "not json";
+                    progress.part(Part { text: "two", json });
+                    return Outcome::Completed(Out { n: 0 });
+                }
                 if request.mode == "refuse" {
                     return Outcome::<Out, Failure>::Failed(Failure::refused("no"));
                 }
@@ -429,5 +532,82 @@ mod tests {
     fn a_dropped_handle_does_not_stop_the_job() {
         let handle = runner().start("count", &json!({})).unwrap();
         drop(handle);
+    }
+
+    #[test]
+    fn a_part_of_a_result_comes_as_text_and_as_value_before_the_end() {
+        let events = runner().start("count", &json!({"mode": "follow"}));
+        let events = events.unwrap().finish();
+        let part = |text: &str, value| RunEvent::Part {
+            text: text.to_owned(),
+            value,
+        };
+        assert_eq!(
+            events[1..3],
+            [
+                part("one", json!({"line": 1})),
+                part("two", json!("not json"))
+            ]
+        );
+        assert!(matches!(events[3], RunEvent::Finished { .. }));
+    }
+
+    #[test]
+    fn a_job_that_changes_something_is_planned_first_and_applied_from_its_plan() {
+        use crate::on_instance::tests::{World, add, env};
+        let world = Arc::new(World::default());
+        let group = (vec!["lines".to_owned()], "Lines.".to_owned());
+        let job = add(&env(&world, "one"), &world);
+        let registry = Registry::new(vec![job, fake("count", Faces::ALL)], vec![group]).unwrap();
+        let runner = Runner::new(Arc::new(registry));
+        let request = json!({"line": "a"});
+        let start = runner.start("lines_add", &request).unwrap_err();
+        assert_eq!(start, StartError::NeedsPlan("lines_add".to_owned()));
+        assert!(start.to_string().contains("plan it, then apply"));
+        let result = |handle: RunHandle| match handle.finish().pop() {
+            Some(RunEvent::Finished { result }) => result,
+            other => panic!("did not finish: {other:?}"),
+        };
+        let RunResult::Planned {
+            plan,
+            text,
+            exit_code: 0,
+        } = result(runner.plan("lines_add", &request).unwrap())
+        else {
+            panic!("no plan");
+        };
+        assert_eq!(text, "lines add would change:\n  add a to one");
+        // The window has the plan as JSON between the two calls.
+        let kept = serde_json::to_string(&plan).unwrap();
+        let plan: Plan = serde_json::from_str(&kept).unwrap();
+        let applied = result(runner.apply(plan.clone()).unwrap());
+        assert!(
+            matches!(&applied, RunResult::Completed { value, .. } if *value == json!({"lines": 1})),
+            "{applied:?}"
+        );
+        // The same plan again: there is a line more now.
+        let again = result(runner.apply(plan).unwrap());
+        let RunResult::Failed { failure, exit_code } = again else {
+            panic!("not refused: {again:?}");
+        };
+        assert!(failure.summary.contains("out of date") && exit_code == 2);
+    }
+
+    #[test]
+    fn a_plan_is_only_for_a_job_that_has_one_and_that_the_window_shows() {
+        let error = runner().plan("count", &json!({})).unwrap_err();
+        assert_eq!(error, StartError::NoPlan("count".to_owned()));
+        assert_eq!(error.to_string(), "`count` has no plan");
+        let hidden = Plan::new("hidden", json!({}), vec![], json!(null));
+        let error = runner().apply(hidden).unwrap_err();
+        assert_eq!(error, StartError::UnknownJob("hidden".to_owned()));
+    }
+
+    #[test]
+    fn the_schema_of_the_events_describes_a_part_and_a_plan() {
+        let schema = run_event_schema().to_string();
+        assert!(schema.contains(r#""const":"part""#), "{schema}");
+        assert!(schema.contains(r#""const":"planned""#), "{schema}");
+        assert!(schema.contains(r#""token""#), "{schema}");
     }
 }

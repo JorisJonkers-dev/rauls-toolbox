@@ -8,6 +8,9 @@ use std::sync::Arc;
 use nvplay_install::{FindOutput, FindRequest, Places, find_installs};
 use raul_job::{Entry, Face, Faces, Job, JobSpec, SpecError, Verdict};
 
+use crate::env::Env;
+use crate::family::Family;
+
 const HELP: &str = "Looks for installs of the game and lists each one that it finds: a folder that has the game's \
 executable (FalloutNV.exe or Fallout3.exe) next to its Data folder. For each install it reports the game, the \
 folder, the executable and the file version of the executable. A Data folder without the executable is not an \
@@ -70,6 +73,13 @@ pub fn find(known: Vec<PathBuf>, places: Option<Places>) -> Result<Arc<dyn Job>,
         text,
         verdict,
     )))
+}
+
+/// The jobs and the groups of this family.
+pub(crate) fn family(env: &Env) -> Result<Family, SpecError> {
+    Ok(Family::new()
+        .group(&["game"], "Find and check the game's files.")
+        .job(find(env.known_game_folders.clone(), env.places.clone())?))
 }
 
 #[cfg(test)]

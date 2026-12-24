@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! What the jobs need of other crates and do not reach themselves: the lock of an Instance, the start of a program and
+//! the network. The program that builds the [`crate::Env`] puts the real ones in; a test puts in its own.
+
+use std::collections::BTreeMap;
+use std::ffi::OsString;
+use std::fmt::Debug;
+use std::path::{Path, PathBuf};
+
+use nvbase_fetch::Fetcher;
+use nvbase_jobs::{CancelToken, Failure, Outcome};
+
+/// Something that is held until it is dropped.
+pub trait Held {}
+
+impl<T> Held for T {}
+
+/// The locks of the Instances. One program at a time changes an Instance.
+pub trait InstanceLocks: Debug + Send + Sync {
+    /// Takes the lock of the Instance in `folder` for the command `command`, and returns what holds it. A folder that
+    /// is no Instance yet has nothing to lock.
+    ///
+    /// # Errors
+    ///
+    /// A refusal when someone else holds the lock, such as the running game, and a failure when it cannot be taken.
+    fn lock(&self, folder: &Path, command: &str) -> Result<Box<dyn Held>, Failure>;
+}
+
+/// Fetches files, for every job at once. Each [`Fetcher`] that can be shared between threads is one: the real one, and
+/// `nvbase_fetch::ScriptedFetcher` in a test.
+pub trait Fetches: Fetcher + Debug + Send + Sync {}
+
+impl<T: Fetcher + Debug + Send + Sync> Fetches for T {}
+
+/// A program to start.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Program {
+    /// What it is called in a message.
+    pub name: String,
+    /// The program file.
+    pub file: PathBuf,
+    /// Its arguments, one word each. There is no shell.
+    pub args: Vec<OsString>,
+    /// The folder to run in. None is the folder of this program.
+    pub folder: Option<PathBuf>,
+    /// The variables that it gets besides the search path, by name.
+    pub env: BTreeMap<String, String>,
+    /// Whether it also gets the whole environment of this program. The game needs that for the home folder, the
+    /// display and what Steam says; a tool does not get it, because the environment may hold secrets.
+    pub whole_env: bool,
+    /// The SHA-256 that the file must have, for a tool with a pinned version. None starts it unchecked.
+    pub sha256: Option<String>,
+}
+
+/// Starts programs.
+pub trait Programs: Debug + Send + Sync {
+    /// Starts `program`, gives each line of its standard output to `line`, and ends with its exit code when it has
+    /// ended, however long that takes. When `cancel` is cancelled the program is asked to stop, and made to stop when
+    /// it does not; that is cancelled. It is a failure when the program cannot be started, is not the one that was
+    /// pinned, or ended without an exit code.
+    fn run(
+        &self,
+        program: &Program,
+        line: &mut dyn FnMut(&str),
+        cancel: &CancelToken,
+    ) -> Outcome<i32, Failure>;
+}

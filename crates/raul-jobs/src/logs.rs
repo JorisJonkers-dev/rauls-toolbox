@@ -6,9 +6,12 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use nvbase_jobs::{Failure, Outcome};
-use nvbase_time::Clock;
+use nvbase_time::{Clock, SystemClock};
 use nvdiag_api::{LogsOutcome, LogsRequest, Moment};
 use raul_job::{Entry, Face, Faces, Job, JobSpec, SpecError, Verdict};
+
+use crate::env::Env;
+use crate::family::Family;
 
 const HELP: &str = "Shows the log of the last run, or of the runs asked for. The logs are on this machine only. The \
 filter is a small language: compare a key with =, !=, <, <=, > or >=, as in level >= warn; ask for a module and all \
@@ -58,6 +61,11 @@ pub fn logs(
         nvdiag_api::text,
         verdict,
     )))
+}
+
+/// The jobs of this family.
+pub(crate) fn family(env: &Env) -> Result<Family, SpecError> {
+    Ok(Family::new().job(logs(env.logs.clone(), SystemClock)?))
 }
 
 #[cfg(test)]

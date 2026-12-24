@@ -186,7 +186,7 @@
             "window",
             "mcp"
           ],
-          "help": "The name of the Profile to check. Without it, the current Profile, or the active or only Profile of the\nInstance.",
+          "help": "The name of the Profile to check. Without it, the active Profile of the Instance, or the only one it has.",
           "kind": "text",
           "long": "profile",
           "name": "profile",
@@ -256,7 +256,7 @@
           },
           "profile": {
             "default": null,
-            "description": "The name of the Profile to check. Without it, the current Profile, or the active or only Profile of the\nInstance.",
+            "description": "The name of the Profile to check. Without it, the active Profile of the Instance, or the only one it has.",
             "type": [
               "string",
               "null"
@@ -1079,7 +1079,7 @@
             "window",
             "mcp"
           ],
-          "help": "The name of the Profile to verify. Without it, the current Profile, or the active or only Profile of the\nInstance.",
+          "help": "The name of the Profile to verify. Without it, the active Profile of the Instance, or the only one it has.",
           "kind": "text",
           "long": "profile",
           "name": "profile",
@@ -1141,7 +1141,7 @@
           },
           "profile": {
             "default": null,
-            "description": "The name of the Profile to verify. Without it, the current Profile, or the active or only Profile of the\nInstance.",
+            "description": "The name of the Profile to verify. Without it, the active Profile of the Instance, or the only one it has.",
             "type": [
               "string",
               "null"
@@ -1205,6 +1205,40 @@
           }
         ]
       },
+      "Plan": {
+        "description": "What a job would change, and the token that says this is the plan that was made.\n\nThe token is the digest of the job, the request, the lines and the job's own data, so a plan that was edited, or\nis shown to another job, is refused by `apply` before anything is done. It guards against a mistake, not against\nsomeone who can write a whole plan: whoever can run `apply` can run the job.",
+        "properties": {
+          "changes": {
+            "description": "What the job would change, one line each, for a person. No line means nothing to change.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "data": {
+            "description": "What the job needs to apply the plan: its own typed state of the plan, as JSON."
+          },
+          "job": {
+            "description": "The name of the job the plan is for.",
+            "type": "string"
+          },
+          "request": {
+            "description": "The request the plan was made for, as the job reads it."
+          },
+          "token": {
+            "description": "The digest that ties the four above together.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job",
+          "request",
+          "changes",
+          "data",
+          "token"
+        ],
+        "type": "object"
+      },
       "RunResult": {
         "description": "How a run ended, for the window.",
         "oneOf": [
@@ -1233,6 +1267,37 @@
             "required": [
               "status",
               "value",
+              "text",
+              "exit_code"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The job was planned and nothing was changed: what a run of [`Runner::plan`] ends with.",
+            "properties": {
+              "exit_code": {
+                "description": "The exit code the command line would give.",
+                "format": "uint8",
+                "maximum": 255,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "plan": {
+                "$ref": "#/$defs/Plan",
+                "description": "The plan, to give back to [`Runner::apply`] as it is."
+              },
+              "status": {
+                "const": "planned",
+                "type": "string"
+              },
+              "text": {
+                "description": "The plan as text for a person.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "plan",
               "text",
               "exit_code"
             ],
@@ -1343,6 +1408,28 @@
           "label",
           "done",
           "total"
+        ],
+        "type": "object"
+      },
+      {
+        "description": "The job has a part of its result already, such as a line of a log that it follows. What the job finishes with\ndoes not repeat it.",
+        "properties": {
+          "event": {
+            "const": "part",
+            "type": "string"
+          },
+          "text": {
+            "description": "The part as the command line prints it.",
+            "type": "string"
+          },
+          "value": {
+            "description": "The part as `--json` prints it."
+          }
+        },
+        "required": [
+          "event",
+          "text",
+          "value"
         ],
         "type": "object"
       },

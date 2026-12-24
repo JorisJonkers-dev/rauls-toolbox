@@ -10,20 +10,33 @@ use nvbase_jobs::{CancelToken, Event, Failure, Outcome};
 use raul_job::{Done, Job, Phase, run_phase};
 use serde_json::Value;
 
-/// Runs `job` as far as `phase` says, with `request`, until it ends. Each progress event is passed to `on_progress` while the job runs. When
-/// `cancelled` completes, the job's cancel token is cancelled; the job ends at its next safe point and its outcome is
-/// returned as usual.
+/// Cancels the job of a call that is dropped before the job has ended, since nobody waits for it any more.
+struct CancelOnDrop(CancelToken);
+
+impl Drop for CancelOnDrop {
+    fn drop(&mut self) {
+        self.0.cancel();
+    }
+}
+
+/// Runs `job` as far as `phase` says, with `request`, until it ends. Each progress event is passed to `on_progress`
+/// while the job runs. When `cancelled` completes, the job's cancel token is cancelled; the job ends at its next safe
+/// point and its outcome is returned as usual. `held` is kept until the job has ended, also when the future is dropped
+/// before that, so its owner can wait for the job.
 pub async fn drive(
     job: Arc<dyn Job>,
     request: Value,
     phase: Phase,
+    held: impl Send + 'static,
     cancelled: impl Future<Output = ()>,
     mut on_progress: impl FnMut(Event),
 ) -> Outcome<Done, Failure> {
     let token = CancelToken::new();
     let (sender, mut events) = tokio::sync::mpsc::unbounded_channel::<Event>();
     let worker_token = token.clone();
+    let token = CancelOnDrop(token);
     let mut worker = tokio::task::spawn_blocking(move || {
+        let _held = held;
         let mut sink = |event: &Event| {
             // The receiver is gone only when the call was dropped; the job ends at its next safe point anyway.
             let _ = sender.send(event.clone());
@@ -36,7 +49,7 @@ pub async fn drive(
         tokio::select! {
             Some(event) = events.recv() => on_progress(event),
             () = &mut cancelled, if !cancel_seen => {
-                token.cancel();
+                token.0.cancel();
                 cancel_seen = true;
             }
             joined = &mut worker => {
@@ -115,6 +128,7 @@ mod tests {
             job(),
             json!({}),
             Phase::Run,
+            (),
             std::future::pending(),
             |event: Event| {
                 seen.push(event.done);
@@ -134,6 +148,7 @@ mod tests {
             job(),
             json!({"mode": "wait"}),
             Phase::Run,
+            (),
             async move { waiter.notified().await },
             |event: Event| {
                 seen.push(event.done);
@@ -146,11 +161,33 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_call_that_is_dropped_cancels_its_job_and_holds_on_until_it_has_ended() {
+        let (held, mut ended) = tokio::sync::mpsc::channel::<()>(1);
+        let started = Arc::new(Notify::new());
+        let seen = Arc::clone(&started);
+        let call = drive(
+            job(),
+            json!({"mode": "wait"}),
+            Phase::Run,
+            held,
+            std::future::pending(),
+            move |_event| seen.notify_one(),
+        );
+        tokio::select! {
+            _ = call => panic!("the job waits for a cancel"),
+            () = started.notified() => {}
+        }
+        // The call is dropped now. The job sees that, ends, and lets go.
+        assert_eq!(ended.recv().await, None);
+    }
+
+    #[tokio::test]
     async fn a_panic_in_the_job_is_an_internal_failure() {
         let outcome = drive(
             job(),
             json!({"mode": "panic"}),
             Phase::Run,
+            (),
             std::future::pending(),
             |_event: Event| {},
         )
@@ -167,6 +204,7 @@ mod tests {
             job(),
             json!({"mode": 3}),
             Phase::Run,
+            (),
             std::future::pending(),
             |_event: Event| {},
         )
@@ -209,6 +247,7 @@ mod tests {
             Arc::clone(&job),
             json!({}),
             Phase::Plan,
+            (),
             std::future::pending(),
             |event: Event| seen.push(event.label),
         )
@@ -223,6 +262,7 @@ mod tests {
             job,
             json!({}),
             Phase::Run,
+            (),
             std::future::pending(),
             |_event: Event| {},
         )

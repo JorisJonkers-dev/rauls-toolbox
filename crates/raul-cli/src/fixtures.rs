@@ -42,6 +42,35 @@ pub struct Out {
     pub n: u32,
 }
 
+/// A request whose values have a place on the command line.
+#[derive(Debug, Default, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Placed {
+    /// The new place.
+    pub to: i64,
+    /// The mods.
+    #[serde(default)]
+    pub mods: Vec<String>,
+}
+
+/// `order <to> [mods]...`.
+pub fn placed() -> Arc<dyn Job> {
+    let spec = JobSpec::of::<Placed, Out>(&["order"], "Orders.", "Orders the mods.", "page")
+        .positional("to")
+        .positional("mods")
+        .finish()
+        .unwrap();
+    Arc::new(Entry::new(
+        spec,
+        |request: Placed, _progress, _cancel| {
+            let n = u32::try_from(request.mods.len()).unwrap();
+            nvbase_jobs::Outcome::<Out, nvbase_jobs::Failure>::Completed(Out { n })
+        },
+        |out| out.n.to_string(),
+        |_| Verdict::Clean,
+    ))
+}
+
 /// A job at `path` that counts one.
 pub fn job(path: &[&str], changes: bool) -> Arc<dyn Job> {
     let spec = JobSpec::of::<Req, Out>(path, "Does it.", "Does it for real.", "page")
@@ -106,22 +135,31 @@ pub fn changing(disk: &Arc<Mutex<Vec<String>>>) -> Arc<dyn Job> {
     let (planning, applying) = (Arc::clone(disk), Arc::clone(disk));
     Arc::new(ChangingEntry::new(
         spec,
-        move |request: &Move, _progress, _cancel| {
+        move |request: &Move, progress, _cancel| {
+            progress.report(&nvbase_jobs::Event::new("planning", 0, 0));
             if !planning.lock().unwrap().contains(&request.from) {
                 return nvbase_jobs::Outcome::Failed(nvbase_jobs::Failure::refused(format!(
                     "no file {}",
                     request.from
                 )));
             }
+            let mut changes = vec![format!("move {} to {}", request.from, request.to)];
+            if request.from == request.to {
+                changes.clear();
+            }
             nvbase_jobs::Outcome::Completed(Planned {
-                changes: vec![format!("move {} to {}", request.from, request.to)],
+                changes,
                 data: MovePlan {
                     from: request.from.clone(),
                     to: request.to.clone(),
                 },
             })
         },
-        move |_request: Move, data: MovePlan, _progress, _cancel| {
+        move |_request: Move, data: MovePlan, progress, cancel| {
+            progress.report(&nvbase_jobs::Event::new("moving", 1, 2));
+            if cancel.is_cancelled() {
+                return nvbase_jobs::Outcome::Cancelled;
+            }
             let mut files = applying.lock().unwrap();
             files.retain(|name| *name != data.from);
             files.push(data.to);

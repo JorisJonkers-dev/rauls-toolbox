@@ -14,7 +14,7 @@ export interface DoctorRequest {
   instance?: string | null
   /** A masterlist file to compare the Load order with. Without it, only the plugin headers are checked. */
   masterlist?: string | null
-  /** The name of the Profile to check. Without it, the current Profile, or the active or only Profile of the Instance. */
+  /** The name of the Profile to check. Without it, the active Profile of the Instance, or the only one it has. */
   profile?: string | null
 }
 
@@ -204,7 +204,7 @@ export interface VerifyRequest {
   instance?: string | null
   /** A masterlist file to compare the Load order with. Without it, only the plugin headers are checked. */
   masterlist?: string | null
-  /** The name of the Profile to verify. Without it, the current Profile, or the active or only Profile of the Instance. */
+  /** The name of the Profile to verify. Without it, the active Profile of the Instance, or the only one it has. */
   profile?: string | null
 }
 
@@ -271,6 +271,20 @@ export interface RunEventFailure {
 /** The kind of a failure. A caller decides what to do (an exit code, a message class) from the kind and never from the text. */
 export type RunEventFailureKind = 'invalid' | 'refused' | 'corrupt' | 'failed' | 'internal'
 
+/** What a job would change, and the token that says this is the plan that was made. The token is the digest of the job, the request, the lines and the job's own data, so a plan that was edited, or is shown to another job, is refused by `apply` before anything is done. It guards against a mistake, not against someone who can write a whole plan: whoever can run `apply` can run the job. */
+export interface RunEventPlan {
+  /** What the job would change, one line each, for a person. No line means nothing to change. */
+  changes: string[]
+  /** What the job needs to apply the plan: its own typed state of the plan, as JSON. */
+  data: unknown
+  /** The name of the job the plan is for. */
+  job: string
+  /** The request the plan was made for, as the job reads it. */
+  request: unknown
+  /** The digest that ties the four above together. */
+  token: string
+}
+
 /** How a run ended, for the window. */
 export type RunEventRunResult = {
   /** The exit code the command line would give. */
@@ -280,6 +294,14 @@ export type RunEventRunResult = {
   text: string
   /** The outcome, as the job's outcome schema describes it. */
   value: unknown
+} | {
+  /** The exit code the command line would give. */
+  exit_code: number
+  /** The plan, to give back to [`Runner::apply`] as it is. */
+  plan: RunEventPlan
+  status: 'planned'
+  /** The plan as text for a person. */
+  text: string
 } | {
   /** The exit code the command line would give. */
   exit_code: number
@@ -307,6 +329,12 @@ export type RunEvent = {
   label: string
   /** Units of work in total; zero when not known. */
   total: number
+} | {
+  event: 'part'
+  /** The part as the command line prints it. */
+  text: string
+  /** The part as `--json` prints it. */
+  value: unknown
 } | {
   event: 'finished'
   /** How it ended. */

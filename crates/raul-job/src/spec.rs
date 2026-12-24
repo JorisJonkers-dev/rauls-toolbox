@@ -32,6 +32,10 @@ pub struct JobSpec {
     pub tool_set: ToolSet,
     /// Whether the job changes anything on the machine. A job that does is never a tool of the player's set.
     pub changes: bool,
+    /// Why a job that changes something has no plan to show first, such as one that only starts a program. None for
+    /// every other job. The registry refuses a changing job that has neither a plan nor a reason.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub no_plan: Option<String>,
     /// The faces that show the job.
     pub faces: Faces,
     /// Whether the text of the outcome is the job's result: it goes to standard output also when the job found a
@@ -58,6 +62,7 @@ enum Hint {
     Path,
     Faces(Faces),
     Help(String),
+    Positional,
 }
 
 /// A spec that is not checked yet. [`SpecDraft::finish`] checks it.
@@ -71,6 +76,7 @@ pub struct SpecDraft {
     outcome_schema: Value,
     tool_set: ToolSet,
     changes: bool,
+    no_plan: Option<String>,
     faces: Faces,
     report: bool,
     hints: Vec<(String, Hint)>,
@@ -99,6 +105,7 @@ impl JobSpec {
             outcome_schema: schema_value::<O>(),
             tool_set: ToolSet::Player,
             changes: false,
+            no_plan: None,
             faces: Faces::ALL,
             report: false,
             hints: Vec::new(),
@@ -116,6 +123,14 @@ impl JobSpec {
         self.params
             .iter()
             .filter(move |param| param.faces.contains(face))
+    }
+
+    /// The parameters that a command line gives by their place, in that order.
+    #[must_use]
+    pub fn positionals(&self) -> Vec<&ParamSpec> {
+        let mut found: Vec<&ParamSpec> = self.params.iter().filter(|p| p.place.is_some()).collect();
+        found.sort_by_key(|param| param.place);
+        found
     }
 
     /// The command as a person types it after the program name: `game find`.
@@ -140,6 +155,13 @@ impl SpecDraft {
         self
     }
 
+    /// Says why a job that changes something has no plan. The command line then runs it without a question.
+    #[must_use]
+    pub fn no_plan(mut self, reason: &str) -> Self {
+        self.no_plan = Some(reason.to_owned());
+        self
+    }
+
     /// Says that the text of the outcome is the job's result and goes to standard output also when the job found a
     /// problem, as the text of a report does.
     #[must_use]
@@ -159,6 +181,14 @@ impl SpecDraft {
     #[must_use]
     pub fn path_param(mut self, name: &str) -> Self {
         self.hints.push((name.to_owned(), Hint::Path));
+        self
+    }
+
+    /// Makes the parameter one that the command line takes by its place and not by an option. The first call is the
+    /// first place. Only the last one may be optional or repeated, or the words would have more than one meaning.
+    #[must_use]
+    pub fn positional(mut self, name: &str) -> Self {
+        self.hints.push((name.to_owned(), Hint::Positional));
         self
     }
 
@@ -205,6 +235,7 @@ impl SpecDraft {
                 "the outcome must be a struct, so that it has a schema of an object",
             ));
         }
+        let mut places = 0;
         for (target, hint) in &self.hints {
             let Some(param) = params.iter_mut().find(|param| param.name == *target) else {
                 return Err(problem(&format!(
@@ -220,8 +251,16 @@ impl SpecDraft {
                 }
                 Hint::Faces(faces) => param.faces = *faces,
                 Hint::Help(help) => param.help.clone_from(help),
+                Hint::Positional if param.place.is_some() => {
+                    return Err(problem(&format!("parameter `{target}` has two places")));
+                }
+                Hint::Positional => {
+                    places += 1;
+                    param.place = Some(places);
+                }
             }
         }
+        check_places(&params).map_err(|text| problem(&text))?;
         for param in &params {
             if RESERVED.contains(&param.name.as_str()) {
                 return Err(problem(&format!(
@@ -253,6 +292,7 @@ impl SpecDraft {
             outcome_schema: self.outcome_schema,
             tool_set: self.tool_set,
             changes: self.changes,
+            no_plan: self.no_plan,
             faces: self.faces,
             report: self.report,
         })
@@ -260,7 +300,31 @@ impl SpecDraft {
 }
 
 /// Names the command line uses for its own options.
-const RESERVED: [&str; 3] = ["json", "help", "version"];
+const RESERVED: [&str; 4] = ["json", "help", "version", "log_level"];
+
+/// The rules of the parameters with a place.
+fn check_places(params: &[ParamSpec]) -> Result<(), String> {
+    let last = params.iter().filter_map(|param| param.place).max();
+    for param in params.iter().filter(|param| param.place.is_some()) {
+        let name = &param.name;
+        if param.kind == ParamKind::Switch {
+            return Err(format!(
+                "parameter `{name}` is a switch, so it has no place"
+            ));
+        }
+        if !param.faces.contains(Face::Cli) {
+            return Err(format!(
+                "parameter `{name}` has a place on the command line, which may not pass it"
+            ));
+        }
+        if param.place != last && (!param.required || param.repeated) {
+            return Err(format!(
+                "parameter `{name}` is optional or repeated, so it must have the last place"
+            ));
+        }
+    }
+    Ok(())
+}
 
 fn check_path(path: &[String]) -> Result<(), SpecError> {
     if path.is_empty() {
@@ -491,6 +555,75 @@ mod tests {
             .finish()
             .unwrap_err();
         assert!(error.0.contains("`json` cannot be the name"), "{error}");
+    }
+
+    #[derive(JsonSchema)]
+    #[allow(dead_code)]
+    struct Places {
+        /// The mod.
+        name: String,
+        /// Where it goes.
+        to: String,
+        /// More words.
+        #[serde(default)]
+        more: Vec<String>,
+        /// A switch.
+        #[serde(default)]
+        quick: bool,
+    }
+
+    fn places(names: &[&str]) -> Result<JobSpec, SpecError> {
+        names
+            .iter()
+            .fold(
+                JobSpec::of::<Places, Out>(&["a"], "S.", "H.", "p"),
+                |draft, name| draft.positional(name),
+            )
+            .finish()
+    }
+
+    #[test]
+    fn positionals_have_their_places_in_the_order_they_were_named() {
+        let spec = places(&["to", "name", "more"]).unwrap();
+        let names: Vec<&str> = spec.positionals().iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(names, ["to", "name", "more"]);
+        assert_eq!(spec.param("to").unwrap().place, Some(1));
+        assert_eq!(spec.param("quick").unwrap().place, None);
+        let json = serde_json::to_value(&spec).unwrap();
+        assert_eq!(json["params"][3]["place"], 1, "{json}");
+        assert!(json["params"][2].get("place").is_none(), "{json}");
+    }
+
+    #[test]
+    fn places_that_could_be_read_in_two_ways_are_refused() {
+        for (names, text) in [
+            (&["more", "name"][..], "`more` is optional or repeated"),
+            (&["quick"], "`quick` is a switch"),
+            (&["name", "name"], "`name` has two places"),
+            (&["nope"], "no parameter `nope`"),
+        ] {
+            let error = places(names).unwrap_err();
+            assert!(error.0.contains(text), "{error}");
+        }
+        let hidden = JobSpec::of::<Demo, Out>(&["a"], "S.", "H.", "p")
+            .param_faces("name", Faces::only(Face::Window))
+            .positional("name")
+            .finish()
+            .unwrap_err();
+        assert!(hidden.0.contains("may not pass it"), "{hidden}");
+    }
+
+    #[test]
+    fn the_reason_for_having_no_plan_is_kept() {
+        assert_eq!(demo_spec().no_plan, None);
+        let spec = draft()
+            .changes(true)
+            .no_plan("It starts a program.")
+            .finish();
+        assert_eq!(
+            spec.unwrap().no_plan.as_deref(),
+            Some("It starts a program.")
+        );
     }
 
     #[test]
