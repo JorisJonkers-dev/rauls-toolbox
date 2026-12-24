@@ -16,6 +16,7 @@ mod queue;
 mod reader;
 mod recent;
 mod redact;
+mod repeats;
 mod run_reader;
 mod secret;
 mod segments;

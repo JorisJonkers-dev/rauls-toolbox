@@ -17,6 +17,7 @@ use crate::layer::{Collected, take_common};
 use crate::queue::{Lost, MAX_BYTES, Queue};
 use crate::recent::{Recent, SYNC_EVERY, SideFile};
 use crate::redact::Redactor;
+use crate::repeats::Repeats;
 use crate::segments::Segments;
 use crate::state::runs;
 
@@ -235,6 +236,7 @@ fn line_of(mut record: LogRecord) -> String {
 struct Output {
     segments: Segments,
     recent: Recent,
+    repeats: Repeats,
     side: SideFile,
     redact: RecordRedactor,
 }
@@ -249,19 +251,32 @@ impl Output {
                 .redact
                 .record(event.level, &event.target, event.collected)
         };
-        let line = line_of(record);
+        let now = Instant::now();
         if !event.write {
-            self.recent.push(Instant::now(), line);
+            self.recent.push(now, line_of(record));
             return;
         }
-        let mut text = if event.level == Level::Error {
-            self.recent.take_block(Instant::now())
+        if !self.repeats.is_new(now, &record) {
+            return;
+        }
+        if event.level == Level::Error || record.target == crate::session::TARGET {
+            // It is, or may be, the last thing this program says.
+            let counted = self.repeats.all(now);
+            self.write(counted);
+        }
+        if event.level == Level::Error {
+            let late = self.recent.take_block(now);
+            let _ = self.segments.write(&(late + &line_of(record) + "\n"));
         } else {
-            String::new()
-        };
-        text.push_str(&line);
-        text.push('\n');
-        let _ = self.segments.write(&text);
+            self.write([record]);
+        }
+    }
+
+    /// Writes records as they are.
+    fn write(&mut self, records: impl IntoIterator<Item = LogRecord>) {
+        for record in records {
+            let _ = self.segments.write(&(line_of(record) + "\n"));
+        }
     }
 
     /// Says how many records had no room in the queue.
@@ -278,24 +293,32 @@ impl Output {
             .into_iter()
             .map(|(level, count)| (level.to_owned(), json!(count)))
             .collect();
-        let _ = self.segments.write(&(line_of(record) + "\n"));
+        self.write([record]);
     }
 
     fn run(mut self, queue: &Queue<LogEvent>) {
         let mut sync = Instant::now() + SYNC_EVERY;
         loop {
-            let batch = queue.take(sync.saturating_duration_since(Instant::now()));
+            let until = self.repeats.next_due().map_or(sync, |due| due.min(sync));
+            let batch = queue.take(until.saturating_duration_since(Instant::now()));
             for event in batch.items {
                 self.add(event);
             }
             if let Some((seq, lost)) = batch.lost {
                 self.say_lost(seq, lost);
             }
-            if Instant::now() >= sync {
-                if let Some(text) = self.recent.changed(Instant::now()) {
+            let now = Instant::now();
+            let counted = if batch.last {
+                self.repeats.all(now)
+            } else {
+                self.repeats.due(now)
+            };
+            self.write(counted);
+            if now >= sync {
+                if let Some(text) = self.recent.changed(now) {
                     let _ = self.side.write(&text);
                 }
-                sync = Instant::now() + SYNC_EVERY;
+                sync = now + SYNC_EVERY;
             }
             queue.done();
             if batch.last {
@@ -326,6 +349,7 @@ impl Writer {
         let output = Output {
             segments,
             recent: Recent::default(),
+            repeats: Repeats::default(),
             side: SideFile::of(&log.first),
             redact: log.redact.clone(),
         };

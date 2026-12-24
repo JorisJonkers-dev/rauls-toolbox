@@ -22,6 +22,9 @@ use crate::segments::{Limits, Segments};
 use crate::state::{KEEP_BYTES, KEEP_RUNS, logs_dir, prune, state_dir};
 use crate::writer::{LogFile, WAIT_FOR_WRITER, Writer, on_writer_thread};
 
+/// The module of the records about the run itself.
+pub const TARGET: &str = module_path!();
+
 static RUN_ID: OnceLock<String> = OnceLock::new();
 
 /// The id of the current run, once [`Session::start`] has made or joined one. The runner passes it to tools as
