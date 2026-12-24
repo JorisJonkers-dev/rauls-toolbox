@@ -7,7 +7,7 @@ use std::fmt::Write as _;
 use nvdiag_contract::log::LogRecord;
 use serde::Serialize;
 
-use crate::logs::LogsOutcome;
+use crate::logs::{LogsOutcome, Unreadable};
 
 /// Adds `text` with every control character written out. A mod or a tool can put anything in a log, and a terminal
 /// obeys what it is sent.
@@ -50,7 +50,7 @@ fn plain(value: &impl Serialize) -> Vec<(String, String)> {
 }
 
 /// One record on one line: when, how serious, where, what, and its values.
-fn line(record: &LogRecord) -> String {
+pub fn line(record: &LogRecord) -> String {
     let mut out = String::new();
     push(&mut out, &record.ts);
     let _ = write!(out, " {:5}", record.level.as_str());
@@ -70,6 +70,20 @@ fn line(record: &LogRecord) -> String {
     if let Some(repeated) = record.repeated {
         let _ = write!(out, " ({repeated} times)");
     }
+    out
+}
+
+/// What could not be read, on one line.
+pub fn fault(bad: &Unreadable) -> String {
+    let (before, after) = match bad.lines {
+        Some(1) => ("1 line of ".to_owned(), " was skipped: "),
+        Some(lines) => (format!("{lines} lines of "), " were skipped: "),
+        None => (String::new(), " could not be read: "),
+    };
+    let mut out = before;
+    push(&mut out, &bad.file);
+    out.push_str(after);
+    push(&mut out, &bad.reason);
     out
 }
 
@@ -111,18 +125,7 @@ pub fn text(outcome: &LogsOutcome) -> String {
     if outcome.matched == 0 {
         lines.push("no record matches".to_owned());
     }
-    for bad in &outcome.unreadable {
-        let (before, after) = match bad.lines {
-            Some(1) => ("1 line of ".to_owned(), " was skipped: "),
-            Some(lines) => (format!("{lines} lines of "), " were skipped: "),
-            None => (String::new(), " could not be read: "),
-        };
-        let mut out = before;
-        push(&mut out, &bad.file);
-        out.push_str(after);
-        push(&mut out, &bad.reason);
-        lines.push(out);
-    }
+    lines.extend(outcome.unreadable.iter().map(fault));
     lines.join("\n")
 }
 

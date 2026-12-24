@@ -30,6 +30,10 @@ pub enum ReadItem {
 pub struct LogReader<R> {
     input: R,
     number: u64,
+    /// The start of a line whose end was not there yet.
+    begun: Vec<u8>,
+    /// The end of a line that was cut is still to come.
+    skipping: bool,
     done: bool,
 }
 
@@ -50,44 +54,62 @@ impl<R: BufRead> LogReader<R> {
         Self {
             input,
             number: 0,
+            begun: Vec::new(),
+            skipping: false,
             done: false,
         }
     }
 
+    /// Skips what is left of a line that was cut. Whether its end was found.
+    fn skip_rest(&mut self) -> io::Result<bool> {
+        loop {
+            let bytes = self.input.fill_buf()?;
+            if bytes.is_empty() {
+                return Ok(false);
+            }
+            let end = bytes.iter().position(|&b| b == b'\n');
+            let length = end.map_or(bytes.len(), |at| at + 1);
+            self.input.consume(length);
+            if end.is_some() {
+                return Ok(true);
+            }
+        }
+    }
+
     /// The next line without its line break, `None` at the end. A line over [`MAX_LINE`] comes back cut, and the rest
-    /// of it is skipped.
-    fn next_line(&mut self) -> io::Result<Option<Vec<u8>>> {
-        let mut line = Vec::new();
-        let limit = u64::try_from(MAX_LINE).unwrap_or(u64::MAX);
-        if self
-            .input
+    /// of it is skipped. When `more` may come, a line without its end waits for the rest.
+    fn next_line(&mut self, more: bool) -> io::Result<Option<Vec<u8>>> {
+        if self.skipping {
+            if !self.skip_rest()? {
+                return Ok(None);
+            }
+            self.skipping = false;
+        }
+        let limit = u64::try_from(MAX_LINE - self.begun.len()).unwrap_or(u64::MAX);
+        self.input
             .by_ref()
             .take(limit)
-            .read_until(b'\n', &mut line)?
-            == 0
-        {
+            .read_until(b'\n', &mut self.begun)?;
+        if self.begun.last() == Some(&b'\n') {
+            self.begun.pop();
+        } else if self.begun.len() == MAX_LINE {
+            self.skipping = true;
+        } else if more || self.begun.is_empty() {
             return Ok(None);
         }
-        if line.last() == Some(&b'\n') {
-            line.pop();
-        } else if line.len() == MAX_LINE {
-            self.input.skip_until(b'\n')?;
-        }
-        Ok(Some(line))
+        Ok(Some(std::mem::take(&mut self.begun)))
     }
-}
 
-impl<R: BufRead> Iterator for LogReader<R> {
-    type Item = io::Result<ReadItem>;
-
-    fn next(&mut self) -> Option<Self::Item> {
+    /// The next line. When `more` may be written to the file later, `None` means that nothing more is there yet, and
+    /// this can be asked again.
+    pub(crate) fn read(&mut self, more: bool) -> Option<io::Result<ReadItem>> {
         if self.done {
             return None;
         }
-        let line = match self.next_line() {
+        let line = match self.next_line(more) {
             Ok(Some(line)) => line,
             Ok(None) => {
-                self.done = true;
+                self.done = !more;
                 return None;
             }
             Err(error) => {
@@ -107,6 +129,19 @@ impl<R: BufRead> Iterator for LogReader<R> {
                 reason,
             },
         }))
+    }
+
+    /// Whether nothing comes any more, whatever is written to the file.
+    pub(crate) const fn is_done(&self) -> bool {
+        self.done
+    }
+}
+
+impl<R: BufRead> Iterator for LogReader<R> {
+    type Item = io::Result<ReadItem>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        self.read(false)
     }
 }
 
@@ -154,7 +189,10 @@ mod tests {
         assert!(matches!(items[0], ReadItem::Malformed { number: 1, .. }));
         assert_eq!(items[1], ReadItem::Line(record("after")));
 
-        let kept = LogReader::new(&bytes[..]).next_line().unwrap().unwrap();
+        let kept = LogReader::new(&bytes[..])
+            .next_line(false)
+            .unwrap()
+            .unwrap();
         assert_eq!(kept.len(), MAX_LINE);
     }
 
@@ -174,5 +212,42 @@ mod tests {
         let mut reader = LogReader::new(BufReader::new(Broken));
         assert!(reader.next().unwrap().is_err());
         assert!(reader.next().is_none());
+    }
+
+    #[test]
+    fn a_line_that_is_too_long_is_skipped_also_when_it_comes_in_parts() {
+        /// Bytes that come in parts, with an end between them.
+        struct Parts(Vec<Vec<u8>>);
+        impl Read for Parts {
+            fn read(&mut self, into: &mut [u8]) -> io::Result<usize> {
+                let Some(part) = self.0.first_mut() else {
+                    return Ok(0);
+                };
+                let length = part.len().min(into.len());
+                into[..length].copy_from_slice(&part[..length]);
+                part.drain(..length);
+                if length == 0 {
+                    self.0.remove(0);
+                }
+                Ok(length)
+            }
+        }
+        let mut last = b"xxx\n".to_vec();
+        last.extend(record("after").to_json().as_bytes());
+        last.push(b'\n');
+        let parts = Parts(vec![vec![b'x'; MAX_LINE - 1], vec![b'x'; 10], last]);
+        let mut reader = LogReader::new(BufReader::new(parts));
+        let mut items = Vec::new();
+        for _ in 0..6 {
+            items.extend(reader.read(true).map(Result::unwrap));
+        }
+        assert!(
+            matches!(
+                items[..],
+                [ReadItem::Malformed { number: 1, .. }, ReadItem::Line(_)]
+            ),
+            "{}",
+            items.len()
+        );
     }
 }

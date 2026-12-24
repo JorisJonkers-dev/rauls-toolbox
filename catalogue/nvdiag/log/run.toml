@@ -74,3 +74,8 @@ status = "implemented"
 id = "run_log_screen"
 title = "Secrets are masked on standard error, and folders stay readable there"
 status = "implemented"
+
+[[item]]
+id = "run_log_followed"
+title = "A log is followed while programs write it, also into new files and by programs that join"
+status = "implemented"
