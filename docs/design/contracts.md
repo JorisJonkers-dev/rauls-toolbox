@@ -185,4 +185,4 @@ classDiagram
 
 ## Open questions
 
-None that blocks. P13 waits for the owner.
+None that blocks.

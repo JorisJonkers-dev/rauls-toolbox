@@ -1,7 +1,7 @@
 # Raul and the tools
 
 Status: draft for the owner's review, 2026-12-23, Task #120 of epic #113. Decision D41 is in the
-[README](README.md#decisions); provisional ones start with P. A type marked `today` exists in the
+[README](README.md#decisions), and so are those that start with P. A type marked `today` exists in the
 code; every other name is a proposal.
 
 ## The rules
@@ -390,4 +390,4 @@ redirects and hears a stop at once.
 
 ## Open questions
 
-None that blocks. P12 waits for the owner.
+None that blocks.

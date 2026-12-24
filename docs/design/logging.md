@@ -173,8 +173,7 @@ these types.
 
 In the engine only the crates that are a program link `nvdiag-log` and start the session:
 `nvengine-app` and, as it runs as a process of its own, the DLL host. Every other engine crate uses
-the macros. (D20, P4) ADR 0046 now allows the engine the
-contract crate only, so it needs an amendment before this is built.
+the macros. (D20, P4) The amendment of ADR 0046 allows it.
 
 ## Flow
 
@@ -297,4 +296,4 @@ raul logs --follow --filter 'mod = "better-doors"'
 
 ## Open questions
 
-None that blocks. P15 waits for the owner. Q-H to Q-J were answered as D20 to D22.
+None that blocks. Q-H to Q-J were answered as D20 to D22.
