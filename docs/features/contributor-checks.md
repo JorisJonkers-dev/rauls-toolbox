@@ -28,7 +28,7 @@ cargo xtask title "fix(nvmod-deploy): keep the old tree on a failed step"
 | Command | Checks |
 | --- | --- |
 | `guard [--staged / --base <rev> / --commit-msg <file>]` | Refuses game file extensions (plugins, archives, meshes, textures, audio, movies, saves, executables and libraries) by name and by content, images off the allow-list, oversized files, large unmarked YAML in the loot folders, and a commit without `Signed-off-by` |
-| `lint` | Areas, SPDX header on source files, file size (a warning from 800 lines, a failure over 1,500), banned central files, crate folders and names, a README per crate, `forbid(unsafe_code)` or a reason, the process ban, dated retries, a reason on every `#[ignore]`, `Port of` marks, no quoted documentation in comments, and the specs check |
+| `lint` | Areas, SPDX header on source files, file size (a warning over 800 lines, a failure over 1,500, test code not counted), banned central files, crate folders and names, a README per crate, `forbid(unsafe_code)` or a reason, the process ban, dated retries, a reason on every `#[ignore]`, `Port of` marks, no quoted documentation in comments, and the specs check |
 | `deps` | The dependency rules between crate families; Bevy only in the engine |
 | `sync-workspace --check` | The two workspaces agree on shared settings and every crate inherits `version`, `edition`, `rust-version` and, with exceptions, `license` |
 | `areas --base <rev> [--one] [--cross-cutting]` | Prints the areas of `areas.toml` the change touches; `--one` fails on more than one |
@@ -66,8 +66,29 @@ cargo xtask title "fix(nvmod-deploy): keep the old tree on a failed step"
   reached. Only the owner sets `RAUL_ALLOW_OFFLINE_PUSH=1` to push without the network check.
 - The claim bot refuses a claim whose Paths overlap those of another live claim and names that issue.
 
+## What `lint` reads
+
+A rule about shipped code does not read test code. Test code is a file in a `tests/` folder, a file named `tests.rs` or
+`*_tests.rs`, the file of a module under `#[cfg(test)]`, and any item under `#[cfg(test)]` in another file. The code after
+such an item is read. Rules about the repository as a whole, and rules about where text and code come from, read every file.
+
+| Rule | Reads test code | Why |
+| --- | --- | --- |
+| File size | No | A long test module does not make the shipped code harder to change |
+| Input and output only in edge files (roles) | No | A test may read files |
+| Process ban | No | A test may start a program |
+| `RawFormId` and 32-bit form ids | No | A test may build the narrow id that the shipped code refuses |
+| Areas, banned names | Yes | Every tracked file has one place |
+| SPDX header | Yes | Every source file has a licence |
+| Quoted documentation in comments | Yes | The licence of the text holds in a test too: [ADR 0048](../adr/0048-third-party-code.md), decision 7 |
+| `Port of` marks, `source:` comments of lodwright | Yes | They say where code and facts come from |
+| A test per crate, game-data tests, a reason on `#[ignore]` | Yes | They are about tests |
+| Crate folders, README, `forbid(unsafe_code)`, fuzz targets, script catalogue, workflows, specs, dated retries | Not Rust test code | They read manifests, crate roots and other files |
+
 ## Limits and known faults
 
+- `lint` finds test code in the text, not with a parser. A test attribute on a field, a variant or a statement, or one
+  that a macro writes, is read as shipped code.
 - The `pre-push` check needs `gh` signed in; a worktree with no `.claim.json` is not checked.
 - Two overlapping Tasks claimed within the same seconds can both be accepted: the claim bot handles one request at a time
   per issue, not per repository.

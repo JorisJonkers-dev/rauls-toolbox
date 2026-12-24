@@ -7,8 +7,12 @@
 //! - A 32-bit form id type (a tuple struct or alias over `u32` named `FormId`, `FormID`,
 //!   `GlobalFormId` or `RefId`) may not appear in the simulation, the engine, the play layer or
 //!   the script table, so that a ported piece cannot bring one in.
+//!
+//! Both are rules about shipped code: test code is not read.
 
 use std::path::Path;
+
+use crate::lint::test_code;
 
 /// The crates that may name `RawFormId`.
 const RAW_ALLOWED: &[&str] = &[
@@ -115,7 +119,7 @@ pub fn check(path: &str, text: &str) -> Vec<String> {
     };
     let mut problems = Vec::new();
     let narrow = refuses_narrow_ids(package);
-    for (index, line) in text.lines().enumerate() {
+    for (index, line) in test_code::shipped_text(text).lines().enumerate() {
         let at = index + 1;
         if !RAW_ALLOWED.contains(&package) && has_word(line, "RawFormId") {
             problems.push(format!(
@@ -137,10 +141,10 @@ pub fn check(path: &str, text: &str) -> Vec<String> {
     problems
 }
 
-/// Checks every tracked source file under `root`.
+/// Checks every source file of `shipped`, the tracked paths without the test files.
 #[must_use]
-pub fn check_tracked(root: &Path, tracked: &[String]) -> Vec<String> {
-    tracked
+pub fn check_tracked(root: &Path, shipped: &[String]) -> Vec<String> {
+    shipped
         .iter()
         .filter(|path| {
             Path::new(path).extension().is_some_and(|ext| ext == "rs") && package_of(path).is_some()
@@ -193,6 +197,21 @@ mod tests {
                 "struct RawFormIds; struct MyRawFormId;"
             )
             .is_empty()
+        );
+    }
+
+    #[test]
+    fn a_test_module_may_name_what_shipped_code_may_not() {
+        let path = "crates/nvsim-world/src/lib.rs";
+        let test = "#[cfg(test)]\nmod tests {\n    pub struct FormId(u32);\n    fn a(x: RawFormId) {}\n}\n";
+        assert!(check(path, test).is_empty());
+        // The code after the module is shipped.
+        let problems = check(path, &format!("{test}fn b(x: RawFormId) {{}}\n"));
+        assert_eq!(problems.len(), 1);
+        assert!(
+            problems[0].contains(&format!("{path}:6")),
+            "{}",
+            problems[0]
         );
     }
 

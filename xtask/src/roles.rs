@@ -11,6 +11,7 @@ use std::path::Path;
 
 use serde::Deserialize;
 
+use crate::lint::test_code;
 use crate::{meta, test_rules};
 
 /// What a crate is for. The role decides what it may depend on and whether it may do input and
@@ -341,15 +342,12 @@ pub fn check_crates(crates: &[Crate]) -> Vec<String> {
     problems
 }
 
-/// The lines of a source file that show input or output, before its test module starts.
+/// The lines of a source file that show input or output, its test code left out.
 #[must_use]
 pub fn io_lines(text: &str) -> Vec<usize> {
     let mut found = Vec::new();
-    for (index, line) in text.lines().enumerate() {
+    for (index, line) in test_code::shipped_text(text).lines().enumerate() {
         let line = line.trim();
-        if line.starts_with("#[cfg(test)]") {
-            break;
-        }
         if line.starts_with("//") {
             continue;
         }
@@ -360,6 +358,22 @@ pub fn io_lines(text: &str) -> Vec<usize> {
     found
 }
 
+/// The edge files of a crate that do not exist. `exists` takes a path relative to the crate folder.
+#[must_use]
+pub fn missing_edges(member: &Crate, exists: impl Fn(&str) -> bool) -> Vec<String> {
+    member
+        .edge
+        .iter()
+        .filter(|edge| member.role.is_pure() && !exists(edge))
+        .map(|edge| {
+            format!(
+                "`{}` names the edge file `{edge}`, which does not exist",
+                member.name
+            )
+        })
+        .collect()
+}
+
 /// Checks the purity rule for one crate: `files` are its source files under `src/`, as paths
 /// relative to the crate folder with their text.
 #[must_use]
@@ -368,14 +382,6 @@ pub fn check_purity(member: &Crate, files: &[(String, String)]) -> Vec<String> {
         return Vec::new();
     }
     let mut problems = Vec::new();
-    for edge in &member.edge {
-        if !files.iter().any(|(path, _)| path == edge) {
-            problems.push(format!(
-                "`{}` names the edge file `{edge}`, which does not exist",
-                member.name
-            ));
-        }
-    }
     for (path, text) in files {
         if member.edge.contains(path) {
             continue;
@@ -428,17 +434,19 @@ pub fn seeded(root: &Path, workspaces: &[meta::Workspace]) -> Vec<String> {
         .collect()
 }
 
-/// Runs the purity rule over the tracked source files.
+/// Runs the purity rule over the source files of `shipped`, the tracked paths without the test
+/// files. An edge file may be a test file, so it is looked for in `tracked`.
 pub fn check_sources(
     root: &Path,
     workspaces: &[meta::Workspace],
     tracked: &[String],
+    shipped: &[String],
 ) -> Vec<String> {
     let (crates, _) = load(root, workspaces);
     let mut problems = Vec::new();
     for (member, dir) in &crates {
         let prefix = format!("{dir}/");
-        let files: Vec<(String, String)> = tracked
+        let files: Vec<(String, String)> = shipped
             .iter()
             .filter_map(|path| path.strip_prefix(&prefix))
             .filter(|path| {
@@ -453,6 +461,12 @@ pub fn check_sources(
                     .map(|text| (path.to_owned(), text))
             })
             .collect();
+        problems.extend(missing_edges(member, |edge| {
+            tracked.iter().any(|path| {
+                path.strip_prefix(&prefix)
+                    .is_some_and(|inside| inside == edge)
+            })
+        }));
         problems.extend(check_purity(member, &files));
     }
     problems
@@ -660,6 +674,9 @@ mod tests {
     fn input_and_output_is_found_outside_tests_and_comments() {
         let text = "// std::fs is not used\nfn a() {}\nuse std::fs;\n#[cfg(test)]\nmod tests { use std::process; }\n";
         assert_eq!(io_lines(text), [3]);
+        // A test module at the head of a file does not end the reading.
+        let head = "#[cfg(test)]\nmod scratch;\nuse std::fs;\n";
+        assert_eq!(io_lines(head), [3]);
     }
 
     #[test]
@@ -671,9 +688,14 @@ mod tests {
             ("src/lib.rs".to_owned(), "pub mod scan;\n".to_owned()),
         ];
         assert_eq!(check_purity(&cases, &files), Vec::<String>::new());
+        assert_eq!(
+            missing_edges(&cases, |path| path == "src/scan.rs"),
+            Vec::<String>::new()
+        );
         let leak = [("src/lib.rs".to_owned(), "use std::fs;\n".to_owned())];
-        // The edge file is missing, and the other file does input and output.
-        assert_eq!(check_purity(&cases, &leak).len(), 2);
+        // The other file does input and output, and the edge file is missing.
+        assert_eq!(check_purity(&cases, &leak).len(), 1);
+        assert_eq!(missing_edges(&cases, |_| false).len(), 1);
         let adapter = member("store", Role::Adapter, &[]);
         assert_eq!(check_purity(&adapter, &leak), Vec::<String>::new());
     }

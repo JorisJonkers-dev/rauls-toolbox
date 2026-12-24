@@ -2,6 +2,12 @@
 
 //! `cargo xtask lint`: the file rules of docs/PLAN.md, section 9, and the crate rules of
 //! section 8.
+//!
+//! A rule about shipped code skips test code ([`test_code`]). A rule about the repository as a
+//! whole, or about the origin of what is in it, reads every file. The page
+//! `docs/features/contributor-checks.md` says which rule reads what.
+
+pub mod test_code;
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -12,9 +18,9 @@ use crate::areas::{self, Areas};
 use crate::deps::Family;
 use crate::{form_ids, git, meta, specs, test_rules, workflows};
 
-/// A hand-written Rust file may not be longer than this.
+/// A hand-written Rust file may not have more lines than this, its test code not counted.
 const MAX_LINES: usize = 1500;
-/// From this length on, a Rust file gets a warning.
+/// From this number of lines on, a Rust file gets a warning.
 const WARN_LINES: usize = 800;
 
 /// File names that are refused anywhere: each is a hand-kept central list or a status page
@@ -143,9 +149,9 @@ fn seeded_long(text: &str) -> bool {
     })
 }
 
-/// Checks one text file and returns its problems and warnings.
-pub fn check_text(path: &str, text: &str) -> (Vec<String>, Vec<String>) {
-    let (mut problems, mut warnings) = (Vec::new(), Vec::new());
+/// Checks one text file and returns its problems. These rules read test code too.
+pub fn check_text(path: &str, text: &str) -> Vec<String> {
+    let mut problems = Vec::new();
     if path.starts_with(SCRIPT_CATALOGUE)
         && Path::new(path)
             .extension()
@@ -165,22 +171,29 @@ pub fn check_text(path: &str, text: &str) -> (Vec<String>, Vec<String>) {
     if needs_spdx(path) && !text.lines().take(5).any(stated) {
         problems.push(format!("{path}: no `{SPDX}` header in the first lines"));
     }
+    problems
+}
+
+/// Checks the length of one file that is not a test file, and returns its problems and warnings.
+/// Only shipped code counts.
+pub fn check_size(path: &str, text: &str) -> (Vec<String>, Vec<String>) {
+    let (mut problems, mut warnings) = (Vec::new(), Vec::new());
     if Path::new(path)
         .extension()
         .is_some_and(|extension| extension == "rs")
     {
-        let lines = text.lines().count();
+        let lines = test_code::shipped_line_count(text);
         if lines > MAX_LINES && seeded_long(text) {
             warnings.push(format!(
-                "{path}: {lines} lines; seeded over the limit of {MAX_LINES}, split it"
+                "{path}: {lines} lines without its test code; seeded over the limit of {MAX_LINES}, split it"
             ));
         } else if lines > MAX_LINES {
             problems.push(format!(
-                "{path}: {lines} lines; the limit is {MAX_LINES}. Split the file."
+                "{path}: {lines} lines without its test code; the limit is {MAX_LINES}. Split the file."
             ));
         } else if lines > WARN_LINES {
             warnings.push(format!(
-                "{path}: {lines} lines; split it before it reaches {MAX_LINES}"
+                "{path}: {lines} lines without its test code; split it before it reaches {MAX_LINES}"
             ));
         }
     }
@@ -205,6 +218,35 @@ fn check_unsafe(root: &Path, member: &meta::Member) -> Option<String> {
     })
 }
 
+/// Checks the name and the text of every tracked file, and the length of the files in `shipped`.
+fn check_files(
+    root: &Path,
+    tracked: &[String],
+    shipped: &[String],
+    problems: &mut Vec<String>,
+    warnings: &mut Vec<String>,
+) {
+    let read = |path: &String| std::fs::read_to_string(root.join(path)).ok();
+    for path in tracked {
+        let name = path.rsplit('/').next().unwrap_or(path);
+        if BANNED_NAMES.contains(&name) {
+            problems.push(format!(
+                "{path}: `{name}` is a hand-kept central file; keep one file per entry instead"
+            ));
+        }
+        if let Some(text) = read(path) {
+            problems.extend(check_text(path, &text));
+        }
+    }
+    for path in shipped {
+        if let Some(text) = read(path) {
+            let (too_long, long) = check_size(path, &text);
+            problems.extend(too_long);
+            warnings.extend(long);
+        }
+    }
+}
+
 /// Runs every lint over the tracked files and both workspaces.
 pub fn run() -> Result<()> {
     let root = git::root()?;
@@ -215,19 +257,10 @@ pub fn run() -> Result<()> {
     for path in areas::unmapped(&areas, &tracked) {
         problems.push(format!("{path}: belongs to no area in areas.toml"));
     }
-    for path in &tracked {
-        let name = path.rsplit('/').next().unwrap_or(path);
-        if BANNED_NAMES.contains(&name) {
-            problems.push(format!(
-                "{path}: `{name}` is a hand-kept central file; keep one file per entry instead"
-            ));
-        }
-        if let Ok(text) = std::fs::read_to_string(root.join(path)) {
-            let (more_problems, more_warnings) = check_text(path, &text);
-            problems.extend(more_problems);
-            warnings.extend(more_warnings);
-        }
-    }
+    let shipped = test_code::without_test_files(&tracked, |path| {
+        std::fs::read_to_string(root.join(path)).ok()
+    });
+    check_files(&root, &tracked, &shipped, &mut problems, &mut warnings);
     let workspaces = meta::load_all(&root)?;
     let crate_names: BTreeSet<String> = workspaces
         .iter()
@@ -284,16 +317,21 @@ pub fn run() -> Result<()> {
         }
     }
 
-    problems.extend(crate::roles::check_sources(&root, &workspaces, &tracked));
+    problems.extend(crate::roles::check_sources(
+        &root,
+        &workspaces,
+        &tracked,
+        &shipped,
+    ));
     for name in crate::roles::seeded(&root, &workspaces) {
         warnings.push(format!(
             "`{name}` is seeded: sort it into a role (docs/architecture.md)"
         ));
     }
     problems.extend(specs::check_tracked()?);
-    problems.extend(form_ids::check_tracked(&root, &tracked));
+    problems.extend(form_ids::check_tracked(&root, &shipped));
     problems.extend(crate::provenance_rows::check_tracked(&root, &tracked));
-    problems.extend(crate::process_ban::check_tracked(&root, &tracked));
+    problems.extend(crate::process_ban::check_tracked(&root, &shipped));
     problems.extend(crate::quarantine::check_tracked(&root, &tracked));
     problems.extend(crate::port_marks::check_tracked(&root, &tracked));
     problems.extend(crate::quoted_text::check_tracked(&root, &tracked));
@@ -378,15 +416,13 @@ mod tests {
     #[test]
     fn source_files_need_the_header_and_documents_do_not() {
         let header = format!("// {SPDX}\n\nfn main() {{}}\n");
-        assert_eq!(check_text("a/src/lib.rs", &header).0, Vec::<String>::new());
-        assert_eq!(check_text("a/src/lib.rs", "fn main() {}\n").0.len(), 1);
+        assert_eq!(check_text("a/src/lib.rs", &header), Vec::<String>::new());
+        assert_eq!(check_text("a/src/lib.rs", "fn main() {}\n").len(), 1);
         assert_eq!(
-            check_text(".agents/hooks/guard-read", "#!/bin/sh\n")
-                .0
-                .len(),
+            check_text(".agents/hooks/guard-read", "#!/bin/sh\n").len(),
             1
         );
-        assert_eq!(check_text("README.md", "# Title\n").0, Vec::<String>::new());
+        assert_eq!(check_text("README.md", "# Title\n"), Vec::<String>::new());
     }
 
     #[test]
@@ -395,36 +431,47 @@ mod tests {
         let group = "crates/nvdata-script/catalogue/made_up.toml";
         let example = "crates/nvdata-script/catalogue/example.toml";
         let documented = row("source = \"https://docs.example.org/A\"\n");
-        assert_eq!(check_text(group, &documented).0, Vec::<String>::new());
-        assert_eq!(check_text(group, &row("")).0.len(), 1);
+        assert_eq!(check_text(group, &documented), Vec::<String>::new());
+        assert_eq!(check_text(group, &row("")).len(), 1);
+        assert_eq!(check_text(group, &row("source = \"synthetic\"\n")).len(), 1);
         assert_eq!(
-            check_text(group, &row("source = \"synthetic\"\n")).0.len(),
-            1
-        );
-        assert_eq!(
-            check_text(example, &row("source = \"synthetic\"\n")).0,
+            check_text(example, &row("source = \"synthetic\"\n")),
             Vec::<String>::new()
         );
         // The second row has no source; the first one's does not count for it.
         let two = format!("{documented}\n[[function]]\nname = \"B\"\n");
-        assert_eq!(check_text(group, &two).0.len(), 1);
+        assert_eq!(check_text(group, &two).len(), 1);
         // Other files are not catalogue files.
-        assert_eq!(check_text("a/b.toml", &row("")).0, Vec::<String>::new());
+        assert_eq!(check_text("a/b.toml", &row("")), Vec::<String>::new());
     }
 
     #[test]
     fn a_ported_file_keeps_the_licence_line_of_its_source() {
         let ported = "// SPDX-License-Identifier: MIT\n// Ported-From: a/b\n";
-        assert_eq!(check_text("a/src/lib.rs", ported).0, Vec::<String>::new());
+        assert_eq!(check_text("a/src/lib.rs", ported), Vec::<String>::new());
         let ours = "// SPDX-License-Identifier: MIT\n";
-        assert_eq!(check_text("a/src/lib.rs", ours).0.len(), 1);
+        assert_eq!(check_text("a/src/lib.rs", ours).len(), 1);
     }
 
     #[test]
     fn long_rust_files_warn_and_then_fail() {
         let file = |lines: usize| format!("// {SPDX}\n{}", "x\n".repeat(lines));
-        assert_eq!(check_text("a.rs", &file(WARN_LINES)).1.len(), 1);
-        assert_eq!(check_text("a.rs", &file(MAX_LINES)).0.len(), 1);
-        assert_eq!(check_text("a.rs", &file(10)), (Vec::new(), Vec::new()));
+        assert_eq!(check_size("a.rs", &file(WARN_LINES)).1.len(), 1);
+        assert_eq!(check_size("a.rs", &file(MAX_LINES)).0.len(), 1);
+        assert_eq!(check_size("a.rs", &file(10)), (Vec::new(), Vec::new()));
+    }
+
+    #[test]
+    fn the_test_module_of_a_file_does_not_count_for_its_length() {
+        let tests = format!(
+            "#[cfg(test)]\nmod tests {{\n{}}}\n",
+            "    x\n".repeat(MAX_LINES)
+        );
+        assert_eq!(
+            check_size("a.rs", &format!("fn a() {{}}\n{tests}")),
+            (Vec::new(), Vec::new())
+        );
+        let long = format!("{}{tests}", "x\n".repeat(MAX_LINES + 1));
+        assert!(check_size("a.rs", &long).0[0].contains(&format!("{} lines", MAX_LINES + 1)));
     }
 }
