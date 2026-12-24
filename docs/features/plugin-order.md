@@ -39,8 +39,10 @@ the masters it needs that are missing. Every write command takes `--dry-run`.
 
 ## Limits and known faults
 
-- The "plugins" count of the setup checks takes its limit as a parameter (ADR 0049): 255 for the original game's engine, warning 25
-  places below it, and no limit and no warning for an engine without one. Which engine sets which value is not wired yet.
+- The "plugins" count of the setup checks takes its limit from the engine (ADR 0049): an engine with a fixed limit gives it
+  in `limits.plugins` of `describe --json`, and Raul has no number of its own. The count warns from 25 places below the
+  limit and fails above it; an engine that gives no limit has none, so nothing is said. No command shows this count yet:
+  it comes with the choice of an engine for an Instance (#10), where the adapter of the original game states its limit.
 - Only the Plugin list of one Profile; it does not read the masterlist and gives no advice. Run the sort for that.
 - A disabled or moved Plugin is not checked against what a Mod needs at run time; the
   [Doctor](doctor.md) checks missing masters.

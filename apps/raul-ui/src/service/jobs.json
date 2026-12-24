@@ -1026,6 +1026,18 @@
       "page": "verify-install",
       "params": [
         {
+          "default": null,
+          "faces": [
+            "cli"
+          ],
+          "help": "A catalogue file to check the script extender plugins against, in place of the one that nvmod brings.",
+          "kind": "path",
+          "long": "catalog",
+          "name": "catalog",
+          "repeated": false,
+          "required": false
+        },
+        {
           "default": "error",
           "faces": [
             "cli",
@@ -1118,6 +1130,14 @@
         "additionalProperties": false,
         "description": "What `verify` is asked.",
         "properties": {
+          "catalog": {
+            "default": null,
+            "description": "A catalogue file to check the script extender plugins against, in place of the one that nvmod brings.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "fail_on": {
             "$ref": "#/$defs/FailOn",
             "default": "error",

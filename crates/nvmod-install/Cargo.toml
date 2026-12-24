@@ -20,6 +20,7 @@ edge = [
     "src/profiles.rs",
     "src/saved.rs",
     "src/session.rs",
+    "src/unread_tests.rs",
 ]
 
 [dependencies]

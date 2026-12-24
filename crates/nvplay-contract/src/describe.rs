@@ -77,6 +77,23 @@ pub struct Setting {
     pub default: SettingValue,
 }
 
+/// How much the engine takes at most. A limit that is left out is a limit that the engine does not have, so an engine
+/// with a fixed limit has to say so.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct Limits {
+    /// The most plugins in one load order.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plugins: Option<u32>,
+}
+
+impl Limits {
+    /// Whether the engine has no fixed limit at all.
+    #[must_use]
+    pub fn is_none(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
 /// What an engine says about itself.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Description {
@@ -92,6 +109,9 @@ pub struct Description {
     pub capabilities: BTreeSet<String>,
     /// The settings of the engine, in the order to show them.
     pub settings: Vec<Setting>,
+    /// The fixed limits of the engine. Left out by an engine that has none.
+    #[serde(default, skip_serializing_if = "Limits::is_none")]
+    pub limits: Limits,
 }
 
 /// Something wrong inside a description or between a description and overrides.
@@ -118,6 +138,7 @@ impl Description {
             verbs: Verb::ALL.to_vec(),
             capabilities: BTreeSet::new(),
             settings: Vec::new(),
+            limits: Limits::default(),
         }
     }
 
@@ -222,6 +243,22 @@ mod tests {
         assert_eq!(
             Description::from_json(&description.to_json()),
             Ok(description)
+        );
+    }
+
+    #[test]
+    fn an_engine_says_its_plugin_limit_and_one_without_a_limit_says_nothing() {
+        let mut limited = description();
+        limited.limits.plugins = Some(100);
+        let json: serde_json::Value = serde_json::from_str(&limited.to_json()).unwrap();
+        assert_eq!(json["limits"], serde_json::json!({"plugins": 100}));
+        assert_eq!(Description::from_json(&limited.to_json()), Ok(limited));
+        // The document of an engine without a limit is the one it was before the field came, and it still reads.
+        let none = description().to_json();
+        assert!(!none.contains("limits"), "{none}");
+        assert_eq!(
+            Description::from_json(&none).unwrap().limits,
+            Limits::default()
         );
     }
 

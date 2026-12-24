@@ -45,12 +45,16 @@ unless you name it). Without `--profile` the Instance's only Profile is used. Ev
 - A Mod of that name already exists: the install is refused (exit 2) unless `--on-conflict` says `replace` (keeps priority,
   enabled state, Plugin states and `meta.ini`; the old folder goes to the trash), `merge` (new files over the folder) or
   `rename` (`<name> 2`, `<name> 3`).
+- When the `meta.ini` of the old Mod is there and cannot be read, `replace` and `merge` fail (exit 4) and the old Mod
+  stays, because its notes and ids would be lost.
 - A FOMOD whose choices can be inferred installs with no questions; the report lists what was chosen and why. When
   a choice cannot be inferred, nothing is written and the command exits 1 with the questions (`--json`: status
   `questions`). `--answers` completes it; wrong answers (too many, an unknown option, bad JSON) are refused with exit 2.
   `--interactive` asks each open group; it cannot be combined with `--answers`.
 - The answers are saved as `mods/<name>/.nvmod/fomod-answers.json`. `reinstall` replays them against the archive the
   Mod came from (or `--archive`); `reconfigure` replays them with the answers from `--answers` or `--interactive`.
+- A folder is installed whole or not at all: one inside it that cannot be read, or that is nested deeper than 64, refuses
+  the install (exit 2) and is named. Links in it are followed.
 - `--dry-run` lists the files and writes nothing. A step that fails is rolled back by itself (exit 4); SIGTERM or SIGINT
   does the same. `nvmod rollback` removes the Mod again and restores the three profile files. A backup of the Profile
   is taken first when the newest is over an hour old ([Backups](backups.md)).

@@ -121,6 +121,78 @@ fn local_settings_place_the_five_inis_and_off_puts_the_users_own_back() {
     assert!(!f.games().join("GECKPrefs.ini").exists());
 }
 
+/// A prefix with the user's own `fallout.ini` in it and the profile `A` placed over it, and the record of that.
+fn placed_over_an_own_file() -> (Fixture, PathBuf) {
+    let f = Fixture::new();
+    f.profile("A", "LocalSettings=true\r\n");
+    f.put("profiles/A/fallout.ini", b"[General]\r\nfrom=profile\r\n");
+    fs::create_dir_all(f.games()).unwrap();
+    fs::write(f.games().join("fallout.ini"), b"[General]\r\nmine=1\r\n").unwrap();
+    apply(&f.instance(), "A", &f.target(), false).unwrap();
+    let record = crate::state_dir(&f.instance(), &f.target()).join("state.json");
+    assert!(record.is_file());
+    (f, record)
+}
+
+#[test]
+fn a_damaged_record_of_the_prefix_stops_a_run_and_keeps_your_own_file() {
+    let (f, record) = placed_over_an_own_file();
+    let own = record.with_file_name("originals").join("fallout.ini");
+    let good = fs::read(&record).unwrap();
+    for damage in [&b"{ half"[..], &b""[..], &br#"{"schema": 2}"#[..]] {
+        fs::write(&record, damage).unwrap();
+        let before = snapshot(f.scratch.path());
+        for result in [
+            apply(&f.instance(), "A", &f.target(), true),
+            apply(&f.instance(), "A", &f.target(), false),
+            finish(&f.instance(), &f.target(), false),
+        ] {
+            let Err(Error::Refused(why)) = result else {
+                panic!("not refused: {result:?}");
+            };
+            assert!(
+                why.contains("state.json") && why.contains("originals"),
+                "{why}"
+            );
+        }
+        assert_eq!(snapshot(f.scratch.path()), before);
+    }
+    fs::write(&record, good).unwrap();
+    apply(&f.instance(), "A", &f.target(), false).unwrap();
+    assert_eq!(text(&own), "[General]\r\nmine=1\r\n");
+}
+
+#[test]
+fn a_record_that_was_deleted_does_not_replace_your_own_file_with_a_placed_one() {
+    let (f, record) = placed_over_an_own_file();
+    fs::remove_file(&record).unwrap();
+    apply(&f.instance(), "A", &f.target(), false).unwrap();
+    f.put(
+        "profiles/A/settings.ini",
+        b"[General]\r\nLocalSettings=false\r\n",
+    );
+    apply(&f.instance(), "A", &f.target(), false).unwrap();
+    assert_eq!(
+        text(&f.games().join("fallout.ini")),
+        "[General]\r\nmine=1\r\n"
+    );
+}
+
+#[test]
+fn a_change_made_in_the_game_is_not_lost_when_the_record_was_deleted() {
+    let (f, record) = placed_over_an_own_file();
+    let live = f.games().join("fallout.ini");
+    fs::write(&live, b"[General]\r\nchanged=in the game\r\n").unwrap();
+    fs::remove_file(&record).unwrap();
+    let why = apply(&f.instance(), "A", &f.target(), false).unwrap_err();
+    assert!(format!("{why:?}").contains("fallout.ini"), "{why:?}");
+    assert_eq!(text(&live), "[General]\r\nchanged=in the game\r\n");
+    // The player keeps a copy and deletes the file, as the message says.
+    fs::remove_file(&live).unwrap();
+    apply(&f.instance(), "A", &f.target(), false).unwrap();
+    assert_eq!(text(&live), "[General]\r\nfrom=profile\r\n");
+}
+
 #[test]
 fn a_profile_without_an_ini_is_seeded_from_the_users_own_file() {
     let f = Fixture::new();

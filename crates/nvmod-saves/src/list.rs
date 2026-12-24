@@ -29,10 +29,11 @@ pub struct SaveInfo {
     pub cosave: bool,
 }
 
-/// The saves in `dir`, sorted by name. A save whose header cannot be read is listed as `unreadable`. The
+/// The saves in `dir`, sorted by name (none when the folder cannot be read). A save whose header cannot be read is listed as `unreadable`. The
 /// modification time is not known to the file system trait: it is `None` here and filled in by the caller.
 pub(crate) fn list_on(fs: &dyn FileSystem, dir: &Path) -> Vec<SaveInfo> {
     save_files(fs, dir)
+        .unwrap_or_default()
         .into_iter()
         .map(|(name, path)| {
             let (status, problem, plugins, player) = match read_header(fs, &path) {

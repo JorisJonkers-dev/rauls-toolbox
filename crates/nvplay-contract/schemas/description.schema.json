@@ -20,6 +20,10 @@
       "description": "The version of the engine.",
       "type": "string"
     },
+    "limits": {
+      "description": "The fixed limits of the engine. Left out by an engine that has none.",
+      "$ref": "#/$defs/Limits"
+    },
     "schema_version": {
       "description": "The schema version of this document.",
       "type": "integer",
@@ -50,6 +54,21 @@
     "settings"
   ],
   "$defs": {
+    "Limits": {
+      "description": "How much the engine takes at most. A limit that is left out is a limit that the engine does not have, so an engine\nwith a fixed limit has to say so.",
+      "type": "object",
+      "properties": {
+        "plugins": {
+          "description": "The most plugins in one load order.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        }
+      }
+    },
     "Setting": {
       "description": "One setting of the engine.",
       "type": "object",

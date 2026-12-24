@@ -33,7 +33,7 @@ const FLAG_EMBED_NAMES: u32 = 0x100;
 // source: bsa-v104-header
 const FLAG_XMEM: u32 = 0x200;
 // source: bsa-v104-folder-records
-const FOLDER_RECORD_LEN: usize = 16;
+pub(crate) const FOLDER_RECORD_LEN: usize = 16;
 // source: bsa-v104-folder-records
 const FOLDER_RECORD_LEN_V105: usize = 24;
 // source: bsa-v104-file-records
@@ -198,6 +198,18 @@ struct Header {
     file_names_len: u64,
 }
 
+/// The least bytes that the tables behind the header take with these counts: a record and the length byte of a name
+/// for each folder, a record for each file, and the names of the files. A folder name that is empty may be the length
+/// byte alone, without a terminator.
+pub(crate) const fn least_table_bytes(
+    folder_record_len: usize,
+    folders: u64,
+    files: u64,
+    file_names_len: u64,
+) -> u64 {
+    (folder_record_len as u64 + 1) * folders + FILE_RECORD_LEN as u64 * files + file_names_len
+}
+
 /// Check a header against the archive's length and the options, before anything is allocated for what it counts.
 fn check_header(header: &[u8], length: u64, options: Options) -> Result<Header, Error> {
     // source: bsa-v104-header
@@ -222,10 +234,7 @@ fn check_header(header: &[u8], length: u64, options: Options) -> Result<Header, 
     let file_names_len = u64::from(le_u32(header, 28));
 
     // Every count must fit in the archive, and in the limit, before anything is allocated for it.
-    let tables = folder_record_len as u64 * folder_count
-        + folder_count
-        + FILE_RECORD_LEN as u64 * file_count
-        + file_names_len;
+    let tables = least_table_bytes(folder_record_len, folder_count, file_count, file_names_len);
     if tables > length.saturating_sub(HEADER_LEN as u64) {
         return Err(Error::Truncated { what: "the index" });
     }

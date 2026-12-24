@@ -41,10 +41,11 @@ pub struct PruneReport {
 }
 
 /// Remove the snapshots of `profile` that `config` does not keep. MO2's own backups, a snapshot whose time cannot
-/// be told and a pinned snapshot are never removed; a pinned one does not use up one of the newest `keep_newest`.
+/// be told and a pinned snapshot are never removed. A pinned one does not use up one of the newest `keep_newest`, and
+/// neither does one whose manifest cannot be read, because it cannot be restored.
 ///
 /// # Errors
-/// `Failed` when a snapshot folder cannot be removed.
+/// `Refused` when the pins cannot be read; `Failed` when a snapshot folder cannot be removed.
 pub fn prune(
     instance: &NvmodInstance,
     profile: &str,
@@ -52,23 +53,29 @@ pub fn prune(
     now: i64,
     dry_run: bool,
 ) -> Result<PruneReport, Error> {
+    // The list shows an unreadable pin file as no pins; here that would remove pinned snapshots.
+    let pins = crate::pins::read_pins(instance, profile)?;
     let listed: Vec<crate::Snapshot> = list(instance, profile)
         .into_iter()
         .filter(|s| s.source == "nvmod" && s.created_unix != 0)
         .collect();
-    let all: Vec<(String, i64)> = listed
-        .iter()
-        .filter(|s| !s.pinned)
-        .map(|s| (s.id.clone(), s.created_unix))
-        .collect();
-    let keep = select_keep(&all, config, now);
+    let of = |damaged_too: bool| -> Vec<(String, i64)> {
+        listed
+            .iter()
+            .filter(|s| !pins.contains(&s.id) && (damaged_too || s.problem.is_none()))
+            .map(|s| (s.id.clone(), s.created_unix))
+            .collect()
+    };
+    let mut keep = select_keep(&of(false), config, now);
+    // A damaged snapshot stays as long as a good one of its age would, so its files can still be looked at.
+    keep.extend(select_keep(&of(true), config, now));
     let mut report = PruneReport {
         dry_run,
         kept: Vec::new(),
         removed: Vec::new(),
     };
     for snapshot in &listed {
-        if snapshot.pinned || keep.contains(&snapshot.id) {
+        if pins.contains(&snapshot.id) || keep.contains(&snapshot.id) {
             report.kept.push(snapshot.id.clone());
         } else {
             if !dry_run {
@@ -226,6 +233,29 @@ mod scratch_tests {
         assert!(
             report.kept.contains(&ids[3]),
             "the newest unpinned is kept: {report:?}"
+        );
+    }
+
+    #[test]
+    fn a_damaged_snapshot_does_not_take_a_place_from_a_good_one() {
+        let s = scratch();
+        let ids = five(&s);
+        for id in &ids[3..] {
+            let dir = crate::backups_dir(&s.instance, "Default").join(id);
+            fs::write(dir.join(crate::MANIFEST), "{ half").unwrap();
+        }
+        let now = 1_700_000_000 + 4 * 86_400 * 30;
+        let report = prune(&s.instance, "Default", &config(2, 0), now, false).unwrap();
+        assert_eq!(report.removed, [ids[0].clone()]);
+        // The damaged ones stay as long as they would have: their files can still be looked at.
+        assert_eq!(
+            report.kept,
+            [
+                ids[4].clone(),
+                ids[3].clone(),
+                ids[2].clone(),
+                ids[1].clone()
+            ]
         );
     }
 

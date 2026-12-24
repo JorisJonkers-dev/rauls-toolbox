@@ -79,6 +79,9 @@ pub struct Report {
     pub staged_files: Option<usize>,
 }
 
+/// The schema version of `state.json`.
+const STATE_SCHEMA: u32 = 1;
+
 /// What is recorded about a prefix between runs: `.nvmod/prefix/<key>/state.json`.
 #[derive(Debug, Default, Serialize, Deserialize)]
 struct State {
@@ -199,14 +202,30 @@ impl Run<'_> {
         Ok(())
     }
 
-    /// Place `bytes` as `name` in the prefix, saving the user's own file first.
+    /// Place `bytes` as `name` in the prefix, saving the user's own file first. An own file that is saved already is
+    /// never replaced: without a record of it, the file in the prefix is one that an earlier run placed, or one that was
+    /// changed since. A changed one is the only copy of the change, so it stops the run.
     fn place(&mut self, name: &str, bytes: &[u8]) -> Result<(), String> {
         let live = at(self.slot_dir(name), name);
         let current = self.txn.read(&live)?;
         let owned = self.state.slots.contains_key(name);
         if !owned && !self.state.originals.contains_key(name) {
-            if let Some(own) = &current {
-                let saved = self.original_path(name);
+            let saved = self.original_path(name);
+            if let Some(own) = self.txn.read(&saved)? {
+                if current
+                    .as_ref()
+                    .is_some_and(|now| now != &own && now != bytes)
+                {
+                    return Err(format!(
+                        "`{}` is neither your own file, saved in `{}`, nor the one of the profile, and there is no record of who changed it. Copy what you want to keep, delete it and try again",
+                        live.display(),
+                        saved.display()
+                    ));
+                }
+                self.state
+                    .originals
+                    .insert(name.to_owned(), "file".to_owned());
+            } else if let Some(own) = &current {
                 self.txn
                     .write(&saved, own, "your own file, saved before it is replaced")?;
                 self.state
@@ -459,19 +478,39 @@ impl Run<'_> {
             .bsa(settings.archive_invalidation)
             .map_err(Error::Failed)?;
         self.state.profile = Some(profile.to_owned());
-        self.state.schema = 1;
+        self.state.schema = STATE_SCHEMA;
         self.state.prefix = self.target.root.display().to_string();
         self.save_state().map_err(Error::Failed)?;
         Ok(Some(bsa))
     }
 }
 
-fn load_state(txn: &txn::Txn, dir: &Path) -> State {
-    txn.read(&dir.join("state.json"))
-        .ok()
-        .flatten()
-        .and_then(|b| serde_json::from_slice(&b).ok())
-        .unwrap_or_default()
+/// The record of what is placed in the prefix, empty when no run placed anything yet.
+///
+/// # Errors
+/// The record is there and cannot be read. What is placed is then not known: a run that took it as empty would save
+/// a placed file as the user's own, and copy nothing back that the game changed.
+fn load_state(txn: &txn::Txn, dir: &Path) -> Result<State, String> {
+    let path = dir.join("state.json");
+    let refuse = |why: String| {
+        format!(
+            "{why}; the record of the files in the prefix cannot be read, so nothing was changed. Your own files are in `{}`. Repair the record, or delete it to place the profile as if for the first time",
+            dir.join("originals").display()
+        )
+    };
+    let Some(bytes) = txn.read(&path).map_err(refuse)? else {
+        return Ok(State::default());
+    };
+    let state: State =
+        serde_json::from_slice(&bytes).map_err(|e| refuse(format!("{}: {e}", path.display())))?;
+    if state.schema > STATE_SCHEMA {
+        return Err(refuse(format!(
+            "{}: it is schema {}, this nvmod reads {STATE_SCHEMA}",
+            path.display(),
+            state.schema
+        )));
+    }
+    Ok(state)
 }
 
 fn execute(
@@ -481,9 +520,15 @@ fn execute(
     dry_run: bool,
 ) -> Result<(Report, Vec<PathBuf>), Error> {
     let roots = vec![instance.root.clone(), target.root.clone()];
-    let txn = txn::Txn::begin(&instance.root, roots, dry_run).map_err(Error::Failed)?;
     let dir = state_dir(instance, target);
-    let state = load_state(&txn, &dir);
+    let txn = txn::Txn::begin(&instance.root, roots, dry_run).map_err(Error::Failed)?;
+    let state = match load_state(&txn, &dir) {
+        Ok(state) => state,
+        Err(why) => {
+            txn.rollback().map_err(Error::Failed)?;
+            return Err(Error::Refused(why));
+        }
+    };
     let previous = state.profile.clone();
     let mut run = Run {
         instance,
@@ -591,8 +636,8 @@ fn guard(instance: &NvmodInstance, dry_run: bool) -> Result<(), Error> {
 /// write the record. A read-only file in the way is reported (`Refused`) before anything is written.
 ///
 /// # Errors
-/// `Refused` for a missing profile, a running game, a read-only file or a save folder that holds saves of its
-/// own (nothing was changed); `Failed` when a step fails or the run is interrupted (everything is put back).
+/// `Refused` for a missing profile, a running game, a read-only file, a save folder that holds saves of its own or a
+/// record of the prefix that cannot be read (nothing was changed); `Failed` when a step fails or the run is interrupted (everything is put back).
 pub fn apply(
     instance: &NvmodInstance,
     profile: &str,

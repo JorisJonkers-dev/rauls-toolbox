@@ -191,9 +191,9 @@ fn bsa_error(error: &lod_error::Error) -> BsaError {
     }
 }
 
-/// The error for counts that do not fit the file, in the words this reader has always used: what the counts of the
-/// header need at least (a folder takes a record, a length byte and a terminator, a file a record and a name) against
-/// the length of the file. The header was read before, so it is read again for its counts.
+/// The error for counts that do not fit the file: what the counts of the header need at least, by the arithmetic of the
+/// check that refused them, against the length of the file. The header was read before, so it is read again for its
+/// counts.
 fn counts_do_not_fit<R: Read + Seek>(reader: &mut R, length: u64) -> BsaError {
     let mut header = [0_u8; 36];
     let read = reader
@@ -210,7 +210,13 @@ fn counts_do_not_fit<R: Read + Seek>(reader: &mut R, length: u64) -> BsaError {
     match read {
         Ok(()) => BsaError::Corrupt(format!(
             "the counts need at least {} bytes, the file has {length}",
-            HEADER_LEN + word(16) * 18 + word(20) * 16 + word(28)
+            HEADER_LEN
+                + lod_reader::least_table_bytes(
+                    lod_reader::FOLDER_RECORD_LEN,
+                    word(16),
+                    word(20),
+                    word(28)
+                )
         )),
         Err(error) => BsaError::Io(error.to_string()),
     }

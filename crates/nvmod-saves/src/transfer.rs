@@ -70,8 +70,8 @@ fn sort_by_slot(
 /// Copy the saves of `from` into the save folder of `to`.
 ///
 /// # Errors
-/// `Refused` when the folders are the same, there is nothing to copy, a co-save is missing (without `force`) or
-/// a different file is in the way (nothing is written); `Failed` when a copy fails (the files made are removed).
+/// `Refused` when the folders are the same, the saves cannot be listed, there is nothing to copy, a co-save is missing
+/// (without `force`) or a different file is in the way (nothing is written); `Failed` when a copy fails (the files made are removed).
 pub(crate) fn transfer_on(
     env: &Env<'_>,
     from: (&str, &Location),
@@ -89,7 +89,7 @@ pub(crate) fn transfer_on(
             from.0, to.0
         )));
     }
-    let saves: Vec<String> = save_files(fs, &from.1.dir)
+    let saves: Vec<String> = save_files(fs, &from.1.dir)?
         .into_iter()
         .map(|(name, _)| name)
         .collect();
@@ -229,6 +229,18 @@ mod tests {
         assert!(!why.contains("One.fos"));
         assert!(fs.content("/b/One.fos").is_none());
         assert!(fs.stat(Path::new("/b")).is_err());
+    }
+
+    #[test]
+    fn saves_that_cannot_all_be_listed_are_not_copied_in_part() {
+        for fs in [
+            two_saves().unreadable("/a"),
+            two_saves().bad_entry("/a/Two.fos"),
+        ] {
+            let why = refused(run(&fs, true));
+            assert!(why.starts_with("/a: "), "{why}");
+            assert!(fs.stat(Path::new("/b")).is_err());
+        }
     }
 
     #[test]

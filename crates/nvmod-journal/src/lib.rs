@@ -6,12 +6,14 @@
 #![forbid(unsafe_code)]
 
 pub mod retention;
+#[cfg(test)]
+mod undo_tests;
 
 use nvmod_deploy::Options;
 use nvmod_instance::{INSTANCE_FILE, KIND_MIGRATE, NvmodInstance};
 use serde::{Deserialize, Serialize};
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 /// The kind of journal that an install writes.
 pub const KIND_INSTALL: &str = "install";
@@ -406,18 +408,48 @@ impl Entry {
     }
 }
 
+/// Whether something is at `path`; a link counts as itself, so one that points nowhere is there too.
+fn there(path: &Path) -> Result<bool, String> {
+    use std::io::ErrorKind::{NotADirectory, NotFound};
+    match fs::symlink_metadata(path) {
+        Ok(_) => Ok(true),
+        // `NotADirectory`: a file stands where a folder above the path would be.
+        Err(e) if matches!(e.kind(), NotFound | NotADirectory) => Ok(false),
+        Err(e) => Err(format!("{}: {e}", path.display())),
+    }
+}
+
+/// Whether two paths that are both there are two spellings of one place: a rename that changed the letter case
+/// only, on a file system that ignores case.
+fn same_place(a: &Path, b: &Path) -> bool {
+    match (a.canonicalize(), b.canonicalize()) {
+        (Ok(real_a), Ok(real_b)) => {
+            real_a == real_b || nvmod_instance::links::same_file(a, b).unwrap_or(false)
+        }
+        _ => false,
+    }
+}
+
+/// Undoes the recorded operations, newest first. A step that is undone already is passed over, so an undo that
+/// stopped half way can be run again.
 fn undo_ops(instance: &NvmodInstance, journal: &Journal, root: &Path) -> Result<(), String> {
     for op in journal.ops.iter().rev() {
         let io = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
         match op {
-            Op::Move { from, to } => {
-                let (from, to) = (instance.root.join(from), instance.root.join(to));
-                if to.exists() && !from.exists() {
-                    if let Some(parent) = from.parent() {
-                        fs::create_dir_all(parent).map_err(|e| io(parent, e))?;
-                    }
-                    fs::rename(&to, &from).map_err(|e| io(&to, e))?;
+            Op::Move { from: old, to: new } => {
+                let (from, to) = (instance.root.join(old), instance.root.join(new));
+                if !there(&to)? {
+                    continue;
                 }
+                if there(&from)? && !same_place(&from, &to) {
+                    return Err(format!(
+                        "`{old}` is there again, so the old one, kept in `{new}`, was not put back; move or rename the new one and roll back again"
+                    ));
+                }
+                if let Some(parent) = from.parent() {
+                    fs::create_dir_all(parent).map_err(|e| io(parent, e))?;
+                }
+                fs::rename(&to, &from).map_err(|e| io(&to, e))?;
             }
             Op::Create { path } => {
                 let at = instance.root.join(path);
@@ -442,6 +474,70 @@ fn undo_ops(instance: &NvmodInstance, journal: &Journal, root: &Path) -> Result<
     Ok(())
 }
 
+/// Whether `path` stays below the folder it is joined to: at least one name, and nothing but names.
+fn stays_below(path: &str) -> bool {
+    let mut parts = Path::new(path).components().peekable();
+    parts.peek().is_some() && parts.all(|part| matches!(part, Component::Normal(_)))
+}
+
+/// Whether `name` is the name of one file or folder.
+fn is_one_name(name: &str) -> bool {
+    stays_below(name) && Path::new(name).components().count() == 1
+}
+
+/// Refuses a journal that an undo cannot follow safely: a kind this program does not know (a newer one wrote it),
+/// and a name or a path that is not inside the Instance (a hand or a fault of the disk changed it). An undo
+/// removes and replaces files, so everything is checked before the first step.
+fn check_undo(entry: &Entry) -> Result<(), String> {
+    let journal = &entry.journal;
+    let refuse = |why: String| {
+        Err(format!(
+            "the change `{}` was not undone: {why}; nothing was changed",
+            journal.id
+        ))
+    };
+    if !is_one_name(&journal.id) || journal.id != entry.id {
+        return refuse(format!("its entry is `{}`", entry.id));
+    }
+    let kind = journal.kind.as_str();
+    match kind {
+        KIND_MIGRATE => return Ok(()),
+        KIND_INSTALL | KIND_SORT | KIND_MODS | KIND_PLUGINS | KIND_LIFECYCLE | KIND_PROFILE => {}
+        KIND_SWEEP => return refuse("a sweep is never undone".to_owned()),
+        _ => {
+            return refuse(format!(
+                "its kind `{kind}` is not known here, a newer version may have made it"
+            ));
+        }
+    }
+    if kind == KIND_INSTALL && !is_one_name(&journal.r#mod) {
+        return refuse(format!("`{}` is not the name of a Mod", journal.r#mod));
+    }
+    if kind != KIND_PROFILE && !is_one_name(&journal.profile) {
+        return refuse(format!(
+            "`{}` is not the name of a Profile",
+            journal.profile
+        ));
+    }
+    for op in &journal.ops {
+        let paths = match op {
+            Op::Move { from, to } => vec![from, to],
+            Op::Create { path } | Op::Restore { path, .. } => vec![path],
+        };
+        if let Some(path) = paths.into_iter().find(|path| !stays_below(path)) {
+            return refuse(format!("`{path}` is not a place in the Instance"));
+        }
+        if let Op::Restore {
+            saved: Some(saved), ..
+        } = op
+            && !is_one_name(saved)
+        {
+            return refuse(format!("`{saved}` is not the name of a saved copy"));
+        }
+    }
+    Ok(())
+}
+
 /// Mark the install complete, then run the retention pass ([`retention::after_change`]), which removes the
 /// entries that are no longer kept with their trash. A failure of that pass is logged and does not fail this.
 ///
@@ -458,9 +554,11 @@ pub fn complete(instance: &NvmodInstance, entry: &Entry) -> Result<(), String> {
 /// Put the Instance back as the journal says it was, and mark the journal rolled back.
 ///
 /// # Errors
-/// A reason, when a restore step failed.
+/// A reason, when the journal is not one this program can follow (nothing was changed then), when a Mod is there
+/// again where an old one has to go back, or when a restore step failed.
 pub fn undo(instance: &NvmodInstance, entry: &Entry) -> Result<(), String> {
     let journal = &entry.journal;
+    check_undo(entry)?;
     let root = journal_root(instance).join(&journal.id);
     if journal.kind == KIND_MIGRATE {
         // A schema migration only rewrote the Instance file: put the old file back.
@@ -526,22 +624,13 @@ pub fn undo(instance: &NvmodInstance, entry: &Entry) -> Result<(), String> {
 /// Undo the newest install that is not undone yet.
 ///
 /// # Errors
-/// `Refused` when there is nothing to undo; `Failed` when a restore step fails (run it again after fixing that).
+/// `Refused` when there is nothing to undo; `Failed` when the journal of a newer change cannot be read or a restore
+/// step fails (run it again after fixing that).
 pub fn rollback(instance: &NvmodInstance) -> Result<RollbackReport, RollbackError> {
-    let mut ids: Vec<String> = fs::read_dir(journal_root(instance))
-        .into_iter()
-        .flatten()
-        .flatten()
-        .map(|e| e.file_name().to_string_lossy().into_owned())
-        .collect();
-    ids.sort();
-    for id in ids.into_iter().rev() {
-        let path = journal_root(instance).join(&id).join("journal.json");
-        let Ok(text) = fs::read_to_string(&path) else {
+    for id in ids_newest_first(instance)? {
+        let Some(journal) = journal_of(instance, &id)? else {
             continue;
         };
-        let journal: Journal = serde_json::from_str(&text)
-            .map_err(|e| RollbackError::Failed(format!("{}: {e}", path.display())))?;
         if journal.status == "rolled-back" || journal.kind == KIND_SWEEP {
             continue;
         }
@@ -557,6 +646,43 @@ pub fn rollback(instance: &NvmodInstance) -> Result<RollbackReport, RollbackErro
     Err(RollbackError::Refused(
         "there is no install to roll back".to_owned(),
     ))
+}
+
+/// The ids of every entry, newest first (none when no change was ever made).
+fn ids_newest_first(instance: &NvmodInstance) -> Result<Vec<String>, RollbackError> {
+    let root = journal_root(instance);
+    let failed = |e: std::io::Error| RollbackError::Failed(format!("{}: {e}", root.display()));
+    let entries = match fs::read_dir(&root) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        entries => entries.map_err(failed)?,
+    };
+    let mut ids = entries
+        .map(|e| e.map(|e| e.file_name().to_string_lossy().into_owned()))
+        .collect::<Result<Vec<String>, _>>()
+        .map_err(failed)?;
+    ids.sort();
+    ids.reverse();
+    Ok(ids)
+}
+
+/// The journal of the entry `id` for a rollback, `None` when the entry has none: the journal is written before a
+/// change touches anything, so that change was cut off before it began.
+///
+/// # Errors
+/// `Failed` when the journal is there and cannot be read. What that change did is then not known, and to undo an
+/// older one across it could take back files that it needs, so the rollback stops.
+fn journal_of(instance: &NvmodInstance, id: &str) -> Result<Option<Journal>, RollbackError> {
+    let path = journal_root(instance).join(id).join("journal.json");
+    match there(&path) {
+        Ok(false) => return Ok(None),
+        Ok(true) => {}
+        Err(why) => return Err(RollbackError::Failed(why)),
+    }
+    read_journal(&path).map(Some).map_err(|why| {
+        RollbackError::Failed(format!(
+            "{why}; this change cannot be undone, and no older one is undone across it. Repair the file, or delete the folder `{id}` to give up the way back to before this change"
+        ))
+    })
 }
 
 /// Read every journal id under the instance's journal root.
@@ -613,17 +739,16 @@ pub fn load(instance: &NvmodInstance, id: &str) -> Result<Entry, String> {
 /// Undo the newest not-rolled-back entry of a single profile.
 ///
 /// # Errors
-/// `Refused` when the profile has nothing to undo; `Failed` when a restore step fails.
+/// `Refused` when the profile has nothing to undo; `Failed` when the journal of a newer change cannot be read (it
+/// may be one of this profile) or a restore step fails.
 pub fn rollback_profile(
     instance: &NvmodInstance,
     profile: &str,
 ) -> Result<RollbackReport, RollbackError> {
-    let mut ids = read_ids(instance);
-    ids.sort();
-    for id in ids.into_iter().rev() {
-        let path = journal_root(instance).join(&id).join("journal.json");
-        let journal = read_journal(&path)
-            .map_err(|e| RollbackError::Failed(format!("{}: {e}", path.display())))?;
+    for id in ids_newest_first(instance)? {
+        let Some(journal) = journal_of(instance, &id)? else {
+            continue;
+        };
         if journal.profile != profile {
             continue;
         }
@@ -667,7 +792,7 @@ pub fn prune(instance: &NvmodInstance, keep_per_profile: usize) -> Result<(), St
 ///
 /// # Errors
 /// `Refused` when `id` does not exist (the reason says when the retention removed it) or does not belong to
-/// `profile`; `Failed` when a restore step fails.
+/// `profile`; `Failed` when the journal of a newer change cannot be read or a restore step fails.
 pub fn restore_to(
     instance: &NvmodInstance,
     profile: &str,
@@ -680,16 +805,14 @@ pub fn restore_to(
         )));
     }
 
-    let mut ids = read_ids(instance);
-    ids.sort();
     let mut reports = Vec::new();
-    for candidate in ids.into_iter().rev() {
+    for candidate in ids_newest_first(instance)? {
         if candidate.as_str() <= id {
             break;
         }
-        let path = journal_root(instance).join(&candidate).join("journal.json");
-        let journal = read_journal(&path)
-            .map_err(|e| RollbackError::Failed(format!("{}: {e}", path.display())))?;
+        let Some(journal) = journal_of(instance, &candidate)? else {
+            continue;
+        };
         if journal.profile != profile {
             continue;
         }
@@ -729,8 +852,7 @@ pub fn redo(instance: &NvmodInstance, id: &str) -> Result<(), RollbackError> {
     if !path.exists() {
         return Err(RollbackError::Refused(retention::gone(instance, id)));
     }
-    let mut journal = read_journal(&path)
-        .map_err(|e| RollbackError::Failed(format!("{}: {e}", path.display())))?;
+    let mut journal = read_journal(&path).map_err(RollbackError::Failed)?;
     if journal.status != "rolled-back" {
         return Err(RollbackError::Refused(format!(
             "journal `{id}` is not rolled back"

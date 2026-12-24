@@ -4,7 +4,7 @@
 
 use crate::{Snapshot, clock};
 use nvbase_digest::{Sha256, Sha256Hasher};
-use nvbase_files::{OsFs, Walk};
+use nvbase_files::{FileSystem, Kind, OnError, Walk};
 use nvbase_process::{HostProcesses, PidCheck, ProcessCheck, ProcessSource, find_pid};
 use std::fs;
 use std::io::{Read, Write};
@@ -39,49 +39,70 @@ pub(crate) fn unsafe_path(path: &str) -> bool {
 }
 
 /// The files to copy, `(relative path with /, source)`, sorted. Symbolic links and other non-files are never
-/// followed: a tracked name that is not a regular file is refused.
+/// followed: a tracked name that is not a regular file is refused. So is a folder that cannot be read whole: a
+/// snapshot that lacks a file and does not say so would be trusted when it is needed.
 pub(crate) fn collect(
+    fs: &dyn FileSystem,
     profile_dir: &Path,
     with_saves: bool,
 ) -> Result<Vec<(String, std::path::PathBuf)>, String> {
+    let unreadable = |e: std::io::Error| format!("{}: {e}", profile_dir.display());
     let mut out = Vec::new();
-    for entry in fs::read_dir(profile_dir)
-        .map_err(|e| format!("{}: {e}", profile_dir.display()))?
-        .flatten()
-    {
-        let name = entry.file_name().to_string_lossy().into_owned();
+    for entry in fs.list(profile_dir).map_err(unreadable)? {
+        let entry = entry.map_err(unreadable)?;
+        let name = entry.name.to_string_lossy().into_owned();
         if !tracked(&name) {
             continue;
         }
-        let meta = fs::symlink_metadata(entry.path()).map_err(|e| e.to_string())?;
-        if !meta.is_file() {
+        if entry.kind != Kind::File {
             return Err(format!(
                 "`{name}` is not a regular file; a snapshot never follows links"
             ));
         }
-        if meta.len() > MAX_FILE {
+        if entry.len > MAX_FILE {
             return Err(format!(
                 "`{name}` is larger than {MAX_FILE} bytes; a snapshot holds text and INIs only"
             ));
         }
-        out.push((name, entry.path()));
+        out.push((name, profile_dir.join(&entry.name)));
     }
     if with_saves {
-        walk_saves(&profile_dir.join("saves"), "saves", &mut out);
+        walk_saves(fs, &profile_dir.join("saves"), "saves", &mut out)?;
     }
     out.sort();
     Ok(out)
 }
 
-/// The files below `dir`, named `prefix/…`. Links and special files are passed over, never followed.
-fn walk_saves(dir: &Path, prefix: &str, out: &mut Vec<(String, std::path::PathBuf)>) {
-    let walked = Walk::new().run(&OsFs, dir).unwrap_or_default();
+/// The files below `dir`, named `prefix/…`, none when there is no such folder. Links and special files are passed
+/// over, never followed. A folder that cannot be read, or that is nested too deep to walk, is an error.
+fn walk_saves(
+    fs: &dyn FileSystem,
+    dir: &Path,
+    prefix: &str,
+    out: &mut Vec<(String, std::path::PathBuf)>,
+) -> Result<(), String> {
+    match fs.stat(dir) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(e) => return Err(format!("{}: {e}", dir.display())),
+        Ok(_) => {}
+    }
+    let walked = Walk::new()
+        .on_error(OnError::Fail)
+        .run(fs, dir)
+        .map_err(|e| e.to_string())?;
+    if walked.truncated {
+        return Err(format!(
+            "{}: the folders are nested too deep for a snapshot",
+            dir.display()
+        ));
+    }
     out.extend(
         walked
             .files
             .into_iter()
             .map(|f| (format!("{prefix}/{}", f.rel), f.path)),
     );
+    Ok(())
 }
 
 /// Copy `from` to `to` (a real copy) and return its size and SHA-256.
@@ -253,7 +274,9 @@ pub fn in_use_with(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use nvbase_files::{MemFs, OsFs};
     use nvbase_process::FakeProcesses;
+    use std::path::PathBuf;
 
     fn lock(root: &Path, pid: u32, command: &str) {
         fs::create_dir_all(root.join(".nvmod")).unwrap();
@@ -348,12 +371,63 @@ mod tests {
         #[cfg(unix)]
         std::os::unix::fs::symlink(dir.path(), saves.join("out")).unwrap();
         let mut out = Vec::new();
-        walk_saves(&saves, "saves", &mut out);
+        walk_saves(&OsFs, &saves, "saves", &mut out).unwrap();
         let names: Vec<&str> = out.iter().map(|(n, _)| n.as_str()).collect();
         assert_eq!(names, ["saves/b.fos", "saves/sub/a.fos"]);
         let mut none = Vec::new();
-        walk_saves(&dir.path().join("missing"), "saves", &mut none);
+        walk_saves(&OsFs, &dir.path().join("missing"), "saves", &mut none).unwrap();
         assert_eq!(none, Vec::<(String, std::path::PathBuf)>::new());
+    }
+
+    /// A profile with its lists and two saves, one of them in a folder below.
+    fn with_saves() -> MemFs {
+        MemFs::new()
+            .file("/p/modlist.txt", 3)
+            .file("/p/saves/a.fos", 1)
+            .file("/p/saves/old/b.fos", 1)
+    }
+
+    #[test]
+    fn a_profile_that_cannot_be_read_whole_gives_no_snapshot_that_looks_whole() {
+        let names = |fs: &MemFs, saves| {
+            collect(fs, Path::new("/p"), saves).map(|found| {
+                found
+                    .into_iter()
+                    .map(|(name, _)| name)
+                    .collect::<Vec<String>>()
+            })
+        };
+        assert_eq!(
+            names(&with_saves(), true).unwrap(),
+            ["modlist.txt", "saves/a.fos", "saves/old/b.fos"]
+        );
+        // Built with `join`, as the paths in the messages are.
+        let saves = Path::new("/p").join("saves");
+        for (fs, named) in [
+            (with_saves().unreadable("/p/saves"), saves.clone()),
+            (with_saves().unreadable("/p/saves/old"), saves.join("old")),
+            (with_saves().bad_entry("/p/saves/a.fos"), saves.clone()),
+            (
+                with_saves().bad_entry("/p/modlist.txt"),
+                PathBuf::from("/p"),
+            ),
+        ] {
+            let why = names(&fs, true).unwrap_err();
+            assert!(why.starts_with(&format!("{}: ", named.display())), "{why}");
+        }
+        // A snapshot without the saves does not look at them.
+        assert_eq!(
+            names(&with_saves().unreadable("/p/saves"), false).unwrap(),
+            ["modlist.txt"]
+        );
+    }
+
+    #[test]
+    fn saves_nested_deeper_than_a_walk_goes_refuse_the_snapshot() {
+        let deep = "d/".repeat(nvbase_files::DEFAULT_MAX_DEPTH + 1);
+        let fs = with_saves().file(format!("/p/saves/{deep}c.fos"), 1);
+        let why = collect(&fs, Path::new("/p"), true).unwrap_err();
+        assert!(why.contains("nested too deep"), "{why}");
     }
 }
 
@@ -361,6 +435,7 @@ mod tests {
 mod scratch_tests {
     use super::*;
     use crate::scratch::scratch;
+    use nvbase_files::OsFs;
     use nvdata_testkit::{TempDir, write_file};
 
     #[test]
@@ -399,7 +474,7 @@ mod scratch_tests {
     #[test]
     fn a_collected_list_is_sorted_by_name_and_skips_untracked_files() {
         let s = scratch();
-        let names: Vec<String> = collect(&s.profile(), false)
+        let names: Vec<String> = collect(&OsFs, &s.profile(), false)
             .unwrap()
             .into_iter()
             .map(|(n, _)| n)
@@ -413,7 +488,7 @@ mod scratch_tests {
     #[test]
     fn collecting_from_a_folder_that_cannot_be_read_names_it() {
         let dir = TempDir::new("bk-nodir");
-        let why = collect(&dir.path().join("missing"), false).unwrap_err();
+        let why = collect(&OsFs, &dir.path().join("missing"), false).unwrap_err();
         assert!(why.contains("missing"), "{why}");
     }
 
@@ -427,7 +502,7 @@ mod scratch_tests {
             s.profile().join("plugins.txt"),
         )
         .unwrap();
-        let why = collect(&s.profile(), false).unwrap_err();
+        let why = collect(&OsFs, &s.profile(), false).unwrap_err();
         assert!(why.contains("plugins.txt"), "{why}");
     }
 

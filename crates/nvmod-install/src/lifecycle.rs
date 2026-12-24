@@ -767,9 +767,18 @@ impl Ctx<'_> {
         Ok(())
     }
 
-    fn meta_write(&self, plan: &mut Plan, folder: &str, edit: impl FnOnce(&mut MetaIni)) {
+    /// Plan `edit` on the Mod's `meta.ini`. A file that is there and cannot be read is refused: written again from
+    /// nothing, it would lose the notes, the version and everything else in it.
+    fn meta_write(
+        &self,
+        plan: &mut Plan,
+        folder: &str,
+        edit: impl FnOnce(&mut MetaIni),
+    ) -> Result<(), ModsError> {
         let path = self.mods.join(folder).join("meta.ini");
-        let old = read_limited(&path).unwrap_or_default();
+        let old = crate::read_if_there(&path)
+            .map_err(ModsError::Refused)?
+            .unwrap_or_default();
         let mut meta = MetaIni::parse(&old);
         edit(&mut meta);
         let bytes = meta.to_bytes();
@@ -779,6 +788,7 @@ impl Ctx<'_> {
                 bytes,
             });
         }
+        Ok(())
     }
 
     fn note(&self, plan: &mut Plan, target: &str, text: &str) -> Result<(), ModsError> {
@@ -794,7 +804,7 @@ impl Ctx<'_> {
             } else {
                 meta.set("General", "notes", &quote_value(text));
             }
-        });
+        })?;
         plan.detail = Some(text.to_owned());
         Ok(())
     }
@@ -827,7 +837,7 @@ impl Ctx<'_> {
             } else {
                 meta.set("General", "category", &quote_value(&value));
             }
-        });
+        })?;
         plan.detail = Some(value);
         Ok(())
     }
@@ -864,21 +874,21 @@ impl Ctx<'_> {
         Ok(())
     }
 
-    /// The `modlist.txt` of every other profile, as `(profile, bytes)`.
-    fn other_lists(&self) -> Vec<(String, Vec<u8>)> {
+    /// The `modlist.txt` of every other profile that has one, as `(profile, bytes)`, or the reason it cannot be read.
+    fn other_lists(&self) -> Vec<(String, Result<Vec<u8>, String>)> {
         self.instance
             .profiles()
             .into_iter()
             .filter(|p| p != self.profile)
             .filter_map(|p| {
-                let bytes = fs::read(self.instance.profile_dir(&p).join("modlist.txt")).ok()?;
-                Some((p, bytes))
+                let path = self.instance.profile_dir(&p).join("modlist.txt");
+                Some((p, crate::read_if_there(&path).transpose()?))
             })
             .collect()
     }
 
     /// Plan `edit` on the `modlist.txt` of every other profile, all or nothing: when one profile cannot take the
-    /// edit (it lists the separator but not the anchor, or lists a name twice) the whole command is refused and
+    /// edit (it lists the separator but not the anchor, lists a name twice or cannot be read) the whole command is refused and
     /// names it, so no profile is changed and the others never differ from what the report says.
     fn in_other_profiles(
         &self,
@@ -887,6 +897,13 @@ impl Ctx<'_> {
     ) -> Result<(), ModsError> {
         let mut refused = Vec::new();
         for (profile, bytes) in self.other_lists() {
+            let bytes = match bytes {
+                Ok(bytes) => bytes,
+                Err(why) => {
+                    refused.push(format!("profile `{profile}`: {why}"));
+                    continue;
+                }
+            };
             match edit(&bytes) {
                 Ok(Other::Changed(new, moved, passed)) => {
                     plan.steps.push(Step::Write {

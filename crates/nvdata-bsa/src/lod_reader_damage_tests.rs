@@ -83,8 +83,33 @@ fn counts_that_do_not_fit_are_said_in_the_words_the_callers_show() {
     assert_eq!(
         read_bytes(&bytes[..40]),
         Err(BsaError::Corrupt(
-            "the counts need at least 76 bytes, the file has 40".to_owned()
+            "the counts need at least 75 bytes, the file has 40".to_owned()
         ))
+    );
+}
+
+#[test]
+fn the_size_that_the_counts_need_is_the_smallest_that_passes_the_check_of_the_counts() {
+    // Two folders and three files. The message for a file that is one byte too short names its next size, and a file
+    // of that size fails for what it holds and no longer for its counts.
+    let bytes = BsaBuilder::new()
+        .file("a/b.txt", &[1])
+        .file("a/c.txt", &[2])
+        .file("d/e.txt", &[3])
+        .build();
+    let said = |length: usize| match read_bytes(&bytes[..length]) {
+        Err(BsaError::Corrupt(why)) => why,
+        other => panic!("{length}: {other:?}"),
+    };
+    let needs = (HEADER..bytes.len())
+        .find(|length| !said(*length).starts_with("the counts need"))
+        .unwrap();
+    assert_eq!(
+        said(needs - 1),
+        format!(
+            "the counts need at least {needs} bytes, the file has {}",
+            needs - 1
+        )
     );
 }
 

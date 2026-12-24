@@ -76,6 +76,8 @@ pub enum Error {
     NotPlain(String),
     /// Another update, rollback or recovery holds the lock of this install; nothing was touched.
     Locked,
+    /// The lock file at this path is there and nobody can say whether its holder still runs; nothing was touched.
+    LockUnclear(PathBuf),
     /// A file operation failed; the message names the path and the reason.
     Io(String),
     /// The test hook that stands in for a crash stopped the swap here.
@@ -96,6 +98,12 @@ impl fmt::Display for Error {
             Self::NothingToRollBack => f.write_str("there is no earlier version to go back to"),
             Self::NotPlain(p) => write!(f, "{p} is not a plain file"),
             Self::Locked => f.write_str("another update of this install is running"),
+            Self::LockUnclear(file) => write!(
+                f,
+                "another update of this install may be running, and raul cannot check it. When no other raul window or \
+                 command is open, it is safe to delete the lock file, then try again: {}",
+                file.display()
+            ),
             Self::Io(why) => f.write_str(why),
             #[cfg(test)]
             Self::Interrupted => f.write_str("interrupted"),
@@ -197,6 +205,17 @@ fn sync_dir(dir: &Path) {
 /// removed on drop; one left by a process that is known to no longer exist is taken over (a holder that the system cannot judge is not).
 struct Lock(PathBuf);
 
+/// What is known about the holder of a lock file that is already there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Holder {
+    /// Its process runs.
+    Runs,
+    /// Its process is known to be gone.
+    Gone,
+    /// Nobody can say.
+    Unclear,
+}
+
 impl Lock {
     fn take(root: &Path) -> Result<Self, Error> {
         let dir = root.join(WORK);
@@ -216,10 +235,12 @@ impl Lock {
                     return Ok(Self(file));
                 }
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
-                    if Self::stale(&file) {
-                        let _ = std::fs::remove_file(&file);
-                    } else {
-                        return Err(Error::Locked);
+                    match Self::holder(&file, &HostProcesses) {
+                        Holder::Gone => {
+                            let _ = std::fs::remove_file(&file);
+                        }
+                        Holder::Runs => return Err(Error::Locked),
+                        Holder::Unclear => return Err(Error::LockUnclear(file)),
                     }
                 }
                 Err(e) => return Err(io(&file, &e)),
@@ -228,21 +249,25 @@ impl Lock {
         Err(Error::Locked)
     }
 
-    /// Whether the lock `file` was left by a process that no longer exists. A holder the system cannot judge is not
-    /// gone: a lock is never taken over by guesswork, and the person can remove the file when they know no update
-    /// runs.
-    fn stale(file: &Path) -> bool {
-        Self::stale_with(file, &HostProcesses)
-    }
-
-    fn stale_with(file: &Path, source: &dyn ProcessSource) -> bool {
+    /// Who holds the lock `file`. Only a holder that is known to be gone gives it up: a lock is never taken over by
+    /// guesswork, and the person can delete the file when they know that no update runs. A file without a process id
+    /// may be the leftover of a crash or a lock that is being written: that is unclear. This process's own id counts as
+    /// an update of its own that runs, since nobody may be told to delete that lock.
+    fn holder(file: &Path, source: &dyn ProcessSource) -> Holder {
         let Some(pid) = std::fs::read_to_string(file)
             .ok()
             .and_then(|t| t.trim().parse::<u32>().ok())
         else {
-            return false;
+            return Holder::Unclear;
         };
-        pid != std::process::id() && find_pid(source, pid) == PidCheck::NotRunning
+        if pid == std::process::id() {
+            return Holder::Runs;
+        }
+        match find_pid(source, pid) {
+            PidCheck::Running => Holder::Runs,
+            PidCheck::NotRunning => Holder::Gone,
+            PidCheck::Unknown => Holder::Unclear,
+        }
     }
 }
 
@@ -840,10 +865,8 @@ mod tests {
     fn a_held_lock_refuses_a_second_swap_and_a_dead_holders_is_taken_over() {
         let t = install();
         let held = Lock::take(t.path()).unwrap();
-        assert_eq!(
-            apply(t.path(), &names(), "1.0.0", "2.0.0"),
-            Err(Error::Locked)
-        );
+        let again = apply(t.path(), &names(), "1.0.0", "2.0.0");
+        assert_eq!(again, Err(Error::Locked));
         assert_eq!(rollback(t.path()), Err(Error::Locked));
         drop(held);
         apply(t.path(), &names(), "1.0.0", "2.0.0").unwrap();
@@ -857,21 +880,45 @@ mod tests {
     }
 
     #[test]
-    fn a_lock_is_stale_only_when_its_holder_is_known_to_be_gone() {
+    fn a_lock_whose_holder_cannot_be_checked_is_named_and_never_taken_over() {
+        let t = install();
+        for left in ["", "junk"] {
+            write_file(&t.path().join(WORK), "lock", left.as_bytes());
+            let refused = apply(t.path(), &names(), "1.0.0", "2.0.0").unwrap_err();
+            let file = t.path().join(WORK).join("lock");
+            assert_eq!(refused, Error::LockUnclear(file.clone()));
+            let said = refused.to_string();
+            assert!(said.contains(&file.display().to_string()), "{said}");
+            assert!(said.contains("safe to delete"), "{said}");
+            assert_eq!(std::fs::read_to_string(&file).unwrap(), left);
+            assert_eq!(read(&t, "raul").as_deref(), Some("raul 1"));
+        }
+        assert_eq!(
+            Error::Locked.to_string(),
+            "another update of this install is running"
+        );
+    }
+
+    #[test]
+    fn a_lock_is_given_up_only_when_its_holder_is_known_to_be_gone() {
         use nvbase_process::FakeProcesses;
         let t = install();
         let file = t.path().join("lock");
         std::fs::write(&file, "4242").unwrap();
         let alive = FakeProcesses::new().running(4242, "raul");
-        assert!(!Lock::stale_with(&file, &alive));
-        assert!(Lock::stale_with(&file, &FakeProcesses::new()));
+        assert_eq!(Lock::holder(&file, &alive), Holder::Runs);
+        let none = FakeProcesses::new();
+        assert_eq!(Lock::holder(&file, &none), Holder::Gone);
         // The system cannot say: the lock stays.
-        assert!(!Lock::stale_with(&file, &FakeProcesses::blind()));
-        // This process's own id is never stale, and a file that is no process id is not stale either.
+        assert_eq!(
+            Lock::holder(&file, &FakeProcesses::blind()),
+            Holder::Unclear
+        );
+        // This process's own id is an update of its own, and a file that is no process id says nothing.
         std::fs::write(&file, std::process::id().to_string()).unwrap();
-        assert!(!Lock::stale_with(&file, &FakeProcesses::new()));
+        assert_eq!(Lock::holder(&file, &none), Holder::Runs);
         std::fs::write(&file, "junk").unwrap();
-        assert!(!Lock::stale_with(&file, &FakeProcesses::new()));
+        assert_eq!(Lock::holder(&file, &none), Holder::Unclear);
     }
 
     #[test]

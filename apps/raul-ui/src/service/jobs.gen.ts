@@ -198,6 +198,8 @@ export type VerifyRequestFailOn = 'info' | 'warning' | 'error'
 
 /** What `verify` is asked. */
 export interface VerifyRequest {
+  /** A catalogue file to check the script extender plugins against, in place of the one that nvmod brings. */
+  catalog?: string | null
   /** The severity at or above which a finding of the Doctor fails the verification. */
   fail_on?: VerifyRequestFailOn
   /** The name of the Instance to verify. Without it, the current Instance. */
