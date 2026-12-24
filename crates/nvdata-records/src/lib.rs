@@ -12,6 +12,7 @@
 //! - [`decode`]: bytes to a typed [`Value`], with a coverage statement of how many subrecords a schema explains.
 //! - [`encode`]: a [`Value`] back to bytes, byte for byte for what decodes.
 //! - [`builtin`]: the shipped layouts ([`Schema::builtin`]).
+//! - [`table`]: from the plugin files of a load order to one table with every version of every record.
 //!
 //! Form ids stay [`nvdata_resolve::RawFormId`] in a decoded value, as the file stores them. Resolving them is the
 //! caller's job through a `MasterMap` of `nvdata-resolve`. Text is Windows-1252 through `nvdata-text`.
@@ -25,6 +26,7 @@ pub mod encode;
 mod fixtures;
 pub mod schema;
 mod strict;
+pub mod table;
 pub mod value;
 
 pub use builtin::Game;

@@ -13,6 +13,7 @@ libfuzzer-sys = "0.4.13"
 nvdata-esm = { path = "../../crates/nvdata-esm" }
 nvdata-inflate = { path = "../../crates/nvdata-inflate" }
 nvdata-records = { path = "../../crates/nvdata-records" }
+nvdata-resolve = { path = "../../crates/nvdata-resolve" }
 nvdata-text = { path = "../../crates/nvdata-text" }
 nvdata-script = { path = "../../crates/nvdata-script" }
 nvdata-vfs = { path = "../../crates/nvdata-vfs" }
@@ -85,6 +86,13 @@ bench = false
 [[bin]]
 name = "record_decode"
 path = "fuzz_targets/record_decode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "record_table"
+path = "fuzz_targets/record_table.rs"
 test = false
 doc = false
 bench = false

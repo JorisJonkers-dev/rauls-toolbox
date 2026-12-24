@@ -22,6 +22,7 @@ pub mod pe;
 pub mod plugin;
 pub mod plugin_builder;
 pub mod plugin_file;
+pub mod record_order;
 pub mod rng;
 pub mod save;
 pub mod script_blob;

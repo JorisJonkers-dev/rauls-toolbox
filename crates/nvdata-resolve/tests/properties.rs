@@ -8,8 +8,11 @@
     clippy::cast_sign_loss
 )]
 
+use std::collections::BTreeMap;
+
 use nvdata_resolve::{
     Error, FormId, FormKey, LoadOrder, LocalId, MasterMap, PluginKey, PluginSlot, RawFormId,
+    RecordKind, RecordTable, RecordVersion,
 };
 use proptest::prelude::*;
 
@@ -196,6 +199,41 @@ proptest! {
                 prop_assert_eq!(id.legacy_u32(), Some(raw.as_u32()));
             }
             Err(_) => prop_assert!(usize::from(byte) > masters),
+        }
+    }
+
+    #[test]
+    fn a_table_is_the_versions_by_record_and_load_order_however_they_come(
+        held in proptest::collection::btree_map((0..40_u32, 0..300_u32), any::<bool>(), 0..200),
+        turn in 0..200_usize,
+    ) {
+        let versions: Vec<RecordVersion<usize>> = held
+            .iter()
+            .enumerate()
+            .map(|(handle, (&(local, plugin), &deleted))| RecordVersion {
+                id: FormId::from_parts(0, local).unwrap(),
+                plugin: PluginSlot::new(plugin).unwrap(),
+                kind: RecordKind::new(*b"MISC"),
+                deleted,
+                handle,
+            })
+            .collect();
+        let table = RecordTable::new(versions.clone());
+        let mut turned: Vec<_> = versions.iter().copied().rev().collect();
+        turned.rotate_left(turn % versions.len().max(1));
+        prop_assert_eq!(&RecordTable::new(turned), &table);
+
+        let mut model: BTreeMap<FormId, Vec<RecordVersion<usize>>> = BTreeMap::new();
+        for version in versions {
+            model.entry(version.id).or_default().push(version);
+        }
+        prop_assert_eq!(table.len(), model.len());
+        prop_assert_eq!(table.records().count(), model.len());
+        for (id, expected) in model {
+            prop_assert_eq!(table.versions(id), &expected[..]);
+            let last = expected.last().unwrap();
+            prop_assert_eq!(table.winner(id), Some(last));
+            prop_assert_eq!(table.object(id), Some(last).filter(|version| !version.deleted));
         }
     }
 }

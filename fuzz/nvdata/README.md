@@ -15,5 +15,6 @@ cargo +nightly fuzz run --fuzz-dir fuzz/nvdata read_header -- -max_total_time=60
 | `text_lines` | `nvdata_text::lines` | One line more than there are line feeds, none holds a line feed, and the lines are no longer together than the text |
 | `script_group` | `nvdata_script::parse_group` | A group that reads carries its name, and every row carries the group's name and origin. The first byte is the length of the name |
 | `vfs_read_limited` | `nvdata_vfs::limited::read_limited_from` | The input is given back whole; an input that starts with a zero byte also reads a reader of a length within three bytes of the limit, which is read up to the limit and refused beyond it |
+| `record_table` | `nvdata_records::table`, `nvdata_resolve::RecordTable` | Three plugins of one load order give the same table and the same problems in two orders of reading; the versions of a record are in load order and the last one counts; the limits hold; every version that was kept is there to read. For each plugin a byte for the mode, two for the length and then its bytes; an odd mode puts `TES4` in front |
 
 `seeds/<target>/` holds tiny hand-made inputs, one file per seed (`00`, `01`, ...): an empty file, one byte, and short malformed inputs of the target's format. Seeds are written by hand, never taken from real game or mod files, and none starts with a game file's signature.
