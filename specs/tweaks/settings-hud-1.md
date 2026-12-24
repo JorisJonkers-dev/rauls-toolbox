@@ -527,7 +527,7 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 
 ### C43
 
-- claim: `bLocalMapRespawnedCellIndicator` colours cells on the local map. Options in section `Respawned Cell Indicator`: `bColorRespawnedCells` (reset cells in red), `bColorUnvisitedCells` (white; the readme's summary line says visited cells are the white ones).
+- claim: `bLocalMapRespawnedCellIndicator` colours cells on the local map. Options in section `Respawned Cell Indicator`: `bColorRespawnedCells` (reset cells in red), `bColorUnvisitedCells` (white). Two readings are kept: the name and the text of the option and the changelog of version 5.70 give white to cells not yet visited, the summary line of the readme and the description give it to visited cells. The request is [tweaks-local-map-cell-colours](../observations/tweaks-local-map-cell-colours.md).
 - tag: documented
 - source: https://www.nexusmods.com/newvegas/mods/66347?tab=docs
 - method: read; page saved 2026-11-21

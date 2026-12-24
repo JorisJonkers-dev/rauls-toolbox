@@ -340,7 +340,7 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 
 ## Open questions
 
-- One page says an int is usually 32 bits and holds 32 flags; the page on int says an int variable is stored as a double-precision number, which holds whole numbers well beyond 32 bits. How many bits survive in an int variable is not settled; both are kept.
+- One page says an int is usually 32 bits and holds 32 flags; the page on int says an int variable is stored as a double-precision number, which holds whole numbers well beyond 32 bits. The two may both be right: the pages of the extender's bit functions give 32 bits for the numbers those functions take, whatever the variable can hold. How many bits survive in an int variable is not settled; both are kept. The request is [script-int-variable-width](../observations/script-int-variable-width.md).
 - Operator precedence: no page of this group ranks the operators. The beginner's page only advises parentheses.
 - Does the right side of an and or of an or run when the left side already decides the result? No page of this group says.
 - In which order are the arguments of a call worked out?

@@ -18,6 +18,8 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 | Page | Address | Saved |
 | --- | --- | --- |
 | Nexus, lStewieAl's Tweaks and Engine Fixes, documentation tab (readme for version 9.87) | https://www.nexusmods.com/newvegas/mods/66347?tab=docs | 2026-11-21 |
+| Nexus, lStewieAl's Tweaks and Engine Fixes, description | https://www.nexusmods.com/newvegas/mods/66347 | 2026-11-21 |
+| A player's shared settings file with the plugin's own comments | https://gist.githubusercontent.com/simonLeary42/7806a9f7d5b6e854726c8171e217cbae/raw/nvse_stewie_tweaks.ini | 2026-11-21 |
 
 ## Claims
 
@@ -335,10 +337,10 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 
 ### C27
 
-- claim: `bPartialReloads` supports separate reload animations, with names ending in _partial, for a reload with rounds left; the readme's second sentence states the condition the other way round (empty magazine).
+- claim: `bPartialReloads` supports separate reload animations, with names ending in _partial, for a reload with rounds left in the magazine. The mod's description says so, as do the first sentence of the readme and the comment at the key in a settings file the plugin wrote. The second sentence of the readme names an empty magazine and is taken for a slip.
 - tag: documented
-- source: https://www.nexusmods.com/newvegas/mods/66347?tab=docs
-- method: read; page saved 2026-11-21
+- source: https://www.nexusmods.com/newvegas/mods/66347
+- method: read; page saved 2026-11-21; also read https://www.nexusmods.com/newvegas/mods/66347?tab=docs (saved 2026-11-21) and https://gist.githubusercontent.com/simonLeary42/7806a9f7d5b6e854726c8171e217cbae/raw/nvse_stewie_tweaks.ini (saved 2026-11-21)
 - tried: rung 1
 - date: 2026-12-14
 - by: JorisJonkers-dev

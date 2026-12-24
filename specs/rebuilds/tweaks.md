@@ -117,12 +117,13 @@ All under `specs/tweaks/`; 958 claims in 27 files.
 - The register of sections and keys as one player's shared file shows them, built mechanically: names and numeric values only, confidence low, no comments and no text values (263 claims), in six parts:
   - [1](../tweaks/ini-register-1.md) and [2](../tweaks/ini-register-2.md) and [3](../tweaks/ini-register-3.md) and [4](../tweaks/ini-register-4.md) and [5](../tweaks/ini-register-5.md) and [6](../tweaks/ini-register-6.md)
 
-The readme and the register are of different versions, so a key may be in one and not in the other. Two places where the readme contradicts itself are recorded inside their claims (`bLocalMapRespawnedCellIndicator`, `bPartialReloads`).
+The readme and the register are of different versions, so a key may be in one and not in the other. Two places where the readme contradicts itself are recorded inside their claims: `bPartialReloads`, which the mod's description settles, and `bLocalMapRespawnedCellIndicator`, which is open.
 
 ## What to observe
 
 - [tweaks-command-opcode-and-version-checks](../observations/tweaks-command-opcode-and-version-checks.md): the opcode of the command, the version thresholds and the settings that dependent mods ask for (rung 2).
 - [tweaks-fresh-settings-file](../observations/tweaks-fresh-settings-file.md): the file the plugin writes when none exists, which gives the true defaults (rung 3).
+- [tweaks-local-map-cell-colours](../observations/tweaks-local-map-cell-colours.md): which cells the local map colours white (rung 3).
 - What `StewieGetValue` returns for a key or section that does not exist, and whether names match without regard to case (rung 3).
 - The name of the folder for extra game-setting files, on which two pages differ (rung 3).
 - The co-save data: which features write it and how large it is (rung 3; layout only if a save from the original has to load).

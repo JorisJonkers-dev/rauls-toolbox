@@ -294,7 +294,7 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 ## Open questions
 
 - In which order do the scripts of different objects, quests and effects run within one frame? No page of this group says.
-- One page says an object script runs every frame in which its object or the container is loaded, another that object scripts run even on disabled references. Whether a disabled reference in a cell that is not loaded runs its script is not settled by either.
+- One page says an object script runs every frame in which its object or the container is loaded, another that object scripts run even on disabled references. Whether a disabled reference in a cell that is not loaded runs its script is not settled by either, nor by the page of DisableAlt, which says the same as the second. Both are kept. The request is [script-disabled-reference-unloaded-cell](../observations/script-disabled-reference-unloaded-cell.md).
 - When exactly does the first run of a quest script fall after the quest starts, and is the delay counted in game time or in real time?
 - Which block types may a quest script use: only GameMode and MenuMode? The pages say what it cannot use.
 - Does a block with a parameter run when the parameter does not match, and how many parameters can a block type take? The page shows one case with one parameter.

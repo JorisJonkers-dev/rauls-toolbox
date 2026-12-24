@@ -528,7 +528,7 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 
 ### C40
 
-- claim: `GetStringVariable` takes VarName (string) and an optional Parent (a scripted object or quest), and returns the text of the string variable with that name in the script of the calling reference or of Parent. It exists since version 6.4.6. The syntax line labels the result as a form, while the description and example treat it as a string.
+- claim: `GetStringVariable` takes VarName (string) and an optional Parent (a scripted object or quest), and returns the text of the string variable with that name in the script of the calling reference or of Parent. It exists since version 6.4.6. The result is a string: the description and the example, which stores it in a string variable, both say so; the label of a form in the syntax line is taken for a slip.
 - tag: documented
 - source: https://geckwiki.com/index.php?title=GetStringVariable
 - method: read; page saved 2026-11-21

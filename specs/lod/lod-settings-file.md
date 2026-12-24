@@ -8,7 +8,7 @@ status: draft
 
 ## Scope
 
-The small file that says where the grid of distant terrain of a worldspace starts, how wide its steps are and which levels of detail exist. The one saved page describes the file of Skyrim, a later game of the same family, and is very short. Whether New Vegas has a file of this layout is an open question and the last claim is a hypothesis.
+The small file that says where the grid of distant terrain of a worldspace starts, how wide its steps are and which levels of detail exist. One saved page describes the file of Skyrim, a later game of the same family, and is very short. A guide says a little about the file of New Vegas. Its layout is known only as a reading of two files, which the open questions name.
 
 ## Sources
 
@@ -18,6 +18,7 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 | Page | Address | Saved |
 | --- | --- | --- |
 | UESP, Skyrim Mod:LOD Settings File Format | https://en.uesp.net/wiki/Skyrim_Mod:LOD_Settings_File_Format | 2026-11-21 |
+| Nexus Mods Wiki, LOD Generation For New Vegas and Fallout 3 | https://wiki.nexusmods.com/index.php?title=LOD_Generation_For_New_Vegas_and_Fallout_3&oldid=40231 | 2026-11-21 |
 
 ## Claims
 
@@ -57,8 +58,20 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 - confidence: medium
 - falsified-by: A file with the extension lod and 16 bytes in the lodsettings folder of the player's New Vegas data, loose or in an archive, that the game reads.
 
+### C4
+
+- claim: In Fallout 3 and New Vegas each worldspace with distant terrain has a file named after it with the extension dlodsettings in the folder LODSettings. The editor writes it when it builds the distant terrain. It holds the cell coordinates of the south-west corner of the worldspace, which the names of the block files need to line up with the terrain. The page also says that the tool it describes for making distant objects skips a worldspace without the file.
+- tag: documented
+- source: https://wiki.nexusmods.com/index.php?title=LOD_Generation_For_New_Vegas_and_Fallout_3&oldid=40231
+- method: read; page last edited 2018-11-15, saved 2026-11-21
+- tried: rung 1
+- date: 2026-12-24
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A settings file made by the editor for a worldspace whose south-west cell does not occur in the file.
+
 ## Open questions
 
 - Byte order of the five numbers: the page does not state it.
 - Is the step stored as the exponent or as the power of two itself, and in which unit (cells) are the edges and sizes? The page gives names only.
-- Which file holds these settings in New Vegas and what is its layout? Wanted: a public page on the LOD settings file of Fallout 3 or New Vegas.
+- What do the 24 bytes of the file of New Vegas mean (claims C3 and C4)? No public page gives the layout. A reading of two files is in [the notes of lodwright](../../docs/components/lodwright/spec/lod-settings.md): lowest level, highest level, width in cells, south-west cell, north-east cell and a last number. The first number is 4 in all 53 files of both games; the last is 4 in these two files, and nothing is recorded about it for the others. The request [lod-settings-field-layout](../observations/lod-settings-field-layout.md) checks it against all files, and [lod-settings-field-meaning](../observations/lod-settings-field-meaning.md) asks after that what the game does with each field.
