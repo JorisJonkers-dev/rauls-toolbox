@@ -78,22 +78,42 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # No fuzz target exists yet. The steps start working with the first `fuzz/<component>/Cargo.toml` or `crates/<package>/fuzz/Cargo.toml`.
       - name: Install cargo-fuzz and a nightly toolchain
         if: hashFiles('fuzz/*/Cargo.toml', 'crates/*/fuzz/Cargo.toml') != ''
         run: |
           rustup toolchain install nightly --profile minimal
           cargo install --locked --version 0.13.2 cargo-fuzz
+      # A target that fails does not stop the ones after it. The job is red at the end and names each one. Nothing is
+      # uploaded: cargo-fuzz writes the failing input to the log.
       - name: Run each target briefly
         if: hashFiles('fuzz/*/Cargo.toml', 'crates/*/fuzz/Cargo.toml') != ''
         run: |
+          failed=()
           for manifest in fuzz/*/Cargo.toml crates/*/fuzz/Cargo.toml; do
             [ -f "$manifest" ] || continue
             fuzz_dir=$(dirname "$manifest")
-            cargo +nightly fuzz list --fuzz-dir "$fuzz_dir" | while read -r target; do
-              cargo +nightly fuzz run --fuzz-dir "$fuzz_dir" "$target" -- -max_total_time=60
-            done
+            if ! targets=$(cargo +nightly fuzz list --fuzz-dir "$fuzz_dir"); then
+              failed+=("$fuzz_dir (its targets cannot be listed)")
+              continue
+            fi
+            [ -n "$targets" ] || failed+=("$fuzz_dir (lists no targets)")
+            while read -r target; do
+              [ -n "$target" ] || continue
+              echo "::group::$fuzz_dir $target"
+              cargo +nightly fuzz run --fuzz-dir "$fuzz_dir" "$target" -- -max_total_time=60 </dev/null ||
+                failed+=("$fuzz_dir $target")
+              echo "::endgroup::"
+            done <<<"$targets"
           done
+          if [ "${#failed[@]}" -gt 0 ]; then
+            printf '::error title=Fuzz target failed::%s\n' "${failed[@]}"
+            {
+              echo "Fuzz targets that failed (the failing input is in the log):"
+              echo
+              printf -- '- %s\n' "${failed[@]}"
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
 
   mutants:
     name: Mutation twins of the crates changed in the last day
