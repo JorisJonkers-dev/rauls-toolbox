@@ -8,38 +8,55 @@ A restore first snapshots the state it is about to replace, so it can be undone.
 
 ## State
 
-Built. Snapshots can be made, listed, verified, pinned, unpinned, pruned and restored. `nvmod backup pin` and `unpin` are
-commands, and also jobs of `nvmod-api` (`backup.pin`, `backup.unpin`). Snapshots made by Mod Organizer 2 itself in a
+Built. Snapshots can be made, listed, verified, pinned, unpinned, pruned and restored with `raul backup`; each command
+runs the job of `nvmod-api` that `nvmod backup` runs. Snapshots made by Mod Organizer 2 itself in a
 profile folder (the lists with a stamp in the name) are listed and can be restored, never pruned.
 
 ## How to use it
 
 ```sh
-nvmod backup create --instance ~/fnv --profile Default            # add --with-saves to include the saves
-nvmod backup list --instance ~/fnv --profile Default
-nvmod backup restore latest --instance ~/fnv --profile Default    # or an id such as 20231114T221320Z
-nvmod backup pin 20231114T221320Z --instance ~/fnv                 # prune never removes a pinned snapshot
-nvmod backup unpin 20231114T221320Z --instance ~/fnv               # prune treats it like any other again
-nvmod backup prune --instance ~/fnv --keep 10 --days 14 --dry-run # drop --dry-run to remove
+raul backup create                      # add --with-saves to include the saves
+raul backup list
+raul backup restore latest              # or an id such as 20231114T221320Z
+raul backup pin 20231114T221320Z        # prune never removes a pinned snapshot
+raul backup unpin 20231114T221320Z      # prune treats it like any other again
+raul backup prune --keep 10 --days 14   # shows what would go and asks; there is no undo
 ```
 
-Every command prints JSON with `--json`. `install`, `mods` and `sort --apply` take a snapshot first when the newest one
+Every command takes `--instance <name>` for an Instance other than the current one, `--profile <name>` for a Profile
+other than the active one, and `--json`. A command that changes something shows what it would do and asks `Go on? [y/N]`. `--yes` does not ask, and `--dry-run`
+shows the plan and stops. Where nobody can answer, as in a script, the command refuses (exit 2) unless one of the two is
+given.
+
+The older command `nvmod backup` still exists and follows the same rules. It takes the folder of the Instance
+(`--instance <dir>`) and does not ask. `install`, `mods` and `sort --apply` take a snapshot first when the newest one
 is older than an hour. The defaults (an hour, the newest 10, one per day for 14 days) change in `.nvmod/backups.json`.
 
 ## What happens
 
+- A `raul` command that changes something holds the lock of the Instance while it plans and while it applies. The plans
+  of `restore`, `pin` and `unpin` hold the list of the snapshots, and the plan of `prune` names the snapshots that go.
+  When a snapshot was made or removed between the plan and the yes, the command refuses with "the plan is out of date"
+  and changes nothing; run it again. So `restore latest` restores the snapshot that was the latest when it was shown.
+- `raul backup restore` with an id that the Profile does not have is refused after the yes, and nothing is written. `pin`
+  asks nothing when the snapshot is pinned already.
 - An id is the UTC time of the snapshot, `20231114T221320Z`. Two snapshots in the same second get `-02`, `-03`.
 - `create` writes into a hidden `.partial` folder and renames it when complete, so a snapshot is whole or absent. A file
-  that is a link or larger than 16 MiB, or a name that is not a plain relative path, refuses the snapshot.
+  that is a link or larger than 16 MiB, or a name that is not a plain relative path, refuses the snapshot. So does a
+  folder of the Profile, and with `--with-saves` one below `saves/`, that cannot be read whole or is nested deeper
+  than 64: a snapshot never lacks files without saying so.
 - `restore` verifies the snapshot against its manifest first (exit 3 on a mismatch, nothing changed), takes a snapshot
   of the current state, writes each file through a temporary file and a rename, and removes tracked files the snapshot
   did not have (only for snapshots of nvmod, not for those of MO2). If the profile has a Staging tree it is built again.
   A failing step puts the earlier state back; the journal `restore.journal.json` says `complete`, `rolled-back` or
   `failed`. It refuses while the game runs.
 - `prune` keeps the newest few, the newest of each recent day and every pinned snapshot; a pinned snapshot does not
-  use up a place of the newest few. `--dry-run` names what would go and removes nothing.
+  use up a place of the newest few, and neither does one whose manifest cannot be read. `--dry-run` names what would go
+  and removes nothing.
 - A pin file is written through a temporary file and a rename: a crash cannot leave half a pin file. Before this change
-  it was a plain write. A pin file of another schema, or one that cannot be read, pins nothing.
+  it was a plain write. While a pin file is of another schema or cannot be read, nobody knows which snapshots are pinned:
+  `prune` (a dry run too), `pin`, `unpin` and the removal of a snapshot are refused (exit 2) and change nothing, and
+  `list` shows no pins.
 - A snapshot id that names a day that does not exist (`20230231T...`) is no longer read as the next month; it has no time
   and so is never pruned by age.
 
@@ -53,6 +70,9 @@ is older than an hour. The defaults (an hour, the newest 10, one per day for 14 
 
 ## Where it lives
 
-- Crate: [`nvmod-backup`](../../crates/nvmod-backup/), the command in [`nvmod-cli`](../../crates/nvmod-cli/src/backup.rs).
+- Crate: [`nvmod-backup`](../../crates/nvmod-backup/), the rules as jobs in `nvmod-api` (`backup.rs`), the `raul` commands
+  in [`raul-jobs`](../../crates/raul-jobs/src/backup.rs), the older command in
+  [`nvmod-cli`](../../crates/nvmod-cli/src/backup.rs).
 - Time arithmetic: [`nvbase-time`](../../crates/nvbase-time/README.md). Component: [nvmod](../components/nvmod.md).
-- Tests: unit tests in the crate (72), `crates/nvmod-backup/tests/`, `crates/nvmod-cli/tests/backup.rs`.
+- Tests: unit tests in the crate (75), `crates/nvmod-backup/tests/`, `crates/nvmod-cli/tests/backup.rs`; the test module
+  of `crates/raul-jobs/src/backup.rs`, which also walks one Instance from its making to a restore.
