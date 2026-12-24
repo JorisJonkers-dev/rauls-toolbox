@@ -2702,7 +2702,10 @@ name = "nvsim-core"
 version = "0.0.0"
 dependencies = [
  "nvbase-digest",
+ "nvdata-esm",
+ "nvdata-records",
  "nvdata-resolve",
+ "nvdata-testkit",
  "proptest",
  "workspace-hack",
 ]
