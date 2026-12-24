@@ -1130,3 +1130,268 @@ fn a_catalogue_of_one_crate_says_where_its_paths_start_when_all_are_read_togethe
         );
     }
 }
+
+/// A group of the old programs: one item in it works in this program, and two work nowhere yet.
+const OLD: &str = r#"[group]
+id = "play.old"
+title = "The old window"
+origin = "ours"
+reach = "old programs"
+
+[[item]]
+id = "start"
+title = "Start the game"
+status = "implemented"
+evidence = ["tests/play.rs#fn it_plays"]
+
+[[item]]
+id = "trace"
+title = "Trace the game"
+status = "partial"
+gated = "needs the game"
+
+[[item]]
+id = "both"
+title = "Stop the game"
+status = "implemented"
+reach = "this program"
+
+[[item]]
+id = "none"
+title = "Pause the game"
+
+[[item]]
+id = "later"
+title = "Record the game"
+status = "deferred"
+reason = "after the first release"
+"#;
+
+/// The other way round: a group of this program with one item that only the old programs have.
+const NEW: &str = r#"[group]
+id = "play.new"
+title = "The new window"
+origin = "ours"
+
+[[item]]
+id = "start"
+title = "Start the game from the new window"
+status = "implemented"
+
+[[item]]
+id = "export"
+title = "Export the settings"
+status = "implemented"
+reach = "old programs"
+"#;
+
+/// The catalogue `app` with the groups `OLD` and `NEW`, a tag for each item that is built, and the path of results in
+/// which every test passed on all three systems.
+fn two_reaches() -> (Repo, String) {
+    let r = repo();
+    r.remove("catalogue/app/play/launch.toml");
+    r.write("catalogue/app/play/old.toml", OLD);
+    r.write("catalogue/app/play/new.toml", NEW);
+    r.write(
+        "tests/play.rs",
+        "#[test]\nfn it_plays() {\n    covers(&[\n        ids::play::old::START,\n        ids::play::old::TRACE,\n        ids::play::old::BOTH,\n        ids::play::new::START,\n        ids::play::new::EXPORT,\n    ]);\n}\n",
+    );
+    let runs = ["linux", "windows", "macos"].map(|os| {
+        json!({"os": os, "cases": [{"suite": "demo::play", "name": "it_plays", "outcome": "pass"}]})
+    });
+    let results = json!({"schema": "tally-results.v1", "runs": runs});
+    r.write("results.json", &results.to_string());
+    let results = r.path("results.json").to_string_lossy().into_owned();
+    (r, results)
+}
+
+#[test]
+fn a_feature_that_only_the_old_programs_have_is_not_built_also_when_its_tests_passed_everywhere() {
+    covers(&[ids::progress::model::REACH, ids::progress::model::TOTAL]);
+    let (r, results) = two_reaches();
+    let v = report(
+        &r,
+        &[
+            "--tracks",
+            "--depth",
+            "3",
+            "--format",
+            "json",
+            "--results",
+            &results,
+        ],
+    );
+    let play = &v["tracks"][0]["capabilities"][1];
+    assert_eq!(play["id"], "play", "{v:#}");
+    let want = json!([
+        {
+            "id": "play.new",
+            "catalogue": "app",
+            "title": "The new window",
+            "counts": {"total": 2, "not_built": 1, "built": 0, "tested": 0, "proven": 1, "usable": 1, "works_another_way": 1, "needs_game": 0},
+            "features": [
+                {"id": "play.new.start", "title": "Start the game from the new window", "stage": "proven"},
+                {"id": "play.new.export", "title": "Export the settings", "stage": "not_built", "works_another_way": true, "reach": "old programs"},
+            ],
+        },
+        {
+            "id": "play.old",
+            "catalogue": "app",
+            "title": "The old window",
+            "counts": {"total": 5, "not_built": 4, "built": 0, "tested": 0, "proven": 1, "usable": 1, "works_another_way": 2, "needs_game": 0},
+            "features": [
+                {"id": "play.old.start", "title": "Start the game", "stage": "not_built", "works_another_way": true, "reach": "old programs"},
+                {"id": "play.old.trace", "title": "Trace the game", "stage": "not_built", "works_another_way": true, "reach": "old programs"},
+                {"id": "play.old.both", "title": "Stop the game", "stage": "proven"},
+                {"id": "play.old.none", "title": "Pause the game", "stage": "not_built"},
+                {"id": "play.old.later", "title": "Record the game", "stage": "not_built", "later": true},
+            ],
+        },
+    ]);
+    let sets = play["feature_sets"].as_array().unwrap();
+    let app: Vec<&Value> = sets.iter().filter(|s| s["catalogue"] == "app").collect();
+    assert_eq!(json!(app), want, "{play:#}");
+    // The track also counts the four features of the other catalogue.
+    let counts = &v["tracks"][0]["counts"];
+    let n = |key: &str| counts[key].as_u64().unwrap();
+    assert_eq!(
+        (n("total"), n("usable"), n("works_another_way")),
+        (11, 4, 3)
+    );
+    assert_eq!(
+        n("not_built") + n("built") + n("tested") + n("proven"),
+        n("total"),
+        "{counts}"
+    );
+}
+
+#[test]
+fn the_check_and_the_counts_of_a_catalogue_do_not_change_with_the_reach_of_its_features() {
+    covers(&[ids::progress::model::REACH]);
+    let (r, results) = two_reaches();
+    let file = "catalogue/app/tally.toml";
+    r.write(
+        file,
+        &(r.read(file)
+            + "\n[[evidence]]\nkind = \"tsv\"\npath = \"state.tsv\"\nstatus_column = \"state\"\nimplemented = [\"done\"]\ngroups = [\"play.old\"]\n"),
+    );
+    r.write(
+        "state.tsv",
+        "id\tstate\nplay.old.start\tdone\nplay.old.trace\tdone\nplay.old.both\tdone\n",
+    );
+    // The other line of the group would say nothing new without the first one.
+    r.edit(
+        "catalogue/app/play/old.toml",
+        "reach = \"this program\"\n",
+        "",
+    );
+    let read = || {
+        let (code, checked) = check(&r, "app");
+        assert_eq!(code, 0, "{checked}");
+        let args = [
+            "--catalogue",
+            "catalogue/app",
+            "--format",
+            "json",
+            "--depth",
+            "3",
+            "--results",
+            &results,
+        ];
+        let mut v = report(&r, &args);
+        let tracks = v.as_object_mut().unwrap().remove("tracks").unwrap();
+        let usable = tracks[0]["counts"]["usable"].clone();
+        (checked, v, usable)
+    };
+    let (checked, counted, usable) = read();
+    assert_eq!(counted["totals"]["covered"], 4, "{counted:#}");
+    assert_eq!(usable, 1);
+    r.edit(
+        "catalogue/app/play/old.toml",
+        "reach = \"old programs\"\n",
+        "",
+    );
+    let (checked_without, counted_without, usable_without) = read();
+    assert_eq!(checked, checked_without);
+    assert_eq!(counted, counted_without);
+    assert_eq!(usable_without, 4);
+}
+
+#[test]
+fn a_reach_that_the_status_contradicts_is_refused() {
+    covers(&[ids::progress::model::REACH]);
+    let (r, _) = two_reaches();
+    // The group says it for an item that works nowhere, and that is no mistake.
+    let (code, out) = check(&r, "app");
+    assert_eq!(code, 0, "{out}");
+    assert!(!out.contains("[reach-"), "{out}");
+    let file = "catalogue/app/play/new.toml";
+    for status in [
+        "status = \"missing\"",
+        "status = \"deferred\"\nreason = \"after the first release\"",
+        "status = \"n/a\"\nreason = \"nobody needs it\"",
+        "status = \"implemented\"\nretired = \"nobody needs it\"",
+    ] {
+        r.write(
+            file,
+            &NEW.replace(
+                "status = \"implemented\"\nreach =",
+                &format!("{status}\nreach ="),
+            ),
+        );
+        let (code, out) = check(&r, "app");
+        assert_eq!(code, 1, "{status}: {out}");
+        let found: Vec<&str> = out.lines().filter(|l| l.contains("[reach-")).collect();
+        assert_eq!(found.len(), 1, "{status}: {out}");
+        assert!(
+            found[0].contains("error[reach-not-built]") && found[0].contains("`play.new.export`"),
+            "{status}: {out}"
+        );
+    }
+}
+
+#[test]
+fn a_reach_that_an_item_has_without_the_line_is_a_warning() {
+    covers(&[ids::progress::model::REACH]);
+    for (file, from, to, id) in [
+        (
+            "old.toml",
+            "reach = \"this program\"",
+            "reach = \"old programs\"",
+            "play.old.both",
+        ),
+        (
+            "new.toml",
+            "reach = \"old programs\"",
+            "reach = \"this program\"",
+            "play.new.export",
+        ),
+    ] {
+        let (r, _) = two_reaches();
+        r.edit(&format!("catalogue/app/play/{file}"), from, to);
+        let (code, out) = check(&r, "app");
+        assert_eq!(code, 0, "{out}");
+        let found: Vec<&str> = out.lines().filter(|l| l.contains("[reach-")).collect();
+        assert_eq!(found.len(), 1, "{out}");
+        assert!(
+            found[0].contains("warning[reach-no-use]") && found[0].contains(id),
+            "{out}"
+        );
+    }
+}
+
+#[test]
+fn an_unknown_reach_stops_the_check_and_every_report() {
+    covers(&[ids::progress::model::REACH]);
+    let (r, _) = two_reaches();
+    r.edit(
+        "catalogue/app/play/old.toml",
+        "\"old programs\"",
+        "\"old program\"",
+    );
+    refused(&r, "app", "error[parse]");
+    no_format_reports(&r, "app", 1, &["old.toml: ", "`old program`"]);
+    let (code, out, err) = r.tally(&["report", "--tracks"]);
+    assert_eq!((code, out.as_str()), (1, ""), "{err}");
+    assert!(err.contains("old.toml: "), "{err}");
+}

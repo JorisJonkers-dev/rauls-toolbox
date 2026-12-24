@@ -7,11 +7,11 @@
 //! evidence agrees with the catalogue; tests name only ids that exist, from inside a test, with the full
 //! `ids::` path; no test tags more than ten ids without a `covers-table:` reason; no id of the base revision is
 //! gone without `retired` or an alias; the covered (and tagged) count does not drop below the ratchet; the track and
-//! the capabilities a catalogue names exist.
+//! the capabilities a catalogue names exist; an item that says it works in the old programs is declared to work.
 //! Warnings: ignored tests that tag ids, new items without a tag, titles that are not fit for a reader (errors with
-//! `check.strict_titles`).
+//! `check.strict_titles`), items that repeat the reach they have anyway.
 
-use crate::catalogue::{self, Catalogue, Declared, Error, GroupFile};
+use crate::catalogue::{self, Catalogue, Declared, Error, GroupFile, Reach};
 use crate::ids::tally_ids_gen as idg;
 use crate::import;
 use crate::progress;
@@ -223,6 +223,39 @@ fn check_ids(cat: &Catalogue, out: &mut Vec<Finding>) {
                 out.push(Finding::error(
                     "status-reason",
                     format!("{}: `{}` has an empty `retired` reason", it.file, it.id),
+                ));
+            }
+        }
+    }
+}
+
+/// The `reach` lines of single items. A group may say it for items that work nowhere yet, so its line is not checked.
+fn check_reach(cat: &Catalogue, out: &mut Vec<Finding>) {
+    for g in &cat.groups {
+        for it in &g.items {
+            let Some(own) = it.own_reach else { continue };
+            let works = it.retired.is_none() && it.declared.is_implemented();
+            if own == Reach::OldPrograms && !works {
+                let status = if it.retired.is_some() {
+                    "is retired".to_string()
+                } else {
+                    format!("is declared {:?}", it.declared)
+                };
+                out.push(Finding::error(
+                    "reach-not-built",
+                    format!(
+                        "{}: `{}` says that it works in the old programs but {status}; correct the status or remove its `reach`",
+                        it.file, it.id
+                    ),
+                ));
+            }
+            if own == g.head.reach.unwrap_or_default() {
+                out.push(Finding::warning(
+                    "reach-no-use",
+                    format!(
+                        "{}: `{}` has the same reach without its `reach` line; remove the line",
+                        it.file, it.id
+                    ),
                 ));
             }
         }
@@ -869,6 +902,7 @@ fn check_settings(cat: &Catalogue, out: &mut Vec<Finding>) {
 pub fn run(cat: &Catalogue, scan: &Scan, o: &Options) -> Vec<Finding> {
     let mut out: Vec<Finding> = cat.errors.iter().map(|e| Finding::of("parse", e)).collect();
     check_ids(cat, &mut out);
+    check_reach(cat, &mut out);
     check_settings(cat, &mut out);
     let d = defined(cat, &mut out);
     check_generator(cat, &mut out);

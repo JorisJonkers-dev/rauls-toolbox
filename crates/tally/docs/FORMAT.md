@@ -31,6 +31,7 @@ origin = "original"              # original (the program this repository reimple
 reference = "libloot"            # optional: a source of sources.toml
 items_from = "ref/fns.tsv"       # optional: every row of this list is an item (key = local id)
 items_from_status = "missing"    # optional: the status of those rows that have no [[item]] of their own
+reach = "old programs"           # optional: where the items work: "this program" (default) or "old programs"
 notes = "..."                    # optional
 item_column = "Item"             # optional headings for `tally doc` tables (Feature, Status, Notes)
 status_column = "Status"
@@ -46,6 +47,7 @@ reason = "..."                   # required for n/a and deferred
 gated = "needs the game data"    # optional: implemented, but CI can never cover it
 ref = ["libloot:conditions.file"]  # rows of reference lists this item answers
 evidence = ["src/condition.rs#fn eval_file"]  # files (and text in them) that implement it
+reach = "this program"           # optional: overrides the group's
 aliases = ["conditions.functions.old_name"]
 retired = "why"                  # optional
 origin = "ours"                  # optional: overrides the group's
@@ -127,10 +129,21 @@ Each feature is in exactly one stage, so the four counts add up to the total:
 
 | Stage | States | JSON |
 | --- | --- | --- |
-| Not built | missing (also when it works another way), deferred | `not_built` |
+| Not built | missing (also when it works another way), deferred, built in the old programs only | `not_built` |
 | Built | implemented, gated without a test | `built` |
 | Tested | tagged, passing, gated with a test | `tested` |
 | Proven on Linux, Windows and macOS | covered | `proven` |
+
+A feature is built for a reader when a player can use it in the program that the progress pages are about. A feature
+that is implemented or partial and works only in the programs it replaces says `reach = "old programs"`, in its
+`[[item]]` or in the `[group]` for all items that do not say it themselves, those of `items_from` too. It is then in Not
+built and counted as works another way, never as needs the game, whatever its tests say. Its status, tags and evidence
+stay as they are. Only `tracks` reads `reach`, for the four stages, `usable` and the two footnote counts. The states, the
+report per area with `--missing` and `--origin`, and the other checks do not.
+
+`tally check` refuses an `[[item]]` that says `reach = "old programs"` itself and is missing, deferred, n/a or retired
+(`reach-not-built`); a group may hold such items. It warns about an `[[item]]` whose `reach` is the one it has without
+the line (`reach-no-use`).
 
 `tally report --format json` adds `tracks` to the report of a catalogue that names one (not with `--missing` or
 `--origin`, whose counts are no totals). `tally report --tracks` reads every catalogue in the catalogue directory and
@@ -141,14 +154,15 @@ schema, tool, results
 tracks[]          id, title, counts, catalogues[] and empty_catalogues[] (id; name, optional)
   capabilities[]  id, title, counts
     feature_sets[]  id, catalogue, title, counts                 (--depth 2, the default, and 3)
-      features[]    id, title, stage, later, works_another_way, needs_game   (--depth 3)
+      features[]    id, title, stage, later, works_another_way, needs_game, reach   (--depth 3)
 without_track[]   the catalogues that name no track
 broken[]          those of without_track that a report of their own refuses; only when there are any
 ```
 
 `counts` holds `total`, the four stages, `usable` (built or further: the n of "n of m", where m is `total`), and two
 footnote counts that are part of the stages: `works_another_way` (of `not_built`) and `needs_game` (gated: of `built`
-and `tested`). The three marks of a feature are there only when true; `later` means deferred. A `name` is there only
+and `tested`). The three marks of a feature are there only when true; `later` means deferred. `reach` is there only for a
+feature that is built in the old programs only, and is then `old programs`. A `name` is there only
 when the catalogue gives one. A track that a catalogue names is always there: `catalogues` holds those its counts come
 from, `empty_catalogues` those with no feature in the total. A capability or feature set without one is left out. A group id is unique in its catalogue only, so
 a feature set also names the catalogue's folder. Feature sets and features come in catalogue order.
