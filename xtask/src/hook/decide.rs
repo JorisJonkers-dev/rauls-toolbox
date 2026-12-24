@@ -89,7 +89,12 @@ pub fn relative(root: &Path, absolute: &Path) -> Option<String> {
 /// matched against the path inside the repository; one that starts with `**/` also against
 /// the absolute path, so it reaches folders outside the repository.
 fn glob_matches(glob: &str, absolute: &Path, inside: Option<&str>, home: Option<&Path>) -> bool {
-    let compile = |text: &str| Glob::new(text).ok().map(|glob| glob.compile_matcher());
+    let compile = |text: &str| {
+        // A folder of a Task's Paths stands for everything in it, as for the claim bot and in CI.
+        let all = if text.ends_with('/') { "**" } else { "" };
+        let glob = Glob::new(&format!("{text}{all}")).ok()?;
+        Some(glob.compile_matcher())
+    };
     if let Some(rest) = glob.strip_prefix("~/") {
         let Some(home) = home else { return false };
         let full = format!("{}/{rest}", home.to_string_lossy().trim_end_matches('/'));
@@ -170,9 +175,10 @@ pub fn guard_write(session: &Session<'_>, raw: &str) -> Result<(), String> {
     }
     if session.claim.is_none() && !session.no_task {
         return Err(format!(
-            "this worktree holds no claim, so `{path}` may not be edited. Claim a Task with \
+            "the worktree {} holds no claim, so `{path}` may not be edited. Claim a Task with \
              `cargo xtask claim <issue>`, or start a `--no-task` worktree for a fix of at most \
-             25 lines in one area"
+             25 lines in one area",
+            session.root.display()
         ));
     }
     if BOT_ONLY.contains(&path) {
@@ -470,6 +476,12 @@ mod tests {
         let session = fixture.session();
         assert!(guard_write(&session, "crates/data/nvdata-esm/src/lib.rs").is_ok());
         assert!(guard_write(&session, "crates/raul/raul-cli/src/lib.rs").is_err());
+        // A folder is written with a slash at its end.
+        let mut folder = Fixture::new("build", Some(claim()));
+        folder.claim.as_mut().unwrap().paths = vec!["crates/data/".to_owned()];
+        let session = folder.session();
+        assert!(guard_write(&session, "crates/data/nvdata-esm/src/lib.rs").is_ok());
+        assert!(guard_write(&session, "crates/database/src/lib.rs").is_err());
         let free = Fixture::new("build", None);
         assert!(guard_write(&free.session(), "crates/raul/raul-cli/src/lib.rs").is_ok());
     }

@@ -28,7 +28,11 @@ The session's profile is `.agents/profiles/<name>.toml`, chosen by the environme
 hold the session to that claim. A worktree with neither a `.claim.json` nor the `no-task` mark
 (the file `no-task` in the worktree's git folder, written by `cargo xtask agent new --no-task`)
 has no standing to work: `guard-write` refuses every edit of a path inside the repository.
-Paths outside the repository are not affected.
+
+`guard-write` goes by the worktree that holds the file, not by the folder the session runs in, so
+one session that writes in several worktrees needs a claim in each. The main checkout is one of
+them. A file that is in no worktree of this clone is not affected. An edit that the hook cannot
+judge, because the claim or the profile cannot be read, is refused.
 
 ## Scripts
 

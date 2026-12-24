@@ -67,9 +67,9 @@ cargo xtask title "fix(nvmod-deploy): keep the old tree on a failed step"
   `.claude/worktrees/` or one that git made by hand. `agent rm <name>` removes any of them; when two have the same name it
   asks for the folder. It never removes the main checkout, and it refuses a worktree with changes unless you add `--force`.
 - No work without a live claim: the agent write hook refuses an edit in a worktree with neither a claim file nor the
-  `no-task` mark; the git `pre-commit` hook refuses a commit on a branch other than the claim's; the git `pre-push`
-  hook asks GitHub with `gh` whether the claim is live and refuses the push when it is not, or when GitHub cannot be
-  reached. Only the owner sets `RAUL_ALLOW_OFFLINE_PUSH=1` to push without the network check.
+  `no-task` mark, whichever folder the session runs in; the git `pre-commit` hook refuses a commit on a branch other
+  than the claim's; the git `pre-push` hook asks GitHub with `gh` whether the claim is live and refuses the push when it
+  is not, or when GitHub cannot be reached. Only the owner sets `RAUL_ALLOW_OFFLINE_PUSH=1` to push without the network check.
 - The claim bot refuses a claim whose Paths overlap those of another live claim and names that issue.
 
 ## What `lint` reads

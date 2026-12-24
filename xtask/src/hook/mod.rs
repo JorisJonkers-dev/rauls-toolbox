@@ -16,6 +16,7 @@ use anyhow::{Context, Result};
 use clap::{Args, Subcommand};
 use globset::{Glob, GlobSetBuilder};
 
+use crate::agent::real_path;
 use crate::agents::Profile;
 use crate::git;
 use crate::guard::Limits;
@@ -160,6 +161,25 @@ fn git_text(root: &Path, args: &[&str]) -> Option<String> {
         .then(|| String::from_utf8_lossy(&output.stdout).trim().to_owned())
 }
 
+/// The worktree of this clone that holds a file, and the path of the file inside it.
+///
+/// One session may write in several worktrees, so the folder it runs in does not say whose claim
+/// counts. `None` when the file is in no worktree of the clone that `root` belongs to.
+fn worktree_of(root: &Path, raw: &str) -> Option<(PathBuf, String)> {
+    let shared_folder = |dir: &Path| {
+        let args = ["rev-parse", "--path-format=absolute", "--git-common-dir"];
+        git_text(dir, &args).map(|folder| real_path(Path::new(&folder)))
+    };
+    let file = real_path(&decide::resolve(root, std::env::home_dir().as_deref(), raw));
+    let folder = file.ancestors().skip(1).find(|folder| folder.is_dir())?;
+    let worktree = PathBuf::from(git_text(folder, &["rev-parse", "--show-toplevel"])?);
+    if shared_folder(&worktree)? != shared_folder(root)? {
+        return None;
+    }
+    let inside = decide::relative(&real_path(&worktree), &file)?;
+    Some((worktree, inside))
+}
+
 /// The number of commits on `HEAD` that no remote has.
 fn unpushed_commits(root: &Path) -> usize {
     git_text(root, &["rev-list", "--count", "HEAD", "--not", "--remotes"])
@@ -173,14 +193,18 @@ fn no_task_marked(root: &Path) -> bool {
         .is_some_and(|dir| Path::new(&dir).join(NO_TASK_MARKER).is_file())
 }
 
+/// Decides one event. An error lets an agent's tool go on, so an edit that cannot be judged,
+/// because the claim or the profile cannot be read, is refused.
 fn decide(command: Command, root: &Path, event: &Event) -> Result<Result<(), String>> {
-    let claim = match load_claim(root) {
-        // An error lets an agent's tool go on, so a claim nobody can read refuses the edit itself.
-        Err(error) if matches!(command, Command::GuardWrite) => {
-            return Ok(Err(format!("{error:#}")));
-        }
-        claim => claim?,
-    };
+    let verdict = judge(command, root, event);
+    if matches!(command, Command::GuardWrite) {
+        return Ok(verdict.unwrap_or_else(|error| Err(format!("{error:#}"))));
+    }
+    verdict
+}
+
+fn judge(command: Command, root: &Path, event: &Event) -> Result<Result<(), String>> {
+    let claim = load_claim(root)?;
     Ok(match command {
         Command::GitPreCommit => {
             let branch = git_text(root, &["rev-parse", "--abbrev-ref", "HEAD"]);
@@ -247,8 +271,17 @@ pub fn run(args: &HookArgs) -> Result<()> {
             .read_to_string(&mut text)
             .context("cannot read the hook event")?;
     }
-    let event = parse_event(&text)?;
-    let root = git::root()?;
+    let mut event = parse_event(&text)?;
+    let mut root = git::root()?;
+    if matches!(args.command, Command::GuardWrite)
+        && let Some((worktree, inside)) = event
+            .path
+            .as_deref()
+            .and_then(|path| worktree_of(&root, path))
+    {
+        root = worktree;
+        event.path = Some(inside);
+    }
     match decide(args.command, &root, &event)? {
         Ok(()) => Ok(()),
         Err(reason) => {
@@ -303,7 +336,7 @@ mod tests {
     }
 
     #[test]
-    fn a_claim_file_nobody_can_read_refuses_the_edit() {
+    fn a_claim_or_a_profile_nobody_can_read_refuses_the_edit() {
         let dir = crate::agents::testdir::TestDir::new("claim-broken");
         dir.write(CLAIM_FILE, "{\"issue\": 3,");
         let event = Event {
@@ -315,5 +348,8 @@ mod tests {
             .unwrap_err();
         assert!(refusal.contains("is not a valid claim"), "{refusal}");
         assert!(decide(Command::GuardRead, dir.path(), &event).is_err());
+        let bare = crate::agents::testdir::TestDir::new("no-profile");
+        let refusal = decide(Command::GuardWrite, bare.path(), &event).unwrap();
+        assert!(refusal.is_err());
     }
 }

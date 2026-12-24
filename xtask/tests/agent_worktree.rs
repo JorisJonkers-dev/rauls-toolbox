@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! `cargo xtask agent new`, `list` and `rm`, run as a program in a scratch clone that holds this repository's own
-//! `.agents/` folder.
+//! `cargo xtask agent new`, `list` and `rm`, and the write hook in the worktrees they make, run as a program in a
+//! scratch clone that holds this repository's own `.agents/` folder.
 //!
-//! Joins: git's own worktree list, the place that `agent new` chooses, and the files it puts there. What no lower
-//! level could show: that a worktree outside the clone has its claim and its projections, and that one that git made
-//! at the old place inside the clone is still listed and removed.
+//! Joins: git's own worktree list, the place that `agent new` chooses, the files it puts there, and the hook that
+//! reads them. What no lower level could show: that a worktree outside the clone has its claim and its projections,
+//! that one that git made at the old place inside the clone is still listed and removed, and that the write hook finds
+//! the worktree of a file from another folder.
 
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
 
 /// A folder with a clone called `clone` in it, removed at the end.
 struct Scratch {
@@ -102,6 +104,33 @@ impl Scratch {
     }
 }
 
+impl Scratch {
+    /// Why the write hook refuses an edit of `file` by a session that runs in `session`; `None` when it allows it.
+    fn refusal(&self, session: &str, file: &str) -> Option<String> {
+        let event = serde_json::json!({ "tool_input": { "file_path": self.folder.join(file) } });
+        let mut hook = Command::new(env!("CARGO_BIN_EXE_xtask"))
+            .current_dir(self.folder.join(session))
+            .env_remove("RAUL_PROFILE")
+            .args(["hook", "guard-write"])
+            .stdin(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        hook.stdin
+            .take()
+            .unwrap()
+            .write_all(event.to_string().as_bytes())
+            .unwrap();
+        let out = hook.wait_with_output().unwrap();
+        let why = String::from_utf8_lossy(&out.stderr).into_owned();
+        match out.status.code() {
+            Some(0) => None,
+            Some(2) => Some(why),
+            other => panic!("the hook ended with {other:?}: {why}"),
+        }
+    }
+}
+
 const CLAIMED: [&str; 6] = ["--issue", "3", "--paths", "docs/", "--branch", "docs/3-x"];
 
 #[test]
@@ -165,4 +194,49 @@ fn a_worktree_at_the_old_place_is_listed_and_removed() {
     scratch.succeeds(&["rm", "old"]);
     assert!(!scratch.clone_dir().join(".claude/worktrees/old").exists());
     assert!(scratch.folder.join("worktrees/clone/esm").is_dir());
+}
+
+#[test]
+fn the_write_hook_goes_by_the_worktree_that_holds_the_file_and_not_by_the_folder_of_the_session() {
+    let scratch = Scratch::new("write-hook");
+    scratch.succeeds(&[&["new", "docs"], &CLAIMED[..]].concat());
+    scratch.git(&[
+        "worktree",
+        "add",
+        "-q",
+        "../worktrees/clone/bare",
+        "-b",
+        "bare",
+    ]);
+    let docs = "worktrees/clone/docs";
+    for session in ["clone", docs, "worktrees/clone/bare"] {
+        assert_eq!(
+            scratch.refusal(session, "worktrees/clone/docs/docs/new/a.md"),
+            None,
+            "{session}"
+        );
+        let outside = scratch.refusal(session, "worktrees/clone/docs/xtask/a.rs");
+        assert!(
+            outside.is_some_and(|why| why.contains("outside the paths")),
+            "{session}"
+        );
+        for unclaimed in ["worktrees/clone/bare/docs/a.md", "clone/docs/a.md"] {
+            let why = scratch.refusal(session, unclaimed);
+            assert!(
+                why.is_some_and(|why| why.contains("holds no claim")),
+                "{session}: {unclaimed}"
+            );
+        }
+        // A file of no worktree of this clone is not the hook's business.
+        assert_eq!(scratch.refusal(session, "notes.txt"), None, "{session}");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_path_through_a_link_counts_for_the_worktree_it_leads_to() {
+    let scratch = Scratch::new("write-hook-link");
+    std::os::unix::fs::symlink(scratch.clone_dir(), scratch.folder.join("link")).unwrap();
+    let why = scratch.refusal("clone", "link/docs/a.md");
+    assert!(why.is_some_and(|why| why.contains("holds no claim")));
 }
