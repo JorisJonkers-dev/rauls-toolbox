@@ -1,6 +1,6 @@
 # raul-ui
 
-The Vue front end of Raul ([ADR 0052](../adr/0052-raul-desktop-app-with-a-shared-web-front-end.md), decision 68 of [PLAN.md](../PLAN.md)). It is one Vite package in `apps/raul-ui/`, not a crate. It has three builds: the clickable demo with mock data, the judge page and the component gallery. The desktop shell and the site build come with Tasks #63 and later.
+The Vue front end of Raul ([ADR 0052](../adr/0052-raul-desktop-app-with-a-shared-web-front-end.md), decision 68 of [PLAN.md](../PLAN.md)). It is one Vite package in `apps/raul-ui/`, not a crate. It has three builds: the clickable demo with mock data, the judge page and the component gallery. The desktop shell and the site build come later (Tasks #65 and #94).
 
 ## What is in the package
 
@@ -12,18 +12,52 @@ The Vue front end of Raul ([ADR 0052](../adr/0052-raul-desktop-app-with-a-shared
 | `src/pages/` | The pages drawn by Vue (`PAGES_VUE`); a page not in the map is not drawn |
 | `src/setup/` | The Setup steps drawn by Vue (`STEPS_VUE`) |
 | `src/gallery/`, `src/judge/` | The gallery and the judge page; each has its own entry HTML file |
-| `src/bridge.ts` | The state the components read and the document's click and input handlers. New code: the mock stand-in for the service interface |
-| `src/mock.ts` | The mock state: one profile, one collection, a finished setup. New code |
-| `src/legacy.ts` | The shapes of the state and the models, as types. The contract the mock and the service share |
+| `src/service/` | The one interface to Raul's jobs, and what a page needs of it: `useJobs()`, `useRun(job)` and the form of a job |
+| `src/service/jobs.json`, `jobs.gen.ts` | What `raul schema` prints, and the types made from it. Both are generated and committed |
+| `src/service/mock/` | The jobs in a browser without Raul: made-up runs, each written against the generated types |
+| `src/made-up.ts` | What the screens without a job read and run. A file that imports it shows something that is not real |
+| `src/bridge.ts`, `src/mock.ts`, `src/legacy.ts` | Behind `made-up.ts`: the click and input handlers, the made-up state, and its types |
 | `src/shell.ts`, `src/tour.ts`, `src/App.vue`, `src/main.ts` | The app shell, the Play button and sidebar data, the guided-tour hook |
-| `scripts/check-components.ts` | `pnpm check`: every shared component is exported, shown in the gallery and used; class names are the component's own |
+| `scripts/check-components.ts` | Part of `pnpm check`: every shared component is exported, shown in the gallery and used; class names are the component's own |
+| `scripts/gen-types.ts`, `schema-types.ts` | `pnpm types`, and the other part of `pnpm check`: `jobs.gen.ts` fits `jobs.json` |
+| `scripts/test.ts` | `pnpm test`: runs every `*.test.ts` with the test runner of Node, loaded through Vite |
+
+## The service
+
+`RaulService` ([src/service/types.ts](../../apps/raul-ui/src/service/types.ts)) has three functions:
+
+| Function | Does |
+| --- | --- |
+| `describe` | Gives the jobs that the window may show, each with its parameters |
+| `start` | Starts a job by name and gives the id of the run. Its events go to a callback: started, progress, parts of the result, and one finished |
+| `cancel` | Asks a run to stop. Its last event then says how it ended |
+
+What carries it is a `Wire`: the mock today, the desktop shell later. The entry file connects one with `connect()`, once and before the first page is drawn. Only the build with `--mode demo` may connect the mock; `main.ts` stops in any other. A wire says whether its jobs are made up (`madeUp`), and then the footer says so on every screen.
+
+What a wire gives has no type, so the service checks it:
+
+- An event that this build does not know is left out. An end that it cannot read ends the run as a fault of Raul, so that no page waits for ever.
+- Each start listens to its own run only. What an earlier run still sends, and anything after the end, is dropped.
+- A job whose description cannot be read is left out of the list, and the Commands page says how many and why.
+- What the outcome of a completed job holds is not checked. The generated types say what it is.
+
+A job that this build has types for has a typed request and outcome. A job that it only learns of from `describe`, such as a tool that a player added, takes any object and gets the generic form.
+
+When a job is added or its request or outcome changes:
+
+1. `cargo xtask ui-schema` in the repository writes `jobs.json`. With `--check` it only compares.
+2. `pnpm types` in the package writes `jobs.gen.ts`.
+3. A new job needs a made-up run in `src/service/mock/jobs.ts`; the compiler says so.
+
+`pnpm types` stops at a schema that the types cannot hold, such as a list with fixed first items that may be shorter or longer. A number above 2^53 loses digits in a browser. So a 64-bit number is fine for a count, a size or a time in milliseconds, and refused for a field whose name says that it is an id, a hash, a seed, a set of flags or a time in nanoseconds: send those as text.
 
 ## Rules that hold
 
 - A component draws what the state holds and runs actions with `data-act` and `data-arg`. It does not call the desktop shell.
-- Only `src/bridge.ts` reads the state. A page calls `G` and `act()` from there.
+- A page reaches Raul through `src/service` only. The lint refuses a page that imports the mock, `bridge.ts` or the desktop shell, or that calls `fetch`.
+- Made-up state comes from `src/made-up.ts`, so the import shows what is not real yet. A page stops importing it when its jobs exist.
 - The package holds no game art, no picture made from game data and no screenshot. Icons are drawn in code; the UI font is named, not bundled.
-- The package is self-contained: nothing outside `apps/raul-ui/` is read by a build or a check.
+- The package is self-contained: nothing outside `apps/raul-ui/` is read by a build or a check. That is why it holds a copy of what `raul schema` prints.
 
 ## Commands
 
@@ -31,14 +65,18 @@ In `apps/raul-ui/`, with pnpm (the lock file is `pnpm-lock.yaml`):
 
 ```
 pnpm install --frozen-lockfile
+pnpm dev          # the demo on a local server, drawn again after each change
 pnpm build        # vue-tsc, then the demo, judge and gallery builds into dist/
-pnpm check        # the component rules
+pnpm check        # the component rules, and that the types fit the job descriptions
+pnpm types        # write the types again from the job descriptions
+pnpm test         # the unit tests
 pnpm lint         # eslint; pnpm lint:css for the styles; pnpm verify runs them all
 ```
 
-`pnpm build` writes `dist/index.html` (the demo), `dist/judge/judge.html` and `dist/gallery/gallery.html`, each one file.
+`pnpm build` writes `dist/index.html` (the demo), `dist/judge/judge.html` and `dist/gallery/gallery.html`, each one file. For one of them, run `pnpm exec vite build --mode demo`, `judge` or `gallery`; without a mode nothing is built.
 
 ## Known limits
 
-- The mock stands in for the state of the demo. Most actions do nothing yet; see [the feature page](../features/front-end-demo.md).
-- Node is not pinned by the repository's `mise.toml`, so the build uses the Node on the machine. Vite 8 needs Node `^20.19.0 || >=22.12.0`.
+- The runner of the window in `raul-jobs` does not send partial results or the plan of a job yet (#242). So partial results are seen in the mock only, and before a job changes something the window asks for a second click without showing what will change.
+- Most screens still show made-up state, and most of their actions do nothing; see [the feature page](../features/front-end-demo.md).
+- Node is not pinned by the repository's `mise.toml`, so the build uses the Node on the machine. Vite 8 needs Node `^20.19.0 || >=22.12.0`; the scripts are TypeScript files that Node runs itself, which needs 22.18 or later.
