@@ -4,7 +4,7 @@
 
 use std::collections::BTreeMap;
 
-use nvsim_core::{Start, Stores, Tick};
+use nvsim_core::{DomainSection, Start, Stores, Tick};
 use nvsim_save::{
     SaveError, SaveSection, SectionId, SectionReader, SectionWriter, SessionKeys, StableKey,
 };
@@ -24,16 +24,10 @@ pub struct WorldSection {
     moved: BTreeMap<StableKey, Position>,
 }
 
-impl WorldSection {
-    /// What a save of this state holds. `asleep` is what [`WorldSection::restore`] gave back when this game was loaded,
-    /// or an empty one, the default, in a new game.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`SaveError::UnknownForm`] when the state has a form that is not of the session of `keys`.
-    pub fn of(stores: &Stores, keys: &SessionKeys<'_>, asleep: &Self) -> Result<Self, SaveError> {
+impl DomainSection for WorldSection {
+    fn of(stores: &Stores, keys: &SessionKeys<'_>, asleep: Self) -> Result<Self, SaveError> {
         let forms = stores.forms();
-        let mut section = asleep.clone();
+        let mut section = asleep;
         for (id, position) in stores.get(POSITIONS).iter() {
             let placed = forms.get::<ReferenceForm>(id).map(|form| form.position);
             if placed != Some(*position) {
@@ -43,18 +37,13 @@ impl WorldSection {
         Ok(section)
     }
 
-    /// Puts the state of a save into stores that a [`Start`] has just filled. A reference of the save stands where it
-    /// was, also when its plugin has put it elsewhere since. One that is not in the save stands where its plugin puts
-    /// it today.
-    ///
-    /// Returns what has no place now, because the plugin is missing or no longer has the reference. It is asleep: hand
-    /// it to [`WorldSection::of`] with every save, and it is back when the plugin is.
+    /// A reference of the save stands where it was, also when its plugin has put it elsewhere since. One that is not in
+    /// the save stands where its plugin puts it today.
     ///
     /// # Panics
     ///
     /// Panics when these stores were changed in a tick already.
-    #[must_use = "what is asleep is lost when the next save is made without it"]
-    pub fn restore(mut self, stores: &mut Stores, keys: &SessionKeys<'_>) -> Self {
+    fn restore(mut self, stores: &mut Stores, keys: &SessionKeys<'_>) -> Self {
         let mut positions = stores.get_mut(POSITIONS).at(Tick(0), &Start::ORIGIN);
         self.moved.retain(|key, position| {
             let id = keys.from_stable(key);
@@ -133,7 +122,7 @@ mod tests {
 
     /// The bytes of the section for this state.
     fn saved(game: &Game, stores: &Stores, asleep: &WorldSection) -> Vec<u8> {
-        let section = WorldSection::of(stores, &game.keys(), asleep).unwrap();
+        let section = WorldSection::of(stores, &game.keys(), asleep.clone()).unwrap();
         let mut save = empty_save();
         save.put::<WorldSection>(&section, &game.keys()).unwrap();
         save.section(&WorldSection::ID).unwrap().body().to_vec()

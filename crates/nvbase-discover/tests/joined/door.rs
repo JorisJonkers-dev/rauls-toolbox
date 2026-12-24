@@ -13,4 +13,8 @@ impl Command {
             Self::Open => 0,
         }
     }
+
+    pub fn taking(hours: u32) -> Option<Self> {
+        (hours == 0).then_some(Self::Open)
+    }
 }

@@ -3,7 +3,8 @@
 //! Moves a placed reference. The file is not called `move.rs`, because that is a word of Rust.
 
 use nvdata_resolve::FormId;
-use nvsim_core::{Change, Refusal};
+use nvsim_core::{Change, Refusal, SaveCommand, read_named, write_named};
+use nvsim_save::{SaveError, SectionReader, SectionWriter, SessionKeys};
 
 use crate::WorldEvent;
 use crate::stores::positions::move_reference;
@@ -29,6 +30,25 @@ impl Command {
         change: &mut Change<'_, E>,
     ) -> Result<Option<FormId>, Refusal> {
         move_reference(change, self.reference, self.to).map(|()| None)
+    }
+}
+
+/// The reference, then X, Y and Z as `f32`.
+impl SaveCommand for Command {
+    fn write(&self, keys: &SessionKeys<'_>, out: &mut SectionWriter) -> Result<(), SaveError> {
+        write_named(self.reference, keys, out)?;
+        self.to.into_iter().for_each(|number| out.f32(number));
+        Ok(())
+    }
+
+    fn read(
+        _version: u32,
+        input: &mut SectionReader<'_>,
+        keys: &SessionKeys<'_>,
+    ) -> Result<Self, SaveError> {
+        let reference = read_named(input, keys)?;
+        let to = [input.f32()?, input.f32()?, input.f32()?];
+        Ok(Self { reference, to })
     }
 }
 

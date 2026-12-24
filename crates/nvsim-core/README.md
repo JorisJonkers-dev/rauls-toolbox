@@ -11,6 +11,7 @@ Role: `domain`. No file, no clock, no process. The design is in [docs/design/eng
 | `store` | `Store`: the values of one domain by form. It notes in which tick each value changed and who changed it, and `changed_since` names what a reader has to learn. Writing goes through a `StoreMut`, which carries the tick and the `Origin` |
 | `stores` | `Stores`: every store of a world under its name, beside the forms it is about. A `StoreKey` gives the store with the type of its values, and `forms` gives the forms |
 | `start` | `Start`: the stores before the first tick. The file of a store hands it over with the values that follow from the plugins |
+| `save` | `CoreSection`: the section `core` of a save. `SaveCommand`: how a command that waits is written. `DomainSection`: what the section of a domain does, so that all are saved and loaded in one way |
 | `schedule` | `SimSystem`: a part of the simulation that runs once per tick and keeps nothing itself. `Access` says which stores it reads and writes, what it runs after, and whether it may run scripts. `Schedule` puts the systems in one order |
 | `change` | `Change`: the stores and the event log in the hands of one writer for one tick. Every change and every event made through it carries the same `Origin`, so a command, a system and a script write through the same functions of a domain |
 | `hash` | `StateHash`: one SHA-256 of the state. A type says with `HashState` what of it is state |
@@ -65,6 +66,12 @@ The build script of the crate calls `nvbase_discover::modules` on the folder wit
 4. The function that the caller handed in gets the world and the answers. What it queues applies in the next tick, also within the same frame, so two ticks in one frame give the same as two frames of one tick.
 
 The step itself is not public, so nothing but the loop can make one. `SimWorld::hash` is one digest of the tick and all state. A new clock makes 60 ticks a second and at most 5 in one frame. Those numbers are a choice of this engine and no fact about a game; the rate belongs to the save.
+
+## A save
+
+`SimLoop::core` gives what a save holds of the loop: the last tick, the rate, the number of the next event, the highest number that was taken from each source, and the commands that wait. `SimLoop::load` takes that and new stores with the state of the domains, and goes on from there. It cannot fail, so whoever loads reads every section first and calls it last. The mods, the systems and the gate stay those of the program.
+
+A form that a waiting command names is not checked, neither when it is saved nor when it is loaded. When its plugin is gone, the command is refused in its tick, as it would be for any other form that is not there, and its sender gets the answer.
 
 ## Readers
 

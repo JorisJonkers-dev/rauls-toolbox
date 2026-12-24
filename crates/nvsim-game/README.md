@@ -8,10 +8,16 @@ Role: `domain`. No file, no clock, no process. The crate holds registrations and
 | --- | --- |
 | `Command`, `Event` | One enum of the commands of every domain, and one of the events. The build joins them from the files in `src/domains/` |
 | `Setup` | What a simulation starts from: the load order, the records of its plugins and their layouts, and the order of the code mods |
-| `Simulation` | The simulation of a game. `start` gives it with the list of the records that gave no form. `sim` and `sim_mut` give the `SimLoop`, which takes commands, makes ticks and shows the world |
+| `Simulation` | The simulation of a game. `start` gives it with the list of the records that gave no form. `sim` and `sim_mut` give the `SimLoop`, which takes commands, makes ticks and shows the world. `save` gives a `SaveFile`, and `load` goes on from one |
+
+## Saving
+
+A save is a copy of the state at the end of a tick, so the game can go on while it is written. A game that is saved, loaded and played on has the same hash after every tick as one that was never saved, also when commands were waiting.
+
+A load reads every section into a new state and puts it in place last. When one section cannot be read, the error names it and the game is as it was. The plugins can have another order than in the save. What has no place now is kept as it is and goes into every later save: the state of a form whose plugin is missing, and a section that no domain of this program owns.
 
 ## A new domain
 
-One file in `src/domains/`, like `world.rs`. It exports the `Command` and the `Event` of the crate of the domain, and its function `register` hands over the kinds of form and the stores. The build finds the file, and nobody edits a list. `cargo fmt` does not find it: format it with `rustfmt --edition 2024 <file>`.
+One file in `src/domains/`, like `world.rs`. It exports the `Command` and the `Event` of the crate of the domain, and its function `register` hands over the kinds of form, the stores and the section of a save. The build finds the file, and nobody edits a list. `cargo fmt` does not find it: format it with `rustfmt --edition 2024 <file>`.
 
 Two domains that do not fit together, such as two stores with one name, are a `StartError`, before the first tick.

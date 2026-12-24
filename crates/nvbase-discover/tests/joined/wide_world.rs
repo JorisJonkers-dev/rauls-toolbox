@@ -11,4 +11,8 @@ impl Command {
     pub fn hours(&self) -> u32 {
         self.hours
     }
+
+    pub fn taking(hours: u32) -> Option<Self> {
+        (hours > 0).then_some(Self { hours })
+    }
 }

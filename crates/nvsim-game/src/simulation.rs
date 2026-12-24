@@ -2,18 +2,22 @@
 
 //! A simulation of all domains, from its start.
 
+use std::collections::BTreeSet;
 use std::fmt;
 use std::io::{self, Read, Seek};
 use std::sync::Arc;
 
+use nvbase_digest::Sha256;
 use nvdata_records::Schema;
 use nvdata_records::table::LoadedTable;
 use nvdata_resolve::{LoadOrder, PluginKey};
 use nvsim_core::{
     CommandEnvelope, FormProblem, FormTable, Gate, KindTwice, ModId, NoOrder, NoStore, Refusal,
-    Schedule, SimLoop, SimSystem, SimWorld, Start, StoreTwice, TickClock,
+    Schedule, SimLoop, SimSystem, SimWorld, Start, StoreTwice, Stores, TickClock,
 };
+use nvsim_save::{SaveFile, SaveHeader, SectionId};
 
+use crate::parts::Kept;
 use crate::{Command, Event, Parts};
 
 /// How many ticks events and marks are remembered before the present one: a second at the usual rate. A reader that
@@ -28,6 +32,8 @@ pub struct Setup<'a> {
     pub records: &'a LoadedTable,
     /// The layouts of the records.
     pub schema: &'a Schema,
+    /// The digest of the launch plan with which the game runs. Every save names it.
+    pub plan_digest: Sha256,
     /// The code mods in their order, which is the same on every machine of a session.
     pub mods: Vec<ModId>,
     /// Systems beside those of the domains. A test brings its own here, and a game has none.
@@ -40,7 +46,15 @@ pub struct Setup<'a> {
 /// and the lab.
 #[derive(Debug)]
 pub struct Simulation {
-    sim: SimLoop<Command, Event>,
+    pub(crate) sim: SimLoop<Command, Event>,
+    pub(crate) order: LoadOrder,
+    pub(crate) table: Arc<FormTable>,
+    /// For every domain the function that fills its stores, for a load.
+    pub(crate) stores: Vec<fn(&mut Start<'_>)>,
+    /// What every domain keeps in a save.
+    pub(crate) sections: Vec<Kept>,
+    /// What the last load had no place for, as sections, under the header of this session. A new save starts from it.
+    pub(crate) asleep: SaveFile,
 }
 
 impl Simulation {
@@ -69,18 +83,36 @@ impl Simulation {
             order,
             records,
             schema,
+            plan_digest,
             mods,
             systems,
         } = setup;
+        let mut names = BTreeSet::from([SectionId::CORE]);
+        for section in &parts.sections {
+            if !names.insert(section.id.clone()) {
+                return Err(StartError::Section(section.id.clone()));
+            }
+        }
         parts.systems.extend(systems);
         let schedule = Schedule::new(parts.systems)?;
         let (table, problems) = FormTable::build(&parts.kinds, &order, records, schema, open)?;
         let table = Arc::new(table);
-        let mut start = Start::new(&table);
-        parts.stores.iter().for_each(|store| store(&mut start));
-        let world = SimWorld::new(start.finish()?, schedule, Command::apply, Open, KEEP)?;
-        let sim = SimLoop::new(world, TickClock::default(), mods);
-        Ok((Self { sim }, problems))
+        let stores = first_stores(&table, &parts.stores)?;
+        let world = SimWorld::new(stores, schedule, Command::apply, Open, KEEP)?;
+        let header = SaveHeader {
+            plan_digest,
+            plugins: order.iter().cloned().collect(),
+            tick: 0,
+        };
+        let simulation = Self {
+            sim: SimLoop::new(world, TickClock::default(), mods),
+            order,
+            table,
+            stores: parts.stores,
+            sections: parts.sections,
+            asleep: SaveFile::new(header),
+        };
+        Ok((simulation, problems))
     }
 
     /// The loop, to read the world and to see what is due.
@@ -93,6 +125,18 @@ impl Simulation {
     pub const fn sim_mut(&mut self) -> &mut SimLoop<Command, Event> {
         &mut self.sim
     }
+}
+
+/// The stores before the first tick, with what follows from the plugins.
+pub fn first_stores(
+    table: &Arc<FormTable>,
+    domains: &[fn(&mut Start<'_>)],
+) -> Result<Stores, StoreTwice> {
+    let mut start = Start::new(table);
+    for stores in domains {
+        stores(&mut start);
+    }
+    start.finish()
 }
 
 /// Lets every command in. No command says yet which permission it needs.
@@ -111,6 +155,8 @@ pub enum StartError {
     Kind(KindTwice),
     /// Two stores have one name.
     Store(StoreTwice),
+    /// Two parts of a save have this name.
+    Section(SectionId),
     /// The systems have no order.
     Order(NoOrder),
     /// A system states a store that no domain has.
@@ -122,6 +168,7 @@ impl fmt::Display for StartError {
         match self {
             Self::Kind(error) => error.fmt(f),
             Self::Store(error) => error.fmt(f),
+            Self::Section(name) => write!(f, "two sections of a save are called `{name}`"),
             Self::Order(error) => error.fmt(f),
             Self::NoStore(error) => error.fmt(f),
         }
@@ -163,7 +210,9 @@ mod tests {
         Access, Answer, Answered, Change, CommandSource, Form, FormError, FormKind, FormRecord,
         Origin, StoreId, StoreKey, SystemId, Tick,
     };
+    use nvsim_save::SaveSection;
     use nvsim_testkit::{Plugins, id, placed};
+    use nvsim_world::WorldSection;
     use nvsim_world::forms::reference::ReferenceForm;
     use nvsim_world::rows::reference::ReferenceRow;
     use nvsim_world::stores::positions::POSITIONS;
@@ -297,6 +346,10 @@ mod tests {
         assert!(matches!(kind, StartError::Kind(twice) if twice.kind == ReferenceForm::KIND));
         let store = refused(|parts| parts.stores.push(parts.stores[0]));
         assert_eq!(store, StartError::Store(StoreTwice(POSITIONS.id())));
+        let section = refused(|parts| parts.sections.push(Kept::of::<WorldSection>()));
+        assert_eq!(section, StartError::Section(WorldSection::ID));
+        let core = refused(|parts| parts.sections[0].id = SectionId::CORE);
+        assert_eq!(core, StartError::Section(SectionId::CORE));
         let order = refused(|parts| {
             parts.systems.push(Box::new(Writes("one", nowhere)));
             parts.systems.push(Box::new(Writes("two", nowhere)));
@@ -308,7 +361,13 @@ mod tests {
         let missing = refused(|parts| parts.systems.push(Box::new(Writes("one", nowhere))));
         let (system, store) = (SystemId("one"), StoreId("test.nowhere"));
         assert_eq!(missing, StartError::NoStore(NoStore { system, store }));
-        for error in [kind, StartError::Store(StoreTwice(store)), order, missing] {
+        for error in [
+            kind,
+            StartError::Store(StoreTwice(store)),
+            section,
+            order,
+            missing,
+        ] {
             let shown = error.to_string();
             assert!(shown.contains('`'), "it names what does not fit: {shown}");
         }

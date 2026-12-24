@@ -2,10 +2,13 @@
 
 //! What the tests of the simulation share.
 //!
-//! [`Plugins`] are generated plugins with made-up records and their record table, which is what a game starts from.
+//! [`Plugins`] are generated plugins with made-up records and their record table, which is what a game starts from. A
+//! [`Replay`] is a whole game from a seed: its plugins and every command that is sent to it.
 
 #![forbid(unsafe_code)]
 
 mod plugins;
+mod replay;
 
 pub use plugins::{Plugin, Plugins, id, placed, schema};
+pub use replay::Replay;

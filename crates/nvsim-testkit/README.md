@@ -2,10 +2,11 @@
 
 What the tests of the simulation crates share. Everything in it is made up.
 
-Role: `testkit`. Only tests depend on it.
+Role: `testkit`. Only tests depend on it. The unit tests of `nvsim-world` and `nvsim-game` can use `Plugins`, `placed` and `schema`, which have no type of an `nvsim` crate; a `Replay` is for tests in `tests/`.
 
 | Item | Is |
 | --- | --- |
 | `Plugins` | Generated plugins in a load order, with their record table: what a game starts from |
 | `placed` | The record of a reference that a plugin puts at a place |
+| `Replay` | A game from a seed: its plugins, and the commands that players, mods and tools send to it. `start` starts it and `run` makes ticks and gives the hash after each. A game that was loaded from a save goes on with the same `run` |
 | `schema` | The layouts of the records of Fallout: New Vegas, from `nvdata-records` |

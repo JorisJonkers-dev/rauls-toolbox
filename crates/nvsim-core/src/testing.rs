@@ -3,11 +3,13 @@
 //! A made-up game for the tests of this crate: forms that hold a count, and one system that adds the counts up.
 
 use nvdata_resolve::FormId;
+use nvsim_save::{SaveError, SectionReader, SectionWriter, SessionKeys};
 
 use crate::change::Change;
 use crate::command::{CommandEnvelope, CommandSource, Gate, Refusal};
 use crate::event::Origin;
 use crate::ids::{SystemId, Tick};
+use crate::save::SaveCommand;
 use crate::schedule::{Access, Schedule, SimSystem};
 use crate::store::StoreKey;
 use crate::stores::Stores;
@@ -44,6 +46,35 @@ pub(crate) enum Happened {
     Counted(FormId, u64),
     Removed(FormId),
     Summed(u64),
+}
+
+/// The place of the kind among those of [`Order`], then its numbers.
+impl SaveCommand for Order {
+    fn write(&self, _: &SessionKeys<'_>, out: &mut SectionWriter) -> Result<(), SaveError> {
+        let (kind, local, count) = match *self {
+            Self::Set(local, count) => (0, local, Some(count)),
+            Self::Add(local, more) => (1, local, Some(more)),
+            Self::Remove(local) => (2, local, None),
+            Self::WriteThenRefuse(local) => (3, local, None),
+        };
+        out.u8(kind);
+        out.u32(local);
+        if let Some(count) = count {
+            out.u64(count);
+        }
+        Ok(())
+    }
+
+    fn read(_: u32, input: &mut SectionReader<'_>, _: &SessionKeys<'_>) -> Result<Self, SaveError> {
+        let (kind, local) = (input.u8()?, input.u32()?);
+        Ok(match kind {
+            0 => Self::Set(local, input.u64()?),
+            1 => Self::Add(local, input.u64()?),
+            2 => Self::Remove(local),
+            3 => Self::WriteThenRefuse(local),
+            _ => return Err(input.wrong("there is no such order")),
+        })
+    }
 }
 
 fn no_such(id: FormId) -> Refusal {
@@ -130,8 +161,8 @@ impl Gate<Order> for Door {
     }
 }
 
-/// A world in which the forms 1 to `forms` start with the count 10. It remembers 4 ticks.
-pub(crate) fn world(forms: u32) -> SimWorld<Order, Happened> {
+/// The stores of a world in which the forms 1 to `forms` start with the count 10.
+pub(crate) fn stores(forms: u32) -> Stores {
     let mut stores = Stores::new();
     stores.add(COUNTS).unwrap();
     stores.add(TOTALS).unwrap();
@@ -140,8 +171,13 @@ pub(crate) fn world(forms: u32) -> SimWorld<Order, Happened> {
     for local in 1..=forms {
         counts.insert(form(local), 10);
     }
+    stores
+}
+
+/// A world with these [`stores`]. It remembers 4 ticks.
+pub(crate) fn world(forms: u32) -> SimWorld<Order, Happened> {
     let schedule = Schedule::new([Box::new(Total) as Box<dyn SimSystem<_>>]).unwrap();
-    SimWorld::new(stores, schedule, apply, Door, 4).unwrap()
+    SimWorld::new(stores(forms), schedule, apply, Door, 4).unwrap()
 }
 
 pub(crate) fn from(

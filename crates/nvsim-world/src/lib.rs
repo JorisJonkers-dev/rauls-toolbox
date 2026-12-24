@@ -40,7 +40,8 @@ pub mod stores {
 /// What can be asked of this domain from outside: one module per file of `src/commands/`.
 pub mod commands {
     use nvdata_resolve::FormId;
-    use nvsim_core::{Change, Refusal};
+    use nvsim_core::{Change, Refusal, SaveCommand};
+    use nvsim_save::{SaveError, SectionReader, SectionWriter, SessionKeys};
 
     include!(concat!(env!("OUT_DIR"), "/commands.rs"));
 
@@ -55,6 +56,26 @@ pub mod commands {
             change: &mut Change<'_, E>,
         ) -> Result<Option<FormId>, Refusal> {
             world_command!(self, command => command.apply(change))
+        }
+    }
+
+    /// The name of the file, then the command.
+    impl SaveCommand for WorldCommand {
+        fn write(&self, keys: &SessionKeys<'_>, out: &mut SectionWriter) -> Result<(), SaveError> {
+            out.text(self.name())?;
+            world_command!(self, command => command.write(keys, out))
+        }
+
+        fn read(
+            version: u32,
+            input: &mut SectionReader<'_>,
+            keys: &SessionKeys<'_>,
+        ) -> Result<Self, SaveError> {
+            world_command!(
+                input.text()?,
+                type Part => Part::read(version, input, keys).map(Self::from),
+                _ => Err(input.wrong("there is no command with this name"))
+            )
         }
     }
 }

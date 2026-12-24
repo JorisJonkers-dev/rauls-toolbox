@@ -221,9 +221,12 @@ pub fn modules(dir: &Path, function: &str, target_type: &str) -> io::Result<Gene
 /// `WideWorld(wide_world::Command)`. Each part converts into the enum with `From`, `NAMES` is the
 /// list of the file names, and `name` says which file a value comes from.
 ///
-/// A macro called like the enum hands a value to its part, whichever that is. For an enum `Command`,
-/// `command!(value, part => part.apply(world))` calls `apply` of the part, so each part has a function with that name.
-/// It can be used below the place where the code is included, in the same Rust module.
+/// A macro called like the enum does one thing with every part. It can be used below the place where the code is
+/// included, in the same Rust module. For an enum `Command`:
+///
+/// - `command!(value, part => part.apply(world))` calls `apply` of the part that the value holds;
+/// - `command!(name, type Part => Part::read(bytes).into(), _ => return None)` calls `read` of the type that the file
+///   with this name exports, and does the last thing when there is no such file.
 ///
 /// The enum derives `Debug`, `Clone` and `PartialEq`, so every part has to have them. The code
 /// does not declare the modules: [`declared`] or [`modules`] over the same folder does, once,
@@ -298,12 +301,23 @@ pub fn joined_enum(dir: &Path, name: &str, part: &str) -> io::Result<Generated> 
     let _ = write!(
         code,
         "\n\
-         /// Gives `$result` for the part of `$value`, whichever file it comes from.\n\
+         /// Gives `$result` for the part of a value, or for the type of the file with this name.\n\
          #[allow(unused_macros)]\n\
          macro_rules! {} {{\n    \
-             ($value:expr, $part:ident => $result:expr) => {{\n        \
-                 match $value {{\n",
+             ($name:expr, type $part:ident => $result:expr, _ => $none:expr) => {{\n        \
+                 match $name {{\n",
         snake_case(name)
+    );
+    for (_, stem) in &variants {
+        let _ = writeln!(
+            code,
+            "            {stem:?} => {{\n                type $part = {stem}::{part};\n                $result\n            }}"
+        );
+    }
+    code.push_str(
+        "            _ => $none,\n        }\n    };\n    \
+             ($value:expr, $part:ident => $result:expr) => {\n        \
+                 match $value {\n",
     );
     for (variant, _) in &variants {
         let _ = writeln!(code, "            {name}::{variant}($part) => $result,");

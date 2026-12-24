@@ -7,6 +7,8 @@ use std::time::Duration;
 use crate::clock::{Advance, TickClock};
 use crate::command::{CommandEnvelope, Inbox, NotTaken};
 use crate::ids::{ModId, Tick};
+use crate::save::CoreSection;
+use crate::stores::Stores;
 use crate::world::{SimWorld, StepReport};
 
 /// A world with the commands that wait for it and the clock that says when a tick is due.
@@ -67,6 +69,34 @@ impl<C, E> SimLoop<C, E> {
         &self.world
     }
 
+    /// What a save holds of the loop itself, beside the sections of the domains.
+    #[must_use]
+    pub fn core(&self) -> CoreSection<C>
+    where
+        C: Clone,
+    {
+        CoreSection {
+            inbox: self.inbox.clone(),
+            per_second: self.clock.per_second(),
+            next_event: self.world.events().end(),
+        }
+    }
+
+    /// Goes on from a save. `stores` is the state that the sections of the domains gave, in stores that a
+    /// [`Start`](crate::Start) has just filled.
+    ///
+    /// Everything of the present game is gone after it: its state, the commands that wait and the numbers that were
+    /// taken from each source. The mods, the systems and the gate stay. Every reader starts again with a full delivery.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `stores` does not have the stores of this world, which is a fault in the code that made them.
+    pub fn load(&mut self, core: CoreSection<C>, stores: Stores) {
+        self.world.load(core.tick(), stores, core.next_event);
+        self.clock = self.clock.with_rate(core.per_second);
+        self.inbox = core.inbox;
+    }
+
     /// The commands that wait. A save holds them.
     #[must_use]
     pub const fn inbox(&self) -> &Inbox<C> {
@@ -121,9 +151,14 @@ mod tests {
     use super::*;
     use crate::command::{Answer, CommandSource};
     use crate::event::EventSeq;
+    use crate::form::Forms;
     use crate::hash::Precision;
-    use crate::testing::{COUNTS, Happened, Order, form, from, world};
+    use crate::project::Projection;
+    use crate::store::StoreKey;
+    use crate::testing::{COUNTS, Happened, Order, form, from, stores, world};
     use nvbase_digest::Sha256;
+    use nvdata_resolve::FormId;
+    use std::num::NonZeroU32;
 
     type Sim = SimLoop<Order, Happened>;
 
@@ -284,5 +319,101 @@ mod tests {
         let SimLoop { world, clock, .. } = sim;
         let again: Sim = SimLoop::new(world, clock, Vec::new());
         assert_eq!(again.next_tick(), Tick(2));
+    }
+
+    fn clock(per_second: u32, most_at_once: u32) -> TickClock {
+        let number = |number| NonZeroU32::new(number).unwrap();
+        TickClock::new(number(per_second), number(most_at_once))
+    }
+
+    #[test]
+    fn a_loop_goes_on_from_a_save_with_its_tick_its_commands_and_its_rate() {
+        let mut saved: Sim = SimLoop::new(world(2), clock(30, 5), Vec::new());
+        let order = || Order::Add(1, 5);
+        saved
+            .queue(from(CommandSource::Lab, 7, 6, order()))
+            .unwrap();
+        saved.run(4, |_| ());
+
+        // The other loop has another rate and a command of its own that waits.
+        let mut again: Sim = SimLoop::new(world(2), clock(60, 2), Vec::new());
+        again
+            .queue(from(CommandSource::Console, 1, 9, Order::Remove(1)))
+            .unwrap();
+        again.run(1, |_| ());
+        again.load(saved.core(), stores(2));
+        assert_eq!(
+            (again.world().tick(), again.next_tick()),
+            (Tick(4), Tick(5))
+        );
+        assert_eq!(
+            again.queue(from(CommandSource::Lab, 7, 9, order())),
+            Err(NotTaken::Repeated)
+        );
+        // How many ticks one call makes is a setting of the program and not of the save.
+        let mut answers = 0;
+        let second = again.advance(Duration::from_secs(1), |stepped| {
+            answers += stepped.report.answers.len();
+        });
+        assert_eq!((second.ticks, second.skipped), (2, 28));
+        assert_eq!(answers, 1);
+        assert_eq!(again.world().stores().get(COUNTS).get(form(1)), Some(&15));
+        again.run(5, |stepped| assert_eq!(stepped.report.answers, []));
+    }
+
+    #[test]
+    fn after_a_load_nobody_goes_on_from_a_place_of_before() {
+        let mut sim = sim();
+        let early = sim.core();
+        sim.run(3, |_| ());
+        let (mut reader, first) = sim.world().subscribe::<Counted>();
+        let told = first.events;
+        assert_eq!(told, EventSeq(1));
+
+        // The save is older than the reader. The next event of that game has a number that the reader knows.
+        sim.load(early.clone(), stores(1));
+        let delta = sim.world().project(&mut reader);
+        assert_eq!(
+            (delta.full, delta.tick, delta.added.len()),
+            (true, Tick(0), 1)
+        );
+        assert!(delta.events > told);
+        for seen in 0..=told.0 {
+            assert!(sim.world().events().since(EventSeq(seen)).is_err());
+        }
+
+        // The numbers of a longer game go on as they were, and so do those of any game in a program that just started.
+        let late = CoreSection {
+            inbox: Inbox::new(Tick(9)),
+            next_event: EventSeq(40),
+            ..early.clone()
+        };
+        sim.load(late, stores(1));
+        assert_eq!(sim.world().events().end(), EventSeq(40));
+        let changes = |since| sim.world().stores().get(COUNTS).changed_since(Tick(since));
+        assert!(changes(7).full, "tick 7 was in another game");
+        assert!(!changes(8).full);
+        let mut new = super::tests::sim();
+        new.load(early, stores(1));
+        assert_eq!(new.world().events().end(), EventSeq(0));
+    }
+
+    struct Counted;
+
+    impl Projection for Counted {
+        type Value = u64;
+        type Row = u64;
+        const STORE: StoreKey<u64> = COUNTS;
+
+        fn row(_: FormId, count: &u64, _: Forms<'_>) -> u64 {
+            *count
+        }
+    }
+
+    #[test]
+    #[should_panic(expected = "was given {}")]
+    fn stores_of_another_world_are_not_taken() {
+        let mut sim = sim();
+        sim.load(sim.core(), Stores::new());
     }
 }

@@ -39,9 +39,22 @@ impl From<wide_world::Command> for Command {
     }
 }
 
-/// Gives `$result` for the part of `$value`, whichever file it comes from.
+/// Gives `$result` for the part of a value, or for the type of the file with this name.
 #[allow(unused_macros)]
 macro_rules! command {
+    ($name:expr, type $part:ident => $result:expr, _ => $none:expr) => {
+        match $name {
+            "door" => {
+                type $part = door::Command;
+                $result
+            }
+            "wide_world" => {
+                type $part = wide_world::Command;
+                $result
+            }
+            _ => $none,
+        }
+    };
     ($value:expr, $part:ident => $result:expr) => {
         match $value {
             Command::Door($part) => $result,

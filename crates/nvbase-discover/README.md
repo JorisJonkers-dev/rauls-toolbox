@@ -35,12 +35,17 @@ Include the three files in one module. The file `wide_world.rs` becomes the vari
 looks like is in [tests/joined/golden/command.rs](tests/joined/golden/command.rs). When the files have nothing to
 register, `declared` declares them, and `Generated::and` puts both pieces of code into one file.
 
-The macro is called like the enum. It calls a function that every part has, below the place where the code is included:
+The macro is called like the enum. It does one thing with every part, below the place where the code is included:
 
 ```rust
 impl Command {
     pub fn apply(&self, world: &mut World) {
         command!(self, part => part.apply(world));
+    }
+
+    /// The command that the file with this name reads.
+    pub fn read(name: &str, bytes: &[u8]) -> Option<Self> {
+        command!(name, type Part => Part::read(bytes).map(Self::from), _ => None)
     }
 }
 ```
