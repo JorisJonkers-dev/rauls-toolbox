@@ -15,6 +15,7 @@ edge = [
     "src/reader.rs",
     "src/recent.rs",
     "src/redact.rs",
+    "src/run_reader.rs",
     "src/segments.rs",
     "src/session.rs",
     "src/state.rs",

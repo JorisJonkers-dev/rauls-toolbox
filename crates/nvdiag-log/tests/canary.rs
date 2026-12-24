@@ -12,12 +12,12 @@ use nvdiag_log::{Config, Redactor, Secret, Session};
 use tracing::level_filters::LevelFilter;
 
 const TOKEN: &str = "ghp_CanaryToken0123456789abcdefXYZ";
-const OUTSIDE: &str = "/mnt/elsewhere/SteamLibrary/canary-game";
+const OUTSIDE: &str = "/mnt/elsewhere/SteamLibrary/planted-game";
 /// The same on Windows: a drive path, a UNC path and the verbatim form `canonicalize` gives.
 const OUTSIDE_WINDOWS: [&str; 3] = [
-    r"D:\SteamLibrary\canary-drive",
-    r"\\nas\games\canary-share",
-    r"\\?\E:\SteamLibrary\canary-verbatim",
+    r"D:\SteamLibrary\planted-drive",
+    r"\\nas\games\planted-share",
+    r"\\?\E:\SteamLibrary\planted-verbatim",
 ];
 
 #[test]
@@ -82,7 +82,7 @@ fn a_planted_token_and_an_outside_path_never_reach_the_run_log() {
         .join("\n");
     assert!(!text.contains(TOKEN), "token reached the log:\n{log}");
     assert!(
-        !text.contains("canary-") && !text.contains("/mnt/elsewhere"),
+        !text.contains("planted-") && !text.contains("/mnt/elsewhere"),
         "outside path reached the log:\n{log}"
     );
     assert!(

@@ -215,3 +215,24 @@ fn every_file_of_a_long_run_is_read_in_order() {
     assert_eq!(messages(&outcome), ["first", "second", "third"]);
     assert_eq!(outcome.unreadable[0].file, format!("{id}.0002.ndjson"));
 }
+
+#[test]
+fn the_programs_of_a_run_are_read_as_one_log() {
+    covers(&[ids::log::show::SHOWN]);
+    let dir = folder();
+    let id = "20260101T112000000-3";
+    let one = |n: u32, msg: &str| record(n, Level::Info, "", msg);
+    write(dir.path(), id, &[one(1, "start"), one(4, "end")], "");
+    write(
+        dir.path(),
+        &format!("{id}.game-7"),
+        &[one(2, "loading"), one(3, "loaded")],
+        "x\ny",
+    );
+    let outcome = ask(&dir, &LogsRequest::default()).unwrap();
+    assert_eq!(outcome.runs, [id]);
+    assert_eq!(messages(&outcome), ["start", "loading", "loaded", "end"]);
+    assert_eq!(outcome.unreadable.len(), 1);
+    assert_eq!(outcome.unreadable[0].file, format!("{id}.game-7.ndjson"));
+    assert_eq!(outcome.unreadable[0].lines, Some(2));
+}

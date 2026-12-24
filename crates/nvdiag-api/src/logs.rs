@@ -4,12 +4,13 @@
 
 use std::collections::{BTreeMap, VecDeque};
 use std::path::Path as FilePath;
+use std::sync::Arc;
 use std::time::Duration;
 
 use nvbase_jobs::{CancelToken, Event, Failure, Outcome, ProgressSink};
 use nvdiag_contract::log::{LogLine, LogRecord};
 use nvdiag_core::query::{LogQuery, Moment, Path};
-use nvdiag_log::{LogReader, ReadItem, Run};
+use nvdiag_log::{ReadItem, Run, RunItem, RunReader};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -98,7 +99,7 @@ fn choose(mut runs: Vec<Run>, run: &str) -> Result<Vec<Run>, Failure> {
         "all" => Ok(runs),
         "last" => runs
             .into_iter()
-            .rfind(|run| nvdiag_log::run_id() != Some(run.id.as_str()))
+            .rfind(|run| nvdiag_log::run_id().is_none_or(|own| run.id.as_str() < own))
             .map(|run| vec![run])
             .ok_or_else(|| Failure::refused("there is no run log yet")),
         id => {
@@ -209,56 +210,48 @@ impl Found {
         Ok(())
     }
 
-    /// Reads one file.
-    fn read(&mut self, file: &FilePath, wanted: &Wanted, cancel: &CancelToken) -> Result<(), Stop> {
-        let mut skipped = 0;
-        let mut reason = None;
-        let mut whole = true;
-        match LogReader::open(file) {
-            Ok(reader) => {
-                for (at, item) in (0_u64..).zip(reader) {
-                    if at % LINES_PER_CHECK == 0 && cancel.is_cancelled() {
-                        return Err(Stop::Cancelled);
+    /// Reads one run.
+    fn read(&mut self, run: Run, wanted: &Wanted, cancel: &CancelToken) -> Result<(), Stop> {
+        let mut faults: BTreeMap<Arc<FilePath>, Unreadable> = BTreeMap::new();
+        for (at, RunItem { file, item }) in (0_u64..).zip(RunReader::new(run)) {
+            if at % LINES_PER_CHECK == 0 && cancel.is_cancelled() {
+                return Err(Stop::Cancelled);
+            }
+            let (line, reason) = match item {
+                Ok(ReadItem::Line(LogLine::Record(record))) => {
+                    if wanted.takes(&record) {
+                        self.add(*record, wanted)?;
                     }
-                    match item {
-                        Ok(ReadItem::Line(LogLine::Record(record))) => {
-                            if wanted.takes(&record) {
-                                self.add(*record, wanted)?;
-                            }
-                        }
-                        Ok(ReadItem::Line(LogLine::Header(_) | LogLine::Late(_))) => {}
-                        Ok(ReadItem::Malformed {
-                            number,
-                            reason: why,
-                        }) => {
-                            skipped += 1;
-                            reason.get_or_insert_with(|| format!("line {number}: {why}"));
-                        }
-                        Err(error) => {
-                            whole = false;
-                            reason = Some(error.to_string());
-                        }
-                    }
+                    continue;
                 }
-            }
-            Err(error) => {
-                whole = false;
-                reason = Some(error.to_string());
-            }
-        }
-        if let Some(reason) = reason {
-            self.unreadable.push(Unreadable {
-                file: file
-                    .file_name()
-                    .unwrap_or_default()
-                    .to_string_lossy()
-                    .into_owned(),
-                lines: whole.then_some(skipped),
-                reason,
+                Ok(ReadItem::Line(LogLine::Header(_) | LogLine::Late(_))) => continue,
+                Ok(ReadItem::Malformed { number, reason }) => {
+                    (true, format!("line {number}: {reason}"))
+                }
+                Err(error) => (false, error.to_string()),
+            };
+            let fault = faults.entry(file.clone()).or_insert_with(|| Unreadable {
+                file: name_of(&file),
+                lines: Some(0),
+                reason: reason.clone(),
             });
+            if line {
+                fault.lines = fault.lines.map(|lines| lines + 1);
+            } else {
+                // That the file could not be read to its end matters more than a bad line.
+                (fault.lines, fault.reason) = (None, reason);
+            }
         }
+        self.unreadable.extend(faults.into_values());
         Ok(())
     }
+}
+
+fn name_of(file: &FilePath) -> String {
+    file.file_name()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .into_owned()
 }
 
 /// Reads the run logs in the folder `folder` and gives the records that `request` asks for, or their counts. `now` is
@@ -285,14 +278,11 @@ pub fn logs(
         Err(failure) => return Outcome::Failed(failure),
     };
     let total = u64::try_from(runs.len()).unwrap_or(u64::MAX);
+    let ids = runs.iter().map(|run| run.id.clone()).collect();
     let mut found = Found::default();
-    for (done, run) in (0_u64..).zip(&runs) {
+    for (done, run) in (0_u64..).zip(runs) {
         progress.report(&Event::new(run.id.clone(), done, total));
-        match run
-            .files
-            .iter()
-            .try_for_each(|file| found.read(file, &wanted, cancel))
-        {
+        match found.read(run, &wanted, cancel) {
             Ok(()) => {}
             Err(Stop::Cancelled) => return Outcome::Cancelled,
             Err(Stop::TooManyGroups) => {
@@ -311,7 +301,7 @@ pub fn logs(
     let groups = u64::try_from(counts.len()).unwrap_or(u64::MAX);
     counts.truncate(wanted.limit);
     Outcome::Completed(LogsOutcome {
-        runs: runs.into_iter().map(|run| run.id).collect(),
+        runs: ids,
         matched: found.matched,
         count_by: request.count_by.clone(),
         records: found.records.into(),
@@ -325,16 +315,16 @@ pub fn logs(
 mod tests {
     use super::*;
     use nvdata_testkit::TempDir;
-    use std::path::PathBuf;
 
-    fn file(lines: usize) -> (TempDir, PathBuf) {
+    fn run(lines: usize) -> (TempDir, Run) {
         let dir = TempDir::new("logs-unit");
         let path = dir.path().join("run.ndjson");
         let lines: Vec<String> = (0..lines)
             .map(|n| format!(r#"{{"ts":"t","level":"info","msg":"{n}"}}"#))
             .collect();
         std::fs::write(&path, lines.join("\n")).unwrap();
-        (dir, path)
+        let run = nvdiag_log::runs(dir.path()).remove(0);
+        (dir, run)
     }
 
     fn wanted(keys: &[&str]) -> Wanted {
@@ -346,23 +336,23 @@ mod tests {
     }
 
     #[test]
-    fn a_cancel_is_seen_inside_a_file() {
-        let (_dir, path) = file(3);
+    fn a_cancel_is_seen_inside_a_run() {
+        let (_dir, run) = run(3);
         let cancel = CancelToken::new();
         cancel.cancel();
         let mut found = Found::default();
-        let read = found.read(&path, &wanted(&[]), &cancel);
+        let read = found.read(run, &wanted(&[]), &cancel);
         assert_eq!((read, found.matched), (Err(Stop::Cancelled), 0));
     }
 
     #[test]
     fn too_many_different_counts_end_the_job() {
         let mut found = Found::default();
-        let (_dir, path) = file(MAX_GROUPS);
+        let (_dir, most) = run(MAX_GROUPS);
         let (wanted, token) = (wanted(&["msg"]), CancelToken::new());
-        assert_eq!(found.read(&path, &wanted, &token), Ok(()));
-        let (_other, path) = file(MAX_GROUPS + 1);
-        assert_eq!(found.read(&path, &wanted, &token), Err(Stop::TooManyGroups));
+        assert_eq!(found.read(most, &wanted, &token), Ok(()));
+        let (_other, more) = run(MAX_GROUPS + 1);
+        assert_eq!(found.read(more, &wanted, &token), Err(Stop::TooManyGroups));
     }
 
     #[test]

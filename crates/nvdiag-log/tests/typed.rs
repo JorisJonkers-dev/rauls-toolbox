@@ -99,7 +99,7 @@ fn values_keep_their_type_and_secrets_are_masked_by_name() {
 
     let files = runs(&state.path().join("logs"));
     assert_eq!(files.len(), 1);
-    let lines: Vec<LogLine> = LogReader::open(&files[0].files[0])
+    let lines: Vec<LogLine> = LogReader::open(&files[0].logs[0].files[0])
         .unwrap()
         .map(|item| match item.unwrap() {
             ReadItem::Line(line) => line,
@@ -121,7 +121,7 @@ fn values_keep_their_type_and_secrets_are_masked_by_name() {
 
     check_types(records[0]);
     check_secrets(records[1]);
-    let text = std::fs::read_to_string(&files[0].files[0]).unwrap();
+    let text = std::fs::read_to_string(&files[0].logs[0].files[0]).unwrap();
     assert!(!text.contains("private-share"), "{text}");
 
     // A thread outside the span of the run still says which run it belongs to, and the numbers rise.
