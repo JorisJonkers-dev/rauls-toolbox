@@ -20,6 +20,9 @@ const FILE_ENDINGS: &[&str] = &[
     "tsv", "txt", "vue", "wgsl", "wit", "xml", "yaml", "yml", "zip",
 ];
 
+/// What may close a word or a title without being part of a name.
+const CLOSING: &[char] = &['.', '?', '!', ',', ';', ':'];
+
 /// Checks the title of every feature in the total: a warning, or an error with `check.strict_titles`.
 pub fn check(cat: &Catalogue, out: &mut Vec<Finding>) {
     let level = if cat.settings.check.strict_titles {
@@ -57,7 +60,7 @@ fn crate_names(root: &Path) -> BTreeSet<String> {
 
 /// What is wrong with the title of the feature with this full id, or nothing.
 fn problem(id: &str, title: &str, crates: &BTreeSet<String>) -> Option<String> {
-    let bare = title.trim().trim_matches('`').trim();
+    let bare = title.trim_matches(|c: char| c.is_whitespace() || c == '`' || CLOSING.contains(&c));
     if bare.is_empty() {
         return Some("is empty".into());
     }
@@ -66,11 +69,12 @@ fn problem(id: &str, title: &str, crates: &BTreeSet<String>) -> Option<String> {
         return Some("is only its id".into());
     }
     for word in title.split(|c: char| c.is_whitespace() || "`'\",;".contains(c)) {
+        let word = word.trim_end_matches(CLOSING);
         if let Some(name) = function(word) {
             return Some(format!("names the function `{name}`"));
         }
         for part in word.split(['/', '\\', '(', ')', ':']) {
-            let part = part.trim_end_matches('.');
+            let part = part.trim_end_matches(CLOSING);
             if is_file(part) {
                 return Some(format!("names the file `{part}`"));
             }
@@ -129,7 +133,14 @@ mod tests {
     #[test]
     fn a_title_that_is_only_the_id_is_found() {
         covers(&[ids::check::titles::ID]);
-        for title in ["globals", "`globals`", "Globals", "metadata.lists.globals"] {
+        for title in [
+            "globals",
+            "`globals`",
+            "Globals",
+            "metadata.lists.globals",
+            "Globals!",
+            "`globals`:",
+        ] {
             let p = find("metadata.lists.globals", title).unwrap();
             assert_eq!(p, "is only its id", "{title}");
         }
@@ -146,6 +157,10 @@ mod tests {
             ("Sort (loot_core)", "the crate `loot_core`"),
             ("Check `file(path)`", "the function `file`"),
             ("Call state::of", "the function `state::of`"),
+            ("Where is plugins.txt?", "the file `plugins.txt`"),
+            ("Read (plugins.txt!) first", "the file `plugins.txt`"),
+            ("Sort with loot-core!", "the crate `loot-core`"),
+            ("Is it state::of?", "the function `state::of`"),
         ] {
             let p = find("a.b.c", title).unwrap();
             assert_eq!(p, format!("names {says}"), "{title}");

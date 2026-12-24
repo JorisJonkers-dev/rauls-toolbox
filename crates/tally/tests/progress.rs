@@ -383,7 +383,28 @@ fn a_broken_catalogue_fails_the_report_and_is_not_left_out() {
             "\"sort\"",
             "\"sorts\"",
             1,
-            "catalogue `sorter`: `rules.list.sort` belongs to the capability `sorts`",
+            "catalogue `sorter`: progress.capabilities maps `rules` to `sorts`",
+        ),
+        (
+            "sorter/tally.toml",
+            "rules = \"sort\"\n",
+            "",
+            1,
+            "catalogue `sorter`: `rules.list.sort` belongs to the capability `rules`",
+        ),
+        (
+            "sorter/tally.toml",
+            "\"rules.list.start\"",
+            "\"rules.list.other\" = \"nowhere\"\n\"rules.list.start\"",
+            1,
+            "maps `rules.list.other` to `nowhere`",
+        ),
+        (
+            "sorter/tally.toml",
+            "rules.list.start",
+            "rules.list.sta",
+            1,
+            "maps `rules.list.sta`, but no id starts with it",
         ),
         ("tracks.toml", "title = \"Play\"", "", 2, "missing field"),
     ] {
@@ -405,6 +426,31 @@ fn a_broken_catalogue_fails_the_report_and_is_not_left_out() {
         "json",
     ]);
     assert_eq!((code, out.as_str()), (1, ""));
+}
+
+#[test]
+fn a_folder_without_settings_is_no_catalogue_and_settings_that_cannot_be_read_are_an_error() {
+    covers(&[ids::report::format::ALL_TRACKS]);
+    let r = repo();
+    r.write("catalogue/notes/readme.txt", "no catalogue");
+    let v = report(&r, &["--tracks"]);
+    assert_eq!(v["without_track"], json!(["tooling"]));
+    // A folder in the place of the file: it is there, and it cannot be read.
+    r.write("catalogue/notes/tally.toml/x", "");
+    let (code, out, err) = r.tally(&["report", "--tracks"]);
+    assert_eq!((code, out.as_str()), (2, ""), "{err}");
+    assert!(err.contains("notes/tally.toml"), "{err}");
+}
+
+#[cfg(unix)]
+#[test]
+fn an_entry_that_cannot_be_read_is_an_error_and_not_left_out() {
+    covers(&[ids::report::format::ALL_TRACKS]);
+    let r = repo();
+    std::os::unix::fs::symlink(r.path("nowhere"), r.path("catalogue/linked")).unwrap();
+    let (code, out, err) = r.tally(&["report", "--tracks"]);
+    assert_eq!((code, out.as_str()), (2, ""), "{err}");
+    assert!(err.contains("catalogue/linked: "), "{err}");
 }
 
 #[test]
