@@ -67,5 +67,5 @@ status = "implemented"
 
 [[item]]
 id = "whole"
-title = "A report in any format stops when something it counts from cannot be read or has a mistake"
+title = "A report in any format stops when something it counts from cannot be read or parsed"
 status = "implemented"

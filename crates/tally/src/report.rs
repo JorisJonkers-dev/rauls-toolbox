@@ -176,7 +176,7 @@ pub fn extents(cat: &Catalogue, errors: &mut Vec<Error>) -> BTreeMap<String, Ext
         if ev.kind != "tsv" || (ev.works.is_empty() && ev.share_column.is_none()) {
             continue;
         }
-        let at = format!("evidence {}", ev.path);
+        let at = format!("{} evidence {}", cat.settings_file(), ev.path);
         let read = std::fs::read_to_string(cat.root.join(&ev.path))
             .map_err(|e| Error::Run(e.to_string()))
             .and_then(|text| crate::import::tsv_extents(&text, ev).map_err(Error::Data));

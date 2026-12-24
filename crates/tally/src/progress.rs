@@ -7,7 +7,7 @@
 
 use crate::capability;
 use crate::catalogue::{self, Catalogue, Error, Item};
-use crate::check::Finding;
+use crate::check::{self, Finding};
 use crate::import::Extent;
 use crate::report;
 use crate::results::Results;
@@ -30,6 +30,9 @@ pub struct Progress {
     pub tracks: Vec<TrackRow>,
     /// The catalogues that name no track; their features are in no count above.
     pub without_track: Vec<String>,
+    /// Those of `without_track` that a report of their own would refuse. `check` names the mistakes.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub broken: Vec<String>,
 }
 
 #[derive(Clone, Debug, Serialize, PartialEq, Eq)]
@@ -234,7 +237,12 @@ impl Counted {
         let place = place(&cat);
         errors.extend_from_slice(&cat.errors);
         let scan = scan::scan(&cat);
-        let mut more = scan.errors.clone();
+        let settings = check::settings(&cat);
+        let mut more: Vec<Error> = settings
+            .into_iter()
+            .map(|f| Error::Data(f.message))
+            .collect();
+        more.extend_from_slice(&scan.errors);
         let extents = report::extents(&cat, &mut more);
         errors.extend(more.into_iter().map(|e| e.at(&place)));
         Counted { cat, scan, extents }
@@ -424,19 +432,26 @@ pub fn of_folder(root: &Path, dir: &Path, results: Option<&Results>) -> Result<P
     let mut errors = Vec::new();
     let mut read = Vec::new();
     let mut without_track = Vec::new();
+    let mut broken = Vec::new();
     for folder in catalogue_folders(dir, &mut errors) {
-        // The settings alone say whether the catalogue is in a total. When it is not, its items are for `check`.
+        // The settings alone say whether the catalogue is in a total.
         let Some(settings) = good(catalogue::load_settings(root, &folder), &mut errors) else {
             continue;
         };
-        if settings.progress.track.is_none() {
-            without_track.push(catalogue::folder_name(&folder));
-        } else if let Some(cat) = good(
-            catalogue::load(root, &folder).map_err(Error::Run),
-            &mut errors,
-        ) {
-            read.push(Counted::read(cat, &mut errors));
+        let mut own = Vec::new();
+        let from = settings.progress.root.as_ref().map(|r| root.join(r));
+        let cat = catalogue::load(from.as_deref().unwrap_or(root), &folder).map_err(Error::Run);
+        let cat = good(cat, &mut own).map(|c| Counted::read(c, &mut own));
+        if settings.progress.track.is_some() {
+            errors.append(&mut own);
+            read.extend(cat);
+            continue;
         }
+        let id = catalogue::folder_name(&folder);
+        if !own.is_empty() {
+            broken.push(id.clone());
+        }
+        without_track.push(id);
     }
     let tracks = good(tracks_in(dir, !read.is_empty()), &mut errors);
     let tracks = rows(tracks.as_ref(), &read, results, &mut errors);
@@ -448,6 +463,7 @@ pub fn of_folder(root: &Path, dir: &Path, results: Option<&Results>) -> Result<P
             results: results.is_some(),
             tracks,
             without_track,
+            broken,
         },
     )
 }
@@ -455,7 +471,7 @@ pub fn of_folder(root: &Path, dir: &Path, results: Option<&Results>) -> Result<P
 /// The checks of `[progress]`. A catalogue that names no track passes them, whatever else the table says.
 pub fn check(cat: &Catalogue, out: &mut Vec<Finding>) {
     let p = &cat.settings.progress;
-    let file = format!("{}/tally.toml", catalogue::rel(&cat.root, &cat.dir));
+    let file = cat.settings_file();
     let Some(id) = &p.track else { return };
     if p.name.as_deref().is_none_or(|n| n.trim().is_empty()) {
         out.push(Finding::warning(

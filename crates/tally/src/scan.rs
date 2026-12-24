@@ -627,11 +627,12 @@ pub fn scan(cat: &Catalogue) -> Scan {
     let mut sites = Vec::new();
     let mut tests = Vec::new();
     let mut errors = Vec::new();
+    let settings = cat.settings_file();
     let generator = cat.settings.ids.generator.clone().unwrap_or_default();
     for path in &cat.settings.scan.paths {
         let mut files = Vec::new();
         let folder = cat.root.join(path);
-        // A repository need not have every folder of the default paths.
+        // `check::settings` names a path that is no folder.
         match is_there(&folder) {
             Ok(true) => rust_files(&folder, &mut files, &mut errors),
             Ok(false) => {}
@@ -655,7 +656,7 @@ pub fn scan(cat: &Catalogue) -> Scan {
     for data in &cat.settings.data {
         let Some((test_file, function)) = data.test.rsplit_once("::") else {
             errors.push(Error::Data(format!(
-                "catalogue/tally.toml: data test `{}` must be `<file>::<function>`",
+                "{settings}: data test `{}` must be `<file>::<function>`",
                 data.test
             )));
             continue;
@@ -663,7 +664,7 @@ pub fn scan(cat: &Catalogue) -> Scan {
         let files = glob(&cat.root, &data.files, &mut errors);
         if files.is_empty() {
             errors.push(Error::Data(format!(
-                "catalogue/tally.toml: data files `{}` match nothing",
+                "{settings}: data files `{}` match nothing",
                 data.files
             )));
         }
@@ -722,7 +723,7 @@ pub fn scan(cat: &Catalogue) -> Scan {
         let files = glob(&cat.root, &map.files, &mut errors);
         if files.is_empty() {
             errors.push(Error::Data(format!(
-                "catalogue/tally.toml: map files `{}` match nothing",
+                "{settings}: map files `{}` match nothing",
                 map.files
             )));
         }

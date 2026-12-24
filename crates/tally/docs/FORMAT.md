@@ -108,6 +108,8 @@ A catalogue names its track in its own `tally.toml`:
 [progress]
 track = "raul"             # a track of tracks.toml
 name = "Mod management"    # the name a reader sees; a warning when a catalogue with a track has none
+root = "crates/app"        # optional: where the catalogue's paths start, for `report --tracks`, when that is not the
+                           # root of the repository
 
 [progress.capabilities]    # optional: id prefix = capability
 cli = "manage_mods"
@@ -141,6 +143,7 @@ tracks[]          id, title, counts, catalogues[] and empty_catalogues[] (id; na
     feature_sets[]  id, catalogue, title, counts                 (--depth 2, the default, and 3)
       features[]    id, title, stage, later, works_another_way, needs_game   (--depth 3)
 without_track[]   the catalogues that name no track
+broken[]          those of without_track that cannot be read or parsed; only when there are any
 ```
 
 `counts` holds `total`, the four stages, `usable` (built or further: the n of "n of m", where m is `total`), and two
@@ -154,16 +157,20 @@ Two catalogues of one track may not both count a feature with the same id: `repo
 and both catalogues. `tally check` and `report --catalogue` read one catalogue at a time, so they cannot find this. An
 item that is n/a or retired in one of them is fine, so a feature can move to another catalogue.
 
-A report counts from all of a catalogue or stops, the same in every format, with `--missing` and with `--origin`. It
-exits 1 for a mistake in what it counts from, as `check` does: settings, a tracks file, `sources.toml`, a group file, a
-data case, a covers map or an evidence file with works states or shares that does not parse, an unknown track or
-capability, or a mapped prefix that fits no id. It exits 2 when one of them could not be read, also next to a mistake,
-and a link to nothing is such a file. It names all it finds in one run; only of a catalogue whose settings do not parse
-it reads no more, because nobody knows its track. The other findings, such as a tag with an unknown id, are for
-`tally check`.
+A report stops when something it counts from cannot be read or parsed; everything else is found by `tally check`,
+which CI runs on every catalogue. This holds in every format, with `--missing` and with `--origin`. What a report counts
+from is the settings, `sources.toml`, the group files and their lists, the files with tags, the evidence files with
+works states or shares and, for a catalogue with a track, `tracks.toml` with the track and the capabilities in it.
+Settings that would leave tests or evidence out without a word count as not parsed: `scan.paths` that is empty or names
+no folder, an unknown importer, area or group, and `works` or `share_column` for an importer other than `tsv`.
 
-`report --tracks` lists a catalogue without a track in `without_track` and reads only its settings, so a mistake in its
-items is for `tally check` and for its own report. A repository where no catalogue names a track needs no `tracks.toml`.
+A report exits 1 for a mistake and 2 when something could not be read, also next to a mistake; a link to nothing cannot
+be read. It names all it finds in one run. Only of a catalogue whose settings do not parse `report --tracks` reads no
+more, because nobody knows its track.
+
+`report --tracks` names a catalogue without a track in `without_track` and counts nothing from it, so a mistake in it
+stops no report but its own. It is then in `broken` too, a key that is there only when it names one. A repository where
+no catalogue names a track needs no `tracks.toml`.
 
 ## Titles
 

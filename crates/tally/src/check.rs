@@ -417,37 +417,35 @@ fn check_evidence(cat: &Catalogue, scan: &Scan, out: &mut Vec<Finding>) {
     for ev in &cat.settings.evidence {
         check_evidence_import(cat, ev, &mut files);
     }
-    if files.iter().all(|f| f.code != "evidence-file") {
-        // Every file is right by itself, so what is left are two files that say something about one item.
-        let mut errors = Vec::new();
-        report::extents(cat, &mut errors);
-        files.extend(errors.iter().map(|e| Finding::of("evidence-import", e)));
+    // Two files may each be right and say something about one item. What was wrong with a file is named above.
+    let mut errors = Vec::new();
+    report::extents(cat, &mut errors);
+    for f in errors.iter().map(|e| Finding::of("evidence-import", e)) {
+        if files.iter().all(|g| g.message != f.message) {
+            files.push(f);
+        }
     }
     out.append(&mut files);
 }
 
+type Importer = fn(&str, &catalogue::Evidence) -> Result<import::Rows, String>;
+
+fn importer(kind: &str) -> Option<Importer> {
+    Some(match kind {
+        "tsv" => import::tsv_rows,
+        "ledger" => import::ledger_rows,
+        "capabilities" => import::capabilities_rows,
+        "contracts" => import::contracts_rows,
+        _ => return None,
+    })
+}
+
 fn check_evidence_import(cat: &Catalogue, ev: &catalogue::Evidence, out: &mut Vec<Finding>) {
-    let at = format!("catalogue/tally.toml evidence {}", ev.path);
-    let read: fn(&str, &catalogue::Evidence) -> Result<import::Rows, String> =
-        match ev.kind.as_str() {
-            "tsv" => import::tsv_rows,
-            "ledger" => import::ledger_rows,
-            "capabilities" => import::capabilities_rows,
-            "contracts" => import::contracts_rows,
-            _ => {
-                out.push(Finding::error(
-                    "evidence-kind",
-                    format!("{at}: unknown importer `{}`", ev.kind),
-                ));
-                return;
-            }
-        };
-    if ev.kind != "tsv" && (!ev.works.is_empty() || ev.share_column.is_some()) {
-        out.push(Finding::error(
-            "evidence-kind",
-            format!("{at}: `works` and `share_column` are for the tsv importer only"),
-        ));
-    }
+    let at = format!("{} evidence {}", cat.settings_file(), ev.path);
+    // `settings` names an importer that does not exist.
+    let Some(read) = importer(&ev.kind) else {
+        return;
+    };
     let rows = match fs::read_to_string(cat.root.join(&ev.path))
         .map_err(|e| Error::Run(e.to_string()))
         .and_then(|text| {
@@ -748,7 +746,62 @@ fn escapes(path: &str) -> bool {
             .any(|c| matches!(c, std::path::Component::ParentDir))
 }
 
+/// The mistakes in the settings that would make a count too low without a word: tests or evidence that nobody reads.
+/// A report stops at these too. An area or a group is called unknown only when every group file was read.
+pub(crate) fn settings(cat: &Catalogue) -> Vec<Finding> {
+    let file = cat.settings_file();
+    let mut out = Vec::new();
+    for p in &cat.settings.scan.paths {
+        if !escapes(p) && !cat.root.join(p).is_dir() {
+            out.push(Finding::error(
+                "settings",
+                format!("{file}: scan path `{p}` is not a directory"),
+            ));
+        }
+    }
+    if cat.settings.scan.paths.is_empty() {
+        out.push(Finding::error(
+            "settings",
+            format!("{file}: scan.paths is empty, so no test would be read"),
+        ));
+    }
+    let areas: BTreeSet<&str> = cat.groups.iter().map(catalogue::Group::area).collect();
+    for a in &cat.settings.report.leave_out_of_total {
+        if cat.complete && !areas.contains(a.as_str()) {
+            out.push(Finding::error(
+                "settings",
+                format!("{file}: report.leave_out_of_total names `{a}`, which is not an area of the catalogue"),
+            ));
+        }
+    }
+    let known: BTreeSet<&str> = cat.groups.iter().map(|g| g.head.id.as_str()).collect();
+    for e in &cat.settings.evidence {
+        let at = format!("{file} evidence {}", e.path);
+        if importer(&e.kind).is_none() {
+            out.push(Finding::error(
+                "evidence-kind",
+                format!("{at}: unknown importer `{}`", e.kind),
+            ));
+        } else if e.kind != "tsv" && (!e.works.is_empty() || e.share_column.is_some()) {
+            out.push(Finding::error(
+                "evidence-kind",
+                format!("{at}: `works` and `share_column` are for the tsv importer only"),
+            ));
+        }
+        for g in &e.groups {
+            if cat.complete && !known.contains(g.as_str()) {
+                out.push(Finding::error(
+                    "evidence-import",
+                    format!("{at}: group `{g}` is not in the catalogue"),
+                ));
+            }
+        }
+    }
+    out
+}
+
 fn check_settings(cat: &Catalogue, out: &mut Vec<Finding>) {
+    let file = cat.settings_file();
     let mut paths: Vec<(String, String)> = Vec::new();
     for s in &cat.sources.source {
         paths.push((
@@ -777,22 +830,16 @@ fn check_settings(cat: &Catalogue, out: &mut Vec<Finding>) {
         }
     }
     for d in &cat.settings.data {
-        paths.push(("catalogue/tally.toml data files".into(), d.files.clone()));
+        paths.push((format!("{file} data files"), d.files.clone()));
     }
     for m in &cat.settings.map {
-        paths.push(("catalogue/tally.toml map files".into(), m.files.clone()));
+        paths.push((format!("{file} map files"), m.files.clone()));
     }
     for e in &cat.settings.evidence {
-        paths.push(("catalogue/tally.toml evidence path".into(), e.path.clone()));
+        paths.push((format!("{file} evidence path"), e.path.clone()));
     }
     for p in &cat.settings.scan.paths {
-        paths.push(("catalogue/tally.toml scan path".into(), p.clone()));
-        if !escapes(p) && !cat.root.join(p).is_dir() {
-            out.push(Finding::error(
-                "settings",
-                format!("catalogue/tally.toml: scan path `{p}` is not a directory"),
-            ));
-        }
+        paths.push((format!("{file} scan path"), p.clone()));
     }
     for (at, p) in paths {
         if escapes(&p) {
@@ -802,41 +849,13 @@ fn check_settings(cat: &Catalogue, out: &mut Vec<Finding>) {
             ));
         }
     }
-    if cat.settings.scan.paths.is_empty() {
-        out.push(Finding::error(
-            "settings",
-            "catalogue/tally.toml: scan.paths is empty, so no test would be read".into(),
-        ));
-    }
     if cat.settings.ids.generator.as_deref() == Some("") {
         out.push(Finding::warning(
             "generator-off",
-            "catalogue/tally.toml: the generator copy check is off (ids.generator is empty)".into(),
+            format!("{file}: the generator copy check is off (ids.generator is empty)"),
         ));
     }
-    let areas: BTreeSet<&str> = cat.groups.iter().map(catalogue::Group::area).collect();
-    for a in &cat.settings.report.leave_out_of_total {
-        if !areas.contains(a.as_str()) {
-            out.push(Finding::error(
-                "settings",
-                format!("catalogue/tally.toml: report.leave_out_of_total names `{a}`, which is not an area of the catalogue"),
-            ));
-        }
-    }
-    let known: BTreeSet<&str> = cat.groups.iter().map(|g| g.head.id.as_str()).collect();
-    for e in &cat.settings.evidence {
-        for g in &e.groups {
-            if !known.contains(g.as_str()) {
-                out.push(Finding::error(
-                    "evidence-import",
-                    format!(
-                        "catalogue/tally.toml evidence {}: group `{g}` is not in the catalogue",
-                        e.path
-                    ),
-                ));
-            }
-        }
-    }
+    out.append(&mut settings(cat));
 }
 
 /// Runs every check.

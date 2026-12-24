@@ -482,9 +482,14 @@ fn a_feature_id_that_two_catalogues_of_a_track_count_is_refused() {
 fn a_catalogue_without_a_track_is_named_also_when_its_items_have_mistakes() {
     covers(&[ids::report::format::ALL_TRACKS]);
     let r = repo();
+    // The key is there only when it names one.
+    assert_eq!(report(&r, &["--tracks"]).get("broken"), None);
+    let before = report(&r, &["--tracks"]);
     r.edit("catalogue/tooling/play/launch.toml", "title =", "titel =");
     let v = report(&r, &["--tracks"]);
     assert_eq!(v["without_track"], json!(["tooling"]));
+    assert_eq!(v["broken"], json!(["tooling"]));
+    assert_eq!(v["tracks"], before["tracks"]);
     refused(&r, "tooling", "error[parse]");
     // Without its settings nobody knows its track.
     r.write("catalogue/tooling/tally.toml", "[progress");
@@ -808,7 +813,11 @@ fn a_report_refuses_evidence_with_a_mistake_and_exits_2_for_evidence_it_cannot_r
         1,
         &["evidence again.tsv: `play.launch.start` already"],
     );
-    refused(&r, "app", "error[evidence-import]: evidence again.tsv: ");
+    refused(
+        &r,
+        "app",
+        "error[evidence-import]: catalogue/app/tally.toml evidence again.tsv: ",
+    );
     r.write(file, &once);
     r.remove("state.tsv");
     no_format_reports(&r, "app", 2, says);
@@ -962,4 +971,146 @@ fn a_repository_without_a_track_needs_no_tracks_file() {
     let v = report(&r, &["--tracks"]);
     assert_eq!(v["tracks"], json!([]));
     assert_eq!(v["without_track"], json!(["tooling"]));
+}
+
+/// Adds lines to the settings of the catalogue `app`.
+fn with_settings(more: &str) -> Repo {
+    let r = repo();
+    let file = "catalogue/app/tally.toml";
+    r.write(file, &(r.read(file) + more));
+    r
+}
+
+#[test]
+fn settings_that_would_lower_a_count_stop_every_format_with_the_words_of_check() {
+    covers(&[ids::report::format::WHOLE, ids::check::tags::DATA]);
+    let paths = |from: &str, to: &str| {
+        let r = repo();
+        r.edit("catalogue/app/tally.toml", from, to);
+        r
+    };
+    let ledger = "\n[[evidence]]\nkind = \"ledger\"\npath = \"src/lib.rs\"\nworks = [\"other\"]\n";
+    let group = "\n[[evidence]]\nkind = \"tsv\"\npath = \"state.tsv\"\ngroups = [\"play.lunch\"]\n";
+    for (r, says) in [
+        (paths("[\"tests\"]", "[]"), "scan.paths is empty"),
+        (
+            paths("[\"tests\"]", "[\"tests\", \"tsets\"]"),
+            "scan path `tsets` is not a directory",
+        ),
+        (
+            with_settings(ledger),
+            "`works` and `share_column` are for the tsv importer only",
+        ),
+        (
+            with_settings(&ledger.replace("\"ledger\"", "\"yaml\"")),
+            "unknown importer `yaml`",
+        ),
+        (with_settings(group), "group `play.lunch` is not in the"),
+        (
+            with_settings("\n[report]\nleave_out_of_total = [\"pley\"]\n"),
+            "names `pley`, which is not an area",
+        ),
+    ] {
+        r.write("state.tsv", "id\n");
+        no_format_reports(&r, "app", 1, &[says]);
+        let (code, out, err) = r.tally(&["report", "--tracks"]);
+        assert_eq!((code, out.as_str()), (1, ""), "{err}");
+        assert!(err.contains(says), "{err}");
+        refused(&r, "app", says);
+    }
+}
+
+#[test]
+fn a_group_that_a_broken_file_may_hold_is_not_called_unknown() {
+    covers(&[ids::check::evidence::IMPORT]);
+    let r = with_settings(
+        "\n[report]\nleave_out_of_total = [\"play\"]\n\n[[evidence]]\nkind = \"tsv\"\npath = \"state.tsv\"\ngroups = [\"play.launch\"]\n",
+    );
+    r.write("state.tsv", "id\nplay.launch.start\n");
+    assert_eq!(check(&r, "app").0, 0, "{}", check(&r, "app").1);
+    r.edit("catalogue/app/play/launch.toml", "title =", "titel =");
+    refused(&r, "app", "error[parse]");
+    let (_, out) = check(&r, "app");
+    assert!(!out.contains("is not in the catalogue"), "{out}");
+    assert!(!out.contains("is not an area"), "{out}");
+    let (_, _, err) = r.tally(&["report", "--tracks"]);
+    assert!(err.contains("launch.toml: "), "{err}");
+    assert!(!err.contains("is not"), "{err}");
+}
+
+#[test]
+fn settings_that_do_not_parse_exit_1_and_a_file_that_cannot_be_read_outweighs_a_mistake() {
+    covers(&[ids::report::format::WHOLE, ids::cmd::cli::CHECK]);
+    for name in ["app", "tooling"] {
+        let r = repo();
+        r.write(&format!("catalogue/{name}/tally.toml"), "[progress");
+        no_format_reports(&r, name, 1, &["tally.toml: "]);
+        refused(&r, name, "error[parse]");
+    }
+    // The mistake comes first and last, so the order does not decide.
+    let evidence = "\n[[evidence]]\nkind = \"tsv\"\npath = \"gone.tsv\"\nworks = [\"other\"]\nstatus_column = \"s\"\n\n[progress.capabilities]\n\"play.lunch\" = \"play\"\n";
+    let r = with_settings(evidence);
+    r.edit("catalogue/app/play/launch.toml", "title =", "titel =");
+    no_format_reports(&r, "app", 2, &["gone.tsv: ", "launch.toml: "]);
+    let (code, out, err) = r.tally(&["report", "--tracks"]);
+    assert_eq!((code, out.as_str()), (2, ""), "{err}");
+    assert_eq!(check(&r, "app").0, 2);
+}
+
+#[test]
+fn a_misplaced_file_hides_no_prefix_that_fits_no_id() {
+    covers(&[ids::check::progress::CAPABILITY]);
+    let r = repo();
+    r.write("catalogue/sorter/stray.toml", "");
+    r.edit(
+        "catalogue/sorter/tally.toml",
+        "\"rules.list.start\"",
+        "\"rules.list.sta\"",
+    );
+    let says = &["sorter/stray.toml: ", "maps `rules.list.sta`, but no id"];
+    no_format_reports(&r, "sorter", 1, says);
+    refused(&r, "sorter", "error[capability-prefix]");
+}
+
+#[test]
+fn two_evidence_files_about_one_item_are_found_also_next_to_one_that_is_gone() {
+    covers(&[ids::check::evidence::IMPORT]);
+    let one = |path: &str| {
+        format!(
+            "\n[[evidence]]\nkind = \"tsv\"\npath = \"{path}\"\nstatus_column = \"s\"\nimplemented = [\"yes\"]\nworks = [\"other\"]\n"
+        )
+    };
+    let r = with_settings(&(one("gone.tsv") + &one("a.tsv") + &one("b.tsv")));
+    r.edit(
+        "catalogue/app/play/launch.toml",
+        "status = \"implemented\"\n",
+        "",
+    );
+    for file in ["a.tsv", "b.tsv"] {
+        r.write(file, "id\ts\nplay.launch.start\tother\n");
+    }
+    let (code, out) = check(&r, "app");
+    assert_eq!(code, 2, "{out}");
+    assert_eq!(out.matches("gone.tsv: ").count(), 1, "{out}");
+    let double = "evidence b.tsv: `play.launch.start` already has";
+    assert_eq!(out.matches(double).count(), 1, "{out}");
+    no_format_reports(&r, "app", 2, &["gone.tsv: ", double]);
+}
+
+#[test]
+fn a_catalogue_of_one_crate_says_where_its_paths_start_when_all_are_read_together() {
+    covers(&[ids::report::format::ALL_TRACKS]);
+    let r = repo();
+    std::fs::remove_dir_all(r.path("src")).unwrap();
+    r.write("crates/sorter/src/lib.rs", TEST);
+    let (code, _, err) = r.tally(&["report", "--tracks"]);
+    assert_eq!(code, 1, "{err}");
+    assert!(err.contains("scan path `src` is not a directory"), "{err}");
+    r.edit(
+        "catalogue/sorter/tally.toml",
+        "[progress]\n",
+        "[progress]\nroot = \"crates/sorter\"\n",
+    );
+    let v = report(&r, &["--tracks"]);
+    assert_eq!(v["tracks"][0]["counts"]["tested"], 1, "{v:#}");
 }

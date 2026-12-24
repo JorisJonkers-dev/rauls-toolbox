@@ -144,6 +144,9 @@ pub struct CheckSettings {
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ProgressSettings {
+    /// The folder the catalogue's paths are relative to, when `report --tracks` reads it from the root of the
+    /// repository with the others. A report of its own gets that folder as `--root`.
+    pub root: Option<String>,
     /// The track of `tracks.toml` ([`crate::tracks`]) every feature belongs to; a catalogue without one shows on no
     /// track.
     pub track: Option<String>,
@@ -505,6 +508,12 @@ impl Catalogue {
         (self.package(), file.to_string())
     }
 
+    /// The settings file as a message names it.
+    #[must_use]
+    pub fn settings_file(&self) -> String {
+        format!("{}/tally.toml", rel(&self.root, &self.dir))
+    }
+
     /// The name of the catalogue's folder (`loot` for `catalogue/loot`), which with a feature's id names the feature
     /// among all catalogues.
     #[must_use]
@@ -687,7 +696,8 @@ pub fn load(root: &Path, dir: &Path) -> Result<Catalogue, String> {
     });
 
     // The group files are the ones the generator of the ids reads (`idsgen::group_files`), which stops at what it
-    // cannot read. Top-level files other than the two settings files are mistakes: groups live in sub-directories.
+    // cannot read. Top-level files other than the two settings files are mistakes: groups live in sub-directories. No
+    // id is expected in them, so they leave the catalogue complete.
     let before = errors.len();
     let mut files = Vec::new();
     let mut misplaced = Vec::new();
@@ -707,7 +717,6 @@ pub fn load(root: &Path, dir: &Path) -> Result<Catalogue, String> {
         }
     }
     files.sort();
-    errors.append(&mut misplaced);
 
     let mut groups = Vec::new();
     for file in files {
@@ -799,13 +808,15 @@ pub fn load(root: &Path, dir: &Path) -> Result<Catalogue, String> {
             items,
         });
     }
+    let complete = errors.len() == before;
+    errors.append(&mut misplaced);
     Ok(Catalogue {
         root: root.to_path_buf(),
         dir: dir.to_path_buf(),
         settings,
         sources,
         groups,
-        complete: errors.len() == before,
+        complete,
         errors,
     })
 }
