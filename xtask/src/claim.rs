@@ -342,6 +342,8 @@ pub struct ClaimArgs {
     /// The revision the branch starts from.
     #[arg(long, default_value = "origin/main")]
     base: String,
+    #[command(flatten)]
+    place: agent::PlaceArgs,
 }
 
 /// Runs `cargo xtask claim`.
@@ -352,7 +354,7 @@ pub fn run(args: &ClaimArgs) -> Result<()> {
         (None, Some(agent)) => slugify(agent),
         (None, None) => slugify(&Gh.issue(args.issue)?.title),
     };
-    agent::free_worktree(&name)?;
+    agent::free_worktree(&name, &args.place)?;
     let granted = claim_issue(
         &Gh,
         args.issue,
@@ -367,6 +369,7 @@ pub fn run(args: &ClaimArgs) -> Result<()> {
         &granted.branch,
         args.issue,
         granted.paths,
+        &args.place,
     )
     .with_context(|| {
         format!(

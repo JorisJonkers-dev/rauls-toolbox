@@ -8,8 +8,9 @@ set up and what was measured. The reasons are in section 12 of [PLAN.md](PLAN.md
 1. `cargo xtask dev setup` installs the pinned tools from `mise.toml`, including mbx
    (`mr-boxington`), the shared build cache.
 2. Once per machine: `mbx setup && mbx doctor`.
-3. A worktree for an agent: `cargo xtask agent new <name>`. It lands in
-   `.claude/worktrees/<name>/`, which is ignored by git.
+3. A worktree for an agent: `cargo xtask agent new <name>`. It lands outside the repository, next
+   to the clone: `~/Projects/<owner>/worktrees/<repo>/<name>` for a clone at
+   `~/Projects/<owner>/<repo>`. `--worktrees <folder>` names another folder.
 
 Rules for everyone, people and agents:
 

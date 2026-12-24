@@ -35,7 +35,7 @@ cargo xtask title "fix(nvmod-deploy): keep the old tree on a failed step"
 | `affected --base <rev> [--github-output]` | Which crates a change can affect, as nextest filtersets and job flags |
 | `title "<title>"` | A conventional commit title; a `feat`, `fix`, `perf`, `refactor` or `test` title must name a crate or an area |
 | `lock-diff --base <rev> [--deps-label]` | Lock files change only in a dependency change |
-| `claim <issue> [--agent <id>] [--type <type>] [--name <name>] [--base <rev>]` | Not a check: posts `/claim` for the Task, waits for the bot's answer, and on a thumbs up makes the worktree with its claim file (Paths read from the issue). On a refusal it prints the bot's reason and exits non-zero |
+| `claim <issue> [--agent <id>] [--type <type>] [--name <name>] [--base <rev>] [--worktrees <folder>]` | Not a check: posts `/claim` for the Task, waits for the bot's answer, and on a thumbs up makes the worktree with its claim file (Paths read from the issue). On a refusal it prints the bot's reason and exits non-zero |
 | `claim-scope` | A pull request links a Task its author has claimed, or is a small `no-task` fix |
 | `bench [--quick] [--mods N] [--files N] [--paths N] [--iterations N]` | Not a check: times the conflict view and the staging plan on a large synthetic mod set (default 100 mods of 2,000 files over 20,000 paths) in a release build, and prints the median of each in milliseconds. The world is made by code (`crates/nvdev-systest/examples/bench`) in the temporary folder; no game file is used. Numbers compare only on one machine; nothing is tuned yet |
 | `fuzz check` / `fuzz replay` | Every fuzz target compiles; every committed seed runs through its target and a panic fails |
@@ -60,6 +60,12 @@ cargo xtask title "fix(nvmod-deploy): keep the old tree on a failed step"
 - The `agent` commands (`new`, `list`, `rm`, `doctor`, `handoff`) make and remove a worktree with its own branch, build
   output and, for a claimed Task, its claim file; `new` names the branch `task/<issue>-<name>` with a claim. `new`
   needs `--issue` with `--paths`, or `--no-task` for a fix of at most 25 lines in one area with no new file.
+- `claim` and `agent new` make the worktree outside the repository, next to the clone: a clone at `~/Projects/<owner>/<repo>`
+  gets it at `~/Projects/<owner>/worktrees/<repo>/<name>`. `--worktrees <folder>` names another folder; one inside the
+  repository or inside another worktree is refused, and so is a name that another worktree of the clone has.
+- `agent list` shows every worktree of the clone with its branch and its folder, also one at the old place
+  `.claude/worktrees/` or one that git made by hand. `agent rm <name>` removes any of them; when two have the same name it
+  asks for the folder. It never removes the main checkout, and it refuses a worktree with changes unless you add `--force`.
 - No work without a live claim: the agent write hook refuses an edit in a worktree with neither a claim file nor the
   `no-task` mark; the git `pre-commit` hook refuses a commit on a branch other than the claim's; the git `pre-push`
   hook asks GitHub with `gh` whether the claim is live and refuses the push when it is not, or when GitHub cannot be
