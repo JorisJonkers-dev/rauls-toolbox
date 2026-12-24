@@ -16,7 +16,8 @@ below it with target: name; for a range with tick in 1..9; for a pattern with ms
 with has peer; and combine with and, or, not and parentheses. The keys are level, ts, seq, target, run_id, msg, \
 spans, session, tick, mod, form, peer, op, step, tool, tool_version, exit_code, duration_ms and repeated, and \
 fields.name for a value that belongs to one kind of record. Comparing a key that a record lacks is false. A line \
-that is not a record, such as one that a crash cut off, is skipped and reported.";
+that is not a record, such as one that a crash cut off, is skipped and reported. With follow, new records are shown as \
+they come, also those of runs that start later, until you stop the command.";
 
 /// Records are what was asked for, whatever they say, so showing them is never a problem found.
 fn verdict(_: &LogsOutcome) -> Verdict {

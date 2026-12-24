@@ -18,7 +18,7 @@ use std::ffi::OsString;
 use std::io::Write;
 use std::sync::Arc;
 
-use nvbase_jobs::{CancelToken, NoProgress};
+use nvbase_jobs::{CancelToken, Event, Part, ProgressSink};
 use raul_job::{ExitCode, Format, Phase, Registry, ToolSet, render, request_from_args, run_phase};
 
 pub use tree::{OWN_COMMANDS, command_tree, tool_sets};
@@ -72,6 +72,30 @@ fn mcp(registry: &Registry, word: &str, err: &mut dyn Write) -> u8 {
     }
 }
 
+/// Prints the parts of a result as they come. Nobody reads on when the output is closed, so the job ends then.
+struct Parts<'a> {
+    out: &'a mut dyn Write,
+    format: Format,
+    token: CancelToken,
+}
+
+impl ProgressSink for Parts<'_> {
+    fn report(&mut self, _event: &Event) {}
+
+    fn part(&mut self, part: Part<'_>) {
+        let line = match self.format {
+            Format::Json => part.json,
+            Format::Text => part.text,
+        };
+        if writeln!(self.out, "{line}")
+            .and_then(|()| self.out.flush())
+            .is_err()
+        {
+            self.token.cancel();
+        }
+    }
+}
+
 /// Runs the job at `path` with what clap parsed.
 fn run_job(
     registry: &Registry,
@@ -100,7 +124,12 @@ fn run_job(
     } else {
         Phase::Run
     };
-    let outcome = run_phase(job.as_ref(), phase, request, &mut NoProgress, &token);
+    let mut parts = Parts {
+        out: &mut *out,
+        format,
+        token: token.clone(),
+    };
+    let outcome = run_phase(job.as_ref(), phase, request, &mut parts, &token);
     let rendered = render(spec, &outcome, format);
     put(out, &rendered.stdout);
     put(err, &rendered.stderr);
@@ -564,6 +593,67 @@ mod tests {
             err,
             "raul boom: internal: the job stopped with an internal error\n"
         );
+    }
+
+    /// A job that goes on until it is cancelled, and gives a part each time.
+    fn endless() -> Registry {
+        let spec =
+            JobSpec::of::<Req, Out>(&["follow"], "Goes on.", "Goes on until cancelled.", "p")
+                .finish()
+                .unwrap();
+        let job: Arc<dyn Job> = Arc::new(Entry::new(
+            spec,
+            |_request: Req, progress: &mut dyn ProgressSink, cancel: &CancelToken| {
+                let mut n = 0;
+                while !cancel.is_cancelled() {
+                    n += 1;
+                    let (text, json) = (format!("part {n}"), format!("{{\"n\":{n}}}"));
+                    progress.part(Part {
+                        text: &text,
+                        json: &json,
+                    });
+                }
+                nvbase_jobs::Outcome::<Out, nvbase_jobs::Failure>::Cancelled
+            },
+            |_| String::new(),
+            |_| Verdict::Clean,
+        ));
+        Registry::new(vec![job], vec![]).unwrap()
+    }
+
+    /// An output that is closed after some lines, like a pipe into `head`.
+    struct Closes {
+        text: String,
+        lines: usize,
+    }
+
+    impl Write for Closes {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            if self.text.matches('\n').count() >= self.lines {
+                return Err(std::io::ErrorKind::BrokenPipe.into());
+            }
+            self.text.push_str(std::str::from_utf8(bytes).unwrap());
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn parts_are_printed_as_they_come_and_a_closed_output_ends_the_job() {
+        for (args, printed) in [
+            (&["raul", "follow"][..], "part 1\npart 2\n"),
+            (&["raul", "follow", "--json"][..], "{\"n\":1}\n{\"n\":2}\n"),
+        ] {
+            let mut out = Closes {
+                text: String::new(),
+                lines: 2,
+            };
+            let code = run_to(args, &endless(), &mut out, &mut Vec::new());
+            assert_eq!((code, out.text.as_str()), (4, printed));
+        }
     }
 
     #[test]
