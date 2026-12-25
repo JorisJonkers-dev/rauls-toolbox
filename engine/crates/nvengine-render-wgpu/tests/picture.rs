@@ -101,6 +101,7 @@ fn all_steps() {
     step("an arm bends in the frame of its pose", people::bends);
     step("with wrong files somebody is there", people::wrong_files);
     step("who is not seen has nothing on the card", people::forty);
+    step("people throw shadows", people::shadows);
     step("another backend leaves nothing", another_backend);
 }
 

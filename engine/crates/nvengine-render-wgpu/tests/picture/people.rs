@@ -8,15 +8,18 @@ use std::f32::consts::{FRAC_PI_2, PI};
 use std::sync::Arc;
 
 use bevy::diagnostic::FrameCount;
-use bevy::math::{Quat, Vec2, Vec3};
+use bevy::math::{DVec3, Quat, Vec2, Vec3};
 use bevy::pbr::SkinUniforms;
 use bevy::render::RenderApp;
 use nvdata_resolve::FormId;
 use nvengine_render::{CameraState, FigureState, Figures, InstanceId};
 use nvengine_render_wgpu::Picture;
 use nvengine_testkit::person::{ARMS, Clothes, Stance, body, body_with, person, skeleton};
+use nvengine_world::CameraSpace;
+use nvsim_almanac::refracted;
 
-use super::{Area, Shown, area, is_block, magenta, red, seen};
+use super::sky::civil;
+use super::{Area, POST, Place, Shown, Yard, area, is_block, magenta, red, seen};
 
 const BODY: &str = "meshes\\made\\body.nif";
 /// The same body, and its cloth is seen from the inside too. That needs another shader.
@@ -238,4 +241,63 @@ pub fn forty(shown: &mut Shown) {
     assert!(somebody(&shown.picture()).is_none());
     assert_eq!(uploaded(shown), 0);
     shown.app.insert_resource(before);
+}
+
+/// The shadow of a plain figure and of a skin lies on the ground away from the sun, and the plain sky throws none.
+pub fn shadows(shown: &mut Shown) {
+    let world = shown.app.world();
+    let before = (
+        *world.resource::<CameraState>(),
+        *world.resource::<CameraSpace>(),
+    );
+    shown.app.insert_resource(CameraSpace(Some(Yard.space())));
+    // South of the post, where nothing else is.
+    let feet = Vec3::new(POST.middle.x, 0.0, POST.middle.z + 3.0);
+    let camera = CameraState {
+        place: feet.with_y(20.0),
+        rotation: Quat::from_rotation_x(-FRAC_PI_2),
+        field_of_view: 0.4,
+    };
+    shown.app.insert_resource(camera);
+    let skin = person(feet, 0.0, &[BODY], &Stance::default());
+    let plain = FigureState {
+        skin: None,
+        ..skin.clone()
+    };
+    // Whether the ground there is darker than without anybody.
+    let is_dark = |empty: &Picture, picture: &Picture, place: Vec3| {
+        let at = seen(&camera, place).as_uvec2().to_array();
+        let bright = |picture: &Picture| {
+            let mut pixels = picture.pixels();
+            let (_, colour) = pixels.find(|(pixel, _)| *pixel == at).unwrap();
+            f32::from(colour[1])
+        };
+        bright(picture) < 0.7 * bright(empty)
+    };
+    for hour in [9.0, 15.0] {
+        let sky = shown.sky_at(0, civil(2281, 10, 19, hour));
+        let sun = DVec3::from_array(refracted(sky.sun.direction)).as_vec3();
+        // So far from the feet is the shadow of the chest.
+        let chest = 1.3 * sun.with_y(0.0) / sun.y;
+        show(shown, []);
+        let empty = shown.picture();
+        for somebody in [&plain, &skin] {
+            show(shown, [somebody.clone()]);
+            let picture = shown.picture();
+            assert!(is_dark(&empty, &picture, feet - chest), "{hour}");
+            assert!(!is_dark(&empty, &picture, feet + chest), "{hour}");
+        }
+        shown.real_sky(false);
+        show(shown, []);
+        let empty = shown.picture();
+        for somebody in [&plain, &skin] {
+            show(shown, [somebody.clone()]);
+            let picture = shown.picture();
+            let sides = [feet - chest, feet + chest];
+            assert!(!sides.iter().any(|side| is_dark(&empty, &picture, *side)));
+        }
+    }
+    show(shown, []);
+    shown.app.insert_resource(before.0);
+    shown.app.insert_resource(before.1);
 }
