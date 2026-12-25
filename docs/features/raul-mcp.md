@@ -17,6 +17,9 @@ raul mcp --tools player  # the same, spelled out
 raul schema game_find    # the request and outcome schemas of a tool
 ```
 
+A build with the feature `lab`, for work on this repository, also takes `--tools lab`: the tools of the
+[development lab](lab.md).
+
 Add `raul mcp` as the command of an MCP server in the assistant's settings. The server ends when its input ends, and on Ctrl-C.
 It first asks the jobs that still run to stop at a safe point and waits for them.
 
@@ -40,8 +43,8 @@ It first asks the jobs that still run to stop at a safe point and waits for them
 ## Limits and known faults
 
 - The tool `verify` does not take a catalogue or a Proton program yet.
-- Only the player's tool set has jobs, so it is the only one that `--tools` takes. The lab tools are in the crate `nvdev-mcp`,
-  outside this program. A set for the lab may offer jobs that change something; the tool then says so in its hints.
+- `--tools` takes only a set that the build has: in a release that is the player's alone. The set of the lab offers jobs that
+  change something as well, such as writing a fixture into the store of the lab; the tool says so in its hints.
 - No tool of the player's set changes anything. A changing job is offered as its plan; the window or the command line applies it.
 
 ## Where it lives

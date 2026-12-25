@@ -3,4 +3,4 @@
 
 [mcp_servers.lab]
 command = "cargo"
-args = ["run", "--quiet", "--locked", "--package", "nvdev-mcp", "--", "--destination", "remote"]
+args = ["run", "--quiet", "--locked", "--package", "raul", "--features", "lab", "--", "mcp", "--tools", "lab"]

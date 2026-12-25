@@ -10,10 +10,17 @@ version.workspace = true
 [package.metadata.raul]
 role = "app"
 
+[features]
+# The development lab: the commands `raul lab …` and the tools of `raul mcp --tools lab`. For work on this repository
+# only (`cargo xtask lab …`): off by default, and no release build turns it on (docs/adr/0056-one-interface-raul.md,
+# point 4). `cargo xtask deps` checks that.
+lab = ["dep:nvdev-lab"]
+
 [dependencies]
 ctrlc = { workspace = true, features = ["termination"] }
 nvbase-fetch-curl = { path = "../nvbase-fetch-curl" }
 nvbase-jobs = { path = "../nvbase-jobs" }
+nvdev-lab = { path = "../nvdev-lab", optional = true }
 nvdiag-log = { path = "../nvdiag-log" }
 nvplay-contract = { path = "../nvplay-contract" }
 raul-cli = { path = "../raul-cli" }
@@ -27,11 +34,14 @@ tracing.workspace = true
 workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
 
 [dev-dependencies]
+# The tests of `src/lab.rs` run in every build, so that they need no build with the feature.
+nvdev-lab = { path = "../nvdev-lab" }
 nvmod-instance = { path = "../nvmod-instance" }
 nvmod-journal = { path = "../nvmod-journal" }
 nvmod-testkit = { path = "../nvmod-testkit" }
 serde_json.workspace = true
 nvplay-testkit = { path = "../nvplay-testkit" }
+raul-mcp = { path = "../raul-mcp" }
 tempfile.workspace = true
 
 [lints]

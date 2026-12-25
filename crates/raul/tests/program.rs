@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The built `raul` program as a person or script runs it: `game find` on a made-up install, `game find` from the
-//! settings, `doctor` refused for want of an Instance, `mcp` listing its tools, the run log, and Ctrl-C.
+//! settings, `doctor` refused for want of an Instance, `mcp` listing its tools, the run log, Ctrl-C, and whether the
+//! development lab is in the build.
 //!
 //! Every run gets a made-up home and configuration folder, so no run looks at the machine's own folders.
 //!
@@ -85,22 +86,22 @@ fn doctor_without_an_instance_is_refused_with_exit_2_and_says_what_to_do() {
     );
 }
 
-#[test]
-fn mcp_lists_the_player_tools_on_standard_output_and_nothing_else() {
-    let temp = tempfile::tempdir().expect("temp dir");
-    let mut child = program(temp.path())
-        .args(["mcp"])
+/// The messages of a session with the tool server `args`, which starts, sends `calls` and ends. The program must end well
+/// and print nothing but messages.
+fn session(home: &Path, args: &[&str], calls: &[&str]) -> Vec<serde_json::Value> {
+    let mut child = program(home)
+        .args(args)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
         .expect("raul mcp starts");
     let mut stdin = child.stdin.take().expect("stdin");
-    for line in [
+    let hello = [
         r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"test","version":"0"}}}"#,
         r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#,
-        r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#,
-    ] {
+    ];
+    for line in hello.iter().chain(calls) {
         writeln!(stdin, "{line}").expect("write a request");
     }
     drop(stdin);
@@ -108,25 +109,114 @@ fn mcp_lists_the_player_tools_on_standard_output_and_nothing_else() {
         .wait_with_output()
         .expect("raul mcp ends when its input ends");
     assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
-    let lines: Vec<serde_json::Value> = text(&out.stdout)
+    text(&out.stdout)
         .lines()
         .map(|line| serde_json::from_str(line).expect("every line is a JSON-RPC message"))
-        .collect();
-    let listed = lines
+        .collect()
+}
+
+/// The names of the tools that the tool server `args` lists.
+fn tools(home: &Path, args: &[&str]) -> Vec<String> {
+    let list = r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#;
+    let messages = session(home, args, &[list]);
+    let listed = messages
         .iter()
         .find(|message| message["id"] == 2)
         .expect("a list of tools");
-    let names: Vec<&str> = listed["result"]["tools"]
+    listed["result"]["tools"]
         .as_array()
         .expect("tools")
         .iter()
-        .map(|tool| tool["name"].as_str().expect("a name"))
-        .collect();
+        .map(|tool| tool["name"].as_str().expect("a name").to_owned())
+        .collect()
+}
+
+#[test]
+fn mcp_lists_the_player_tools_on_standard_output_and_nothing_else() {
+    let temp = tempfile::tempdir().expect("temp dir");
+    let names = tools(temp.path(), &["mcp"]);
     // Which jobs are tools, and in what order, is tested in `raul-mcp`.
     for name in ["doctor", "game_find", "verify"] {
         let listed = names.iter().filter(|listed| **listed == name).count();
         assert_eq!(listed, 1, "{name} in {names:?}");
     }
+}
+
+/// The player's build: this one, unless somebody asks for the feature.
+#[test]
+#[cfg(not(feature = "lab"))]
+fn without_the_feature_there_is_no_word_of_the_lab() {
+    let temp = tempfile::tempdir().expect("temp dir");
+    for args in [&["--help"][..], &["mcp", "--help"], &["schema"]] {
+        let out = raul(temp.path(), args);
+        assert_eq!(out.status.code(), Some(0), "{args:?}");
+        let shown = text(&out.stdout).to_lowercase();
+        let mut words = shown.split(|c: char| !c.is_alphanumeric());
+        assert!(!words.any(|word| word == "lab"), "{args:?}:\n{shown}");
+    }
+    for args in [&["lab", "status"][..], &["mcp", "--tools", "lab"]] {
+        let out = raul(temp.path(), args);
+        assert_eq!(out.status.code(), Some(5), "{args:?}");
+        assert_eq!(out.stdout, Vec::<u8>::new(), "{args:?}");
+    }
+    let names = tools(temp.path(), &["mcp"]);
+    assert!(!names.iter().any(|name| name.contains("lab")), "{names:?}");
+}
+
+/// Needs a build with the feature, which the nightly run makes: the lab as a person and an agent session start it.
+#[test]
+#[cfg(feature = "lab")]
+fn with_the_feature_the_lab_answers_on_the_command_line_and_as_tools() {
+    let temp = tempfile::tempdir().expect("temp dir");
+    let store = temp.path().join("store");
+    let store = store.to_str().expect("utf8");
+    let out = raul(temp.path(), &["lab", "status", "--store", store]);
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+    assert_eq!(
+        text(&out.stdout),
+        format!(
+            "lab {}\nengine protocol: 2\nruns: 0\nengine configured: no\ngame data configured: no\n\
+             requests: status, runs_list, fixture_generate, engine_check\n",
+            env!("CARGO_PKG_VERSION")
+        )
+    );
+
+    // The words that `.mcp.json` gives to the program.
+    let configured = concat!(env!("CARGO_MANIFEST_DIR"), "/../../.mcp.json");
+    let configured: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(configured).expect(".mcp.json"))
+            .expect("json");
+    let args: Vec<&str> = configured["mcpServers"]["lab"]["args"]
+        .as_array()
+        .expect("arguments")
+        .iter()
+        .map(|word| word.as_str().expect("a word"))
+        .skip_while(|word| *word != "--")
+        .skip(1)
+        .collect();
+    let four = [
+        "lab_engine_check",
+        "lab_fixture_generate",
+        "lab_runs_list",
+        "lab_status",
+    ];
+    assert_eq!(tools(temp.path(), &args), four);
+    let messages = session(
+        temp.path(),
+        &args,
+        &[
+            r#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"lab_status","arguments":{"store":"/made/up"}}}"#,
+        ],
+    );
+    let refused = messages.iter().find(|message| message["id"] == 3);
+    let refused = &refused.expect("an answer")["error"];
+    assert_eq!(refused["code"], -32602);
+    assert!(!refused.to_string().contains("made/up"), "{refused}");
+    let names = tools(temp.path(), &["mcp"]);
+    assert!(
+        !names.iter().any(|name| name.starts_with("lab")),
+        "{names:?}"
+    );
 }
 
 /// The names of the run logs.

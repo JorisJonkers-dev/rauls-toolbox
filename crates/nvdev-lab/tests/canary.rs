@@ -12,9 +12,13 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 use common::{FakeEngine, lab};
+use nvbase_jobs::{CancelToken, NoProgress, Outcome};
 use nvdev_lab::driver::EngineReply;
+use nvdev_lab::jobs::jobs;
 use nvdev_lab::policy::Destination;
 use nvdev_lab::request::{FixtureGenerate, Request};
+use nvdev_lab::{Lab, LabConfig};
+use serde_json::json;
 
 /// A string no real file holds.
 const CANARY: &str = "CANARY-7f3a-made-up-asset-bytes";
@@ -36,15 +40,61 @@ fn holds_canary(bytes: &[u8]) -> bool {
         .any(|window| window == CANARY.as_bytes())
 }
 
-#[test]
-fn the_canary_reaches_no_result_no_error_and_no_stored_file() {
-    // An engine that prints the canary everywhere it can.
-    let engine = FakeEngine(Ok(EngineReply {
+/// An engine that prints the canary everywhere it can.
+fn talking_engine() -> FakeEngine {
+    FakeEngine(Ok(EngineReply {
         exit_code: Some(0),
         stdout: format!("describe\n{CANARY}\ncheck {CANARY}\nplay\nscene\n"),
         stderr: format!("loaded asset: {CANARY}\n"),
-    }));
-    let (dir, lab) = lab(Some(engine));
+    }))
+}
+
+#[test]
+fn the_canary_reaches_no_answer_of_a_job() {
+    let dir = tempfile::tempdir().unwrap();
+    // The folders of the store and of the game hold the canary too: no job says where they are.
+    let store = dir.path().join(CANARY);
+    let open = move |_| {
+        let mut config = LabConfig::from_settings(None, None, |key| match key {
+            "RAUL_LAB_STORE" => Some(store.clone().into()),
+            "NVENGINE_GAME_DATA" => Some(format!("/{CANARY}/game").into()),
+            _ => None,
+        })?;
+        config.engine = Some(Box::new(talking_engine()));
+        Lab::open(config)
+    };
+    let jobs = jobs(Destination::Remote, open).unwrap();
+    let run = |name: &str, request| {
+        let job = jobs.iter().find(|job| job.spec().name == name).unwrap();
+        match job.run(request, &mut NoProgress, &CancelToken::new()) {
+            Outcome::Completed(done) => format!("{}\n{}", done.value, done.text),
+            other => format!("{other:?}"),
+        }
+    };
+    let answers = [
+        run("lab_status", json!({})),
+        run("lab_fixture_generate", json!({"name": "plain"})),
+        run("lab_fixture_generate", json!({"name": CANARY})),
+        run(
+            "lab_fixture_generate",
+            json!({"name": "a", "master": [format!("../{CANARY}.esm")]}),
+        ),
+        run("lab_engine_check", json!({})),
+        run("lab_runs_list", json!({})),
+    ];
+    assert!(
+        answers[0].contains("game data configured: yes"),
+        "{answers:?}"
+    );
+    assert!(answers[4].contains("missing verbs: check"), "{answers:?}");
+    for answer in answers {
+        assert!(!answer.contains(CANARY), "{answer}");
+    }
+}
+
+#[test]
+fn the_canary_reaches_no_result_no_error_and_no_stored_file() {
+    let (dir, lab) = lab(Some(talking_engine()));
 
     // A fake game folder next to the store, with the canary in a fake plugin.
     let game = dir.path().join("game/Data");

@@ -1,0 +1,17 @@
+---
+source: crates/nvdev-lab/src/jobs.rs
+expression: "output(\"lab_status\", json!({}))"
+---
+{
+  "engine_configured": false,
+  "engine_protocol": 2,
+  "game_data_configured": false,
+  "lab_version": "0.0.0",
+  "requests": [
+    "status",
+    "runs_list",
+    "fixture_generate",
+    "engine_check"
+  ],
+  "runs": 0
+}

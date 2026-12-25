@@ -14,10 +14,13 @@
         "--quiet",
         "--locked",
         "--package",
-        "nvdev-mcp",
+        "raul",
+        "--features",
+        "lab",
         "--",
-        "--destination",
-        "remote"
+        "mcp",
+        "--tools",
+        "lab"
       ],
       "command": "cargo"
     }

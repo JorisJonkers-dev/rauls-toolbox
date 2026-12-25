@@ -1,0 +1,9 @@
+---
+source: crates/nvdev-lab/src/jobs.rs
+---
+unavailable
+run: 20261213-00000-01
+verbs: none
+missing verbs: describe, check, play, scene
+other lines: 0
+exit code: none
