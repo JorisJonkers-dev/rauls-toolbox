@@ -5,9 +5,10 @@
 use super::UiHost;
 use crate::model::Owner;
 use crate::parts::Kind;
-use crate::places::{Places, Scroll, usable};
+use crate::places::{Direction, Places, Scroll, usable};
 use crate::renderer::{Shown, UiRenderer};
 use crate::theme::Theme;
+use crate::tree::UiTree;
 
 impl UiHost {
     /// Shows what changed since the last call, and hears from the renderer where the parts are. Call it
@@ -99,16 +100,77 @@ impl UiHost {
                 continue;
             };
             let mut inside = usable(&tree).filter(|&part| tree.around(part).any(|one| one == list));
+            let below = rect.bottom() - view.bottom();
             let by = if inside.next() == Some(focus) {
-                // What stands above the first one is its heading.
-                f32::NEG_INFINITY
-            } else if rect.top < view.top {
-                rect.top - view.top
+                // What stands above the first one is its heading, so as much of it is seen as there is
+                // room for.
+                below
             } else {
-                (rect.bottom() - view.bottom()).max(0.0)
+                below.max(0.0)
             };
-            self.scroll(list, by);
+            // Of a part that is higher than the list the upper end is seen.
+            self.scroll(list, by.min(rect.top - view.top));
         }
+    }
+
+    /// Whether more of the part with the focus lies in this direction than is seen of its list: it is out of
+    /// view, or it is higher than the list.
+    pub(super) fn is_beyond(&self, focus: usize, direction: Direction) -> bool {
+        let Some(open) = self.front() else {
+            return false;
+        };
+        let tree = &open.tree;
+        let place = |part: usize| self.places.parts.get(&tree.parts()[part].id);
+        let list = list_around(tree, focus).and_then(place);
+        let (Some(view), Some(rect)) = (list, place(focus)) else {
+            return false;
+        };
+        (self.places.is_hidden(tree, focus) || rect.height > view.height)
+            && match direction {
+                Direction::Up => rect.top < view.top,
+                Direction::Down => rect.bottom() > view.bottom(),
+                Direction::Left | Direction::Right => false,
+            }
+    }
+
+    /// Whether both parts scroll with the same list.
+    pub(super) fn is_in_list_of(&self, part: usize, other: usize) -> bool {
+        self.front()
+            .is_some_and(|open| list_around(&open.tree, part) == list_around(&open.tree, other))
+    }
+
+    /// Moves the list around the part with the focus up or down by half of what is seen of it, and says
+    /// whether it moved. So a text for which there is no room beside the parts that can be used is read
+    /// with the directions alone.
+    pub(super) fn read_on(&mut self, focus: usize, direction: Direction) -> bool {
+        let half = match direction {
+            Direction::Up => -0.5,
+            Direction::Down => 0.5,
+            Direction::Left | Direction::Right => return false,
+        };
+        let Some(open) = self.front() else {
+            return false;
+        };
+        // The player went to a part and does not see it yet, so that comes first.
+        let is_seen = self.places.is_seen(&open.tree, focus);
+        let list = list_around(&open.tree, focus).filter(|_| is_seen || !self.reveal);
+        let Some(list) = list else { return false };
+        let id = open.tree.parts()[list].id.clone();
+        let Some(view) = self.places.parts.get(&id).map(|view| view.height) else {
+            return false;
+        };
+        let down = |host: &Self| {
+            let scroll = host.front().and_then(|open| open.scroll.get(&id));
+            scroll.map_or(0.0, |scroll| scroll.down)
+        };
+        let before = down(self);
+        self.scroll(list, half * view);
+        // Less than that is only how the parts fall on whole pixels.
+        let moved = (down(self) - before).abs() > 0.5;
+        if moved {
+            self.reveal = false;
+        }
+        moved
     }
 
     /// Scrolls a list down, as far as it goes.
@@ -148,4 +210,10 @@ impl UiHost {
         }
         places
     }
+}
+
+/// The nearest list around a part.
+fn list_around(tree: &UiTree, part: usize) -> Option<usize> {
+    let is_list = |at: &usize| matches!(tree.parts()[*at].kind, Kind::List { .. });
+    tree.around(part).find(is_list)
 }

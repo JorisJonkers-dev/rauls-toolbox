@@ -2,7 +2,7 @@
 
 //! Where the parts of a menu are on the screen, and which one is next in a direction.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::model::NodeId;
 use crate::parts::Kind;
@@ -185,7 +185,7 @@ impl Places {
     /// far it is scrolled away. When the renderer has not said yet where the parts are, it is the next
     /// one or the one before in the order of reading.
     pub(crate) fn next(&self, tree: &UiTree, from: usize, direction: Direction) -> Option<usize> {
-        let Some(start) = self.parts.get(&tree.parts()[from].id) else {
+        let Some(mut start) = self.parts.get(&tree.parts()[from].id).copied() else {
             return match direction {
                 Direction::Down | Direction::Right => usable(tree).find(|&part| part > from),
                 Direction::Up | Direction::Left => {
@@ -193,21 +193,37 @@ impl Places {
                 }
             };
         };
-        let start = start.towards(direction);
-        let lists = tree
-            .around(from)
-            .filter(|&outer| matches!(tree.parts()[outer].kind, Kind::List { .. }));
+        let is_list = |outer: usize| matches!(tree.parts()[outer].kind, Kind::List { .. });
+        let lists = tree.around(from).filter(|&outer| is_list(outer));
+        let list_of = |part: usize| tree.around(part).find(|&outer| is_list(outer));
+        let in_view = usable(tree).filter(|&part| self.seen(tree, part, Some(from)).is_some());
+        let shows: BTreeSet<_> = in_view.filter_map(list_of).collect();
+        // A list that shows only text now, because its other parts are scrolled away, is there all the
+        // same. The one of them that is nearest to what is seen stands for it.
+        let scrolled_away = |part: usize| {
+            let list = list_of(part).filter(|list| !shows.contains(list))?;
+            let view = self.seen(tree, list, Some(from))?;
+            let rect = self.parts.get(&tree.parts()[part].id)?;
+            let away = (rect.top - view.bottom()).max(view.top - rect.bottom());
+            Some((view, 0.001 * away.max(0.0)))
+        };
         // The first part of the menu is around all others.
         lists.chain([0]).find_map(|outer| {
+            let towards = start.towards(direction);
             let ahead = usable(tree).filter_map(|part| {
                 let inside = outer == 0 || tree.around(part).any(|one| one == outer);
                 if part == from || !inside {
                     return None;
                 }
-                let rect = self.seen(tree, part, Some(from))?.towards(direction);
-                Some((part, how_far(&start, &rect)?))
+                let seen = self.seen(tree, part, Some(from)).map(|rect| (rect, 0.0));
+                let (rect, away) = seen.or_else(|| scrolled_away(part))?;
+                Some((part, how_far(&towards, &rect.towards(direction))? + away))
             });
             let nearest = ahead.min_by(|(_, one), (_, other)| one.total_cmp(other));
+            // The way out of a list begins at what is seen of the part, or else of the list.
+            if let Some(view) = self.parts.get(&tree.parts()[outer].id) {
+                start = start.common(view).unwrap_or(*view);
+            }
             nearest.map(|(part, _)| part)
         })
     }

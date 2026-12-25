@@ -4444,7 +4444,12 @@ dependencies = [
 name = "nvengine-ui"
 version = "0.0.0"
 dependencies = [
+ "nvbase-discover",
+ "nvdata-resolve",
+ "nvdata-testkit",
  "nvsim-core",
+ "nvsim-dialogue",
+ "nvsim-testkit",
 ]
 
 [[package]]
@@ -4534,6 +4539,22 @@ dependencies = [
  "nvdata-esm",
  "nvdata-records",
  "nvdata-resolve",
+ "nvsim-save",
+ "workspace-hack",
+]
+
+[[package]]
+name = "nvsim-dialogue"
+version = "0.0.0"
+dependencies = [
+ "nvbase-digest",
+ "nvbase-discover",
+ "nvdata-records",
+ "nvdata-resolve",
+ "nvdata-script",
+ "nvsim-conditions",
+ "nvsim-core",
+ "nvsim-quests",
  "nvsim-save",
  "workspace-hack",
 ]

@@ -767,3 +767,144 @@ fn the_mouse_lets_go_of_a_slider_when_another_menu_comes_on_top() {
     seen.host.point([99.0, 0.0]);
     assert_eq!(seen.told(), []);
 }
+
+#[test]
+fn a_menu_of_the_engine_says_what_a_step_back_does() {
+    let menu = |back: &str| column("all", [press("a"), press("b")]).does(act(back));
+    let mut host = UiHost::new(ME);
+    let open = |host: &mut UiHost, owner: &Owner, menu: Branch| {
+        let open = UiRequest::Open(ME, UiModel::new("menu", menu));
+        host.handle(owner, open).unwrap();
+    };
+    open(&mut host, &Owner::Engine, menu("ask"));
+    host.navigate(Down);
+    host.back();
+    let used = |node: &str, action: &str| Did::Used {
+        node: node.into(),
+        action: act(action),
+        value: None,
+    };
+    let did = |host: &mut UiHost| host.answers().pop().map(|answer| answer.did);
+    assert_eq!(did(&mut host), Some(used("all", "ask")));
+    // It is still there, and so is the focus.
+    assert_eq!(host.focus(), Some(&"b".into()));
+    // An update can give it another one.
+    let update = UiRequest::Update("menu".into(), UiPatch::put(menu("other")));
+    host.handle(&Owner::Engine, update).unwrap();
+    host.back();
+    assert_eq!(did(&mut host), Some(used("all", "other")));
+    // A single button is not the menu around others.
+    open(&mut host, &Owner::Engine, press("alone").off());
+    host.back();
+    assert_eq!(did(&mut host), Some(Did::Closed));
+    // Nobody is kept in the menu of a mod.
+    open(&mut host, &bells(), menu("ask"));
+    host.back();
+    assert_eq!(did(&mut host), Some(Did::Closed));
+    assert!(!host.is_open());
+}
+
+#[test]
+fn a_text_that_is_longer_than_the_screen_is_read_with_the_directions() {
+    let lines: Vec<_> = (1..=9).map(|line| line.to_string()).collect();
+    let long = text("long", Look::Plain, &lines.join("\n"));
+    let mut seen = Seen::new(4);
+    let list = list("list", [long, press("a"), press("b")]);
+    seen.open("menu", column("all", [list, press("c")]))
+        .unwrap();
+    // The first part has the focus and is there to be used, with as much of the text as there is room for.
+    assert_eq!(seen.text(), "7\n8\n9\n> [a]\n  [c]");
+    assert_eq!(seen.confirm(), [("a".to_owned(), None)]);
+    let up = |seen: &mut Seen| {
+        assert_eq!(seen.go(&[Up]), "a");
+        seen.text().to_owned()
+    };
+    assert_eq!(up(&mut seen), "5\n6\n7\n8\n  [c]");
+    assert_eq!(up(&mut seen), "3\n4\n5\n6\n  [c]");
+    assert_eq!(up(&mut seen), "1\n2\n3\n4\n  [c]");
+    assert_eq!(up(&mut seen), "1\n2\n3\n4\n  [c]");
+    // An update leaves the player where he reads.
+    let update = UiPatch::set("b", "about", "It is new.");
+    seen.update(update).unwrap();
+    assert_eq!(seen.text(), "1\n2\n3\n4\n  [c]");
+    // The way back goes by the text too, and then on.
+    assert_eq!(seen.go(&[Down]), "a");
+    assert_eq!(seen.text(), "3\n4\n5\n6\n  [c]");
+    assert_eq!(seen.go(&[Down, Down]), "a");
+    assert_eq!(seen.text(), "7\n8\n9\n> [a]\n  [c]");
+    assert_eq!(seen.go(&[Down]), "b");
+    assert_eq!(seen.go(&[Down]), "c");
+}
+
+#[test]
+fn a_text_at_the_end_of_a_list_is_read_before_the_way_leads_out_of_it() {
+    let long = |id: &str| text(id, Look::Plain, &format!("{id}1\n{id}2\n{id}3\n{id}4"));
+    let mut seen = Seen::new(4);
+    let list = list("list", [long("a"), press("in"), long("b")]);
+    let all = column("all", [press("above"), list, press("below")]);
+    seen.open("menu", all).unwrap();
+    assert_eq!(seen.go(&[Down]), "in");
+    assert_eq!(seen.text(), "  [above]\na2\na3\na4\n> [in]\n  [below]");
+    let mut text = |way, focus| {
+        assert_eq!(seen.go(&[way]), focus);
+        seen.text().to_owned()
+    };
+    assert_eq!(text(Down, "in"), "  [above]\na4\n> [in]\nb1\nb2\n  [below]");
+    // The part that has the focus can be out of view, and the way goes on from what is seen.
+    assert_eq!(text(Down, "in"), "  [above]\nb1\nb2\nb3\nb4\n  [below]");
+    assert!(text(Down, "below").ends_with("> [below]"));
+    text(Up, "in");
+    let start = "  [above]\na1\na2\na3\na4\n  [below]";
+    assert_eq!(text(Up, "in"), start);
+    assert!(text(Up, "above").starts_with("> [above]"));
+}
+
+#[test]
+fn a_list_that_shows_only_text_is_not_passed_over() {
+    let menu = |list_id: &str| {
+        let long = text("long", Look::Plain, "1\n2\n3\n4");
+        let list = list(list_id, [long, press("a"), press("b")]);
+        column("all", [list, press("below")])
+    };
+    let mut seen = Seen::new(3);
+    seen.open("menu", menu("list")).unwrap();
+    assert_eq!(seen.go(&[Down, Down]), "below");
+    // Another list begins at its start, and the focus stays below it.
+    seen.update(UiPatch::put(menu("other"))).unwrap();
+    assert_eq!(seen.text(), "1\n2\n3\n> [below]");
+    assert_eq!(seen.go(&[Up]), "a");
+    assert_eq!(seen.text(), "3\n4\n> [a]\n  [below]");
+}
+
+#[test]
+fn a_part_that_is_higher_than_the_list_is_read_from_its_upper_end_to_its_lower_one() {
+    let high = button("high", "1\n2\n3\n4\n5", act("high"));
+    let mut seen = Seen::new(3);
+    seen.open("menu", list("list", [press("a"), high, press("b")]))
+        .unwrap();
+    assert_eq!(seen.go(&[Down]), "high");
+    assert_eq!(seen.text(), "> [1\n2\n3");
+    assert_eq!(seen.go(&[Down, Down]), "high");
+    assert_eq!(seen.text(), "4\n5]\n  [b]");
+    assert_eq!(seen.go(&[Down]), "b");
+    assert_eq!(seen.go(&[Up]), "high");
+    assert_eq!(seen.text(), "> [1\n2\n3");
+    assert_eq!(seen.go(&[Up]), "a");
+}
+
+#[test]
+fn a_step_that_leads_nowhere_moves_nothing() {
+    let title = text("title", Look::Plain, "title");
+    let high = button("high", "1\n2\n3", act("high"));
+    let mut seen = Seen::new(2);
+    seen.open("menu", list("list", [title, high])).unwrap();
+    let mut ends = Vec::new();
+    for way in [Up, Down] {
+        assert_eq!(seen.go(&[way; 9]), "high");
+        let end = seen.text().to_owned();
+        assert_eq!(seen.go(&[way]), "high");
+        assert_eq!(seen.text(), end);
+        ends.push(end);
+    }
+    assert_eq!(ends, ["title\n> [1", "2\n3]"]);
+}
