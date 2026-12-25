@@ -30,6 +30,12 @@ name = "raul-desktop"
 path = "src/main.rs"
 required-features = ["window"]
 
+# Drives the window through the web driver of the web view. It needs a screen, so its tests run only when they are asked for.
+[[test]]
+name = "window"
+path = "tests/window.rs"
+required-features = ["window"]
+
 [dependencies]
 ctrlc = { version = "3.5.2", features = ["termination"] }
 nvbase-fetch-curl = { path = "../../crates/nvbase-fetch-curl" }
