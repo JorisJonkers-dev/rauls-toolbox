@@ -475,6 +475,56 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 - confidence: medium
 - falsified-by: A package that finds its target and never leads to a line, although a HELLO line passes.
 
+**What no page says**
+
+### C36
+
+- claim: In the list of the player the topic with the highest priority comes first. Of two with one priority the one that the line names first comes first, and in the list of top-level topics the one with the lower form id.
+- tag: hypothesis
+- source: none
+- method: not measured yet, and the request is not written yet: three choices with the priorities 10, 50 and 50, and the order in which they are shown
+- tried: rung 1: the priority orders the list (C26); no page says which end comes first, nor how a tie is decided
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A choice with a lower priority that is shown above one with a higher priority.
+
+### C37
+
+- claim: When a line has choices and none of them can be said, the player sees the list of top-level topics, as if the line had none.
+- tag: hypothesis
+- source: none
+- method: not measured yet, and the request is not written yet: a line with one choice whose only line has a condition that never holds, and a top-level topic beside it
+- tried: rung 1: a line without choices leads to the top-level topics (C23), and a choice without a line is not shown (C24); no page puts the two together
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A conversation that ends, or an empty list, after such a line.
+
+### C38
+
+- claim: When no line of GREETING can be said, the conversation does not open.
+- tag: hypothesis
+- source: none
+- method: not measured yet, and the request is not written yet: activate an actor whose every greeting has a condition that never holds
+- tried: rung 1: the greeting opens every conversation (C18); no page says what happens without one
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A list of topics that is shown although nothing was said before it.
+
+### C39
+
+- claim: The conditions of a quest are asked for a line as those of the line are: the subject is the one who speaks, and the target is the player.
+- tag: hypothesis
+- source: none
+- method: not measured yet, and the request is not written yet: a quest with a condition on the sex of the subject, and two actors of whom only one passes
+- tried: rung 1: the conditions of the quest stand in front of every line (C28), and in a conversation the subject speaks (C7); no page says that the second holds for the first
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A line that both actors say, or neither, whatever the condition asks of the subject.
+
 ## Open questions
 
 - Whether OR binds more tightly than AND everywhere, and what an empty list and a missing reference give (C11 and C12). Request: [dialogue-condition-groups](../observations/dialogue-condition-groups.md).
@@ -485,8 +535,8 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 - How the comparison treats two floating point numbers that are nearly equal. No saved page says it.
 - What decides a speech challenge: the skill needed for each difficulty stands on no saved page.
 - What the marks Low Intelligence and High Intelligence ask of the player: the pages give the names alone.
-- Which end of the priorities comes first in the list of the player, how a tie is decided, and what counts for a topic with lines of several quests.
-- What happens when no greeting passes: whether the actor says nothing or the conversation does not open.
+- Which end of the priorities comes first in the list of the player, how a tie is decided, and what counts for a topic with lines of several quests (C36).
+- What happens when no greeting passes: whether the actor says nothing or the conversation does not open (C38).
 - Whether Say Once A Day means 24 hours or the date of the calendar.
 - On whom a condition runs when the bit for the target is set and the field on whom it runs names somebody else.
 - What Info Refusal, Run For Rumors and Always Darken do beyond their names. The page Category:Dialogue is not saved.

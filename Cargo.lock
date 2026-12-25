@@ -2692,6 +2692,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvsim-dialogue"
+version = "0.0.0"
+dependencies = [
+ "nvbase-digest",
+ "nvbase-discover",
+ "nvdata-records",
+ "nvdata-resolve",
+ "nvdata-script",
+ "nvdata-testkit",
+ "nvsim-conditions",
+ "nvsim-core",
+ "nvsim-quests",
+ "nvsim-save",
+ "nvsim-testkit",
+ "workspace-hack",
+]
+
+[[package]]
 name = "nvsim-game"
 version = "0.0.0"
 dependencies = [
