@@ -79,28 +79,25 @@ impl HashState for Asked {
 
 /// Says what a person wants from now on. A player and the game itself use this function, so one mover reads one wish.
 ///
-/// Of several wishes in one tick the last counts, and a jump of any of them. So a jump is not lost when the messages of a
-/// player come in one lump.
+/// Of several wishes in one tick the last counts, with everything in it. So a script that lets somebody stand takes back a
+/// jump of the same tick.
 ///
 /// # Errors
 ///
 /// Returns [`Refusal::Impossible`] when this is nobody in the world. Nothing is changed then.
 pub fn ask<E>(change: &mut Change<'_, E>, body: FormId, wish: Wish) -> Result<(), Refusal> {
     let at = change.tick();
-    let Some(before) = change.read(WISHES).get(body) else {
+    if change.read(WISHES).get(body).is_none() {
         let reason = format!("{body} is no person in the world");
         return Err(Refusal::Impossible { reason });
-    };
-    let jump = wish.jump || before.in_tick(at).jump;
-    let asked = Asked {
-        wish: Wish { jump, ..wish },
-        at,
-    };
-    change.write(WISHES).insert(body, asked);
+    }
+    change.write(WISHES).insert(body, Asked { wish, at });
     Ok(())
 }
 
 /// Says what the player wants who sent the present command. No other body can be named.
+///
+/// A jump that the body wants in this tick already stays, so none is lost when the messages of a player come in one lump.
 ///
 /// # Errors
 ///
@@ -114,7 +111,10 @@ pub fn steer<E>(change: &mut Change<'_, E>, wish: Wish) -> Result<(), Refusal> {
         reason: "only a player steers a body of their own".to_owned(),
     })?;
     let body = body_of(change.read(PLAYERS), player).ok_or_else(no_body)?;
-    ask(change, body, wish)
+    let before = change.read(WISHES).get(body);
+    let jumps = before.is_some_and(|before| before.in_tick(change.tick()).jump);
+    let jump = wish.jump || jumps;
+    ask(change, body, Wish { jump, ..wish })
 }
 
 /// Lets everybody stand still, with the look that they have. Whoever brings the world to rest, such as for a
@@ -282,6 +282,24 @@ mod tests {
             (wish.walk, wish.look, wish.jump),
             (back, Look::level(2), true)
         );
+    }
+
+    #[test]
+    fn a_script_that_lets_somebody_stand_takes_back_a_jump_of_the_same_tick() {
+        let mut world = crate::values::testing::World::of(&[]);
+        let body = made(0);
+        let jumps = Wish {
+            walk: AHEAD,
+            jump: true,
+            ..Wish::default()
+        };
+        world.tick(|change| {
+            begin(change, body, Look::default());
+            ask(change, body, jumps).unwrap();
+            ask(change, body, Wish::default()).unwrap();
+            let asked = change.read(WISHES).get(body).unwrap();
+            assert_eq!(asked.in_tick(change.tick()), Wish::default());
+        });
     }
 
     #[test]
