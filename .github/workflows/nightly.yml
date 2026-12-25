@@ -173,10 +173,11 @@ jobs:
       CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: prlimit --data=3221225472 --
       # Green when mutants went unnoticed (2) or their tests did not end (3), and when the time was up (124): the job
       # below writes those down. Anything else is a fault: the command line, the tests without a mutant, the diff, the
-      # tool. 137 is a tool that had to be killed.
+      # tool. 137 is a tool that had to be killed. Without `--foreground` the `timeout` of uutils,
+      # which Ubuntu 26.04 has, kills the tool in the moment in which it asks it to stop (seen with version 0.12).
       TRY_MUTANTS: |
         code=0
-        timeout --signal=INT --kill-after=2m "$LIMIT" cargo mutants --in-place --test-tool nextest --colors never --shuffle \
+        timeout --foreground --signal=INT --kill-after=2m "$LIMIT" cargo mutants --in-place --test-tool nextest --colors never --shuffle \
           --in-diff "$RUNNER_TEMP/$DIFF" --output "$RUNNER_TEMP/$NAME" || code=$?
         case $code in 0 | 2 | 3 | 124) ;; *) exit "$code" ;; esac
     steps:
