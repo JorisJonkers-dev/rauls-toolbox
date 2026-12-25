@@ -10,6 +10,7 @@ import type { KvItem, MenuItem, RowParts } from '../ui'
 import { computed, reactive, ref } from 'vue'
 import InstallDialog from '../dialogs/InstallDialog.vue'
 import NameDialog from '../dialogs/NameDialog.vue'
+import { useWanted } from '../dialogs/palette'
 import TrashDialog from '../dialogs/TrashDialog.vue'
 import { changes, undo } from '../parts/change'
 import { useDrag } from '../parts/drag'
@@ -59,6 +60,9 @@ const wait = computed(() => opened.wait ?? (list.value
   : waitOf(list)))
 
 const q = ref('')
+useWanted('mods', (name) => {
+  q.value = name
+})
 const filt = ref('all')
 /* the groups that are folded and the rows that are open, by their names */
 const shut = reactive(new Set<string>())

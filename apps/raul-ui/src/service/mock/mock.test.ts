@@ -65,8 +65,14 @@ it('a run is started, makes progress and ends with the outcome', async () => {
   assert.deepEqual(endOf(events), ['completed', 1])
 })
 
-/* the questions are about an archive or a Mod, and a check of the LOD needs a build: neither is there with a blank form */
-const UNREADY = new Set(['mods_questions', 'lod_verify'])
+/* the questions are about an archive or a Mod, a check of the LOD needs a build, and three jobs a Mod list: none is there with a blank form */
+const UNREADY = new Set([
+  'mods_questions',
+  'lod_verify',
+  'modlist_show',
+  'modlist_plan',
+  'modlist_masters',
+])
 it('every job that the demo plays ends well with the request of its blank form', async () => {
   const specs: JobSpec[] = readJobs(await mockWire().describe()).jobs
   for (const spec of specs.filter((s) => Object.hasOwn(readsOf(newWorld()), s.name) || s.name === 'my_helper_clean')) {
@@ -77,9 +83,9 @@ it('every job that the demo plays ends well with the request of its blank form',
 })
 
 it('a job that the demo does not play is described, and its run says so', async () => {
-  const events = await play('modlist_list', {})
+  const events = await play('picks_groups', {})
   assert.deepEqual(endOf(events), ['failed', 'refused', 2])
-  assert.match(JSON.stringify(events), /no made-up answer for `raul modlist list`/)
+  assert.match(JSON.stringify(events), /no made-up answer for `raul picks groups`/)
 })
 
 it('a refusal, a failure and a wrong request end the run with their kind and exit code', async () => {

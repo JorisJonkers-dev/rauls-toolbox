@@ -7,6 +7,7 @@
 import type { OutcomeOf, RequestOf } from '../service'
 import type { MenuItem, RowParts } from '../ui'
 import { computed, ref } from 'vue'
+import { useWanted } from '../dialogs/palette'
 import { changes, undo } from '../parts/change'
 import { useDrag } from '../parts/drag'
 import { changeProfile, useOfProfile, useOpened, waitOf } from '../parts/opened'
@@ -67,6 +68,9 @@ const sorted = computed(() => {
 const seen = ref<unknown>(null)
 
 const q = ref('')
+useWanted('load', (name) => {
+  q.value = name
+})
 const filt = ref('all')
 const plugins = computed(() => list.value?.plugins ?? [])
 const says = computed(() => new Map(check.value?.says.plugins.map((one) => [

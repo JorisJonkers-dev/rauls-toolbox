@@ -19,6 +19,9 @@ const REAL = [
   'game',
   'far',
   'doctor',
+  'vers',
+  'colls',
+  'system',
   'commands',
   'settings',
 ]

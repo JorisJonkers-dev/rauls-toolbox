@@ -2,17 +2,21 @@
 /* The made-up runs of the jobs that Raul has. Every mod, plugin, folder and message here is invented; the shapes are those of
    the real jobs, and the compiler checks them. A job without a script here is still described; its run says that the demo has no
    answer for it. */
-import type { DoctorOutcome, DoctorOutcomeFindingOut, LogsOutcomeLogRecord } from '../jobs.gen'
+import type { DoctorOutcome, DoctorOutcomeFindingOut } from '../jobs.gen'
 import type { OutcomeOf, RequestOf } from '../types'
 import type { Changes, End, Scripts, Step } from './script'
 import type { Of, World } from './world'
+import { listChanges, listReads } from './lists'
 import { lodChanges, lodReads } from './lod'
 import { modChanges, modReads } from './mods'
 import { pluginChanges, pluginReads } from './plugins'
 import { profileChanges, profileReads } from './profiles'
 import { raulChanges, raulReads } from './raul'
-import { failed, refused, stepsOf } from './script'
+import { stepsOf } from './script'
+import { setupChanges } from './setup'
+import { systemChanges, systemReads } from './system'
 import { ttwChanges, ttwReads } from './ttw'
+import { versionChanges, versionReads } from './versions'
 import { instanceOf, isRefusal, profileOf } from './world'
 
 const FINDINGS: DoctorOutcomeFindingOut[] = [
@@ -137,70 +141,11 @@ function* gameFind(request: RequestOf<'game_find'>): Generator<Step, End<Outcome
   }
 }
 
-const RUN = 'demo-run'
-const SAID: [LogsOutcomeLogRecord['level'], string, string | null][] = [
-  ['info', 'the game started', null],
-  ['info', 'a mod was loaded', 'lantern-core'],
-  ['warn', 'a texture is larger than it needs to be', 'better-doors'],
-  ['info', 'a save was written', null],
-  ['error', 'a script stopped', 'lantern-patch'],
-]
-function record(n: number): LogsOutcomeLogRecord {
-  const [level, msg, mod] = SAID[n % SAID.length] ?? ['info', 'nothing happened', null]
-  return {
-    ts: new Date(Date.UTC(2026, 0, 1, 12, 0, n)).toISOString(),
-    level,
-    msg,
-    mod,
-    run_id: RUN,
-    seq: n,
-  }
-}
-function line(r: LogsOutcomeLogRecord): string {
-  return `${r.ts} ${r.level.padEnd(5)} ${r.msg}${r.mod
-    ? ` mod=${r.mod}`
-    : ''}`
-}
-
-function* logs(request: RequestOf<'logs'>): Generator<Step, End<OutcomeOf<'logs'>>, void> {
-  if (request.filter || request.since || request.count_by?.length) {
-    return refused('this demo shows made-up records and cannot filter or count them')
-  }
-  if (request.run && request.run !== 'last' && request.run !== 'all' && !RUN.startsWith(request.run)) {
-    return failed(`there is no run \`${request.run}\`; this demo has one, \`${RUN}\``)
-  }
-  /* it follows until it is cancelled, as the real job does */
-  for (let n = 0; request.follow; n++) {
-    const r = record(n)
-    yield {
-      text: line(r),
-      value: r,
-    }
-  }
-  yield* stepsOf(['Reading the run logs'])
-  const all = SAID.map((_, n) => record(n))
-  const records = all.slice(Math.max(0, all.length - (request.limit ?? all.length)))
-  return {
-    value: {
-      count_by: [],
-      counts: [],
-      groups: 0,
-      matched: all.length,
-      records,
-      runs: [RUN],
-      unreadable: [],
-    },
-    text: records.map(line).join('\n'),
-    exit: 0,
-  }
-}
-
 /* the jobs that only read, and those that change something */
 export function readsOf(world: World): Scripts {
   return {
     doctor: (request) => doctor(world, request),
     game_find: gameFind,
-    logs,
     verify: (request) => verify(world, request),
     ...profileReads(world),
     ...modReads(world),
@@ -208,6 +153,9 @@ export function readsOf(world: World): Scripts {
     ...lodReads(world),
     ...ttwReads(world),
     ...raulReads(world),
+    ...versionReads(world),
+    ...systemReads(world),
+    ...listReads(world),
   }
 }
 export function changesOf(world: World): Changes {
@@ -218,5 +166,9 @@ export function changesOf(world: World): Changes {
     ...lodChanges(world),
     ...ttwChanges(world),
     ...raulChanges(world),
+    ...versionChanges(world),
+    ...systemChanges(world),
+    ...listChanges(world),
+    ...setupChanges(world),
   }
 }

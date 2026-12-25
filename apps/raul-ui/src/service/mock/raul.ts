@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /* The made-up runs about the game itself and about Raul: the engine, the start of the game, its settings, the account, the updates. */
-import type { EngineStatusOutcome, PlayOutcome, SettingsGameShowOutcomeOptionShown } from '../jobs.gen'
+import type { PlayOutcome, SettingsGameShowOutcomeOptionShown } from '../jobs.gen'
 import type { Change, Changes, Scripts } from './script'
 import type { Profile, World } from './world'
 import { refused } from './script'
 import { instanceOf, isRefusal, onInstance, profileOf } from './world'
 
-const VERSION = '0.4.0'
 /* the game settings that the demo shows, their value in a new Profile, and the line that holds each */
 const GAME: [option: string, value: string, file: string, section: string, key: string][] = [
   [
@@ -133,41 +132,6 @@ export function raulReads(world: World): Scripts {
             exit: 0,
           }
     },
-    * engine_status(request) {
-      const at = instanceOf(world, request)
-      if (isRefusal(at)) return at
-      const value: EngineStatusOutcome = {
-        instance: at.name,
-        engine: 'nv-rs',
-        engines: [
-          {
-            engine: 'nv-rs',
-            chosen: true,
-            ready: true,
-            version: '1.2.0',
-          },
-          {
-            engine: 'original',
-            chosen: false,
-            ready: true,
-            version: '1.4.0.525',
-            plugin_limit: 130,
-          },
-          {
-            engine: 'nvengine',
-            chosen: false,
-            ready: false,
-            note: 'it is not installed',
-          },
-        ],
-        nv_rs: {
-          active: '1.2.0',
-          channel: world.raul.channel,
-          installed: ['1.2.0'],
-        },
-      }
-      return { value, text: `the Instance \`${at.name}\` is played with \`nv-rs\``, exit: 0 }
-    },
     * game_space(request) {
       const at = instanceOf(world, request)
       if (isRefusal(at)) return at
@@ -180,18 +144,6 @@ export function raulReads(world: World): Scripts {
           shared: true,
         },
         text: `${at.folder}: 142 GB free`,
-        exit: 0,
-      }
-    },
-    * update_status() {
-      return {
-        value: {
-          current: VERSION,
-          check_at_start: world.raul.atStart,
-          updatable: false,
-          reason: 'the demo does not update itself',
-        },
-        text: `raul ${VERSION}`,
         exit: 0,
       }
     },
