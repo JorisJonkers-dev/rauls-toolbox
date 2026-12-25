@@ -283,6 +283,51 @@ fn statuses(report: &serde_json::Value) -> Vec<(String, String)> {
         .collect()
 }
 
+/// A rule of the request that leaves an object out is the reason that the report gives, also for a landmark that would
+/// be in the blocks.
+#[test]
+fn a_landmark_that_a_rule_of_the_request_leaves_out_says_so() {
+    covers(&[ids::verify::measure::LANDMARKS]);
+    let (request, _) = generated("rules");
+    let list = request.with_extension("landmarks.tsv");
+    std::fs::write(&list, LIST).unwrap();
+    let west = |change: &dyn Fn(&mut Request)| {
+        let mut asked: Request =
+            serde_json::from_str(&std::fs::read_to_string(&request).unwrap()).unwrap();
+        change(&mut asked);
+        let file = request.with_extension("changed.json");
+        std::fs::write(&file, serde_json::to_string(&asked).unwrap()).unwrap();
+        let (code, text) = go(&[
+            "landmarks",
+            "--request",
+            file.to_str().unwrap(),
+            "--landmarks",
+            list.to_str().unwrap(),
+            "--json",
+        ]);
+        assert_eq!(code, 0, "{text}");
+        let report: serde_json::Value = serde_json::from_str(&text).unwrap();
+        let of = |n: usize, k: &str| {
+            let field = report["landmarks"][n][k].as_str();
+            field.unwrap_or_default().to_owned()
+        };
+        (of(0, "status"), of(0, "reason"), of(5, "reason"))
+    };
+    assert_eq!(west(&|_| ()).0, "written");
+    let (status, reason, _) =
+        west(&|asked| asked.inclusion.exclude_models = vec!["arch/wall*".to_owned()]);
+    assert_eq!(status, "excluded");
+    assert!(reason.contains("a setting leaves out"), "{reason}");
+    let (status, reason, _) = west(&|asked| asked.objects.enabled = false);
+    assert_eq!(status, "excluded");
+    assert!(reason.contains("no distant objects"), "{reason}");
+    let (_, _, bare) = west(&|asked| {
+        asked.objects.shapes_from_full_models =
+            Some(lodwright_contract::FullModelShapes::default());
+    });
+    assert!(bare.contains("from the full model"), "{bare}");
+}
+
 #[test]
 fn each_landmark_is_written_missing_excluded_without_a_far_model_or_unresolved() {
     covers(&[ids::verify::measure::LANDMARKS]);

@@ -9,6 +9,8 @@ use std::time::{Duration, Instant};
 use nvbase_jobs::{CancelToken, Event, Part, ProgressSink};
 use raul_job::Format;
 
+use crate::console::on_screen;
+
 /// How long the line stays before new numbers replace it. A new step replaces it at once.
 const REDRAW_AFTER: Duration = Duration::from_millis(100);
 
@@ -134,7 +136,7 @@ impl ProgressSink for Screen<'_> {
         self.clear();
         let line = match self.format {
             Format::Json => part.json,
-            Format::Text => part.text,
+            Format::Text => &on_screen(part.text),
         };
         if writeln!(self.out, "{line}")
             .and_then(|()| self.out.flush())

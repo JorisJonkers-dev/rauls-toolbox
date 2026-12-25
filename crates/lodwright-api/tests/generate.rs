@@ -994,6 +994,31 @@ fn without_include_rules_an_object_nothing_marks_visible_from_far_stays_out_unre
 }
 
 #[test]
+fn a_landmark_that_nothing_marks_is_looked_up_when_an_include_rule_takes_it() {
+    covers(&[ids::verify::measure::LANDMARKS]);
+    let (mut job, out) = include_job("include-landmark");
+    std::fs::create_dir_all(out.join("meshes/landscape/lod/island/blocks")).unwrap();
+    // the number of `Lamps.esp`, the last plugin, is the first byte of its records
+    let own = u32::try_from(job.request.plugins.len() - 1).unwrap() << 24;
+    let marks: Vec<String> = (0xD00..=0xD04)
+        .map(|id| own | id)
+        .map(|id| format!("{id:X}\tIsland\t-\tref:{id:08X}\n"))
+        .collect();
+    let marks = lodwright_api::landmarks::parse_landmarks(&marks.concat()).unwrap();
+    let unmarked = |job: &GenerateRequest| {
+        lodwright_api::landmarks::check_landmarks(&job.request, &out, &marks)
+            .unwrap()
+            .landmarks
+            .into_iter()
+            .filter(|mark| mark.reason == "not marked visible from far")
+            .count()
+    };
+    assert_eq!(unmarked(&job), 5);
+    job.request.inclusion.include_rules = vec![rule("lights/street*", Some("lamps.esp"))];
+    assert_eq!(unmarked(&job), 3, "those that do not stand at the start");
+}
+
+#[test]
 fn an_include_rule_takes_the_enabled_references_and_reports_the_held_back_ones() {
     covers(&[ids::objects::selection::INCLUDE_RULES]);
     let (mut job, out) = include_job("include-rule");

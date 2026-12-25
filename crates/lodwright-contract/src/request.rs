@@ -211,6 +211,22 @@ pub struct FullModelShapes {
     pub max_error: f32,
 }
 
+/// The range of [`FullModelShapes::keep`]. The end at 0 is not a share: nothing would be left.
+pub const FULL_MODEL_KEEP_RANGE: (f32, f32) = (0.001, 1.0);
+
+/// The range of [`FullModelShapes::max_error`].
+pub const FULL_MODEL_ERROR_RANGE: (f32, f32) = (0.0, 1.0);
+
+impl Default for FullModelShapes {
+    /// The limits for a caller that only says that it wants far shapes.
+    fn default() -> Self {
+        Self {
+            keep: 0.25,
+            max_error: 0.05,
+        }
+    }
+}
+
 impl FullModelShapes {
     /// Whether `keep` is above 0 and at most 1 and `max_error` is from 0 to 1.
     #[must_use]

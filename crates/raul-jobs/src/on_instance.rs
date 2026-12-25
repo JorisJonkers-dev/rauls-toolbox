@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! Jobs that change an Instance. Both phases run under the lock of the Instance, and a plan is applied only when it is
+//! Jobs that change an Instance. Both phases run under the lock of the Instance; only a preview, which nobody applies,
+//! runs without it, so that a running game does not stop someone who looks. A plan is applied only when it is
 //! still what the job would plan now: between a plan and a yes another program may have changed the Instance.
 
 use std::sync::Arc;
@@ -30,18 +31,24 @@ struct OnInstance {
 }
 
 impl OnInstance {
-    /// Takes the lock of the Instance that `request` means and writes its name into the request. The plan then says
-    /// which Instance it is for, also when another one is the current one by the time it is applied.
-    fn lock(&self, mut request: Value) -> Result<(Value, Box<dyn Held>), Failure> {
+    /// Writes the name of the Instance that `request` means into it. The plan then says which Instance it is for, also
+    /// when another one is the current one by the time it is applied.
+    fn named(&self, mut request: Value) -> Result<(Value, &KnownInstance), Failure> {
         let instance = self
             .env
             .resolve_instance(request.get(PARAM).and_then(Value::as_str))?;
-        let held = self
-            .env
-            .lock(&instance.folder, &self.entry.spec().command())?;
         if let Value::Object(fields) = &mut request {
             fields.insert(PARAM.to_owned(), Value::String(instance.name.clone()));
         }
+        Ok((request, instance))
+    }
+
+    /// The same, with the lock of that Instance.
+    fn lock(&self, request: Value) -> Result<(Value, Box<dyn Held>), Failure> {
+        let (request, instance) = self.named(request)?;
+        let held = self
+            .env
+            .lock(&instance.folder, &self.entry.spec().command())?;
         Ok((request, held))
     }
 }
@@ -63,6 +70,20 @@ impl Job for OnInstance {
     ) -> Outcome<Plan, Failure> {
         match self.lock(request) {
             Ok((request, _held)) => self.entry.plan(request, progress, cancel),
+            Err(failure) => Outcome::Failed(failure),
+        }
+    }
+
+    /// Reads without the lock, so a running game is no reason to refuse it. The apply takes the lock and makes the plan
+    /// again before it does anything.
+    fn preview(
+        &self,
+        request: Value,
+        progress: &mut dyn ProgressSink,
+        cancel: &CancelToken,
+    ) -> Outcome<Plan, Failure> {
+        match self.named(request) {
+            Ok((request, _)) => self.entry.plan(request, progress, cancel),
             Err(failure) => Outcome::Failed(failure),
         }
     }
@@ -277,7 +298,8 @@ pub(crate) mod tests {
             env,
             spec(),
             move |instance, request: &Add, _progress, _cancel| {
-                assert!(planning.is_held(&instance.folder), "planned under the lock");
+                let held = planning.is_held(&instance.folder);
+                assert!(held || request.line == "look", "planned under the lock");
                 Outcome::Completed(Planned {
                     changes: vec![format!("add {} to {}", request.line, instance.name)],
                     data: planning.of(&instance.folder),
@@ -405,6 +427,34 @@ pub(crate) mod tests {
         let why = run(add(&without, &world).as_ref(), json!({"line": "a"}));
         assert!(why.contains("cannot lock an Instance"), "{why}");
         assert_eq!(world.of(Path::new("one")), 0);
+    }
+
+    /// `mods.lifecycle.running_game_refuses_change`.
+    #[test]
+    fn a_running_game_refuses_a_change_but_not_a_preview() {
+        let world = Arc::new(World::default());
+        let known = env(&world, "one");
+        let job = add(&known, &world);
+        let game = known.lock(Path::new("one"), "play").unwrap();
+        let request = json!({"line": "look"});
+        let see = |phase| {
+            let (progress, cancel) = (&mut NoProgress, CancelToken::new());
+            raul_job::run_phase(job.as_ref(), phase, request.clone(), progress, &cancel)
+        };
+        let Outcome::Completed(seen) = see(raul_job::Phase::Plan) else {
+            panic!("no preview");
+        };
+        assert_eq!(seen.value["changes"], json!(["add look to one"]));
+        assert_eq!(refused(see(raul_job::Phase::Run)), "in use");
+        assert_eq!(
+            job.plan(request.clone(), &mut NoProgress, &CancelToken::new()),
+            Outcome::Failed(Failure::refused("in use")),
+            "a plan that is meant to be applied is refused before anybody agrees to it"
+        );
+        let shown: Plan = serde_json::from_value(seen.value).unwrap();
+        assert_eq!(refused(apply(job.as_ref(), shown.clone())), "in use");
+        drop(game);
+        assert!(matches!(apply(job.as_ref(), shown), Outcome::Completed(_)));
     }
 
     #[test]

@@ -23,8 +23,8 @@ use std::sync::Arc;
 
 use nvbase_jobs::{CancelToken, Failure, Outcome};
 use raul_job::{
-    Done, ExitCode, Format, Job, Phase, Registry, ToolSet, apply_guarded, plan_guarded, render,
-    request_from_args, run_phase,
+    Done, ExitCode, Format, Job, Person, Phase, Plan, Registry, ToolSet, apply_guarded,
+    ask_guarded, plan_guarded, preview_guarded, render, request_from_args, run_phase,
 };
 use serde_json::Value;
 
@@ -80,6 +80,53 @@ fn mcp(registry: &Registry, word: &str, stop: &CancelToken, err: &mut dyn Write)
     }
 }
 
+/// The plan of a changing job for the person at the terminal. What the job asks before it has a plan, that person answers
+/// ([`Job::ask`]); without one the job says what is open and refuses. With `preview` nobody means to apply the plan.
+fn plan_with_person(
+    job: &dyn Job,
+    mut request: Value,
+    preview: bool,
+    format: Format,
+    console: &mut Console<'_>,
+) -> Outcome<Plan, Failure> {
+    let stop = console.stop.clone();
+    let mut refused: Option<Failure> = None;
+    let mut asked_again = false;
+    loop {
+        // `--json` is for a program, and a program has said everything on its command line.
+        let person = console.person().filter(|_| format == Format::Text);
+        let answered = match person {
+            Some(mut person) => {
+                match ask_guarded(job, &request, refused.as_ref(), &mut person, &stop) {
+                    Outcome::Completed(answered) => answered,
+                    Outcome::Cancelled => return Outcome::Cancelled,
+                    Outcome::Failed(failure) => return Outcome::Failed(failure),
+                }
+            }
+            None => None,
+        };
+        match (answered, refused.take()) {
+            (Some(answered), why) => {
+                asked_again = why.is_some();
+                request = answered;
+            }
+            (None, Some(why)) => return Outcome::Failed(why),
+            (None, None) => {}
+        }
+        let mut screen = console.screen(format);
+        let plan = if preview {
+            preview_guarded(job, request.clone(), &mut screen, &stop)
+        } else {
+            plan_guarded(job, request.clone(), &mut screen, &stop)
+        };
+        screen.clear();
+        match plan {
+            Outcome::Failed(why) if !asked_again => refused = Some(why),
+            ended => return ended,
+        }
+    }
+}
+
 /// The plan of a changing job, then a question, then the change. The three are one command: nothing is changed without
 /// a yes, and a plan that lists nothing needs none.
 fn plan_ask_apply(
@@ -88,34 +135,24 @@ fn plan_ask_apply(
     format: Format,
     console: &mut Console<'_>,
 ) -> Outcome<Done, Failure> {
-    let Some(answer) = console.answer else {
+    if console.answer.is_none() {
         return Outcome::Failed(Failure::refused(
             "this changes things and nobody is here to agree to it: add --yes to do it, or --dry-run to see the plan",
         ));
-    };
+    }
     let stop = console.stop.clone();
-    let plan = {
-        let mut screen = console.screen(format);
-        let plan = plan_guarded(job, request, &mut screen, &stop);
-        screen.clear();
-        plan
-    };
-    let plan = match plan {
+    let plan = match plan_with_person(job, request, false, format, console) {
         Outcome::Completed(plan) => plan,
         Outcome::Cancelled => return Outcome::Cancelled,
         Outcome::Failed(failure) => return Outcome::Failed(failure),
     };
     if !plan.changes.is_empty() {
-        put(console.err, &format!("{}\nGo on? [y/N] ", plan.text()));
-        let _ = console.err.flush();
-        match console::says_yes(answer, &stop) {
-            Some(true) => {}
-            Some(false) => return Outcome::Cancelled,
-            None => {
-                // Nobody pressed Enter, so the question still stands on its line.
-                put(console.err, "\n");
-                return Outcome::Cancelled;
-            }
+        let question = format!("{}\nGo on? [y/N] ", plan.text());
+        let line = console
+            .person()
+            .and_then(|mut person| person.answer(&question));
+        if !line.is_some_and(|line| console::is_yes(&line)) {
+            return Outcome::Cancelled;
         }
     }
     let mut screen = console.screen(format);
@@ -148,6 +185,9 @@ fn run_job(
     let planned = job.plans() && matches.get_flag("dry-run");
     let outcome = if job.plans() && !planned && !matches.get_flag("yes") {
         plan_ask_apply(job.as_ref(), request, format, console)
+    } else if planned && console.answer.is_some() {
+        plan_with_person(job.as_ref(), request, true, format, console)
+            .map(|plan| Done::of_plan(&plan))
     } else {
         let phase = if planned { Phase::Plan } else { Phase::Run };
         let stop = console.stop.clone();
@@ -157,8 +197,16 @@ fn run_job(
         outcome
     };
     let rendered = render(spec, &outcome, format);
-    put(console.out, &rendered.stdout);
-    put(console.err, &rendered.stderr);
+    for (stream, text) in [
+        (&mut *console.out, &rendered.stdout),
+        (&mut *console.err, &rendered.stderr),
+    ] {
+        match format {
+            // A program reads it, and has to get every name as it is.
+            Format::Json => put(stream, text),
+            Format::Text => put(stream, &console::on_screen(text)),
+        }
+    }
     rendered.code.code()
 }
 
@@ -652,6 +700,52 @@ mod tests {
         assert_eq!(*disk.lock().unwrap(), ["a"]);
     }
 
+    /// What a job asks is answered by a person at a terminal, and by nobody else.
+    #[test]
+    fn a_job_that_asks_first_is_answered_at_a_terminal_and_refuses_without_one() {
+        let line = ["files", "move", "--from", "a"];
+        let run = |more: &[&str], answer: Option<fn() -> Option<String>>| {
+            let disk = made_up_disk(&["a"]);
+            let registry = crate::fixtures::asking_registry(&disk);
+            let shown = go_with(&[&line[..], more].concat(), &registry, |console| {
+                console.answer = answer;
+            });
+            let files = disk.lock().unwrap().clone();
+            (shown, files)
+        };
+        // The same word answers where to, and whether to go on.
+        let yes: fn() -> Option<String> = || Some("y\n".to_owned());
+        let ((code, out, err), files) = run(&[], Some(yes));
+        assert_eq!((code, out.as_str()), (0, "moved 1\n"), "{err}");
+        assert_eq!(files, ["y"]);
+        assert_eq!(
+            err,
+            "the file needs a new place\nwhere to? files move would change:\n  move a to y\nGo on? [y/N] "
+        );
+        let ((code, out, err), files) = run(&["--dry-run"], Some(yes));
+        assert_eq!((code, files), (0, vec!["a".to_owned()]), "{err}");
+        assert_eq!(out, "files move would change:\n  move a to y\n");
+        let ((code, _, err), files) = run(&[], Some(|| None));
+        assert_eq!((code, files), (4, vec!["a".to_owned()]));
+        assert!(
+            err.ends_with("where to? \nraul files move: cancelled\n"),
+            "{err}"
+        );
+
+        // Nobody is asked with `--yes` or `--json`, or where nobody can answer.
+        let never: fn() -> Option<String> = || panic!("asked");
+        for (more, answer) in [
+            (&["--yes"][..], Some(never)),
+            (&["--json"], Some(never)),
+            (&["--json", "--dry-run"], Some(never)),
+            (&["--dry-run"], None),
+        ] {
+            let ((code, _, err), files) = run(more, answer);
+            assert_eq!((code, files), (2, vec!["a".to_owned()]), "{more:?}");
+            assert!(err.contains("say where to"), "{more:?}: {err}");
+        }
+    }
+
     #[test]
     fn only_a_job_with_a_plan_has_the_dry_run_of_the_command_line() {
         let disk = made_up_disk(&[]);
@@ -829,6 +923,54 @@ mod tests {
             let code = run_to(args, &endless(), Console::new(&mut out, &mut err));
             assert_eq!((code, out.text.as_str()), (4, printed));
         }
+    }
+
+    /// The name of a Mod or a list is a stranger's text, and it is in most of what a job says.
+    #[test]
+    fn no_text_of_a_job_controls_the_terminal() {
+        const NAME: &str = "Ro\u{1b}[2Jads\r\u{7}\u{9b}1A\tA\nB";
+        const SHOWN: &str = "Ro[2Jads1A\tA\n";
+        let spec = |word| {
+            let spec = JobSpec::of::<Req, Out>(&[word], "S.", "H.", "p");
+            spec.finish().unwrap()
+        };
+        let ends: Arc<dyn Job> = Arc::new(Entry::new(
+            spec("end"),
+            |_request: Req, progress, _cancel| {
+                progress.part(Part {
+                    text: NAME,
+                    json: "{}",
+                });
+                nvbase_jobs::Outcome::<Out, nvbase_jobs::Failure>::Completed(Out { n: 0 })
+            },
+            |_| NAME.to_owned(),
+            |_| Verdict::Clean,
+        ));
+        let fails: Arc<dyn Job> = Arc::new(Entry::new(
+            spec("fail"),
+            |_request: Req, _progress, _cancel| {
+                nvbase_jobs::Outcome::<Out, _>::Failed(nvbase_jobs::Failure::refused(NAME))
+            },
+            |_| String::new(),
+            |_| Verdict::Clean,
+        ));
+        let registry = Registry::new(vec![ends, fails], vec![]).unwrap();
+        for (word, code, printed) in [("end", 0, 2), ("fail", 2, 1)] {
+            let (mut out, mut err) = (Vec::new(), Vec::new());
+            let console = Console::new(&mut out, &mut err);
+            assert_eq!(run_to(["raul", word], &registry, console), code);
+            let said = String::from_utf8([out, err].concat()).unwrap();
+            assert_eq!(said.matches(SHOWN).count(), printed, "{said:?}");
+            let controls = |c: char| c.is_control() && !matches!(c, '\n' | '\t');
+            assert!(!said.contains(controls), "{said:?}");
+        }
+        // A program that reads the JSON gets the name as it is.
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        let console = Console::new(&mut out, &mut err);
+        assert_eq!(run_to(["raul", "fail", "--json"], &registry, console), 2);
+        let said: Value = serde_json::from_slice(&err).unwrap();
+        let name = serde_json::to_string(NAME).unwrap();
+        assert!(said.to_string().contains(name.trim_matches('"')), "{said}");
     }
 
     #[test]

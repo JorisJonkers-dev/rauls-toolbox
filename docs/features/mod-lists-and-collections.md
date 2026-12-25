@@ -30,6 +30,7 @@ raul modlist watch essentials                        # take over what you downlo
 raul modlist install essentials --dry-run            # what an install would do; without --dry-run it asks first
 raul modlist install essentials --only paint --again # install one Mod again; its files of now go to the trash
 raul modlist fill essentials                         # fetch and install in one run; the same command goes on after a stop
+raul modlist fill essentials --new-profile           # the same into a Profile of its own, named after the list
 raul modlist enable essentials --off                 # switch the Mods of the list off together, and on without --off
 ```
 
@@ -49,7 +50,9 @@ assistant that uses Raul's tool server cannot name a file of your machine, so it
   of Nexus Mods. A Mod without such a number is one that a person has to find, and the command names those. A Mod with an installer
   carries its answers; `--notes <list>` keeps what the list that the Profile came from says about them. When the
   saved answers of a Mod cannot be read, the list has none for it and the command names the Mod. A Profile with Tale of Two
-  Wastelands gives a list that needs it. The Instance is only read. When the output file is there already, the plan says so.
+  Wastelands gives a list that needs it. The [picks](asset-groups-and-picks.md) of the Profile go along, each as a group of
+  files and the Mod of the list that wins it, never as a file; a pick of a Mod that the Profile no longer has stops the export.
+  The Instance is only read. When the output file is there already, the plan says so.
 - `nexus` asks Nexus Mods what a New Vegas collection holds and shows it. With `--save` it becomes a list on this machine; the
   plan says so when a list of that name is replaced. A Mod that the collection calls optional is switched off in the list;
   `--all-enabled` makes a second list, `<name>-all`, with every Mod on. No file of a Mod is downloaded. An API key is not
@@ -77,7 +80,16 @@ assistant that uses Raul's tool server cannot name a file of your machine, so it
   that `choices` shows; when it asks something else the Mod waits, says what it was asked, and the rest goes on. With `--ask` a
   Mod waits for your own answers where only the list has some. A Mod that the list has switched off goes in switched off. Then
   what is new goes into the groups of the list, and the Load order is sorted by the rules of the masterlist (`--no-sort` leaves
-  it). Exit code 1 when a Mod could not be installed, or the groups or the sort did not come.
+  it). Last, the Mods that the list picks win their groups of files. Exit code 1 when a Mod could not be installed, or the
+  groups, the sort or the picks did not come.
+- A pick of the list counts as soon as its Mod is in the Profile and switched on; the answer names those that do nothing yet. A
+  group in which you picked a Mod that the list does not pick stays yours, and the plan says so. The picks are set when a Mod
+  went in, so one that you take away with `raul picks clear` comes back with the next Mod of the list.
+- In an Instance without a Profile, `install` and `fill` make one with the name of the list, or with the name that `--profile`
+  gives. The plan names it, and it is made only when there is something to install. With `--new-profile` they make one next to the Profiles that are
+  there, and use it again when it is there. With several Profiles, `raul profile select` says which one is active, and the answer names
+  that command when the new one is not. A Mod whose folder another Profile brought is named and left alone; `raul mods adopt`
+  lists it in the new one.
 - `install` leaves alone what is there: a Mod that you changed, moved, switched off or added stays as it is, and so does a folder
   that the Profile does not list. `--only <id> --again` installs one Mod again, at the place and in the state that it has.
 - `install` can be stopped at any time. Ctrl-C ends it after the step that it is at. When the program was cut off, the next run

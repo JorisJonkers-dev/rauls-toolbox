@@ -9,9 +9,12 @@ use std::fs;
 use std::io::Read;
 use std::path::Path;
 
-/// The home directory the environment names (`$HOME`), when it is set.
+/// The home directory the environment names (`$HOME`, or `%USERPROFILE%` on Windows), when it is set.
 pub(crate) fn home() -> Option<String> {
-    std::env::var("HOME").ok()
+    ["HOME", "USERPROFILE"]
+        .into_iter()
+        .filter_map(|name| std::env::var(name).ok())
+        .find(|home| !home.is_empty())
 }
 
 /// The text of the file at `path`, at most `limit` bytes of it; `None` when it cannot be read as text.

@@ -7,11 +7,14 @@ use std::path::Path;
 use loot_api::api::Masterlist;
 use nvbase_jobs::{CancelToken, Event, Failure, Outcome, ProgressSink};
 use nvmod_api::install::{NextUndo, RollbackRequest, next_undo};
+use nvmod_api::picks::{self, Target};
+use nvmod_api::uniform::failure_of;
 use nvmod_api::{ErrorKind, Outcome as Ended};
 use nvmod_install::journal;
 use nvmod_instance::{NvmodInstance, find_ci};
 use raul_drivers::ttw::MOD_NAME as TTW;
 use raul_modlist::install::{Place, plan_install_with};
+use raul_modlist::picks::{LaidPicks, lay_picks};
 use raul_modlist::progress::{Doing, Progress};
 use raul_modlist::{ModEntry, Source};
 use serde::{Deserialize, Serialize};
@@ -88,6 +91,8 @@ pub struct Todo {
     pub downloads: String,
     /// The last change to the Instance when it was cut off before its end. It is put back first.
     pub undo: Option<NextUndo>,
+    /// Whether the Profile is made first.
+    pub new_profile: bool,
     /// Whether the Profile has to list Tale of Two Wastelands, which the Instance has.
     pub adopt: bool,
     /// The Mod that a stopped run put in, and whether it has to be switched off still.
@@ -104,6 +109,8 @@ pub struct Todo {
     pub present: usize,
     /// What comes when the Mods are in.
     pub after: After,
+    /// What becomes of the picks of the list when they are.
+    pub picks: LaidPicks,
     /// What the list asks for and Raul does not do here, one sentence each.
     pub by_hand: Vec<String>,
 }
@@ -279,6 +286,7 @@ pub fn look(
         called: scope.called.clone(),
         downloads: scope.downloads.display().to_string(),
         undo: before.undo.clone(),
+        new_profile: scope.new_profile,
         adopt: before.adopt,
         after: After {
             due: before.due,
@@ -291,6 +299,7 @@ pub fn look(
         missing: Vec::new(),
         elsewhere: Vec::new(),
         present: 0,
+        picks: LaidPicks::default(),
         by_hand: by_hand(&scope),
     };
     let plan = plan_install_with(&scope.list, &scope.present, &scope.staged.chosen);
@@ -336,6 +345,19 @@ pub fn look(
             todo.elsewhere.push(not_in(entry, who));
         }
     }
+    let coming = todo.steps.iter().filter(|step| step.goes() && step.enabled);
+    let coming: Vec<String> = coming.map(|step| step.name.clone()).collect();
+    todo.picks = match lay(&scope, &coming, false) {
+        Ok(picks) => picks,
+        Err(failure) => return Outcome::Failed(failure),
+    };
+    if !todo.changes() && !todo.picks.set.is_empty() {
+        todo.by_hand.push(format!(
+            "the list picks the Mods that win these groups of files, and the Profile does not have the picks; `raul picks \
+             set` sets one: {}",
+            todo.picks.set.join(", ")
+        ));
+    }
     Outcome::Completed((scope, todo))
 }
 
@@ -363,15 +385,38 @@ fn maker(source: &Source) -> Option<String> {
     }
 }
 
+/// Puts the picks of the list into the Profile, or with `write` off says what would become of them once the Mods
+/// `coming` are in, too.
+pub fn lay(scope: &Scope, coming: &[String], write: bool) -> Result<LaidPicks, Failure> {
+    if scope.list.picks.is_empty() {
+        return Ok(LaidPicks::default());
+    }
+    let target = Target {
+        instance: scope.root.clone(),
+        profile: Some(scope.profile.clone()),
+    };
+    let now = if scope.new_profile {
+        Ok(picks::Now::of_new_profile(&scope.root))
+    } else {
+        picks::now(&target)
+    };
+    let mut now = now.map_err(|error| failure_of(&error))?;
+    now.mods.extend_from_slice(coming);
+    let (laid, says) = lay_picks(&scope.list, &now.picks, &now.rules, &now.mods)
+        .map_err(|error| Failure::refused(error.to_string()))?;
+    if write {
+        picks::replace(&target, &laid).map_err(|error| failure_of(&error))?;
+    }
+    Ok(says)
+}
+
+/// How a plan says that the Profile is made.
+pub fn makes_profile(name: &str) -> String {
+    format!("make the Profile `{name}` for the list")
+}
+
 fn by_hand(scope: &Scope) -> Vec<String> {
     let mut says = Vec::new();
-    let picks = scope.list.picks.len();
-    if picks > 0 {
-        says.push(format!(
-            "the list chooses the Mod that wins for {picks} group(s) of files, and these picks are not set; `raul picks \
-             set` sets one"
-        ));
-    }
     let hides = scope
         .list
         .mods
@@ -399,6 +444,9 @@ impl Todo {
         let mut lines = Vec::new();
         if let Some(undo) = &self.undo {
             lines.push(put_back(undo));
+        }
+        if self.new_profile && self.changes() {
+            lines.push(makes_profile(&self.profile));
         }
         if self.adopt {
             lines.push(format!(
@@ -458,6 +506,12 @@ impl Todo {
         if self.changes() && self.after.sort {
             lines.push("sort the Load order by the rules of the masterlist".to_owned());
         }
+        if self.changes() && !self.picks.set.is_empty() {
+            lines.push(format!(
+                "let the Mods that the list picks win these groups of files: {}",
+                self.picks.set.join(", ")
+            ));
+        }
         lines
     }
 
@@ -486,6 +540,12 @@ impl Todo {
                 self.taken_over(left)
             )
         }));
+        if !self.picks.kept.is_empty() {
+            notes.push(format!(
+                "your own picks stay for these groups of files, where the list picks another Mod: {}",
+                self.picks.kept.join(", ")
+            ));
+        }
         notes.extend(self.by_hand.iter().cloned());
         notes
     }
@@ -504,12 +564,13 @@ impl Todo {
         })
     }
 
-    /// How a Mod whose folder is there becomes one of the Profile.
+    /// How a Mod whose folder is there becomes one of the Profile. Its name is not in the command: a shell could run a part
+    /// of a name that somebody else chose.
     fn taken_over(&self, left: &NotGot) -> String {
         format!(
-            "`raul mods adopt \"{}\"` lists it, and `raul modlist install {} --only {} --again` puts the one of the list \
-             in its place",
-            left.name, self.called, left.id
+            "`raul mods adopt` with its name lists it, and `raul modlist install {} --only {} --again` puts the one of the \
+             list in its place",
+            self.called, left.id
         )
     }
 }

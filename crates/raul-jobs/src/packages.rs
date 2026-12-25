@@ -15,6 +15,7 @@ mod downloads;
 pub(crate) mod install;
 mod overwrite;
 mod requests;
+mod terminal;
 #[cfg(test)]
 mod tests;
 mod undo;

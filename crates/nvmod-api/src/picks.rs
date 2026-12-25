@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The asset picks of a Profile (ADR 0054): list them, set one, clear them, and the `groups` view that shows what
 //! each group offers and which mod wins it. An edge file: it reads the Profile's mod folders and its `profile.json`
-//! and writes only that file, and only in [`set`] and [`clear`]. [`plan_set`] and [`plan_clear`] say what those would
+//! and writes only that file, and only in [`set`], [`clear`] and [`replace`]. [`plan_set`] and [`plan_clear`] say what those would
 //! change, and [`rules`] says which asset rules an Instance uses.
 
 use crate::{CancelToken, ErrorKind, Event, JobError, Outcome, Progress};
 use nvbase_files::OsFs;
 use nvdata_loadorder::pluginlist::parse_plugin_list;
 use nvmod_assets::{
-    EditError, GroupId, ModId, Picks, UseTable, classify, clear_picks, groups_report, preview,
-    resolve, set_pick,
+    EditError, GroupId, ModId, Picks, RuleSet, UseTable, classify, clear_picks, groups_report,
+    preview, resolve, set_pick,
 };
 pub use nvmod_assets::{GroupsReport, ModRow, PickRow};
 use nvmod_conflicts::archives::load_order;
@@ -261,6 +261,64 @@ fn rows(picks: &Picks) -> Vec<PickRow> {
             mod_id: pick.mod_id.as_str().to_owned(),
         })
         .collect()
+}
+
+/// All that a change of many picks at once goes by; see [`now`].
+#[derive(Debug, Clone)]
+pub struct Now {
+    /// The picks of the Profile.
+    pub picks: Picks,
+    /// The asset rules of the Instance, which say what groups there are.
+    pub rules: RuleSet,
+    /// The Mods that a pick can name: those that are enabled, as the Mod list spells them, the lowest
+    /// priority first.
+    pub mods: Vec<String>,
+}
+
+impl Now {
+    /// What a Profile that is not made yet would start with in the Instance at `root`: no Mod and no pick.
+    #[must_use]
+    pub fn of_new_profile(root: &Path) -> Self {
+        Self {
+            picks: Picks::default(),
+            rules: load_rules(&OsFs, root).rule_set,
+            mods: Vec::new(),
+        }
+    }
+}
+
+/// The picks of the Profile as they are stored, and what a change of them goes by. Reads only.
+///
+/// # Errors
+/// As for [`list`].
+pub fn now(target: &Target) -> Result<Now, JobError> {
+    let opened = open(target, false, LIST)?;
+    let dir = opened.instance.profile_dir(&opened.profile);
+    Ok(Now {
+        picks: load_picks(&OsFs, &dir).map_err(|e| refused(LIST, e))?,
+        rules: load_rules(&OsFs, &opened.instance.root).rule_set,
+        mods: opened
+            .mods
+            .iter()
+            .map(|m| m.id.as_str().to_owned())
+            .collect(),
+    })
+}
+
+/// Stores `picks` as the picks of the Profile, in the place of all that it has. The same picks write nothing. The caller
+/// knows from [`now`] which groups and Mods there are.
+///
+/// # Errors
+/// [`ErrorKind::Refused`] when the Instance or the Profile cannot be opened, or `profile.json` cannot be read or
+/// written.
+pub fn replace(target: &Target, picks: &Picks) -> Result<(), JobError> {
+    let opened = open(target, true, SET)?;
+    let dir = opened.instance.profile_dir(&opened.profile);
+    if load_picks(&OsFs, &dir).map_err(|e| refused(SET, e))? == *picks {
+        return Ok(());
+    }
+    let fresh = || fresh_record(&opened.instance, &opened.profile, &opened.mods);
+    save_picks(&OsFs, &dir, picks, &fresh).map_err(|e| refused(SET, e))
 }
 
 fn group_picks(picks: &Picks, group: &str) -> Vec<String> {

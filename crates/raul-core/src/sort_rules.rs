@@ -42,8 +42,8 @@ pub struct Pinned {
     pub version: String,
     /// Where they are fetched from.
     pub url: String,
-    /// The file is on this machine already. Its checksum is checked when it is used.
-    pub stored: bool,
+    /// The file, when it is on this machine already. Its checksum is checked when it is used.
+    pub file: Option<PathBuf>,
 }
 
 /// What `pin` names.
@@ -71,10 +71,11 @@ pub fn pinned(pin: &MasterlistPin) -> Result<Pinned, PinnedError> {
     Ok(Pinned {
         version: entry.version.clone(),
         url: asset.url.clone(),
-        stored: asset
+        file: asset
             .sha256
             .as_ref()
-            .is_some_and(|sha256| store.path(sha256, MASTERLIST_TOOL).is_file()),
+            .map(|sha256| store.path(sha256, MASTERLIST_TOOL))
+            .filter(|file| file.is_file()),
     })
 }
 
@@ -214,12 +215,12 @@ mod tests {
             Pinned {
                 version: "v1".to_owned(),
                 url: "https://example.test/v1.yaml".to_owned(),
-                stored: false
+                file: None
             }
         );
         let done = update(&data, &data, &first, &serves(ONE), 1_000).unwrap();
         assert_eq!((done.record.messages, done.record.new_messages), (1, 0));
-        assert!(pinned(&first).unwrap().stored);
+        assert_eq!(pinned(&first).unwrap().file, Some(done.file));
         assert_eq!(read_record(&data), Ok(Some(done.record)));
         let second = pin(&dir, "v2", TWO);
         let done = update(&data, &data, &second, &serves(TWO), 2_000).unwrap();

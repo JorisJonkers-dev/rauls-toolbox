@@ -74,16 +74,27 @@ macro_rules! names_list {
 }
 use names_list;
 
-/// Says that each of these request types names a list, an Instance, a Profile and a downloads folder.
+/// Says that each of these request types names a list, an Instance, a Profile and a downloads folder. `makes` stands
+/// before a request that can make the Profile.
 macro_rules! names_scope {
-    ($($request:ty),+ $(,)?) => {
-        $crate::modlist::names_list!($($request),+);
-        $crate::instance::names_instance!($($request),+);
-        $(impl $crate::modlist::scope::NamesScope for $request {
+    (makes $request:ty) => {
+        $crate::modlist::names_scope!($request, |request: &$request| Some(request.new_profile));
+    };
+    ($request:ty) => {
+        $crate::modlist::names_scope!($request, |_: &$request| None);
+    };
+    ($request:ty, $makes:expr) => {
+        $crate::modlist::names_list!($request);
+        $crate::instance::names_instance!($request);
+        impl $crate::modlist::scope::NamesScope for $request {
             fn place(&self) -> (Option<&str>, Option<&std::path::Path>) {
                 (self.profile.as_deref(), self.downloads.as_deref())
             }
-        })+
+
+            fn makes_a_profile(&self) -> Option<bool> {
+                $makes(self)
+            }
+        }
     };
 }
 use names_scope;

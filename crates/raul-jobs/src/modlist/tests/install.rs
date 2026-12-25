@@ -77,17 +77,31 @@ source = {{ type = "url", url = "https://example.invalid/files/Roads.zip", sha25
 id = "poster"
 name = "Poster"
 source = {{ type = "manual", file_name = "Poster.zip" }}
+
+[[picks]]
+group = "roads"
+mod = "poster"
+
+[[picks]]
+group = "roads"
+mod = "roads"
 "#
     )
 }
 
 /// A machine with an empty Profile and the list `made-up` with these Mods.
 pub(super) fn empty_profile(mods: &str) -> World {
+    let world = no_profile(mods);
+    world.ok(&["profile", "create"], json!({}));
+    world
+}
+
+/// The same with an Instance that has no Profile.
+pub(super) fn no_profile(mods: &str) -> World {
     let mut world = World::empty();
     let master = PluginBuilder::master().build();
     std::fs::write(world.game().join("Data").join("FalloutNV.esm"), master).unwrap();
     world.ok(&["instance", "init"], json!({"game": world.game()}));
-    world.ok(&["profile", "create"], json!({}));
     world.env.settings_file = Some(world.root().join("config/config.toml"));
     world.save_list(mods);
     std::fs::write(world.root().join("rules.yaml"), RULES).unwrap();
@@ -439,6 +453,7 @@ fn a_list_goes_in_after_a_plan_that_says_all_of_it() {
             "answer the installers of 1 of them as `raul modlist choices made-up` shows: Paint",
             "put what is new into the groups of the list",
             "sort the Load order by the rules of the masterlist",
+            "let the Mods that the list picks win these groups of files: roads",
             "`Poster` stays out as long as nobody answers its installer: the installer asks `Look/Style`, which the \
              collection does not answer. `raul modlist choices made-up --mod poster` shows the questions and keeps your \
              answers",
@@ -455,6 +470,9 @@ fn a_list_goes_in_after_a_plan_that_says_all_of_it() {
          answers, and this command then goes on:\n\
          \x20 Poster: the installer asks `Look/Style`, which the collection does not answer\n\
          the groups of the list: 2 made, 4 Mod(s) put into one\nthe Load order is sorted\n\
+         the Mods that the list picks win these groups of files: roads; `raul picks clear` takes a pick back\n\
+         these picks of the list do nothing yet, because the Mod is not switched on in the Profile or the Instance has \
+         no such group: roads: Poster\n\
          each Mod is a change of its own; `raul instance undo` takes back the last one"
     );
     assert_eq!(
@@ -487,6 +505,111 @@ fn a_list_goes_in_after_a_plan_that_says_all_of_it() {
         done.text
     );
     assert_eq!(world.laid(), before);
+}
+
+/// `mods.modlist.picks_in_list` and `staging.asset_groups.picks_as_rules`.
+#[test]
+fn a_pick_of_the_list_comes_when_its_mod_does_and_one_of_the_person_stays() {
+    let world = all_there();
+    let picks = || world.said(&["picks", "list"], json!({}));
+    world.installs(&json!({"only": "roads"}));
+    assert!(picks().ends_with("roads: Roads"), "{}", picks());
+    let answers =
+        json!({"list": "made-up", "mod": "poster", "choose": ["Look/Style=Red", "Extras/Bits="]});
+    world.ok(&["modlist", "choices"], answers);
+    world.installs(&json!({"only": "poster"}));
+    assert!(picks().ends_with("roads: Poster, Roads"), "{}", picks());
+
+    // Nothing is due any more, so a pick that was taken away stays away, and the text says so.
+    world.installs(&json!({}));
+    world.ok(&["picks", "clear"], json!({"group": "roads"}));
+    let done = world.installs(&json!({}));
+    assert!(picks().contains("has no picks"), "{}", picks());
+    assert!(
+        done.text.contains("`raul picks set` sets one: roads"),
+        "{}",
+        done.text
+    );
+
+    let own = all_there();
+    own.ok(&["picks", "set"], json!({"group": "roads", "name": "Mine"}));
+    let plan = own.plan(&INSTALL, own.wants(&json!({})));
+    let stays =
+        "your own picks stay for these groups of files, where the list picks another Mod: roads";
+    assert!(plan.changes.iter().any(|line| line == stays), "{plan:?}");
+    let done = own.installs(&json!({}));
+    assert_eq!(done.value["picks"]["kept"], json!(["roads"]));
+    let after = own.said(&["picks", "list"], json!({}));
+    assert!(after.ends_with("roads: Mine"), "{after}");
+}
+
+/// `mods.collections.new_profile`.
+#[test]
+fn an_instance_without_a_profile_gets_one_with_the_name_of_the_list() {
+    let world = no_profile(&five());
+    let before = snapshot(&world.folder());
+    let nothing = world.plan(&INSTALL, world.wants(&json!({})));
+    assert_eq!(
+        nothing.changes, [""; 0],
+        "without an archive there is no use"
+    );
+    world.installs(&json!({}));
+    assert_eq!(snapshot(&world.folder()), before);
+
+    world.write("downloads/Roads.zip", &with_plugin("Roads"));
+    let before = snapshot(&world.folder());
+    let plan = world.plan(&INSTALL, world.wants(&json!({})));
+    assert_eq!(snapshot(&world.folder()), before, "a plan makes nothing");
+    assert_eq!(
+        plan.changes[..2],
+        [
+            "make the Profile `Made up` for the list",
+            "install 1 Mod(s) into the Profile `Made up`, in the order of the list: Roads"
+        ]
+    );
+    let Outcome::Completed(done) = world.apply(&INSTALL, plan) else {
+        panic!("not applied");
+    };
+    assert!(
+        done.text
+            .starts_with("first: the Profile `Made up` is made\n"),
+        "{}",
+        done.text
+    );
+    let list = world.text("profiles/Made up/modlist.txt");
+    assert!(list.contains("+Roads"), "{list}");
+    let picks = world.said(&["picks", "list"], json!({}));
+    assert!(picks.ends_with("roads: Roads"), "{picks}");
+}
+
+#[test]
+fn a_list_goes_into_a_new_profile_next_to_others_only_when_it_is_asked_for() {
+    let world = empty_profile(&five());
+    world.write("downloads/Roads.zip", &with_plugin("Roads"));
+    let why = world.no_plan(&INSTALL, world.wants(&json!({"profile": "Testing"})));
+    assert!(
+        why.contains("Testing"),
+        "a name that is not there is a mistake: {why}"
+    );
+    let before = world.lines("modlist.txt");
+    let testing = json!({"new_profile": true, "profile": "Testing"});
+    // As if a run stopped right after it had made the Profile: the same command goes on in it.
+    world.ok(&["profile", "create"], json!({"name": "Testing"}));
+    world.installs(&testing);
+    let list = world.text("profiles/Testing/modlist.txt");
+    assert!(list.contains("+Roads"), "{list}");
+    assert_eq!(world.lines("modlist.txt"), before);
+    assert_eq!(world.plan(&INSTALL, world.wants(&testing)).changes, [""; 0]);
+    world.write("downloads/Signs.zip", &with_plugin("Signs"));
+    let own = world.plan(&INSTALL, world.wants(&json!({"new_profile": true})));
+    assert_eq!(own.changes[0], "make the Profile `Made up` for the list");
+    let shared = "`Roads` is left as it is: a folder of this name is in the Instance";
+    let told = |line: &String| line.starts_with(shared);
+    assert!(own.changes.iter().any(told), "{own:?}");
+    let done = world.installs(&json!({"new_profile": true}));
+    let select =
+        "first: the Profile `Made up` is made; `raul profile select` makes it the active one\n";
+    assert!(done.text.starts_with(select), "{}", done.text);
 }
 
 #[test]
@@ -661,7 +784,7 @@ fn a_folder_that_the_profile_does_not_list_is_left_as_it_is() {
         .iter()
         .find(|line| line.starts_with("`Roads` is left as it is"));
     let note = note.unwrap();
-    assert!(note.contains("raul mods adopt \"Roads\""), "{note}");
+    assert!(note.contains("`raul mods adopt` with its name"), "{note}");
     assert!(
         note.contains("raul modlist install made-up --only roads --again"),
         "{note}"

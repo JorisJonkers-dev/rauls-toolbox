@@ -15,7 +15,7 @@ marked "owner only" in [the gap list](../components/lodwright/gap-list.md).
 ## How to use it
 
 ```sh
-raul lod settings show                          # every setting with its value and its default
+raul lod settings show                          # every setting with its value, its default and what it does
 raul lod settings set output.trees false        # shows the change, asks, then writes it
 raul lod settings unset output.trees            # the default again
 raul lod settings reset                         # every default again
@@ -26,14 +26,17 @@ raul lod estimate                               # the expected size and time
 raul lod plan                                   # blocks, triangles and size of the terrain, for each world
 raul lod generate                               # shows the plan, asks, then builds
 raul lod generate --world MadeUpWorld --dry-run # only shows the plan
+raul lod generate --blocks                      # also a line for each block as it is done
 raul lod mods                                   # the generated LOD in the Profile, and whether it is out of date
 raul lod plan --data Data --plugins plugins.txt
 raul lod generate --data Data --plugins plugins.txt --out lod-out --leave-out trees   # no Instance
+raul lod generate --data Data --plugin MadeUp.esm --plugin Lamps.esp --out lod-out     # single plugins
+raul lod generate --data Data --plugins plugins.txt --out lod-out --far-shapes --include 'lights/*.nif|far-shape'
 ```
 
 Each command for a Profile takes `--instance` and `--profile`; without them it works on the current Instance and its
 active Profile. `raul-legacy lod plan` is `raul lod request` now, because `raul lod plan` plans the terrain. A request
-file is not an input any more: `--data`, `--plugins` and `--out` take its place.
+file is not an input any more: `--data`, `--plugins` or `--plugin`, and `--out` take its place.
 
 ## What happens
 
@@ -57,13 +60,52 @@ file is not an input any more: `--data`, `--plugins` and `--out` take its place.
   did not change are kept.
 - `raul lod settings set` checks a value first; a refused value changes nothing. `reset` removes every generation setting
   (`allow_in_repo` stays) and keeps the old file as `raul-lod.toml.previous`; `undo` puts it back, one level.
+- With files, `--plugin` names one plugin and may be given more than once: instead of `--plugins`, or beside it for plugins
+  that the file does not have. Those come after the ones of the file. The masters of a plugin have to come before it.
 - With files the LOD goes into the folder of `--out`, and no Instance is read or changed. A folder with other files is
   refused unless `--overwrite` is given; then those files stay. `--leave-out` leaves out `land-textures`, `water`, `objects`
   or `trees`. A Profile says this in its LOD settings, and packs its LOD into an archive unless `output.pack` is off.
 - What the generator left out or could not find, for example the texture of a landscape, is told as `warning:` lines after the
   outcome, and under `warnings` with `--json`. A run that finds nothing to do builds nothing, so it repeats no warning.
+- While a run goes on, a terminal shows the step, how far the run is, and how many minutes are left once it can tell.
+  `--blocks` also prints a line for each block of terrain, objects or trees. With `--json` each of them is one JSON value
+  on a line of its own, before the document at the end, so another program can follow the run.
+- After a run it says how many files of each kind it built, how many blocks of terrain it kept from the run before, how long
+  each step took, what the step wrote, and how much memory it used. The memory is known on Linux only. `--json` has this
+  for each world under `built`, `terrain_blocks`, `steps` and `peak_memory_mib`.
+- An error of the generator ends with its fixed code, such as `(error output_not_empty)`, and shows your home folder as
+  `~`, so you can copy it into a report as it is.
 - `--json` prints the outcome as one document. Exit codes: 0 done, 2 refused, 3 a file that is damaged, 4 failed or
   stopped, 5 a wrong command line.
+
+### Objects without a far model, and rules of your own
+
+An object is drawn from far when its plugin marks it so and when it has a far model. Two settings add to that. Both are off
+until you turn them on, and without them a run builds what it always built.
+
+- `objects.far_shapes` (for files `--far-shapes`) draws an object that is marked but has no far model with a simplified copy
+  of its full model. `objects.far_shape_keep` is the share of the triangles that the copy keeps (0.25), and
+  `objects.far_shape_error` how far it may stray from the model, as a share of its size (0.05). For files they are
+  `--far-shape-keep` and `--far-shape-error`. A model that is see-through or drawn without lighting gets no copy.
+- `inclusion.include_rules` (for files `--include`, once for each rule) also draws objects that no plugin marks. A rule is a
+  model below `meshes`, in which `*` stands for any text, and what narrows it, with `|` between them:
+
+  | In the rule | Meaning |
+  | --- | --- |
+  | `lights/*.nif` | the model; always first |
+  | `plugin=Lamps.esp` | only the objects of this plugin |
+  | `type=STAT` | only this type of record, by its four letters |
+  | `far-shape` | make a simplified copy of the full model where there is no far model |
+  | `keep=0.25`, `max-error=0.05` | the limits of that copy; each also asks for the copy |
+
+```sh
+raul lod settings set objects.far_shapes true
+raul lod settings set inclusion.include_rules 'lights/*.nif|plugin=Lamps.esp|far-shape' 'signs/*'
+```
+
+Your rules come before the ones that Raul has itself, and the first rule that fits gives the limits. A rule for a plugin that
+is not active does nothing, and `raul lod settings show` warns about it. A rule that cannot be read is refused and changes
+nothing. An object that is off when the game starts stays out.
 
 ### Packed LOD, and when you may still see the original distant land
 

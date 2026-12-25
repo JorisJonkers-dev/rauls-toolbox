@@ -30,8 +30,7 @@ status = "implemented"
 id = "terminal_session"
 title = "Answer the questions in the terminal, and keep the answers"
 status = "implemented"
-reach = "old programs"
-notes = "A terminal session asks the questions and saves the answers. `raul mods questions` shows the questions, and `raul mods install --answers` takes a file with the answers; nothing asks them one by one."
+notes = "A terminal session asks the questions and saves the answers. In `raul`, `mods install`, `mods reconfigure` and `mods downloads install` ask at a terminal, and offer a file for `--answers`."
 
 [[item]]
 id = "reinstall_reconfigure"

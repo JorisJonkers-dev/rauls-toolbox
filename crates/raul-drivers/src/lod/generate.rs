@@ -18,7 +18,7 @@ use nvmod_plugins::{Edit, Place as PluginPlace, PluginsError};
 use serde_json::Value;
 
 use super::history::{self, LevelSetting, RunRecord, StepTime};
-use super::inproc;
+use super::inproc::{self, Tell};
 use super::marker::{self, LEGACY_MOD_NAME, META_FILE, Marker, mod_name};
 use super::run_lock::RunLock;
 use super::stale::{self, Fingerprint};
@@ -71,12 +71,7 @@ impl LodOutcome {
         Event::Finished {
             status: self.result.status,
             exit_code: self.exit_code,
-            code: self.result.error.as_ref().map(|e| {
-                serde_json::to_value(e.code)
-                    .ok()
-                    .and_then(|v| v.as_str().map(str::to_owned))
-                    .unwrap_or_default()
-            }),
+            code: self.result.error.as_ref().map(|e| e.code.name()),
             message: self.result.error.as_ref().map(|e| e.message.clone()),
             resumable: false,
             changed: self.changed,
@@ -576,7 +571,12 @@ pub fn generate_with_stop(
     stop: Stop<'_>,
     emit: &mut dyn FnMut(Event),
 ) -> LodOutcome {
-    generate_stopped(req, &CancelToken::new(), stop, emit)
+    generate_stopped(req, &CancelToken::new(), stop, &mut |event, _| emit(event))
+}
+
+/// [`generate_with_stop`] for a caller that also shows each finished block.
+pub fn generate_with_blocks(req: &LodRequest, stop: Stop<'_>, tell: &mut Tell<'_>) -> LodOutcome {
+    generate_stopped(req, &CancelToken::new(), stop, tell)
 }
 
 /// [`generate`] with a token the caller can cancel from another thread. A cancelled run stops at its next safe point,
@@ -587,7 +587,7 @@ pub fn generate_with_cancel(
     cancel: &CancelToken,
     emit: &mut dyn FnMut(Event),
 ) -> LodOutcome {
-    generate_stopped(req, cancel, Stop::Process, emit)
+    generate_stopped(req, cancel, Stop::Process, &mut |event, _| emit(event))
 }
 
 /// Builds the LOD that `job` asks for, in the folders that it names itself: no Instance is read or changed. It stops when
@@ -600,10 +600,10 @@ pub fn generate_in_folder(
     job: &GenerateRequest,
     cancel: &CancelToken,
     timeout: Duration,
-    emit: &mut dyn FnMut(Event),
+    tell: &mut Tell<'_>,
 ) -> Result<GenerateOutcome, lodwright_api::Error> {
     let stopped = || cancel.is_cancelled();
-    let run = inproc::generate_with_events(job, cancel, Stop::Run(&stopped), timeout, emit);
+    let run = inproc::generate_with_events(job, cancel, Stop::Run(&stopped), timeout, tell);
     match run.answer {
         Ok(GenerateOutcome::Cancelled) if run.timed_out => Err(lodwright_api::Error::new(
             "timed_out",
@@ -621,7 +621,7 @@ fn generate_stopped(
     req: &LodRequest,
     cancel: &CancelToken,
     stop: Stop<'_>,
-    emit: &mut dyn FnMut(Event),
+    tell: &mut Tell<'_>,
 ) -> LodOutcome {
     let mut r = result(req);
     let instance = match NvmodInstance::open(&req.instance) {
@@ -724,19 +724,21 @@ fn generate_stopped(
         sha256: String::new(),
     };
     r.tool = Some(tool.clone());
-    emit(Event::Started {
-        dry_run: false,
-        resume: false,
-        instance: req.instance.clone(),
-        profile: profile.clone(),
-        tool,
-    });
+    tell(
+        Event::Started {
+            dry_run: false,
+            resume: false,
+            instance: req.instance.clone(),
+            profile: profile.clone(),
+            tool,
+        },
+        None,
+    );
 
     // A plugin that cannot load is not built from: the run says which, and why, before it starts.
     for left in &plan.left_out {
-        emit(Event::Warning {
-            message: left.words(),
-        });
+        let message = left.words();
+        tell(Event::Warning { message }, None);
     }
     // What lodwright's plan says for these settings is worked out beside the run (it reads the plugins and plans the
     // worlds, which takes seconds), so that the record of the run can say how much the plan was off.
@@ -753,7 +755,9 @@ fn generate_stopped(
         })
     };
     let began = Instant::now();
-    let run = inproc::generate_with_events(&job, cancel, stop, req.timeout, emit);
+    let run = inproc::generate_with_events(&job, cancel, stop, req.timeout, tell);
+    // What comes after the generator has no blocks.
+    let emit: &mut dyn FnMut(Event) = &mut |event| tell(event, None);
     if run.panicked {
         let why = "LOD generation stopped unexpectedly; nothing was added";
         return fail(r, Status::Failed, LodErrorCode::ToolFailed, None, why);
@@ -984,7 +988,7 @@ mod tests {
         request.terrain.land_textures = false;
         let mut job = GenerateRequest::new(request);
         job.allow_in_repo = true;
-        let run = |time| generate_in_folder(&job, &CancelToken::new(), time, &mut |_| ());
+        let run = |time| generate_in_folder(&job, &CancelToken::new(), time, &mut |_, _| ());
         let late = run(Duration::ZERO).unwrap_err();
         assert_eq!(late.code, "timed_out");
         assert!(matches!(
@@ -994,7 +998,7 @@ mod tests {
         let cancel = CancelToken::new();
         cancel.cancel();
         assert!(matches!(
-            generate_in_folder(&job, &cancel, Duration::from_secs(600), &mut |_| ()),
+            generate_in_folder(&job, &cancel, Duration::from_secs(600), &mut |_, _| ()),
             Ok(GenerateOutcome::Cancelled)
         ));
     }

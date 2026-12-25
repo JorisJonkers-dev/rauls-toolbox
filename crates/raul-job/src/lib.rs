@@ -18,6 +18,7 @@ mod exit;
 mod face;
 mod job;
 mod params;
+mod person;
 mod plan;
 mod registry;
 mod render;
@@ -30,9 +31,11 @@ pub use args::{
 pub use exit::{ExitCode, Verdict};
 pub use face::{Face, Faces, ToolSet};
 pub use job::{
-    ChangingEntry, Done, Entry, Job, Phase, apply_guarded, plan_guarded, run_guarded, run_phase,
+    ChangingEntry, Done, Entry, Job, Phase, apply_guarded, ask_guarded, plan_guarded,
+    preview_guarded, run_guarded, run_phase,
 };
 pub use params::{ParamKind, ParamSpec, ParamsError, params_of};
+pub use person::Person;
 pub use plan::{Plan, Planned, plan_schema};
 pub use registry::{Registry, RegistryError, plan_tool_name};
 pub use render::{Format, Rendered, render};

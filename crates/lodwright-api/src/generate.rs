@@ -1055,7 +1055,7 @@ pub fn generate(
 /// billboard (has-tree-LOD), and they stand when the game starts (themselves and through their enable parent). A
 /// reference `taken` already holds is not added again. Own design, after the behaviour measured on another
 /// generator's output (lodwright #426).
-fn far_model_without_flag(
+pub(crate) fn far_model_without_flag(
     plugins: &[(String, lodwright_core::plugin::Plugin)],
     world: u32,
     assets: &lodwright_gen::FolderAssets,

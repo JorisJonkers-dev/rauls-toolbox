@@ -23,9 +23,11 @@ pub mod stale;
 pub use content::ContentCounts;
 pub use estimate::{LodEstimate, Raw, StepSeconds, estimate, estimate_of, raw};
 pub use generate::{
-    LODWRIGHT, LodOutcome, LodRequest, generate, generate_in_folder, generate_with_cancel,
-    generate_with_stop,
+    LODWRIGHT, LodOutcome, LodRequest, generate, generate_in_folder, generate_with_blocks,
+    generate_with_cancel, generate_with_stop,
 };
+pub use include_rules::parse as include_rule;
+pub use inproc::Tell;
 pub use marker::{LEGACY_MOD_NAME, Marker, is_generated, meta_ini, mod_name, read_marker};
 pub use mods::{
     GeneratedMod, LodMods, MODS_CONTRACT, MODS_SCHEMA_VERSION, generated_mods, mods_schema,
@@ -36,6 +38,7 @@ pub use stale::{Fingerprint, Staleness, State as StaleState};
 
 use std::path::{Path, PathBuf};
 
+use lodwright_contract::FullModelShapes;
 use nvmod_instance::NvmodInstance;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -234,6 +237,13 @@ pub fn request_parts(settings: &Settings) -> Value {
     if settings.objects.far_glow {
         objects.insert("far_glow".into(), true.into());
     }
+    if settings.objects.far_shapes {
+        let limits = include_rules::limits(FullModelShapes {
+            keep: settings.objects.far_shape_keep,
+            max_error: settings.objects.far_shape_error,
+        });
+        objects.insert("shapes_from_full_models".into(), limits);
+    }
     // absent by default and written only when set, like the object switches
     let mut terrain = json!({
         "enabled": o.terrain,
@@ -310,6 +320,8 @@ pub struct Inclusion {
     pub exclude_records: Vec<String>,
     /// Leave out models matching these patterns.
     pub exclude_models: Vec<String>,
+    /// Take objects in that nothing marks visible from far, each rule as [`include_rule`] reads it.
+    pub include_rules: Vec<String>,
 }
 
 /// What terrain LOD leaves out of what it builds (options the generator added after its first release).
@@ -345,7 +357,8 @@ impl Default for TreeOptions {
 
 /// What object LOD leaves out of what it builds, and what it adds (options the generator added after its first
 /// release).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[allow(clippy::struct_excessive_bools)] // each one is a switch of the request
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct ObjectOptions {
     /// Leave out faces that lie wholly under the land.
@@ -354,14 +367,24 @@ pub struct ObjectOptions {
     pub drop_under_water: bool,
     /// Far objects keep the glow of lit windows, signs and lamps (on unless set off: raul's own default).
     pub far_glow: bool,
+    /// Objects without a far model are drawn with a simplified copy of their full model.
+    pub far_shapes: bool,
+    /// The share of the triangles that such a copy keeps.
+    pub far_shape_keep: f32,
+    /// How far such a copy may stray from the full model, as a share of its size.
+    pub far_shape_error: f32,
 }
 
 impl Default for ObjectOptions {
     fn default() -> ObjectOptions {
+        let limits = FullModelShapes::default();
         ObjectOptions {
             drop_under_terrain: false,
             drop_under_water: false,
             far_glow: true,
+            far_shapes: false,
+            far_shape_keep: limits.keep,
+            far_shape_error: limits.max_error,
         }
     }
 }
@@ -543,7 +566,12 @@ pub fn plan(
         if !rules.is_empty() {
             request["objects"]["shapes_from_shipped_blocks"] = json!(rules);
         }
-        let include = include_rules::rules_for_load_order(&plugins, settings.objects.far_glow);
+        // The person's own rules come first: of two rules with a far shape for one model the first one gives it.
+        let mut include = include_rules::own(&settings.inclusion.include_rules, &plugins);
+        include.extend(include_rules::rules_for_load_order(
+            &plugins,
+            settings.objects.far_glow,
+        ));
         if !include.is_empty() {
             request["inclusion"]["include_rules"] = json!(include);
         }
@@ -803,6 +831,27 @@ pub struct LodError {
     pub lodwright_code: Option<String>,
     /// Prose for people; never matched on.
     pub message: String,
+}
+
+impl LodError {
+    /// The code that says the most: the one of lodwright, or the run's own.
+    #[must_use]
+    pub fn fixed_code(&self) -> String {
+        self.lodwright_code
+            .clone()
+            .unwrap_or_else(|| self.code.name())
+    }
+}
+
+impl LodErrorCode {
+    /// The code as the documents write it.
+    #[must_use]
+    pub fn name(self) -> String {
+        serde_json::to_value(self)
+            .ok()
+            .and_then(|value| value.as_str().map(str::to_owned))
+            .unwrap_or_default()
+    }
 }
 
 /// The stable error codes of `raul lod generate`. The exit code of each is in `contracts/README.md`.

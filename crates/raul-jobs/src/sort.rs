@@ -16,6 +16,7 @@ mod tests;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use loot_api::api::without_home;
 use nvbase_jobs::{CancelToken, Failure, Outcome, ProgressSink};
 use nvmod_api::loadorder::{self, SortMode};
 use nvmod_api::sort_apply::{self, KeepOrderRequest, Slot, WriteOrderRequest};
@@ -28,7 +29,7 @@ use crate::family::Family;
 use crate::instance::UNDO;
 use crate::nvmod::carry;
 use crate::on_instance::{NamesInstance, on_instance};
-use says::RulesSay;
+use says::{RulesFrom, RulesSay};
 pub(crate) use source::Source;
 
 /// The feature page of every job here.
@@ -209,13 +210,13 @@ impl Sorted {
         if self.times_set > 0 {
             lines.push(format!("{} plugin file times set", self.times_set));
         }
-        if let Some(says) = &self.says {
-            lines.extend(says.lines());
+        if let (Some(says), Some(masterlist)) = (&self.says, &self.masterlist) {
+            lines.extend(says.lines(masterlist));
         }
         if self.undo {
             lines.push(format!("undo with `{UNDO}`"));
         }
-        lines.join("\n")
+        without_home(&lines.join("\n"))
     }
 }
 
@@ -283,6 +284,7 @@ fn plan(
             Outcome::Cancelled => return Outcome::Cancelled,
             Outcome::Failed(failure) => return Outcome::Failed(failure),
         };
+        let from = RulesFrom::new(proposal.masterlist, source.version_of(&masterlist));
         plan.masterlist = Some(masterlist);
         plan.moved = moves(
             &proposal.current,
@@ -290,7 +292,7 @@ fn plan(
             &proposal.output.explanations,
         );
         plan.proposed = placed(&proposal.proposed);
-        plan.says = Some(RulesSay::of_sort(&proposal.output).noting(older));
+        plan.says = Some(RulesSay::of_sort(&proposal.output, from).noting(older));
     }
     Outcome::Completed(Planned {
         changes: plan.lines(),
@@ -365,10 +367,10 @@ fn sort(env: &Env, source: &Source) -> Result<Arc<dyn Job>, SpecError> {
         env,
         spec,
         move |instance, request: &SortIn, progress, cancel| {
-            plan(&source, instance, request, progress, cancel)
+            hide_home(plan(&source, instance, request, progress, cancel))
         },
         |instance, _request: SortIn, data: SortPlan, progress, cancel| {
-            apply(instance, data, progress, cancel)
+            hide_home(apply(instance, data, progress, cancel))
         },
         Sorted::text,
         |_| Verdict::Clean,
@@ -385,6 +387,17 @@ const FILE_PARAMS: [&str; 7] = [
     "prelude",
     "userlist",
 ];
+
+/// `outcome` with a failure that can be copied into a report: the home folder in it is a `~`.
+fn hide_home<T>(outcome: Outcome<T, Failure>) -> Outcome<T, Failure> {
+    match outcome {
+        Outcome::Failed(mut failure) => {
+            failure.summary = without_home(&failure.summary);
+            Outcome::Failed(failure)
+        }
+        other => other,
+    }
+}
 
 /// Who may name a file of this machine: a person, and no agent.
 fn files_faces() -> Faces {

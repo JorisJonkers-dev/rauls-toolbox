@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use super::fetch::whole;
 use super::get::{Fetched, Needs, Open, get, lines, needs, text as got_text};
-use super::install::{How, Installed, Installers, Todo, look, run, said, went};
+use super::install::{How, Installed, Installers, Todo, look, makes_profile, run, said, went};
 use super::scope::Scope;
 use super::{PAGE, called, completed, names_scope, with_list};
 use crate::env::Env;
@@ -23,6 +23,10 @@ use crate::packages::some_of;
 /// What `modlist fill` is asked.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(default, deny_unknown_fields)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each is an option of the command"
+)]
 pub struct FillRequest {
     /// The name of the list, as `raul modlist list` shows it.
     pub list: Option<String>,
@@ -30,8 +34,12 @@ pub struct FillRequest {
     pub file: Option<PathBuf>,
     /// The name of the Instance. Without it, the current Instance.
     pub instance: Option<String>,
-    /// The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.
+    /// The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. An Instance
+    /// without a Profile gets one with this name, or with the name of the list.
     pub profile: Option<String>,
+    /// Put the list into a Profile of its own, with the name of the list or the one of `profile`. It is made when it is
+    /// not there.
+    pub new_profile: bool,
     /// Another downloads folder than `downloads` of the Instance.
     pub downloads: Option<PathBuf>,
     /// Only this Mod of the list, by its id.
@@ -48,7 +56,7 @@ pub struct FillRequest {
     pub masterlist: Option<PathBuf>,
 }
 
-names_scope!(FillRequest);
+names_scope!(makes FillRequest);
 
 impl FillRequest {
     fn how(&self) -> How<'_> {
@@ -136,7 +144,7 @@ pub(super) fn fill(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
          archive is there, in the order of the list. What came stays, and a Mod that is in is left alone, so the same \
          command goes on after a stop and after you got a file yourself. It shows what it would do and asks first; --yes \
          does not ask and --dry-run only shows. Exit code 1 when a file did not come, a Mod could not be installed, or the \
-         groups or the sort did not come.",
+         groups, the sort or the picks did not come.",
         PAGE,
     ))
     .path_param("downloads")
@@ -164,6 +172,9 @@ pub(super) fn fill(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
             };
             let mut changes = get.clone();
             if !changes.is_empty() {
+                if scope.new_profile && !todo.changes() {
+                    changes.insert(0, makes_profile(&scope.profile));
+                }
                 let then = "then install what is there, in the order of the list";
                 changes.push(then.to_owned());
                 changes.extend(will_wait(&scope, &todo, request));

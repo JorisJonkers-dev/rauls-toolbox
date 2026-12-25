@@ -7,7 +7,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-use nvmod_assets::{GroupId, ModId, ModIdentity, PickRule, Picks, PicksError};
+use nvmod_assets::{GroupId, ModId, ModIdentity, Pick, PickRule, Picks, PicksError, RuleSet};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 
 use crate::model::{ListPick, ModList};
 
@@ -98,6 +100,78 @@ pub fn import_picks(list: &ModList) -> Result<Picks, PicksListError> {
         });
     }
     Picks::from_rules(&rules).map_err(PicksListError::Picks)
+}
+
+/// What became of the picks of a list in a Profile.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct LaidPicks {
+    /// The groups whose picks are now those of the list.
+    pub set: Vec<String>,
+    /// The groups in which the person picked a Mod that the list does not pick. They stay as they are.
+    pub kept: Vec<String>,
+    /// The picks that do nothing, as `group: Mod`: the Mod is not switched on in the Profile, or the Instance has no such
+    /// group.
+    pub out: Vec<String>,
+}
+
+/// The picks of a Profile once those of `list` are in it, and what changed. `stored` are the picks that it has, `rules`
+/// says what groups there are, and `mods` are the Mods that are switched on.
+///
+/// A group gets the picks of the list in their order. One in which the person picked another Mod than the list does
+/// stays as it is, and so does every group that the list does not name.
+///
+/// # Errors
+/// As for [`import_picks`].
+pub fn lay_picks(
+    list: &ModList,
+    stored: &Picks,
+    rules: &RuleSet,
+    mods: &[String],
+) -> Result<(Picks, LaidPicks), PicksListError> {
+    let wanted = import_picks(list)?;
+    let same = |a: &ModId, b: &ModId| a.as_str().eq_ignore_ascii_case(b.as_str());
+    let (mut picks, mut laid) = (stored.clone(), LaidPicks::default());
+    let mut groups: Vec<&GroupId> = Vec::new();
+    for pick in wanted.picks() {
+        if !groups.contains(&&pick.group) {
+            groups.push(&pick.group);
+        }
+    }
+    for group in groups {
+        let now: Vec<&ModId> = stored.for_group(group).collect();
+        if now
+            .iter()
+            .any(|m| !wanted.for_group(group).any(|w| same(m, w)))
+        {
+            laid.kept.push(group.to_string());
+            continue;
+        }
+        let known = rules.group(group).is_some();
+        let mut after = Vec::new();
+        for folder in wanted.for_group(group) {
+            // A Mod that the Profile spells in another way is picked as the Profile spells it.
+            let on = (mods.iter().filter_map(|name| ModId::new(name).ok()))
+                .find(|name| known && same(name, folder));
+            let before = now.iter().find(|m| same(m, folder)).map(|m| (*m).clone());
+            if on.is_none() {
+                laid.out.push(format!("{group}: {}", folder.as_str()));
+            }
+            after.extend(on.or(before));
+        }
+        if now.iter().copied().eq(after.iter()) {
+            continue;
+        }
+        picks.clear_group(group);
+        for mod_id in after {
+            let pick = Pick {
+                group: group.clone(),
+                mod_id,
+            };
+            picks.add(pick).map_err(PicksListError::Picks)?;
+        }
+        laid.set.push(group.to_string());
+    }
+    Ok((picks, laid))
 }
 
 /// Every rule of the format that the picks of `list` break, one sentence each.
@@ -205,6 +279,54 @@ type = "manual"
         assert!(!text.contains("SynthCrisp\"\n[[picks"), "{text}");
         let read = ModList::parse(&text).unwrap();
         assert_eq!(import_picks(&read).unwrap(), picks);
+    }
+
+    #[test]
+    fn the_picks_of_a_list_go_into_a_profile_and_what_the_person_picked_stays() {
+        covers(&[ids::mods::modlist::PICKS_IN_LIST]);
+        let mut list = ModList::parse(LIST).unwrap();
+        let of_list = picks_of(&[
+            ("roads", "SynthCrisp"),
+            ("roads", "SynthWeathered"),
+            ("rocks", "SynthWeathered"),
+            ("no-such-group", "SynthCrisp"),
+        ]);
+        export_picks(&mut list, &of_list).unwrap();
+        let rules = RuleSet::shipped();
+        let lay = |stored: &Picks, mods: &[&str]| {
+            let mods: Vec<String> = mods.iter().map(|m| (*m).to_owned()).collect();
+            lay_picks(&list, stored, &rules, &mods).unwrap()
+        };
+        let texts = |texts: &[&str]| texts.iter().map(|t| (*t).to_owned()).collect::<Vec<_>>();
+
+        // One Mod is not in yet. The other is picked as the Profile spells it.
+        let mine = picks_of(&[("rocks", "Mine"), ("sky", "Mine")]);
+        let (first, laid) = lay(&mine, &["Mine", "synthWEATHERED"]);
+        let expected = [
+            ("rocks", "Mine"),
+            ("sky", "Mine"),
+            ("roads", "synthWEATHERED"),
+        ];
+        assert_eq!(first, picks_of(&expected));
+        assert_eq!(laid.set, ["roads"]);
+        assert_eq!(laid.kept, ["rocks"]);
+        assert_eq!(
+            laid.out,
+            texts(&["roads: SynthCrisp", "no-such-group: SynthCrisp"])
+        );
+
+        // The next run puts it in front, as the list has it, and one after that changes nothing.
+        let all = ["Mine", "synthWEATHERED", "SynthCrisp"];
+        let (second, laid) = lay(&first, &all);
+        let group = GroupId::new("roads").unwrap();
+        let roads: Vec<&str> = second.for_group(&group).map(ModId::as_str).collect();
+        assert_eq!(roads, ["SynthCrisp", "synthWEATHERED"]);
+        assert_eq!(laid.set, ["roads"]);
+        let (third, laid) = lay(&second, &all);
+        assert_eq!((&third, laid.set.len()), (&second, 0));
+        // A Mod that was switched off since keeps its pick.
+        let (fourth, laid) = lay(&second, &["SynthCrisp"]);
+        assert_eq!((&fourth, laid.set.len()), (&second, 0));
     }
 
     #[test]

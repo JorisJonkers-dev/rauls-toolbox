@@ -21,6 +21,7 @@ raul mods disable "Pretty Rocks" "Old Roads"        # raul mods enable works the
 raul mods reorder "Pretty Rocks" --after "Better Roads"    # --top --bottom --before --position <n>
 raul mods conflicts                                 # the files that several Mods have, and who wins; --only <mod>
 raul mods tree --under textures                     # the files the game will see, and where each comes from
+raul mods tree --without "Better Roads"             # what another Mod gives without this one, and what is gone
 raul mods separator add Scenery --after "Pretty Rocks"
 raul mods separator move Scenery --top              # the separator with its whole group
 raul mods separator rename Scenery Looks            # --all-profiles: in every Profile that has it
@@ -49,14 +50,17 @@ these commands and cannot apply them.
 The older commands `nvmod mods` and `nvmod plugins` still exist and follow the same rules. They take the folder of the
 Instance (`--instance <dir>`) and do not ask, and `nvmod mods category set` takes numbers only.
 
-`list` prints one line per entry: the position, `+` enabled, `-` disabled or `*` for others, the name, and
-`(separator)` or `(folder missing)` where it applies.
+`list` prints one line per entry: the position (1 is the highest priority), `+` enabled, `-` disabled or `*` for others, the
+name, `(separator)` or `(folder missing)` where it applies, and the categories in brackets, the main one first.
 
 ## What happens
 
 - A `raul` command that changes something holds the lock of the Instance while it plans and while it applies. Its plan
   is a dry run of the same change. When something else changed the Mod list or the Load order between the plan and the
   yes, the command refuses with "the plan is out of date" and changes nothing; run it again.
+- `--dry-run` takes no lock, so you can look at a change while the game runs. The change itself is refused then.
+- `tree --without <mod>` lists each file that comes from another Mod or from the game when that enabled Mod is left out, and
+  each file that is gone then. It changes nothing; with `--json` the whole tree that is left is in the answer too.
 - A place is given once. `reorder`, `separator add` and `separator move` need one; `create` and `adopt` have a default.
   Two places, or none where one is needed, are refused (exit 2).
 - `conflicts` lists each enabled Mod with the files it wins and loses, and each contested file with the Mod that wins

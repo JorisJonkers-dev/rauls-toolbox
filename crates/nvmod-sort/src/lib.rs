@@ -10,7 +10,7 @@
 //! is first replaced by a copy.
 #![forbid(unsafe_code)]
 
-use loot_api::api::{Masterlist, PluginSlot, SortError, SortOptions, SortOutput, sort};
+use loot_api::api::{Identity, Masterlist, PluginSlot, SortError, SortOptions, SortOutput, sort};
 use nvdata_loadorder::lockedorder::LockedOrder;
 use nvdata_text::encode_windows_1252;
 use nvdata_vfs::limited::read_limited;
@@ -48,6 +48,8 @@ pub struct Proposal {
     pub proposed: Vec<Slot>,
     /// Everything loot-rs reported.
     pub output: SortOutput,
+    /// Which masterlist it was.
+    pub masterlist: Identity,
 }
 
 impl Proposal {
@@ -201,6 +203,7 @@ pub fn propose_with(
         current,
         proposed,
         output,
+        masterlist: masterlist.identity(),
     })
 }
 

@@ -23,7 +23,8 @@ raul lod landmarks marks.tsv --baseline base.json    # exit 1 when one of them i
 raul lod bands run1.json run2.json run3.json         # the smallest and largest value of each number in several checks
 ```
 
-`landmarks` and `heightmap` take the plugins of a Profile (`--instance`, `--profile`), or `--data` with `--plugins`.
+`landmarks` and `heightmap` take the plugins of a Profile (`--instance`, `--profile`), or `--data` with `--plugins`, with
+`--plugin` for single plugins, or with both.
 
 ## What happens
 
@@ -41,7 +42,10 @@ raul lod bands run1.json run2.json run3.json         # the smallest and largest 
   differences to accept.
 - `landmarks` looks named landmarks (a tab separated file) up in a generated output: written or not, block, shape and cell
   segment. With `--baseline` it compares with an answer that `--json` saved earlier, and exits 1 when a landmark that was
-  written is gone.
+  written is gone. For a Profile it goes by the LOD settings: a landmark that a setting leaves out is `excluded` and says
+  so, and one that a rule of yours takes in is looked up although no plugin marks it. The run may make a far shape for a
+  landmark without a far model; that shape is not looked up, and the answer says it. For files it goes by the defaults, so it
+  does not know the `--include` rules and the `--far-shapes` of a run.
 - `bands` reads several `verify --json` reports of the same inputs and prints the minimum and maximum of each statistic,
   the tolerance bands of an A/B comparison.
 - `probe` prints only structure and numbers (NIF header and shapes, DDS header and channel statistics, settings or `.dtl`

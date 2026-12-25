@@ -12,6 +12,7 @@ mod analysis;
 pub mod archives;
 mod base;
 pub mod groups;
+mod without;
 
 pub use analysis::{analyze, analyze_with, tree_of, tree_of_with};
 use base::collect_base;
@@ -20,6 +21,7 @@ use nvmod_assets::{PickOrder, Picks, RuleSet};
 use nvmod_instance::{NvmodInstance, find_ci};
 use serde::Serialize;
 use std::collections::HashSet;
+pub use without::{Change, Without, tree_without};
 
 /// The provider name of the base copy in the tree.
 pub const BASE_SOURCE: &str = "the base copy";
@@ -412,15 +414,19 @@ impl Tree {
     /// Keep the entries at or under `prefix` (compared without case, `\` or `/`, whole folder names).
     #[must_use]
     pub fn under(mut self, prefix: &str) -> Tree {
-        let prefix = nvmod_core::normalize_path(prefix);
-        let prefix = prefix.trim_end_matches('/');
-        if !prefix.is_empty() {
-            let folder = format!("{prefix}/");
-            self.entries
-                .retain(|e| e.path == prefix || e.path.starts_with(&folder));
-        }
+        let inside = inside(prefix);
+        self.entries.retain(|entry| inside(&entry.path));
         self
     }
+}
+
+/// Whether a path of a tree is at or under `prefix` (compared without case, `\` or `/`, whole folder names). Every path is
+/// under an empty prefix.
+fn inside(prefix: &str) -> impl Fn(&str) -> bool {
+    let prefix = nvmod_core::normalize_path(prefix);
+    let prefix = prefix.trim_end_matches('/').to_owned();
+    let folder = format!("{prefix}/");
+    move |path| prefix.is_empty() || path == prefix || path.starts_with(&folder)
 }
 
 #[cfg(test)]

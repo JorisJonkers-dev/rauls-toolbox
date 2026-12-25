@@ -51,6 +51,18 @@ pub(crate) fn absolute(path: &Path) -> String {
         .into_owned()
 }
 
+/// Writes `answers` to the new file `path`, in the form that an install reads them from a file. A file that is there is
+/// left alone.
+///
+/// # Errors
+/// The file is there already, or cannot be written.
+pub fn keep_answers(path: &Path, answers: &Answers) -> std::io::Result<()> {
+    let mut text = serde_json::to_string_pretty(&serde_json::json!({ "answers": answers }))?;
+    text.push('\n');
+    let mut file = fs::File::create_new(path)?;
+    std::io::Write::write_all(&mut file, text.as_bytes())
+}
+
 /// The answers saved with the Mod `name`.
 ///
 /// # Errors

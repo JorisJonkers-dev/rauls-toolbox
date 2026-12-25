@@ -13,8 +13,9 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::files::{Files, options};
+use super::says::RulesFrom;
 use super::source::Source;
-use super::{FILE_PARAMS, PAGE, RulesSay, files_faces};
+use super::{FILE_PARAMS, PAGE, RulesSay, files_faces, hide_home};
 use crate::env::Env;
 use crate::nvmod::carry;
 
@@ -68,8 +69,8 @@ impl Checked {
         } else {
             format!("{what}: the Load order breaks rules")
         }];
-        lines.extend(self.says.lines());
-        lines.join("\n")
+        lines.extend(self.says.lines(&self.masterlist));
+        api::without_home(&lines.join("\n"))
     }
 }
 
@@ -126,8 +127,8 @@ fn check_files(
     ) {
         Ok(output) => Outcome::Completed(Checked {
             profile: None,
+            says: RulesSay::of_check(&output, RulesFrom::new(read.masterlist.identity(), None)),
             masterlist: files.masterlist,
-            says: RulesSay::of_check(&output),
         }),
         Err(api::SortError::Cancelled) => Outcome::Cancelled,
         Err(error) => Outcome::Failed(Failure::refused(error.to_string())),
@@ -163,14 +164,20 @@ fn check_profile(
         |progress, cancel| sort_apply::check(&check, progress, cancel),
         |checked| Checked {
             profile: Some(checked.profile),
+            says: RulesSay::of_check(
+                &checked.output,
+                RulesFrom::new(checked.masterlist, source.version_of(&masterlist)),
+            )
+            .noting(older),
             masterlist,
-            says: RulesSay::of_check(&checked.output).noting(older),
         },
     )
 }
 
 const HELP: &str = "Says what the rules of the masterlist say about a Load order as it is: the messages about each \
-plugin, the rules that the order breaks, the plugins that are not installed. It changes no Load order. The pinned \
+plugin, the rules that the order breaks, the plugins that are not installed, and which masterlist said it. For a plugin with \
+a message it lists its pages and the Bash Tags of its description too; --json has them for every plugin. It changes no \
+Load order. The pinned \
 masterlist is fetched when it is not on this machine yet. It checks a Profile, which must have a Staging tree, or the \
 files of a Load order with --plugins, --data and --masterlist. The exit code is 0 when no rule is broken, 1 when one is, 2 when it cannot be checked. With \
 --strict-groups a broken rule of the groups counts too.";
@@ -191,11 +198,11 @@ pub(super) fn check(env: &Env, source: &Source) -> Result<Arc<dyn Job>, SpecErro
     Ok(Arc::new(Entry::new(
         spec.finish()?,
         move |request: SortCheckIn, progress: &mut dyn ProgressSink, cancel: &CancelToken| {
-            match files(&request) {
+            hide_home(match files(&request) {
                 Ok(Some(files)) => check_files(files, &request, cancel),
                 Ok(None) => check_profile(&env, &source, &request, progress, cancel),
                 Err(failure) => Outcome::Failed(failure),
-            }
+            })
         },
         Checked::text,
         |checked: &Checked| checked.says.verdict(),

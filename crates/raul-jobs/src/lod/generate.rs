@@ -9,7 +9,9 @@ use std::time::Duration;
 
 use lodwright_api::terrain_plan;
 use lodwright_api::{GenerateOutcome, GenerateRequest};
-use lodwright_contract::Request;
+use lodwright_contract::{
+    BlockCounts, Event as BlockLine, FullModelShapes, Request, ResultDoc, StepProfile, Written,
+};
 use nvbase_jobs::{CancelToken, Event, Failure, Outcome, ProgressSink};
 use raul_drivers::Stop;
 use raul_drivers::events::{Event as RunEvent, Status};
@@ -23,7 +25,7 @@ use serde_json::Value;
 
 use super::about::{estimate_text, worlds_text};
 use super::input::{Names, absolute};
-use super::{PAGE, failure, files_faces, mib};
+use super::{PAGE, failure, files_faces, mib, says};
 use crate::env::{Env, KnownInstance};
 use crate::on_instance::{NamesInstance, on_instance};
 
@@ -51,8 +53,12 @@ pub enum Part {
 }
 
 /// What `lod generate` is asked.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(default, deny_unknown_fields)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each is one flag of the command"
+)]
 pub struct LodGenerateIn {
     /// The name of the Instance. Without it, the current Instance.
     pub instance: Option<String>,
@@ -66,14 +72,29 @@ pub struct LodGenerateIn {
     /// Stop after this many seconds, at the most a week. Without it, two hours. The next run goes on where this one
     /// was.
     pub timeout_secs: Option<u64>,
+    /// Print a line for each block as it is done. With `--json` each is a JSON value on a line of its own, before the
+    /// result.
+    pub blocks: bool,
     /// For files: the `Data` folder with the plugins and their files.
     pub data: Option<PathBuf>,
     /// For files: the `plugins.txt` that gives the Load order.
     pub plugins: Option<PathBuf>,
+    /// For files: the name of a plugin in `data`, after those of `plugins` or without a file at all. The masters come
+    /// first.
+    pub plugin: Vec<String>,
     /// For files: the folder that the LOD is written to.
     pub out: Option<PathBuf>,
-    /// For files: a part to leave out. A Profile says it in its LOD settings.
+    /// For files: a part to leave out. A Profile says it in its LOD settings, like the next ones.
     pub leave_out: Vec<Part>,
+    /// For files: draw objects that have no far model with a simplified copy of their full model.
+    pub far_shapes: bool,
+    /// For files: the share of the triangles that such a copy keeps, up to 1. Without it, 0.25.
+    pub far_shape_keep: Option<f32>,
+    /// For files: how far such a copy may stray from its model, as a share of its size. Without it, 0.05.
+    pub far_shape_error: Option<f32>,
+    /// For files: also draw the objects from far that match this rule, such as
+    /// `lights/*.nif|plugin=Lamps.esp|far-shape`. `raul lod settings show` explains `inclusion.include_rules`.
+    pub include: Vec<String>,
     /// For files: how many blocks to build at the same time. Without it, one for each core.
     pub threads: Option<u32>,
     /// For files: write also into a folder that holds other files. They stay, but for those with the name of a file of
@@ -88,24 +109,43 @@ impl NamesInstance for LodGenerateIn {
 }
 
 /// The parameters that only a run for files has.
-const FILES_ONLY: [&str; 6] = [
+const FILES_ONLY: [&str; 11] = [
     "data",
     "plugins",
+    "plugin",
     "out",
     "leave_out",
+    "far_shapes",
+    "far_shape_keep",
+    "far_shape_error",
+    "include",
     "threads",
     "overwrite",
 ];
 
-/// Whether `request` is for files: it names one of the three.
+/// Whether `request` is for files: it names one of the four.
 fn is_for_files(request: &Value) -> bool {
-    ["data", "plugins", "out"]
-        .iter()
-        .any(|name| request.get(name).is_some_and(|value| !value.is_null()))
+    let named = |name: &&str| match request.get(name) {
+        None | Some(Value::Null) => false,
+        Some(Value::Array(names)) => !names.is_empty(),
+        Some(_) => true,
+    };
+    ["data", "plugins", "plugin", "out"].iter().any(named)
+}
+
+/// Whether `request` says something that a Profile says in its LOD settings.
+fn says_a_setting(request: &LodGenerateIn) -> bool {
+    !request.leave_out.is_empty()
+        || request.far_shapes
+        || request.far_shape_keep.is_some()
+        || request.far_shape_error.is_some()
+        || !request.include.is_empty()
+        || request.threads.is_some()
+        || request.overwrite
 }
 
 /// What `lod generate` did.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Generated {
     /// The Profile. None for files.
     pub profile: Option<String>,
@@ -121,11 +161,36 @@ pub struct Generated {
     pub files: u64,
     /// The worlds that were asked for. None means every world with terrain.
     pub worlds: Vec<String>,
+    /// How many files of each kind the run built, for each world. None when nothing was built. LOD that is packed holds
+    /// them in its archive.
+    pub built: Vec<Written>,
+    /// How many blocks of terrain were built, and how many were kept from the run before. None without terrain.
+    pub terrain_blocks: Option<BlockCounts>,
+    /// The most memory that the run used, in MiB. None where the system does not say it.
+    pub peak_memory_mib: Option<u64>,
+    /// How long each step took, what it wrote and how much memory it used, in the order of the run.
+    pub steps: Vec<StepProfile>,
     /// What was left out or did not go as planned.
     pub warnings: Vec<String>,
+    /// What the run built and what it took, for a person.
+    #[serde(skip)]
+    facts: Vec<String>,
 }
 
 impl Generated {
+    /// The same with what `run` says of itself. A run that found the LOD up to date built nothing, so it says nothing.
+    fn with_run(mut self, run: Option<ResultDoc>) -> Self {
+        let Some(run) = run.filter(|_| !self.up_to_date) else {
+            return self;
+        };
+        self.facts = says::facts(&run);
+        self.built = run.written;
+        self.terrain_blocks = run.blocks;
+        self.peak_memory_mib = run.peak_memory_mib;
+        self.steps = run.steps;
+        self
+    }
+
     fn text(&self) -> String {
         let place = match (&self.mod_name, &self.folder) {
             (Some(name), _) => format!("the Mod `{name}`"),
@@ -144,7 +209,8 @@ impl Generated {
                 self.files
             )
         }];
-        lines.extend(self.warnings.iter().map(|line| format!("warning: {line}")));
+        lines.extend(self.facts.iter().cloned());
+        lines.extend(self.warnings.iter().map(|line| says::warning(line)));
         lines.join("\n")
     }
 }
@@ -216,10 +282,10 @@ fn plan_profile(
     instance: &KnownInstance,
     request: &LodGenerateIn,
 ) -> Result<Planned<ProfilePlan>, Failure> {
-    if !request.leave_out.is_empty() || request.threads.is_some() || request.overwrite {
+    if says_a_setting(request) {
         return Err(Failure::invalid(
-            "`--leave-out`, `--threads` and `--overwrite` go with `--data`; a Profile says it in its LOD settings \
-             (`raul lod settings`)",
+            "`--leave-out`, `--far-shapes` and its limits, `--include`, `--threads` and `--overwrite` go with \
+             `--data`; a Profile says it in its LOD settings (`raul lod settings`)",
         ));
     }
     timeout_of(request)?;
@@ -265,18 +331,29 @@ fn plan_profile(
 }
 
 /// Hands an event of a run on. The text of a warning is no progress, and is given back.
-fn forward(progress: &mut dyn ProgressSink, event: RunEvent) -> Option<String> {
-    let (phase, done, of) = match event {
-        RunEvent::Phase { phase } => (phase, 0, 0),
+fn forward(
+    progress: &mut dyn ProgressSink,
+    event: RunEvent,
+    block: Option<&BlockLine>,
+) -> Option<String> {
+    if let Some(block) = block {
+        says::block(progress, block);
+    }
+    let (label, done, of) = match event {
+        RunEvent::Phase { phase } => (says::step_label(&phase, None), 0, 0),
         RunEvent::Progress {
-            phase, done, of, ..
-        } => (phase, done, of),
+            phase,
+            done,
+            of,
+            minutes_left,
+            ..
+        } => (says::step_label(&phase, minutes_left), done, of),
         RunEvent::Warning { message } => return Some(message),
         RunEvent::Started { .. } | RunEvent::Result { .. } | RunEvent::Finished { .. } => {
             return None;
         }
     };
-    progress.report(&Event::new(format!("lod.{phase}"), done, of));
+    progress.report(&Event::new(label, done, of));
     None
 }
 
@@ -301,25 +378,34 @@ fn apply_profile(
     };
     let mut warnings = Vec::new();
     let stopped = || cancel.is_cancelled();
-    let ended = lod::generate_with_stop(&run, Stop::Run(&stopped), &mut |event| {
-        warnings.extend(forward(progress, event));
+    let ended = lod::generate_with_blocks(&run, Stop::Run(&stopped), &mut |event, block| {
+        let block = block.filter(|_| request.blocks);
+        warnings.extend(forward(progress, event, block));
     });
     let result = ended.result;
     let why = result.error.map_or_else(
         || "the run ended without a reason".to_owned(),
-        |e| e.message,
+        |e| says::with_code(&e.message, &e.fixed_code()),
     );
     match result.status {
-        Status::Success => Outcome::Completed(Generated {
-            profile: Some(result.profile),
-            mod_name: result.mod_name,
-            folder: None,
-            up_to_date: result.up_to_date,
-            changed: ended.changed,
-            files: result.files.unwrap_or(0),
-            worlds: result.worlds,
-            warnings,
-        }),
+        Status::Success => {
+            let run = result
+                .lodwright
+                .and_then(|document| serde_json::from_value(document).ok());
+            Outcome::Completed(
+                Generated {
+                    profile: Some(result.profile),
+                    mod_name: result.mod_name,
+                    up_to_date: result.up_to_date,
+                    changed: ended.changed,
+                    files: result.files.unwrap_or(0),
+                    worlds: result.worlds,
+                    warnings,
+                    ..Generated::default()
+                }
+                .with_run(run),
+            )
+        }
         Status::Cancelled => Outcome::Cancelled,
         Status::Refused | Status::Unsupported => Outcome::Failed(Failure::refused(why)),
         Status::Unverifiable => Outcome::Failed(Failure::corrupt(why)),
@@ -345,16 +431,40 @@ impl FilesPlan {
     }
 }
 
+/// The limits of the far shapes from full models. None when nobody asks for them.
+fn far_shapes(asked: &LodGenerateIn) -> Result<Option<FullModelShapes>, Failure> {
+    if !asked.far_shapes {
+        if asked.far_shape_keep.is_some() || asked.far_shape_error.is_some() {
+            return Err(Failure::invalid(
+                "`--far-shape-keep` and `--far-shape-error` go with `--far-shapes`",
+            ));
+        }
+        return Ok(None);
+    }
+    let usual = FullModelShapes::default();
+    let limits = FullModelShapes {
+        keep: asked.far_shape_keep.unwrap_or(usual.keep),
+        max_error: asked.far_shape_error.unwrap_or(usual.max_error),
+    };
+    if !limits.is_valid() {
+        return Err(Failure::invalid(
+            "`--far-shape-keep` takes a number above 0 and at most 1, and `--far-shape-error` one from 0 to 1",
+        ));
+    }
+    Ok(Some(limits))
+}
+
 fn files_request(asked: &LodGenerateIn) -> Result<FilesPlan, Failure> {
     let names = Names {
         instance: asked.instance.as_deref(),
         profile: asked.profile.as_deref(),
         data: asked.data.as_deref(),
         plugins: asked.plugins.as_deref(),
+        plugin: &asked.plugin,
     };
     let (Some(plugins), Some(out)) = (names.named_files()?, &asked.out) else {
         return Err(Failure::invalid(
-            "a run for files takes `--data`, `--plugins` and `--out`",
+            "a run for files takes `--data`, `--plugins` or `--plugin`, and `--out`",
         ));
     };
     timeout_of(asked)?;
@@ -370,6 +480,11 @@ fn files_request(asked: &LodGenerateIn) -> Result<FilesPlan, Failure> {
     request.objects.enabled = !asked.leave_out.contains(&Part::Objects);
     request.trees.enabled = !asked.leave_out.contains(&Part::Trees);
     request.limits.threads = asked.threads;
+    request.objects.shapes_from_full_models = far_shapes(asked)?;
+    let rules = asked.include.iter().map(|rule| lod::include_rule(rule));
+    request.inclusion.include_rules = rules
+        .collect::<Result<_, _>>()
+        .map_err(|why| Failure::invalid(format!("`--include`: {why}")))?;
     Ok(FilesPlan {
         request,
         overwrite: asked.overwrite,
@@ -451,16 +566,19 @@ fn apply_files(
         Err(failure) => return Outcome::Failed(failure),
     };
     let out = PathBuf::from(&plan.request.output_dir);
-    let mut emit = |event| {
-        forward(progress, event);
+    let mut tell = |event, block: Option<&BlockLine>| {
+        forward(progress, event, block.filter(|_| asked.blocks));
     };
-    let document = match lod::generate_in_folder(&plan.job(), cancel, timeout, &mut emit) {
+    let document = match lod::generate_in_folder(&plan.job(), cancel, timeout, &mut tell) {
         Ok(GenerateOutcome::Done { result }) => *result,
         Ok(GenerateOutcome::Cancelled) => return Outcome::Cancelled,
         Err(error) => return Outcome::Failed(failure(&error)),
     };
     if document.status != lodwright_contract::Status::Ok {
-        return Outcome::Failed(Failure::failed(document.reason));
+        return Outcome::Failed(Failure::failed(says::with_code(
+            &document.reason,
+            &document.code,
+        )));
     }
     let files = lod::read_manifest(&out)
         .ok()
@@ -468,16 +586,18 @@ fn apply_files(
         .and_then(|manifest| manifest["files"].as_array().map(Vec::len))
         .unwrap_or(0);
     let up_to_date = document.code == "up_to_date";
-    Outcome::Completed(Generated {
-        profile: None,
-        mod_name: None,
-        folder: Some(out),
-        up_to_date,
-        changed: !up_to_date,
-        files: files as u64,
-        worlds: plan.request.worlds.clone(),
-        warnings: document.warnings,
-    })
+    Outcome::Completed(
+        Generated {
+            folder: Some(out),
+            up_to_date,
+            changed: !up_to_date,
+            files: files as u64,
+            worlds: plan.request.worlds.clone(),
+            warnings: document.warnings.clone(),
+            ..Generated::default()
+        }
+        .with_run(Some(document)),
+    )
 }
 
 /// The two entries as one job.
@@ -514,6 +634,15 @@ impl Job for Generate {
         self.of(&request).plan(request, progress, cancel)
     }
 
+    fn preview(
+        &self,
+        request: Value,
+        progress: &mut dyn ProgressSink,
+        cancel: &CancelToken,
+    ) -> Outcome<Plan, Failure> {
+        self.of(&request).preview(request, progress, cancel)
+    }
+
     fn apply(
         &self,
         plan: Plan,
@@ -535,9 +664,9 @@ impl Job for Generate {
 
 const HELP: &str = "Builds the distant land, water, objects and trees. For a Profile it reads the active plugins and \
 the Staging tree, builds what the LOD settings say (`raul lod settings`) and keeps the result as one Mod, `Generated \
-LOD (<Profile>)`, which takes the place of the one before. For files it reads the plugins of --plugins from --data and \
-writes to --out; no Instance is touched. It first shows what it will build and how much room that takes, and refuses \
-when there is not enough. A run can take long. It can be stopped, and then the Mod stays as it was and the next run \
+LOD (<Profile>)`, which takes the place of the one before. For files it reads the plugins of --plugins and --plugin \
+from --data and writes to --out; no Instance is touched. It first shows what it will build and how much room that \
+takes, and refuses when there is not enough. A run can take long. It can be stopped, and then the Mod stays as it was and the next run \
 goes on with the blocks that are done. A second run with the same plugins and settings builds nothing.";
 
 /// `lod generate`.

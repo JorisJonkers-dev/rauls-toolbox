@@ -99,6 +99,17 @@ pub struct MasterlistSource {
     pub update_timestamp: Option<String>,
 }
 
+/// Which masterlist something was sorted or checked with; see [`Masterlist::identity`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Identity {
+    /// The git blob id of its text; see [`Masterlist::digest`].
+    pub digest: String,
+    /// When LOOT last updated the file, as LOOT wrote it. `None` when LOOT did not write the file, and when the file is
+    /// another one than LOOT recorded.
+    pub updated: Option<String>,
+}
+
 /// A masterlist that could not be read.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
@@ -142,16 +153,28 @@ impl MasterlistError {
 pub const API_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// One block of plain text for an error, to show and to copy into a bug report: `loot-rs <version>`, the stable
-/// `code` and the message, on three lines. The home directory in the message is written as `~`, as `$HOME` names it
-/// (without trailing `/`; without `$HOME`, or when it is `/`, nothing is replaced). It never contains a command line.
+/// `code` and the message, on three lines. The message is [`without_home`]. It never contains a command line.
 #[must_use]
 pub fn copy_text(code: &str, error: &dyn fmt::Display) -> String {
-    let message = error.to_string();
-    let message = match files::home() {
-        Some(home) => tilde(&message, &home),
-        None => message,
-    };
+    let message = without_home(&error.to_string());
     format!("loot-rs {API_VERSION}\nerror: {code}\n{message}")
+}
+
+/// `text` with the home directory written as `~`, so that a person can copy it without their name in it. The home
+/// directory is what `$HOME` names, or `%USERPROFILE%` (without a trailing separator; without either, or when it is
+/// the root, nothing is replaced).
+#[must_use]
+pub fn without_home(text: &str) -> String {
+    files::home().map_or_else(|| text.to_owned(), |home| tilde(text, &home))
+}
+
+/// `text` without control characters other than the end of a line and the tab. A masterlist and the description of a
+/// plugin are written by other people, so a caller that shows their words in a terminal cleans them first.
+#[must_use]
+pub fn plain(text: &str) -> String {
+    text.chars()
+        .filter(|c| !c.is_control() || matches!(c, '\n' | '\t'))
+        .collect()
 }
 
 impl Masterlist {
@@ -228,6 +251,25 @@ impl Masterlist {
     #[must_use]
     pub fn prelude_digest(&self) -> Option<&str> {
         self.prelude_digest.as_deref()
+    }
+
+    /// Which masterlist this is, to show next to what it says.
+    #[must_use]
+    pub fn identity(&self) -> Identity {
+        let source = self
+            .source
+            .as_ref()
+            .filter(|source| source.blob_sha1 == self.digest);
+        Identity {
+            digest: self.digest.clone(),
+            updated: source.and_then(|source| source.update_timestamp.clone()),
+        }
+    }
+
+    /// The Bash Tags that the masterlist lists as known (`bash_tags`), in its order.
+    #[must_use]
+    pub fn bash_tags(&self) -> &[String] {
+        &self.metadata.bash_tags
     }
 
     /// What LOOT's `.metadata.toml` file next to the masterlist says, when [`Masterlist::from_file`] found one.
@@ -783,6 +825,21 @@ pub struct Location {
     pub url: String,
     /// The name of the page or site, when the masterlist gives one.
     pub name: Option<String>,
+}
+
+impl Location {
+    /// The address when it is one of the web: `http` or `https`, without white space and control characters. The
+    /// masterlist holds the words of other people, so a caller offers no other address as a link.
+    #[must_use]
+    pub fn web(&self) -> Option<&str> {
+        let url = self.url.trim();
+        let (scheme, rest) = url.split_once("://")?;
+        let web = ["http", "https"]
+            .iter()
+            .any(|known| scheme.eq_ignore_ascii_case(known));
+        let odd = |c: char| c.is_control() || c.is_whitespace();
+        (web && !rest.is_empty() && !url.contains(odd)).then_some(url)
+    }
 }
 
 /// What a finding is about.

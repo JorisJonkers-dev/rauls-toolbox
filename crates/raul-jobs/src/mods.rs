@@ -27,7 +27,7 @@ use requests::{
     ModFileRequest, ModLine, ModNoteRequest, ModRemoveRequest, ModsListRequest, ModsListed,
     ModsNamedRequest, ModsUnlisted, OfProfileRequest, RenameRequest, ReorderRequest,
     SeparatorAddRequest, SeparatorMoveRequest, SeparatorRemoveRequest, SeparatorRenameRequest,
-    TreeLine, TreeRequest, TreeShown, UnlistedLine, needed,
+    TreeChange, TreeLine, TreeRequest, TreeShown, UnlistedLine, needed,
 };
 
 const PAGE: &str = "mod-list-and-priority";
@@ -277,7 +277,20 @@ fn listed_text(list: &ModsListed) -> String {
             (_, false) => " (folder missing)",
             _ => "",
         };
-        format!("{:>4} {mark} {}{note}", entry.position, entry.name)
+        let categories = match entry.categories.as_slice() {
+            [] => String::new(),
+            some => {
+                let names = some.iter().map(|category| match &category.name {
+                    Some(name) => name.clone(),
+                    None => category.id.to_string(),
+                });
+                format!("  [{}]", names.collect::<Vec<_>>().join(", "))
+            }
+        };
+        format!(
+            "{:>4} {mark} {}{note}{categories}",
+            entry.position, entry.name
+        )
     }));
     lines.join("\n")
 }
@@ -288,7 +301,7 @@ fn list(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
         &["mods", "list"],
         "List the Mods of a Profile in the order of their priority.",
         "Lists the Mod list of a Profile, the highest priority first: the Mod at the top wins a file that several \
-         Mods have. `+` marks an enabled Mod, `-` a disabled one and `*` an entry that is not a Mod of this Instance. \
+         Mods have. Each line has the position, the name and the categories of the Mod, the main one first. `+` marks an enabled Mod, `-` a disabled one and `*` an entry that is not a Mod of this Instance. \
          With --category, only the Mods of that category. It reads only.",
         PAGE,
     )
@@ -820,6 +833,20 @@ fn tree_text(shown: &TreeShown) -> String {
         .under
         .as_ref()
         .map_or_else(String::new, |folder| format!(" under `{folder}`"));
+    if !shown.without.is_empty() {
+        let mut lines = vec![format!(
+            "without {} the game would see {} file(s){scope} for the Profile `{}`; {} change:",
+            quoted(&shown.without),
+            shown.files.len(),
+            shown.profile,
+            shown.changes.len()
+        )];
+        lines.extend(shown.changes.iter().map(|change| match &change.to {
+            Some(to) => format!("  {}  ({to} instead of {})", change.path, change.from),
+            None => format!("  {}  (gone, from {})", change.path, change.from),
+        }));
+        return lines.join("\n");
+    }
     let mut lines = vec![format!(
         "{} file(s) the game will see{scope} for the Profile `{}`",
         shown.files.len(),
@@ -840,7 +867,9 @@ fn tree(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
         &["mods", "tree"],
         "Show the files the game will see, and where each comes from.",
         "Shows the files the game will see for a Profile, each with the Mod it comes from, or the game. It is what \
-         `raul profile stage` would build, and builds nothing. --under shows one folder only. It reads only.",
+         `raul profile stage` would build, and builds nothing. --under shows one folder only. --without shows what \
+         changes when an enabled Mod is left out: the files that another Mod or the game gives then, and the ones that \
+         are gone. It reads only.",
         PAGE,
     )
     .finish()?;
@@ -853,11 +882,21 @@ fn tree(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
                 profile: request.profile.clone(),
                 path: request.under.clone(),
             };
-            nvmod_api::tree::show(&tree, progress, cancel)
+            nvmod_api::tree::without(&tree, &request.without, progress, cancel)
         },
-        |request, output: nvmod_api::tree::TreeOutput| TreeShown {
+        |request, output: nvmod_api::tree::Without| TreeShown {
             profile: output.tree.profile,
             under: request.under.clone(),
+            without: output.left_out,
+            changes: output
+                .changes
+                .into_iter()
+                .map(|change| TreeChange {
+                    path: change.path,
+                    from: change.from,
+                    to: change.to,
+                })
+                .collect(),
             files: output
                 .tree
                 .entries

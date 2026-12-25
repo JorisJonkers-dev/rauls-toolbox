@@ -9,8 +9,7 @@ origin = "ours"
 id = "defaults"
 title = "See a default and a plain explanation for every option"
 status = "implemented"
-reach = "old programs"
-notes = "`raul lod settings show` gives the defaults without an explanation."
+notes = "`raul lod settings show` gives the value, the default and an explanation of each setting."
 
 [[item]]
 id = "set_reads_back"

@@ -14,7 +14,8 @@ use raul_job::{Entry, Job, JobSpec, SpecError};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{FILE_PARAMS, MovedPlugin, PAGE, Placed, RulesSay, files_faces, moves};
+use super::says::RulesFrom;
+use super::{FILE_PARAMS, MovedPlugin, PAGE, Placed, RulesSay, files_faces, hide_home, moves};
 
 /// How `sort files` orders the plugins.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -107,6 +108,8 @@ pub struct SortedFiles {
     pub order: Vec<Placed>,
     /// The plugins that have another place than in the file: the fewest that make the new order of the old one.
     pub moved: Vec<MovedPlugin>,
+    /// The masterlist file that it was sorted with.
+    pub masterlist: PathBuf,
     /// What the rules say about the plugins.
     pub says: RulesSay,
 }
@@ -126,9 +129,9 @@ impl SortedFiles {
             lines.push("the Load order is sorted already".to_owned());
         }
         lines.extend(self.moved.iter().map(MovedPlugin::line));
-        lines.extend(self.says.lines());
+        lines.extend(self.says.lines(&self.masterlist));
         lines.push("nothing was written".to_owned());
-        lines.join("\n")
+        api::without_home(&lines.join("\n"))
     }
 }
 
@@ -188,7 +191,8 @@ fn run(request: SortFilesIn, cancel: &CancelToken) -> Outcome<SortedFiles, Failu
     Outcome::Completed(SortedFiles {
         moved: moves(&found, &sorted, &output.explanations),
         order: sorted.iter().map(Placed::from).collect(),
-        says: RulesSay::of_sort(&output),
+        says: RulesSay::of_sort(&output, RulesFrom::new(read.masterlist.identity(), None)),
+        masterlist: files.masterlist,
     })
 }
 
@@ -213,7 +217,7 @@ pub(super) fn files() -> Result<Arc<dyn Job>, SpecError> {
     Ok(Arc::new(Entry::new(
         spec.finish()?,
         |request: SortFilesIn, _progress: &mut dyn ProgressSink, cancel: &CancelToken| {
-            run(request, cancel)
+            hide_home(run(request, cancel))
         },
         SortedFiles::text,
         |sorted: &SortedFiles| sorted.says.verdict(),

@@ -9,8 +9,6 @@ origin = "ours"
 id = "list_priority"
 title = "List the mods in priority order, with their categories"
 status = "implemented"
-reach = "old programs"
-notes = "`raul mods list` shows the categories only with `--json`."
 
 [[item]]
 id = "enable_disable"
@@ -100,8 +98,7 @@ notes = "List an installed Mod in a profile, disabled unless asked, as one undoa
 id = "categories"
 title = "Set, list and filter by categories"
 status = "implemented"
-reach = "old programs"
-notes = "`raul mods category set` sets them and `raul mods list --category` filters by them; the list shows them only with `--json`."
+notes = "`raul mods category set` sets them, `raul mods list` shows them and `raul mods list --category` filters by them."
 
 [[item]]
 id = "disable_deactivates_plugins"
@@ -119,8 +116,7 @@ notes = "Enabling a Mod puts back the plugins its disable took out."
 id = "running_game_refuses_change"
 title = "Refuse a change while the game runs, but not a preview"
 status = "implemented"
-reach = "old programs"
-notes = "A running game of the Instance refuses a change, not a dry run. `raul` refuses the preview too."
+notes = "A running game of the Instance refuses a change, not a dry run."
 
 [[item]]
 id = "failed_step_restores"

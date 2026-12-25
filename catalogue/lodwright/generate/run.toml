@@ -100,14 +100,12 @@ evidence = ["crates/lodwright-api/src/generate.rs"]
 id = "typed_errors"
 title = "Copy an error with a fixed code and no private data"
 status = "implemented"
-reach = "old programs"
-notes = "A failure is a typed error with a stable code and a copy text that holds no command line. `raul` prints the reason without the code."
+notes = "A failure is a typed error with a stable code and a copy text that holds no command line. `raul lod` prints the reason with the code behind it, and shows the home folder as a tilde."
 evidence = ["crates/lodwright-api/src/error.rs"]
 
 [[item]]
 id = "step_profile"
 title = "See how long each step took and what it wrote"
 status = "implemented"
-reach = "old programs"
-notes = "The result profiles every step with its time and the files it wrote. `raul lod generate` does not show it."
+notes = "The result profiles every step with its time and the files it wrote. `raul lod generate` shows it after the run."
 evidence = ["crates/lodwright-api/src/profile.rs"]

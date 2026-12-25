@@ -8,6 +8,7 @@ use std::sync::Arc;
 
 use nvbase_jobs::{Failure, Outcome};
 use raul_job::{Job, JobSpec, Planned, SpecError, Verdict};
+use raul_modlist::picks::LaidPicks;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -25,11 +26,15 @@ mod todo;
 pub(super) use installers::Installers;
 pub use run::Installed;
 pub(super) use run::install as run;
-pub(super) use todo::{How, Todo, look};
+pub(super) use todo::{How, Todo, look, makes_profile};
 
 /// What `modlist install` is asked.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(default, deny_unknown_fields)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each is an option of the command"
+)]
 pub struct InstallListRequest {
     /// The name of the list, as `raul modlist list` shows it.
     pub list: Option<String>,
@@ -37,8 +42,12 @@ pub struct InstallListRequest {
     pub file: Option<PathBuf>,
     /// The name of the Instance. Without it, the current Instance.
     pub instance: Option<String>,
-    /// The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.
+    /// The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. An Instance
+    /// without a Profile gets one with this name, or with the name of the list.
     pub profile: Option<String>,
+    /// Put the list into a Profile of its own, with the name of the list or the one of `profile`. It is made when it is
+    /// not there.
+    pub new_profile: bool,
     /// Another downloads folder than `downloads` of the Instance.
     pub downloads: Option<PathBuf>,
     /// Only this Mod of the list, by its id.
@@ -53,7 +62,7 @@ pub struct InstallListRequest {
     pub masterlist: Option<PathBuf>,
 }
 
-names_scope!(InstallListRequest);
+names_scope!(makes InstallListRequest);
 
 impl InstallListRequest {
     fn how(&self) -> How<'_> {
@@ -86,6 +95,31 @@ fn section(lines: &mut Vec<String>, head: String, mods: &[NotGot]) {
                 .map(|gone| format!("  {}: {}", gone.name, gone.why)),
         );
     }
+}
+
+/// What came of the picks of the list.
+fn picked(picks: &LaidPicks) -> Vec<String> {
+    let mut lines = Vec::new();
+    if !picks.set.is_empty() {
+        lines.push(format!(
+            "the Mods that the list picks win these groups of files: {}; `raul picks clear` takes a pick back",
+            picks.set.join(", ")
+        ));
+    }
+    if !picks.kept.is_empty() {
+        lines.push(format!(
+            "you picked other Mods for these groups of files, so the picks of the list are left out: {}",
+            picks.kept.join(", ")
+        ));
+    }
+    if !picks.out.is_empty() {
+        lines.push(format!(
+            "these picks of the list do nothing yet, because the Mod is not switched on in the Profile or the Instance has \
+             no such group: {}",
+            picks.out.join(", ")
+        ));
+    }
+    lines
 }
 
 /// What came of it, for a person. `called` is the list, as the commands name it.
@@ -168,6 +202,9 @@ pub(super) fn said(done: &Installed, called: &str) -> String {
     if done.sorted {
         lines.push("the Load order is sorted".to_owned());
     }
+    if let Some(picks) = &done.picks {
+        lines.extend(picked(picks));
+    }
     lines.extend(done.remarks.iter().cloned());
     if done.unfinished {
         lines.push("the Mods stay, and the same command tries the rest again".to_owned());
@@ -201,10 +238,13 @@ pub(super) fn install(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
         "Installs each Mod of a list that the Profile lacks and whose archive is in the downloads folder, in the order of \
          the list. An archive that does not have the size and the checksum of the list is not used. The installers get the \
          answers that `raul modlist choices` shows; a Mod whose installer asks something else waits, and the rest goes on. \
-         Then the Mods go into the groups of the list and the Load order is sorted. A Mod that is in the Instance is left \
+         Then the Mods go into the groups of the list, the Load order is sorted, and the Mods that the list picks win their \
+         groups of files. An Instance without a Profile gets one with the name of the list; --new-profile makes one next to \
+         others. A Mod that is in the Instance is left \
          alone; --only with --again installs one again. Ctrl-C ends the run at the next safe point, and the same command \
          goes on, also after the program was cut off. It shows what it would do and asks first; --yes does not ask and \
-         --dry-run only shows. Exit code 1 when a Mod could not be installed, or the groups or the sort did not come.",
+         --dry-run only shows. Exit code 1 when a Mod could not be installed, or the groups, the sort or the picks did not \
+         come.",
         PAGE,
     ))
     .path_param("downloads")

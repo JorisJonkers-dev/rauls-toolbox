@@ -10,6 +10,7 @@ mod about;
 mod generate;
 mod input;
 mod inspect;
+mod says;
 mod settings;
 #[cfg(test)]
 mod tests;
@@ -45,12 +46,9 @@ fn opened(env: &Env, instance: Option<&str>, profile: Option<&str>) -> Result<Pr
     ProfileLod::open(&instance.folder, profile).map_err(Failure::refused)
 }
 
-/// The failure that an error of lodwright is, with the same words.
+/// The failure that an error of lodwright is, with the same words and its code.
 fn failure(error: &lodwright_api::Error) -> Failure {
-    let text = match &error.detail {
-        Some(detail) => format!("{}: {detail}", error.summary),
-        None => error.summary.clone(),
-    };
+    let text = says::with_code(&error.line(), error.code);
     match error.code {
         "arguments_invalid"
         | "level_invalid"

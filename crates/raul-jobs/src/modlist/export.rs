@@ -6,12 +6,14 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use nvbase_jobs::{Event, Outcome as Ended};
+use nvmod_api::picks::{self, Target};
 use nvmod_api::{ErrorKind, JobError, Outcome};
 use raul_drivers::ttw::MOD_NAME;
 use raul_job::{Job, JobSpec, Planned, SpecError};
 use raul_modlist::installed::add_choices;
 use raul_modlist::library::write_text;
-use raul_modlist::{ExportOptions, Target, export_modlist};
+use raul_modlist::picks::export_picks;
+use raul_modlist::{ExportOptions, Target as Game, export_modlist};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -52,6 +54,8 @@ pub struct Exported {
     pub id: String,
     /// How many Mods it names.
     pub mods: usize,
+    /// How many picks it has: a group of files, and the Mod of the list that wins it.
+    pub picks: usize,
     /// The Mods that a person has to find, because nothing in the Instance says where they came from.
     pub by_hand: Vec<String>,
     /// The Mods whose installer was answered and whose answers cannot be read. The list has no answers for them.
@@ -88,10 +92,20 @@ fn exported(
         profile: Some(rows.profile.clone()),
         id: request.id.clone(),
         name: request.name.clone(),
-        target: if ttw { Target::Ttw } else { Target::Vanilla },
+        target: if ttw { Game::Ttw } else { Game::Vanilla },
     };
     let mut list = export_modlist(folder, &options).map_err(|error| refused(error.to_string()))?;
     let damaged = add_choices(&mut list, folder, notes.as_ref());
+    let picks = picks::now(&Target {
+        instance: folder.clone(),
+        profile: Some(rows.profile.clone()),
+    })?;
+    export_picks(&mut list, &picks.picks).map_err(|why| {
+        refused(format!(
+            "the picks of the Profile do not fit its Mods: {why}. `raul picks list` shows them, and `raul picks clear` \
+             takes one away"
+        ))
+    })?;
     let by_hand = list
         .mods
         .iter()
@@ -105,8 +119,19 @@ fn exported(
             .to_toml()
             .map_err(|why| JobError::new(ErrorKind::Internal, "modlist.export", why))?,
         mods: list.mods.len(),
+        picks: list.picks.len(),
         id: list.id,
     }))
+}
+
+impl Exported {
+    /// What the list holds, in a few words.
+    fn holds(&self) -> String {
+        match self.picks {
+            0 => format!("{} Mods", self.mods),
+            picks => format!("{} Mods and {picks} pick(s) of a group of files", self.mods),
+        }
+    }
 }
 
 /// What a person has to know when the answers of some Mods cannot be read.
@@ -124,10 +149,10 @@ fn text(done: &Exported) -> String {
         return done.text.trim_end().to_owned();
     };
     let mut lines = vec![format!(
-        "wrote the Profile `{}` as the list `{}` with {} Mods to {}",
+        "wrote the Profile `{}` as the list `{}` with {} to {}",
         done.profile,
         done.id,
-        done.mods,
+        done.holds(),
         file.display()
     )];
     if !done.by_hand.is_empty() {
@@ -146,8 +171,8 @@ pub(super) fn export(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
         &["modlist", "export"],
         "Write a Profile as a Mod list.",
         "Writes the Mods of a Profile as a list that another person can install: their order, whether they are on, where \
-         each one came from and what its installer was answered. The list holds names, numbers and pages, and no file of \
-         a Mod. Without --output it prints the list. The Instance is only read. When the file is there already, the \
+         each one came from, what its installer was answered, and which of them is picked to win a group of files. The \
+         list holds names, numbers and pages, and no file of a Mod. Without --output it prints the list. The Instance is only read. When the file is there already, the \
          command says so and asks first; --yes does not ask and --dry-run only shows.",
         PAGE,
     )
@@ -164,8 +189,7 @@ pub(super) fn export(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
                 progress,
                 cancel,
                 |progress, cancel| exported(&planning, instance, request, progress, cancel),
-                |data| {
-                    Planned {
+                |data| Planned {
                     changes: data
                         .written
                         .iter()
@@ -176,10 +200,10 @@ pub(super) fn export(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
                                 ""
                             };
                             format!(
-                                "write the Profile `{}` as the list `{}` with {} Mods to {}{there}{}",
+                                "write the Profile `{}` as the list `{}` with {} to {}{there}{}",
                                 data.profile,
                                 data.id,
-                                data.mods,
+                                data.holds(),
                                 file.display(),
                                 damaged_note(&data.damaged)
                                     .map_or_else(String::new, |note| format!("; {note}"))
@@ -187,7 +211,6 @@ pub(super) fn export(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
                         })
                         .collect(),
                     data,
-                }
                 },
             )
         },

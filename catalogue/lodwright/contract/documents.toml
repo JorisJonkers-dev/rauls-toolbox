@@ -53,7 +53,8 @@ evidence = ["crates/lodwright-contract/src/plan.rs"]
 id = "result_document"
 title = "Read the result as JSON, with the counts and the exit code"
 status = "implemented"
-notes = "The result document carries the status, the counts and the exit code that follows the status. `raul lod generate --json` gives the number of files, without the counts per kind."
+reach = "this program"
+notes = "The result document carries the status, the counts and the exit code that follows the status. `raul lod generate --json` gives the counts per world and kind, and ends with its own exit code."
 evidence = ["crates/lodwright-contract/src/result.rs"]
 
 [[item]]
@@ -104,7 +105,7 @@ evidence = ["crates/lodwright-contract/src/verify.rs"]
 id = "defaults_document"
 title = "List every option with its default, its range and its cost"
 status = "implemented"
-notes = "lodwright defaults --json lists every request option with its default, range, tier and the release that added it, read from the code that applies them. `raul lod settings show --json` lists the settings of a Profile, without their cost."
+notes = "lodwright defaults --json lists every request option with its default, range, tier and the release that added it, read from the code that applies them. `raul lod settings show --json` lists the settings of a Profile with the default, the range, the tier and an explanation of each."
 evidence = ["crates/lodwright-api/src/defaults.rs"]
 
 [[item]]

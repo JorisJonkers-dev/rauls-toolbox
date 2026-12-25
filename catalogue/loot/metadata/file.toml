@@ -33,10 +33,8 @@ ref = ["libloot:file.groups", "libloot:group.name", "libloot:group.description"]
 [[item]]
 id = "bash_tags"
 title = "Read the list of known Bash Tags"
-status = "partial"
-# `raul` shows the list nowhere
-reach = "old programs"
-notes = "`bash_tags`. Read; not used for anything"
+status = "implemented"
+notes = "`bash_tags`. `Masterlist::bash_tags()`; `raul sort rules status` lists those of the pinned masterlist. Nothing is checked against the list"
 ref = ["libloot:file.bash_tags"]
 
 [[item]]
@@ -77,6 +75,4 @@ ref = ["libloot:file.other_keys"]
 id = "identity"
 title = "See which masterlist was used"
 status = "implemented"
-# `raul` does not say which masterlist it used
-reach = "old programs"
 notes = "Masterlist identity (`blob_sha1`, `update_timestamp`). `Masterlist::digest()` (git blob id, as LOOT computes it) and `source()` from LOOT's `.metadata.toml`; checked on a real LOOT copy, where `digest()` equals the stored `blob_sha1`"

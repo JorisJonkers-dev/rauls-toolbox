@@ -44,6 +44,15 @@ impl Error {
         self.copy_text_at(home().as_deref())
     }
 
+    /// The error on one line: the summary, and the detail when there is one. The home folder is shown as `~`.
+    #[must_use]
+    pub fn line(&self) -> String {
+        match &self.detail {
+            Some(detail) => without_home(&format!("{}: {detail}", self.summary)),
+            None => without_home(&self.summary),
+        }
+    }
+
     /// [`Error::copy_text`] with the home folder given, so the replacement does not depend on the environment.
     fn copy_text_at(&self, home: Option<&str>) -> String {
         let mut text = format!(
@@ -62,6 +71,12 @@ impl Error {
             None => text,
         }
     }
+}
+
+/// `text` with the home folder of this person shown as `~`, so that it can be copied into a report.
+#[must_use]
+pub fn without_home(text: &str) -> String {
+    home().map_or_else(|| text.to_owned(), |home| tilde(text, &home))
 }
 
 /// The home folder, when it is long enough that replacing it cannot hit unrelated text.
@@ -121,6 +136,16 @@ mod tests {
         assert!(
             text.ends_with("detail: ~/out and /srv/users/player/y and ~"),
             "{text}"
+        );
+    }
+
+    #[test]
+    fn the_line_is_the_summary_with_the_detail_behind_it() {
+        let e = Error::new("output_failed", "cannot write the manifest");
+        assert_eq!(e.line(), "cannot write the manifest");
+        assert_eq!(
+            e.with_detail("disk full").line(),
+            "cannot write the manifest: disk full"
         );
     }
 

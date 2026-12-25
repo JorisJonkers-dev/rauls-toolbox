@@ -192,6 +192,12 @@ impl Candidate {
         self.left_out_because().is_none()
     }
 
+    /// Whether it stands in the world when the game starts, itself and through its enable parent.
+    #[must_use]
+    pub fn stands_at_the_start(&self) -> bool {
+        self.flags & INITIALLY_DISABLED == 0 && !self.hidden_by_parent
+    }
+
     /// Why generation leaves this reference out, or `None` when it takes it.
     #[must_use]
     pub fn left_out_because(&self) -> Option<&'static str> {

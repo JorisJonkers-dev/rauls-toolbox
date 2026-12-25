@@ -232,6 +232,41 @@ fn a_profile_becomes_a_list_that_can_be_read_back_and_the_instance_stays_as_it_i
     assert!(why.contains("Nobody"), "{why}");
 }
 
+/// `mods.modlist.picks_in_list` and `staging.asset_groups.picks_as_rules`.
+#[test]
+fn an_export_carries_the_picks_as_a_group_and_a_mod_and_never_a_file() {
+    let world = world_with(MODS);
+    world.write("mods/Alpha/textures/landscape/made-up.dds", b"made up");
+    world.ok(
+        &["picks", "set"],
+        json!({"group": "roads", "name": "Alpha"}),
+    );
+    let export = ["modlist", "export"];
+    let file = world.root().join("mine.toml");
+    let done = world.ok(&export, json!({"output": file}));
+    assert!(
+        done.text
+            .contains("with 3 Mods and 1 pick(s) of a group of files"),
+        "{}",
+        done.text
+    );
+    let picks = &read_list(&file).unwrap().picks;
+    assert_eq!(
+        (picks[0].group.as_str(), picks[0].mod_id.as_str()),
+        ("roads", "alpha")
+    );
+    assert_eq!(picks.len(), 1);
+    let text = std::fs::read_to_string(&file).unwrap();
+    assert!(!text.contains("made-up.dds"), "{text}");
+
+    world.ok(&["mods", "remove"], json!({"name": "Alpha"}));
+    let why = world.refused(&export, json!({}));
+    assert!(
+        why.contains("Alpha") && why.contains("raul picks clear"),
+        "{why}"
+    );
+}
+
 #[test]
 fn an_export_keeps_what_the_list_it_came_from_says_of_a_choice() {
     let world = world_with(

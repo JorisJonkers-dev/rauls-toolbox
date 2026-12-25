@@ -79,6 +79,7 @@ raul-legacy nvmod-help                    # the list of those commands
   command refuses (exit 2) and names these two options.
 - Such a command holds the lock of the Instance, the same one that `nvmod` and the running game take. When something else changed
   the Instance between the plan and the answer, nothing is done and it says so.
+- `--dry-run` takes no lock, so it works while the game runs.
 - When standard error is a terminal, one line there shows how far the work is. It is never part of standard output, and it
   stays away when `--log-level` shows the log in the same place.
 - Ctrl-C asks the command to stop at its next safe point (exit 4). On Linux and macOS, SIGTERM and SIGHUP do the same. A second

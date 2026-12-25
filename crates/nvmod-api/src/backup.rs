@@ -198,7 +198,7 @@ pub fn prune(
     if cancel.is_cancelled() {
         return Ok(Outcome::Cancelled);
     }
-    let instance = crate::open(&request.instance, true, PRUNE)?;
+    let instance = crate::open(&request.instance, !request.dry_run, PRUNE)?;
     let profile = crate::profile(&instance, request.profile.as_deref(), PRUNE)?;
     if cancel.is_cancelled() {
         return Ok(Outcome::Cancelled);

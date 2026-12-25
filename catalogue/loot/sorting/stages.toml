@@ -111,6 +111,4 @@ evidence = ["crates/loot-core/src/validate.rs"]
 id = "bash_tags_description"
 title = "Read the Bash Tags in a plugin's description"
 status = "implemented"
-# `raul` shows them nowhere
-reach = "old programs"
 notes = "The Bash Tags of the plugin's description (`bash_tags`). `{{BASH:Tag,Tag}}`, as libloot reads them"

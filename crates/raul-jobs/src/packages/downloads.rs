@@ -2,12 +2,15 @@
 
 //! `raul mods downloads`: the archives in the downloads folder of an Instance.
 
+use std::collections::BTreeMap;
+use std::path::Path;
 use std::sync::Arc;
 
 use nvmod_api::Outcome;
 use nvmod_api::downloads::{
     self as api, Action, Archive, ChangeOutput, InstallChoices, ListOutput, State,
 };
+use nvmod_api::fomod::NextRequest;
 use nvmod_api::install::Report;
 use raul_job::{Job, JobSpec, SpecDraft, SpecError};
 use schemars::JsonSchema;
@@ -19,6 +22,7 @@ use super::requests::{
     DownloadInstallRequest, DownloadRequest, DownloadShowRequest, DownloadsListRequest, answers,
     placement,
 };
+use super::terminal::asking;
 use crate::env::Env;
 use crate::instance::{Changed, Shown, WITH_PATHS, changing, clean, reading};
 
@@ -257,7 +261,8 @@ pub(super) fn install(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
         "Install a Mod from the downloads folder.",
         "Installs the Mod in an archive of the downloads folder, as `raul mods install` does with the path of it, and \
          marks the archive as installed. When the installer of the Mod asks something, nothing is installed and the \
-         questions are listed (exit code 2): answer them with --choose or --answers. The command shows what it would \
+         questions are listed (exit code 2): answer them with --choose or --answers. At a terminal the command asks them \
+         one by one. The command shows what it would \
          change and asks first; --yes does not ask and --dry-run only shows. `raul instance undo` removes the Mod again.",
         DOWNLOADS,
     ))
@@ -266,7 +271,7 @@ pub(super) fn install(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     .param_faces("answers", WITH_PATHS)
     .changes(true)
     .finish()?;
-    changing(
+    let job = changing(
         env,
         spec,
         |folder, request: &DownloadInstallRequest, dry_run, progress, cancel| {
@@ -299,7 +304,22 @@ pub(super) fn install(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
             })
         },
         installed_shown,
-    )
+    )?;
+    let installer = |folder: &Path, request: &DownloadInstallRequest| {
+        let (downloads, _) = api::downloads_dir(folder, request.downloads.as_deref());
+        Ok(NextRequest {
+            instance: folder.to_owned(),
+            profile: request.profile.clone(),
+            archive: Some(downloads.join(&request.archive)),
+            answers: answers(request.answers.as_deref(), &request.choose)?,
+            previous: BTreeMap::new(),
+            every_choice: false,
+            reconfigure: None,
+            max_extract_bytes: None,
+            extract_limits: request.limits(),
+        })
+    };
+    Ok(asking(env, job, installer, |_| false))
 }
 
 fn change_shown(done: &ChangeOutput) -> Shown {
