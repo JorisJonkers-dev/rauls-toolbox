@@ -2650,12 +2650,15 @@ dependencies = [
 name = "nvsim-ai"
 version = "0.0.0"
 dependencies = [
+ "nvbase-digest",
  "nvbase-discover",
  "nvdata-records",
  "nvdata-resolve",
  "nvdata-testkit",
+ "nvsim-conditions",
  "nvsim-core",
  "nvsim-testkit",
+ "nvsim-time",
  "nvsim-world",
  "workspace-hack",
 ]

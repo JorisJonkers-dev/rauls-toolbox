@@ -8,6 +8,7 @@
 #![allow(dead_code, reason = "every test uses a part of it")]
 
 pub mod cells;
+pub mod people;
 
 use std::collections::BTreeMap;
 

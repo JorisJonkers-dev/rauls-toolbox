@@ -8,11 +8,13 @@ use nvsim_core::{Form, FormError, FormKind, FormKinds, FormRecord};
 use nvsim_world::Position;
 
 use crate::lines::turned;
+use crate::numbers::LONGEST_WAIT;
 
 const LINK: [u8; 4] = *b"XLKR";
 const TELEPORT: [u8; 4] = *b"XTEL";
 const LOCK: [u8; 4] = *b"XLOC";
 const PLACE: [u8; 4] = *b"DATA";
+const IDLE_TIME: [u8; 4] = *b"XPRD";
 
 /// What a plugin says about one placed reference, beside what `nvsim-world` keeps of it. `KIND` is the type of its record
 /// as a number, because Rust takes no text there.
@@ -24,6 +26,17 @@ pub struct Placed<const KIND: u32> {
     /// Where it leads, when it is a door to another cell. A reference is that seldom, and there are very many of them, so
     /// it does not lie in the form itself.
     pub door: Option<Box<Door>>,
+    /// How somebody waits here on a patrol. Without it he goes through without a stop.
+    pub wait: Option<Wait>,
+}
+
+/// How somebody waits at a marker: `[documented]`, claim C25 of `specs/actors/tasks-of-a-person.md`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Wait {
+    /// For how many ticks.
+    pub ticks: u32,
+    /// Which way he is turned, like the marker, in steps of which a whole turn has 65,536.
+    pub turn: u16,
 }
 
 /// A door to another cell: `[documented]`, claim C18 of `specs/world/ground-for-paths.md`.
@@ -65,9 +78,12 @@ impl<const KIND: u32> Form for Placed<KIND> {
         let link = link.map(|link| record.form_id(LINK, &link)).transpose()?;
         let door = record.value(TELEPORT)?;
         let door = door.map(|to| door_of(record, &to)).transpose()?;
+        let wait = record.value(IDLE_TIME)?;
+        let wait = wait.map(|seconds| wait_of(record, &seconds)).transpose()?;
         Ok(Self {
             link: link.flatten(),
             door: door.flatten().map(Box::new),
+            wait: wait.flatten(),
         })
     }
 }
@@ -88,6 +104,25 @@ fn door_of(record: &FormRecord<'_>, teleport: &Value) -> Result<Option<Door>, Fo
         to: position(TELEPORT, to)?,
         turn: turned(number(to, "rotation_radians", "z")),
         is_locked: level.is_some_and(|level| *level != Value::Unsigned(0)),
+    }))
+}
+
+/// How somebody waits at a marker with this idle time. Nothing when it is no time.
+fn wait_of(record: &FormRecord<'_>, seconds: &Value) -> Result<Option<Wait>, FormError> {
+    let Value::Float32(seconds) = seconds else {
+        return Ok(None);
+    };
+    let ticks = (f64::from(*seconds) * 60.0).clamp(0.0, LONGEST_WAIT.into());
+    #[allow(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "it is between the two, and what is no number is 0"
+    )]
+    let ticks = ticks as u32;
+    let place = record.value(PLACE)?.filter(|_| ticks > 0);
+    Ok(place.map(|place| Wait {
+        ticks,
+        turn: turned(number(Some(&place), "rotation_radians", "z")),
     }))
 }
 
@@ -115,6 +150,7 @@ mod tests {
     use nvsim_testkit::{id, placed};
 
     use super::*;
+    use crate::made::people::waits;
     use crate::made::teleport;
     use crate::testing::{problems, table};
 
@@ -166,6 +202,25 @@ mod tests {
         let odd = teleport(placed(0x33, 7, [0.0; 3]), 0x34, [f32::NAN, 0.0, 0.0], 0.0);
         let said = problems(&[odd]);
         assert!(said[0].contains("XTEL (NaN, 0, 0) is not"), "{said:?}");
+    }
+
+    #[test]
+    fn a_marker_says_how_long_to_wait_and_which_way_to_look() {
+        let marker = |local, seconds| waits(placed(local, 7, [0.0; 3]), seconds);
+        let times = [2.5, 0.0, -3.0, f32::NAN, 1e9];
+        let records: Vec<_> = (0x30..)
+            .zip(times)
+            .map(|(id, time)| marker(id, time))
+            .collect();
+        let (table, problems) = table(&records);
+        assert_eq!(problems, [""; 0]);
+        let wait = |local| table.get::<Thing>(id(0, local)).unwrap().wait;
+        // The test kit turns everything by an eighth of a radian.
+        let turn = 1304;
+        assert_eq!(wait(0x30), Some(Wait { ticks: 150, turn }));
+        assert_eq!([0x31, 0x32, 0x33].map(wait), [None; 3]);
+        let ticks = LONGEST_WAIT;
+        assert_eq!(wait(0x34), Some(Wait { ticks, turn }));
     }
 
     #[test]

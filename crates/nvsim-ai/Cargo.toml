@@ -13,9 +13,12 @@ build = "build.rs"
 role = "domain"
 
 [dependencies]
+nvbase-digest = { path = "../nvbase-digest" }
 nvdata-records = { path = "../nvdata-records" }
 nvdata-resolve = { path = "../nvdata-resolve" }
+nvsim-conditions = { path = "../nvsim-conditions" }
 nvsim-core = { path = "../nvsim-core" }
+nvsim-time = { path = "../nvsim-time" }
 nvsim-world = { path = "../nvsim-world" }
 workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
 

@@ -52,3 +52,18 @@ pub const STEPS_IN_A_TICK: u32 = 400;
 /// How many steps a search makes at most. After that the place is too far away. It is more than the largest worldspace
 /// needs for a way through a town, and it bounds the memory of a search.
 pub const STEPS_OF_A_SEARCH: u32 = 200_000;
+
+/// How near to a place somebody has to be to have arrived there. A person who walks makes 3 units in a tick, so nobody
+/// steps over it, and it is less than a body is wide.
+///
+/// How near is near enough in the game is not known: the request is `actor-task-arrival`.
+pub const ARRIVED: f64 = 12.0;
+
+/// How many markers a patrol has at most. A longer row is cut, so that a plugin cannot make a tick last.
+pub const MARKS_OF_A_PATROL: usize = 1000;
+
+/// How long somebody waits at a marker at most, in ticks: an hour.
+pub const LONGEST_WAIT: u32 = 60 * 60 * 60;
+
+/// How often a point for somebody who wanders is drawn before he stays where he is for a while.
+pub const DRAWS: u32 = 16;
