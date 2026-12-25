@@ -1,6 +1,6 @@
 # Pinned tools
 
-Summary: list, fetch, verify, trust and run the external tools and data files that `tools.lock.toml` pins, each checked by SHA-256, with `raul tools`.
+Summary: list, fetch, verify, trust and run the external tools and data files that `tools.lock.toml` pins, each checked by SHA-256, with `raul tools`; make the small add-on Mods of Raul with `raul addons`.
 
 `raul tools` is how Raul gets and runs something it did not build. The lock file `tools.lock.toml` names each tool,
 its version and, per platform, one URL with its SHA-256. A tool is fetched only from that URL, checked before it can run,
@@ -71,8 +71,24 @@ used, and nothing is left of a fetch that failed.
   the previous version of a contract and refuses a newer one.
 - `trust`, like every writing command, takes the Instance lock.
 
+## The add-ons of Raul
+
+```sh
+raul addons list             # each add-on, and where it stands in the Profile
+raul addons apply --dry-run  # show which ones would change
+raul addons apply            # make and update them
+```
+
+An add-on is a small Mod that Raul makes on this machine out of a plugin that you have, to put something in it right. There is
+one today: a dimmer glow for small lamps. Raul makes it only when its plugin is active in the Profile, puts it in the Mod
+list above the Mod of that plugin, and turns its own plugin on. When that plugin changes, `apply` makes the add-on again; when
+it is not active any more, `apply` turns the add-on off. One that you turned off or removed stays so. A Mod of the same name
+that Raul did not make is left alone, and the command says so and ends with exit code 1. The words `raul-legacy addons` do the
+same.
+
 ## Limits and known faults
 
+- `raul play` does not bring the add-ons up to date by itself; `raul-legacy run` does.
 - The `gh` program must be installed and logged in for tools that pin an attestation.
 - `raul tools run` and `nvmod tools run` have no program to run in the shipped lock.
 - Known gap: one test that compares the lock's `loot-rs` tag with `Cargo.toml` is ignored, because here `loot-rs` is a path
@@ -84,7 +100,7 @@ used, and nothing is left of a fetch that failed.
 - Crate: [`nvmod-tools`](../../crates/nvmod-tools/) (lock, acquire, verify, store, trust, contracts; schemas under
   `schemas/`), with [`nvmod-runner`](../../crates/nvmod-runner/) as the one process runner. The jobs:
   [`raul-jobs`](../../crates/raul-jobs/src/tools.rs) (`tools`). The older command is in
-  [`nvmod-cli`](../../crates/nvmod-cli/src/tools.rs).
+  [`nvmod-cli`](../../crates/nvmod-cli/src/tools.rs). The add-ons: [`raul-drivers`](../../crates/raul-drivers/src/addons.rs).
   Component: [nvmod](../components/nvmod.md).
 - Tests: in `nvmod-tools` (`src/toolbox.rs` and `tests/contracts.rs` among them); `crates/raul-jobs/src/tools/tests.rs`, where
   nothing is fetched or started; `crates/nvmod-cli/tests/tools.rs` (14 tests, with a fake

@@ -6,6 +6,7 @@ use std::sync::Arc;
 use nvbase_digest::Sha256;
 use nvbase_fetch::{ScriptedFetcher, Step};
 use nvbase_jobs::{FailureKind, Outcome};
+use raul_drivers::addons::{known, plugin::synthetic_plugin};
 use raul_job::Verdict;
 use serde_json::{Value, json};
 
@@ -140,4 +141,57 @@ fn the_tools_of_raul_itself_are_listed_and_an_unknown_one_is_refused() {
     assert!(why.contains("no Instance is called `nope`"), "{why}");
     world.env.tools = None;
     world.refused(&["tools", "list"], json!({}));
+}
+
+#[test]
+fn an_add_on_is_made_when_its_plugin_is_active_and_stays_off_when_it_was_turned_off() {
+    let world = World::new();
+    let addon = known().remove(0);
+    let (list, apply) = (&["addons", "list"], &["addons", "apply"]);
+    let state = |done: &raul_job::Done| done.value["addons"][0]["status"].clone();
+    assert_eq!(state(&world.ok(list, json!({}))), "not_needed");
+    assert_eq!(world.plan(apply, json!({})).changes.len(), 0);
+
+    let model = addon.records[0].model.as_str();
+    let plugin = synthetic_plugin(
+        &["FalloutNV.esm"],
+        &[("ACTI", 0x0100_0801, "MadeUp", model)],
+    );
+    world.write(&format!("mods/Alpha/{}", addon.trigger_plugin), &plugin);
+    let names = json!({"plugins": [addon.trigger_plugin]});
+    world.ok(&["plugins", "enable"], names);
+    let plan = world.plan(apply, json!({}));
+    assert_eq!(
+        plan.changes,
+        [format!(
+            "bring `{}` up to date with `{}` in the Profile `Default`",
+            addon.name, addon.trigger_plugin
+        )]
+    );
+    let done = world.ok(apply, json!({}));
+    assert_eq!(state(&done), "added", "{}", done.text);
+    let folder = world.folder().join("mods").join(&addon.name);
+    assert!(folder.join(&addon.plugin).is_file());
+    assert_eq!(state(&world.ok(apply, json!({}))), "up_to_date");
+
+    world.ok(&["mods", "disable"], json!({"mods": [addon.name]}));
+    let done = world.ok(apply, json!({}));
+    assert_eq!(state(&done), "turned_off", "{}", done.text);
+}
+
+#[test]
+fn an_add_on_that_cannot_be_made_is_a_problem_that_says_why() {
+    let world = World::new();
+    let addon = known().remove(0);
+    world.write(&format!("mods/Alpha/{}", addon.trigger_plugin), b"made up");
+    let names = json!({"plugins": [addon.trigger_plugin]});
+    world.ok(&["plugins", "enable"], names);
+    world.write(&format!("mods/{}/own.txt", addon.name), b"the player's");
+    let done = world.ok(&["addons", "apply"], json!({}));
+    assert_eq!(done.verdict, Verdict::Problem);
+    assert!(
+        done.text.contains("that raul did not make"),
+        "{}",
+        done.text
+    );
 }

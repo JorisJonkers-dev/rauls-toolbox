@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! The tools and data files that Raul did not make and that it pins: `raul tools`. The rules of the lock file, the
-//! store and the confirmations are those of `nvmod-tools`.
+//! store and the confirmations are those of `nvmod-tools`. The add-ons that Raul makes itself are here too.
 
+mod addons;
 #[cfg(test)]
 mod tests;
 
@@ -535,7 +536,7 @@ fn run(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
 
 /// The jobs and the groups of this family.
 pub(crate) fn family(env: &Env) -> Result<Family, SpecError> {
-    Ok(Family::new()
+    let tools = Family::new()
         .group(
             &["tools"],
             "List, fetch, check and run the tools that Raul pins.",
@@ -558,5 +559,6 @@ pub(crate) fn family(env: &Env) -> Result<Family, SpecError> {
         )?)
         .job(fetch(env)?)
         .job(trust(env)?)
-        .job(run(env)?))
+        .job(run(env)?);
+    addons::jobs(env, tools)
 }
