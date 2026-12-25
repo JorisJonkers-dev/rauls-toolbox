@@ -143,6 +143,21 @@ jobs:
   mutants:
     name: Mutation twins of the crates changed in the last day
     runs-on: ubuntu-latest
+    # A day with a large change has more mutants than a runner can try. Each workspace gets its time, the order is random
+    # so that no crate is always last, and what was not tried by then is counted in the issue. So this limit is only
+    # reached when something hangs.
+    timeout-minutes: 300
+    outputs:
+      tried: ${{ steps.lists.outputs.tried }}
+    env:
+      # Green when mutants went unnoticed (2) or their tests did not end (3), and when the time was up (124): the job
+      # below writes those down. Anything else is a fault: the command line, the tests without a mutant, the diff, the
+      # tool. 137 is a tool that had to be killed.
+      TRY_MUTANTS: |
+        code=0
+        timeout --signal=INT --kill-after=2m "$LIMIT" cargo mutants --in-place --test-tool nextest --colors never --shuffle \
+          --in-diff "$RUNNER_TEMP/$DIFF" --output "$RUNNER_TEMP/$NAME" || code=$?
+        case $code in 0 | 2 | 3 | 124) ;; *) exit "$code" ;; esac
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -168,16 +183,62 @@ jobs:
       # copy of the engine workspace lacks the crates of the root workspace that it is built with.
       - name: Root workspace
         if: steps.range.outputs.changed == 'true'
-        run: cargo mutants --in-place --test-tool nextest --in-diff "$RUNNER_TEMP/changed.diff"
-      # A run that is killed leaves its last mutant in the sources, which the engine is built with too.
+        env: { NAME: root, DIFF: changed.diff, LIMIT: 150m }
+        run: bash -euo pipefail -c "$TRY_MUTANTS"
+      # A run that is cut off leaves its last mutant in the sources, which the engine is built with too.
       - name: Put the sources back
         if: ${{ !cancelled() }}
         run: git checkout --quiet -- .
-      # A surviving mutant in the root workspace fails the step above and does not stop this one.
+      # A fault in the root workspace fails the step above and does not stop this one.
       - name: Engine workspace
         if: ${{ !cancelled() && steps.range.outputs.changed == 'true' }}
         working-directory: engine
-        run: cargo mutants --in-place --test-tool nextest --in-diff "$RUNNER_TEMP/changed-engine.diff"
+        env: { NAME: engine, DIFF: changed-engine.diff, LIMIT: 60m }
+        run: bash -euo pipefail -c "$TRY_MUTANTS"
+      - name: Collect the lists
+        id: lists
+        if: ${{ !cancelled() && steps.range.outputs.changed == 'true' }}
+        run: |
+          for name in root engine; do
+            [ -f "$RUNNER_TEMP/$name/mutants.out/mutants.json" ] || continue
+            mkdir -p "$RUNNER_TEMP/lists/$name"
+            cp "$RUNNER_TEMP/$name"/mutants.out/{mutants.json,caught.txt,missed.txt,timeout.txt,unviable.txt} \
+              "$RUNNER_TEMP/lists/$name/"
+            echo "tried=true" >> "$GITHUB_OUTPUT"
+          done
+      - name: Keep the lists for the next job
+        if: ${{ !cancelled() && steps.lists.outputs.tried == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutants
+          path: ${{ runner.temp }}/lists/
+
+  # A job of its own, because its token may write issues: nothing that was built from this repository runs here.
+  mutants-issue:
+    name: Unnoticed mutants go to their issue
+    needs: mutants
+    if: ${{ !cancelled() && needs.mutants.outputs.tried == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    concurrency:
+      group: mutants-issue
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mutants
+          path: ${{ runner.temp }}/lists
+      - uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8.0.0
+        with:
+          script: |
+            const run = require('./.github/scripts/mutants.js');
+            await run({ github, context, core, folder: `${process.env.RUNNER_TEMP}/lists` });
 
   unused-dependencies:
     name: Unused dependencies
