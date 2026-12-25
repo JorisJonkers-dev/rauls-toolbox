@@ -129,6 +129,7 @@ impl std::error::Error for StartError {}
 pub struct RunHandle {
     events: Receiver<RunEvent>,
     cancel: CancelToken,
+    writes: bool,
     thread: Option<JoinHandle<()>>,
 }
 
@@ -142,6 +143,18 @@ impl RunHandle {
     /// Asks the job to stop at its next safe point.
     pub fn cancel(&self) {
         self.cancel.cancel();
+    }
+
+    /// What asks the job to stop, for a caller that reads the events on another thread.
+    #[must_use]
+    pub fn cancel_token(&self) -> CancelToken {
+        self.cancel.clone()
+    }
+
+    /// Whether this run may change something. One that only plans does not, whatever its job does later.
+    #[must_use]
+    pub fn writes(&self) -> bool {
+        self.writes
     }
 
     /// Waits for the run to end and returns every event that was not read yet.
@@ -250,7 +263,8 @@ impl Runner {
             return Err(StartError::NeedsPlan(name.to_owned()));
         }
         let request = fitting(job.as_ref(), request)?;
-        Ok(spawn(job, move |job, progress, cancel| {
+        let writes = job.spec().changes;
+        Ok(spawn(job, writes, move |job, progress, cancel| {
             done(run_guarded(job, request, progress, cancel))
         }))
     }
@@ -266,7 +280,7 @@ impl Runner {
             return Err(StartError::NoPlan(name.to_owned()));
         }
         let request = fitting(job.as_ref(), request)?;
-        Ok(spawn(job, move |job, progress, cancel| {
+        Ok(spawn(job, false, move |job, progress, cancel| {
             planned(plan_guarded(job, request, progress, cancel))
         }))
     }
@@ -279,7 +293,8 @@ impl Runner {
     /// Fails when the job of the plan is not shown to the window.
     pub fn apply(&self, plan: Plan) -> Result<RunHandle, StartError> {
         let job = self.job(&plan.job)?;
-        Ok(spawn(job, move |job, progress, cancel| {
+        let writes = job.spec().changes;
+        Ok(spawn(job, writes, move |job, progress, cancel| {
             done(apply_guarded(job, plan, progress, cancel))
         }))
     }
@@ -290,9 +305,10 @@ fn fitting(job: &dyn Job, request: &Value) -> Result<Value, StartError> {
     request_from_json(job.spec(), Face::Window, request).map_err(StartError::BadRequest)
 }
 
-/// Does `work` with `job` on a thread of its own and sends its events.
+/// Does `work` with `job` on a thread of its own and sends its events. `writes` says whether it may change something.
 fn spawn(
     job: Arc<dyn Job>,
+    writes: bool,
     work: impl FnOnce(&dyn Job, &mut dyn ProgressSink, &CancelToken) -> RunResult + Send + 'static,
 ) -> RunHandle {
     let (sender, events) = channel();
@@ -310,6 +326,7 @@ fn spawn(
     RunHandle {
         events,
         cancel,
+        writes,
         thread: Some(thread),
     }
 }
@@ -465,7 +482,8 @@ mod tests {
             .recv_timeout(Duration::from_secs(10))
             .unwrap();
         assert!(matches!(second, RunEvent::Progress { done: 0, .. }));
-        handle.cancel();
+        // As a caller does that has given the handle to another thread.
+        handle.cancel_token().cancel();
         let events = handle.finish();
         assert_eq!(
             events.last(),
@@ -531,6 +549,7 @@ mod tests {
     #[test]
     fn a_dropped_handle_does_not_stop_the_job() {
         let handle = runner().start("count", &json!({})).unwrap();
+        assert!(!handle.writes());
         drop(handle);
     }
 
@@ -568,11 +587,13 @@ mod tests {
             Some(RunEvent::Finished { result }) => result,
             other => panic!("did not finish: {other:?}"),
         };
+        let planning = runner.plan("lines_add", &request).unwrap();
+        assert!(!planning.writes(), "a plan changes nothing");
         let RunResult::Planned {
             plan,
             text,
             exit_code: 0,
-        } = result(runner.plan("lines_add", &request).unwrap())
+        } = result(planning)
         else {
             panic!("no plan");
         };
@@ -580,7 +601,9 @@ mod tests {
         // The window has the plan as JSON between the two calls.
         let kept = serde_json::to_string(&plan).unwrap();
         let plan: Plan = serde_json::from_str(&kept).unwrap();
-        let applied = result(runner.apply(plan.clone()).unwrap());
+        let applying = runner.apply(plan.clone()).unwrap();
+        assert!(applying.writes());
+        let applied = result(applying);
         assert!(
             matches!(&applied, RunResult::Completed { value, .. } if *value == json!({"lines": 1})),
             "{applied:?}"

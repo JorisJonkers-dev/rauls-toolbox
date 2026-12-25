@@ -172,6 +172,22 @@ export default antfu(
     },
   },
   {
+    /* the window's program is reached through one file */
+    files: ['src/**/*.{ts,vue}'],
+    ignores: ['src/service/desktop.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        'TSEnumDeclaration[const=true]',
+        'TSExportAssignment',
+        {
+          selector: ':matches(Identifier[name=/^__TAURI/], Literal[value=/^__TAURI/])',
+          message: 'Only src/service/desktop.ts talks to the desktop shell.',
+        },
+      ],
+    },
+  },
+  {
     /* the site shows titles and notes that strangers wrote, so they are text and never HTML; and it asks nobody for anything */
     files: ['src/site/**/*.{ts,vue}'],
     rules: {

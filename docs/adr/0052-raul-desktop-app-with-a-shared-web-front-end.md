@@ -1,7 +1,7 @@
 # 0052: Raul's desktop app is a Tauri shell around the front end the demo and the site share
 
-- Status: Accepted (the direction); the folder of the Tauri crate, its workspace and the way
-  types reach the front end are settled by a spike
+- Status: Accepted. The amendment of 2026-12-25 settles what was left to a spike; packages and
+  the Steam Deck are still open
 - Date: 2026-12-14
 - Plan: sections 6 (the row "Raul's GUI") and 8.3 (`raul-gui`, `raul-ui-model`,
   `raul-ui-service`); decision 68
@@ -102,3 +102,59 @@ the site run in a browser without Rust. The owner decided:
   jobs of an area exist, that area keeps using the old crate.
 - `raul-ui-model` and `raul-ui-service` get no new code. As a job takes over what they do, that
   part is deleted; a rule that only they know moves into the job first. Both crates go at the end.
+
+## Amendment of 2026-12-25: what the spike settled
+
+The window exists as `raul-desktop` ([the feature page](../features/desktop-window.md)).
+
+**Where it sits.** In `apps/raul-desktop/`, with its own workspace and lock file. This replaces, for
+the window, the decision of [ADR 0010](0010-the-gui-joins-the-root-workspace.md) that the GUI joins
+the root workspace. That ADR asked for a measurement first. Measured on 2026-12-25, on Linux, with
+the profile `ci`; the times are the sum over all compiled units:
+
+| | Packages in the root lock file | Packages that a cold build of `raul` compiles | Their compile time |
+| --- | --- | --- | --- |
+| The window has its own workspace | 468 | 340 | 1,082 s |
+| The window is in the root workspace | 682 | 417 | 1,298 s |
+
+The command line needs none of the 77 packages more. They come in through `workspace-hack`, which
+gives every crate of a workspace the features that any of them needs. The larger reason is not in the
+table: `cargo clippy --workspace` and `cargo nextest run --workspace` would need the libraries of the
+web view on every Linux machine. A default member list does not help, because these commands
+ask for the whole workspace.
+
+The price is a third lock file, against the policy of
+[ADR 0007](0007-one-monorepo-two-workspaces-one-lock-policy.md). A change of a dependency in `crates/`
+that the window reaches also changes `apps/raul-desktop/Cargo.lock`. The table is about `raul`. A cold
+build of the window itself is 491 packages and 1,538 s, and would not be shorter in the root workspace.
+
+**Everything but a thin edge is without Tauri.** Tauri is behind the feature `window` of the package.
+Without it, `cargo nextest run` in that folder builds and tests the library: the calls, the runs, what
+closing means, the links, the size, the log. With it, the program has one more file, `src/main.rs`.
+The window fills what the jobs need of the machine with the source file that the program `raul` uses
+(`crates/raul/src/seams.rs`), so both take the same locks.
+
+**How the front end reaches the jobs.** Through three commands and one channel: `describe`, `start`,
+`cancel`, and the events of a run. A start says whether the job runs, is planned, or applies a plan that
+the player has seen. The runner of `raul-jobs` checks every request as the command line does. A plan is applied only when
+this window made it: it holds more than a request may, and its token is a digest that a page could work
+out. The types
+come from the schemas that `raul schema` prints. There is no npm package for the shell:
+`src/service/desktop.ts` is the only file that reads the global that Tauri puts into the page.
+
+**What the page may do.** Those three commands, by a capability file that lists them, and none of
+the rights that Tauri ships. No plugin of Tauri is used. The content security policy allows scripts
+and styles only as files of the program, and no other host. The window shows no other page: an
+`http` or `https` address goes to the browser of the player, and any other opens nowhere. The
+isolation pattern of Tauri is not used. It guards against a front end with many foreign packages
+that may call commands with free paths. Ours has one package at run time, the three commands check
+what they get, and the pattern needs a frame inside the page, which the policy forbids now.
+
+**Closing.** The window asks its runs to stop at a safe point and waits for one that writes, however
+long it takes. The way out is to close it again after ten seconds, which ends the program where it is; the
+journal of the Instance then has what `raul instance undo` needs. A game that was started from the window
+goes on at the first request, because stopping it would lose what the player did since the last save.
+
+**Still open:** how the web view does in the game mode of the Steam Deck; an AppImage, which has to bring
+WebKitGTK or need it; a try on Windows and macOS, where only the types were checked; the identifier
+`dev.jorisjonkers.raul`, which has to be final before the first package.

@@ -1,0 +1,86 @@
+# Raul's window: a Tauri shell around the front end in ../raul-ui (docs/adr/0052). It is a workspace of its own with its own
+# lock file, so that nobody needs the libraries of a web view to build or check the command line.
+#
+# Without the feature `window` nothing of Tauri is compiled: everything but the thin edge in src/main.rs is the library, and
+# its tests need neither a screen nor a web view. docs/features/desktop-window.md says how to build the window.
+[workspace]
+
+[package]
+name = "raul-desktop"
+description = "Raul's window: the front end in the web view of the system, over the jobs of raul"
+edition = "2024"
+license = "GPL-3.0-only"
+publish = false
+rust-version = "1.100"
+version = "0.0.0"
+
+[package.metadata.raul]
+role = "app"
+
+# Used by the source file of `raul` that src/machine.rs takes in, which stands outside of this folder.
+[package.metadata.cargo-machete]
+ignored = ["nvbase-fetch-curl", "nvplay-contract", "raul-engine", "raul-engine-nvengine"]
+
+[features]
+# The window itself. `custom-protocol` makes Tauri serve the front end that is built into the program, in every build.
+window = ["dep:tauri", "dep:tauri-build"]
+
+[[bin]]
+name = "raul-desktop"
+path = "src/main.rs"
+required-features = ["window"]
+
+# Drives the window through the web driver of the web view. It needs a screen, so its tests run only when they are asked for.
+[[test]]
+name = "window"
+path = "tests/window.rs"
+required-features = ["window"]
+
+[dependencies]
+ctrlc = { version = "3.5.2", features = ["termination"] }
+nvbase-fetch-curl = { path = "../../crates/nvbase-fetch-curl" }
+nvbase-files = { path = "../../crates/nvbase-files" }
+nvbase-jobs = { path = "../../crates/nvbase-jobs" }
+nvbase-process = { path = "../../crates/nvbase-process" }
+nvdiag-log = { path = "../../crates/nvdiag-log" }
+nvplay-contract = { path = "../../crates/nvplay-contract" }
+raul-core = { path = "../../crates/raul-core" }
+raul-engine = { path = "../../crates/raul-engine" }
+raul-engine-nvengine = { path = "../../crates/raul-engine-nvengine" }
+raul-job = { path = "../../crates/raul-job" }
+raul-jobs = { path = "../../crates/raul-jobs" }
+raul-runner = { path = "../../crates/raul-runner" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "=2.13.1", default-features = false, features = ["custom-protocol", "wry", "x11"], optional = true }
+tracing = "0.1.44"
+
+[dev-dependencies]
+nvmod-instance = { path = "../../crates/nvmod-instance" }
+nvmod-testkit = { path = "../../crates/nvmod-testkit" }
+schemars = "1"
+tempfile = "3"
+
+[build-dependencies]
+tauri-build = { version = "=2.8.1", default-features = false, optional = true }
+
+[lints.rust]
+missing_docs = "warn"
+unsafe_code = "forbid"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+
+# As in the root workspace.
+[profile.dev]
+debug = "line-tables-only"
+opt-level = 1
+
+[profile.dev.package."*"]
+debug = false
+opt-level = 3
+
+[profile.ci]
+debug = "line-tables-only"
+incremental = false
+inherits = "dev"

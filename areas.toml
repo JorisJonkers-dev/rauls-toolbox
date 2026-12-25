@@ -89,7 +89,7 @@ paths = ["crates/nvmod-*/", "catalogue/nvmod/", "fuzz/nvmod/", "notices/nvmod-rs
 
 [[area]]
 name = "raul"
-paths = ["crates/raul/", "crates/raul-*/", "catalogue/raul/", "apps/raul-ui/"]
+paths = ["crates/raul/", "crates/raul-*/", "catalogue/raul/", "apps/raul-desktop/", "apps/raul-ui/"]
 
 [[area]]
 name = "nvdev"

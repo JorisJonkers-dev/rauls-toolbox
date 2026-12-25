@@ -3,7 +3,8 @@
 // Builds the front end. Three builds are single self-contained HTML files: the demo (dist/index.html), the judge page
 // (dist/judge/judge.html) and the component gallery (dist/gallery/gallery.html). Every script and style is inlined, so each
 // file opens from disk without a server. The fourth is the site, a folder for a web server (dist/site/, or dist/site-example/
-// with made-up data). Only the real site reads files outside this folder: those that SITE_DATA names.
+// with made-up data). Only the real site reads files outside this folder: those that SITE_DATA names. The fifth is for the
+// window of Raul (dist/desktop/), which ../raul-desktop builds into the program.
 import type { Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
@@ -42,27 +43,32 @@ const BUILDS = [
   'gallery',
   'site',
   'site-example',
+  'desktop',
 ]
 
 export default defineConfig(({ command, mode }) => {
   if (command === 'build' && !BUILDS.includes(mode)) throw new Error(`no build \`${mode}\`: give --mode ${BUILDS.join(', ')}`)
   const isSite = mode === 'site' || mode === 'site-example'
+  /* the window allows no script and no style that stands in the page itself, so its build keeps them in files */
+  const isDesktop = mode === 'desktop'
   return {
     base: './',
     plugins: [
       vue(),
       isSite
         ? site(mode)
-        : singleFile(),
+        : isDesktop
+          ? []
+          : singleFile(),
     ],
     build: {
       outDir: mode === 'demo'
         ? 'dist'
         : `dist/${mode}`,
-      emptyOutDir: mode === 'demo' || isSite,
+      emptyOutDir: mode === 'demo' || isSite || isDesktop,
       /* Vite 8 names the Rolldown input here; rollupOptions is a deprecated alias */
       rolldownOptions: {
-        input: mode === 'demo'
+        input: mode === 'demo' || isDesktop
           ? 'index.html'
           : isSite
             ? 'site.html'

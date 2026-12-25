@@ -116,7 +116,7 @@ by a checked fact.
 | Agent projections ignored by git, or committed | Committed for the profile `build`; `.agents/` stays the source | Decision 71, [ADR 0055](adr/0055-agent-projections-are-committed.md) |
 | Typed ids for several tally catalogues; the name of the source field | From the family testkit; `ported_from` | Decision 49, [ADR 0033](adr/0033-tally-ids-from-the-family-testkit.md) |
 | `cargo xtask affected`: own walk or determinator | Own walk. Reopens when `deps` pull requests cost more than an hour of CI a week. | Decision 50 |
-| Two workspaces and two lock files | They stand. The pull request that adds `raul-gui` records the remaining half of the measurement. | Decision 50, [ADR 0007](adr/0007-one-monorepo-two-workspaces-one-lock-policy.md) |
+| Two workspaces and two lock files | They stand, and Raul's window has a third. The measurement is made. | Decision 50, [ADR 0007](adr/0007-one-monorepo-two-workspaces-one-lock-policy.md), [ADR 0052](adr/0052-raul-desktop-app-with-a-shared-web-front-end.md) |
 | Supersession of old ADR-0004 | Superseded. The same measurement confirms it; if the CLI-only cold build more than doubles, the GUI moves behind a feature or into its own workspace. | Decision 50, [ADR 0010](adr/0010-the-gui-joins-the-root-workspace.md) |
 | mbx or sccache locally | mbx, no `build-dir` template | Decision 39, [ADR 0023](adr/0023-no-build-dir-template.md) |
 | Cache in CI | The per-job Rust cache only. Measure for one week after publication, then decide on a remote cache. | Decision 50, [publication-checklist.md](publication-checklist.md) |

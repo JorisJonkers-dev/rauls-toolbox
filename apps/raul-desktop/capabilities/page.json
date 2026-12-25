@@ -1,0 +1,7 @@
+{
+  "identifier": "page",
+  "description": "All that the page in Raul's window may ask of the program: what the jobs are, start one, and cancel it. It has none of the rights that Tauri ships.",
+  "local": true,
+  "windows": ["main"],
+  "permissions": ["allow-describe", "allow-start", "allow-cancel"]
+}

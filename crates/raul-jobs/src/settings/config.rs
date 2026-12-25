@@ -107,7 +107,7 @@ pub struct ConfigInstance {
     pub name: String,
     /// Its folder.
     pub folder: String,
-    /// Whether it is the current one.
+    /// Whether it is the current one, which a command works on when it is not told another.
     pub current: bool,
 }
 
@@ -205,7 +205,10 @@ fn meaning(text: &SettingsText) -> Result<ConfigList, Failure> {
             .map(|instance| ConfigInstance {
                 name: instance.name.clone(),
                 folder: folder(&instance.folder),
-                current: env.current_instance.as_ref() == Some(&instance.name),
+                // As a command chooses it: the only Instance is the current one without a setting.
+                current: env
+                    .resolve_instance(None)
+                    .is_ok_and(|current| current.name == instance.name),
             })
             .collect(),
     })
@@ -490,6 +493,31 @@ mod tests {
         );
         assert!(done.text.contains("* default  "), "{}", done.text);
         assert!(!done.text.contains("storage.root"), "{}", done.text);
+    }
+
+    #[test]
+    fn the_only_instance_is_the_current_one_without_a_setting() {
+        let world = world();
+        let current = |names: &[&str]| -> Vec<bool> {
+            let folders = names.iter().map(|name| {
+                let folder = world.root().join(name).display().to_string();
+                format!("{name} = {}\n", toml::Value::String(folder))
+            });
+            let text = format!("[instances.folders]\n{}", folders.collect::<String>());
+            std::fs::write(world.root().join("config.toml"), text).unwrap();
+            let done = world.ok(&["config", "list"], json!({}));
+            let instances = done.value["instances"].as_array().unwrap();
+            instances
+                .iter()
+                .map(|one| one["current"].as_bool().unwrap())
+                .collect()
+        };
+        assert_eq!(current(&["one"]), [true]);
+        assert_eq!(
+            current(&["one", "two"]),
+            [false, false],
+            "a command asks which"
+        );
     }
 
     #[test]

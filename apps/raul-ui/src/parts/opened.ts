@@ -48,6 +48,13 @@ export function useOpened(): Opened {
     },
     get wait() {
       if (!config.value) return waitOf(config)
+      if (current() === null && config.value.instances.length) {
+        return {
+          loading: false,
+          text: 'No Instance is chosen',
+          detail: `There are several: ${config.value.instances.map((one) => one.name).join(', ')}. Choose one on the Commands page with raul config set instance.`,
+        }
+      }
       if (current() === null) {
         return {
           loading: false,
