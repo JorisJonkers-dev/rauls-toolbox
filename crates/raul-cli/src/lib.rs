@@ -770,7 +770,7 @@ mod tests {
     fn play_is_a_job_like_every_other() {
         let (code, out, _) = go(&["play", "--help"], &real());
         assert_eq!(code, 0);
-        assert!(out.starts_with("Start the game."), "{out}");
+        assert!(out.starts_with("Start the game, or end one that runs."), "{out}");
         assert!(out.contains("--engine <WORD>"), "{out}");
         // This test has no Instance to play.
         let (code, out, err) = go(&["play", "--dry-run"], &real());

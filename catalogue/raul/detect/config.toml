@@ -53,12 +53,10 @@ notes = "`raul game space` shows it for the folder of an Instance and for its do
 id = "ttw_game_settings"
 title = "Give a TTW Profile its game settings, and leave a plain one at the defaults"
 status = "implemented"
-reach = "old programs"
-notes = "Nothing in `raul` writes these settings yet; `raul doctor` names those that are wrong for nv-rs."
+notes = "`raul play` sets them before the game starts, and takes back what it set when the Profile loses Tale of Two Wastelands."
 
 [[item]]
 id = "person_setting_kept"
 title = "Keep a game setting that you made yourself"
 status = "implemented"
-reach = "old programs"
-notes = "It is about the settings that Tale of Two Wastelands needs, which nothing in `raul` writes yet."
+notes = "It is about the settings that Tale of Two Wastelands needs. A value that you change after Raul set it is yours from then on."

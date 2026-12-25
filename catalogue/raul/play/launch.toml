@@ -9,8 +9,7 @@ origin = "ours"
 id = "run_folder"
 title = "Start the game from its run folder, with its output in a log"
 status = "implemented"
-reach = "old programs"
-notes = "The game starts through the launcher in the run folder and its output is logged. `raul play` starts the game and keeps none of its output."
+notes = "`raul play` starts the game and writes each line that it prints into the log of the run, where `raul logs` finds it."
 
 [[item]]
 id = "bad_exit"
@@ -31,15 +30,13 @@ status = "implemented"
 id = "stop"
 title = "Stop every running game, or the one you name"
 status = "implemented"
-reach = "old programs"
-notes = "Stop asks every run folder or the named one. Ctrl-C stops the game that `raul play` waits for; there is no command yet that stops a game from another terminal."
+notes = "`raul play --stop` ends the game of --instance, or every game that `raul play` started and that still runs. The `raul` that waits for a game hears it and ends that game itself."
 
 [[item]]
 id = "ttw_settings"
 title = "Get the TTW game settings in place before the game starts"
 status = "implemented"
-reach = "old programs"
-notes = "`raul play` does not write them yet; `raul doctor` names those that are wrong for nv-rs."
+notes = "Only for a Profile that has Tale of Two Wastelands, and never over a value of your own."
 
 [[item]]
 id = "engine_target"

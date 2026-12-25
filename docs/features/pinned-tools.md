@@ -88,7 +88,7 @@ same.
 
 ## Limits and known faults
 
-- `raul play` does not bring the add-ons up to date by itself; `raul-legacy run` does.
+- `raul play` brings the add-ons up to date before the game starts; `raul addons apply` does it without playing.
 - The `gh` program must be installed and logged in for tools that pin an attestation.
 - `raul tools run` and `nvmod tools run` have no program to run in the shipped lock.
 - Known gap: one test that compares the lock's `loot-rs` tag with `Cargo.toml` is ignored, because here `loot-rs` is a path

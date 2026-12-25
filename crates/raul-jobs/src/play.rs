@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! Starting the game or a program: `raul play`, `raul run` and `raul exec`.
+//! Starting the game or a program, and stopping a game: `raul play`, `raul run` and `raul exec`.
 
 mod exec;
 mod game;
+mod needs;
 mod original;
 mod program;
 mod session;
+mod stop;
 
 use raul_job::SpecError;
 

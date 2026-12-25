@@ -45,8 +45,8 @@ A build with the feature `lab`, for work on this repository, also has `raul lab`
 `raul schema` prints the JSON Schemas of the jobs, and `raul mcp` serves them to an assistant, except those that
 are for the person only, such as `logs`, `account` and `update` ([raul-mcp.md](raul-mcp.md)). Of the commands planned in
 section 8.5 of [PLAN.md](../PLAN.md), `game get`, `game verify` and `compat` are not in the new program.
-Of the old command line, two things are not there yet: stopping a game from another terminal (`raul-legacy run --stop`) and the
-version as JSON (`raul-legacy version --json`). The old programs are there until they are deleted.
+Of the old command line, one thing is not there yet: the version as JSON (`raul-legacy version --json`). The old
+programs are there until they are deleted.
 
 ## How to use it
 
@@ -60,6 +60,7 @@ raul doctor                                # check the current Instance; exit 1 
 raul sort --dry-run                        # show how the Load order would be sorted
 raul verify --instance default             # confirm an Instance; exit 3 when it is not confirmed
 raul play --profile Made-Up --dry-run     # show how the game would be started
+raul play --stop                          # end the games that Raul started, from another terminal
 raul run "Mod Editor"                     # start a program on the merged Mods
 raul config list                          # the game folders and the Instances
 raul-legacy --help                        # the Toolbox's own commands

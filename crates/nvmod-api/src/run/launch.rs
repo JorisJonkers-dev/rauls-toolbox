@@ -11,7 +11,7 @@ use nvmod_instance::{NvmodInstance, find_ci};
 use nvmod_plugins::PluginsError;
 use nvmod_profile::Settings;
 use nvmod_saves::Location;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 const PARTS: &str = "run.launch-parts";
 
@@ -106,6 +106,46 @@ fn inis(
         .into_iter()
         .chain(GAME_INIS.iter().filter_map(|name| find_ci(&folder, name)))
         .collect()
+}
+
+/// Where the first INI of the game is for a Profile, `Fallout.ini`, which has the settings that belong to no computer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GameIni {
+    /// Where the game reads it in the Wine prefix of the Instance, also when it is not there yet. None without a
+    /// prefix.
+    pub placed: Option<PathBuf>,
+    /// Where it is between two games: in the Profile when it keeps its own INIs, else in the prefix. None when it is in
+    /// neither, because there is no prefix yet.
+    pub kept: Option<PathBuf>,
+    /// The game's own values, `Fallout_default.ini` in its folder.
+    pub defaults: Option<PathBuf>,
+}
+
+/// Where the `Fallout.ini` of the Profile `profile` is. Reads only.
+///
+/// # Errors
+/// [`ErrorKind::Refused`] when the folder is not an Instance, the Profile cannot be chosen, or its switches cannot be
+/// read.
+pub fn game_ini(instance: &Path, profile: &str) -> Result<GameIni, JobError> {
+    let instance = crate::open(instance, false, PARTS)?;
+    let profile = crate::profile(&instance, Some(profile), PARTS)?;
+    let own = instance.profile_dir(&profile);
+    let settings = Settings::read(&own).map_err(refused)?;
+    let in_folder = |folder: PathBuf| {
+        let there = find_ci(&folder, GAME_INIS[0]);
+        there.unwrap_or_else(|| folder.join("Fallout.ini"))
+    };
+    let prefix = nvmod_profile::Target::from_prefix(&instance.root.join("compatdata"));
+    let placed = prefix.ok().map(|prefix| in_folder(prefix.my_games));
+    Ok(GameIni {
+        kept: if settings.local_settings {
+            Some(in_folder(own))
+        } else {
+            placed.clone()
+        },
+        placed,
+        defaults: find_ci(&instance.config.base, DEFAULT_INI),
+    })
 }
 
 /// The lists of the launch plan of a Profile. Reads only.

@@ -8,6 +8,7 @@ use nvbase_jobs::{CancelToken, Failure, Outcome, ProgressSink};
 use nvbase_time::{Clock, SystemClock};
 use nvmod_api::run::{self, PrepareRequest, RunPlan, Staging};
 use nvmod_api::{mods, plugins};
+use raul_core::game_ini::ttw;
 use raul_core::playtime::duration_text;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -40,6 +41,7 @@ pub(super) fn program(name: &str, plan: &RunPlan) -> Program {
         env: command.env.clone(),
         whole_env: true,
         sha256: None,
+        logged: false,
     }
 }
 
@@ -64,6 +66,8 @@ pub(super) struct Lists {
     pub digest: String,
     /// How many plugins are active.
     pub active: usize,
+    /// Whether the master of Tale of Two Wastelands is one of them, and there.
+    pub ttw: bool,
 }
 
 /// The lists of `profile`.
@@ -95,6 +99,10 @@ pub(super) fn lists(
             |progress, cancel| plugins::list(&plugins, progress, cancel),
             |listed| Lists {
                 active: listed.plugins.iter().filter(|p| p.active).count(),
+                ttw: listed
+                    .plugins
+                    .iter()
+                    .any(|p| p.active && p.installed && p.name.eq_ignore_ascii_case(ttw::MASTER)),
                 digest: Sha256::of(format!("{mods}\n{}", json(&listed)).as_bytes()).to_hex(),
             },
         )

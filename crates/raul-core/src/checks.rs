@@ -313,7 +313,7 @@ impl SetupState {
         self
     }
 
-    /// Fill the TTW fact: whether the profile uses it (see [`crate::game_ini::lists_ttw`]) and whether the master is
+    /// Fill the TTW fact: whether the profile uses it (see [`crate::game_ini::ttw::listed`]) and whether the master is
     /// in the staged `Data`.
     #[must_use]
     pub fn with_ttw(mut self, uses: bool, added: bool) -> Self {

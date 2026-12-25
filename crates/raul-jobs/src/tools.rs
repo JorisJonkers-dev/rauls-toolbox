@@ -3,7 +3,7 @@
 //! The tools and data files that Raul did not make and that it pins: `raul tools`. The rules of the lock file, the
 //! store and the confirmations are those of `nvmod-tools`. The add-ons that Raul makes itself are here too.
 
-mod addons;
+pub(crate) mod addons;
 #[cfg(test)]
 mod tests;
 

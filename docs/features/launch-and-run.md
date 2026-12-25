@@ -12,20 +12,40 @@ raul play                              # the current Instance, its active Profil
 raul play --profile Hardcore --dry-run # show what it would do, change and start nothing
 raul play --engine original            # another engine for this time only
 raul play --proton ~/proton/proton     # the Proton program that starts the original engine on Linux
+raul play --stop                       # end every game that `raul play` started, from another terminal
+raul play --stop --instance main       # end the game of this Instance
 ```
 
 Before the start: Raul refuses while Mod Organizer 2 runs or when it cannot tell, and when the Mod list or the Load order is
-another one than in the plan it showed. It takes the lock of the Instance, and builds the Staging tree when the engine needs
-one and it is missing or old. It copies the saves to a new backup unless the newest backup has each of them with the same
+another one than in the plan it showed. It takes the lock of the Instance, brings the add-ons of the Profile up to date
+([Pinned tools](pinned-tools.md)), and builds the Staging tree when the engine needs one and it is missing or old. It copies the saves to a new backup unless the newest backup has each of them with the same
 checksum, places the Profile in the Wine prefix of the Instance ([Profile placement](profile-launch.md)), and notes the
 checksum of every save. `--no-backup` leaves the copy out, never the checksums. No step writes into the folder of the game,
 and the Instance stays locked until the game has ended.
+
+A Profile with Tale of Two Wastelands needs three settings in `Fallout.ini`: the start quest `SCharGenQuest`,
+`bBackgroundLoadLipFiles` and `sIntroMovie` `[documented]` (the step "Custom INI" of the Tale of Two Wastelands guide). The
+plan names each line that changes, with its old and its new value. Raul sets a value only when it is missing or still the
+game's own. A value of your own stays, and a note says so. What Raul set is written down in `.nvmod/ttw-settings.json` of the
+Instance: a value that you change afterwards is yours from then on, also when you put the game's own back. When the Profile
+loses Tale of Two Wastelands, what Raul set goes back to what was there before. Every other byte of the file stays, and a file
+that is reached through a link is left alone. All of this is done before the game starts, and none of it holds the start
+back: when an add-on or a setting does not work, the game starts all the same and the end names it as a warning.
+
+What the game prints goes line by line into the log of the run: `raul logs --filter 'tool = "the game"'` shows it
+([Run logs](run-logs.md)).
 
 Afterwards, also when the game crashed, was stopped or could not be started: Raul collects what the game changed in the INIs
 and the plugin list into the Profile, compares the saves, and says how the game ended, for how long it ran, and which saves
 are new, changed or gone. A save that is gone, or that changed in a folder the Profile does not save to, is a warning. The
 command ends with exit code 1 when the game crashed or there is a warning, and with 2 when it was refused. Ctrl-C asks the
 game to stop, and a game that was stopped so ends with exit code 0. No save is put back by itself: `raul saves restore` does that.
+
+`raul play --stop` does the same from another terminal, for the game of `--instance` or for every Instance of the settings. It
+names each game with the number of its process and asks first. Only a `raul play` on this machine that is still the same
+process, by its number and its start, can be asked. That one hears it, ends the game as after Ctrl-C, and does what comes
+afterwards. `--stop` waits for that for a minute at most, and ends with exit code 1 when a game has not ended by then. It does
+not end a game that was started some other way, and when nobody can tell which process holds the Instance it refuses.
 
 What each engine does today:
 
@@ -148,6 +168,9 @@ Also `exec edit <title>`, `exec remove <title>` and `exec import --mo2 <dir>` ([
 
 ## Limits and known faults
 
+- On Windows, and before the Wine prefix of the Instance is there, `raul play` does not set what Tale of Two Wastelands
+  needs. The plan says so, and on Windows it names the lines for you to set.
+- The standard error of the game is in the log as one record of at most 64 KiB, written when the game has ended.
 - See State: the Proton path does not bind the staged Data folder; no viewer is found for you.
 - Fault: the older document [modded-run](../components/nvmod/modded-run.md) lists three environment defaults; the code also
   sets `NV_SOUND`.
@@ -164,6 +187,8 @@ Also `exec edit <title>`, `exec remove <title>` and `exec import --mo2 <dir>` ([
   (`launch.rs`), the commands in [`nvmod-cli`](../../crates/nvmod-cli/src/run.rs). Component: [nvmod](../components/nvmod.md),
   [modded run](../components/nvmod/modded-run.md).
 - Decision: [run starts only the named program](../components/nvmod/decisions/2026-11-20-run-starts-only-the-named-program.md).
-- Tests: `crates/raul-jobs/src/play/tests.rs`, `crates/raul-jobs/src/engine/tests.rs` and `crates/nvmod-api/src/run/tests.rs`,
+- What Tale of Two Wastelands needs, and the request to stop: [`raul-core`](../../crates/raul-core/) (`game_ini::ttw`,
+  `instance_lock::stop`).
+- Tests: `crates/raul-jobs/src/play/tests.rs` and `tests/needs.rs`, `crates/raul/tests/program.rs` (a game that another program ends), `crates/raul-jobs/src/engine/tests.rs` and `crates/nvmod-api/src/run/tests.rs`,
   with a made-up engine and programs that are not started; `crates/nvmod-cli/tests/run.rs` (13 tests, with a fake viewer and a fake launcher); 16 in `nvmod-plan`, 12 in
   `nvmod-runner`.

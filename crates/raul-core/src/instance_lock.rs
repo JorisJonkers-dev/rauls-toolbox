@@ -18,6 +18,8 @@ use nvmod_plan::{Holder, InstanceLock, LockError};
 use std::fmt;
 use std::path::Path;
 
+pub mod stop;
+
 /// Why the Instance could not be locked. It never holds a command line.
 #[derive(Debug, PartialEq, Eq)]
 pub enum LockRefused {

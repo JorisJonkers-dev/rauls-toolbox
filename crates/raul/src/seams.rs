@@ -13,6 +13,7 @@ use nvbase_jobs::{CancelToken, Failure, Outcome, ProgressSink};
 use nvplay_contract::describe::Description;
 use nvplay_contract::events::Event;
 use nvplay_contract::plan::LaunchPlan;
+use raul_core::instance_lock::stop::{self, Holding};
 use raul_core::instance_lock::{InstanceGuard, LockRefused};
 use raul_core::nexus::key::Places;
 use raul_core::nexus::{KeyError, KeySource, Secret};
@@ -32,6 +33,22 @@ impl InstanceLocks for LockFiles {
             Err(refused @ LockRefused::InUse(_)) => Err(Failure::refused(refused.to_string())),
             Err(refused @ LockRefused::Io(_)) => Err(Failure::failed(refused.to_string())),
         }
+    }
+
+    fn holding(&self, folder: &Path) -> Result<Option<Holding>, Failure> {
+        stop::holding(folder).map_err(Failure::failed)
+    }
+
+    fn ask_to_stop(&self, folder: &Path, holding: &Holding) -> Result<(), Failure> {
+        stop::ask(folder, holding).map_err(Failure::failed)
+    }
+
+    fn stop_asked(&self, folder: &Path) -> bool {
+        stop::asked(folder)
+    }
+
+    fn forget_stop(&self, folder: &Path, holding: &Holding) {
+        stop::forget(folder, holding);
     }
 }
 
@@ -65,6 +82,9 @@ pub fn programs_ended(limit: Duration) -> bool {
         .unwrap_or_else(PoisonError::into_inner);
     *running == 0
 }
+
+/// The module that the log names for a line that a program printed.
+const OUTPUT: &str = "output";
 
 /// Starts programs with the runner of the Toolbox.
 #[derive(Debug)]
@@ -100,7 +120,14 @@ impl Programs for Started {
             expected_sha256: program.sha256.as_deref(),
             ..Call::new(&program.name, &program.file, &program.args)
         };
-        match runner.run_streaming(&call, &StopHandle::new(), STOP_GRACE, line) {
+        let mut line = |text: &str| {
+            if program.logged {
+                // The runner says which program it is.
+                tracing::info!(target: OUTPUT, "{text}");
+            }
+            line(text);
+        };
+        match runner.run_streaming(&call, &StopHandle::new(), STOP_GRACE, &mut line) {
             Ok(ended) if ended.stopped => Outcome::Cancelled,
             Ok(ended) => match ended.exit_code {
                 Some(code) => Outcome::Completed(code),

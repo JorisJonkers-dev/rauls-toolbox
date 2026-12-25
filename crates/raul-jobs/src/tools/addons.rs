@@ -66,6 +66,53 @@ fn status(addon: &AddonState) -> String {
     }
 }
 
+/// The line of a plan for an add-on that has to change.
+fn due_line(addon: &AddonState, profile: &str) -> String {
+    format!(
+        "bring `{}` up to date with `{}` in the Profile `{profile}`",
+        addon.name, addon.trigger_plugin
+    )
+}
+
+fn named(profile: &str) -> AddonsRequest {
+    AddonsRequest {
+        instance: None,
+        profile: Some(profile.to_owned()),
+    }
+}
+
+/// What `addons apply` would do in the Profile `profile` of the Instance at `folder`, one line for each add-on, and a
+/// note for one that cannot be looked at.
+pub(crate) fn due(folder: &Path, profile: &str) -> Result<Vec<String>, Failure> {
+    let report = report(folder, &named(profile), true)?;
+    let line = |addon: &AddonState| match addon.status {
+        Status::OutOfDate => Some(due_line(addon, profile)),
+        Status::Failed => Some(format!(
+            "note: the add-on `{}` {}",
+            addon.name,
+            status(addon)
+        )),
+        _ => None,
+    };
+    Ok(report.addons.iter().filter_map(line).collect())
+}
+
+/// Does what `addons apply` does, and gives what changed and what failed.
+pub(crate) fn bring_up_to_date(
+    folder: &Path,
+    profile: &str,
+) -> Result<(Vec<String>, Vec<String>), Failure> {
+    let report = report(folder, &named(profile), false)?;
+    let (mut done, mut failed) = (Vec::new(), Vec::new());
+    for addon in &report.addons {
+        if addon.status == Status::Failed {
+            failed.push(format!("the add-on `{}` {}", addon.name, status(addon)));
+        }
+        done.extend(addon.changes.iter().cloned());
+    }
+    Ok((done, failed))
+}
+
 fn text(report: &AddonsReport) -> String {
     let mut lines = vec![format!("the add-ons of the Profile `{}`", report.profile)];
     for addon in &report.addons {
@@ -126,12 +173,7 @@ pub(super) fn jobs(env: &Env, family: Family) -> Result<Family, SpecError> {
             |instance: &KnownInstance, request: &AddonsRequest, _, _| {
                 Outcome::from_result(report(&instance.folder, request, true).map(|report| {
                     let due = |addon: &&AddonState| addon.status == Status::OutOfDate;
-                    let line = |addon: &AddonState| {
-                        format!(
-                            "bring `{}` up to date with `{}` in the Profile `{}`",
-                            addon.name, addon.trigger_plugin, report.profile
-                        )
-                    };
+                    let line = |addon: &AddonState| due_line(addon, &report.profile);
                     Planned {
                         changes: report.addons.iter().filter(due).map(line).collect(),
                         data: report,

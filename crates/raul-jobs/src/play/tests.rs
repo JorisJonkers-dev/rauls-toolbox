@@ -3,6 +3,8 @@
 //! Playing and running on a made-up Instance. No program is started: what would be is written down, and what it would
 //! do is done by the test.
 
+mod needs;
+
 #[cfg(test)]
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};

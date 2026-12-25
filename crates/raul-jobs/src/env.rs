@@ -147,6 +147,17 @@ impl Env {
             .ok_or_else(|| Failure::refused("this program starts no other programs"))
     }
 
+    /// The locks of the Instances.
+    ///
+    /// # Errors
+    ///
+    /// A refusal when this program has none.
+    pub fn locks(&self) -> Result<&dyn InstanceLocks, Failure> {
+        self.locks
+            .as_deref()
+            .ok_or_else(|| Failure::refused("this program cannot lock an Instance"))
+    }
+
     /// What starts the engines that are programs of their own.
     ///
     /// # Errors

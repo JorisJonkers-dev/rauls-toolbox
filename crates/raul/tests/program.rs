@@ -316,3 +316,86 @@ fn a_signal_stops_a_command_and_the_tool_server_at_a_safe_point() {
     let (code, err) = signalled(temp.path(), &["mcp"], hello, "-TERM");
     assert_eq!((code, err.as_str()), (Some(0), ""));
 }
+
+/// Two programs share the lock of an Instance and the file that asks: the `raul` that waits for a game ends it because
+/// another one was told to, and what the game printed is in its log. Proton is a script that never ends by itself.
+#[test]
+#[cfg(unix)]
+fn a_game_is_ended_from_another_terminal_and_its_output_is_in_the_log() {
+    use std::io::{BufRead, BufReader};
+    let temp = tempfile::tempdir().expect("temp dir");
+    let home = temp.path().canonicalize().expect("a real folder");
+    let (game, root) = (home.join("game"), home.join("storage").join("instance"));
+    nvmod_testkit::BaseBuilder::steam().write(&game);
+    let instance = nvmod_instance::NvmodInstance::create(&root, &game).expect("an Instance");
+    if !instance.profile_dir("Default").is_dir() {
+        instance.create_profile("Default").expect("a Profile");
+    }
+    std::fs::create_dir_all(home.join("config")).expect("config folder");
+    let storage = home.join("storage").to_str().expect("utf8").to_owned();
+    std::fs::write(
+        home.join("config").join("config.toml"),
+        format!(
+            "schema_version = 1\n[storage]\nroot = {}\n",
+            serde_json::to_string(&storage).expect("json")
+        ),
+    )
+    .expect("config file");
+    let proton = nvmod_testkit::write_script(
+        &home,
+        "proton",
+        "echo a made-up line of the game; touch \"$HOME/plays\"; while :; do sleep 0.05; done",
+    );
+    let run = |args: &[&str]| {
+        let mut command = program(&home);
+        command.args(args).env("NVMOD_PROC_DIR", home.join("none"));
+        command.env("PATH", std::env::var_os("PATH").unwrap_or_default());
+        command
+    };
+
+    let nothing = run(&["play", "--stop", "--yes"])
+        .output()
+        .expect("raul runs");
+    assert_eq!(text(&nothing.stdout), "no game that Raul started runs\n");
+
+    let mut playing = run(&["play", "--yes", "--proton", proton.to_str().expect("utf8")])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("raul starts");
+    // The game runs once its file is there. A start that fails ends the program, so the wait ends too.
+    while !home.join("plays").exists() && playing.try_wait().expect("a state").is_none() {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    let stopped = run(&["play", "--stop", "--yes"])
+        .output()
+        .expect("raul runs");
+    let played = playing.wait_with_output().expect("raul ends");
+    let said = format!("{}{}", text(&played.stdout), text(&played.stderr));
+    assert_eq!(
+        stopped.status.code(),
+        Some(0),
+        "{}\n{said}",
+        text(&stopped.stderr)
+    );
+    assert!(text(&stopped.stdout).starts_with("the game of the Instance `"));
+    assert!(said.contains("the game was stopped as asked"), "{said}");
+    assert_eq!(played.status.code(), Some(0), "{said}");
+
+    let found = raul(
+        &home,
+        &[
+            "logs",
+            "--run",
+            "all",
+            "--filter",
+            "tool = \"the game\" and target: output",
+        ],
+    );
+    let line = BufReader::new(&found.stdout[..])
+        .lines()
+        .next()
+        .expect("a line")
+        .expect("utf8");
+    assert!(line.contains("a made-up line of the game"), "{line}");
+}

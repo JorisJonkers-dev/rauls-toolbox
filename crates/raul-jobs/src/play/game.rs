@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `raul play`: starts the game with the engine of the Instance and waits until it has ended.
+//! `raul play`: starts the game with the engine of the Instance and waits until it has ended. `--stop` is in
+//! [`super::stop`].
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -16,13 +17,16 @@ use raul_job::{Job, JobSpec, Planned, SpecError, Verdict};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use super::needs::{self, Seen, Settings};
 use super::original::Original;
 use super::session::{Around, around, lists, profile_of, program, staging, then, words};
+use super::stop::{StoppedGame, listening, stopped_text, stopped_verdict, with_stop};
 use crate::engine::{self, EngineName};
 use crate::env::{Env, KnownInstance};
 use crate::instance::{WITH_PATHS, names_instance};
 use crate::nvmod::carry;
 use crate::on_instance::on_instance;
+use crate::seams::Program;
 
 /// How many messages of the engine the outcome keeps.
 const KEPT: usize = 20;
@@ -45,6 +49,8 @@ pub struct PlayRequest {
     pub restage: bool,
     /// Make no backup of the saves before the start.
     pub no_backup: bool,
+    /// Start nothing, and end the game that runs: that of --instance, or every one that Raul started.
+    pub stop: bool,
 }
 
 names_instance!(PlayRequest);
@@ -61,6 +67,17 @@ pub enum GameEnd {
     Failed,
 }
 
+/// What came of `play`: of the game that was started, or with `stop` of those that ran.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct PlayAnswer {
+    /// The game that was started.
+    #[serde(flatten)]
+    pub played: Option<Played>,
+    /// With `stop`: the games that ran.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stopped: Option<Vec<StoppedGame>>,
+}
+
 /// What came of a game.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Played {
@@ -74,6 +91,9 @@ pub struct Played {
     pub why: Option<String>,
     /// The warnings and errors that the engine gave, the first 20.
     pub engine_says: Vec<String>,
+    /// What the Profile needed before the start: the add-ons that were made or turned off, and the game settings that
+    /// were changed for Tale of Two Wastelands.
+    pub changed: Vec<String>,
     /// What happened around it.
     #[serde(flatten)]
     pub around: Around,
@@ -101,6 +121,19 @@ struct Ready {
     staging: (Staging, Option<String>),
     /// Whether the Profile goes into the Wine prefix.
     place: bool,
+    /// Whether the Profile has Tale of Two Wastelands.
+    ttw: bool,
+}
+
+impl Ready {
+    /// What decides about the game settings.
+    fn settings(&self) -> Settings {
+        Settings {
+            profile: self.plan.profile.clone(),
+            ttw: self.ttw,
+            place: self.place,
+        }
+    }
 }
 
 /// Passes the events of an engine on as progress, and keeps what it warns of.
@@ -289,6 +322,7 @@ fn own_engine(
             start,
             staging: (Staging::Leave, None),
             place: false,
+            ttw: lists.ttw,
         })
     })
 }
@@ -345,12 +379,17 @@ fn original_engine(
                 },
                 engine: Box::new(Original {
                     programs: programs.expect("asked for above"),
-                    program: program("the game", &plan),
+                    // Nobody sees what it prints, so the log has it.
+                    program: Program {
+                        logged: true,
+                        ..program("the game", &plan)
+                    },
                 }),
                 launch: LaunchPlan::default(),
                 start,
                 staging: staging(&plan, request.restage),
                 place: true,
+                ttw: lists.ttw,
             })
         })
     })
@@ -380,8 +419,16 @@ fn ready(
 }
 
 /// The lines of the plan, in the order in which it happens.
-fn changes(ready: &Ready, request: &PlayRequest) -> Vec<String> {
-    let mut lines: Vec<String> = ready.staging.1.iter().cloned().collect();
+fn changes(instance: &KnownInstance, ready: &Ready, request: &PlayRequest) -> Vec<String> {
+    let mut lines = needs::addons_due(&instance.folder, &ready.plan.profile);
+    let changes_mods = lines.iter().any(|line| !line.starts_with("note: "));
+    match &ready.staging {
+        (_, Some(tree)) => lines.push(tree.clone()),
+        (_, None) if changes_mods && ready.place => {
+            lines.push("build the Staging tree again, with the add-ons".to_owned());
+        }
+        _ => {}
+    }
     if !request.no_backup {
         lines.push("back up the saves, unless the newest backup has them all".to_owned());
     }
@@ -391,6 +438,7 @@ fn changes(ready: &Ready, request: &PlayRequest) -> Vec<String> {
             ready.plan.profile
         ));
     }
+    lines.extend(ready.settings().lines(instance));
     lines.extend(ready.start.iter().cloned());
     lines
 }
@@ -399,10 +447,11 @@ fn changes(ready: &Ready, request: &PlayRequest) -> Vec<String> {
 fn outcome(
     plan: PlayPlan,
     needs_proton: bool,
-    around: Around,
+    (seen, mut around): (Seen, Around),
     engine_says: Vec<String>,
     ended: Result<Ended, EngineError>,
 ) -> Outcome<Played, Failure> {
+    around.warnings.extend(seen.warnings);
     let (ended, why) = match ended {
         Ok(Ended::Done) => (GameEnd::Quit, None),
         Ok(Ended::Stopped) => (GameEnd::Stopped, None),
@@ -431,6 +480,7 @@ fn outcome(
         ended,
         why,
         engine_says,
+        changed: seen.done,
         around,
     })
 }
@@ -446,10 +496,17 @@ fn played_text(played: &Played) -> String {
             "the game was stopped as asked, after {time} of the Profile `{profile}` with `{engine}`"
         ),
         GameEnd::Failed => format!(
-            "the game with the Profile `{profile}` ended after {time}, and not because you quit: {}",
+            "the game with the Profile `{profile}` ended after {time}, and not because you quit: {}. `raul logs` shows \
+             what it printed",
             played.why.as_deref().unwrap_or("nobody knows why")
         ),
     }];
+    lines.extend(
+        played
+            .changed
+            .iter()
+            .map(|change| format!("before the start: {change}")),
+    );
     lines.extend(played.around.lines());
     lines.extend(
         played
@@ -458,6 +515,22 @@ fn played_text(played: &Played) -> String {
             .map(|said| format!("`{engine}` said: {said}")),
     );
     lines.join("\n")
+}
+
+impl PlayAnswer {
+    /// What a person reads of it.
+    pub(super) fn text(&self) -> String {
+        let played = self.played.as_ref().map(played_text);
+        let stopped = self.stopped.as_deref().map(stopped_text);
+        played.or(stopped).unwrap_or_default()
+    }
+
+    /// Whether everything went as asked.
+    pub(super) fn verdict(&self) -> Verdict {
+        let played = self.played.as_ref().map(played_verdict);
+        let stopped = self.stopped.as_deref().map(stopped_verdict);
+        played.or(stopped).unwrap_or(Verdict::Clean)
+    }
 }
 
 fn played_verdict(played: &Played) -> Verdict {
@@ -470,15 +543,18 @@ fn played_verdict(played: &Played) -> Verdict {
 
 /// `play`.
 pub(super) fn play(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
-    let spec = JobSpec::of::<PlayRequest, Played>(
+    let spec = JobSpec::of::<PlayRequest, PlayAnswer>(
         &["play"],
-        "Start the game.",
+        "Start the game, or end one that runs.",
         "Starts the game with the engine of the Instance and waits until it has ended. Before the start it brings the \
-         Staging tree up to date and places the Profile when the engine needs that, and backs up the saves unless the \
-         newest backup has them all. Afterwards it collects what the game changed in the INIs and the plugin list, and \
+         add-ons and the Staging tree up to date, places the Profile when the engine needs that, sets the game settings \
+         that Tale of Two Wastelands needs when the Profile has it and you set none of your own, and backs up the saves \
+         unless the newest backup has them all. Afterwards it collects what the game changed in the INIs and the plugin list, and \
          says how the game ended and which saves are new, changed or gone. It never writes into the folder of the game. \
          The Instance stays locked while the game runs. The command shows what it does and asks before it starts; \
-         --yes does not ask, and --dry-run only shows it.",
+         --yes does not ask, and --dry-run only shows it. What the game prints is in the log of the run (`raul logs`). \
+         With --stop it starts nothing: it ends the game of --instance, or every game that `raul play` started on this \
+         machine and that still runs.",
         super::PAGE,
     )
     .path_param("engine_program")
@@ -488,12 +564,12 @@ pub(super) fn play(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     .changes(true)
     .finish()?;
     let (planning, playing) = (env.clone(), env.clone());
-    on_instance(
+    let start = on_instance(
         env,
         spec,
         move |instance: &KnownInstance, request: &PlayRequest, progress, cancel| {
             ready(&planning, instance, request, progress, cancel).map(|ready| Planned {
-                changes: changes(&ready, request),
+                changes: changes(instance, &ready, request),
                 data: ready.plan,
             })
         },
@@ -507,33 +583,57 @@ pub(super) fn play(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
                 engine: Some(planned.engine),
                 ..request
             };
-            let ready = ready(&playing, instance, &request, progress, cancel);
-            then(ready, |ready| {
-                let prepare = PrepareRequest {
-                    instance: instance.folder.clone(),
-                    profile: Some(planned.profile),
-                    staging: ready.staging.0,
-                    place: ready.place,
-                    back_up_saves: !request.no_backup,
-                };
-                let mut said = Vec::new();
-                let ran = around(&prepare, progress, cancel, |progress| {
-                    progress.report(&Event::new("the game runs", 0, 0));
-                    let mut passing = Passing {
-                        to: progress,
-                        said: Vec::new(),
-                    };
-                    let ended = ready.engine.play(&ready.launch, &mut passing, cancel);
-                    said = passing.said;
-                    ended
-                });
-                let needs_proton = ready.place && !cfg!(windows) && request.proton.is_none();
-                then(ran, |(around, ended)| {
-                    outcome(ready.plan, needs_proton, around, said, ended)
+            listening(&playing, &instance.folder, cancel, || {
+                play_now(&playing, instance, &request, progress, cancel).map(|played| PlayAnswer {
+                    played: Some(played),
+                    stopped: None,
                 })
             })
         },
-        played_text,
-        played_verdict,
-    )
+        PlayAnswer::text,
+        PlayAnswer::verdict,
+    )?;
+    Ok(with_stop(env, start))
+}
+
+/// Starts what `request` asks for, and waits until it has ended.
+fn play_now(
+    env: &Env,
+    instance: &KnownInstance,
+    request: &PlayRequest,
+    progress: &mut dyn ProgressSink,
+    cancel: &CancelToken,
+) -> Outcome<Played, Failure> {
+    // First the add-ons, because they are Mods: what is started afterwards has them.
+    let profile = request.profile.clone().unwrap_or_default();
+    let mut seen = needs::addons(&instance.folder, &profile);
+    let ready = ready(env, instance, request, progress, cancel);
+    then(ready, |ready| {
+        let prepare = PrepareRequest {
+            instance: instance.folder.clone(),
+            profile: Some(profile),
+            staging: ready.staging.0,
+            place: ready.place,
+            back_up_saves: !request.no_backup,
+        };
+        let mut said = Vec::new();
+        let ran = around(&prepare, progress, cancel, |progress| {
+            match ready.settings().set(instance) {
+                Ok(set) => seen.done.extend(set),
+                Err(why) => seen.warnings.push(why),
+            }
+            progress.report(&Event::new("the game runs", 0, 0));
+            let mut passing = Passing {
+                to: progress,
+                said: Vec::new(),
+            };
+            let ended = ready.engine.play(&ready.launch, &mut passing, cancel);
+            said = passing.said;
+            ended
+        });
+        let needs_proton = ready.place && !cfg!(windows) && request.proton.is_none();
+        then(ran, |(around, ended)| {
+            outcome(ready.plan, needs_proton, (seen, around), said, ended)
+        })
+    })
 }

@@ -1,64 +1,27 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: rauls-trusty-toolbox/raul-core
-//! The game settings Tale of Two Wastelands needs in a Profile's `Fallout.ini` (#442).
+//! The `Fallout.ini` of a Profile: reading and changing one line, archive invalidation, and what the run folder of a
+//! start needs. What Tale of Two Wastelands needs is in [`ttw`].
 //!
-//! The engine answers with the values in the Profile's `Fallout.ini`, which hold the game's defaults: with them a new
-//! game shows the box "Misconfigured INI settings detected" and plays the New Vegas opening, and the choice of
-//! wasteland never appears. A Profile whose `plugins.txt` lists `TaleOfTwoWastelands.esm` gets the three values of
-//! the "Custom INI" step of the Tale of Two Wastelands guide that its scripts and start quest depend on; when the
-//! master leaves the Profile the values that were set go back. The keys are changed where they are (names without
-//! regard to case), never added a second time, and never written to a `FalloutCustom.ini`, which the engine does not
-//! read from the settings folder.
+//! The keys are changed where they are (names without regard to case), never added a second time, and never written to a
+//! `FalloutCustom.ini`, which the engine does not read from the settings folder.
 
 use std::fmt::Write as _;
 use std::path::Path;
 
-/// The master that makes a Profile a Tale of Two Wastelands Profile.
-pub const TTW_MASTER: &str = "TaleOfTwoWastelands.esm";
+use crate::display::Refusal;
 
-/// One setting: where it is and the two values it takes.
-struct Setting {
-    section: &'static str,
-    key: &'static str,
-    /// With Tale of Two Wastelands.
-    ttw: &'static str,
-    /// The game's own value.
-    default: &'static str,
-}
+pub mod ttw;
 
-const SETTINGS: [Setting; 3] = [
-    // Tale of Two Wastelands' start quest, which shows the choice of wasteland; the default starts New Vegas.
-    Setting {
-        section: "General",
-        key: "SCharGenQuest",
-        ttw: "001FFFF8",
-        default: "00102037",
-    },
-    // The one value its scripts read; 0 gives the "Misconfigured INI settings" box.
-    Setting {
-        section: "BackgroundLoad",
-        key: "bBackgroundLoadLipFiles",
-        ttw: "1",
-        default: "0",
-    },
-    // The guide switches the New Vegas intro film off; no script checks it.
-    Setting {
-        section: "General",
-        key: "sIntroMovie",
-        ttw: "",
-        default: "Fallout INTRO Vsk.bik",
-    },
-];
-
-/// What [`sync`] did.
+/// What a function of this module did.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Outcome {
-    /// Nothing to do: not a Tale of Two Wastelands Profile and nothing of ours to take back, or the values are right.
+    /// Nothing to do: the values are right.
     Unchanged,
     /// The file was written; one line per value that changed.
     Changed(Vec<String>),
-    /// A Tale of Two Wastelands Profile whose `Fallout.ini` does not exist yet and has no default file to start from:
-    /// the engine makes it at its first start and the next start sets the values.
+    /// The `Fallout.ini` does not exist yet and has no default file to start from: the engine makes it at its first
+    /// start and the next start sets the values.
     NoFile,
 }
 
@@ -145,93 +108,6 @@ pub fn set(text: &str, section: &str, key: &str, value: &str) -> String {
         }
     }
     out
-}
-
-/// Whether `plugins_txt` lists the Tale of Two Wastelands master (with or without the `*` of an enabled line).
-#[must_use]
-pub fn lists_ttw(plugins_txt: &str) -> bool {
-    plugins_txt.lines().any(|l| {
-        l.trim()
-            .trim_start_matches('*')
-            .trim()
-            .eq_ignore_ascii_case(TTW_MASTER)
-    })
-}
-
-/// Sets or takes back the values for the Profile whose files are `plugins_txt` and `fallout_ini`; when the file does
-/// not exist and the Profile is a Tale of Two Wastelands one, it is started from `default_ini` (the game's own
-/// `Fallout_default.ini`) when that exists.
-///
-/// With the master listed every value is set to its Tale of Two Wastelands value. Without it a value goes back to the
-/// game's own only when it still holds the Tale of Two Wastelands one, so a setting the person made is kept; the intro
-/// film goes back with the start quest.
-///
-/// # Errors
-/// A file could not be read or written.
-pub fn sync(
-    plugins_txt: &Path,
-    fallout_ini: &Path,
-    default_ini: Option<&Path>,
-) -> Result<Outcome, String> {
-    sync_with(plugins_txt, fallout_ini, default_ini, true)
-}
-
-/// [`sync`] where `master_provided` says whether the staged `Data` folder holds the master. A Profile is a Tale of Two
-/// Wastelands one only when `plugins.txt` lists the master and a Mod provides it: disabling the Tale of Two Wastelands
-/// Mod leaves the master listed, and the values still go back (#442).
-///
-/// # Errors
-/// As [`sync`].
-pub fn sync_with(
-    plugins_txt: &Path,
-    fallout_ini: &Path,
-    default_ini: Option<&Path>,
-    master_provided: bool,
-) -> Result<Outcome, String> {
-    let plugins = std::fs::read_to_string(plugins_txt).unwrap_or_default();
-    let ttw = master_provided && lists_ttw(&plugins);
-    let read = |p: &Path| std::fs::read_to_string(p).map_err(|e| format!("{}: {e}", p.display()));
-    let before = if fallout_ini.is_file() {
-        read(fallout_ini)?
-    } else if !ttw {
-        return Ok(Outcome::Unchanged);
-    } else if let Some(default) = default_ini.filter(|p| p.is_file()) {
-        read(default)?
-    } else {
-        return Ok(Outcome::NoFile);
-    };
-    let mut text = before.clone();
-    let mut said = Vec::new();
-    let quest_is_ttw = get(&text, "General", "SCharGenQuest")
-        .is_some_and(|v| v.eq_ignore_ascii_case(SETTINGS[0].ttw));
-    for (index, s) in SETTINGS.iter().enumerate() {
-        let now = get(&text, s.section, s.key);
-        let want = if ttw {
-            Some(s.ttw)
-        } else {
-            let ours = match index {
-                2 => quest_is_ttw && now.as_deref() == Some(""),
-                _ => now
-                    .as_deref()
-                    .is_some_and(|v| v.eq_ignore_ascii_case(s.ttw)),
-            };
-            ours.then_some(s.default)
-        };
-        if let Some(want) = want
-            && now.as_deref().is_none_or(|v| !v.eq_ignore_ascii_case(want))
-        {
-            text = set(&text, s.section, s.key, want);
-            said.push(format!("[{}] {}={}", s.section, s.key, want));
-        }
-    }
-    if text == before && fallout_ini.is_file() {
-        return Ok(Outcome::Unchanged);
-    }
-    if let Some(parent) = fallout_ini.parent() {
-        std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
-    }
-    std::fs::write(fallout_ini, text).map_err(|e| format!("{}: {e}", fallout_ini.display()))?;
-    Ok(Outcome::Changed(said))
 }
 
 /// The archive that makes the engine take a loose file over the same path in a vanilla archive.
@@ -364,11 +240,12 @@ pub fn sync_archive_invalidation(
     )]))
 }
 
-/// [`sync`] for the run folder `<instance>/run/<profile>` that nvmod prepares: the Profile's lists are
+/// Puts what a Profile needs into the run folder `<instance>/run/<profile>` that nvmod prepares: the settings of Tale of
+/// Two Wastelands ([`ttw`]) when the Profile has it, and archive invalidation. The Profile's lists are
 /// `<instance>/profiles/<profile>/plugins.txt`, the settings are in the run's user data.
 ///
 /// # Errors
-/// As [`sync`].
+/// A file could not be read or written.
 pub fn sync_run_folder(run_dir: &Path) -> Result<Outcome, String> {
     let (Some(profile), Some(instance)) =
         (run_dir.file_name(), run_dir.parent().and_then(Path::parent))
@@ -381,9 +258,33 @@ pub fn sync_run_folder(run_dir: &Path) -> Result<Outcome, String> {
     // The run folder's `Data` is the staged tree: when it exists, the master has to be in it. A folder that is not
     // staged (yet) says nothing, so the list alone decides.
     let data = run_dir.join("Data");
-    let provided = !data.is_dir() || nvmod_instance::find_ci(&data, TTW_MASTER).is_some();
+    let provided = !data.is_dir() || nvmod_instance::find_ci(&data, ttw::MASTER).is_some();
     let default_ini = run_dir.join("Fallout_default.ini");
-    let ttw = sync_with(&plugins, &ini, Some(&default_ini), provided)?;
+    let listed = ttw::listed(&std::fs::read_to_string(&plugins).unwrap_or_default());
+    let file = ttw::IniFile {
+        instance,
+        file: &ini,
+        defaults: Some(&default_ini),
+        kept: None,
+    };
+    let ttw = match ttw::plan(&file, listed && provided) {
+        Ok(settings) => {
+            settings.change.write().map_err(|why| why.to_string())?;
+            let said: Vec<String> = settings
+                .change
+                .lines()
+                .iter()
+                .map(ToString::to_string)
+                .collect();
+            if said.is_empty() {
+                Outcome::Unchanged
+            } else {
+                Outcome::Changed(said)
+            }
+        }
+        Err(Refusal::NoFile(_)) => Outcome::NoFile,
+        Err(why) => return Err(why.to_string()),
+    };
     if invalidation_switched_off(&profile_dir) {
         return Ok(ttw);
     }
@@ -411,7 +312,6 @@ pub fn sync_run_folder(run_dir: &Path) -> Result<Outcome, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use raul_testkit::{covers, ids};
 
     const DEFAULTS: &str = "[General]\r\nsIntroMovie=Fallout INTRO Vsk.bik\r\nSCharGenQuest=00102037\r\nuGridsToLoad=5\r\n\r\n[BackgroundLoad]\r\nbBackgroundLoadLipFiles=0\r\nbUseMultiThreadedFaceGen=1\r\n\r\n[Display]\r\niSize W=1280\r\n";
 
@@ -443,35 +343,6 @@ mod tests {
         // A section that ends the file without a final line ending.
         assert_eq!(set("[A]\nx=1", "A", "y", "2"), "[A]\nx=1\ny=2\n");
         assert_eq!(set("", "A", "y", "2"), "[A]\ny=2\n");
-    }
-
-    #[test]
-    fn the_master_is_found_with_or_without_a_star_in_any_case() {
-        assert!(lists_ttw("FalloutNV.esm\n*taleoftwowastelands.ESM\n"));
-        assert!(lists_ttw("TaleOfTwoWastelands.esm\n"));
-        assert!(!lists_ttw("FalloutNV.esm\nTaleOfTwoWastelands.esp\n"));
-    }
-
-    #[test]
-    fn a_master_no_enabled_mod_provides_does_not_make_a_ttw_profile() {
-        let dir = scratch("provided");
-        let (plugins, ini, default) = (
-            dir.join("plugins.txt"),
-            dir.join("My Games/Fallout.ini"),
-            dir.join("Fallout_default.ini"),
-        );
-        std::fs::write(&default, DEFAULTS).unwrap();
-        std::fs::write(&plugins, "FalloutNV.esm\n*TaleOfTwoWastelands.esm\n").unwrap();
-        assert!(matches!(
-            sync_with(&plugins, &ini, Some(&default), true).unwrap(),
-            Outcome::Changed(_)
-        ));
-        // The Mod is disabled: the master stays listed, nothing provides it, the values go back.
-        assert!(matches!(
-            sync_with(&plugins, &ini, Some(&default), false).unwrap(),
-            Outcome::Changed(_)
-        ));
-        assert_eq!(std::fs::read_to_string(&ini).unwrap(), DEFAULTS);
     }
 
     #[test]
@@ -511,89 +382,6 @@ mod tests {
         assert_eq!(
             std::fs::read_to_string(&ini).unwrap(),
             with_archive_invalidation(DEFAULTS, None)
-        );
-    }
-
-    #[test]
-    fn a_ttw_profile_gets_the_values_and_a_plain_one_keeps_the_defaults() {
-        covers(&[ids::detect::config::TTW_GAME_SETTINGS]);
-        let dir = scratch("sync");
-        let (plugins, ini, default) = (
-            dir.join("plugins.txt"),
-            dir.join("My Games/Fallout.ini"),
-            dir.join("Fallout_default.ini"),
-        );
-        std::fs::write(&default, DEFAULTS).unwrap();
-
-        // Plain Profile, no file: nothing is made.
-        std::fs::write(&plugins, "FalloutNV.esm\n").unwrap();
-        assert_eq!(
-            sync(&plugins, &ini, Some(&default)).unwrap(),
-            Outcome::Unchanged
-        );
-        assert!(!ini.exists());
-
-        // The master is listed: the file starts from the game's defaults and gets the three values.
-        std::fs::write(&plugins, "FalloutNV.esm\n*TaleOfTwoWastelands.esm\n").unwrap();
-        let Outcome::Changed(said) = sync(&plugins, &ini, Some(&default)).unwrap() else {
-            panic!("expected a change");
-        };
-        assert_eq!(said.len(), 3, "{said:?}");
-        let text = std::fs::read_to_string(&ini).unwrap();
-        assert_eq!(get(&text, "General", "SCharGenQuest").unwrap(), "001FFFF8");
-        assert_eq!(
-            get(&text, "BackgroundLoad", "bBackgroundLoadLipFiles").unwrap(),
-            "1"
-        );
-        assert_eq!(get(&text, "General", "sIntroMovie").unwrap(), "");
-        assert_eq!(
-            get(&text, "Display", "iSize W").unwrap(),
-            "1280",
-            "the rest is kept"
-        );
-        assert_eq!(text.matches("SCharGenQuest").count(), 1);
-        assert!(text.contains("\r\n") && !text.replace("\r\n", "").contains('\n'));
-        // Again: nothing changes.
-        assert_eq!(
-            sync(&plugins, &ini, Some(&default)).unwrap(),
-            Outcome::Unchanged
-        );
-
-        // The master leaves: the values go back.
-        std::fs::write(&plugins, "FalloutNV.esm\n").unwrap();
-        assert!(matches!(
-            sync(&plugins, &ini, Some(&default)).unwrap(),
-            Outcome::Changed(_)
-        ));
-        assert_eq!(std::fs::read_to_string(&ini).unwrap(), DEFAULTS);
-    }
-
-    #[test]
-    fn a_setting_the_person_made_is_kept_when_the_master_leaves() {
-        covers(&[ids::detect::config::PERSON_SETTING_KEPT]);
-        let dir = scratch("kept");
-        let (plugins, ini) = (dir.join("plugins.txt"), dir.join("Fallout.ini"));
-        std::fs::write(&plugins, "FalloutNV.esm\n").unwrap();
-        std::fs::write(&ini, "[General]\nSCharGenQuest=00AAAAAA\nsIntroMovie=\n[BackgroundLoad]\nbBackgroundLoadLipFiles=1\n").unwrap();
-        sync(&plugins, &ini, None).unwrap();
-        let text = std::fs::read_to_string(&ini).unwrap();
-        assert_eq!(get(&text, "General", "SCharGenQuest").unwrap(), "00AAAAAA");
-        // The intro film stays off, since the start quest was not ours; the lip-file value was ours.
-        assert_eq!(get(&text, "General", "sIntroMovie").unwrap(), "");
-        assert_eq!(
-            get(&text, "BackgroundLoad", "bBackgroundLoadLipFiles").unwrap(),
-            "0"
-        );
-    }
-
-    #[test]
-    fn a_ttw_profile_without_any_file_to_start_from_says_so() {
-        let dir = scratch("nofile");
-        let plugins = dir.join("plugins.txt");
-        std::fs::write(&plugins, "TaleOfTwoWastelands.esm\n").unwrap();
-        assert_eq!(
-            sync(&plugins, &dir.join("Fallout.ini"), None).unwrap(),
-            Outcome::NoFile
         );
     }
 
