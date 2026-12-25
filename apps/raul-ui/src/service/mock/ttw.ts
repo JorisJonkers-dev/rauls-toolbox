@@ -97,6 +97,7 @@ export function ttwChanges(world: World): Changes {
         instance: at.name,
         profile: request.profile ?? at.selected,
         mod_name: NAME,
+        title: NAME,
         version: VERSION,
         files: 41_200,
         plugins: [`${NAME}.esm`],
