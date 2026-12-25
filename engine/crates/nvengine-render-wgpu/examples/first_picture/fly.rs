@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! A camera that flies. It belongs to this example only: in the game it is the player who looks.
+
+use bevy::app::AppExit;
+use bevy::ecs::message::MessageWriter;
+use bevy::ecs::system::{Local, Res, ResMut};
+use bevy::input::ButtonInput;
+use bevy::input::keyboard::KeyCode;
+use bevy::input::mouse::{AccumulatedMouseMotion, MouseButton};
+use bevy::math::{EulerRot, Quat, Vec2, Vec3};
+use bevy::time::{Real, Time};
+use nvengine_render::CameraState;
+
+/// Metres in a second, and how much faster it is with the shift key.
+const SPEED: f32 = 3.0;
+const FAST: f32 = 4.0;
+/// Radians for each step of the mouse.
+const TURN: f32 = 0.003;
+/// It never looks quite straight up or down, because there is no left and right there.
+const STEEPEST: f32 = 1.55;
+
+/// W, S, A and D fly ahead, back, left and right, E and Q up and down.
+const KEYS: [(KeyCode, Vec3); 6] = [
+    (KeyCode::KeyW, Vec3::NEG_Z),
+    (KeyCode::KeyS, Vec3::Z),
+    (KeyCode::KeyA, Vec3::NEG_X),
+    (KeyCode::KeyD, Vec3::X),
+    (KeyCode::KeyE, Vec3::Y),
+    (KeyCode::KeyQ, Vec3::NEG_Y),
+];
+
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Bevy hands a system its parameters by value"
+)]
+pub fn fly(
+    keys: Res<'_, ButtonInput<KeyCode>>,
+    buttons: Res<'_, ButtonInput<MouseButton>>,
+    mouse: Res<'_, AccumulatedMouseMotion>,
+    time: Res<'_, Time<Real>>,
+    mut turned: Local<'_, Vec2>,
+    mut camera: ResMut<'_, CameraState>,
+    mut exit: MessageWriter<'_, AppExit>,
+) {
+    if keys.just_pressed(KeyCode::Escape) {
+        exit.write(AppExit::Success);
+    }
+    if buttons.pressed(MouseButton::Right) {
+        *turned -= mouse.delta * TURN;
+        turned.y = turned.y.clamp(-STEEPEST, STEEPEST);
+        camera.rotation = Quat::from_euler(EulerRot::YXZ, turned.x, turned.y, 0.0);
+    }
+    let pressed = KEYS.iter().filter(|(key, _)| keys.pressed(*key));
+    let way: Vec3 = pressed.map(|(_, way)| *way).sum();
+    let fast = keys.pressed(KeyCode::ShiftLeft);
+    let speed = if fast { SPEED * FAST } else { SPEED };
+    let step = camera.rotation * way.normalize_or_zero() * speed * time.delta_secs();
+    camera.place += step;
+}
