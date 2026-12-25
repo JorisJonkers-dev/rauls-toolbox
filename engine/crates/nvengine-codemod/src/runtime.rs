@@ -233,9 +233,8 @@ pub trait ModInstance {
 
 /// A sandbox technology: it turns a mod's program into an instance.
 ///
-/// This trait is the whole seam. The host never names a technology. One implementation is
-/// planned for WebAssembly components and one for Luau; neither is in the repository yet, and
-/// the tests use a fake.
+/// This trait is the whole seam. The host never names a technology. `nvengine-codemod-wasm` is the
+/// one for WebAssembly components, and one for Luau is planned. The tests of this crate use a fake.
 pub trait ModRuntime {
     /// Loads a program. Loading may run code of the program, so it has a budget like any call.
     fn load(

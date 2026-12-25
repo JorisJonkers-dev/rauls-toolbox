@@ -33,15 +33,16 @@ A program that was stopped is thrown away, and the next call starts with a new o
 
 No code of the mod runs for that, because a program with start code is refused. Compilers write such code for a language that makes its global values before anything else, like C++ or Go. A mod in Rust has none.
 
-One new instance and a call that does nothing take this long, on an AMD Ryzen 7 5800X3D:
+One new instance and a small call take this long, on an AMD Ryzen 7 5800X3D:
 
 | The program has | A tick | Another call in the same tick |
 | --- | --- | --- |
 | 64 KiB of memory | 15 µs | 0.2 µs |
+| 1.1 MiB, the sample mod in Rust | 20 µs | |
 | 1.25 MiB, with 300 KB of data | 120 µs | 0.2 µs |
 | 12.5 MiB, with 1 MB of data | 140 µs | 0.2 µs |
 
-A million steps, the limit of one call, take between 0.2 and 5 ms. A small program loads in 3 ms.
+A million steps, the limit of one call, take between 0.2 and 5 ms. A program of a few lines loads in 3 ms, and the sample mod in 60 ms.
 
 ## The same on every machine
 

@@ -173,8 +173,9 @@ A code mod is a program by a mod author that the engine runs in a sandbox. The i
 the WIT file `engine/crates/nvengine-modsdk/wit/mod.wit`. `nvengine-codemod` is the host. It
 reads the manifest, puts the mods in their order, checks what the player granted, hands over
 events and rows, takes commands, keeps the limits, and goes on when a mod fails. The
-`ModRuntime` trait is what a sandbox technology implements. No real runtime is linked yet; the
-tests of the host use a made-up one.
+`ModRuntime` trait is what a sandbox technology implements. `nvengine-codemod-wasm` does it for
+WebAssembly components, with Wasmtime. The tests of the host run with it and with a made-up one. No
+game loads a mod yet. How an author writes one: [code-mods.md](features/code-mods.md).
 
 The interface and the SDK are GPL-3.0-only. A code mod must state a GPL-3.0-compatible
 licence in its manifest, and the host refuses any other.
@@ -185,7 +186,8 @@ function, `call`, for every row of the function table:
 - **Something to read or to change:** add a row to the function table
   ([section 1](#1-script-function-table)) with its `needs` and its `effect`. A row that reads
   answers at once. A row that writes becomes a command, and a later delivery says what became of
-  it. A mod cannot call a row that does both. A row whose `needs` no permission covers yet comes with a new word in
+  it. A mod cannot call a row that does both. The SDK makes a typed function for every row that has a
+  body, by itself. A row whose `needs` no permission covers yet comes with a new word in
   `Capability` of `nvdata-script`.
 - **A kind of event or of row to follow, or a hook:** add it with its name and its permission to
   the `Offer` that starts the host.
@@ -200,8 +202,11 @@ Only what fits neither changes the interface:
    `call.rs`. It counts the call, then checks the permission, and only then does something.
 4. For a function of the mod: add a method to `ModInstance` and call it from `host.rs` through
    `enter`, which holds the limits and what follows a failure.
-5. Teach the made-up runtime in `tests/host/made_up.rs` to use it. Test it with the permission,
-   without it, and each way in which a function of a mod can fail.
+5. Teach both runtimes to use it: the real one in `nvengine-codemod-wasm`, and the made-up one in
+   `tests/host/interpreter.rs` of the host. The guest side is `guest.rs` and `export_mod.txt` in
+   the SDK.
+6. Test it with the permission, without it, and each way in which a function of a mod can fail.
+   The programs in `tests/host/compiled.rs` of `nvengine-codemod-wasm` run the same tests.
 
 A function passes plain values: never a reference into the engine, and never game text or asset
 bytes that the mod could send elsewhere. The skill `add-code-mod-interface` has the same steps
