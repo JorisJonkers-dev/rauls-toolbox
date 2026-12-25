@@ -108,7 +108,7 @@ impl ScriptedPlayer {
     pub fn wish(&self, tick: u64, feet: Position) -> Wish {
         let mut ends = 0;
         let now = self.list.iter().position(|(_, ticks)| {
-            ends += ticks;
+            ends = u64::saturating_add(ends, *ticks);
             tick < ends
         });
         let rest = now.map_or(&[][..], |now| &self.list[now..]);

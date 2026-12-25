@@ -42,7 +42,7 @@ The quarters, the rows of the opacity and the direction of the axes are those of
 
 ## A test of what is drawn
 
-`DigestBackend` of [nvengine-testkit](../nvengine-testkit) hashes a frame in the place of drawing it. Only tests link that crate. The tests of this one that use it are in `tests/scene.rs`.
+`DigestBackend` of [nvengine-testkit](../nvengine-testkit) hashes a frame in the place of drawing it. Only tests and examples link that crate. The tests of this one that use it are in `tests/scene.rs`.
 
 It keeps the scene as a backend that uploads does: it takes in only what the frame lists as changed, and hashes what it has then. It fails when that is not the whole scene.
 

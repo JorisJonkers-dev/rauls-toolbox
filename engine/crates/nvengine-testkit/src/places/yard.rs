@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! A plate of grass in a worldspace without a land, with a few things of one colour each. A test of a picture begins here,
-//! because nothing else is there. Its ids are 0x10 to 0x2f and 0x200.
+//! because nothing else is there. Its ids are 0x10 to 0x2f, 0x200 and 0x201.
 
 use bevy::math::Vec3;
 use nvsim_actors::Look;
