@@ -4,6 +4,7 @@
 id = "terrain.worlds"
 title = "Worlds and land"
 origin = "original"
+ported_from = "lodwright-rs"
 notes = "Reading worlds, cells and land heights from the load order (docs/components/lodwright/design.md, Pipeline 1 and 2)."
 
 [[item]]

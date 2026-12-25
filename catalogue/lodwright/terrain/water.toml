@@ -4,6 +4,7 @@
 id = "terrain.water"
 title = "Far water"
 origin = "original"
+ported_from = "lodwright-rs"
 notes = "Water planes in terrain blocks (docs/components/lodwright/spec/terrain-lod.md section 7)."
 
 [[item]]

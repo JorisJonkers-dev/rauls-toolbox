@@ -4,6 +4,7 @@
 id = "contract.documents"
 title = "JSON documents"
 origin = "ours"
+ported_from = "lodwright-rs"
 notes = "Every document is a contract with a schema (docs/components/lodwright/contracts.md)."
 
 [[item]]

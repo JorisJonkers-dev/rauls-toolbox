@@ -4,6 +4,7 @@
 id = "load_order.input"
 title = "Load order input"
 origin = "original"
+ported_from = "loot-rs"
 item_column = "Item"
 status_column = "Status"
 notes_column = "Notes"

@@ -4,6 +4,7 @@
 id = "check.pins"
 title = "Pinned reference lists"
 origin = "ours"
+ported_from = "tally"
 
 [[item]]
 id = "commit"

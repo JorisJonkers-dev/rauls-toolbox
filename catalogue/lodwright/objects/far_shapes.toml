@@ -4,6 +4,7 @@
 id = "objects.far_shapes"
 title = "Far shapes from full models"
 origin = "ours"
+ported_from = "lodwright-rs"
 notes = "Objects without a LOD model drawn from a simplified full model (docs/components/lodwright/contracts/options/far-shapes-from-full-models.md)."
 
 [[item]]

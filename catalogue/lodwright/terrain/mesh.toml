@@ -4,6 +4,7 @@
 id = "terrain.mesh"
 title = "Terrain blocks and meshes"
 origin = "original"
+ported_from = "lodwright-rs"
 notes = "Terrain LOD blocks at levels 4, 8, 16 and 32 (docs/components/lodwright/spec/terrain-lod.md, docs/components/lodwright/design.md)."
 
 [[item]]

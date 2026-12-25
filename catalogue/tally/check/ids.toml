@@ -4,6 +4,7 @@
 id = "check.ids"
 title = "Catalogue ids"
 origin = "ours"
+ported_from = "tally"
 
 [[item]]
 id = "syntax"

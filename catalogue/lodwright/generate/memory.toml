@@ -4,6 +4,7 @@
 id = "generate.memory"
 title = "Memory budget"
 origin = "ours"
+ported_from = "lodwright-rs"
 notes = "limits.memory_mib scales the terrain workers and never changes a byte (docs/components/lodwright/contracts.md, Memory budget)."
 
 [[item]]

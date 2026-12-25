@@ -4,6 +4,7 @@
 id = "trees.lod"
 title = "Tree LOD"
 origin = "original"
+ported_from = "lodwright-rs"
 notes = "Tree list, blocks and atlas from the billboards mods ship (docs/components/lodwright/spec/object-lod.md section 3)."
 
 [[item]]

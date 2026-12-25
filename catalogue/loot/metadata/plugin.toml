@@ -4,6 +4,7 @@
 id = "metadata.plugin"
 title = "Plugin entry"
 origin = "original"
+ported_from = "loot-rs"
 reference = "libloot"
 item_column = "Feature"
 status_column = "Status"

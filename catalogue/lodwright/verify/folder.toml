@@ -4,6 +4,7 @@
 id = "verify.folder"
 title = "Verifying a folder"
 origin = "ours"
+ported_from = "lodwright-rs"
 notes = "`raul lod verify` checks an output folder and compares it with a reference (docs/components/lodwright/contracts.md, Verify)."
 
 [[item]]

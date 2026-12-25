@@ -4,6 +4,7 @@
 id = "objects.selection"
 title = "Which objects enter the far view"
 origin = "original"
+ported_from = "lodwright-rs"
 notes = "Selection of placed references for object LOD (docs/components/lodwright/spec/object-lod.md)."
 
 [[item]]

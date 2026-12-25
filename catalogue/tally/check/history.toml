@@ -4,6 +4,7 @@
 id = "check.history"
 title = "History against the base and main"
 origin = "ours"
+ported_from = "tally"
 
 [[item]]
 id = "removed"

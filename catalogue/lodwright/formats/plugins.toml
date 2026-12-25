@@ -4,6 +4,7 @@
 id = "formats.plugins"
 title = "Plugins"
 origin = "original"
+ported_from = "lodwright-rs"
 notes = "Reading plugins (docs/components/lodwright/design.md). The archive and plugin header readers, the archive writer, the stub plugin and the asset resolver moved to catalogue/nvdata with their code."
 
 [[item]]

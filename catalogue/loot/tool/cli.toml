@@ -5,6 +5,7 @@
 id = "tool.cli"
 title = "Additions of this project"
 origin = "ours"
+ported_from = "loot-rs"
 
 [[item]]
 id = "check_command"

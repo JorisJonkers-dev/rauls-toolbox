@@ -4,6 +4,7 @@
 id = "sorting.not_ported"
 title = "Messages of the LOOT application that are not ported"
 origin = "original"
+ported_from = "loot-rs"
 item_column = "LOOT message"
 status_column = "Decision"
 notes_column = "Reason"

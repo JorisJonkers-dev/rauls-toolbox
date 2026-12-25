@@ -3,6 +3,7 @@
 id = "install.order"
 title = "Asset order and unfinished installs"
 origin = "ours"
+ported_from = "ttwright-rs"
 notes = "What this project adds to the installer: the order of assets that depend on each other, the check before the first write, and the marker of an install that did not finish."
 
 [[item]]

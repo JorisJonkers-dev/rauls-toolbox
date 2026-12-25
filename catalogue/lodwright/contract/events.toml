@@ -4,6 +4,7 @@
 id = "contract.events"
 title = "Progress events"
 origin = "ours"
+ported_from = "lodwright-rs"
 notes = "One JSON line per finished block, and the same events through the library (docs/components/lodwright/contracts.md, Progress events)."
 
 [[item]]

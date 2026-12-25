@@ -7,51 +7,61 @@ origin = "ours"
 
 [[item]]
 id = "term"
+ported_from = "tally"
 title = "Terminal text with bars"
 status = "implemented"
 
 [[item]]
 id = "md"
+ported_from = "tally"
 title = "Markdown tables"
 status = "implemented"
 
 [[item]]
 id = "json"
+ported_from = "tally"
 title = "JSON, schema tally-report.v1"
 status = "implemented"
 
 [[item]]
 id = "svg"
+ported_from = "tally"
 title = "SVG with one stacked bar per area, in plain words: tested on all OSes, tested on some OSes, has a test, built, not built yet"
 status = "implemented"
 
 [[item]]
 id = "depth"
+ported_from = "tally"
 title = "Depth 1 areas, 2 groups, 3 items with their tests"
 status = "implemented"
 
 [[item]]
 id = "missing"
+ported_from = "tally"
 title = "--missing keeps only missing items"
 status = "implemented"
 
 [[item]]
 id = "origin"
+ported_from = "tally"
 title = "--origin keeps only original or our own items"
 status = "implemented"
 
 [[item]]
 id = "headline"
+ported_from = "tally"
 title = "report.total and report.leave_out_of_total pick what the first row counts"
 status = "implemented"
 
 [[item]]
 id = "works"
+ported_from = "tally"
 title = "Missing items that work another way (evidence works) get their own segment, count and Markdown column"
 status = "implemented"
 
 [[item]]
 id = "share"
+ported_from = "tally"
 title = "An area whose items have shares gets a second bar: the average done share and the share that works another way"
 status = "implemented"
 

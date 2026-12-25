@@ -4,6 +4,7 @@
 id = "check.generator"
 title = "The build.rs generator"
 origin = "ours"
+ported_from = "tally"
 
 [[item]]
 id = "reader"
