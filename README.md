@@ -18,14 +18,26 @@ function or a code mod ([ADR 0042](docs/adr/0042-no-windows-plugin-loading-in-th
 
 ## Status
 
-Early setup. The repository holds the rules, the structure and the tooling that the code will
-land in. Nothing here is playable yet. [docs/bootstrap-status.md](docs/bootstrap-status.md)
-shows which setup steps are done.
+There is no release yet. Raul works when you build it from source. The engine cannot play the game
+yet: its parts are being built. [The site](https://jorisjonkers-dev.github.io/rauls-toolbox/) has a
+demo of Raul, a guide, and every feature of Raul and of the foundations with its state. The list for
+the engine is still being made.
+
+[<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://jorisjonkers-dev.github.io/rauls-toolbox/progress/raul-dark.svg">
+  <img alt="Raul: how many of its features are built" src="https://jorisjonkers-dev.github.io/rauls-toolbox/progress/raul-light.svg">
+</picture>](https://jorisjonkers-dev.github.io/rauls-toolbox/progress/raul/)
+
+[<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://jorisjonkers-dev.github.io/rauls-toolbox/progress/foundations-dark.svg">
+  <img alt="The foundations: how many of its features are built" src="https://jorisjonkers-dev.github.io/rauls-toolbox/progress/foundations-light.svg">
+</picture>](https://jorisjonkers-dev.github.io/rauls-toolbox/progress/foundations/)
 
 ## Where to start
 
 | You want to | Read |
 | --- | --- |
+| See what Raul can do and how | [docs/features/INDEX.md](docs/features/INDEX.md) |
 | Help out | [CONTRIBUTING.md](CONTRIBUTING.md) |
 | Know what may and may not go into this repository | [LEGAL.md](LEGAL.md) |
 | Find where the old repositories' code will live | [docs/where-things-go.md](docs/where-things-go.md) |
