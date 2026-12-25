@@ -652,7 +652,7 @@ fn a_mod_goes_into_a_group_out_of_one_or_into_an_empty_one_with_one_reorder() {
 fn a_list_or_a_mods_folder_that_cannot_be_read_does_not_make_a_mod_unlisted() {
     let s = Scratch::new();
     // A folder in the place of a file, and a file in the place of a folder.
-    let list = s.root().join("profiles/Alt/modlist.txt");
+    let list = s.root().join("profiles").join("Alt").join("modlist.txt");
     std::fs::remove_file(&list).unwrap();
     std::fs::create_dir(&list).unwrap();
     let (code, _, err) = s.run(&["unlisted"]);

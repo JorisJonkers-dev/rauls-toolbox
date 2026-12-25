@@ -107,7 +107,7 @@ fn list_shows_saves_with_plugin_counts_and_unreadable_ones() {
 #[test]
 fn a_save_folder_that_cannot_be_read_is_not_shown_as_empty() {
     let s = Scratch::new();
-    let saves = s.root().join("profiles/A/saves");
+    let saves = s.root().join("profiles").join("A").join("saves");
     let _ = std::fs::remove_dir(&saves);
     std::fs::write(&saves, "in the way").unwrap();
     for verb in ["list", "checksum"] {

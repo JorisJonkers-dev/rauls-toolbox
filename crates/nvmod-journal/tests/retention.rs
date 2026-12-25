@@ -132,7 +132,7 @@ fn retention_json_sets_the_numbers_and_a_missing_key_keeps_its_default() {
 #[test]
 fn a_damaged_retention_json_removes_nothing_and_is_named() {
     let mut s = Scratch::new();
-    let file = s.root().join(".nvmod/retention.json");
+    let file = s.root().join(".nvmod").join("retention.json");
     for age in 0..25 {
         s.entry("Default", age, "complete");
     }
@@ -153,8 +153,11 @@ fn a_pass_removes_nothing_while_the_profiles_or_the_journal_cannot_be_read() {
     let mut s = Scratch::new();
     let removal = s.removal("Default", 20 * DAY, "Old", b"old");
     // A file in the place of a folder cannot be listed, on every system.
-    for folder in ["profiles", ".nvmod/journal"] {
-        let (path, away) = (s.root().join(folder), s.root().join("away"));
+    for path in [
+        s.root().join("profiles"),
+        s.root().join(".nvmod").join("journal"),
+    ] {
+        let away = s.root().join("away");
         fs::rename(&path, &away).unwrap();
         fs::write(&path, b"in the way").unwrap();
         for dry_run in [true, false] {

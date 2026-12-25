@@ -176,7 +176,7 @@ fn a_choice_of_the_player_that_cannot_be_read_refuses_the_run_before_the_first_c
         f.put("profiles/A/fallout.ini", FALLOUT_INI.as_bytes());
         f.put("profiles/A/modlist.txt", b"+Low\r\n");
         f.put("mods/Low/INI Tweaks/a.ini", b"[Display]\r\nfoo=low\r\n");
-        let path = f.root().join(file);
+        let path = f.root().join(file.split('/').collect::<PathBuf>());
         let _ = fs::remove_file(&path);
         fs::write(&path, vec![b';'; 17 * 1024 * 1024]).unwrap();
         let before = snapshot(f.scratch.path());

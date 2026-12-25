@@ -234,7 +234,7 @@ mod tests {
         ] {
             let got = checksums_on(&fs, Path::new("/s"));
             assert!(
-                matches!(&got, Err(Error::Refused(why)) if why.starts_with(named)),
+                matches!(&got, Err(Error::Refused(why)) if why.replace('\\', "/").starts_with(named)),
                 "{got:?}"
             );
         }

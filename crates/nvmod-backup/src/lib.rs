@@ -676,7 +676,7 @@ mod tests {
     #[test]
     fn a_config_that_is_there_and_cannot_be_read_is_not_taken_for_the_defaults() {
         let s = scratch();
-        let file = s.instance.root.join(".nvmod/backups.json");
+        let file = s.instance.root.join(".nvmod").join("backups.json");
         fs::create_dir_all(file.parent().unwrap()).unwrap();
         let refused = || match load_config(&s.instance).unwrap_err() {
             Error::Refused(why) => assert!(why.starts_with(&file.display().to_string()), "{why}"),
