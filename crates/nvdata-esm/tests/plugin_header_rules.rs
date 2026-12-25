@@ -31,13 +31,13 @@ fn own(bytes: &[u8], rules: Rules) -> Result<(bool, Option<u32>, Vec<String>), H
 
 /// What `esplugin` says: the master flag and the masters.
 ///
-/// It reserves as much memory as the header says before it reads, up to 4 GiB for a damaged one. It refuses a record
-/// that is longer than the file either way, so it is not asked about one.
+/// It reserves as much memory as the header says before it reads, up to 4 GiB for a damaged one. So it is not asked about a
+/// record that is longer than the file by that much; it refuses every record that is longer than the file.
 fn esplugin(bytes: &[u8]) -> Result<(bool, Vec<String>), String> {
     if let (Some(b"TES4"), Some(size)) = (bytes.get(..4), bytes.get(4..8)) {
-        let size = u32::from_le_bytes(size.try_into().expect("four bytes"));
-        if bytes.len() < size as usize {
-            return Err("the first record is longer than the file".to_owned());
+        let size = u32::from_le_bytes(size.try_into().expect("four bytes")) as usize;
+        if size > bytes.len() + (1 << 24) {
+            return Err("the first record is much longer than the file".to_owned());
         }
     }
     let mut plugin = Plugin::new(GameId::FalloutNV, Path::new("x.esp"));
