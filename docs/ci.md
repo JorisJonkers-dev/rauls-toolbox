@@ -146,6 +146,53 @@ The merge queue waits for the root tests on Windows. In three runs on 25 Decembe
 took 16 min 19 s, 20 min 34 s and 20 min 6 s, and no job of another system more than 13 min 25 s. So Windows has three
 parts since #409.
 
+The window (#438), code mods (#442) and the renderer (#449) made it slower again that day. Six runs that started between
+14:52 and 15:50 UTC, before the changes of #463 (51802701328, 51806687072, 51806970640, 51809355287, 51809699788,
+51809804930), took 28 to 34 minutes. Middle value in minutes, and the highest in brackets:
+
+| Job | Waited for a machine | Worked |
+| --- | --- | --- |
+| Engine tests on Windows | 0 | 28 (28) |
+| Window on Windows | 0 | 18 (23) |
+| Root tests on Windows, three parts | 0 | 16 (19), 11 (12), 12 (14) |
+| Engine tests on macOS | 9 (20) | 17 (17) |
+| Window on macOS | 8 (20) | 13 (15) |
+| Root tests on macOS, two parts | 8 (18), 11 (23) | 12 (15), 12 (16) |
+| Engine tests on Linux | 0 | 13 (14) |
+| Window on Linux | 0 | 11 (13) |
+| Root tests on Linux, two parts | 0 | 8 (9), 9 (10) |
+| Clippy, engine and root | 0 | 8 (9), 5 (5) |
+| Front end | 0 | 8 (8) |
+| Guard | 0 | 1 (1) |
+
+Only macOS waits. GitHub gives five such machines to the whole repository at once, and a run asks for four, for 53 machine
+minutes together. Windows needs 86 and Linux 61, and there are enough of those.
+
+Since #470 the caches are filled right after such a merge. The first two runs with them began at 18:11 UTC on the same day
+(A is 51827210312, B is 51827212475):
+
+| Job | Worked before | Run A | Run B |
+| --- | --- | --- | --- |
+| Engine tests on Windows | 28 min | 3 min 35 s | 5 min 17 s |
+| Window on Windows | 18 min | 3 min 21 s | 5 min 29 s |
+| Root tests on Windows, three parts | 16, 11 and 12 min | 15 min 19 s, 11 min 57 s, 11 min 36 s | 11 min 47 s, 12 min 1 s, 7 min 31 s |
+| Engine tests on macOS | 17 min | 3 min 4 s | 3 min 9 s |
+| Window on macOS | 13 min | 8 min 5 s, before its cache was there | 4 min 11 s |
+| Root tests on macOS, two parts | 12 and 12 min | 8 min 59 s, and 16 min 2 s without its cache | 9 min 8 s, 7 min 48 s |
+| Engine tests on Linux | 13 min | 2 min 20 s | 2 min 8 s |
+| Window on Linux | 11 min | 3 min 26 s | 4 min 10 s |
+| Root tests on Linux, two parts | 8 and 9 min | 6 min 46 s, 6 min 52 s | 7 min 12 s, 8 min 43 s |
+
+Run A took 21 min 30 s and run B 30 min 46 s, because the macOS jobs waited 3 to 18 minutes in A and 15 to 26 in B for
+machines that other groups held. No other job waited longer than half a minute. The longest jobs are now the root tests on
+Windows. A cache cannot help them any further: they compile no package of others, only our own crates, and those build
+faster [without optimisation](#our-own-crates-without-optimisation). One job of run A was refused its cache
+([why](#why-only-the-fuzz-targets-use-sccache)). Neither change is in these numbers. Measure again when both are on `main`.
+
+A run still asks for four macOS machines, two of them for the root tests. One machine for those would not help. By an
+estimate from the times above, with all three changes the last macOS job of a single group ends after 6 minutes with four
+machines and after 10 with three. With five groups at once it is 20 minutes against 22.
+
 Three things followed from the first measurement:
 
 - **The compiler cache cannot help the tests much.** 955 of the 1,326 compile steps of the Windows job are test
@@ -155,6 +202,19 @@ Three things followed from the first measurement:
   that no other run can read, which pushed out what `main` had saved. Only a run on `main` writes now.
 - **Only a run on `main` can fill the cache of the fuzz targets**, so the nightly run has the job as well. The same holds
   for the front end, and for the window since #463.
+
+### What only the owner can change
+
+Nothing here is done. Each needs a setting of the repository, money, or a decision on what the queue may leave out.
+
+| What | Gain | Price | Recommendation |
+| --- | --- | --- | --- |
+| Ask GitHub Support for more macOS machines. Every plan below Enterprise has five at once, and [Support can raise it](https://docs.github.com/en/actions/reference/limits) | Twice the machines halve the wait when several groups are in the queue | A ticket. GitHub may say no | Do it |
+| No tests on macOS and Windows for a change of documents alone | 8 of the last 60 merges, each a whole set of macOS and Windows jobs | Linux still runs every test, so what remains is a test that reads a document and fails on macOS or Windows alone, for example on a line end. The nightly run finds it, after the merge | Do it |
+| No engine tests and no window on macOS and Windows for a change that cannot reach them (`cargo xtask affected`) | Beyond the row above, 8 of 60 merges leave out the engine and 7 the window: about 4 minutes of a machine each once the caches are filled | The same, and a mistake in how the plan follows the crates | Not now. It saves too little |
+| Build fewer groups at once (`max_entries_to_build`, 5 today) | Less work is thrown away when a group fails | Machines are given out in the order of the groups already, so a group that passes is no faster | Leave it |
+| Merge when only the last group of several is green (`grouping_strategy: HEADGREEN`) | A group that fails by chance no longer stops one behind it that holds the same change and passes, as with #461 and #465 on 25 December. By GitHub's documentation, not tried here | As many runs as before, and `main` can hold a commit that failed by itself | Not now. First repair the tests that fail by chance, as #475 and #480 do |
+| Larger macOS machines | 5 cores for 3 | [$0.102 a minute](https://docs.github.com/en/billing/reference/actions-runner-pricing), also for a public repository, and they count among the same five | No |
 
 ### When a group fails
 
@@ -419,6 +479,22 @@ stay as they were. Both last until the next night at most.
 
 GitHub keeps 10 GB for a repository. Above that it takes away what was not read for the longest time. So a cache that
 every run reads stays, also when the store is full, and what goes first is the cache of an earlier day.
+
+Sizes on 25 December 2026, 18:40 UTC, of the newest of each, for Linux, macOS and Windows:
+
+| Cache | Size | Worth its room |
+| --- | --- | --- |
+| Engine | 853, 935 and 1,205 MB | Yes. Without it the engine tests took 13, 17 and 28 minutes, with it 2, 3 and 4 to 5 |
+| Root | 516, 505 and 652 MB | Yes. 3 to 9 minutes for each of the seven test jobs |
+| Window | 628, 469 and 637 MB | Yes. Without it the job took 11, 13 and 18 minutes, with it 3 to 5 on Linux and Windows |
+| Front end | 381 MB | Yes. Read by every run |
+| `xtask` | 292 MB | Yes. Read by Guard, and by three jobs of every pull request |
+| Fuzz targets | 240 MB, and what sccache holds for them | Yes, for pull requests that touch a target |
+| Tools of mise | 562 MB in five entries | Yes. Read by every job |
+| sccache for all other jobs | 2,700 MB in 2,070 entries | No. Gone since #463 |
+
+Together that is about 8 GB. When a lock file changes, a second copy of its cache comes beside the first, up to 3 GB, and
+the store can be full until the older one is taken away. No run reads that one any more, so it goes first.
 
 A workflow that runs on every push to `main` must not save a Cargo cache. The one for the site did: on 25 December 2026
 it had filled 2.4 GB with nine copies of the same tools in seven hours, because nearly every merge changes a manifest or a
