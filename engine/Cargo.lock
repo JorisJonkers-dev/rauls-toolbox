@@ -3863,11 +3863,11 @@ name = "nvengine-render"
 version = "0.0.0"
 dependencies = [
  "bevy",
- "nvbase-digest",
  "nvdata-resolve",
  "nvengine-loop",
  "nvengine-mirror",
  "nvengine-settings",
+ "nvengine-testkit",
  "nvengine-world",
  "nvsim-core",
  "nvsim-world",
@@ -3947,6 +3947,17 @@ dependencies = [
  "nvsim-script",
  "nvsim-testkit",
  "nvsim-world",
+]
+
+[[package]]
+name = "nvengine-testkit"
+version = "0.0.0"
+dependencies = [
+ "bevy",
+ "nvbase-digest",
+ "nvdata-resolve",
+ "nvengine-render",
+ "nvsim-core",
 ]
 
 [[package]]

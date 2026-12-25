@@ -14,13 +14,9 @@
 
 mod backend;
 mod builder;
-#[cfg(test)]
-mod digest;
 mod frame;
 mod ground;
 mod sky;
-#[cfg(test)]
-mod tests;
 
 use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder, Update};
 use bevy::ecs::schedule::IntoScheduleConfigs;

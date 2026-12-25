@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! A backend that hashes what it is given in the place of drawing it. It is part of the tests of
-//! this crate only, so no program can link it.
+//! A backend that hashes what it is given in the place of drawing it.
 //!
 //! The hash is the same on every machine:
 //!
@@ -24,14 +23,12 @@ use std::sync::{Arc, Mutex};
 
 use bevy::math::{Mat3, Vec3};
 use nvbase_digest::Sha256;
-use nvsim_core::{Precision, StateHash};
-
-use crate::frame::{CameraState, InstanceId, MeshState, SceneFrame, Tracked};
-use crate::ground::{CellId, GroundPoint, GroundState, LayerState};
-use crate::sky::{
-    AirState, LightState, MilkyWayState, MoonState, SkyState, StarState, StarlightState, SunState,
+use nvengine_render::{
+    AirState, CellId, GroundPoint, GroundState, InstanceId, LayerState, LightState, MeshState,
+    MilkyWayState, MoonState, RenderBackend, RenderCaps, SceneFrame, SkyState, StarState,
+    StarlightState, SunState, Tracked,
 };
-use crate::{RenderBackend, RenderCaps};
+use nvsim_core::{Precision, StateHash};
 
 /// The step of a place in metres, about a millimetre. Up to 4096 metres from the middle the last bit
 /// of a number is worth a quarter of it at most.
@@ -48,7 +45,7 @@ const WIDTH: f32 = 1.0 / 262_144.0;
 /// bright something is.
 const LIGHT: f32 = 1.0 / 4096.0;
 
-/// The backend. [`DigestBackend::digests`] stays with the test when the engine takes the backend.
+/// A backend that draws nothing and hashes every frame. [`DigestBackend::digests`] stays with the test when the engine takes the backend.
 #[derive(Debug, Default)]
 pub struct DigestBackend {
     scene: BTreeMap<InstanceId, [MeshState; 2]>,
@@ -61,16 +58,30 @@ pub struct DigestBackend {
 pub struct Digests(Arc<Mutex<Vec<Sha256>>>);
 
 impl Digests {
+    /// Every hash so far.
+    ///
+    /// # Panics
+    ///
+    /// Panics when the backend panicked before.
+    #[must_use]
     pub fn all(&self) -> Vec<Sha256> {
         self.0.lock().unwrap().clone()
     }
 
+    /// The hash of the last frame.
+    ///
+    /// # Panics
+    ///
+    /// Panics when there was no frame yet.
+    #[must_use]
     pub fn last(&self) -> Sha256 {
         *self.all().last().expect("the backend got a frame")
     }
 }
 
 impl DigestBackend {
+    /// The hashes of the frames that it got and will get.
+    #[must_use]
     pub fn digests(&self) -> Digests {
         self.digests.clone()
     }
@@ -263,7 +274,8 @@ fn vector(hash: &mut StateHash, vector: Vec3, step: f32) {
 }
 
 /// A made-up sky. Every number is far from the edge of its step.
-pub fn sky() -> SkyState {
+#[must_use]
+pub fn made_up_sky() -> SkyState {
     let star = |x: f32, magnitude| StarState {
         direction: Vec3::new(x, 0.8, 0.0),
         magnitude,
@@ -315,9 +327,11 @@ pub fn sky() -> SkyState {
     }
 }
 
+#[cfg(test)]
 mod tests {
     use bevy::math::Quat;
     use nvdata_resolve::FormId;
+    use nvengine_render::CameraState;
 
     use super::*;
 
@@ -361,7 +375,7 @@ mod tests {
         assert_eq!(of(&scene()).to_hex(), expected);
         // The plain sky adds nothing to it, and the real one is a part of the scene.
         let mut real = scene();
-        real.sky = Some(Arc::new(sky()));
+        real.sky = Some(Arc::new(made_up_sky()));
         assert_eq!(
             of(&real).to_hex(),
             "aa02a85e818905a119b361e0efd92622b8d213bdb309b1eaae9b09eef3049eba"
@@ -412,9 +426,9 @@ mod tests {
             sky: Some(Arc::new(sky)),
             ..scene()
         };
-        let mut seen = vec![of(&scene()), of(&real(sky()))];
+        let mut seen = vec![of(&scene()), of(&real(made_up_sky()))];
         for (number, change) in changes.into_iter().enumerate() {
-            let mut other = sky();
+            let mut other = made_up_sky();
             change(&mut other);
             let digest = of(&real(other));
             assert!(!seen.contains(&digest), "change {number}");

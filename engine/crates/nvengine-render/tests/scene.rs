@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! A made-up scene in an app without a simulation: the test hands in what the ticks of a frame gave.
+//!
+//! It is here and not beside the code, because the backend that hashes a frame is in `nvengine-testkit`, which knows this
+//! crate from outside only.
 
 use std::sync::Arc;
 
@@ -13,16 +16,15 @@ use bevy::transform::components::Transform;
 use nvdata_resolve::FormId;
 use nvengine_loop::{Deltas, Frame, LoopPlugins, Stage};
 use nvengine_mirror::{MirrorIndices, MirrorPlugins};
+use nvengine_render::{
+    CameraState, CellId, GroundPoint, GroundState, InstanceId, LayerState, RenderBackend,
+    RenderCaps, RenderPlugins, Renderer, Scene, SceneFrame, Sky,
+};
+use nvengine_testkit::{DigestBackend, Digests, made_up_sky};
 use nvengine_world::WorldPlugins;
 use nvsim_core::{EventSeq, ProjectionDelta, Tick};
 use nvsim_world::Position;
 use nvsim_world::rows::reference::ReferenceRow;
-
-use crate::digest::{DigestBackend, Digests, sky};
-use crate::{
-    CameraState, CellId, GroundPoint, GroundState, InstanceId, LayerState, RenderBackend,
-    RenderCaps, RenderPlugins, Renderer, Scene, SceneFrame, Sky,
-};
 
 type Delta = ProjectionDelta<ReferenceRow>;
 
@@ -262,7 +264,7 @@ fn the_sky_goes_with_the_frame_and_is_the_same_one_until_somebody_changes_it() {
     assert_eq!(frame(&mut app, Vec::new(), 0.0).sky, None);
     let plain = digests.last();
 
-    let real = Arc::new(sky());
+    let real = Arc::new(made_up_sky());
     app.insert_resource(Sky(Some(Arc::clone(&real))));
     for _ in 0..2 {
         let scene = frame(&mut app, Vec::new(), 0.0);
