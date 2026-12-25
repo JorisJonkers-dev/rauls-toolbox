@@ -11,7 +11,7 @@ use std::sync::{Mutex, PoisonError};
 use std::thread::{self, Thread};
 use std::time::Duration;
 
-use nvbase_fetch::{FetchError, Header, ResumePoint, Url};
+use nvbase_fetch::{Body, FetchError, Header, ResumePoint, Url};
 use nvbase_jobs::CancelToken;
 use nvbase_process::CommandLine;
 
@@ -68,11 +68,22 @@ const ARGS: [&str; 20] = [
     "-",
 ];
 
-/// The rest, as lines for the standard input of curl. The types of the address and of the headers allow no line break.
-pub fn config(url: &Url, headers: &[Header], resume: Option<&ResumePoint>) -> String {
+/// The rest, as lines for the standard input of curl. The types of the address and of the headers allow no line break;
+/// those of a body are written the way curl reads them.
+pub fn config(
+    url: &Url,
+    headers: &[Header],
+    resume: Option<&ResumePoint>,
+    body: Option<&Body>,
+) -> String {
     let mut lines = String::new();
     let mut line = |key: &str, value: &str| {
-        let value = value.replace('\\', "\\\\").replace('"', "\\\"");
+        let value = value
+            .replace('\\', "\\\\")
+            .replace('"', "\\\"")
+            .replace('\t', "\\t")
+            .replace('\n', "\\n")
+            .replace('\r', "\\r");
         let _ = writeln!(lines, "{key} = \"{value}\"");
     };
     line("url", url.as_str());
@@ -94,6 +105,10 @@ pub fn config(url: &Url, headers: &[Header], resume: Option<&ResumePoint>) -> St
     if let Some(point) = resume {
         line("header", &format!("Range: bytes={}-", point.bytes()));
         line("header", &format!("If-Range: {}", point.validator()));
+    }
+    if let Some(body) = body {
+        // `data` would read a file when the text starts with `@`.
+        line("data-raw", body.text());
     }
     lines
 }
@@ -243,7 +258,7 @@ mod tests {
         ];
         let resume = ResumePoint::new(4, "\"one\"");
         assert_eq!(
-            config(&url, &headers, resume.as_ref()),
+            config(&url, &headers, resume.as_ref(), None),
             "url = \"https://example.test/a?key=s3cret\"\n\
              proto = \"=https\"\n\
              header = \"apikey: a\\\"b\\\\c\"\n\
@@ -252,5 +267,11 @@ mod tests {
              header = \"If-Range: \\\"one\\\"\"\n"
         );
         assert_eq!(ARGS[0], "--disable");
+        let body = Body::new("@{\"a\\b\":\r\n\t1}").unwrap();
+        let config = config(&url, &[], None, Some(&body));
+        assert_eq!(
+            config.lines().last(),
+            Some(r#"data-raw = "@{\"a\\b\":\r\n\t1}""#)
+        );
     }
 }

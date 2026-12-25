@@ -25,7 +25,7 @@ use nvbase_digest::Sha256;
 use nvbase_jobs::{CancelToken, ProgressSink};
 
 pub use receive::{Answer, Receiver};
-pub use request::{BadHeader, BadUrl, FetchRequest, Header, ResumePoint, Url};
+pub use request::{BadBody, BadHeader, BadUrl, Body, FetchRequest, Header, ResumePoint, Url};
 pub use retries::Retries;
 pub use scripted::{ScriptedFetcher, Step};
 pub use temp::{Expected, NotAccepted, TempFile};

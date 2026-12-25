@@ -6,8 +6,8 @@ use std::io;
 use std::time::Duration;
 
 use nvbase_fetch::{
-    FetchDone, FetchError, FetchRequest, Fetcher, ResumePoint, Retries, ScriptedFetcher, Step,
-    TempFile,
+    Body, FetchDone, FetchError, FetchRequest, Fetcher, ResumePoint, Retries, ScriptedFetcher,
+    Step, TempFile,
 };
 use nvbase_jobs::{CancelToken, NoProgress, ProgressSink};
 
@@ -22,13 +22,20 @@ fn request() -> FetchRequest {
 
 /// The bytes that came, and from where each request asked.
 fn run(script: Vec<Step>) -> (Result<Vec<u8>, FetchError>, Vec<Option<u64>>) {
+    ask(request(), script)
+}
+
+fn ask(
+    request: FetchRequest,
+    script: Vec<Step>,
+) -> (Result<Vec<u8>, FetchError>, Vec<Option<u64>>) {
     let dir = tempfile::tempdir().unwrap();
     let mut into = TempFile::create(&dir.path().join("a.part")).unwrap();
     let fetcher = ScriptedFetcher::new(script);
     let result = THREE
         .fetch(
             &fetcher,
-            request(),
+            request,
             &mut into,
             &mut NoProgress,
             &CancelToken::new(),
@@ -63,6 +70,23 @@ fn a_failure_that_can_pass_is_tried_again_and_the_last_one_is_told() {
     let (result, from) = run(vec![offline(), offline(), offline(), last]);
     assert!(matches!(result, Err(FetchError::Refused(503))));
     assert_eq!(from.len(), 4);
+}
+
+#[test]
+fn a_body_is_sent_again_only_when_it_may_be_and_its_answer_starts_anew() {
+    let body = Body::new("{}").unwrap();
+    let mut request = request();
+    request.body = Some(body.clone());
+    let (result, from) = ask(request.clone(), vec![offline()]);
+    assert!(matches!(result, Err(FetchError::Offline(_))));
+    assert_eq!(from, [None]);
+    request.body = Some(body.repeatable());
+    let breaks = sends(b"0123456789", Some(4), Some("\"one\""));
+    let (result, from) = ask(request, vec![breaks, Step::file(*b"0123456789")]);
+    assert_eq!(
+        (result.unwrap(), from),
+        (b"0123456789".to_vec(), vec![None, None])
+    );
 }
 
 #[test]
