@@ -47,6 +47,16 @@ pub trait Around<E>: Send + Sync {
     /// lists as in the tick before, because comparing two of them costs time.
     fn contents(&self, change: &Change<'_, E>, cell: CellKey) -> Contents;
 
+    /// How long this tick is, in seconds. It is asked once in a tick. When it is not above zero, longer than a second or no
+    /// number, nobody moves: no rate has such a tick.
+    ///
+    /// The rate belongs to the save. Whoever joins the domains and lets a save have a rate of its own has to answer with
+    /// that. Without an answer of theirs it is [`seconds_per_tick`], and in a save with another rate every body is too fast
+    /// or too slow.
+    fn seconds(&self, _change: &Change<'_, E>) -> f32 {
+        seconds_per_tick()
+    }
+
     /// A body is somewhere else now. It is called only when the place has changed.
     fn moved(&self, change: &mut Change<'_, E>, body: FormId, to: [f32; 3]);
 }
@@ -86,7 +96,10 @@ impl<E, A: Around<E>> SimSystem<E> for Move<A> {
         let Some(bodies) = self.around.bodies(change) else {
             return;
         };
-        let seconds = seconds_per_tick();
+        let seconds = self.around.seconds(change);
+        if !(seconds > 0.0 && seconds <= 1.0) {
+            return;
+        }
         // Every cell is asked for once in a tick, however many bodies are near it.
         let mut contents = BTreeMap::new();
         let mut contents = |cell| {
@@ -122,8 +135,8 @@ impl<E, A: Around<E>> SimSystem<E> for Move<A> {
     }
 }
 
-/// How long a tick is. The rate belongs to the save, and a system is not told it, so this is the one with which every game
-/// starts, as in `nvsim-time`.
+/// How long a tick is with the rate with which every game starts, as in `nvsim-time`. The rate belongs to the save, so a game
+/// that knows it says it with [`Around::seconds`].
 #[must_use]
 pub fn seconds_per_tick() -> f32 {
     let rate = TickClock::default().per_second().get();
@@ -147,6 +160,8 @@ mod tests {
     struct Told {
         bodies: Option<Vec<Moving>>,
         cells: BTreeMap<CellKey, Contents>,
+        /// Another length of a tick than the usual one.
+        seconds: Option<f32>,
         moved: Mutex<Vec<(FormId, [f32; 3])>>,
     }
 
@@ -161,6 +176,10 @@ mod tests {
 
         fn contents(&self, _: &Change<'_, ()>, cell: CellKey) -> Contents {
             self.cells.get(&cell).cloned().unwrap_or_default()
+        }
+
+        fn seconds(&self, _: &Change<'_, ()>) -> f32 {
+            self.seconds.unwrap_or_else(seconds_per_tick)
         }
 
         fn moved(&self, _: &mut Change<'_, ()>, body: FormId, to: [f32; 3]) {
@@ -243,6 +262,72 @@ mod tests {
             let mut stores = stores();
             assert_eq!(tick(&mut stores, with(vec![nowhere])), []);
             assert_eq!(stores.get(MOTION).get(id(1)), Some(&Motion::default()));
+        }
+    }
+
+    /// Over a floor, up a step, down from it and over a ledge, 1,050 units in three seconds. With another rate the body is at
+    /// the same place at the same time, but for the way of one tick that a step can cost, 11.7 units with 30 ticks in a
+    /// second. While it falls it is up to 7 units lower or higher. Afterwards it stands as high.
+    #[test]
+    fn the_same_walk_ends_at_the_same_place_with_another_rate() {
+        let floor = |local, low, high| block(local, low, high);
+        let things = [
+            floor(1, [0.0, 0.0, 90.0], [600.0, 400.0, 100.0]),
+            floor(2, [300.0, 0.0, 100.0], [400.0, 400.0, 120.0]),
+            floor(3, [600.0, 0.0, -10.0], [2000.0, 400.0, 0.0]),
+        ];
+        let key = CellKey::at(WORLD, false, [0.0; 3]).unwrap();
+        // Where it is after each fifteenth of a second, in the three seconds of its way.
+        let walk = |rate: u8| {
+            let mut stores = stores();
+            let mut at = [100.0, 200.0, 100.125];
+            let mut ways = Vec::new();
+            // In the first tick it comes to stand.
+            for tick in 0..=u32::from(rate) * 3 {
+                let mut body = body(1, WORLD, false, at);
+                body.wish.walk = [if tick > 0 { 1.0 } else { 0.0 }, 0.0];
+                let contents = Contents {
+                    land: None,
+                    things: things.to_vec().into(),
+                };
+                let told = Told {
+                    cells: [(key, contents)].into(),
+                    seconds: (rate != 60).then(|| 1.0 / f32::from(rate)),
+                    ..with(vec![body])
+                };
+                let moved = self::tick(&mut stores, told);
+                at = moved.first().map_or(at, |(_, to)| *to);
+                if tick > 0 && tick.is_multiple_of(u32::from(rate) / 15) {
+                    ways.push(at);
+                }
+            }
+            ways
+        };
+        let usual = walk(60);
+        assert!((usual[44][0] - 1150.0).abs() < 1.0, "{:?}", usual[44]);
+        for rate in [30, 120] {
+            // As far as it goes in the longer one of the two ticks.
+            let most = 350.0 / f32::from(rate.min(60)) + 0.1;
+            for (one, other) in usual.iter().zip(&walk(rate)) {
+                let far = [0, 1, 2].map(|axis| (one[axis] - other[axis]).abs());
+                let is_near = far[0] < most && far[1] < 0.1 && far[2] < 7.0;
+                assert!(is_near, "{rate}: {one:?} {other:?}");
+                // Where it stands it is as high.
+                assert!(one[0] < 1000.0 || far[2] < 0.1, "{rate}: {one:?} {other:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_tick_that_no_rate_has_moves_nobody() {
+        for seconds in [0.0, -1.0, 1.1, 1e30, f32::NAN, f32::INFINITY] {
+            let mut stores = stores();
+            let told = Told {
+                seconds: Some(seconds),
+                ..with(vec![body(1, WORLD, false, [0.0; 3])])
+            };
+            assert_eq!(tick(&mut stores, told), []);
+            assert_eq!(stores.get(MOTION).len(), 0);
         }
     }
 }
