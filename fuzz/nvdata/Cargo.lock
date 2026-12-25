@@ -922,6 +922,7 @@ dependencies = [
  "libfuzzer-sys",
  "nvdata-esm",
  "nvdata-inflate",
+ "nvdata-land",
  "nvdata-records",
  "nvdata-resolve",
  "nvdata-script",
@@ -934,6 +935,13 @@ name = "nvdata-inflate"
 version = "0.0.0"
 dependencies = [
  "flate2",
+ "workspace-hack",
+]
+
+[[package]]
+name = "nvdata-land"
+version = "0.0.0"
+dependencies = [
  "workspace-hack",
 ]
 

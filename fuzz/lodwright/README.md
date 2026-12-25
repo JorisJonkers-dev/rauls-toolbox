@@ -1,7 +1,7 @@
 # Fuzzing the future parsers
 
-One target per parser the port will have: `plugin_records`, `land_vhgt`, `land_layers`, `lod_settings`, `dds_header`, `dds_texture` (the texture reader on both kinds of layout), `dds_bc7` (the BC7 reader on DX10 files of any small size), `bsa_archive`, `bsa_writer` (the writer, then the reader on its damaged output),
-`btr_mesh`, `bto_mesh`, `nif_read` (the real NIF reader of `nvdata-nif`) and `nif_shapes` (its reader of the shapes of an object LOD block, on a block built in code with some words changed); `dds_header` runs the real reader and decoder of `nvdata-dds`. Today each is an empty-but-compiling harness (the readers do not exist; where the testkit
+One target per parser the port will have: `plugin_records`, `lod_settings`, `dds_header`, `dds_texture` (the texture reader on both kinds of layout), `dds_bc7` (the BC7 reader on DX10 files of any small size), `bsa_archive`, `bsa_writer` (the writer, then the reader on its damaged output),
+`btr_mesh`, `bto_mesh`, `nif_read` (the real NIF reader of `nvdata-nif`) and `nif_shapes` (its reader of the shapes of an object LOD block, on a block built in code with some words changed); `dds_header` runs the real reader and decoder of `nvdata-dds`. The targets of the ground (`land_vhgt`, `land_layers`) are in `fuzz/nvdata`, with `nvdata-land`. Today each is an empty-but-compiling harness (the readers do not exist; where the testkit
 has a reference reader the harness runs it). Seed inputs come from `lodwright-testkit` builders, never from game
 files; corpora and crashes are git-ignored (`fuzz/.gitignore`) and the data guard refuses committed binaries.
 

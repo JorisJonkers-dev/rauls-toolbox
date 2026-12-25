@@ -1,16 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Ported-From: lodwright-rs/lodwright-core
+// Ported-From: lodwright-rs/lodwright-land
 //! LAND layers: vertex normals (VNML), vertex colours (VCLR), base textures (BTXT) and additional texture layers
 //! (ATXT with its VTXT opacity points).
 //!
 //! A cell has four quadrants of 17 x 17 points; each quadrant has one base texture and any number of alpha layers.
 //! Quadrants share their middle row and column of the 33 x 33 vertex grid.
 //!
-//! Derived from: the UESP LAND page and xEdit's definitions (`provenance/sources.toml`: `land-vnml-layout`,
-//! `land-vclr-layout`, `land-layer-header`, `land-vtxt-layout`, `land-quadrant-grid`).
+//! The layouts are `[documented]` for New Vegas (claims C13, C14, C16 and C17 of
+//! `specs/records/cell-world-land.md`); which way the grids run, the colour order and the positions of the opacity
+//! points are `[documented]` for Oblivion only (claims C15, C18 and C19; for New Vegas `[hypothesis]`, claim C27). How a byte of a normal stands for a part of
+//! a direction is open (`[hypothesis]`, request `land-normal-encoding`), so normals stay bytes.
+//!
+//! Derived from: the UESP LAND page and xEdit's definitions (provenance rows `land-vnml-layout`, `land-vclr-layout`,
+//! `land-layer-header`, `land-vtxt-layout`, `land-quadrant-grid`).
 
 use crate::Error;
-use crate::land::SIDE;
+use crate::heights::SIDE;
 
 /// Bytes of a VNML or VCLR payload.
 pub const GRID_LEN: usize = SIDE * SIDE * 3;
@@ -22,6 +27,9 @@ pub const QUADRANT_POINTS: usize = QUADRANT_SIDE * QUADRANT_SIDE;
 pub const HEADER_LEN: usize = 8;
 /// Bytes of one VTXT point.
 pub const POINT_LEN: usize = 8;
+/// The most additional layers one record may hold. A limit of this crate against hostile records, far above the
+/// eight layers a quarter has in the editor (claim C19), since each layer costs a grid of its own.
+pub const MAX_ALPHA_LAYERS: usize = 256;
 
 /// A 33 x 33 grid of three bytes per vertex (normals or colours), row-major from the south-west vertex.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -141,7 +149,7 @@ pub fn decode_vtxt(payload: &[u8]) -> Result<Vec<f32>, Error> {
 /// One additional texture layer of one quadrant with its opacity points.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AlphaLayer {
-    /// LTEX `FormID` (as stored in a plugin, absolute after [`crate::worldspace`] resolves it).
+    /// LTEX `FormID`, as stored in a plugin until a caller maps it.
     pub texture: u32,
     /// Quadrant 0 to 3.
     pub quadrant: u8,
@@ -247,7 +255,7 @@ impl LayerReader {
     /// Feed one subrecord. Signatures other than the layer ones are ignored (returns `Ok`).
     ///
     /// # Errors
-    /// The decode errors of the subrecord.
+    /// The decode errors of the subrecord, and [`Error::TooManyLayers`] for a layer beyond [`MAX_ALPHA_LAYERS`].
     pub fn subrecord(&mut self, signature: [u8; 4], payload: &[u8]) -> Result<(), Error> {
         match &signature {
             b"VNML" => self.layers.normals = Some(decode_vnml(payload)?),
@@ -260,7 +268,11 @@ impl LayerReader {
             }
             b"ATXT" => {
                 self.flush();
-                self.pending = Some(decode_layer_header(payload, "ATXT")?);
+                let header = decode_layer_header(payload, "ATXT")?;
+                if self.layers.alpha.len() >= MAX_ALPHA_LAYERS {
+                    return Err(Error::TooManyLayers);
+                }
+                self.pending = Some(header);
             }
             b"VTXT" => {
                 // a VTXT without a leading ATXT has nothing to attach to and is skipped
@@ -299,14 +311,13 @@ impl LayerReader {
 #[cfg(test)]
 mod tests {
     use super::{
-        AlphaLayer, CellLayers, GRID_LEN, LayerHeader, LayerReader, QUADRANT_POINTS,
-        decode_layer_header, decode_vclr, decode_vnml, decode_vtxt, quadrant_origin,
+        AlphaLayer, CellLayers, GRID_LEN, LayerHeader, LayerReader, MAX_ALPHA_LAYERS,
+        QUADRANT_POINTS, decode_layer_header, decode_vclr, decode_vnml, decode_vtxt,
+        quadrant_origin,
     };
     use crate::Error;
-    use lodwright_testkit::land::{
-        encode_atxt, encode_btxt, encode_vclr, encode_vnml, encode_vtxt,
-    };
-    use lodwright_testkit::rng::Rng;
+    use crate::write::{encode_atxt, encode_btxt, encode_vclr, encode_vnml, encode_vtxt};
+    use nvdata_testkit::rng::Rng;
 
     fn pattern(seed: u8) -> Vec<[u8; 3]> {
         (0..33 * 33_u32)
@@ -500,6 +511,23 @@ mod tests {
             .subrecord(*b"VTXT", &encode_vtxt(&[(1, 1.0)]))
             .unwrap();
         assert_eq!(reader.finish().alpha.len(), 0);
+    }
+
+    #[test]
+    fn a_layer_beyond_the_limit_is_refused() {
+        let mut reader = LayerReader::default();
+        let atxt = encode_atxt(0x30, 0, 0);
+        for _ in 0..MAX_ALPHA_LAYERS {
+            reader.subrecord(*b"ATXT", &atxt).unwrap();
+        }
+        assert_eq!(reader.subrecord(*b"ATXT", &atxt), Err(Error::TooManyLayers));
+        // the layers already taken stay, and a base texture still counts
+        reader
+            .subrecord(*b"BTXT", &encode_btxt(0x31, 1, 0))
+            .unwrap();
+        let layers = reader.finish();
+        assert_eq!(layers.alpha.len(), MAX_ALPHA_LAYERS);
+        assert_eq!(layers.base[1], Some(0x31));
     }
 
     #[test]

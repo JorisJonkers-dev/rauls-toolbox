@@ -46,6 +46,8 @@ pub enum Error {
     LayerPosition(u16),
     /// A VTXT opacity is NaN or infinite.
     LayerOpacity,
+    /// A LAND record holds more additional layers than the reader takes.
+    TooManyLayers,
     /// A raster over the worldspace would need more samples than the allowed maximum.
     RasterTooLarge {
         /// Samples the raster would hold.
@@ -57,12 +59,6 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::ZeroBlockSize => f.write_str("a block must span at least one cell"),
-            Self::VhgtLength { found } => write!(
-                f,
-                "a VHGT payload is {} bytes, found {found}",
-                crate::land::VHGT_LEN
-            ),
-            Self::VhgtOffset => f.write_str("the VHGT offset is not a usable number"),
             Self::Truncated { what } => write!(f, "the plugin ends inside {what}"),
             Self::Malformed(why) => write!(f, "not a readable plugin: {why}"),
             Self::BadSettings(why) => write!(f, "not a LOD settings file: {why}"),
@@ -74,14 +70,18 @@ impl fmt::Display for Error {
                 write!(f, "worldspace name {name:?} cannot be used in a path")
             }
             Self::ZeroLevel => f.write_str("a LOD level must span at least one cell"),
-            Self::SubrecordLength { what, found } => {
-                write!(f, "a {what} subrecord cannot be {found} bytes long")
+            // what the reader of the ground refused is said as the reader says it
+            Self::VhgtLength { found } => nvdata_land::Error::VhgtLength { found: *found }.fmt(f),
+            Self::VhgtOffset => nvdata_land::Error::VhgtOffset.fmt(f),
+            Self::SubrecordLength { what, found } => nvdata_land::Error::SubrecordLength {
+                what,
+                found: *found,
             }
-            Self::LayerQuadrant(q) => write!(f, "a LAND layer names quadrant {q}, the last is 3"),
-            Self::LayerPosition(p) => {
-                write!(f, "a VTXT point is at position {p}, the last is 288")
-            }
-            Self::LayerOpacity => f.write_str("a VTXT opacity is not a finite number"),
+            .fmt(f),
+            Self::LayerQuadrant(q) => nvdata_land::Error::LayerQuadrant(*q).fmt(f),
+            Self::LayerPosition(p) => nvdata_land::Error::LayerPosition(*p).fmt(f),
+            Self::LayerOpacity => nvdata_land::Error::LayerOpacity.fmt(f),
+            Self::TooManyLayers => nvdata_land::Error::TooManyLayers.fmt(f),
             Self::RasterTooLarge { samples } => write!(
                 f,
                 "the height raster would need {samples} samples, more than {}",
@@ -92,6 +92,21 @@ impl fmt::Display for Error {
 }
 
 impl std::error::Error for Error {}
+
+impl From<nvdata_land::Error> for Error {
+    fn from(error: nvdata_land::Error) -> Self {
+        use nvdata_land::Error as Land;
+        match error {
+            Land::VhgtLength { found } => Self::VhgtLength { found },
+            Land::VhgtOffset => Self::VhgtOffset,
+            Land::SubrecordLength { what, found } => Self::SubrecordLength { what, found },
+            Land::LayerQuadrant(q) => Self::LayerQuadrant(q),
+            Land::LayerPosition(p) => Self::LayerPosition(p),
+            Land::LayerOpacity => Self::LayerOpacity,
+            Land::TooManyLayers => Self::TooManyLayers,
+        }
+    }
+}
 
 #[cfg(test)]
 mod tests {
@@ -174,6 +189,24 @@ mod tests {
             Error::LayerOpacity.to_string(),
             "a VTXT opacity is not a finite number"
         );
+    }
+
+    #[test]
+    fn what_the_reader_of_the_ground_refuses_keeps_its_message() {
+        for refused in [
+            nvdata_land::Error::VhgtLength { found: 2 },
+            nvdata_land::Error::VhgtOffset,
+            nvdata_land::Error::SubrecordLength {
+                what: "VCLR",
+                found: 1,
+            },
+            nvdata_land::Error::LayerQuadrant(9),
+            nvdata_land::Error::LayerPosition(400),
+            nvdata_land::Error::LayerOpacity,
+            nvdata_land::Error::TooManyLayers,
+        ] {
+            assert_eq!(Error::from(refused).to_string(), refused.to_string());
+        }
     }
 
     #[test]

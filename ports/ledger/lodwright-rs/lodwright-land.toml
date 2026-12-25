@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id = "lodwright-land"
+source = "lodwright-rs"
+upstream_path = ["crates/lodwright-core", "crates/lodwright-testkit"]
+upstream_commit = "683044e217d8567779cf0bde7bb0c8a86f0a6468"
+home = "crates/nvdata-land"
+kind = "adapted"
+scan = "clear"
+license = "GPL-3.0-only"
+reason = "The reader of the ground of a cell (LAND, and the fields of CELL and WRLD) and its test writer, moved to the data family so that the engine can use it; came through lodwright-core and lodwright-testkit"
+notices = ["notices/lodwright-rs/THIRD-PARTY-NOTICES.md", "notices/lodwright-rs/provenance/"]
