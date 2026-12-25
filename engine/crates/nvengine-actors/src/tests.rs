@@ -265,6 +265,7 @@ fn a_person_needs_no_reference_and_stands_beside_the_one_that_is_there() {
         base: id(0, 7),
         model: None,
         position: Position::new([0.0; 3]).unwrap(),
+        space: None,
     };
     app.insert_resource(Next {
         people,
