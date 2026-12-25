@@ -93,11 +93,20 @@ jobs:
           cargo nextest run "${packages[@]}" --tests --cargo-profile ci --profile ci \
             --config-file "$GITHUB_WORKSPACE/.config/nextest.toml"
 
+  front-end:
+    name: Front end
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/front-end
+
   complete:
     # The same name as in pr.yml, so one required check covers both events.
     name: Pipeline Complete
     if: always()
-    needs: [guard, clippy, test]
+    needs: [guard, clippy, test, front-end]
     runs-on: ubuntu-latest
     steps:
       - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')

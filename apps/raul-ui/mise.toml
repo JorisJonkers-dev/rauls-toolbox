@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# What the front end is built with. mise reads it in this folder only, so nobody else has to install it.
+# Versions are fixed, never "latest"; Renovate moves them.
+[tools]
+node = "26.14.0"
+pnpm = "12.26.0"

@@ -45,7 +45,7 @@ A job that this build has types for has a typed request and outcome. A job that 
 
 When a job is added or its request or outcome changes:
 
-1. `cargo xtask ui-schema` in the repository writes `jobs.json`. With `--check` it only compares.
+1. `cargo xtask ui-schema` in the repository writes `jobs.json`. With `--check` it only compares, and CI does so for every change that can alter what `raul schema` prints.
 2. `pnpm types` in the package writes `jobs.gen.ts`.
 3. A page that uses a new job needs a made-up run of it in `src/service/mock/jobs.ts`. Without one the demo describes the job, and its run says that the demo has no answer for it.
 
@@ -61,7 +61,7 @@ When a job is added or its request or outcome changes:
 
 ## Commands
 
-In `apps/raul-ui/`, with pnpm (the lock file is `pnpm-lock.yaml`):
+In `apps/raul-ui/`, with pnpm (the lock file is `pnpm-lock.yaml`). `mise.toml` in that folder pins node and pnpm; `mise install node pnpm` there installs them, and `cargo xtask dev setup` does not, because nobody else needs them. With a Node of your own, take 22.18 or later: Node runs the scripts, which are TypeScript, itself.
 
 ```
 pnpm install --frozen-lockfile
@@ -79,4 +79,3 @@ pnpm lint         # eslint; pnpm lint:css for the styles; pnpm verify runs them 
 
 - The runner of the window in `raul-jobs` sends partial results and makes the plan of a job, but no page asks for a plan yet, and the runner refuses to start a job that has one without it. So before a job changes something the demo asks for a second click without showing what will change.
 - Most screens still show made-up state, and most of their actions do nothing; see [the feature page](../features/front-end-demo.md).
-- Node is not pinned by the repository's `mise.toml`, so the build uses the Node on the machine. Vite 8 needs Node `^20.19.0 || >=22.12.0`; the scripts are TypeScript files that Node runs itself, which needs 22.18 or later.
