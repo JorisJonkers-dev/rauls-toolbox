@@ -3682,6 +3682,7 @@ name = "nvengine-sky"
 version = "0.0.0"
 dependencies = [
  "bevy",
+ "image",
  "nvbase-digest",
  "nvengine-loop",
  "nvengine-render",

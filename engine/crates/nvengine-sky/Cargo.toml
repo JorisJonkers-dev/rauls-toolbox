@@ -18,6 +18,7 @@ nvengine-settings = { path = "../nvengine-settings" }
 nvsim-almanac = { path = "../../../crates/nvsim-almanac" }
 
 [dev-dependencies]
+image = { version = "0.25.10", default-features = false, features = ["jpeg"] }
 nvbase-digest = { path = "../../../crates/nvbase-digest" }
 nvplay-contract = { path = "../../../crates/nvplay-contract" }
 
