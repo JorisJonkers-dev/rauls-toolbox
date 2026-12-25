@@ -14,7 +14,7 @@ reasons are in section 11 of [PLAN.md](PLAN.md).
 | File | Runs on | Does |
 | --- | --- | --- |
 | `workflows/pr.yml` | Every pull request | Plans what the change affects, runs the guards, then formats, lints and tests only the affected crates, on Linux |
-| `workflows/merge-queue.yml` | The merge queue | Both workspaces in full, test levels T0 to T2, on Linux, macOS and Windows |
+| `workflows/merge-queue.yml` | The merge queue | Both workspaces in full, test levels T0 to T2, on Linux, macOS and Windows, and the front end |
 | `workflows/nightly.yml` | Nightly, or by hand | Full tests on three platforms, fuzzing, mutation testing, unused dependencies |
 | `workflows/advisories.yml` | Daily, or by hand | `cargo deny check advisories` on both lock files; its own workflow so that a new advisory does not hold back the Pages deploy |
 | `workflows/pages.yml` | A push to `main`, daily at 05:17 UTC, or by hand | Renders the tally reports from the results of the latest green nightly run (looked up with `gh run list`; none yet means the reports show nothing as passing) and deploys the progress site. It no longer uses `workflow_run`, which zizmor refuses. |
@@ -31,7 +31,7 @@ described with them.
 
 1. **Plan.** `cargo xtask affected --base <rev> --github-output` compares the pull request with
    its base and writes job flags: `rust`, `root`, `engine`, `root_filter`, `engine_filter`,
-   `deny` and `fuzz`.
+   `deny`, `fuzz` and `front_end`.
 2. **Guard.** Always runs. It holds every check that protects the rules: game data and images,
    the sign-off, the upstream scan of the diff, the ledger, naming and file rules, the family
    dependency rules, the two workspaces staying in step, CODEOWNERS, the feature page index, the agent projections, the
@@ -52,12 +52,17 @@ described with them.
    build, a panic or a failed assertion fails the job and is named. It needs neither `cargo-fuzz`
    nor nightly. A target with no seed fails the replay. `cargo xtask fuzz check` only compiles the
    targets; it is for the desk, and CI does not run it, because it would compile everything twice.
-6. **Licences and advisories.** Only when a manifest or a lock file changed.
-7. **Workflow security and secrets.** Always. `actionlint` and `zizmor --offline` (configuration
+6. **Front end.** Only when `front_end` is true: a file under `apps/raul-ui/` changed, or the program
+   `raul` is affected. The steps are in `.github/actions/front-end/`: `pnpm install` from the lock
+   file without the scripts of the packages, `pnpm verify` (lint, components, types, tests and the
+   three builds), and `cargo xtask ui-schema --check`, which fails when the front end's copy of the
+   job schema is not what `raul schema` prints. `apps/raul-ui/mise.toml` pins node and pnpm.
+7. **Licences and advisories.** Only when a manifest or a lock file changed.
+8. **Workflow security and secrets.** Always. `actionlint` and `zizmor --offline` (configuration
    `.github/zizmor.yml`) read the workflow files; `gitleaks git` (configuration `.gitleaks.toml`)
    scans the commits of the pull request. Both tools are pinned in `mise.toml`. Neither takes a
    secret or a permission beyond `contents: read`.
-8. **Pipeline Complete.** Fails when any job failed or was cancelled. A skipped job passes: the
+9. **Pipeline Complete.** Fails when any job failed or was cancelled. A skipped job passes: the
    plan decided the change cannot affect it. This is the only required check, so the list of
    required checks never needs editing when a job is added.
 
@@ -91,14 +96,25 @@ they are now (#351). From the opening of a pull request to its merge it took 35 
 | Pull request: Clippy and tests (root) | 8 min 35 s | 1 min 2 s Clippy, 5 min 44 s to build the tests, 1 min 15 s to run them |
 | Merge queue: Tests (root, Windows) | 25 min 41 s | 3 min 28 s Clippy, 16 min 33 s to build the tests, 4 min 28 s to run them |
 
-Three things followed from it:
+Measured again on 25 December 2026, with the jobs as they are now:
+
+| Run | Before | After | Runs measured |
+| --- | --- | --- | --- |
+| Pull request | 18 min 35 s to 20 min 21 s | 8 min 19 s to 11 min 11 s | #352, #364, #365 |
+| Merge queue | 21 min 34 s to 24 min 6 s | 11 min 7 s to 19 min 12 s | #352, #357, #360 |
+
+The slowest of the three queue runs waited: its last macOS job started after 9 min 34 s, because two other groups held
+the macOS runners. One group takes three of them.
+
+Three things followed from the first measurement:
 
 - **The compiler cache cannot help the tests much.** 955 of the 1,326 compile steps of the Windows job are test
   programs, and those are never cached. So two runners share the packages (`packages.js` deals them out by the number of
   their programs), and a job does one thing.
 - **The store of the cache is small.** GitHub keeps 10 GB. Pull requests had filled 4.9 GB of it with copies of the tools
   that no other run can read, which pushed out what `main` had saved. Only a run on `main` writes now.
-- **Only a run on `main` can fill the cache of the fuzz targets**, so the nightly run has the job as well.
+- **Only a run on `main` can fill the cache of the fuzz targets**, so the nightly run has the job as well. The same holds
+  for the front end.
 
 ### How a run sees the pull request
 

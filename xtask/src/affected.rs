@@ -122,6 +122,17 @@ pub fn fuzz_affected(fuzzed: &BTreeSet<String>, changed: &[String], affected: &A
         || affected.crates.iter().any(|name| fuzzed.contains(name))
 }
 
+/// The folder of the front end. It is no crate, so nothing of Cargo knows it.
+const FRONT_END: &str = "apps/raul-ui/";
+
+/// Whether the front end job has work: a file of the front end changed, or the program `raul` is
+/// affected (or everything is), because the front end keeps a copy of what `raul schema` prints.
+pub fn front_end_affected(changed: &[String], affected: &Affected) -> bool {
+    affected.everything
+        || affected.crates.contains("raul")
+        || changed.iter().any(|path| path.starts_with(FRONT_END))
+}
+
 /// Folders whose change never takes the fast path even though no crate owns them: the catalogues
 /// are checked by `tally` in CI, and `workspace-hack/` changes what every build resolves.
 const NEVER_FAST: &[&str] = &["catalogue/", "workspace-hack/"];
@@ -163,6 +174,7 @@ pub fn run(args: &AffectedArgs) -> Result<()> {
     };
     let (root_filter, engine_filter) = (filter(""), filter("engine"));
     let fuzz = fuzz_affected(&fuzz::all_fuzzed_crates(&root)?, &changed, &result);
+    let front_end = front_end_affected(&changed, &result);
     let fast = fast_path(&changed, &result);
     let lines = [
         format!("fast_path={fast}"),
@@ -173,6 +185,7 @@ pub fn run(args: &AffectedArgs) -> Result<()> {
         format!("engine_filter={}", engine_filter.unwrap_or_default()),
         format!("deny={}", result.deny),
         format!("fuzz={fuzz}"),
+        format!("front_end={front_end}"),
     ];
     if args.github_output {
         let path = std::env::var_os("GITHUB_OUTPUT").context("GITHUB_OUTPUT is not set")?;
@@ -286,6 +299,24 @@ mod tests {
         assert!(run(&["crates/raul-cli/fuzz/fuzz_targets/a.rs"]));
         // A workflow change affects everything, fuzzing included.
         assert!(run(&[".github/workflows/pr.yml"]));
+    }
+
+    #[test]
+    fn the_front_end_job_runs_for_its_folder_the_program_raul_or_everything() {
+        let run = |changed: &[&str]| {
+            let changed: Vec<String> = changed.iter().map(|path| (*path).to_owned()).collect();
+            front_end_affected(&changed, &affected(&workspaces(), &changed))
+        };
+        assert!(run(&["apps/raul-ui/src/service/jobs.json"]));
+        // What `raul` is built from can change what `raul schema` prints.
+        assert!(run(&["crates/raul/raul-cli/src/lib.rs"]));
+        assert!(run(&[".github/actions/front-end/action.yml"]));
+        // A crate that `raul` does not use, a document, and a folder with a similar name do not start it.
+        assert!(!run(&[
+            "crates/play/nvplay-contract/src/lib.rs",
+            "docs/PLAN.md",
+            "apps/raul-ui-notes.md"
+        ]));
     }
 
     fn takes_fast_path(changed: &[&str]) -> bool {

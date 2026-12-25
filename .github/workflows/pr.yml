@@ -36,6 +36,7 @@ jobs:
       engine_filter: ${{ steps.affected.outputs.engine_filter }}
       deny: ${{ steps.affected.outputs.deny }}
       fuzz: ${{ steps.affected.outputs.fuzz }}
+      front_end: ${{ steps.affected.outputs.front_end }}
       fast_path: ${{ steps.affected.outputs.fast_path }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -314,6 +315,17 @@ jobs:
       - name: Every target builds, and every committed seed runs through its target without a panic
         run: cargo xtask fuzz replay
 
+  front-end:
+    name: Front end
+    needs: plan
+    if: needs.plan.outputs.front_end == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/front-end
+
   deny:
     name: Licences and advisories
     needs: plan
@@ -388,7 +400,7 @@ jobs:
   complete:
     name: Pipeline Complete
     if: always()
-    needs: [plan, guard, fmt, clippy, check, check-os, fuzz, deny, workflow-security, secrets, tally]
+    needs: [plan, guard, fmt, clippy, check, check-os, fuzz, front-end, deny, workflow-security, secrets, tally]
     runs-on: ubuntu-latest
     steps:
       # A skipped job is fine: the plan decided that the change cannot affect it.
