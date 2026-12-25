@@ -26,6 +26,7 @@
 //! list: a new one, more lines than it says, fewer, or one that is no exception any more fails, so
 //! the list only shrinks.
 
+use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
@@ -601,29 +602,28 @@ pub fn check(files: &[(String, String)], list: Option<&str>) -> Vec<String> {
     for (key, lines) in &found {
         let (path, name, kind) = key;
         let accepted = listed.get(key).copied().unwrap_or(0);
-        if lines.len() == accepted {
-            continue;
-        }
-        if lines.len() < accepted {
-            out.push(format!(
+        match lines.len().cmp(&accepted) {
+            Ordering::Equal => {}
+            Ordering::Less => out.push(format!(
                 "{LIST}: `{path}` writes `{name}` on {} line(s) now, and the list says \
                  {accepted}; lower it",
                 lines.len()
-            ));
-            continue;
+            )),
+            Ordering::Greater => {
+                let at: Vec<String> = lines.iter().map(ToString::to_string).collect();
+                let at = at.join(", ");
+                out.push(match kind {
+                    Kind::Unmarked => format!(
+                        "{path}:{at}: `{name}` is a component or a resource and does not say what it is. \
+                         Write `{MIRROR}` or `{PRESENTATION}` directly above the type ({PAGE})"
+                    ),
+                    Kind::Writes => format!(
+                        "{path}:{at}: `{name}` is marked `mirror`, and only its `Mirror` writes it. Send \
+                         a command, or show what you need in a component of your own ({PAGE})"
+                    ),
+                });
+            }
         }
-        let at: Vec<String> = lines.iter().map(ToString::to_string).collect();
-        let at = at.join(", ");
-        out.push(match kind {
-            Kind::Unmarked => format!(
-                "{path}:{at}: `{name}` is a component or a resource and does not say what it is. \
-                 Write `{MIRROR}` or `{PRESENTATION}` directly above the type ({PAGE})"
-            ),
-            Kind::Writes => format!(
-                "{path}:{at}: `{name}` is marked `mirror`, and only its `Mirror` writes it. Send \
-                 a command, or show what you need in a component of your own ({PAGE})"
-            ),
-        });
     }
     for (path, name, kind) in listed.keys().filter(|key| !found.contains_key(*key)) {
         let now = match kind {

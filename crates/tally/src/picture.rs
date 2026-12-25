@@ -392,6 +392,53 @@ mod tests {
         assert!(svg.contains(&format!("{long}: 0 of 1.")), "{svg}");
     }
 
+    /// The number that the first line with `mark` states for `key`.
+    fn stated(svg: &str, mark: &str, key: &str) -> usize {
+        let line = svg.lines().find(|line| line.contains(mark)).unwrap();
+        let rest = line.split(&format!(" {key}=\"")).nth(1).unwrap();
+        rest[..rest.find('"').unwrap()].parse().unwrap()
+    }
+
+    #[test]
+    fn the_entries_of_the_legend_stand_side_by_side_inside_the_picture() {
+        let svg = bars(Theme::Light, "t", &[row("Raul", counts(4, 3, 2, 1))]);
+        let entries: Vec<(usize, usize)> = Stage::ALL
+            .into_iter()
+            .rev()
+            .map(|stage| {
+                let words = format!(
+                    ">{} {}</text>",
+                    counts(4, 3, 2, 1).of(stage),
+                    lower_first(stage.words())
+                );
+                // The square stands 15 before its words, which take 6 to 7 px for a character.
+                (
+                    stated(&svg, &words, "x") - 15,
+                    words.len() - ">".len() - "</text>".len(),
+                )
+            })
+            .collect();
+        for pair in entries.windows(2) {
+            let (taken, words) = (pair[1].0 - pair[0].0, pair[0].1);
+            assert!(
+                (15 + 6 * words..=45 + 7 * words).contains(&taken),
+                "{entries:?}"
+            );
+        }
+        let (at, words) = entries[3];
+        assert!(at + 15 + 7 * words < WIDTH, "{entries:?}");
+    }
+
+    #[test]
+    fn the_footnote_of_a_bar_stands_under_it() {
+        let mut c = counts(1, 0, 0, 0);
+        c.add(Stage::Built, false, true);
+        let svg = bars(Theme::Light, "t", &[row("Play", c)]);
+        let bar = stated(&svg, &format!("height=\"{BAR}\""), "y");
+        let note = stated(&svg, "needs the game to prove</text>", "y");
+        assert!(note >= bar + BAR + 11, "{svg}");
+    }
+
     #[test]
     fn a_picture_has_no_background() {
         covers(&[ids::pictures::look::THEMES]);

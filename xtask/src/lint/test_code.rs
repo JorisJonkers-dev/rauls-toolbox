@@ -459,6 +459,15 @@ mod tests {
     }
 
     #[test]
+    fn a_backslash_escapes_in_bytes_and_c_text_and_not_in_raw_text() {
+        for literal in [r#"b"\"}""#, r#"c"\"}""#, r#"r"\""#, r#"br"}\""#] {
+            let text =
+                format!("#[cfg(test)]\nmod t {{\n    const A: &T = {literal};\n}}\nfn c() {{}}\n");
+            assert_eq!(kept(&text), [5], "{literal}");
+        }
+    }
+
+    #[test]
     fn a_function_and_an_import_for_tests_are_test_code() {
         let text = "#[cfg(test)]\nuse std::{fs, io};\nfn a() {}\n#[cfg(test)]\npub const fn b(x: [u8; 3]) -> u8 {\n    x[0]\n}\n#[cfg(test)]\nconst C: S = S { x: 1 };\nfn d() {}\n";
         assert_eq!(kept(text), [3, 10]);

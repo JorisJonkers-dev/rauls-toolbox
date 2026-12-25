@@ -617,6 +617,35 @@ const LAST: &str = "last";
     }
 
     #[test]
+    fn a_test_item_ends_where_it_ends_and_what_follows_is_read() {
+        let source = r#"
+#[cfg(test)]
+mod t {
+    fn a() {}
+    const B: &str = "of a test";
+}
+const C: &str = "after the module";
+#[cfg(test)]
+use a::b;
+const D: &str = "after the import";
+#[cfg(test)]
+fn f() {
+    let _ = 1;
+    g("of a test too");
+}
+const E: &str = "after the function";
+"#;
+        let found: Vec<String> = literals(source)
+            .into_iter()
+            .map(|literal| literal.text)
+            .collect();
+        assert_eq!(
+            found,
+            ["after the module", "after the import", "after the function"]
+        );
+    }
+
+    #[test]
     fn the_code_of_programs_is_read_and_that_of_tests_is_not() {
         for read in ["crates/a/src/lib.rs", "apps/a/src/deep/x.rs"] {
             assert!(is_read(read), "{read}");

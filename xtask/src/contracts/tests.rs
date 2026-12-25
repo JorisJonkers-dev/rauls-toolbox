@@ -242,3 +242,12 @@ fn the_list_of_this_repository_names_every_schema() {
         assert!(compare(&path, &text, &other, &open).0.is_empty(), "{path}");
     }
 }
+
+#[test]
+fn a_commit_lists_its_own_files_and_the_schemas_among_them() {
+    let root = git::root().expect("the repository root");
+    let head = Commit::new(&root, "HEAD".to_owned()).expect("a commit");
+    let paths = head.paths().expect("listed");
+    assert!(paths.iter().any(|path| path == "xtask/Cargo.toml"));
+    assert!(!head.schemas().expect("listed").is_empty());
+}

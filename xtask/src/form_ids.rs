@@ -216,6 +216,21 @@ mod tests {
     }
 
     #[test]
+    fn each_tracked_source_is_read_and_gives_its_problems_under_its_path() {
+        let root = std::env::temp_dir().join(format!("xtask-form-ids-{}", std::process::id()));
+        let folder = root.join("crates").join("nvsim-core").join("src");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("clean.rs"), "fn a() {}\n").unwrap();
+        std::fs::write(folder.join("raw.rs"), "use x::RawFormId;\n").unwrap();
+        let shipped =
+            ["clean", "raw", "gone"].map(|name| format!("crates/nvsim-core/src/{name}.rs"));
+        let problems = check_tracked(&root, &shipped);
+        std::fs::remove_dir_all(&root).unwrap();
+        assert_eq!(problems.len(), 1, "{problems:?}");
+        assert!(problems[0].starts_with("crates/nvsim-core/src/raw.rs:1:"));
+    }
+
+    #[test]
     fn files_outside_crate_sources_are_not_looked_at() {
         assert!(check("crates/a/tests/t.rs", "RawFormId").is_empty());
         assert!(check("docs/adr/x.rs", "RawFormId").is_empty());
