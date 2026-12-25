@@ -3,8 +3,8 @@
 //! Collecting sources and resolving them.
 
 use std::cmp::Reverse;
-use std::collections::btree_map::Entry;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::hash_map::Entry;
+use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 
 use nvdata_precedence::{ArchiveStrength, ArchiveTier, OverrideRank, SourceKind, VPath};
@@ -63,12 +63,21 @@ fn strength(provider: &Provider, pinned: &BTreeSet<String>) -> (u8, Reverse<u64>
     }
 }
 
-fn raw_files(files: impl IntoIterator<Item = (String, Option<PathBuf>)>) -> Vec<RawFile> {
+/// The copies of one path while the sources are put together.
+struct Copies {
+    providers: Vec<Provider>,
+    /// The place of the source that gave the last one.
+    last: usize,
+}
+
+fn raw_files<P: Into<Option<PathBuf>>>(
+    files: impl IntoIterator<Item = (String, P)>,
+) -> Vec<RawFile> {
     files
         .into_iter()
         .map(|(spelling, disk_path)| RawFile {
             spelling,
-            disk_path,
+            disk_path: disk_path.into(),
         })
         .collect()
 }
@@ -127,21 +136,18 @@ impl VfsBuilder {
 
     /// Adds loose files with the place each one has on disk, above the folders already added.
     /// Nothing is read from disk; this is for callers that already walked the folder and know
-    /// which of its files are game files.
+    /// which of its files are game files. The place may be left out (`None`) for a file that the
+    /// caller finds by its name: a place for every copy of every file is a lot of memory.
     #[must_use]
-    pub fn loose_files(
+    pub fn loose_files<P: Into<Option<PathBuf>>>(
         mut self,
         name: &str,
-        files: impl IntoIterator<Item = (String, PathBuf)>,
+        files: impl IntoIterator<Item = (String, P)>,
     ) -> Self {
         self.loose.push(Source {
             name: name.to_owned(),
             kind: SourceKind::Loose,
-            files: raw_files(
-                files
-                    .into_iter()
-                    .map(|(spelling, path)| (spelling, Some(path))),
-            ),
+            files: raw_files(files),
         });
         self
     }
@@ -165,19 +171,15 @@ impl VfsBuilder {
 
     /// [`VfsBuilder::overwrite_listing`] with the place each file has on disk.
     #[must_use]
-    pub fn overwrite_files(
+    pub fn overwrite_files<P: Into<Option<PathBuf>>>(
         mut self,
         name: &str,
-        files: impl IntoIterator<Item = (String, PathBuf)>,
+        files: impl IntoIterator<Item = (String, P)>,
     ) -> Self {
         self.overwrite_listing = Some(Source {
             name: name.to_owned(),
             kind: SourceKind::Overwrite,
-            files: raw_files(
-                files
-                    .into_iter()
-                    .map(|(spelling, path)| (spelling, Some(path))),
-            ),
+            files: raw_files(files),
         });
         self
     }
@@ -255,10 +257,10 @@ impl VfsBuilder {
         }
 
         let mut problems = self.problems;
-        let mut files: BTreeMap<VPath, Vec<Provider>> = BTreeMap::new();
-        for source in sources {
+        // One map for all sources, sorted once at the end.
+        let mut files: HashMap<VPath, Copies> = HashMap::new();
+        for (at, source) in sources.into_iter().enumerate() {
             let loose = !matches!(source.kind, SourceKind::Archive(_));
-            let mut own: BTreeMap<VPath, RawFile> = BTreeMap::new();
             let mut source_files = source.files;
             // Sorted, so the spelling kept in a case collision does not depend on the order a
             // file system or an archive lists its files in.
@@ -282,39 +284,55 @@ impl VfsBuilder {
                         continue;
                     }
                 };
-                match own.entry(folded) {
-                    Entry::Occupied(kept) => problems.push(Problem::CaseCollision {
-                        source: source.name.clone(),
-                        kept: kept.get().spelling.clone(),
-                        ignored: file.spelling,
-                    }),
-                    Entry::Vacant(place) => {
-                        place.insert(file);
-                    }
-                }
-            }
-            for (folded, file) in own {
-                let rank = match (&self.ranks, &source.kind) {
-                    (Some(ranks), kind) if *kind != SourceKind::Overwrite => {
-                        ranks(&source.name, kind, &folded)
-                    }
-                    _ => None,
-                };
-                files.entry(folded).or_default().push(Provider {
+                let copy = |path: &VPath, file: RawFile| Provider {
                     source: source.name.clone(),
                     kind: source.kind.clone(),
                     spelling: file.spelling,
                     disk_path: file.disk_path,
-                    rank,
-                });
+                    rank: match (&self.ranks, &source.kind) {
+                        (_, SourceKind::Overwrite) | (None, _) => None,
+                        (Some(ranks), kind) => ranks(&source.name, kind, path),
+                    },
+                };
+                match files.entry(folded) {
+                    Entry::Vacant(place) => {
+                        let first = copy(place.key(), file);
+                        place.insert(Copies {
+                            providers: vec![first],
+                            last: at,
+                        });
+                    }
+                    Entry::Occupied(held) if held.get().last == at => {
+                        problems.push(Problem::CaseCollision {
+                            source: source.name.clone(),
+                            kept: held.get().providers[held.get().providers.len() - 1]
+                                .spelling
+                                .clone(),
+                            ignored: file.spelling,
+                        });
+                    }
+                    Entry::Occupied(mut held) => {
+                        let next = copy(held.key(), file);
+                        let copies = held.get_mut();
+                        copies.providers.push(next);
+                        copies.last = at;
+                    }
+                }
             }
         }
-        if self.ranks.is_some() || !self.pinned.is_empty() {
-            for providers in files.values_mut() {
-                // Stable: copies of one strength keep the usual order.
-                providers.sort_by_cached_key(|provider| strength(provider, &self.pinned));
-            }
-        }
+        let ranked = self.ranks.is_some() || !self.pinned.is_empty();
+        let mut files: Vec<(VPath, Vec<Provider>)> = files
+            .into_iter()
+            .map(|(path, Copies { mut providers, .. })| {
+                providers.shrink_to_fit();
+                if ranked {
+                    // Stable: copies of one strength keep the usual order.
+                    providers.sort_by_cached_key(|provider| strength(provider, &self.pinned));
+                }
+                (path, providers)
+            })
+            .collect();
+        files.sort_unstable_by(|(left, _), (right, _)| left.cmp(right));
         Vfs {
             files,
             problems,

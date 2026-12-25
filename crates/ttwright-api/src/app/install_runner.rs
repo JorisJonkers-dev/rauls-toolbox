@@ -144,7 +144,8 @@ where
     let bindings = LocationBindings::parse(&request.location_bindings)?;
     check_bindings_outside_destination(&bindings, &request.destination_path)?;
     emit(InstallEvent::log("Loading MPI package..."));
-    let (mpi_dir, cleanup_needed, mpi_store, mpi_index) = load_mpi_package(request, emit)?;
+    let (mpi_dir, cleanup_needed, mpi_store, mpi_index) =
+        load_mpi_package(request, emit, || SystemMemory::read().available)?;
     let package = LoadedPackage {
         dir: &mpi_dir,
         store: mpi_store,
@@ -1026,20 +1027,32 @@ fn format_bytes(bytes: u64) -> String {
     }
 }
 
+/// The memory that stays free for the work when a package goes into memory: each core unpacks, patches and packs files of
+/// its own, and the program that packs a video or a sound runs beside it. It is an estimate, and it is on the large side:
+/// where the memory is too small for it, the package goes to the disk, which is only slower.
+const MEMORY_FOR_THE_WORK: u64 = 4 << 30;
+
+/// Read the package: into memory when it fits into what `free_memory` says beside the work, else into a folder.
 fn load_mpi_package<F>(
     request: &InstallRequest,
     emit: &F,
+    free_memory: impl FnOnce() -> u64,
 ) -> Result<(PathBuf, bool, Option<MpiStore>, Option<MpiPathIndex>)>
 where
     F: Fn(InstallEvent) + Sync,
 {
     if MpiExtractor::is_mpi_file(&request.mpi_path) {
-        let available_gb = SystemMemory::read().available_gb();
-        let use_inmemory = available_gb >= 10.0;
+        // A machine that does not say how much is free says 0, and the package goes to the disk.
+        let free = free_memory();
         let extract_dir = mpi_work_dir(request);
+        let store = match free.checked_sub(MEMORY_FOR_THE_WORK) {
+            Some(room) => {
+                MpiStore::load_within(&request.mpi_path, room).map_err(|e| damaged_package(&e))?
+            }
+            None => None,
+        };
 
-        if use_inmemory {
-            let store = MpiStore::load(&request.mpi_path).map_err(|e| damaged_package(&e))?;
+        if let Some(store) = store {
             std::fs::create_dir_all(&extract_dir)?;
             let manifest_dir = extract_dir.join("_package");
             std::fs::create_dir_all(&manifest_dir)?;
@@ -1053,8 +1066,8 @@ where
             Ok((extract_dir, true, Some(store), None))
         } else {
             emit(InstallEvent::log(format!(
-                "System has {:.1} GB available RAM, using disk extraction (need 10+ GB for in-memory mode)",
-                available_gb
+                "The package does not fit into memory beside the work ({} is free), so it is unpacked to the disk first",
+                format_bytes(free)
             )));
             let extracted = MpiExtractor::extract_to(&request.mpi_path, &extract_dir)
                 .map_err(|e| damaged_package(&e))?;
@@ -1283,6 +1296,42 @@ mod tests {
     }
 
     #[test]
+    fn a_package_that_is_larger_than_the_free_memory_goes_to_the_disk() {
+        let dir = TempDir::new("load-fits");
+        let request = InstallRequest {
+            mpi_path: dir.join("whole.mpi"),
+            destination_path: dir.join("out"),
+            ..InstallRequest::default()
+        };
+        // Its files pack well: what counts is what they unpack to, 100,000 bytes and the manifest of 2.
+        let long = vec![b'x'; 100_000];
+        write(
+            &request.mpi_path,
+            &mpi_package(&serde_json::json!({}), &[("a.txt", &long)]),
+        );
+        let needed = 100_002 + MEMORY_FOR_THE_WORK;
+        // 0 is what a machine says that does not know.
+        for (free, in_memory) in [
+            (needed, true),
+            (needed - 1, false),
+            (needed / 2, false),
+            (0, false),
+        ] {
+            let told = std::sync::Mutex::new(Vec::new());
+            let emit = |event: InstallEvent| told.lock().unwrap().push(format!("{event:?}"));
+            let (folder, unpacked, store, index) =
+                load_mpi_package(&request, &emit, || free).unwrap();
+            assert!(unpacked && find_manifest(&folder).is_ok(), "{free}");
+            assert_eq!(store.is_some(), in_memory, "{free}");
+            assert_eq!(index.is_some(), !in_memory, "{free}");
+            assert_eq!(folder.join("a.txt").is_file(), !in_memory, "{free}");
+            let said = told.into_inner().unwrap().concat();
+            assert_eq!(said.contains("unpacked to the disk first"), !in_memory);
+            MpiExtractor::cleanup_temp(&folder).unwrap();
+        }
+    }
+
+    #[test]
     fn a_package_is_a_file_with_a_manifest_or_an_unpacked_folder() {
         let dir = TempDir::new("load-package");
         let load = |mpi_path: PathBuf| {
@@ -1293,6 +1342,7 @@ mod tests {
                     ..InstallRequest::default()
                 },
                 &|_| {},
+                || u64::MAX,
             )
         };
         let package = dir.join("whole.mpi");

@@ -24,11 +24,12 @@
 
 use crate::{BASE_SOURCE, Kind, Layer, OVERWRITE_SOURCE, builder_of};
 use nvdata_ini::Ini;
+use nvdata_vfs::VPath;
 use nvdata_vfs::lod_resolve::{MARKER_READER, marker_name};
 use nvmod_core::{Finding, Severity};
 use nvmod_instance::{NvmodInstance, find_ci};
 use serde::Serialize;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::PathBuf;
 
 /// The dummy archive MO2 puts first in `SArchiveList` when archive invalidation is on.
@@ -362,6 +363,22 @@ impl nvdata_vfs::ArchiveListing for Held {
     }
 }
 
+/// The Mods and Overwrite of `layers` with only the files that are at one of the paths `packed` too. The other loose files
+/// are most of a Mod list, and no archive is in conflict with them.
+fn at_packed_paths<'a>(layers: &[Layer], packed: impl Iterator<Item = &'a String>) -> Vec<Layer> {
+    let packed: HashSet<VPath> = packed.filter_map(|file| VPath::new(file).ok()).collect();
+    let is_packed = |file: &&String| VPath::new(file).is_ok_and(|path| packed.contains(&path));
+    layers
+        .iter()
+        .filter(|l| l.kind != Kind::Base)
+        .map(|l| Layer {
+            name: l.name.clone(),
+            kind: l.kind,
+            files: l.files.iter().filter(is_packed).cloned().collect(),
+        })
+        .collect()
+}
+
 /// The archive conflicts of `layers` (highest priority first, as [`crate::scan`] returns them).
 ///
 /// Which copy of a path the game would use, and in which order the others lose, is asked of `nvdata-vfs`: the
@@ -403,12 +420,8 @@ pub fn archive_report(instance: &NvmodInstance, profile: &str, layers: &[Layer])
             error,
         });
     }
-    let mods: Vec<Layer> = layers
-        .iter()
-        .filter(|l| l.kind != Kind::Base)
-        .cloned()
-        .collect();
-    let mut builder = builder_of(&mods, &nvmod_assets::PickOrder::none());
+    let mods = at_packed_paths(layers, held.iter().flat_map(|(_, archive)| &archive.files));
+    let mut builder = builder_of(mods, &nvmod_assets::PickOrder::none());
     for (tier, archive) in &held {
         builder = builder.archive(*tier, archive);
     }

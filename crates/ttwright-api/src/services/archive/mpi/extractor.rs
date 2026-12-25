@@ -9,7 +9,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use ttwright_contract::ErrorCode;
 
-use super::{package_files, unpack_file};
+use super::{LARGEST_FILE, package_files, unpack_file};
 use crate::app::{CancelToken, InstallError};
 use ttwright_core::path_utils::safe_join;
 
@@ -119,7 +119,7 @@ impl MpiExtractor {
                     InstallError::new(ErrorCode::Cancelled, "The unpacking was cancelled").into(),
                 );
             }
-            let bytes = unpack_file(path, file, &compression)?;
+            let bytes = unpack_file(path, file, &compression, LARGEST_FILE)?;
             fs::write(to, bytes).map_err(|e| not_written(to, &e).into())
         })
     }

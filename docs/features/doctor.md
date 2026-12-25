@@ -41,20 +41,43 @@ findings: 1 error(s), 0 warning(s), 1 info
 - `--base` checks the storefront, the game executable (its build, whether it is 32-bit, whether it is 4GB-patched, and
   whether a backup of it exists) and the `Data` folder. An Epic or unknown storefront is refused. A 4GB-patched
   executable is accepted and noted.
-- `--instance` also checks, for the chosen Profile: that the Staging tree exists and is whole (`stage.missing`,
-  `stage.interrupted`, `stage.degraded`, `stage.case-collision`); the lists and Mod folders (`profile.*`, for
-  example a Mod listed with no folder, or a folder that is not listed); the `meta.ini` Nexus ids (`meta.*`); the Load
-  order (`loadorder.*`: a missing master, plugin file times that do not follow the order, a Load order that differs
-  from what the sort would give, a base master that the Profile does not list); the NVSE plugin DLLs of the merged
-  view (`pe.*`, `plugin.*`, `extender.*`, `catalog.*`: unreadable or not 32-bit, a missing Visual C++ runtime import,
-  two Mods providing the same DLL, a version the catalogue says the install does not meet); and whether anything
-  launches the extender (`launch.*`); and the files of a Mod that the virtual file system refuses to mount
-  (`mod.path-refused`: a path that is absolute, has a `..` part or a control character, or a link that leaves the Mod's
-  folder), with the Mod's name and the reason; and the archives (`archive.*`: one that the game never loads, one that
-  `SArchiveList` names and nothing provides, archive invalidation that is only half on, a damaged one, and generated LOD
-  in an archive that loses to an archive loaded before it, see
-  [Generating LOD](lod-generation.md#packed-lod-and-when-you-may-still-see-the-original-distant-land)). For a Profile with the Tale of Two Wastelands main plugin it checks three values of
-  the Profile's `Fallout.ini`.
+- `--instance` also checks the chosen Profile, or the only one there is:
+  - The Staging tree: there is none (`stage.missing`), a run stopped half way (`stage.interrupted`), it is made of copies
+    (`stage.degraded`), a program changed it (`stage.unswept`), or files of a Mod differ only in case
+    (`stage.case-collision`).
+  - The lists and the Mod folders: a listed Mod has no folder (`profile.mod-folder-missing`), a folder is in the list of no
+    Profile (`profile.mod-unlisted`), a list is missing (`profile.list-missing`), or the Profile's `fallout.ini` is read-only
+    (`profile.fallout-ini-read-only`).
+  - The Nexus id in the `meta.ini` of a Mod that the catalogue knows: another one (`meta.modid-mismatch`) or none
+    (`meta.modid-missing`).
+  - The libraries (DLLs) of the extender plugins, in the merged view of the Mods, Overwrite and the base copy: one cannot be
+    read (`pe.unreadable`), is not 32-bit (`pe.not-32-bit`), is no library (`pe.not-a-dll`) or no plugin
+    (`pe.not-nvse-plugin`), or needs the Visual C++ runtime (`pe.needs-vc-runtime`); two Mods hold the same one
+    (`plugin.shadowed`, which names the copy that wins).
+  - What the catalogue says about those libraries: one that a library needs is missing (`plugin.missing-requirement`), two do
+    not go together (`plugin.conflict`), a newer one replaces it (`plugin.replaced`), its settings file is missing
+    (`plugin.ini-missing`), it needs another version of the game or of the extender (`plugin.game-version-mismatch`,
+    `plugin.xnvse-version-mismatch`, `plugin.xnvse-version-unknown`, `plugin.requirements-unknown`), or its entry is the
+    player's own (`catalog.user-entry`). The extender itself has `extender.missing`, `extender.version-mismatch` and
+    `extender.version-unknown`.
+  - A file that the virtual file system refuses to mount (`mod.path-refused`): its path is absolute, has a `..` part or a
+    control character, or it is a link that leaves the folder of the Mod or Overwrite. The finding has the Mod's name and
+    the reason.
+  - The Load order: a missing master (`loadorder.missing-master`), plugin file times that do not follow the order
+    (`loadorder.times-out-of-order`), an order other than the one the sort would give (`loadorder.differs-from-loot`), a base
+    master that the Profile does not list (`loadorder.base-master-unlisted`), or no list at all (`loadorder.lists-missing`).
+  - The archives: one that the game never loads (`archive.not-listed`), one that `SArchiveList` names and nothing provides
+    (`archive.listed-missing`), archive invalidation that is only half on (`archive.invalidation`), a damaged one
+    (`archive.corrupt-header`, `archive.unsupported-version`), and generated LOD in an archive that loses to an archive
+    loaded before it (`archive.packed-lod-loses`, see
+    [Generating LOD](lod-generation.md#packed-lod-and-when-you-may-still-see-the-original-distant-land)).
+  - For a Profile with the Tale of Two Wastelands main plugin, three values of its `Fallout.ini` (`ttw-ini.start-quest`,
+    `ttw-ini.lip-files`, `ttw-ini.intro-movie`).
+- A fault is said once. When the check of the Load order says that a Profile has no lists, `profile.list-missing` does not say it
+  again, and what `extender.*` or the built-in extenders of nv-rs settle is no missing requirement.
+- `nvmod doctor --instance` also takes a folder of Mod Organizer 2. The checks of the lists, the libraries and the refused
+  paths are the same ones there, and their sentences say what Mod Organizer 2 does. Only there it also names a library that
+  the catalogue does not know (`catalog.unknown-plugin`) and says whether anything starts the extender (`launch.*`).
 - A field the catalogue does not record is reported as unknown; nothing is guessed.
 - On an Instance whose target is nv-rs, the report ends with a readiness block (`nv_rs.readiness` in the JSON): how many
   of the extender plugins in the Staging tree are built into nv-rs, partly built in, external or absent
@@ -83,5 +106,5 @@ findings: 1 error(s), 0 warning(s), 1 info
 - Job: `doctor` in [`raul-jobs`](../../crates/raul-jobs/src/doctor.rs), over `nvmod_api::uniform` in [`nvmod-api`](../../crates/nvmod-api/src/uniform.rs).
 - Crate: [`nvmod-doctor`](../../crates/nvmod-doctor/), built on `nvdata-pe` and the catalogue crate `nvmod-catalog`;
   the command in [`nvmod-cli`](../../crates/nvmod-cli/src/doctor.rs). Component: [nvmod](../components/nvmod.md).
-- Tests: unit tests of the job in `raul-jobs`, `crates/nvmod-api/tests/uniform.rs`, unit tests in the crate (one per check family), `crates/nvmod-cli/tests/base.rs` and `base_masters.rs`.
+- Tests: unit tests of the job in `raul-jobs`, `crates/nvmod-api/tests/uniform.rs` and `doctor.rs` (the Mods of an Instance), unit tests in the crate (one per check family), `crates/nvmod-cli/tests/base.rs` and `base_masters.rs`.
 - Related: [Verify an install](verify-install.md), [Load order sorting](load-order-sorting.md).

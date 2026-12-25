@@ -2,7 +2,6 @@
 
 //! The resolved view: who provides each path.
 
-use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use nvdata_precedence::{OverrideRank, PathRefused, SourceKind, VPath, parts};
@@ -105,7 +104,8 @@ pub enum WriteRefused {
 /// The resolved view of every source.
 #[derive(Debug, Clone, Default)]
 pub struct Vfs {
-    pub(crate) files: BTreeMap<VPath, Vec<Provider>>,
+    /// Every path with its copies, sorted by path.
+    pub(crate) files: Vec<(VPath, Vec<Provider>)>,
     pub(crate) problems: Vec<Problem>,
     pub(crate) overwrite: Option<PathBuf>,
 }
@@ -119,8 +119,12 @@ impl Vfs {
     pub fn providers(&self, path: &str) -> &[Provider] {
         VPath::new(path)
             .ok()
-            .and_then(|folded| self.files.get(&folded))
-            .map_or(&[], Vec::as_slice)
+            .and_then(|folded| {
+                self.files
+                    .binary_search_by(|(held, _)| held.cmp(&folded))
+                    .ok()
+            })
+            .map_or(&[], |at| self.files[at].1.as_slice())
     }
 
     /// The copy of the path that is used.
@@ -134,6 +138,12 @@ impl Vfs {
         self.files
             .iter()
             .map(|(path, providers)| (path, providers.as_slice()))
+    }
+
+    /// [`Vfs::paths`] for a caller that is done with the view: every path is handed over with its copies, and what the
+    /// caller drops is free before the next one comes.
+    pub fn into_paths(self) -> impl Iterator<Item = (VPath, Vec<Provider>)> {
+        self.files.into_iter()
     }
 
     /// Every path with its winner, sorted by path.

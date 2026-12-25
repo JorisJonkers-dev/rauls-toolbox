@@ -82,9 +82,30 @@ pub fn run(
 ) -> Report {
     let mut findings: Vec<Finding> = Vec::new();
     let game = game::check(instance, game_dir, &mut findings);
-    findings.extend(profile::check(instance, profile, catalog));
-    let plugins = plugins::check(instance, profile, catalog, &mut findings);
-    findings.extend(refused::check(instance, profile));
+    findings.extend(profile::check(
+        instance,
+        profile,
+        catalog,
+        &profile::MO2,
+        |_| true,
+    ));
+    let plugins = plugins::check(
+        &plugins::mo2_view(instance, profile),
+        &plugins::Around {
+            base: None,
+            say_unknown: true,
+            told_elsewhere: &|_| false,
+        },
+        catalog,
+        &mut findings,
+    );
+    let enabled: Vec<_> = profile.modlist.enabled_mods().collect();
+    findings.extend(refused::check(
+        enabled
+            .iter()
+            .rev()
+            .map(|entry| (entry.name.as_str(), instance.mod_dir(&entry.name))),
+    ));
     findings.extend(game::launch_target(instance, &game));
     let dlls: Vec<String> = plugins.iter().map(|p| p.dll.clone()).collect();
     findings.extend(overlay_findings(catalog, &dlls));

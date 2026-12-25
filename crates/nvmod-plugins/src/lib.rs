@@ -130,7 +130,7 @@ impl<'a> Context<'a> {
         let locks = read_locks(&dir)?;
         let index = nvmod_conflicts::scan(instance, profile, true)
             .ok()
-            .map(|layers| nvmod_conflicts::plain_vfs_of(&layers));
+            .map(nvmod_conflicts::plain_vfs_of);
         Ok(Self {
             instance,
             profile: profile.to_owned(),

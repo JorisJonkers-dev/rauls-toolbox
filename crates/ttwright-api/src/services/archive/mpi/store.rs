@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: ttwright-rs/ttwright-core
 use anyhow::{Context, Result};
-use ba2::tes4::{Archive, ArchiveOptions, FileCompressionOptions};
+use ba2::tes4::{Archive, ArchiveOptions, File, FileCompressionOptions};
 use nvdata_bsa::installer_archive::{open_bytes, open_file};
 use rayon::prelude::*;
 use std::collections::HashMap;
 use std::path::Path;
 
-use super::{MANIFEST_NAMES, normalize_mpi_path, package_files, unpack_file};
+use super::{
+    LARGEST_FILE, MANIFEST_NAMES, TooLarge, normalize_mpi_path, package_files, stated_len,
+    unpack_file,
+};
 
 /// In-memory MPI package store.
 ///
@@ -21,28 +24,54 @@ pub struct MpiStore {
 }
 
 impl MpiStore {
-    /// Load an MPI file entirely into memory.
+    /// Load an MPI file entirely into memory, whatever it takes. [`Self::load_within`] keeps to a limit.
+    ///
+    /// # Errors
+    /// When the package is not there, cannot be opened or is damaged, or a file does not unpack.
     pub fn load(mpi_path: &Path) -> Result<Self> {
+        let (archive, options) = Self::open(mpi_path)?;
+        Self::from_archive(&archive, &options, |_| LARGEST_FILE)
+    }
+
+    /// Load an MPI file into memory when its files take `room` bytes there at most.
+    ///
+    /// Gives `None` when they take more by the file table of the package, and also when a file turns out to be larger
+    /// than the table says: then nobody knows how much memory the package needs. No more than `room` is used to find out.
+    ///
+    /// # Errors
+    /// Those of [`Self::load`].
+    pub fn load_within(mpi_path: &Path, room: u64) -> Result<Option<Self>> {
+        let (archive, options) = Self::open(mpi_path)?;
+        let needed = package_files(&archive).map(|(_, file)| stated_len(file));
+        if needed.fold(0, u64::saturating_add) > room {
+            return Ok(None);
+        }
+        match Self::from_archive(&archive, &options, |file| {
+            stated_len(file).min(LARGEST_FILE)
+        }) {
+            Err(error)
+                if error
+                    .downcast_ref::<TooLarge>()
+                    .is_some_and(|TooLarge(most)| *most < LARGEST_FILE) =>
+            {
+                Ok(None)
+            }
+            loaded => loaded.map(Some),
+        }
+    }
+
+    fn open(mpi_path: &Path) -> Result<(Archive<'static>, ArchiveOptions)> {
         if !mpi_path.exists() {
             anyhow::bail!("MPI file not found: {}", mpi_path.display());
         }
 
         tracing::info!(
-            "\nLoading MPI package into memory: {}",
+            "\nReading the MPI package {}",
             mpi_path.file_name().unwrap_or_default().to_string_lossy()
         );
 
-        let (archive, options) = open_file(mpi_path)
-            .with_context(|| format!("Failed to open MPI archive {}", mpi_path.display()))?;
-        let store = Self::from_archive(&archive, &options)?;
-
-        tracing::info!(
-            "  MPI loaded: {} files, {:.1} MB in memory",
-            store.files.len(),
-            store.total_bytes as f64 / 1024.0 / 1024.0
-        );
-
-        Ok(store)
+        open_file(mpi_path)
+            .with_context(|| format!("Failed to open MPI archive {}", mpi_path.display()))
     }
 
     /// Read an MPI package held in memory.
@@ -51,10 +80,15 @@ impl MpiStore {
     /// When the bytes are not an MPI (TES4 archive) at all, its file table is damaged, or a file does not unpack.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self> {
         let (archive, options) = open_bytes(bytes).context("Failed to open MPI archive")?;
-        Self::from_archive(&archive, &options)
+        Self::from_archive(&archive, &options, |_| LARGEST_FILE)
     }
 
-    fn from_archive(archive: &Archive<'_>, options: &ArchiveOptions) -> Result<Self> {
+    /// Unpack every file; `most` says how large each may be.
+    fn from_archive(
+        archive: &Archive<'_>,
+        options: &ArchiveOptions,
+        most: impl Fn(&File<'_>) -> u64 + Sync,
+    ) -> Result<Self> {
         let compression = FileCompressionOptions::from(options);
         let entries: Vec<_> = package_files(archive).collect();
         tracing::info!("  {} files in archive, decompressing...", entries.len());
@@ -64,14 +98,20 @@ impl MpiStore {
             .map(|(path, file)| {
                 Ok((
                     normalize_mpi_path(path),
-                    unpack_file(path, file, &compression)?,
+                    unpack_file(path, file, &compression, most(file))?,
                 ))
             })
             .collect::<Result<_>>()?;
-        Ok(Self {
+        let store = Self {
             total_bytes: files.values().map(Vec::len).sum(),
             files,
-        })
+        };
+        tracing::info!(
+            "  MPI loaded: {} files, {:.1} MB in memory",
+            store.files.len(),
+            store.total_bytes as f64 / 1024.0 / 1024.0
+        );
+        Ok(store)
     }
 
     /// Get a file by path (case-insensitive, handles both / and \ separators).
@@ -212,6 +252,49 @@ mod disk_tests {
         assert_eq!(store.get_manifest(), Some(&b"{}"[..]));
         assert!(MpiStore::load(&dir.join("missing.mpi")).is_err());
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_package_is_loaded_when_there_is_room_for_its_unpacked_files() {
+        let dir = nvdata_testkit::TempDir::new("mpi-room");
+        let path = dir.path().join("made-up.mpi");
+        let mut builder = BsaBuilder::new();
+        builder.add_file("_package/index.json", b"{}".to_vec());
+        builder.add_file("text/long.txt", vec![b'x'; 10_000]);
+        builder.build(&path).unwrap();
+        assert!(std::fs::metadata(&path).unwrap().len() < 5_000);
+        let loaded = MpiStore::load_within(&path, 10_002).unwrap().unwrap();
+        assert_eq!(loaded.total_bytes(), 10_002);
+        assert!(MpiStore::load_within(&path, 10_001).unwrap().is_none());
+        assert!(MpiStore::load_within(&dir.path().join("none.mpi"), 1).is_err());
+    }
+
+    #[test]
+    fn a_package_that_is_larger_than_its_table_says_is_not_loaded_within_a_limit() {
+        use ba2::tes4::{Archive, ArchiveKey, ArchiveOptions, Directory, DirectoryKey, File};
+        use ba2::{CompressableFrom, tes4::ArchiveFlags};
+        use std::io::Write;
+        let dir = nvdata_testkit::TempDir::new("mpi-lies");
+        let path = dir.path().join("made-up.mpi");
+        let mut frame = lz4_flex::frame::FrameEncoder::new(Vec::new());
+        frame.write_all(&vec![7; 100_000]).unwrap();
+        // The table says 10 bytes.
+        let file = File::from_compressed(frame.finish().unwrap().into_boxed_slice(), 10);
+        let mut folder = Directory::default();
+        folder.insert(DirectoryKey::from(&b"a.txt"[..]), file);
+        let mut archive = Archive::default();
+        archive.insert(ArchiveKey::from(&b"text"[..]), folder);
+        let options = ArchiveOptions::builder()
+            .flags(ArchiveFlags::DIRECTORY_STRINGS | ArchiveFlags::FILE_STRINGS)
+            .build();
+        archive
+            .write(&mut std::fs::File::create(&path).unwrap(), &options)
+            .unwrap();
+        assert!(MpiStore::load_within(&path, 1 << 20).unwrap().is_none());
+        assert_eq!(MpiStore::load(&path).unwrap().total_bytes(), 100_000);
+        let out = MpiExtractor::extract_to(&path, &dir.path().join("out")).unwrap();
+        let on_disk = std::fs::metadata(out.join("text").join("a.txt")).unwrap();
+        assert_eq!(on_disk.len(), 100_000);
     }
 
     #[test]

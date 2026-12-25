@@ -5,11 +5,12 @@
 //! Who wins a path is not decided here: the plan asks `nvdata-vfs`, the one source of file precedence, and only
 //! turns its view into the files to link.
 
+use crate::files::{Files, below};
 use nvdata_vfs::{ArchiveListing, ArchiveTier, Problem, SourceKind, Vfs, VfsBuilder};
 use nvmod_assets::PickOrder;
 use nvmod_core::{Finding, Severity};
 use serde::Serialize;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 
 /// Files of one Mod that differ only in case.
@@ -23,53 +24,10 @@ pub struct Collision {
     pub kept: String,
 }
 
-/// Every file under `dir` as (original relative path with `/`, full path), sorted; symbolic links are skipped.
-pub(crate) fn walk(dir: &Path, prefix: &str, out: &mut Vec<(String, PathBuf)>) {
-    let mut entries: Vec<_> = std::fs::read_dir(dir)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .collect();
-    entries.sort_by_key(std::fs::DirEntry::file_name);
-    for entry in entries {
-        let name = format!("{prefix}{}", entry.file_name().to_string_lossy());
-        let Ok(kind) = entry.file_type() else {
-            continue;
-        };
-        if kind.is_dir() {
-            walk(&entry.path(), &format!("{name}/"), out);
-        } else if kind.is_file() {
-            out.push((name, entry.path()));
-        }
-    }
-}
-
-/// Whether a file at `relative` in a Mod folder is not a game file: the `meta.ini` at the top is MO2's metadata,
-/// a file ending in `.mohidden` is one MO2 hid (it is not a provider, so the next Mod's file shows), and the
-/// `.nvmod` folder at the top holds nvmod's own records of the Mod (the saved FOMOD answers).
-#[must_use]
-pub fn is_mod_metadata(relative: &str) -> bool {
-    let lower = relative.to_lowercase();
-    lower == "meta.ini" || lower.ends_with(".mohidden") || lower.starts_with(".nvmod/")
-}
-
-/// The game files of a Mod (or Overwrite) folder as (path with `/` as the Mod spells it, full path), sorted,
-/// without what [`is_mod_metadata`] names. Symbolic links are skipped.
-#[must_use]
-pub fn mod_files(dir: &Path) -> Vec<(String, PathBuf)> {
-    let mut files = Vec::new();
-    walk(dir, "", &mut files);
-    files.retain(|(relative, _)| !is_mod_metadata(relative));
-    files
-}
-
-/// The name the base copy goes by in the plan.
-pub(crate) const BASE: &str = "the base copy";
-/// The name the Overwrite folder goes by in the plan.
-pub(crate) const OVERWRITE: &str = "Overwrite";
-
-/// The files an owner gives: the path as the owner spells it with `/`, and the full path.
-pub(crate) type Files = Vec<(String, PathBuf)>;
+/// The name the base copy goes by in the plan and in the merged view.
+pub const BASE: &str = "the base copy";
+/// The name the Overwrite folder goes by in the plan and in the merged view.
+pub const OVERWRITE: &str = "Overwrite";
 
 /// The files of an archive, as the VFS lists them.
 pub(crate) struct Archive {
@@ -114,6 +72,18 @@ pub(crate) struct Inputs {
     pub(crate) overwrite: Option<Files>,
 }
 
+impl Inputs {
+    /// The files whose spelling is `wanted`, each with its full path.
+    pub(crate) fn with_paths(mut self, wanted: &dyn Fn(&str) -> bool) -> Self {
+        self.base = self.base.with_paths(wanted);
+        self.overwrite = self.overwrite.map(|files| files.with_paths(wanted));
+        for m in &mut self.mods {
+            m.files = std::mem::take(&mut m.files).with_paths(wanted);
+        }
+        self
+    }
+}
+
 #[derive(Debug, Default)]
 pub(crate) struct Plan {
     /// Lowercased `/` path to the winning source file.
@@ -128,7 +98,8 @@ pub(crate) struct Plan {
 impl Plan {
     /// The VFS of `inputs`, which it takes: the base copy is the lowest loose folder, then the Mods in the order given, then the
     /// Overwrite folder, which the VFS reads above everything. The picks are its override ranks; a generated Mod is
-    /// pinned on top of them; the archives of a generated Mod are its archives.
+    /// pinned on top of them; the archives of a generated Mod are its archives. A file has its place on disk in the
+    /// view only when `inputs` name it ([`Inputs::with_paths`]).
     pub(crate) fn vfs_of(inputs: Inputs, order: &PickOrder) -> Vfs {
         let mut builder = VfsBuilder::new().keep_native_plugins().pin_on_top(
             inputs
@@ -140,48 +111,57 @@ impl Plan {
         if !order.is_none() {
             builder = builder.override_ranks(order.override_ranks());
         }
-        builder = builder.loose_files(BASE, inputs.base);
+        builder = builder.loose_files(BASE, inputs.base.list);
         for m in inputs.mods {
             for archive in &m.archives {
                 builder = builder.archive(ArchiveTier::Plugin, archive);
             }
-            let files = m
-                .files
-                .into_iter()
-                .filter(|(relative, _)| !is_mod_metadata(relative));
-            builder = builder.loose_files(&m.name, files);
+            builder = builder.loose_files(&m.name, m.files.of_the_game());
         }
         if let Some(files) = inputs.overwrite {
-            let files = files
-                .into_iter()
-                .filter(|(relative, _)| !is_mod_metadata(relative));
-            builder = builder.overwrite_files(OVERWRITE, files);
+            builder = builder.overwrite_files(OVERWRITE, files.of_the_game());
         }
         builder.build()
     }
 
     /// The plan of `inputs` as the VFS resolves it: each path goes to its winner when the winner is a loose file; a
     /// path an archive of a generated Mod wins is left out of the tree, so that the game reads the archive.
-    pub(crate) fn build(inputs: Inputs, order: &PickOrder) -> Self {
-        let vfs = Self::vfs_of(inputs, order);
-        let mut plan = Self::default();
-        for (path, providers) in vfs.paths() {
-            plan.overridden += overridden(providers);
-            let Some(winner) = providers.last() else {
-                continue;
-            };
-            if let (SourceKind::Archive(_), _) | (_, None) = (&winner.kind, &winner.disk_path) {
-                continue;
-            }
-            let key = path.to_string();
-            if let Some(from) = &winner.disk_path {
-                plan.files.insert(key.clone(), from.clone());
-                plan.owners
-                    .insert(key, (winner.source.clone(), winner.spelling.clone()));
+    pub(crate) fn build(mut inputs: Inputs, order: &PickOrder) -> Self {
+        // The full path is put together for the winners alone, from the folder of the owner.
+        let mut folders: HashMap<String, PathBuf> = HashMap::new();
+        for m in &mut inputs.mods {
+            if m.name == BASE {
+                // The view does not tell this Mod from the base copy.
+                m.files = std::mem::take(&mut m.files).with_paths(&|_| true);
+            } else {
+                folders.insert(m.name.clone(), m.files.root.clone());
             }
         }
-        plan.collisions = collisions(vfs.problems());
-        plan.findings.extend(refused(vfs.problems()));
+        folders.insert(BASE.to_owned(), inputs.base.root.clone());
+        let overwrite = inputs.overwrite.as_ref().map(|files| files.root.clone());
+        let vfs = Self::vfs_of(inputs, order);
+        let mut plan = Self {
+            collisions: collisions(vfs.problems()),
+            findings: refused(vfs.problems()),
+            ..Self::default()
+        };
+        for (path, mut providers) in vfs.into_paths() {
+            plan.overridden += overridden(&providers);
+            let Some(winner) = providers.pop() else {
+                continue;
+            };
+            let folder = match winner.kind {
+                SourceKind::Archive(_) => continue,
+                SourceKind::Loose => folders.get(&winner.source),
+                SourceKind::Overwrite => overwrite.as_ref(),
+            };
+            let place = |folder: &PathBuf| below(folder, &winner.spelling);
+            if let Some(from) = winner.disk_path.or_else(|| folder.map(place)) {
+                let key = path.to_string();
+                plan.files.insert(key.clone(), from);
+                plan.owners.insert(key, (winner.source, winner.spelling));
+            }
+        }
         plan
     }
 }
@@ -305,77 +285,70 @@ mod tests {
     use nvdata_testkit::{BsaBuilder, TempDir, write_file};
 
     #[test]
-    fn the_meta_ini_at_the_top_of_a_mod_is_metadata_and_one_deeper_is_not() {
-        assert!(is_mod_metadata("meta.ini"));
-        assert!(is_mod_metadata("META.INI"));
-        assert!(!is_mod_metadata("docs/meta.ini"));
+    fn a_file_whose_name_does_not_give_its_place_keeps_its_own() {
+        let root = Path::new("/").join("Odd");
+        // What a name that is not Unicode text looks like: the spelling is not what the disk has.
+        let odd = root.join("sound").join("on disk.wav");
+        let found = vec![
+            ("sound/\u{fffd}.wav".to_owned(), odd.clone()),
+            ("sound/b.wav".to_owned(), root.join("sound").join("b.wav")),
+        ];
+        let files = Files::new(&root, found);
+        assert_eq!(files.list[1], ("sound/b.wav".to_owned(), None));
+        let mods = vec![ModInput {
+            files,
+            ..owner("Odd", &[])
+        }];
+        let plan = plan(base(&[]), mods, None);
+        assert_eq!(plan.files["sound/\u{fffd}.wav"], odd);
+        assert_eq!(plan.files["sound/b.wav"], root.join("sound").join("b.wav"));
     }
 
     #[test]
-    fn a_file_ending_in_mohidden_is_metadata_in_any_case_and_folder() {
-        assert!(is_mod_metadata("meshes/a.nif.mohidden"));
-        assert!(is_mod_metadata("A.MOHIDDEN"));
-        assert!(!is_mod_metadata("a.mohidden.nif"));
+    fn a_mod_with_the_name_of_the_base_copy_gives_its_own_files() {
+        let folder = Path::new("/").join("mods").join(BASE);
+        let own = ModInput {
+            files: Files::new(&folder, vec![("a.txt".to_owned(), folder.join("a.txt"))]),
+            ..owner(BASE, &[])
+        };
+        let plan = plan(base(&["a.txt", "b.txt"]), vec![own], None);
+        assert_eq!(plan.files["a.txt"], folder.join("a.txt"));
+        assert_eq!(plan.files["b.txt"], Path::new("/").join(BASE).join("b.txt"));
     }
 
     #[test]
-    fn the_nvmod_folder_at_the_top_is_metadata_and_one_deeper_is_not() {
-        assert!(is_mod_metadata(".nvmod/fomod.json"));
-        assert!(is_mod_metadata(".NVMOD/answers"));
-        assert!(!is_mod_metadata("textures/.nvmod/x"));
-        assert!(!is_mod_metadata(".nvmodel"));
-    }
-
-    #[test]
-    fn an_ordinary_path_is_not_metadata() {
-        assert!(!is_mod_metadata("meshes/rock.nif"));
-        assert!(!is_mod_metadata(""));
-    }
-
-    #[test]
-    fn a_mods_game_files_are_listed_sorted_without_its_metadata() {
-        let dir = TempDir::new("plan-mod-files");
-        for p in [
-            "b/two.txt",
-            "a.txt",
-            "meta.ini",
-            "b/x.mohidden",
-            ".nvmod/k.json",
-        ] {
-            write_file(dir.path(), p, b"x");
+    fn the_merged_view_names_the_place_of_every_copy_and_the_plan_takes_it_over() {
+        let inputs = || Inputs {
+            base: base(&["a/b.txt"]),
+            mods: vec![owner("Low", &["A/b.txt"]), owner("High", &["a/B.txt"])],
+            overwrite: Some(files(OVERWRITE, &["a/b.TXT"])),
+        };
+        let view = Plan::vfs_of(inputs().with_paths(&|_| true), &PickOrder::none());
+        let copies = view.providers("a/b.txt");
+        assert_eq!(copies.len(), 4);
+        for copy in copies {
+            let place = Path::new("/").join(&copy.source);
+            assert_eq!(copy.disk_path, Some(below(&place, &copy.spelling)));
         }
-        let names: Vec<String> = mod_files(dir.path()).into_iter().map(|(n, _)| n).collect();
-        assert_eq!(names, ["a.txt", "b/two.txt"]);
+        let none = Plan::vfs_of(
+            inputs().with_paths(&|f| f.starts_with('b')),
+            &PickOrder::none(),
+        );
+        assert!(none.is_empty());
+        let plan = Plan::build(inputs(), &PickOrder::none());
+        assert_eq!(Some(&plan.files["a/b.txt"]), copies[3].disk_path.as_ref());
     }
 
-    #[test]
-    fn a_missing_folder_has_no_files() {
-        let dir = TempDir::new("plan-missing");
-        assert_eq!(mod_files(&dir.path().join("nope")), []);
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn a_symbolic_link_is_not_a_file_of_the_mod() {
-        let dir = TempDir::new("plan-symlink");
-        write_file(dir.path(), "real.txt", b"x");
-        std::os::unix::fs::symlink(dir.path().join("real.txt"), dir.path().join("link.txt"))
-            .expect("link");
-        let names: Vec<String> = mod_files(dir.path()).into_iter().map(|(n, _)| n).collect();
-        assert_eq!(names, ["real.txt"]);
-    }
-
-    fn file(owner: &str, relative: &str) -> (String, PathBuf) {
-        (
-            relative.to_owned(),
-            PathBuf::from(format!("/{owner}/{relative}")),
-        )
+    fn files(owner: &str, files: &[&str]) -> Files {
+        let root = Path::new("/").join(owner);
+        let found = files.iter().map(|f| ((*f).to_owned(), below(&root, f)));
+        Files::new(&root, found.collect())
     }
 
     fn owner(name: &str, files: &[&str]) -> ModInput {
         ModInput {
             name: name.to_owned(),
-            files: files.iter().map(|f| file(name, f)).collect(),
+            files: self::files(name, files),
             generated: false,
             archives: Vec::new(),
         }
@@ -393,14 +366,14 @@ mod tests {
     }
 
     fn base(files: &[&str]) -> Files {
-        files.iter().map(|f| file(BASE, f)).collect()
+        self::files(BASE, files)
     }
 
     fn plan(base: Files, mods: Vec<ModInput>, overwrite: Option<&[&str]>) -> Plan {
         let inputs = Inputs {
             base,
             mods,
-            overwrite: overwrite.map(|files| files.iter().map(|f| file(OVERWRITE, f)).collect()),
+            overwrite: overwrite.map(|list| files(OVERWRITE, list)),
         };
         Plan::build(inputs, &PickOrder::none())
     }
@@ -446,7 +419,7 @@ mod tests {
     #[test]
     fn a_later_owner_replaces_the_file_of_an_earlier_one_and_counts_as_an_override() {
         let plan = plan(
-            Vec::new(),
+            base(&[]),
             vec![owner("A", &["x/a.nif"]), owner("B", &["X/A.nif"])],
             None,
         );
@@ -461,7 +434,7 @@ mod tests {
     #[test]
     fn two_owners_with_different_files_override_nothing() {
         let plan = plan(
-            Vec::new(),
+            base(&[]),
             vec![owner("A", &["a.nif"]), owner("B", &["b.nif"])],
             None,
         );
@@ -483,7 +456,7 @@ mod tests {
     #[test]
     fn files_of_one_mod_that_differ_only_in_case_collide_and_the_first_is_kept() {
         let plan = plan(
-            Vec::new(),
+            base(&[]),
             vec![owner("Mod", &["Meshes/A.nif", "meshes/a.nif", "z.nif"])],
             None,
         );
@@ -505,7 +478,7 @@ mod tests {
     #[test]
     fn three_spellings_are_one_collision_and_collisions_come_in_path_order() {
         let plan = plan(
-            Vec::new(),
+            base(&[]),
             vec![owner("Mod", &["B.nif", "a.NIF", "a.nif", "a.nIf", "b.nif"])],
             None,
         );
@@ -537,21 +510,21 @@ mod tests {
 
     #[test]
     fn a_mod_with_no_files_changes_nothing() {
-        let plan = plan(Vec::new(), vec![owner("Empty", &[])], None);
+        let plan = plan(base(&[]), vec![owner("Empty", &[])], None);
         assert!(plan.files.is_empty() && plan.owners.is_empty());
         assert_eq!(plan.collisions, []);
     }
 
     #[test]
     fn a_native_plugin_is_a_file_like_any_other() {
-        let plan = plan(Vec::new(), vec![owner("A", &["nvse/plugins/p.dll"])], None);
+        let plan = plan(base(&[]), vec![owner("A", &["nvse/plugins/p.dll"])], None);
         assert_eq!(owner_of(&plan, "nvse/plugins/p.dll"), "A");
     }
 
     #[test]
     fn a_path_the_vfs_refuses_is_left_out_and_reported() {
         let plan = plan(
-            Vec::new(),
+            base(&[]),
             vec![owner("A", &["c:/up.txt", "ok.txt", "a/../b.txt"])],
             None,
         );
@@ -600,7 +573,7 @@ mod tests {
         // The first plan let the archive of a later generated mod take the path from the loose file of an earlier
         // one. The VFS gives it by its one rule: a loose file beats an archive between equals.
         let plan = plan(
-            Vec::new(),
+            base(&[]),
             vec![
                 generated("G1", &["x.nif"], &[]),
                 generated("G2", &[], &["x.nif"]),

@@ -5,7 +5,7 @@
 
 use nvdata_vfs::{Problem, Vfs, VfsBuilder};
 use nvmod_core::{Finding, Severity};
-use nvmod_mo2::{Mo2Instance, Mo2Profile};
+use std::path::Path;
 
 /// The finding code of a refused path.
 const CODE: &str = "mod.path-refused";
@@ -39,12 +39,13 @@ fn finding(source: &str, path: &str, reason: &str) -> Finding {
     )
 }
 
-/// Walk the enabled Mods of `profile` and the Overwrite folder, and report what the VFS refuses.
-pub(crate) fn check(instance: &Mo2Instance, profile: &Mo2Profile) -> Vec<Finding> {
+/// Walk `folders`, each with its name, the lowest priority first, and report what the VFS refuses.
+pub(crate) fn check<'a>(
+    folders: impl IntoIterator<Item = (&'a str, impl AsRef<Path>)>,
+) -> Vec<Finding> {
     let mut builder = VfsBuilder::new().keep_native_plugins();
-    let enabled: Vec<_> = profile.modlist.enabled_mods().collect();
-    for entry in enabled.iter().rev() {
-        builder = builder.loose_folder(&entry.name, &instance.mod_dir(&entry.name));
+    for (name, folder) in folders {
+        builder = builder.loose_folder(name, folder.as_ref());
     }
     let vfs: Vfs = builder.build();
     findings(vfs.problems())

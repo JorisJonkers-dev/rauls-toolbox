@@ -48,7 +48,13 @@ impl World {
             "mods/Example Mod/meta.ini",
             b"[General]\r\nmodid=12345\r\n",
         );
-        write_file(r, "mods/Example Patch/NVSE/Plugins/patch.dll", b"patch");
+        write_file(
+            r,
+            "mods/Example Patch/NVSE/Plugins/patch.dll",
+            &nvdata_testkit::PeBuilder::nvse_plugin()
+                .nvse_version(1, 1)
+                .build(),
+        );
         write_file(r, "mods/Example Patch/Example Patch.esp", b"esp");
         write_file(r, "mods/Example Mod/Example Mod.esp", b"esp");
         write_file(r, "mods/Disabled Example/Disabled Example.esp", b"esp");

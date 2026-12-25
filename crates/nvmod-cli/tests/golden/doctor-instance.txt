@@ -1,0 +1,9 @@
+nvmod doctor: base copy <base> (Steam)
+executable: FalloutNV.exe 1.4.0.525 (4GB/large address aware: no)
+findings: 1 error(s), 3 warning(s), 2 info
+  [warning] Gone: listed in modlist.txt but has no folder in mods/; raul leaves it out of the game. Install it again, or take it off the list with `raul mods remove` (profile.mod-folder-missing)
+  [info] Unlisted: has a folder in mods/ but no Profile lists it; raul leaves it out of the game. `raul mods adopt` puts it on the list (profile.mod-unlisted)
+  [warning] made_up.dll: provided by Beta as well; the copy of Alpha wins and the others are hidden (plugin.shadowed)
+  [error] made_up.dll: file is cut off inside the DOS header (pe.unreadable)
+  [warning] Beta: leak.txt: the link leaves the Mod's folder; the file is left out of the merged view and never reaches the game (mod.path-refused)
+  [info] nvse_1_4.dll: the catalogue does not record which version of xNVSE it expects: unknown (extender.version-unknown)
