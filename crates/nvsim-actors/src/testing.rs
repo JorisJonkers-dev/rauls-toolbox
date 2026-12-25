@@ -4,22 +4,28 @@
 
 use std::sync::Arc;
 
+use nvbase_digest::Sha256;
 use nvdata_resolve::{FormId, LocalId};
 use nvsim_core::{
-    Access, Answer, Change, CommandEnvelope, CommandSource, EventSeq, FormKinds, FormTable, Grants,
-    Guarded, HashState, PeerId, Permission, Refusal, Schedule, SimLoop, SimSystem, SimWorld, Start,
-    StateHash, StoreKey, Stores, SystemId, TickClock,
+    Access, Answer, Change, CommandEnvelope, CommandSource, CoreSection, DomainSection, EventSeq,
+    FormKinds, FormTable, Grants, Guarded, HashState, PeerId, Permission, Precision, Refusal,
+    SaveCommand, Schedule, SimLoop, SimSystem, SimWorld, Start, StateHash, StoreKey, Stores,
+    SystemId, Tick, TickClock,
+};
+use nvsim_save::{
+    SaveError, SaveFile, SaveHeader, SaveSection as _, Section, SectionReader, SectionWriter,
+    SessionKeys,
 };
 use nvsim_testkit::{Plugin, Plugins, schema};
 pub use nvsim_testkit::{id, object, placed};
 use nvsim_world::commands::move_;
 use nvsim_world::stores::positions::{POSITIONS, move_reference};
-use nvsim_world::{WorldCommand, WorldEvent};
+use nvsim_world::{WorldCommand, WorldEvent, WorldSection};
 
 use crate::commands::{join, leave, steer};
 use crate::stores::players::{PLAYERS, body_of};
 use crate::stores::wishes::{WISHES, bodies, halt};
-use crate::{ActorCommand, ActorEvent, Character, CharacterId, Motion, Velocity, Walk};
+use crate::{ActorCommand, ActorEvent, ActorsSection, CharacterId, Motion, Walk};
 
 macro_rules! joined {
     ($($name:ident($command:ty, $event:ty)),*) => {
@@ -47,6 +53,26 @@ macro_rules! joined {
         impl Guarded for Command {
             fn permission(&self) -> Permission {
                 match self { $(Self::$name(command) => command.permission()),* }
+            }
+        }
+
+        impl SaveCommand for Command {
+            fn write(&self, keys: &SessionKeys<'_>, out: &mut SectionWriter) -> Result<(), SaveError> {
+                match self { $(Self::$name(command) => {
+                    out.text(stringify!($name))?;
+                    command.write(keys, out)
+                }),* }
+            }
+
+            fn read(
+                version: u32,
+                input: &mut SectionReader<'_>,
+                keys: &SessionKeys<'_>,
+            ) -> Result<Self, SaveError> {
+                match input.text()? {
+                    $(stringify!($name) => <$command>::read(version, input, keys).map(Self::$name),)*
+                    other => panic!("no domain is called {other}"),
+                }
             }
         }
     };
@@ -78,6 +104,17 @@ impl Rest {
             halt(change);
         }
         Ok(None)
+    }
+}
+
+impl SaveCommand for Rest {
+    fn write(&self, _: &SessionKeys<'_>, out: &mut SectionWriter) -> Result<(), SaveError> {
+        out.bool(self.0);
+        Ok(())
+    }
+
+    fn read(_: u32, input: &mut SectionReader<'_>, _: &SessionKeys<'_>) -> Result<Self, SaveError> {
+        input.bool().map(Self)
     }
 }
 
@@ -211,13 +248,9 @@ fn rests(change: &Change<'_, Event>) -> bool {
 fn motion(change: &Change<'_, Event>, body: FormId) -> Motion {
     let moves = change.read(MOVES).get(body);
     let way = moves.map_or([0.0; 3], |moves| moves.way);
-    let velocity = if rests(change) {
-        Velocity::default()
-    } else {
-        Velocity::new(way.map(|units| units * 60.0)).unwrap()
-    };
+    let per_second = if rests(change) { 0.0 } else { 60.0 };
     Motion {
-        velocity,
+        velocity: way.map(|units| units * per_second),
         on_ground: moves.is_none_or(|moves| moves.on_ground),
     }
 }
@@ -225,7 +258,19 @@ fn motion(change: &Change<'_, Event>, body: FormId) -> Motion {
 /// A game that starts from generated plugins. What a player may do in a session is granted to every player, and the
 /// rest to the host alone.
 pub struct Game {
+    plugins: Plugins,
+    table: Arc<FormTable>,
     pub sim: SimLoop<Command, Event>,
+    /// What sleeps, as sections of a save.
+    asleep: SaveFile,
+    sent: u64,
+}
+
+/// A save of a game. The mover of the tests has no section, so what it keeps goes along beside the file.
+pub struct Saved {
+    pub file: SaveFile,
+    moves: Vec<(FormId, Moves)>,
+    rests: Vec<(FormId, bool)>,
     sent: u64,
 }
 
@@ -243,6 +288,7 @@ impl Game {
         let (table, problems) =
             FormTable::build(&kinds, plugins.order(), plugins.records(), schema(), open).unwrap();
         assert_eq!(problems, []);
+        let table = Arc::new(table);
         let apply = |command: &Command, change: &mut Change<'_, Event>| command.apply(change);
         let gate = Grants::new()
             .with(CommandSource::Input, crate::WRITE)
@@ -251,11 +297,83 @@ impl Game {
         let mut systems = crate::systems(Access::new().reads(MOVES).reads(RESTS), motion);
         systems.push(Box::new(Mover));
         let schedule = Schedule::new(systems).unwrap();
-        let world = SimWorld::new(stores(&Arc::new(table)), schedule, apply, gate, 4).unwrap();
+        let world = SimWorld::new(stores(&table), schedule, apply, gate, 4).unwrap();
+        let header = SaveHeader {
+            plan_digest: [0; 32].into(),
+            plugins: plugins.order().iter().cloned().collect(),
+            tick: 0,
+        };
         Self {
+            plugins,
+            table,
+            asleep: SaveFile::new(header),
             sim: SimLoop::new(world, TickClock::default(), Vec::new()),
             sent: 0,
         }
+    }
+
+    pub fn keys(&self) -> SessionKeys<'_> {
+        SessionKeys::new(self.plugins.order())
+    }
+
+    pub fn hash(&self) -> Sha256 {
+        self.sim.world().hash(Precision::Exact)
+    }
+
+    pub fn save(&self) -> Saved {
+        let mut file = self.asleep.clone();
+        file.header.tick = self.sim.world().tick().0;
+        file.put::<CoreSection<Command>>(&self.sim.core(), &self.keys())
+            .unwrap();
+        self.put::<WorldSection>(&mut file);
+        self.put::<ActorsSection>(&mut file);
+        let (moves, rests) = (self.stores().get(MOVES), self.stores().get(RESTS));
+        Saved {
+            file,
+            moves: moves.iter().map(|(body, moves)| (body, *moves)).collect(),
+            rests: rests.iter().map(|(id, rests)| (id, *rests)).collect(),
+            sent: self.sent,
+        }
+    }
+
+    fn put<S: DomainSection>(&self, file: &mut SaveFile) {
+        let keys = self.keys();
+        let asleep = file.get::<S>(&keys).unwrap().unwrap_or_default();
+        let section = S::of(self.stores(), &keys, asleep).unwrap();
+        file.put::<S>(&section, &keys).unwrap();
+    }
+
+    /// Goes on from a save, from its bytes and in the same order as `nvsim-game`.
+    pub fn load(&mut self, save: &Saved) {
+        let mut file = SaveFile::read(&save.file.to_bytes().unwrap()).unwrap();
+        let keys = SessionKeys::new(self.plugins.order());
+        let core = file.get::<CoreSection<Command>>(&keys).unwrap().unwrap();
+        let mut stores = stores(&self.table);
+        restore::<WorldSection>(&mut file, &mut stores, keys);
+        restore::<ActorsSection>(&mut file, &mut stores, keys);
+        for (body, moves) in &save.moves {
+            let mut store = stores.get_mut(MOVES).at(Tick(0), &Start::ORIGIN);
+            store.insert(*body, *moves);
+        }
+        for (id, rests) in &save.rests {
+            let mut store = stores.get_mut(RESTS).at(Tick(0), &Start::ORIGIN);
+            store.insert(*id, *rests);
+        }
+        self.sent = save.sent;
+        file.header = self.asleep.header.clone();
+        self.asleep = file;
+        self.sim.load(core, stores);
+    }
+
+    /// Reads the section of this domain from its bytes.
+    pub fn read(&self, body: Vec<u8>) -> Result<ActorsSection, SaveError> {
+        let mut file = self.asleep.clone();
+        file.insert(Section::new(
+            ActorsSection::ID,
+            ActorsSection::VERSION,
+            body,
+        ));
+        file.get::<ActorsSection>(&self.keys()).map(Option::unwrap)
     }
 
     pub fn stores(&self) -> &Stores {
@@ -313,10 +431,6 @@ impl Game {
         body_of(self.stores().get(PLAYERS), player)
     }
 
-    pub fn character(&self, body: FormId) -> Character {
-        *self.stores().get(PLAYERS).get(body).unwrap()
-    }
-
     /// The events of this domain that are still kept.
     pub fn said(&self) -> Vec<ActorEvent> {
         let events = self.sim.world().events();
@@ -328,6 +442,12 @@ impl Game {
         });
         events.collect()
     }
+}
+
+fn restore<S: DomainSection>(file: &mut SaveFile, stores: &mut Stores, keys: SessionKeys<'_>) {
+    let section = file.get::<S>(&keys).unwrap().unwrap();
+    let asleep = section.restore(stores, &keys);
+    file.put::<S>(&asleep, &keys).unwrap();
 }
 
 fn stores(table: &Arc<FormTable>) -> Stores {

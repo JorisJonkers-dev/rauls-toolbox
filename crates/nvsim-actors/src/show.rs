@@ -13,13 +13,14 @@ use crate::rows::person::PersonRow;
 use crate::stores::persons::PERSONS;
 use crate::stores::players::PLAYERS;
 use crate::stores::wishes::{WISHES, bodies};
-use crate::{Velocity, Wish};
+use crate::{Character, Velocity, Wish};
 
 /// What the mover knows of a body at the end of a tick.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Motion {
-    /// How fast it moved in the world in this tick. While the world rests that is nothing, also for a body in the air.
-    pub velocity: Velocity,
+    /// How fast it moved in the world in this tick along X, Y and Z, by the formula in the README. While the world rests
+    /// that is nothing, also for a body in the air. Numbers that are no [`Velocity`] are shown as 0.
+    pub velocity: [f32; 3],
     /// Whether it stands on something. One that nobody has moved yet does.
     pub on_ground: bool,
 }
@@ -58,7 +59,7 @@ impl<E> SimSystem<E> for Show<E> {
     fn run(&self, change: &mut Change<'_, E>) {
         let (persons, players) = (change.read(PERSONS), change.read(PLAYERS));
         let rows = bodies(change).into_iter().map(|(body, position, wish)| {
-            let player = players.get(body).and_then(|character| character.player);
+            let player = players.get(body).and_then(Character::player);
             let motion = (self.motion)(change, body);
             let row = row(persons.get(body), position, wish, player, motion);
             (body, row)
@@ -90,7 +91,7 @@ fn row(
     motion: Motion,
 ) -> PersonRow {
     let mut row = PersonRow::standing(position, wish.look);
-    row.velocity = motion.velocity;
+    row.velocity = Velocity::new(motion.velocity).unwrap_or_default();
     row.on_ground = motion.on_ground;
     row.player = player;
     if let Some(before) = before {
@@ -107,7 +108,7 @@ fn row(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{ANN, BOB, Game, Rest, joins, leaves, made, puts, wants};
+    use crate::testing::{ANN, BOB, CID, Game, Rest, joins, leaves, made, puts, wants};
     use crate::{Look, Walk};
     use nvsim_core::{CommandSource, ProjectionDelta};
 
@@ -196,6 +197,22 @@ mod tests {
         assert_eq!(row_of(&game, 0).happened, crate::Happened::default());
     }
 
+    /// Such as when a session starts from the state of another one. The leaving and the coming are one tick.
+    #[test]
+    fn who_leaves_and_comes_back_in_one_tick_was_there_all_the_time() {
+        let mut game = two();
+        says(&mut game, Walk::STAND, 0, true);
+        let (mut reader, _) = game.sim.world().subscribe::<PersonRow>();
+        for command in [leaves(BOB), joins(CID, 71, [0.0; 3])] {
+            game.send(CommandSource::Peer(ANN), command);
+        }
+        game.tick();
+        let delta = game.sim.world().project(&mut reader);
+        assert_eq!(told(&delta), [vec![], vec![made(1)], vec![]]);
+        let row = row_of(&game, 1);
+        assert_eq!((row.player, row.happened.jumps), (Some(CID), 1));
+    }
+
     #[test]
     fn while_the_world_rests_nobody_moves_and_who_joins_is_there() {
         let mut game = two();
@@ -223,6 +240,17 @@ mod tests {
         let [from_x, from_y, _] = before.position.xyz();
         let way = f64::from(x - from_x).hypot(f64::from(y - from_y));
         assert!((way - 2.0).abs() < 1e-5, "{way}");
+    }
+
+    #[test]
+    fn a_speed_that_is_no_number_is_shown_as_none() {
+        let motion = Motion {
+            velocity: [1.0, f32::NAN, 1.0],
+            on_ground: true,
+        };
+        let position = Position::new([0.0; 3]).unwrap();
+        let row = row(None, position, Wish::default(), None, motion);
+        assert_eq!(row, PersonRow::standing(position, Look::default()));
     }
 
     #[test]

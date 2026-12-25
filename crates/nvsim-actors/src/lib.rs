@@ -14,6 +14,10 @@
 mod character;
 mod look;
 mod player;
+mod section;
+#[cfg(test)]
+mod session_tests;
+mod sharding;
 mod show;
 #[cfg(test)]
 mod testing;
@@ -22,12 +26,14 @@ mod wish;
 
 use nvsim_core::{Access, Level, Permission, SimSystem};
 
-pub use character::{Character, CharacterId};
+pub use character::{Character, CharacterId, CharacterState};
 pub use commands::ActorCommand;
 pub use events::ActorEvent;
 pub use look::{Look, NotALook};
 pub use player::{FIRST, player_of};
 pub use rows::person::{Happened, PersonRow};
+pub use section::ActorsSection;
+pub use sharding::{Players, Wishes};
 pub use show::{Motion, MotionOf, Show};
 pub use velocity::{NotAVelocity, Velocity};
 pub use wish::{Walk, Wish};

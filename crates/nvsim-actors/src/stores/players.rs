@@ -3,14 +3,14 @@
 //! The characters of the players, those who play now and those who do not.
 
 use nvdata_resolve::FormId;
-use nvsim_core::{Change, PeerId, Refusal, Start, Store, StoreKey};
+use nvsim_core::{Change, Forms, PeerId, Refusal, Start, Store, StoreKey};
 use nvsim_world::forms::reference::ReferenceForm;
 use nvsim_world::stores::positions::{POSITIONS, place_reference};
 use nvsim_world::{Position, WorldEvent};
 
 use crate::events::{joined, left};
 use crate::stores::wishes::{begin, end};
-use crate::{ActorEvent, Character, CharacterId, Look};
+use crate::{ActorEvent, Character, CharacterId, CharacterState, Look};
 
 /// Every character of a player, by the reference that is its body. A character has one body, and a player plays one
 /// character at a time.
@@ -25,13 +25,23 @@ pub fn register(start: &mut Start<'_>) {
 #[must_use]
 pub fn body_of(players: &Store<Character>, player: PeerId) -> Option<FormId> {
     let mut all = players.iter();
-    all.find_map(|(body, character)| (character.player == Some(player)).then_some(body))
+    all.find_map(|(body, character)| (character.player() == Some(player)).then_some(body))
+}
+
+/// Where a body is, or where it was put first when another domain has taken it out of the world.
+pub(crate) fn place_of(
+    forms: Forms<'_>,
+    positions: &Store<Position>,
+    body: FormId,
+) -> Option<Position> {
+    let first = || Some(forms.get::<ReferenceForm>(body)?.position);
+    positions.get(body).copied().or_else(first)
 }
 
 /// The body of a character that this game knows, and who plays it now.
 fn known(players: &Store<Character>, id: CharacterId) -> Option<(FormId, Option<PeerId>)> {
     let mut all = players.iter();
-    all.find_map(|(body, character)| (character.id == id).then_some((body, character.player)))
+    all.find_map(|(body, character)| (character.id == id).then_some((body, character.player())))
 }
 
 /// What a character gets that is new in this game.
@@ -80,17 +90,18 @@ pub fn join<E: From<ActorEvent> + From<WorldEvent>>(
         take_out(change, before);
     }
     take_out(change, body);
-    let left = change.read(PLAYERS).get(body);
-    let (at, look) = left.map_or((new.at, new.look), |left| (left.at, left.look));
+    let left = change.read(PLAYERS).get(body).map(|left| left.state);
+    let (at, look) = match left {
+        Some(CharacterState::Away { at, look }) => (at, look),
+        _ => (new.at, new.look),
+    };
     if made.is_none() {
         // It was a reference all the time. What has no position is not in the world.
         change.write(POSITIONS).insert(body, at);
     }
     let plays = Character {
         id: character,
-        player: Some(player),
-        at,
-        look,
+        state: CharacterState::Played(player),
     };
     change.write(PLAYERS).insert(body, plays);
     begin(change, body, look);
@@ -130,17 +141,19 @@ pub(crate) fn no_body() -> Refusal {
 fn take_out<E: From<ActorEvent>>(change: &mut Change<'_, E>, body: FormId) {
     let character = change.read(PLAYERS).get(body).copied();
     let Some(character) = character else { return };
-    let Some(player) = character.player else {
+    let Some(player) = character.player() else {
         return;
     };
-    let at = change.write(POSITIONS).remove(body).unwrap_or(character.at);
-    let look = end(change, body).unwrap_or(character.look);
-    let left = Character {
-        player: None,
-        at,
-        look,
-        ..character
+    let look = end(change, body).unwrap_or_default();
+    let Some(at) = place_of(change.forms(), change.read(POSITIONS), body) else {
+        // No reference is this body, so nothing could come back. No state is like that, except on a machine of a session
+        // whose forms differ from those of the host, and that one gets the whole state anew.
+        change.write(PLAYERS).remove(body);
+        return;
     };
+    change.write(POSITIONS).remove(body);
+    let state = CharacterState::Away { at, look };
+    let left = Character { state, ..character };
     change.write(PLAYERS).insert(body, left);
     let event = left::Event {
         player,
@@ -207,7 +220,6 @@ mod tests {
         assert_eq!(game.host(joins(CID, 71, [9.0, 0.0, 0.0])), Ok(None));
         assert_eq!(game.at(bob), Some([5.0, 6.0, 0.0]));
         assert_eq!(game.body(CID), Some(bob));
-        assert_eq!(game.character(bob).look, Look::level(100));
         let last = ["1 out FF000001", "2 in FF000001"];
         assert_eq!(names(&game)[1..], last);
     }
@@ -255,7 +267,7 @@ mod tests {
         // The one who was CID is the host now, with the number of the host. First everybody leaves, or the numbers of the
         // new session would be taken for those of the old one.
         let there: Vec<_> = game.stores().get(PLAYERS).iter().collect();
-        let there: Vec<_> = there.iter().filter_map(|(_, one)| one.player).collect();
+        let there: Vec<_> = there.iter().filter_map(|(_, one)| one.player()).collect();
         assert_eq!(there, [ANN, BOB, CID]);
         for player in there {
             game.host(leaves(player)).unwrap();

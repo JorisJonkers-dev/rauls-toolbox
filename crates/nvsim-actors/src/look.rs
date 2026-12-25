@@ -6,6 +6,7 @@ use std::f32::consts::TAU;
 use std::fmt;
 
 use nvsim_core::{HashState, StateHash};
+use nvsim_save::{SaveError, SectionReader, SectionWriter};
 
 /// How much of a turn one step is, in radians.
 const STEP: f32 = TAU / 65_536.0;
@@ -60,6 +61,17 @@ impl Look {
     #[must_use]
     pub const fn up(self) -> i16 {
         self.up
+    }
+
+    /// Around as `u16`, and up as the two bytes of an `i16`.
+    pub(crate) fn write(self, out: &mut SectionWriter) {
+        out.u16(self.around);
+        out.u16(self.up.cast_unsigned());
+    }
+
+    pub(crate) fn read(input: &mut SectionReader<'_>) -> Result<Self, SaveError> {
+        let (around, up) = (input.u16()?, input.u16()?.cast_signed());
+        Self::new(around, up).map_err(|error| input.wrong(error.to_string()))
     }
 
     /// [`Look::around`] in radians, from 0 to a whole turn: about the upright axis, clockwise as seen from above. Where Z

@@ -25,8 +25,7 @@ pub struct PersonRow {
     pub position: Position,
     /// How the body is turned, and how far up the person looks.
     pub look: Look,
-    /// How fast the body moves in the world, with everything that carries or pushes it. It is what the body did and not
-    /// what the person wants, so it is 0 in front of a wall.
+    /// How fast the body moves in the world, with everything that carries or pushes it. The README has the formula.
     pub velocity: Velocity,
     /// Whether the body stands on something. One that jumps or falls does not.
     pub on_ground: bool,
@@ -54,13 +53,23 @@ pub struct Happened {
 
 impl Happened {
     /// How often each thing happened after `before`, which is from an earlier row of the same person.
+    ///
+    /// The counters of a person who left the world and came back begin at 0 again. So a reader who is told that a row was
+    /// `added` takes it as its new `before`, also when it knows the person. One who is told of the leaving and the coming in
+    /// one delivery sees a counter that went back, and that is nothing new either.
     #[must_use]
     pub const fn since(self, before: Self) -> Self {
         Self {
-            jumps: self.jumps.wrapping_sub(before.jumps),
-            landings: self.landings.wrapping_sub(before.landings),
+            jumps: steps(before.jumps, self.jumps),
+            landings: steps(before.landings, self.landings),
         }
     }
+}
+
+/// How far a counter went that comes to 0 after its last number. More than half of all numbers is a step back.
+const fn steps(before: u16, now: u16) -> u16 {
+    let steps = now.wrapping_sub(before);
+    if steps > u16::MAX / 2 { 0 } else { steps }
 }
 
 impl PersonRow {
@@ -147,6 +156,8 @@ mod tests {
         let new = now.since(seen);
         assert_eq!((new.jumps, new.landings), (2, 0));
         assert_eq!(now.since(now), Happened::default());
+        // The person left and came back in between.
+        assert_eq!(Happened::default().since(now), Happened::default());
     }
 
     #[test]

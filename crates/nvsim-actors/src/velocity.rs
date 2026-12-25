@@ -30,11 +30,13 @@ impl Velocity {
         self.0
     }
 
-    /// How fast it goes over the ground, whichever way: 0 or more, without what goes up or down.
+    /// How fast it goes over the ground, whichever way: 0 or more and finite, without what goes up or down.
     #[must_use]
     pub fn over_ground(self) -> f32 {
-        let [x, y, _] = self.0;
-        (x * x + y * y).sqrt()
+        let [x, y, _] = self.0.map(f64::from);
+        #[allow(clippy::cast_possible_truncation)]
+        let speed = (x * x + y * y).sqrt() as f32;
+        speed.min(f32::MAX)
     }
 }
 
@@ -74,5 +76,12 @@ mod tests {
     fn the_speed_over_the_ground_leaves_out_the_fall() {
         let falls = Velocity::new([-3.0, 4.0, -900.0]).unwrap();
         assert_eq!(falls.over_ground().to_bits(), 5.0_f32.to_bits());
+    }
+
+    #[test]
+    fn the_speed_over_the_ground_is_finite_like_its_parts() {
+        let speed = |x, y| Velocity::new([x, y, 0.0]).unwrap().over_ground();
+        assert!((speed(3e30, 4e30) / 5e30 - 1.0).abs() < 1e-6);
+        assert_eq!(speed(f32::MAX, f32::MIN).to_bits(), f32::MAX.to_bits());
     }
 }

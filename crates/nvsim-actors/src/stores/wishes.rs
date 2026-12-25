@@ -4,11 +4,12 @@
 
 use nvdata_resolve::FormId;
 use nvsim_core::{Change, HashState, Origin, Refusal, Start, StateHash, StoreKey, Tick};
+use nvsim_save::{SaveError, SectionReader, SectionWriter};
 use nvsim_world::Position;
 use nvsim_world::stores::positions::POSITIONS;
 
 use crate::stores::players::{PLAYERS, body_of, no_body};
-use crate::{Look, Wish, player_of};
+use crate::{Look, Walk, Wish, player_of};
 
 /// The last wish of every person in the world, by the reference that is their body. Whoever is not in the world has none.
 pub const WISHES: StoreKey<Asked> = StoreKey::new("actors.wishes");
@@ -24,7 +25,7 @@ pub fn register(start: &mut Start<'_>) {
 }
 
 /// A wish, and the tick in which it came.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Asked {
     pub(crate) wish: Wish,
     pub(crate) at: Tick,
@@ -44,6 +45,28 @@ impl Asked {
             },
             _ => Wish::stand(self.wish.look),
         }
+    }
+}
+
+impl Asked {
+    /// The direction and the share as `u8`, the look, the jump as `bool`, and the tick as `u64`.
+    pub(crate) fn write(&self, out: &mut SectionWriter) {
+        out.u8(self.wish.walk.direction);
+        out.u8(self.wish.walk.share);
+        self.wish.look.write(out);
+        out.bool(self.wish.jump);
+        out.u64(self.at.0);
+    }
+
+    pub(crate) fn read(input: &mut SectionReader<'_>) -> Result<Self, SaveError> {
+        let (direction, share) = (input.u8()?, input.u8()?);
+        let wish = Wish {
+            walk: Walk { direction, share },
+            look: Look::read(input)?,
+            jump: input.bool()?,
+        };
+        let at = Tick(input.u64()?);
+        Ok(Self { wish, at })
     }
 }
 
@@ -100,9 +123,8 @@ pub fn steer<E>(change: &mut Change<'_, E>, wish: Wish) -> Result<(), Refusal> {
 /// So nobody walks on after the rest with a wish from before it. A wish that comes during the rest is kept like any other
 /// and moves nobody, because the mover does not run. The newest counts when the world goes on, as long as it holds.
 pub fn halt<E>(change: &mut Change<'_, E>) {
-    let now = change.tick();
     let wishes = change.read(WISHES).iter();
-    let moving = wishes.filter(|(_, asked)| asked.in_tick(now) != Wish::stand(asked.wish.look));
+    let moving = wishes.filter(|(_, asked)| asked.wish != Wish::stand(asked.wish.look));
     let moving: Vec<_> = moving
         .map(|(body, asked)| (body, asked.wish.look))
         .collect();
@@ -139,7 +161,6 @@ pub(crate) fn end<E>(change: &mut Change<'_, E>, body: FormId) -> Option<Look> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Walk;
     use crate::commands::steer;
     use crate::testing::{ANN, BOB, CID, Game, Rest, joins, leaves, made, wants};
     use nvsim_core::{CommandSource, PeerId};
