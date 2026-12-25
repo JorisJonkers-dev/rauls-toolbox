@@ -84,6 +84,8 @@ This draws it into memory and compares where each thing is with where it has to 
 ## Where it lives
 
 - Crate: [`nvengine-render-wgpu`](../../engine/crates/nvengine-render-wgpu/), with the program in `examples/first_picture/`.
+- The world is made by [`nvengine-testkit`](../../engine/crates/nvengine-testkit/), one file for each place. The tests of the
+  engine use the same one.
 - What it draws comes from [`nvengine-render`](../../engine/crates/nvengine-render/), and the models from
   [`nvengine-assets`](../../engine/crates/nvengine-assets/).
 - Design: [docs/design/engine-side.md](../design/engine-side.md), section Rendering.

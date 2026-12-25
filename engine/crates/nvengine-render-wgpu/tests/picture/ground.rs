@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The steps with the ground: the hills of the example, a chart that shows how textures mix, and the room.
+//! The steps with the ground: the hills of the made-up world, a chart that shows how textures mix, and the room.
 
 use std::f32::consts::{FRAC_PI_2, PI};
 
@@ -11,13 +11,13 @@ use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
 use nvengine_render::{CameraState, Scene};
 use nvengine_render_wgpu::Picture;
 use nvengine_settings::{SettingValue, Settings};
+use nvengine_testkit::places::{Hills, Place, Room, hills, room};
 use nvengine_world::{CELLS_AROUND, CameraSpace};
 use nvsim_almanac::refracted;
 use nvsim_testkit::{CellSpec, cell, id, land_texture, worldspace};
 use nvsim_world::Space;
 
 use super::sky::civil;
-use super::world::{hills, room};
 use super::{HEIGHT, Shown, WIDTH, area, is_block, magenta, seen};
 
 /// The width of a cell in metres.
@@ -45,7 +45,7 @@ impl Shown {
 }
 
 fn on_hills() -> Space {
-    Space::World(id(0, hills::WORLD))
+    Hills.space()
 }
 
 /// A camera that looks straight down, with the north at the top.
@@ -279,14 +279,17 @@ pub fn mixed(shown: &mut Shown) {
 
 pub fn room(shown: &mut Shown) {
     let camera = CameraState {
-        place: room::EYE,
         rotation: Quat::from_rotation_y(PI + 0.6),
         field_of_view: 0.9,
+        ..Room.stands()[0].camera()
     };
-    shown.go(Space::Inside(id(0, room::ROOM)), camera);
+    shown.go(Room.space(), camera);
     // No light makes it darker, and wood is never so bright.
     let lamp = area(&shown.picture(), |[r, _, b]| r > 200.0 && b < 100.0).unwrap();
-    let sides = Vec3::new(1.0, 0.5, 0.05);
-    assert!(is_block(&lamp, &camera, room::LAMP, sides), "{lamp:?}");
+    let board = room::LAMP;
+    assert!(
+        is_block(&lamp, &camera, board.middle, board.sides),
+        "{lamp:?}"
+    );
     assert_eq!(shown.grounds(), 0);
 }

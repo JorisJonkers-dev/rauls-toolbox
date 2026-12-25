@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The ground of the made-up world: hills around a dry valley, with sand, rock, gravel and dry grass that fade into each
-//! other. A rule makes every height and every colour. Nothing here is a place of any game.
+//! Hills around a dry valley, with sand, rock, gravel and dry grass that fade into each other. A rule makes every height
+//! and every colour. Nothing here is a place of any game. Its ids are 10 to 12, 0x100 to 0x11f, 0x1110 to 0x1113, and
+//! `0x1_0000` to `0x2_ffff`.
 //!
-//! Distances are in metres, to the east and to the north of the middle, where the things of the world stand.
+//! Distances are in metres, to the east and to the north of the middle, where the ground is flat and a street can stand.
 
 use std::f32::consts::TAU;
+use std::f64::consts::PI;
 
 use bevy::math::{FloatExt, Vec2, Vec3};
 use nvdata_land::heights::SIDE;
@@ -15,12 +17,18 @@ use nvdata_land::write::{
 };
 use nvdata_nif::model::ModelPart;
 use nvdata_testkit::dds::{Layout, masked_file};
-use nvdata_testkit::plugin_file::{GroupSpec, RecordSpec};
+use nvdata_testkit::plugin_file::RecordSpec;
 use nvengine_world::axes::to_plugin;
-use nvsim_testkit::{CellSpec, cell, land_texture, placed};
+use nvsim_actors::Look;
+use nvsim_testkit::{CellSpec, cell, id, land_texture};
+use nvsim_world::Space;
+
+use super::{Place, Records, Size, Stand};
+use crate::models::{FACES, File, model, named};
+use crate::things;
 
 /// The worldspace.
-pub const WORLD: u32 = 0x100;
+pub(super) const WORLD: u32 = 0x100;
 /// The first of the stones that lie on the ground, and how many there can be in a cell.
 const FIRST_STONE: u32 = 0x2_0000;
 const STONES: u32 = 4;
@@ -43,26 +51,58 @@ const STEP: f32 = 128.0 / 70.0;
 /// The squares along a side of a cell.
 const SQUARES: usize = SIDE - 1;
 
-/// The groups of the plugin with the textures of the land.
-pub fn textures() -> [GroupSpec; 2] {
-    let names = [
-        (SAND, "sand"),
-        (GRAVEL, "gravel"),
-        (GRASS, "grass"),
-        (ROCK, "rock"),
-    ];
-    let textures = names.map(|(id, name)| land_texture(id, &format!("land\\{name}.dds")));
-    let mut groups = [b"LTEX", b"TXST"].map(GroupSpec::top);
-    for [texture, set] in textures {
-        let [textures, sets] = groups;
-        groups = [textures.record(texture), sets.record(set)];
+/// The stones on the hills, from the smallest: the object of each, its model, its width in metres and the seed of its
+/// dents.
+const KINDS: [(u32, &str, f32, u32); 3] = [
+    (10, "pebble", 0.5, 91),
+    (11, "stone", 1.5, 93),
+    (12, "rock", 3.6, 95),
+];
+
+/// The place.
+#[derive(Debug, Clone, Copy)]
+pub struct Hills;
+
+impl Place for Hills {
+    fn space(&self) -> Space {
+        Space::World(id(0, WORLD))
     }
-    groups
+
+    /// On a slope above the valley, with the feet on a point of the land.
+    fn stands(&self) -> Vec<Stand> {
+        let at = Vec2::new(44.0, 38.0) * STEP;
+        vec![Stand {
+            feet: Vec3::new(at.x, in_plugin(at), -at.y),
+            look: Look::level(0),
+            sees: Vec::new(),
+        }]
+    }
+
+    fn records(&self, size: Size) -> Records {
+        let names = [
+            (SAND, "sand"),
+            (GRAVEL, "gravel"),
+            (GRASS, "grass"),
+            (ROCK, "rock"),
+        ];
+        let textures = names.map(|(id, name)| land_texture(id, &format!("land\\{name}.dds")));
+        let stones = KINDS.map(|(id, name, _, _)| named(id, name));
+        Records {
+            top: textures.into_iter().flatten().chain(stones).collect(),
+            worldspaces: vec![(WORLD, cells(size.cells_around))],
+            ..Records::default()
+        }
+    }
+
+    fn files(&self, size: Size) -> Vec<(String, Vec<u8>)> {
+        let stones = KINDS.map(|(_, name, size, seed)| model(name, vec![stone(size, seed)]));
+        let files = textures(size.pixels).into_iter();
+        files.chain(stones).collect()
+    }
 }
 
-/// So many cells around the middle one, each way, with their land and with stones on it, each of which is one of these
-/// objects.
-pub fn cells(around: u16, stones: [u32; 3]) -> Vec<CellSpec> {
+/// So many cells around the middle one, each way, with their land and with stones on it.
+fn cells(around: u16) -> Vec<CellSpec> {
     let surface = Surface::new(around);
     let side = 2 * around + 1;
     let cells = (0..side * side).map(|number| {
@@ -74,16 +114,16 @@ pub fn cells(around: u16, stones: [u32; 3]) -> Vec<CellSpec> {
             let id = FIRST_STONE + u32::from(number) * STONES + stone;
             let place = surface.stone(at, stone)?;
             let large = chance(grid[0], grid[1], 70 + stone) > 0.6;
-            let object = stones[usize::from(large) + usize::from(stone == 0)];
-            Some(placed(id, object, to_plugin(place)))
+            let (object, ..) = KINDS[usize::from(large) + usize::from(stone == 0)];
+            Some(things::at(id, object, place))
         }));
         CellSpec::new(cell(id, Some(grid)), held)
     });
     cells.collect()
 }
 
-/// The files of the textures, each with its path. A texture has so many pixels along each side.
-pub fn files(pixels: u32) -> Vec<(String, Vec<u8>)> {
+/// The files of the textures. A texture has so many pixels along each side.
+fn textures(pixels: u32) -> [File; 4] {
     let sand = |at: Vec2| {
         let ripples = (at.y * 14.0 + tile(at, 4, 1) * 4.0 + tile(at, 11, 15)) * TAU;
         let coarse = tile(at, 90, 2) - 0.5;
@@ -95,7 +135,7 @@ pub fn files(pixels: u32) -> Vec<(String, Vec<u8>)> {
         } else {
             0.0
         };
-        let light = 0.5 + 0.09 * ripples.sin() + 0.25 * coarse + 0.55 * grain;
+        let light = 0.5 + 0.09 * sine(ripples) + 0.25 * coarse + 0.55 * grain;
         colour([0.60, 0.47, 0.33], [0.83, 0.71, 0.54], light) * (1.0 - 0.35 * pebble)
     };
     let gravel = |at: Vec2| {
@@ -127,18 +167,21 @@ pub fn files(pixels: u32) -> Vec<(String, Vec<u8>)> {
         let light = 0.25 * block + 0.5 * cloud(at, 24, 13) + 0.4 * (tile(at, 256, 14) - 0.5);
         colour([0.42, 0.29, 0.22], [0.80, 0.59, 0.45], light + 0.1) * crack
     };
-    vec![
-        ("land/sand".to_owned(), picture(pixels, sand)),
-        ("land/gravel".to_owned(), picture(pixels, gravel)),
-        ("land/grass".to_owned(), picture(pixels, grass)),
-        ("land/rock".to_owned(), picture(pixels, rock)),
+    let file = |name: &str, bytes| (format!("textures/land/{name}.dds"), bytes);
+    [
+        file("sand", picture(pixels, sand)),
+        file("gravel", picture(pixels, gravel)),
+        file("grass", picture(pixels, grass)),
+        file("rock", picture(pixels, rock)),
     ]
 }
 
-/// How high the ground is, in metres.
+/// How high the ground of the [`Hills`] is, in metres. In the plugin it is up to 6 centimetres lower or higher, because a
+/// step of its heights is 8 units.
+#[must_use]
 pub fn height(at: Vec2) -> f32 {
     // A valley that winds from the south to the north through the middle.
-    let bed = 26.0 * (at.y / 85.0).sin() + 9.0 * (at.y / 31.0).sin();
+    let bed = river(at.y);
     let from_bed = (at.x - bed).abs();
     let out = smooth(from_bed, 16.0, 150.0);
     let hills = 34.0 * noise(at / 150.0, 21) + 13.0 * noise(at / 62.0, 22);
@@ -152,8 +195,13 @@ pub fn height(at: Vec2) -> f32 {
     let land = out * (hills + 0.75 * steps * step + 0.25 * high) + (0.3 + 0.7 * out) * small;
     // The bed of the river that was there.
     let land = land - 1.6 * (1.0 - smooth(from_bed, 3.0, 13.0));
-    // The things of the world and the street around them stand on a flat place.
+    // A street stands on a flat place.
     land.lerp(0.0, 1.0 - smooth(at.length(), FLAT, 2.0 * FLAT))
+}
+
+/// The same as exact as the plugin has it.
+fn in_plugin(at: Vec2) -> f32 {
+    (height(at) * 70.0 / 8.0).round() * 8.0 / 70.0
 }
 
 /// The whole ground, with one row more on each side, so that the points on its border have neighbours too.
@@ -172,8 +220,7 @@ impl Surface {
         let corner = -metres(around * SQUARES);
         let points = (0..side * side).map(|number| {
             let at = Vec2::new(metres(number % side), metres(number / side));
-            // As exact as the plugin has it.
-            (height(at + corner - STEP) * 70.0 / 8.0).round() * 8.0 / 70.0
+            in_plugin(at + corner - STEP)
         });
         let heights: Vec<f32> = points.collect();
         // A plugin has one byte for the way up from a point to the next.
@@ -200,7 +247,7 @@ impl Surface {
         Vec3::new(to_east, to_north, 2.0 * STEP).normalize()
     }
 
-    /// Where a stone lies in a cell, if it does. They lie on gentle slopes, and not where the things of the world are.
+    /// Where a stone lies in a cell, if it does. They lie on gentle slopes, and not on the flat place.
     fn stone(&self, cell: [u16; 2], stone: u32) -> Option<Vec3> {
         let along = |axis: usize, seed: u32| {
             let part = chance(cell[0].into(), cell[1].into(), seed + stone * 2);
@@ -267,7 +314,7 @@ impl Surface {
 
 /// How much a texture covers at a place whose ground faces upwards by so much.
 fn cover(texture: u32, at: Vec2, up: f32) -> f32 {
-    let bed = 26.0 * (at.y / 85.0).sin() + 9.0 * (at.y / 31.0).sin();
+    let bed = river(at.y);
     let from_bed = (at.x - bed).abs() + 6.0 * (noise(at / 7.0, 41) - 0.5);
     let steep = 1.0 - up;
     match texture {
@@ -282,6 +329,33 @@ fn cover(texture: u32, at: Vec2, up: f32) -> f32 {
         }
         _ => smooth(steep + 0.05 * (noise(at / 5.0, 44) - 0.5), 0.07, 0.17),
     }
+}
+
+/// How far to the east the river was, so far to the north.
+fn river(north: f32) -> f32 {
+    26.0 * sine(north / 85.0) + 9.0 * sine(north / 31.0)
+}
+
+/// The sine, with the same bits on every system. That of the standard library has other last bits on some, and the
+/// machines of a test compare what they made of the same hills. It is the series of Taylor, for a few turns at most.
+fn sine(angle: f32) -> f32 {
+    let angle = f64::from(angle);
+    let halves = (angle / PI).round();
+    let angle = angle - halves * PI;
+    let mut sine = 1.0;
+    let mut n = 18.0;
+    while n > 1.0 {
+        sine = 1.0 - angle * angle / (n * (n + 1.0)) * sine;
+        n -= 2.0;
+    }
+    let sign = if halves.rem_euclid(2.0) < 0.5 {
+        1.0
+    } else {
+        -1.0
+    };
+    #[allow(clippy::cast_possible_truncation, reason = "it is from -1 to 1")]
+    let sine = (sign * angle * sine) as f32;
+    sine
 }
 
 #[allow(clippy::cast_precision_loss, reason = "there are some hundred steps")]
@@ -324,12 +398,12 @@ fn noise(at: Vec2, seed: u32) -> f32 {
 }
 
 /// Noise for a texture, whose places go from 0 to 1 and which goes on on the other side.
-pub fn tile(at: Vec2, times: i16, seed: u32) -> f32 {
+pub(super) fn tile(at: Vec2, times: i16, seed: u32) -> f32 {
     between(at * f32::from(times), seed, [times.into(); 2])
 }
 
 /// Coarse and fine noise together.
-pub fn cloud(at: Vec2, times: i16, seed: u32) -> f32 {
+pub(super) fn cloud(at: Vec2, times: i16, seed: u32) -> f32 {
     let parts = [0_u8, 1, 2].map(|fine| {
         let strength = [0.57, 0.29, 0.14][usize::from(fine)];
         strength * tile(at, times << fine, seed + 100 * u32::from(fine))
@@ -375,7 +449,7 @@ fn byte(part: f32) -> u8 {
 
 /// The file of a texture, whose colour at each place from 0 to 1 a rule says. It has smaller pictures too, each half as
 /// large as the one before.
-pub fn picture(pixels: u32, colour: impl Fn(Vec2) -> Vec3) -> Vec<u8> {
+pub(super) fn picture(pixels: u32, colour: impl Fn(Vec2) -> Vec3) -> Vec<u8> {
     let (side, count) = (pixels as usize, pixels.ilog2() + 1);
     #[allow(clippy::cast_precision_loss, reason = "a texture is small")]
     let at = |number: usize| Vec2::new((number % side) as f32, (number / side) as f32);
@@ -400,20 +474,13 @@ pub fn picture(pixels: u32, colour: impl Fn(Vec2) -> Vec3) -> Vec<u8> {
 }
 
 /// The model of a stone, so many metres wide. It is a ball with dents, flatter than it is wide.
-pub fn stone(size: f32, seed: u32) -> ModelPart {
+fn stone(size: f32, seed: u32) -> ModelPart {
     const SIDE: u16 = 9;
     let part = |number: u16| f32::from(number) / f32::from(SIDE - 1) * 2.0 - 1.0;
     let mut stone = ModelPart::default();
     let (mut places, mut uv) = (Vec::new(), Vec::new());
     // The six sides of a cube, blown up to a ball.
-    for (front, right) in [
-        (Vec3::X, Vec3::NEG_Z),
-        (Vec3::NEG_X, Vec3::Z),
-        (Vec3::Y, Vec3::X),
-        (Vec3::NEG_Y, Vec3::X),
-        (Vec3::Z, Vec3::X),
-        (Vec3::NEG_Z, Vec3::NEG_X),
-    ] {
+    for (front, right) in FACES {
         let first = u16::try_from(places.len()).expect("a stone is small");
         for number in 0..SIDE * SIDE {
             let (x, y) = (part(number % SIDE), part(number / SIDE));

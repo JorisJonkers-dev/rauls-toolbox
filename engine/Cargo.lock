@@ -3879,7 +3879,6 @@ version = "0.0.0"
 dependencies = [
  "bevy",
  "nvdata-land",
- "nvdata-nif",
  "nvdata-resolve",
  "nvdata-testkit",
  "nvengine-app",
@@ -3888,11 +3887,11 @@ dependencies = [
  "nvengine-render",
  "nvengine-settings",
  "nvengine-sky",
+ "nvengine-testkit",
  "nvengine-world",
  "nvplay-contract",
  "nvsim-almanac",
  "nvsim-core",
- "nvsim-game",
  "nvsim-testkit",
  "nvsim-world",
  "wgpu",
@@ -3955,9 +3954,20 @@ version = "0.0.0"
 dependencies = [
  "bevy",
  "nvbase-digest",
+ "nvdata-bsa",
+ "nvdata-land",
+ "nvdata-nif",
  "nvdata-resolve",
+ "nvdata-testkit",
+ "nvengine-app",
+ "nvengine-loop",
  "nvengine-render",
+ "nvengine-world",
+ "nvsim-actors",
  "nvsim-core",
+ "nvsim-game",
+ "nvsim-testkit",
+ "nvsim-world",
 ]
 
 [[package]]

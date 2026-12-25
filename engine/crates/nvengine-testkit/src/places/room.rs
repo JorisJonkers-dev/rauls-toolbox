@@ -1,39 +1,70 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! A room of the made-up world: an inner cell with a floor, walls, a window to the south and a few things.
+//! An inner cell with a floor, walls, a window to the south and a few things. Its ids are 8 and 0x300 to 0x30f.
 
 use bevy::math::{FloatExt, Vec2, Vec3};
 use nvdata_nif::model::{ModelPart, Transform};
-use nvdata_testkit::plugin_file::{GroupSpec, RecordSpec};
 use nvengine_world::axes::to_plugin;
-use nvsim_testkit::{CellSpec, cell, inner_cells, placed};
+use nvsim_actors::Look;
+use nvsim_testkit::{CellSpec, cell, id};
+use nvsim_world::Space;
 
-use crate::world::{block, hills, texture};
+use super::{Place, Records, Size, Stand, hills};
+use crate::models::{File, block, model, named, surface, texture};
+use crate::things::{BOX, POST, Thing, at};
 
 /// The inner cell.
-pub const ROOM: u32 = 0x300;
-/// Where somebody stands who comes in. The window is on the other side.
-pub const EYE: Vec3 = Vec3::new(-2.4, 1.6, -2.4);
-/// How far such a one is turned from the north, over the west.
-#[allow(dead_code, reason = "no test comes in by the key")]
-pub const TO_THE_WINDOW: f32 = -2.6;
+const ROOM: u32 = 0x300;
+/// The object whose model is the room itself.
+const WALLS: u32 = 8;
 
 /// A board on which no light falls. It hangs beside the window.
-pub const LAMP: Vec3 = Vec3::new(2.9, 1.8, 2.9);
+pub const LAMP: Thing = Thing::board(0x304, Vec3::new(2.9, 1.8, 2.9));
 
 /// Half of the room along each side, in metres. Its floor is at a height of 0.
 const HALF: Vec3 = Vec3::new(4.0, 1.6, 3.0);
 
-/// The group of the plugin: the room, and in it objects of the plugin at these places.
-pub fn group(things: &[(u32, Vec3)]) -> GroupSpec {
-    let things = (ROOM + 1..).zip(things);
-    let things = things.map(|(id, (base, place))| placed(id, *base, to_plugin(*place)));
-    let things: Vec<RecordSpec> = things.collect();
-    inner_cells(vec![CellSpec::new(cell(ROOM, None), things)])
+/// The place.
+#[derive(Debug, Clone, Copy)]
+pub struct Room;
+
+impl Place for Room {
+    fn space(&self) -> Space {
+        Space::Inside(id(0, ROOM))
+    }
+
+    /// Somebody who comes in. The window is on the other side.
+    fn stands(&self) -> Vec<Stand> {
+        vec![Stand {
+            feet: Vec3::new(-2.4, 0.0, -2.4),
+            // 2.6 of the 6.28 parts of a turn.
+            look: Look::level(27_120),
+            sees: vec![LAMP],
+        }]
+    }
+
+    fn records(&self, _: Size) -> Records {
+        let things = vec![
+            at(0x301, WALLS, Vec3::ZERO),
+            at(0x302, BOX, Vec3::new(3.2, 0.5, -2.2)),
+            at(0x303, POST, Vec3::new(-3.6, 1.0, 2.6)),
+            LAMP.record(),
+        ];
+        Records {
+            top: vec![named(WALLS, "room")],
+            rooms: vec![CellSpec::new(cell(ROOM, None), things)],
+            ..Records::default()
+        }
+    }
+
+    fn files(&self, size: Size) -> Vec<(String, Vec<u8>)> {
+        let walls = model("room", walls());
+        [walls].into_iter().chain(textures(size.pixels)).collect()
+    }
 }
 
 /// The model of the room itself.
-pub fn walls() -> Vec<ModelPart> {
+fn walls() -> Vec<ModelPart> {
     let Vec3 { x, y, z } = HALF;
     let top = 2.0 * y;
     // As thick as the walls.
@@ -66,7 +97,7 @@ pub fn walls() -> Vec<ModelPart> {
 }
 
 /// The files of its textures.
-pub fn files(pixels: u32) -> Vec<(String, Vec<u8>)> {
+fn textures(pixels: u32) -> [File; 2] {
     let planks = |at: Vec2| {
         let plank = at.y * 5.0;
         let along = Vec2::new(at.x * 0.25, at.y);
@@ -80,9 +111,9 @@ pub fn files(pixels: u32) -> Vec<(String, Vec<u8>)> {
         let light = 0.72 + 0.25 * stain + 0.08 * (hills::tile(at, 128, 54) - 0.5);
         Vec3::new(0.86, 0.80, 0.68) * light
     };
-    vec![
-        ("made/planks".to_owned(), hills::picture(pixels, planks)),
-        ("made/plaster".to_owned(), hills::picture(pixels, plaster)),
+    [
+        surface("planks", hills::picture(pixels, planks)),
+        surface("plaster", hills::picture(pixels, plaster)),
     ]
 }
 
