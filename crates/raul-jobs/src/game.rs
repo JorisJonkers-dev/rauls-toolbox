@@ -2,14 +2,20 @@
 
 //! The jobs of `raul game`.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use nvbase_jobs::{CancelToken, Outcome, ProgressSink};
+use nvmod_api::downloads::downloads_dir;
 use nvplay_install::{FindOutput, FindRequest, Places, find_installs};
+use raul_core::space::{SpaceError, Storage, storage_of};
 use raul_job::{Entry, Face, Faces, Job, JobSpec, SpecError, Verdict};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 
 use crate::env::Env;
 use crate::family::Family;
+use crate::packages::size;
 
 const HELP: &str = "Looks for installs of the game and lists each one that it finds: a folder that has the game's \
 executable (FalloutNV.exe or Fallout3.exe) next to its Data folder. For each install it reports the game, the \
@@ -75,11 +81,137 @@ pub fn find(known: Vec<PathBuf>, places: Option<Places>) -> Result<Arc<dyn Job>,
     )))
 }
 
+/// What `game space` is asked.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(default, deny_unknown_fields)]
+pub struct GameSpaceRequest {
+    /// The name of the Instance. Without it, the current Instance.
+    pub instance: Option<String>,
+}
+
+/// The room that the folders of an Instance have.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct GameSpace {
+    /// The name of the Instance.
+    pub instance: String,
+    /// The folder of the Instance itself, with its Mods, its Profiles and its Staging trees.
+    pub folder: FolderSpace,
+    /// The folder of its downloads, which can be on another storage.
+    pub downloads: FolderSpace,
+    /// Whether both are on the same storage, so that they share the free space. None when that is not known.
+    pub shared: Option<bool>,
+}
+
+/// The room that one folder has.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct FolderSpace {
+    /// The folder. It need not exist yet.
+    pub folder: PathBuf,
+    /// Bytes that a new file can use there. None when that is not known.
+    pub free_bytes: Option<u64>,
+    /// The size of the storage in bytes.
+    pub total_bytes: Option<u64>,
+    /// Why the free space is not known.
+    pub problem: Option<String>,
+}
+
+/// Looks up the storage that a folder is on.
+type Look = fn(&Path) -> Result<Storage, SpaceError>;
+
+fn space_of(instance: &str, folder: &Path, look: Look) -> GameSpace {
+    let (downloads, _) = downloads_dir(folder, None);
+    let (here, there) = (look(folder), look(&downloads));
+    let shared = match (&here, &there) {
+        (Ok(here), Ok(there)) => Some(here.mount == there.mount),
+        _ => None,
+    };
+    let told = |folder: PathBuf, found: Result<Storage, SpaceError>| match found {
+        Ok(storage) => FolderSpace {
+            folder,
+            free_bytes: Some(storage.free_bytes),
+            total_bytes: Some(storage.total_bytes),
+            problem: None,
+        },
+        Err(why) => FolderSpace {
+            folder,
+            free_bytes: None,
+            total_bytes: None,
+            problem: Some(why.to_string()),
+        },
+    };
+    GameSpace {
+        instance: instance.to_owned(),
+        folder: told(folder.to_owned(), here),
+        downloads: told(downloads, there),
+        shared,
+    }
+}
+
+impl FolderSpace {
+    fn text(&self) -> String {
+        let room = match (self.free_bytes, self.total_bytes, &self.problem) {
+            (Some(free), Some(total), _) => format!("{} free of {}", size(free), size(total)),
+            (_, _, Some(why)) => format!("not known: {why}"),
+            _ => "not known".to_owned(),
+        };
+        format!("{}: {room}", self.folder.display())
+    }
+}
+
+fn space_text(space: &GameSpace) -> String {
+    let mut lines = vec![
+        format!(
+            "the Instance `{}` in {}",
+            space.instance,
+            space.folder.text()
+        ),
+        format!("its downloads in {}", space.downloads.text()),
+    ];
+    if space.shared == Some(true) {
+        lines.push("both are on the same storage, so they share the free space".to_owned());
+    }
+    lines.join("\n")
+}
+
+fn space_verdict(space: &GameSpace) -> Verdict {
+    if space.shared.is_some() {
+        Verdict::Clean
+    } else {
+        Verdict::Problem
+    }
+}
+
+/// `game space`, with what looks up the storage of a folder.
+fn space(env: &Env, look: Look) -> Result<Arc<dyn Job>, SpecError> {
+    let spec = JobSpec::of::<GameSpaceRequest, GameSpace>(
+        &["game", "space"],
+        "Show how much free space an Instance and its downloads have.",
+        "Shows how much space is free where the folder of the Instance is and where its downloads are, for a look before \
+         a large install such as Tale of Two Wastelands. The downloads can be on another storage. A folder that does not \
+         exist yet is looked up by the nearest one above it. Ends as a problem when the free space is not known. It \
+         reads only.",
+        "game-discovery",
+    )
+    .report(true)
+    .finish()?;
+    let env = env.clone();
+    Ok(Arc::new(Entry::new(
+        spec,
+        move |request: GameSpaceRequest, _: &mut dyn ProgressSink, _: &CancelToken| {
+            let known = env.resolve_instance(request.instance.as_deref());
+            Outcome::from_result(known.map(|known| space_of(&known.name, &known.folder, look)))
+        },
+        space_text,
+        space_verdict,
+    )))
+}
+
 /// The jobs and the groups of this family.
 pub(crate) fn family(env: &Env) -> Result<Family, SpecError> {
     Ok(Family::new()
         .group(&["game"], "Find and check the game's files.")
-        .job(find(env.known_game_folders.clone(), env.places.clone())?))
+        .job(find(env.known_game_folders.clone(), env.places.clone())?)
+        .job(space(env, storage_of)?))
 }
 
 #[cfg(test)]
@@ -90,6 +222,62 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::instance::tests::World;
+
+    const SPACE: &[&str] = &["game", "space"];
+
+    #[test]
+    fn space_tells_the_room_of_an_instance_and_of_downloads_that_are_elsewhere() {
+        let world = World::new();
+        let one = |_: &Path| {
+            Ok(Storage {
+                mount: PathBuf::from("one"),
+                free_bytes: 3 << 30,
+                total_bytes: 10 << 30,
+            })
+        };
+        let shown = space_of("main", &world.folder(), one);
+        let folder = world.folder();
+        assert_eq!(
+            space_text(&shown),
+            format!(
+                "the Instance `main` in {}: 3.0 GiB free of 10.0 GiB\nits downloads in {}: 3.0 GiB free of 10.0 GiB\n\
+                 both are on the same storage, so they share the free space",
+                folder.display(),
+                folder.join("downloads").display()
+            )
+        );
+        let two = |folder: &Path| {
+            let of_the_downloads = folder.ends_with("downloads");
+            Ok(Storage {
+                mount: PathBuf::from(if of_the_downloads { "two" } else { "one" }),
+                free_bytes: 5,
+                total_bytes: 9,
+            })
+        };
+        let shown = space_of("main", &folder, two);
+        assert_eq!(
+            (shown.shared, shown.downloads.free_bytes),
+            (Some(false), Some(5))
+        );
+        assert_eq!(space_text(&shown).lines().count(), 2);
+        assert_eq!(space_verdict(&shown), Verdict::Clean);
+        let shown = space_of("main", &folder, |_| Err(SpaceError::Unknown));
+        assert_eq!(space_verdict(&shown), Verdict::Problem);
+        let why = "not known: the free space of that storage is not known";
+        assert!(space_text(&shown).ends_with(why), "{}", space_text(&shown));
+    }
+
+    #[test]
+    fn space_works_on_a_known_instance_that_need_not_exist_yet() {
+        let world = World::empty();
+        let done = world.ok(SPACE, json!({"instance": "second"}));
+        assert_eq!(done.verdict, Verdict::Clean, "{}", done.text);
+        assert_eq!(done.value["shared"], true);
+        assert!(done.value["folder"]["total_bytes"].as_u64().unwrap() > 0);
+        let why = world.refused(SPACE, json!({"instance": "third"}));
+        assert!(why.contains("no Instance is called `third`"), "{why}");
+    }
 
     fn run(job: &dyn Job, request: serde_json::Value) -> Outcome<raul_job::Done, Failure> {
         job.run(request, &mut NoProgress, &CancelToken::new())
