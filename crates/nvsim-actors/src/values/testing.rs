@@ -6,8 +6,13 @@ use std::sync::Arc;
 
 use nvdata_resolve::FormId;
 use nvdata_testkit::plugin_file::RecordSpec;
-use nvsim_core::{FormKinds, FormTable, Start, Stores};
+use nvsim_core::{
+    Change, EventLog, EventSeq, FormKinds, FormTable, Precision, Refusal, Start, Stores, Tick,
+};
 use nvsim_testkit::{Plugin, Plugins, schema};
+
+use crate::stores::values::{ValueChange, change_value};
+use crate::{ActorEvent, ActorValue, NoNumber, People};
 
 /// The form with this local id of the first plugin.
 pub fn id(local: u32) -> FormId {
@@ -86,9 +91,19 @@ pub fn placed(local: u32, base: u32) -> RecordSpec {
     RecordSpec::new(b"ACHR", local).sub(b"NAME", &base.to_le_bytes())
 }
 
-/// The people of some plugins, without a game around them.
+/// The record of a setting of the game.
+pub fn setting(local: u32, name: &str, number: f32) -> RecordSpec {
+    RecordSpec::new(b"GMST", local)
+        .sub(b"EDID", &[name.as_bytes(), &[0]].concat())
+        .sub(b"DATA", &number.to_le_bytes())
+}
+
+/// Some plugins and what play did to them, without a game around it.
 pub struct World {
     pub stores: Stores,
+    pub problems: Vec<String>,
+    events: EventLog<ActorEvent>,
+    tick: Tick,
 }
 
 impl World {
@@ -103,7 +118,7 @@ impl World {
         nvsim_world::forms::register(&mut kinds);
         crate::forms::register(&mut kinds);
         let open = |plugin: &_| plugins.open(plugin);
-        let (table, _) =
+        let (table, problems) =
             FormTable::build(&kinds, plugins.order(), plugins.records(), schema(), open).unwrap();
         let table = Arc::new(table);
         let mut start = Start::new(&table);
@@ -111,6 +126,36 @@ impl World {
         crate::stores::register(&mut start);
         Self {
             stores: start.finish().unwrap(),
+            problems: problems.iter().map(ToString::to_string).collect(),
+            events: EventLog::new(1, EventSeq(0)),
+            tick: Tick(1),
         }
+    }
+
+    /// Does this in a tick of its own.
+    pub fn tick<T>(&mut self, does: impl FnOnce(&mut Change<'_, ActorEvent>) -> T) -> T {
+        self.tick.0 += 1;
+        let (stores, events) = (&mut self.stores, &mut self.events);
+        does(&mut Change::new(stores, events, self.tick, Start::ORIGIN))
+    }
+
+    /// Changes a value of the person with this id.
+    pub fn change(
+        &mut self,
+        local: u32,
+        value: ActorValue,
+        what: ValueChange,
+    ) -> Result<(), String> {
+        let done = self.tick(|change| change_value(change, id(local), value, what));
+        done.map_err(|refusal: Refusal| refusal.to_string())
+    }
+
+    /// At which number a value of the person with this id stands.
+    pub fn now(&self, local: u32, value: ActorValue) -> Result<f32, NoNumber> {
+        People::of(&self.stores).now(id(local), value)
+    }
+
+    pub fn digest(&self) -> nvbase_digest::Sha256 {
+        self.stores.digest(Precision::Exact)
     }
 }

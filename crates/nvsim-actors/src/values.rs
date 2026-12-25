@@ -5,10 +5,18 @@
 //! What is known of them, with the claims C1 to C44, is in `specs/actors/actor-values.md`. The README says which claims
 //! this crate builds and which it leaves out.
 
+mod people;
 #[cfg(test)]
 pub mod testing;
+mod worked_out;
 
 use std::fmt;
+
+use nvdata_resolve::FormId;
+
+pub use people::People;
+pub(crate) use people::narrow;
+pub(crate) use worked_out::setting;
 
 /// One number of a person, by the number that the plugins and the scripts have for it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -188,6 +196,35 @@ impl fmt::Display for NoSuchValue {
 }
 
 impl std::error::Error for NoSuchValue {}
+
+/// Why nobody can say at which number a value stands. A guess would look like the truth, so there is none.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NoNumber {
+    /// This is nobody whom a plugin describes.
+    Nobody(FormId),
+    /// The value follows from others, and no source says how.
+    NoFormula(ActorValue),
+    /// The value follows from an attribute and two settings of the game, and no plugin has this setting.
+    NoSetting(ActorValue, &'static str),
+}
+
+impl fmt::Display for NoNumber {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Nobody(id) => write!(f, "{id} is no person with a record"),
+            Self::NoFormula(value) => write!(
+                f,
+                "{value} follows from other values, and it is not known how"
+            ),
+            Self::NoSetting(value, setting) => write!(
+                f,
+                "{value} follows from the setting {setting}, which no plugin has"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for NoNumber {}
 
 #[cfg(test)]
 mod tests {

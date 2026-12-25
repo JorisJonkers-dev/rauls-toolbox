@@ -7,6 +7,9 @@
 //!
 //! A player and the game move a person in the same way: both say with a [`Wish`] what it wants, and one mover reads it.
 //!
+//! Health, attributes and skills are [`ActorValue`]s. [`People`] says at which number one stands, and
+//! [`change_value`](stores::values::change_value) changes one.
+//!
 //! What the picture gets of a person is a [`PersonRow`].
 
 #![forbid(unsafe_code)]
@@ -36,7 +39,7 @@ pub use rows::person::{Happened, PersonRow};
 pub use section::ActorsSection;
 pub use sharding::{Players, Wishes};
 pub use show::{Motion, MotionOf, Show};
-pub use values::{ActorValue, NoSuchValue};
+pub use values::{ActorValue, NoNumber, NoSuchValue, People};
 pub use velocity::{NotAVelocity, Velocity};
 pub use wish::{Walk, Wish};
 
