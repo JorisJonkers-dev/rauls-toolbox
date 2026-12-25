@@ -13,11 +13,17 @@ import './app.css'
 
 /* The pages that run on the jobs. A page joins them when it imports nothing from made-up.ts any more. */
 const REAL = [
+  'home',
+  'mods',
+  'load',
+  'game',
+  'far',
   'doctor',
   'commands',
+  'settings',
 ]
-/* The other pages show an invented state, and that must never look like what Raul found. So the window has the real ones only, no
-   made-up profile in its bar, and a Play button that says why it does nothing. */
+/* The other pages show an invented state, and that must never look like what Raul found. So the window has the real ones only, and
+   no made-up profile behind them. */
 function onlyReal(): void {
   G.NAV = G.NAV.flatMap(([head, items]) => {
     const real = items.filter(([id]) => REAL.includes(id))
@@ -28,8 +34,6 @@ function onlyReal(): void {
       : []
   })
   G.P = () => undefined
-  G.U.page = 'doctor'
-  G.U.play = { state: 'blocked', why: 'The window cannot start the game yet. Use `raul play` in a terminal' }
 }
 
 /* The demo runs in a browser without Raul, so its jobs are made up. The window of Raul has the real ones. Any other build has to

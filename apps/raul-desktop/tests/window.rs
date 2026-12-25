@@ -46,6 +46,13 @@ impl Window {
         nvmod_testkit::BaseBuilder::steam().write(&base);
         let instance = nvmod_instance::NvmodInstance::create(&folder, &base).unwrap();
         instance.create_profile("Default").unwrap();
+        for name in ["Lantern", "Rain"] {
+            let shapes = folder.join("mods").join(name).join("meshes");
+            std::fs::create_dir_all(&shapes).unwrap();
+            std::fs::write(shapes.join(format!("{name}.txt")), name).unwrap();
+        }
+        let list = folder.join("profiles/Default/modlist.txt");
+        std::fs::write(list, "-Lantern\n+Rain\n").unwrap();
         let settings = format!("[instances.folders]\none = '{}'\n", folder.display());
         std::fs::create_dir(at.join("config")).unwrap();
         std::fs::write(at.join("config/config.toml"), settings).unwrap();
@@ -101,7 +108,7 @@ impl Window {
             .unwrap()
             .clone_into(&mut window.session);
         wait("the page", || {
-            window.text().contains("Run all checks").then_some(())
+            window.text().contains("Installed").then_some(())
         });
         window
     }
@@ -137,6 +144,35 @@ impl Window {
     fn text(&self) -> String {
         let text = self.script("done(document.body.innerText)", &json!([]));
         text.as_str().unwrap().to_owned()
+    }
+
+    /// Goes to a page and waits until it says something.
+    fn page(&self, page: &str, says: &str) {
+        self.press(&format!("nav [data-act=nav][data-arg={page}]"), "");
+        self.sees("body", says);
+    }
+
+    /// Waits until something of the page, by its selector, says `text`.
+    fn sees(&self, selector: &str, text: &str) {
+        let script = "done([...document.querySelectorAll(arguments[0])].some((e) => e.innerText.includes(arguments[1])))";
+        let start = Instant::now();
+        while self.script(script, &json!([selector, text])) != true {
+            assert!(
+                start.elapsed() < SOON,
+                "`{text}` is not in\n{}",
+                self.text()
+            );
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+
+    /// Clicks the first thing of the page, by its selector, that says `text` and is not switched off.
+    fn press(&self, selector: &str, text: &str) {
+        let script = "const it = [...document.querySelectorAll(arguments[0])]\
+                      .find((e) => !e.disabled && e.innerText.includes(arguments[1])); it?.click(); done(!!it)";
+        wait(&format!("{selector} {text}"), || {
+            (self.script(script, &json!([selector, text])) == true).then_some(())
+        });
     }
 
     fn click(&self, name: &str) {
@@ -238,6 +274,7 @@ fn the_doctor_page_shows_what_a_made_up_instance_has() {
         !window.text().contains("Demo"),
         "nothing in the window is made up"
     );
+    window.page("doctor", "Run all checks");
     window.click("doctor-run");
     let text = wait("the findings", || {
         Some(window.text()).filter(|text| text.contains("Run again"))
@@ -321,7 +358,7 @@ fn a_page_has_three_commands_and_no_way_out() {
     });
     assert_eq!(opened, "https://example.org/a?b=c&d\n");
     assert!(
-        window.text().contains("Run all checks"),
+        window.text().contains("Engine: original"),
         "the page is still there"
     );
 }
@@ -341,11 +378,11 @@ fn a_program_goes_on_when_the_window_is_closed_once_and_is_stopped_when_it_is_cl
     );
     let request = json!({"program": "/bin/sh", "args": ["-c", script]});
     let id = window.start(&json!({"phase": "plan", "job": "run", "request": request}));
-    assert_eq!(id, "run-1");
+    assert!(id.starts_with("run-"), "{id}");
     let planned = window.end();
     assert_eq!(planned["status"], "planned", "{planned}");
     let id = window.start(&json!({"phase": "apply", "plan": planned["plan"]}));
-    assert_eq!(id, "run-2");
+    assert!(id.starts_with("run-"), "{id}");
     wait("the program", || is_there(&window.file("begun")));
 
     window.ask_to_end();
@@ -363,10 +400,61 @@ fn a_program_goes_on_when_the_window_is_closed_once_and_is_stopped_when_it_is_cl
     });
     let log = window.log();
     assert!(log.contains("\"stopped\":true"), "{log}");
-    assert_eq!(log.matches("run ended").count(), 2, "{log}");
+    let ended = |line: &&str| line.contains("run ended") && line.contains("\"job\":\"run\"");
+    assert_eq!(log.lines().filter(ended).count(), 2, "{log}");
     assert!(log.contains("command finished"), "{log}");
     assert!(
         !window.file("instance/.nvmod/lock").exists(),
         "the Instance is free"
     );
+}
+
+#[test]
+#[ignore = "needs a screen and the web view: docs/features/desktop-window.md has the command"]
+fn every_page_shows_the_instance_of_the_settings_file() {
+    let window = Window::open();
+    window.script(
+        "window.wrong = []; addEventListener('error', (e) => wrong.push(e.message));\
+         addEventListener('unhandledrejection', (e) => wrong.push(String(e.reason))); done()",
+        &json!([]),
+    );
+    for (page, says) in [
+        ("home", "Engine: original"),
+        ("mods", "1 of 2 enabled"),
+        ("load", "FalloutNV.esm"),
+        ("game", "Field of view"),
+        ("far", "No LOD yet"),
+        ("doctor", "Run all checks"),
+        ("commands", "raul account nexus-key status"),
+        ("settings", "Files of one"),
+    ] {
+        window.page(page, says);
+        assert!(window.text().contains("Default"), "the Profile on {page}");
+    }
+    window.press("button", "Play");
+    window.sees("[role=dialog]", "Start the game?");
+    window.press("[role=dialog] button", "Cancel");
+    assert_eq!(window.script("done(wrong)", &json!([])), json!([]));
+}
+
+#[test]
+#[ignore = "needs a screen and the web view: docs/features/desktop-window.md has the command"]
+fn a_mod_is_switched_on_in_the_files_of_the_player_and_undo_takes_it_back() {
+    let window = Window::open();
+    let list = window.file("instance/profiles/Default/modlist.txt");
+    let before = std::fs::read_to_string(&list).unwrap();
+    assert!(before.contains("-Lantern"), "{before}");
+    window.page("mods", "Lantern");
+    window.press("[role=switch][aria-label^=Lantern]", "");
+    window.sees("[role=dialog]", "enable Lantern in the Profile Default");
+    assert_eq!(std::fs::read_to_string(&list).unwrap(), before, "a plan");
+    window.press("[role=dialog] button", "Enable");
+    window.sees(".ui-toast", "Done: enable Lantern");
+    assert!(std::fs::read_to_string(&list).unwrap().contains("+Lantern"));
+    window.press(".ui-toast button", "Undo");
+    window.sees("[role=dialog]", "Undo the last change?");
+    window.press("[role=dialog] button", "Undo");
+    wait("the list as it was", || {
+        (std::fs::read_to_string(&list).unwrap() == before).then_some(())
+    });
 }

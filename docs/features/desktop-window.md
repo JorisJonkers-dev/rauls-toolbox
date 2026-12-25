@@ -1,18 +1,25 @@
 # Raul's window
 
-Summary: a window (`raul-desktop`) with the pages of Raul over the same jobs as the commands, to be built from source today: Doctor and Commands work on your own Instance.
+Summary: a window (`raul-desktop`) with the pages of Raul over the same jobs as the commands, to be built from source today: eight pages work on your own Instance, from the mods and the load order to LOD and playing.
 
 The window opens the front end of Raul (`apps/raul-ui/`) and runs its pages on the jobs of `raul`. Nothing in it is made up: what it shows
 is what the commands say.
 
 ## State
 
-Partly built. It has the two pages that already work on the jobs:
+Partly built. It has the pages that work on the jobs:
 
+- **Home** says whether the open Profile is ready to play, and what is in the way. **Play** in the bar at the top shows what a start does, and then starts the game.
+- **Installed** has the mods of the Profile: install, switch on and off, order, and which files of one another replaces.
+- **Load order** has the plugins, and sorts them.
+- **Game settings** has the settings of the game that Raul knows, for this Profile.
+- **Distant land** builds the [LOD](lod-generation.md) and shows what of it is there.
 - **Doctor** runs the checks of [`raul doctor`](doctor.md) and shows what they found.
 - **Commands** lists everything that Raul can do from a window, with a form for the options of each command.
+- **Settings** has the folders of the game, the free space, and the account of Nexus Mods.
 
-The other pages of [the design demo](front-end-demo.md) still show invented data, so the window leaves them out until they run on the jobs.
+The other pages of [the design demo](front-end-demo.md) still show invented data, so the window leaves them out until they run on the jobs: Collections, Versions,
+Side by side, Benchmarks, Stability, System, and the first setup.
 
 There is no download. The window can only be built from source, it has no installer and no package, and it does not update itself. It was tried on
 Linux. For Windows and macOS only a compiler check was made.
@@ -47,9 +54,12 @@ The window reads the same settings file as `raul`. Without an Instance in it, Do
 **Commands and the window together.** You can use `raul` in a terminal while the window is open. Whoever changes an Instance first has it; the other one
 is told that it is in use and by what. An Instance that you add in a terminal is known to the next thing you start in the window.
 
-**A command that changes something.** It first makes a plan, which changes nothing. Raul does what the plan lists, and refuses it when the Instance has
-changed since then. The pages do not show the plan yet, so the Commands page cannot start a command that has one: it says that the command has to be
-planned first.
+**A command that changes something.** It first makes a plan, which changes nothing, and the window shows it: what will change, and what it asks you to choose.
+Raul does what the plan lists once you agree, and refuses it when the Instance has changed since then. A change that can be taken back has Undo in the message
+that says it is done.
+
+**Which Instance.** The window opens the current Instance and its active Profile, as a command does that names neither. The only Instance is the current one. With
+several, `raul config set instance <name>` chooses. The bar at the top changes the Profile.
 
 **Closing the window.**
 
@@ -79,7 +89,8 @@ the net, to files or to other programs, it loads nothing from outside, and the w
 ## Limits and known faults
 
 - A page that is loaded again, from the menu of the web view, loses its results. What it had started is asked to stop, but for the game.
-- The Play button does nothing yet. It says so.
+- A Profile that was never put together has no Staging tree. Sorting and building LOD need one, and refuse until Play or `raul profile stage` has made it.
+- The search in the bar at the top does nothing yet.
 - When you add an Instance while the window is open, the log shows its folder by its path until the window is opened again. The home folder is always replaced.
 - `raul update` in the window is about the window's own program, and a build from source gets no updates.
 - On Windows a release says nothing when it cannot open its window, because it has no terminal to say it in. The reason is in the run log.
