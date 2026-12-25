@@ -218,7 +218,7 @@ fn who_never_stops_sending_is_out() {
 fn a_machine_does_not_keep_batches_without_end() {
     let joins = JoinSetup {
         numbers: crate::Numbers {
-            batches_kept: 60,
+            batches_kept: 100,
             ..crate::Numbers::default()
         },
         ..JoinSetup::default()
@@ -233,7 +233,7 @@ fn a_machine_does_not_keep_batches_without_end() {
         pair.other.poll(pair.now, &mut pair.there)
     };
     assert_eq!(frames(&mut pair, 40), []);
-    let said = frames(&mut pair, 60);
+    let said = frames(&mut pair, 80);
     assert_eq!(said, [SessionEvent::Over(WhyOver::Behind)]);
 }
 

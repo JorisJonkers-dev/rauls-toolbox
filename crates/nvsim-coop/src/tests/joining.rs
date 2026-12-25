@@ -125,14 +125,9 @@ fn two_who_join_at_once_both_play_and_a_third_has_no_place() {
 }
 
 /// The host has so much that a copy is many pieces.
-fn a_large_game(copy_too_old: u64, copies_at_most: u32) -> Table {
-    let numbers = Numbers {
-        copy_too_old,
-        copies_at_most,
-        commands_waiting: 5000,
-        copy_ahead: 1,
-        ..Numbers::default()
-    };
+fn a_large_game(mut numbers: Numbers) -> Table {
+    numbers.commands_waiting = 5000;
+    numbers.copy_ahead = 1;
     let mut table = Table::new(25, Weather::FINE, game(Vec::new()), setup(numbers));
     for number in 0..3000_u16 {
         let place = placed_at(id(0, 1), [f32::from(number), 0.0, 0.0]);
@@ -149,7 +144,11 @@ const SLOW: Weather = Weather {
 
 #[test]
 fn a_copy_that_is_too_old_gives_way_to_a_newer_one() {
-    let mut table = a_large_game(60, 4);
+    let numbers = Numbers {
+        copy_too_old: 60,
+        ..Numbers::default()
+    };
+    let mut table = a_large_game(numbers);
     table.net.set_weather(SLOW);
     let late = table.knock(game(Vec::new()));
     table.play(Duration::from_millis(1500), &[reference(0)]);
@@ -163,7 +162,12 @@ fn a_copy_that_is_too_old_gives_way_to_a_newer_one() {
 
 #[test]
 fn a_link_that_is_too_slow_for_every_copy_ends_the_joining() {
-    let mut table = a_large_game(60, 2);
+    let numbers = Numbers {
+        copy_too_old: 60,
+        copies_at_most: 2,
+        ..Numbers::default()
+    };
+    let mut table = a_large_game(numbers);
     table.net.set_weather(SLOW);
     let late = table.knock(game(Vec::new()));
     table.run(Duration::from_secs(6));
@@ -172,6 +176,38 @@ fn a_link_that_is_too_slow_for_every_copy_ends_the_joining() {
     // The host tells its player only of those who played.
     let answers = |event: &&SessionEvent| !matches!(event, SessionEvent::Answered { .. });
     assert_eq!(table.seats[0].said.iter().find(answers), None);
+}
+
+/// A copy can take longer than a machine that plays may be behind or silent.
+#[test]
+fn a_newcomer_has_a_time_of_its_own() {
+    for (arriving_at_most, plays) in [(60, true), (13, false)] {
+        let numbers = Numbers {
+            arriving_at_most: Duration::from_secs(arriving_at_most),
+            ..Numbers::default()
+        };
+        let mut table = a_large_game(numbers);
+        let slow = Weather {
+            bulk_per_second: 8000,
+            ..Weather::FINE
+        };
+        table.net.set_weather(slow);
+        let late = table.knock(game(Vec::new()));
+        table.run(Duration::from_millis(12_500));
+        assert!(matches!(
+            table.seats[late].said[..],
+            [SessionEvent::Offered(_)]
+        ));
+        table.net.set_weather(Weather::FINE);
+        table.run(Duration::from_secs(20));
+        let said = &table.seats[late].said[1..];
+        if plays {
+            assert_eq!(said, [SessionEvent::Joined(PeerId(1))]);
+            assert_eq!(table.host().copies(), [(PeerId(1), 1)].into());
+        } else {
+            assert_eq!(said, [SessionEvent::Over(WhyOver::TooSlow)]);
+        }
+    }
 }
 
 #[test]
@@ -413,6 +449,9 @@ fn a_host_that_says_nothing_or_nonsense_to_a_newcomer_ends_the_joining() {
             bytes,
         })
     };
+    let mut other = host.save().unwrap();
+    other.header.plan_digest = [9; 32].into();
+    let other = other.to_bytes().unwrap();
     let save = host.save().unwrap().to_bytes().unwrap();
     let admit = || Message::Admit(PeerId(1));
     let state = [0; 32].into();
@@ -429,6 +468,7 @@ fn a_host_that_says_nothing_or_nonsense_to_a_newcomer_ends_the_joining() {
         vec![offer(), admit(), Message::Refuse(vec![])],
         vec![offer(), admit(), arrived.clone()],
         vec![offer(), admit(), copy(1, 15, vec![1, 2, 3])],
+        vec![offer(), admit(), copy(1, 15, other)],
         vec![offer(), admit(), copy(1, 16, save.clone())],
         vec![offer(), admit(), batch(17), copy(1, 15, save.clone())],
         vec![offer(), admit(), batch(16), batch(18)],

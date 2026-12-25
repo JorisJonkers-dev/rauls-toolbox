@@ -15,7 +15,8 @@ use nvsim_net::{
 };
 use nvsim_save::SaveFile;
 
-use crate::compare::{Compare, Compared, Finding, name_of};
+use crate::compare::{Compare, Compared, Finding, is_compared, name_of};
+use crate::confirmed::Confirmed;
 use crate::event::{NotSent, Outcome, SessionEvent};
 use crate::host::send;
 use crate::journal::{BatchJournal, Closed, written};
@@ -44,8 +45,9 @@ pub struct Peer {
     awake: Awake,
     /// When something was heard of the host last.
     heard: Option<Duration>,
-    /// The batches whose tick is not made, and those that are needed again after a repair of the whole state.
+    /// The batches whose tick is not made, and those after the last checkpoint.
     journal: BatchJournal,
+    confirmed: Confirmed,
     shards: ShardMap,
     compare: Compare,
     mend: Mend,
@@ -67,8 +69,6 @@ pub struct Peer {
 /// How far a newcomer is.
 #[derive(Debug, Default)]
 struct Arrival {
-    /// The tick of the copy that is the state here.
-    copied: Option<Tick>,
     /// The last comparison that says something about that copy.
     compared: Option<Arrived>,
     /// What the host was told. It has not answered.
@@ -112,6 +112,7 @@ impl Peer {
             arrival: Some(Arrival::default()),
             heard: None,
             journal: BatchJournal::default(),
+            confirmed: Confirmed::default(),
             seq: 0,
             unanswered: BTreeSet::new(),
             unsent: Vec::new(),
@@ -133,9 +134,43 @@ impl Peer {
         self.me
     }
 
+    /// How many batches are kept.
+    #[cfg(test)]
+    pub(crate) fn batches(&self) -> usize {
+        self.journal.len()
+    }
+
     #[cfg(test)]
     pub(crate) const fn host(&self) -> LinkId {
         self.host
+    }
+
+    /// The last tick that is confirmed: this machine has made it, and had the same state as the host then. Nothing as long
+    /// as no state of the host was here.
+    ///
+    /// When the host is gone, players can have different ones. Whoever goes on with the newest loses the least.
+    #[must_use]
+    pub fn confirmed(&self) -> Option<Tick> {
+        self.confirmed.tick()
+    }
+
+    /// The simulation as it was after the last tick that is [confirmed](Peer::confirmed), to go on without the host.
+    ///
+    /// The batches after that tick are left out, because nobody knows whether another player has them too. What came of
+    /// them is lost, also when its command was answered.
+    #[must_use]
+    pub fn into_confirmed(self) -> Option<Simulation> {
+        let Self {
+            mut simulation,
+            confirmed,
+            journal,
+            shards,
+            ..
+        } = self;
+        let known = confirmed.tick().is_some();
+        let there = confirmed.go_back(&mut simulation, &journal, &shards);
+        debug_assert_eq!(known, there.is_some(), "a tick can be made again");
+        there.map(|()| simulation)
     }
 
     /// How long a tick is due that cannot be made, because the batch of the host is not there. The program shows the last
@@ -176,11 +211,14 @@ impl Peer {
             if awake.saturating_sub(heard) > self.rules.drop_after {
                 self.give_up(WhyOver::Silent, link);
             } else if self.journal.len() > self.numbers.batches_kept {
-                let waits_for_all = self.mend.needs_after().is_some();
-                let why = if waits_for_all || self.arrival.is_some() {
+                let not_made = self.journal.after(self.tick()).len();
+                let why = if self.arrival.is_some() || self.mend.needs_after().is_some() {
                     WhyOver::TooSlow
-                } else {
+                } else if not_made > self.journal.len() / 2 {
                     WhyOver::Behind
+                } else {
+                    // The ticks were made. What is missing is a comparison, so that they can be forgotten.
+                    WhyOver::Unconfirmed
                 };
                 self.give_up(why, link);
             } else if self.make_ticks(now, link).is_none() {
@@ -300,7 +338,7 @@ impl Peer {
         for _ in 0..self.numbers.catch_up {
             self.compare(link);
             self.put_right()?;
-            if self.arrival.as_ref().is_some_and(|it| it.copied.is_none()) {
+            if self.confirmed.tick().is_none() {
                 // There is no state of the host here from which a tick could be made.
                 return Some(());
             }
@@ -347,19 +385,23 @@ impl Peer {
         let tick = self.tick();
         let stores = self.simulation.sim().world().stores();
         self.compare.made(tick, &self.shards, stores);
+        if is_compared(tick, self.rules.hash_every) {
+            let most = u64::try_from(self.numbers.batches_kept / 4).unwrap_or(u64::MAX);
+            let every = self.numbers.checkpoint_every.min(most);
+            let save = || self.simulation.save().ok();
+            self.confirmed.made(tick, every, save);
+        }
         self.forget_batches();
         Some(())
     }
 
-    /// Forgets the batches that no tick is made from any more.
+    /// Forgets the batches that no tick is made from any more. A copy that is asked for is of a later tick than the
+    /// checkpoint, so the batches after that are enough for it too.
     fn forget_batches(&mut self) {
-        let made = match &self.arrival {
-            // A newer copy is of a later tick than this one.
-            Some(arrival) => arrival.copied.unwrap_or(Tick(u64::MAX)),
-            None => self.tick(),
-        };
-        let needed = self.mend.needs_after().unwrap_or(made);
-        self.journal.drop_through(made.min(needed));
+        let checkpoint = self.confirmed.checkpoint();
+        if let Some(needed) = checkpoint.or(self.mend.needs_after()) {
+            self.journal.drop_through(needed);
+        }
     }
 
     /// Compares with the host, and asks for a repair when something differs again.
@@ -372,6 +414,7 @@ impl Peer {
                 state,
                 finding,
             } = compared;
+            self.confirmed.compared(tick, finding == Finding::Same);
             if let Some(arrival) = &mut self.arrival {
                 // A newcomer asks for no repair. It says what it has, and when that is wrong, it gets a newer copy.
                 let says = finding != Finding::Differs;
@@ -424,16 +467,13 @@ impl Peer {
             Some(Come::Whole(tick, bytes)) => {
                 let save = SaveFile::read(&bytes).ok()?;
                 let fits = save.header.plan_digest == self.rules.plan_digest;
-                self.simulation.join(save).ok()?;
-                if !fits || self.tick() != tick {
+                self.simulation.join(save.clone()).ok()?;
+                if !fits || save.header.tick != tick.0 || self.tick() != tick {
                     return None;
                 }
+                self.confirmed.copied(save);
                 if let Some(arrival) = &mut self.arrival {
-                    let copied = Some(tick);
-                    *arrival = Arrival {
-                        copied,
-                        ..Arrival::default()
-                    };
+                    *arrival = Arrival::default();
                     None
                 } else {
                     Some(self.mend.mended_all(tick))
@@ -442,6 +482,7 @@ impl Peer {
             Some(Come::Shards(shards, bytes)) => {
                 let snapshot = ShardSnapshot::read(&bytes).ok()?;
                 let report = self.simulation.repair(&self.shards, &snapshot).ok()?;
+                self.confirmed.repaired(self.tick(), snapshot);
                 Some(self.mend.mended(self.tick(), shards, report))
             }
         };

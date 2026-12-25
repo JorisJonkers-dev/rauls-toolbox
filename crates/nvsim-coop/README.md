@@ -9,7 +9,7 @@ Role: `domain`. No socket, no file, no clock: the time and a `Transport` of [nvs
 | `Session` | One machine of a session, whichever role it has: `poll` once in every frame, `send` for a command of the player there, `leave` |
 | `Host`, `HostSetup` | The machine that orders the commands, and how it starts |
 | `Joining`, `JoinSetup` | A machine that asks whether it may join, and what it brings. `Session::join` starts it, `Session::accept` agrees to the rules of the host |
-| `Peer` | A machine that follows the host. `waits` says how long it stands still for want of a batch |
+| `Peer` | A machine that follows the host. `waits` says how long it stands still for want of a batch, and `confirmed` to which tick it can go back |
 | `SessionEvent`, `Outcome` | What the program has to know: the rules that a host offers or why it refuses, the answer to each command, who joins and leaves, that the session is over |
 | `Repair`, `Repaired` | A repair of this machine, as one line for the run log |
 | `Characters` | Which commands bring the character of a player into the world and take it out again. `()` gives nobody one |
@@ -39,6 +39,14 @@ A player leaves, or the host goes on without them: `Host::send_away`, a link tha
 
 The character leaves with a command in a batch, so it goes in the same tick for all, also when it was only on its way into the world. Commands that are in no batch yet are not done any more. Who comes back joins like anybody else, on a new link and with a new number. Which character belongs to whom is up to `Characters`.
 
+## Going on without the host
+
+A tick is confirmed on a machine when the machine has made it and its hashes were those of the host. Every so often a machine makes a save of such a tick, and it keeps the batches and the repairs that came after it. So it can go back to the last confirmed tick, whenever the host goes away: it takes the save and makes the ticks after it again. A copy of the whole state is confirmed by itself.
+
+`Session::into_simulation` gives that state, also when the session ended for another reason. The program saves it, plays on alone, or makes a `Host` of it that the others join. What happened after the confirmed tick is lost, also when its batch is there, because nobody knows who else has it. Two players can have different ticks: `Peer::confirmed` says which, so that the newest is proposed.
+
+A machine that was not compared for too long ends the session while it still can go back.
+
 ## Comparing and repairing
 
 A session should need no repair: equal commands give equal states. Repairs are for what slips through, they are counted, and a rise is a fault to look for.
@@ -64,7 +72,8 @@ Whose command it is follows from the link on which it came, and no message can s
 
 ## Not here yet
 
-- **Going on without the host** (#405).
+- **Which player goes on** when several have a save, and how the others find them: the lobby.
+- **A save outside of `poll`**: the copy for a newcomer and the saves to go back to are made inside of the call. A large game needs a measurement first.
 - **What players share**, such as quests, rewards and conversations: domains of their own beside the others, and commands like any other. The session needs nothing for them.
 - **Prediction** of a player's own movement: the program that draws keeps it, from the commands in flight. The simulation never holds a guess.
 - **Presence**, such as where another player looks: a message on `Latest` in nvsim-net, past the simulation.

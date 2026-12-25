@@ -12,6 +12,7 @@
 #![forbid(unsafe_code)]
 
 mod compare;
+mod confirmed;
 mod copy;
 mod door;
 mod event;

@@ -4,5 +4,6 @@
 
 mod joining;
 mod leaving;
+mod losing;
 mod ordering;
 mod repairing;

@@ -32,9 +32,12 @@ pub struct Numbers {
     pub commands_waiting: usize,
     /// How many dropped commands of one player can wait until a batch names them. Who sends more is out.
     pub dropped_waiting: usize,
-    /// How many batches a machine keeps, because it has not made their ticks or waits for a copy of the state. With more
+    /// How many batches a machine keeps: those whose tick it has not made, and those after its last checkpoint. With more
     /// it gives up.
     pub batches_kept: usize,
+    /// After how many ticks a machine makes a save to which it can go back when the host is gone. A quarter of
+    /// `batches_kept` is the most that counts.
+    pub checkpoint_every: u64,
     /// After how many ticks a machine says how far it is, when no command says it.
     pub report_every: u64,
     /// How many ticks a machine may be away from the host, as far as the host knows, before it counts as behind. That
@@ -73,6 +76,7 @@ impl Default for Numbers {
             commands_waiting: 64,
             dropped_waiting: 4096,
             batches_kept: 7200,
+            checkpoint_every: 1800,
             report_every: 10,
             behind: 90,
             catch_up: 8,

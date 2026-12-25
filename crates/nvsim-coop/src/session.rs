@@ -76,6 +76,19 @@ impl Session {
         }
     }
 
+    /// The simulation, to go on without the session: save it, play alone, or host it.
+    ///
+    /// That of the host is as it is. That of a player is as it was after the last tick that is
+    /// [confirmed](Peer::confirmed), and there is none when no state of the host was here yet.
+    #[must_use]
+    pub fn into_simulation(self) -> Option<Simulation> {
+        match self {
+            Self::Host(host) => Some(host.into_simulation()),
+            Self::Joining(_) => None,
+            Self::Peer(peer) => peer.into_confirmed(),
+        }
+    }
+
     /// The simulation, to read it.
     #[must_use]
     pub const fn simulation(&self) -> &Simulation {
