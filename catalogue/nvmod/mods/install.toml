@@ -4,6 +4,7 @@
 id = "mods.install"
 title = "Installing a mod"
 origin = "ours"
+ported_from = "nvmod-rs"
 
 [[item]]
 id = "archive"

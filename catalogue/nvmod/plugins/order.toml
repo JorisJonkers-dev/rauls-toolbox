@@ -4,6 +4,7 @@
 id = "plugins.order"
 title = "Plugins"
 origin = "ours"
+ported_from = "nvmod-rs"
 
 [[item]]
 id = "list"

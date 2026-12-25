@@ -7,46 +7,55 @@ origin = "ours"
 
 [[item]]
 id = "check"
+ported_from = "tally"
 title = "tally check reports errors and warnings and exits 1 on an error"
 status = "implemented"
 
 [[item]]
 id = "report"
+ported_from = "tally"
 title = "tally report renders the catalogue"
 status = "implemented"
 
 [[item]]
 id = "refs_check"
+ported_from = "tally"
 title = "tally refs check verifies the pins offline"
 status = "implemented"
 
 [[item]]
 id = "refs_fetch"
+ported_from = "tally"
 title = "tally refs fetch downloads the pinned files and rebuilds TSV lists"
 status = "implemented"
 
 [[item]]
 id = "ingest"
+ported_from = "tally"
 title = "tally ingest reads JUnit files into tally-results.v1"
 status = "implemented"
 
 [[item]]
 id = "ids_out"
+ported_from = "tally"
 title = "tally ids --out writes the ids module"
 status = "implemented"
 
 [[item]]
 id = "ids_generator"
+ported_from = "tally"
 title = "tally ids --generator writes the generator copy"
 status = "implemented"
 
 [[item]]
 id = "doc"
+ported_from = "tally"
 title = "tally doc fills the generated tables of a document"
 status = "implemented"
 
 [[item]]
 id = "usage"
+ported_from = "tally"
 title = "Wrong arguments exit 2 with the usage"
 status = "implemented"
 

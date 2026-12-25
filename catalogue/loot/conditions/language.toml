@@ -4,6 +4,7 @@
 id = "conditions.language"
 title = "Condition language"
 origin = "original"
+ported_from = "loot-rs"
 reference = "libloot"
 item_column = "Item"
 status_column = "Status"

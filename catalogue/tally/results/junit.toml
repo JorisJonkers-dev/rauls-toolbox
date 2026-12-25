@@ -4,6 +4,7 @@
 id = "results.junit"
 title = "Test results"
 origin = "ours"
+ported_from = "tally"
 
 [[item]]
 id = "pass"

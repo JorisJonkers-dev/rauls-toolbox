@@ -4,6 +4,7 @@
 id = "generate.output_safety"
 title = "Where a run may write"
 origin = "ours"
+ported_from = "lodwright-rs"
 notes = "Nothing is written, replaced or removed outside the output folder (docs/components/lodwright/contracts.md)."
 
 [[item]]

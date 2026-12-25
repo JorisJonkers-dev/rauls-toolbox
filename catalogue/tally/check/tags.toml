@@ -4,6 +4,7 @@
 id = "check.tags"
 title = "Test tags"
 origin = "ours"
+ported_from = "tally"
 
 [[item]]
 id = "unknown"

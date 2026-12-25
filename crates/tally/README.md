@@ -18,6 +18,12 @@ The picture for [loot-rs](https://github.com/JorisJonkers-dev/loot-rs), redrawn 
 - ✅ **Honest numbers**: a feature counts as tested on all OSes only when a test for it passed on Linux, Windows and macOS.
 - 🔒 **No silent drops**: a removed feature or a falling count stops the change until someone says why.
 
+## Where the code came from
+
+A feature whose code came from another project says so with `ported_from = "<source id>"`, on the item or on its group,
+and the progress site shows each source with its features and the project's own work apart from them
+([the catalogue format](docs/FORMAT.md#where-the-code-came-from)).
+
 ## Learn more
 
 - [Using tally](docs/USAGE.md): what it checks, its commands, adding it to a repository, development.

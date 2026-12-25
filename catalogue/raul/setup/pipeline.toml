@@ -8,53 +8,62 @@ origin = "ours"
 [[item]]
 id = "fresh_order"
 title = "Run every planned step of a fresh setup in order"
+ported_from = "rauls-trusty-toolbox"
 status = "implemented"
 notes = "A fresh setup runs every planned step in the order nvmod's setup used."
 
 [[item]]
 id = "smallest_plan"
 title = "Set up with no more than an Instance, a Profile, staging, a sort and a check"
+ported_from = "rauls-trusty-toolbox"
 status = "implemented"
 notes = "The smallest plan is init, profile, stage, sort, verify."
 
 [[item]]
 id = "imported_keeps_order"
 title = "Keep the load order of an imported Instance"
+ported_from = "rauls-trusty-toolbox"
 status = "implemented"
 notes = "An imported Instance keeps its load order and is stamped."
 
 [[item]]
 id = "dry_run"
 title = "Preview the setup, and write nothing"
+ported_from = "rauls-trusty-toolbox"
 status = "implemented"
 notes = "A dry run plans and writes nothing."
 
 [[item]]
 id = "typed_failure"
 title = "See which step failed and why, in plain words"
+ported_from = "rauls-trusty-toolbox"
 status = "implemented"
 notes = "A failing step stops the run with a typed error and no command line."
 
 [[item]]
 id = "failure_cleans_up"
 title = "Remove what a failed step made"
+ported_from = "rauls-trusty-toolbox"
 status = "implemented"
 
 [[item]]
 id = "stop_request"
 title = "Stop the setup at the next step"
+ported_from = "rauls-trusty-toolbox"
 status = "implemented"
 notes = "A stop request ends the run at the next step."
 
 [[item]]
 id = "rar_refused"
 title = "Refuse a RAR archive in plain words, and install nothing"
+ported_from = "rauls-trusty-toolbox"
 status = "n/a"
 reason = "RAR archives are read and installed since, so there is nothing to refuse"
 
 [[item]]
 id = "engine_capabilities"
 title = "Write down what the built-in engine can do, for the doctor"
+ported_from = "rauls-trusty-toolbox"
 status = "implemented"
 reach = "old programs"
 notes = "No program gives Raul the list of what the engine can do, so nothing is written yet."
@@ -62,6 +71,7 @@ notes = "No program gives Raul the list of what the engine can do, so nothing is
 [[item]]
 id = "cli_transcripts"
 title = "Answer the setup command as the old program did"
+ported_from = "rauls-trusty-toolbox"
 status = "n/a"
 reason = "a rule of the code, not something a player can do"
 notes = "raul setup answers the transcripts nvmod's setup recorded."
@@ -69,6 +79,7 @@ notes = "raul setup answers the transcripts nvmod's setup recorded."
 [[item]]
 id = "typed_request"
 title = "Pass the options of the setup as one checked request"
+ported_from = "rauls-trusty-toolbox"
 status = "n/a"
 reason = "a rule of the code, not something a player can do"
 

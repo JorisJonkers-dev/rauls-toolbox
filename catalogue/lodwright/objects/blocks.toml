@@ -4,6 +4,7 @@
 id = "objects.blocks"
 title = "Object blocks"
 origin = "original"
+ported_from = "lodwright-rs"
 notes = "Object LOD blocks with their atlases (docs/components/lodwright/spec/object-lod.md)."
 
 [[item]]

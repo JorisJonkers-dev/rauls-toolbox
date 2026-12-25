@@ -4,6 +4,7 @@
 id = "sorting.stages"
 title = "Sorting"
 origin = "original"
+ported_from = "loot-rs"
 reference = "libloot"
 item_column = "What the sort does"
 status_column = "Status"

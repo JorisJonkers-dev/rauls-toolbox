@@ -4,6 +4,7 @@
 id = "generate.staging"
 title = "Staging, cancel and resume"
 origin = "ours"
+ported_from = "lodwright-rs"
 notes = "A run builds in a staging folder next to the output and swaps it in when finished (docs/components/lodwright/contracts.md, docs/components/lodwright/interrupted-runs.md)."
 
 [[item]]

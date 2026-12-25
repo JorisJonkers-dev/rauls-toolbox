@@ -4,6 +4,7 @@
 id = "generate.run"
 title = "A generate run"
 origin = "ours"
+ported_from = "lodwright-rs"
 notes = "What one call of `lodwright_api::generate` promises, which `raul lod generate` runs (docs/components/lodwright/contracts.md)."
 
 [[item]]

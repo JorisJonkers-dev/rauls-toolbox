@@ -48,3 +48,8 @@ status = "implemented"
 id = "reach"
 title = "A feature that works only in the old programs is not built, and its status, tests and evidence stay as they are"
 status = "implemented"
+
+[[item]]
+id = "sources"
+title = "Each project that code came from has the counts of its features, and the project's own work has a row of its own"
+status = "implemented"

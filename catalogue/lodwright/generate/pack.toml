@@ -4,6 +4,7 @@
 id = "generate.pack"
 title = "Packing the output into an archive"
 origin = "ours"
+ported_from = "lodwright-rs"
 notes = "output.pack packs the generated files into one BSA with a stub plugin (docs/components/lodwright/contracts.md)."
 
 [[item]]

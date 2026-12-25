@@ -7,6 +7,7 @@ import { createSSRApp } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { collect, EXAMPLE } from '../../../scripts/site'
 import { SITE } from '../data'
+import { fromSource, STAGES } from '../words'
 import CapabilityPage from './CapabilityPage.vue'
 import DemoPage from './DemoPage.vue'
 import DownloadPage from './DownloadPage.vue'
@@ -15,6 +16,7 @@ import GuidePage from './GuidePage.vue'
 import HomePage from './HomePage.vue'
 import ProgressPage from './ProgressPage.vue'
 import RoadmapPage from './RoadmapPage.vue'
+import SourcesPage from './SourcesPage.vue'
 
 const example = collect(EXAMPLE, EXAMPLE, true)
 const nothing: SiteData = {
@@ -62,6 +64,49 @@ it('the trend of a track is shown when tally drew one', async () => {
   assert.doesNotMatch(await draw(ProgressPage, example, { only: 'raul' }), /<img/)
   const files = ['progress/raul/trend-dark.svg', 'progress/raul/trend-light.svg']
   assert.match(await draw(ProgressPage, { ...example, files }, { only: 'raul' }), /<img src="progress\/raul\/trend-light\.svg"/)
+})
+
+it('the sources have a bar each with the features behind it, and the progress leads there', async () => {
+  assert.match(await draw(ProgressPage, example), /<a href="#\/sources">Where the code comes from<\/a>/)
+  assert.doesNotMatch(await draw(ProgressPage, example, { only: 'raul' }), /#\/sources/)
+  assert.match(await draw(SourcesPage, nothing), /The sources have not been counted yet\./)
+  const page = await draw(SourcesPage, example)
+  const [, mods = '', launcher = '', own = ''] = page.split('<h2')
+  for (const words of [
+    'old-mod-manager',
+    'Licence: GPL-3.0-only',
+    '<b>3 of 4</b>',
+    '4 features behind this bar',
+    'Install a mod from a zip file',
+    'href="#/progress/raul/mods"',
+  ]) {
+    assert.ok(mods.includes(words), words)
+  }
+  assert.match(launcher, /old-launcher[\s\S]*Licence: MIT[\s\S]*<b>1 of 3<\/b>[\s\S]*1 needs the game to prove, 2 work another way/)
+  assert.match(own, /Own work[\s\S]*<b>5 of 7<\/b>/)
+  assert.doesNotMatch(own, /Licence|Install a mod from a zip file/)
+})
+
+it('every source counts the features that are behind its bar, and every feature is behind one', () => {
+  const progress = example.progress
+  assert.ok(progress?.sources)
+  let behind = 0
+  for (const source of progress.sources) {
+    const rows = fromSource(progress.tracks, source.id)
+    assert.equal(rows.length, source.counts.total, source.name)
+    for (const stage of STAGES) assert.equal(rows.filter((row) => row.feature.stage === stage).length, source.counts[stage], source.name)
+    behind += rows.length
+  }
+  assert.equal(behind, progress.tracks.reduce((sum, track) => sum + track.counts.total, 0))
+})
+
+it('without a feature from a source the progress does not lead to the sources', async () => {
+  assert.ok(example.progress)
+  const own = example.progress.sources?.filter((source) => source.id === undefined) ?? []
+  assert.doesNotMatch(await draw(ProgressPage, {
+    ...example,
+    progress: { ...example.progress, sources: own },
+  }), /#\/sources/)
 })
 
 it('a part lists its features, those that are not built first, and no id', async () => {

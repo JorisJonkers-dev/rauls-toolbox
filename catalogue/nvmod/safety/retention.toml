@@ -4,6 +4,7 @@
 id = "safety.retention"
 title = "Retention of the trash and the journal"
 origin = "ours"
+ported_from = "nvmod-rs"
 
 [[item]]
 id = "kept_rolls_back"

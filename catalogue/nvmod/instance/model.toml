@@ -4,6 +4,7 @@
 id = "instance.model"
 title = "Instance file and schemas"
 origin = "ours"
+ported_from = "nvmod-rs"
 
 [[item]]
 id = "current_schema"

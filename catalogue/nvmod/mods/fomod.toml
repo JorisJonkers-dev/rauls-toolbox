@@ -4,6 +4,7 @@
 id = "mods.fomod"
 title = "FOMOD installers"
 origin = "ours"
+ported_from = "nvmod-rs"
 
 [[item]]
 id = "inferred_choices"

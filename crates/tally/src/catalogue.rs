@@ -394,6 +394,9 @@ pub struct GroupHead {
     pub items_from_status: Option<Declared>,
     /// Where the items work that do not say it themselves; in this program when absent.
     pub reach: Option<Reach>,
+    /// The source of `ports/sources.toml` ([`crate::ports`]) that the code of the items came from, when they do not say
+    /// it themselves; the project's own work when absent.
+    pub ported_from: Option<String>,
     pub notes: Option<String>,
     /// Column headings for `tally doc` tables.
     pub item_column: Option<String>,
@@ -429,6 +432,8 @@ pub struct ItemDecl {
     /// Why the item is retired. Its id stays reserved.
     pub retired: Option<String>,
     pub origin: Option<Origin>,
+    /// The source the code came from, when that is not what the group says.
+    pub ported_from: Option<String>,
 }
 
 /// An item with its group's context, as the rest of tally sees it.
@@ -448,6 +453,8 @@ pub struct Item {
     pub reach: Reach,
     /// The reach its own `[[item]]` gives, for the check of that line.
     pub own_reach: Option<Reach>,
+    /// The source the code came from; none for the project's own work.
+    pub ported_from: Option<String>,
     pub aliases: Vec<String>,
     pub retired: Option<String>,
     /// The file it is declared in (relative to the repository root, `/` separators).
@@ -471,6 +478,7 @@ impl Item {
             evidence: d.evidence.clone(),
             reach: d.reach.or(group.reach).unwrap_or_default(),
             own_reach: d.reach,
+            ported_from: d.ported_from.clone().or_else(|| group.ported_from.clone()),
             aliases: d.aliases.clone(),
             retired: d.retired.clone(),
             file: file.to_string(),
@@ -497,6 +505,7 @@ impl Item {
             evidence: Vec::new(),
             reach: group.reach.unwrap_or_default(),
             own_reach: None,
+            ported_from: group.ported_from.clone(),
             aliases: Vec::new(),
             retired: None,
             file: file.to_string(),

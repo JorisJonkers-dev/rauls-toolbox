@@ -4,6 +4,7 @@
 id = "output.messages"
 title = "Messages and output"
 origin = "original"
+ported_from = "loot-rs"
 reference = "libloot"
 item_column = "Item"
 status_column = "Status"

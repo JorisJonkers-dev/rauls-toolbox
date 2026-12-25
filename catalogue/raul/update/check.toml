@@ -4,6 +4,7 @@
 id = "update.check"
 title = "Checking for a new release"
 origin = "ours"
+ported_from = "rauls-trusty-toolbox"
 
 [[item]]
 id = "off_by_default"

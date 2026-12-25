@@ -4,6 +4,7 @@
 id = "results.libtest"
 title = "Results from cargo test output"
 origin = "ours"
+ported_from = "tally"
 
 [[item]]
 id = "cases"

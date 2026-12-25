@@ -7,13 +7,15 @@
 //! evidence agrees with the catalogue; tests name only ids that exist, from inside a test, with the full
 //! `ids::` path; no test tags more than ten ids without a `covers-table:` reason; no id of the base revision is
 //! gone without `retired` or an alias; the covered (and tagged) count does not drop below the ratchet; the track and
-//! the capabilities a catalogue names exist; an item that says it works in the old programs is declared to work.
+//! the capabilities a catalogue names exist; an item that says it works in the old programs is declared to work; the
+//! source an item names with `ported_from` is one of `ports/sources.toml`.
 //! Warnings: ignored tests that tag ids, new items without a tag, titles that are not fit for a reader (errors with
 //! `check.strict_titles`), items that repeat the reach they have anyway.
 
 use crate::catalogue::{self, Catalogue, Declared, Error, GroupFile, Reach};
 use crate::ids::tally_ids_gen as idg;
 use crate::import;
+use crate::ports;
 use crate::progress;
 use crate::refs;
 use crate::report;
@@ -801,6 +803,40 @@ fn escapes(path: &str) -> bool {
             .any(|c| matches!(c, std::path::Component::ParentDir))
 }
 
+/// A `ported_from` that names no source of `ports/sources.toml`, once for each file and id. The file is read only when
+/// the catalogue names a source.
+pub(crate) fn ported(cat: &Catalogue) -> Vec<Finding> {
+    let groups = cat
+        .groups
+        .iter()
+        .filter_map(|g| Some((&g.file, g.head.ported_from.as_ref()?)));
+    let items = cat
+        .items()
+        .filter_map(|i| Some((&i.file, i.ported_from.as_ref()?)));
+    let named: BTreeSet<(&String, &String)> = groups.chain(items).collect();
+    if named.is_empty() {
+        return Vec::new();
+    }
+    let catalogues = cat.dir.parent().unwrap_or_else(|| Path::new(""));
+    let ports = match ports::load(&ports::file(catalogues)) {
+        Ok(p) => p,
+        Err(e) => return vec![Finding::of("ported-from", &e)],
+    };
+    named
+        .into_iter()
+        .filter(|(_, id)| !ports.contains_key(*id))
+        .map(|(file, id)| {
+            Finding::error(
+                "ported-from",
+                format!(
+                    "{file}: ported_from names `{id}`, which is not a source of {}",
+                    ports::FILE
+                ),
+            )
+        })
+        .collect()
+}
+
 /// The mistakes in the settings that would make a count too low without a word: tests or evidence that nobody reads.
 /// A report stops at these too. An area or a group is called unknown only when every group file was read.
 pub(crate) fn settings(cat: &Catalogue) -> Vec<Finding> {
@@ -932,6 +968,7 @@ pub fn run(cat: &Catalogue, scan: &Scan, o: &Options) -> Vec<Finding> {
     check_evidence(cat, scan, &mut out);
     check_tags(scan, &d, &mut out);
     progress::check(cat, &mut out);
+    out.append(&mut ported(cat));
     titles::check(cat, &mut out);
     if let Some(rev) = &o.base {
         check_base(cat, scan, &d, rev, &mut out);

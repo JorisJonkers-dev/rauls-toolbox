@@ -4,6 +4,7 @@
 id = "metadata.file"
 title = "Metadata file"
 origin = "original"
+ported_from = "loot-rs"
 reference = "libloot"
 item_column = "Feature"
 status_column = "Status"

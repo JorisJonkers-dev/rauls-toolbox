@@ -25,6 +25,7 @@ pub mod import;
 pub mod pages;
 pub mod palette;
 pub mod picture;
+pub mod ports;
 pub mod progress;
 pub mod refs;
 pub mod report;

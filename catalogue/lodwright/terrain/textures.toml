@@ -4,6 +4,7 @@
 id = "terrain.textures"
 title = "Terrain textures and settings"
 origin = "original"
+ported_from = "lodwright-rs"
 notes = "Diffuse and normal maps per block and the world settings file (docs/components/lodwright/spec/textures.md, docs/components/lodwright/spec/lod-settings.md)."
 
 [[item]]

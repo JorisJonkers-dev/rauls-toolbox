@@ -7,9 +7,10 @@
 
 use crate::capability;
 use crate::catalogue::{self, Catalogue, Error, Item, Reach};
-use crate::check::{self, Finding};
+use crate::check::{self, Finding, Level};
 use crate::date::Date;
 use crate::import::Extent;
+use crate::ports::{self, Ports};
 use crate::report;
 use crate::results::Results;
 use crate::scan::{self, Scan};
@@ -17,6 +18,7 @@ use crate::stage::{self, Stage, StageCounts};
 use crate::state::{self, ItemState, State};
 use crate::tracks::{self, Track, Tracks};
 use serde::Serialize;
+use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
@@ -32,6 +34,9 @@ pub struct Progress {
     pub date: Option<Date>,
     pub results: bool,
     pub tracks: Vec<TrackRow>,
+    /// Where the code of the features of the tracks came from: each source with a feature, the one with the most first,
+    /// and then the project's own work.
+    pub sources: Vec<SourceRow>,
     /// The programs the project builds and checks itself with. No track counts them.
     pub tooling: Vec<ToolRow>,
     /// The catalogues that name no track and are no tooling; their features are in no count above.
@@ -40,6 +45,22 @@ pub struct Progress {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub broken: Vec<String>,
 }
+
+/// The features of the tracks whose code came from one source of `ports/sources.toml`, or the project's own work.
+#[derive(Clone, Debug, Serialize, PartialEq, Eq)]
+pub struct SourceRow {
+    /// The `ported_from` of its features; absent for the project's own work.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    pub name: String,
+    /// As `ports/sources.toml` states it; absent for the project's own work.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub license: Option<String>,
+    pub counts: StageCounts,
+}
+
+/// The name of the row of the project's own work.
+pub const OWN_WORK: &str = "Own work";
 
 /// One catalogue of the project's own tools.
 #[derive(Clone, Debug, Serialize, PartialEq, Eq)]
@@ -114,6 +135,9 @@ pub struct FeatureRow {
     /// Where it works, for a feature that works in the old programs only.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reach: Option<Reach>,
+    /// The source the code came from; none for the project's own work.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ported_from: Option<String>,
 }
 
 /// The row of one feature, or nothing for one that is in no total.
@@ -127,6 +151,7 @@ fn feature(it: &Item, s: &ItemState, works: bool) -> Option<FeatureRow> {
         works_another_way: old || (works && s.state == State::Missing),
         needs_game: s.state == State::Gated && !old,
         reach: old.then_some(it.reach),
+        ported_from: it.ported_from.clone(),
     })
 }
 
@@ -309,6 +334,13 @@ fn rows(
             continue;
         };
         let place = place(cat);
+        errors.extend(check::ported(cat).into_iter().map(|f| {
+            match f.level {
+                Level::Unreadable => Error::Run(f.message),
+                _ => Error::Data(f.message),
+            }
+            .at(&place)
+        }));
         let mut mistakes = unused_prefixes(cat);
         mistakes.extend(both(cat));
         match tracks.map(|t| track(t, id)) {
@@ -396,6 +428,35 @@ fn sum(sets: &[FeatureSetRow]) -> StageCounts {
         counts.merge(&s.counts);
     }
     counts
+}
+
+/// The rows of the sources, counted from the features of the tracks, so by the stages and the rule of totals of those.
+/// A source that `ports` does not have has no licence here; [`check::ported`] has refused it before.
+fn sources(tracks: &[TrackRow], ports: &Ports) -> Vec<SourceRow> {
+    let mut counts: BTreeMap<Option<&str>, StageCounts> = BTreeMap::new();
+    let features = tracks
+        .iter()
+        .flat_map(|t| &t.capabilities)
+        .flat_map(|c| &c.feature_sets)
+        .flat_map(|s| &s.features);
+    for f in features {
+        counts.entry(f.ported_from.as_deref()).or_default().add(
+            f.stage,
+            f.works_another_way,
+            f.needs_game,
+        );
+    }
+    let mut out: Vec<SourceRow> = counts
+        .into_iter()
+        .map(|(id, counts)| SourceRow {
+            id: id.map(str::to_string),
+            name: id.unwrap_or(OWN_WORK).to_string(),
+            license: id.and_then(|id| ports.get(id)).map(|p| p.license.clone()),
+            counts,
+        })
+        .collect();
+    out.sort_by_key(|s| (s.id.is_none(), Reverse(s.counts.total), s.id.clone()));
+    out
 }
 
 /// The row of a catalogue of the project's own tools, with its feature sets in catalogue order.
@@ -538,6 +599,9 @@ pub fn of_folder(root: &Path, dir: &Path, results: Option<&Results>) -> Result<P
     }
     let tracks = good(tracks_in(dir, !read.is_empty()), &mut errors);
     let tracks = rows(tracks.as_ref(), &read, results, &mut errors);
+    // A file that cannot be read was named above, by the catalogue that names a source.
+    let ports = ports::load(&ports::file(dir)).unwrap_or_default();
+    let sources = sources(&tracks, &ports);
     unless(
         &errors,
         Progress {
@@ -546,6 +610,7 @@ pub fn of_folder(root: &Path, dir: &Path, results: Option<&Results>) -> Result<P
             date: None,
             results: results.is_some(),
             tracks,
+            sources,
             tooling,
             without_track,
             broken,

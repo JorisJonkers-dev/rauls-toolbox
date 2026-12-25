@@ -4,6 +4,7 @@
 id = "verify.measure"
 title = "Bands and landmarks"
 origin = "ours"
+ported_from = "lodwright-rs"
 notes = "Tolerance bands over several runs and named landmarks (docs/components/lodwright/contracts.md Bands, docs/components/lodwright/landmarks.md)."
 
 [[item]]

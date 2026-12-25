@@ -4,6 +4,7 @@
 id = "instance.profiles"
 title = "Profiles"
 origin = "ours"
+ported_from = "nvmod-rs"
 
 [[item]]
 id = "create"

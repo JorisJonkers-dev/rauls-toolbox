@@ -4,6 +4,7 @@
 id = "tools.contracts"
 title = "Contracts with the other Components"
 origin = "ours"
+ported_from = "nvmod-rs"
 
 [[item]]
 id = "contracts_listed"

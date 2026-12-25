@@ -350,6 +350,7 @@ mod tests {
             works_another_way: false,
             needs_game: false,
             reach: None,
+            ported_from: None,
         }
     }
 
@@ -385,6 +386,7 @@ mod tests {
                     feature_sets: feature_sets.clone(),
                 }],
             }],
+            sources: Vec::new(),
             tooling: vec![ToolRow {
                 id: "tally".into(),
                 name: Some("Feature catalogue".into()),
@@ -458,6 +460,7 @@ mod tests {
             FeatureRow {
                 works_another_way: true,
                 reach: Some(Reach::OldPrograms),
+                ported_from: None,
                 ..row("old", Stage::NotBuilt)
             },
             FeatureRow {

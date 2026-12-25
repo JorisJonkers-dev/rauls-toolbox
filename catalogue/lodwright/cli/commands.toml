@@ -4,6 +4,7 @@
 id = "cli.commands"
 title = "Commands"
 origin = "ours"
+ported_from = "lodwright-rs"
 notes = "The commands of `raul lod` (docs/features/lod-generation.md, docs/features/lod-inspection.md)."
 
 [[item]]

@@ -9,6 +9,7 @@ notes = "Each item names the flow in a browser or the test in the real window th
 [[item]]
 id = "first_run"
 title = "Sort the load order and choose the engine on the first run"
+ported_from = "rauls-trusty-toolbox"
 status = "implemented"
 evidence = [
   "apps/raul-ui/flows/more-pages.flow.ts#the first setup asks its questions",
@@ -18,6 +19,7 @@ evidence = [
 [[item]]
 id = "mods_page"
 title = "List, change and remove mods on the Mods page"
+ported_from = "rauls-trusty-toolbox"
 status = "implemented"
 evidence = [
   "apps/raul-ui/flows/pages.flow.ts#a mod is switched off, the profile knows it",
@@ -29,6 +31,7 @@ evidence = [
 [[item]]
 id = "lod_page"
 title = "Build LOD on the LOD page, and see that a second run has nothing to do"
+ported_from = "rauls-trusty-toolbox"
 status = "implemented"
 notes = "The page says that the LOD is up to date, and so does the plan of another build."
 evidence = [
@@ -39,6 +42,7 @@ evidence = [
 [[item]]
 id = "ttw_flow"
 title = "Review a TTW install as a dry run, then install it"
+ported_from = "rauls-trusty-toolbox"
 status = "implemented"
 notes = "The dry run is the plan that the window shows before the yes."
 evidence = ["apps/raul-ui/flows/pages.flow.ts#Tale of Two Wastelands is looked at, stopped halfway"]
@@ -46,6 +50,7 @@ evidence = ["apps/raul-ui/flows/pages.flow.ts#Tale of Two Wastelands is looked a
 [[item]]
 id = "settings_save"
 title = "Save a changed setting from the window"
+ported_from = "rauls-trusty-toolbox"
 status = "implemented"
 evidence = [
   "apps/raul-ui/flows/pages.flow.ts#the settings of Raul are changed after the yes",
@@ -55,6 +60,7 @@ evidence = [
 [[item]]
 id = "update_button"
 title = "Check for updates with the button beside the version"
+ported_from = "rauls-trusty-toolbox"
 status = "implemented"
 notes = "On the System page, under Updates."
 evidence = ["apps/raul-ui/flows/more-pages.flow.ts#a newer Raul shows what is new"]
@@ -62,6 +68,7 @@ evidence = ["apps/raul-ui/flows/more-pages.flow.ts#a newer Raul shows what is ne
 [[item]]
 id = "play_blocked"
 title = "See why Play is blocked, with the fix beside it"
+ported_from = "rauls-trusty-toolbox"
 status = "implemented"
 notes = "Home names what is in the way, with a button to the page that puts it right. When Play itself is refused, its dialog has the button that helps beside the reason."
 evidence = [
@@ -73,6 +80,7 @@ evidence = [
 [[item]]
 id = "actions_are_commands"
 title = "Do everything the window does on the command line too"
+ported_from = "rauls-trusty-toolbox"
 status = "implemented"
 notes = "The window can only start the jobs of raul. It also asks the player for a folder in the dialog of the system, and a path can be typed on the command line. How the window itself looks, under Appearance, is kept in the window."
 evidence = ["apps/raul-desktop/tests/window.rs#fn a_page_has_the_commands_of_the_window_and_no_way_out"]

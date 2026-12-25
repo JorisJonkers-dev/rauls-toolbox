@@ -4,6 +4,7 @@
 id = "lod.stale"
 title = "Knowing when the distant view is out of date"
 origin = "ours"
+ported_from = "rauls-trusty-toolbox"
 
 [[item]]
 id = "settings_change"

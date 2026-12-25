@@ -4,6 +4,7 @@
 id = "mods.downloads"
 title = "The downloads library"
 origin = "ours"
+ported_from = "nvmod-rs"
 
 [[item]]
 id = "list"

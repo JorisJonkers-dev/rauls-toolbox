@@ -3,7 +3,7 @@
 
 mod common;
 
-use common::tracks::{LAUNCH, TEST, repo, settings};
+use common::tracks::{LAUNCH, RULES, TEST, repo, settings};
 use common::{Repo, covers, ids};
 use serde_json::{Value, json};
 
@@ -108,6 +108,10 @@ fn a_repository_reports_every_level_of_its_tracks() {
             "catalogues": [],
             "empty_catalogues": [],
             "capabilities": [],
+        }],
+        "sources": [{
+            "name": "Own work",
+            "counts": {"total": 5, "not_built": 2, "built": 2, "tested": 1, "proven": 0, "usable": 3, "works_another_way": 0, "needs_game": 1},
         }],
         "tooling": [],
         "without_track": ["tooling"],
@@ -1303,4 +1307,195 @@ fn an_unknown_reach_stops_the_check_and_every_report() {
     let (code, out, err) = r.tally(&["report", "--tracks"]);
     assert_eq!((code, out.as_str()), (1, ""), "{err}");
     assert!(err.contains("old.toml: "), "{err}");
+}
+
+/// The ports file of the fixture repository, with a source that has no feature.
+const PORTS: &str = "[defaults]\ncache = \"x\"\n\n[sources.old-sorter]\nlicense = \"GPL-3.0-only\"\ntier = \"A\"\n\n\
+                     [sources.old-launcher]\nlicense = \"MIT\"\n\n[sources.unused]\nlicense = \"MIT\"\n";
+
+/// The fixture repository with `ported_from` as the default of the sorting rules, and on the one launch item.
+fn ported() -> Repo {
+    let r = repo();
+    r.write("ports/sources.toml", PORTS);
+    r.write(
+        "catalogue/sorter/rules/list.toml",
+        &RULES.replace(
+            "origin = \"ours\"\n",
+            "origin = \"ours\"\nported_from = \"old-sorter\"\n",
+        ),
+    );
+    r.write(
+        "catalogue/app/play/launch.toml",
+        &format!("{LAUNCH}ported_from = \"old-launcher\"\n"),
+    );
+    r
+}
+
+/// Without what says where code came from.
+fn no_sources(mut v: Value) -> Value {
+    fn strip(v: &mut Value) {
+        match v {
+            Value::Object(map) => {
+                map.remove("sources");
+                map.remove("ported_from");
+                map.values_mut().for_each(strip);
+            }
+            Value::Array(list) => list.iter_mut().for_each(strip),
+            _ => {}
+        }
+    }
+    strip(&mut v);
+    v
+}
+
+#[test]
+fn a_source_changes_no_number_of_the_progress() {
+    covers(&[ids::progress::model::SOURCES]);
+    let before = report(&repo(), &["--tracks", "--depth", "3"]);
+    let after = report(&ported(), &["--tracks", "--depth", "3"]);
+    assert_ne!(before, after);
+    assert_eq!(no_sources(before), no_sources(after));
+}
+
+#[test]
+fn each_source_counts_its_features_by_the_stages_and_totals_of_the_tracks() {
+    covers(&[ids::progress::model::SOURCES]);
+    let got = report(&ported(), &["--tracks", "--depth", "3"]);
+    let rows = got["sources"].as_array().unwrap();
+    let brief: Vec<Value> = rows
+        .iter()
+        .map(|s| {
+            let c = &s["counts"];
+            json!([
+                s["name"],
+                s["id"],
+                s["license"],
+                c["total"],
+                c["not_built"],
+                c["built"]
+            ])
+        })
+        .collect();
+    // The retired item and the one that is not needed are in no total, so also in no source; a source without a
+    // feature has no row, and here every feature has a source.
+    assert_eq!(
+        brief,
+        [
+            json!(["old-sorter", "old-sorter", "GPL-3.0-only", 4, 2, 1]),
+            json!(["old-launcher", "old-launcher", "MIT", 1, 0, 1]),
+        ]
+    );
+    let of_tracks: u64 = got["tracks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["counts"]["total"].as_u64().unwrap())
+        .sum();
+    let of_sources: u64 = rows
+        .iter()
+        .map(|s| s["counts"]["total"].as_u64().unwrap())
+        .sum();
+    assert_eq!((of_tracks, of_sources), (5, 5));
+}
+
+#[test]
+fn a_feature_without_a_source_is_own_work_and_an_item_goes_before_its_group() {
+    covers(&[ids::progress::model::SOURCES]);
+    let r = ported();
+    r.write("catalogue/app/play/launch.toml", LAUNCH);
+    r.write(
+        "catalogue/sorter/rules/list.toml",
+        &RULES
+            .replace(
+                "origin = \"ours\"\n",
+                "origin = \"ours\"\nported_from = \"old-sorter\"\n",
+            )
+            .replace(
+                "id = \"undo\"\n",
+                "id = \"undo\"\nported_from = \"old-launcher\"\n",
+            ),
+    );
+    let got = report(&r, &["--tracks", "--depth", "3"]);
+    let brief: Vec<Value> = got["sources"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| {
+            json!([
+                s["name"],
+                s.get("id"),
+                s.get("license"),
+                s["counts"]["total"]
+            ])
+        })
+        .collect();
+    assert_eq!(
+        brief,
+        [
+            json!(["old-sorter", "old-sorter", "GPL-3.0-only", 3]),
+            json!(["old-launcher", "old-launcher", "MIT", 1]),
+            json!(["Own work", null, null, 1]),
+        ]
+    );
+    let features: Vec<Value> = got["tracks"][0]["capabilities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|c| c["feature_sets"].as_array().unwrap())
+        .flat_map(|s| s["features"].as_array().unwrap())
+        .map(|f| json!([f["id"], f.get("ported_from")]))
+        .collect();
+    assert!(
+        features.contains(&json!(["rules.list.undo", "old-launcher"])),
+        "{features:?}"
+    );
+    assert!(
+        features.contains(&json!(["rules.list.sort", "old-sorter"])),
+        "{features:?}"
+    );
+    assert!(
+        features.contains(&json!(["play.launch.start", null])),
+        "{features:?}"
+    );
+}
+
+#[test]
+fn a_source_that_the_ports_file_does_not_have_is_refused() {
+    covers(&[ids::check::progress::SOURCE]);
+    let r = ported();
+    r.write(
+        "catalogue/app/play/launch.toml",
+        &format!("{LAUNCH}ported_from = \"nobody\"\n"),
+    );
+    refused(
+        &r,
+        "app",
+        "ported_from names `nobody`, which is not a source of ports/sources.toml",
+    );
+    let (code, _, err) = r.tally(&["report", "--tracks"]);
+    assert_eq!(code, 1, "{err}");
+    assert!(err.contains("ported_from names `nobody`"), "{err}");
+
+    // A group that has no item is checked too.
+    r.write("catalogue/app/play/launch.toml", LAUNCH);
+    r.write(
+        "catalogue/app/play/empty.toml",
+        "[group]\nid = \"play.empty\"\ntitle = \"Nothing yet\"\norigin = \"ours\"\nported_from = \"nobody\"\n",
+    );
+    refused(&r, "app", "ported_from names `nobody`");
+}
+
+#[test]
+fn a_ports_file_that_is_missing_matters_only_to_a_catalogue_that_names_a_source() {
+    covers(&[ids::check::progress::SOURCE]);
+    let r = repo();
+    let (code, out) = check(&r, "app");
+    assert_eq!(code, 0, "{out}");
+    let r = ported();
+    std::fs::remove_file(r.path("ports/sources.toml")).unwrap();
+    let (code, out) = check(&r, "app");
+    assert_eq!(code, 2, "{out}");
+    assert!(out.contains("error[ported-from]"), "{out}");
+    let (code, _, err) = r.tally(&["report", "--tracks"]);
+    assert_eq!(code, 2, "{err}");
 }

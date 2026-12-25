@@ -54,22 +54,26 @@
                 {
                   "id": "mods.install.zip",
                   "title": "Install a mod from a zip file",
-                  "stage": "proven"
+                  "stage": "proven",
+                  "ported_from": "old-mod-manager"
                 },
                 {
                   "id": "mods.install.wizard",
                   "title": "Answer the questions of an installer",
-                  "stage": "tested"
+                  "stage": "tested",
+                  "ported_from": "old-mod-manager"
                 },
                 {
                   "id": "mods.install.many",
                   "title": "Install several mods at once",
-                  "stage": "not_built"
+                  "stage": "not_built",
+                  "ported_from": "old-mod-manager"
                 },
                 {
                   "id": "mods.install.undo",
                   "title": "Undo the last install with `raul instance undo`",
-                  "stage": "proven"
+                  "stage": "proven",
+                  "ported_from": "old-mod-manager"
                 }
               ]
             },
@@ -142,20 +146,23 @@
                   "id": "play.launch.start",
                   "title": "Start the game",
                   "stage": "built",
-                  "needs_game": true
+                  "needs_game": true,
+                  "ported_from": "old-launcher"
                 },
                 {
                   "id": "play.launch.shortcut",
                   "title": "Make a shortcut",
                   "stage": "not_built",
                   "works_another_way": true,
-                  "reach": "old programs"
+                  "reach": "old programs",
+                  "ported_from": "old-launcher"
                 },
                 {
                   "id": "play.launch.resume",
                   "title": "Go on from the last save",
                   "stage": "not_built",
-                  "works_another_way": true
+                  "works_another_way": true,
+                  "ported_from": "old-launcher"
                 }
               ]
             }
@@ -285,6 +292,51 @@
           ]
         }
       ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "old-mod-manager",
+      "name": "old-mod-manager",
+      "license": "GPL-3.0-only",
+      "counts": {
+        "total": 4,
+        "not_built": 1,
+        "built": 0,
+        "tested": 1,
+        "proven": 2,
+        "usable": 3,
+        "works_another_way": 0,
+        "needs_game": 0
+      }
+    },
+    {
+      "id": "old-launcher",
+      "name": "old-launcher",
+      "license": "MIT",
+      "counts": {
+        "total": 3,
+        "not_built": 2,
+        "built": 1,
+        "tested": 0,
+        "proven": 0,
+        "usable": 1,
+        "works_another_way": 2,
+        "needs_game": 1
+      }
+    },
+    {
+      "name": "Own work",
+      "counts": {
+        "total": 7,
+        "not_built": 2,
+        "built": 1,
+        "tested": 1,
+        "proven": 3,
+        "usable": 5,
+        "works_another_way": 0,
+        "needs_game": 0
+      }
     }
   ],
   "tooling": [],

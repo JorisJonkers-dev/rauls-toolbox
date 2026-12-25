@@ -12,6 +12,7 @@ import GuidePage from './pages/GuidePage.vue'
 import HomePage from './pages/HomePage.vue'
 import ProgressPage from './pages/ProgressPage.vue'
 import RoadmapPage from './pages/RoadmapPage.vue'
+import SourcesPage from './pages/SourcesPage.vue'
 import { headingId } from './parts/MarkdownText'
 import MissingPage from './parts/MissingPage.vue'
 import { to, useRoute } from './route'
@@ -46,6 +47,13 @@ function show(): void {
 onMounted(show)
 
 const section = computed(() => route.value[0] ?? '')
+/* a page that is reached from a section is not in the header: that section is marked as the one it is in */
+function current(id: string): 'page' | 'true' | undefined {
+  if (id === section.value) return 'page'
+  return id === 'progress' && section.value === 'sources'
+    ? 'true'
+    : undefined
+}
 /* what the page of the address is, and what it gets */
 const page = computed(() => {
   const [, first, second, ...more] = route.value
@@ -73,6 +81,7 @@ const page = computed(() => {
   const single = {
     '': HomePage,
     'roadmap': RoadmapPage,
+    'sources': SourcesPage,
     'demo': DemoPage,
     'download': DownloadPage,
   }[section.value]
@@ -90,6 +99,7 @@ watchEffect(() => {
     track?.capabilities.find((one) => one.id === second)?.title,
     track?.title,
     site.guide.flatMap((group) => group.pages).find((one) => section.value === 'guide' && one.name === first)?.title,
+    section.value === 'sources' && 'Where the code comes from',
     SECTIONS.find((one) => one.id === section.value)?.title,
     "Raul's Toolbox",
   ].filter(Boolean).join(' - ')
@@ -102,7 +112,7 @@ watchEffect(() => {
     <div class="s-head-in">
       <a class="s-brand" :href="to()"><UiIcon name="app" :size="24" /> Raul's Toolbox</a>
       <nav aria-label="Sections">
-        <a v-for="one in SECTIONS" :key="one.id" :href="to(one.id)" :aria-current="one.id === section ? 'page' : undefined">{{ one.title }}</a>
+        <a v-for="one in SECTIONS" :key="one.id" :href="to(one.id)" :aria-current="current(one.id)">{{ one.title }}</a>
       </nav>
     </div>
   </header>

@@ -16,6 +16,7 @@ and when a release changes. The estate host does not have it yet
 | --- | --- |
 | Home | What the project is, a bar for each track, and what the next version brings |
 | Progress | A bar for each track and a card for each of its parts, with "n of m". A card opens to its groups and all its features, those that are not built first. A track has a page of its own with its progress over time |
+| Where the code comes from | Reached from Progress: a bar for each project that code of features came from and one for the project's own work, each with its licence, its "n of m" and its features behind it, which open. The stages and the totals are those of Progress, and the numbers there do not change. A feature says it in its catalogue ([feature catalogues](feature-catalogues.md)) |
 | Roadmap | The next version of Raul and of the Engine with its features and its work, later versions in a line, and how many features are not planned yet |
 | Guide | The feature pages of this folder and [the glossary](../../GLOSSARY.md), in groups, with a search in all their text |
 | Live demo | [The demo](front-end-demo.md) with made-up data, inside the page or on a page of its own |
