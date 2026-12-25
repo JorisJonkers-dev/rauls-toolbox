@@ -1,7 +1,18 @@
 # nvengine-modsdk
 
-The interface between the engine and code mods: `wit/mod.wit`, its version, and (later) the
-helpers a mod author uses on the guest side.
+What a code mod is built with: the interface between the engine and code mods, and the guest side of it for Rust.
+
+How to write a mod, from the first line to the program: [docs/features/code-mods.md](../../../docs/features/code-mods.md).
+
+| Item | Purpose |
+| --- | --- |
+| `wit/mod.wit`, `WIT`, `INTERFACE_VERSION` | The interface and its version |
+| `guest::Mod` | What a mod has. An author writes the functions that the manifest names |
+| `guest::Engine` | What the engine offers |
+| `guest::Value`, `News`, `Answer`, `Ticket` ... | The types of the interface as those of Rust |
+| `rows` | A function for each row of the function table that a mod can call |
+| `export_mod!` | Makes the program out of a mod |
+| `examples/visits.rs` | A small mod |
 
 ## Licence rule
 
@@ -9,9 +20,9 @@ This crate and the interface are **GPL-3.0-only**. A code mod built with them mu
 distributed under a licence compatible with GPL-3.0 (decision 26 in `docs/PLAN.md`). The host
 refuses a mod whose manifest states another licence.
 
-## State
+## The interface
 
-The interface has the shape that [code-mods.md](../../../docs/design/code-mods.md) decided:
+It has the shape that [code-mods.md](../../../docs/design/code-mods.md) decided:
 
 - one function `call` for every row of the function table. A new row changes the table and never the
   interface. A row that reads is answered at once, one that writes gives a ticket;
@@ -20,8 +31,35 @@ The interface has the shape that [code-mods.md](../../../docs/design/code-mods.m
   `call-function` for its own rows, and `migrate` to bring its data to a new schema.
 
 It is one sample package. It is split into one for each capability when the first real one is added.
-No runtime is linked, so no mod can be built against it yet. The typed wrappers for the rows, made
-from the table, come with the first runtime.
+
+## The functions for the rows
+
+`build.rs` makes them from the function table and from the rows for the data of a mod. Nobody keeps a list here, and a new row changes no file of this crate. A row that reads gives its value, and one that writes gives a `Ticket`, so an author sees the difference in the type.
+
+A row has no function here when a mod could not call it: it has no body yet, it reads and writes, nobody sorted it, or it takes or gives a form, for which there is no value yet.
+
+The build script reads files of two other crates. That has to change before this crate is published.
+
+## The guest side
+
+Nothing in this crate belongs to WebAssembly, so a mod is tested like any other Rust code, with an `Engine` of its own. `export_mod!` makes the program: it runs `wit-bindgen`, version 0.64, in the crate of the mod, and turns its types into those of `guest`. This repository does not have `wit-bindgen` among its own packages.
+
+The sample mod runs in two tests of the host, [`tests/host/sample.rs`](../nvengine-codemod/tests/host/sample.rs):
+
+- compiled into the test, always;
+- as a real program, when somebody built it. No check does that, because the compiler for WebAssembly is not among the tools of this repository. It takes a crate with this `src/lib.rs`, built as the page above says:
+
+  ```rust,ignore
+  include!("<clone>/engine/crates/nvengine-modsdk/examples/visits.rs");
+  nvengine_modsdk::export_mod!(Visits);
+  ```
+
+  and then, in `engine/`:
+
+  ```sh
+  VISITS_WASM=<crate>/target/wasm32-unknown-unknown/release/visits.wasm \
+      mise exec -- cargo nextest run -p nvengine-codemod-wasm --run-ignored only
+  ```
 
 ## Versioning
 

@@ -8,6 +8,7 @@ use nvsim_script::Value;
 
 use crate::calls::{counted, sent};
 use crate::made_up::{Running, SMALL, asks_for_all, id, notes};
+use crate::runtime::UNITS;
 
 #[test]
 fn many_small_calls_in_one_tick_are_stopped_and_the_next_tick_begins_anew() {
@@ -51,7 +52,7 @@ fn a_call_only_starts_when_everything_that_it_may_use_is_left() {
     assert_eq!(running.function("busy:Half", 1.0), Ok(Value::Float(0.0)));
     let busy = running.host.get(&id("busy")).unwrap();
     assert_eq!(
-        (busy.spent().cost.steps, busy.status()),
+        (UNITS.usage(busy.spent()).cost.steps, busy.status()),
         (27, ModStatus::Running)
     );
 }
@@ -174,7 +175,7 @@ fn the_same_calls_give_the_same_commands_answers_and_costs() {
         calls: 2,
     };
     let spent = running.host.get(&id("made-up")).unwrap().spent();
-    assert_eq!(spent, usage);
+    assert_eq!(UNITS.usage(spent), usage);
     let limit = Budget {
         calls: 1,
         ..SMALL.call

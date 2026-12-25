@@ -1,0 +1,42 @@
+[package]
+name = "nvengine-codemod-wasm"
+description = "Runs code mods that are WebAssembly components, with Wasmtime"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[package.metadata.raul]
+role = "adapter"
+
+[dependencies]
+nvengine-codemod = { path = "../nvengine-codemod" }
+nvengine-modsdk = { path = "../nvengine-modsdk" }
+nvdata-resolve = { path = "../../../crates/nvdata-resolve" }
+nvsim-core = { path = "../../../crates/nvsim-core" }
+nvsim-script = { path = "../../../crates/nvsim-script" }
+scoped-tls-hkt = "0.1.5"
+# Reads a program before it is compiled. The version that Wasmtime uses.
+wasmparser = { version = "=0.254.2", default-features = false, features = ["component-model", "std"] }
+# The long-term line. Nothing of async, caches on disk, profiling, threads or WASI.
+wasmtime = { version = "=48.0.12", default-features = false, features = [
+    "component-model",
+    "cranelift",
+    "runtime",
+] }
+
+[dev-dependencies]
+nvdata-script = { path = "../../../crates/nvdata-script" }
+nvsim-game = { path = "../../../crates/nvsim-game" }
+nvsim-moddata = { path = "../../../crates/nvsim-moddata" }
+nvsim-save = { path = "../../../crates/nvsim-save" }
+nvsim-testkit = { path = "../../../crates/nvsim-testkit" }
+# The one that uses the same `wasm-encoder` as Wasmtime.
+wat = "=1.254.2"
+# Make a component from `mod.wit` itself. The versions that Wasmtime uses.
+wit-component = { version = "=0.254.2", default-features = false, features = ["dummy-module"] }
+wit-parser = { version = "=0.254.2", default-features = false }
+
+[lints]
+workspace = true

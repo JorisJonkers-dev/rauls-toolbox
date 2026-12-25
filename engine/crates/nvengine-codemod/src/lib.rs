@@ -20,8 +20,9 @@
 //!
 //! The host is headless: it links no Bevy and needs no game. It asks for no time and no chance, and
 //! it goes through everything in an order that the Profile gives, so the same calls give the same
-//! commands, answers and costs on every machine. The real runtimes are not added yet (see the
-//! README). Tests run the host against a fake runtime.
+//! commands, answers and costs on every machine. `nvengine-codemod-wasm` is the runtime for
+//! WebAssembly components. The tests here run the host against a fake one, and that crate runs the
+//! same tests with real programs.
 
 #![forbid(unsafe_code)]
 

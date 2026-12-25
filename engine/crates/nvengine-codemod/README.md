@@ -41,7 +41,7 @@ permissions = [                            # <capability>.<read|write|show|run>
 hooks = []
 
 [requires]                                 # the interface the program was built for
-"nvengine:mod" = "0.3"
+"nvengine:code-mod" = "0.4"
 
 [depends]                                  # other mods; 1.2 means 1.2 or newer, below 2.0
 made-up-library = "1.2"
@@ -141,16 +141,19 @@ What a mod left behind goes away for good only when the player asks for it. `Cod
 - The same calls give the same commands, answers and costs. The host asks for no clock and depends on no order of a hash map, no address and no thread.
 - A text of a mod is cut and cleaned before anybody sees it.
 
-`tests/host.rs` shows each promise with a made-up runtime. A real runtime must pass the same tests.
+`tests/host.rs` shows each promise with a made-up runtime. A real runtime passes the same tests: [`nvengine-codemod-wasm`](../nvengine-codemod-wasm/README.md) runs these files with real programs.
 
 ## Not here
 
 - The settings of a mod that only shows something. They are kept for each player outside the game.
+- The start of all this in the program `nvengine`. No game loads a mod yet.
 - Menus of mods, and which mods count in a session.
 - Where the grants of the player are kept, and the question to the player: whoever starts the host brings the grants and keeps the renewed ones.
 
-## No real runtime yet
+## Runtimes
 
-Neither WebAssembly components (Wasmtime) nor Luau is linked. Wasmtime brings a large dependency tree into the engine lock, and it was not added before its licences, advisories and the 7-day registry rule have been checked in a pull request of its own (label `deps`). Until then the `ModRuntime` trait is the whole seam and the tests use the fake. No mod can run in the engine today.
+`nvengine-codemod-wasm` runs WebAssembly components, and no other crate has to know of it. Luau is planned: a manifest with `runtime = "luau"` is accepted, and its mod is not loaded.
+
+The numbers of `Limits::DEFAULT` for steps were measured with that runtime. The others are first guesses.
 
 Guide: [docs/extension-points.md](../../../docs/extension-points.md).

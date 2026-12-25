@@ -1,319 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! A made-up runtime, and a made-up game for its mods.
+//! A made-up game for the mods of the tests, and the host around it.
 //!
-//! A program of the runtime is text. A line in brackets starts the part for one entry point, and
-//! every other line is one step of work:
-//!
-//! | Line | Does |
-//! | --- | --- |
-//! | `work <n>`, `hold <n>` | Uses n more steps; holds n bytes |
-//! | `fail <words>` | Traps |
-//! | `call <row> <values>` | Calls a row by its name, or `#` and its number, and keeps its value as `last` |
-//! | `log <words>` | Logs a line |
-//! | `remember` | Adds one to a number in the memory of the mod |
-//! | `give <value>` | Returns this value |
-//! | `take <old> <new>` | In `[migrate]`: gives everything that was kept under one name under another |
-//! | `add <number> <name> <value>` | In `[migrate]`: gives this value, for the game with the number `game` |
-//!
-//! A runtime that is `lax` counts, and never stops a mod itself.
-//!
-//! A value is a number, `nan`, `long` for a text that is too long, `nothing`, `input` for the value
-//! that came in, `last`, or a word. What a mod sees goes into the journal of the runtime.
+//! The programs are text, and [`crate::runtime`] says what a line of one does.
 
-use std::cell::RefCell;
 use std::collections::BTreeMap;
-use std::fmt::Write as _;
-use std::rc::Rc;
 
 use nvdata_resolve::LoadOrder;
 use nvdata_script::{Function, parse_group};
 use nvengine_codemod::{
-    Budget, Caller, CodeModHost, Cost, Delivery, EngineRows, FunctionId, GrantSet, HookId,
-    HostCalls, KeptValue, Limits, MOST_TEXT_BYTES, Manifest, ModFiles, ModInstance, ModRuntime,
-    Names, News, Offer, Offered, Ran, Refused, Reply, Setup, Started, Trap, Turn, parse_manifest,
+    Budget, Caller, CodeModHost, EngineRows, GrantSet, HookId, Limits, ModFiles, News, Offer,
+    Offered, Setup, Started, Turn, Usage, parse_manifest,
 };
-use nvsim_core::{Answer, Guarded, Level, ModId, Permission, Tick};
+use nvsim_core::{Guarded, Level, ModId, Permission, Tick};
 use nvsim_moddata::DataLimits;
 use nvsim_script::{CallError, Value};
 
-/// What the mods of a runtime saw, one line each, with the mod in front.
-pub type Journal = Rc<RefCell<Vec<String>>>;
-
-#[derive(Default)]
-pub struct MadeUpRuntime {
-    pub lax: bool,
-    pub journal: Journal,
-}
-
-struct MadeUpMod {
-    id: String,
-    parts: BTreeMap<String, Vec<String>>,
-    functions: BTreeMap<String, FunctionId>,
-    /// The memory of the mod.
-    remembers: u64,
-    /// What it kept, and what it makes of that, while it migrates.
-    old: Vec<KeptValue>,
-    new: Vec<KeptValue>,
-    lax: bool,
-    journal: Journal,
-}
-
-impl ModRuntime for MadeUpRuntime {
-    fn load(
-        &mut self,
-        manifest: &Manifest,
-        program: &[u8],
-        names: &Names<'_>,
-        budget: Budget,
-    ) -> Ran<Box<dyn ModInstance>> {
-        let Ok(text) = std::str::from_utf8(program) else {
-            let trap = Trap::Failed("the program is not text".to_owned());
-            return Ran {
-                cost: Cost::default(),
-                result: Err(trap),
-            };
-        };
-        let mut parts: BTreeMap<String, Vec<String>> = BTreeMap::new();
-        let mut part = "events".to_owned();
-        for line in text.lines() {
-            match line
-                .strip_prefix('[')
-                .and_then(|line| line.strip_suffix(']'))
-            {
-                Some(name) => name.clone_into(&mut part),
-                None => parts.entry(part.clone()).or_default().push(line.to_owned()),
-            }
-        }
-        let functions = names.functions.iter();
-        let mut loaded = MadeUpMod {
-            id: manifest.id.to_string(),
-            parts,
-            functions: functions
-                .map(|(name, id)| ((*name).to_owned(), *id))
-                .collect(),
-            remembers: 0,
-            old: Vec::new(),
-            new: Vec::new(),
-            lax: self.lax,
-            journal: Rc::clone(&self.journal),
-        };
-        let ran = loaded.run("load", &Value::Nothing, None, budget);
-        Ran {
-            cost: ran.cost,
-            result: ran.result.map(|_| Box::new(loaded) as Box<dyn ModInstance>),
-        }
-    }
-}
-
-impl MadeUpMod {
-    fn see(&self, what: &str) {
-        self.journal
-            .borrow_mut()
-            .push(format!("{}: {what}", self.id));
-    }
-
-    /// The number behind a name, or one that no row has.
-    fn function(&self, name: &str) -> FunctionId {
-        let number = name.strip_prefix('#');
-        let number = number.map(|number| FunctionId(number.parse().unwrap()));
-        let known = || self.functions.get(name).copied();
-        number.or_else(known).unwrap_or(FunctionId(u32::MAX))
-    }
-
-    fn run(
-        &mut self,
-        part: &str,
-        input: &Value,
-        mut host: Option<&mut dyn HostCalls>,
-        budget: Budget,
-    ) -> Ran<Value> {
-        let mut cost = Cost::default();
-        let mut last = Value::Nothing;
-        let mut given = Value::Nothing;
-        let value = |word: &str, last: &Value| match word {
-            "input" => input.clone(),
-            "last" => last.clone(),
-            "nothing" => Value::Nothing,
-            "nan" => Value::Float(f64::NAN),
-            "long" => Value::Text("x".repeat(MOST_TEXT_BYTES + 1)),
-            word => match (word.parse(), word.parse()) {
-                (Ok(int), _) => Value::Int(int),
-                (_, Ok(float)) => Value::Float(float),
-                _ => Value::Text(word.to_owned()),
-            },
-        };
-        let steps = self.parts.get(part).cloned().unwrap_or_default();
-        for step in steps {
-            cost.steps += 1;
-            let (verb, rest) = step.split_once(' ').unwrap_or((&step, ""));
-            match (verb, &mut host) {
-                ("work", _) => cost.steps += rest.parse::<u64>().unwrap(),
-                ("hold", _) => cost.memory_bytes += rest.parse::<u64>().unwrap(),
-                ("fail", _) => {
-                    let result = Err(Trap::Failed(rest.to_owned()));
-                    return Ran { cost, result };
-                }
-                ("give", _) => given = value(rest, &last),
-                ("take", _) => {
-                    let (from, to) = rest.split_once(' ').unwrap();
-                    let taken = self.old.iter().filter(|kept| kept.name == from);
-                    let taken = taken.map(|kept| KeptValue {
-                        name: to.to_owned(),
-                        ..kept.clone()
-                    });
-                    self.new.extend(taken);
-                }
-                ("add", _) => {
-                    let mut words = rest.split(' ');
-                    let mut word = || words.next().unwrap();
-                    self.new.push(KeptValue {
-                        about: word().parse().ok(),
-                        name: word().to_owned(),
-                        value: value(word(), &last),
-                    });
-                }
-                ("remember", _) => {
-                    self.remembers += 1;
-                    self.see(&format!("remembers {}", self.remembers));
-                }
-                ("log", Some(host)) => {
-                    if let Err(refused) = host.log(cost.steps, rest) {
-                        self.see(&format!("refused: {refused}"));
-                    }
-                }
-                ("call", Some(host)) => {
-                    let mut words = rest.split(' ');
-                    let name = words.next().unwrap();
-                    let args = words.map(|word| value(word, &last)).collect();
-                    match host.call(cost.steps, self.function(name), args) {
-                        Ok(Reply::Value(value)) => {
-                            self.see(&format!("{name} = {value:?}"));
-                            last = value;
-                        }
-                        Ok(Reply::Ticket(ticket)) => {
-                            self.see(&format!("{name} = ticket {}", ticket.0));
-                        }
-                        Err(Refused::Stopped(over)) if !self.lax => {
-                            let result = Err(Trap::OverBudget(over));
-                            return Ran { cost, result };
-                        }
-                        Err(refused) => self.see(&format!("refused: {refused}")),
-                    }
-                }
-                (verb, _) => panic!("there is no step `{verb}` here"),
-            }
-            if let Some(over) = cost.over(budget).filter(|_| !self.lax) {
-                let result = Err(Trap::OverBudget(over));
-                return Ran { cost, result };
-            }
-        }
-        let result = Ok(given);
-        Ran { cost, result }
-    }
-}
-
-/// A delivery in one line.
-fn told(delivery: &Delivery) -> String {
-    let mut line = format!("tick {}", delivery.tick);
-    for (ticket, answer) in &delivery.answers {
-        let answer = match answer {
-            Answer::Applied { tick, .. } => format!("applied in {tick}"),
-            Answer::Refused(refusal) => format!("refused, {refusal}"),
-            Answer::Dropped => "dropped".to_owned(),
-        };
-        let _ = write!(line, "; ticket {} {answer}", ticket.0);
-    }
-    for record in &delivery.events {
-        let _ = write!(line, "; event {:?}", record.event.values);
-    }
-    for change in &delivery.changes {
-        let _ = write!(line, "; row {:?}", change.change);
-    }
-    for (mark, set) in [("missing", delivery.missing), ("more", delivery.more)] {
-        if set {
-            let _ = write!(line, "; {mark}");
-        }
-    }
-    line
-}
-
-impl ModInstance for MadeUpMod {
-    fn clear(&mut self) {
-        self.remembers = 0;
-    }
-
-    fn on_events(
-        &mut self,
-        delivery: &Delivery,
-        host: &mut dyn HostCalls,
-        budget: Budget,
-    ) -> Ran<()> {
-        self.see(&told(delivery));
-        let ran = self.run("events", &Value::Nothing, Some(host), budget);
-        Ran {
-            cost: ran.cost,
-            result: ran.result.map(|_| ()),
-        }
-    }
-
-    fn on_hook(
-        &mut self,
-        _: HookId,
-        input: &Value,
-        host: &mut dyn HostCalls,
-        budget: Budget,
-    ) -> Ran<Value> {
-        self.run("hook", input, Some(host), budget)
-    }
-
-    fn call_function(
-        &mut self,
-        function: FunctionId,
-        args: &[Value],
-        host: &mut dyn HostCalls,
-        budget: Budget,
-    ) -> Ran<Value> {
-        let own = self.functions.iter().find(|(_, id)| **id == function);
-        let (_, name) = own.unwrap().0.split_once(':').unwrap();
-        let name = name.to_owned();
-        self.run(
-            &name,
-            args.first().unwrap_or(&Value::Nothing),
-            Some(host),
-            budget,
-        )
-    }
-
-    fn migrate(
-        &mut self,
-        from: u32,
-        old: &[KeptValue],
-        host: &mut dyn HostCalls,
-        budget: Budget,
-    ) -> Ran<Vec<KeptValue>> {
-        self.see(&format!("migrates from {from}: {}", kept(old)));
-        self.old = old.to_vec();
-        self.new.clear();
-        let ran = self.run("migrate", &Value::Nothing, Some(host), budget);
-        let new = std::mem::take(&mut self.new);
-        Ran {
-            cost: ran.cost,
-            result: ran.result.map(|_| new),
-        }
-    }
-}
-
-/// What a mod kept, in one line.
-fn kept(old: &[KeptValue]) -> String {
-    let each = old.iter().map(|kept| {
-        let about = kept
-            .about
-            .map_or("game".to_owned(), |about| about.to_string());
-        format!("{about} {} {:?}", kept.name, kept.value)
-    });
-    each.collect::<Vec<_>>().join(", ")
-}
+use crate::runtime::UNITS;
+use crate::watched::{Journal, Watched};
 
 /// The rows of the made-up engine: forms that hold a count, which is a number of the script.
 const ROWS: &str = r#"
@@ -469,23 +173,74 @@ pub fn offer() -> Offer {
     }
 }
 
+/// What the numbers of the tests stand for. A line of a program is one step of the tests, and a real
+/// runtime needs many of its own for one. It also needs some that no line asks for: they fit into what
+/// is spare, so every number of the tests is right when it is rounded down.
+#[derive(Debug, Clone, Copy)]
+pub struct Units {
+    /// The steps for one line.
+    pub step: u64,
+    /// What one call can take without a line.
+    pub spare_steps: u64,
+    /// What stands for one byte.
+    pub byte: u64,
+    /// What a program holds before it asks for anything.
+    pub spare_bytes: u64,
+}
+
+impl Units {
+    const fn steps(self, lines: u64, calls: u64) -> u64 {
+        lines * self.step + calls * self.spare_steps
+    }
+
+    const fn bytes(self, bytes: u64) -> u64 {
+        bytes * self.byte + self.spare_bytes
+    }
+
+    /// The cost in the numbers of the tests.
+    pub fn usage(self, usage: Usage) -> Usage {
+        let mut usage = usage;
+        usage.cost.steps /= self.step;
+        usage.cost.memory_bytes /= self.byte;
+        usage
+    }
+
+    /// The words with the numbers of the tests in them.
+    pub fn words(self, text: &str) -> String {
+        let more = "more than ";
+        let mut parts = text.split(more);
+        let first = parts.next().unwrap_or_default().to_owned();
+        parts.fold(first, |words, part| {
+            let digits = part.chars().take_while(char::is_ascii_digit).count();
+            let (number, rest) = part.split_at(digits);
+            let unit = match rest {
+                rest if rest.starts_with(" steps") => self.step,
+                rest if rest.starts_with(" bytes of memory") => self.byte,
+                _ => 1,
+            };
+            let number = number.parse::<u64>().unwrap() / unit;
+            format!("{words}{more}{number}{rest}")
+        })
+    }
+}
+
 /// Limits that a few steps reach.
 pub const SMALL: Limits = Limits {
     call: Budget {
-        steps: 10,
-        memory_bytes: 100,
+        steps: UNITS.steps(10, 1),
+        memory_bytes: UNITS.bytes(100),
         commands: 2,
         calls: 4,
     },
     tick: Budget {
-        steps: 30,
-        memory_bytes: 100,
+        steps: UNITS.steps(30, 2),
+        memory_bytes: UNITS.bytes(100),
         commands: 3,
         calls: 12,
     },
     migrate: Budget {
-        steps: 10,
-        memory_bytes: 100,
+        steps: UNITS.steps(10, 1),
+        memory_bytes: UNITS.bytes(100),
         commands: 0,
         calls: 4,
     },
@@ -514,7 +269,7 @@ pub fn agreed(profile: &[Files<'_>]) -> BTreeMap<ModId, GrantSet> {
 
 /// Starts a host with these grants.
 pub fn start(
-    runtime: &mut MadeUpRuntime,
+    runtime: &mut Watched,
     granted: &BTreeMap<ModId, GrantSet>,
     profile: &[Files<'_>],
 ) -> Started<SetCount> {
@@ -523,7 +278,7 @@ pub fn start(
 
 /// Starts a host for any game, with mods that all came from the same place.
 pub fn start_with<C>(
-    runtime: &mut MadeUpRuntime,
+    runtime: &mut Watched,
     offer: Offer,
     granted: &BTreeMap<ModId, GrantSet>,
     profile: &[Files<'_>],
@@ -555,10 +310,10 @@ pub struct Running {
 
 impl Running {
     pub fn new(profile: &[Files<'_>]) -> Self {
-        Self::on(MadeUpRuntime::default(), profile)
+        Self::on(Watched::default(), profile)
     }
 
-    pub fn on(mut runtime: MadeUpRuntime, profile: &[Files<'_>]) -> Self {
+    pub fn on(mut runtime: Watched, profile: &[Files<'_>]) -> Self {
         let started = start(&mut runtime, &agreed(profile), profile);
         assert_eq!((started.not_loaded, started.renewed), (vec![], vec![]));
         let mut host = started.host;
@@ -602,5 +357,6 @@ impl Running {
 
 /// The notes of a turn, as text.
 pub fn notes<C>(turn: &Turn<C>) -> Vec<String> {
-    turn.notes.iter().map(ToString::to_string).collect()
+    let notes = turn.notes.iter();
+    notes.map(|note| UNITS.words(&note.to_string())).collect()
 }

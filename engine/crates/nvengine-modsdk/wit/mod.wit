@@ -7,8 +7,11 @@
 //
 // It is one sample package. It is split into one package for each capability when the first real
 // one is added. The version below changes with every change here (see the README).
+//
+// The second part of its name is no single `mod`: the tools make a module of that name, and in Rust
+// none can have it.
 
-package nvengine:mod@0.3.0;
+package nvengine:code-mod@0.4.0;
 
 /// What crosses the border.
 interface types {

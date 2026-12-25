@@ -8,10 +8,10 @@ use nvsim_core::Tick;
 use nvsim_script::Value;
 
 use crate::calls::counted;
-use crate::made_up::{
-    Doubles, MadeUpRuntime, Running, SMALL, SetCount, asks_for_all, id, manifest, notes,
-};
+use crate::made_up::{Doubles, Running, SMALL, SetCount, asks_for_all, id, manifest, notes};
 use crate::migrating::{failed, played};
+use crate::runtime::{self, LAX};
+use crate::watched::Watched;
 
 /// The ways into a mod after it was loaded. Loading has a test of its own.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -84,16 +84,19 @@ const FAULTS: [(&str, &str, &[Entry]); 9] = [
     ),
 ];
 
+/// The words that this runtime has for a fault.
+fn in_words(words: &str) -> String {
+    let own = "it broke\u{FFFD}";
+    words.replace(own, &runtime::failed(own))
+}
+
 const FINE: &str = "[[function]]\nname = \"Fine\"\nsummary = \"\"\nreturns = \"float\"\n\
                     params = [{ name = \"of\", type = \"float\" }]\n";
 
 /// Two mods: `made-up` does the same in each entry point, and `caller` calls its function.
 fn running(lax: bool, body: &str) -> Running {
     let program = format!("{body}\n[hook]\n{body}\n[Half]\n{body}\n[Fine]\nremember\ngive 1.0");
-    let runtime = MadeUpRuntime {
-        lax,
-        ..MadeUpRuntime::default()
-    };
+    let runtime = Watched::lax(lax);
     let caller = "[Half]\ncall made-up:Half 1.0\ngive 7.0";
     let needs = "[depends]\nmade-up = \"1.0\"\n";
     Running::on(
@@ -149,10 +152,11 @@ fn enter(running: &mut Running, entry: Entry) -> Turn<SetCount> {
 #[test]
 fn a_call_that_fails_costs_its_commands_and_the_memory_and_the_mod_goes_on() {
     for (fault, words, entries) in FAULTS {
+        let words = &in_words(words);
         for (entry, lax) in entries
             .iter()
             .filter(|entry| **entry != Entry::Migrate)
-            .flat_map(|entry| [(*entry, false), (*entry, true)])
+            .flat_map(|entry| LAX.iter().map(|lax| (*entry, *lax)))
         {
             let case = format!("{entry:?}, lax: {lax}, {fault}");
             let mut running = running(lax, &format!("remember\ncall SetCount 1 1\n{fault}"));
@@ -204,7 +208,8 @@ fn a_migration_that_fails_in_any_way_leaves_the_data_and_the_mod_does_not_run() 
         .filter(|fault| fault.2.contains(&Entry::Migrate));
     let faults = faults.map(|(steps, words, _)| (*steps, *words));
     for (steps, words) in faults.chain([own]) {
-        for lax in [false, true] {
+        let words = in_words(words);
+        for lax in LAX.iter().copied() {
             // The rows for its data are closed to the mod meanwhile, and the call counts.
             let steps = format!("take visits count\ncall HasModData visits\n{steps}");
             let game = failed(&save, &steps, lax);
@@ -244,14 +249,15 @@ fn a_mod_that_fails_too_often_is_disabled_with_those_that_need_it() {
     };
     let turn = running.deliver(&news);
     assert_eq!(running.saw(), ["other: tick 1; event [Int(0)]"]);
-    let failed = "[broken] broken:Half: the mod failed: again";
+    let again = runtime::failed("again");
+    let failed = &format!("[broken] broken:Half: the mod failed: {again}");
     let disabled = "the mod is disabled until the next start: it";
     let expected = [
         failed.to_owned(),
         failed.to_owned(),
         failed.to_owned(),
         format!(
-            "[broken] {disabled} failed too often, the last time because the mod failed: again"
+            "[broken] {disabled} failed too often, the last time because the mod failed: {again}"
         ),
         format!("[uses] {disabled} needs `broken`, which is disabled"),
         format!("[uses-that] {disabled} needs `uses`, which is disabled"),

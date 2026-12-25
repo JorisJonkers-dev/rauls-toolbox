@@ -54,3 +54,4 @@ One line per page, sorted by title.
 - [Updating Raul](self-update.md): look for a newer Raul release, download and verify it, install it with a check and a way back (`raul update`).
 - [Upstream scan](upstream-scan.md): fetch a source project into a cache outside the repository, and sort its files into clear, review or excluded.
 - [Verify an install](verify-install.md): confirm that an Instance is sound with `raul verify`, and look at one program file, the plugin catalogue and extender use with `raul inspect`.
+- [Writing a code mod](code-mods.md): write a program in Rust that the engine runs in a sandbox: it calls functions of the game, keeps values in the save and hears what happened.

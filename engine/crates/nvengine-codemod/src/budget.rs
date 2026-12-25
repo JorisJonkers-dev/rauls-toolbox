@@ -57,11 +57,11 @@ pub struct Limits {
 }
 
 impl Limits {
-    /// The limits when whoever starts the host states no others. All of them are guesses until a
-    /// real runtime is measured, and nothing depends on the numbers.
+    /// The limits when whoever starts the host states no others. The steps were measured with the
+    /// runtime for WebAssembly. The other numbers are first guesses, and nothing depends on them.
     pub const DEFAULT: Self = Self {
         call: Budget {
-            // A few milliseconds in an interpreter.
+            // Between 0.2 and 5 milliseconds, by what the program does.
             steps: 1_000_000,
             memory_bytes: 16 * 1024 * 1024,
             commands: 64,
@@ -75,7 +75,7 @@ impl Limits {
             commands: 256,
             calls: 16 * 1024,
         },
-        // A second at most, for as much as a mod can keep.
+        // Half a second at most, for as much as a mod can keep.
         migrate: Budget {
             steps: 100_000_000,
             memory_bytes: 64 * 1024 * 1024,

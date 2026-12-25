@@ -289,7 +289,7 @@ fn a_function_gives_a_script_its_value_and_sends_what_it_changes_as_the_mod() {
 fn a_function_of_a_mod_that_does_not_run_gives_an_empty_value_and_a_note() {
     let all = |id| asks_for_all(id, "");
     let profile = [(all("made-up"), &b""[..]), (all("absent"), &[0xFF])];
-    let runtime = &mut crate::made_up::MadeUpRuntime::default();
+    let runtime = &mut crate::watched::Watched::default();
     let agreed = crate::made_up::agreed(&profile);
     let started = crate::made_up::start(runtime, &agreed, &profile);
     let journal = runtime.journal.clone();

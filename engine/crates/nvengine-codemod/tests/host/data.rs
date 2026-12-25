@@ -17,7 +17,8 @@ use nvsim_save::SaveFile;
 use nvsim_script::{CallError, Value};
 use nvsim_testkit::{Plugins, id as form, object, placed, schema};
 
-use crate::made_up::{Files, Journal, MadeUpRuntime, agreed, id, manifest, notes, start_with};
+use crate::made_up::{Files, agreed, id, manifest, notes, start_with};
+use crate::watched::{Journal, Watched};
 
 /// The engine as a mod sees it, which has no other rows than those for data.
 struct World<'a>(&'a SimWorld<Command, Event>);
@@ -78,12 +79,12 @@ pub struct Game {
 impl Game {
     /// A new game before its first tick. Nobody opened the data of the mods yet.
     pub fn start(start: &Start<'_>) -> Self {
-        let mut runtime = MadeUpRuntime::default();
+        let mut runtime = Watched::default();
         Self::on(&mut runtime, start)
     }
 
     /// The same with this runtime.
-    pub fn on(runtime: &mut MadeUpRuntime, start: &Start<'_>) -> Self {
+    pub fn on(runtime: &mut Watched, start: &Start<'_>) -> Self {
         let offer = Offer {
             rows: data_rows(),
             ..Offer::default()
