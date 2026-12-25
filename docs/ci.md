@@ -54,7 +54,8 @@ starts the workflow again on `main`. When a run fails, the site stays as it was,
    `deny`, `fuzz` and `front_end`.
 2. **Guard.** Always runs. It holds every check that protects the rules: game data and images,
    the sign-off, the upstream scan of the diff, the ledger, naming and file rules, the family
-   dependency rules, the two workspaces staying in step, CODEOWNERS, the feature page index, the agent projections, the
+   dependency rules, the two workspaces staying in step, CODEOWNERS, the feature page index, the version rule of the
+   contracts (`cargo xtask contracts`, [contracts.md](design/contracts.md#what-keeps-the-rule)), the agent projections, the
    lock-file rule, the one-area rule and the title. It also runs `cargo machete`, which refuses a
    dependency without a use, and the tests of the workflow scripts
    (`node --test .github/scripts/*.test.js`).

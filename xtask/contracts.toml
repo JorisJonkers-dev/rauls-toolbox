@@ -1,0 +1,106 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# The contracts whose committed schemas and WIT files `cargo xtask contracts --base <rev>` compares
+# (decision D42, docs/design/contracts.md). Every committed schema is named here, in a contract or
+# in `left_out`.
+#
+# `version`  where the version of a file is read, for a file whose name has no `.vN`: the highest
+#            number of a Rust constant. A WIT file states its own.
+# `open`     the lists that a reader need not understand completely, as `<file name>#<pointer>`.
+#            A new entry there stays in its version. Every other list is read completely.
+# `changes`  the change list: every difference needs a new line that holds `<file name>#<place>`
+#            in backticks. The first change that needs a line makes the file.
+
+# Before 1.0 a change that needs a version may keep it when its line says `breaks readers`.
+before_1_0 = true
+
+[[contract]]
+name = "launch-plan"
+changes = "crates/nvplay-contract/CHANGES.md"
+# The kinds of event: a reader skips one that it does not know.
+open = ["event.schema.json#"]
+
+[[contract.files]]
+path = "crates/nvplay-contract/schemas/*.schema.json"
+version = "crates/nvplay-contract/src/protocol.rs:SCHEMA_VERSION"
+
+[[contract]]
+name = "mod-interface"
+changes = "engine/crates/nvengine-modsdk/CHANGES.md"
+
+[[contract.files]]
+path = "engine/crates/nvengine-modsdk/wit/*.wit"
+
+[[contract]]
+name = "run-log"
+changes = "crates/nvdiag-contract/CHANGES.md"
+
+[[contract.files]]
+path = "crates/nvdiag-contract/schemas/log-*.schema.json"
+version = "crates/nvdiag-contract/src/log.rs:LOG_SCHEMA_VERSION"
+
+[[contract]]
+name = "diagnostics"
+changes = "crates/nvdiag-contract/CHANGES.md"
+
+[[contract.files]]
+path = "crates/nvdiag-contract/schemas/*-report.schema.json"
+version = "crates/nvdiag-contract/src/lib.rs:SCHEMA_VERSION"
+
+[[contract.files]]
+path = "crates/nvdiag-contract/schemas/support-bundle-manifest.schema.json"
+version = "crates/nvdiag-contract/src/lib.rs:SCHEMA_VERSION"
+
+[[contract]]
+name = "instance-files"
+changes = "crates/nvmod-core/CHANGES.md"
+
+[[contract.files]]
+path = "crates/nvmod-core/schemas/instance.v*.json"
+
+[[contract.files]]
+path = "crates/nvmod-core/schemas/profile.v*.json"
+
+[[contract.files]]
+path = "crates/nvmod-install/schemas/fomod-answers.v*.json"
+
+[[contract]]
+name = "lodwright"
+changes = "crates/lodwright-contract/CHANGES.md"
+# The kinds of event, and the two enums that their schemas mark `x-open-enum`.
+open = [
+    "lodwright-events.v*.json#",
+    "lodwright-events.v*.json#/$defs/BlockKind",
+    "lodwright-defaults.v*.json#/$defs/OptionKind",
+]
+
+[[contract.files]]
+path = "crates/lodwright-contract/schemas/lodwright-*.v*.json"
+
+[[contract]]
+name = "ttwright"
+changes = "crates/ttwright-contract/CHANGES.md"
+open = ["ttwright-events.v*.json#"]
+
+[[contract.files]]
+path = "crates/ttwright-contract/schemas/ttwright-*.v*.json"
+
+[[left_out]]
+path = "crates/nvmod-tools/schemas/pinned/**"
+reason = "copies of the schemas of other programs, pinned by their checksums"
+
+[[left_out]]
+path = "crates/nvmod-api/schemas/profile-list.v*.json"
+reason = "the outcome of a job: no promise (docs/design/contracts.md, The contracts)"
+
+[[left_out]]
+path = "crates/nvmod-downloads/schemas/downloads-*.v*.json"
+reason = "the outcome of a job: no promise"
+
+[[left_out]]
+path = "crates/nvmod-plugins/schemas/plugins-list.v*.json"
+reason = "the outcome of a job: no promise"
+
+[[left_out]]
+path = "crates/nvmod-install/schemas/fomod-events.v*.json"
+reason = "the events of a job: no promise"

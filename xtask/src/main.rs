@@ -14,6 +14,7 @@ mod catalogue;
 mod check;
 mod claim;
 mod claim_scope;
+mod contracts;
 mod deps;
 mod dev;
 mod features;
@@ -77,6 +78,18 @@ enum Task {
     Areas(areas::AreasArgs),
     /// Write `.github/CODEOWNERS` from `areas.toml`; with `--check`, only compare.
     Codeowners(areas::CodeownersArgs),
+    /// Refuse a committed schema or WIT file that needs a new version and has none.
+    ///
+    /// Compares the working tree with the merge base of `--base`. `xtask/contracts.toml` names the
+    /// contracts, their open lists and their change lists; every committed schema is named there.
+    /// Every difference needs a new line in the change list of its contract, with
+    /// `<file name>#<place>` in backticks. Before 1.0 a change that needs a version may keep it
+    /// when that line says `breaks readers`. Texts are no difference.
+    ///
+    /// Left to the review: a change of meaning; a unit that a description states is only seen when
+    /// a known word for it (milliseconds, bytes, percent, …) is gone; whether a line of a change
+    /// list is true; whether a reader in the code does what its schema says.
+    Contracts(contracts::ContractsArgs),
     /// Print which crates a change can affect, as nextest filtersets and job flags.
     Affected(affected::AffectedArgs),
     /// Check that a pull request title is a conventional commit with a crate or area scope.
@@ -145,6 +158,7 @@ fn run(task: &Task) -> Result<()> {
             sync_workspace::run()
         }
         Task::Areas(args) => areas::run(args),
+        Task::Contracts(args) => contracts::run(args),
         Task::Codeowners(args) => areas::run_codeowners(args),
         Task::Affected(args) => affected::run(args),
         Task::Title(args) => pull_request::run_title(args),
