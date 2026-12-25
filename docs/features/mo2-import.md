@@ -20,9 +20,20 @@ raul profile stage                                                              
 ```
 
 The new Instance goes to the folder that the settings of Raul give for its name: the current Instance, or the one that
-`--instance <name>` names ([Instances and profiles](profiles.md)). The command shows what it would do and asks
-`Go on? [y/N]`; `--yes` does not ask and `--dry-run` shows the plan and stops. Without `--profile` the import takes the
+`--instance <name>` names ([Instances and profiles](profiles.md)). The command reads the Profile, shows what it would bring
+over and asks `Go on? [y/N]`; `--yes` does not ask and `--dry-run` shows the plan and stops. Without `--profile` the import takes the
 Profile MO2 last selected, or the only one there is; with several and no selection it refuses and names them.
+
+The plan looks like this:
+
+```
+import the Profile `Default` of the Mod Organizer 2 instance in /mo2/fnv into a new Instance `main` in /raul/main, for the
+  Steam copy of the game in /games/fnv
+bring over 212 Mod folder(s) with 48211 file(s), 31.4 GiB (hard links where the disk allows it)
+the Mod list has 205 Mod(s), 190 enabled; the Load order has 143 plugin(s), 140 active
+[info] settings.ini: a profile file nvmod does not use yet; it stays in the MO2 instance (import.profile-file-not-imported)
+[warning] Old Roads: listed in modlist.txt but has no folder in the MO2 mods folder; not imported (import.mod-folder-missing)
+```
 
 The older command `nvmod import-mo2 --mo2 <dir> --instance <dir> --base <dir>` still exists and follows the same rules.
 
@@ -31,15 +42,19 @@ The older command `nvmod import-mo2 --mo2 <dir> --instance <dir> --base <dir>` s
 - The MO2 instance needs a `ModOrganizer.ini`. The new Instance folder must not exist and must not lie inside the MO2
   instance. `--game` is the base copy of the game (Steam or GOG) as for `raul instance init`
   ([Profiles](profiles.md)).
-- Before anything is written the three lists are checked against each other. The import is refused (exit 1, nothing
-  written) when `plugins.txt` or `loadorder.txt` is missing, a Plugin is active but not in `loadorder.txt`, the active
+- Before you are asked, and before anything is written, the three lists are checked against each other. The import is refused
+  (exit 2, nothing written; `nvmod import-mo2` exits 1) when `plugins.txt` or `loadorder.txt` is missing, a Plugin is active but not in `loadorder.txt`, the active
   Plugins are in another order in the two files, or an active Plugin comes only from a disabled Mod. Each is one
-  finding with a code such as `import.plugin-not-in-loadorder`.
+  finding with a code such as `import.plugin-not-in-loadorder`; the refusal names the first eight.
+- The plan and the import read the Profile in the same way, so they agree. When the Profile or a Mod folder changed between
+  the plan and the yes, the command refuses with "the plan is out of date" and writes nothing; run it again.
 - `modlist.txt`, `plugins.txt` and `loadorder.txt` are copied byte for byte, so `plugins.txt` keeps its Windows code
   page. A `profile.json` record of the Mods and the Load order is written beside them. Every Mod folder the Profile lists
   is mirrored with hard links, or copied where a link cannot be made (`--copy` always copies). Symbolic links and special
   files inside a Mod are not followed.
-- What is left out is reported as findings, not as failures: a Mod listed with no folder (`import.mod-folder-missing`,
+- `categories.dat` is copied too, so the categories of the Mods keep their names
+  ([The Mod list](mod-list-and-priority.md)).
+- What is left out is reported as findings, not as failures, in the plan and in the outcome: a Mod listed with no folder (`import.mod-folder-missing`,
   warning), a foreign entry of `modlist.txt` (`import.foreign-entry`), an MO2 Overwrite folder that holds files
   (`import.overwrite-not-imported`, warning), other files of the Profile folder, such as `settings.ini`
   (`import.profile-file-not-imported`), and paths of `ModOrganizer.ini` that do not map to this machine
@@ -53,8 +68,8 @@ The older command `nvmod import-mo2 --mo2 <dir> --instance <dir> --base <dir>` s
 
 ## Limits and known faults
 
-- The plan of `raul instance import-mo2` says what will be imported and where to, and reads nothing: every refusal comes
-  after the yes, and nothing is written then.
+- The plan says how large the files are, but not whether there is room for them: with `--copy`, or on another disk, the
+  files of every Mod take that much space again.
 - The Instance file records no selected Profile after an import; a command with no `--profile` works when the Instance
   has one Profile, and otherwise needs `raul profile select`.
 - The MO2 Overwrite folder is not copied: move its files into a Mod in MO2 first.
@@ -68,5 +83,5 @@ The older command `nvmod import-mo2 --mo2 <dir> --instance <dir> --base <dir>` s
   (`import_mo2` of the registry), the job in [`nvmod-api`](../../crates/nvmod-api/src/import_mo2.rs), the `raul` command in
   [`raul-jobs`](../../crates/raul-jobs/src/instance.rs), the older commands in
   [`nvmod-cli`](../../crates/nvmod-cli/src/import.rs). Component: [nvmod](../components/nvmod.md).
-- Tests: 30 in `nvmod-mo2`; `crates/raul-jobs/src/instance/tests.rs`; `crates/nvmod-cli/tests/import_mo2.rs` (12 tests) and
+- Tests: 32 in `nvmod-mo2`; `crates/raul-jobs/src/instance/tests.rs`; `crates/nvmod-cli/tests/import_mo2.rs` (12 tests) and
   the registry import test in `tests/run.rs`. The fixtures are written in code.
