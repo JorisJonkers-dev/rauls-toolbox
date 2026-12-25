@@ -108,7 +108,7 @@ it cannot read at all. The job Guard runs it on every pull request. The first tw
 | Point | How the check reads it |
 | --- | --- |
 | New version | A higher `.vN` in the file name; without one, a higher number in the Rust constant that the list names. For WIT the package: a new major, before 1.0 a new minor |
-| Allowed within a version | A new optional field, a new entry of an open list, a new type or function. Everything else needs a new version, also what the check cannot compare |
+| Allowed within a version | A new optional field, a new entry of an open list, a new type, a new function that no mod has to offer. Everything else needs a new version, also what the check cannot compare |
 | Open list | Named in `open` of its contract, such as the kinds of an event stream. Every other list is read completely |
 | Unit | The check sees that a known word for a unit (milliseconds, bytes, percent, …) is gone from a description. Another wording of a unit and any change of meaning are left to the review |
 | Change list | Every difference needs a new line that holds `<file name>#<place>` in backticks, in the file that the contract names |

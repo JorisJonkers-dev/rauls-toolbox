@@ -85,6 +85,21 @@ open = ["ttwright-events.v*.json#"]
 [[contract.files]]
 path = "crates/ttwright-contract/schemas/ttwright-*.v*.json"
 
+[[contract]]
+name = "raul-journal"
+changes = "crates/raul-drivers/CHANGES.md"
+
+[[contract.files]]
+path = "crates/raul-drivers/contracts/raul-journal.v*.json"
+
+[[left_out]]
+path = "crates/raul-drivers/contracts/raul-{addons,config,events,lod-*,ttw-result}.v*.json"
+reason = "the answers of the old commands: they go with those"
+
+[[left_out]]
+path = "crates/raul-drivers/contracts/snapshots/**"
+reason = "copies of the schemas of other programs"
+
 [[left_out]]
 path = "crates/nvmod-tools/schemas/pinned/**"
 reason = "copies of the schemas of other programs, pinned by their checksums"

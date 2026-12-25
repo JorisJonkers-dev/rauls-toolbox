@@ -178,6 +178,19 @@ fn a_removed_schema_needs_its_line_also_when_the_list_forgets_it() {
 }
 
 #[test]
+fn a_schema_that_is_left_out_from_now_on_is_compared_a_last_time() {
+    let shorter = NAMES.replace("[[contract.files]]\npath = \"a/schemas/a.v*.json\"", "");
+    let left = format!("{shorter}\n[[left_out]]\npath = \"a/schemas/a.v*.json\"\nreason = \"r\"\n");
+    let outcome = run_on(&[(LIST, &left), ("a/schemas/a.v1.json", OTHER)]);
+    assert_eq!(outcome.faults.len(), 1, "{:?}", outcome.faults);
+    assert!(outcome.faults[0].contains("`a.v1.json#/properties/word`"));
+
+    let outcome = run_on(&[(LIST, &left)]);
+    assert_eq!(outcome.faults, Vec::<String>::new());
+    assert!(outcome.notes[0].contains("no promise any more"));
+}
+
+#[test]
 fn a_schema_that_moves_unchanged_is_no_difference() {
     let outcome = run_on(&[("a/schemas/a.v1.json", ""), ("a/schemas/a.v2.json", ONE)]);
     assert_eq!(outcome.faults, Vec::<String>::new());
@@ -188,9 +201,11 @@ fn every_committed_schema_is_named_and_nothing_in_the_list_is_stale() {
     let outcome = run_on(&[
         ("c/schemas/new.v1.json", ONE),
         ("c/wit/new.wit", "package a:b@1.0.0;"),
+        ("c/contracts/new.v1.json", ONE),
+        ("c/contracts/fixtures/new/example.json", ONE),
         ("c/other.json", ONE),
     ]);
-    assert_eq!(outcome.faults.len(), 2, "{:?}", outcome.faults);
+    assert_eq!(outcome.faults.len(), 3, "{:?}", outcome.faults);
 
     let stale = format!("{NAMES}\n[[left_out]]\npath = \"gone/**\"\nreason = \"none\"\n");
     let outcome = run_on(&[(LIST, &stale)]);

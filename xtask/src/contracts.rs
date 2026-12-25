@@ -85,14 +85,18 @@ trait Tree {
     }
 }
 
+/// A folder named for schemas holds them, and one named `contracts` those with a `.vN`: beside them
+/// lie examples.
 fn is_schema(path: &str) -> bool {
     let (folders, name) = path.rsplit_once('/').unwrap_or(("", path));
     is_wit(path)
         || (name.rsplit_once('.').is_some_and(|(_, e)| e == "json")
             && (name.ends_with(".schema.json")
-                || folders
-                    .split('/')
-                    .any(|folder| folder == "schema" || folder == "schemas")))
+                || folders.split('/').any(|folder| {
+                    folder == "schema"
+                        || folder == "schemas"
+                        || (folder == "contracts" && numbered(path).is_some())
+                })))
 }
 
 fn is_wit(path: &str) -> bool {
@@ -458,13 +462,21 @@ fn check(base: &dyn Tree, now: &dyn Tree) -> Result<Outcome> {
     let (before, after) = (base.schemas()?, now.schemas()?);
     let added: Vec<&String> = after.difference(&before).collect();
     for path in &before {
-        // A file that the list does not name any more is judged by the list of the base.
+        // A file that the list does not name any more is judged by the list of the base, also when
+        // it is left out now.
         let mut owners = list.owners(path)?;
         if let Some(base_list) = &base_list
             && owners.is_empty()
-            && !list.leaves_out(path)?
         {
             owners = base_list.owners(path)?;
+            if let Some((contract, _)) = owners.first()
+                && after.contains(path)
+            {
+                outcome.notes.push(format!(
+                    "{}: {path} has no promise any more: {LIST} leaves it out",
+                    contract.name
+                ));
+            }
         }
         let Some((contract, entry)) = owners.first().copied() else {
             continue;
