@@ -3,7 +3,7 @@
 use std::cell::RefCell;
 
 use nvdata_records::table::BodyError;
-use nvdata_testkit::plugin_file::{Body, RecordSpec};
+use nvdata_testkit::plugin_file::{Body, GroupSpec, PluginFile, RecordSpec};
 use nvdata_testkit::record_order::RecordOrder;
 
 use super::super::testing::{
@@ -144,6 +144,39 @@ fn the_ids_of_a_kind_come_in_their_order_and_not_in_that_of_the_files() {
         chests.map(|id| count(&built.table, id)),
         [4, 1, 3].map(Some)
     );
+}
+
+/// The cell and the worldspace of a chest.
+#[derive(Debug, PartialEq)]
+struct Home(Option<FormId>, Option<FormId>);
+
+impl Form for Home {
+    const KIND: FormKind = CHST;
+
+    fn from_record(record: &FormRecord<'_>) -> Result<Self, FormError> {
+        Ok(Self(record.cell(), record.world()))
+    }
+}
+
+#[test]
+fn a_converter_gets_the_cell_and_the_worldspace_that_the_record_is_in() {
+    let children = |kind, of: u32| GroupSpec::new(kind, of.to_le_bytes());
+    let cell = |id| RecordSpec::new(b"CELL", id);
+    let group = GroupSpec::top(b"WRLD")
+        .record(RecordSpec::new(b"WRLD", 1))
+        .group(
+            children(1, 1)
+                .record(cell(2))
+                .group(children(6, 2).record(chest(0x10, 1))),
+        )
+        .record(chest(0x11, 1));
+    let files = Plugins::new(vec![("Base.esm", PluginFile::new().group(group).build())]);
+    let mut kinds = FormKinds::new();
+    kinds.add::<Home>();
+    let table = files.forms(&kinds).table;
+    let home = |local| table.get::<Home>(id(0, local)).unwrap();
+    assert_eq!(*home(0x10), Home(Some(id(0, 2)), Some(id(0, 1))));
+    assert_eq!(*home(0x11), Home(None, None));
 }
 
 #[test]
