@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The features of rendering that a test shows (docs/testing.md).
+test	covers
+engine/crates/nvengine-assets/src/convert/nif.rs::alpha_is_cut_where_it_is_tested_and_mixed_where_it_is_not	rendering.materials.transparency
+engine/crates/nvengine-assets/src/convert/nif.rs::texture_places_colours_and_the_path_are_handed_on	rendering.materials.colour_and_shape_maps rendering.materials.vertex_colours
+engine/crates/nvengine-render-wgpu/src/ground.rs::each_layer_has_its_own_colour_of_a_picture_and_the_ninth_has_none	rendering.land.land_textures
+engine/crates/nvengine-render-wgpu/src/sky/tests.rs::every_star_and_every_planet_has_a_square	rendering.sky.stars
+engine/crates/nvengine-render-wgpu/src/sky/tests.rs::only_light_from_the_sun_or_the_moon_throws_shadows	rendering.lighting.sunlight
+engine/crates/nvengine-render/src/tests.rs::the_triangles_of_a_quarter_cover_it_once_and_face_up	rendering.land.land_surface
+engine/crates/nvengine-settings/src/defs.rs::a_declaration_with_a_fault_is_refused	rendering.settings.additions_off
+engine/crates/nvengine-sky/src/look.rs::it_gets_darker_and_more_stars_come_out_as_the_sun_goes_down	rendering.sky.sky_colours rendering.sky.stars
+engine/crates/nvengine-sky/src/look.rs::low_light_is_red_and_high_light_is_white	rendering.lighting.sunlight
+engine/crates/nvengine-sky/src/tests.rs::everything_is_where_the_almanac_says_as_the_air_shows_it	rendering.sky.sun_and_moon
+engine/crates/nvengine-sky/src/tests.rs::the_light_on_the_ground_comes_from_the_sun_by_day_and_from_the_moon_at_night	rendering.lighting.sunlight rendering.sky.sun_and_moon
+engine/crates/nvengine-systest/tests/ground.rs::the_ground_and_the_things_of_near_cells_are_in_the_scene	rendering.land.land_surface
+engine/crates/nvengine-world/src/near.rs::another_distance_counts_at_once	rendering.settings.draw_distances

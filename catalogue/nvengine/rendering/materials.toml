@@ -9,7 +9,7 @@ notes = "How the set is tested, its numbers, its order and its sources: docs/res
 id = "colour_and_shape_maps"
 title = "Shades surfaces from their colour, normal and gloss maps"
 status = "partial"
-notes = "Original: a texture set holds colour, normal with gloss, mask, glow, height and environment maps [documented] GECK Wiki, GetTextureSetTexture. RTX: uses the normal, gloss and height maps of the player's texture mods [documented] New Vegas RTX README. Built: the colour map, under one fixed sun. Missing: the normal and gloss maps. Needs: rendering.scene.static_meshes, Foundations: textures."
+notes = "Original: a texture set holds colour, normal with gloss, mask, glow, height and environment maps [documented] GECK Wiki, GetTextureSetTexture. RTX: uses the normal, gloss and height maps of the player's texture mods [documented] New Vegas RTX README. Built: the colour map, in the light of the sun or the moon. Missing: the normal and gloss maps. Needs: rendering.scene.static_meshes, Foundations: textures."
 evidence = ["engine/crates/nvengine-render-wgpu/tests/picture.rs#fn each_thing"]
 
 [[item]]
@@ -22,8 +22,8 @@ evidence = ["engine/crates/nvengine-render-wgpu/tests/picture.rs#fn each_thing",
 [[item]]
 id = "vertex_colours"
 title = "Tints surfaces with the colours stored in the model"
-status = "missing"
-notes = "Original: a flag of the shape switches this on, and a second one makes the stored colour see-through [documented] NifTools nif.xml. Needs: rendering.materials.colour_and_shape_maps."
+status = "partial"
+notes = "Original: a flag of the shape switches this on, and a second one makes the stored colour see-through [documented] NifTools nif.xml. Built: the colours of a model are handed to what is drawn. Missing: a picture that shows the tint, and the flags of a shape that switch it on. Needs: rendering.materials.colour_and_shape_maps."
 
 [[item]]
 id = "glow"
