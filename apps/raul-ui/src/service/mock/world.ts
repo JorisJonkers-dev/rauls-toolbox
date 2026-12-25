@@ -51,8 +51,17 @@ export interface Instance {
   /* the Instance as it was before each change that can be taken back, the newest last */
   history: { about: string; before: Instance }[]
 }
+/* the lists of a Profile under a name */
+export interface SavedVersion { id: string; name: string; at: number; holds: { mods: ModEntry[]; plugins: PluginEntry[]; game: Record<string, string> } }
+/* a Profile as it ran well: when, which Mods and plugins were on, and how many changes its Instance had then */
+export interface StablePoint { at: number; setup: string; changes: number }
 export interface World {
   instances: Instance[]
+  /* the versions of each Profile, the oldest first, and the one it is on; and its stable point (keyOf) */
+  versions: Record<string, { all: SavedVersion[]; current: string | null }>
+  stable: Record<string, StablePoint>
+  /* how many versions were ever saved */
+  saved: number
   /* the name of the current Instance */
   current: string
   /* whether an install of Tale of Two Wastelands stopped halfway */
@@ -242,6 +251,39 @@ export function emptyProfile(name: string): Profile {
     ],
   }
 }
+/* one version of the demo Profile, from when it had a Mod more */
+function firstVersion(): Pick<World, 'versions' | 'stable' | 'saved'> {
+  const id = 'v1'
+  return {
+    versions: {
+      'Demo/Demo profile': {
+        current: null,
+        all: [
+          {
+            id,
+            name: 'Before the weather',
+            at: 1_764_500_000,
+            holds: {
+              mods: [
+                on('Better Doors'),
+                on('Old Rain'),
+                on('Paper Maps'),
+              ],
+              plugins: [
+                { name: BASE, on: true },
+                { name: 'Better Doors.esp', on: true },
+                { name: 'Paper Maps.esp', on: true },
+              ],
+              game: {},
+            },
+          },
+        ],
+      },
+    },
+    stable: {},
+    saved: 1,
+  }
+}
 export function newWorld(): World {
   return {
     instances: [
@@ -249,6 +291,7 @@ export function newWorld(): World {
       spare(),
     ],
     current: 'Demo',
+    ...firstVersion(),
     rules: false,
     raul: {
       folders: { 'game.newvegas': '/games/New Vegas', 'game.fallout3': null },
@@ -263,6 +306,8 @@ export function newWorld(): World {
 interface Refusal { failure: Failure }
 export const isRefusal = (x: object): x is Refusal => 'failure' in x
 const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase()
+
+export const keyOf = (at: Instance, lists: Profile): string => `${at.name}/${lists.name}`
 
 /* what most requests start with; without a name the current Instance and the active Profile are meant */
 export interface Of { instance?: string | null; profile?: string | null }

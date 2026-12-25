@@ -15,6 +15,7 @@ These work the way the desktop app will:
 - **Installed** lists the mods with their switches, order, groups and conflicts, and installs a download with the questions of its installer.
 - **Load order** lists the plugins and what is wrong with them, and sorts them with the reasons.
 - **Distant land** builds the LOD, checks its files, and explains each setting. **Tale of Two Wastelands** opens from the menu of Installed.
+- **Versions** saves the open profile under a name, opens a version again and deletes one, and goes back to the point where the profile was recorded as stable. The plan names the mods of a version that are gone.
 - **Game settings** and **Settings** change the settings of the game and of Raul.
 - **Doctor** starts the job of `raul doctor` and shows its findings.
 - **Commands** lists everything that `raul` can do from the window, with a form for the options of each command.
