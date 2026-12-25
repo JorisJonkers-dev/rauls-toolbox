@@ -12,11 +12,12 @@ use nvbase_digest::Sha256;
 use nvdata_records::table::{
     Limits, LoadedTable, Problem, TableLoader, scan_plugin, unreadable_plugin,
 };
-use nvdata_records::{Game, Schema};
+use nvdata_records::{Game as Layouts, Schema};
 use nvdata_resolve::{LoadOrder, PluginKey};
 use nvdata_vfs::{Vfs, VfsBuilder};
 use nvplay_contract::digest::ALGORITHM;
-use nvplay_contract::plan::LaunchPlan;
+use nvplay_contract::game::{Game, Played};
+use nvplay_contract::plan::{LaunchPlan, PlanProblem};
 use nvsim_core::{FormProblem, Grants, ModId};
 use nvsim_game::{Setup, Simulation, StartError};
 
@@ -27,6 +28,7 @@ use nvsim_game::{Setup, Simulation, StartError};
 pub struct PluginFiles {
     order: LoadOrder,
     files: HashMap<PluginKey, PathBuf>,
+    played: &'static Played,
     plan_digest: Sha256,
 }
 
@@ -34,6 +36,8 @@ pub struct PluginFiles {
 /// [`PluginProblem`] and stops nothing.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PluginFilesError {
+    /// Nothing can be played with the games of the plan. [`LaunchPlan::problems`] tells it too.
+    Games(Vec<Game>),
     /// The names in the plan are no load order.
     Order(nvdata_resolve::Error),
     /// No folder of the plan has these plugins.
@@ -43,6 +47,7 @@ pub enum PluginFilesError {
 impl fmt::Display for PluginFilesError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::Games(games) => PlanProblem::Games(games.clone()).fmt(f),
             Self::Order(error) => error.fmt(f),
             Self::Missing(plugins) => {
                 let names: Vec<_> = plugins.iter().map(PluginKey::as_str).collect();
@@ -82,12 +87,15 @@ impl PluginFiles {
     ///
     /// # Errors
     ///
-    /// Returns [`PluginFilesError`] when the names are no load order or a plugin is not there.
+    /// Returns [`PluginFilesError`] when the plan is for no game that there is, the names are no load
+    /// order or a plugin is not there.
     ///
     /// # Panics
     ///
     /// Never: a plan always writes a digest that can be read.
     pub fn find(plan: &LaunchPlan) -> Result<Self, PluginFilesError> {
+        let played = plan.played();
+        let played = played.ok_or_else(|| PluginFilesError::Games(plan.games.clone()))?;
         let order = LoadOrder::from_names(&plan.plugins).map_err(PluginFilesError::Order)?;
         let folders = files_of(plan);
         let mut files = HashMap::with_capacity(order.len());
@@ -110,8 +118,34 @@ impl PluginFiles {
         Ok(Self {
             order,
             files,
+            played,
             plan_digest,
         })
+    }
+
+    /// What is played, with everything that depends on it.
+    #[must_use]
+    pub const fn played(&self) -> &'static Played {
+        self.played
+    }
+
+    /// The layouts by which the records are read: those of the game that runs, for every plugin.
+    ///
+    /// With Tale of Two Wastelands that is New Vegas for the plugins of Fallout 3 too, because they were
+    /// converted: it is a total conversion for New Vegas
+    /// (<https://thebestoftimes.moddinglinked.com/faq.html>), and a plugin of Fallout 3 is opened and saved
+    /// with the editor of New Vegas, which writes the fields that this game has more
+    /// (<https://geckwiki.com/index.php?title=TTW_Mod_Conversion_Package_and_Guidelines&oldid=38484>)
+    /// `[documented]`. That no record keeps a layout of Fallout 3 is a `[hypothesis]`, which the observation
+    /// request `ttw-converted-records` measures.
+    fn layouts(&self) -> Schema {
+        // The one place that says which layouts belong to which game: `nvdata-records` is below the crate
+        // with the table of the games, and neither knows the other.
+        let layouts = match self.played.runs() {
+            Game::NewVegas => Layouts::FalloutNewVegas,
+            Game::Fallout3 => Layouts::Fallout3,
+        };
+        Schema::builtin(layouts).expect("the layouts are valid")
     }
 
     /// Reads the plugins and starts the simulation of their game, before its first tick. It comes
@@ -135,7 +169,12 @@ impl PluginFiles {
         mods: Vec<ModId>,
         grants: Grants,
     ) -> Result<(Simulation, Vec<PluginProblem>), StartError> {
-        let schema = Schema::builtin(Game::FalloutNewVegas).expect("the layouts are valid");
+        tracing::info!(
+            game = self.played.name,
+            plugins = self.order.len(),
+            "the plugins of the game are read"
+        );
+        let schema = self.layouts();
         let records = self.records();
         let setup = Setup {
             order: self.order.clone(),
@@ -185,6 +224,7 @@ fn files_of(plan: &LaunchPlan) -> Vfs {
 
 #[cfg(test)]
 mod tests {
+    use nvdata_records::decode::decode_type;
     use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
     use nvdata_testkit::{TempDir, write_file};
     use nvsim_core::{CommandSource, Tick};
@@ -281,6 +321,54 @@ mod tests {
         let root = TempDir::new("engine-plugins-names");
         let error = PluginFiles::find(&plan(&root, &["Base.esm", "mods/"])).unwrap_err();
         assert!(matches!(error, PluginFilesError::Order(_)), "{error}");
+    }
+
+    /// A plan like [`plan`] for these games.
+    fn plan_for(root: &TempDir, plugins: &[&str], games: &[Game]) -> LaunchPlan {
+        LaunchPlan {
+            games: games.to_vec(),
+            ..plan(root, plugins)
+        }
+        .sealed()
+    }
+
+    #[test]
+    fn a_record_is_read_with_the_layouts_of_the_game_that_runs() {
+        use Game::{Fallout3, NewVegas};
+        /// The bytes of the table of the default objects (`DOBJ`): 21 form ids in Fallout 3 and 34 in
+        /// New Vegas, by the layouts `dobj` of `nvdata-records`.
+        const OF_FALLOUT3: usize = 21 * 4;
+        const OF_NEW_VEGAS: usize = 34 * 4;
+        let root = TempDir::new("engine-plugins-games");
+        write_file(root.path(), "game/Base.esm", &plugin(&[], &[]));
+        // Whether so many bytes are a whole table when these games are played.
+        let whole = |games: &[Game], bytes: usize| {
+            let plan = plan_for(&root, &["Base.esm"], games);
+            let plugins = PluginFiles::find(&plan).unwrap();
+            assert_eq!(plugins.played().games, games);
+            let layouts = plugins.layouts();
+            let table = layouts.lookup(*b"DOBJ", *b"DATA").unwrap();
+            let read = decode_type(&layouts, &table.ty, &vec![0; bytes], None);
+            read.is_ok_and(|(_, read)| read == bytes)
+        };
+        for (games, fits, does_not) in [
+            (&[NewVegas][..], OF_NEW_VEGAS, OF_FALLOUT3),
+            (&[Fallout3], OF_FALLOUT3, OF_NEW_VEGAS),
+            // The plugins of Fallout 3 were converted, so one that still has its own table shows.
+            (&[NewVegas, Fallout3], OF_NEW_VEGAS, OF_FALLOUT3),
+        ] {
+            assert!(whole(games, fits), "{games:?}");
+            assert!(!whole(games, does_not), "{games:?}");
+        }
+    }
+
+    #[test]
+    fn a_plan_for_no_game_that_there_is_is_refused() {
+        let root = TempDir::new("engine-plugins-no-game");
+        let games = [Game::Fallout3, Game::NewVegas];
+        let error = PluginFiles::find(&plan_for(&root, &[], &games)).unwrap_err();
+        assert_eq!(error, PluginFilesError::Games(games.to_vec()));
+        assert!(error.to_string().contains("[fallout3, new-vegas]"));
     }
 
     #[test]
