@@ -4,7 +4,15 @@
 //!
 //! [`Game`] is the word of the project for one of the two games. [`Played`] is what a launch plan
 //! stands for: one of them, or both in one, which is Tale of Two Wastelands. What differs between
-//! them is in the two tables of this file, [`Game::own`] and [`PLAYED`].
+//! them is in the two tables of this file, [`Game::own`] and [`PLAYED`], and nowhere else. Whoever
+//! needs a value that differs takes it from here, so no other code asks which game it is. The test
+//! `tests/one_table.rs` looks for code that does.
+//!
+//! Many numbers that differ are not here, because they come from the plugins of the game: the hour
+//! at which a game starts is its global `GameHour`, and the highest level is its game setting
+//! `iMaxCharacterLevel` `[documented]`:
+//! <https://geckwiki.com/index.php?title=List_of_Fallout_3_Global_Variables&oldid=34415> and
+//! <https://geckwiki.com/index.php?title=Settings&oldid=34339>.
 //!
 //! Two other enums have the name `Game`, and both stay. That of `nvdata-records` names the layouts
 //! that ship with it: it is below this family, so it cannot use this one, and the engine says in one
@@ -40,13 +48,19 @@ pub struct OwnValues {
     pub main_file: &'static str,
     /// The main file of each DLC.
     pub dlc: &'static [&'static str],
+    /// Its folder in `Documents/My Games`, which has its INIs.
+    pub user_folder: &'static str,
+    /// The word of the setting `sky.place` for where the game is set.
+    pub sky_place: &'static str,
 }
 
 /// The values of each game, in the order of [`Game::ALL`].
 ///
 /// The names are `[documented]`: those of the plugins on
 /// <https://geckwiki.com/index.php?title=TTW_Mod_Conversion_Package_and_Guidelines&oldid=38484>, the
-/// four packs in <https://raw.githubusercontent.com/loot/falloutnv/master/masterlist.yaml>.
+/// four packs in <https://raw.githubusercontent.com/loot/falloutnv/master/masterlist.yaml>, and the
+/// folders on <https://thebestoftimes.moddinglinked.com/setup.html>. That page also says that the
+/// copy of New Vegas from Epic has the folder `FalloutNV_Epic`.
 const OWN: [OwnValues; 2] = [
     OwnValues {
         game: Game::NewVegas,
@@ -64,6 +78,8 @@ const OWN: [OwnValues; 2] = [
             "MercenaryPack.esm",
             "TribalPack.esm",
         ],
+        user_folder: "FalloutNV",
+        sky_place: "las-vegas",
     },
     OwnValues {
         game: Game::Fallout3,
@@ -77,8 +93,18 @@ const OWN: [OwnValues; 2] = [
             "PointLookout.esm",
             "Zeta.esm",
         ],
+        user_folder: "Fallout3",
+        sky_place: "washington",
     },
 ];
+
+/// The INI with the game's own values, in the folder of its executable. Both games call it so.
+pub const DEFAULT_INI: &str = "Fallout_default.ini";
+
+/// The INIs in [`OwnValues::user_folder`], the weakest first `[documented]`:
+/// <https://geckwiki.com/index.php?title=GetNumericINISetting&oldid=25844> for New Vegas. That
+/// Fallout 3 reads the third one too is a `[hypothesis]`.
+pub const INIS: [&str; 3] = ["Fallout.ini", "FalloutPrefs.ini", "FalloutCustom.ini"];
 
 impl Game {
     /// Both games. A folder that has the executable of both is taken as the first.
@@ -101,6 +127,25 @@ impl Game {
     pub const fn executable_name(self) -> &'static str {
         self.own().executable
     }
+
+    /// Whether this plugin is the main file of the game or of one of its DLC.
+    fn has(self, plugin: &str) -> bool {
+        let own = self.own();
+        std::iter::once(&own.main_file)
+            .chain(own.dlc)
+            .any(|file| file.eq_ignore_ascii_case(plugin))
+    }
+}
+
+/// A date, with the month from 1 to 12.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Day {
+    /// The year.
+    pub year: u16,
+    /// The month. January is 1; the globals of the game count from 0.
+    pub month: u8,
+    /// The day of the month, from 1.
+    pub day: u8,
 }
 
 /// What is played: one game, or both in one. It is a row of [`PLAYED`].
@@ -114,24 +159,46 @@ pub struct Played {
     pub name: &'static str,
     /// The plugin that both in one always has, and that says that it is played.
     pub known_by: Option<&'static str>,
+    /// The day on which the clock of a new game starts.
+    pub first_day: Day,
 }
 
 /// Everything that can be played. A plan with other games is refused.
+///
+/// The clock of New Vegas counts from 13 October 2281, and with Tale of Two Wastelands from 17 August
+/// 2277 `[documented]`: <https://geckwiki.com/index.php?title=GetGameDaysPassed&oldid=40378>. That the
+/// one of Fallout 3 starts on that day too is a `[hypothesis]`. The owner has not decided the two of
+/// 2277 yet.
 pub const PLAYED: [Played; 3] = [
     Played {
         games: &[Game::NewVegas],
         name: "Fallout: New Vegas",
         known_by: None,
+        first_day: Day {
+            year: 2281,
+            month: 10,
+            day: 13,
+        },
     },
     Played {
         games: &[Game::Fallout3],
         name: "Fallout 3",
         known_by: None,
+        first_day: Day {
+            year: 2277,
+            month: 8,
+            day: 17,
+        },
     },
     Played {
         games: &[Game::NewVegas, Game::Fallout3],
         name: "Tale of Two Wastelands",
         known_by: Some("TaleOfTwoWastelands.esm"),
+        first_day: Day {
+            year: 2277,
+            month: 8,
+            day: 17,
+        },
     },
 ];
 
@@ -164,6 +231,18 @@ impl Played {
     #[must_use]
     pub const fn runs(&self) -> Game {
         self.games[0]
+    }
+
+    /// The game that this plugin came with. A plugin of a mod counts to the game that runs.
+    ///
+    /// It says for a place of the world in which of the two games it lies: ask it for the plugin that
+    /// first had the worldspace.
+    #[must_use]
+    pub fn game_of(&self, plugin: &str) -> Game {
+        let mut games = self.games.iter().copied();
+        games
+            .find(|game| game.has(plugin))
+            .unwrap_or_else(|| self.runs())
     }
 }
 
@@ -212,5 +291,18 @@ mod tests {
         assert_eq!(played(Game::NewVegas, &both), "Tale of Two Wastelands");
         // Tale of Two Wastelands is made for New Vegas, so its file changes nothing here.
         assert_eq!(played(Game::Fallout3, &both), "Fallout 3");
+    }
+
+    #[test]
+    fn a_plugin_belongs_to_the_game_that_brought_it() {
+        let [new_vegas, fallout3, both] = &PLAYED;
+        let place = |played: &Played, plugin| played.game_of(plugin).own().sky_place;
+        assert_eq!(place(both, "FalloutNV.esm"), "las-vegas");
+        assert_eq!(place(both, "fallout3.ESM"), "washington");
+        assert_eq!(place(both, "PointLookout.esm"), "washington");
+        assert_eq!(place(both, "Lamps.esp"), "las-vegas");
+        assert_eq!(place(fallout3, "Lamps.esp"), "washington");
+        // Nothing of Fallout 3 is played here, whatever a plugin is called.
+        assert_eq!(place(new_vegas, "Fallout3.esm"), "las-vegas");
     }
 }

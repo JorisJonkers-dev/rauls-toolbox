@@ -12,12 +12,14 @@ An engine is a program. A launcher drives it with a small set of verbs and versi
 | `events` | The progress stream: one JSON object per line on standard output |
 | `describe` | What `describe --json` prints: capabilities and the engine's settings schema |
 | `plan` | The LaunchPlan: everything an engine needs to start, and a digest of it |
-| `game` | Which game is played, New Vegas, Fallout 3 or both in one, and the names of its files |
+| `game` | Which game is played, New Vegas, Fallout 3 or both in one, and one table of everything that depends on it |
 | `digest` | The digest used by the plan |
 
 ## The game
 
-`Game` is the word of the whole project for one of the two games. `LaunchPlan::games` lists the games of a plan, and `LaunchPlan::played` gives the row of the table for them: its name and the names of its files. A plan that does not list any is from before and is New Vegas, with the digest that it always had. A plan for another game has the list in its digest, so an engine from before the list refuses it as changed, and does not play it as New Vegas.
+`Game` is the word of the whole project for one of the two games. `LaunchPlan::games` lists the games of a plan, and `LaunchPlan::played` gives the row of the table for them: the first day of a new game, the names of the files, and where the sky is seen from. A plan that does not list any is from before and is New Vegas, with the digest that it always had. A plan for another game has the list in its digest, so an engine from before the list refuses it as changed, and does not play it as New Vegas.
+
+A value that depends on the game goes into this table. The test `tests/one_table.rs` reads the source of the simulation, the engine and the crates between a launcher and an engine, and fails when other code names a game.
 
 ## Schemas
 
