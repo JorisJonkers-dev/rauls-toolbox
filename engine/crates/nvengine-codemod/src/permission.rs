@@ -35,13 +35,22 @@ pub fn parse_permission(text: &str) -> Option<Permission> {
     Some(Permission::new(capability.name(), level))
 }
 
+/// The capability and the level of a permission. `None` when the word is not one of the function
+/// table.
+pub(crate) fn parts(permission: Permission) -> Option<(Capability, Level)> {
+    let mut all = Capability::ALL.iter().flat_map(|capability| {
+        let levels = LEVELS.into_iter();
+        levels.map(|(_, level)| (*capability, level))
+    });
+    all.find(|(capability, level)| Permission::new(capability.name(), *level) == permission)
+}
+
 /// Whether somebody with this permission can change the game. Reading, showing and logging cannot.
 pub(crate) fn changes_the_game(permission: Permission) -> bool {
-    let harmless = |level| {
-        let mut all = for_mods().map(|capability| Permission::new(capability.name(), level));
-        all.any(|harmless| harmless == permission)
-    };
-    permission != LOG && !harmless(Level::Read) && !harmless(Level::Show)
+    !matches!(
+        parts(permission),
+        Some((Capability::Log, _) | (_, Level::Read | Level::Show))
+    )
 }
 
 #[cfg(test)]
@@ -82,5 +91,6 @@ mod tests {
         for text in ["world.write", "sound.run", "mod_data.write"] {
             assert!(changes_the_game(parse_permission(text).unwrap()), "{text}");
         }
+        assert!(changes_the_game(Permission::new("made-up", Level::Read)));
     }
 }

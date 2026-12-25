@@ -2871,6 +2871,7 @@ dependencies = [
 name = "nvengine-codemod"
 version = "0.0.0"
 dependencies = [
+ "nvbase-digest",
  "nvdata-resolve",
  "nvdata-script",
  "nvengine-modsdk",

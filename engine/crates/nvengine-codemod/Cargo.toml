@@ -11,6 +11,7 @@ version.workspace = true
 role = "service"
 
 [dependencies]
+nvbase-digest = { path = "../../../crates/nvbase-digest" }
 nvdata-resolve = { path = "../../../crates/nvdata-resolve" }
 nvdata-script = { path = "../../../crates/nvdata-script" }
 nvengine-modsdk = { path = "../nvengine-modsdk" }

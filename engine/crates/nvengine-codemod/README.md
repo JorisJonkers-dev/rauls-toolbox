@@ -10,10 +10,11 @@ This crate holds everything that does not depend on the sandbox technology.
 | `Offer` | What this engine offers: the interface, the events, the rows and the hooks, each with its permission |
 | `order` | In which order the mods of a Profile run, and which of them cannot |
 | `license_is_compatible` | Whether an SPDX expression names only licences compatible with GPL-3.0 |
-| `parse_permission`, `Policy` | What a mod can ask for, and what the player allows. Nothing is granted by default. |
+| `parse_permission`, `groups` | What a mod can ask for, and the few plain words for it that a player is shown |
+| `GrantSet`, `Standing` | What the player granted to one program of a mod, and whether that is enough for the program that is there now |
 | `Budget`, `Usage` | What one call may cost and what it did cost |
 | `ModRuntime`, `ModInstance`, `HostCalls` | The seam: the one trait a sandbox technology implements |
-| `CodeModHost` | Loads mods through a runtime and calls them inside policy and budget |
+| `CodeModHost` | Loads mods through a runtime and calls them inside their grants and their budget |
 
 The host is headless: it links no Bevy and needs no game.
 
@@ -63,12 +64,19 @@ steps = 100000
 - A mod runs after the mods it needs, and apart from that in the order of the Profile. The names of mods decide nothing.
 - A missing mod, a wrong version and a circle are refused by name, and so is a mod that changes the game and needs one that only shows something. A mod that is not loaded takes along those that need it, and no other one.
 - The runtime sees a program only after the manifest, its place in the order, what it names of the engine and the permissions all pass.
-- A mod never gets a permission the policy does not grant, and never more budget than the policy allows.
+- Nothing is granted by default. A grant counts for one mod and one program.
+- A mod that asks for more than was granted is not loaded, and the answer names what is new. An update that asks for nothing new is loaded without a question, and the host gives back its new grant.
+- A mod has what its manifest asks for and nothing more, also when more was granted before. `CodeModHost::grants` gives the same to the gate of the simulation.
+- A mod never gets more budget than the host allows.
 - Every host function checks the calling mod's permissions.
 - A mod whose call fails or goes over budget is disabled and not called again. The usage a runtime reports is checked again by the host.
 - A text of a mod is cut and cleaned before anybody sees it.
 
 `tests/host.rs` shows each promise with a fake runtime. A real runtime must pass the same tests.
+
+## Not here
+
+- Where the grants of the player are kept, and the question to the player: whoever starts the host brings the grants and keeps the renewed ones.
 
 ## No real runtime yet
 

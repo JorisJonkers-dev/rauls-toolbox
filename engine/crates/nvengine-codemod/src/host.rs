@@ -1,37 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The host: it loads mods through a runtime and calls them inside policy and budget.
+//! The host: it loads mods through a runtime and calls them inside its grants and its budget.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-use nvsim_core::{ModId, Permission};
+use nvsim_core::{CommandSource, Grants, ModId, Permission};
 
 use crate::budget::{Budget, Usage};
+use crate::grant::{GrantSet, Standing};
 use crate::manifest::{Manifest, ManifestProblem, parse_manifest};
 use crate::offer::{Misfit, Offer};
 use crate::order::{OrderProblem, order};
 use crate::permission::LOG;
 use crate::runtime::{HostCalls, ModInstance, ModRuntime, Trap};
-
-/// What the player allows.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Policy {
-    /// The permissions a mod may be given. A mod that asks for another one is not loaded.
-    pub grant: Vec<Permission>,
-    /// The most any mod may use in one call.
-    pub budget: Budget,
-}
-
-impl Default for Policy {
-    /// Nothing is granted, and the default budget applies.
-    fn default() -> Self {
-        Self {
-            grant: Vec::new(),
-            budget: Budget::DEFAULT,
-        }
-    }
-}
+use crate::text::list;
 
 /// Why a mod was not loaded.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -40,8 +23,8 @@ pub enum LoadError {
     Manifest(Vec<ManifestProblem>),
     /// The manifest asks for what this engine does not have.
     Misfit(Vec<Misfit>),
-    /// The mod asks for a permission the policy does not grant.
-    NotGranted(Permission),
+    /// The mod asks for more than the player granted. These are new.
+    NotGranted(BTreeSet<Permission>),
     /// The mod has no place in the order.
     Order(Vec<OrderProblem>),
     /// The runtime could not load the program.
@@ -53,8 +36,9 @@ impl fmt::Display for LoadError {
         match self {
             Self::Manifest(problems) => f.write_str(&each(problems)),
             Self::Misfit(misfits) => f.write_str(&each(misfits)),
-            Self::NotGranted(permission) => {
-                write!(f, "the mod asks for `{permission}`, which is not granted")
+            Self::NotGranted(new) => {
+                let new = new.iter().map(|permission| format!("`{permission}`"));
+                write!(f, "it asks for {}, which nobody granted yet", list(new))
             }
             Self::Order(problems) => f.write_str(&each(problems)),
             Self::Runtime(trap) => trap.fmt(f),
@@ -99,6 +83,29 @@ impl fmt::Display for NotLoaded {
     }
 }
 
+/// What the host starts from.
+pub struct Setup<'a> {
+    /// What the engine offers to mods.
+    pub offer: Offer,
+    /// What the player granted before, by mod.
+    pub granted: &'a BTreeMap<ModId, GrantSet>,
+    /// The most that one call into a mod may cost.
+    pub budget: Budget,
+    /// The mods in the order of the Profile.
+    pub profile: &'a [ModFiles<'a>],
+}
+
+/// What a start of the host gave.
+pub struct Started {
+    /// The host with the mods that were loaded.
+    pub host: CodeModHost,
+    /// The mods that were not, in the order of the Profile.
+    pub not_loaded: Vec<NotLoaded>,
+    /// The loaded mods whose program is another one than the granted one and asks for nothing new.
+    /// These grants take the place of the ones before.
+    pub renewed: Vec<(ModId, GrantSet)>,
+}
+
 /// A mod the host holds.
 pub struct LoadedMod {
     manifest: Manifest,
@@ -115,7 +122,7 @@ impl LoadedMod {
         &self.manifest
     }
 
-    /// The budget of one call: what the mod asked for, capped by the policy.
+    /// The budget of one call: what the mod asked for, and never more than the host gives.
     #[must_use]
     pub fn budget(&self) -> Budget {
         self.budget
@@ -153,20 +160,15 @@ pub struct CodeModHost {
 }
 
 impl CodeModHost {
-    /// Loads the mods of a Profile. `profile` holds them in the order of the Profile; the host has
-    /// them in the [`order`] in which they run. A mod that is not loaded stops no other one, except
-    /// those that need it.
+    /// Loads the mods of a Profile. The host has them in the [`order`] in which they run. A mod that
+    /// is not loaded stops no other one, except those that need it.
     ///
     /// The checks on a mod run in this order, and the runtime sees its program only when all pass:
-    /// the rules of the manifest, its place in the order, what the engine offers, the permissions
-    /// against the policy, and that every mod it needs was loaded.
-    pub fn start(
-        runtime: &mut dyn ModRuntime,
-        offer: &Offer,
-        policy: &Policy,
-        profile: &[ModFiles<'_>],
-    ) -> (Self, Vec<NotLoaded>) {
-        let mut not_loaded = Vec::new();
+    /// the rules of the manifest, its place in the order, what the engine offers, what the player
+    /// granted, and that every mod it needs was loaded.
+    pub fn start(runtime: &mut dyn ModRuntime, setup: &Setup<'_>) -> Started {
+        let profile = setup.profile;
+        let (mut not_loaded, mut renewed) = (Vec::new(), Vec::new());
         let mut read = Vec::new();
         for (place, files) in profile.iter().enumerate() {
             match parse_manifest(files.manifest) {
@@ -193,32 +195,41 @@ impl CodeModHost {
         };
         for at in found.mods {
             let (place, manifest) = &read[at];
-            match host.load(runtime, offer, policy, manifest, profile[*place].program) {
-                Ok(loaded) => host.mods.push(loaded),
+            match host.load(runtime, setup, manifest, profile[*place].program) {
+                Ok((loaded, renewal)) => {
+                    renewed.extend(renewal.map(|grant| (manifest.id.clone(), grant)));
+                    host.mods.push(loaded);
+                }
                 Err(why) => refuse(at, why),
             }
         }
-        not_loaded.sort_by_key(|mod_| mod_.place);
-        (host, not_loaded)
+        not_loaded.sort_by_key(|not_loaded| not_loaded.place);
+        Started {
+            host,
+            not_loaded,
+            renewed,
+        }
     }
 
-    /// Loads a mod whose manifest is right and has its place in the order.
+    /// Loads a mod whose manifest is right and has its place in the order. Its grant comes along
+    /// when it is a new one.
     fn load(
         &self,
         runtime: &mut dyn ModRuntime,
-        offer: &Offer,
-        policy: &Policy,
+        setup: &Setup<'_>,
         manifest: &Manifest,
         program: &[u8],
-    ) -> Result<LoadedMod, LoadError> {
-        let misfits = offer.misfits(manifest);
+    ) -> Result<(LoadedMod, Option<GrantSet>), LoadError> {
+        let misfits = setup.offer.misfits(manifest);
         if !misfits.is_empty() {
             return Err(LoadError::Misfit(misfits));
         }
-        let mut asked = manifest.permissions.iter();
-        if let Some(permission) = asked.find(|permission| !policy.grant.contains(permission)) {
-            return Err(LoadError::NotGranted(*permission));
-        }
+        let granted = setup.granted.get(&manifest.id);
+        let renewal = match Standing::of(manifest, program, granted) {
+            Standing::Asks(new) => return Err(LoadError::NotGranted(new)),
+            Standing::Renewed(grant) => Some(grant),
+            Standing::Granted => None,
+        };
         if let Some(needs) = manifest.depends.keys().find(|id| self.place(id).is_none()) {
             let needs = needs.clone();
             return Err(LoadError::Order(vec![OrderProblem::NotLoaded { needs }]));
@@ -226,12 +237,13 @@ impl CodeModHost {
         let instance = runtime
             .load(manifest, program)
             .map_err(LoadError::Runtime)?;
-        Ok(LoadedMod {
-            budget: manifest.budget.within(policy.budget),
+        let loaded = LoadedMod {
+            budget: manifest.budget.within(setup.budget),
             manifest: manifest.clone(),
             instance,
             disabled: None,
-        })
+        };
+        Ok((loaded, renewal))
     }
 
     /// The place of a mod in the order.
@@ -251,6 +263,19 @@ impl CodeModHost {
     /// same one.
     pub fn ids(&self) -> impl Iterator<Item = &ModId> {
         self.mods.iter().map(|loaded| &loaded.manifest.id)
+    }
+
+    /// `others` with what the loaded mods may do. This is the gate of the simulation, which asks it
+    /// for every command.
+    #[must_use]
+    pub fn grants(&self, others: Grants) -> Grants {
+        self.mods.iter().fold(others, |grants, loaded| {
+            let source = CommandSource::CodeMod(loaded.manifest.id.clone());
+            let permissions = loaded.manifest.permissions.iter();
+            permissions.fold(grants, |grants, permission| {
+                grants.with(source.clone(), *permission)
+            })
+        })
     }
 
     /// The lines mods logged so far, each with the mod's id in front.

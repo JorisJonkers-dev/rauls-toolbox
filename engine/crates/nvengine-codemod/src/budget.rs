@@ -15,7 +15,7 @@ pub struct Budget {
 }
 
 impl Budget {
-    /// The limits a mod gets when the host's policy states none.
+    /// The limits a mod gets when whoever starts the host states no others.
     pub const DEFAULT: Self = Self {
         steps: 1_000_000,
         memory_bytes: 16 * 1024 * 1024,

@@ -9,7 +9,7 @@
 //! - the [`Offer`] of the engine: the interface, the events, the rows and the hooks that a mod can
 //!   ask for, each with its permission;
 //! - the [`order`] in which mods run;
-//! - the [`Policy`], which says what the player allows;
+//! - the [`GrantSet`], which says what the player allows one program of a mod;
 //! - the [`Budget`] of one call, and what happens when a mod exceeds it;
 //! - the [`ModRuntime`] seam: the one trait a sandbox technology implements;
 //! - the [`CodeModHost`], which loads mods through a runtime and calls them.
@@ -20,6 +20,7 @@
 #![forbid(unsafe_code)]
 
 mod budget;
+mod grant;
 mod host;
 mod manifest;
 mod offer;
@@ -29,7 +30,8 @@ mod runtime;
 mod text;
 
 pub use budget::{AskedBudget, Budget, Usage};
-pub use host::{CodeModHost, LoadError, LoadedMod, ModFiles, NotLoaded, Policy};
+pub use grant::{GrantSet, PermissionGroup, Standing, groups};
+pub use host::{CodeModHost, LoadError, LoadedMod, ModFiles, NotLoaded, Setup, Started};
 pub use manifest::{
     Interest, MOST_MANIFEST_BYTES, MOST_NAME, Manifest, ManifestProblem, RuntimeKind,
     SCHEMA_VERSION, Scope, license_is_compatible, parse_manifest,

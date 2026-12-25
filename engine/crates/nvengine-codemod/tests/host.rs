@@ -2,11 +2,13 @@
 
 //! The host's promises, shown with a fake runtime. A real runtime must keep every one of them.
 
+use std::collections::BTreeMap;
+
 use nvengine_codemod::{
-    Budget, CodeModHost, HostCalls, LOG, LoadError, Manifest, ModFiles, ModInstance, ModRuntime,
-    NotLoaded, Offer, Policy, Trap, Usage,
+    Budget, CodeModHost, GrantSet, HostCalls, LOG, LoadError, Manifest, ModFiles, ModInstance,
+    ModRuntime, Offer, Setup, Started, Trap, Usage, parse_manifest, parse_permission,
 };
-use nvsim_core::{ModId, Permission};
+use nvsim_core::{CommandSource, Grants, ModId};
 
 /// A fake program: its "bytes" are lines of text, one step each.
 ///
@@ -74,40 +76,42 @@ fn manifest(id: &str, extra: &str) -> String {
     )
 }
 
-/// A host that loaded these mods, each a manifest and a program, and what it did not load.
-fn start(
-    grant: &[Permission],
-    lax: bool,
-    profile: &[(String, &[u8])],
-) -> (CodeModHost, Vec<NotLoaded>) {
-    let policy = Policy {
-        grant: grant.to_vec(),
-        budget: SMALL,
-    };
+/// The grants of a player who agreed to everything that these mods ask for.
+fn agreed(profile: &[(String, &[u8])]) -> BTreeMap<ModId, GrantSet> {
+    let read = profile.iter().filter_map(|(manifest, program)| {
+        let manifest = parse_manifest(manifest).ok()?;
+        Some((manifest.id.clone(), GrantSet::of(&manifest, program)))
+    });
+    read.collect()
+}
+
+fn start(granted: &BTreeMap<ModId, GrantSet>, lax: bool, profile: &[(String, &[u8])]) -> Started {
     let profile: Vec<ModFiles<'_>> = profile
         .iter()
         .map(|(manifest, program)| ModFiles { manifest, program })
         .collect();
-    CodeModHost::start(
-        &mut FakeRuntime { lax },
-        &Offer::default(),
-        &policy,
-        &profile,
-    )
+    let setup = Setup {
+        offer: Offer::default(),
+        granted,
+        budget: SMALL,
+        profile: &profile,
+    };
+    CodeModHost::start(&mut FakeRuntime { lax }, &setup)
 }
 
-/// The same when every mod is loaded.
-fn host(grant: &[Permission], profile: &[(String, &[u8])]) -> CodeModHost {
-    let (host, not_loaded) = start(grant, false, profile);
-    assert_eq!(not_loaded, []);
-    host
+/// The host when every mod is loaded and the player agreed to all of them.
+fn host(profile: &[(String, &[u8])]) -> CodeModHost {
+    let started = start(&agreed(profile), false, profile);
+    assert_eq!((started.not_loaded, started.renewed), (vec![], vec![]));
+    started.host
 }
 
-/// Why the only mod was not loaded.
-fn refused(grant: &[Permission], manifest: String, program: &[u8]) -> LoadError {
-    let (host, mut not_loaded) = start(grant, false, &[(manifest, program)]);
-    assert_eq!((host.ids().count(), not_loaded.len()), (0, 1));
-    not_loaded.remove(0).why
+/// Why the only mod was not loaded, although the player agreed to it.
+fn refused(manifest: String, program: &[u8]) -> LoadError {
+    let profile = [(manifest, program)];
+    let mut started = start(&agreed(&profile), false, &profile);
+    assert_eq!(started.host.ids().count(), 0);
+    started.not_loaded.remove(0).why
 }
 
 fn id(id: &str) -> ModId {
@@ -123,7 +127,7 @@ const LOGS: &str = "permissions = [\"log.write\"]\n";
 
 #[test]
 fn a_mod_with_a_granted_permission_loads_runs_and_logs_under_its_id() {
-    let mut host = host(&[LOG], &[(manifest("made-up", LOGS), b"log hello\nwork 3")]);
+    let mut host = host(&[(manifest("made-up", LOGS), b"log hello\nwork 3")]);
     assert_eq!(
         host.call(&id("made-up"), "on-load"),
         Ok(Usage {
@@ -145,7 +149,9 @@ fn mods_run_in_the_order_of_what_they_need_and_one_that_fails_takes_its_users_al
         (manifest("broken", ""), &[0xFF, 0xFE]),
         (manifest("beds", ""), b""),
     ];
-    let (host, not_loaded) = start(&[], false, &profile);
+    let Started {
+        host, not_loaded, ..
+    } = start(&agreed(&profile), false, &profile);
     let ids: Vec<&str> = host.ids().map(ModId::as_str).collect();
     assert_eq!(ids, ["library", "doors", "beds"]);
     let words: Vec<String> = not_loaded.iter().map(ToString::to_string).collect();
@@ -160,14 +166,48 @@ fn mods_run_in_the_order_of_what_they_need_and_one_that_fails_takes_its_users_al
 }
 
 #[test]
-fn a_mod_that_asks_for_a_permission_the_policy_does_not_grant_is_not_loaded() {
-    let why = refused(&[], manifest("made-up", LOGS), b"");
-    assert_eq!(why, LoadError::NotGranted(LOG));
+fn a_mod_that_asks_for_more_than_was_granted_is_not_loaded_and_says_what_is_new() {
+    let profile = [(manifest("made-up", LOGS), &b"log one"[..])];
+    let started = start(&BTreeMap::new(), false, &profile);
+    assert_eq!(started.host.ids().count(), 0);
+    let why = started.not_loaded[0].to_string();
+    let words = "it asks for `log.write`, which nobody granted yet";
+    assert!(why.ends_with(words), "{why}");
+
+    // An update that wants more is asked about, and only about what is new.
+    let more = "permissions = [\"log.write\", \"world.write\"]\n";
+    let update = [(manifest("made-up", more), &b"log two"[..])];
+    let started = start(&agreed(&profile), false, &update);
+    let new = parse_permission("world.write").into_iter().collect();
+    assert_eq!(started.not_loaded[0].why, LoadError::NotGranted(new));
+}
+
+#[test]
+fn an_update_that_asks_for_nothing_new_is_loaded_with_a_new_grant() {
+    let profile = [(manifest("made-up", LOGS), &b"log one"[..])];
+    let update = [(manifest("made-up", LOGS), &b"log two"[..])];
+    let started = start(&agreed(&profile), false, &update);
+    assert_eq!(started.not_loaded, []);
+    let renewed: BTreeMap<_, _> = started.renewed.into_iter().collect();
+    assert_eq!(renewed, agreed(&update));
+    assert_eq!(start(&renewed, false, &update).renewed, []);
+}
+
+#[test]
+fn the_gate_of_the_simulation_gets_what_the_loaded_mods_may_do_and_nothing_else() {
+    let host = host(&[(manifest("made-up", LOGS), b"")]);
+    let grants = host.grants(Grants::new().with_everything(CommandSource::Input));
+    let world = parse_permission("world.write").unwrap();
+    let made_up = CommandSource::CodeMod(id("made-up"));
+    assert!(grants.allow(&CommandSource::Input, world));
+    assert!(grants.allow(&made_up, LOG) && !grants.allow(&made_up, world));
+    // Its id does not open the door for something else with the same name.
+    assert!(!grants.allow(&CommandSource::DllHost(id("made-up")), LOG));
 }
 
 #[test]
 fn a_mod_that_calls_a_host_function_it_did_not_ask_for_is_stopped_and_disabled() {
-    let mut host = host(&[LOG], &[(manifest("made-up", ""), b"log sneaky")]);
+    let mut host = host(&[(manifest("made-up", ""), b"log sneaky")]);
     let made_up = id("made-up");
     assert_eq!(host.call(&made_up, "on-load"), Err(Trap::Denied("log")));
     assert_eq!(host.log().len(), 0);
@@ -177,7 +217,7 @@ fn a_mod_that_calls_a_host_function_it_did_not_ask_for_is_stopped_and_disabled()
 
 #[test]
 fn a_mod_over_its_budget_is_stopped_and_not_called_again() {
-    let mut host = host(&[LOG], &[(manifest("greedy", LOGS), b"work 50\nlog after")]);
+    let mut host = host(&[(manifest("greedy", LOGS), b"work 50\nlog after")]);
     for _ in 0..2 {
         assert!(matches!(
             host.call(&id("greedy"), "on-load"),
@@ -193,7 +233,8 @@ fn a_mod_over_its_budget_is_stopped_and_not_called_again() {
 
 #[test]
 fn the_host_checks_usage_even_when_the_runtime_does_not_stop_the_mod() {
-    let (mut host, _) = start(&[], true, &[(manifest("big", ""), b"hold 101")]);
+    let profile = [(manifest("big", ""), &b"hold 101"[..])];
+    let mut host = start(&agreed(&profile), true, &profile).host;
     assert_eq!(
         host.call(&id("big"), "on-load"),
         Err(Trap::OverBudget(Usage {
@@ -206,7 +247,7 @@ fn the_host_checks_usage_even_when_the_runtime_does_not_stop_the_mod() {
 #[test]
 fn a_manifest_budget_is_capped_by_the_policy_and_may_be_smaller() {
     let asked_more = "[budget]\nsteps = 1000\nmemory_bytes = 50\n";
-    let host = host(&[], &[(manifest("made-up", asked_more), b"")]);
+    let host = host(&[(manifest("made-up", asked_more), b"")]);
     let given = Budget {
         steps: 10,
         memory_bytes: 50,
@@ -220,22 +261,19 @@ fn a_manifest_budget_is_capped_by_the_policy_and_may_be_smaller() {
 fn a_mod_for_another_interface_or_with_another_licence_never_reaches_the_runtime() {
     let here = Offer::default().packages[nvengine_modsdk::PACKAGE].to_string();
     let text = manifest("made-up", "").replace(&here, "9.0.0");
-    let why = refused(&[], text, &[0xFF, 0xFE]);
+    let why = refused(text, &[0xFF, 0xFE]);
     assert!(matches!(why, LoadError::Misfit(_)), "{why}");
     let text = manifest("made-up", "").replace("GPL-3.0-only", "Proprietary");
-    let why = refused(&[], text, &[0xFF, 0xFE]);
+    let why = refused(text, &[0xFF, 0xFE]);
     assert!(matches!(why, LoadError::Manifest(_)), "{why}");
 }
 
 #[test]
 fn a_failing_mod_is_disabled_and_a_missing_function_or_mod_is_not_a_reason_to_disable() {
-    let mut host = host(
-        &[],
-        &[
-            (manifest("broken", ""), b"fail"),
-            (manifest("fine", ""), b"work 1"),
-        ],
-    );
+    let mut host = host(&[
+        (manifest("broken", ""), b"fail"),
+        (manifest("fine", ""), b"work 1"),
+    ]);
     let (broken, fine) = (id("broken"), id("fine"));
     let failed = host.call(&broken, "on-load");
     assert!(matches!(failed, Err(Trap::Failed(_))));
