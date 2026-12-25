@@ -5,26 +5,57 @@
 //! A code mod is a program by a mod author that the engine runs in a sandbox. This crate holds
 //! everything about that which does not depend on the sandbox technology:
 //!
-//! - the [`Manifest`] a mod ships, and the checks on it: licence, interface version, ids;
-//! - the [`Permission`]s a mod asks for and the [`Policy`] that grants them;
-//! - the [`Budget`] of one call, and what happens when a mod exceeds it;
+//! - the [`Manifest`] a mod ships, and the checks on it;
+//! - the [`Offer`] of the engine: the interface, the events, the rows and the hooks that a mod can
+//!   ask for, each with its permission;
+//! - the [`order`] in which mods run;
+//! - the [`GrantSet`], which says what the player allows one program of a mod;
+//! - the [`Limits`] of every mod, and what happens when one goes over them or fails;
 //! - the [`ModRuntime`] seam: the one trait a sandbox technology implements;
-//! - the [`CodeModHost`], which loads mods through a runtime and calls them.
+//! - the [`CodeModHost`], which loads mods through a runtime and calls them;
+//! - the [`EngineRows`], which stand behind the rows of the function table when a mod calls one;
+//! - the [`News`] of a tick, of which a mod gets a [`Delivery`] with what it wants to know.
 //!
-//! The host is headless: it links no Bevy and needs no game. The real runtimes are not added
-//! yet (see the README). Tests run the host against a fake runtime.
+//! The host is headless: it links no Bevy and needs no game. It asks for no time and no chance, and
+//! it goes through everything in an order that the Profile gives, so the same calls give the same
+//! commands, answers and costs on every machine. The real runtimes are not added yet (see the
+//! README). Tests run the host against a fake runtime.
 
 #![forbid(unsafe_code)]
 
+mod border;
 mod budget;
+mod call;
+mod grant;
 mod host;
+mod load;
+mod loaded;
 mod manifest;
+mod news;
+mod note;
+mod offer;
+mod order;
+mod permission;
 mod runtime;
+mod text;
 
-pub use budget::{Budget, Usage};
-pub use host::{CodeModHost, LoadError, LoadedMod, Policy};
+pub use border::{BadValue, MOST_TEXT_BYTES};
+pub use budget::{AskedBudget, Budget, Cost, Limit, Limits, Over, Usage};
+pub use call::EngineRows;
+pub use grant::{GrantSet, PermissionGroup, Standing, groups};
+pub use host::{CodeModHost, HookResult, Turn};
+pub use load::{LoadError, ModFiles, NotLoaded, Setup, Started};
+pub use loaded::{Disabled, LoadedMod, ModStatus};
 pub use manifest::{
-    InterfaceVersion, Manifest, ManifestProblem, Permission, RuntimeKind, license_is_compatible,
-    parse_manifest,
+    Interest, MOST_MANIFEST_BYTES, MOST_NAME, Manifest, ManifestProblem, RuntimeKind,
+    SCHEMA_VERSION, Scope, license_is_compatible, parse_manifest,
 };
-pub use runtime::{HostCalls, ModInstance, ModRuntime, Trap};
+pub use news::{Changed, Delivery, EventKind, Happened, News, RowChange, RowKind, Ticket};
+pub use note::{Note, What};
+pub use offer::{Misfit, Offer, Offered};
+pub use order::{Order, OrderProblem, order};
+pub use permission::{LOG, parse_permission};
+pub use runtime::{
+    FunctionId, HookId, HostCalls, ModInstance, ModRuntime, Names, Ran, Refused, Reply, Trap,
+};
+pub use text::{MOST_SHOWN, shown};

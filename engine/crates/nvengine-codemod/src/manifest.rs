@@ -2,21 +2,35 @@
 
 //! The manifest a code mod ships: `mod.toml` next to its program.
 
-use std::fmt;
+mod problem;
+#[cfg(test)]
+pub(crate) mod tests;
 
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
+use std::str::FromStr;
+
+use nvdata_resolve::FormKey;
+use nvdata_script::{Effect, Function, Param, Source, ValueType};
+use nvsim_core::{ModId, Permission};
+use semver::{Op, Version, VersionReq};
 use serde::Deserialize;
 
-use crate::budget::Budget;
+use crate::budget::AskedBudget;
+use crate::permission::{changes_the_game, parse_permission};
+use crate::text::MOST_SHOWN;
 
-/// Something the host does for a mod only when the player's policy grants it.
-///
-/// A permission is added together with the first host function that needs it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum Permission {
-    /// Write lines to the developer log.
-    Log,
-}
+pub use problem::ManifestProblem;
+
+/// The version of the manifest that this crate reads. A file states it as `schema_version`.
+pub const SCHEMA_VERSION: u32 = 2;
+
+/// The largest manifest that is read, in bytes. A file with a hundred functions is a tenth of it.
+pub const MOST_MANIFEST_BYTES: usize = 256 * 1024;
+
+/// The most characters of an id, a version or the name of a function. They stand in many lines of
+/// the run log.
+pub const MOST_NAME: usize = 64;
 
 /// The sandbox technology a mod's program needs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -28,133 +42,138 @@ pub enum RuntimeKind {
     Luau,
 }
 
-/// A version of the mod interface.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub struct InterfaceVersion {
-    /// Changes when a function is removed or changed.
-    pub major: u32,
-    /// Changes when a function is added.
-    pub minor: u32,
-    /// Changes for a correction that changes no function.
-    pub patch: u32,
+/// Which events or rows of a kind a mod wants.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub enum Scope {
+    /// All of them, written `all`.
+    #[default]
+    All,
+    /// Those of one form of a plugin, written `Plugin.esp:000801`.
+    Form(FormKey),
 }
 
-impl InterfaceVersion {
-    /// The version this host implements.
-    pub const HOST: Self = {
-        let (major, minor, patch) = nvengine_modsdk::INTERFACE_VERSION;
-        Self {
-            major,
-            minor,
-            patch,
-        }
-    };
+impl FromStr for Scope {
+    type Err = nvdata_resolve::Error;
 
-    /// Reads `major.minor.patch`.
-    #[must_use]
-    pub fn parse(text: &str) -> Option<Self> {
-        let mut parts = text.split('.').map(|part| {
-            (!part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()))
-                .then(|| part.parse::<u32>().ok())
-                .flatten()
-        });
-        let version = Self {
-            major: parts.next()??,
-            minor: parts.next()??,
-            patch: parts.next()??,
-        };
-        parts.next().is_none().then_some(version)
-    }
-
-    /// Whether a host of this version can run a mod built for `wanted`.
-    ///
-    /// The major version must match. The mod's minor version must not be newer than the
-    /// host's. While the major version is 0, the minor version must match exactly.
-    #[must_use]
-    pub fn runs(self, wanted: Self) -> bool {
-        if self.major != wanted.major {
-            return false;
-        }
-        if self.major == 0 {
-            self.minor == wanted.minor
-        } else {
-            wanted.minor <= self.minor
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
+        match text {
+            "all" => Ok(Self::All),
+            form => form.parse().map(Self::Form),
         }
     }
 }
 
-impl fmt::Display for InterfaceVersion {
+impl fmt::Display for Scope {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}.{}.{}", self.major, self.minor, self.patch)
+        match self {
+            Self::All => f.write_str("all"),
+            Self::Form(form) => form.fmt(f),
+        }
     }
 }
 
-impl<'de> Deserialize<'de> for InterfaceVersion {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let text = String::deserialize(deserializer)?;
-        Self::parse(&text).ok_or_else(|| {
-            serde::de::Error::custom(format!("`{text}` is not a version like 0.1.0"))
-        })
-    }
+/// A kind of events or rows that a mod wants to be told about.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Interest {
+    /// The name of the kind, as the engine offers it.
+    pub kind: String,
+    /// Which of them.
+    pub scope: Scope,
 }
 
 /// The manifest of a code mod.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[serde(deny_unknown_fields)]
+///
+/// What it says is right by itself. Whether this engine has what it names is for
+/// [`Offer::misfits`](crate::Offer::misfits) to say.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Manifest {
-    /// The mod's id: lower case letters, digits and `-`.
-    pub id: String,
+    /// The mod's id.
+    pub id: ModId,
     /// The mod's name, as shown to the player.
     pub name: String,
-    /// The mod's own version, as its author writes it.
-    pub version: String,
-    /// The SPDX expression of the mod's licence. It must be compatible with GPL-3.0.
+    /// The mod's own version.
+    pub version: Version,
+    /// The SPDX expression of the mod's licence. It is compatible with GPL-3.0.
     pub license: String,
-    /// The version of the mod interface the mod was built for.
-    pub interface: InterfaceVersion,
     /// The sandbox technology the program needs.
     pub runtime: RuntimeKind,
     /// The file name of the program, next to the manifest.
     pub program: String,
+    /// The interface packages that the program was built for, each with its version.
+    pub requires: BTreeMap<String, VersionReq>,
+    /// The mods that this one needs, each with a version.
+    pub depends: BTreeMap<ModId, VersionReq>,
     /// The permissions the mod asks for.
-    #[serde(default)]
-    pub permissions: Vec<Permission>,
-    /// The budget the mod asks for. The host never gives more than its policy allows.
-    #[serde(default)]
-    pub budget: Option<Budget>,
+    pub permissions: BTreeSet<Permission>,
+    /// The events that the mod wants to be told about.
+    pub subscriptions: Vec<Interest>,
+    /// The rows whose changes the mod wants to be told about.
+    pub projections: Vec<Interest>,
+    /// The hooks that the mod answers, by name.
+    pub hooks: Vec<String>,
+    /// The functions of the mod that scripts and other mods may call, as rows of the function
+    /// table. Such a row is named `<mod>:<function>`.
+    pub functions: Vec<Function>,
+    /// The budget the mod asks for. The host never gives more than its own limits.
+    pub budget: AskedBudget,
 }
 
-/// A rule a manifest breaks.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ManifestProblem {
-    /// The text is not a manifest.
-    Unreadable(String),
-    /// The id is empty or holds a character other than a lower case letter, a digit or `-`.
-    BadId(String),
-    /// The licence is not on the list of GPL-3.0-compatible licences.
-    License(String),
-    /// The program is not a plain file name.
-    BadProgram(String),
-    /// A permission is listed twice.
-    DuplicatePermission(Permission),
-}
-
-impl fmt::Display for ManifestProblem {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Unreadable(message) => write!(f, "the manifest cannot be read: {message}"),
-            Self::BadId(id) => write!(f, "`{id}` is not a mod id"),
-            Self::License(license) => write!(
-                f,
-                "the licence `{license}` is not known to be compatible with GPL-3.0; code mods \
-                 must be"
-            ),
-            Self::BadProgram(program) => write!(f, "`{program}` is not a plain file name"),
-            Self::DuplicatePermission(permission) => {
-                write!(f, "the permission {permission:?} is listed twice")
-            }
-        }
+impl Manifest {
+    /// Whether this is a display mod: it can read, show and log, and has no hook, so it never
+    /// changes the game. In a session every player may have others of these (D31).
+    #[must_use]
+    pub fn only_shows(&self) -> bool {
+        self.hooks.is_empty() && !self.permissions.iter().copied().any(changes_the_game)
     }
+}
+
+/// The file as its author writes it, before its texts are read.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Written {
+    /// Looked at before, so that another version gives words of its own.
+    #[serde(rename = "schema_version")]
+    _schema_version: u32,
+    id: String,
+    name: String,
+    version: String,
+    license: String,
+    runtime: RuntimeKind,
+    program: String,
+    #[serde(default)]
+    requires: BTreeMap<String, String>,
+    #[serde(default)]
+    depends: BTreeMap<String, String>,
+    #[serde(default)]
+    permissions: Vec<String>,
+    #[serde(default, rename = "subscription")]
+    subscriptions: Vec<WrittenInterest>,
+    #[serde(default, rename = "projection")]
+    projections: Vec<WrittenInterest>,
+    #[serde(default)]
+    hooks: Vec<String>,
+    #[serde(default, rename = "function")]
+    functions: Vec<WrittenFunction>,
+    #[serde(default)]
+    budget: AskedBudget,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WrittenInterest {
+    kind: String,
+    #[serde(default)]
+    scope: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WrittenFunction {
+    name: String,
+    summary: String,
+    returns: ValueType,
+    #[serde(default)]
+    params: Vec<Param>,
 }
 
 /// The licences a code mod may state. Each is compatible with GPL-3.0. A licence is added only
@@ -195,152 +214,239 @@ pub fn license_is_compatible(expression: &str) -> bool {
 ///
 /// # Errors
 ///
-/// Returns the problems when the text is not a manifest or the manifest breaks a rule.
+/// Returns the problems when the text is not a manifest or the manifest breaks a rule. A manifest
+/// of the format before this one is refused with what its author has to change.
 pub fn parse_manifest(text: &str) -> Result<Manifest, Vec<ManifestProblem>> {
-    let manifest: Manifest = toml::from_str(text)
-        .map_err(|error| vec![ManifestProblem::Unreadable(error.message().to_owned())])?;
+    if text.len() > MOST_MANIFEST_BYTES {
+        return Err(vec![ManifestProblem::TooLong]);
+    }
+    let unreadable = |error: toml::de::Error| {
+        let line = error.span().map(|span| {
+            let before = text.get(..span.start).unwrap_or(text);
+            before.matches('\n').count() + 1
+        });
+        let message = error.message().to_owned();
+        vec![ManifestProblem::Unreadable { line, message }]
+    };
+    let table: toml::Table = toml::from_str(text).map_err(unreadable)?;
+    match table
+        .get("schema_version")
+        .and_then(toml::Value::as_integer)
+    {
+        Some(version) if version == i64::from(SCHEMA_VERSION) => {}
+        Some(version) if version > i64::from(SCHEMA_VERSION) => {
+            return Err(vec![ManifestProblem::NewerFormat(version)]);
+        }
+        _ => return Err(vec![ManifestProblem::OldFormat(changes(&table))]),
+    }
+    check(toml::from_str(text).map_err(unreadable)?)
+}
+
+/// What the author of a manifest of the first format has to change in it.
+fn changes(old: &toml::Table) -> Vec<String> {
+    let mut changes = vec![format!("add `schema_version = {SCHEMA_VERSION}`")];
+    if old.contains_key("interface") {
+        let (major, minor, _) = nvengine_modsdk::INTERFACE_VERSION;
+        changes.push(format!(
+            "build the program for the interface of today, and write a table `[requires]` with \
+             `\"{}\" = \"{major}.{minor}\"` instead of `interface`",
+            nvengine_modsdk::PACKAGE
+        ));
+    }
+    let permissions = old.get("permissions").and_then(toml::Value::as_array);
+    if permissions.is_some_and(|all| !all.is_empty()) {
+        changes.push("write a permission with its level: `log` is `log.write`".to_owned());
+    }
+    let budget = old.get("budget").and_then(toml::Value::as_table);
+    if budget.is_some_and(|budget| budget.contains_key("fuel")) {
+        changes.push("write `steps` instead of `fuel` in `[budget]`".to_owned());
+    }
+    changes
+}
+
+/// Reads the texts of a manifest and checks its rules.
+fn check(written: Written) -> Result<Manifest, Vec<ManifestProblem>> {
     let mut problems = Vec::new();
-    let id_ok = !manifest.id.is_empty()
-        && manifest
-            .id
-            .chars()
-            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
-    if !id_ok {
-        problems.push(ManifestProblem::BadId(manifest.id.clone()));
+    let id = mod_id(&written.id);
+    if id.is_none() {
+        problems.push(ManifestProblem::BadId(written.id.clone()));
     }
-    if !license_is_compatible(&manifest.license) {
-        problems.push(ManifestProblem::License(manifest.license.clone()));
+    let name_ends = written.name.chars().nth(MOST_SHOWN).is_none();
+    if written.name.trim().is_empty() || !name_ends || written.name != crate::shown(&written.name) {
+        problems.push(ManifestProblem::BadName(written.name.clone()));
     }
-    let program = &manifest.program;
+    let version = version(&written.version);
+    if version.is_none() {
+        problems.push(ManifestProblem::BadVersion(written.version));
+    }
+    if !license_is_compatible(&written.license) {
+        problems.push(ManifestProblem::License(written.license.clone()));
+    }
+    let program = &written.program;
     if program.is_empty() || program.starts_with('.') || program.contains(['/', '\\', ':']) {
         problems.push(ManifestProblem::BadProgram(program.clone()));
     }
-    let mut seen = Vec::new();
-    for permission in &manifest.permissions {
-        if seen.contains(permission) {
-            problems.push(ManifestProblem::DuplicatePermission(*permission));
-        }
-        seen.push(*permission);
+    if written.requires.is_empty() {
+        problems.push(ManifestProblem::NoInterface);
     }
-    if problems.is_empty() {
-        Ok(manifest)
-    } else {
-        Err(problems)
+    let mut requires = BTreeMap::new();
+    for (package, wanted) in written.requires {
+        match wanted_version(&wanted) {
+            Some(wanted) => _ = requires.insert(package, wanted),
+            None => problems.push(ManifestProblem::BadWanted {
+                of: package,
+                wanted,
+            }),
+        }
+    }
+    let mut depends = BTreeMap::new();
+    for (other, wanted) in written.depends {
+        match (mod_id(&other), wanted_version(&wanted)) {
+            (None, _) => problems.push(ManifestProblem::BadId(other)),
+            (_, None) => problems.push(ManifestProblem::BadWanted { of: other, wanted }),
+            (Some(other), Some(wanted)) => _ = depends.insert(other, wanted),
+        }
+    }
+    let mut permissions = BTreeSet::new();
+    for text in written.permissions {
+        match parse_permission(&text) {
+            None => problems.push(ManifestProblem::BadPermission(text)),
+            Some(permission) => {
+                if !permissions.insert(permission) {
+                    problems.push(ManifestProblem::twice("permission", text));
+                }
+            }
+        }
+    }
+    let subscriptions = interests("event", written.subscriptions, &mut problems);
+    let projections = interests("projection", written.projections, &mut problems);
+    let mut seen = BTreeSet::new();
+    for hook in &written.hooks {
+        if !seen.insert(hook) {
+            problems.push(ManifestProblem::twice("hook", hook.clone()));
+        }
+    }
+    let functions = functions(&written.id, written.functions, &mut problems);
+    match (id, version) {
+        (Some(id), Some(version)) if problems.is_empty() => Ok(Manifest {
+            id,
+            name: written.name,
+            version,
+            license: written.license,
+            runtime: written.runtime,
+            program: written.program,
+            requires,
+            depends,
+            permissions,
+            subscriptions,
+            projections,
+            hooks: written.hooks,
+            functions,
+            budget: written.budget,
+        }),
+        _ => Err(problems),
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+fn mod_id(text: &str) -> Option<ModId> {
+    (text.len() <= MOST_NAME).then(|| text.parse().ok())?
+}
 
-    const MANIFEST: &str = r#"
-id = "made-up-mod"
-name = "Made-up mod"
-version = "1.0.0"
-license = "GPL-3.0-or-later"
-interface = "0.1.0"
-runtime = "component"
-program = "made_up.wasm"
-permissions = ["log"]
-"#;
+fn version(text: &str) -> Option<Version> {
+    (text.len() <= MOST_NAME).then(|| Version::parse(text).ok())?
+}
 
-    #[test]
-    fn a_complete_manifest_reads() {
-        let manifest = parse_manifest(MANIFEST).expect("a manifest");
-        assert_eq!(manifest.id, "made-up-mod");
-        assert_eq!(
-            manifest.interface,
-            InterfaceVersion {
-                major: 0,
-                minor: 1,
-                patch: 0
-            }
-        );
-        assert_eq!(manifest.runtime, RuntimeKind::Component);
-        assert_eq!(manifest.permissions, [Permission::Log]);
-        assert_eq!(manifest.budget, None);
-    }
+/// Reads a version that is wanted of something else: `1.2` means 1.2 or newer, up to the next
+/// version that breaks. Nothing else is a wish, so nobody can say that every version fits.
+fn wanted_version(text: &str) -> Option<VersionReq> {
+    let wanted = (text.len() <= MOST_NAME).then(|| VersionReq::parse(text).ok())??;
+    matches!(&wanted.comparators[..], [one] if one.op == Op::Caret).then_some(wanted)
+}
 
-    #[test]
-    fn unknown_keys_and_unknown_permissions_are_refused() {
-        for extra in [
-            "colour = \"red\"\n",
-            "permissions = [\"log\", \"network\"]\n",
-        ] {
-            let text = MANIFEST.replace("permissions = [\"log\"]\n", extra);
-            assert!(matches!(
-                parse_manifest(&text).expect_err("refused")[..],
-                [ManifestProblem::Unreadable(_)]
-            ));
-        }
-    }
+/// A wanted version as its author wrote it.
+pub(crate) fn plain(wanted: &VersionReq) -> String {
+    wanted.to_string().trim_start_matches('^').to_owned()
+}
 
-    #[test]
-    fn every_broken_rule_is_reported_together() {
-        let text = MANIFEST
-            .replace("made-up-mod", "Made Up")
-            .replace("GPL-3.0-or-later", "Proprietary")
-            .replace("made_up.wasm", "../made_up.wasm")
-            .replace("[\"log\"]", "[\"log\", \"log\"]");
-        let problems = parse_manifest(&text).expect_err("refused");
-        assert_eq!(problems.len(), 4, "{problems:?}");
-    }
-
-    #[test]
-    fn licence_expressions_are_checked_side_by_side() {
-        for ok in [
-            "MIT",
-            "GPL-3.0-only",
-            "MIT OR Apache-2.0",
-            "Proprietary OR MIT",
-            "MIT AND Zlib",
-        ] {
-            assert!(license_is_compatible(ok), "{ok}");
-        }
-        for bad in [
-            "",
-            "Proprietary",
-            "GPL-2.0-only",
-            "MIT AND Proprietary",
-            "(MIT OR Apache-2.0)",
-            "Apache-2.0 WITH LLVM-exception",
-        ] {
-            assert!(!license_is_compatible(bad), "{bad}");
-        }
-    }
-
-    #[test]
-    fn interface_versions_parse_and_reject_other_text() {
-        assert_eq!(
-            InterfaceVersion::parse("1.20.3"),
-            Some(InterfaceVersion {
-                major: 1,
-                minor: 20,
-                patch: 3
-            })
-        );
-        for bad in ["1.2", "1.2.3.4", "1.x.3", "", "+1.2.3", "1..3"] {
-            assert_eq!(InterfaceVersion::parse(bad), None, "{bad}");
-        }
-        assert_eq!(InterfaceVersion::HOST.to_string(), "0.1.0");
-    }
-
-    #[test]
-    fn a_host_runs_older_minor_versions_only_from_major_one_on() {
-        let v = |major, minor| InterfaceVersion {
-            major,
-            minor,
-            patch: 0,
+fn interests(
+    what: &'static str,
+    written: Vec<WrittenInterest>,
+    problems: &mut Vec<ManifestProblem>,
+) -> Vec<Interest> {
+    let mut interests = Vec::new();
+    for WrittenInterest { kind, scope } in written {
+        let Ok(wanted) = scope.as_deref().map_or(Ok(Scope::All), str::parse) else {
+            let scope = scope.unwrap_or_default();
+            problems.push(ManifestProblem::BadScope { what, kind, scope });
+            continue;
         };
-        assert!(v(1, 4).runs(v(1, 4)));
-        assert!(v(1, 4).runs(v(1, 2)));
-        assert!(!v(1, 4).runs(v(1, 5)));
-        assert!(!v(2, 0).runs(v(1, 0)));
-        assert!(v(0, 3).runs(InterfaceVersion {
-            major: 0,
-            minor: 3,
-            patch: 9
-        }));
-        assert!(!v(0, 3).runs(v(0, 2)));
+        let interest = Interest {
+            kind,
+            scope: wanted,
+        };
+        if interests.contains(&interest) {
+            problems.push(ManifestProblem::twice(what, interest.kind));
+        } else {
+            interests.push(interest);
+        }
     }
+    interests
+}
+
+/// The functions of the mod `id` as rows of the function table.
+fn functions(
+    id: &str,
+    written: Vec<WrittenFunction>,
+    problems: &mut Vec<ManifestProblem>,
+) -> Vec<Function> {
+    let mut names = BTreeSet::new();
+    let mut functions = Vec::new();
+    for WrittenFunction {
+        name,
+        summary,
+        returns,
+        params,
+    } in written
+    {
+        let word = |c: char| c.is_ascii_alphanumeric() || c == '_';
+        let plain = name.starts_with(|c: char| c.is_ascii_alphabetic()) && name.chars().all(word);
+        if !plain || name.len() > MOST_NAME {
+            problems.push(ManifestProblem::BadFunctionName(name));
+            continue;
+        }
+        // Scripts compare the names of functions without regard to case.
+        if !names.insert(name.to_ascii_lowercase()) {
+            problems.push(ManifestProblem::twice("function", name));
+            continue;
+        }
+        let has_value = |ty| matches!(ty, ValueType::Int | ValueType::Float | ValueType::Text);
+        let bad = params
+            .iter()
+            .map(|param| param.ty)
+            .find(|ty| !has_value(*ty));
+        let bad = bad.or((!has_value(returns) && returns != ValueType::Nothing).then_some(returns));
+        if let Some(ty) = bad {
+            problems.push(ManifestProblem::BadFunctionType { function: name, ty });
+            continue;
+        }
+        functions.push(Function {
+            name: format!("{id}:{name}"),
+            alias: None,
+            opcode: None,
+            opcode_source: None,
+            params,
+            returns,
+            trailer: Vec::new(),
+            // It says nothing about the game, and that is what this word means.
+            source: Source::Synthetic,
+            summary,
+            needs: Vec::new(),
+            // A mod is not asked. What the function does is seen, and checked, when it does it.
+            effect: Effect::Unsorted,
+            built: true,
+            origin: id.to_owned(),
+            group: id.to_owned(),
+        });
+    }
+    functions
 }

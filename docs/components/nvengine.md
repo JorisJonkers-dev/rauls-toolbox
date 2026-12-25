@@ -15,7 +15,7 @@ The engine product, the `nvengine-` family (a placeholder prefix; the engine has
 | [`nvengine-assets`](../../engine/crates/nvengine-assets/) | Files of the game as engine assets, with a placeholder for what is missing |
 | [`nvengine-systest`](../../engine/crates/nvengine-systest/) | Test level T2 for the engine workspace: headless runs of the engine wiring |
 | [`nvengine-extenders`](../../engine/crates/nvengine-extenders/) | Script function bodies that need the client, and the plugin that builds the function table |
-| [`nvengine-codemod`](../../engine/crates/nvengine-codemod/) | The host for code mods: manifest, permissions, budgets and the runtime seam |
+| [`nvengine-codemod`](../../engine/crates/nvengine-codemod/) | The host for code mods: manifest, order, grants, deliveries, limits and the runtime seam |
 | [`nvengine-modsdk`](../../engine/crates/nvengine-modsdk/) | The interface between the engine and code mods (WIT), GPL-3.0-only |
 
 Guide: [docs/extension-points.md](../extension-points.md).

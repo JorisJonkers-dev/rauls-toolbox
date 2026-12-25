@@ -6,24 +6,104 @@ This crate holds everything that does not depend on the sandbox technology.
 
 | Item | Purpose |
 | --- | --- |
-| `Manifest`, `parse_manifest` | The `mod.toml` a mod ships, and its rules: id, licence, plain program file name, no permission twice |
+| `Manifest`, `parse_manifest` | The `mod.toml` a mod ships, and its rules |
+| `Offer` | What this engine offers: the interface, the events, the rows and the hooks, each with its permission |
+| `order` | In which order the mods of a Profile run, and which of them cannot |
 | `license_is_compatible` | Whether an SPDX expression names only licences compatible with GPL-3.0 |
-| `InterfaceVersion` | The version of the interface, and whether this host runs a mod built for another one |
-| `Permission`, `Policy` | What a mod asks for and what the player grants. Nothing is granted by default. |
-| `Budget`, `Usage` | What one call may cost and what it did cost |
+| `parse_permission`, `groups` | What a mod can ask for, and the few plain words for it that a player is shown |
+| `GrantSet`, `Standing` | What the player granted to one program of a mod, and whether that is enough for the program that is there now |
+| `Limits`, `Usage` | What a mod may cost in one call and in one tick, and what it did cost |
+| `LoadedMod`, `Note` | How a mod fares, and what there is to say about it in the run log |
 | `ModRuntime`, `ModInstance`, `HostCalls` | The seam: the one trait a sandbox technology implements |
-| `CodeModHost` | Loads mods through a runtime and calls them inside policy and budget |
+| `EngineRows` | What stands behind the rows of the engine when a mod calls one |
+| `News`, `Delivery` | What a tick brought, and what of it one mod is told |
+| `CodeModHost` | Loads mods through a runtime and calls them inside their grants and their limits |
 
 The host is headless: it links no Bevy and needs no game.
 
+## The manifest
+
+```toml
+schema_version = 2
+id = "made-up-mod"
+name = "Made-up mod"
+version = "1.0.0"
+license = "GPL-3.0-or-later"
+runtime = "component"                      # or "luau"
+program = "made_up.wasm"                   # a file next to this one
+permissions = ["world.read", "log.write"]  # <capability>.<read|write|show|run>
+hooks = []
+
+[requires]                                 # the interface the program was built for
+"nvengine:mod" = "0.2"
+
+[depends]                                  # other mods; 1.2 means 1.2 or newer, below 2.0
+made-up-library = "1.2"
+
+[[subscription]]                           # events to be told about
+kind = "moved"
+scope = "all"                              # or one form: "Made Up.esp:000801"
+
+[[projection]]                             # rows whose changes to be told about
+kind = "references"
+
+[[function]]                               # what scripts and other mods may call
+name = "Double"                            # its row is `made-up-mod:Double`
+summary = "Twice a number."
+returns = "int"
+params = [{ name = "number", type = "int" }]
+
+[budget]                                   # less than the host gives, never more
+steps = 100000
+```
+
+- The capabilities are the words that the rows of the function table name in `needs`. There is no
+  permission for files, and none for the network or the clock of the computer.
+- An event, a projection and a hook need a permission too. It has to be in `permissions`.
+- A manifest of the format before this one is refused, with what its author has to change.
+
+## Around a tick
+
+1. `begin` starts the tick. Every mod has its limits again and remembers nothing of the tick before.
+2. While the simulation makes it, `run_hook` lets mods change a value inside a rule, and
+   `call_function` runs a function of a mod for a script.
+3. After it, `deliver` tells every mod what it wants to know, and gives back the commands of the mods
+   for the next tick, and notes for the run log. The one who calls it writes the notes there.
+
+After a load `go_on_from` takes the numbers of the last commands from the save, so that no command of
+a mod is taken for one from before.
+
 ## Promises of the host
 
-- The runtime sees a program only after the manifest, the interface version, the permissions and the id all pass.
-- A mod never gets a permission the policy does not grant, and never more budget than the policy allows.
-- Every host function checks the calling mod's permissions.
-- A mod whose call fails or goes over budget is disabled and not called again. The usage a runtime reports is checked again by the host.
+- A mod runs after the mods it needs, and apart from that in the order of the Profile. The names of mods decide nothing.
+- A missing mod, a wrong version and a circle are refused by name, and so is a mod that changes the game and needs one that only shows something. A mod that is not loaded takes along those that need it, and no other one.
+- The runtime sees a program only after the manifest, its place in the order, what it names of the engine and the permissions all pass.
+- Nothing is granted by default. A grant counts for one mod and one program.
+- A mod that asks for more than was granted is not loaded, and the answer names what is new. An update that asks for nothing new is loaded without a question, and the host gives back its new grant.
+- A mod has what its manifest asks for and nothing more, also when more was granted before. `CodeModHost::grants` gives the same to the gate of the simulation.
+- A mod never gets more budget than the host allows, in one call and in all calls of a tick together. Steps, memory, commands and calls to the host are counted apart. `Limits::DEFAULT` holds every number.
+- Every host function checks the calling mod's permissions. A call that is refused gives the mod a reason, and the mod goes on.
+- A mod is told of the events and rows it subscribed to and of nothing else, in one delivery with a limit. What does not fit comes with the next one, with a mark that more follows. A row that changes again while it waits is told once, as it is now. A mod that falls too far behind gets a mark that something is missing.
+- A row that reads is answered at once. A row that writes gives a ticket, and nothing is changed yet. A later delivery says what became of it, to the mod that has the ticket and to no other. A row that does both, or that nobody sorted, cannot be called.
+- What a mod sends goes through the gate of the simulation with the mod as its source.
+- A hook can only read. Its value keeps its type.
+- A function of a mod that does not run, or fails, gives the script an empty value.
+- NaN never crosses the border between a mod and the engine, and `-0.0` crosses it as `0.0`.
+- A mod calls functions of the mods that it names under `depends`. Such a function only reads. Its value can hold what its mod knows, so the caller needs every permission that the other mod has for reading, and those of its events, projections and hooks. The steps and calls count for the mod that was called first, and there is a limit on how many stand inside each other. The memory is that of each mod itself.
+- A call that fails or goes over a limit loses its commands. The memory of the mod is cleared and the mod goes on; its next delivery says that something is missing. The cost that a runtime reports is checked again by the host.
+- A call only starts when all the steps and calls to the host that it may use are left for the tick. Otherwise the mod is not called again before the next one. A command over the limit of the tick gets the answer that it was dropped. Both are no failure, and neither is a line over the limit of the log.
+- A mod that fails too often within a short time is disabled for the session, and so are those that need it. A function that fails when another mod calls it does not count, so no mod can have another one disabled.
+- A mod remembers nothing from one tick to the next, on every machine.
+- The same calls give the same commands, answers and costs. The host asks for no clock and depends on no order of a hash map, no address and no thread.
+- A text of a mod is cut and cleaned before anybody sees it.
 
-`tests/host.rs` shows each promise with a fake runtime. A real runtime must pass the same tests.
+`tests/host.rs` shows each promise with a made-up runtime. A real runtime must pass the same tests.
+
+## Not here
+
+- The data of a mod that lasts, and `migrate`. Without it a mod cannot remember from one tick to the next what a ticket was for. They come with the mod data store of the simulation, as one more function of `HostCalls` and one of `ModInstance`.
+- Menus of mods, and which mods count in a session.
+- Where the grants of the player are kept, and the question to the player: whoever starts the host brings the grants and keeps the renewed ones.
 
 ## No real runtime yet
 
