@@ -143,9 +143,15 @@ it('a newer Raul shows what is new, and is downloaded, installed and taken back'
   await yes('Install')
   await browser.shows('Version 0.5.0', '.ui-row')
   await browser.shows('You have the newest release')
+  await browser.click('button', 'Look for a newer one')
+  await browser.shows('You have the newest release')
   await browser.click('button', 'Go back to 0.4.0')
   await yes('Go back')
   await browser.shows('Version 0.4.0', '.ui-row')
+  /* what the look said was about the version that ran then */
+  assert.ok(!(await browser.text()).includes('You have the newest release'))
+  await browser.click('button', 'Look for a newer one')
+  await browser.shows('Get 0.5.0', 'button')
 })
 
 it('the files show the space and the trash, and take the last change back', async () => {
