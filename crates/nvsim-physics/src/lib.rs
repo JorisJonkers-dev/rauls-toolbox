@@ -2,9 +2,10 @@
 
 //! What holds a body in the world: the ground, the walls and the steps.
 //!
-//! [`Solids`] are what is solid in a cell, made from its [`Contents`]. [`step_body`] says where a [`Body`] is one tick
-//! later, and it is a pure function. The system [`Move`] calls it for every body that [`Around`] names, and keeps how each
-//! moves in the store [`stores::motion`](mod@stores::motion). Where a body is belongs to another domain.
+//! [`Shapes`] are what is solid of a model, and [`Solids`] what is solid in a cell, made from its [`Contents`].
+//! [`step_body`] says where a [`Body`] is one tick later, and it is a pure function. The system [`Move`] calls it for every
+//! body that [`Around`] names, and keeps how each moves in the store [`stores::motion`](mod@stores::motion). Where a body is
+//! belongs to another domain.
 
 #![forbid(unsafe_code)]
 
@@ -30,6 +31,7 @@ pub use motion::Motion;
 pub use mover::{Body, Wish, step_body};
 pub use rules::Rules;
 pub use section::{Motions, PhysicsSection};
+pub use solids::shapes::{Flaw, Kind, LeftOut, Shapes};
 pub use solids::{Contents, Solids, Thing};
 
 /// The permission to throw a body, `physics.write`.

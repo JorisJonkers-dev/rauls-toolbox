@@ -7,9 +7,12 @@ Role: `domain`. No file, no clock, no process. The design is in [engine-extensio
 | File or folder | Holds |
 | --- | --- |
 | `src/cell.rs` | `CellKey`: a square of a worldspace, or a room of its own |
-| `src/solids.rs` | `Contents`: what a cell has, the heights of its land and `Thing`s with a box. `Solids`: what is solid in it, made from that and from nothing else |
+| `src/solids.rs` | `Contents`: what a cell has, the heights of its land and `Thing`s. `Solids`: what is solid in it, made from that and from nothing else |
+| `src/solids/shapes.rs` | `Shapes`: what is solid of a model, made from what [`nvdata-nif`](../nvdata-nif/README.md) read of it, with a list of what is left out |
+| `src/solids/piece.rs` | `Piece`: one shape without a hollow, as a body meets it. The only place where the mover meets the kinds of shapes |
+| `src/solids/hull.rs` | `Hull`: the smallest such shape around some points |
 | `src/cache.rs` | `SolidsCache`: the solids that were made already |
-| `src/mover.rs` | `step_body`: where a body is one tick later. `src/mover/near.rs` finds what it meets |
+| `src/mover.rs` | `step_body`: where a body is one tick later. `src/mover/near.rs` finds what it meets, and `src/mover/out.rs` the way out of what it is in |
 | `src/rules.rs` | `Rules`: the numbers of a body |
 | `src/around.rs` | `Around`: what this domain asks of the others. `Move`: the system `physics.move` |
 | `src/stores/motion.rs` | How every body moves, with `throw`. The command and the event are in `src/commands/` and `src/events/` |
@@ -20,7 +23,7 @@ Role: `domain`. No file, no clock, no process. The design is in [engine-extensio
 
 A body is a post with a round end above and below. `step_body(body, wish, rules, seconds, solids)` is a pure function:
 
-1. Whoever is in something is pushed out, out of the deepest thing first, 8 times at most.
+1. Whoever is in something is pushed out, out of the deepest thing first, 8 times at most. A push further than one unit leads to where the tick has not looked. So the way there and its end are looked at too. When that way is barred, the next one is tried that goes at least 45 degrees another way.
 2. Who stood before stands on what is up to one step below him. So he goes down a stair and a hill without a fall.
 3. A wish is a way as seen from above. The ground lifts it, so a slope makes nobody slower.
 4. What is flat enough bends the way upwards. Everything else is a wall: the way goes on along the crease between it and the ground, or along the edge between two walls.
@@ -31,7 +34,7 @@ A body is a post with a round end above and below. `step_body(body, wish, rules,
 9. An eighth of a unit always stays between a body and a thing. All numbers are seen from the feet, so they are small wherever that is.
 10. Who falls at the greatest speed and is under the land is put on it.
 
-Where it ends, each with a test in `src/mover/tests.rs`:
+Where it ends, each with a test in `src/mover/tests.rs` or `src/mover/among_shapes.rs`:
 
 | Case | What happens |
 | --- | --- |
@@ -41,20 +44,51 @@ Where it ends, each with a test in `src/mover/tests.rs`:
 | Between slopes that are all too steep | It stands, can jump, and can walk along the bottom, also up and down. Where the bottom is too steep as well it slides down |
 | A wall that leans over | It falls past the upper edge as past an upright wall |
 | A jump against a slope that is too steep | It gets as high as any jump and slides back, whether the body runs or presses on |
-| It starts inside something | It comes out on the nearest side, out of the ground always upwards. Where there is no room at all it stays, and it can walk out |
+| It starts inside something, or something appears around it | It comes out on the nearest side that has room and to which no wall bars the way, out of the ground always upwards. Where there is none it stays, and it can walk out. No way out is longer than a cell |
 | A very fast fall | It meets even a floor without any thickness |
+| It starts in a triangle of a mesh | It comes out on the side where most of it is already, and out of one that is nearly flat straight up or down |
+| It starts in the middle of a room of triangles | It is in nothing, and the walls hold it from inside |
+| A round thing that is lower than a step, such as a ball | It is a wall all the same. One tick further on the body would come down where the ball is too steep |
+| A gap in a floor that is narrower than the body | It sinks in as far as its round end does, and walks on |
+| The edge of an upright plate, met exactly in its plane | It is a wall like any other |
 | A thing with a number that is none, a box inside out, or a turn without a length | It is not solid |
-| Two cells whose heights at their border differ, as when a plugin changes only one | There is a gap without a wall, as in the picture. For who comes from the lower side it is a step, or else a wall up to his own height. When it is higher still he comes under the ground, falls for five seconds and is put on it |
+| Two cells whose heights at their border differ, as when a plugin changes only one | There is a gap without a wall, as in the picture. For who comes from the lower side it is a step, or else a wall up to his own height. When it is higher still he comes under the ground, falls for five seconds and is put on it. On the border itself the higher of the two counts, whichever comes first in a list |
 
 ## What is solid
 
 - **The ground** is what is drawn: the same two triangles for every square as in `nvengine-render`, and the points on the border of two cells have the same bits in both. A test holds the first squares fast. How the game cuts them is open.
-- **A thing** is its box, turned as the thing is, until the shapes inside models are read. So the opening of a door frame is closed as well.
+- **A thing** is as solid as the shapes inside its model: `Thing::shapes`, turned as the thing is. A thing whose model has none, or none that can be used, is the box around what is drawn.
+- **The shapes of a model** are made once, with `Shapes::of`, and all things with the model share them. So the memory and the work grow with the number of models and not with that of things. The solids of a cell stay a function of its contents alone.
+  Whoever hands in a thing before its model is read, and so with its box, gets another answer than a machine that has read it. So a game reads the models of a cell before anybody can walk in it.
+- **A mesh** is solid from both sides and has no inside: every triangle is a plate. Which side the file calls the front does not count.
+- **The skin** of a shape lies around it (`[hypothesis]`, claim C14 of [solid-shapes](../../specs/nif/solid-shapes.md)). A box with a skin keeps sharp corners, which at the usual skin is a quarter of a unit too much there. A hull, a ball, a capsule and a triangle are round where the skin is.
 - **Late is allowed, different is not.** `Solids` name the contents that they were made from. The tick asks for the solids of the contents of this tick, and makes them itself when nobody did. So whoever runs the game can call `SolidsCache::warm` from another thread, or not. `SolidsCache::late` counts how often a tick had to make some. What nobody asked for in 600 ticks goes, so what is made too early is made twice.
+
+### What is not solid
+
+`Shapes::left_out` says it by the name of the node, the number of the body and of the shape, and why. The rest of the model stays solid. No case stops the program or gives a place that is no number: a test lets bodies run through worlds of such things.
+
+| What the file says | Why it is left out |
+| --- | --- |
+| A number that is none or infinite, in what the shape needs or in its place | `NoNumber` |
+| Something further than 524,288 units from the middle of the model, twice as far as a world reaches | `TooFar` |
+| A shape without a size, or with one below zero. A box may be flat | `NoSize` |
+| A hull without three points that are not on one line. When all are in one plane, it is a plate | `TooFewPoints` |
+| A hull with more than 1,024 points, because the time for it grows with the square of their number | `TooManyPoints` |
+| A triangle that is less wide than a 128th of a unit. Only it is left out, with how many there are of its kind | `NoArea` |
+| A triangle with a corner that the mesh does not have, as before | `NoCorner` |
+| A mesh with which the model comes over 131,072 triangles, or over as many points of meshes. A hull with which the squares of the points of its hulls come over 2,097,152: two hulls with 1,024 points, or 512 with 64 | `TooMuch` |
+| Every shape after the first 16,384. One line says it for all of them | `TooManyShapes` |
+
+The last two and the points of a hull are counted before anything is made of a shape, in the order of the file. The numbers are choices, meant to be far beyond what anybody makes for a game. So a file that is damaged or made to do harm does not hold up the tick that has to make its shapes, and every machine leaves out the same. A shape that is too much takes nothing, so a smaller one after it still has room. One that is left out for another reason has taken its part.
+
+### Which kind meets which
+
+It is open (question B4, claim C7). So every shape of a thing that rests is solid for every body: also one in a layer for water or for triggers, one that the file calls not active, and one below a node that is not drawn (`[hypothesis]`, claims C1, C31 and C38). `Shapes::kinds` passes on what the file says. The answer belongs in `Shapes::near`, which picks the pieces that a body can meet: it is the one place where a kind would be passed over.
 
 ## In a game
 
-`Around` answers who has a body, where it is, what it wants, what is in a cell, and takes the new place. [`nvsim-game`](../nvsim-game/README.md) answers from the stores of the other domains. The system runs after every system that writes what `Around::access` names.
+`Around` answers who has a body, where it is, what it wants, what is in a cell and how long a tick is, and takes the new place. The rate belongs to the save. So a game that lets a save have its own has to answer `Around::seconds` with it: without an answer a tick is a sixtieth of a second, the rate with which every game starts. [`nvsim-game`](../nvsim-game/README.md) answers from the stores of the other domains. The system runs after every system that writes what `Around::access` names.
 
 - `stores::motion::MOTION` has the speed of each body, as it really was in the tick, and whether something holds it. A body that comes to rest is no change any more, so nobody is told of it.
 - A script, a code mod and an explosion throw a body with `stores::motion::throw`, and from outside the command `throw` does it, with the permission `physics.write`. The event `thrown` says so. Whoever puts a body somewhere else does that in the domain that owns places, and it keeps its speed.
@@ -78,23 +112,40 @@ That a body is a post with round ends, slides down where it is too steep and kee
 
 ## What it costs
 
-`cargo bench -p nvsim-physics --bench bodies` measures it with 50 people in one cell with hills and 400 boxes that stand askew. The middle of all ticks, in three runs on one x86-64 desktop with 16 threads that was busy with other programs (a load of 10 to 26):
+`cargo bench -p nvsim-physics --bench bodies` measures it with 50 people in one cell with hills and 400 things that stand askew, about 80 by 120 by 100 units each. The things of a cell share 40 models. The middle of all ticks, and what 99 of 100 ticks stay below, as the range of three runs on one x86-64 desktop with 16 threads that was busy with other programs (a load of 6 to 8):
 
-| What | Time |
+| The 400 things | 50 people walk and now and then jump: middle | 99 of 100 | They stand: middle |
+| --- | --- | --- | --- |
+| Boxes | 0.33 to 0.44 ms | 0.43 to 1.30 ms | 0.09 to 0.13 ms |
+| Meshes of 200 triangles | 1.21 to 1.26 ms | 1.90 to 2.25 ms | 0.36 to 0.37 ms |
+| Hulls of 22 points | 0.37 to 0.41 ms | 0.47 to 0.59 ms | 0.11 ms |
+| Hulls of 110 points | 0.77 to 0.92 ms | 1.33 to 1.49 ms | 0.17 to 0.23 ms |
+
+A tick may take 16.7 ms. The [plan](../../docs/design/first-playable.md) gives this crate 2 ms in 99 of 100 ticks, and among nothing but meshes it needed more in two of the three runs. The slowest tick of these runs took 4.0 ms. In an earlier run, at a load of 11, one took 13.3 ms.
+
+| What is made beside the tick | Time |
 | --- | --- |
-| A tick in which 50 people walk and now and then jump | 0.6 ms, about 12 µs for each. A tick may take 16.7 ms |
-| A tick in which 50 people stand | 0.2 ms |
-| Making the solids of a cell with 400 boxes | 0.09 ms |
+| The solids of a cell with 400 things, whatever their shapes are | 0.06 to 0.10 ms |
+| The shapes of a model with 200 triangles | 0.04 to 0.05 ms |
+| The shapes of a model with a hull of 22 points | 0.02 ms |
+| The shapes of a model with a hull of 110 points | 0.18 to 0.19 ms |
+| The most hulls of one model: two with 1,024 points, around a ball, or on a twisted curve, the worst that was found | 50 ms, 154 ms |
+| The most triangles of one model, 131,072: side by side, or ever nearer to one point, the worst that was found | 39 ms, 300 ms |
+| The most shapes of one model: 16,384 balls | 4 ms |
 
-One tick in a hundred with people who walk took longer than 1.2 ms at a load of 10 and than 4.5 ms at 25, where the slowest took 8.9 ms. It was not measured on a machine that does nothing else. The boxes of a cell are in a tree, so a body looks only at those near it. How the time goes up with more boxes was not measured either.
+The last three rows were measured once and not by the bench, at a load of 14. So the worst model that is accepted takes less than half a second. Without a limit a model of 500 hulls with 1,024 points would take 37 s. Now two of them are solid, after 49 ms.
+
+It was not measured on a machine that does nothing else. The things of a cell are in a tree and so are the triangles and shapes of a model, so a body looks only at those near it. Nobody measured how the time goes up with more things or triangles, except for the worst case: beside 131,072 triangles that are all in one place, a tick takes 121 to 295 ms for one body, every time.
 
 ## What is missing
 
 - **Bodies do not push or block each other.** They go through one another.
 - A thing that reaches further than one cell from its own cell is not met there.
-- A tick is a sixtieth of a second, the rate with which every game starts. A system is not told the rate of a save.
+- A thing has the size of its model. The scale of a placed thing is not read yet by any crate.
+- A thing that moves takes its shapes with it, but its cell is made anew in every tick in which it does.
 - Nothing carries a body along: neither a lift nor a turning thing. It pushes him out of its way.
 - Beyond 262,144 units from the middle of a world a position has steps of 1/32, and bodies start to tremble.
+- Nothing limits how many triangles a body can touch at once. A model made to do harm can have 131,072 of them in one place, and slows down every tick of whoever stands there.
 - There is no swimming, crawling, climbing or flying, and a fall hurts nobody.
 
 ## The library
@@ -117,11 +168,14 @@ What its answers cannot be used for here. The way of a body is found in `src/mov
 | --- | --- |
 | `cast_shapes`: the first thing that a moving shape meets | The place is up to 0.14 units off and the direction of the side up to 0.08. It once met something that is not on the way. The test `the_search_of_the_library_is_too_far_off_for_a_body_that_stands` holds it, and fails when the library gets better |
 | `closest_points` of a line and a triangle or a box | The distance is good, but the point was up to 0.8 units beside the nearest one. Measured once, and no test holds it |
+| `ConvexPolyhedron::from_convex_hull` | Of points on a coarse grid it now and then leaves one far outside: up to 90 units in 2,000 tries. The test `the_hull_of_the_library_leaves_points_far_outside` holds it. So `src/solids/hull.rs` makes the hull, on a grid of 1,024 steps for each unit, where the answer is exact |
 
 ## The same on every system
 
 The documentation of the library names the feature and promises nothing for the library alone. The [promise](https://rapier.rs/docs/user_guides/rust/determinism) is that of Rapier: the same on every machine that keeps to IEEE 754-2008, with this feature and without `simd8`. So the crate measures it. `tests/equal_results.rs` asks 10,000 questions that a seed decides and has one hash of the exact bits of all answers: the first thing on a line, the first thing that a moving person meets, distances, nearest points, how deep a person is in something, and what a tree of boxes finds. Every field of an answer counts. Among them are the nasty ones: touching, along a face, along an edge, at a corner, a triangle without an area, a person who starts inside something or does not move, and places 131,072 units from the middle of the world, where a number has steps of 1/64. Two kinds ask what a person needs in every tick, starting exactly where he touches: on or beside one thing, and in the corner of a floor and a wall, along, against and away from it.
 
-The merge queue runs the test on Linux, on macOS and on Windows. When a hash differs, the message names the kind of question. On one x86-64 machine the hash was the same without optimisation, with it, with every vector instruction that the processor has, and for the program for Windows under Wine. Without `enhanced-determinism` it is the same in a plain program and another one as soon as the program may use the newer instructions (AVX2 and FMA). So a second test looks whether the switch is on.
+The merge queue runs both on Linux, on macOS and on Windows. When a hash differs, the message names the kind of question. On one x86-64 machine the hash was the same without optimisation, with it, with every vector instruction that the processor has, and for the program for Windows under Wine. Without `enhanced-determinism` it is the same in a plain program and another one as soon as the program may use the newer instructions (AVX2 and FMA). So a second test looks whether the switch is on.
+
+`a_walk_among_shapes_has_one_hash_on_every_system` does the same for this crate. For each kind of shape 16 bodies walk and jump for 300 ticks between 198 things that stand askew, over a floor of 2,048 triangles, half of them in the middle of the world and half at its end. Every place and every speed counts.
 
 An answer with something in it that is no number counts as such and not by its bits, because processors write that differently. There is none in the 10,000.
