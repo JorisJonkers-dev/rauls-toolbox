@@ -12,12 +12,14 @@ role = "support"
 
 [dev-dependencies]
 bevy.workspace = true
+nvdata-land = { path = "../../../crates/nvdata-land", features = ["writer"] }
 nvdata-testkit = { path = "../../../crates/nvdata-testkit" }
 nvengine-app = { path = "../nvengine-app" }
 nvengine-extenders = { path = "../nvengine-extenders" }
 nvengine-input = { path = "../nvengine-input" }
 nvengine-loop = { path = "../nvengine-loop" }
 nvengine-mirror = { path = "../nvengine-mirror" }
+nvengine-render = { path = "../nvengine-render" }
 nvengine-settings = { path = "../nvengine-settings" }
 nvengine-world = { path = "../nvengine-world" }
 nvsim-core = { path = "../../../crates/nvsim-core" }

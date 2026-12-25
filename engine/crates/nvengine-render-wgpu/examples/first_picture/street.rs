@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! A made-up street around the things of [`crate::world`], for whoever looks at the sky: houses, poles and a
-//! water tower stand before it on every side and throw shadows.
+//! A made-up street in the valley of [`crate::world`], around its things: houses, poles and two water towers
+//! stand before the sky on every side and throw shadows.
 
 use bevy::math::Vec3;
 use nvdata_nif::model::ModelPart;
 use nvengine_world::axes::to_plugin;
 
-use crate::world::{More, block, moved, squares, texture};
+use crate::world::{Street, block, moved, squares, texture};
 
-pub fn street() -> More {
-    More {
+pub fn street() -> Street {
+    Street {
         models: models(),
         textures: textures(),
         things: THINGS.to_vec(),
@@ -20,10 +20,6 @@ pub fn street() -> More {
 /// The models by name, each with its parts.
 fn models() -> Vec<(&'static str, Vec<ModelPart>)> {
     vec![
-        (
-            "dust",
-            vec![part([400.0, 0.1, 400.0], Vec3::NEG_Y * 0.05, "dust", 100.0)],
-        ),
         ("wide", house(9.0, 6.0)),
         ("deep", house(6.0, 9.0)),
         ("pole", pole()),
@@ -35,7 +31,6 @@ fn models() -> Vec<(&'static str, Vec<ModelPart>)> {
 /// The textures by name.
 fn textures() -> Vec<(&'static str, Vec<u8>)> {
     vec![
-        ("dust", squares(0x00a4_8a68, 0x009c_8262)),
         ("wall", squares(0x00b8_ac98, 0x00b2_a692)),
         ("roof", squares(0x006e_4438, 0x0068_4034)),
         ("dark", squares(0x0024_2826, 0x0020_2422)),
@@ -46,8 +41,7 @@ fn textures() -> Vec<(&'static str, Vec<u8>)> {
 }
 
 /// What stands where: the name of a model, and metres to the east and to the south.
-const THINGS: [(&str, f32, f32); 31] = [
-    ("dust", 0.0, 0.0),
+const THINGS: [(&str, f32, f32); 30] = [
     // North.
     ("wide", -17.0, -30.0),
     ("deep", 3.0, -34.0),

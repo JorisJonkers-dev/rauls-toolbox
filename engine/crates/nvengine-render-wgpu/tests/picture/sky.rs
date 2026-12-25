@@ -35,7 +35,7 @@ impl Shown {
     }
 
     /// The real sky at a place and a time, and that of the almanac.
-    fn sky_at(&mut self, place: usize, civil: Civil) -> nvsim_almanac::Sky {
+    pub fn sky_at(&mut self, place: usize, civil: Civil) -> nvsim_almanac::Sky {
         let (name, place) = PLACES[place];
         self.set(PLACE.name(), SettingValue::Text(name.to_owned()));
         self.app.insert_resource(SkyTime(Some(civil)));
@@ -62,7 +62,7 @@ impl Shown {
     }
 }
 
-fn civil(year: i32, month: u8, day: u8, hour: f64) -> Civil {
+pub fn civil(year: i32, month: u8, day: u8, hour: f64) -> Civil {
     Civil::new(year, month, day, hour * 3600.0).unwrap()
 }
 

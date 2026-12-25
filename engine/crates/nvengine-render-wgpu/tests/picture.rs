@@ -16,6 +16,8 @@
 //! A machine without a graphics driver has nothing to draw with. This program then has another test,
 //! whose name says that everything is left out.
 
+#[path = "picture/ground.rs"]
+mod ground;
 #[path = "../examples/first_picture/moon.rs"]
 mod moon;
 #[path = "picture/sky.rs"]
@@ -77,6 +79,15 @@ fn all_steps() {
     step("the Milky Way is in place", sky::milky_way);
     step("another picture is seen at once", sky::other_maps);
     step("the moon of 2021 is that of NASA", sky::year_of_nasa);
+    step(
+        "the hills are where their rule has them",
+        ground::hills_in_place,
+    );
+    step("there is no hole between two cells", ground::no_hole);
+    step("a cell that is far away is gone", ground::far_is_gone);
+    step("a hill throws its shadow on the ground", ground::shadows);
+    step("each point mixes the textures by itself", ground::mixed);
+    step("the room has only what is in it", ground::room);
     step("another backend leaves nothing", another_backend);
 }
 
@@ -124,7 +135,18 @@ impl Shown {
             width: WIDTH,
             height: HEIGHT,
         };
-        let folder = world::show(&mut app, target, world::More::default());
+        let folder = world::show(
+            &mut app,
+            target,
+            world::Made {
+                worldspace: world::FLAT,
+                street: world::Street::default(),
+                around: ground::AROUND,
+                // Fewer pixels take less time, and no test looks at them.
+                pixels: 64,
+                after: Some(ground::chart()),
+            },
+        );
         // What `App::run` does before the first frame.
         app.finish();
         app.cleanup();
@@ -339,11 +361,13 @@ impl RenderBackend for Blind {
 }
 
 fn another_backend(shown: &mut Shown) {
-    assert!(area(&shown.picture(), green).is_some());
+    let colours = |shown: &mut Shown| {
+        let picture = shown.picture();
+        let colours = picture.pixels().map(|(_, colour)| colour);
+        colours.collect::<std::collections::BTreeSet<_>>().len()
+    };
+    assert!(colours(shown) > 1);
     let mut renderer = shown.app.world_mut().resource_mut::<Renderer>();
     renderer.switch_to(Blind);
-    let picture = shown.picture();
-    let colours: std::collections::BTreeSet<_> =
-        picture.pixels().map(|(_, colour)| colour).collect();
-    assert_eq!(colours.len(), 1, "{colours:?}");
+    assert_eq!(colours(shown), 1);
 }

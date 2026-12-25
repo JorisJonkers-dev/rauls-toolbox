@@ -19,7 +19,10 @@ use nvsim_world::Position;
 use nvsim_world::rows::reference::ReferenceRow;
 
 use crate::digest::{DigestBackend, Digests, sky};
-use crate::{CameraState, InstanceId, RenderCaps, RenderPlugins, Renderer, Scene, SceneFrame, Sky};
+use crate::{
+    CameraState, CellId, GroundPoint, GroundState, InstanceId, LayerState, RenderBackend,
+    RenderCaps, RenderPlugins, Renderer, Scene, SceneFrame, Sky,
+};
 
 type Delta = ProjectionDelta<ReferenceRow>;
 
@@ -302,4 +305,68 @@ fn the_scene_is_seen_from_where_the_camera_is_in_this_frame() {
     };
     app.insert_resource(camera);
     assert_eq!(frame(&mut app, Vec::new(), 0.0).camera, camera);
+}
+
+#[test]
+fn the_ground_of_a_cell_is_in_the_digest_and_no_ground_is_not() {
+    let hash = |ground: Option<GroundState>| {
+        let mut frame = SceneFrame::default();
+        frame.ground.begin();
+        if let Some(ground) = ground {
+            let ground = Arc::new(ground);
+            frame.ground.set(CellId(id(1)), Arc::clone(&ground), ground);
+        }
+        let mut backend = DigestBackend::default();
+        backend.submit(&frame);
+        backend.digests().last()
+    };
+    let flat = || {
+        let point = GroundPoint {
+            place: Vec3::ZERO,
+            normal: Vec3::Y,
+            colour: [255; 3],
+        };
+        GroundState {
+            points: vec![point; GroundState::SIDE * GroundState::SIDE],
+            quarters: Default::default(),
+        }
+    };
+    let changes: [fn(&mut GroundState); 6] = [
+        |_| {},
+        |ground| ground.points[7].place.y = 1.0,
+        |ground| ground.points[7].normal = Vec3::X,
+        |ground| ground.points[7].colour = [255, 254, 255],
+        |ground| ground.quarters[1].base = Some("textures\\made\\sand.dds".into()),
+        |ground| {
+            let opacity = vec![9; GroundState::QUARTER_SIDE * GroundState::QUARTER_SIDE];
+            ground.quarters[1].layers.push(LayerState {
+                texture: None,
+                opacity: opacity.into(),
+            });
+        },
+    ];
+    let hashes = changes.map(|change| {
+        let mut ground = flat();
+        change(&mut ground);
+        hash(Some(ground))
+    });
+    let hashes: Vec<_> = hashes.into_iter().chain([hash(None)]).collect();
+    for (number, one) in hashes.iter().enumerate() {
+        assert!(!hashes[number + 1..].contains(one), "{number}");
+    }
+}
+
+#[test]
+fn the_triangles_of_a_quarter_cover_it_once_and_face_up() {
+    let side = u16::try_from(GroundState::QUARTER_SIDE).unwrap();
+    let mut squares = vec![0; usize::from(side - 1).pow(2)];
+    for triangle in GroundState::triangles() {
+        let [a, b, c] = triangle.map(|point| [point % side, point / side].map(i32::from));
+        // Twice the area, which is above zero when the points go against the clock.
+        let twice = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+        assert_eq!(twice, 1, "{triangle:?}");
+        let [west, south] = [0, 1].map(|axis| a[axis].min(b[axis]).min(c[axis]));
+        squares[usize::try_from(south * i32::from(side - 1) + west).unwrap()] += 1;
+    }
+    assert!(squares.iter().all(|triangles| *triangles == 2));
 }

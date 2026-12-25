@@ -7,10 +7,11 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 | Item | Is |
 | --- | --- |
 | `RenderPlugins` | The one plugin group of this crate |
-| `SceneFrame` | Everything that is drawn in one frame: the camera, the meshes, and how far the frame is between two ticks. It holds no type of a graphics library. |
+| `SceneFrame` | Everything that is drawn in one frame: the camera, the meshes, the ground, and how far the frame is between two ticks. It holds no type of a graphics library. |
 | `Tracked` | The state of many things after the last two ticks, and a list of what changed since the last frame |
 | `Scene` | Resource: the `SceneFrame` of this frame, to read it |
 | `Sky`, `SkyState` | Resource: the sky, with the air, the sun, the moon, the planets, the stars, the Milky Way and the light that they give. Nothing in it is the plain sky, in which there is one colour. [nvengine-sky](../nvengine-sky) fills it. |
+| `GroundState`, `CellId` | The ground of one cell: 33 by 33 points, and for each quarter its textures with their opacity at each point |
 | `CameraState` | Resource: where the scene is seen from. Nothing moves it yet. |
 | `RenderBackend`, `RenderCaps` | The seam: what draws takes a `SceneFrame`, and says what it can do |
 | `MaterialModel` | A way in which a surface takes the light. A backend lists those that it has. |
@@ -22,10 +23,22 @@ Everything is in the stage `Present`, after the mirrors. The scene of the last f
 
 - A mesh is a placed reference whose object has a model, and `MeshState` names the file of it. A reference without a model is seen as nothing, so it is not in the frame. That the game does the same is a `[hypothesis]`.
 - A mesh has its state after the last tick and after the one before it. `fraction` says how far the frame is between the two, so what moves is drawn that far between them. A frame without a tick changes `fraction` and nothing else.
+- Only what is near the camera is in the frame: what `Near` of [nvengine-world](../nvengine-world#what-is-near) shows.
 - `changed` names what is new, what has other states than in the last frame, and what is gone. What is gone has no state. So a backend uploads only that and needs to look at nothing else.
 - For a backend that was just switched on, everything is new, whether it is the first or takes the place of another.
 - The sky is shared and not copied. As long as nobody made a new one, the frame has the same `Arc`, and by that a backend knows that there is nothing to do.
 - After a load every reference is new. Nothing glides from where it stood in the game before.
+
+## The ground
+
+A cell that has a land has a `GroundState`. One without shows none, and so does one whose land is damaged; the problems from the start of the game name that record.
+
+- **Neighbours meet without a gap.** Both have the points of their border, and the place of a point is worked out from the zero of the world in whole steps. So both cells get the same number down to the last bit. When a plugin changed the heights of one cell at its border and not those of the other, the plugins themselves have a step there, and it is shown.
+- Each square between four points is cut in two triangles, one way and the other way by turns. Which way the game cuts them is open.
+- A point without a normal gets one from the heights around it. At the border of a cell only one side of it is known, so there the light can have an edge.
+- The textures are the names of files. A backend mixes them.
+
+The quarters, the rows of the opacity and the direction of the axes are those of [cell-world-land](../../../specs/records/cell-world-land.md), and several of them are a `[hypothesis]` there.
 
 ## A test of what is drawn
 
@@ -39,7 +52,7 @@ The hash is the SHA-256 of `StateHash` in [nvsim-core](../../../crates/nvsim-cor
 | --- | --- |
 | A place | 1/1024 of a metre |
 | `fraction` | 1/1024 |
-| The two directions that a rotation gives, ahead and up | 1/4096 |
+| The two directions that a rotation gives, ahead and up, and where the ground faces | 1/4096 |
 | An angle | 1/4096 of a radian |
 | A direction in the sky | 1/4096, which is about a twentieth of the radius of the real moon |
 | The radius of the sun and the moon | 1/262144 of a radian |

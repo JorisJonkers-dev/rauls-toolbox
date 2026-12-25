@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! A made-up world: one archive with models and textures, and one plugin that places them. Code makes
-//! every byte of it, with the generators that the tests use.
+//! A made-up world: one archive with models and textures, and one plugin with hills, a room and a few
+//! things. Code makes every byte of it, with the generators that the tests use.
+
+#[path = "hills.rs"]
+pub mod hills;
+#[path = "room.rs"]
+pub mod room;
 
 use std::path::Path;
 use std::sync::Arc;
@@ -13,17 +18,19 @@ use nvdata_resolve::FormId;
 use nvdata_testkit::TempDir;
 use nvdata_testkit::dds::{Layout, masked_file};
 use nvdata_testkit::lod_bsa::BsaBuilder;
+use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
 use nvengine_app::EnginePlugins;
 use nvengine_assets::{AssetPlugins, AssetSource, GameFiles, Layers};
 use nvengine_loop::RunningGame;
 use nvengine_render::CameraState;
 use nvengine_render_wgpu::{Target, WgpuPlugins};
+use nvengine_world::CameraSpace;
 use nvengine_world::axes::to_plugin;
 use nvsim_core::{CommandSource, Grants};
 use nvsim_game::{Setup, Simulation};
-use nvsim_testkit::{Plugins, id, object, placed, schema};
-use nvsim_world::WorldCommand;
+use nvsim_testkit::{CellSpec, Plugins, id, object, placed, schema, worldspace};
 use nvsim_world::commands::move_;
+use nvsim_world::{Space, WorldCommand};
 
 /// A red box of a metre.
 pub const BOX: Placed = Placed(0x10, Vec3::new(-1.5, 0.5, 0.0));
@@ -52,9 +59,9 @@ impl Placed {
     }
 }
 
-/// What a program puts into the world besides, or nothing.
+/// The parts of a street, or nothing.
 #[derive(Default)]
-pub struct More {
+pub struct Street {
     /// The models by name, each with its parts.
     pub models: Vec<(&'static str, Vec<ModelPart>)>,
     /// The textures by name.
@@ -63,12 +70,37 @@ pub struct More {
     pub things: Vec<(&'static str, f32, f32)>,
 }
 
+/// The first model of a street and the first thing in it.
+const STREET: [u32; 2] = [0x380, 0x400];
+
+/// The stones on the hills, from the smallest.
+const STONES: [u32; 3] = [10, 11, 12];
+
+/// The worldspace without a land. Nothing is there but the things.
+pub const FLAT: u32 = 0x200;
+
+/// How the world is made.
+pub struct Made {
+    /// The worldspace in which the things stand, and the camera before them.
+    pub worldspace: u32,
+    /// What stands around them on the hills.
+    pub street: Street,
+    /// How many cells of hills there are on each side of the middle one.
+    pub around: u16,
+    /// How many pixels a texture has along each side: a power of two.
+    pub pixels: u32,
+    /// A plugin after that of the world.
+    pub after: Option<PluginFile>,
+}
+
 /// An app with the whole engine that shows the world. The folder goes when it is dropped.
-pub fn show(app: &mut App, target: Target, more: More) -> TempDir {
+pub fn show(app: &mut App, target: Target, made: Made) -> TempDir {
+    let camera_in = Space::World(id(0, made.worldspace));
     let folder = TempDir::new("made-up-world");
     app.add_plugins((EnginePlugins, AssetPlugins, WgpuPlugins(target)))
-        .insert_resource(game(&more))
-        .insert_resource(files(folder.path(), more))
+        .insert_resource(game(&made))
+        .insert_resource(files(folder.path(), made))
+        .insert_resource(CameraSpace(Some(camera_in)))
         .insert_resource(CameraState {
             place: Vec3::new(0.0, 1.6, 6.0),
             rotation: Quat::IDENTITY,
@@ -77,14 +109,23 @@ pub fn show(app: &mut App, target: Target, more: More) -> TempDir {
     folder
 }
 
+/// Where the camera is: in the room or on the hills.
+#[allow(dead_code, reason = "the tests go in by themselves")]
+pub fn space(in_room: bool) -> CameraSpace {
+    CameraSpace(Some(if in_room {
+        Space::Inside(id(0, room::ROOM))
+    } else {
+        Space::World(id(0, hills::WORLD))
+    }))
+}
+
 /// The plugin. Every object has a model but one.
-fn game(more: &More) -> RunningGame {
+fn game(made: &Made) -> RunningGame {
     let named = |number, model: &str| {
         let path = format!("made\\{model}.nif\0");
         object(number).sub(b"MODL", path.as_bytes())
     };
-    let at = |number, base, place| placed(number, base, to_plugin(place));
-    let mut records = vec![
+    let objects = [
         named(1, "ground"),
         named(2, "box"),
         named(3, "post"),
@@ -92,29 +133,40 @@ fn game(more: &More) -> RunningGame {
         named(5, "fence"),
         named(LOST, "lost"),
         object(7),
-        at(BOX.0, 2, BOX.1),
-        at(POST.0, 3, POST.1),
-        at(0x21, 5, Vec3::new(0.0, 0.5, -3.0)),
-        // Right in front of the camera, and it is seen as nothing.
-        at(0x22, 7, Vec3::new(0.0, 1.6, 5.0)),
+        named(8, "room"),
+        named(STONES[0], "pebble"),
+        named(STONES[1], "stone"),
+        named(STONES[2], "rock"),
     ];
-    // A street has a ground of its own, and a board that shines by itself looks wrong in one at night.
-    if more.things.is_empty() {
-        records.extend([at(0x20, 1, Vec3::ZERO), at(BOARD.0, 4, BOARD.1)]);
-    }
-    let base = |model: &str| {
-        let place = more.models.iter().position(|(name, _)| *name == model);
-        0x100 + u32::try_from(place.expect("the model is there")).expect("there are few")
+    let of_street = (STREET[0]..).zip(&made.street.models);
+    let of_street = of_street.map(|(number, (name, _))| named(number, name));
+    let objects = objects.into_iter().chain(of_street);
+    let objects = objects.fold(GroupSpec::top(b"STAT"), GroupSpec::record);
+    let in_room = [
+        (8, Vec3::ZERO),
+        (2, Vec3::new(3.2, 0.5, -2.2)),
+        (3, Vec3::new(-3.6, 1.0, 2.6)),
+        (4, room::LAMP),
+    ];
+    // They are where the cell that stands for the whole worldspace has them, and not in that of their place.
+    let world = |number, cells| {
+        let mut stand_in = CellSpec::new(RecordSpec::new(b"CELL", number + 1), Vec::new());
+        if number == made.worldspace {
+            stand_in.persistent = things(&made.street);
+        }
+        worldspace(RecordSpec::new(b"WRLD", number), stand_in, cells)
     };
-    records.extend(more.models.iter().map(|(name, _)| named(base(name), name)));
-    records.extend(
-        (0x200..)
-            .zip(&more.things)
-            .map(|(number, (name, east, south))| {
-                at(number, base(name), Vec3::new(*east, 0.0, *south))
-            }),
-    );
-    let plugins = Plugins::new(&[("Made Up.esm", &[], &records)]);
+    let hills = world(hills::WORLD, hills::cells(made.around, STONES));
+    let groups = hills::textures().into_iter().chain([
+        objects,
+        room::group(&in_room),
+        hills,
+        world(FLAT, Vec::new()),
+    ]);
+    let file = groups.fold(PluginFile::new(), PluginFile::group);
+    let files = [("Made Up.esm", file)].into_iter();
+    let files = files.chain(made.after.clone().map(|after| ("After.esp", after)));
+    let plugins = Plugins::from_files(&files.collect::<Vec<_>>());
     let setup = Setup {
         order: plugins.order().clone(),
         records: plugins.records(),
@@ -130,8 +182,33 @@ fn game(more: &More) -> RunningGame {
     RunningGame::new(simulation)
 }
 
+/// The things before the camera, and the street around them.
+fn things(street: &Street) -> Vec<RecordSpec> {
+    let at = |number, base, place| placed(number, base, to_plugin(place));
+    let mut things = vec![
+        at(BOX.0, 2, BOX.1),
+        at(POST.0, 3, POST.1),
+        at(0x21, 5, Vec3::new(0.0, 0.5, -3.0)),
+        // Right in front of the camera, and it is seen as nothing.
+        at(0x22, 7, Vec3::new(0.0, 1.6, 5.0)),
+    ];
+    // A street is on the hills, and a board that shines by itself looks wrong in one at night.
+    if street.things.is_empty() {
+        things.extend([at(0x20, 1, Vec3::ZERO), at(BOARD.0, 4, BOARD.1)]);
+    }
+    let base = |model: &str| {
+        let place = street.models.iter().position(|(name, _)| *name == model);
+        STREET[0] + u32::try_from(place.expect("the model is there")).expect("there are few")
+    };
+    let of_street = (STREET[1]..).zip(&street.things);
+    things.extend(of_street.map(|(number, (name, east, south))| {
+        at(number, base(name), Vec3::new(*east, 0.0, *south))
+    }));
+    things
+}
+
 /// Writes the archive and opens it.
-fn files(folder: &Path, more: More) -> GameFiles {
+fn files(folder: &Path, made: Made) -> GameFiles {
     let ground = ModelPart {
         textures: texture("grass"),
         ..block([12.0, 0.1, 12.0], 6.0)
@@ -172,6 +249,9 @@ fn files(folder: &Path, more: More) -> GameFiles {
     let mut archive = BsaBuilder::new().compressed();
     for (name, part) in [
         ("ground", ground),
+        ("pebble", hills::stone(0.5, 91)),
+        ("stone", hills::stone(1.5, 93)),
+        ("rock", hills::stone(3.6, 95)),
         ("box", red),
         ("post", post),
         ("board", board),
@@ -179,9 +259,10 @@ fn files(folder: &Path, more: More) -> GameFiles {
     ] {
         archive = archive.file(&format!("meshes/made/{name}.nif"), &nif(vec![part]));
     }
-    for (name, parts) in more.models {
+    for (name, parts) in made.street.models {
         archive = archive.file(&format!("meshes/made/{name}.nif"), &nif(parts));
     }
+    archive = archive.file("meshes/made/room.nif", &nif(room::walls()));
     for (name, bytes) in [
         ("grass", squares(0x0046_7a3c, 0x003a_6632)),
         ("paint", squares(0x00c8_281e, 0x00a0_2018)),
@@ -189,9 +270,13 @@ fn files(folder: &Path, more: More) -> GameFiles {
         ("bars", bars()),
     ]
     .into_iter()
-    .chain(more.textures)
+    .chain(made.street.textures)
     {
         archive = archive.file(&format!("textures/made/{name}.dds"), &bytes);
+    }
+    let land = hills::files(made.pixels);
+    for (name, bytes) in land.into_iter().chain(room::files(made.pixels)) {
+        archive = archive.file(&format!("textures/{name}.dds"), &bytes);
     }
     let path = folder.join("Made Up.bsa");
     std::fs::write(&path, archive.build()).expect("the folder can be written");

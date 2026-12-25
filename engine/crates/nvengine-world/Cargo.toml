@@ -1,6 +1,6 @@
 [package]
 name = "nvengine-world"
-description = "What the plugins place in the world as entities: a placed reference at its place"
+description = "What the plugins place in the world as entities, the land of the cells, and which of both is near"
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
@@ -13,11 +13,12 @@ role = "adapter"
 [dependencies]
 bevy.workspace = true
 nvdata-resolve = { path = "../../../crates/nvdata-resolve" }
+nvengine-loop = { path = "../nvengine-loop" }
 nvengine-mirror = { path = "../nvengine-mirror" }
+nvengine-settings = { path = "../nvengine-settings" }
 nvsim-world = { path = "../../../crates/nvsim-world" }
 
 [dev-dependencies]
-nvengine-loop = { path = "../nvengine-loop" }
 nvsim-core = { path = "../../../crates/nvsim-core" }
 
 [lints]

@@ -1,0 +1,70 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! [`Cells`]: the land of every cell of the game that runs, by its place.
+
+use std::collections::HashMap;
+use std::fmt;
+
+use bevy::ecs::resource::Resource;
+use bevy::ecs::system::{Res, ResMut};
+use nvdata_resolve::FormId;
+use nvengine_loop::{Deltas, RunningGame};
+use nvsim_world::Space;
+use nvsim_world::rows::cell::{CellRow, LandRow, cells};
+use nvsim_world::rows::reference::ReferenceRow;
+
+use crate::near::Spot;
+
+/// The land of every cell that has one, by the place of the cell. The land itself is shared with the simulation and not
+/// copied.
+#[derive(Resource, Default)]
+// state: presentation
+pub struct Cells(HashMap<Spot, (FormId, LandRow)>);
+
+impl fmt::Debug for Cells {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "Cells({} with a land)", self.0.len())
+    }
+}
+
+impl Cells {
+    /// The cells of these rows. Of two at one place that both have a land, the one with the higher id counts, which
+    /// is a choice of this engine. The ground of
+    /// an inner cell is a model like everything else in it, so a land in one is not shown.
+    #[must_use]
+    pub fn new(rows: impl IntoIterator<Item = (FormId, CellRow)>) -> Self {
+        let mut rows: Vec<_> = rows.into_iter().collect();
+        rows.sort_unstable_by_key(|(id, _)| *id);
+        let rows = rows.into_iter().filter_map(|(id, row)| {
+            let (Space::World(_), Some(grid), Some(land)) = (row.space, row.grid, row.land) else {
+                return None;
+            };
+            let space = row.space;
+            Some((Spot { space, grid }, (id, land)))
+        });
+        Self(rows.collect())
+    }
+
+    /// The cell at this place and its land, when it has one.
+    #[must_use]
+    pub fn land(&self, spot: Spot) -> Option<(FormId, &LandRow)> {
+        self.0.get(&spot).map(|(id, land)| (*id, land))
+    }
+}
+
+/// Asks the game for its cells when it starts and after a load. Nothing in play changes them.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "a system takes its parameters by value"
+)]
+pub(crate) fn ask(
+    references: Res<'_, Deltas<ReferenceRow>>,
+    game: Option<Res<'_, RunningGame>>,
+    mut shown: ResMut<'_, Cells>,
+) {
+    // Whoever follows a game starts anew in the same frame.
+    if references.start.is_some() {
+        let rows = game.map(|game| cells(game.world().stores().forms()));
+        *shown = Cells::new(rows.unwrap_or_default());
+    }
+}

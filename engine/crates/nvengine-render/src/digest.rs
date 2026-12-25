@@ -19,13 +19,15 @@
 //! from the start and one that came later agree.
 
 use std::collections::BTreeMap;
+use std::fmt::Debug;
 use std::sync::{Arc, Mutex};
 
 use bevy::math::{Mat3, Vec3};
 use nvbase_digest::Sha256;
 use nvsim_core::{Precision, StateHash};
 
-use crate::frame::{CameraState, InstanceId, MeshState, SceneFrame};
+use crate::frame::{CameraState, InstanceId, MeshState, SceneFrame, Tracked};
+use crate::ground::{CellId, GroundPoint, GroundState, LayerState};
 use crate::sky::{
     AirState, LightState, MilkyWayState, MoonState, SkyState, StarState, StarlightState, SunState,
 };
@@ -50,6 +52,7 @@ const LIGHT: f32 = 1.0 / 4096.0;
 #[derive(Debug, Default)]
 pub struct DigestBackend {
     scene: BTreeMap<InstanceId, [MeshState; 2]>,
+    ground: BTreeMap<CellId, [Arc<GroundState>; 2]>,
     digests: Digests,
 }
 
@@ -81,25 +84,34 @@ impl RenderBackend for DigestBackend {
     /// Panics when the frame leaves out something that changed: a backend that draws would show the
     /// old state from then on.
     fn submit(&mut self, frame: &SceneFrame) {
-        let meshes = &frame.meshes;
-        let states = |id| Some([meshes.previous(id)?.clone(), meshes.current(id)?.clone()]);
-        for id in meshes.changed() {
-            match states(id) {
-                Some(new) => self.scene.insert(id, new),
-                None => self.scene.remove(&id),
-            };
-        }
-        let there: BTreeMap<_, _> = meshes.keys().map(|id| (id, states(id).unwrap())).collect();
-        assert_eq!(
-            self.scene, there,
-            "the frame does not list all that changed"
-        );
-        let digest = digest(frame, &self.scene);
+        take_in(&mut self.scene, &frame.meshes);
+        take_in(&mut self.ground, &frame.ground);
+        let digest = digest(frame, &self.scene, &self.ground);
         self.digests.0.lock().unwrap().push(digest);
     }
 }
 
-fn digest(frame: &SceneFrame, meshes: &BTreeMap<InstanceId, [MeshState; 2]>) -> Sha256 {
+/// Takes in what the frame lists as changed.
+fn take_in<K: Ord + Copy + Debug, V: Clone + PartialEq + Debug>(
+    kept: &mut BTreeMap<K, [V; 2]>,
+    tracked: &Tracked<K, V>,
+) {
+    let states = |id| Some([tracked.previous(id)?.clone(), tracked.current(id)?.clone()]);
+    for id in tracked.changed() {
+        match states(id) {
+            Some(new) => kept.insert(id, new),
+            None => kept.remove(&id),
+        };
+    }
+    let there: BTreeMap<_, _> = tracked.keys().map(|id| (id, states(id).unwrap())).collect();
+    assert_eq!(*kept, there, "the frame does not list all that changed");
+}
+
+fn digest(
+    frame: &SceneFrame,
+    meshes: &BTreeMap<InstanceId, [MeshState; 2]>,
+    ground: &BTreeMap<CellId, [Arc<GroundState>; 2]>,
+) -> Sha256 {
     let camera = &frame.camera;
     let mut hash = StateHash::new(Precision::Rounded);
     hash.rounded(frame.fraction, FRACTION);
@@ -115,11 +127,43 @@ fn digest(frame: &SceneFrame, meshes: &BTreeMap<InstanceId, [MeshState; 2]>) -> 
             vector(&mut hash, state.place, PLACE);
         }
     }
-    // The plain sky adds nothing.
+    // A scene without ground adds nothing, and nor does the plain sky.
+    if !ground.is_empty() {
+        hash.len(ground.len());
+        for (id, [_, state]) in ground {
+            hash.put(&id.0);
+            add_ground(&mut hash, state);
+        }
+    }
     if let Some(sky) = &frame.sky {
         add_sky(&mut hash, sky);
     }
     hash.finish()
+}
+
+fn add_ground(hash: &mut StateHash, ground: &GroundState) {
+    let GroundState { points, quarters } = ground;
+    hash.len(points.len());
+    for point in points {
+        let GroundPoint {
+            place,
+            normal,
+            colour,
+        } = *point;
+        vector(hash, place, PLACE);
+        vector(hash, normal, DIRECTION);
+        for part in colour {
+            hash.put(&part);
+        }
+    }
+    for quarter in quarters {
+        hash.put(quarter.base.as_deref().unwrap_or(""));
+        hash.len(quarter.layers.len());
+        for LayerState { texture, opacity } in &quarter.layers {
+            hash.put(texture.as_deref().unwrap_or(""));
+            hash.put(&**opacity);
+        }
+    }
 }
 
 fn add_sky(hash: &mut StateHash, sky: &SkyState) {

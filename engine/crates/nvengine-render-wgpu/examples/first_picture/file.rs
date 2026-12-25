@@ -20,9 +20,9 @@ use nvsim_almanac::{Moment, Moon, stars, turn};
 
 use crate::clock::{Clock, MONTHS, real, seen, through_lens};
 use crate::label::Label;
-use crate::street::street;
 use crate::words::Words;
-use crate::{label, moon, world};
+use crate::world::{hills, room};
+use crate::{label, made, moon, world};
 
 /// Where the camera looks.
 #[derive(Debug, Clone, Copy)]
@@ -33,10 +33,22 @@ pub enum Ahead {
     Side(f32),
 }
 
+/// Where the camera is.
+#[derive(Debug, Clone, Copy)]
+pub enum From {
+    /// In the street.
+    Street,
+    /// In the room.
+    Room,
+    /// On the hills, so many metres to the east and to the north of the street, at the height of the eyes.
+    Hills(Vec2),
+}
+
 /// What the picture of the world has in it.
 #[derive(Debug, Clone, Copy)]
 pub struct View {
     ahead: Ahead,
+    pub from: From,
     /// How high the middle of the picture is, in degrees, or as it fits.
     up: Option<f32>,
     /// From the lower edge to the upper one, in degrees.
@@ -50,6 +62,7 @@ impl View {
     pub fn new(ahead: Ahead) -> Self {
         Self {
             ahead,
+            from: From::Street,
             up: None,
             wide: 50.0,
             taste: [
@@ -180,7 +193,7 @@ fn png(sheet: &Sheet) -> Vec<u8> {
     file
 }
 
-/// The app that draws the pictures, with everything loaded.
+/// The app that draws the pictures.
 struct Studio {
     app: App,
     size: UVec2,
@@ -191,20 +204,11 @@ impl Studio {
     fn new(width: u32, height: u32) -> Self {
         let mut app = App::new();
         app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::ZERO));
-        let target = Target::Memory { width, height };
-        let folder = world::show(&mut app, target, street());
+        let folder = world::show(&mut app, Target::Memory { width, height }, made());
         label::add(&mut app);
         app.finish();
         app.cleanup();
         real(&mut app.world_mut().resource_mut::<Settings>(), true);
-        app.update();
-        let waits = |app: &App| {
-            let models = app.world().resource::<Loads<Model>>().pending();
-            models + app.world().resource::<Loads<Image>>().pending()
-        };
-        while waits(&app) > 0 {
-            app.update();
-        }
         Self {
             app,
             size: UVec2::new(width, height),
@@ -212,10 +216,22 @@ impl Studio {
         }
     }
 
+    /// How many files are not read yet.
+    fn waits(&self) -> usize {
+        let world = self.app.world();
+        let models = world.resource::<Loads<Model>>().pending();
+        models + world.resource::<Loads<Image>>().pending()
+    }
+
     fn draw(&mut self, camera: CameraState, words: String) -> Sheet {
         self.app
             .insert_resource(camera)
             .insert_resource(Label(words));
+        // The files of what is near the camera are asked for in the frame in which it comes there.
+        self.app.update();
+        while self.waits() > 0 {
+            self.app.update();
+        }
         let picture = Picture::of(&mut self.app);
         let pixels = picture.pixels().map(|(_, [r, g, b, _])| [r, g, b]);
         Sheet {
@@ -230,6 +246,8 @@ impl Studio {
 pub fn picture(file: &Path, clock: Clock, view: &View) -> std::io::Result<()> {
     let mut studio = Studio::new(1600, 900);
     clock.set(&mut studio.app);
+    let space = world::space(matches!(view.from, From::Room));
+    studio.app.insert_resource(space);
     for (name, number) in view.taste {
         let mut settings = studio.app.world_mut().resource_mut::<Settings>();
         let set = settings.set(&format!("sky.{name}"), SettingValue::Integer(number));
@@ -247,8 +265,12 @@ pub fn picture(file: &Path, clock: Clock, view: &View) -> std::io::Result<()> {
     let fits = (to.y.asin().to_degrees() - view.wide / 6.0).max(view.wide / 4.0);
     let up = view.up.unwrap_or(fits);
     let camera = CameraState {
-        // In the street, with the things of the world ahead.
-        place: around * Vec3::new(0.0, 1.7, 13.0),
+        place: match view.from {
+            // With the things of the world ahead.
+            From::Street => around * Vec3::new(0.0, 1.7, 13.0),
+            From::Room => room::EYE,
+            From::Hills(at) => Vec3::new(at.x, hills::height(at) + 1.7, -at.y),
+        },
         rotation: around * Quat::from_rotation_x(up.to_radians()),
         field_of_view: view.wide.to_radians(),
     };

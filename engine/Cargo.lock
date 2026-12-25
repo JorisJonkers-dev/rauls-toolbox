@@ -3848,6 +3848,7 @@ dependencies = [
  "nvdata-resolve",
  "nvengine-loop",
  "nvengine-mirror",
+ "nvengine-settings",
  "nvengine-world",
  "nvsim-core",
  "nvsim-world",
@@ -3858,6 +3859,7 @@ name = "nvengine-render-wgpu"
 version = "0.0.0"
 dependencies = [
  "bevy",
+ "nvdata-land",
  "nvdata-nif",
  "nvdata-resolve",
  "nvdata-testkit",
@@ -3910,12 +3912,14 @@ name = "nvengine-systest"
 version = "0.0.0"
 dependencies = [
  "bevy",
+ "nvdata-land",
  "nvdata-testkit",
  "nvengine-app",
  "nvengine-extenders",
  "nvengine-input",
  "nvengine-loop",
  "nvengine-mirror",
+ "nvengine-render",
  "nvengine-settings",
  "nvengine-world",
  "nvsim-core",
@@ -3934,6 +3938,7 @@ dependencies = [
  "nvdata-resolve",
  "nvengine-loop",
  "nvengine-mirror",
+ "nvengine-settings",
  "nvsim-core",
  "nvsim-world",
 ]

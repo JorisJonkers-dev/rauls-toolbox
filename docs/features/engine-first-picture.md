@@ -1,9 +1,9 @@
 # A first picture of the engine
 
-Summary: open a window on a small made-up world that the engine draws under the real sky, and fly through it (`cargo run -p nvengine-render-wgpu --example first_picture`).
+Summary: open a window on made-up hills, a dry valley and a room that the engine draws under the real sky, and fly through them (`cargo run -p nvengine-render-wgpu --example first_picture`).
 
 A program that shows what the engine can draw so far. Everything in it is made by code when it starts: the models, their
-textures, the archive that holds them and the plugin that places them. No game and no file of one is needed.
+textures, the archive that holds them and the plugin with the hills, the room and the things. No game and no file of one is needed.
 
 ## State
 
@@ -23,15 +23,26 @@ The first time it builds Bevy's renderer, which takes some minutes. Then a windo
 | --- | --- |
 | W, S, A, D | fly ahead, back, left and right |
 | E, Q | fly up and down |
-| Left Shift | flies four times as fast |
+| Left Shift | flies twelve times as fast |
+| I | goes into the room, and out again |
 | Right mouse button | turns the view while it is held |
 | Escape | closes the window |
 
 The keys of the clock, the place and the moon are on the page of [the real sky](engine-sky.md), and so is how to write a
 picture to a file.
 
-There is a dusty street with houses, two water towers, poles and crates, and in the middle of it a red box that goes up and
-down, a blue post and a white fence with holes. All of it throws shadows, which turn with the clock.
+The hills are 17 by 17 cells, about a kilometre wide, with a dry valley through the middle, rock where it is steep, and
+stones. Sand, gravel, dry grass and rock fade into each other. In the valley is a street with houses, two water towers, poles
+and crates, and in the middle of it a red box that goes up and down, a blue post and a white fence with holes. The hills and
+all that stands on them throw shadows, which turn with the clock. The room is an inner cell with a table and a window.
+Through the window is only the sky, because the hills are in another space.
+
+A picture of a place on the hills goes to a file like this: 60 degrees from north over the east and 3 degrees down, from
+130 metres west and 60 metres south of the street. `from=room` gives the room.
+
+```sh
+mise exec -- cargo run -p nvengine-render-wgpu --example first_picture -- picture hills.png las-vegas 2281-10-19 14:00 60 up=-3 from=-130,-60
+```
 
 To check the middle of that world without a window:
 
@@ -46,6 +57,12 @@ This draws it into memory and compares where each thing is with where it has to 
 - The program first says what it draws with. When no graphics driver is there, it says so and ends with exit code 1.
 - What is seen went the whole way: the plugin is read, the simulation starts, a placed reference becomes a thing in the
   scene, its model is read from the archive, and the renderer draws it.
+- The ground comes from the land of each cell: its heights, the direction in which it faces, its colours, and the textures
+  with how much each covers at every point.
+- Only the cells near the camera are drawn, with what is on them. How many is the setting `world.cells-around` on the page of
+  [the settings](engine-settings.md). A cell goes one cell later than it came, so nothing flickers at a border. What is far
+  away goes on in the simulation.
+- A cell without a land has no ground. A land that is damaged is left out, and the start of the game names it.
 - The box moves by commands to the simulation, 60 times in a second. It is drawn between its last two places, so it goes
   smoothly at any number of pictures in a second.
 - A model that is missing or damaged is seen as a magenta cube, and a texture as magenta and black squares.
@@ -56,6 +73,8 @@ This draws it into memory and compares where each thing is with where it has to 
 - It needs Vulkan on Linux, DirectX 12 or Vulkan on Windows, or Metal on macOS.
 - On Linux the window goes through X11, also in a Wayland session. Without a display the program stops with a message of
   the window library.
+- The ground ends behind the last cell that is shown. There is no far view yet, and nobody stands on the ground: the camera
+  flies through it.
 - One light from the sun or the moon and one from the whole sky. No smooth edges and no water.
 - Models rest. What a skeleton moves, particles and animation are left out, and so is every texture but the one with the
   colours.
@@ -68,4 +87,6 @@ This draws it into memory and compares where each thing is with where it has to 
 - What it draws comes from [`nvengine-render`](../../engine/crates/nvengine-render/), and the models from
   [`nvengine-assets`](../../engine/crates/nvengine-assets/).
 - Design: [docs/design/engine-side.md](../design/engine-side.md), section Rendering.
-- Tests: `engine/crates/nvengine-render-wgpu/tests/picture.rs`.
+- The cells and which of them are near: [`nvsim-world`](../../crates/nvsim-world/) and
+  [`nvengine-world`](../../engine/crates/nvengine-world/).
+- Tests: `engine/crates/nvengine-render-wgpu/tests/picture.rs` and `engine/crates/nvengine-systest/tests/ground.rs`.

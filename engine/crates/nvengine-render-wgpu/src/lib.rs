@@ -18,6 +18,7 @@
 mod adapter;
 mod backend;
 mod draw;
+mod ground;
 mod picture;
 mod sky;
 
@@ -101,6 +102,7 @@ impl Plugin for BackendPlugin {
         draw::add(app, &backend);
         draw::add_view(app);
         sky::add(app, &backend);
+        ground::add(app, &backend);
         if let Target::Memory { width, height } = self.0 {
             picture::add(app, width, height);
         }
