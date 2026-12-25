@@ -71,8 +71,8 @@ pub struct BodyPart {
 
 impl Skin {
     /// The bones of each vertex of a part that has this many, with their weights, as numbers in [`Skin::bones`]. They
-    /// come from the bones, or from the partitions when the bones have none. A weight of 0 is left out. The weights of a
-    /// vertex are those of the file, whatever their sum is.
+    /// come from the bones, or from the partitions for a vertex that no bone names. A weight of 0 is left out. The
+    /// weights of a vertex are those of the file, whatever their sum is.
     #[must_use]
     pub fn influences(&self, vertices: usize) -> Vec<Vec<(usize, f32)>> {
         let mut out = vec![Vec::new(); vertices];
@@ -83,15 +83,12 @@ impl Skin {
                 }
             }
         }
-        if out.iter().any(|bones| !bones.is_empty()) {
-            return out;
-        }
         for piece in &self.partitions {
             let each = usize::from(piece.weights_per_vertex).max(1);
             let weights = piece.weights.chunks(each);
             let bones = piece.weight_bones.chunks(each);
             for ((vertex, weights), bones) in piece.vertices.iter().zip(weights).zip(bones) {
-                // A vertex on the edge between two pieces is in both, with the same weights.
+                // Its bones have named it, or it is on the edge between two pieces and so in both, with the same weights.
                 let Some(of_vertex) = out.get_mut(usize::from(*vertex)) else {
                     continue;
                 };

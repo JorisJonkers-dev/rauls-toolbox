@@ -397,6 +397,13 @@ fn what_a_track_does_not_say_stays_as_the_node_has_it() {
     let place = track.at(1.0).over(&own);
     // Half a turn about Z, twice as large, then the move. A curve goes before the value without one.
     close(place.point([1.0, 0.0, 1.0]), [2.0, 5.0, 8.0]);
+
+    // Three groups of angles without any key say as much as no curve.
+    let empty = Rotation {
+        curve: Some(Turning::Angles([None, None, None])),
+        ..track.rotation.clone()
+    };
+    assert_eq!(empty.at(1.0), track.rotation.at(1.0));
 }
 
 #[test]

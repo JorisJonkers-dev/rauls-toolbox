@@ -210,6 +210,11 @@ fn the_bones_of_a_vertex_come_from_the_bones_or_else_from_the_partitions() {
         }
         assert_eq!(skin.influences(5), expected);
     }
+    // Each vertex for itself: one that a bone names has only what the bones say.
+    skin.bones[0].weights = vec![(1, 1.0)];
+    let mut mixed = expected.clone();
+    mixed[1] = vec![(0, 1.0)];
+    assert_eq!(skin.influences(5), mixed);
     // A skin that was made in code can name what is not there.
     assert_eq!(skin.influences(1), expected[..1]);
 }

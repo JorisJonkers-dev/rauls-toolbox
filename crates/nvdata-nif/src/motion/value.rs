@@ -304,6 +304,8 @@ impl Turning {
                 }
             }),
             Self::Step(keys) => step(keys, time).map(unit),
+            // Without any key it says nothing, so the value beside it counts (claim C19).
+            Self::Angles([None, None, None]) => None,
             Self::Angles(axes) => {
                 let angle = |axis: &Option<Curve<1>>| {
                     let angle = axis.as_ref().and_then(|curve| curve.at(time));
