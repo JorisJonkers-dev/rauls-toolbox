@@ -1,6 +1,6 @@
 # The nvdata inspector
 
-Summary: dump and verify plugin, archive and mesh files for mod authors (planned; only small pieces exist today).
+Summary: look inside programs, DLLs and scripts with `raul inspect`; dump and verify plugin, archive and mesh files for mod authors (planned).
 
 The plan is a program, `nvdata`, that dumps and verifies plugins (ESM and ESP), archives (BSA) and meshes (NIF) and prints
 a JSON contract ([PLAN.md](../PLAN.md), section 8.8, "Tools for mod authors"). This page says what a mod author can do
@@ -8,13 +8,32 @@ today with the parts that exist.
 
 ## State
 
-Planned. There is no `nvdata` program: no crate of the `nvdata` family has a binary, and the name `nvdata-cli` is only
+`raul inspect` has three commands, below. The rest is planned. There is no `nvdata` program: no crate of the `nvdata` family has a binary, and the name `nvdata-cli` is only
 reserved in [docs/port-map.md](../port-map.md). The readers exist as libraries ([nvdata](../components/nvdata.md)). Two
 other command lines expose a small part of them, below.
 
 ## How to use it
 
 What runs today:
+
+```sh
+raul inspect pe ~/mods/MadeUpPlugin/MadeUpPlugin.dll   # what a program or a DLL is
+raul inspect catalog                                   # the script extender plugins that Raul knows
+raul inspect nvse-usage --names ~/names.tsv            # which extender commands the active plugins call
+```
+
+- `raul inspect pe` reads the headers: 32 or 64 bit, program or DLL, whether it can use more than 2 GiB, its versions, its
+  exports and imports, and its entry points for the script extender. The file is never run. A file that is not a program or
+  a DLL ends with exit code 3.
+- `raul inspect catalog` lists what provides each plugin in the original game and in nv-rs. When the Instance has nv-rs, it
+  also says how many commands of each extender that has. Your own additions in `catalogue.d` of the settings folder count.
+- `raul inspect nvse-usage` counts the commands of the script extenders in the compiled scripts of the active plugins, and
+  says which plugins call them. It reads the plugins from the Staging tree, so `raul profile stage` comes first. The names
+  of the commands come from a list that you give: on each line the opcode in hexadecimal digits, a tab and the name. With
+  a name, and with nv-rs in the Instance, it also says whether nv-rs has the command. It shows numbers and names
+  only, never the text of a script.
+
+The older commands do the same, and `lodwright` looks into meshes and textures:
 
 ```sh
 nvmod pe ~/mods/MadeUpPlugin/MadeUpPlugin.dll --json   # inspect one PE file (a plugin DLL or an executable)
@@ -47,6 +66,7 @@ lodwright probe dds ~/scratch/made-up.dds              # header and channel stat
 
 - Libraries: [`nvdata-pe`](../../crates/nvdata-pe/), [`nvdata-esm`](../../crates/nvdata-esm/),
   [`nvdata-bsa`](../../crates/nvdata-bsa/), [`nvdata-nif`](../../crates/nvdata-nif/),
-  [`nvdata-dds`](../../crates/nvdata-dds/). Commands: `crates/nvmod-cli/src/pe.rs`, [`lodwright-cli`](../../crates/lodwright-cli/).
+  [`nvdata-dds`](../../crates/nvdata-dds/). Commands: [`raul-jobs`](../../crates/raul-jobs/src/inspect.rs) (`inspect`),
+  over [`nvmod-tools`](../../crates/nvmod-tools/src/usage.rs) for the use of extender commands; `crates/nvmod-cli/src/pe.rs`, [`lodwright-cli`](../../crates/lodwright-cli/).
   Components: [nvdata](../components/nvdata.md), [nvmod](../components/nvmod.md), [lodwright](../components/lodwright.md).
-- Tests of the readers: unit tests in each crate and the [real-file lane](game-data-lane.md).
+- Tests: `crates/raul-jobs/src/inspect/tests.rs`, and of the readers unit tests in each crate and the [real-file lane](game-data-lane.md).

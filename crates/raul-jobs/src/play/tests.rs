@@ -23,11 +23,11 @@ const RUN: &[&str] = &["run"];
 
 /// Programs that are not started.
 #[derive(Debug)]
-struct Pretend {
+pub(crate) struct Pretend {
     ends: Outcome<i32, Failure>,
     /// A file that the program writes, relative to nothing.
     writes: Option<PathBuf>,
-    asked: Mutex<Vec<Program>>,
+    pub asked: Mutex<Vec<Program>>,
 }
 
 impl Programs for Pretend {
@@ -59,7 +59,7 @@ impl Programs for Deletes {
 }
 
 /// `world` with programs that end with `ends` and write `writes` in the folder of the Instance.
-fn with_programs(
+pub(crate) fn with_programs(
     mut world: World,
     ends: Outcome<i32, Failure>,
     writes: Option<&str>,

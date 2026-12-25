@@ -32,8 +32,12 @@ nvbase-fetch = { path = "../nvbase-fetch" }
 nvbase-files = { path = "../nvbase-files" }
 nvbase-jobs = { path = "../nvbase-jobs" }
 nvbase-time = { path = "../nvbase-time" }
+nvdata-pe = { path = "../nvdata-pe" }
 nvdiag-api = { path = "../nvdiag-api" }
 nvmod-api = { path = "../nvmod-api" }
+nvmod-catalog = { path = "../nvmod-catalog" }
+nvmod-instance = { path = "../nvmod-instance" }
+nvmod-tools = { path = "../nvmod-tools" }
 nvplay-contract = { path = "../nvplay-contract" }
 nvplay-install = { path = "../nvplay-install" }
 raul-core = { path = "../raul-core" }

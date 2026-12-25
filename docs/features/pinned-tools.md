@@ -1,15 +1,15 @@
 # Pinned tools
 
-Summary: list, fetch, verify, trust and run the external tools and data files that `tools.lock.toml` pins, each checked by SHA-256.
+Summary: list, fetch, verify, trust and run the external tools and data files that `tools.lock.toml` pins, each checked by SHA-256, with `raul tools`.
 
-`nvmod tools` is how nvmod gets and runs something it did not build. The lock file `tools.lock.toml` names each tool,
+`raul tools` is how Raul gets and runs something it did not build. The lock file `tools.lock.toml` names each tool,
 its version and, per platform, one URL with its SHA-256. A tool is fetched only from that URL, checked before it can run,
-kept by content hash in a store, and checked again at every run. The commands also show which versions of each tool
-contract nvmod accepts.
+kept by content hash in a store, and checked again at every run. `nvmod tools` is the older command for the same lock file
+and the same store; it also shows which versions of each tool contract nvmod accepts.
 
 ## State
 
-Built, with little in the lock. The shipped lock pins two things: `loot-rs`, which is linked into nvmod and not fetched
+Built, with little in the lock. The shipped lock pins two things: `loot-rs`, which is part of the program and not fetched
 (its version is the tag the build depends on), and the LOOT masterlist of the game, a data file that
 `nvmod sort --fetch-masterlist` takes ([Load order sorting](load-order-sorting.md)). No program is pinned for download yet:
 the lock says that nv-rs and lodwright have published no release with a checksum and an attestation. `fetch`, `trust`
@@ -17,6 +17,21 @@ and `run` therefore work on the shipped lock only for the masterlist, and on a l
 else.
 
 ## How to use it
+
+```sh
+raul tools list                                   # each pinned tool and where it stands
+raul tools verify                                 # the same; exit 3 when a stored file is not the pinned one
+raul tools fetch loot-masterlist-falloutnv        # show what is fetched, ask, fetch, check, store
+raul tools trust my-helper 1.2.0                  # say which SHA-256 the download has; nothing is recorded
+raul tools trust my-helper 1.2.0 --sha256 <hex>   # record it for the Instance, once you compared the value
+raul tools run my-helper -- --version             # run the stored file with these arguments
+```
+
+`--instance <name>` says whose confirmed checksums count, else the current Instance. `--lock <file>` takes another lock file,
+which is trusted as written. `raul tools run` ends with exit code 1 when the tool does not end with 0. The tool server for models can
+list, check and plan a fetch by name, but gets no `--lock` and runs no tool.
+
+The older commands:
 
 ```sh
 nvmod tools list                                                   # each pinned tool and its state
@@ -32,6 +47,9 @@ Common options: `--lock <file>`, `--store <dir>` (else `NVMOD_TOOLS_DIR`, else `
 `--instance <dir>`, `--gh <path>`, `--curl <path>`, `--retry-delay-ms <n>`, `--json`.
 
 ## What happens
+
+This is what `nvmod tools` does. `raul tools` follows the same rules in its own words: a tool with a failed check is never
+used, and nothing is left of a fetch that failed.
 
 - `list` and `verify` print one row per tool: `linked`, `no-asset` (nothing pinned for this platform), `needs-trust` (no
   pinned checksum and no confirmation), `not fetched`, `verified` or `corrupt`. `verify` exits 3 when a stored file does
@@ -56,7 +74,7 @@ Common options: `--lock <file>`, `--store <dir>` (else `NVMOD_TOOLS_DIR`, else `
 ## Limits and known faults
 
 - The `gh` program must be installed and logged in for tools that pin an attestation.
-- `nvmod tools run` has no program to run in the shipped lock.
+- `raul tools run` and `nvmod tools run` have no program to run in the shipped lock.
 - Known gap: one test that compares the lock's `loot-rs` tag with `Cargo.toml` is ignored, because here `loot-rs` is a path
   dependency and the root manifest carries no git tag.
 - A lock file given with `--lock` is trusted as written.
@@ -64,7 +82,10 @@ Common options: `--lock <file>`, `--store <dir>` (else `NVMOD_TOOLS_DIR`, else `
 ## Where it lives
 
 - Crate: [`nvmod-tools`](../../crates/nvmod-tools/) (lock, acquire, verify, store, trust, contracts; schemas under
-  `schemas/`), with [`nvmod-runner`](../../crates/nvmod-runner/) as the one process runner; the command in
-  [`nvmod-cli`](../../crates/nvmod-cli/src/tools.rs). Component: [nvmod](../components/nvmod.md).
-- Tests: 63 in `nvmod-tools` (`tests/contracts.rs` among them); `crates/nvmod-cli/tests/tools.rs` (14 tests, with a fake
+  `schemas/`), with [`nvmod-runner`](../../crates/nvmod-runner/) as the one process runner. The jobs:
+  [`raul-jobs`](../../crates/raul-jobs/src/tools.rs) (`tools`). The older command is in
+  [`nvmod-cli`](../../crates/nvmod-cli/src/tools.rs).
+  Component: [nvmod](../components/nvmod.md).
+- Tests: in `nvmod-tools` (`src/toolbox.rs` and `tests/contracts.rs` among them); `crates/raul-jobs/src/tools/tests.rs`, where
+  nothing is fetched or started; `crates/nvmod-cli/tests/tools.rs` (14 tests, with a fake
   release server).

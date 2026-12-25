@@ -24,4 +24,4 @@ pub(crate) fn family(env: &Env) -> Result<Family, SpecError> {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

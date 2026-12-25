@@ -15,7 +15,9 @@ mod negotiate;
 mod runner;
 mod source;
 mod store;
+mod toolbox;
 mod trust;
+mod usage;
 mod verify;
 
 pub use acquire::{Acquire, AcquireError, Acquired, Pin, pin_of};
@@ -33,5 +35,7 @@ pub use nvmod_runner::{
 pub use runner::{Negotiation, call_contract, call_negotiated};
 pub use source::{SourceCheck, verify_source_build};
 pub use store::{Store, StoreState, exe_file};
+pub use toolbox::{ToolState, Toolbox};
 pub use trust::{Confirmed, TRUST_FILE, Trust};
+pub use usage::{CommandNames, CommandUse, ExtenderUsage, UsageRequest, extender_usage};
 pub use verify::{Attestation, VerifyError, check_sha256, verify_attestation};

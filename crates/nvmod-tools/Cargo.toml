@@ -14,15 +14,20 @@ edge = [
     "src/acquire.rs",
     "src/capabilities.rs",
     "src/store.rs",
+    "src/toolbox.rs",
     "src/trust.rs",
+    "src/usage.rs",
 ]
 
 [dependencies]
 nvbase-digest = { path = "../nvbase-digest" }
 nvbase-fetch = { path = "../nvbase-fetch" }
+nvbase-files = { path = "../nvbase-files" }
 nvbase-jobs = { path = "../nvbase-jobs" }
+nvdata-esm = { path = "../nvdata-esm" }
 nvmod-runner = { path = "../nvmod-runner" }
 jsonschema.workspace = true
+schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 toml.workspace = true
