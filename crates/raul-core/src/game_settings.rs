@@ -17,12 +17,16 @@
 //! [`OPTIONS`] maps each option to its lines. The keys ADR 0029 does not yet confirm for New Vegas (`iAdapter`,
 //! `bBorderless`) are listed with `written: false`: they are shown, never written, and their controls stay disabled.
 
+mod change;
+
 use crate::display::Refusal;
 use crate::game_ini::{get, set};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
+
+pub use change::{Held, LineChange, Named, RunChange, held_in_run, plan_run, run_folders};
 
 /// The display an option of the Display card names when the page has no other.
 pub const PRIMARY_DISPLAY: &str = "Primary display";
@@ -558,6 +562,14 @@ impl RunFiles {
             prefs: dir.join("FalloutPrefs.ini"),
             custom: dir.join("FalloutCustom.ini"),
             default_ini: run_dir.join("Fallout_default.ini"),
+        }
+    }
+
+    fn path(&self, file: File) -> &Path {
+        match file {
+            File::Fallout => &self.fallout,
+            File::Prefs => &self.prefs,
+            File::Custom => &self.custom,
         }
     }
 }

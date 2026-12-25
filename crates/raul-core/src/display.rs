@@ -129,10 +129,21 @@ impl DisplaySettings {
     }
 }
 
+/// The width and the height in `text`, such as `1920x1080`. The range is not looked at ([`DisplaySettings::check`]).
+///
+/// # Errors
+/// The text is not two whole numbers with an `x` between them.
+pub fn parse_resolution(text: &str) -> Result<(u32, u32), String> {
+    let side = |side: &str| side.trim().parse().ok();
+    text.split_once(['x', 'X'])
+        .and_then(|(width, height)| Some((side(width)?, side(height)?)))
+        .ok_or_else(|| format!("`{text}` is not a size like 1920x1080"))
+}
+
 /// Why the display settings were not read or written.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Refusal {
-    /// A value is out of range.
+    /// A value is out of range, or a file is one that must be left alone.
     Invalid(String),
     /// A file the change needs is not there yet: the game makes it at its first start.
     NoFile(PathBuf),
@@ -257,6 +268,23 @@ mod tests {
         assert_eq!(s.fullscreen, Some(true));
         assert_eq!(s.vsync, Some(true));
         assert_eq!(s.frame_rate_cap, None);
+    }
+
+    #[test]
+    fn a_size_is_two_whole_numbers() {
+        assert_eq!(parse_resolution("1920x1080"), Ok((1920, 1080)));
+        assert_eq!(parse_resolution(" 800 X 600 "), Ok((800, 600)));
+        for wrong in [
+            "",
+            "1920",
+            "1920x",
+            "x",
+            "wide x high",
+            "1920x1080x2",
+            "-1x5",
+        ] {
+            assert!(parse_resolution(wrong).is_err(), "{wrong}");
+        }
     }
 
     #[test]
