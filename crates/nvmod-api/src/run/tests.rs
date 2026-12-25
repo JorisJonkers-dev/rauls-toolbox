@@ -91,7 +91,8 @@ fn the_lists_of_a_launch_plan_are_the_weakest_first() {
     let world = World::new();
     let before = snapshot(world.dir.path());
     let got = world.parts().unwrap();
-    let (base, root) = (world.base.path(), world.root());
+    let root = world.root();
+    let base = NvmodInstance::open_read_only(&root).unwrap().config.base;
     let data = base.join("Data");
     assert_eq!(got.profile, "Default");
     assert_eq!(

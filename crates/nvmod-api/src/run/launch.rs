@@ -94,7 +94,7 @@ fn archives(instance: &NvmodInstance, profile: &str, layers: &[Layer]) -> Vec<Pa
 fn inis(
     instance: &NvmodInstance,
     profile: &str,
-    settings: &Settings,
+    settings: Settings,
     prefix: Option<&nvmod_profile::Target>,
 ) -> Vec<PathBuf> {
     let own = instance.profile_dir(profile);
@@ -174,7 +174,7 @@ pub fn parts(
             .filter(|p| !p.installed)
             .map(|p| p.name.clone())
             .collect(),
-        inis: inis(&instance, &profile, &settings, prefix.as_ref()),
+        inis: inis(&instance, &profile, settings, prefix.as_ref()),
         saves_folder: saves,
         overwrite_folder: instance.root.join(nvmod_deploy::OVERWRITE_DIR),
         picks: picks
