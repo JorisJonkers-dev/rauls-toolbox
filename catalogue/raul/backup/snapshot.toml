@@ -14,8 +14,7 @@ status = "implemented"
 id = "automatic"
 title = "Take a snapshot before an install or a sort, and none before a preview"
 status = "implemented"
-reach = "old programs"
-notes = "`raul` takes no snapshot by itself; `raul backup create` makes one, and `raul instance undo` takes a change back."
+notes = "The plan says that a backup is made first. One that cannot be made stops the change before anything is written."
 
 [[item]]
 id = "undo_install"

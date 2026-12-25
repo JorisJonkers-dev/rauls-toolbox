@@ -2,7 +2,10 @@
 
 //! Jobs that change an Instance. Both phases run under the lock of the Instance; only a preview, which nobody applies,
 //! runs without it, so that a running game does not stop someone who looks. A plan is applied only when it is
-//! still what the job would plan now: between a plan and a yes another program may have changed the Instance.
+//! still what the job would plan now: between a plan and a yes another program may have changed the Instance. Before a
+//! change of the lists of a Profile the `backup` module here makes a backup of them.
+
+mod backup;
 
 use std::sync::Arc;
 
@@ -51,6 +54,48 @@ impl OnInstance {
             .lock(&instance.folder, &self.entry.spec().command())?;
         Ok((request, held))
     }
+
+    /// The Instance of a request that [`OnInstance::lock`] has named it in.
+    fn instance(&self, request: &Value) -> Result<&KnownInstance, Failure> {
+        self.env
+            .resolve_instance(request.get(PARAM).and_then(Value::as_str))
+    }
+
+    /// The plan: that of the job, and the backup that comes before it. It changes nothing.
+    fn planned(
+        &self,
+        request: Value,
+        progress: &mut dyn ProgressSink,
+        cancel: &CancelToken,
+    ) -> Outcome<Plan, Failure> {
+        match self.entry.plan(request, progress, cancel) {
+            Outcome::Completed(plan) => Outcome::from_result(
+                self.instance(&plan.request)
+                    .and_then(|instance| backup::said(&self.env, self.spec(), instance, plan)),
+            ),
+            other => other,
+        }
+    }
+
+    /// Makes the backup that a plan says comes first, and then lets the job change what `plan` says.
+    fn change(
+        &self,
+        plan: Plan,
+        first: Option<nvmod_api::backup::automatic::Automatic>,
+        progress: &mut dyn ProgressSink,
+        cancel: &CancelToken,
+    ) -> Outcome<Done, Failure> {
+        let Some(first) = first else {
+            return self.entry.apply(plan, progress, cancel);
+        };
+        if cancel.is_cancelled() {
+            return Outcome::Cancelled;
+        }
+        match backup::make(first) {
+            Ok(made) => backup::ended(self.entry.apply(plan, progress, cancel), &made),
+            Err(failure) => Outcome::Failed(failure),
+        }
+    }
 }
 
 impl Job for OnInstance {
@@ -69,7 +114,7 @@ impl Job for OnInstance {
         cancel: &CancelToken,
     ) -> Outcome<Plan, Failure> {
         match self.lock(request) {
-            Ok((request, _held)) => self.entry.plan(request, progress, cancel),
+            Ok((request, _held)) => self.planned(request, progress, cancel),
             Err(failure) => Outcome::Failed(failure),
         }
     }
@@ -83,7 +128,7 @@ impl Job for OnInstance {
         cancel: &CancelToken,
     ) -> Outcome<Plan, Failure> {
         match self.named(request) {
-            Ok((request, _)) => self.entry.plan(request, progress, cancel),
+            Ok((request, _)) => self.planned(request, progress, cancel),
             Err(failure) => Outcome::Failed(failure),
         }
     }
@@ -102,8 +147,13 @@ impl Job for OnInstance {
             Ok(locked) => locked,
             Err(failure) => return Outcome::Failed(failure),
         };
+        // Whether a backup is due differs with the time, so the plan is compared without it.
+        let (plan, first) = match self.instance(&plan.request) {
+            Ok(instance) => backup::split(instance, plan),
+            Err(failure) => return Outcome::Failed(failure),
+        };
         match self.entry.plan(request, progress, cancel) {
-            Outcome::Completed(now) if now == plan => self.entry.apply(now, progress, cancel),
+            Outcome::Completed(now) if now == plan => self.change(now, first, progress, cancel),
             Outcome::Completed(_) => Outcome::Failed(Failure::refused(
                 "the plan is out of date: something changed since it was made. Nothing was done; make the plan again",
             )),
@@ -118,10 +168,20 @@ impl Job for OnInstance {
         progress: &mut dyn ProgressSink,
         cancel: &CancelToken,
     ) -> Outcome<Done, Failure> {
-        match self.lock(request) {
-            Ok((request, _held)) => self.entry.run(request, progress, cancel),
-            Err(failure) => Outcome::Failed(failure),
-        }
+        let (request, _held) = match self.lock(request) {
+            Ok(locked) => locked,
+            Err(failure) => return Outcome::Failed(failure),
+        };
+        let plan = match self.planned(request, progress, cancel) {
+            Outcome::Completed(plan) => plan,
+            Outcome::Cancelled => return Outcome::Cancelled,
+            Outcome::Failed(failure) => return Outcome::Failed(failure),
+        };
+        let (plan, first) = match self.instance(&plan.request) {
+            Ok(instance) => backup::split(instance, plan),
+            Err(failure) => return Outcome::Failed(failure),
+        };
+        self.change(plan, first, progress, cancel)
     }
 }
 

@@ -28,8 +28,9 @@ raul-legacy space --folder ~/raul-data  # free bytes on the storage the folder i
 raul-legacy config list                 # set <key> <value>, get <key>, unset <key>, and --json on every form
 ```
 
-The keys of `raul config` are `game.newvegas` and `game.fallout3`, the folders of your copies of the games, and
-`instance`, the name of the current Instance.
+The keys of `raul config` are `game.newvegas` and `game.fallout3`, the folders of your copies of the games;
+`instance`, the name of the current Instance; and `backup.automatic`, `on` or `off`, whether Raul makes a backup by itself
+([Backups of a profile](backups.md)).
 
 | `raul-legacy config` | `raul config` |
 | --- | --- |

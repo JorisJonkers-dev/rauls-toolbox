@@ -78,6 +78,8 @@ raul-legacy nvmod-help                    # the list of those commands
 - A command that changes something first shows its plan: a line for each change. Then it asks `Go on? [y/N]`, and only
   `y` or `yes` goes on. `--yes` does not ask, and `--dry-run` stops at the plan. When nobody can answer, as in a script, the
   command refuses (exit 2) and names these two options.
+- Before a command changes the lists of a Profile, Raul makes a backup of them when the last one is too old, and the plan says
+  so ([backups.md](backups.md)). `raul config set backup.automatic off` turns that off.
 - Such a command holds the lock of the Instance, the same one that `nvmod` and the running game take. When something else changed
   the Instance between the plan and the answer, nothing is done and it says so.
 - `--dry-run` takes no lock, so it works while the game runs.

@@ -35,16 +35,25 @@ pub enum Setting {
     /// The name of the current Instance, which a command works on when it is not told another.
     #[serde(rename = "instance")]
     Instance,
+    /// Whether Raul makes a backup of the lists of a Profile by itself before it changes them: `on` or `off`.
+    #[serde(rename = "backup.automatic")]
+    AutomaticBackup,
 }
 
 impl Setting {
-    const ALL: [Setting; 3] = [Setting::NewVegas, Setting::Fallout3, Setting::Instance];
+    const ALL: [Setting; 4] = [
+        Setting::NewVegas,
+        Setting::Fallout3,
+        Setting::Instance,
+        Setting::AutomaticBackup,
+    ];
 
     fn name(self) -> &'static str {
         match self {
             Setting::NewVegas => "game.newvegas",
             Setting::Fallout3 => "game.fallout3",
             Setting::Instance => "instance",
+            Setting::AutomaticBackup => "backup.automatic",
         }
     }
 
@@ -54,6 +63,7 @@ impl Setting {
             Setting::NewVegas => ("game", "newvegas"),
             Setting::Fallout3 => ("game", "fallout3"),
             Setting::Instance => ("instances", "current"),
+            Setting::AutomaticBackup => ("backup", "automatic"),
         }
     }
 }
@@ -67,7 +77,7 @@ pub struct ConfigListRequest {}
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ConfigKeyRequest {
-    /// The setting: `game.newvegas`, `game.fallout3` or `instance`.
+    /// The setting: `game.newvegas`, `game.fallout3`, `instance` or `backup.automatic`.
     pub key: Setting,
 }
 
@@ -75,9 +85,9 @@ pub struct ConfigKeyRequest {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ConfigSetRequest {
-    /// The setting: `game.newvegas`, `game.fallout3` or `instance`.
+    /// The setting: `game.newvegas`, `game.fallout3`, `instance` or `backup.automatic`.
     pub key: Setting,
-    /// The folder of the game, or the name of the Instance.
+    /// The folder of the game, the name of the Instance, or `on` or `off`.
     pub value: String,
 }
 
@@ -145,6 +155,10 @@ impl ConfigChange {
     }
 }
 
+fn switch(on: bool) -> &'static str {
+    if on { "on" } else { "off" }
+}
+
 fn shown(value: Option<&str>) -> &str {
     value.unwrap_or("(not set)")
 }
@@ -174,6 +188,7 @@ fn meaning(text: &SettingsText) -> Result<ConfigList, Failure> {
         Setting::NewVegas => settings.new_vegas.as_deref().map(folder),
         Setting::Fallout3 => settings.fallout3.as_deref().map(folder),
         Setting::Instance => env.current_instance.clone(),
+        Setting::AutomaticBackup => Some(switch(env.automatic_backup).to_owned()),
     };
     Ok(ConfigList {
         file: folder(text.file()),
@@ -224,7 +239,7 @@ impl ConfigList {
 }
 
 /// `value` as the file holds it, when it may be the value of `key`.
-fn checked(key: Setting, value: &str, now: &ConfigList) -> Result<String, Failure> {
+fn checked(key: Setting, value: &str, now: &ConfigList) -> Result<toml::Value, Failure> {
     let of_game = match key {
         Setting::NewVegas => Key::GameNewVegas,
         Setting::Fallout3 => Key::GameFallout3,
@@ -235,7 +250,7 @@ fn checked(key: Setting, value: &str, now: &ConfigList) -> Result<String, Failur
                 .map(|known| known.name.as_str())
                 .collect();
             if names.contains(&value) {
-                return Ok(value.to_owned());
+                return Ok(toml::Value::String(value.to_owned()));
             }
             let known = if names.is_empty() {
                 "there is none yet; make one with `raul instance init`".to_owned()
@@ -246,12 +261,30 @@ fn checked(key: Setting, value: &str, now: &ConfigList) -> Result<String, Failur
                 "there is no Instance `{value}`; {known}"
             )));
         }
+        Setting::AutomaticBackup => {
+            return match value {
+                "on" => Ok(toml::Value::Boolean(true)),
+                "off" => Ok(toml::Value::Boolean(false)),
+                _ => Err(Failure::refused(format!(
+                    "backup.automatic is `on` or `off`, not `{value}`"
+                ))),
+            };
+        }
     };
     let folder = check(of_game, Path::new(value)).map_err(Failure::refused)?;
     folder
         .to_str()
-        .map(str::to_owned)
+        .map(|folder| toml::Value::String(folder.to_owned()))
         .ok_or_else(|| Failure::refused(format!("{} is not valid Unicode", folder.display())))
+}
+
+/// The value of the file as [`meaning`] shows it.
+fn as_shown(value: &toml::Value) -> String {
+    match value {
+        toml::Value::Boolean(on) => switch(*on).to_owned(),
+        toml::Value::String(text) => text.clone(),
+        other => other.to_string(),
+    }
 }
 
 /// Works out the change of `key` to `value`, or to nothing, and returns it with the text to write.
@@ -267,9 +300,9 @@ fn change(
         .transpose()?;
     let old = before.value(key);
     // The value that is there already may be one that no line of the file says, such as the Instance `default`.
-    if value.is_none() || value != old {
+    if value.is_none() || value.as_ref().map(as_shown) != old {
         let (table, name) = key.place();
-        text.put(Some(table), name, value.map(toml::Value::String).as_ref())
+        text.put(Some(table), name, value.as_ref())
             .map_err(|error| failure(&error))?;
     }
     let new = meaning(&text)?.value(key);
@@ -320,11 +353,12 @@ const LIST_HELP: &str = "Shows the settings file, every setting with its value, 
 A star marks the current Instance, which a command works on when --instance does not name another. It reads only.";
 
 const GET_HELP: &str = "Prints the value of one setting and nothing else, for a script. Nothing is printed when it is \
-not set. The settings are game.newvegas and game.fallout3, the folders of your copies of the games, and instance, the \
-name of the current Instance.";
+not set. The settings are game.newvegas and game.fallout3, the folders of your copies of the games; instance, the name \
+of the current Instance; and backup.automatic, whether Raul makes a backup of the lists of a Profile by itself.";
 
 const SET_HELP: &str = "Changes one setting. game.newvegas and game.fallout3 take the folder of your copy of that \
-game, and a folder without that game is refused; instance takes the name of an Instance that `raul config list` shows. \
+game, and a folder without that game is refused; instance takes the name of an Instance that `raul config list` shows; \
+backup.automatic takes on or off, and is on when it is not set. \
 The command shows the old and the new value and asks first; --yes does not ask and --dry-run only shows. Only the line \
 of the setting changes in the file; your comments stay. Exit code 2 when the value is refused.";
 
@@ -477,6 +511,35 @@ mod tests {
         let done = world.ok(&["config", "unset"], json!({"key": "instance"}));
         assert_eq!(done.text, "instance: modded -> default");
         assert_eq!(file(&world), format!("{before}\n[instances]\n"));
+    }
+
+    #[test]
+    fn the_backup_by_itself_is_on_until_it_is_turned_off() {
+        let world = world();
+        let before = file(&world);
+        let get = |world: &World| {
+            world
+                .ok(&["config", "get"], json!({"key": "backup.automatic"}))
+                .text
+        };
+        assert_eq!(get(&world), "on");
+        let off = json!({"key": "backup.automatic", "value": "off"});
+        let done = world.ok(&["config", "set"], off.clone());
+        assert_eq!(done.text, "backup.automatic: on -> off");
+        assert_eq!(
+            file(&world),
+            format!("{before}\n[backup]\nautomatic = false\n")
+        );
+        assert_eq!(world.plan(&["config", "set"], off).changes.len(), 0);
+        let env = env_from(&parse(&file(&world)).unwrap(), None, None, None);
+        assert!(!env.automatic_backup);
+        world.ok(&["config", "unset"], json!({"key": "backup.automatic"}));
+        assert_eq!(get(&world), "on");
+        let why = world.refused(
+            &["config", "set"],
+            json!({"key": "backup.automatic", "value": "maybe"}),
+        );
+        assert_eq!(why, "backup.automatic is `on` or `off`, not `maybe`");
     }
 
     #[test]

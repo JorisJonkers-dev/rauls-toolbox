@@ -36,8 +36,7 @@ notes = "A restore is refused while a run of the Instance is alive."
 id = "automatic_snapshot"
 title = "Get a backup by itself when the last one is too old"
 status = "implemented"
-reach = "old programs"
-notes = "An automatic snapshot is taken when the last one is older than the interval. `raul` takes none by itself; `raul backup create` makes one."
+notes = "Before a `raul` command that changes the lists of a Profile, when the last one is older than the interval (an hour, or `interval_secs` in `.nvmod/backups.json`). `raul config set backup.automatic off` turns it off."
 
 [[item]]
 id = "retention"

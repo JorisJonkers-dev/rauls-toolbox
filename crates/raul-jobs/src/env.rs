@@ -43,6 +43,8 @@ pub struct Env {
     pub instances: Vec<KnownInstance>,
     /// The name of the current Instance, which a job uses when it is not told one.
     pub current_instance: Option<String>,
+    /// Whether a job makes a backup by itself before it changes the lists of a Profile, when the last one is too old.
+    pub automatic_backup: bool,
     /// The folder of the run logs, which `logs` reads. None in a program that must not look.
     pub logs: Option<PathBuf>,
     /// The folder where Raul keeps its own data, such as the engines. None when the machine has no place for it.
