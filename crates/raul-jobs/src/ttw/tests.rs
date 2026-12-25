@@ -319,9 +319,11 @@ fn verify_names_the_missing_files_of_a_copy_and_a_game_that_was_not_found() {
         games[0]["problems"],
         json!(["Data/Fallout - Voices.bsa is missing"])
     );
+    // A temporary folder has two names on macOS and Windows: `/var` is a link there, and `RUNNER~1` a short name.
+    let real = |folder: &Path| folder.canonicalize().expect("the folder is there");
     assert_eq!(
-        games[1]["folder"],
-        json!(machine.made.dir.join("New Vegas"))
+        real(Path::new(games[1]["folder"].as_str().expect("a folder"))),
+        real(&machine.made.dir.join("New Vegas"))
     );
 
     let nothing = verify::verify(Env::default()).unwrap();
