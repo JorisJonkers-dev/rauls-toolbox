@@ -81,6 +81,7 @@ jobs:
         run: bash .github/scripts/pr-labels.sh
       - uses: ./.github/actions/setup
         with:
+          tools: aqua:bnjbvr/cargo-machete
           cache-key: xtask
       - name: Game data, images, file size, sign-off
         run: cargo xtask guard --base "$BASE"
@@ -92,6 +93,11 @@ jobs:
         run: cargo xtask lint
       - name: Family dependency rules
         run: cargo xtask deps
+      # `workspace-hack` is generated and only sets features, so the folder is left out.
+      - name: Every dependency has a use
+        run: |
+          cargo machete crates xtask fuzz
+          cd engine && cargo machete
       - name: The two workspaces agree
         run: cargo xtask sync-workspace --check
       - name: CODEOWNERS is current

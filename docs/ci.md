@@ -35,7 +35,8 @@ described with them.
 2. **Guard.** Always runs. It holds every check that protects the rules: game data and images,
    the sign-off, the upstream scan of the diff, the ledger, naming and file rules, the family
    dependency rules, the two workspaces staying in step, CODEOWNERS, the feature page index, the agent projections, the
-   lock-file rule, the one-area rule and the title. It also runs the tests of the workflow scripts
+   lock-file rule, the one-area rule and the title. It also runs `cargo machete`, which refuses a
+   dependency without a use, and the tests of the workflow scripts
    (`node --test .github/scripts/*.test.js`).
 3. **Format, Clippy and tests.** Only when `rust` is true, and per workspace only when that
    workspace is affected. Clippy runs in a job of its own on Linux and checks all three systems
@@ -335,8 +336,8 @@ files.
 
 ## Tool versions outside mise
 
-Every action in the workflows is pinned to a verified commit. Three tools are used only by
+Every action in the workflows is pinned to a verified commit. Two tools are used only by
 `nightly.yml` and are installed there with `cargo install --locked --version …`:
-**cargo-fuzz** 0.13.2, **cargo-mutants** 27.1.0 and **cargo-machete** 0.10.1. They are not in
+**cargo-fuzz** 0.13.2 and **cargo-mutants** 27.1.0. They are not in
 `mise.toml`, so that a developer's `mise install` does not compile tools only the nightly run
-needs. Renovate does not see these three versions; move them by hand.
+needs. Renovate does not see these two versions; move them by hand.
