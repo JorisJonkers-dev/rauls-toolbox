@@ -10,8 +10,9 @@ use std::sync::Arc;
 use nvbase_digest::Sha256;
 use nvdata_resolve::FormId;
 
+use crate::event::Origin;
 use crate::form::made::{Numbers, RunTimeForms};
-use crate::form::{Creator, Form, FormTable, Forms};
+use crate::form::{ChangeableForm, Creator, Form, FormTable, Forms, Overrides};
 use crate::hash::{HashState, Precision, StateHash};
 use crate::ids::{StoreId, Tick};
 use crate::store::{Store, StoreKey};
@@ -54,6 +55,8 @@ pub struct Stores {
     table: Arc<FormTable>,
     /// The forms that were made in play.
     made: RunTimeForms,
+    /// What play changed of the forms in the table.
+    overrides: Overrides,
     by_name: BTreeMap<StoreId, Box<dyn AnyStore>>,
 }
 
@@ -73,17 +76,33 @@ impl Stores {
     /// No store yet, for the forms of `table`.
     #[must_use]
     pub fn with_forms(table: Arc<FormTable>) -> Self {
+        Self::with_changed_forms(table, Overrides::default())
+    }
+
+    /// The same, for forms that a game before this one has changed.
+    pub(crate) fn with_changed_forms(table: Arc<FormTable>, overrides: Overrides) -> Self {
         Self {
             table,
-            made: RunTimeForms::default(),
-            by_name: BTreeMap::new(),
+            overrides,
+            ..Self::default()
         }
+    }
+
+    /// The forms of the plugins, as the plugins have them.
+    pub(crate) fn table(&self) -> &FormTable {
+        &self.table
+    }
+
+    /// What play changed of the forms of plugins.
+    #[must_use]
+    pub const fn overrides(&self) -> &Overrides {
+        &self.overrides
     }
 
     /// Every form there is.
     #[must_use]
     pub fn forms(&self) -> Forms<'_> {
-        Forms::of(&self.table, &self.made)
+        Forms::of(&self.table, &self.made, &self.overrides)
     }
 
     /// Adds a form of a save again, under the id that it had. A domain does that before it fills its stores.
@@ -98,6 +117,31 @@ impl Stores {
     /// Makes a form, or gives nothing when there is no id left for it.
     pub(crate) fn make<F: Form + HashState>(&mut self, form: F, by: Creator) -> Option<FormId> {
         self.made.make(form, by)
+    }
+
+    /// Changes a form: one that was made in play itself, and one of a plugin in the [`Overrides`]. Returns whether there
+    /// is a form of this kind with this id.
+    ///
+    /// # Panics
+    ///
+    /// Panics when the kind was not added as one that can change, because no save could hold a changed form of a plugin.
+    pub(crate) fn change<F: ChangeableForm>(
+        &mut self,
+        id: FormId,
+        form: F,
+        tick: Tick,
+        by: &Origin,
+    ) -> bool {
+        assert!(
+            self.table.can_change(F::KIND),
+            "a form of the kind {} is changed, and `FormKinds` has it as one that never changes",
+            F::KIND
+        );
+        if id.is_run_time() {
+            self.made.replace(id, form)
+        } else {
+            self.overrides.change(&self.table, id, form, (tick, by))
+        }
     }
 
     /// The numbers that the forms made in play have used up.
@@ -163,7 +207,7 @@ impl Stores {
     }
 
     /// One digest of all state: the name and the digest of every store, in the order of the names, and the forms that
-    /// were made in play with the numbers that are left for more.
+    /// were made in play with the numbers that are left for more. The forms that play changed count when there are some.
     #[must_use]
     pub fn digest(&self, precision: Precision) -> Sha256 {
         let mut hash = StateHash::new(precision);
@@ -173,6 +217,11 @@ impl Stores {
             hash.put(store.digest(precision).as_bytes().as_slice());
         }
         hash.put(&self.made);
+        // Without a change the digest is the one from before there were changes. With one there is more to hash, so the
+        // two can never be the same.
+        if !self.overrides.is_empty() {
+            hash.put(&self.overrides);
+        }
         hash.finish()
     }
 
@@ -187,6 +236,7 @@ impl Stores {
         for store in self.by_name.values_mut() {
             store.forget_through(tick);
         }
+        self.overrides.forget_through(tick);
     }
 }
 

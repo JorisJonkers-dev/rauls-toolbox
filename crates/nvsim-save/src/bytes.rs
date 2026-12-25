@@ -39,6 +39,8 @@ pub struct SectionReader<'a> {
     named: HashSet<PluginKey>,
     /// The forms made in play that were read so far.
     pub(crate) made_in_play: BTreeSet<LocalId>,
+    /// The forms of plugins that were read so far, when somebody asks for them.
+    pub(crate) of_plugins: Option<BTreeSet<FormKey>>,
 }
 
 /// The functions of both sides for a kind of number.
@@ -199,6 +201,15 @@ impl<'a> SectionReader<'a> {
             plugins: Vec::new(),
             named: HashSet::new(),
             made_in_play: BTreeSet::new(),
+            of_plugins: None,
+        }
+    }
+
+    /// A reader that notes the forms of plugins.
+    pub(crate) fn noting(part: Part, bytes: &'a [u8]) -> Self {
+        Self {
+            of_plugins: Some(BTreeSet::new()),
+            ..Self::new(part, bytes)
         }
     }
 
@@ -298,7 +309,11 @@ impl<'a> SectionReader<'a> {
             self.made_in_play.insert(local);
             return Ok(StableKey::RunTime(local));
         };
-        Ok(StableKey::Plugin(FormKey::new(plugin, local)))
+        let key = FormKey::new(plugin, local);
+        if let Some(noted) = &mut self.of_plugins {
+            noted.insert(key.clone());
+        }
+        Ok(StableKey::Plugin(key))
     }
 
     /// Reads the name of a plugin, which is the name alone, without a folder.

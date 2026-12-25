@@ -4,8 +4,8 @@ use libfuzzer_sys::fuzz_target;
 use nvbase_digest::Sha256;
 use nvdata_resolve::LoadOrder;
 use nvsim_save::{
-    SaveError, SaveFile, SaveHeader, SaveSection, Section, SectionId, SectionReader, SectionWriter,
-    SessionKeys, StableKey, Upgrade,
+    Packed, SaveError, SaveFile, SaveHeader, SaveSection, Section, SectionId, SectionReader,
+    SectionWriter, SessionKeys, StableKey, Upgrade,
 };
 
 /// How deep the lists of the target go. The depth of real sections is fixed in their code.
@@ -26,6 +26,8 @@ enum Value {
     Text(String),
     Form(StableKey),
     List(Vec<Value>),
+    /// Values that stand alone.
+    Packed(Vec<Value>),
 }
 
 fn read(input: &mut SectionReader<'_>, depth: usize) -> Result<Vec<Value>, SaveError> {
@@ -47,6 +49,12 @@ fn read(input: &mut SectionReader<'_>, depth: usize) -> Result<Vec<Value>, SaveE
             10 => Value::Text(input.text()?.to_owned()),
             11 => Value::Form(input.form()?),
             12 => Value::List(read(input, depth + 1)?),
+            13 => {
+                let none = LoadOrder::default();
+                let keys = SessionKeys::new(&none);
+                let read = |input: &mut SectionReader<'_>| read(input, depth + 1);
+                Value::Packed(input.packed()?.open(Anything::ID, &[], keys, read)?.value)
+            }
             kind => return Err(input.wrong(format!("there is no kind {kind}"))),
         })
     })
@@ -68,6 +76,7 @@ impl Value {
             Self::Text(_) => 10,
             Self::Form(_) => 11,
             Self::List(_) => 12,
+            Self::Packed(_) => 13,
         }
     }
 }
@@ -89,6 +98,7 @@ fn write(values: &[Value], out: &mut SectionWriter) -> Result<(), SaveError> {
             Value::Text(value) => out.text(value)?,
             Value::Form(value) => out.form(value)?,
             Value::List(values) => write(values, out)?,
+            Value::Packed(values) => out.packed(&Packed::new(1, |out| write(values, out))?)?,
         }
         Ok(())
     })
@@ -99,7 +109,7 @@ fn forms<'a>(values: &'a [Value], found: &mut Vec<&'a StableKey>) {
     for value in values {
         match value {
             Value::Form(form) => found.push(form),
-            Value::List(values) => forms(values, found),
+            Value::List(values) | Value::Packed(values) => forms(values, found),
             _ => {}
         }
     }

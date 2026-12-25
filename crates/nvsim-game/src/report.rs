@@ -5,6 +5,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use nvdata_resolve::{FormKey, LoadOrder, PluginKey};
+use nvsim_core::FormKind;
 use nvsim_save::{SaveFile, SectionId};
 
 /// What was not as the save was left when it was loaded, for the load screen and the run log. Nothing that it names is
@@ -22,6 +23,12 @@ pub struct LoadReport {
     pub left_out: Vec<SectionId>,
     /// The sections that an older program wrote, each with the version that it had.
     pub brought_up: BTreeMap<SectionId, u32>,
+    /// The forms that play changed and that their plugins have changed too since the save was made, in the order of
+    /// the forms. The changes of play stay in force. The next save knows what the plugins say now, so this is told once
+    /// for every update.
+    pub outdated: Vec<FormKey>,
+    /// The kinds of form that no part of this program can change and that play changed. Those changes sleep.
+    pub unread: BTreeSet<FormKind>,
 }
 
 impl LoadReport {
@@ -50,8 +57,18 @@ impl LoadReport {
                 "the section `{id}` is damaged: the game goes on without it, and its bytes are kept"
             )
         });
-        let lines = left_out.chain(missing).chain(unknown);
-        lines.chain(brought_up)
+        let outdated = self.outdated.iter().map(|form| {
+            format!(
+                "{form} was changed in play, and its plugin has another one now: the change of play stays"
+            )
+        });
+        let unread = self.unread.iter().map(|kind| {
+            format!(
+                "no part of this program can read what play changed of the {kind} forms, which is kept as it is"
+            )
+        });
+        let lines = left_out.chain(missing).chain(unknown).chain(unread);
+        lines.chain(outdated).chain(brought_up)
     }
 
     /// Notes the plugins that are missing: those that the save names, and those of the forms in `asleep`.

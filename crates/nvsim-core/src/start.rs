@@ -7,7 +7,7 @@ use std::sync::Arc;
 use nvdata_resolve::FormId;
 
 use crate::event::Origin;
-use crate::form::{FormTable, Forms};
+use crate::form::{FormTable, Forms, Overrides};
 use crate::hash::HashState;
 use crate::ids::{SystemId, Tick};
 use crate::store::StoreKey;
@@ -39,7 +39,18 @@ impl<'a> Start<'a> {
         }
     }
 
-    /// What the plugins say.
+    /// The same for a load: a game with forms that play changed before it was saved. What follows from the forms then
+    /// follows from the changed ones.
+    #[must_use]
+    pub fn with_overrides(table: &'a Arc<FormTable>, overrides: &'a Overrides) -> Self {
+        Self {
+            forms: Forms::of_plugins(table, overrides),
+            stores: Stores::with_changed_forms(Arc::clone(table), overrides.clone()),
+            twice: None,
+        }
+    }
+
+    /// What the plugins say, and what play changed of it before a load.
     #[must_use]
     pub const fn forms(&self) -> Forms<'a> {
         self.forms

@@ -11,6 +11,7 @@ Role: `domain`. No file, no clock, no process: the file itself is behind the sea
 | `Upgrade` | One step from a version of a section to the next: a function that reads the old bytes and writes the new ones |
 | `LeftOut` | A damaged section that a load went on without, with its bytes as they were found. `SaveFile::left_out` lists them |
 | `SectionWriter`, `SectionReader` | The values of a section |
+| `Packed` | A value inside a section that not every program can read: it has a version and the names of its plugins, so it can be carried on as it is. `open` gives an `Opened`, which also says which plugins it misses |
 | `StableKey`, `SessionKeys` | The name of a form in a save, and the way between it and the `FormId` of this session |
 | `SaveStore`, `save`, `load` | The seam for the file, and the steps in their order: write a new file, then give it the name of the old one |
 

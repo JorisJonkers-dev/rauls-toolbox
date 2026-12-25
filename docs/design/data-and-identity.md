@@ -160,6 +160,7 @@ classDiagram
   RunTimeFormTable --> FormDef
   Forms --> FormTable
   Forms --> RunTimeFormTable
+  Forms --> Overrides : first
 ```
 
 - **A form kind is one file** in the crate of its domain: the struct, its converter and its tests.
@@ -177,7 +178,10 @@ classDiagram
   save, always holds whole values, and keeps the entries of a form whose plugin is missing. The
   table itself stays as it was. The entry holds the new value itself, not a difference, and the
   plugin's value at that time. When an update of the plugin changes that value, the entry stays in
-  force and the run log says so.
+  force and the load report says so, once for every update. A kind of form says that it can change
+  (`ChangeableForm`), because it then needs an own version and own steps in the save. The section
+  `overrides` can start empty: every form is then as its plugin has it. A save without a change has
+  no such section, and an entry of a kind that this program cannot change is kept as it is.
 
 ## Extending the data
 
@@ -232,6 +236,8 @@ classDiagram
     +left_out: Vec~SectionId~
     +missing: Map~PluginKey, number of forms that sleep~
     +unknown: Vec~SectionId~
+    +outdated: Vec~FormKey~
+    +unread: Set~FormKind~
     +brought_up: Map~SectionId, version it had~
   }
   class SaveStore {

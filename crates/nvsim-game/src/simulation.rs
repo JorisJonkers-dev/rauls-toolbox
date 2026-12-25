@@ -12,10 +12,10 @@ use nvdata_records::Schema;
 use nvdata_records::table::LoadedTable;
 use nvdata_resolve::{LoadOrder, PluginKey};
 use nvsim_core::{
-    FormProblem, FormTable, Grants, KindTwice, ModId, NoOrder, NoStore, Schedule, SimLoop,
-    SimSystem, SimWorld, Start, StoreTwice, Stores, TickClock,
+    FormProblem, FormTable, Grants, KindTwice, ModId, NoOrder, NoStore, Overrides,
+    OverridesSection, Schedule, SimLoop, SimSystem, SimWorld, Start, StoreTwice, Stores, TickClock,
 };
-use nvsim_save::{SaveFile, SaveHeader, SectionId};
+use nvsim_save::{SaveFile, SaveHeader, SaveSection as _, SectionId};
 
 use crate::parts::Kept;
 use crate::{Command, Event, Parts};
@@ -92,7 +92,7 @@ impl Simulation {
             grants,
             systems,
         } = setup;
-        let mut names = BTreeSet::from([SectionId::CORE, SectionId::DAMAGED]);
+        let mut names = BTreeSet::from([SectionId::CORE, SectionId::DAMAGED, OverridesSection::ID]);
         for section in &parts.sections {
             if !names.insert(section.id.clone()) {
                 return Err(StartError::Section(section.id.clone()));
@@ -102,7 +102,7 @@ impl Simulation {
         let schedule = Schedule::new(parts.systems)?;
         let (table, problems) = FormTable::build(&parts.kinds, &order, records, schema, open)?;
         let table = Arc::new(table);
-        let stores = first_stores(&table, &parts.stores)?;
+        let stores = first_stores(&table, &Overrides::default(), &parts.stores)?;
         let world = SimWorld::new(stores, schedule, Command::apply, grants, KEEP)?;
         let header = SaveHeader {
             plan_digest,
@@ -132,12 +132,13 @@ impl Simulation {
     }
 }
 
-/// The stores before the first tick, with what follows from the plugins.
+/// The stores before the first tick, with what follows from the plugins and from what play changed of their forms.
 pub fn first_stores(
     table: &Arc<FormTable>,
+    overrides: &Overrides,
     domains: &[fn(&mut Start<'_>)],
 ) -> Result<Stores, StoreTwice> {
-    let mut start = Start::new(table);
+    let mut start = Start::with_overrides(table, overrides);
     for stores in domains {
         stores(&mut start);
     }
@@ -408,7 +409,7 @@ mod tests {
         assert_eq!(store, StartError::Store(StoreTwice(POSITIONS.id())));
         let section = refused(|parts| parts.sections.push(Kept::of::<WorldSection>()));
         assert_eq!(section, StartError::Section(WorldSection::ID));
-        for taken in [SectionId::CORE, SectionId::DAMAGED] {
+        for taken in [SectionId::CORE, SectionId::DAMAGED, OverridesSection::ID] {
             let of_the_core = refused(|parts| parts.sections[0].id = taken.clone());
             assert_eq!(of_the_core, StartError::Section(taken));
         }

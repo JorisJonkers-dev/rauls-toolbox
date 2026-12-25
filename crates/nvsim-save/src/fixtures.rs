@@ -12,8 +12,8 @@ use proptest::collection::vec;
 use proptest::prelude::*;
 
 use crate::{
-    SaveError, SaveFile, SaveHeader, SaveSection, SaveStore, Section, SectionId, SectionReader,
-    SectionWriter, SessionKeys, Upgrade,
+    Packed, SaveError, SaveFile, SaveHeader, SaveSection, SaveStore, Section, SectionId,
+    SectionReader, SectionWriter, SessionKeys, Upgrade,
 };
 
 /// The plugins of the made-up game.
@@ -209,9 +209,15 @@ pub fn seeds() -> Vec<(&'static str, Vec<u8>)> {
     let door = keys
         .to_stable(FormId::from_parts(1, 0x801).unwrap())
         .unwrap();
+    let doors = |out: &mut SectionWriter| {
+        out.list([&door, &door], |out, door| {
+            out.u8(11);
+            out.form(door)
+        })
+    };
     let mut values = SectionWriter::default();
     values
-        .list(0_u8..13, |out, kind| {
+        .list(0_u8..14, |out, kind| {
             out.u8(kind);
             match kind {
                 0 => out.u8(1),
@@ -226,10 +232,8 @@ pub fn seeds() -> Vec<(&'static str, Vec<u8>)> {
                 9 => out.bytes(&[1, 2, 3])?,
                 10 => out.text("Größe")?,
                 11 => out.form(&door)?,
-                _ => out.list([&door, &door], |out, door| {
-                    out.u8(11);
-                    out.form(door)
-                })?,
+                12 => doors(out)?,
+                _ => out.packed(&Packed::new(1, doors)?)?,
             }
             Ok(())
         })

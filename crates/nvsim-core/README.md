@@ -7,7 +7,7 @@ Role: `domain`. No file, no clock, no process. The design is in [docs/design/eng
 | Module | Holds |
 | --- | --- |
 | `ids` | `ModId`, `PeerId`, `StoreId`, `SystemId` and `Tick` |
-| `form` | `Form`: what one type of record becomes. `FormTable` makes a form from every record in play when the game starts and never changes after that. `Forms` is what systems and scripts ask, for these forms and for those that were made in play. A record that gives no form is a `FormProblem` |
+| `form` | `Form`: what one type of record becomes. `FormTable` makes a form from every record in play when the game starts and never changes after that. `Forms` is what systems and scripts ask, for these forms and for those that were made in play. `Overrides` holds what play changed of the forms of plugins, and `Forms` reads it first. A record that gives no form is a `FormProblem` |
 | `store` | `Store`: the values of one domain by form. It notes in which tick each value changed and who changed it, and `changed_since` names what a reader has to learn. Writing goes through a `StoreMut`, which carries the tick and the `Origin` |
 | `stores` | `Stores`: every store of a world under its name, beside the forms it is about. A `StoreKey` gives the store with the type of its values, and `forms` gives the forms |
 | `start` | `Start`: the stores before the first tick. The file of a store hands it over with the values that follow from the plugins |
@@ -66,6 +66,18 @@ The build script of the crate calls `nvbase_discover::modules` on the folder wit
 - **Only a load frees numbers**, and only those that no section of the save names. `SaveFile::get_noting` collects the names while the sections are read, and `CoreSection::free_all_but` frees the rest. When a section that nobody here can read is in the save, nothing is freed.
 - **They are state.** The forms, the numbers and who made each form (`Creator`) are part of the hash. The domain of a kind saves its forms and gives them back with `Stores::put_back`; the section `core` holds the numbers and the makers.
 - **A system that makes a form has to state that it runs scripts**, so it runs alone. The number depends on what was made before it.
+
+### Forms changed in play
+
+`Change::change_form` gives a form another value, also one of a plugin. It is there for a script function that changes an object itself and not one reference to it. From then on every `Forms` gives the new value, for every reference of that object. The `FormTable` stays as it is.
+
+- **The kind says that it can change.** It implements `ChangeableForm`, which writes a whole form and reads it, and is added with `FormKinds::add_changeable`. A change of any other kind is a fault in the code, because no save could hold it.
+- **Only what differs is held**, always as a whole form and never as a difference. A form that gets the value of its plugin again is unchanged.
+- **The changes are state.** They are part of the hash when there are some. A game without a change has the hash and the save that it had before this store existed.
+- **The section `overrides` holds them**, each with the value that its plugin had. After an update of the plugin the change stays in force, and `RestoredOverrides::outdated` names the form. A change sleeps when its form is gone, when it names a form of a plugin that is missing, or when this program does not know its kind. Hand what sleeps to `OverridesSection::of` with every save.
+- **Restore them first.** `Start::with_overrides` fills the stores from the changed forms, as they were when the domains saved what differs from them.
+- **A system that changes a form has to state that it runs scripts**, because no system states which forms it reads.
+- **A reader is not told.** Its rows are made again when a store changes, and a form is in none. The first kind that can change and has an effect on a row needs that.
 
 ## One tick
 
