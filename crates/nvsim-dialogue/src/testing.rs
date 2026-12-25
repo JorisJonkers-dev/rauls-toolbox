@@ -498,6 +498,11 @@ impl Game {
     }
 
     pub fn save(&self) -> SaveFile {
+        self.save_of(self.stores())
+    }
+
+    /// A save of the same game with other stores.
+    pub fn save_of(&self, stores: &Stores) -> SaveFile {
         let mut save = self.asleep.clone();
         let keys = SessionKeys::new(self.plugins.order());
         save.header.tick = self.sim.world().tick().0;
@@ -507,13 +512,13 @@ impl Game {
             .get::<QuestsSection>(&keys)
             .unwrap()
             .unwrap_or_default();
-        let quests = QuestsSection::of(self.stores(), &keys, asleep).unwrap();
+        let quests = QuestsSection::of(stores, &keys, asleep).unwrap();
         save.put::<QuestsSection>(&quests, &keys).unwrap();
         let asleep = save
             .get::<DialogueSection>(&keys)
             .unwrap()
             .unwrap_or_default();
-        let dialogue = DialogueSection::of(self.stores(), &keys, asleep).unwrap();
+        let dialogue = DialogueSection::of(stores, &keys, asleep).unwrap();
         save.put::<DialogueSection>(&dialogue, &keys).unwrap();
         save
     }

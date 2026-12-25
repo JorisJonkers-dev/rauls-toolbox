@@ -31,3 +31,16 @@ pub enum Why {
     /// The one who spoke is not here any more, or cannot talk.
     SpeakerGone,
 }
+
+impl Why {
+    /// Every reason, in the order of the numbers that a save has for them.
+    pub(crate) const ALL: [Self; 7] = [
+        Self::Goodbye,
+        Self::NothingToSay,
+        Self::Stopped,
+        Self::LeaderLeft,
+        Self::Enough,
+        Self::NobodyHere,
+        Self::SpeakerGone,
+    ];
+}

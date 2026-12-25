@@ -17,7 +17,7 @@ use nvsim_quests::stores::players::PLAYERS;
 use crate::events::{chosen, ended, opened};
 use crate::forms::topic::{Role, Topic};
 use crate::lines::{HOME, LINES};
-use crate::talk::{Now, Talk};
+use crate::talk::{Now, Speech, Talk};
 use crate::{DialogueEvent, Lines};
 
 /// The conversation that goes on and those that wait, each under the one who speaks.
@@ -48,8 +48,9 @@ pub fn register(start: &mut Start<'_>) {
 ///
 /// # Errors
 ///
-/// Returns [`Refusal::Impossible`] when there is no such person or topic, when he is a player or talks already, when the
-/// leader is not here or no player is, and when too many wait. Nothing is changed then.
+/// Returns [`Refusal::Impossible`] when there is no such person or topic, when he is a player or talks already, also when
+/// his last line has still to be finished, when the leader is not here or no player is, and when too many wait. Nothing is
+/// changed then.
 pub fn start<E: From<DialogueEvent>>(
     change: &mut Change<'_, E>,
     speaker: FormId,
@@ -188,20 +189,24 @@ pub fn over<E>(
     let talk = talk_of(change, speaker)?;
     may(talk, player)?;
     in_turn(talk, turn)?;
-    let Now::Saying { is_over: false, .. } = talk.now else {
+    let Now::Saying {
+        speech: Speech::GoesOn,
+        ..
+    } = talk.now
+    else {
         return Err(impossible(format!("{speaker} says nothing now")));
     };
     if let Some(talk) = change.write(TALKS).get_mut(speaker)
-        && let Now::Saying { is_over, .. } = &mut talk.now
+        && let Now::Saying { speech, .. } = &mut talk.now
     {
-        *is_over = true;
+        *speech = Speech::Over;
         talk.enough.clear();
     }
     Ok(())
 }
 
 /// The leader goes away, which ends the conversation without a choice. While nobody leads any player can end it, and a
-/// code mod can always, without naming one.
+/// code mod can always, without naming one. A line that has begun is finished first.
 ///
 /// # Errors
 ///
@@ -212,7 +217,7 @@ pub fn stop<E: From<DialogueEvent>>(
     player: Option<FormId>,
 ) -> Result<(), Refusal> {
     may(talk_of(change, speaker)?, player)?;
-    end(change, speaker, ended::Why::Stopped);
+    break_off(change, speaker, ended::Why::Stopped);
     Ok(())
 }
 
@@ -250,8 +255,35 @@ pub fn enough<E>(
     Ok(())
 }
 
-/// Ends the conversation with somebody, when there is one. A domain calls it when he can talk no more, because he has
-/// died or is not in the world any more. Nothing is chosen, and no script runs.
+/// Ends the conversation with somebody without a choice, and finishes a line that has begun: its second script runs
+/// first, later in the same tick. What it does could be lost for good otherwise, with a quest that then never goes on.
+///
+/// One that ends already ends for the first reason, also when that script asks for it once more. So the script cannot
+/// begin the same conversation again, and a player who stops it is out of it.
+pub(crate) fn break_off<E: From<DialogueEvent>>(
+    change: &mut Change<'_, E>,
+    speaker: FormId,
+    why: ended::Why,
+) {
+    let now = change.read(TALKS).get(speaker).map(|talk| &talk.now);
+    match now {
+        Some(Now::Saying {
+            speech: Speech::BrokenOff(_),
+            ..
+        }) => {}
+        Some(Now::Saying { is_due: true, .. }) => {
+            if let Some(talk) = change.write(TALKS).get_mut(speaker)
+                && let Now::Saying { speech, .. } = &mut talk.now
+            {
+                *speech = Speech::BrokenOff(why);
+            }
+        }
+        _ => end(change, speaker, why),
+    }
+}
+
+/// Ends the conversation with somebody at once, when there is one. A domain calls it when he can talk no more, because he
+/// has died or is not in the world any more. Nothing is chosen, and no script runs, because there is nobody to run it on.
 pub fn end<E: From<DialogueEvent>>(change: &mut Change<'_, E>, speaker: FormId, why: ended::Why) {
     // Asked first, because a store remembers every removal.
     if change.read(TALKS).get(speaker).is_some() {
@@ -261,13 +293,13 @@ pub fn end<E: From<DialogueEvent>>(change: &mut Change<'_, E>, speaker: FormId, 
 }
 
 /// Ends the conversations that a player leads, also those that wait. A domain calls it when he has died (P17), and the
-/// system when he has left.
+/// system when he has left. A line that has begun is finished first.
 pub fn end_led_by<E: From<DialogueEvent>>(change: &mut Change<'_, E>, player: FormId) {
     let talks = change.read(TALKS).iter();
     let led = talks.filter(|(_, talk)| talk.leader == Some(player));
     let led: Vec<_> = led.map(|(speaker, _)| speaker).collect();
     for speaker in led {
-        end(change, speaker, ended::Why::LeaderLeft);
+        break_off(change, speaker, ended::Why::LeaderLeft);
     }
 }
 

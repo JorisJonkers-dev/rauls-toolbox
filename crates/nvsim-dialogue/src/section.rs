@@ -14,7 +14,7 @@ use crate::forms::line::Line;
 use crate::forms::topic::Topic;
 use crate::stores::said::{SAID, Said};
 use crate::stores::talks::TALKS;
-use crate::talk::{Answer, Now, Talk};
+use crate::talk::{Answer, Now, Speech, Talk};
 
 /// The section `dialogue`: the conversations as they stand, and with them whether the world rests, and which lines were
 /// said.
@@ -39,7 +39,7 @@ struct SavedTalk {
 enum SavedNow {
     Waiting(StableKey, u32),
     Looking(StableKey, Option<StableKey>),
-    Saying(StableKey, StableKey, bool),
+    Saying(StableKey, StableKey, bool, Speech),
     Open(Vec<(StableKey, StableKey)>),
 }
 
@@ -54,8 +54,9 @@ impl SavedTalk {
             Now::Saying {
                 topic,
                 line,
-                is_over,
-            } => SavedNow::Saying(stable(*topic)?, stable(*line)?, *is_over),
+                is_due,
+                speech,
+            } => SavedNow::Saying(stable(*topic)?, stable(*line)?, *is_due, *speech),
             Now::Open(answers) => {
                 let answers = answers.iter();
                 let answers = answers.map(|it| Ok((stable(it.topic)?, stable(it.line)?)));
@@ -96,10 +97,11 @@ impl SavedTalk {
                 // Another line of the topic can be said when it is gone.
                 offered: offered.as_ref().and_then(line),
             },
-            SavedNow::Saying(of, key, is_over) => Now::Saying {
+            SavedNow::Saying(of, key, is_due, speech) => Now::Saying {
                 topic: topic(of)?,
                 line: line(key)?,
-                is_over: *is_over,
+                is_due: *is_due,
+                speech: *speech,
             },
             SavedNow::Open(answers) => {
                 let answers = answers.iter().map(|(of, key)| {
@@ -169,8 +171,8 @@ impl DomainSection for DialogueSection {
 
 /// Version 1 has two lists. An item of the first is the one who speaks, whether somebody leads and who, the turn as
 /// `u32`, the list of the players who have enough of it, and where it stands: 0 with a topic, whether a line of it was
-/// offered and which, 1 with a topic, a line and whether it is over, 2 with a list of topics and lines, or 3 with a topic
-/// and the place as `u32`. An item of the second is a line that was said.
+/// offered and which, 1 with a topic, a line, whether its second script is due, and how far it is as `u8`, 2 with
+/// a list of topics and lines, or 3 with a topic and the place as `u32`. An item of the second is a line that was said.
 impl SaveSection for DialogueSection {
     type State = Self;
     const ID: SectionId = SectionId::new("dialogue");
@@ -204,11 +206,12 @@ impl SaveSection for DialogueSection {
                     out.u32(*place);
                     Ok(())
                 }
-                SavedNow::Saying(topic, line, is_over) => {
+                SavedNow::Saying(topic, line, is_due, speech) => {
                     out.u8(1);
                     out.form(topic)?;
                     out.form(line)?;
-                    out.bool(*is_over);
+                    out.bool(*is_due);
+                    out.u8(speech.code());
                     Ok(())
                 }
                 SavedNow::Open(answers) => {
@@ -238,7 +241,14 @@ impl SaveSection for DialogueSection {
                     let offered = is_offered.then(|| input.form()).transpose()?;
                     SavedNow::Looking(topic, offered)
                 }
-                1 => SavedNow::Saying(input.form()?, input.form()?, input.bool()?),
+                1 => {
+                    let (topic, line) = (input.form()?, input.form()?);
+                    let is_due = input.bool()?;
+                    let speech = Speech::from_code(input.u8()?);
+                    let speech =
+                        speech.ok_or_else(|| input.wrong("a line is at no known place"))?;
+                    SavedNow::Saying(topic, line, is_due, speech)
+                }
                 2 => SavedNow::Open(input.list(|input| Ok((input.form()?, input.form()?)))?),
                 3 => SavedNow::Waiting(input.form()?, input.u32()?),
                 other => {
@@ -274,13 +284,16 @@ mod tests {
     use super::*;
     use crate::DialogueCommand;
     use crate::commands::{choose, enough, over, start, stop};
+    use crate::events::ended::Why;
     use crate::forms::line::LineMark;
+    use crate::stores::talks::{end, end_led_by};
     use crate::testing::{
-        ANN, Act, Acts, BOB, COOK, Command, GREETING, GUARD, Game, QUEST, SMITH, choices, line, of,
-        scripts, topic,
+        ANN, Act, Acts, BOB, COOK, Command, Event, GREETING, GUARD, Game, QUEST, SMITH, choices,
+        line, of, scripts, topic,
     };
     use nvdata_testkit::plugin_file::RecordSpec;
-    use nvsim_core::{CommandSource, PeerId};
+    use nvsim_core::{Change, CommandSource, EventLog, EventSeq, PeerId};
+    use nvsim_quests::stores::players::set_player;
     use nvsim_testkit::id;
 
     const WORK: u32 = 0x200;
@@ -381,6 +394,42 @@ mod tests {
         assert_eq!(saved, played);
         let last = played.last().unwrap().1;
         assert!(last[1] > 2, "the scripts have run: {last:?}");
+    }
+
+    #[test]
+    fn a_line_is_finished_after_a_load_as_well() {
+        let game = || {
+            let acts = Acts::from([((GREETING + 1, true), vec![Act::Give(3), Act::Give(-1)])]);
+            Game::of(&[scripts(line(GREETING + 1, 0))], acts)
+        };
+        let mut played = game();
+        played.starts(Some(1), SMITH).unwrap();
+        // Ann dies or leaves after the system of this tick, so what is left to do is in the save.
+        let mut stores = played.restore(&mut played.save());
+        let mut events = EventLog::<Event>::new(4, EventSeq(0));
+        let mut change = Change::new(&mut stores, &mut events, Tick(9), Start::ORIGIN);
+        set_player(&mut change, of(ANN), None).unwrap();
+        end_led_by(&mut change, of(ANN));
+        let save = played.save_of(&stores);
+        let mut once = game();
+        once.load(&save, [0, 0]);
+        assert_eq!(once.line(SMITH), Some(GREETING + 1), "not yet");
+        let mut twice = game();
+        twice.load(&once.save(), [0, 0]);
+        for _ in 0..2 {
+            for game in [&mut once, &mut twice] {
+                game.tick();
+                assert_eq!((game.row(SMITH), game.purses()), (None, [0, 2]));
+            }
+            assert_eq!(once.hash(), twice.hash());
+        }
+        // The one who speaks is gone before it, and there is nobody to run it on.
+        let mut change = Change::new(&mut stores, &mut events, Tick(10), Start::ORIGIN);
+        end(&mut change, of(SMITH), Why::SpeakerGone);
+        let mut gone = game();
+        gone.load(&played.save_of(&stores), [0, 0]);
+        gone.tick();
+        assert_eq!((gone.row(SMITH), gone.purses()), (None, [0, 0]));
     }
 
     #[test]

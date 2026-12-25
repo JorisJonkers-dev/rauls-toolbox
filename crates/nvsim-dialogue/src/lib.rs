@@ -36,7 +36,7 @@ pub use lines::{LINES, Lines, TopicOf};
 pub use section::DialogueSection;
 pub use stores::talks::rests;
 pub use system::{ID, Talks};
-pub use talk::{Answer, Now, Talk};
+pub use talk::{Answer, Now, Speech, Talk};
 pub use votes::Votes;
 
 /// The permission to talk, `dialogue.write`.

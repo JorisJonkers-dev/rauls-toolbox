@@ -9,7 +9,7 @@ Role: `domain`. No file, no clock, no process. The rules are in [conditions-and-
 | `src/forms/topic.rs` | `Topic`: what a player can choose, and the three topics that the rules name: the greeting, the goodbye and the failed challenge |
 | `src/forms/line.rs` | `Line`: one answer to a topic, with its quest, marks, conditions, texts, choices and scripts |
 | `src/lines.rs` | `Lines`: the lines of each topic in the order in which they are tried. They follow from the plugins and are no state |
-| `src/talk.rs` | `Talk`: one conversation, and `Answer`, which finds the text for the player |
+| `src/talk.rs` | `Talk`: one conversation, `Speech`: how far a line is, and `Answer`, which finds the text for the player |
 | `src/stores/talks.rs` | The conversation that goes on and those that wait, with `start`, `choose`, `over`, `stop`, `enough`, `end`, `end_led_by` and `rests` |
 | `src/stores/said.rs` | Which lines were said |
 | `src/choice.rs` | Which line is said, and what the player can answer |
@@ -26,7 +26,7 @@ Role: `domain`. No file, no clock, no process. The rules are in [conditions-and-
 - `rests(talks)` says whether the world rests. It is no state of its own: it is so while there is a conversation, so the save and the hash have it.
 - The ticks go on, and with them the commands of a conversation, the system `dialogue.talks`, and `quests.results` for what a line starts. Everything else stands still: the clock, the scripts of the world, and whatever moves, fights or waits for a time. Whoever joins the domains does that. This crate stops nothing itself.
 - **One conversation goes on at a time.** One that begins meanwhile waits, whoever began it, and they come in the order in which they were begun. So a script at the end of a line can begin the next one. There can be 32, those that wait included, and one more is refused. The next one begins in the tick in which the one before ends, and the world rests as long as one waits, so nobody is hurt between two.
-- **It never rests for ever.** A conversation ends when nothing is left to say, when its leader is not here any more, and when nobody leads and no player is here. A leader who is here and does not answer holds nobody: with the command `enough` each of the others says that he wants it to end, and when all of them do it ends without a choice. Whatever the leader does takes that back, and who leaves does not count any more. With two players the other one can do it alone. Who plays alone can let it wait, like any menu.
+- **It never rests for ever.** A conversation ends when nothing is left to say, when its leader is not here any more, and when nobody leads and no player is here. A leader who is here and does not answer holds nobody: with the command `enough` each of the others says that he wants it to end, and when all of them do it ends without a choice. Whatever the leader does takes that back, and who leaves does not count any more. A line that has begun is finished first (see [below](#how-a-conversation-goes)). With two players the other one can do it alone. Who plays alone can let it wait, like any menu.
 
 ## How a conversation goes
 
@@ -37,6 +37,7 @@ Role: `domain`. No file, no clock, no process. The rules are in [conditions-and-
 5. The second script runs, and what it starts in the quests is done. A goodbye ends the conversation. Otherwise the topics that the line names are open, those of which a line can be said. Without one the top-level topics are open, and without those a line of the general goodbye is said and ends it.
 6. `choose` names one of the open topics, and it goes on at 2 with the line whose text the player saw. When that one cannot be said any more, another line of the topic is looked for.
 
+- **A line that has begun is also finished.** When the conversation ends in the middle of it, because the leader has left, because the others have enough, or by `stop`, its second script runs first, once, and what it starts in the quests is done. Then the conversation ends, in the same tick. So a lost connection cannot block a quest, also when the line is said once. It gives to the players who are still here. When the leader is not, the first player who is here pays for him. Only when the one who speaks is gone does it not run, because there is nobody to run it on: `end` is for that. That script can begin a conversation with somebody else, but not the same one again, so who stops one is out of it.
 - **Every wait has a number**, the turn. `choose`, `over` and `enough` name the turn that their sender saw, so one that comes late or twice is refused and hits nothing else. `stop` names none, because who leads goes away whatever is said.
 - **No loop.** A conversation goes on by at most one line in a tick and waits for a player after each, so a topic may lead to itself. At most 256 answers are open at once.
 - **A list that nobody can judge does not hold.** The line is passed over, and the event `passed` says which function was asked. One look tells 32 of them at most.
@@ -48,7 +49,7 @@ Role: `domain`. No file, no clock, no process. The rules are in [conditions-and-
 - **One player leads** (P9): the one who began it. He chooses, he is the acting player of every script of the conversation, and the conditions about the target ask him. What a script gives goes to everyone who is here, and he pays, as with [quests](../nvsim-quests/README.md#several-players).
 - **The others see the same row and vote** (P17) with `Votes`, which is a matter of the display. The machines of a session send votes to each other beside the simulation: no command, hash or save has one. Only that they have `enough` is a command, because it ends something.
 - **A conversation without a leader**, which a script began, asks its conditions of each player and says a line when it can be said to one of them. The first player who chooses leads from then on. Who only skips a line does not.
-- **It ends without a choice when its leader is not here any more** (P17), and the world goes on. Somebody else can begin it again, from the greeting.
+- **It ends without a choice when its leader is not here any more** (P17), and the world goes on. A line that has begun is finished first. Somebody else can begin it again, from the greeting.
 - **Who was not there** missed what was said before he joined. A line that is said once was said for all players. From then on he is in it, votes, and is rewarded for what scripts give.
 
 ## What a script engine has to join
@@ -58,7 +59,7 @@ Role: `domain`. No file, no clock, no process. The rules are in [conditions-and-
 1. **`run`** gets a `Script` whose owner is `UnitOwner::Info` with the line, and `end` for the second script. It runs on the one who speaks, `on`. The rest is as with quests.
 2. **Functions that begin a conversation** call `stores::talks::start` with the acting player as the leader. A function that says a single line to nobody in particular is not part of this domain.
 3. **`challenge`** says whether the player succeeds in a speech challenge. No page says what decides it.
-4. **Whoever knows that somebody has died or has left the world**, which a script of the conversation can do, calls `end` for him, and `end_led_by` for a player.
+4. **Whoever knows that somebody has died or has left the world**, which a script of the conversation can do, calls `end` for him, and `end_led_by` for a player. After `end` no script of the line runs, and after `end_led_by` its second one does.
 5. **The topic of a line.** `register` gets a function for it, because only the groups of a plugin say it, and a form could not ask for that when this was written.
 
 ## What a menu needs to show a conversation
@@ -105,7 +106,7 @@ Each stands in one place, so a measurement changes one line.
 | Without a greeting the conversation does not open: it ends in the same tick (C38) | `look_for` in `src/system.rs` | An observation, not requested yet |
 | The conditions of a quest are asked about the speaker and the player, like those of the line (C39) | `Look::holds` | An observation, not requested yet |
 | The answers and their lines are looked for once, when the line before is over, and not in every frame (C13). The chosen line is asked once more | `after`, `look_for` | An observation, not requested yet |
-| A line in the middle of which the conversation ends has been said, and its second script does not run | `end` in `src/stores/talks.rs` | An observation, not requested yet. What the script would have started is lost, also for a line that is said once |
+| A line in the middle of which the conversation ends has been said, and its second script runs all the same. That is a choice of this engine: no page says what the original does | `break_off` in `src/stores/talks.rs`, `finish` in `src/system.rs` | An observation, not requested yet |
 | A failed challenge is answered with the first line of its topic that can be said (C33 says that the line is linked) | `look_for` | An observation, not requested yet |
 
 ## What is missing

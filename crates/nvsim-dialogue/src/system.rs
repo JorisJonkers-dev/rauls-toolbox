@@ -18,8 +18,8 @@ use crate::forms::line::{Line, LineMark};
 use crate::forms::topic::Role;
 use crate::lines::{HOME, LINES};
 use crate::stores::said::{SAID, Said};
-use crate::stores::talks::{MOST_TALKS, TALKS, end, end_led_by, say, who_speaks};
-use crate::talk::Now;
+use crate::stores::talks::{MOST_TALKS, TALKS, break_off, end, end_led_by, say, who_speaks};
+use crate::talk::{Now, Speech, Talk};
 
 /// Moves the conversation on: looks for the line that is said next and for what the player can answer, and runs the
 /// scripts of the lines. It runs alone, because scripts and the functions of conditions can touch everything, and it runs
@@ -47,11 +47,23 @@ impl<A: Talking> SimSystem<A::Event> for Talks<A> {
                 return;
             };
             move_on(change, &self.0, speaker);
-            if change.read(TALKS).get(speaker).is_some() {
+            let talk = change.read(TALKS).get(speaker);
+            if talk.is_some_and(|talk| !is_broken_off(talk)) {
                 return;
             }
         }
     }
+}
+
+/// Whether a conversation ends as soon as its line is finished.
+const fn is_broken_off(talk: &Talk) -> bool {
+    matches!(
+        talk.now,
+        Now::Saying {
+            speech: Speech::BrokenOff(_),
+            ..
+        }
+    )
 }
 
 /// Ends the conversations that nobody answers, so that the world never rests for ever: those whose leader has left, all of
@@ -73,7 +85,7 @@ fn end_unanswered<E: From<crate::DialogueEvent>>(change: &mut Change<'_, E>) {
     let left: Vec<_> = talks.map(|(id, talk)| (id, talk.leader)).collect();
     for (speaker, leader) in left {
         if everyone.is_empty() {
-            end(change, speaker, Why::NobodyHere);
+            break_off(change, speaker, Why::NobodyHere);
             continue;
         }
         let talk = change.read(TALKS).get(speaker);
@@ -86,7 +98,7 @@ fn end_unanswered<E: From<crate::DialogueEvent>>(change: &mut Change<'_, E>) {
         let mut others = everyone.iter().filter(|player| leader != Some(**player));
         let have_all = !still.is_empty() && others.all(|player| still.contains(player));
         if have_all {
-            end(change, speaker, Why::Enough);
+            break_off(change, speaker, Why::Enough);
         } else if still != *enough
             && let Some(talk) = change.write(TALKS).get_mut(speaker)
         {
@@ -107,12 +119,11 @@ fn move_on<A: Talking>(change: &mut Change<'_, A::Event>, around: &A, speaker: F
             look_for(change, around, speaker, leader, (topic, offered));
         }
         Now::Saying {
-            topic,
-            line,
-            is_over: true,
-        } => after(change, around, speaker, leader, (topic, line)),
+            speech: Speech::Over | Speech::BrokenOff(_),
+            ..
+        } => after(change, around, speaker),
         // It waits for a player.
-        Now::Waiting { .. } | Now::Saying { is_over: false, .. } | Now::Open(_) => {}
+        Now::Waiting { .. } | Now::Saying { .. } | Now::Open(_) => {}
     }
 }
 
@@ -161,11 +172,16 @@ fn begin<A: Talking>(
     leader: Option<FormId>,
     (topic, line): (FormId, FormId),
 ) {
-    let is_over = false;
+    let Some(form) = change.forms().get::<Line>(line) else {
+        return end(change, speaker, Why::NothingToSay);
+    };
+    let (begins, is_due) = (form.has_begin_script, form.has_end_script);
+    let is_immediate = form.has(LineMark::RunImmediately);
     let now = Now::Saying {
         topic,
         line,
-        is_over,
+        is_due,
+        speech: Speech::GoesOn,
     };
     let Some(turn) = turn_to(change, speaker, now) else {
         return;
@@ -181,38 +197,58 @@ fn begin<A: Talking>(
             line,
         },
     );
-    let Some(form) = change.forms().get::<Line>(line) else {
-        return;
-    };
-    let (begins, ends) = (form.has_begin_script, form.has_end_script);
-    let is_immediate = form.has(LineMark::RunImmediately);
     if begins {
         run(change, around, speaker, leader, (line, false));
     }
-    if ends && is_immediate {
-        run(change, around, speaker, leader, (line, true));
+    if is_immediate {
+        finish(change, around, speaker);
     }
 }
 
-/// Does what comes after a line: its script, and then the end or what the player can answer.
-fn after<A: Talking>(
-    change: &mut Change<'_, A::Event>,
-    around: &A,
-    speaker: FormId,
-    leader: Option<FormId>,
-    (topic, line): (FormId, FormId),
-) {
-    let form = change.forms().get::<Line>(line);
-    let has = |mark| form.is_some_and(|form| form.has(mark));
-    let is_goodbye = has(LineMark::Goodbye);
-    if form.is_some_and(|form| form.has_end_script) && !has(LineMark::RunImmediately) {
-        run(change, around, speaker, leader, (line, true));
-    }
-    // The script can have ended the conversation, and begun another one.
+/// Runs the second script of the line that is said, when it has still to run.
+///
+/// When the player who led is not here any more, the first one who is here stands in for him: he acts and pays. He chooses
+/// nothing, because the conversation ends right after.
+fn finish<A: Talking>(change: &mut Change<'_, A::Event>, around: &A, speaker: FormId) {
     let now = change.read(TALKS).get(speaker).map(|talk| &talk.now);
-    if !matches!(now, Some(Now::Saying { is_over: true, .. })) {
+    let Some(&Now::Saying {
+        line, is_due: true, ..
+    }) = now
+    else {
         return;
+    };
+    let everyone = everyone(change.read(PLAYERS));
+    let mut leader = None;
+    if let Some(talk) = change.write(TALKS).get_mut(speaker) {
+        if let Now::Saying { is_due, .. } = &mut talk.now {
+            *is_due = false;
+        }
+        if talk.leader.is_some_and(|led| !everyone.contains(&led)) {
+            talk.leader = everyone.first().copied();
+        }
+        leader = talk.leader;
     }
+    run(change, around, speaker, leader, (line, true));
+}
+
+/// Does what comes after a line: its script, and then the end or what the player can answer.
+fn after<A: Talking>(change: &mut Change<'_, A::Event>, around: &A, speaker: FormId) {
+    finish(change, around, speaker);
+    // The script can have ended the conversation, and begun another one.
+    let Some(talk) = change.read(TALKS).get(speaker) else {
+        return;
+    };
+    let leader = talk.leader;
+    let (topic, line) = match talk.now {
+        Now::Saying {
+            speech: Speech::BrokenOff(why),
+            ..
+        } => return end(change, speaker, why),
+        Now::Saying { topic, line, .. } => (topic, line),
+        _ => return,
+    };
+    let form = change.forms().get::<Line>(line);
+    let is_goodbye = form.is_some_and(|form| form.has(LineMark::Goodbye));
     let goodbye = change.read(LINES).get(HOME);
     let goodbye = goodbye.and_then(|lines| lines.with_role(Role::Goodbye));
     // Claim C18: a line of the topic for a goodbye ends it as well.
@@ -453,6 +489,141 @@ mod tests {
         // Bob talks to him next.
         game.starts(Some(2), SMITH).unwrap();
         assert_eq!(game.line(SMITH), Some(GREETING + 2));
+    }
+
+    /// The line of the smith gives 1 when it begins. Its second script does what is asked, and `marks` are its marks.
+    fn tells(second: Vec<Act>, marks: u16) -> Game {
+        let records = [
+            scripts(line(GREETING + 1, marks)),
+            line_of(GREETING + 2, 0, QUEST),
+        ];
+        let acts = Acts::from([
+            ((GREETING + 1, false), vec![Act::Give(1)]),
+            ((GREETING + 1, true), second),
+        ]);
+        let mut game = Game::of(&records, acts);
+        game.starts(Some(1), SMITH).unwrap();
+        assert_eq!(
+            (game.line(SMITH), game.purses()),
+            (Some(GREETING + 1), [1, 1])
+        );
+        game
+    }
+
+    fn reasons(game: &Game) -> Vec<Why> {
+        let events = game.said().into_iter();
+        let ended = events.filter_map(|event| match event {
+            DialogueEvent::Ended(event) => Some(event.why),
+            _ => None,
+        });
+        ended.collect()
+    }
+
+    fn enough(game: &mut Game, seat: u16) {
+        let (speaker, player, turn) = (of(SMITH), None, game.row(SMITH).unwrap().turn);
+        let command = crate::commands::enough::Command {
+            speaker,
+            player,
+            turn,
+        };
+        game.does(Some(seat), command).unwrap();
+    }
+
+    #[test]
+    fn a_line_that_has_begun_is_finished_before_the_conversation_ends() {
+        // Everyone gets 10 and 5 more for the stage, and one of them pays 3.
+        let pays = || vec![Act::Give(10), Act::Give(-3), Act::Stage(QUEST, 5)];
+        let once = LineMark::SayOnce as u16;
+        let ends = |end: fn(&mut Game)| {
+            let mut game = tells(pays(), once);
+            end(&mut game);
+            assert_eq!((game.row(SMITH), game.stage(QUEST)), (None, Some(5)));
+            let purses = game.purses();
+            game.tick();
+            assert_eq!(game.purses(), purses, "it runs once");
+            let said = game.said();
+            let is_chosen = |event: &DialogueEvent| matches!(event, DialogueEvent::Chosen(_));
+            assert!(!said.iter().any(is_chosen));
+            (purses, reasons(&game))
+        };
+        // Ann leads and is here, so she pays.
+        let stops = ends(|game| game.stops(Some(1), SMITH).unwrap());
+        assert_eq!(stops, ([13, 16], vec![Why::Stopped]));
+        let all_others = ends(|game| enough(game, 2));
+        assert_eq!(all_others, ([13, 16], vec![Why::Enough]));
+        // She has left, so she gets nothing, and Bob is the first one who is here.
+        let left = ends(|game| {
+            game.seat(CAT, Some(3));
+            game.seat(ANN, None);
+        });
+        assert_eq!(left, ([1, 13], vec![Why::LeaderLeft]));
+        // Nobody is left. The quest goes on all the same.
+        let nobody = ends(|game| {
+            game.seat(BOB, None);
+            game.seat(ANN, None);
+        });
+        assert_eq!(nobody, ([1, 1], vec![Why::LeaderLeft]));
+        // With the mark for it, the second script has run already when the line begins.
+        let mut game = tells(vec![], LineMark::RunImmediately as u16);
+        game.seat(ANN, None);
+        assert_eq!(reasons(&game), [Why::LeaderLeft]);
+    }
+
+    #[test]
+    fn a_line_that_is_over_when_its_leader_leaves_is_finished_once() {
+        for is_first in [true, false] {
+            let mut game = tells(vec![Act::Give(10)], 0);
+            let (speaker, player, turn) = (of(SMITH), None, 1);
+            let over = crate::commands::over::Command {
+                speaker,
+                player,
+                turn,
+            };
+            let over = crate::testing::Command::Dialogue(over.into());
+            let (character, seat) = (of(ANN), None);
+            let leaves = nvsim_quests::commands::player::Command { character, seat };
+            let leaves = crate::testing::Command::Quest(leaves.into());
+            let mut commands = [over, leaves];
+            if !is_first {
+                commands.reverse();
+            }
+            for command in commands {
+                game.send(nvsim_core::CommandSource::Lab, command);
+            }
+            assert_eq!(game.tick(), Vec::<String>::new());
+            game.tick();
+            assert_eq!(game.purses(), [1, 11]);
+            assert_eq!(reasons(&game), [Why::LeaderLeft]);
+        }
+    }
+
+    #[test]
+    fn the_last_script_can_end_the_conversation_and_begin_another() {
+        // The script ends what ends already, and begins the next one with the cook.
+        for acts in [
+            vec![Act::Give(10), Act::End, Act::Start(COOK)],
+            vec![Act::Give(10), Act::Start(COOK)],
+        ] {
+            let mut game = tells(acts, LineMark::SayOnce as u16);
+            game.seat(ANN, None);
+            assert_eq!(game.purses(), [1, 11]);
+            assert_eq!(reasons(&game), [Why::LeaderLeft]);
+            let row = game.row(COOK).unwrap();
+            assert_eq!((row.leader, row.is_waiting), (Some(of(BOB)), false));
+            assert_eq!(game.line(COOK), Some(GREETING + 2), "in the same tick");
+        }
+        // The first script ends the conversation, and the second one still runs, once and in the same tick.
+        for marks in [0, LineMark::RunImmediately as u16] {
+            let records = [scripts(line(GREETING + 1, marks))];
+            let acts = Acts::from([
+                ((GREETING + 1, false), vec![Act::End]),
+                ((GREETING + 1, true), vec![Act::Give(10)]),
+            ]);
+            let mut game = Game::of(&records, acts);
+            game.starts(Some(1), SMITH).unwrap();
+            assert_eq!((game.row(SMITH), game.purses()), (None, [10, 10]));
+            assert_eq!(reasons(&game), [Why::Stopped]);
+        }
     }
 
     #[test]
@@ -753,7 +924,9 @@ mod tests {
         );
         game.tick();
         assert_eq!(game.line(GUARD), Some(GREETING + 1));
+        // The script would begin the same one again. Who stops it is out of it.
         game.stops(Some(1), GUARD).unwrap();
+        assert_eq!(game.row(GUARD), None);
         // With the mark both scripts run at the start, and none runs when it is over.
         let command = crate::commands::start::Command {
             speaker: of(SMITH),

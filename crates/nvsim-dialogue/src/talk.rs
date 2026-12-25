@@ -8,6 +8,7 @@ use nvdata_resolve::FormId;
 use nvsim_core::{Forms, HashState, StateHash};
 use nvsim_quests::Text;
 
+use crate::events::ended::Why;
 use crate::forms::line::Line;
 use crate::forms::topic::Topic;
 
@@ -30,6 +31,40 @@ impl Answer {
     }
 }
 
+/// How far a line is that has begun.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Speech {
+    /// It is being said, until somebody says that it is over.
+    GoesOn,
+    /// It is over. The system then does what comes after it.
+    Over,
+    /// The conversation ends in the middle of it, for this reason. The system runs its second script first.
+    BrokenOff(Why),
+}
+
+impl Speech {
+    /// Its number in a save and in the hash.
+    pub(crate) const fn code(self) -> u8 {
+        match self {
+            Self::GoesOn => 0,
+            Self::Over => 1,
+            Self::BrokenOff(why) => 2 + why as u8,
+        }
+    }
+
+    /// The one with this number.
+    pub(crate) fn from_code(code: u8) -> Option<Self> {
+        match code {
+            0 => Some(Self::GoesOn),
+            1 => Some(Self::Over),
+            _ => {
+                let why = Why::ALL.get(usize::from(code) - 2)?;
+                Some(Self::BrokenOff(*why))
+            }
+        }
+    }
+}
+
 /// Where a conversation stands.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Now {
@@ -47,14 +82,16 @@ pub enum Now {
         /// The line whose text the player has chosen. It is said when it still can be.
         offered: Option<FormId>,
     },
-    /// A line is being said, until somebody says that it is over.
+    /// A line has begun.
     Saying {
         /// The topic from which it comes.
         topic: FormId,
         /// The line.
         line: FormId,
-        /// Whether it is over. The system then does what comes after it.
-        is_over: bool,
+        /// Whether its second script has still to run. It runs once, however the line ends.
+        is_due: bool,
+        /// How far it is.
+        speech: Speech,
     },
     /// The player can choose one of these. There is at least one.
     Open(Vec<Answer>),
@@ -100,12 +137,14 @@ impl HashState for Talk {
             Now::Saying {
                 topic,
                 line,
-                is_over,
+                is_due,
+                speech,
             } => {
                 hash.put(&1_u32);
                 hash.put(topic);
                 hash.put(line);
-                hash.put(is_over);
+                hash.put(is_due);
+                hash.put(&speech.code());
             }
             Now::Waiting { topic, place } => {
                 hash.put(&3_u32);
