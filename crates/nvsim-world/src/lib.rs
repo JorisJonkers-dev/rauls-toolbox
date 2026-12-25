@@ -33,8 +33,10 @@ mod section;
 mod sharding;
 mod side;
 mod space;
+mod stand;
 #[cfg(test)]
 mod testing;
+mod turn;
 
 use nvsim_core::{Level, Permission};
 
@@ -48,6 +50,8 @@ pub use section::WorldSection;
 pub use sharding::{Attended, Centres};
 pub use side::{NotASide, Side};
 pub use space::Space;
+pub use stand::Stand;
+pub use turn::{NotATurn, Turn};
 
 /// The permission to change what is in the world, `world.write`.
 pub const WRITE: Permission = Permission::new("world", Level::Write);

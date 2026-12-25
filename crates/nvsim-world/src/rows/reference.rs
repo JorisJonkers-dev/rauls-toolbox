@@ -5,12 +5,13 @@
 use std::sync::Arc;
 
 use nvdata_resolve::FormId;
-use nvsim_core::{Forms, Projection, StoreKey};
+use nvsim_core::{Forms, Projection, StoreId, StoreKey, Stores};
 
 use crate::forms::object;
 use crate::forms::reference::ReferenceForm;
 use crate::stores::positions::POSITIONS;
-use crate::{Position, Space};
+use crate::stores::turns::{TURNS, turn_of};
+use crate::{Position, Space, Turn};
 
 /// A placed reference, for whoever shows or follows it.
 #[derive(Debug, Clone, PartialEq)]
@@ -22,6 +23,8 @@ pub struct ReferenceRow {
     pub model: Option<Arc<str>>,
     /// Where it stands.
     pub position: Position,
+    /// How it is turned.
+    pub turn: Turn,
     /// What its position counts in. Nothing for one of which nobody says it: see [`ReferenceForm::space`].
     pub space: Option<Space>,
 }
@@ -30,7 +33,10 @@ impl Projection for ReferenceRow {
     type Value = Position;
     type Row = Self;
     const STORE: StoreKey<Position> = POSITIONS;
+    const BESIDE: &'static [StoreId] = &[TURNS.id()];
 
+    /// The row of a reference of which play changed nothing but the place.
+    ///
     /// # Panics
     ///
     /// Panics when something has a position and is no reference. Every function that writes to [`POSITIONS`] keeps to
@@ -44,6 +50,15 @@ impl Projection for ReferenceRow {
             base,
             model: object::model(forms, base),
             position: *position,
+            turn: form.turn,
+        }
+    }
+
+    fn row_beside(id: FormId, position: &Position, stores: &Stores) -> Self {
+        let forms = stores.forms();
+        Self {
+            turn: turn_of(forms, stores.get(TURNS), id),
+            ..Self::row(id, position, forms)
         }
     }
 }
@@ -52,7 +67,7 @@ impl Projection for ReferenceRow {
 mod tests {
     use super::*;
     use crate::WorldEvent;
-    use crate::commands::{move_, place};
+    use crate::commands::{move_, place, turn};
     use crate::testing::{Game, Hands, cell, id, looped, made, object, placed, send};
 
     fn row(local: u32, base: u32, xyz: [f32; 3]) -> (FormId, ReferenceRow) {
@@ -62,6 +77,8 @@ mod tests {
             base,
             model,
             position,
+            // The angles that `placed` gives every reference.
+            turn: Turn::new([0.5, 0.25, 0.125]).unwrap(),
             space: None,
         };
         (id(0, local), row)
@@ -104,6 +121,7 @@ mod tests {
         let new = made(0);
         let row_of_new = ReferenceRow {
             space: Some(space),
+            turn: Turn::NONE,
             ..row(0, 7, at).1
         };
         assert_eq!(next.added, [(new, row_of_new)]);
@@ -130,5 +148,42 @@ mod tests {
                 (new, 4.0)
             ]
         );
+    }
+
+    #[test]
+    fn a_reader_is_told_of_a_turn_like_of_a_move_and_once_of_both() {
+        let records = [placed(0x10, 7, [1.0; 3]), placed(0x11, 7, [2.0; 3])];
+        let game = Game::new(&[("Base.esm", &[], &records)]);
+        let mut sim = looped(&game, Hands::default());
+        let (mut reader, first) = sim.world().subscribe::<ReferenceRow>();
+        let turned = |local, xyz, radians| ReferenceRow {
+            turn: Turn::new(radians).unwrap(),
+            model: None,
+            ..row(local, 7, xyz).1
+        };
+        let given = [0.5, 0.25, 0.125];
+        assert_eq!(first.added[0].1, turned(0x10, [1.0; 3], given));
+        let (reference, other, to) = (id(0, 0x10), id(0, 0x11), [0.0, 0.0, 3.0]);
+        send(&mut sim, 1, turn::Command { reference, to }.into());
+        let moves = move_::Command {
+            reference,
+            to: [4.0; 3],
+        };
+        send(&mut sim, 2, moves.into());
+        sim.run(1, |_| ());
+        let next = sim.world().project(&mut reader);
+        assert_eq!(next.changed, [(reference, turned(0x10, [4.0; 3], to))]);
+
+        // Back as the plugin has it, and one that only turns.
+        for (seq, reference, to) in [(3, reference, given), (4, other, to)] {
+            send(&mut sim, seq, turn::Command { reference, to }.into());
+        }
+        sim.run(1, |_| ());
+        let next = sim.world().project(&mut reader);
+        let both = [
+            (reference, turned(0x10, [4.0; 3], given)),
+            (other, turned(0x11, [2.0; 3], to)),
+        ];
+        assert_eq!(next.changed, both);
     }
 }

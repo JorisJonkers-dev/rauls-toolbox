@@ -13,9 +13,9 @@ Role: `adapter`. The design is in [engine-extension.md](../../../docs/design/eng
 | `Near`, `Things`, `Spot` | Which cells are shown, what is in each of them, and the place of a cell |
 | `CameraSpace` | Resource: the worldspace or the inner cell in which the camera is. Nothing in the game sets it yet. |
 | `CELLS_AROUND` | The setting `world.cells-around`: how many cells are shown on each side of the camera, 1 to 16, at first 4 |
-| `axes` | `to_bevy`, `direction_to_bevy` and `to_plugin`: from the axes and the unit of a plugin file to those of Bevy, and back |
+| `axes` | `to_bevy`, `direction_to_bevy` and `to_plugin`: from the axes and the unit of a plugin file to those of Bevy, and back. `turn_to_bevy`: the same for the three angles of a thing |
 
-The `Transform` stands between the last two places of the reference, as far as the frame is between the last two ticks. In Bevy X points to the right, Y up and Z towards the viewer. One unit is one metre here.
+The `Transform` stands between the last two places of the reference, as far as the frame is between the last two ticks, and it is turned between the last two turns, the short way round. In Bevy X points to the right, Y up and Z towards the viewer. One unit is one metre here.
 
 ## What is near
 
@@ -32,5 +32,5 @@ The cells come from the simulation when a game starts and after a load, because 
 - **What was made in play is always shown**, in every space. No command says yet where it makes a thing, and a thing in the wrong place is easier to find than one that is missing.
 
 - **Which way X and Y point is a `[hypothesis]`**: claim C5 of [placed-reference.md](../../../specs/records/placed-reference.md) has X grow to the east and Y to the north. The request [placed-axes-from-map-bounds](../../../specs/observations/placed-axes-from-map-bounds.md) settles it. When it says something else, one table in `src/axes.rs` changes.
-- **A reference does not turn.** Its rotation is not read yet, because the order in which its angles apply is an open question on the same page.
+- **The order of the three angles of a thing is a `[hypothesis]`**: claim C10 on the same page. The request [placed-rotation-order](../../../specs/observations/placed-rotation-order.md) settles it, and then `turn_to_bevy` in `src/axes.rs` changes, together with `Turn::axes` of [nvsim-world](../../../crates/nvsim-world). A test holds that both give the same.
 - **An entity has a place and no mesh.** What is seen of it is in the scene of [nvengine-render](../nvengine-render), which a backend draws.

@@ -16,7 +16,8 @@ use crate::forms::reference::{ReferenceForm, is_object};
 use crate::space::SpaceKey;
 use crate::stores::attended::{ATTENDED, CENTRES, HOME, SIDE, side};
 use crate::stores::positions::POSITIONS;
-use crate::{CellPlace, Position, Side};
+use crate::stores::turns::{TURNS, turn_of};
+use crate::{CellPlace, Position, Side, Turn};
 
 /// The section `world`: what play has changed in the stores of this domain. A domain has one section with one version,
 /// and each store is a field of it.
@@ -36,6 +37,8 @@ pub struct WorldSection {
     /// The cells of which a player was told that somebody reached them. They would follow from the rest, but then the
     /// first tick after a load would tell it of each once more.
     attended: BTreeSet<FormId>,
+    /// The references that are turned otherwise than they were put first.
+    turned: BTreeMap<StableKey, Turn>,
 }
 
 /// A reference that was made in play.
@@ -47,6 +50,8 @@ struct Placed {
     space: Option<SpaceKey>,
     /// Where it was put first.
     position: Position,
+    /// How it was turned then.
+    turn: Turn,
 }
 
 impl DomainSection for WorldSection {
@@ -63,6 +68,7 @@ impl DomainSection for WorldSection {
                     object: keys.to_stable(form.base)?,
                     space: space.transpose()?,
                     position: form.position,
+                    turn: form.turn,
                 };
                 section.placed.insert(keys.to_stable(id)?, placed);
             }
@@ -73,6 +79,9 @@ impl DomainSection for WorldSection {
                 section.moved.insert(keys.to_stable(id)?, *position);
             }
         }
+        for (id, turn) in stores.get(TURNS).iter() {
+            section.turned.insert(keys.to_stable(id)?, *turn);
+        }
         section.side = side(stores.get(SIDE));
         let centres = stores.get(CENTRES).iter();
         section.centres = centres.map(|(body, centre)| (body, *centre)).collect();
@@ -80,8 +89,8 @@ impl DomainSection for WorldSection {
         Ok(section)
     }
 
-    /// A reference of the save stands where it was, also when its plugin has put it elsewhere since. One that is not in
-    /// the save stands where its plugin puts it today. One that was made in play is there again when the plugins have its
+    /// A reference of the save stands where it was, and is turned as it was, also when its plugin has put it elsewhere
+    /// since. One that is not in the save stands where its plugin puts it today. One that was made in play is there again when the plugins have its
     /// object and its space.
     ///
     /// The cells that were near a player are so again. Of what no plugin has any more nothing is kept: when it is back, a
@@ -112,6 +121,17 @@ impl DomainSection for WorldSection {
                 None => true,
             }
         });
+        self.turned.retain(|key, turn| {
+            let id = keys.from_stable(key);
+            let id = id.filter(|id| stores.forms().get::<ReferenceForm>(*id).is_some());
+            let Some(id) = id else { return true };
+            // The plugin can have turned it in the same way since.
+            if turn_of(stores.forms(), stores.get(TURNS), id) != *turn {
+                let mut turns = stores.get_mut(TURNS).at(Tick(0), &Start::ORIGIN);
+                turns.insert(id, *turn);
+            }
+            false
+        });
         let mut sides = stores.get_mut(SIDE).at(Tick(0), &Start::ORIGIN);
         sides.insert(HOME, self.side);
         let mut centres = stores.get_mut(CENTRES).at(Tick(0), &Start::ORIGIN);
@@ -128,6 +148,7 @@ impl DomainSection for WorldSection {
         Self {
             moved: self.moved,
             placed: self.placed,
+            turned: self.turned,
             ..Self::default()
         }
     }
@@ -152,10 +173,10 @@ impl Placed {
             }
             None => None,
         };
-        let position = self.position;
         let form = ReferenceForm {
             base,
-            position,
+            position: self.position,
+            turn: self.turn,
             space,
         };
         is_object(forms, base).then_some((id, form))
@@ -165,21 +186,22 @@ impl Placed {
 /// The byte in the place of a space that nobody knows.
 const NOWHERE: u8 = 0;
 
-/// Version 2 is two lists, the side of the square of cells around a player as `u8`, and two more lists.
+/// Version 3 is two lists, the side of the square of cells around a player as `u8`, and three more lists.
 ///
 /// 1. The references that were moved: which one, and where it stands: X, Y and Z as `f32`.
-/// 2. The references that were made in play: which one, its object, its space, and where it was put first. A space is 1 and
-///    a worldspace, 2 and a cell, or 0 when nobody knows it.
+/// 2. The references that were made in play: which one, its object, its space, where it was put first, and how it was turned
+///    then: the angles about X, Y and Z as `f32`. A space is 1 and a worldspace, 2 and a cell, or 0 when nobody knows it.
 /// 3. The cells in the middle of what the players attend: the body, 1 with a worldspace and the two numbers of the cell as
 ///    `i32`, or 2 and a cell.
 /// 4. The cells that are near a player.
+/// 5. The references that were turned: which one, and its angles.
 ///
-/// Version 1 is the first two lists, without a space.
+/// Version 2 has no turn in the second list and ends after the fourth. Version 1 is the first two lists, without a space.
 impl SaveSection for WorldSection {
     type State = Self;
     const ID: SectionId = SectionId::new("world");
-    const VERSION: u32 = 2;
-    const UPGRADES: &'static [Upgrade] = &[nobody_knows_the_space];
+    const VERSION: u32 = 3;
+    const UPGRADES: &'static [Upgrade] = &[nobody_knows_the_space, nothing_is_turned];
     // Yes would mean: when this section is damaged, the player may go on, and every reference stands where its plugin
     // puts it and those that were made in play are gone, until the section is repaired.
     const CAN_START_EMPTY: bool = false;
@@ -202,6 +224,7 @@ impl SaveSection for WorldSection {
                 None => out.u8(NOWHERE),
             }
             write_position(placed.position, out);
+            placed.turn.write(out);
             Ok(())
         })?;
         out.u8(state.side.cells());
@@ -214,7 +237,12 @@ impl SaveSection for WorldSection {
         })?;
         let cells = state.attended.iter().map(|cell| keys.to_stable(*cell));
         let cells: BTreeSet<_> = cells.collect::<Result<_, _>>()?;
-        out.list(&cells, SectionWriter::form)
+        out.list(&cells, SectionWriter::form)?;
+        out.list(&state.turned, |out, (reference, turn)| {
+            out.form(reference)?;
+            turn.write(out);
+            Ok(())
+        })
     }
 
     fn read(input: &mut SectionReader<'_>, keys: &SessionKeys<'_>) -> Result<Self, SaveError> {
@@ -236,6 +264,7 @@ impl SaveSection for WorldSection {
                 kind => Some(SpaceKey::read(kind, input)?),
             };
             let position = read_position(input)?;
+            let turn = Turn::read(input)?;
             if matches!(reference, StableKey::Plugin(_)) {
                 return Err(input.wrong(format!("{reference} was not made in play")));
             }
@@ -246,6 +275,7 @@ impl SaveSection for WorldSection {
                 object,
                 space,
                 position,
+                turn,
             };
             section.placed.insert(reference, placed);
             Ok(())
@@ -265,6 +295,15 @@ impl SaveSection for WorldSection {
         let cells = input.list(SectionReader::form)?;
         let cells = cells.iter().filter_map(|cell| keys.from_stable(cell));
         section.attended = cells.collect();
+        input.list(|input| {
+            let reference = input.form()?;
+            let turn = Turn::read(input)?;
+            if section.turned.contains_key(&reference) {
+                return Err(input.wrong(format!("{reference} was turned twice")));
+            }
+            section.turned.insert(reference, turn);
+            Ok(())
+        })?;
         Ok(section)
     }
 }
@@ -276,25 +315,72 @@ fn nobody_knows_the_space(
     _: SessionKeys<'_>,
     out: &mut SectionWriter,
 ) -> Result<(), SaveError> {
-    fn place(input: &mut SectionReader<'_>, out: &mut SectionWriter) -> Result<(), SaveError> {
-        for _ in 0..3 {
-            out.f32(input.f32()?);
-        }
-        Ok(())
-    }
     input.list_into(out, |input, out| {
-        out.form(&input.form()?)?;
-        place(input, out)
+        copy_form(input, out)?;
+        copy_place(input, out)
     })?;
     input.list_into(out, |input, out| {
-        out.form(&input.form()?)?;
-        out.form(&input.form()?)?;
+        copy_form(input, out)?;
+        copy_form(input, out)?;
         out.u8(0);
-        place(input, out)
+        copy_place(input, out)
     })?;
     out.u8(5);
     out.u32(0);
     out.u32(0);
+    Ok(())
+}
+
+/// From version 2 to 3: what was made in play is not turned, and a reference of a plugin is turned as the plugin has it.
+fn nothing_is_turned(
+    input: &mut SectionReader<'_>,
+    _: SessionKeys<'_>,
+    out: &mut SectionWriter,
+) -> Result<(), SaveError> {
+    /// A space, and with a square of a grid its two numbers. Its first byte says which.
+    fn copy_space(input: &mut SectionReader<'_>, out: &mut SectionWriter) -> Result<u8, SaveError> {
+        let kind = input.u8()?;
+        out.u8(kind);
+        if kind != 0 {
+            copy_form(input, out)?;
+        }
+        Ok(kind)
+    }
+    input.list_into(out, |input, out| {
+        copy_form(input, out)?;
+        copy_place(input, out)
+    })?;
+    input.list_into(out, |input, out| {
+        copy_form(input, out)?;
+        copy_form(input, out)?;
+        copy_space(input, out)?;
+        copy_place(input, out)?;
+        (0..3).for_each(|_| out.f32(0.0));
+        Ok(())
+    })?;
+    out.u8(input.u8()?);
+    input.list_into(out, |input, out| {
+        copy_form(input, out)?;
+        if copy_space(input, out)? == 1 {
+            out.i32(input.i32()?);
+            out.i32(input.i32()?);
+        }
+        Ok(())
+    })?;
+    input.list_into(out, copy_form)?;
+    out.u32(0);
+    Ok(())
+}
+
+fn copy_form(input: &mut SectionReader<'_>, out: &mut SectionWriter) -> Result<(), SaveError> {
+    out.form(&input.form()?)
+}
+
+/// X, Y and Z.
+fn copy_place(input: &mut SectionReader<'_>, out: &mut SectionWriter) -> Result<(), SaveError> {
+    for _ in 0..3 {
+        out.f32(input.f32()?);
+    }
     Ok(())
 }
 
@@ -311,8 +397,8 @@ fn read_position(input: &mut SectionReader<'_>) -> Result<Position, SaveError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Space;
-    use crate::testing::{Game, cell, id, made, move_to, object, place, placed};
+    use crate::testing::{Game, cell, id, made, move_to, object, place, placed, standing, turn_to};
+    use crate::{Space, Stand};
     use nvdata_testkit::plugin_file::RecordSpec;
     use nvsim_core::Precision;
     use nvsim_save::{SaveFile, SaveHeader, Section};
@@ -324,10 +410,14 @@ mod tests {
         side: Side::DEFAULT,
         centres: BTreeMap::new(),
         attended: BTreeSet::new(),
+        turned: BTreeMap::new(),
     };
 
-    /// How a section ends in which nobody attends anything.
+    /// How a section ended before version 3 in which nobody attends anything.
     const NO_PLAYER: &[u8] = &[5, 0, 0, 0, 0, 0, 0, 0, 0];
+
+    /// How a section ends in which nobody attends anything and nothing is turned.
+    const NO_MORE: &[u8] = &[5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 
     /// The cell in which references are placed.
     const ROOM: u32 = 3;
@@ -383,7 +473,7 @@ mod tests {
             ],
         )]);
         let mut stores = game.stores();
-        assert_eq!(saved(&game, &stores, NONE), [&[0; 8], NO_PLAYER].concat());
+        assert_eq!(saved(&game, &stores, NONE), [&[0; 8], NO_MORE].concat());
 
         move_to(&mut stores, id(0, 0x11), [1.0, 0.0, -2.0]);
         // It is moved and goes back, so it stands where the plugin puts it.
@@ -400,7 +490,7 @@ mod tests {
             &0.0_f32.to_le_bytes(),    //
             &(-2.0_f32).to_le_bytes(), //
             &[0, 0, 0, 0],             // None was made in play.
-            NO_PLAYER,
+            NO_MORE,
         ];
         assert_eq!(bytes, expected.concat());
     }
@@ -544,7 +634,7 @@ mod tests {
         };
         let moved = |last| [NINE, &xyz(last)].concat();
         let made = |reference: &[u8], object: &[u8], last| {
-            [reference, object, &[NOWHERE], &xyz(last)].concat()
+            [reference, object, &[NOWHERE], &xyz(last), &[0; 12]].concat()
         };
         let cases = [
             (
@@ -575,6 +665,17 @@ mod tests {
         ];
         for (moved, placed, told) in cases {
             let error = read(&game, &[list(&moved), list(&placed)].concat()).unwrap_err();
+            assert!(error.to_string().contains(told), "{error}");
+        }
+        let turned = |last| [NINE, &xyz(last)].concat();
+        for (turned, told) in [
+            (
+                vec![turned(1.0), turned(2.0)],
+                "made in play:000009 was turned twice",
+            ),
+            (vec![turned(f32::NAN)], "(0, 0, NaN) is not a turn"),
+        ] {
+            let error = read(&game, &[&[0; 8], NO_PLAYER, &list(&turned)].concat()).unwrap_err();
             assert!(error.to_string().contains(told), "{error}");
         }
         let of_a_kind = |kind: u8| [NINE, base, &[kind]].concat();
@@ -630,9 +731,9 @@ mod tests {
         assert_eq!(side(stores.get(SIDE)), Side::DEFAULT);
         assert!(stores.get(CENTRES).is_empty() && stores.get(ATTENDED).is_empty());
 
-        // The next save is of version 2, and nobody knows the space there either.
+        // The next save is of the present version, and nobody knows the space there either. The turn takes 12 bytes.
         let bytes = saved(&game, &stores, NONE);
-        assert_eq!(bytes.len(), old.len() + 1 + NO_PLAYER.len());
+        assert_eq!(bytes.len(), old.len() + 1 + 12 + NO_MORE.len());
         let (again, _) = loaded(&game, &bytes);
         assert_eq!(
             again.digest(Precision::Exact),
@@ -740,5 +841,109 @@ mod tests {
                 assert_eq!(&asleep, NONE);
             }
         }
+    }
+
+    /// How a reference is turned.
+    fn turn(stores: &Stores, id: FormId) -> [f32; 3] {
+        turn_of(stores.forms(), stores.get(TURNS), id).radians()
+    }
+
+    /// The angles that `placed` gives every reference.
+    const FIRST: [f32; 3] = [0.5, 0.25, 0.125];
+
+    #[test]
+    fn what_was_turned_is_turned_after_a_load_and_the_rest_follows_its_plugin() {
+        let room = Space::Inside(id(0, ROOM));
+        let base = [object(7), cell(ROOM, None), placed(0x10, 7, [1.0; 3])];
+        let base = ("Base.esm", &[][..], &base[..]);
+        let lamp = |radians| [standing(b"REFR", 0x20, 7, Stand::turned([1.0; 3], radians))];
+        let whole = |lamp: &[RecordSpec]| Game::new(&[base, ("Lamps.esp", &[], lamp)]);
+        let game = whole(&lamp(FIRST));
+        let mut stores = game.stores();
+        let lamp_id = id(1, 0x20);
+        turn_to(&mut stores, lamp_id, [3.0, 0.0, -4.0]);
+        let own = Stand::turned([2.0; 3], [0.0, 1.0, 0.0]);
+        let still = place(&mut stores, id(0, 7), room, own);
+        let turned = place(&mut stores, id(0, 7), room, own);
+        turn_to(&mut stores, turned, [0.0, 0.0, 9.0]);
+        let bytes = saved(&game, &stores, NONE);
+        let (again, asleep) = loaded(&game, &bytes);
+        assert_eq!(&asleep, NONE);
+        let digest = |stores: &Stores| stores.get(TURNS).digest(Precision::Exact);
+        assert_eq!(digest(&again), digest(&stores));
+        let turns = [id(0, 0x10), lamp_id, still, turned].map(|id| turn(&again, id));
+        assert_eq!(
+            turns,
+            [FIRST, [3.0, 0.0, -4.0], [0.0, 1.0, 0.0], [0.0, 0.0, 9.0]]
+        );
+        assert_eq!(at(&again, lamp_id), [1.0; 3]);
+
+        // Another version of its plugin moves nothing that was turned, and one that turned it in the same way has
+        // nothing to keep.
+        for (new, kept) in [([7.0; 3], 2), ([3.0, 0.0, -4.0], 1)] {
+            let (stores, asleep) = loaded(&whole(&lamp(new)), &bytes);
+            assert_eq!(turn(&stores, lamp_id), [3.0, 0.0, -4.0]);
+            assert_eq!((stores.get(TURNS).len(), &asleep), (kept, NONE));
+        }
+
+        // Its plugin is gone, and back.
+        let without = Game::new(&[base]);
+        let (stores, asleep) = loaded(&without, &bytes);
+        assert_eq!(stores.get(TURNS).len(), 1);
+        assert_ne!(&asleep, NONE);
+        let kept = saved(&without, &stores, &asleep);
+        assert_eq!(kept, bytes);
+        assert_eq!(turn(&loaded(&game, &kept).0, lamp_id), [3.0, 0.0, -4.0]);
+    }
+
+    /// A save as the program wrote it before version 3: a reference that was moved, two that were made in a room, of which
+    /// one was moved, and a body that attends the room in a square of 7 by 7 cells.
+    const VERSION_2: &str = "\
+        020000000100000008000000426173652e65736d10000000000000400000003f000040c0000000000000000000\
+        00c0400000e0400000004102000000000000000000000001000000070000000201000000030000000000804000\
+        008040000080400000000001000000010000000700000002010000000300000000001041000010410000104107\
+        010000000000000000000000020100000003000000010000000100000003000000";
+
+    #[test]
+    fn a_save_of_version_2_loads_and_what_was_made_in_it_is_not_turned() {
+        let old: Vec<_> = VERSION_2.as_bytes().chunks(2).collect();
+        let old = old.iter().map(|two| std::str::from_utf8(two).unwrap());
+        let old: Vec<_> = old
+            .map(|two| u8::from_str_radix(two, 16).unwrap())
+            .collect();
+        let (moved, stays) = (placed(0x10, 7, [1.0; 3]), placed(0x11, 7, [5.0; 3]));
+        let records = [object(7), moved, stays, cell(ROOM, None)];
+        let game = Game::new(&[("Base.esm", &[], &records)]);
+        let room = Space::Inside(id(0, ROOM));
+
+        let mut stores = game.stores();
+        let section = read_version(&game, 2, &old).unwrap();
+        assert_eq!(&section.restore(&mut stores, &game.keys()), NONE);
+        let stands = [id(0, 0x10), id(0, 0x11), made(0), made(1)];
+        let stands = stands.map(|id| (at(&stores, id), turn(&stores, id)));
+        assert_eq!(
+            stands,
+            [
+                ([2.0, 0.5, -3.0], FIRST),
+                ([5.0; 3], FIRST),
+                ([6.0, 7.0, 8.0], [0.0; 3]),
+                ([9.0; 3], [0.0; 3]),
+            ]
+        );
+        for made in [made(0), made(1)] {
+            let form = stores.forms().get::<ReferenceForm>(made).unwrap();
+            assert_eq!((form.base, form.space), (id(0, 7), Some(room)));
+        }
+        let place = CellPlace::Room(id(0, ROOM));
+        let centres: Vec<_> = stores.get(CENTRES).iter().collect();
+        assert_eq!(centres, [(made(0), &place)]);
+        assert_eq!(stores.get(ATTENDED).get(id(0, ROOM)), Some(&place));
+        assert_eq!(side(stores.get(SIDE)).cells(), 7);
+
+        let (again, _) = loaded(&game, &saved(&game, &stores, NONE));
+        let digest = |stores: &Stores| stores.digest(Precision::Exact);
+        assert_eq!(digest(&again), digest(&stores));
+        // Bytes after the four lists are of no version.
+        assert!(read_version(&game, 2, &[&old[..], &[0; 4]].concat()).is_err());
     }
 }

@@ -15,8 +15,8 @@ use nvsim_save::SessionKeys;
 use nvsim_testkit::{CellSpec, Plugin, Plugins, inner_cells, schema, worldspace};
 pub use nvsim_testkit::{cell, id, land_texture, object, placed};
 
-use crate::stores::positions::{move_reference, place_reference};
-use crate::{Around, Attend, Body, Space, WorldCommand, WorldEvent};
+use crate::stores::positions::{move_reference, place_reference, turn_reference};
+use crate::{Around, Attend, Body, Space, Stand, WorldCommand, WorldEvent};
 
 /// The forms of generated plugins.
 pub struct Game {
@@ -73,6 +73,16 @@ pub fn small_world(cells: Vec<(RecordSpec, Vec<RecordSpec>)>) -> Game {
     Game::of(Plugins::from_files(&[("Base.esm", file)]))
 }
 
+/// The record of a reference of this type to `base` that stands like this in the plugin.
+pub fn standing(kind: &[u8; 4], form_id: u32, base: u32, at: impl Into<Stand>) -> RecordSpec {
+    let Stand { xyz, turn } = at.into();
+    let place = [xyz, turn.unwrap_or_default()];
+    let place = place.map(|three| three.map(f32::to_le_bytes).concat());
+    RecordSpec::new(kind, form_id)
+        .sub(b"NAME", &base.to_le_bytes())
+        .sub(b"DATA", &place.concat())
+}
+
 /// The players of a test, by hand.
 #[derive(Clone, Default)]
 pub struct Hands(pub Arc<Mutex<Vec<Body>>>);
@@ -122,20 +132,29 @@ pub fn log() -> EventLog<WorldEvent> {
     EventLog::new(4, EventSeq(0))
 }
 
-/// Moves a reference that is there.
-pub fn move_to(stores: &mut Stores, reference: FormId, xyz: [f32; 3]) {
+/// Lets a system of a test change the world in tick 1.
+pub fn by_a_rule<T>(
+    stores: &mut Stores,
+    rule: impl FnOnce(&mut Change<'_, WorldEvent>) -> Result<T, Refusal>,
+) -> T {
     let origin = Origin::System(SystemId("a rule"));
     let mut events = log();
-    let mut change = Change::new(stores, &mut events, Tick(1), origin);
-    move_reference(&mut change, reference, xyz).unwrap();
+    rule(&mut Change::new(stores, &mut events, Tick(1), origin)).unwrap()
+}
+
+/// Moves a reference that is there.
+pub fn move_to(stores: &mut Stores, reference: FormId, to: impl Into<Stand>) {
+    by_a_rule(stores, |change| move_reference(change, reference, to));
+}
+
+/// Turns a reference that is there.
+pub fn turn_to(stores: &mut Stores, reference: FormId, radians: [f32; 3]) {
+    by_a_rule(stores, |change| turn_reference(change, reference, radians));
 }
 
 /// Places a reference to an object that is there in a space that is there, and returns its id.
-pub fn place(stores: &mut Stores, base: FormId, space: Space, xyz: [f32; 3]) -> FormId {
-    let origin = Origin::System(SystemId("a script"));
-    let mut events = log();
-    let mut change = Change::new(stores, &mut events, Tick(1), origin);
-    place_reference(&mut change, base, space, xyz).unwrap()
+pub fn place(stores: &mut Stores, base: FormId, space: Space, at: impl Into<Stand>) -> FormId {
+    by_a_rule(stores, |change| place_reference(change, base, space, at))
 }
 
 /// The id of the reference that was made in play with this number.

@@ -9,7 +9,7 @@ use nvsim_save::{SaveError, SectionReader, SectionWriter, SessionKeys};
 use crate::stores::positions::place_reference;
 use crate::{Space, WorldEvent};
 
-/// A new reference to an object of a plugin shall stand here.
+/// A new reference to an object of a plugin shall stand here. It is not turned until it is told to.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Command {
     /// The object.
@@ -82,7 +82,7 @@ mod tests {
     use crate::forms::reference::ReferenceForm;
     use crate::stores::positions::POSITIONS;
     use crate::testing::{Game, cell, id, log, object, place, placed as reference};
-    use crate::{Position, WorldCommand};
+    use crate::{Position, Turn, WorldCommand};
     use nvdata_resolve::LoadOrder;
     use nvdata_testkit::plugin_file::RecordSpec;
     use nvsim_core::{CommandSource, Creator, EventSeq, Form, Origin, Precision, Tick};
@@ -133,6 +133,7 @@ mod tests {
                 base,
                 space,
                 at: position,
+                turn: Turn::NONE,
             };
             assert_eq!(said.len(), 1);
             assert_eq!(said[0].event, WorldEvent::Placed(event));

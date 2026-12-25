@@ -6,7 +6,7 @@ use nvdata_records::Value;
 use nvdata_resolve::FormId;
 use nvsim_core::{Form, FormError, FormKind, FormKinds, FormRecord, Forms, HashState, StateHash};
 
-use crate::{Position, Space};
+use crate::{Position, Space, Turn};
 
 const BASE: [u8; 4] = *b"NAME";
 const POSITION: [u8; 4] = *b"DATA";
@@ -18,14 +18,15 @@ const POSITION: [u8; 4] = *b"DATA";
 ///
 /// The fields come from the layout of `REFR` in `nvdata-records`, whose `NAME` and `DATA` are `[documented]` there by
 /// the definitions of xEdit. No page says it of `DATA`, so for the game it is a `[hypothesis]`: claim C12 of
-/// `specs/records/placed-reference.md`. The angles in `DATA` are not read yet, because the order in which they apply is
-/// an open question there.
+/// `specs/records/placed-reference.md`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ReferenceForm {
     /// The base object. For a reference of a plugin it is not checked that there is one.
     pub base: FormId,
     /// Where it was put first.
     pub position: Position,
+    /// How it was turned then. What it means is said by [`Turn::axes`] alone.
+    pub turn: Turn,
     /// What its position counts in: the worldspace or the inner cell in which its plugin has it, or in which it was made in
     /// play. Nothing for one of a plugin that has it in no cell, and for one that was made before a save said where.
     ///
@@ -41,10 +42,12 @@ impl HashState for ReferenceForm {
         let Self {
             base,
             position,
+            turn,
             space,
         } = self;
         hash.put(base);
         hash.put(position);
+        hash.put(turn);
         hash.put(space);
     }
 }
@@ -67,23 +70,33 @@ impl Form for ReferenceForm {
     /// is a choice of this engine; what the game does with such a record is not known.
     fn from_record(record: &FormRecord<'_>) -> Result<Self, FormError> {
         let base = record.form_id(BASE, &record.need(BASE)?)?;
+        let base = base.ok_or_else(|| wrong(BASE, "names no object"))?;
+        let place = record.need(POSITION)?;
+        let (position, turn) = stands(&place).map_err(|reason| wrong(POSITION, reason))?;
         Ok(Self {
-            base: base.ok_or_else(|| wrong(BASE, "names no object"))?,
-            position: position(&record.need(POSITION)?)?,
+            base,
+            position,
+            turn,
             space: Space::of_record(record),
         })
     }
 }
 
-fn position(data: &Value) -> Result<Position, FormError> {
-    let number = |axis| match data.field("position")?.field(axis)? {
-        Value::Float32(number) => Some(*number),
-        _ => None,
+/// The position and the turn in a value that has both, or what is wrong with it.
+fn stands(value: &Value) -> Result<(Position, Turn), String> {
+    let three = |name: &str| {
+        let part = value.field(name);
+        let number = |axis| match part?.field(axis)? {
+            Value::Float32(number) => Some(*number),
+            _ => None,
+        };
+        let all = || Some([number("x")?, number("y")?, number("z")?]);
+        all().ok_or_else(|| format!("has no {name} in its layout"))
     };
-    let (Some(x), Some(y), Some(z)) = (number("x"), number("y"), number("z")) else {
-        return Err(wrong(POSITION, "has no position in its layout"));
-    };
-    Position::new([x, y, z]).map_err(|error| wrong(POSITION, format!("is wrong: {error}")))
+    let wrong = |error: &dyn std::fmt::Display| format!("is wrong: {error}");
+    let position = Position::new(three("position")?).map_err(|error| wrong(&error))?;
+    let turn = Turn::new(three("rotation_radians")?).map_err(|error| wrong(&error))?;
+    Ok((position, turn))
 }
 
 fn wrong(subrecord: [u8; 4], reason: impl Into<String>) -> FormError {
@@ -116,9 +129,12 @@ mod tests {
         ]);
         assert_eq!(game.problems, []);
         let reference = |id| game.table.get::<ReferenceForm>(id).cloned();
+        // The angles that `placed` gives every reference.
+        let turn = Turn::new([0.5, 0.25, 0.125]).unwrap();
         let form = |base, xyz| ReferenceForm {
             base,
             position: Position::new(xyz).unwrap(),
+            turn,
             space: None,
         };
         assert_eq!(
@@ -146,6 +162,9 @@ mod tests {
                 bare(4).sub(b"NAME", &[7, 0, 0, 0]).sub(b"DATA", &[0; 10]),
                 placed(5, 7, [0.0, f32::INFINITY, 0.0]),
                 placed(6, 7, [1.0; 3]),
+                bare(8)
+                    .sub(b"NAME", &[7, 0, 0, 0])
+                    .sub(b"DATA", &bytes([0.0, 0.0, 0.0, 1.0, f32::NAN, 0.0])),
             ],
         )]);
         let problems: Vec<_> = game.problems.iter().map(ToString::to_string).collect();
@@ -155,6 +174,7 @@ mod tests {
             ("000003", "it has no DATA"),
             ("000004", "DATA does not fit its layout"),
             ("000005", "DATA is wrong: (0, inf, 0) is not a position"),
+            ("000008", "DATA is wrong: (1, NaN, 0) is not a turn"),
         ];
         assert_eq!(problems.len(), said.len(), "{problems:#?}");
         for (problem, (local, why)) in problems.iter().zip(said) {
@@ -192,7 +212,7 @@ mod tests {
     #[test]
     fn a_layout_without_a_position_is_told() {
         let data = Value::Struct(vec![("position".to_owned(), Value::Float32(1.0))]);
-        let error = position(&data).unwrap_err();
+        let error = wrong(POSITION, stands(&data).unwrap_err());
         assert_eq!(error.to_string(), "DATA has no position in its layout");
     }
 }
