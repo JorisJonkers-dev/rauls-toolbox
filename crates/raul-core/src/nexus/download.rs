@@ -95,11 +95,11 @@ pub struct Summary {
     pub stopped: Option<Stop>,
 }
 
-/// Where a file of `wanted` is saved in `dest`; `None` when its name, which others made, could lead to another folder.
+/// Where a file of `wanted` is saved in `dest`; `None` when its name could lead out of it, as `.. ` does on Windows.
 #[must_use]
 pub fn place(dest: &Path, wanted: &Wanted) -> Option<PathBuf> {
     let name = wanted.name.as_str();
-    let plain = !matches!(name, "" | "." | "..") && !name.contains(['/', '\\', ':']);
+    let plain = !name.is_empty() && !name.ends_with(['.', ' ']) && !name.contains(['/', '\\', ':']);
     plain.then(|| dest.join(name))
 }
 
@@ -452,7 +452,7 @@ mod tests {
 
     #[test]
     fn a_name_that_leads_to_another_folder_is_never_downloaded() {
-        let names = ["../a.7z", "/a.7z", "b\\a.7z", "C:a.7z", "..", ""];
+        let names = ["../a.7z", "/a.7z", "b\\a.7z", "C:a.7z", "..", ".. ", ""];
         let (wanted, api) = (names.map(|name| file(name, 1)), api(vec![]));
         let (d, stop) = (dir("plain"), AtomicBool::new(false));
         let s = run(&api, &ScriptedFetcher::new([]), &wanted, &d, &stop, |_| {});
