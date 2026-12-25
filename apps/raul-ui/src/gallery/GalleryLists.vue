@@ -9,6 +9,7 @@ import {
   UiBar,
   UiButton,
   UiChip,
+  UiChoice,
   UiDetail,
   UiDragGhost,
   UiDropLine,
@@ -17,24 +18,20 @@ import {
   UiHit,
   UiIcon,
   UiMore,
-  UiOption,
   UiRow,
   UiRows,
-  UiSite,
+  UiSearch,
   UiSplit,
   UiStatus,
   UiSwitch,
   UiTag,
-  UiTaskCard,
-  UiTaskCards,
   UiText,
-  UiToggle,
   UiToolbar,
 } from '../ui'
 import PageStage from './PageStage.vue'
 
 const sub = 'Fixes the reticle on the stock sights'
-const showOff = ref(false)
+const look = ref('')
 const pick = ref('cl')
 const open = ref<string>('x2')
 const on = reactive<Record<string, boolean>>({
@@ -406,46 +403,24 @@ const lockedParts: RowParts = {
   </section>
 
   <section class="jg-item">
-    <h2>Tools over a list: search side, buttons side, a switch with words, where a mod comes from</h2>
+    <h2>Tools over a list: search side, buttons side</h2>
     <PageStage>
       <div class="pg jg-col">
         <UiToolbar>
-          <UiToggle v-model="showOff" label="Show disabled" />
+          <UiSearch v-model="look" label="Search mods" ph="Search mods" />
           <template #end>
             <UiButton kind="sec" sm icon="dl" label="Download all (287)" />
           </template>
         </UiToolbar>
         <UiRows>
-          <UiRow name="Frontier Signs" :parts="{ meta: ['160px', '160px'] }">
-            <template #meta0><UiSite name="Nexus Mods" /></template>
-            <template #meta1><UiSite name="example.org" mark /></template>
-          </UiRow>
+          <UiRow name="Frontier Signs" :parts="{ meta: ['160px'] }" :meta="['Nexus Mods']" />
         </UiRows>
       </div>
     </PageStage>
   </section>
 
   <section class="jg-item">
-    <h2>Task cards: what to do next, the last run, a place to go</h2>
-    <PageStage>
-      <div class="pg jg-col">
-        <UiTaskCards>
-          <UiTaskCard icon="play" title="Next step" sub="Download 287 mods">
-            <UiButton kind="sec" sm icon="dl" label="Open" />
-          </UiTaskCard>
-          <UiTaskCard icon="term" title="Last run" sub="No run yet">
-            <UiButton kind="ghost" sm label="Run log" />
-          </UiTaskCard>
-          <UiTaskCard icon="sliders" title="Installer choices" sub="1 not configured">
-            <UiButton kind="ghost" sm label="Open" />
-          </UiTaskCard>
-        </UiTaskCards>
-      </div>
-    </PageStage>
-  </section>
-
-  <section class="jg-item">
-    <h2>A list to choose from and the chosen one: installer options, radio and locked</h2>
+    <h2>A list to choose from and the chosen one: installer options, one of them locked</h2>
     <PageStage>
       <div class="pg jg-col">
         <UiSplit>
@@ -455,9 +430,10 @@ const lockedParts: RowParts = {
               <UiRow name="PSRO" :parts="{ meta: ['104px'] }" :meta="['Configured']" click />
             </UiRows>
           </template>
-          <UiOption kind="one" :on="pick === 'cl'" name="Classic" :hue="40" why="Matches the stock sights" tag="WSG" @pick="pick = 'cl'" />
-          <UiOption kind="one" :on="pick === 'mo'" name="Modern" :hue="200" @pick="pick = 'mo'" />
-          <UiOption kind="many" :on="true" name="Core files" :hue="120" why="The mod does not work without it" tag="Required" lock />
+          <UiChoice
+            v-model="pick" label="Sights" :opts="[['cl', 'Classic', 'As in the game'], ['mo', 'Modern', 'With a dot'], ['no', 'None', 'Cannot be chosen here']]"
+            :marks="{ no: { lock: true } }"
+          />
         </UiSplit>
       </div>
     </PageStage>

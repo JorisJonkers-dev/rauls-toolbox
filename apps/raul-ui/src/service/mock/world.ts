@@ -72,6 +72,9 @@ export interface World {
   rules: boolean
   /* the files that were written beside the Instances */
   written: string[]
+  /* the collections of Nexus Mods that were saved as a Mod list, and the answers of the player for the installers of a list's Mods */
+  collections: string[]
+  answers: Record<string, string[]>
   raul: Raul
 }
 
@@ -312,6 +315,8 @@ export function newWorld(): World {
     ...firstVersion(),
     rules: false,
     written: [],
+    collections: [],
+    answers: {},
     raul: {
       version: '0.4.0',
       ready: null,

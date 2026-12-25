@@ -10,7 +10,7 @@ import { inject, provide, toValue } from 'vue'
    chevrons, the action of an empty picture, a task card Setup's Back and Next, the buttons of a dialog and of the footer (the legacy script finds those two by their classes),
    the two halves of a split run button, a sunk card and the page bar; and the lists that draw their rows their own way: the
    rows of a group, of a panel, of a download run and of the job card; the filter bar (compact or not) and a settings page */
-export type Place = 'bar' | 'tabs' | 'notice' | 'nav' | 'row' | 'row-open' | 'group' | 'strip' | 'empty' | 'task' | 'wiznav' | 'dialog' | 'foot' | 'split' | 'sunk' | 'pbar' | 'toast' | 'grouped' | 'panel' | 'run' | 'jobs' | 'fbar' | 'fbar-compact' | 'gset' | 'setup' | 'page' | 'catcard'
+export type Place = 'bar' | 'tabs' | 'notice' | 'nav' | 'row' | 'row-open' | 'group' | 'strip' | 'empty' | 'wiznav' | 'dialog' | 'foot' | 'split' | 'sunk' | 'pbar' | 'toast' | 'grouped' | 'panel' | 'run' | 'jobs' | 'fbar' | 'fbar-compact' | 'gset' | 'setup' | 'page' | 'catcard'
 export const PLACE: InjectionKey<MaybeRefOrGetter<Place | undefined>> = Symbol('place')
 
 /* Two places stay in force below a nested place, because everything inside them is drawn for them: the page (the scrolling

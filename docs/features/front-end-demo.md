@@ -16,6 +16,7 @@ These work the way the desktop app will:
 - **Load order** lists the plugins and what is wrong with them, and sorts them with the reasons.
 - **Distant land** builds the LOD, checks its files, and explains each setting. **Tale of Two Wastelands** opens from the menu of Installed.
 - **Versions** saves the open profile under a name, opens a version again and deletes one, and goes back to the point where the profile was recorded as stable. The plan names the mods of a version that are gone.
+- **Collections** has the mod lists that Raul carries, a collection of Nexus Mods or a list from a file. Get and install downloads what Raul may download, installs it, and names what you get yourself and which mods wait for your answers. The answers are kept for the open profile. The open profile is exported as a list.
 - **Game settings** and **Settings** change the settings of the game and of Raul.
 - **System** chooses the engine that plays the instance, gets and removes versions of nv-rs, updates Raul, shows the free space and the trash, filters the run logs, and makes the file for a bug report after it has shown what goes in.
 - **Doctor** starts the job of `raul doctor` and shows its findings.
@@ -51,7 +52,7 @@ Another one: open Commands, click `raul logs`, switch Follow on and press Start.
 - Everything that changes something shows first what it would change, in one dialog, and does it after the yes. When something changed in the meantime, it is made again and shown again. The keyboard focus moves into the dialog: Tab goes through the lines and the buttons, Enter presses one, Escape closes it.
 - A change that Raul can take back has Undo in the message that follows it.
 - A mod or a plugin moves by dragging, or with Alt and an arrow key when its row has the focus.
-- A build of the LOD, an install of Tale of Two Wastelands and the game go on while you look at another page.
+- A build of the LOD, an install of a list or of Tale of Two Wastelands and the game go on while you look at another page.
 - Game settings wait until Apply, which writes them in one change.
 - When a command cannot be shown, for example one of a newer Raul, the others stay, and the page says how many are missing and why.
 - A run ends as done, done with a problem found, done with a failed check, cancelled, or failed with the reason. The text of the result is the text that the command line prints.
@@ -65,6 +66,7 @@ Another one: open Commands, click `raul logs`, switch Follow on and press Start.
 - The Doctor page has no buttons that fix a finding: the job says in words what to do.
 - A path is typed as text, in a form and on the pages. There is no button to browse for a folder yet.
 - The key of Nexus Mods is saved with `raul account nexus-key set` in a terminal. The Settings page checks and removes it.
+- A list that was saved cannot be deleted: no command of Raul does that yet.
 - The Load order page has no rules of your own but the lock of a plugin to its place.
 - The made-up `raul logs` cannot count, and knows only the filters of the System page; it says so when you ask for another.
 - The System page opens no browser: the address of the form for a bug report is there to copy.
