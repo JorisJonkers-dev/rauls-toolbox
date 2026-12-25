@@ -15,6 +15,8 @@ mod names;
 mod place;
 mod skeleton;
 mod skinned;
+#[cfg(test)]
+mod tests;
 
 pub(crate) use animation::BoneTrack;
 pub use animation::{Animation, Moves};
