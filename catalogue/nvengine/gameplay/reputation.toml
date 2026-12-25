@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "gameplay.reputation"
+title = "Reputation and karma"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-actors-and-gameplay-2026-12-24.md, section gameplay.reputation. How to test it without game files: two made-up groups; commands add good and bad deeds and the test reads the standing and who greets, helps or attacks."
+
+[[item]]
+id = "standing"
+title = "Keep good and bad deeds apart for each group"
+status = "missing"
+notes = "First version. [documented] specs/tweaks/settings-menus-3.md C34; crates/nvdata-records/layouts/fnv/repu.json DATA; crates/nvdata-records/layouts/fnv/fact.json WMI1."
+
+[[item]]
+id = "deeds"
+title = "Change the standing by script and by crimes"
+status = "missing"
+notes = "First version. [documented] specs/tweaks/settings-hud-1.md C33. [hypothesis] Which deeds change it without a script, and by how much."
+
+[[item]]
+id = "reactions"
+title = "Let people greet, help or attack by standing"
+status = "missing"
+notes = "First version. [documented] official manual page 17."
+
+[[item]]
+id = "titles"
+title = "Give the standing a name"
+status = "missing"
+notes = "Later. [documented] official manual page 17. [hypothesis] The steps of both parts that lead to each title."
+
+[[item]]
+id = "karma"
+title = "Keep a karma for good and evil deeds"
+status = "missing"
+notes = "Later. [documented] official manual page 8; specs/tweaks/settings-hud-1.md C2; specs/tweaks/settings-menus-3.md C38."
+
+[[item]]
+id = "places"
+title = "Tie places on the map to a group"
+status = "missing"
+notes = "Later. [documented] specs/original-faults/engine-bugs-tweaks-gameplay.md C26; specs/tweaks/settings-hud-2.md C1."

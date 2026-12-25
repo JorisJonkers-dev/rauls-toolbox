@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "animation.reactions"
+title = "Bodies that react"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-actors-and-gameplay-2026-12-24.md, section animation.reactions. How to test it without game files: a body of three linked boxes; tests check that a knocked-down body comes to rest, that it stands up where it lies, and that the head stays inside its limits."
+
+[[item]]
+id = "stagger"
+title = "Stagger when hit or crippled"
+status = "missing"
+notes = "First version. [documented] specs/tweaks/settings-combat-2.md C39; GECK wiki 'Settings'. [documented] specs/original-faults/unofficial-patch-nvse.md C8."
+
+[[item]]
+id = "falling_body"
+title = "Let a body fall freely at death or a knock-down"
+status = "missing"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/bptd.json RAGA."
+
+[[item]]
+id = "get_up"
+title = "Stand up again after a knock-down"
+status = "missing"
+notes = "First version. [hypothesis] The body picks the animation for lying on its back or its front."
+
+[[item]]
+id = "head_turn"
+title = "Turn the head towards what matters"
+status = "missing"
+notes = "Later. [documented] crates/nvdata-records/layouts/fnv/bptd.json BPND; crates/nvdata-records/layouts/fnv/rgdl.json DATA; crates/nvdata-records/layouts/fnv/npc_.json ACBS; crates/nvdata-records/layouts/fnv/pack.json PKDT."
+
+[[item]]
+id = "aim"
+title = "Point the weapon up and down at the target"
+status = "missing"
+notes = "First version. [hypothesis] The upper body bends with the pitch of the view, in third person too."
+
+[[item]]
+id = "feet"
+title = "Put the feet on slopes and steps"
+status = "missing"
+notes = "Later. [documented] crates/nvdata-records/layouts/fnv/rgdl.json DATA. [hypothesis] Bodies without that data keep their feet level."
+
+[[item]]
+id = "pinned_limbs"
+title = "Pin a limb to the wall with a bolt"
+status = "missing"
+notes = "Later. [documented] crates/nvdata-records/layouts/fnv/proj.json DATA; specs/original-faults/engine-bugs-open.md C37, C38."

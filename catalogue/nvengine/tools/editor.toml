@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "tools.editor"
+title = "Changing the world"
+origin = "ours"
+notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2026-12-24.md, section tools.editor. How to test it without game files: generated plugins: change, save, read back, compare."
+
+[[item]]
+id = "place_things"
+title = "Place, move and remove things in the world"
+status = "missing"
+notes = "Later. [documented] docs/PLAN.md 8.8."
+
+[[item]]
+id = "edit_records"
+title = "Change the values of a record"
+status = "missing"
+notes = "Later. [documented] docs/PLAN.md 8.8."
+
+[[item]]
+id = "save_plugin"
+title = "Save the changes as a plugin"
+status = "missing"
+notes = "Later. [hypothesis] A plugin written by it loads in the original and in its editor."
+
+[[item]]
+id = "try_out"
+title = "Try a change in the running game"
+status = "missing"
+notes = "Later. Open question for the owner: Whether the editor works inside the running engine or beside it."

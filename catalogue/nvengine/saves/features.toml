@@ -3,16 +3,18 @@
 id = "saves.features"
 title = "Saves features"
 origin = "ours"
-notes = "Tags, sources and Foundations dependencies per row: docs/research/engine-feature-map-2026-12-15.md, section Saves."
+notes = "Tags, sources and Foundations dependencies per row: docs/research/engine-feature-map-2026-12-15.md, section Saves. Every item is retired: the feature sets beside this file replace them."
 
 [[item]]
 id = "profile_folder"
 title = "Keeps saves in the folder of the active profile"
 status = "missing"
 notes = "[documented] docs/PLAN.md 8.5"
+retired = "split into the feature set saves.playing"
 
 [[item]]
 id = "save_state"
 title = "Saves and restores the game state: world, actors, quests and time"
 status = "missing"
 notes = "[hypothesis] general engine knowledge"
+retired = "split into the feature sets saves.playing, saves.safe and saves.import"

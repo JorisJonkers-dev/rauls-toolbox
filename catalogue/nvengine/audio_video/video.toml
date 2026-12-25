@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "audio_video.video"
+title = "Films"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2026-12-24.md, section audio_video.video. How to test it without game files: a generated film of coloured fields with a tone; tests compare times of picture and sound and that skipping frees the file."
+
+[[item]]
+id = "play_film"
+title = "Play a film with sound on the whole screen"
+status = "missing"
+notes = "First version. [documented] docs/design/engine-side.md. [documented] docs/adr/0048-third-party-code.md; docs/PLAN.md 6. [hypothesis] Which version of its format the files have."
+
+[[item]]
+id = "skip_film"
+title = "Skip a film with any key"
+status = "missing"
+notes = "First version. [hypothesis] Every film can be skipped, except while the game loads behind it."
+
+[[item]]
+id = "menu_film"
+title = "Play a film while the start menu loads"
+status = "missing"
+notes = "Later. [documented] specs/tweaks/settings-menus-1.md C15."
+
+[[item]]
+id = "film_text"
+title = "Show subtitles with a film"
+status = "missing"
+origin = "ours"
+notes = "Later. [hypothesis] The original has none."

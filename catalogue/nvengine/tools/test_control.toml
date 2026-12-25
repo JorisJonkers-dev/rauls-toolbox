@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "tools.test_control"
+title = "Driving the engine from a test"
+origin = "ours"
+notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2026-12-24.md, section tools.test_control. How to test it without game files: the engine runs without a window over a made-up world, driven by the same messages."
+
+[[item]]
+id = "connect"
+title = "Let a test drive a running engine"
+status = "missing"
+notes = "First version. [documented] docs/PLAN.md 14.4; docs/adr/0031-own-test-control-channel.md."
+
+[[item]]
+id = "step"
+title = "Step the game tick by tick"
+status = "missing"
+notes = "First version. [documented] docs/PLAN.md 14.4."
+
+[[item]]
+id = "press"
+title = "Send actions as a player would"
+status = "missing"
+notes = "First version. [documented] docs/PLAN.md 14.4."
+
+[[item]]
+id = "read_state"
+title = "Read the state and the counters"
+status = "missing"
+notes = "First version. [documented] docs/PLAN.md 14.4."
+
+[[item]]
+id = "picture"
+title = "Take a picture of one frame"
+status = "missing"
+notes = "Later. [documented] docs/PLAN.md 14.4; LEGAL.md."
+
+[[item]]
+id = "walk_route"
+title = "Walk a set route and report errors"
+status = "missing"
+notes = "Later. [documented] docs/PLAN.md 14.4; docs/PLAN.md 18."
+
+[[item]]
+id = "replay"
+title = "Play recorded commands again and compare"
+status = "partial"
+notes = "First version. [documented] docs/design/co-op.md; docs/design/engine-extension.md. Built: the same commands or the same recorded input give the same hashes on every system. Missing: a file with the commands of a game that was played."
+evidence = ["crates/nvsim-game/tests/replay.rs#fn a_replay_gives_the_committed_hashes", "engine/crates/nvengine-input/src/plugin.rs#fn a_recording_has_the_tick_of_every_change_and_is_heard_instead_of_the_devices"]

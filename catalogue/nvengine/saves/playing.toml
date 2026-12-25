@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "saves.playing"
+title = "Saving and loading"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2026-12-24.md, section saves.playing. How to test it without game files: a generated world is saved and loaded; the hash of its state is the same, also over a version of the format."
+
+[[item]]
+id = "save_and_load"
+title = "Save the game and go on from it"
+status = "partial"
+notes = "First version. [documented] docs/design/data-and-identity.md. Built: everything that the rules know so far, also after the load order changed. Missing: people, quests and all other parts that are not built yet."
+evidence = ["crates/nvsim-game/tests/save.rs#fn a_saved_and_loaded_game_has_the_same_hash", "crates/nvsim-game/src/save.rs#fn a_reference_keeps_its_place_when_the_plugins_change_order"]
+
+[[item]]
+id = "quick"
+title = "Save and load with one key"
+status = "missing"
+notes = "First version. [documented] official manual page 2; specs/original-faults/engine-bugs-tweaks-menus.md C27."
+
+[[item]]
+id = "by_itself"
+title = "Save by itself when resting, waiting and travelling"
+status = "missing"
+notes = "First version. [documented] official manual page 24; specs/tweaks/settings-saving.md C1."
+
+[[item]]
+id = "without_stop"
+title = "Save without stopping the game"
+status = "implemented"
+origin = "ours"
+notes = "First version. [documented] docs/design/data-and-identity.md. Built: a copy of one tick is written on another thread."
+evidence = ["engine/crates/nvengine-loop/src/saves/tests.rs#fn the_game_goes_on_while_the_save_of_a_tick_is_written"]
+
+[[item]]
+id = "describe"
+title = "Show name, level, place, time and a picture of a save"
+status = "missing"
+notes = "First version. [hypothesis] The original keeps these in the head of the file."
+
+[[item]]
+id = "own_folder"
+title = "Keep the saves of each profile apart"
+status = "missing"
+origin = "ours"
+notes = "First version. [documented] docs/PLAN.md 8.5."
+
+[[item]]
+id = "clean_start"
+title = "Load without anything of the game before"
+status = "partial"
+notes = "First version. [documented] specs/original-faults/engine-bugs-tweaks-menus.md C23, C24, C43. Built: nothing of the state before is left. Missing: keys that are held, displays and vibration."
+evidence = ["crates/nvsim-game/src/save.rs#fn a_load_leaves_nothing_of_the_game_before_it"]
+
+[[item]]
+id = "small"
+title = "Keep saves small over a long game"
+status = "missing"
+notes = "Later. [documented] specs/original-faults/actorcause-save-growth.md C2, C3, C4."

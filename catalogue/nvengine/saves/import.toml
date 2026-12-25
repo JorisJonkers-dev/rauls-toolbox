@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "saves.import"
+title = "Saves of the original game"
+origin = "ours"
+notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2026-12-24.md, section saves.import. How to test it without game files: generated saves in the documented form; a real one stays on the player's machine and is only read there."
+
+[[item]]
+id = "inspect"
+title = "Show what an original save holds"
+status = "missing"
+notes = "First version. [documented] docs/PLAN.md 8.8."
+
+[[item]]
+id = "import"
+title = "Go on in the engine from an original save"
+status = "missing"
+notes = "Later. [documented] docs/design/data-and-identity.md. [hypothesis] Enough of the format is documented for quests, inventory and place."
+
+[[item]]
+id = "report"
+title = "Say what could not be taken over"
+status = "missing"
+notes = "Later. [documented] specs/original-faults/actorcause-save-growth.md C2, C3; docs/PLAN.md 8.8."

@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "gameplay.locks"
+title = "Locks, computers, pockets and traps"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-actors-and-gameplay-2026-12-24.md, section gameplay.locks. How to test it without game files: the small games run without a screen: a lock with a known angle and a word list with a fixed seed; tests play them by commands."
+
+[[item]]
+id = "pick_lock"
+title = "Pick a lock with pins"
+status = "missing"
+notes = "First version. [documented] GECK wiki 'Bethsoft Tutorial Non-NPC population' (a page on Fallout 3); specs/tweaks/settings-world-1.md C13, C34. [hypothesis] How skill and step set the width of the right angle."
+
+[[item]]
+id = "key"
+title = "Open a lock with its key"
+status = "missing"
+notes = "First version. [documented] specs/tweaks/settings-world-1.md C17, C26; specs/tweaks/settings-misc.md C22."
+
+[[item]]
+id = "hack"
+title = "Guess the password of a computer"
+status = "missing"
+notes = "First version. [documented] GECK wiki 'Bethsoft Tutorial Non-NPC population' (a page on Fallout 3); specs/tweaks/settings-world-1.md C15, C35, C45."
+
+[[item]]
+id = "computer_controls"
+title = "Open doors and switch turrets from a computer"
+status = "missing"
+notes = "First version. [documented] GECK wiki 'Bethsoft Tutorial Non-NPC population' (a page on Fallout 3)."
+
+[[item]]
+id = "traps"
+title = "Set off a trap by a wire, a plate or a mine"
+status = "missing"
+notes = "First version. [documented] GECK wiki 'Bethsoft Tutorial Non-NPC population' (a page on Fallout 3)."
+
+[[item]]
+id = "disarm"
+title = "Disarm a trap or a mine"
+status = "missing"
+notes = "Later. [documented] specs/tweaks/settings-world-2.md C8, C15. [hypothesis] Other traps ask for a skill."
+
+[[item]]
+id = "force_lock"
+title = "Force a lock at a risk"
+status = "missing"
+notes = "Later. [documented] specs/tweaks/settings-world-1.md C23. [documented] specs/original-faults/engine-bugs-tweaks-gameplay.md C40."
+
+[[item]]
+id = "passwords"
+title = "Open a computer with a password that was found"
+status = "missing"
+notes = "Later. [documented] crates/nvdata-records/layouts/fnv/term.json PNAM; specs/tweaks/settings-world-2.md C13."
+
+[[item]]
+id = "pockets"
+title = "Pick a pocket, or put something in"
+status = "missing"
+notes = "Later. [documented] specs/tweaks/settings-world-1.md C28, C43; specs/tweaks/settings-world-2.md C6. [documented] specs/original-faults/engine-bugs-tweaks-gameplay.md C14."

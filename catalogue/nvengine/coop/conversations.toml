@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "coop.conversations"
+title = "Talking together"
+origin = "ours"
+notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2026-12-24.md, section coop.conversations. How to test it without game files: three players and a made-up talk; tests check that only the leader's choice reaches the simulation and that votes change no hash."
+
+[[item]]
+id = "one_leads"
+title = "Let the one who starts a talk lead it"
+status = "missing"
+notes = "First version. [documented] design decision P9."
+
+[[item]]
+id = "watch"
+title = "Watch a talk, and stop watching"
+status = "missing"
+notes = "First version. [documented] design decisions P9, P17; docs/design/co-op.md."
+
+[[item]]
+id = "vote"
+title = "Vote for an answer"
+status = "missing"
+notes = "Later. [documented] design decision P17."
+
+[[item]]
+id = "started_by_script"
+title = "Find a leader for a talk that a script starts"
+status = "missing"
+notes = "First version. [documented] design decision P17."
+
+[[item]]
+id = "leader_leaves"
+title = "End a talk without a choice when the leader leaves or dies"
+status = "missing"
+notes = "First version. [documented] design decision P17."
+
+[[item]]
+id = "play_on"
+title = "Let the others play on during a talk"
+status = "missing"
+notes = "First version. [documented] docs/design/co-op.md."

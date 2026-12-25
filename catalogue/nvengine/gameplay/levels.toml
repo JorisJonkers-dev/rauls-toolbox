@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "gameplay.levels"
+title = "Experience, skills and perks"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-actors-and-gameplay-2026-12-24.md, section gameplay.levels. How to test it without game files: a table of experience and levels, and made-up perks that change a number; tests check the number with and without the perk."
+
+[[item]]
+id = "new_character"
+title = "Make a character at the start of a game"
+status = "missing"
+notes = "First version. [documented] GECK wiki 'MenuMode'; specs/tweaks/settings-misc.md C20, C21; specs/tweaks/settings-menus-3.md C37."
+
+[[item]]
+id = "experience"
+title = "Earn experience for kills, quests, places, locks and talks"
+status = "missing"
+notes = "First version. [documented] specs/tweaks/settings-hud-1.md C5; specs/tweaks/settings-misc.md C22; official manual page 24. [hypothesis] The amount for a kill follows the level of the one who died."
+
+[[item]]
+id = "next_level"
+title = "Reach a new level outside of a fight"
+status = "missing"
+notes = "First version. [documented] official manual page 11; GECK wiki 'Settings'. [documented] specs/tweaks/settings-misc.md C5."
+
+[[item]]
+id = "perks"
+title = "Pick a perk every second level"
+status = "missing"
+notes = "First version. [documented] official manual page 11; crates/nvdata-records/layouts/fnv/perk.json PRKE. [documented] specs/original-faults/engine-bugs-tweaks-menus.md C14."
+
+[[item]]
+id = "perk_rules"
+title = "Let perks change what the rules work out"
+status = "missing"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/perk.json PRKE, EPFT; specs/original-faults/engine-bugs-tweaks-gameplay.md C22."
+
+[[item]]
+id = "traits"
+title = "Pick traits that help and hurt"
+status = "missing"
+notes = "Later. [documented] GECK wiki 'MenuMode'. [hypothesis] Two is the limit."
+
+[[item]]
+id = "books"
+title = "Raise a skill with a book, or for a while with a magazine"
+status = "missing"
+notes = "Later. [documented] official manual page 19; specs/original-faults/engine-bugs-tweaks-gameplay.md C23."
+
+[[item]]
+id = "challenges"
+title = "Reward deeds that are counted"
+status = "missing"
+notes = "Later. [documented] crates/nvdata-records/layouts/fnv/chal.json DATA. [documented] specs/original-faults/engine-bugs-tweaks-gameplay.md C19-C21; specs/original-faults/engine-bugs-jip-jg-ttw.md C18, C33."
+
+[[item]]
+id = "statistics"
+title = "Count what the player did"
+status = "missing"
+notes = "Later. [documented] official manual page 8; specs/tweaks/settings-menus-2.md C37."

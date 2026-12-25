@@ -1,0 +1,66 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "actors_ai.factions"
+title = "Sides, friends and crimes"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-actors-and-gameplay-2026-12-24.md, section actors_ai.factions. How to test it without game files: two made-up factions and four characters; a table of relation, aggression and deed gives who turns hostile."
+
+[[item]]
+id = "membership"
+title = "Let characters belong to factions with ranks"
+status = "missing"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/npc_.json SNAM; crates/nvdata-records/layouts/fnv/fact.json RNAM, MNAM, FNAM."
+
+[[item]]
+id = "relations"
+title = "Let relations between factions decide who fights whom"
+status = "missing"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/fact.json XNAM; crates/nvdata-records/layouts/fnv/race.json XNAM."
+
+[[item]]
+id = "aggression"
+title = "Let aggression decide whom a character attacks on sight"
+status = "missing"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/npc_.json AIDT. [hypothesis] The step decides at which relation an attack starts."
+
+[[item]]
+id = "assistance"
+title = "Let friends and allies join a fight"
+status = "missing"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/npc_.json AIDT."
+
+[[item]]
+id = "warnings"
+title = "Warn someone who comes too near before attacking"
+status = "missing"
+notes = "Later. [documented] crates/nvdata-records/layouts/fnv/npc_.json AIDT; GECK wiki 'Settings'; specs/original-faults/engine-bugs-open.md C16."
+
+[[item]]
+id = "theft"
+title = "Make the owner react when somebody takes what is not theirs"
+status = "missing"
+notes = "First version. [documented] official manual page 18. [documented] official manual page 20."
+
+[[item]]
+id = "trespass"
+title = "Treat opening a locked place that somebody owns as a crime"
+status = "missing"
+notes = "First version. [documented] official manual page 18."
+
+[[item]]
+id = "assault"
+title = "Turn the victim's friends hostile after an attack or a murder"
+status = "missing"
+notes = "First version. [documented] official manual page 18."
+
+[[item]]
+id = "yielding"
+title = "Let the player end a fight by putting the weapon away"
+status = "missing"
+notes = "Later. [documented] official manual page 18. [hypothesis] Which value decides."
+
+[[item]]
+id = "disguises"
+title = "Let clothes of a faction change how people react"
+status = "missing"
+notes = "Later. [documented] official manual page 17. [hypothesis] The wearer counts as a member for the time the clothes are on, and some characters see through it."

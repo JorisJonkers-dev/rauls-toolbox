@@ -3,28 +3,32 @@
 id = "animation.features"
 title = "Animation features"
 origin = "ours"
-notes = "Tags, sources and Foundations dependencies per row: docs/research/engine-feature-map-2026-12-15.md, section Animation."
+notes = "Tags, sources and Foundations dependencies per row: docs/research/engine-feature-map-2026-12-15.md, section Animation. Every item is retired: the feature sets beside this file replace them."
 
 [[item]]
 id = "skinning"
 title = "Deforms skinned characters with bone palettes"
 status = "missing"
 notes = "[documented] docs/PLAN.md 8.7"
+retired = "split into the feature set animation.bodies"
 
 [[item]]
 id = "animation_playback"
 title = "Plays animation sequences on actors"
 status = "missing"
 notes = "[hypothesis] general engine knowledge"
+retired = "split into the feature sets animation.playback and animation.mod_animations"
 
 [[item]]
 id = "animation_blending"
 title = "Blends between sequences and layers"
 status = "missing"
 notes = "[hypothesis] general engine knowledge"
+retired = "split into the feature set animation.playback"
 
 [[item]]
 id = "animation_events"
 title = "Fires timed events that trigger sound, effects or hits"
 status = "missing"
 notes = "[hypothesis] general engine knowledge"
+retired = "split into the feature sets animation.marks, animation.reactions and animation.speech"

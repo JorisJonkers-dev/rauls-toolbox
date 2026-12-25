@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "scripting.language"
+title = "The game's own script language"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2026-12-24.md, section scripting.language. How to test it without game files: scripts written for the tests, compiled by the repository's own compiler; the same script gives the same trace on each system."
+
+[[item]]
+id = "run_compiled"
+title = "Run compiled scripts"
+status = "missing"
+notes = "First version. [documented] docs/PLAN.md 8.8. [hypothesis] The byte code is as the spec describes."
+
+[[item]]
+id = "values"
+title = "Keep numbers and references in variables"
+status = "missing"
+notes = "First version. [documented] specs/script/language-variables-and-values.md C1, C4, C6, C7."
+
+[[item]]
+id = "choices"
+title = "Choose with conditions and work out sums"
+status = "missing"
+notes = "First version. [documented] specs/script/language-expressions-and-calls.md C5, C7, C8, C9, C10."
+
+[[item]]
+id = "own_copy"
+title = "Give every placed thing its own copy of a script"
+status = "missing"
+notes = "First version. [documented] specs/script/language-script-types-and-blocks.md C10, C12."
+
+[[item]]
+id = "reach_others"
+title = "Read values of other scripts, quests and globals"
+status = "missing"
+notes = "First version. [documented] specs/script/language-script-types-and-blocks.md C11, C18; specs/script/language-variables-and-values.md C15, C17."
+
+[[item]]
+id = "stop_on_error"
+title = "Stop only the script that makes a mistake"
+status = "missing"
+notes = "First version. [documented] specs/script/language-variables-and-values.md C12. [documented] docs/design/logging.md."
+
+[[item]]
+id = "console_line"
+title = "Run a line of script while playing"
+status = "missing"
+notes = "First version. [documented] docs/PLAN.md 8.8."

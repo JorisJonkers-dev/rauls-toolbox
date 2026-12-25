@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "animation.mod_animations"
+title = "Animations that mods bring"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-actors-and-gameplay-2026-12-24.md, section animation.mod_animations. How to test it without game files: folders of empty made-up files in every documented form; a table of character, weapon and slot gives the file that wins."
+
+[[item]]
+id = "replace_for_one"
+title = "Replace animations for one weapon, character or race"
+status = "missing"
+notes = "First version. [documented] specs/knvse/animation-folders.md C3, C4, C5, C6, C9, C10, C14."
+
+[[item]]
+id = "who_wins"
+title = "Decide which mod's animation wins"
+status = "missing"
+notes = "First version. [documented] specs/knvse/animation-folders.md C24, C29, C37, C38, C39."
+
+[[item]]
+id = "special_states"
+title = "Replace animations for one sex, for crippled legs or an attached part"
+status = "missing"
+notes = "Later. [documented] specs/knvse/animation-folders.md C30, C31, C32, C33."
+
+[[item]]
+id = "conditions"
+title = "Use an animation only while a condition holds"
+status = "missing"
+notes = "Later. [documented] specs/knvse/animation-folders.md C19, C20, C21, C23."
+
+[[item]]
+id = "variants"
+title = "Pick among several versions of one animation"
+status = "missing"
+notes = "Later. [documented] specs/knvse/animation-folders.md C26, C27, C28."
+
+[[item]]
+id = "extra_marks"
+title = "Act on the extra marks that mods put into animations"
+status = "missing"
+notes = "Later. [documented] specs/knvse/text-keys.md C2-C10, C12, C13."
+
+[[item]]
+id = "start_and_stop"
+title = "Play the first and last step of a walk"
+status = "missing"
+notes = "Later. [documented] specs/knvse/animation-folders.md C36."
+
+[[item]]
+id = "in_archives"
+title = "Find such files in archives too"
+status = "missing"
+notes = "First version. [documented] specs/knvse/animation-folders.md C40, C41."
+
+[[item]]
+id = "reload_files"
+title = "Load changed animation files without a restart"
+status = "missing"
+notes = "Later. [documented] specs/knvse/animation-folders.md C42."

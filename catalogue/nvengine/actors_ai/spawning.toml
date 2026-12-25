@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "actors_ai.spawning"
+title = "Who appears, and how strong"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-actors-and-gameplay-2026-12-24.md, section actors_ai.spawning. How to test it without game files: a made-up list and zone with a fixed seed; the test asks which entry is chosen at which level and that a second visit gives the same level."
+
+[[item]]
+id = "leveled_enemies"
+title = "Pick enemies from a list by level"
+status = "missing"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/lvln.json LVLD, LVLF, LVLO; GECK wiki 'Bethsoft Tutorial NPC population' (a page on Fallout 3). [documented] specs/original-faults/engine-bugs-open.md C15."
+
+[[item]]
+id = "zone_level"
+title = "Keep the level that a place had on the first visit"
+status = "missing"
+notes = "First version. [documented] specs/tweaks/settings-world-2.md C9; crates/nvdata-records/layouts/fnv/eczn.json DATA; GECK wiki 'Bethsoft Tutorial NPC population' (a page on Fallout 3)."
+
+[[item]]
+id = "difficulty_marks"
+title = "Place easy, hard and boss enemies from one list"
+status = "missing"
+notes = "Later. [documented] GECK wiki 'Bethsoft Tutorial NPC population' (a page on Fallout 3). [hypothesis] The factor of each modifier."
+
+[[item]]
+id = "enemies_return"
+title = "Bring enemies back after some days"
+status = "missing"
+notes = "First version. [documented] GECK wiki 'OnReset'; crates/nvdata-records/layouts/fnv/eczn.json DATA; crates/nvdata-records/layouts/fnv/npc_.json ACBS."
+
+[[item]]
+id = "every_visit"
+title = "Show every placed character on every visit"
+status = "missing"
+notes = "First version. [documented] specs/original-faults/unofficial-patch-nvse.md C1, C2."
+
+[[item]]
+id = "script_placed"
+title = "Let a script put a character into the world"
+status = "missing"
+notes = "Later. [hypothesis] Such a character stays until a script or a reset removes it."
+
+[[item]]
+id = "remains"
+title = "Leave bodies behind and clear them after a time"
+status = "missing"
+notes = "First version. [hypothesis] The number of bodies kept and the time follow settings, and a body with a quest item stays. [documented] specs/original-faults/engine-bugs-jip-jg-ttw.md C15."

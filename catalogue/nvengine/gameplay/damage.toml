@@ -1,0 +1,84 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "gameplay.damage"
+title = "Damage and death"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-actors-and-gameplay-2026-12-24.md, section gameplay.damage. How to test it without game files: a table of made-up hits with the damage worked out by hand, plus rules that always hold, such as that a better armour never makes a hit worse."
+
+[[item]]
+id = "body_parts"
+title = "Let the place of a hit decide the damage"
+status = "missing"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/bptd.json BPND; specs/tweaks/settings-combat-2.md C21."
+
+[[item]]
+id = "threshold"
+title = "Let armour take a fixed amount off each hit"
+status = "missing"
+notes = "First version. [documented] official manual pages 12, 13. [hypothesis] The smallest share that gets through."
+
+[[item]]
+id = "resistances"
+title = "Take a percentage off by resistance"
+status = "missing"
+notes = "First version. [documented] GECK wiki 'Stats List'."
+
+[[item]]
+id = "order"
+title = "Work out skill, condition, critical and armour in one fixed order"
+status = "missing"
+notes = "First version. [hypothesis] Which step comes first, and where it rounds."
+
+[[item]]
+id = "armour_wear"
+title = "Protect less with worn armour"
+status = "missing"
+notes = "First version. [documented] official manual page 13; specs/tweaks/settings-combat-1.md C28, C29."
+
+[[item]]
+id = "criticals"
+title = "Score critical hits"
+status = "missing"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/weap.json CRDT; specs/tweaks/settings-combat-2.md C37."
+
+[[item]]
+id = "from_hiding"
+title = "Hit harder from hiding"
+status = "missing"
+notes = "First version. [documented] official manual page 17; specs/tweaks/settings-combat-1.md C24, C41."
+
+[[item]]
+id = "explosions"
+title = "Hurt and push what is near an explosion"
+status = "missing"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/expl.json DATA. [documented] specs/original-faults/engine-bugs-tweaks-gameplay.md C16. [hypothesis] How damage falls with distance."
+
+[[item]]
+id = "falls"
+title = "Hurt whoever falls too far"
+status = "missing"
+notes = "First version. [documented] specs/tweaks/settings-movement.md C30."
+
+[[item]]
+id = "difficulty"
+title = "Change damage and experience with the difficulty"
+status = "missing"
+notes = "First version. [documented] official manual page 24; specs/tweaks/settings-combat-2.md C13."
+
+[[item]]
+id = "death"
+title = "Let a character die and leave its things"
+status = "missing"
+notes = "First version. [documented] GECK wiki 'OnDeath'; specs/tweaks/settings-combat-2.md C32."
+
+[[item]]
+id = "disarm"
+title = "Shoot a weapon out of a hand"
+status = "missing"
+notes = "Later. [documented] specs/tweaks/settings-combat-1.md C43, C46; specs/tweaks/settings-combat-3.md C14."
+
+[[item]]
+id = "remains"
+title = "Burst a body or turn it to ash"
+status = "missing"
+notes = "Later. [documented] specs/original-faults/engine-bugs-jip-jg-ttw.md C35; specs/tweaks/settings-combat-2.md C20, C31."

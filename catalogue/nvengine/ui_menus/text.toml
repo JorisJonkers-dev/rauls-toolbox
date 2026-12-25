@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "ui_menus.text"
+title = "Text and languages"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2026-12-24.md, section ui_menus.text. How to test it without game files: a generated font with a few letters and made-up texts; tests measure lines and breaks, and that a missing letter shows a box and not nothing."
+
+[[item]]
+id = "own_data"
+title = "Show text only from the player's own copy"
+status = "missing"
+origin = "ours"
+notes = "First version. [documented] LEGAL.md."
+
+[[item]]
+id = "game_fonts"
+title = "Use the fonts that the game names"
+status = "missing"
+notes = "First version. [documented] GECK wiki 'Tutorial: Understanding XML'; GECK wiki 'GetFontFile'."
+
+[[item]]
+id = "sharp_letters"
+title = "Draw sharp letters at any size of the screen"
+status = "missing"
+origin = "ours"
+notes = "First version. [hypothesis] The game's fonts are pictures and blur on large screens, so an outline font with the same widths is offered."
+
+[[item]]
+id = "letters_of_languages"
+title = "Show letters outside of English"
+status = "missing"
+notes = "First version. [hypothesis] The shipped languages use one letter table each, and translations by players bring their own fonts."
+
+[[item]]
+id = "filled_text"
+title = "Fill names, numbers and keys into a text"
+status = "missing"
+notes = "First version. [documented] specs/script/xnvse-debugging.md C1; specs/script/jip-ui-2.md C16. [hypothesis] Texts of the game can hold marks for keys and names."
+
+[[item]]
+id = "engine_text"
+title = "Show the engine's own text in the player's language"
+status = "missing"
+origin = "ours"
+notes = "Later. [documented] docs/design/engine-side.md."

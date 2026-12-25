@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "coop.sharing"
+title = "What is shared and what is not"
+origin = "ours"
+notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2026-12-24.md, section coop.sharing. How to test it without game files: two players in a made-up world: each deed is done by one, and a table says what both have afterwards."
+
+[[item]]
+id = "one_world"
+title = "Share world, time, weather, doors and containers"
+status = "missing"
+notes = "First version. [documented] design decision D38."
+
+[[item]]
+id = "own_things"
+title = "Give each player own items, level, skills and perks"
+status = "missing"
+notes = "First version. [documented] design decision D38."
+
+[[item]]
+id = "shared_companions"
+title = "Share companions, led by who took them along"
+status = "missing"
+notes = "First version. [documented] design decision D38."
+
+[[item]]
+id = "shared_standing"
+title = "Share how groups think of the players"
+status = "missing"
+notes = "First version. [documented] design decision D38; docs/design/co-op.md."
+
+[[item]]
+id = "quest_items"
+title = "Keep quest items for the group"
+status = "missing"
+notes = "First version. [documented] design decision P14."
+
+[[item]]
+id = "skip_time"
+title = "Skip time only when everyone agrees"
+status = "missing"
+notes = "First version. [documented] docs/design/co-op.md."
+
+[[item]]
+id = "one_down"
+title = "Go on when one player dies"
+status = "missing"
+notes = "First version. Open question for the owner: What happens to a player who dies while the others go on."

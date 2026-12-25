@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "actors_ai.companions"
+title = "Companions"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-actors-and-gameplay-2026-12-24.md, section actors_ai.companions. How to test it without game files: a recruit and a player in two made-up cells; commands give the orders and the test reads the task and the place of the companion after each."
+
+[[item]]
+id = "recruit"
+title = "Take someone along and send them away"
+status = "missing"
+notes = "First version. [documented] official manual page 15. [hypothesis] The limit sits in the quests and scripts of the game and not in the program, so mods can raise it."
+
+[[item]]
+id = "orders"
+title = "Tell a companion to wait, follow, keep distance or step back"
+status = "missing"
+notes = "First version. [documented] official manual page 15."
+
+[[item]]
+id = "stance"
+title = "Choose whether a companion attacks first and with what"
+status = "missing"
+notes = "Later. [documented] official manual page 15."
+
+[[item]]
+id = "trade"
+title = "Swap items with a companion"
+status = "missing"
+notes = "First version. [documented] official manual page 15."
+
+[[item]]
+id = "heal_companion"
+title = "Heal a companion with an item of the player"
+status = "missing"
+notes = "Later. [documented] official manual page 15."
+
+[[item]]
+id = "bonus"
+title = "Give the player a bonus while a companion is near"
+status = "missing"
+notes = "Later. [documented] official manual page 15."
+
+[[item]]
+id = "unconscious"
+title = "Let a companion fall down instead of dying"
+status = "missing"
+notes = "First version. [documented] specs/tweaks/settings-misc.md C2; specs/tweaks/settings-world-2.md C23."
+
+[[item]]
+id = "travel_along"
+title = "Bring companions along through doors and fast travel"
+status = "missing"
+notes = "First version. [hypothesis] Those who follow arrive next to the player, those who wait stay."
+
+[[item]]
+id = "credit"
+title = "Count a companion's kills for the player"
+status = "missing"
+notes = "Later. [documented] specs/tweaks/settings-misc.md C12."

@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "ui_menus.talking"
+title = "Talk, messages and waiting"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2026-12-24.md, section ui_menus.talking. How to test it without game files: made-up lines and boxes; tests read which choices show and choose one by action, also with only a controller."
+
+[[item]]
+id = "answers"
+title = "Choose an answer from a list"
+status = "missing"
+notes = "First version. [documented] specs/tweaks/settings-dialogue-quests.md C3, C6, C7."
+
+[[item]]
+id = "check_labels"
+title = "Show the needed skill next to an answer"
+status = "missing"
+notes = "First version. [documented] official manual page 19; specs/tweaks/settings-dialogue-quests.md C1."
+
+[[item]]
+id = "message_boxes"
+title = "Show a box with buttons and tell the script which one was pressed"
+status = "missing"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/mesg.json ITXT, DNAM, INAM; GECK wiki 'MenuMode'."
+
+[[item]]
+id = "wait_box"
+title = "Choose how many hours to wait"
+status = "missing"
+notes = "First version. [documented] GECK wiki 'MenuMode'; specs/tweaks/settings-menus-3.md C15."
+
+[[item]]
+id = "hints"
+title = "Explain a new thing once"
+status = "missing"
+notes = "Later. [documented] specs/tweaks/settings-hud-1.md C37; GECK wiki 'MenuMode'."
+
+[[item]]
+id = "text_entry"
+title = "Type a name"
+status = "missing"
+notes = "First version. [documented] GECK wiki 'MenuMode'; specs/tweaks/settings-misc.md C20. [documented] docs/design/engine-side.md."

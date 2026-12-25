@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "audio_video.world_sounds"
+title = "Sounds in the world"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2026-12-24.md, section audio_video.world_sounds. How to test it without game files: the recording fake and a listener on a flat floor; tests read loudness and side for given places, with a generated tone."
+
+[[item]]
+id = "from_a_place"
+title = "Hear where a sound comes from and how far it is"
+status = "missing"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/soun.json SNDD, ANAM."
+
+[[item]]
+id = "variety"
+title = "Pick one of several files and change its pitch a little"
+status = "missing"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/soun.json SNDD, RNAM. [hypothesis] A folder as file name means any file in it."
+
+[[item]]
+id = "loops"
+title = "Play a sound for as long as its thing works"
+status = "missing"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/soun.json SNDD; specs/original-faults/engine-bugs-open.md C29."
+
+[[item]]
+id = "steps"
+title = "Hear steps by ground and shoes"
+status = "missing"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/cell.json IMPF; crates/nvdata-records/layouts/fnv/wrld.json IMPF; crates/nvdata-records/layouts/fnv/armo.json SNAM."
+
+[[item]]
+id = "near_and_far_shots"
+title = "Hear a shot near and far"
+status = "missing"
+notes = "Later. [documented] crates/nvdata-records/layouts/fnv/weap.json SNAM, XNAM; specs/original-faults/engine-bugs-tweaks-gameplay.md C11."
+
+[[item]]
+id = "places"
+title = "Hear the sounds of a region"
+status = "missing"
+notes = "Later. [documented] crates/nvdata-records/layouts/fnv/regn.json RDSD."
+
+[[item]]
+id = "through_walls"
+title = "Keep sounds of other places out"
+status = "missing"
+notes = "First version. [documented] specs/original-faults/engine-bugs-open.md C19; specs/original-faults/engine-bugs-tweaks-gameplay.md C28."

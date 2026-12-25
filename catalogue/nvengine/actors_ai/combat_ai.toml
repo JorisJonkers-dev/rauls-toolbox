@@ -1,0 +1,66 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "actors_ai.combat_ai"
+title = "How characters fight"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-actors-and-gameplay-2026-12-24.md, section actors_ai.combat_ai. How to test it without game files: two characters on a flat floor and a fixed seed; the test reads the chain of decisions, such as attack, block and flee, and how often each comes in a thousand fights against the chance in the data."
+
+[[item]]
+id = "fighting_style"
+title = "Fight by the style that the data gives"
+status = "missing"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/csty.json CSTD, CSAD, CSSD."
+
+[[item]]
+id = "target_choice"
+title = "Choose whom to attack"
+status = "missing"
+notes = "First version. [documented] specs/tweaks/settings-combat-3.md C29. [hypothesis] Distance, threat and who hit last decide."
+
+[[item]]
+id = "weapon_choice"
+title = "Draw a weapon that suits the distance"
+status = "missing"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/csty.json CSSD. [hypothesis] Among the rest the weapon with the most damage at that distance wins."
+
+[[item]]
+id = "flee"
+title = "Run away when courage or health runs out"
+status = "missing"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/npc_.json AIDT; crates/nvdata-records/layouts/fnv/csty.json CSTD; GECK wiki 'Settings'."
+
+[[item]]
+id = "cover"
+title = "Take cover and shoot from it"
+status = "missing"
+notes = "Later. [documented] crates/nvdata-records/layouts/fnv/csty.json CSSD."
+
+[[item]]
+id = "grenades"
+title = "Throw grenades in a fight"
+status = "missing"
+notes = "Later. [documented] specs/original-faults/engine-bugs-tweaks-gameplay.md C13; specs/tweaks/settings-combat-2.md C45."
+
+[[item]]
+id = "allies"
+title = "Know who fights on which side"
+status = "missing"
+notes = "First version. [documented] specs/script/jip-actors-2.md C12."
+
+[[item]]
+id = "facing"
+title = "Shoot only at what is in front"
+status = "missing"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/csty.json CSSD; specs/original-faults/engine-bugs-jip-jg-ttw.md C38."
+
+[[item]]
+id = "fight_end"
+title = "Stop fighting when no enemy is left"
+status = "missing"
+notes = "First version. [documented] specs/original-faults/engine-bugs-open.md C8."
+
+[[item]]
+id = "healing"
+title = "Use healing items in a fight"
+status = "missing"
+notes = "Later. [documented] official manual page 15. [hypothesis] Other characters do the same."

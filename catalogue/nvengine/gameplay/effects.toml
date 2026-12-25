@@ -1,0 +1,66 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "gameplay.effects"
+title = "Effects, limbs and sickness"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-actors-and-gameplay-2026-12-24.md, section gameplay.effects. How to test it without game files: made-up effects with length and size; tests advance the clock and read the values before, during and after, also with two effects of one kind."
+
+[[item]]
+id = "timed_effects"
+title = "Change a value for a time"
+status = "missing"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/mgef.json DATA; crates/nvdata-records/layouts/fnv/alch.json ENIT; crates/nvdata-records/layouts/fnv/ench.json ENIT."
+
+[[item]]
+id = "worn_effects"
+title = "Give effects by what somebody wears or holds"
+status = "missing"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/ench.json ENIT; specs/original-faults/engine-bugs-open.md C9."
+
+[[item]]
+id = "broken_limbs"
+title = "Cripple single limbs"
+status = "missing"
+notes = "First version. [documented] official manual page 7; GECK wiki 'Stats List'; GECK wiki 'Settings'."
+
+[[item]]
+id = "healing"
+title = "Heal health and limbs with items, sleep and doctors"
+status = "missing"
+notes = "First version. [documented] official manual pages 7, 16."
+
+[[item]]
+id = "radiation"
+title = "Grow sick from radiation in steps"
+status = "missing"
+notes = "First version. [documented] official manual page 7; crates/nvdata-records/layouts/fnv/rads.json DATA."
+
+[[item]]
+id = "addiction"
+title = "Grow addicted to a chem, and be cured"
+status = "missing"
+notes = "Later. [documented] official manual page 16; crates/nvdata-records/layouts/fnv/alch.json ENIT."
+
+[[item]]
+id = "weapon_poison"
+title = "Put poison on a weapon"
+status = "missing"
+notes = "Later. [documented] specs/tweaks/settings-menus-2.md C24. [hypothesis] One use lasts for one hit."
+
+[[item]]
+id = "hiding"
+title = "Make somebody hard to see with a device"
+status = "missing"
+notes = "Later. [documented] GECK wiki 'Stats List'; crates/nvdata-records/layouts/fnv/mgef.json DATA."
+
+[[item]]
+id = "scripted_effects"
+title = "Run a mod's script as an effect"
+status = "missing"
+notes = "First version. [documented] specs/script/language-script-types-and-blocks.md C6, C19."
+
+[[item]]
+id = "breath"
+title = "Drown when the air runs out"
+status = "missing"
+notes = "Later. [documented] specs/tweaks/settings-movement.md C17, C25."

@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "audio_video.voice"
+title = "Voices and subtitles"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2026-12-24.md, section audio_video.voice. How to test it without game files: made-up lines with generated sounds; tests ask which file belongs to a line and a voice, and what the subtitle says when the sound is missing."
+
+[[item]]
+id = "spoken_lines"
+title = "Play the spoken line for a voice"
+status = "missing"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/vtyp.json DNAM; crates/nvdata-records/layouts/fnv/npc_.json VTCK. [hypothesis] The path of the file comes from plugin, voice, quest, topic and line."
+
+[[item]]
+id = "no_sound"
+title = "Show a line for as long as it takes to read when no sound exists"
+status = "missing"
+notes = "First version. [hypothesis] The original shows it for a time that follows the length of the text."
+
+[[item]]
+id = "subtitles"
+title = "Show what is said, also from nearby"
+status = "missing"
+notes = "First version. [documented] specs/tweaks/settings-audio-visual-1.md C20; specs/tweaks/settings-dialogue-quests.md C13."
+
+[[item]]
+id = "masks_and_radios"
+title = "Change a voice behind a mask or through a speaker"
+status = "missing"
+notes = "Later. [documented] specs/tweaks/settings-audio-visual-1.md C1; crates/nvdata-records/layouts/fnv/armo.json DNAM; specs/original-faults/engine-bugs-jip-jg-ttw.md C21."
+
+[[item]]
+id = "enough_rest"
+title = "Keep a voice from repeating the same cry"
+status = "missing"
+notes = "First version. [documented] specs/original-faults/engine-bugs-open.md C18."
+
+[[item]]
+id = "fade_with_distance"
+title = "Let every voice fade with distance"
+status = "missing"
+notes = "First version. [documented] specs/original-faults/engine-bugs-open.md C30."

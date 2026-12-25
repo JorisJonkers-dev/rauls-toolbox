@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "animation.speech"
+title = "Faces that speak"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-actors-and-gameplay-2026-12-24.md, section animation.speech. How to test it without game files: a generated lip track and a head with two morphs; tests read the morph weights at given times and at three frame rates."
+
+[[item]]
+id = "lips"
+title = "Move the lips with the voice"
+status = "missing"
+notes = "First version. [documented] specs/original-faults/engine-bugs-open.md C43; specs/original-faults/timing-and-stutter.md C2. [hypothesis] A setting, 750 units by default, limits the distance at which lips move."
+
+[[item]]
+id = "moods"
+title = "Show the mood that a line asks for"
+status = "missing"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/info.json TRDT."
+
+[[item]]
+id = "gestures"
+title = "Play a gesture of the speaker and the listener"
+status = "missing"
+notes = "Later. [documented] crates/nvdata-records/layouts/fnv/info.json SNAM, LNAM."
+
+[[item]]
+id = "blinking"
+title = "Blink and look around"
+status = "missing"
+notes = "Later. [hypothesis] Blinking has a random pause within limits."

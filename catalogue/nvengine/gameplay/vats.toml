@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "gameplay.vats"
+title = "Aimed shots in stopped time"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-actors-and-gameplay-2026-12-24.md, section gameplay.vats. How to test it without game files: targets of boxes at known places; tests compare chance, cost and the order of the shots, and that the same seed gives the same hits."
+
+[[item]]
+id = "enter"
+title = "Stop time and look over the targets in view"
+status = "missing"
+notes = "First version. [documented] official manual page 14. [documented] specs/original-faults/vats-lag.md C1, C2."
+
+[[item]]
+id = "chance"
+title = "Show the chance to hit each part"
+status = "missing"
+notes = "First version. [documented] GECK wiki 'Settings'; specs/tweaks/settings-combat-3.md C11. [hypothesis] The sum."
+
+[[item]]
+id = "queue"
+title = "Queue attacks for action points"
+status = "missing"
+notes = "First version. [documented] official manual page 14; crates/nvdata-records/layouts/fnv/weap.json VATS. [documented] specs/tweaks/settings-combat-3.md C10; specs/original-faults/engine-bugs-tweaks-gameplay.md C5."
+
+[[item]]
+id = "playback"
+title = "Watch the queued attacks happen"
+status = "missing"
+notes = "First version. [documented] specs/tweaks/settings-combat-1.md C9."
+
+[[item]]
+id = "points_return"
+title = "Win action points back with time"
+status = "missing"
+notes = "First version. [documented] GECK wiki 'Settings'; specs/tweaks/settings-combat-2.md C36; specs/original-faults/engine-bugs-tweaks-gameplay.md C3, C25."
+
+[[item]]
+id = "special_attacks"
+title = "Offer special melee attacks for action points"
+status = "missing"
+notes = "Later. [documented] crates/nvdata-records/layouts/fnv/weap.json VATS; official manual page 14."
+
+[[item]]
+id = "flying_targets"
+title = "Aim at a grenade in the air"
+status = "missing"
+notes = "Later. [documented] specs/original-faults/engine-bugs-open.md C35."
+
+[[item]]
+id = "kill_camera"
+title = "Show the last kill of a fight in slow motion"
+status = "missing"
+notes = "Later. [documented] official manual page 24."

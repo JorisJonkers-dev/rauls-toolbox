@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "gameplay.time"
+title = "Time, sleep and waiting"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-actors-and-gameplay-2026-12-24.md, section gameplay.time. How to test it without game files: no data is needed: advance the clock by commands and compare date, weekday and hour, also over the end of a month and with a changed pace."
+
+[[item]]
+id = "clock"
+title = "Run a clock and a calendar"
+status = "missing"
+notes = "First version. [documented] docs/PLAN.md 8.3; official manual page 10."
+
+[[item]]
+id = "pace"
+title = "Let game time run faster than real time"
+status = "missing"
+notes = "First version. [documented] GECK wiki 'List of Fallout 3 Global Variables' (a page on Fallout 3); GECK wiki 'SetGameHour'."
+
+[[item]]
+id = "wait"
+title = "Wait for some hours"
+status = "missing"
+notes = "First version. [documented] GECK wiki 'MenuMode'; specs/tweaks/settings-menus-1.md C1."
+
+[[item]]
+id = "sleep"
+title = "Sleep in a bed to heal"
+status = "missing"
+notes = "First version. [documented] official manual page 16; specs/tweaks/settings-misc.md C2. [documented] specs/tweaks/settings-world-1.md C33."
+
+[[item]]
+id = "when_not"
+title = "Refuse sleeping and waiting in danger"
+status = "missing"
+notes = "First version. [documented] specs/tweaks/settings-world-1.md C38."
+
+[[item]]
+id = "passed_time"
+title = "Bring the world up to date after hours that were skipped"
+status = "missing"
+notes = "First version. [hypothesis] Tasks, needs, effects and shops behave as if the hours had been played, and fights do not go on."
+
+[[item]]
+id = "slow_time"
+title = "Slow time down for a while"
+status = "missing"
+notes = "Later. [documented] GECK wiki 'Stats List'; official manual page 24; specs/tweaks/settings-world-2.md C34."

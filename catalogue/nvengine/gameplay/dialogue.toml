@@ -1,0 +1,66 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "gameplay.dialogue"
+title = "Talking"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-actors-and-gameplay-2026-12-24.md, section gameplay.dialogue. How to test it without game files: made-up topics with short texts; tests ask which line a character says and which choices stand open for a player with given values."
+
+[[item]]
+id = "greeting"
+title = "Greet the player and say goodbye"
+status = "missing"
+notes = "First version. [documented] GECK wiki 'Quest and Dialogue Tutorial' (a page on Fallout 3); crates/nvdata-records/layouts/fnv/info.json DATA."
+
+[[item]]
+id = "choices"
+title = "Offer what the player may say"
+status = "missing"
+notes = "First version. [documented] GECK wiki 'Quest and Dialogue Tutorial' (a page on Fallout 3); crates/nvdata-records/layouts/fnv/info.json TCLT, TCLF, NAME."
+
+[[item]]
+id = "answers"
+title = "Pick the answer of a character by conditions"
+status = "missing"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/dial.json PNAM, INOA, INOM; crates/nvdata-records/layouts/fnv/info.json PNAM. [hypothesis] The first line in order whose conditions hold is said, unless it is marked as random."
+
+[[item]]
+id = "skill_checks"
+title = "Offer lines that need a skill, a perk or a standing"
+status = "missing"
+notes = "First version. [documented] official manual page 19."
+
+[[item]]
+id = "results"
+title = "Change the game with a line"
+status = "missing"
+notes = "First version. [documented] specs/script/language-script-types-and-blocks.md C1, C3; GECK wiki 'Quest and Dialogue Tutorial' (a page on Fallout 3)."
+
+[[item]]
+id = "services"
+title = "Offer trade, repair, healing and lessons in a talk"
+status = "missing"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/npc_.json AIDT."
+
+[[item]]
+id = "calls"
+title = "Call out in a fight, at a theft or when hit"
+status = "missing"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/dial.json DATA; specs/original-faults/engine-bugs-jip-jg-ttw.md C16, C17, C39."
+
+[[item]]
+id = "repeats"
+title = "Say a line once, once a day or by chance"
+status = "missing"
+notes = "Later. [documented] crates/nvdata-records/layouts/fnv/info.json DATA."
+
+[[item]]
+id = "among_themselves"
+title = "Let characters talk with each other"
+status = "missing"
+notes = "Later. [documented] GECK wiki 'Three Way Conversation Tutorial'; crates/nvdata-records/layouts/fnv/pack.json PKDT. [documented] specs/original-faults/engine-bugs-open.md C1."
+
+[[item]]
+id = "faces_speaker"
+title = "Turn the camera to the speaker"
+status = "missing"
+notes = "First version. [documented] specs/tweaks/settings-dialogue-quests.md C11, C15."

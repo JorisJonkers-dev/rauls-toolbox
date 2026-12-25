@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "modding.dll_host"
+title = "Plugins that are programs"
+origin = "ours"
+notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2026-12-24.md, section modding.dll_host. How to test it without game files: plugins built from own source for the test; one that hangs, one that crashes, one that asks for what is missing."
+
+[[item]]
+id = "verdict"
+title = "Say for each plugin whether it runs, runs in part or not"
+status = "missing"
+notes = "First version. [documented] docs/adr/0050-plugin-dlls-in-a-sandboxed-host.md; docs/PLAN.md 18."
+
+[[item]]
+id = "functions_from_plugin"
+title = "Use the functions that a plugin adds"
+status = "missing"
+notes = "First version. [documented] docs/adr/0050-plugin-dlls-in-a-sandboxed-host.md."
+
+[[item]]
+id = "apart"
+title = "Keep the game running when a plugin crashes"
+status = "missing"
+notes = "First version. [documented] docs/design/code-mods.md; docs/adr/0050-plugin-dlls-in-a-sandboxed-host.md."
+
+[[item]]
+id = "only_named"
+title = "Run a plugin only when the profile names it"
+status = "missing"
+notes = "First version. [documented] docs/PLAN.md 8.6."
+
+[[item]]
+id = "plugin_saves"
+title = "Keep the data of a plugin in the save"
+status = "missing"
+notes = "Later. [documented] docs/PLAN.md decision 65."

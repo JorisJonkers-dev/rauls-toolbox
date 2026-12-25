@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "modding.sdk"
+title = "Making a code mod"
+origin = "ours"
+notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2026-12-24.md, section modding.sdk. How to test it without game files: the examples of the kit are built and run in CI."
+
+[[item]]
+id = "template"
+title = "Start a mod from a template"
+status = "partial"
+notes = "First version. [documented] docs/adr/0013-the-code-mod-sdk-is-gpl-3.md; docs/PLAN.md 8.8. Built: a page and a small mod to start from. Missing: a template to copy, and a kit that is published."
+evidence = ["engine/crates/nvengine-codemod/tests/host/sample.rs#fn the_sample_mod_reads_sends_hears_the_answer_and_goes_on_after_a_load"]
+
+[[item]]
+id = "typed_calls"
+title = "Call functions of the game with names and kinds"
+status = "partial"
+notes = "First version. [documented] design decision D29. Built: a function for each row that a mod can call, made from the function table. Missing: rows that take or give a form, and those of the game, which have no code yet."
+evidence = ["engine/crates/nvengine-modsdk/src/rows/tests.rs#fn a_row_that_reads_gives_its_value_and_one_that_writes_a_ticket"]
+
+[[item]]
+id = "test_without_game"
+title = "Test a mod without the game"
+status = "implemented"
+notes = "First version. [documented] docs/PLAN.md 8.8. Built: a mod runs as plain Rust code against the host and a small made-up game."
+evidence = ["engine/crates/nvengine-codemod/tests/host/sample.rs#fn the_sample_mod_reads_sends_hears_the_answer_and_goes_on_after_a_load"]
+
+[[item]]
+id = "trace"
+title = "See each call, its cost and its refusals"
+status = "missing"
+notes = "Later. [documented] docs/design/code-mods.md; docs/design/logging.md."
+
+[[item]]
+id = "clear_memory_check"
+title = "Find a mod that relies on its memory"
+status = "missing"
+notes = "Later. [documented] docs/design/code-mods.md."

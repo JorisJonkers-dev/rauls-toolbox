@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "ui_menus.hud"
+title = "On the screen while playing"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2026-12-24.md, section ui_menus.hud. How to test it without game files: made-up state goes in, the tree of parts comes out; tests read what is shown, and no picture is needed."
+
+[[item]]
+id = "bars"
+title = "Show health, action points and the condition of the weapon"
+status = "missing"
+notes = "First version. [documented] official manual page 4."
+
+[[item]]
+id = "compass"
+title = "Show direction, places, enemies and targets on a compass"
+status = "missing"
+notes = "First version. [documented] official manual page 5; specs/tweaks/settings-hud-2.md C8."
+
+[[item]]
+id = "prompts"
+title = "Say what the player can do with the thing in front"
+status = "missing"
+notes = "First version. [documented] official manual pages 5, 20. [documented] specs/original-faults/engine-bugs-jip-jg-ttw.md C24."
+
+[[item]]
+id = "messages"
+title = "Show short messages in a corner, one after another"
+status = "missing"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/mesg.json INAM, TNAM, DNAM; specs/tweaks/settings-hud-2.md C6, C11, C20; specs/tweaks/settings-hud-1.md C5."
+
+[[item]]
+id = "objectives"
+title = "Show new and finished objectives"
+status = "missing"
+notes = "First version. [documented] specs/tweaks/settings-hud-1.md C26, C46; specs/tweaks/settings-hud-2.md C43. [documented] specs/original-faults/engine-bugs-tweaks-menus.md C23."
+
+[[item]]
+id = "target_info"
+title = "Show the health of the target and whether armour holds"
+status = "missing"
+notes = "First version. [documented] official manual pages 4, 12."
+
+[[item]]
+id = "warnings"
+title = "Warn of radiation, broken limbs and grenades"
+status = "missing"
+notes = "Later. [documented] official manual page 4; specs/tweaks/settings-hud-1.md C27, C34."
+
+[[item]]
+id = "hide_parts"
+title = "Hide the whole display or parts of it"
+status = "missing"
+notes = "Later. [documented] specs/tweaks/hotkeys-and-default-features.md C9; specs/tweaks/settings-hud-1.md C28."

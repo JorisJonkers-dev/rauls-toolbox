@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "animation.marks"
+title = "Moments inside an animation"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-actors-and-gameplay-2026-12-24.md, section animation.marks. How to test it without game files: a made-up animation with marks at known times, played at three frame rates and speeds: each mark fires once, in order."
+
+[[item]]
+id = "shot_and_hit"
+title = "Fire or hit at the moment the animation shows it"
+status = "missing"
+notes = "First version. [documented] specs/knvse/text-keys.md C1, C3."
+
+[[item]]
+id = "steps"
+title = "Play steps and gear sounds in time"
+status = "missing"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/armo.json SNAM, TNAM. [hypothesis] The step itself is a mark in the animation file."
+
+[[item]]
+id = "loops"
+title = "Repeat the middle of an animation until it should stop"
+status = "missing"
+notes = "First version. [documented] specs/knvse/text-keys.md C2, C25."
+
+[[item]]
+id = "animation_moves"
+title = "Move a character by its animation"
+status = "missing"
+notes = "Later. [documented] specs/tweaks/settings-movement.md C27."
+
+[[item]]
+id = "furniture_marks"
+title = "Line a character up with a chair or a bed"
+status = "missing"
+notes = "First version. [hypothesis] The point of the furniture and the start of the animation meet at the end of the walk."

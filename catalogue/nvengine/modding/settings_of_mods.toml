@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "modding.settings_of_mods"
+title = "Settings of mods"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2026-12-24.md, section modding.settings_of_mods. How to test it without game files: a made-up page with one option of each kind; tests press them and read the values that the script sees, and the file on disk."
+
+[[item]]
+id = "mod_pages"
+title = "Show the settings pages of mods in the pause menu"
+status = "missing"
+notes = "First version. [documented] specs/mcm/menu-protocol.md C4, C5, C8, C16, C28; specs/mcm/option-traits.md C1, C6, C8."
+
+[[item]]
+id = "option_kinds"
+title = "Offer switches, lists, sliders, keys and texts"
+status = "missing"
+notes = "First version. [documented] specs/mcm/option-traits.md C3, C8; specs/mcm/menu-protocol.md C32."
+
+[[item]]
+id = "mod_files"
+title = "Keep the settings of mods in their files"
+status = "missing"
+notes = "First version. [documented] specs/mcm/ini-storage.md C4, C6, C7, C8."
+
+[[item]]
+id = "game_settings"
+title = "Change settings of the game from the launch plan"
+status = "missing"
+origin = "ours"
+notes = "First version. [documented] docs/PLAN.md 8.5."
+
+[[item]]
+id = "tweak_file"
+title = "Read the settings file of a well-known tweak collection"
+status = "missing"
+notes = "Later. [documented] docs/PLAN.md 18; specs/tweaks/identity-and-settings-model.md C8, C9."
+
+[[item]]
+id = "faults_as_choice"
+title = "Choose whether a known fault stays"
+status = "missing"
+origin = "ours"
+notes = "Later. [documented] docs/PLAN.md 18."

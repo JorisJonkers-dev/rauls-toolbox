@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "gameplay.hardcore"
+title = "Hunger, thirst and sleep"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-actors-and-gameplay-2026-12-24.md, section gameplay.hardcore. How to test it without game files: the clock runs for days in a test; the needs rise by known amounts, and food, water and sleep lower them."
+
+[[item]]
+id = "mode"
+title = "Switch the mode on and off while playing"
+status = "missing"
+notes = "First version. [documented] official manual pages 11, 24."
+
+[[item]]
+id = "needs"
+title = "Grow hungry, thirsty and tired"
+status = "missing"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/dehy.json DATA; crates/nvdata-records/layouts/fnv/hung.json DATA; crates/nvdata-records/layouts/fnv/slpd.json DATA. [documented] specs/original-faults/engine-bugs-jip-jg-ttw.md C20."
+
+[[item]]
+id = "deadly"
+title = "Let a need kill, also on the way of a fast travel"
+status = "missing"
+notes = "First version. [documented] official manual page 11."
+
+[[item]]
+id = "ammunition_weight"
+title = "Give ammunition a weight"
+status = "missing"
+notes = "First version. [documented] official manual page 11; crates/nvdata-records/layouts/fnv/ammo.json DAT2; specs/tweaks/settings-misc.md C2."
+
+[[item]]
+id = "limb_care"
+title = "Heal broken limbs only with a bag or a doctor"
+status = "missing"
+notes = "First version. [documented] official manual page 11."
+
+[[item]]
+id = "slow_healing"
+title = "Heal over time instead of at once"
+status = "missing"
+notes = "First version. [hypothesis] Healing items work over some seconds and add up."
+
+[[item]]
+id = "mortal_companions"
+title = "Let companions die for good"
+status = "missing"
+notes = "First version. [documented] specs/tweaks/settings-misc.md C2."
+
+[[item]]
+id = "whole_game"
+title = "Remember that the mode was never switched off"
+status = "missing"
+notes = "Later. [documented] official manual page 11."

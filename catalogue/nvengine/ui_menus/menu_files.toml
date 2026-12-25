@@ -1,0 +1,62 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "ui_menus.menu_files"
+title = "Menus from the game's menu files"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2026-12-24.md, section ui_menus.menu_files. How to test it without game files: small made-up menu files; tests read the tree of parts and the place, size and text of each part, and a picture of made-up shapes is compared."
+
+[[item]]
+id = "draw_files"
+title = "Draw a menu from a file of parts"
+status = "missing"
+notes = "First version. [documented] GECK wiki 'Tutorial: Understanding XML'."
+
+[[item]]
+id = "values_follow"
+title = "Move and resize parts when something they depend on changes"
+status = "missing"
+notes = "First version. [documented] GECK wiki 'Tutorial: Understanding XML'."
+
+[[item]]
+id = "templates"
+title = "Repeat a part for each row of a list"
+status = "missing"
+notes = "First version. [documented] GECK wiki 'Tutorial: Understanding XML'. [hypothesis] A template is made once for each entry of a list."
+
+[[item]]
+id = "shared_pieces"
+title = "Put pieces of other files into a menu"
+status = "missing"
+notes = "First version. [documented] GECK wiki 'Tutorial: Understanding XML'; specs/mcm/menu-protocol.md C11."
+
+[[item]]
+id = "pictures"
+title = "Draw pictures, parts of pictures and repeated ones"
+status = "missing"
+notes = "First version. [documented] GECK wiki 'Tutorial: Understanding XML'."
+
+[[item]]
+id = "models_in_menus"
+title = "Show a model inside a menu"
+status = "missing"
+notes = "Later. [documented] GECK wiki 'Tutorial: Understanding XML'."
+
+[[item]]
+id = "over_the_scene"
+title = "Draw menus sharp over the finished picture"
+status = "missing"
+origin = "ours"
+notes = "First version. [documented] docs/PLAN.md 8.7."
+
+[[item]]
+id = "mod_menus"
+title = "Join the menu changes of several mods without edits by hand"
+status = "missing"
+origin = "ours"
+notes = "Later. [documented] docs/PLAN.md 18. [hypothesis] Two mods that change one part: the later one in the load order wins."
+
+[[item]]
+id = "menu_scripts"
+title = "Let scripts read and change a menu"
+status = "missing"
+notes = "Later. [documented] specs/script/xnvse-ui.md C1, C2, C3, C6, C7, C9; specs/mcm/menu-protocol.md C15."

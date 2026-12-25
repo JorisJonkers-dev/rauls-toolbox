@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "coop.in_step"
+title = "The same world for everyone"
+origin = "ours"
+notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2026-12-24.md, section coop.in_step. How to test it without game files: thousands of ticks over a bad link end with equal hashes; a value changed by hand on one peer is found and repaired."
+
+[[item]]
+id = "one_order"
+title = "Give all players the same commands in the same tick"
+status = "implemented"
+notes = "First version. [documented] design decision D27. Built: the host orders the commands of all into one batch for each tick."
+evidence = ["crates/nvsim-coop/src/tests/ordering.rs#fn every_machine_makes_the_same_ticks_from_the_commands_of_all", "crates/nvsim-coop/src/tests/ordering.rs#fn a_command_applies_in_one_tick_for_all_and_its_player_gets_the_answer"]
+
+[[item]]
+id = "compare"
+title = "Notice when a player's world differs"
+status = "implemented"
+notes = "First version. [documented] docs/design/co-op.md. Built: the hashes of all parts of the state are compared after the same ticks."
+evidence = ["crates/nvsim-coop/src/tests/repairing.rs#fn one_wrong_value_is_found_and_repaired_and_nothing_else_changes", "crates/nvsim-coop/src/compare.rs#fn the_second_difference_in_a_shard_asks_for_that_shard"]
+
+[[item]]
+id = "repair"
+title = "Repair a part that differs without a stop for the others"
+status = "implemented"
+notes = "Later. [documented] design decision P8. Built: a part that differs twice is replaced and the others play on."
+evidence = ["crates/nvsim-coop/src/tests/repairing.rs#fn a_difference_that_spreads_is_repaired_while_the_game_goes_on"]
+
+[[item]]
+id = "smooth_self"
+title = "Move without waiting for the host"
+status = "missing"
+notes = "First version. [documented] docs/design/co-op.md."
+
+[[item]]
+id = "smooth_others"
+title = "See the others move smoothly"
+status = "missing"
+notes = "First version. [documented] docs/design/co-op.md."
+
+[[item]]
+id = "refused_action"
+title = "Take back an action that the host refused"
+status = "missing"
+notes = "First version. [documented] docs/design/co-op.md."
+
+[[item]]
+id = "own_view"
+title = "Let each player look through an own camera and own menus"
+status = "missing"
+notes = "First version. [documented] docs/design/co-op.md. Open question for the owner: What aimed shots do in a session, because they stop the time."

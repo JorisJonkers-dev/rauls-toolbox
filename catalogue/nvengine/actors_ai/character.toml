@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "actors_ai.character"
+title = "What a character is"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-actors-and-gameplay-2026-12-24.md, section actors_ai.character. How to test it without game files: records of made-up characters from the testkit; each rule gets a table of inputs and results, and a test changes one attribute and looks at the values that follow."
+
+[[item]]
+id = "attributes"
+title = "Give every character seven attributes"
+status = "missing"
+notes = "First version. [documented] GECK wiki 'Stats List'; crates/nvdata-records/layouts/fnv/npc_.json DATA."
+
+[[item]]
+id = "skills"
+title = "Give every character skills from 0 to 100"
+status = "missing"
+notes = "First version. [documented] GECK wiki 'Stats List'; crates/nvdata-records/layouts/fnv/npc_.json DNAM."
+
+[[item]]
+id = "derived_values"
+title = "Work out health, action points and carry weight"
+status = "missing"
+notes = "First version. [documented] GECK wiki 'Settings'; GECK wiki 'Stats List'. [hypothesis] The exact sums, and where they round."
+
+[[item]]
+id = "value_changes"
+title = "Keep the base of a value apart from what changes it"
+status = "missing"
+notes = "First version. [documented] GECK wiki 'Stats List'. [hypothesis] Lasting changes, effects that end and damage are three separate layers."
+
+[[item]]
+id = "templates"
+title = "Build a character from a template, part by part"
+status = "missing"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/npc_.json ACBS, TPLT."
+
+[[item]]
+id = "races"
+title = "Give people a race with its own looks, voice and skill bonus"
+status = "missing"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/race.json DATA, VTCK, HNAM, ENAM."
+
+[[item]]
+id = "creatures"
+title = "Put creatures in the world next to people"
+status = "missing"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/crea.json; GECK wiki 'Stats List'."
+
+[[item]]
+id = "fatigue"
+title = "Knock a character out when its fatigue runs out"
+status = "missing"
+notes = "Later. [documented] GECK wiki 'Stats List'."
+
+[[item]]
+id = "essential"
+title = "Keep a character that a quest needs from dying"
+status = "missing"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/npc_.json ACBS; specs/tweaks/settings-world-2.md C23; specs/original-faults/engine-bugs-jip-jg-ttw.md C18."

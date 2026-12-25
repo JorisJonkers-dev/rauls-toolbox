@@ -1,0 +1,72 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "actors_ai.routines"
+title = "Daily life"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-actors-and-gameplay-2026-12-24.md, section actors_ai.routines. How to test it without game files: a made-up village of one cell with markers and chairs; the clock runs for a day in a few seconds and the test reads which task each character has at which hour."
+
+[[item]]
+id = "task_list"
+title = "Let a character do the first task on its list that fits"
+status = "missing"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/pack.json PKDT, PSDT; GECK wiki 'AddPackageAt'. [hypothesis] The list is read from the top, and the first task whose conditions and hours fit is done."
+
+[[item]]
+id = "schedule"
+title = "Start and end a task by hour, weekday and date"
+status = "missing"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/pack.json PSDT. [documented] crates/nvdata-records/layouts/fnv/pack.json PKDT; specs/original-faults/engine-bugs-open.md C13."
+
+[[item]]
+id = "use_the_place"
+title = "Let characters use the chairs, beds and corners around them"
+status = "missing"
+notes = "First version. [documented] GECK wiki 'Bethsoft Tutorial NPC population' (a page on Fallout 3). [documented] GECK wiki 'Settings'."
+
+[[item]]
+id = "patrol"
+title = "Walk a patrol along linked points"
+status = "missing"
+notes = "First version. [documented] GECK wiki 'Bethsoft Tutorial NPC population' (a page on Fallout 3); crates/nvdata-records/layouts/fnv/pack.json PKPT."
+
+[[item]]
+id = "travel"
+title = "Go to a place and stay near it"
+status = "missing"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/pack.json PKDT, PLDT, PTDT."
+
+[[item]]
+id = "follow"
+title = "Follow, accompany or lead another character"
+status = "missing"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/pack.json PKDT, PKFD, PKE2."
+
+[[item]]
+id = "eat_and_sleep"
+title = "Eat and sleep at set hours"
+status = "missing"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/pack.json PKDT, PKED; specs/original-faults/engine-bugs-open.md C11."
+
+[[item]]
+id = "furniture"
+title = "Sit, lean and lie at the right spot of a piece of furniture"
+status = "missing"
+notes = "First version. [documented] GECK wiki 'Bethsoft Tutorial NPC population' (a page on Fallout 3)."
+
+[[item]]
+id = "ambush"
+title = "Wait hidden until somebody comes near"
+status = "missing"
+notes = "Later. [documented] crates/nvdata-records/layouts/fnv/pack.json PKDT, PKAM."
+
+[[item]]
+id = "task_scripts"
+title = "Run a mod's script when a task starts, changes or ends"
+status = "missing"
+notes = "Later. [documented] GECK wiki 'OnPackageStart'; GECK wiki 'OnPackageDone'; GECK wiki 'OnPackageChange'."
+
+[[item]]
+id = "without_player"
+title = "Keep daily life going where no player is"
+status = "missing"
+notes = "Later. [documented] specs/script/jip-actors-1.md C20. [documented] specs/original-faults/engine-bugs-open.md C11."

@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "actors_ai.detection"
+title = "Seeing, hearing and hiding"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-actors-and-gameplay-2026-12-24.md, section actors_ai.detection. How to test it without game files: characters on a flat floor with given light, distance and noise; a table of inputs gives the value and the state, and moving one input moves the value the right way."
+
+[[item]]
+id = "sight"
+title = "Notice someone by sight, light and distance"
+status = "missing"
+notes = "First version. [documented] official manual page 17; specs/tweaks/settings-world-2.md C5. [hypothesis] How distance, angle and light add up."
+
+[[item]]
+id = "hearing"
+title = "Notice someone by the noise of steps, armour and weapons"
+status = "missing"
+notes = "First version. [documented] official manual page 17; crates/nvdata-records/layouts/fnv/weap.json VNAM; crates/nvdata-records/layouts/fnv/proj.json VNAM; crates/nvdata-records/layouts/fnv/expl.json DATA."
+
+[[item]]
+id = "skill"
+title = "Let the sneak skill work against the other's perception"
+status = "missing"
+notes = "First version. [documented] official manual page 17. [documented] specs/original-faults/engine-bugs-open.md C10; GECK wiki 'Settings'."
+
+[[item]]
+id = "sneak_state"
+title = "Show whether the player is hidden, looked for or seen"
+status = "missing"
+notes = "First version. [documented] official manual page 17."
+
+[[item]]
+id = "search"
+title = "Let a character look where it last noticed somebody"
+status = "missing"
+notes = "Later. [documented] specs/original-faults/engine-bugs-open.md C8. [hypothesis] The search goes to the last known place and ends after a set time."
+
+[[item]]
+id = "bystanders"
+title = "Let bystanders react to weapons and odd behaviour"
+status = "missing"
+notes = "Later. [documented] specs/tweaks/settings-world-2.md C12; specs/original-faults/engine-bugs-tweaks-gameplay.md C30."
+
+[[item]]
+id = "disabled_marks"
+title = "Ignore markers that are switched off"
+status = "missing"
+notes = "First version. [documented] specs/original-faults/engine-bugs-jip-jg-ttw.md C19."
