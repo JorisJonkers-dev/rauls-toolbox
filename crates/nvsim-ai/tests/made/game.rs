@@ -237,7 +237,7 @@ impl nvsim_physics::Around<Event> for Answers {
         let here = things.find(|(room, _)| id(0, **room) == cell.space);
         let here = here.map(|(_, things)| things.as_slice());
         let floor = block(1, [-900.0, -900.0, -20.0], [4000.0, 4000.0, 0.0]);
-        let things = here.unwrap_or_default().iter().copied().chain([floor]);
+        let things = here.unwrap_or_default().iter().cloned().chain([floor]);
         Contents {
             land: None,
             things: things.collect(),
@@ -260,6 +260,7 @@ pub fn block(number: u32, low: [f32; 3], high: [f32; 3]) -> Thing {
         turn,
         low,
         high,
+        shapes: None,
     }
 }
 
