@@ -1,8 +1,8 @@
 # From the first picture to the first stretch of game that somebody can play
 
-Status: draft for the owner's review, 2026-12-25, Task #466 of epic #203. The decisions D1 to D42,
-S1 to S11 and P1 to P17 of the [README](README.md#decisions) stand, and this page changes none. A
-type marked `today` exists in the code; every other name is a proposal. A number that is called an
+Status: decided by the owner on 2026-12-25, Task #466 of epic #203; two points are still
+[provisional](#open-points). The decisions D1 to D42, S1 to S11 and P1 to P21 of the
+[README](README.md#decisions) hold here. A type marked `today` exists in the code; every other name is a proposal. A number that is called an
 aim is a choice of this engine and says nothing about the original game.
 
 The engine reads plugins, steps a simulation, saves, joins players and draws a first picture. In
@@ -52,11 +52,11 @@ two ticks (D14). [PLAN.md](../PLAN.md) section 6 names Rapier. Three ways to use
 | Licence | Apache-2.0, which `deny.toml` allows | Apache-2.0 | Ours |
 | Work | Least now, most at the first save, join and repair | One group for the mover | Months, for every pair of shapes |
 
-**Recommended: B.** A machine that loads a save, joins late or was repaired has another history
+**Decided: B** (P18, [ADR 0060](../adr/0060-bodies-move-by-our-own-rules.md)). A machine that loads a save, joins late or was repaired has another history
 than the host. Under A it would add its bodies in another order, which is exactly what the guide of
 Rapier rules out. Under B nothing has a history: the result of a tick follows from the stores
 alone. B stays in the family that the plan chose, so Rapier can still step loose things later, on
-the same shapes. The choice is the owner's (O1). Not compared: Avian needs Bevy, so it cannot be in
+the same shapes. Not compared: Avian needs Bevy, so it cannot be in
 `nvsim`, and a library in C++ needs `unsafe`, which the root workspace forbids.
 
 ```mermaid
@@ -105,8 +105,12 @@ classDiagram
   person is: `Around` tells it who has a body and a wish, and a test answers with a list.
 - **A cache may be late and never different.** `Solids` are no state: not hashed, not saved, not
   repaired. They follow from the forms and the places of one cell, in the order of the ids, and are
-  made anew when a thing of the cell moves. When they are missing in a tick, the tick makes them
-  and is slow. It never goes on without them, so nobody falls through ground that is on its way.
+  made anew when a thing of the cell moves. The mover asks for them by a digest of what stands in
+  the cell in this moment, so it never finds those from before a door opened. When they are missing
+  in a tick, the tick makes them and is slow. It never goes on without them, so nobody falls
+  through ground that is on its way.
+- **A question about space knows no cell.** It asks the solids of every cell that the moving shape
+  touches, attended or not, so a wall just behind the edge of a cell holds.
 - **What the models give.** Models of Fallout 3 and New Vegas hold solid shapes beside what is
   drawn: boxes, capsules, convex hulls and meshes of triangles `[documented]` (collision settings
   of the Blender add-on of NifTools). `nvdata-nif` reads none of them, and #456 leaves them out.
@@ -118,7 +122,8 @@ classDiagram
 - **Prediction.** Only the engine predicts, only the player's own body, and never into the
   simulation ([co-op.md](co-op.md#prediction)). It keeps the wishes that no stepped batch holds
   yet, by their `seq`. In every frame it takes its own body from the newest row and calls
-  `step_body` once for each kept wish, with the same solids. That is at most `max_delay` calls.
+  `step_body` once for each kept wish, with the same solids. That is at most `max_delay` calls,
+  because a player has one wish for each tick, however many frames are drawn.
   When the row of a tick differs from what was shown for it, the view moves to the right place
   within a short time. Where a player looks never waits: the camera turns at once, and the angle
   travels in the wish.
@@ -141,7 +146,8 @@ flowchart LR
 ```
 
 A player and the game move a person in the same way: both write a **wish**, and one mover reads
-it. So nothing in the mover, the picture or a session asks who steers.
+it. So nothing in the mover, the picture or a session asks who steers. Only the mover turns a body
+to where its wish faces. Until 2a gives a place its turn, the picture takes the angle from the wish.
 
 | What | Store | Crate | Step |
 | --- | --- | --- | --- |
@@ -204,8 +210,9 @@ Two sets, and they are not the same. The **shown** cells follow the camera and a
 - **What stays.** All forms, always. The state of every cell, attended or not: a cell that nobody
   attends keeps what it had and is not stepped, so its hash does not change and it costs nothing
   to compare. Solids and the picture of a cell go when it is far; both come back the same. The
-  attended set is saved, so that the first tick after a load gives no event that the game without
-  a load did not have.
+  side of the square is in the save, so a loaded game attends the same cells. The set is saved only
+  to know which arrivals were told already, so that the first tick after a load gives no event that
+  the game without a load did not have.
 - **Hashes and repair.** A shard is one store for one cell (S7). The cell of a moving thing follows
   from its place, which `Sharding::place` (today) already asks for, so a person who crosses an edge
   changes shard in the same tick on every machine. `wishes`, `motion` and `players` have no place
@@ -214,7 +221,7 @@ Two sets, and they are not the same. The **shown** cells follow the camera and a
 - **A new door for caches.** Solids of a cell take milliseconds to make, and the simulation has no
   threads. The engine reads from the rows which cells come near, makes their solids on another
   thread with the same pure function, and hands them in with `warm`. That is a way into the
-  simulation that is no command, which D18 does not know yet (O5). It carries no state: the
+  simulation that is no command, which D18 does not know yet (O1). It carries no state: the
   simulation would have made the same, the key is a digest of what the solids were made from, and
   tests compare both.
 
@@ -236,11 +243,14 @@ provisional until a bench has run.
 | | Solids of a new cell: beside the tick, in it only when late | `nvsim-physics` | 20 ms on another thread |
 | | The whole tick, 99 of 100 | | 6 ms, of it 2 ms for `nvsim-physics` |
 
-**The world at rest.** A choice in a conversation is a command and needs a tick, also while the
-world stands still. So a pause cannot be a loop that stops: rest is state, a flag in `nvsim-time`
-that a command sets and the systems of rows 2 to 6 obey. In a session menus do not stop the time
-([co-op.md](co-op.md#what-is-shared-d38)). Whether a conversation stops it for a player who is
-alone is the owner's (O6).
+**The world at rest.** While a conversation runs, the world rests for everybody, alone and in a
+session, and every player is in the conversation (P21). A choice in it is a command and needs a
+tick, so a pause cannot be a loop that stops: rest is state, a flag in `nvsim-time`. A conversation
+sets it when it begins and takes it back however it ends, also when its leader leaves; the pause
+menu of a player who is alone does the same by a command. Rows 2 to 6 obey it, and so does the
+refill of containers in row 7. The commands of row 1, answers, votes and what they change in quests
+go on. Other menus do not stop the time in a session
+([co-op.md](co-op.md#what-is-shared-d38)).
 
 ## Starting a game
 
@@ -271,8 +281,8 @@ sequenceDiagram
 | The wiring: `nvengine-app` lists seven groups; files, sound, sky, menus and people wait for their line | One function builds a game from a plan or from a made-up world; the example and `play` both call it | 1h |
 | The player's own body, and the first cell | `Join` with a place. The simulation waits for nothing; the picture shows a loading screen | 1c, 1d |
 | A new game or a save: the contract names neither | The start screen of the engine: continue, new, load, settings, leave | 3d |
-| Where a new game begins. That the original begins with a quest and its scripts is a `[hypothesis]`, and running it is far beyond this page | A setting that names a place (O4) | 5f |
-| The ownership check in the engine, and the sign-in in Raul | O2, O3 | 5e, 5g |
+| Where a new game begins. That the original begins with a quest and its scripts is a `[hypothesis]`, and running it is far beyond this page | A setting that names a place (P20) | 5f |
+| The ownership check in the engine, and the sign-in in Raul | Both are built beside the other steps (P19) | 5e, 5g |
 
 | What is wrong | What the player reads | Ends with |
 | --- | --- | --- |
@@ -292,6 +302,8 @@ type with a fake before the rest, as a first small pull request.
 | Between | The thing | Fake | Frees |
 | --- | --- | --- | --- |
 | The mover and who has a body | `Around` of `nvsim-physics` | A list of bodies | 1b beside 1c |
+| `Join` and a reference made in play | The function of `nvsim-world` that a command uses today; 1d adds the space it is in | none needed | 1c beside 1d |
+| The record of a placed person | Its layout and form, the first pull request of 2a | A person made by code | 2b beside 2a |
 | Simulation and picture of a person | The row of a person | Rows written by hand into `Deltas` | 1f beside 1c |
 | Use and what is used | The table of handlers in `Parts` | A handler that records | 2c before #440 and #464 are joined |
 | Conversations and screens | The rows of #464 | Rows by hand, drawn as plain text | 2h beside 2d |
@@ -325,13 +337,17 @@ Size: S is a Task of about a day, M a group of two or three parts, L a group of 
 by side" counts the Tasks of a step that can be in work at one time: they share no path, and none
 waits for more of another than its first small pull request.
 
+Three Tasks in work stand in front of a step. When one is late, its step goes on with a stand-in:
+flat ground made by code for #422, a conversation of two fixed lines for #464, and a world without
+scripts for #436.
+
 **Step 1, Walk: 8 Tasks, 5 side by side** (1a then 1b, 1c, 1d, 1f, 1g).
 
 | # | Goal | Paths | Waits for | Size | Risk | Needs |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1a | `parry3d` comes in with its switch, and a test shows that 10,000 questions about space give one hash on three systems | `crates/nvsim-physics/` (first files), `Cargo.toml`, `Cargo.lock` | O1 | S | high: if it fails, way C | R |
-| 1b | Solids of a cell from land and boxes; the mover (walk, slope, step, fall, jump), land first; `physics.move` over `Around`; a bench | `crates/nvsim-physics/`, `catalogue/nvengine/physics/` | 1a | L | medium | R |
-| 1c | Players, bodies and wishes: `Join`, `Leave`, `Steer`, the row of a person, the save | `crates/nvsim-actors/` | none | M | low | R |
+| 1a (#473) | `parry3d` comes in with its switch, and a test shows that 10,000 questions about space give one hash on three systems | `crates/nvsim-physics/` (first files), `Cargo.toml`, `Cargo.lock` | none | S | high: if it fails, way C | R |
+| 1b (#473) | Solids of a cell from land and boxes; the mover (walk, slope, step, fall, jump), land first; `physics.move` over `Around`; a bench | `crates/nvsim-physics/`, `catalogue/nvengine/physics/` | 1a | L | medium | R |
+| 1c (#474) | Players, bodies and wishes: `Join`, `Leave`, `Steer`, the row of a person, the save | `crates/nvsim-actors/` | none | M | low | R |
 | 1d | Attended cells: store, system, row, events; a reference made in play is in a space | `crates/nvsim-world/src/` | #422 | M | medium | R |
 | 1e | Join both: `domains/actors.rs`, `domains/physics.rs`, golden hashes per scenario and store | `crates/nvsim-game/` | 1b, 1c, 1d, #436 | S | medium | R |
 | 1f | The mirror of bodies, the view of the own player, the actions to walk and look | `engine/crates/nvengine-actors/` | row of 1c | M | low | E |
@@ -342,7 +358,7 @@ waits for more of another than its first small pull request.
 
 | # | Goal | Paths | Waits for | Size | Risk | Needs |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2a | A reference turns, a placed person is a reference, a body faces where its wish says | `crates/nvsim-world/src/` | 1d | M | medium: the order of the turns is open (B1) | R |
+| 2a | A reference turns, a placed person is a reference | `crates/nvsim-world/src/` | 1d | M | medium: the order of the turns is open (B1) | R |
 | 2b | What a person is: the form of its record, and `values` by the spec | `crates/nvsim-actors/src/forms/`, `stores/values.rs`, `section.rs` | 1c | M | low | R |
 | 2c | `Use`: the command, the reach, the table of handlers | `crates/nvsim-actors/src/commands/`, `crates/nvsim-game/src/parts.rs` | 1e | S | low | R |
 | 2d | Join time, quests, conversations and conditions; using a person opens a conversation; the world at rest | `crates/nvsim-game/src/domains/`, `crates/nvsim-time/` | #464, #440, 2c | M | medium | R |
@@ -372,7 +388,7 @@ waits for more of another than its first small pull request.
 | 4b | Prediction of the own body | `engine/crates/nvengine-actors/src/predict/` | 1b, 1f | M | medium | E |
 | 4c | Other players: `Presence` between ticks, their bodies in the picture | `engine/crates/nvengine-actors/src/others/` | 2g, 4a | S | low | E |
 | 4d | The part of each player: shards by player, the character in the save of the session | `crates/nvsim-actors/src/sharding.rs`, `crates/nvsim-coop/` | 1e | M | medium | R |
-| 4e | The test of a session: step 3 with two and four players, together and far apart, with the cost of a tick | `crates/nvsim-game/tests/`, `crates/nvsim-testkit/` | 3c, 4d | M | medium | R |
+| 4e | The test of a session: step 3 with two and four players over the made-up bad link of `nvsim-coop` (today), together and far apart, with the cost of a tick | `crates/nvsim-game/tests/`, `crates/nvsim-testkit/` | 3c, 4d | M | medium | R |
 | 4f | Screens: host, join with a code, who leads, the votes | `engine/crates/nvengine-ui/src/screens/` | 3d | M | low | E |
 | 4g | The example in two windows | as 2i | 4a to 4f | S | low | P |
 
@@ -382,34 +398,25 @@ waits for more of another than its first small pull request.
 | --- | --- | --- | --- | --- | --- | --- |
 | 5a | The solid shapes of a model: a spec from the public description, then the reader, its writer for tests and a fuzz target | `specs/nif/`, `crates/nvdata-nif/` | #456 | L | high | R |
 | 5b | Solids from those shapes; the box stays for a model without any | `crates/nvsim-physics/src/solids/` | 1b, 5a | M | medium: which kinds meet is open (B4) | R |
-| 5c | Measure a real game through the lab, on the owner's machine: start, memory, a tick, the solids of a cell. Numbers only | `crates/nvdev-lab/` | 1e | M | high | R |
+| 5c | Measure real files through the lab, on the owner's machine: start, memory, the solids of a cell. It reads them as `check` does and starts no game; the tick is measured after 5e. Numbers only | `crates/nvdev-lab/` | 1e | M | high | R |
 | 5d | What 5c finds. Today every store holds a value for every reference of every plugin, and the land of every cell is in memory | `crates/nvsim-core/`, `crates/nvsim-world/` | 5c | L | high | R |
-| 5e | The engine checks the ownership record at every start and shows the ownership screen | `engine/crates/nvengine/`, `crates/nvplay-ownership/` | O2, O3 | M | medium | E |
+| 5e | The engine checks the ownership record at every start and shows the ownership screen | `engine/crates/nvengine/`, `crates/nvplay-ownership/` | none | M | medium | E |
 | 5f | `play` starts a game: window, files, start screen, start place, the failures above | `engine/crates/nvengine/`, `crates/nvplay-contract/` | 1h, 3d, 5e | M | medium | P |
 | 5g | Sign-in for Steam and GOG in Raul. A group of its own, with its own design | `crates/raul-store-*/` | owner | L | high | R |
 | 5h | Placed objects are turned as the observation says | `crates/nvsim-world/`, `engine/crates/nvengine-world/src/axes.rs` | B1, 2a | S | low | P |
 | 5i | `raul play` on a made-up install that can be walked, end to end | `crates/nvdev-synth/`, `crates/nvdev-systest/` | 5f | M | low | P |
 
-## For the owner
+## Open points
 
-Nothing here is decided. Each line has a recommendation.
+The owner took four points on 2026-12-25: P18 (collisions), P19 (made-up worlds and real files),
+P20 (where a new game begins) and P21 (the world rests in a conversation). Two are provisional and
+can change without much work:
 
-- **O1. The physics library.** The plan names Rapier. Recommended: way B, its geometry crate
-  `parry3d` with a mover of our own, and Rapier itself when loose things come. It would be an ADR.
-- **O2. How a made-up world starts before the ownership check exists.** [ADR
-  0006](../adr/0006-the-engine-starts-only-after-an-ownership-check.md) lets no game start from
-  data alone. Recommended: steps 1 to 4 are examples that make their world in memory and call the
-  wiring of `play`; `play` itself stays refused until 5e.
-- **O3. Whether step 5 waits for the sign-in.** Recommended: build 5e and 5f now against the record
-  and its test form, and 5g beside them; step 5 is done when all three are.
-- **O4. Where a new game with real files begins**, until scripts can run the game's own beginning.
-  Recommended: a setting that names a cell, and a start screen that says this is a walk.
-- **O5. `warm`, a way into the simulation for caches.** Recommended: allow it for values that the
-  simulation would have made itself, list it in the check of D18, and compare both in tests.
-- **O6. Time during a conversation when playing alone.** Recommended: the world rests, as in a
-  pause; in a session it goes on, as decided.
-- **O7. The cost of players who are far apart.** Four players can attend four times the cells.
-  Recommended: measure it in 4e; above the aim, the session makes the ring of each smaller.
+- **O1. `warm`, a way into the simulation for caches.** It is allowed for values that the
+  simulation would have made itself, stands in the list of the check of D18, and tests compare both.
+- **O2. The cost of players who are far apart.** Four players can attend four times the cells. 4e
+  measures it; above the aim, the session makes the ring of each smaller for the cells that are
+  attended from then on.
 
 ## For observation
 
@@ -427,8 +434,8 @@ machine (#52).
   by five, as a setting.
 - **B4. Which kinds of solid shape meet which.** Until then every shape of a thing that rests is
   solid for a body.
-- **B5. Whether the world rests during a conversation, and how long a spoken line holds it.** One
-  probe can answer both. Until then O6 decides.
+- **B5. How long a spoken line holds a conversation.** Until then a line stays until the leader
+  goes on.
 - **B6. Which record or setting names the place where a new game begins.** The player's files
   read as data may answer it (rung 2).
 
