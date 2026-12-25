@@ -25,6 +25,9 @@ workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
 
 [dev-dependencies]
 nvdata-testkit = { path = "../nvdata-testkit" }
+nvsim-dialogue = { path = "../nvsim-dialogue" }
+nvsim-items = { path = "../nvsim-items" }
+nvsim-quests = { path = "../nvsim-quests" }
 nvsim-testkit = { path = "../nvsim-testkit" }
 
 [lints]
