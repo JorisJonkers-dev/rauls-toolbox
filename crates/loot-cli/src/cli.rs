@@ -6,11 +6,12 @@
 use crate::render;
 use loot_api::api::{Masterlist, PluginSlot, SortMode, SortOptions, Userlist, sort_with};
 use loot_api::env::FsEnv;
+pub use loot_api::on_files::MAX_PLUGINS_FILE;
+use loot_api::on_files::read_limited;
 use loot_core::check::{Options, run_with_languages};
 use loot_core::env::{Slot, parse_plugins_txt};
 use loot_core::metadata;
-use std::fs::File;
-use std::io::{Read, Write};
+use std::io::Write;
 use std::path::PathBuf;
 
 /// Exit code: no hard violation.
@@ -23,9 +24,6 @@ pub const EXIT_ERROR: u8 = 2;
 
 /// Largest masterlist file that is read, in bytes.
 pub const MAX_MASTERLIST_FILE: u64 = metadata::MAX_MASTERLIST_BYTES as u64;
-
-/// Largest `plugins.txt` that is read, in bytes (a load order of 255 plugins is about 5 KB).
-pub const MAX_PLUGINS_FILE: u64 = 1024 * 1024;
 
 /// The text printed after an argument error.
 pub const USAGE: &str = "usage: loot-rs check|sort --masterlist <file> [--prelude <file>] [--userlist <file>] [--language <code>]... --plugins <plugins.txt> --data <Data dir> [--game-dir <dir>] [--extra-data <dir>]... [--strict-groups] [--mode full|minimal] [--json]
@@ -140,23 +138,6 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
         json,
         mode,
     })
-}
-
-/// Read a file of at most `limit` bytes, never more than `limit + 1` into memory.
-fn read_limited(path: &std::path::Path, limit: u64) -> Result<Vec<u8>, String> {
-    let describe = |error: std::io::Error| format!("{}: {error}", path.display());
-    let file = File::open(path).map_err(describe)?;
-    let mut bytes = Vec::new();
-    file.take(limit + 1)
-        .read_to_end(&mut bytes)
-        .map_err(describe)?;
-    if bytes.len() as u64 > limit {
-        return Err(format!(
-            "{}: larger than the limit of {limit} bytes",
-            path.display()
-        ));
-    }
-    Ok(bytes)
 }
 
 /// Read the inputs, run the check and write the report to `out`.

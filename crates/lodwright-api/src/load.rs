@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: lodwright-rs/lodwright-api
-//! Finding and reading the plugins of a load order in a data folder, and choosing worlds.
+//! Finding and reading the plugins of a load order in a data folder, choosing worlds, and reading the other files a
+//! caller names.
 
 use nvbase_files::FileSystem as _;
 use std::path::{Path, PathBuf};
@@ -161,6 +162,62 @@ pub fn load_worlds(data: &Path, names: &[String]) -> Result<Vec<Worldspace>, Err
     let loaded = load_plugins(data, names)?;
     Worldspace::from_load_order(&loaded.plugins)
         .map_err(|e| Error::new("load_order_invalid", e.to_string()))
+}
+
+/// The text of `file`.
+pub(crate) fn read_text(file: &Path) -> Result<String, String> {
+    std::fs::read_to_string(file).map_err(|e| e.to_string())
+}
+
+/// Whether `dir` is a folder whose entries can be listed.
+pub(crate) fn is_readable_folder(dir: &Path) -> bool {
+    std::fs::read_dir(dir).is_ok()
+}
+
+/// The size of `file`, which must be a regular file. The error does not name the path.
+pub(crate) fn file_size(file: &Path) -> Result<u64, String> {
+    let metadata =
+        std::fs::metadata(file).map_err(|e| format!("cannot read the file: {}", e.kind()))?;
+    if metadata.is_file() {
+        Ok(metadata.len())
+    } else {
+        Err("not a regular file".to_owned())
+    }
+}
+
+/// At most `limit` bytes from the start of `file`. The error does not name the path.
+pub(crate) fn read_start(file: &Path, limit: u64) -> Result<Vec<u8>, String> {
+    use std::io::Read as _;
+    let mut start = Vec::new();
+    std::fs::File::open(file)
+        .and_then(|opened| opened.take(limit).read_to_end(&mut start))
+        .map_err(|e| format!("cannot read the file: {}", e.kind()))?;
+    Ok(start)
+}
+
+/// Write `bytes` to `file`: all of them, or nothing. They go to a new file next to it, which then takes its name.
+pub(crate) fn write_bytes(file: &Path, bytes: &[u8]) -> Result<(), String> {
+    let mut name = file.file_name().unwrap_or_default().to_os_string();
+    name.push(format!(".{}.tmp", std::process::id()));
+    let part = file.with_file_name(name);
+    std::fs::write(&part, bytes)
+        .and_then(|()| std::fs::rename(&part, file))
+        .map_err(|e| {
+            let _ = std::fs::remove_file(&part);
+            e.to_string()
+        })
+}
+
+/// The plugin names of the load-order file `file` (see [`parse_load_order`]).
+///
+/// # Errors
+/// `load_order_unreadable`.
+pub fn read_load_order(file: &Path) -> Result<Vec<String>, Error> {
+    read_text(file)
+        .map(|text| parse_load_order(&text))
+        .map_err(|e| {
+            Error::new("load_order_unreadable", "cannot read the load-order file").with_detail(e)
+        })
 }
 
 #[cfg(test)]

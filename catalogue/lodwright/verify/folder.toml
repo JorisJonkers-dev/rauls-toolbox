@@ -67,7 +67,7 @@ id = "known_differences"
 title = "Accept differences that you know, and see which are gone"
 status = "implemented"
 notes = "--known-differences moves listed differences out of the failures and reports a listed path that no longer differs as stale."
-evidence = ["crates/lodwright-cli/src/known.rs"]
+evidence = ["crates/lodwright-api/src/verify/known.rs"]
 
 [[item]]
 id = "reports_hold_no_game_data"

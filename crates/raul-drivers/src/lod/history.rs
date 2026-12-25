@@ -39,7 +39,9 @@ pub const KEEP: usize = 20;
 pub const USE: usize = 5;
 
 /// How an estimate was made.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, schemars::JsonSchema,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum Basis {
     /// Built-in factors only: no build of this Profile has been recorded yet.

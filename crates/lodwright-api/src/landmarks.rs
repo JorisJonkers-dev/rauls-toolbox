@@ -17,10 +17,11 @@ use lodwright_core::objects::{Candidate, Instance, references_with_model};
 use lodwright_core::plugin::{Placement, ReadOptions};
 use lodwright_core::worldspace::Worldspace;
 use lodwright_gen::{FolderAssets, WrittenWorld, expected_geometry};
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
-use crate::load::{load_plugins_with, select_worlds};
+use crate::load::{load_plugins_with, read_text, select_worlds};
 
 /// The contract name of the report document.
 pub const LANDMARKS_CONTRACT: &str = "lodwright-landmarks";
@@ -128,8 +129,32 @@ pub fn parse_landmarks(text: &str) -> Result<Vec<Landmark>, String> {
     Ok(list)
 }
 
+/// The landmarks of the file `file` (see [`parse_landmarks`]).
+///
+/// # Errors
+/// `landmarks_unreadable` or `landmarks_invalid`.
+pub fn read_landmarks(file: &Path) -> Result<Vec<Landmark>, Error> {
+    let text = read_text(file).map_err(|e| {
+        Error::new("landmarks_unreadable", "cannot read the landmark file").with_detail(e)
+    })?;
+    parse_landmarks(&text).map_err(|e| Error::new("landmarks_invalid", e))
+}
+
+/// A report that was saved before.
+///
+/// # Errors
+/// `report_unreadable`, or `report_invalid` when the file is not such a report.
+pub fn read_report(file: &Path) -> Result<LandmarksDoc, Error> {
+    let text = read_text(file).map_err(|e| {
+        Error::new("report_unreadable", "cannot read the saved report").with_detail(e)
+    })?;
+    serde_json::from_str(&text).map_err(|e| {
+        Error::new("report_invalid", "the file is not a landmark report").with_detail(e.to_string())
+    })
+}
+
 /// What the report says of one landmark.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Status {
     /// Its far model's vertices are in the blocks.
@@ -165,7 +190,7 @@ impl Status {
 }
 
 /// One place a landmark was found: a shape of a block.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct FoundIn {
     /// The block file, relative to the output folder.
     pub block: String,
@@ -184,7 +209,7 @@ pub struct FoundIn {
 }
 
 /// One landmark's line of the report.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct LandmarkReport {
     /// The landmark's name.
     pub name: String,
@@ -214,7 +239,7 @@ pub struct LandmarkReport {
 }
 
 /// Counts by status.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Summary {
     /// Landmarks in the file.
     pub total: usize,
@@ -223,7 +248,7 @@ pub struct Summary {
 }
 
 /// The report document.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct LandmarksDoc {
     /// The document version; 1.
     pub schema_version: u32,
@@ -505,7 +530,7 @@ fn resolve<'a>(
 }
 
 /// What changed between a saved report and the current one.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Comparison {
     /// Landmarks that were written and are not any more, or lost more than the allowed share of their triangles.
     pub lost: Vec<String>,

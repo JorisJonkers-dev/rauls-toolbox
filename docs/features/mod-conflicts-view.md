@@ -16,6 +16,14 @@ tree and the engine cannot disagree.
 ## How to use it
 
 ```sh
+raul mods conflicts                                      # the active Profile of the current Instance
+raul mods conflicts --only "Better Roads" --archives      # only what involves that Mod, with the archives
+raul mods tree --under meshes/roads                      # each path of a folder with its provider
+```
+
+The older commands do the same for the folder of an Instance:
+
+```sh
 nvmod conflicts --instance ~/fnv --profile Default
 nvmod conflicts --instance ~/fnv --mod "Better Roads"        # only what involves that Mod
 nvmod conflicts --instance ~/fnv --archives --json           # add the archive axes

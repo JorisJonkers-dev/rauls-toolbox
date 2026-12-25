@@ -312,6 +312,1648 @@ export interface InstanceInitOutcome {
   storefront: string
 }
 
+/** What `lod bands` is asked. */
+export interface LodBandsRequest {
+  /** The answers of `raul lod verify --json`, one file each. */
+  report: string[]
+}
+
+/** The range of one statistic over the runs. */
+export interface LodBandsOutcomeBand {
+  /** The largest value, rounded to three decimals. */
+  max: number
+  /** The smallest value, rounded to three decimals. */
+  min: number
+  /** How many of the runs report the statistic (a per-block one is missing where that block is). */
+  runs: number
+  /** The statistic, for example `water.mean` or `water.iou:<block path>`. */
+  statistic: string
+}
+
+/** Bands v1: the answer of `lodwright bands`. */
+export interface LodBandsOutcome {
+  /** One band per statistic, sorted by statistic. */
+  bands: LodBandsOutcomeBand[]
+  /** The contract name, `lodwright-bands`. */
+  contract: 'lodwright-bands'
+  /** The number of reports read. */
+  runs: number
+  /** The document version; 1. */
+  schema_version: 1
+}
+
+/** What `lod request` and `lod estimate` are asked. */
+export interface LodEstimateRequest {
+  /** Accept an output folder inside a git working tree. */
+  allow_in_repo?: boolean
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+  /** The editor id of a world to build, in the place of the worlds that the LOD settings name. */
+  world?: string[]
+}
+
+/** How an estimate was made. */
+export type LodEstimateOutcomeBasis = 'first_estimate' | 'measured'
+
+/** What a run is expected to write and take. */
+export interface LodEstimateOutcomeLodEstimate {
+  /** Where the figures come from: the builds recorded on this machine, or the built-in factors. */
+  basis?: LodEstimateOutcomeBasis
+  /** What the figures cover: `terrain` for the plan alone, `all` once scaled to a whole build. */
+  covers: string[]
+  /** Seconds the run is expected to take with `threads` workers. */
+  expected_seconds: number
+  /** Bytes of the terrain files the run writes. */
+  output_bytes: number
+  /** How many recorded builds the figures were read from; 0 for a first estimate. */
+  runs?: number
+  /** The expected seconds of each step in the order they run, scaled from the recorded builds; empty for a first estimate. A progress display adds up the steps still to come for its time left. */
+  steps?: LodEstimateOutcomeStepSeconds[]
+  /** The worker threads the duration assumes. */
+  threads: number
+  /** The worlds the figures are for. */
+  worlds: string[]
+}
+
+/** The seconds a step of a build is expected to take. */
+export interface LodEstimateOutcomeStepSeconds {
+  /** Seconds. */
+  seconds: number
+  /** The step: `read_plugins`, `terrain`, `objects`, `trees`, `pack`, `manifest` or `add_mod`. */
+  step: string
+}
+
+/** The size and the time that a run is expected to take. */
+export interface LodEstimateOutcome {
+  /** The figures. */
+  estimate: LodEstimateOutcomeLodEstimate
+  /** The Profile. */
+  profile: string
+}
+
+/** A part of the LOD that a run for files can leave out. */
+export type LodGenerateRequestPart = 'land-textures' | 'water' | 'objects' | 'trees'
+
+/** What `lod generate` is asked. */
+export interface LodGenerateRequest {
+  /** Write also when the output folder is inside a git working tree. */
+  allow_in_repo?: boolean
+  /** For files: the `Data` folder with the plugins and their files. */
+  data?: string | null
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** For files: a part to leave out. A Profile says it in its LOD settings. */
+  leave_out?: LodGenerateRequestPart[]
+  /** For files: the folder that the LOD is written to. */
+  out?: string | null
+  /** For files: write also into a folder that holds other files. They stay, but for those with the name of a file of the LOD. */
+  overwrite?: boolean
+  /** For files: the `plugins.txt` that gives the Load order. */
+  plugins?: string | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+  /** For files: how many blocks to build at the same time. Without it, one for each core. */
+  threads?: number | null
+  /** Stop after this many seconds, at the most a week. Without it, two hours. The next run goes on where this one was. */
+  timeout_secs?: number | null
+  /** The editor id of a world to build. Without one, the worlds that the LOD settings of the Profile name, or every world with terrain. */
+  world?: string[]
+}
+
+/** What `lod generate` did. */
+export interface LodGenerateOutcome {
+  /** Whether something was written. */
+  changed: boolean
+  /** The files of the LOD. */
+  files: number
+  /** The folder that holds the LOD. None for a Profile. */
+  folder?: string | null
+  /** The Mod that holds the LOD. None for files. */
+  mod_name?: string | null
+  /** The Profile. None for files. */
+  profile?: string | null
+  /** The LOD was already there for the same plugins and settings, so nothing was built. */
+  up_to_date: boolean
+  /** What was left out or did not go as planned. */
+  warnings: string[]
+  /** The worlds that were asked for. None means every world with terrain. */
+  worlds: string[]
+}
+
+/** What `lod heightmap` is asked. */
+export interface LodHeightmapRequest {
+  /** Write also inside a git working tree. */
+  allow_in_repo?: boolean
+  /** The `Data` folder with the plugins, in the place of a Profile. */
+  data?: string | null
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The cells along an edge of a block, 4, 8, 16 or 32: the image covers whole blocks. Without it, 32. */
+  level?: number | null
+  /** The file to write, a PGM image. It must not be there yet. */
+  out: string
+  /** The `plugins.txt` that gives the Load order, together with `data`. */
+  plugins?: string | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+  /** The editor id of the world. It may be left out when the plugins define one world. */
+  world?: string | null
+}
+
+/** The image that `lod heightmap` wrote. */
+export interface LodHeightmapOutcome {
+  /** The file. */
+  file: string
+  /** Samples from south to north. */
+  height: number
+  /** The height that white stands for, in game units. */
+  high: number
+  /** The height that black stands for, in game units. */
+  low: number
+  /** The cell in the south-west corner, east and north. */
+  origin_cell: number[]
+  /** Samples from west to east. */
+  width: number
+}
+
+/** What `lod landmarks` is asked. */
+export interface LodLandmarksRequest {
+  /** The share of its triangles that a landmark may lose before it counts as lost, from 0 to 1. Without it, 0.2. */
+  allowed_drop?: number | null
+  /** A report to compare with: what this command printed earlier with `--json`. */
+  baseline?: string | null
+  /** The `Data` folder with the plugins, in the place of a Profile. */
+  data?: string | null
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The list of landmarks, a file with a line for each and tabs between the columns. */
+  list: string
+  /** The folder with the LOD. Without it, the one of the Profile. */
+  lod?: string | null
+  /** The `plugins.txt` that gives the Load order, together with `data`. */
+  plugins?: string | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** What changed between a saved report and the current one. */
+export interface LodLandmarksOutcomeComparison {
+  /** Landmarks in the current report that the baseline does not have. */
+  added: string[]
+  /** Landmarks that were written and are not any more, or lost more than the allowed share of their triangles. */
+  lost: string[]
+  /** Landmarks in the baseline that the current list no longer has. */
+  removed: string[]
+  /** Landmarks that were not written and are now. */
+  returned: string[]
+}
+
+/** One place a landmark was found: a shape of a block. */
+export interface LodLandmarksOutcomeFoundIn {
+  /** The block file, relative to the output folder. */
+  block: string
+  /** The segment of the landmark's cell. */
+  expected_segment: number
+  /** Whether the expected segment is one of `segments`. */
+  segment_ok: boolean
+  /** The segments that hold them. */
+  segments: number[]
+  /** The shape of the block. */
+  shape: number
+  /** The diffuse texture the shape draws with. */
+  texture: string
+  /** Triangles of the landmark in this shape. */
+  triangles: number
+}
+
+/** One landmark's line of the report. */
+export interface LodLandmarksOutcomeLandmarkReport {
+  /** Vertices of the far model once placed. */
+  expected_vertices: number
+  /** Where it was found. */
+  found_in: LodLandmarksOutcomeFoundIn[]
+  /** Of those, the vertices found in the blocks. */
+  matched_vertices: number
+  /** The model used. */
+  model: string
+  /** The landmark's name. */
+  name: string
+  /** The position when known. */
+  position?: number[] | null
+  /** Why, when the status is not `written`. */
+  reason?: string
+  /** The reference, as 8 hex digits, for a reference landmark. */
+  reference?: string | null
+  /** The status. */
+  status: LodLandmarksOutcomeStatus
+  /** Triangles of the landmark in the blocks, all shapes together. */
+  triangles: number
+  /** The world. */
+  world: string
+}
+
+/** What the report says of one landmark. */
+export type LodLandmarksOutcomeStatus = 'written' | 'missing' | 'excluded' | 'no_far_model' | 'unresolved'
+
+/** Counts by status. */
+export interface LodLandmarksOutcomeSummary {
+  /** Count per status label. */
+  by_status: Record<string, number>
+  /** Landmarks in the file. */
+  total: number
+}
+
+/** Which landmarks are in the LOD. */
+export interface LodLandmarksOutcome {
+  /** What changed since the baseline. None without a baseline. */
+  comparison?: LodLandmarksOutcomeComparison | null
+  /** `lodwright-landmarks`. */
+  contract: string
+  /** One entry per landmark, in file order. */
+  landmarks: LodLandmarksOutcomeLandmarkReport[]
+  /** The document version; 1. */
+  schema_version: number
+  /** The counts. */
+  summary: LodLandmarksOutcomeSummary
+  /** The tool's version. */
+  tool_version: string
+}
+
+/** What a job is asked that only needs a Profile. */
+export interface LodMastersRequest {
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** A plugin left out of the LOD. */
+export interface LodMastersOutcomeLeftOut {
+  /** The masters it needs that are not there. */
+  needs: LodMastersOutcomeNeeded[]
+  /** The plugin. */
+  plugin: string
+}
+
+/** Why a plugin cannot be loaded: one master it needs and what is wrong with it. */
+export interface LodMastersOutcomeNeeded {
+  /** The master's file name, as the plugin names it. */
+  master: string
+  /** What is wrong: `not_installed` (no such file in the Data folder), `not_enabled` (the file is there, the Load order does not have it) or `left_out` (it is in the Load order, but is left out itself). */
+  why: string
+}
+
+/** The plugins that a run leaves out. */
+export interface LodMastersOutcome {
+  /** The plugins, each with the masters that are missing. */
+  left_out: LodMastersOutcomeLeftOut[]
+  /** The Profile. */
+  profile: string
+}
+
+/** What a job is asked that only needs a Profile. */
+export interface LodModsRequest {
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** One generated LOD Mod in a Profile. */
+export interface LodModsOutcomeGeneratedMod {
+  /** Whether the Profile enables it. */
+  enabled: boolean
+  /** How many files the Mod holds (its folder, without `meta.ini`); `null` when the folder cannot be read. */
+  files?: number | null
+  /** When it was generated, in seconds since 1970-01-01 UTC: the time of its marker file; `null` when the file cannot say. */
+  generated_at?: number | null
+  /** It has the name every Profile shared before and no marker: the Profile's next `raul lod generate` hands its place and state to the Profile's own Mod. */
+  legacy: boolean
+  /** The lodwright version that built it; `null` without a marker. */
+  lodwright_version?: string | null
+  /** The Mod's folder name. */
+  name: string
+  /** It is this Profile's own LOD Mod, the one `raul lod generate` replaces. */
+  own: boolean
+  /** Its place in the Profile's list, 1 the highest priority (separators count, as in `raul mods list`). */
+  position: number
+  /** The Profile it was generated for; `null` for a Mod of the old name without a marker. */
+  profile?: string | null
+  /** lodwright's digest of the request it was built from; `null` without a marker. */
+  request_digest?: string | null
+  /** How out of date it is: only this Profile's own Mod has it, and `null` for the others. */
+  stale?: LodModsOutcomeStaleness | null
+}
+
+/** The state and why, in a plain line. */
+export interface LodModsOutcomeStaleness {
+  /** What changed, or why it is not known; empty when current. */
+  reason: string
+  /** The state. */
+  state: LodModsOutcomeState
+}
+
+/** How out of date the LOD is. */
+export type LodModsOutcomeState = 'unknown' | 'current' | 'may' | 'must'
+
+/** The generated LOD Mods of a Profile (Contract `raul-lod-mods`, version 1). */
+export interface LodModsOutcome {
+  /** Always `raul-lod-mods`. */
+  contract: 'raul-lod-mods'
+  /** The Instance. */
+  instance: string
+  /** The generated LOD Mods the Profile lists, highest priority first; empty when it lists none. */
+  mods: LodModsOutcomeGeneratedMod[]
+  /** The name `raul lod generate` gives this Profile's LOD Mod, whether or not it exists yet. */
+  own_name: string
+  /** The Profile. */
+  profile: string
+  /** The document version; 1. */
+  schema_version: 1
+}
+
+/** What `lod plan` is asked. */
+export interface LodPlanRequest {
+  /** List every block too. */
+  blocks?: boolean
+  /** The `Data` folder with the plugins, in the place of a Profile. */
+  data?: string | null
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The `plugins.txt` that gives the Load order, together with `data`. */
+  plugins?: string | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+  /** How many blocks are built at the same time, for the estimate of the time. Without it, one for each core. */
+  threads?: number | null
+  /** The editor id of the only world to plan. Without it, every world with terrain. */
+  world?: string | null
+}
+
+/** Inclusive cell bounds of a world. */
+export interface LodPlanOutcomeBounds {
+  /** Largest cell x. */
+  east: number
+  /** Largest cell y. */
+  north: number
+  /** Smallest cell y. */
+  south: number
+  /** Smallest cell x. */
+  west: number
+}
+
+/** What `generate` can do today: the kinds of files it writes, then how it runs (worlds, scheduling, memory and determinism). The run flags are optional keys: a document without them reads them as false. */
+export interface LodPlanOutcomeCapabilities {
+  /** A request that names no world builds every world of the load order, one world at a time. */
+  all_worlds?: boolean
+  /** `limits.memory_mib` is also held while the run goes on: each world's terrain step gets as many workers as the budget leaves room for (same bytes). Measured on Linux, best effort elsewhere. */
+  memory_budget_held?: boolean
+  /** `limits.memory_mib` refuses, before anything is written, a run whose plugins suggest it needs more. */
+  memory_budget_preflight?: boolean
+  /** Writes object LOD (`.nif` blocks and the atlas). */
+  object_lod: boolean
+  /** The result reports the run's peak resident size (`peak_memory_mib`); measured on Linux only. */
+  peak_memory_reported?: boolean
+  /** A cancelled run leaves a manifest of its finished blocks, and the next run with the same request keeps them (`lodwright-api`'s `a_cancel_after_the_first_block_leaves_a_manifest_the_next_call_resumes_from`). */
+  resume_after_cancel?: boolean
+  /** A killed run (no cancel, for example the process ended) resumes to the bytes of an uninterrupted run. */
+  resume_after_kill?: boolean
+  /** Writes the LOD settings file. */
+  settings: boolean
+  /** Writes terrain meshes (`.nif`). */
+  terrain_mesh: boolean
+  /** Writes terrain textures. */
+  terrain_texture: boolean
+  /** The output bytes do not depend on the number of worker threads (`limits.threads`). Terrain blocks are the only work spread over threads; `lodwright-gen`'s `the_thread_count_does_not_change_a_single_byte` shows it for them, and object and tree LOD are built on one thread per world. */
+  thread_count_independent?: boolean
+  /** Writes tree LOD. */
+  tree_lod: boolean
+}
+
+/** What a run is expected to write and to take, from the plan. **An estimate**, made to err on the long and large side: the constants above are round figures read from the measured runs of `docs/performance.md`, not a model of the machine, and the plan only knows the terrain. */
+export interface LodPlanOutcomeEstimate {
+  /** What the figures cover: `terrain` for now. A reader must not read them as the size of the whole output. */
+  covers: string[]
+  /** CPU seconds of the parallel work, the part `threads` divides. */
+  cpu_seconds: number
+  /** The seconds the run is expected to take with `threads` workers, terrain plus an allowance ([`OTHER_STEPS_PERCENT`]) for the steps the plan does not know. */
+  expected_seconds: number
+  /** Bytes of the terrain files (meshes, diffuse and normal maps) the run writes. The textures are counted exactly (BC1 with every mip level); the meshes are counted by [`MESH_BYTES_PER_VERTEX`] and its neighbours. The settings file, object LOD, tree LOD and the manifest are not counted: the plan does not know them. */
+  output_bytes: number
+  /** Seconds of the work one thread does alone. */
+  serial_seconds: number
+  /** The worker threads the duration assumes. */
+  threads: number
+}
+
+/** Totals of one level of one world. */
+export interface LodPlanOutcomeLevelPlan {
+  /** Blocks at this level. */
+  blocks: number
+  /** Cells per block edge. */
+  level: number
+  /** Largest height error over all blocks, in world units. */
+  max_error: number
+  /** Triangles over all blocks. */
+  triangles: number
+  /** Vertices over all blocks. */
+  vertices: number
+}
+
+/** One planned block: present only with `--blocks`. Names are relative to the output folder. */
+export interface LodPlanOutcomePlannedBlock {
+  /** Relative path of the diffuse texture. */
+  diffuse: string
+  /** Cells per block edge. */
+  level: number
+  /** Height error of the block, in world units. */
+  max_error: number
+  /** Relative path of the mesh file. */
+  mesh: string
+  /** Mip levels of the textures. */
+  mips: number
+  /** Relative path of the normal texture. */
+  normal: string
+  /** Sampling step in cells. */
+  step: number
+  /** Width and height of the diffuse texture. */
+  texture_size: number[]
+  /** Triangles of the block mesh. */
+  triangles: number
+  /** Vertices of the block mesh. */
+  vertices: number
+  /** Cell x of the south-west cell. */
+  x: number
+  /** Cell y of the south-west cell. */
+  y: number
+}
+
+/** The tool that produced a document. */
+export interface LodPlanOutcomeToolInfo {
+  /** Always `lodwright`. */
+  name: string
+  /** The tool version (`SemVer`, see `VERSIONING.md`). */
+  version: string
+}
+
+/** The plan of one world. */
+export interface LodPlanOutcomeWorldPlan {
+  /** The blocks; present only when asked for with `--blocks`. */
+  blocks?: LodPlanOutcomePlannedBlock[] | null
+  /** Cell bounds; omitted for a world without cells. */
+  bounds?: LodPlanOutcomeBounds | null
+  /** Cells with terrain. */
+  cells: number
+  /** What this world is expected to write and take (see [`Estimate`]). */
+  estimate?: LodPlanOutcomeEstimate | null
+  /** Absolute form id, eight upper-case hex digits. */
+  form_id: string
+  /** One entry per level. */
+  levels: LodPlanOutcomeLevelPlan[]
+  /** Largest height difference across a shared cell edge, in world units. */
+  max_seam_error: number
+  /** Editor id of the world. */
+  name: string
+  /** Relative path of the LOD settings file. */
+  settings_path: string
+}
+
+/** Plan v1. It holds numbers and relative output names only: no game content, no absolute path from the data folder. */
+export interface LodPlanOutcome {
+  /** SHA-256 of the normalised arguments. */
+  arguments_digest: string
+  /** What `generate` can do today. */
+  capabilities: LodPlanOutcomeCapabilities
+  /** The contract name, `lodwright-plan`: a reader refuses a document that names another. */
+  contract: 'lodwright-plan'
+  /** What the whole plan is expected to write and take (see [`Estimate`]). */
+  estimate?: LodPlanOutcomeEstimate | null
+  /** SHA-256 over the sizes and contents of the plugins, in load order (never the content itself). */
+  inputs_digest: string
+  /** The document version; 1. */
+  schema_version: 1
+  /** The tool that printed this plan. */
+  tool: LodPlanOutcomeToolInfo
+  /** Human-readable remarks. */
+  warnings?: string[]
+  /** One entry per selected world. */
+  worlds: LodPlanOutcomeWorldPlan[]
+}
+
+/** The kinds of file that `lod probe` reads. */
+export type LodProbeRequestProbeKind = 'nif' | 'dds' | 'settings' | 'dtl'
+
+/** What `lod probe` is asked. */
+export interface LodProbeRequest {
+  /** Read a file inside a git working tree too. */
+  allow_in_repo?: boolean
+  /** The file. */
+  file: string
+  /** What the file is: `nif` for a mesh, `dds` for a texture, `settings` for the LOD settings of a world, `dtl` for a list of trees. */
+  kind: LodProbeRequestProbeKind
+}
+
+/** The kinds of file that `lod probe` reads. */
+export type LodProbeOutcomeProbeKind = 'nif' | 'dds' | 'settings' | 'dtl'
+
+/** What `lod probe` found. */
+export interface LodProbeOutcome {
+  /** What the file is. */
+  kind: LodProbeOutcomeProbeKind
+  /** The numbers and the structure. The fields depend on the kind. */
+  report: unknown
+}
+
+/** What `lod request` and `lod estimate` are asked. */
+export interface LodRequestRequest {
+  /** Accept an output folder inside a git working tree. */
+  allow_in_repo?: boolean
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+  /** The editor id of a world to build, in the place of the worlds that the LOD settings name. */
+  world?: string[]
+}
+
+/** Far view settings that reach beyond one kind of LOD file. **Reserved.** The generator has no knob for either setting yet: `view_distance` and `far_plants` are accepted, checked and written back, but they change no generated byte. Because they change nothing, they are left out of the request digest, so setting them rebuilds no block. A caller may store and show them; it must not promise an effect until a release notes one. */
+export interface LodRequestOutcomeFarViewRequest {
+  /** Draw far desert plants. On by default, which is the output of today; written only when off. Reserved. */
+  far_plants?: boolean
+  /** How far the far view reaches, in cells. Absent by default, which keeps the output of today. Reserved. */
+  view_distance?: number | null
+}
+
+/** How far a full model is simplified into a far shape: it stops at whichever limit it reaches first. */
+export interface LodRequestOutcomeFullModelShapes {
+  /** Share of each shape's triangles to keep, above 0 and at most 1. */
+  keep: number
+  /** Largest error allowed, as a share of the shape's size, from 0 to 1. */
+  max_error: number
+}
+
+/** One rule of `inclusion.include_rules`: which placed objects to take into object LOD. */
+export interface LodRequestOutcomeIncludeRule {
+  /** Draw the objects this rule matches that have no LOD model with a simplified copy of their full model, at these limits. Only the objects the rule matches get such a shape; other objects follow `objects.shapes_from_full_models`. Not set by default; written only when set. */
+  generate?: LodRequestOutcomeFullModelShapes | null
+  /** The model path (relative to `meshes`, any case, either separator) as a pattern; `*` matches any run of characters. */
+  models: string
+  /** Only objects whose reference or base object comes from this plugin (file name, any case). */
+  plugin?: string | null
+  /** Only base objects of this record type: four capital letters or digits, such as `STAT`. */
+  record_type?: string | null
+}
+
+/** Which objects enter object LOD, beyond the game's own rule (visible when distant). */
+export interface LodRequestOutcomeInclusion {
+  /** Leave out models whose path (relative to `meshes`, lower case, forward slashes) matches one of these patterns; `*` matches any run of characters. */
+  exclude_models?: string[]
+  /** Leave out objects whose reference or base object comes from one of these plugins (file names). */
+  exclude_plugins?: string[]
+  /** Leave out these records: absolute `FormID`s of a reference or a base object, eight hex digits. */
+  exclude_records?: string[]
+  /** Take objects that nothing marks visible from far into object LOD when they match one of these rules. Only references that stand when the game starts (themselves and through their enable parent) are taken; the exclusion rules above still win. Empty by default and written only when set, so a request without rules keeps its digest. */
+  include_rules?: LodRequestOutcomeIncludeRule[]
+  /** When not empty, keep only objects whose reference or base object comes from one of these plugins. */
+  only_plugins?: string[]
+}
+
+/** A plugin left out of the LOD. */
+export interface LodRequestOutcomeLeftOut {
+  /** The masters it needs that are not there. */
+  needs: LodRequestOutcomeNeeded[]
+  /** The plugin. */
+  plugin: string
+}
+
+/** Settings of one terrain level. */
+export interface LodRequestOutcomeLevelRequest {
+  /** Edge of the diffuse map in pixels, a power of two from 4 to 4096. */
+  diffuse_size: number
+  /** Cells per block edge: 4, 8, 16 or 32. */
+  level: number
+  /** Vertex cap per block mesh, 3 to 32767. */
+  max_vertices: number
+  /** Edge of the normal map in pixels, a power of two from 4 to 4096. */
+  normal_size: number
+  /** Quality: the allowed vertical error is twice this many world units. */
+  quality: number
+  /** Close the gap between neighbouring blocks with a skirt under every border vertex, as the game's own blocks do (`docs/spec/terrain-lod.md`). On by default (without them the game shows the background through the cracks between blocks of different levels); written only when off. */
+  skirts?: boolean
+  /** Carry specular in the alpha channel of the normal map, written as BC3 (own design, `docs/spec/textures.md`). Off by default and written only when set; off keeps the normal map opaque BC1. */
+  specular_alpha?: boolean
+}
+
+/** Resource limits. */
+export interface LodRequestOutcomeLimits {
+  /** A memory budget in MiB, advisory: the run refuses early when the plugins alone are expected to need more. */
+  memory_mib?: number | null
+  /** Worker threads; omitted means every core of the machine. */
+  threads?: number | null
+}
+
+/** Why a plugin cannot be loaded: one master it needs and what is wrong with it. */
+export interface LodRequestOutcomeNeeded {
+  /** The master's file name, as the plugin names it. */
+  master: string
+  /** What is wrong: `not_installed` (no such file in the Data folder), `not_enabled` (the file is there, the Load order does not have it) or `left_out` (it is in the Load order, but is left out itself). */
+  why: string
+}
+
+/** Object LOD settings. */
+export interface LodRequestOutcomeObjectsRequest {
+  /** Leave out object faces that lie wholly under the ground (all three corners below the terrain at their position). Off by default; written only when on. */
+  drop_under_terrain?: boolean
+  /** Leave out object faces that lie wholly under the water of a cell that has water. Off by default; written only when on. */
+  drop_under_water?: boolean
+  /** Write object LOD. */
+  enabled?: boolean
+  /** Write a glow atlas beside each object atlas page whose textures have glow maps, name it in the glow slot of the far blocks and give them an emissive material, so lit windows, signs and lamps glow from far at night. Off by default until proven; written only when on. */
+  far_glow?: boolean
+  /** Draw the steady lights that stand beside far objects as small unlit light points, one marked shape per object block that the engine shows only at night. Off by default, because an engine without that night switch shows them by day too; written only when on. */
+  far_lights?: boolean
+  /** Also take references that nothing marks visible from far when their model has a far model (`<model>_lod.nif`) and their base is not drawn as a tree billboard; only references that stand when the game starts are taken. Off by default; written only when on. */
+  far_model_without_flag?: boolean
+  /** Draw objects that have no LOD model with a simplified copy of their full model. Off by default, because the game's own LOD is the standard; written only when set. */
+  shapes_from_full_models?: LodRequestOutcomeFullModelShapes | null
+  /** Objects whose far shape is taken from the far blocks the games ship, by world and model. Only references that stand when the game starts (themselves and through their enable parent) are taken. Empty by default; written only when set. */
+  shapes_from_shipped_blocks?: LodRequestOutcomeShippedShapeRule[]
+}
+
+/** What the output folder holds when the run is done. */
+export interface LodRequestOutcomeOutputRequest {
+  /** Pack the generated files into one BSA archive with a stub plugin of the same name instead of leaving them loose. A step after the generation: it is not part of the request digest, so switching it rebuilds no block. Off by default; written only when on. */
+  pack?: boolean
+}
+
+/** Request v1. */
+export interface LodRequestOutcomeRequest {
+  /** The contract name, `lodwright-request`. */
+  contract: 'lodwright-request'
+  /** The game's data folder (read only). */
+  data_folder: string
+  /** Far view settings (reserved, see [`FarViewRequest`]). Left out of the digest. */
+  far_view?: LodRequestOutcomeFarViewRequest
+  /** Inclusion rules. */
+  inclusion?: LodRequestOutcomeInclusion
+  /** Limits. */
+  limits?: LodRequestOutcomeLimits
+  /** Object LOD settings. */
+  objects?: LodRequestOutcomeObjectsRequest
+  /** Output form. Left out of the digest. */
+  output?: LodRequestOutcomeOutputRequest
+  /** The output folder: must not lie inside the data folder or a git working tree. */
+  output_dir: string
+  /** Plugin file names in load order, masters first. */
+  plugins: string[]
+  /** The document version; 1. */
+  schema_version: 1
+  /** Terrain settings. */
+  terrain?: LodRequestOutcomeTerrainRequest
+  /** Tree LOD settings. */
+  trees?: LodRequestOutcomeTreesRequest
+  /** Worlds to generate (editor ids); empty means every world with terrain. */
+  worlds?: string[]
+}
+
+/** One world's models whose far shape is taken from the far blocks the games ship. */
+export interface LodRequestOutcomeShippedShapeRule {
+  /** Model paths relative to `meshes`, in any case and with either separator. */
+  models: string[]
+  /** The worldspace's editor id, in any case. A world the load order does not have is ignored. */
+  world: string
+}
+
+/** Terrain settings. */
+export interface LodRequestOutcomeTerrainRequest {
+  /** Compose every diffuse tile from the land textures, also where the game ships its own far-land tile and no plugin outside the game's own masters changed the land under it (`docs/spec/terrain-lod.md`). Off by default: such a tile is left out of the output and the game's own is the one drawn; written only when on. */
+  compose_shipped_tiles?: boolean
+  /** Leave out terrain faces that cannot be seen under water: a face whose three corners all lie at least this many world units below the water plane of the cell it is in (own design, `docs/spec/terrain-lod.md`). Absent by default, which keeps every face; written only when set. */
+  drop_under_water?: number | null
+  /** Write terrain LOD. */
+  enabled?: boolean
+  /** Darken the composed far land as the near land is lit: each land texture's colours times the mean up component of its normal map, and a game tile is used only where it is already that dark (`docs/spec/terrain-lod.md`). On by default; off gives the output the generator wrote before this option existed. Written only when off. */
+  land_light?: boolean
+  /** Blend the land textures into the diffuse maps (off: vertex colours only). */
+  land_textures?: boolean
+  /** Levels; empty means the defaults (4, 8, 16 and 32). */
+  levels?: LodRequestOutcomeLevelRequest[]
+  /** How often a land texture repeats across a cell quadrant in the diffuse maps, by the land texture's absolute `FormID` (eight hex digits); a texture not listed repeats once. Empty by default; written only when set. */
+  texture_scales?: Record<string, number>
+  /** Write water planes into the terrain blocks that have ground below water. */
+  water?: boolean
+  /** Write the water planes of levels 8 to 32 as the polygons of the wet area's outline, corners only (fewer vertices, the same ground covered); takes precedence over `water_shared_vertices`. Off by default; written only when on. */
+  water_polygons?: boolean
+  /** Write a corner that two rectangles of the water plane have in common once, at levels 8 to 32 (fewer vertices, the same planes). Off by default; written only when on. */
+  water_shared_vertices?: boolean
+  /** Write the game's water borders: a wall on every block border where the water meets it, from the water down to the height the game's outlines drop to, and at level 4 a plane that overlaps its neighbours by 32 units (`docs/spec/terrain-lod.md`). On by default (without them the lake shows a pale band and a dotted line at every block seam); written only when off. */
+  water_walls?: boolean
+}
+
+/** Tree LOD settings. */
+export interface LodRequestOutcomeTreesRequest {
+  /** The share of the trees that are kept, from 0 (none) to 1 (all, the default). A tree is kept or left out by a fixed function of its reference's form id, so the same request always keeps the same trees and a lower density keeps a subset of a higher one. A left-out tree is hidden in its block, so the set of block files does not change. 1 changes nothing and is not written. */
+  density?: number
+  /** Write tree LOD: billboard atlas, type list and block files. Needs billboard textures that mods ship in the data folder (see docs/spec/object-lod.md); a world without any gets no tree LOD. */
+  enabled?: boolean
+}
+
+/** What a run would be asked to build. */
+export interface LodRequestOutcome {
+  /** The plugins that are not in the request because a master of theirs is missing. */
+  left_out: LodRequestOutcomeLeftOut[]
+  /** The Profile. */
+  profile: string
+  /** The request, as the generator reads it. */
+  request: LodRequestOutcomeRequest
+}
+
+/** What a job is asked that only needs a Profile. */
+export interface LodSettingsResetRequest {
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** What a change did. */
+export interface LodSettingsResetOutcomeChange {
+  /** The verb: `set`, `unset`, `reset` or `undo`. */
+  action: LodSettingsResetOutcomeChangeAction
+  /** Whether the file changed. `false` for a dry run and for a change that changes nothing. */
+  changed: boolean
+  /** A dry run: what `reset` would remove; nothing was written. */
+  dry_run: boolean
+  /** The settings file no longer exists after the change (nothing was left in it). */
+  file_removed: boolean
+  /** The keys whose value changed (for `reset`, the keys it removes), in the order of [`OPTIONS`]. */
+  keys: string[]
+  /** The restore point after the change: the `.previous` copy, or `null` when there is none. */
+  restore_point?: string | null
+}
+
+/** The verbs that change the settings. */
+export type LodSettingsResetOutcomeChangeAction = 'set' | 'unset' | 'reset' | 'undo'
+
+/** What kind of value an option holds. */
+export type LodSettingsResetOutcomeKind = 'switch' | 'count' | 'number' | 'texture_size' | 'names' | 'records' | 'scales'
+
+/** One option with the value a Profile gives it. */
+export interface LodSettingsResetOutcomeOptionState {
+  /** The value it takes when the file does not set it; `null` when the generator decides. */
+  default: unknown
+  /** Its key. */
+  key: string
+  /** What kind of value it holds. */
+  kind: LodSettingsResetOutcomeKind
+  /** The largest value it takes, for numbers. */
+  max?: number | null
+  /** The smallest value it takes, for numbers. */
+  min?: number | null
+  /** The file sets it, even to its default value. */
+  overridden: boolean
+  /** Restore defaults removes it. */
+  restores: boolean
+  /** Its tier: 1 or 2. */
+  tier: number
+  /** The value it takes: the file's when the file sets it, else the default. */
+  value: unknown
+}
+
+/** Why a reading or a change of the settings was refused. `what` is a catalogue string and `detail` is [`catalogue::NOTHING_CHANGED`]; `key` and `reason` are data beside them. */
+export interface LodSettingsResetOutcomeRefusal {
+  /** The stable code callers match on. */
+  code: LodSettingsResetOutcomeRefusalCode
+  /** What was not changed, from the catalogue. */
+  detail: string
+  /** The option or file key it is about, when there is one. */
+  key?: string | null
+  /** A further reason for people (a parser's or the generator's own words), never matched on. */
+  reason?: string | null
+  /** What went wrong, from the catalogue. */
+  what: string
+}
+
+/** The stable codes of a [`Refusal`]. */
+export type LodSettingsResetOutcomeRefusalCode = 'instance_invalid' | 'profile_missing' | 'unreadable' | 'unknown_key' | 'wrong_type' | 'out_of_range' | 'not_a_power_of_two' | 'not_a_record' | 'empty_name' | 'rejected' | 'nothing_to_undo' | 'write_failed'
+
+/** Something the settings allow but that quietly builds less than asked: a warning, never a refusal. */
+export interface LodSettingsResetOutcomeWarning {
+  /** The stable code callers match on. */
+  code: LodSettingsResetOutcomeWarningCode
+  /** The option it is about. */
+  key: string
+  /** A further reason for people, never matched on. */
+  reason?: string | null
+  /** The value it is about (a world or plugin name), when there is one. */
+  value?: string | null
+  /** What it means, from the catalogue. */
+  what: string
+}
+
+/** The stable codes of a [`Warning`]. */
+export type LodSettingsResetOutcomeWarningCode = 'unknown_world' | 'worlds_unchecked' | 'plugin_not_active' | 'no_object_left'
+
+/** The document `raul lod settings ... --json` prints (Contract `raul-lod-settings`, version 1). */
+export interface LodSettingsResetOutcome {
+  /** What the command changed; `null` for `show` and for a refusal. */
+  change?: LodSettingsResetOutcomeChange | null
+  /** Always `raul-lod-settings`. */
+  contract: 'raul-lod-settings'
+  /** Set when the command was refused; nothing changed then. */
+  error?: LodSettingsResetOutcomeRefusal | null
+  /** Whether the file exists. */
+  exists: boolean
+  /** The settings file, or `null` when the Profile could not be resolved. */
+  file?: string | null
+  /** The Instance. */
+  instance: string
+  /** Every option with its value after the command (unchanged after a refusal); empty when the settings cannot be read. */
+  options: LodSettingsResetOutcomeOptionState[]
+  /** The Profile, or empty when it could not be resolved. */
+  profile: string
+  /** The restore point Undo goes back to, or `null`. */
+  restore_point?: string | null
+  /** A LOD run of the Profile is going: it uses the settings it started with, and a change applies to the next run. */
+  run_in_progress?: boolean
+  /** The document version; 1. */
+  schema_version: 1
+  /** What the settings allow but would quietly build nothing or fail on: unknown worlds, inactive plugins in the inclusion rules, rules that leave no object. Never a refusal. */
+  warnings: LodSettingsResetOutcomeWarning[]
+}
+
+/** What `lod settings set` is asked. */
+export interface LodSettingsSetRequest {
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The setting, such as `output.trees`. `raul lod settings show` lists them. */
+  key: string
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+  /** The value: `true` or `false`, a number, or the names of a list. No value empties a list. */
+  value?: string[]
+}
+
+/** What a change did. */
+export interface LodSettingsSetOutcomeChange {
+  /** The verb: `set`, `unset`, `reset` or `undo`. */
+  action: LodSettingsSetOutcomeChangeAction
+  /** Whether the file changed. `false` for a dry run and for a change that changes nothing. */
+  changed: boolean
+  /** A dry run: what `reset` would remove; nothing was written. */
+  dry_run: boolean
+  /** The settings file no longer exists after the change (nothing was left in it). */
+  file_removed: boolean
+  /** The keys whose value changed (for `reset`, the keys it removes), in the order of [`OPTIONS`]. */
+  keys: string[]
+  /** The restore point after the change: the `.previous` copy, or `null` when there is none. */
+  restore_point?: string | null
+}
+
+/** The verbs that change the settings. */
+export type LodSettingsSetOutcomeChangeAction = 'set' | 'unset' | 'reset' | 'undo'
+
+/** What kind of value an option holds. */
+export type LodSettingsSetOutcomeKind = 'switch' | 'count' | 'number' | 'texture_size' | 'names' | 'records' | 'scales'
+
+/** One option with the value a Profile gives it. */
+export interface LodSettingsSetOutcomeOptionState {
+  /** The value it takes when the file does not set it; `null` when the generator decides. */
+  default: unknown
+  /** Its key. */
+  key: string
+  /** What kind of value it holds. */
+  kind: LodSettingsSetOutcomeKind
+  /** The largest value it takes, for numbers. */
+  max?: number | null
+  /** The smallest value it takes, for numbers. */
+  min?: number | null
+  /** The file sets it, even to its default value. */
+  overridden: boolean
+  /** Restore defaults removes it. */
+  restores: boolean
+  /** Its tier: 1 or 2. */
+  tier: number
+  /** The value it takes: the file's when the file sets it, else the default. */
+  value: unknown
+}
+
+/** Why a reading or a change of the settings was refused. `what` is a catalogue string and `detail` is [`catalogue::NOTHING_CHANGED`]; `key` and `reason` are data beside them. */
+export interface LodSettingsSetOutcomeRefusal {
+  /** The stable code callers match on. */
+  code: LodSettingsSetOutcomeRefusalCode
+  /** What was not changed, from the catalogue. */
+  detail: string
+  /** The option or file key it is about, when there is one. */
+  key?: string | null
+  /** A further reason for people (a parser's or the generator's own words), never matched on. */
+  reason?: string | null
+  /** What went wrong, from the catalogue. */
+  what: string
+}
+
+/** The stable codes of a [`Refusal`]. */
+export type LodSettingsSetOutcomeRefusalCode = 'instance_invalid' | 'profile_missing' | 'unreadable' | 'unknown_key' | 'wrong_type' | 'out_of_range' | 'not_a_power_of_two' | 'not_a_record' | 'empty_name' | 'rejected' | 'nothing_to_undo' | 'write_failed'
+
+/** Something the settings allow but that quietly builds less than asked: a warning, never a refusal. */
+export interface LodSettingsSetOutcomeWarning {
+  /** The stable code callers match on. */
+  code: LodSettingsSetOutcomeWarningCode
+  /** The option it is about. */
+  key: string
+  /** A further reason for people, never matched on. */
+  reason?: string | null
+  /** The value it is about (a world or plugin name), when there is one. */
+  value?: string | null
+  /** What it means, from the catalogue. */
+  what: string
+}
+
+/** The stable codes of a [`Warning`]. */
+export type LodSettingsSetOutcomeWarningCode = 'unknown_world' | 'worlds_unchecked' | 'plugin_not_active' | 'no_object_left'
+
+/** The document `raul lod settings ... --json` prints (Contract `raul-lod-settings`, version 1). */
+export interface LodSettingsSetOutcome {
+  /** What the command changed; `null` for `show` and for a refusal. */
+  change?: LodSettingsSetOutcomeChange | null
+  /** Always `raul-lod-settings`. */
+  contract: 'raul-lod-settings'
+  /** Set when the command was refused; nothing changed then. */
+  error?: LodSettingsSetOutcomeRefusal | null
+  /** Whether the file exists. */
+  exists: boolean
+  /** The settings file, or `null` when the Profile could not be resolved. */
+  file?: string | null
+  /** The Instance. */
+  instance: string
+  /** Every option with its value after the command (unchanged after a refusal); empty when the settings cannot be read. */
+  options: LodSettingsSetOutcomeOptionState[]
+  /** The Profile, or empty when it could not be resolved. */
+  profile: string
+  /** The restore point Undo goes back to, or `null`. */
+  restore_point?: string | null
+  /** A LOD run of the Profile is going: it uses the settings it started with, and a change applies to the next run. */
+  run_in_progress?: boolean
+  /** The document version; 1. */
+  schema_version: 1
+  /** What the settings allow but would quietly build nothing or fail on: unknown worlds, inactive plugins in the inclusion rules, rules that leave no object. Never a refusal. */
+  warnings: LodSettingsSetOutcomeWarning[]
+}
+
+/** What a job is asked that only needs a Profile. */
+export interface LodSettingsShowRequest {
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** What a change did. */
+export interface LodSettingsShowOutcomeChange {
+  /** The verb: `set`, `unset`, `reset` or `undo`. */
+  action: LodSettingsShowOutcomeChangeAction
+  /** Whether the file changed. `false` for a dry run and for a change that changes nothing. */
+  changed: boolean
+  /** A dry run: what `reset` would remove; nothing was written. */
+  dry_run: boolean
+  /** The settings file no longer exists after the change (nothing was left in it). */
+  file_removed: boolean
+  /** The keys whose value changed (for `reset`, the keys it removes), in the order of [`OPTIONS`]. */
+  keys: string[]
+  /** The restore point after the change: the `.previous` copy, or `null` when there is none. */
+  restore_point?: string | null
+}
+
+/** The verbs that change the settings. */
+export type LodSettingsShowOutcomeChangeAction = 'set' | 'unset' | 'reset' | 'undo'
+
+/** What kind of value an option holds. */
+export type LodSettingsShowOutcomeKind = 'switch' | 'count' | 'number' | 'texture_size' | 'names' | 'records' | 'scales'
+
+/** One option with the value a Profile gives it. */
+export interface LodSettingsShowOutcomeOptionState {
+  /** The value it takes when the file does not set it; `null` when the generator decides. */
+  default: unknown
+  /** Its key. */
+  key: string
+  /** What kind of value it holds. */
+  kind: LodSettingsShowOutcomeKind
+  /** The largest value it takes, for numbers. */
+  max?: number | null
+  /** The smallest value it takes, for numbers. */
+  min?: number | null
+  /** The file sets it, even to its default value. */
+  overridden: boolean
+  /** Restore defaults removes it. */
+  restores: boolean
+  /** Its tier: 1 or 2. */
+  tier: number
+  /** The value it takes: the file's when the file sets it, else the default. */
+  value: unknown
+}
+
+/** Why a reading or a change of the settings was refused. `what` is a catalogue string and `detail` is [`catalogue::NOTHING_CHANGED`]; `key` and `reason` are data beside them. */
+export interface LodSettingsShowOutcomeRefusal {
+  /** The stable code callers match on. */
+  code: LodSettingsShowOutcomeRefusalCode
+  /** What was not changed, from the catalogue. */
+  detail: string
+  /** The option or file key it is about, when there is one. */
+  key?: string | null
+  /** A further reason for people (a parser's or the generator's own words), never matched on. */
+  reason?: string | null
+  /** What went wrong, from the catalogue. */
+  what: string
+}
+
+/** The stable codes of a [`Refusal`]. */
+export type LodSettingsShowOutcomeRefusalCode = 'instance_invalid' | 'profile_missing' | 'unreadable' | 'unknown_key' | 'wrong_type' | 'out_of_range' | 'not_a_power_of_two' | 'not_a_record' | 'empty_name' | 'rejected' | 'nothing_to_undo' | 'write_failed'
+
+/** Something the settings allow but that quietly builds less than asked: a warning, never a refusal. */
+export interface LodSettingsShowOutcomeWarning {
+  /** The stable code callers match on. */
+  code: LodSettingsShowOutcomeWarningCode
+  /** The option it is about. */
+  key: string
+  /** A further reason for people, never matched on. */
+  reason?: string | null
+  /** The value it is about (a world or plugin name), when there is one. */
+  value?: string | null
+  /** What it means, from the catalogue. */
+  what: string
+}
+
+/** The stable codes of a [`Warning`]. */
+export type LodSettingsShowOutcomeWarningCode = 'unknown_world' | 'worlds_unchecked' | 'plugin_not_active' | 'no_object_left'
+
+/** The document `raul lod settings ... --json` prints (Contract `raul-lod-settings`, version 1). */
+export interface LodSettingsShowOutcome {
+  /** What the command changed; `null` for `show` and for a refusal. */
+  change?: LodSettingsShowOutcomeChange | null
+  /** Always `raul-lod-settings`. */
+  contract: 'raul-lod-settings'
+  /** Set when the command was refused; nothing changed then. */
+  error?: LodSettingsShowOutcomeRefusal | null
+  /** Whether the file exists. */
+  exists: boolean
+  /** The settings file, or `null` when the Profile could not be resolved. */
+  file?: string | null
+  /** The Instance. */
+  instance: string
+  /** Every option with its value after the command (unchanged after a refusal); empty when the settings cannot be read. */
+  options: LodSettingsShowOutcomeOptionState[]
+  /** The Profile, or empty when it could not be resolved. */
+  profile: string
+  /** The restore point Undo goes back to, or `null`. */
+  restore_point?: string | null
+  /** A LOD run of the Profile is going: it uses the settings it started with, and a change applies to the next run. */
+  run_in_progress?: boolean
+  /** The document version; 1. */
+  schema_version: 1
+  /** What the settings allow but would quietly build nothing or fail on: unknown worlds, inactive plugins in the inclusion rules, rules that leave no object. Never a refusal. */
+  warnings: LodSettingsShowOutcomeWarning[]
+}
+
+/** What a job is asked that only needs a Profile. */
+export interface LodSettingsUndoRequest {
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** What a change did. */
+export interface LodSettingsUndoOutcomeChange {
+  /** The verb: `set`, `unset`, `reset` or `undo`. */
+  action: LodSettingsUndoOutcomeChangeAction
+  /** Whether the file changed. `false` for a dry run and for a change that changes nothing. */
+  changed: boolean
+  /** A dry run: what `reset` would remove; nothing was written. */
+  dry_run: boolean
+  /** The settings file no longer exists after the change (nothing was left in it). */
+  file_removed: boolean
+  /** The keys whose value changed (for `reset`, the keys it removes), in the order of [`OPTIONS`]. */
+  keys: string[]
+  /** The restore point after the change: the `.previous` copy, or `null` when there is none. */
+  restore_point?: string | null
+}
+
+/** The verbs that change the settings. */
+export type LodSettingsUndoOutcomeChangeAction = 'set' | 'unset' | 'reset' | 'undo'
+
+/** What kind of value an option holds. */
+export type LodSettingsUndoOutcomeKind = 'switch' | 'count' | 'number' | 'texture_size' | 'names' | 'records' | 'scales'
+
+/** One option with the value a Profile gives it. */
+export interface LodSettingsUndoOutcomeOptionState {
+  /** The value it takes when the file does not set it; `null` when the generator decides. */
+  default: unknown
+  /** Its key. */
+  key: string
+  /** What kind of value it holds. */
+  kind: LodSettingsUndoOutcomeKind
+  /** The largest value it takes, for numbers. */
+  max?: number | null
+  /** The smallest value it takes, for numbers. */
+  min?: number | null
+  /** The file sets it, even to its default value. */
+  overridden: boolean
+  /** Restore defaults removes it. */
+  restores: boolean
+  /** Its tier: 1 or 2. */
+  tier: number
+  /** The value it takes: the file's when the file sets it, else the default. */
+  value: unknown
+}
+
+/** Why a reading or a change of the settings was refused. `what` is a catalogue string and `detail` is [`catalogue::NOTHING_CHANGED`]; `key` and `reason` are data beside them. */
+export interface LodSettingsUndoOutcomeRefusal {
+  /** The stable code callers match on. */
+  code: LodSettingsUndoOutcomeRefusalCode
+  /** What was not changed, from the catalogue. */
+  detail: string
+  /** The option or file key it is about, when there is one. */
+  key?: string | null
+  /** A further reason for people (a parser's or the generator's own words), never matched on. */
+  reason?: string | null
+  /** What went wrong, from the catalogue. */
+  what: string
+}
+
+/** The stable codes of a [`Refusal`]. */
+export type LodSettingsUndoOutcomeRefusalCode = 'instance_invalid' | 'profile_missing' | 'unreadable' | 'unknown_key' | 'wrong_type' | 'out_of_range' | 'not_a_power_of_two' | 'not_a_record' | 'empty_name' | 'rejected' | 'nothing_to_undo' | 'write_failed'
+
+/** Something the settings allow but that quietly builds less than asked: a warning, never a refusal. */
+export interface LodSettingsUndoOutcomeWarning {
+  /** The stable code callers match on. */
+  code: LodSettingsUndoOutcomeWarningCode
+  /** The option it is about. */
+  key: string
+  /** A further reason for people, never matched on. */
+  reason?: string | null
+  /** The value it is about (a world or plugin name), when there is one. */
+  value?: string | null
+  /** What it means, from the catalogue. */
+  what: string
+}
+
+/** The stable codes of a [`Warning`]. */
+export type LodSettingsUndoOutcomeWarningCode = 'unknown_world' | 'worlds_unchecked' | 'plugin_not_active' | 'no_object_left'
+
+/** The document `raul lod settings ... --json` prints (Contract `raul-lod-settings`, version 1). */
+export interface LodSettingsUndoOutcome {
+  /** What the command changed; `null` for `show` and for a refusal. */
+  change?: LodSettingsUndoOutcomeChange | null
+  /** Always `raul-lod-settings`. */
+  contract: 'raul-lod-settings'
+  /** Set when the command was refused; nothing changed then. */
+  error?: LodSettingsUndoOutcomeRefusal | null
+  /** Whether the file exists. */
+  exists: boolean
+  /** The settings file, or `null` when the Profile could not be resolved. */
+  file?: string | null
+  /** The Instance. */
+  instance: string
+  /** Every option with its value after the command (unchanged after a refusal); empty when the settings cannot be read. */
+  options: LodSettingsUndoOutcomeOptionState[]
+  /** The Profile, or empty when it could not be resolved. */
+  profile: string
+  /** The restore point Undo goes back to, or `null`. */
+  restore_point?: string | null
+  /** A LOD run of the Profile is going: it uses the settings it started with, and a change applies to the next run. */
+  run_in_progress?: boolean
+  /** The document version; 1. */
+  schema_version: 1
+  /** What the settings allow but would quietly build nothing or fail on: unknown worlds, inactive plugins in the inclusion rules, rules that leave no object. Never a refusal. */
+  warnings: LodSettingsUndoOutcomeWarning[]
+}
+
+/** What `lod settings unset` is asked. */
+export interface LodSettingsUnsetRequest {
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The setting that takes its default again. */
+  key: string
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** What a change did. */
+export interface LodSettingsUnsetOutcomeChange {
+  /** The verb: `set`, `unset`, `reset` or `undo`. */
+  action: LodSettingsUnsetOutcomeChangeAction
+  /** Whether the file changed. `false` for a dry run and for a change that changes nothing. */
+  changed: boolean
+  /** A dry run: what `reset` would remove; nothing was written. */
+  dry_run: boolean
+  /** The settings file no longer exists after the change (nothing was left in it). */
+  file_removed: boolean
+  /** The keys whose value changed (for `reset`, the keys it removes), in the order of [`OPTIONS`]. */
+  keys: string[]
+  /** The restore point after the change: the `.previous` copy, or `null` when there is none. */
+  restore_point?: string | null
+}
+
+/** The verbs that change the settings. */
+export type LodSettingsUnsetOutcomeChangeAction = 'set' | 'unset' | 'reset' | 'undo'
+
+/** What kind of value an option holds. */
+export type LodSettingsUnsetOutcomeKind = 'switch' | 'count' | 'number' | 'texture_size' | 'names' | 'records' | 'scales'
+
+/** One option with the value a Profile gives it. */
+export interface LodSettingsUnsetOutcomeOptionState {
+  /** The value it takes when the file does not set it; `null` when the generator decides. */
+  default: unknown
+  /** Its key. */
+  key: string
+  /** What kind of value it holds. */
+  kind: LodSettingsUnsetOutcomeKind
+  /** The largest value it takes, for numbers. */
+  max?: number | null
+  /** The smallest value it takes, for numbers. */
+  min?: number | null
+  /** The file sets it, even to its default value. */
+  overridden: boolean
+  /** Restore defaults removes it. */
+  restores: boolean
+  /** Its tier: 1 or 2. */
+  tier: number
+  /** The value it takes: the file's when the file sets it, else the default. */
+  value: unknown
+}
+
+/** Why a reading or a change of the settings was refused. `what` is a catalogue string and `detail` is [`catalogue::NOTHING_CHANGED`]; `key` and `reason` are data beside them. */
+export interface LodSettingsUnsetOutcomeRefusal {
+  /** The stable code callers match on. */
+  code: LodSettingsUnsetOutcomeRefusalCode
+  /** What was not changed, from the catalogue. */
+  detail: string
+  /** The option or file key it is about, when there is one. */
+  key?: string | null
+  /** A further reason for people (a parser's or the generator's own words), never matched on. */
+  reason?: string | null
+  /** What went wrong, from the catalogue. */
+  what: string
+}
+
+/** The stable codes of a [`Refusal`]. */
+export type LodSettingsUnsetOutcomeRefusalCode = 'instance_invalid' | 'profile_missing' | 'unreadable' | 'unknown_key' | 'wrong_type' | 'out_of_range' | 'not_a_power_of_two' | 'not_a_record' | 'empty_name' | 'rejected' | 'nothing_to_undo' | 'write_failed'
+
+/** Something the settings allow but that quietly builds less than asked: a warning, never a refusal. */
+export interface LodSettingsUnsetOutcomeWarning {
+  /** The stable code callers match on. */
+  code: LodSettingsUnsetOutcomeWarningCode
+  /** The option it is about. */
+  key: string
+  /** A further reason for people, never matched on. */
+  reason?: string | null
+  /** The value it is about (a world or plugin name), when there is one. */
+  value?: string | null
+  /** What it means, from the catalogue. */
+  what: string
+}
+
+/** The stable codes of a [`Warning`]. */
+export type LodSettingsUnsetOutcomeWarningCode = 'unknown_world' | 'worlds_unchecked' | 'plugin_not_active' | 'no_object_left'
+
+/** The document `raul lod settings ... --json` prints (Contract `raul-lod-settings`, version 1). */
+export interface LodSettingsUnsetOutcome {
+  /** What the command changed; `null` for `show` and for a refusal. */
+  change?: LodSettingsUnsetOutcomeChange | null
+  /** Always `raul-lod-settings`. */
+  contract: 'raul-lod-settings'
+  /** Set when the command was refused; nothing changed then. */
+  error?: LodSettingsUnsetOutcomeRefusal | null
+  /** Whether the file exists. */
+  exists: boolean
+  /** The settings file, or `null` when the Profile could not be resolved. */
+  file?: string | null
+  /** The Instance. */
+  instance: string
+  /** Every option with its value after the command (unchanged after a refusal); empty when the settings cannot be read. */
+  options: LodSettingsUnsetOutcomeOptionState[]
+  /** The Profile, or empty when it could not be resolved. */
+  profile: string
+  /** The restore point Undo goes back to, or `null`. */
+  restore_point?: string | null
+  /** A LOD run of the Profile is going: it uses the settings it started with, and a change applies to the next run. */
+  run_in_progress?: boolean
+  /** The document version; 1. */
+  schema_version: 1
+  /** What the settings allow but would quietly build nothing or fail on: unknown worlds, inactive plugins in the inclusion rules, rules that leave no object. Never a refusal. */
+  warnings: LodSettingsUnsetOutcomeWarning[]
+}
+
+/** What `lod verify` is asked. */
+export interface LodVerifyRequest {
+  /** Read a folder inside a git working tree too. */
+  allow_in_repo?: boolean
+  /** The folder with generated LOD. Without it, the LOD that was generated for a Profile. */
+  folder?: string | null
+  /** Count a terrain block as different when a height differs by more than this many game units. Needs `reference`. */
+  height_tolerance?: number | null
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** A file with differences that are accepted. Needs `reference`. */
+  known_differences?: string | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+  /** Another folder with generated LOD to compare the first one with. */
+  reference?: string | null
+  /** Count a terrain block as different when less than this share of its water is the same, from 0 to 1. Needs `reference`. */
+  water_iou?: number | null
+}
+
+/** A Pearson correlation per colour channel, from -1 to 1, rounded to three decimals. */
+export interface LodVerifyOutcomeChannels {
+  /** The blue channel. */
+  b: number
+  /** The green channel. */
+  g: number
+  /** The red channel. */
+  r: number
+}
+
+/** The texture correlation of one terrain block. */
+export interface LodVerifyOutcomeCorrelationBlock {
+  /** The correlation of the diffuse texture. */
+  diffuse: LodVerifyOutcomeChannels
+  /** The correlation of the normal map; omitted when it is missing on a side or cannot be compared. */
+  normals?: LodVerifyOutcomeChannels | null
+  /** The diffuse texture, relative to the folder, lower case. */
+  path: string
+}
+
+/** The texture correlation of one terrain level. */
+export interface LodVerifyOutcomeCorrelationLevel {
+  /** The diffuse textures of this level. */
+  diffuse: LodVerifyOutcomeCorrelationSummary
+  /** Cells per block edge. */
+  level: number
+  /** The normal maps of this level; omitted when none could be compared. */
+  normals?: LodVerifyOutcomeCorrelationSummary | null
+}
+
+/** The Pearson correlation per colour channel between the terrain textures of the blocks present on both sides and the reference's, over the pixels of the decoded images (alpha is not compared). Two flat channels correlate as 1 when they hold the same value and 0 otherwise; a flat channel against a varying one is 0. A pair whose size differs, or that cannot be decoded, is left out. Numbers are rounded to three decimals. */
+export interface LodVerifyOutcomeCorrelationReport {
+  /** Blocks whose diffuse textures were compared. */
+  blocks: number
+  /** The summary of all compared diffuse textures; omitted when none was compared. */
+  diffuse?: LodVerifyOutcomeCorrelationSummary | null
+  /** The summary of all compared normal maps; omitted when none was compared. */
+  normals?: LodVerifyOutcomeCorrelationSummary | null
+  /** Every compared block, sorted by path. */
+  per_block: LodVerifyOutcomeCorrelationBlock[]
+  /** The same summaries per terrain level, smallest level first. Omitted when no block was compared. */
+  per_level?: LodVerifyOutcomeCorrelationLevel[]
+}
+
+/** The correlations of a set of blocks: the mean and the lowest per channel. */
+export interface LodVerifyOutcomeCorrelationSummary {
+  /** Blocks in the set. */
+  blocks: number
+  /** The lowest correlation of any block, per channel. */
+  lowest: LodVerifyOutcomeChannels
+  /** The mean of the blocks' correlations, per channel. */
+  mean: LodVerifyOutcomeChannels
+}
+
+/** How much of one object atlas the folder's blocks use. */
+export interface LodVerifyOutcomeFarAtlas {
+  /** Height in pixels. */
+  height: number
+  /** The atlas, relative to the folder, lower case. */
+  path: string
+  /** The share of the atlas some triangle covers, 0 to 1. */
+  used: number
+  /** The share no triangle covers, 0 to 1. */
+  wasted: number
+  /** Width in pixels. */
+  width: number
+}
+
+/** The error of the object blocks of one level. */
+export interface LodVerifyOutcomeFarMetricsLevel {
+  /** Blocks compared. */
+  blocks: number
+  /** Cells per block edge. */
+  level: number
+  /** The largest distance from a vertex to the other block's surface, in game units. */
+  position_max: number
+  /** The mean of the blocks' mean distances, in game units. */
+  position_mean: number
+  /** The largest silhouette error: `1 - IoU` of the outlines along the three axes, averaged. */
+  silhouette_max: number
+  /** The mean silhouette error. */
+  silhouette_mean: number
+  /** The largest `|log2|` of the ratio of median texels per game unit: 1 is half or double the detail. Omitted when no block's atlas sizes are known on both sides. */
+  uv_max?: number | null
+  /** The mean of those numbers over the blocks that have one. */
+  uv_mean?: number | null
+}
+
+/** The error of the object blocks against the reference's, and how much of each atlas is used. Numbers are rounded to three decimals. They are reported and never turn into a difference. */
+export interface LodVerifyOutcomeFarMetricsReport {
+  /** One row per object atlas of the folder, sorted by path. */
+  atlases: LodVerifyOutcomeFarAtlas[]
+  /** One row per level, smallest first. */
+  per_level: LodVerifyOutcomeFarMetricsLevel[]
+}
+
+/** A difference the known-differences list names. */
+export interface LodVerifyOutcomeKnownDifference {
+  /** The file, relative to the folder, forward slashes. */
+  path: string
+  /** What differs, as prose for people; never matched on. */
+  problem: string
+  /** Why the difference is accepted, from the list. */
+  reason: string
+  /** The release expected to remove it, from the list. */
+  release: string
+}
+
+/** One object block compared with the reference's. */
+export interface LodVerifyOutcomeObjectBlock {
+  /** Equal counts and no unmatched vertex. */
+  exact: boolean
+  /** The block mesh, relative to the folder, lower case. */
+  path: string
+  /** Triangles of the reference's block. */
+  reference_triangles: number
+  /** Vertices of the reference's block. */
+  reference_vertices: number
+  /** Triangles of the block. */
+  triangles: number
+  /** Vertices of the block with no vertex of the reference's block within 0.05 units. */
+  unmatched_vertices: number
+  /** Vertices of the block (all its shapes). */
+  vertices: number
+}
+
+/** The object blocks compared with the reference. A block is exact when the vertex and triangle counts are equal and every vertex lies within 0.05 units of a vertex of the reference's block, in any order. Not being exact is reported, not a finding. */
+export interface LodVerifyOutcomeObjectReport {
+  /** Object blocks present on both sides. */
+  blocks: number
+  /** Of those, the exact ones. */
+  exact: number
+  /** Every block present on both sides, sorted by path. */
+  per_block: LodVerifyOutcomeObjectBlock[]
+}
+
+/** The height difference of one terrain block. */
+export interface LodVerifyOutcomeTerrainBlock {
+  /** The largest absolute height difference, in game units. */
+  max: number
+  /** The mean absolute height difference, in game units. */
+  mean: number
+  /** The block mesh, relative to the folder, lower case. */
+  path: string
+}
+
+/** The terrain heights of one level compared with the reference. */
+export interface LodVerifyOutcomeTerrainLevel {
+  /** Blocks of this level that were compared. */
+  blocks: number
+  /** Cells per block edge. */
+  level: number
+  /** The largest difference of the level, in game units. */
+  max: number
+  /** The mean of the blocks' mean differences, in game units. */
+  mean: number
+  /** Of those, the blocks whose largest difference is over the tolerance. */
+  over_tolerance: number
+}
+
+/** The terrain heights of the blocks compared with the reference: the ground of both meshes sampled on a 33 by 33 grid over the bounds of the block, at the points both cover, as the absolute difference of the heights in game units. Numbers are rounded to three decimals. */
+export interface LodVerifyOutcomeTerrainReport {
+  /** Terrain blocks compared (present on both sides and sharing sampled ground). */
+  blocks: number
+  /** The largest difference of any block; omitted when no block was compared. */
+  max?: number | null
+  /** The mean of the blocks' mean differences; omitted when no block was compared. */
+  mean?: number | null
+  /** Blocks whose largest difference is over `tolerance`. */
+  over_tolerance: number
+  /** Every compared block, sorted by path. */
+  per_block: LodVerifyOutcomeTerrainBlock[]
+  /** The same numbers per terrain level, smallest level first. Omitted when no block was compared. */
+  per_level?: LodVerifyOutcomeTerrainLevel[]
+  /** The largest difference over which a block counts in `over_tolerance`: `--height-tolerance`, or 1 without it. */
+  tolerance: number
+}
+
+/** One finding: a file and what is wrong with it, or how it differs from the reference. */
+export interface LodVerifyOutcomeVerifyFinding {
+  /** The file, relative to the folder, forward slashes. */
+  path: string
+  /** What is wrong, as prose for people; never matched on. */
+  problem: string
+}
+
+/** The water `IoU` of one terrain block. */
+export interface LodVerifyOutcomeWaterBlock {
+  /** 1 for the same covered ground, 0 for none in common. */
+  iou: number
+  /** The block mesh, relative to the folder, lower case. */
+  path: string
+}
+
+/** The water of one terrain level compared with the reference. */
+export interface LodVerifyOutcomeWaterLevel {
+  /** Blocks of this level with water on either side. */
+  blocks: number
+  /** Cells per block edge. */
+  level: number
+  /** The lowest `IoU` of the level. */
+  lowest: number
+  /** The mean `IoU` of the level. */
+  mean: number
+  /** Of those, the blocks under the threshold. */
+  under_threshold: number
+}
+
+/** The shape of the water of one terrain level compared with the reference: means over the blocks with water. */
+export interface LodVerifyOutcomeWaterProfileLevel {
+  /** Blocks of this level with water on either side. */
+  blocks: number
+  /** Mean of the highest minus the lowest water vertex of a block, in world units (0 for flat planes): lodwright's. */
+  depth_mine: number
+  /** The same for the reference. */
+  depth_theirs: number
+  /** Mean, over the blocks where the two cover ground in common, of the share of those cells whose top surface heights differ by at most 1 unit; omitted when no block has cells in common. */
+  height_agreement?: number | null
+  /** Cells per block edge. */
+  level: number
+  /** Mean number of water vertices a block carries in the file (every water shape but the empty one): lodwright's. */
+  vertices_mine: number
+  /** The same for the reference. */
+  vertices_theirs: number
+  /** Mean area of the steep triangles of a block (the walls and slopes at the edge of the water; seen from above they cover less than a thousandth of their own area), in square world units: lodwright's. */
+  wall_mine: number
+  /** The same for the reference. */
+  wall_theirs: number
+}
+
+/** The water of the terrain blocks compared with the reference: the `IoU` (intersection over union) of the ground the two water planes cover, seen from above, sampled at the centres of a 400 by 400 grid over the bounds of both planes. Numbers are rounded to three decimals. */
+export interface LodVerifyOutcomeWaterReport {
+  /** Terrain blocks with water on either side (and present on both sides). */
+  blocks: number
+  /** The lowest `IoU`; omitted when no block has water. */
+  lowest?: number | null
+  /** The mean `IoU`; omitted when no block has water. */
+  mean?: number | null
+  /** Every block with water, sorted by path. */
+  per_block: LodVerifyOutcomeWaterBlock[]
+  /** The same numbers per terrain level, smallest level first: what the release notes list. Omitted when no block has water. */
+  per_level?: LodVerifyOutcomeWaterLevel[]
+  /** The shape of the water beyond the covered ground, per terrain level (sloped edges, how far down the water reaches, agreement of heights), smallest level first. Omitted when no block has water. */
+  profile?: LodVerifyOutcomeWaterProfileLevel[]
+  /** The `IoU` under which a block counts in `under_threshold`: `--water-iou`, or 0.95 without it. */
+  threshold: number
+  /** Blocks whose `IoU` is under `threshold`. */
+  under_threshold: number
+}
+
+/** Verify v1, the report of `lodwright verify --json`. */
+export interface LodVerifyOutcome {
+  /** The contract name, `lodwright-verify`: a reader refuses a document that names another. */
+  contract: 'lodwright-verify'
+  /** With a reference: the per-channel correlation of the terrain diffuse (and normal map) of every block present on both sides with the reference's. Omitted without a reference. */
+  correlation?: LodVerifyOutcomeCorrelationReport | null
+  /** Differences from the reference folder; empty when no reference was given. */
+  differences?: LodVerifyOutcomeVerifyFinding[]
+  /** What is wrong with the folder, sorted by path. */
+  errors: LodVerifyOutcomeVerifyFinding[]
+  /** With a reference: the error of the object blocks per level and the use of each object atlas. Omitted when the folder has neither. */
+  far_metrics?: LodVerifyOutcomeFarMetricsReport | null
+  /** With `--known-differences`: the differences the list names, with its reason and release. They are reported and do not make the run fail. Omitted when empty. */
+  known?: LodVerifyOutcomeKnownDifference[]
+  /** Object block meshes checked. */
+  object_blocks: number
+  /** With a reference: every object block present on both sides, compared with the reference's. Omitted without a reference. */
+  objects?: LodVerifyOutcomeObjectReport | null
+  /** True when the folder has no errors. */
+  ok: boolean
+  /** The document version; 1. */
+  schema_version: 1
+  /** Settings files checked. */
+  settings: number
+  /** With `--known-differences`: listed paths that no longer differ, so the list can lose them. Omitted when empty. */
+  stale?: string[]
+  /** With a reference: the terrain heights of every block present on both sides, compared with the reference's. Omitted without a reference. */
+  terrain?: LodVerifyOutcomeTerrainReport | null
+  /** Terrain block meshes checked. */
+  terrain_blocks: number
+  /** Textures checked. */
+  textures: number
+  /** Tree block files checked. */
+  tree_blocks: number
+  /** With a reference: the water of every terrain block that has water on either side, compared with the reference's. Omitted without a reference. */
+  water?: LodVerifyOutcomeWaterReport | null
+}
+
 /** What `logs` is asked. */
 export interface LogsRequest {
   /** Count the records by these keys instead of showing them, such as `mod` or `fields.hook`. */
@@ -1507,6 +3149,294 @@ export interface SavesTransferOutcome {
   without_cosave: string[]
 }
 
+/** How `sort` orders the plugins. */
+export type SortRequestMode = 'full' | 'minimal' | 'keep'
+
+/** What `sort` is asked. */
+export interface SortRequest {
+  /** The name of the Instance to sort. Without it, the current Instance. */
+  instance?: string | null
+  /** A masterlist file to sort with. Without it, the one that this Raul pins, fetched when it is not here yet. */
+  masterlist?: string | null
+  /** How to order the plugins: `full` for the whole sort, `minimal` to move only the plugins that break a rule, `keep` to keep the order and only set the file times to it. */
+  mode?: SortRequestMode
+  /** The name of the Profile to sort. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** A plugin that gets another place. */
+export interface SortOutcomeMovedPlugin {
+  /** Its place before, counted from 1. */
+  from: number
+  /** The plugin. */
+  plugin: string
+  /** Its place now, counted from 1. */
+  to: number
+  /** The rule that moves it, when the sort names one. */
+  why?: string | null
+}
+
+/** A plugin and whether it is active. */
+export interface SortOutcomePlaced {
+  /** Whether it is active. */
+  active: boolean
+  /** The plugin. */
+  plugin: string
+}
+
+/** What the rules say about one plugin. */
+export interface SortOutcomePluginSays {
+  /** The plugin. */
+  plugin: string
+  /** The messages and the problems. */
+  says: SortOutcomeSaid[]
+  /** The Bash Tags to add. */
+  tags_added: string[]
+  /** The Bash Tags to remove. */
+  tags_removed: string[]
+}
+
+/** What the rules say about a Load order. */
+export interface SortOutcomeRulesSay {
+  /** What they say about no plugin in particular. */
+  general: SortOutcomeSaid[]
+  /** The plugins of the Load order that are not in the `Data` folder. */
+  not_installed: string[]
+  /** The plugins that they say something about, in Load order. */
+  plugins: SortOutcomePluginSays[]
+  /** How many rules are broken. */
+  problems: number
+  /** What was skipped: a plugin header that cannot be read, a name that is twice in the list, an entry of the masterlist. Also that an older masterlist was used. */
+  warnings: string[]
+}
+
+/** One thing that the rules say. */
+export interface SortOutcomeSaid {
+  /** What it is: `say`, `warn` or `error` for a message of the masterlist or of LOOT, `problem` for a rule that is broken, `note` for something to know about a rule. */
+  kind: string
+  /** The text. A message is in Markdown, as the masterlist writes it. */
+  text: string
+}
+
+/** What `sort` did. */
+export interface SortOutcome {
+  /** Whether `plugins.txt` or `loadorder.txt` was written. */
+  lists_written: boolean
+  /** The masterlist file that it was sorted with. None when the order was kept. */
+  masterlist?: string | null
+  /** The plugins that were moved: the fewest that make the new order of the old one. */
+  moved: SortOutcomeMovedPlugin[]
+  /** The Load order now. */
+  order: SortOutcomePlaced[]
+  /** The Profile. */
+  profile: string
+  /** What the rules say about the plugins. None when the order was kept. */
+  says?: SortOutcomeRulesSay | null
+  /** How many plugins got a new file time. */
+  times_set: number
+  /** Whether the change is in the journal of the Instance, so that one undo takes it back. */
+  undo: boolean
+}
+
+/** What `sort check` is asked: a Profile, or the files of a Load order. */
+export interface SortCheckRequest {
+  /** The `Data` folder that holds the plugins of `plugins`. */
+  data?: string | null
+  /** Another folder that holds plugins and files, searched before `data`. Only with `plugins`. */
+  extra_data?: string[]
+  /** The game folder, which a rule names with `..`. Without it, the parent of `data`. Only with `plugins`. */
+  game_dir?: string | null
+  /** The name of the Instance to check. Without it, the current Instance. */
+  instance?: string | null
+  /** A language for the text of the messages, the most wanted one first, such as `de`. Without one, English. */
+  language?: string[]
+  /** A masterlist file to check with. Without it, the one that this Raul pins, fetched when it is not here yet. */
+  masterlist?: string | null
+  /** A `plugins.txt` to check in the place of a Profile. It needs `data` and `masterlist`. */
+  plugins?: string | null
+  /** A file that takes the place of the prelude of the masterlist. Only with `plugins`. */
+  prelude?: string | null
+  /** The name of the Profile to check. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+  /** Count a broken rule of the groups as a problem too. */
+  strict_groups?: boolean
+  /** A userlist, which is merged over the masterlist. Only with `plugins`. */
+  userlist?: string | null
+}
+
+/** What the rules say about one plugin. */
+export interface SortCheckOutcomePluginSays {
+  /** The plugin. */
+  plugin: string
+  /** The messages and the problems. */
+  says: SortCheckOutcomeSaid[]
+  /** The Bash Tags to add. */
+  tags_added: string[]
+  /** The Bash Tags to remove. */
+  tags_removed: string[]
+}
+
+/** What the rules say about a Load order. */
+export interface SortCheckOutcomeRulesSay {
+  /** What they say about no plugin in particular. */
+  general: SortCheckOutcomeSaid[]
+  /** The plugins of the Load order that are not in the `Data` folder. */
+  not_installed: string[]
+  /** The plugins that they say something about, in Load order. */
+  plugins: SortCheckOutcomePluginSays[]
+  /** How many rules are broken. */
+  problems: number
+  /** What was skipped: a plugin header that cannot be read, a name that is twice in the list, an entry of the masterlist. Also that an older masterlist was used. */
+  warnings: string[]
+}
+
+/** One thing that the rules say. */
+export interface SortCheckOutcomeSaid {
+  /** What it is: `say`, `warn` or `error` for a message of the masterlist or of LOOT, `problem` for a rule that is broken, `note` for something to know about a rule. */
+  kind: string
+  /** The text. A message is in Markdown, as the masterlist writes it. */
+  text: string
+}
+
+/** What `sort check` found. */
+export interface SortCheckOutcome {
+  /** The masterlist file that it was checked with. */
+  masterlist: string
+  /** The Profile. None for a check of files. */
+  profile?: string | null
+  /** What the rules say. */
+  says: SortCheckOutcomeRulesSay
+}
+
+/** How `sort files` orders the plugins. */
+export type SortFilesRequestFilesMode = 'full' | 'minimal'
+
+/** What `sort files` is asked. */
+export interface SortFilesRequest {
+  /** The `Data` folder that holds the plugins. */
+  data: string
+  /** Another folder that holds plugins and files, searched before `data`. */
+  extra_data?: string[]
+  /** The game folder, which a rule names with `..`. Without it, the parent of `data`. */
+  game_dir?: string | null
+  /** A language for the text of the messages, the most wanted one first, such as `de`. Without one, English. */
+  language?: string[]
+  /** The masterlist file. */
+  masterlist: string
+  /** How to order the plugins: `full` for the whole sort, `minimal` to move only the plugins that break a rule. */
+  mode?: SortFilesRequestFilesMode
+  /** The `plugins.txt` that gives the Load order. */
+  plugins: string
+  /** A file that takes the place of the prelude of the masterlist. */
+  prelude?: string | null
+  /** Count a broken rule of the groups as a problem too. */
+  strict_groups?: boolean
+  /** A userlist, which is merged over the masterlist. */
+  userlist?: string | null
+}
+
+/** A plugin that gets another place. */
+export interface SortFilesOutcomeMovedPlugin {
+  /** Its place before, counted from 1. */
+  from: number
+  /** The plugin. */
+  plugin: string
+  /** Its place now, counted from 1. */
+  to: number
+  /** The rule that moves it, when the sort names one. */
+  why?: string | null
+}
+
+/** A plugin and whether it is active. */
+export interface SortFilesOutcomePlaced {
+  /** Whether it is active. */
+  active: boolean
+  /** The plugin. */
+  plugin: string
+}
+
+/** What the rules say about one plugin. */
+export interface SortFilesOutcomePluginSays {
+  /** The plugin. */
+  plugin: string
+  /** The messages and the problems. */
+  says: SortFilesOutcomeSaid[]
+  /** The Bash Tags to add. */
+  tags_added: string[]
+  /** The Bash Tags to remove. */
+  tags_removed: string[]
+}
+
+/** What the rules say about a Load order. */
+export interface SortFilesOutcomeRulesSay {
+  /** What they say about no plugin in particular. */
+  general: SortFilesOutcomeSaid[]
+  /** The plugins of the Load order that are not in the `Data` folder. */
+  not_installed: string[]
+  /** The plugins that they say something about, in Load order. */
+  plugins: SortFilesOutcomePluginSays[]
+  /** How many rules are broken. */
+  problems: number
+  /** What was skipped: a plugin header that cannot be read, a name that is twice in the list, an entry of the masterlist. Also that an older masterlist was used. */
+  warnings: string[]
+}
+
+/** One thing that the rules say. */
+export interface SortFilesOutcomeSaid {
+  /** What it is: `say`, `warn` or `error` for a message of the masterlist or of LOOT, `problem` for a rule that is broken, `note` for something to know about a rule. */
+  kind: string
+  /** The text. A message is in Markdown, as the masterlist writes it. */
+  text: string
+}
+
+/** What `sort files` found. */
+export interface SortFilesOutcome {
+  /** The plugins that have another place than in the file: the fewest that make the new order of the old one. */
+  moved: SortFilesOutcomeMovedPlugin[]
+  /** The sorted Load order. A plugin that is not in the `Data` folder stays behind the plugin that it followed. */
+  order: SortFilesOutcomePlaced[]
+  /** What the rules say about the plugins. */
+  says: SortFilesOutcomeRulesSay
+}
+
+/** What `sort rules update` and `sort rules status` are asked: nothing. */
+export type SortRulesStatusRequest = Record<string, never>
+
+/** Which rules this machine has. */
+export interface SortRulesStatusOutcome {
+  /** How many messages the rules held at the last update. */
+  messages: number
+  /** How many of them were new. */
+  new_messages: number
+  /** The version of the masterlist that this Raul pins. */
+  pinned: string
+  /** Whether that version is on this machine. */
+  stored: boolean
+  /** How many whole days ago the last update was. None before the first one. */
+  updated_days_ago?: number | null
+  /** The version of the last update. None before the first one, and after an update by an older Raul. */
+  version?: string | null
+}
+
+/** What `sort rules update` and `sort rules status` are asked: nothing. */
+export type SortRulesUpdateRequest = Record<string, never>
+
+/** Which rules this machine has. */
+export interface SortRulesUpdateOutcome {
+  /** How many messages the rules held at the last update. */
+  messages: number
+  /** How many of them were new. */
+  new_messages: number
+  /** The version of the masterlist that this Raul pins. */
+  pinned: string
+  /** Whether that version is on this machine. */
+  stored: boolean
+  /** How many whole days ago the last update was. None before the first one. */
+  updated_days_ago?: number | null
+  /** The version of the last update. None before the first one, and after an update by an older Raul. */
+  version?: string | null
+}
+
 /** The severity at or above which a finding counts as a problem. */
 export type VerifyRequestFailOn = 'info' | 'warning' | 'error'
 
@@ -1669,6 +3599,22 @@ export interface JobTypes {
   game_find: { request: GameFindRequest; outcome: GameFindOutcome }
   instance_import_mo2: { request: InstanceImportMo2Request; outcome: InstanceImportMo2Outcome }
   instance_init: { request: InstanceInitRequest; outcome: InstanceInitOutcome }
+  lod_bands: { request: LodBandsRequest; outcome: LodBandsOutcome }
+  lod_estimate: { request: LodEstimateRequest; outcome: LodEstimateOutcome }
+  lod_generate: { request: LodGenerateRequest; outcome: LodGenerateOutcome }
+  lod_heightmap: { request: LodHeightmapRequest; outcome: LodHeightmapOutcome }
+  lod_landmarks: { request: LodLandmarksRequest; outcome: LodLandmarksOutcome }
+  lod_masters: { request: LodMastersRequest; outcome: LodMastersOutcome }
+  lod_mods: { request: LodModsRequest; outcome: LodModsOutcome }
+  lod_plan: { request: LodPlanRequest; outcome: LodPlanOutcome }
+  lod_probe: { request: LodProbeRequest; outcome: LodProbeOutcome }
+  lod_request: { request: LodRequestRequest; outcome: LodRequestOutcome }
+  lod_settings_reset: { request: LodSettingsResetRequest; outcome: LodSettingsResetOutcome }
+  lod_settings_set: { request: LodSettingsSetRequest; outcome: LodSettingsSetOutcome }
+  lod_settings_show: { request: LodSettingsShowRequest; outcome: LodSettingsShowOutcome }
+  lod_settings_undo: { request: LodSettingsUndoRequest; outcome: LodSettingsUndoOutcome }
+  lod_settings_unset: { request: LodSettingsUnsetRequest; outcome: LodSettingsUnsetOutcome }
+  lod_verify: { request: LodVerifyRequest; outcome: LodVerifyOutcome }
   logs: { request: LogsRequest; outcome: LogsOutcome }
   mods_adopt: { request: ModsAdoptRequest; outcome: ModsAdoptOutcome }
   mods_clone: { request: ModsCloneRequest; outcome: ModsCloneOutcome }
@@ -1709,5 +3655,10 @@ export interface JobTypes {
   saves_list: { request: SavesListRequest; outcome: SavesListOutcome }
   saves_restore: { request: SavesRestoreRequest; outcome: SavesRestoreOutcome }
   saves_transfer: { request: SavesTransferRequest; outcome: SavesTransferOutcome }
+  sort: { request: SortRequest; outcome: SortOutcome }
+  sort_check: { request: SortCheckRequest; outcome: SortCheckOutcome }
+  sort_files: { request: SortFilesRequest; outcome: SortFilesOutcome }
+  sort_rules_status: { request: SortRulesStatusRequest; outcome: SortRulesStatusOutcome }
+  sort_rules_update: { request: SortRulesUpdateRequest; outcome: SortRulesUpdateOutcome }
   verify: { request: VerifyRequest; outcome: VerifyOutcome }
 }

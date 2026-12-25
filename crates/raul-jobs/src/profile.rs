@@ -674,8 +674,7 @@ fn stage(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
         &["profile", "stage"],
         "Build the Staging tree of a Profile.",
         STAGE_HELP,
-        // The page on staging shows the command when the change that holds that page has landed.
-        PAGE,
+        "staging",
     )
     .changes(true)
     .finish()?;

@@ -102,7 +102,7 @@ pub fn sort(
     if cancel.is_cancelled() {
         return Ok(Outcome::Cancelled);
     }
-    let instance = crate::open(&request.instance, true, SORT)?;
+    let instance = crate::open(&request.instance, request.apply, SORT)?;
     let profile = crate::profile(&instance, request.profile.as_deref(), SORT)?;
     progress.report(&Event::step(
         "read-masterlist",

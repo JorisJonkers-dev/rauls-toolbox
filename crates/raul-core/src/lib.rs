@@ -30,6 +30,7 @@ pub mod playtime;
 pub mod sandbox;
 pub mod selfupdate;
 pub mod setup;
+pub mod sort_rules;
 pub mod space;
 pub mod stability;
 pub mod stable_point;

@@ -15,14 +15,16 @@ mod inproc;
 mod marker;
 pub mod masters;
 mod mods;
+pub mod on_folder;
 mod run_lock;
 pub mod settings;
 pub mod stale;
 
 pub use content::ContentCounts;
-pub use estimate::{LodEstimate, Raw, StepSeconds, estimate, raw};
+pub use estimate::{LodEstimate, Raw, StepSeconds, estimate, estimate_of, raw};
 pub use generate::{
-    LODWRIGHT, LodOutcome, LodRequest, generate, generate_with_cancel, generate_with_stop,
+    LODWRIGHT, LodOutcome, LodRequest, generate, generate_in_folder, generate_with_cancel,
+    generate_with_stop,
 };
 pub use marker::{LEGACY_MOD_NAME, Marker, is_generated, meta_ini, mod_name, read_marker};
 pub use mods::{

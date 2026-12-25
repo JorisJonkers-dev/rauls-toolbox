@@ -7,7 +7,7 @@ One line per page, sorted by title.
 - [Asset groups and picks](asset-groups-and-picks.md): choose parts of mods per Profile (partly built).
 - [Backups of a profile](backups.md): snapshots of a Profile's lists and INIs, with restore and prune.
 - [Bug report bundle](bug-report.md): write one zip with the versions, system, folders, Mod and plugin lists, Doctor report and recent logs for a bug report (`raul-legacy support-bundle`, `raul-legacy report bug`).
-- [Checking generated LOD](lod-inspection.md): check a generated LOD folder against the game's formats and inspect single files with `lodwright verify`, `probe`, `landmarks`, `bands`, `heightmap` and `doctor`.
+- [Checking generated LOD](lod-inspection.md): check a generated LOD folder against the game's formats and inspect single files with `raul lod verify`, `probe`, `landmarks`, `bands` and `heightmap`.
 - [Contributor checks](contributor-checks.md): the `cargo xtask` commands that check a change to this repository before and in a pull request.
 - [Development lab](lab.md): a small command line (`lab`) and tool server that make synthetic plugins and check an engine, keeping results outside the repository.
 - [Editing the Plugin list by hand](plugin-order.md): list the Plugins of a Profile, turn them on and off, move one, or hold one at a place in the Load order.
@@ -15,7 +15,7 @@ One line per page, sorted by title.
 - [Feature catalogues](feature-catalogues.md): list what each program must do, tag the tests that prove it, and count how far each product is.
 - [Finding the game and the Toolbox settings](game-discovery.md): find the game copies on this machine, check the free space, and keep the folders Raul needs (`raul-legacy detect`, `raul-legacy space`, `raul-legacy config`, `raul game find`).
 - [Game display and options settings](game-settings.md): show and change a Profile's display settings and game options in the INI files the game reads (`raul-legacy display`, `raul-legacy game show|set`).
-- [Generating LOD](lod-generation.md): build the distant view (terrain, water, objects, trees) for a Profile with `raul-legacy lod` or `lodwright`.
+- [Generating LOD](lod-generation.md): build the distant view (terrain, water, objects, trees) for a Profile, or for plugins in a folder, with `raul lod`.
 - [Import from Mod Organizer 2](mo2-import.md): build a new Instance from one Mod Organizer 2 profile, and bring over its custom executables, without writing to the MO2 instance.
 - [Installer packages](installer-packages.md): install an MPI package with `ttwright`, in a safe order, with a check before the first write and a marker for an unfinished install.
 - [Installing a Mod from an archive](mod-install.md): install a Mod from a zip, 7z, rar or tar archive (or a folder) into a Profile, with FOMOD installers, and undo it.
@@ -33,7 +33,7 @@ One line per page, sorted by title.
 - [Run the game or a tool](launch-and-run.md): start the game, nv-rs or a registered tool through the Staging tree of a Profile with `nvmod run`, and keep a registry of tools.
 - [Saves: list, back up, restore, transfer, check](saves.md): list the saves of a Profile, back them up with hashes, restore, copy them to another Profile, and check their Plugins.
 - [Setting up an Instance in one run](setup-pipeline.md): turn a base copy into a modded, checked Instance with `raul-legacy setup`, resumable after an interruption.
-- [Staging a profile](staging.md): build the merged `Data` folder of a Profile with `nvmod stage`.
+- [Staging a profile](staging.md): build the merged `Data` folder of a Profile with `raul profile stage`.
 - [Synthetic worlds](synthetic-worlds.md): write a made-up game install, mod archives and an installer package to try the programs on by hand.
 - [The clickable design demo](front-end-demo.md): the Vue front end of Raul, built as a clickable demo with mock data: every page and dialog of the design is shown, and the sidebar, the dialogs and the gallery work, but the actions only partly do what the real app does.
 - [The conflicts view and the virtual Data tree](mod-conflicts-view.md): see which Mod wins each contested file of a Profile, and which Mod provides each path of the Data folder.
@@ -41,7 +41,7 @@ One line per page, sorted by title.
 - [The downloads library](downloads.md): list the archives in the downloads folder with their Mod Organizer 2 state, match them to Mods, install and tidy them.
 - [The Mod list and its priority](mod-list-and-priority.md): list the Mods of a Profile, turn them on and off, move them, group them with separators, and manage their folders.
 - [The nvdata inspector](nvdata-inspector.md): dump and verify plugin, archive and mesh files for mod authors (planned; only small pieces exist today).
-- [The Raul program and its commands](raul-commands.md): what the new `raul` program does today, what the old Toolbox command line (`raul-legacy`) still does, and what is a stub.
+- [The Raul program and its commands](raul-commands.md): what the new `raul` program does today, what only the old Toolbox command line (`raul-legacy`) still does, and what is a stub.
 - [The Raul tool server](raul-mcp.md): `raul mcp` serves the jobs of the registry to an assistant over the Model Context Protocol, read and plan only, never a file path.
 - [The real-file lane](game-data-lane.md): run every reader of game files on your own game install, and get counts and no content.
 - [Undo and the trash](undo-and-trash.md): undo the last change to an Instance with `nvmod rollback`, and see or empty the trash that makes undo possible.

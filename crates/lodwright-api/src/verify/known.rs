@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: lodwright-rs/lodwright-cli
-//! The known-differences list of `verify --known-differences FILE`: block paths with the reason a difference is
+//! The known-differences list of a verification: block paths with the reason a difference is
 //! accepted and the release expected to remove it.
 //!
 //! One entry per line, three fields separated by tabs: the path relative to the folder (as `verify` prints it), the
@@ -54,16 +54,6 @@ pub fn parse(text: &str) -> Result<BTreeMap<String, Entry>, String> {
         }
     }
     Ok(list)
-}
-
-/// Read and parse the list in `file`.
-///
-/// # Errors
-/// A message naming the file and what is wrong with it.
-pub fn read(file: &str) -> Result<BTreeMap<String, Entry>, String> {
-    let text = std::fs::read_to_string(file)
-        .map_err(|e| format!("cannot read the known-differences list {file}: {e}"))?;
-    parse(&text).map_err(|e| format!("known-differences list {file}: {e}"))
 }
 
 /// Move the differences `list` names from `doc.differences` to `doc.known`, and list in `doc.stale` the entries no

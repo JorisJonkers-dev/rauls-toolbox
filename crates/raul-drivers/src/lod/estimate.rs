@@ -20,7 +20,7 @@ use nvmod_instance::NvmodInstance;
 use serde::{Deserialize, Serialize};
 
 /// What a run is expected to write and take.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct LodEstimate {
     /// Bytes of the terrain files the run writes.
     pub output_bytes: u64,
@@ -45,7 +45,7 @@ pub struct LodEstimate {
 }
 
 /// The seconds a step of a build is expected to take.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct StepSeconds {
     /// The step: `read_plugins`, `terrain`, `objects`, `trees`, `pack`, `manifest` or `add_mod`.
     pub step: String,
@@ -156,8 +156,22 @@ fn threads_of(request: &Request) -> u32 {
 /// The plan is refused, terrain LOD is switched off (the figures cover terrain only), the plugins cannot be read, or a
 /// world cannot be planned; each in words.
 pub fn estimate(instance: &NvmodInstance, profile: &str) -> Result<LodEstimate, String> {
+    estimate_of(instance, profile, &[], false)
+}
+
+/// [`estimate`] of a run over `worlds` (all of the settings' when empty), which may write inside a git working tree
+/// when `allow_in_repo` says so.
+///
+/// # Errors
+/// As [`estimate`].
+pub fn estimate_of(
+    instance: &NvmodInstance,
+    profile: &str,
+    worlds: &[String],
+    allow_in_repo: bool,
+) -> Result<LodEstimate, String> {
     let records = history::load(&instance.root, profile);
-    let raw = raw(instance, profile, &[], false)?;
+    let raw = raw(instance, profile, worlds, allow_in_repo)?;
     let plan = Plan {
         seconds: raw.estimate.expected_seconds,
         bytes: raw.estimate.output_bytes,
