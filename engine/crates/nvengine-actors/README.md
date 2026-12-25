@@ -15,7 +15,36 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 | `Wish`, `Wishes` | What the player wants their body to do in one tick, and all of this frame |
 | `WishCommand` | Resource: how a `Wish` becomes a command |
 
-An app adds one line to `EnginePlugins`: `.add_group(ActorPlugins)`.
+An app adds one line to `EnginePlugins`: `.add_group(ActorPlugins)`. It needs a game that has the people of `nvsim-actors`; see [Open](#open).
+
+## What a player can do
+
+| Action | Keys and mouse | Controller |
+| --- | --- | --- |
+| Walk ahead and back, to the sides | W and S, D and A | Left stick |
+| Run, for as long as it is held | Left Shift | Press the left stick |
+| Jump | Space | The lower button |
+| Look | Mouse | Right stick |
+
+The player can give every action other keys, like all actions of [nvengine-input](../nvengine-input). Two keys at once walk between both directions and no faster. A stick that is half way out walks at half the speed, and turns the view at a quarter of it, so that a small push aims finely.
+
+| Setting | Is | At first |
+| --- | --- | --- |
+| `view.mouse-speed` | How far the view turns for one step that the mouse counts, in thousandths of a degree | 60 |
+| `view.stick-speed` | How fast the view turns when the stick is all the way out, in degrees per second | 180 |
+| `view.inverted` | Whether up is down, for the mouse and the stick | off |
+| `view.field-of-view` | The angle between the lower and the upper edge of the picture, in degrees | 60 |
+| `view.height-of-eyes` | How high the eyes are above the ground, in centimetres | 165 |
+
+All of them count at once. They change the picture and what the player tells their body; no setting here changes the simulation.
+
+All numbers are choices of this engine. Three of them stand in for one of the original game that nobody has measured:
+
+| Number | Claim | Waits for |
+| --- | --- | --- |
+| 165 cm | The eyes of a standing player are about as high in the original. `[hypothesis]` | An observation of the height of a thing that is seen level with the horizon |
+| 60 degrees | The original shows about as much from the lower to the upper edge. `[hypothesis]` | An observation of how large a thing of known size is in the picture |
+| 40 % | Somebody who walks has about this share of the speed of somebody who runs. `[hypothesis]` | The observation of the speeds of a body, B2 of the first playable stretch |
 
 ## Where people are
 
@@ -60,3 +89,44 @@ Between the stages `Input` and `Step`, the player gets one `Wish` for each tick 
 - **Nobody else reads devices.** The actions are declared as `told`, and `nvengine-input` says what happened to them and where they stand with each tick. This crate sends with its `send`, and changes no state of the simulation in any other way.
 - **A menu that opens ends the walk with the next tick.** The wishes go on and say that the player stands. A jump that no tick has got yet is forgotten. A key that is held across the menu does nothing until it is pressed again; that is the rule of `nvengine-input` for every action.
 - **The same input for the same ticks gives the same wishes**, on every system and whatever the frame rate is. Everything between the actions and the wish is whole numbers. Which tick gets what a device told is a rule of `nvengine-input`: what was heard in a frame counts for its first tick. A recording that is played again has to begin when the player has a body that looks where it did.
+
+## What a drawing needs
+
+Nothing draws a `Figure` yet: every mesh of a `SceneFrame` is a file. This is what the change needs that draws it:
+
+1. **In [nvengine-render](../nvengine-render)**, because that crate cannot depend on this one: `Shape` moves there, and beside it come a state and a resource.
+
+   ```rust
+   pub struct ShapeState {
+       pub shape: Arc<Shape>,
+       pub place: Vec3,
+       pub rotation: Quat,
+   }
+
+   /// Who has shapes writes them before the stage `Present`, as with `CameraState`.
+   pub struct Shapes(pub BTreeMap<(InstanceId, u8), ShapeState>);
+   ```
+
+2. **`SceneFrame`** gets the field `shapes: Tracked<(InstanceId, u8), ShapeState>`, also in `all_new`. `SceneBuilder` calls `begin`, sets what is in `Shapes` and removes the rest. Both states are the one of this frame, because a `Figure` stands between its two ticks already. Whoever is not near is left out there, as with the meshes. Two states with one shape are compared by `Arc::ptr_eq` and not point by point.
+3. **`DigestBackend`** takes in the place and the rotation with the steps that it has for them, and the points, normals and triangles of each shape once.
+4. **This crate** keeps the two shapes of `FigureShapes` as `Arc`s, and writes `Shapes` from every `Figure` with the `FormId` of its `Person`: 0 is the body and 1 the head.
+5. **[nvengine-render-wgpu](../nvengine-render-wgpu)** makes one `Mesh` of triangles for each `Arc<Shape>`. The points, normals and numbers go in as they are: metres, Y up, -Z ahead, counterclockwise from outside. It gets one plain material, and each part its `Transform`.
+
+A skin takes the place of a figure without a change of `PersonMirror`: `FigurePlugin` then leaves out who has one.
+
+## Open
+
+- **`nvsim-game` has no people yet.** Following the rows of a store that is not there is a fault, so `ActorPlugins` joins `EnginePlugins` with the change that joins `nvsim-actors` to the game.
+- **Nobody is steered yet.** `WishCommand` gives no command until `nvsim-game` has the one of `nvsim-actors`. Then its default becomes this, and nothing else changes:
+
+  ```rust
+  |Wish { direction, share, look, jump }| {
+      let (walk, around, up) = (Walk { direction, share }, look.around(), look.up());
+      Some(ActorCommand::from(steer::Command { walk, around, up, jump }).into())
+  }
+  ```
+
+- **Something that turns the player**, such as a door or a script, does not turn the view: only a new body does. The row says where the body looks and not who turned it, so it needs an answer from the simulation.
+- **Another game that stands at exactly the tick of the last one**, such as a new game after one that never ran, is not noticed before its first rows. The wishes of that one frame are still made with the look of the last game.
+- **The space of the camera.** When a scene says in which space it is seen, `see` in `src/own.rs` takes that of the own body.
+- No collisions, no guess of where the own body will be, no view from behind, and no own body in the picture.
