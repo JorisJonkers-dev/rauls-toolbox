@@ -54,9 +54,39 @@ Which kind of key gives which curve is in the claims C22 to C37 of the spec. The
 
 How a sequence repeats, how fast it runs and how several are mixed is the business of whoever plays it. `Sequence` only says what the file asks for.
 
+## The solid shapes of a model
+
+`solid::SolidModel::read` gives what a body bumps into: the bodies of a model with their shapes. A body has the name of its node, its layer, how it may move, what it weighs, and whether its node is hidden. All of that is passed on as the file has it, and what follows from it is the business of whoever moves bodies. A shape is a box, a ball, a capsule, a hull as its points, or a mesh of triangles, with its place in the space of the model and one name for what it is made of (`Material::name`). Nothing is united, and no triangles are made out of a hull.
+
+**The unit.** All lengths are units of the plugin files, like the places of drawn vertices. The blocks of solid shapes have a unit of their own, and the reader multiplies every length in them by 7 (`solid::UNITS`): places, sizes, radii and points. That is claim C11 of [the spec](../../specs/nif/solid-shapes.md), a `[hypothesis]` that the request [nif-solid-unit](../../specs/observations/nif-solid-unit.md) puts to the player's files. One kind of mesh, `bhkNiTriStripsShape`, uses the block of drawn meshes for its points, and those stay as they are (C34, `[hypothesis]`). A place has one scale, that of the nodes. It is not in the lengths, so they still have to go through it.
+
+**What is read, left out and refused.**
+
+| Kind of block | What happens |
+| --- | --- |
+| `bhkCollisionObject` with `bhkRigidBody` or `bhkRigidBodyT` | Read. A plain body stands where its node stands, the other one has a place of its own |
+| Boxes, balls, capsules, hulls | Read |
+| Several balls in one block | Read. Each is a shape of its own |
+| Lists, turned shapes, search trees | Read: the shapes in them. The tree itself is passed over |
+| Packed meshes and meshes of strips | Read. Each piece of a packed mesh is a shape with its own material and filter |
+| The bodies of bones, joints | Left out: `Why::Ragdoll` and `Why::Joint` |
+| Bodies that only notice what enters them | Left out: `Why::Region` |
+| Cylinders, planes, and every kind that is not known | Left out: `Why::Unknown`. The rest of the model is there |
+| Points in a shorter form that no page settles | Left out: `Why::Packed` |
+| A shape that is mirrored, stretched or scaled to nothing, a body whose turn is none | Left out: `Why::Place`. A turn may be a hundredth off |
+| A shape without a size, a point or a triangle | Left out: `Why::Empty` |
+| A search tree with a scale | Its shape is read, and the tree is named: `Why::Scale` |
+| A damaged block of a kind that is read, also with a number above a thousand million or a triangle in two pieces | The file is refused, with the block and the reason |
+
+What moves by itself is there at rest: a controller on a node is named with `Why::Movement`, and its body stands where the file puts it.
+
+What it reads rests on the claims C1 to C38 of the spec. 16 of them are hypotheses with twelve observation requests: the unit, which way turns go, whether the thin skin of a box lies outside of it, which of several materials counts, and others.
+
+`SolidModel::to_file` makes a file from shapes that were made in code. It is for tests: a hull is written without its planes and a mesh with an empty search tree, and nobody has tried such a file in the game.
+
 ## Limits
 
-A damaged file is refused with the block and the reason: a tree that contains itself, a bone that is not in the tree, a weight for a bone or a vertex that is not there, a triangle without its corners, a key before the one in front of it, a curve that runs past its list. Every count is compared with what is left of the block before anything is made, and what a file leaves to the reader, such as the triangles of a strip, counts as well. All skins of a file together may take 64 MiB, and so may its animations (`MAX_BYTES`).
+A damaged file is refused with the block and the reason: a tree that contains itself, a bone that is not in the tree, a weight for a bone or a vertex that is not there, a triangle without its corners, a key before the one in front of it, a curve that runs past its list. Every count is compared with what is left of the block before anything is made, and what a file leaves to the reader, such as the triangles of a strip, counts as well. All skins of a file together may take 64 MiB, and so may its animations and its solid shapes (`MAX_BYTES`). Solid shapes may stand in each other up to 32 deep, and a shape that contains itself is refused.
 
 [fuzz](fuzz/README.md) holds the fuzz targets of these readers.
 

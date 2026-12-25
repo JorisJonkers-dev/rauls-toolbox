@@ -189,7 +189,7 @@ pub struct LeftOut {
     pub why: Why,
 }
 
-/// Why something is not in the parts of a model.
+/// Why something is not in what was read of a model.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Why {
     /// This reader does not know the type. What is below it is left out with it.
@@ -198,14 +198,27 @@ pub enum Why {
     Skin,
     /// A shape or a node that the file says not to show, with what is below it (claim M1).
     Hidden,
-    /// A shape without a triangle.
+    /// A shape without a triangle, or a solid one without anything in it.
     Empty,
     /// What makes a part move. The part is there, and rests.
     Movement,
-    /// The body for the physics of the game.
+    /// The body for the physics of the game, which [`SolidModel`](crate::solid::SolidModel) reads.
     Physics,
     /// A property that this reader does not know, or one of a node. The parts are there without it.
     Property,
+    /// The body of a bone, with which a person or a creature falls down.
+    Ragdoll,
+    /// A body that nothing bumps into: it only notices what comes into it.
+    Region,
+    /// What holds two bodies together. The bodies are there without it.
+    Joint,
+    /// Something solid that is mirrored, stretched, or scaled to nothing. A turn, one scale and a move are read.
+    Place,
+    /// A solid mesh whose points are packed in a way that no documentation settles.
+    Packed,
+    /// The scale of a search tree, which is not 1 and of which no documentation says what it does. The solid shapes of
+    /// the tree are there without it.
+    Scale,
 }
 
 /// Why nothing is read of a model.

@@ -103,3 +103,17 @@ title = "Refuse a damaged skeleton, skin or animation with the reason"
 status = "implemented"
 notes = "A tree that contains itself, a bone, vertex or corner that is not there, a key out of order and a count beyond the file are typed errors, never a panic, and memory has a limit."
 evidence = ["crates/nvdata-nif/src/links.rs"]
+
+[[item]]
+id = "nif_solid_shapes"
+title = "Read what a mesh is made of for a body that bumps into it"
+status = "implemented"
+notes = "A model gives its bodies with their layer, motion and mass, and their boxes, balls, capsules, hulls and meshes of triangles, each with its place in the model, its material and lengths in the unit of the plugin files. The unit and 15 other points are hypotheses with open observation requests (specs/nif/solid-shapes.md)."
+evidence = ["crates/nvdata-nif/src/solid.rs"]
+
+[[item]]
+id = "nif_solid_hostile_input"
+title = "Refuse damaged solid shapes in a mesh with the reason"
+status = "implemented"
+notes = "A shape that contains itself, a corner or a piece that is not there, a number that is none and a count beyond the file are typed errors, never a panic, memory has a limit, and a kind of block that is not known is named and leaves the rest readable."
+evidence = ["crates/nvdata-nif/src/solid/read.rs"]

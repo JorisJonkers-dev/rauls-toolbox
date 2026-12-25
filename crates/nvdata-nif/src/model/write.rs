@@ -201,7 +201,7 @@ fn alpha_flags(alpha: Alpha) -> u16 {
     blend | test
 }
 
-fn data(part: &ModelPart) -> Result<NiTriShapeData> {
+pub(crate) fn data(part: &ModelPart) -> Result<NiTriShapeData> {
     let short = |length| u16::try_from(length).map_err(|_| NifError::Inconsistent("a large part"));
     let triangles = short(part.triangles.len())?;
     let length = |v: &[f32; 3]| v.iter().map(|n| n * n).sum::<f32>().sqrt();
