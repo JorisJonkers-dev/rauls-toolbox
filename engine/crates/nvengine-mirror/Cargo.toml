@@ -1,0 +1,20 @@
+[package]
+name = "nvengine-mirror"
+description = "Entities that follow the simulation: one trait for each kind of row, and one plugin that runs them all"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[package.metadata.raul]
+role = "adapter"
+
+[dependencies]
+bevy.workspace = true
+nvdata-resolve = { path = "../../../crates/nvdata-resolve" }
+nvengine-loop = { path = "../nvengine-loop" }
+nvsim-core = { path = "../../../crates/nvsim-core" }
+
+[lints]
+workspace = true
