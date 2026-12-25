@@ -432,7 +432,7 @@ jobs:
       - if: hashFiles('crates/tally*/Cargo.toml') != ''
         uses: ./.github/actions/setup
         with:
-          cache-key: tally
+          cache-key: xtask
       - name: Every catalogue passes, and no catalogue id is removed
         if: hashFiles('crates/tally*/Cargo.toml') != ''
         run: cargo xtask catalogue check --base "$BASE"

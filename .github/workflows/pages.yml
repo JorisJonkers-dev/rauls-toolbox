@@ -60,7 +60,9 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
-          cache-key: tally
+          # The tools of the repository, which every Guard and Plan builds too. The daily run saves them for all.
+          cache-key: xtask
+          cache-save: ${{ github.event_name != 'push' }}
       # Its answer names the address of the site.
       - id: pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
