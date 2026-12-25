@@ -63,9 +63,9 @@ The older command `nvmod saves` still exists and follows the same rules. It take
 
 ## Limits and known faults
 
-- The crate has a guard that compares save folders across a run (`guard.rs`, tested), but `nvmod run` does not call it:
-  the code of `run` has no reference to saves, so a run is not checked for changed saves. Whether to wire the guard in is
-  the owner's decision; the help of `saves checksum` and the comment of `guard.rs` now say that it is not wired.
+- `raul play` and `raul run` compare the save folders before and after ([Run the game or a tool](launch-and-run.md)), and
+  `raul play` also makes a backup first when the newest one does not hold every save. The older `nvmod run` does neither.
+- No backup is ever removed by itself, so the backups of `raul play` take more disk space over time.
 - Only `.fos` saves and their `.nvse` co-saves. `restore` does not remove saves that were made after the backup.
 - `backup` copies saves only; the lists and INIs of a Profile are [Backups](backups.md).
 - The header read is bounded and the layout is unverified, as above.

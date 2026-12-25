@@ -1,6 +1,108 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /* Generated from jobs.json by `pnpm types`. Do not edit. */
 
+/** What `addons list` and `addons apply` are asked. */
+export interface AddonsApplyRequest {
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** One add-on in a Profile. */
+export interface AddonsApplyOutcomeAddonState {
+  /** What this run changed, one sentence each; empty when nothing changed. */
+  changes: string[]
+  /** Whether the Profile lists the Mod, and if so whether it enables it; `null` when it does not list it. */
+  enabled?: boolean | null
+  /** Why it failed; `null` unless `status` is `failed`. */
+  error?: string | null
+  /** The add-on's id. */
+  id: string
+  /** The Mod's folder name. */
+  name: string
+  /** The plugin it writes. */
+  plugin: string
+  /** Where it stands. */
+  status: AddonsApplyOutcomeStatus
+  /** One sentence for people. */
+  summary: string
+  /** The plugin it is for. */
+  trigger_plugin: string
+  /** Its version. */
+  version: number
+}
+
+/** Where an add-on stands in a Profile. */
+export type AddonsApplyOutcomeStatus = 'not_needed' | 'up_to_date' | 'out_of_date' | 'added' | 'updated' | 'turned_off' | 'failed'
+
+/** The add-ons of a Profile (Contract `raul-addons`, version 1). */
+export interface AddonsApplyOutcome {
+  /** Every add-on raul knows, in the list's order. */
+  addons: AddonsApplyOutcomeAddonState[]
+  /** Always `raul-addons`. */
+  contract: 'raul-addons'
+  /** Nothing was written: `raul addons list`, or `apply --dry-run`. */
+  dry_run: boolean
+  /** The Instance. */
+  instance: string
+  /** The Profile. */
+  profile: string
+  /** The document version; 1. */
+  schema_version: 1
+}
+
+/** What `addons list` and `addons apply` are asked. */
+export interface AddonsListRequest {
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** One add-on in a Profile. */
+export interface AddonsListOutcomeAddonState {
+  /** What this run changed, one sentence each; empty when nothing changed. */
+  changes: string[]
+  /** Whether the Profile lists the Mod, and if so whether it enables it; `null` when it does not list it. */
+  enabled?: boolean | null
+  /** Why it failed; `null` unless `status` is `failed`. */
+  error?: string | null
+  /** The add-on's id. */
+  id: string
+  /** The Mod's folder name. */
+  name: string
+  /** The plugin it writes. */
+  plugin: string
+  /** Where it stands. */
+  status: AddonsListOutcomeStatus
+  /** One sentence for people. */
+  summary: string
+  /** The plugin it is for. */
+  trigger_plugin: string
+  /** Its version. */
+  version: number
+}
+
+/** Where an add-on stands in a Profile. */
+export type AddonsListOutcomeStatus = 'not_needed' | 'up_to_date' | 'out_of_date' | 'added' | 'updated' | 'turned_off' | 'failed'
+
+/** The add-ons of a Profile (Contract `raul-addons`, version 1). */
+export interface AddonsListOutcome {
+  /** Every add-on raul knows, in the list's order. */
+  addons: AddonsListOutcomeAddonState[]
+  /** Always `raul-addons`. */
+  contract: 'raul-addons'
+  /** Nothing was written: `raul addons list`, or `apply --dry-run`. */
+  dry_run: boolean
+  /** The Instance. */
+  instance: string
+  /** The Profile. */
+  profile: string
+  /** The document version; 1. */
+  schema_version: 1
+}
+
 /** What `backup create` is asked. */
 export interface BackupCreateRequest {
   /** The name of the Instance. Without it, the current Instance. */
@@ -206,6 +308,207 @@ export interface DoctorOutcome {
   target: string
 }
 
+/** What `engine status` is asked. */
+export interface EngineStatusRequest {
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+}
+
+/** What is known of one engine. */
+export interface EngineStatusOutcomeEngineLine {
+  /** Whether the Instance is played with it. */
+  chosen: boolean
+  /** The engine. */
+  engine: EngineStatusOutcomeEngineName
+  /** Why it cannot start the game, or what to know about it. */
+  note?: string | null
+  /** The most plugins it takes. None is no limit, or not known. */
+  plugin_limit?: number | null
+  /** Its program, when there is one. */
+  program?: string | null
+  /** Whether it can start the game on this machine now. */
+  ready: boolean
+  /** The version it gives. */
+  version?: string | null
+}
+
+/** An engine, by the name a person types. */
+export type EngineStatusOutcomeEngineName = 'nvengine' | 'nv-rs' | 'original'
+
+/** The engine of an Instance, and what is known of each. */
+export interface EngineStatusOutcome {
+  /** The engine that plays it. */
+  engine: EngineStatusOutcomeEngineName
+  /** Every engine Raul knows. */
+  engines: EngineStatusOutcomeEngineLine[]
+  /** The name of the Instance. */
+  instance: string
+  /** How many plugins are active in its Profile, when one can be chosen. */
+  plugins?: number | null
+}
+
+/** An engine, by the name a person types. */
+export type EngineUseRequestEngineName = 'nvengine' | 'nv-rs' | 'original'
+
+/** What `engine use` is asked. */
+export interface EngineUseRequest {
+  /** The engine: `nvengine`, `nv-rs` or `original`, the game's own. */
+  engine: EngineUseRequestEngineName
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+}
+
+/** An engine, by the name a person types. */
+export type EngineUseOutcomeEngineName = 'nvengine' | 'nv-rs' | 'original'
+
+/** What `engine use` did. */
+export interface EngineUseOutcome {
+  /** The engine that played it before. */
+  before: EngineUseOutcomeEngineName
+  /** The engine that plays it now. */
+  engine: EngineUseOutcomeEngineName
+  /** The name of the Instance. */
+  instance: string
+  /** Why the engine cannot start the game now, when it cannot. */
+  note?: string | null
+}
+
+/** What `exec add` is asked. */
+export interface ExecAddRequest {
+  /** Its arguments as one text, with double quotes around words with a space. `%DATA%` is the folder of the merged Mods, `%INSTANCE%` that of the Instance, and `%PROFILE%` the name of the Profile. */
+  arguments?: string
+  /** The program. */
+  binary: string
+  /** Leave the program out of the lists. */
+  hidden?: boolean
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The Steam app id for a program that runs through Proton. Without it, that of the game. */
+  steam_app_id?: number | null
+  /** The title, which `raul run` takes. */
+  title: string
+  /** The folder to run it in. Without it, the program's own. */
+  working_directory?: string | null
+}
+
+/** What a job that changes an Instance did. */
+export interface ExecAddOutcome {
+  /** What was changed, one line each. Empty when there was nothing to change. */
+  changes: string[]
+  /** The Profile that was changed, when the change was to one. */
+  profile?: string | null
+  /** The whole report of the change, as the rules of the mod manager return it. */
+  report: unknown
+  /** Whether the change is in the journal of the Instance, so that one undo takes it back. */
+  undo: boolean
+}
+
+/** What `exec edit` is asked. What is not given stays. */
+export interface ExecEditRequest {
+  /** Other arguments. An empty text takes them away. */
+  arguments?: string | null
+  /** Another program file. */
+  binary?: string | null
+  /** Leave the program out of the lists. */
+  hidden?: boolean
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** Another title. */
+  new_title?: string | null
+  /** Another Steam app id. 0 goes back to that of the game. */
+  steam_app_id?: number | null
+  /** The title of the program. */
+  title: string
+  /** Show the program in the lists again. */
+  visible?: boolean
+  /** Another folder to run it in. An empty text goes back to the program's own. */
+  working_directory?: string | null
+}
+
+/** What a job that changes an Instance did. */
+export interface ExecEditOutcome {
+  /** What was changed, one line each. Empty when there was nothing to change. */
+  changes: string[]
+  /** The Profile that was changed, when the change was to one. */
+  profile?: string | null
+  /** The whole report of the change, as the rules of the mod manager return it. */
+  report: unknown
+  /** Whether the change is in the journal of the Instance, so that one undo takes it back. */
+  undo: boolean
+}
+
+/** What `exec import` is asked. */
+export interface ExecImportRequest {
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The folder of the Mod Organizer 2 instance. */
+  mo2: string
+}
+
+/** What a job that changes an Instance did. */
+export interface ExecImportOutcome {
+  /** What was changed, one line each. Empty when there was nothing to change. */
+  changes: string[]
+  /** The Profile that was changed, when the change was to one. */
+  profile?: string | null
+  /** The whole report of the change, as the rules of the mod manager return it. */
+  report: unknown
+  /** Whether the change is in the journal of the Instance, so that one undo takes it back. */
+  undo: boolean
+}
+
+/** What `exec list` is asked. */
+export interface ExecListRequest {
+  /** List also the programs that are hidden. */
+  all?: boolean
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+}
+
+/** One program of the list. */
+export interface ExecListOutcomeProgramLine {
+  /** Its arguments as one text. */
+  arguments: string
+  /** The program. */
+  binary: string
+  /** Whether it is left out of the lists. */
+  hidden: boolean
+  /** Its Steam app id, when it is not that of the game. */
+  steam_app_id?: number | null
+  /** The title. */
+  title: string
+  /** The folder it runs in, when it is not its own. */
+  working_directory?: string | null
+}
+
+/** The programs that an Instance knows. */
+export interface ExecListOutcome {
+  /** How many hidden ones are not in it. */
+  hidden: number
+  /** The programs, in the order of the list. */
+  programs: ExecListOutcomeProgramLine[]
+}
+
+/** What `exec remove` is asked. */
+export interface ExecRemoveRequest {
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The title of the program. */
+  title: string
+}
+
+/** What a job that changes an Instance did. */
+export interface ExecRemoveOutcome {
+  /** What was changed, one line each. Empty when there was nothing to change. */
+  changes: string[]
+  /** The Profile that was changed, when the change was to one. */
+  profile?: string | null
+  /** The whole report of the change, as the rules of the mod manager return it. */
+  report: unknown
+  /** Whether the change is in the journal of the Instance, so that one undo takes it back. */
+  undo: boolean
+}
+
 /** What to look at. */
 export interface GameFindRequest {
   /** A folder to look at. Repeat it for more folders. Without it, the folders of the settings and the usual places of the machine are looked at. */
@@ -240,6 +543,110 @@ export interface GameFindOutcome {
   installs: GameFindOutcomeFoundInstall[]
   /** How many folders were looked at. The usual places of the machine count as one. */
   looked_at: number
+}
+
+/** What `inspect catalog` is asked. */
+export interface InspectCatalogRequest {
+  /** The name of the Instance whose installed nv-rs is looked at. Without it, the current Instance, if there is one. */
+  instance?: string | null
+}
+
+/** How much of a script extender the installed nv-rs has. */
+export interface InspectCatalogOutcomeExtenderCoverage {
+  /** The id of the extender. */
+  id: string
+  /** How many of its commands nv-rs has. */
+  implemented: number
+  /** Its name. */
+  name: string
+  /** How many it has itself. */
+  total: number
+}
+
+/** A script extender plugin that Raul knows. */
+export interface InspectCatalogOutcomeKnownDll {
+  /** The day it was last checked. */
+  checked_on: string
+  /** The name of its file. */
+  dll: string
+  /** Its id. */
+  id: string
+  /** The number of its mod on Nexus Mods, as text, when it is recorded. */
+  nexus_mod_id?: string | null
+  /** What provides it in nv-rs. */
+  nv_rs: string
+  /** Whether what is said here was observed. If not, it comes from a document. */
+  observed: boolean
+  /** What provides it in the original game. */
+  original: string
+}
+
+/** The catalogue of script extender plugins. */
+export interface InspectCatalogOutcome {
+  /** What the installed nv-rs of the Instance says it has. Empty when that is not known. */
+  nv_rs: InspectCatalogOutcomeExtenderCoverage[]
+  /** Why nothing is known of an installed nv-rs, when an Instance was looked at. */
+  nv_rs_unknown?: string | null
+  /** The plugins, in the order of the catalogue. */
+  plugins: InspectCatalogOutcomeKnownDll[]
+}
+
+/** What `inspect nvse-usage` is asked. */
+export interface InspectNvseUsageRequest {
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** A list with the names of commands: on each line the opcode in hexadecimal digits, a tab, and the name. */
+  names?: string | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** One command of an extender that a script calls. */
+export interface InspectNvseUsageOutcomeCommandUse {
+  /** How many calls there are. */
+  calls: number
+  /** The id of the extender that has it, or `unknown`. */
+  extender: string
+  /** Whether the installed nv-rs has it: `built`, `missing`, or `unchecked` when that cannot be told. */
+  in_nv_rs: string
+  /** Its name, when the list of names has it. */
+  name?: string | null
+  /** The opcode, as `0x` and four digits. */
+  opcode: string
+  /** The plugins whose scripts call it. */
+  plugins: string[]
+}
+
+/** The commands of the script extenders that a Profile uses. */
+export interface InspectNvseUsageOutcome {
+  /** What came of the file of the installed nv-rs: `used`, `missing` or `invalid`. */
+  capabilities: string
+  /** The commands, the one with the most calls first. */
+  commands: InspectNvseUsageOutcomeCommandUse[]
+  /** The plugins that could not be read. */
+  plugins_not_read: string[]
+  /** How many plugins were read. */
+  plugins_read: number
+  /** The Profile. */
+  profile: string
+  /** How many compiled scripts they have. */
+  scripts: number
+}
+
+/** What `inspect pe` is asked. */
+export interface InspectPeRequest {
+  /** The program or the DLL. */
+  file: string
+}
+
+/** What a program or a DLL says about itself. */
+export interface InspectPeOutcome {
+  /** The file. */
+  file: string
+  /** The same, one line each. */
+  lines: string[]
+  /** The machine type, the flags, the versions, the exports, the imports and the view of the script extender. */
+  report: unknown
 }
 
 /** What `instance import-mo2` is asked. */
@@ -3463,6 +3870,73 @@ export interface PicksSetOutcome {
   undo: boolean
 }
 
+/** An engine, by the name a person types. */
+export type PlayRequestEngineName = 'nvengine' | 'nv-rs' | 'original'
+
+/** What `play` is asked. */
+export interface PlayRequest {
+  /** The engine for this time only. Without it, the engine of the Instance (`raul engine use`). */
+  engine?: PlayRequestEngineName | null
+  /** The program of the engine, for a build of your own. Without it, the installed one. */
+  engine_program?: string | null
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** Make no backup of the saves before the start. */
+  no_backup?: boolean
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+  /** The Proton program that starts the original engine. Without it, `proton` on the search path. */
+  proton?: string | null
+  /** Build the Staging tree again even when it is current. */
+  restage?: boolean
+}
+
+/** An engine, by the name a person types. */
+export type PlayOutcomeEngineName = 'nvengine' | 'nv-rs' | 'original'
+
+/** How a game ended. */
+export type PlayOutcomeGameEnd = 'quit' | 'stopped' | 'failed'
+
+/** A save file that is another one after the program ended. */
+export interface PlayOutcomeSaveChange {
+  /** `added`, `modified` or `removed`. */
+  change: string
+  /** Whether the Profile was meant to change there. */
+  expected: boolean
+  /** The folder: `active` for the one the Profile saves to, `shared`, or `profile` and a name. */
+  folder: string
+  /** The name of the file. */
+  name: string
+}
+
+/** What came of a game. */
+export interface PlayOutcome {
+  /** The backup of the saves that was made before the start, by its id. */
+  backup?: string | null
+  /** How many files of the Profile the program changed in the Wine prefix. They are in the Profile now. */
+  collected: number
+  /** How the game ended. */
+  ended: PlayOutcomeGameEnd
+  /** The engine. */
+  engine: PlayOutcomeEngineName
+  /** The warnings and errors that the engine gave, the first 20. */
+  engine_says: string[]
+  /** What was left out, and why. */
+  notes: string[]
+  /** The Profile. */
+  profile: string
+  /** The save files that are new, changed or gone. */
+  saves: PlayOutcomeSaveChange[]
+  /** How long the program ran, in seconds. */
+  seconds: number
+  /** How many files the Staging tree has, when it was built. */
+  staged?: number | null
+  /** What to look at. */
+  warnings: string[]
+  /** Why it failed. */
+  why?: string | null
+}
+
 /** What `plugins disable` is asked. */
 export interface PluginsDisableRequest {
   /** The name of the Instance. Without it, the current Instance. */
@@ -3845,6 +4319,60 @@ export interface ProfileStageOutcome {
   report: unknown
   /** The folder of the tree. */
   tree: string
+}
+
+/** What `run` is asked. */
+export interface RunRequest {
+  /** The arguments of the program, after its own from the list. Put `--` before one that starts with a hyphen. */
+  args?: string[]
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** Leave the Staging tree as it is, also when it is old. */
+  no_stage?: boolean
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+  /** The program: a title from `raul exec list`, or a path. */
+  program: string
+  /** The Proton program that starts a Windows program. Without it, `proton` on the search path. */
+  proton?: string | null
+  /** Build the Staging tree again even when it is current. */
+  restage?: boolean
+}
+
+/** A save file that is another one after the program ended. */
+export interface RunOutcomeSaveChange {
+  /** `added`, `modified` or `removed`. */
+  change: string
+  /** Whether the Profile was meant to change there. */
+  expected: boolean
+  /** The folder: `active` for the one the Profile saves to, `shared`, or `profile` and a name. */
+  folder: string
+  /** The name of the file. */
+  name: string
+}
+
+/** What came of a program. */
+export interface RunOutcome {
+  /** The backup of the saves that was made before the start, by its id. */
+  backup?: string | null
+  /** How many files of the Profile the program changed in the Wine prefix. They are in the Profile now. */
+  collected: number
+  /** The exit code of the program. None when it was asked to stop. */
+  exit_code?: number | null
+  /** What was left out, and why. */
+  notes: string[]
+  /** The Profile. */
+  profile: string
+  /** The program, by its title or its path. */
+  program: string
+  /** The save files that are new, changed or gone. */
+  saves: RunOutcomeSaveChange[]
+  /** How long the program ran, in seconds. */
+  seconds: number
+  /** How many files the Staging tree has, when it was built. */
+  staged?: number | null
+  /** What to look at. */
+  warnings: string[]
 }
 
 /** What a job on the saves of one Profile is asked: `saves list`, `check`, `checksum` and `backup`. */
@@ -4317,6 +4845,130 @@ export interface SortRulesUpdateOutcome {
   version?: string | null
 }
 
+/** What `tools fetch` is asked. */
+export interface ToolsFetchRequest {
+  /** The name of the Instance whose confirmed checksums count. Without it, the current Instance, if there is one. */
+  instance?: string | null
+  /** Another lock file than the one of Raul. It is trusted as written. */
+  lock?: string | null
+  /** The name of the tool. */
+  tool: string
+}
+
+/** A tool that is in the store now. */
+export interface ToolsFetchOutcome {
+  /** The checks it passed, one line each. */
+  checks: string[]
+  /** Whether it was fetched now. If not, it was here already. */
+  fetched: boolean
+  /** Its file. */
+  path: string
+  /** The SHA-256 of the file. */
+  sha256: string
+  /** Its name. */
+  tool: string
+  /** Its version. */
+  version: string
+}
+
+/** What `tools list` and `tools verify` are asked. */
+export interface ToolsListRequest {
+  /** The name of the Instance whose confirmed checksums count. Without it, the current Instance, if there is one. */
+  instance?: string | null
+  /** Another lock file than the one of Raul. It is trusted as written. */
+  lock?: string | null
+}
+
+/** One pinned tool. */
+export interface ToolsListOutcomeTool {
+  /** What a person should know about it. */
+  detail: string
+  /** Its name. */
+  name: string
+  /** `linked`, `no-asset`, `needs-trust`, `not-fetched`, `verified` or `corrupt`. */
+  state: string
+  /** Its version. */
+  version: string
+}
+
+/** The pinned tools. */
+export interface ToolsListOutcome {
+  /** The tools, in the order of the lock file. */
+  tools: ToolsListOutcomeTool[]
+}
+
+/** What `tools run` is asked. */
+export interface ToolsRunRequest {
+  /** The arguments of the tool, one word each. Those that start with a hyphen come after `--`. */
+  args?: string[]
+  /** The name of the Instance whose confirmed checksums count. Without it, the current Instance, if there is one. */
+  instance?: string | null
+  /** Another lock file than the one of Raul. It is trusted as written. */
+  lock?: string | null
+  /** The name of the tool. */
+  tool: string
+}
+
+/** How a tool ended. */
+export interface ToolsRunOutcome {
+  /** Its exit code. */
+  exit_code: number
+  /** The name of the tool. */
+  tool: string
+}
+
+/** What `tools trust` is asked. */
+export interface ToolsTrustRequest {
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** Another lock file than the one of Raul. It is trusted as written. */
+  lock?: string | null
+  /** The SHA-256 of the file, once you compared it with what the publisher says. Without it, the command only shows which one the download has. */
+  sha256?: string | null
+  /** The name of the tool. */
+  tool: string
+  /** Its version in the lock file. */
+  tool_version: string
+}
+
+/** A checksum that is confirmed now. */
+export interface ToolsTrustOutcome {
+  /** The file of the Instance that records it. */
+  recorded_in: string
+  /** The confirmed SHA-256. */
+  sha256: string
+  /** The name of the tool. */
+  tool: string
+  /** Its version. */
+  version: string
+}
+
+/** What `tools list` and `tools verify` are asked. */
+export interface ToolsVerifyRequest {
+  /** The name of the Instance whose confirmed checksums count. Without it, the current Instance, if there is one. */
+  instance?: string | null
+  /** Another lock file than the one of Raul. It is trusted as written. */
+  lock?: string | null
+}
+
+/** One pinned tool. */
+export interface ToolsVerifyOutcomeTool {
+  /** What a person should know about it. */
+  detail: string
+  /** Its name. */
+  name: string
+  /** `linked`, `no-asset`, `needs-trust`, `not-fetched`, `verified` or `corrupt`. */
+  state: string
+  /** Its version. */
+  version: string
+}
+
+/** The pinned tools. */
+export interface ToolsVerifyOutcome {
+  /** The tools, in the order of the lock file. */
+  tools: ToolsVerifyOutcomeTool[]
+}
+
 /** What `ttw extract` is asked. */
 export interface TtwExtractRequest {
   /** The folder to make for the files. One that is there already is refused. */
@@ -4589,6 +5241,8 @@ export type RunEvent = {
 
 /** The request and the outcome of each job that this build knows, by the name of the job. */
 export interface JobTypes {
+  addons_apply: { request: AddonsApplyRequest; outcome: AddonsApplyOutcome }
+  addons_list: { request: AddonsListRequest; outcome: AddonsListOutcome }
   backup_create: { request: BackupCreateRequest; outcome: BackupCreateOutcome }
   backup_list: { request: BackupListRequest; outcome: BackupListOutcome }
   backup_pin: { request: BackupPinRequest; outcome: BackupPinOutcome }
@@ -4596,7 +5250,17 @@ export interface JobTypes {
   backup_restore: { request: BackupRestoreRequest; outcome: BackupRestoreOutcome }
   backup_unpin: { request: BackupUnpinRequest; outcome: BackupUnpinOutcome }
   doctor: { request: DoctorRequest; outcome: DoctorOutcome }
+  engine_status: { request: EngineStatusRequest; outcome: EngineStatusOutcome }
+  engine_use: { request: EngineUseRequest; outcome: EngineUseOutcome }
+  exec_add: { request: ExecAddRequest; outcome: ExecAddOutcome }
+  exec_edit: { request: ExecEditRequest; outcome: ExecEditOutcome }
+  exec_import: { request: ExecImportRequest; outcome: ExecImportOutcome }
+  exec_list: { request: ExecListRequest; outcome: ExecListOutcome }
+  exec_remove: { request: ExecRemoveRequest; outcome: ExecRemoveOutcome }
   game_find: { request: GameFindRequest; outcome: GameFindOutcome }
+  inspect_catalog: { request: InspectCatalogRequest; outcome: InspectCatalogOutcome }
+  inspect_nvse_usage: { request: InspectNvseUsageRequest; outcome: InspectNvseUsageOutcome }
+  inspect_pe: { request: InspectPeRequest; outcome: InspectPeOutcome }
   instance_import_mo2: { request: InstanceImportMo2Request; outcome: InstanceImportMo2Outcome }
   instance_init: { request: InstanceInitRequest; outcome: InstanceInitOutcome }
   instance_trash: { request: InstanceTrashRequest; outcome: InstanceTrashOutcome }
@@ -4660,6 +5324,7 @@ export interface JobTypes {
   picks_list: { request: PicksListRequest; outcome: PicksListOutcome }
   picks_rules: { request: PicksRulesRequest; outcome: PicksRulesOutcome }
   picks_set: { request: PicksSetRequest; outcome: PicksSetOutcome }
+  play: { request: PlayRequest; outcome: PlayOutcome }
   plugins_disable: { request: PluginsDisableRequest; outcome: PluginsDisableOutcome }
   plugins_enable: { request: PluginsEnableRequest; outcome: PluginsEnableOutcome }
   plugins_list: { request: PluginsListRequest; outcome: PluginsListOutcome }
@@ -4674,6 +5339,7 @@ export interface JobTypes {
   profile_select: { request: ProfileSelectRequest; outcome: ProfileSelectOutcome }
   profile_set: { request: ProfileSetRequest; outcome: ProfileSetOutcome }
   profile_stage: { request: ProfileStageRequest; outcome: ProfileStageOutcome }
+  run: { request: RunRequest; outcome: RunOutcome }
   saves_backup: { request: SavesBackupRequest; outcome: SavesBackupOutcome }
   saves_check: { request: SavesCheckRequest; outcome: SavesCheckOutcome }
   saves_checksum: { request: SavesChecksumRequest; outcome: SavesChecksumOutcome }
@@ -4685,6 +5351,11 @@ export interface JobTypes {
   sort_files: { request: SortFilesRequest; outcome: SortFilesOutcome }
   sort_rules_status: { request: SortRulesStatusRequest; outcome: SortRulesStatusOutcome }
   sort_rules_update: { request: SortRulesUpdateRequest; outcome: SortRulesUpdateOutcome }
+  tools_fetch: { request: ToolsFetchRequest; outcome: ToolsFetchOutcome }
+  tools_list: { request: ToolsListRequest; outcome: ToolsListOutcome }
+  tools_run: { request: ToolsRunRequest; outcome: ToolsRunOutcome }
+  tools_trust: { request: ToolsTrustRequest; outcome: ToolsTrustOutcome }
+  tools_verify: { request: ToolsVerifyRequest; outcome: ToolsVerifyOutcome }
   ttw_extract: { request: TtwExtractRequest; outcome: TtwExtractOutcome }
   ttw_inspect: { request: TtwInspectRequest; outcome: TtwInspectOutcome }
   ttw_install: { request: TtwInstallRequest; outcome: TtwInstallOutcome }

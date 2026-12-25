@@ -11,24 +11,31 @@ Partly built. The new `raul` is built from a registry of jobs ([ADR 0056](../adr
 
 | Command | Page |
 | --- | --- |
+| `raul addons` | [pinned-tools.md](pinned-tools.md) |
 | `raul backup` | [backups.md](backups.md) |
 | `raul doctor` | [doctor.md](doctor.md) |
+| `raul engine` | [launch-and-run.md](launch-and-run.md) |
+| `raul exec` | [launch-and-run.md](launch-and-run.md) |
 | `raul game find` | [game-discovery.md](game-discovery.md) |
+| `raul inspect` | [nvdata-inspector.md](nvdata-inspector.md) |
 | `raul instance` | [mo2-import.md](mo2-import.md), [undo-and-trash.md](undo-and-trash.md) |
 | `raul lod` | [lod-generation.md](lod-generation.md), [lod-inspection.md](lod-inspection.md) |
 | `raul logs` | [run-logs.md](run-logs.md) |
 | `raul mods` | [mod-list-and-priority.md](mod-list-and-priority.md), [mod-install.md](mod-install.md), [downloads.md](downloads.md), [overwrite-folder.md](overwrite-folder.md) |
 | `raul picks` | [asset-groups-and-picks.md](asset-groups-and-picks.md) |
+| `raul play` | [launch-and-run.md](launch-and-run.md) |
 | `raul plugins` | [plugin-order.md](plugin-order.md) |
 | `raul profile` | [profiles.md](profiles.md), [staging.md](staging.md) |
+| `raul run` | [launch-and-run.md](launch-and-run.md) |
 | `raul saves` | [saves.md](saves.md) |
 | `raul sort` | [load-order-sorting.md](load-order-sorting.md) |
+| `raul tools` | [pinned-tools.md](pinned-tools.md) |
 | `raul ttw` | [ttw-install.md](ttw-install.md) |
 | `raul verify` | [verify-install.md](verify-install.md) |
 
 `raul schema` prints the JSON Schemas of the jobs, and `raul mcp` serves them, except `logs`, to an assistant
-([raul-mcp.md](raul-mcp.md)). `raul play` is not a job yet: it parses and prints `not available yet` (exit 1). Of the commands
-planned in section 8.5 of [PLAN.md](../PLAN.md), `game get`, `game verify`, `account`, `engine` and `compat` are not in the new program.
+([raul-mcp.md](raul-mcp.md)). Of the commands planned in section 8.5 of [PLAN.md](../PLAN.md), `game get`, `game verify`,
+`account` and `compat` are not in the new program, and `engine` only shows and chooses an engine.
 The old command line is complete for what it covers; the two are not merged.
 
 ## How to use it
@@ -42,7 +49,8 @@ raul mcp                                   # the tool server for an assistant, o
 raul doctor                                # check the current Instance; exit 1 when a finding counts
 raul sort --dry-run                        # show how the Load order would be sorted
 raul verify --instance default             # confirm an Instance; exit 3 when it is not confirmed
-raul play --profile Made-Up               # not available yet, exit 1
+raul play --profile Made-Up --dry-run     # show how the game would be started
+raul run "Mod Editor"                     # start a program on the merged Mods
 raul-legacy --help                        # the Toolbox's own commands
 raul-legacy mods list --instance ~/inst   # any other command is run by the nvmod command line in the same process
 raul-legacy nvmod-help                    # the list of those commands

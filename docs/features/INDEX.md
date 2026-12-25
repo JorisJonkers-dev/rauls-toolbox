@@ -27,11 +27,11 @@ One line per page, sorted by title.
 - [Mod lists and Nexus collections](mod-lists-and-collections.md): read, plan, export, fetch and install a Mod list, and read a Nexus collection as one (`raul-legacy modlist`, `raul-legacy nexus key`).
 - [Names in an archive](archive-names.md): one rule spells the path of every file of a BSA archive, in every reader of `nvdata-bsa`, and `get_bsa_file_sizes` reads through the same reader.
 - [Overwrite and sweep](overwrite-folder.md): take what a program wrote into the Staging tree into the Overwrite folder, then keep it, give it to a Mod or delete it.
-- [Pinned tools](pinned-tools.md): list, fetch, verify, trust and run the external tools and data files that `tools.lock.toml` pins, each checked by SHA-256.
+- [Pinned tools](pinned-tools.md): list, fetch, verify, trust and run the external tools and data files that `tools.lock.toml` pins, each checked by SHA-256, with `raul tools`; make the small add-on Mods of Raul with `raul addons`.
 - [Placing a profile for a launch](profile-launch.md): place a Profile in a Wine prefix before a launch, collect afterwards, edit its switches.
 - [Reading textures](texture-reading.md): read the header and every mip level of a DDS texture, block-compressed or uncompressed (16, 24 and 32 bits), with `nvdata-dds`.
 - [Run logs](run-logs.md): show, filter and count what the programs wrote while they ran, with `raul logs`.
-- [Run the game or a tool](launch-and-run.md): start the game, nv-rs or a registered tool through the Staging tree of a Profile with `nvmod run`, and keep a registry of tools.
+- [Run the game or a tool](launch-and-run.md): start the game or a tool on a Profile with `raul play` and `raul run`, choose the engine of an Instance, and see how the program ended and which saves changed; `nvmod run` is the older command.
 - [Saves: list, back up, restore, transfer, check](saves.md): list the saves of a Profile, back them up with hashes, restore, copy them to another Profile, and check their Plugins.
 - [Setting up an Instance in one run](setup-pipeline.md): turn a base copy into a modded, checked Instance with `raul-legacy setup`, resumable after an interruption.
 - [Staging a profile](staging.md): build the merged `Data` folder of a Profile with `raul profile stage`.
@@ -41,7 +41,7 @@ One line per page, sorted by title.
 - [The Doctor](doctor.md): check a base copy or an Instance for what is wrong, read only, and say it as findings with a severity and an id (`raul doctor`, also `nvmod doctor`).
 - [The downloads library](downloads.md): list the archives in the downloads folder with their Mod Organizer 2 state, match them to Mods, install and tidy them.
 - [The Mod list and its priority](mod-list-and-priority.md): list the Mods of a Profile, turn them on and off, move them, group them with separators, and manage their folders.
-- [The nvdata inspector](nvdata-inspector.md): dump and verify plugin, archive and mesh files for mod authors (planned; only small pieces exist today).
+- [The nvdata inspector](nvdata-inspector.md): look inside programs, DLLs and scripts with `raul inspect`; dump and verify plugin, archive and mesh files for mod authors (planned).
 - [The Raul program and its commands](raul-commands.md): what the new `raul` program does today, what only the old Toolbox command line (`raul-legacy`) still does, and what is a stub.
 - [The Raul tool server](raul-mcp.md): `raul mcp` serves the jobs of the registry to an assistant over the Model Context Protocol, read and plan only, never a file path.
 - [The real-file lane](game-data-lane.md): run every reader of game files on your own game install, and get counts and no content.

@@ -7,6 +7,464 @@
         "window",
         "mcp"
       ],
+      "help": "Makes the Mod of each add-on whose plugin is active in the Profile, puts it in the Mod list and turns its plugin on; makes it again when that plugin changed, and turns it off when that plugin is not active any more. One that you turned off stays off. The command shows which ones it would change and asks before it does; --yes does not ask, and --dry-run changes nothing.",
+      "name": "addons_apply",
+      "outcome_schema": {
+        "$defs": {
+          "AddonState": {
+            "description": "One add-on in a Profile.",
+            "properties": {
+              "changes": {
+                "description": "What this run changed, one sentence each; empty when nothing changed.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "enabled": {
+                "description": "Whether the Profile lists the Mod, and if so whether it enables it; `null` when it does not list it.",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "error": {
+                "description": "Why it failed; `null` unless `status` is `failed`.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "description": "The add-on's id.",
+                "type": "string"
+              },
+              "name": {
+                "description": "The Mod's folder name.",
+                "type": "string"
+              },
+              "plugin": {
+                "description": "The plugin it writes.",
+                "type": "string"
+              },
+              "status": {
+                "$ref": "#/$defs/Status",
+                "description": "Where it stands."
+              },
+              "summary": {
+                "description": "One sentence for people.",
+                "type": "string"
+              },
+              "trigger_plugin": {
+                "description": "The plugin it is for.",
+                "type": "string"
+              },
+              "version": {
+                "description": "Its version.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "id",
+              "version",
+              "name",
+              "plugin",
+              "trigger_plugin",
+              "summary",
+              "status",
+              "changes"
+            ],
+            "type": "object"
+          },
+          "Status": {
+            "description": "Where an add-on stands in a Profile.",
+            "oneOf": [
+              {
+                "const": "not_needed",
+                "description": "The Profile does not have the trigger plugin active; nothing of the add-on is in it.",
+                "type": "string"
+              },
+              {
+                "const": "up_to_date",
+                "description": "The Mod is in place and made from the trigger plugin the Profile has.",
+                "type": "string"
+              },
+              {
+                "const": "out_of_date",
+                "description": "Without `--dry-run` the add-on would be added or made again.",
+                "type": "string"
+              },
+              {
+                "const": "added",
+                "description": "This apply added the Mod to the Profile.",
+                "type": "string"
+              },
+              {
+                "const": "updated",
+                "description": "This apply made the Mod again (a new trigger plugin or a new version of the add-on).",
+                "type": "string"
+              },
+              {
+                "const": "turned_off",
+                "description": "The player turned the Mod off or removed it after raul added it; it stays so.",
+                "type": "string"
+              },
+              {
+                "const": "failed",
+                "description": "The add-on could not be applied; `error` says why. The Profile is as it was.",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "The add-ons of a Profile (Contract `raul-addons`, version 1).",
+        "properties": {
+          "addons": {
+            "description": "Every add-on raul knows, in the list's order.",
+            "items": {
+              "$ref": "#/$defs/AddonState"
+            },
+            "type": "array"
+          },
+          "contract": {
+            "const": "raul-addons",
+            "description": "Always `raul-addons`.",
+            "type": "string"
+          },
+          "dry_run": {
+            "description": "Nothing was written: `raul addons list`, or `apply --dry-run`.",
+            "type": "boolean"
+          },
+          "instance": {
+            "description": "The Instance.",
+            "type": "string"
+          },
+          "profile": {
+            "description": "The Profile.",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": 1,
+            "description": "The document version; 1.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "schema_version",
+          "contract",
+          "instance",
+          "profile",
+          "dry_run",
+          "addons"
+        ],
+        "title": "AddonsReport",
+        "type": "object"
+      },
+      "page": "pinned-tools",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+          "kind": "text",
+          "long": "profile",
+          "name": "profile",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "addons",
+        "apply"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `addons list` and `addons apply` are asked.",
+        "properties": {
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "profile": {
+            "default": null,
+            "description": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "title": "AddonsRequest",
+        "type": "object"
+      },
+      "summary": "Make and update the add-ons that a Profile needs.",
+      "tool_set": "player"
+    },
+    {
+      "changes": false,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Lists the small Mods that Raul can make on this machine for a plugin that needs one, with where each stands in the Profile. It reads only.",
+      "name": "addons_list",
+      "outcome_schema": {
+        "$defs": {
+          "AddonState": {
+            "description": "One add-on in a Profile.",
+            "properties": {
+              "changes": {
+                "description": "What this run changed, one sentence each; empty when nothing changed.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "enabled": {
+                "description": "Whether the Profile lists the Mod, and if so whether it enables it; `null` when it does not list it.",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "error": {
+                "description": "Why it failed; `null` unless `status` is `failed`.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "description": "The add-on's id.",
+                "type": "string"
+              },
+              "name": {
+                "description": "The Mod's folder name.",
+                "type": "string"
+              },
+              "plugin": {
+                "description": "The plugin it writes.",
+                "type": "string"
+              },
+              "status": {
+                "$ref": "#/$defs/Status",
+                "description": "Where it stands."
+              },
+              "summary": {
+                "description": "One sentence for people.",
+                "type": "string"
+              },
+              "trigger_plugin": {
+                "description": "The plugin it is for.",
+                "type": "string"
+              },
+              "version": {
+                "description": "Its version.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "id",
+              "version",
+              "name",
+              "plugin",
+              "trigger_plugin",
+              "summary",
+              "status",
+              "changes"
+            ],
+            "type": "object"
+          },
+          "Status": {
+            "description": "Where an add-on stands in a Profile.",
+            "oneOf": [
+              {
+                "const": "not_needed",
+                "description": "The Profile does not have the trigger plugin active; nothing of the add-on is in it.",
+                "type": "string"
+              },
+              {
+                "const": "up_to_date",
+                "description": "The Mod is in place and made from the trigger plugin the Profile has.",
+                "type": "string"
+              },
+              {
+                "const": "out_of_date",
+                "description": "Without `--dry-run` the add-on would be added or made again.",
+                "type": "string"
+              },
+              {
+                "const": "added",
+                "description": "This apply added the Mod to the Profile.",
+                "type": "string"
+              },
+              {
+                "const": "updated",
+                "description": "This apply made the Mod again (a new trigger plugin or a new version of the add-on).",
+                "type": "string"
+              },
+              {
+                "const": "turned_off",
+                "description": "The player turned the Mod off or removed it after raul added it; it stays so.",
+                "type": "string"
+              },
+              {
+                "const": "failed",
+                "description": "The add-on could not be applied; `error` says why. The Profile is as it was.",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "The add-ons of a Profile (Contract `raul-addons`, version 1).",
+        "properties": {
+          "addons": {
+            "description": "Every add-on raul knows, in the list's order.",
+            "items": {
+              "$ref": "#/$defs/AddonState"
+            },
+            "type": "array"
+          },
+          "contract": {
+            "const": "raul-addons",
+            "description": "Always `raul-addons`.",
+            "type": "string"
+          },
+          "dry_run": {
+            "description": "Nothing was written: `raul addons list`, or `apply --dry-run`.",
+            "type": "boolean"
+          },
+          "instance": {
+            "description": "The Instance.",
+            "type": "string"
+          },
+          "profile": {
+            "description": "The Profile.",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": 1,
+            "description": "The document version; 1.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "schema_version",
+          "contract",
+          "instance",
+          "profile",
+          "dry_run",
+          "addons"
+        ],
+        "title": "AddonsReport",
+        "type": "object"
+      },
+      "page": "pinned-tools",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+          "kind": "text",
+          "long": "profile",
+          "name": "profile",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "addons",
+        "list"
+      ],
+      "report": true,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `addons list` and `addons apply` are asked.",
+        "properties": {
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "profile": {
+            "default": null,
+            "description": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "title": "AddonsRequest",
+        "type": "object"
+      },
+      "summary": "List the add-ons of Raul and where each stands in a Profile.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
       "help": "Makes a snapshot of a Profile: its Mod list, its plugin lists and its settings files, and with --with-saves its saves. The Mods themselves are not copied. The command shows what it would do and asks first; --yes does not ask and --dry-run only shows. `raul backup restore` brings a snapshot back.",
       "name": "backup_create",
       "outcome_schema": {
@@ -1092,6 +1550,1144 @@
         "window",
         "mcp"
       ],
+      "help": "Shows which engine plays the Instance and what is known of each: whether it can start the game on this machine, its version, and how many plugins it takes. An engine that is a program of its own is asked for that. Ends as a problem when the chosen engine cannot start the game. It reads only.",
+      "name": "engine_status",
+      "outcome_schema": {
+        "$defs": {
+          "EngineLine": {
+            "description": "What is known of one engine.",
+            "properties": {
+              "chosen": {
+                "description": "Whether the Instance is played with it.",
+                "type": "boolean"
+              },
+              "engine": {
+                "$ref": "#/$defs/EngineName",
+                "description": "The engine."
+              },
+              "note": {
+                "description": "Why it cannot start the game, or what to know about it.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "plugin_limit": {
+                "description": "The most plugins it takes. None is no limit, or not known.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "program": {
+                "description": "Its program, when there is one.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "ready": {
+                "description": "Whether it can start the game on this machine now.",
+                "type": "boolean"
+              },
+              "version": {
+                "description": "The version it gives.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "engine",
+              "chosen",
+              "ready"
+            ],
+            "type": "object"
+          },
+          "EngineName": {
+            "description": "An engine, by the name a person types.",
+            "oneOf": [
+              {
+                "const": "nvengine",
+                "description": "The engine of this project.",
+                "type": "string"
+              },
+              {
+                "const": "nv-rs",
+                "description": "The older engine of its own.",
+                "type": "string"
+              },
+              {
+                "const": "original",
+                "description": "The game's own engine.",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "The engine of an Instance, and what is known of each.",
+        "properties": {
+          "engine": {
+            "$ref": "#/$defs/EngineName",
+            "description": "The engine that plays it."
+          },
+          "engines": {
+            "description": "Every engine Raul knows.",
+            "items": {
+              "$ref": "#/$defs/EngineLine"
+            },
+            "type": "array"
+          },
+          "instance": {
+            "description": "The name of the Instance.",
+            "type": "string"
+          },
+          "plugins": {
+            "description": "How many plugins are active in its Profile, when one can be chosen.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "instance",
+          "engine",
+          "engines"
+        ],
+        "title": "EngineState",
+        "type": "object"
+      },
+      "page": "launch-and-run",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "engine",
+        "status"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `engine status` is asked.",
+        "properties": {
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "title": "EngineStatusRequest",
+        "type": "object"
+      },
+      "summary": "Show the engine that plays an Instance, and what each engine can do.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Writes into the file of the Instance which engine `raul play` starts: `nvengine`, `nv-rs`, or `original`, the game's own engine. Mods, Profiles and saves stay as they are. An engine that cannot start the game yet can be chosen, and the answer says so. The command shows what it would change and asks before it does; --yes does not ask, and --dry-run changes nothing.",
+      "name": "engine_use",
+      "outcome_schema": {
+        "$defs": {
+          "EngineName": {
+            "description": "An engine, by the name a person types.",
+            "oneOf": [
+              {
+                "const": "nvengine",
+                "description": "The engine of this project.",
+                "type": "string"
+              },
+              {
+                "const": "nv-rs",
+                "description": "The older engine of its own.",
+                "type": "string"
+              },
+              {
+                "const": "original",
+                "description": "The game's own engine.",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What `engine use` did.",
+        "properties": {
+          "before": {
+            "$ref": "#/$defs/EngineName",
+            "description": "The engine that played it before."
+          },
+          "engine": {
+            "$ref": "#/$defs/EngineName",
+            "description": "The engine that plays it now."
+          },
+          "instance": {
+            "description": "The name of the Instance.",
+            "type": "string"
+          },
+          "note": {
+            "description": "Why the engine cannot start the game now, when it cannot.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "instance",
+          "engine",
+          "before"
+        ],
+        "title": "EngineChosen",
+        "type": "object"
+      },
+      "page": "launch-and-run",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The engine: `nvengine`, `nv-rs` or `original`, the game's own.",
+          "kind": {
+            "choice": [
+              "nvengine",
+              "nv-rs",
+              "original"
+            ]
+          },
+          "long": "engine",
+          "name": "engine",
+          "place": 1,
+          "repeated": false,
+          "required": true
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "engine",
+        "use"
+      ],
+      "report": false,
+      "request_schema": {
+        "$defs": {
+          "EngineName": {
+            "description": "An engine, by the name a person types.",
+            "oneOf": [
+              {
+                "const": "nvengine",
+                "description": "The engine of this project.",
+                "type": "string"
+              },
+              {
+                "const": "nv-rs",
+                "description": "The older engine of its own.",
+                "type": "string"
+              },
+              {
+                "const": "original",
+                "description": "The game's own engine.",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `engine use` is asked.",
+        "properties": {
+          "engine": {
+            "$ref": "#/$defs/EngineName",
+            "description": "The engine: `nvengine`, `nv-rs` or `original`, the game's own."
+          },
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "engine"
+        ],
+        "title": "EngineUseRequest",
+        "type": "object"
+      },
+      "summary": "Choose the engine that plays an Instance.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window"
+      ],
+      "help": "Adds a program with a title, which `raul run` starts then. The program itself stays where it is. The command shows what it would change and asks before it does; --yes does not ask, and --dry-run changes nothing.",
+      "name": "exec_add",
+      "outcome_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What a job that changes an Instance did.",
+        "properties": {
+          "changes": {
+            "description": "What was changed, one line each. Empty when there was nothing to change.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "profile": {
+            "description": "The Profile that was changed, when the change was to one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "report": {
+            "description": "The whole report of the change, as the rules of the mod manager return it."
+          },
+          "undo": {
+            "description": "Whether the change is in the journal of the Instance, so that one undo takes it back.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "changes",
+          "undo",
+          "report"
+        ],
+        "title": "Changed",
+        "type": "object"
+      },
+      "page": "launch-and-run",
+      "params": [
+        {
+          "default": "",
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Its arguments as one text, with double quotes around words with a space. `%DATA%` is the folder of the merged\nMods, `%INSTANCE%` that of the Instance, and `%PROFILE%` the name of the Profile.",
+          "kind": "text",
+          "long": "arguments",
+          "name": "arguments",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The program.",
+          "kind": "path",
+          "long": "binary",
+          "name": "binary",
+          "place": 2,
+          "repeated": false,
+          "required": true
+        },
+        {
+          "default": false,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Leave the program out of the lists.",
+          "kind": "switch",
+          "long": "hidden",
+          "name": "hidden",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The Steam app id for a program that runs through Proton. Without it, that of the game.",
+          "kind": "integer",
+          "long": "steam-app-id",
+          "name": "steam_app_id",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The title, which `raul run` takes.",
+          "kind": "text",
+          "long": "title",
+          "name": "title",
+          "place": 1,
+          "repeated": false,
+          "required": true
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The folder to run it in. Without it, the program's own.",
+          "kind": "path",
+          "long": "working-directory",
+          "name": "working_directory",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "exec",
+        "add"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `exec add` is asked.",
+        "properties": {
+          "arguments": {
+            "default": "",
+            "description": "Its arguments as one text, with double quotes around words with a space. `%DATA%` is the folder of the merged\nMods, `%INSTANCE%` that of the Instance, and `%PROFILE%` the name of the Profile.",
+            "type": "string"
+          },
+          "binary": {
+            "description": "The program.",
+            "type": "string"
+          },
+          "hidden": {
+            "default": false,
+            "description": "Leave the program out of the lists.",
+            "type": "boolean"
+          },
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "steam_app_id": {
+            "default": null,
+            "description": "The Steam app id for a program that runs through Proton. Without it, that of the game.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "title": {
+            "description": "The title, which `raul run` takes.",
+            "type": "string"
+          },
+          "working_directory": {
+            "default": null,
+            "description": "The folder to run it in. Without it, the program's own.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "title",
+          "binary"
+        ],
+        "title": "ExecAddRequest",
+        "type": "object"
+      },
+      "summary": "Add a program to the list of an Instance.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window"
+      ],
+      "help": "Changes what is given of a program in the list, and leaves the rest. The command shows what it would change and asks before it does; --yes does not ask, and --dry-run changes nothing.",
+      "name": "exec_edit",
+      "outcome_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What a job that changes an Instance did.",
+        "properties": {
+          "changes": {
+            "description": "What was changed, one line each. Empty when there was nothing to change.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "profile": {
+            "description": "The Profile that was changed, when the change was to one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "report": {
+            "description": "The whole report of the change, as the rules of the mod manager return it."
+          },
+          "undo": {
+            "description": "Whether the change is in the journal of the Instance, so that one undo takes it back.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "changes",
+          "undo",
+          "report"
+        ],
+        "title": "Changed",
+        "type": "object"
+      },
+      "page": "launch-and-run",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Other arguments. An empty text takes them away.",
+          "kind": "text",
+          "long": "arguments",
+          "name": "arguments",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Another program file.",
+          "kind": "path",
+          "long": "binary",
+          "name": "binary",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": false,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Leave the program out of the lists.",
+          "kind": "switch",
+          "long": "hidden",
+          "name": "hidden",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Another title.",
+          "kind": "text",
+          "long": "new-title",
+          "name": "new_title",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Another Steam app id. 0 goes back to that of the game.",
+          "kind": "integer",
+          "long": "steam-app-id",
+          "name": "steam_app_id",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The title of the program.",
+          "kind": "text",
+          "long": "title",
+          "name": "title",
+          "place": 1,
+          "repeated": false,
+          "required": true
+        },
+        {
+          "default": false,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Show the program in the lists again.",
+          "kind": "switch",
+          "long": "visible",
+          "name": "visible",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Another folder to run it in. An empty text goes back to the program's own.",
+          "kind": "path",
+          "long": "working-directory",
+          "name": "working_directory",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "exec",
+        "edit"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `exec edit` is asked. What is not given stays.",
+        "properties": {
+          "arguments": {
+            "default": null,
+            "description": "Other arguments. An empty text takes them away.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "binary": {
+            "default": null,
+            "description": "Another program file.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hidden": {
+            "default": false,
+            "description": "Leave the program out of the lists.",
+            "type": "boolean"
+          },
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "new_title": {
+            "default": null,
+            "description": "Another title.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "steam_app_id": {
+            "default": null,
+            "description": "Another Steam app id. 0 goes back to that of the game.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "title": {
+            "description": "The title of the program.",
+            "type": "string"
+          },
+          "visible": {
+            "default": false,
+            "description": "Show the program in the lists again.",
+            "type": "boolean"
+          },
+          "working_directory": {
+            "default": null,
+            "description": "Another folder to run it in. An empty text goes back to the program's own.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "ExecEditRequest",
+        "type": "object"
+      },
+      "summary": "Change a program in the list of an Instance.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window"
+      ],
+      "help": "Reads the programs that a Mod Organizer 2 instance has in its list, and adds those that are on a drive of this machine and whose title is free. The Mod Organizer 2 instance is only read. The command shows what it would change and asks before it does; --yes does not ask, and --dry-run changes nothing.",
+      "name": "exec_import",
+      "outcome_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What a job that changes an Instance did.",
+        "properties": {
+          "changes": {
+            "description": "What was changed, one line each. Empty when there was nothing to change.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "profile": {
+            "description": "The Profile that was changed, when the change was to one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "report": {
+            "description": "The whole report of the change, as the rules of the mod manager return it."
+          },
+          "undo": {
+            "description": "Whether the change is in the journal of the Instance, so that one undo takes it back.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "changes",
+          "undo",
+          "report"
+        ],
+        "title": "Changed",
+        "type": "object"
+      },
+      "page": "launch-and-run",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The folder of the Mod Organizer 2 instance.",
+          "kind": "path",
+          "long": "mo2",
+          "name": "mo2",
+          "place": 1,
+          "repeated": false,
+          "required": true
+        }
+      ],
+      "path": [
+        "exec",
+        "import"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `exec import` is asked.",
+        "properties": {
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mo2": {
+            "description": "The folder of the Mod Organizer 2 instance.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mo2"
+        ],
+        "title": "ExecImportRequest",
+        "type": "object"
+      },
+      "summary": "Add the programs of a Mod Organizer 2 instance to the list.",
+      "tool_set": "player"
+    },
+    {
+      "changes": false,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Lists the programs that `raul run` starts by their title, with their arguments. It reads only.",
+      "name": "exec_list",
+      "outcome_schema": {
+        "$defs": {
+          "ProgramLine": {
+            "description": "One program of the list.",
+            "properties": {
+              "arguments": {
+                "description": "Its arguments as one text.",
+                "type": "string"
+              },
+              "binary": {
+                "description": "The program.",
+                "type": "string"
+              },
+              "hidden": {
+                "description": "Whether it is left out of the lists.",
+                "type": "boolean"
+              },
+              "steam_app_id": {
+                "description": "Its Steam app id, when it is not that of the game.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "title": {
+                "description": "The title.",
+                "type": "string"
+              },
+              "working_directory": {
+                "description": "The folder it runs in, when it is not its own.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "title",
+              "binary",
+              "arguments",
+              "hidden"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "The programs that an Instance knows.",
+        "properties": {
+          "hidden": {
+            "description": "How many hidden ones are not in it.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "programs": {
+            "description": "The programs, in the order of the list.",
+            "items": {
+              "$ref": "#/$defs/ProgramLine"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "programs",
+          "hidden"
+        ],
+        "title": "Programs",
+        "type": "object"
+      },
+      "page": "launch-and-run",
+      "params": [
+        {
+          "default": false,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "List also the programs that are hidden.",
+          "kind": "switch",
+          "long": "all",
+          "name": "all",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "exec",
+        "list"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `exec list` is asked.",
+        "properties": {
+          "all": {
+            "default": false,
+            "description": "List also the programs that are hidden.",
+            "type": "boolean"
+          },
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "title": "ExecListRequest",
+        "type": "object"
+      },
+      "summary": "List the programs that an Instance knows.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Takes a program off the list. The program itself stays where it is. The command shows what it would change and asks before it does; --yes does not ask, and --dry-run changes nothing.",
+      "name": "exec_remove",
+      "outcome_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What a job that changes an Instance did.",
+        "properties": {
+          "changes": {
+            "description": "What was changed, one line each. Empty when there was nothing to change.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "profile": {
+            "description": "The Profile that was changed, when the change was to one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "report": {
+            "description": "The whole report of the change, as the rules of the mod manager return it."
+          },
+          "undo": {
+            "description": "Whether the change is in the journal of the Instance, so that one undo takes it back.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "changes",
+          "undo",
+          "report"
+        ],
+        "title": "Changed",
+        "type": "object"
+      },
+      "page": "launch-and-run",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The title of the program.",
+          "kind": "text",
+          "long": "title",
+          "name": "title",
+          "place": 1,
+          "repeated": false,
+          "required": true
+        }
+      ],
+      "path": [
+        "exec",
+        "remove"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `exec remove` is asked.",
+        "properties": {
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "description": "The title of the program.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "ExecRemoveRequest",
+        "type": "object"
+      },
+      "summary": "Take a program off the list of an Instance.",
+      "tool_set": "player"
+    },
+    {
+      "changes": false,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
       "help": "Looks for installs of the game and lists each one that it finds: a folder that has the game's executable (FalloutNV.exe or Fallout3.exe) next to its Data folder. For each install it reports the game, the folder, the executable and the file version of the executable. A Data folder without the executable is not an install. It looks at the folders it is given, at the game folders of Raul's settings, and in the usual places of this machine: Steam libraries, GOG and Heroic folders, and Epic's install locations. Through the tool server it looks at the settings and the usual places only.",
       "name": "game_find",
       "outcome_schema": {
@@ -1240,6 +2836,438 @@
         "type": "object"
       },
       "summary": "Find installs of the game in the folders given.",
+      "tool_set": "player"
+    },
+    {
+      "changes": false,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Lists the plugins of the script extender in the catalogue of Raul and in your own additions to it, with what provides each in the original game and in nv-rs. For an Instance with nv-rs it also says how many commands of each extender that nv-rs has.",
+      "name": "inspect_catalog",
+      "outcome_schema": {
+        "$defs": {
+          "ExtenderCoverage": {
+            "description": "How much of a script extender the installed nv-rs has.",
+            "properties": {
+              "id": {
+                "description": "The id of the extender.",
+                "type": "string"
+              },
+              "implemented": {
+                "description": "How many of its commands nv-rs has.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "name": {
+                "description": "Its name.",
+                "type": "string"
+              },
+              "total": {
+                "description": "How many it has itself.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "implemented",
+              "total"
+            ],
+            "type": "object"
+          },
+          "KnownDll": {
+            "description": "A script extender plugin that Raul knows.",
+            "properties": {
+              "checked_on": {
+                "description": "The day it was last checked.",
+                "type": "string"
+              },
+              "dll": {
+                "description": "The name of its file.",
+                "type": "string"
+              },
+              "id": {
+                "description": "Its id.",
+                "type": "string"
+              },
+              "nexus_mod_id": {
+                "description": "The number of its mod on Nexus Mods, as text, when it is recorded.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "nv_rs": {
+                "description": "What provides it in nv-rs.",
+                "type": "string"
+              },
+              "observed": {
+                "description": "Whether what is said here was observed. If not, it comes from a document.",
+                "type": "boolean"
+              },
+              "original": {
+                "description": "What provides it in the original game.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "dll",
+              "observed",
+              "checked_on",
+              "original",
+              "nv_rs"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "The catalogue of script extender plugins.",
+        "properties": {
+          "nv_rs": {
+            "description": "What the installed nv-rs of the Instance says it has. Empty when that is not known.",
+            "items": {
+              "$ref": "#/$defs/ExtenderCoverage"
+            },
+            "type": "array"
+          },
+          "nv_rs_unknown": {
+            "description": "Why nothing is known of an installed nv-rs, when an Instance was looked at.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plugins": {
+            "description": "The plugins, in the order of the catalogue.",
+            "items": {
+              "$ref": "#/$defs/KnownDll"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "plugins",
+          "nv_rs"
+        ],
+        "title": "CatalogShown",
+        "type": "object"
+      },
+      "page": "nvdata-inspector",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance whose installed nv-rs is looked at. Without it, the current Instance, if there is one.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "inspect",
+        "catalog"
+      ],
+      "report": true,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `inspect catalog` is asked.",
+        "properties": {
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance whose installed nv-rs is looked at. Without it, the current Instance, if there is one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "title": "InspectCatalogRequest",
+        "type": "object"
+      },
+      "summary": "List the script extender plugins that Raul knows.",
+      "tool_set": "player"
+    },
+    {
+      "changes": false,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Counts the commands of the script extenders in the compiled scripts of the active plugins, with the plugins that call them. It reads the plugins from the Staging tree of the Profile. With --names, a list that you give, a command is shown with its name, and with nv-rs in the Instance also whether that has it. It shows numbers and names only, never the text of a script.",
+      "name": "inspect_nvse_usage",
+      "outcome_schema": {
+        "$defs": {
+          "CommandUse": {
+            "description": "One command of an extender that a script calls.",
+            "properties": {
+              "calls": {
+                "description": "How many calls there are.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "extender": {
+                "description": "The id of the extender that has it, or `unknown`.",
+                "type": "string"
+              },
+              "in_nv_rs": {
+                "description": "Whether the installed nv-rs has it: `built`, `missing`, or `unchecked` when that cannot be told.",
+                "type": "string"
+              },
+              "name": {
+                "description": "Its name, when the list of names has it.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "opcode": {
+                "description": "The opcode, as `0x` and four digits.",
+                "type": "string"
+              },
+              "plugins": {
+                "description": "The plugins whose scripts call it.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "opcode",
+              "extender",
+              "in_nv_rs",
+              "calls",
+              "plugins"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "The commands of the script extenders that a Profile uses.",
+        "properties": {
+          "capabilities": {
+            "description": "What came of the file of the installed nv-rs: `used`, `missing` or `invalid`.",
+            "type": "string"
+          },
+          "commands": {
+            "description": "The commands, the one with the most calls first.",
+            "items": {
+              "$ref": "#/$defs/CommandUse"
+            },
+            "type": "array"
+          },
+          "plugins_not_read": {
+            "description": "The plugins that could not be read.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "plugins_read": {
+            "description": "How many plugins were read.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "profile": {
+            "description": "The Profile.",
+            "type": "string"
+          },
+          "scripts": {
+            "description": "How many compiled scripts they have.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "profile",
+          "plugins_read",
+          "plugins_not_read",
+          "scripts",
+          "capabilities",
+          "commands"
+        ],
+        "title": "NvseUsage",
+        "type": "object"
+      },
+      "page": "nvdata-inspector",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window"
+          ],
+          "help": "A list with the names of commands: on each line the opcode in hexadecimal digits, a tab, and the name.",
+          "kind": "path",
+          "long": "names",
+          "name": "names",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+          "kind": "text",
+          "long": "profile",
+          "name": "profile",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "inspect",
+        "nvse-usage"
+      ],
+      "report": true,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `inspect nvse-usage` is asked.",
+        "properties": {
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "names": {
+            "default": null,
+            "description": "A list with the names of commands: on each line the opcode in hexadecimal digits, a tab, and the name.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "profile": {
+            "default": null,
+            "description": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "title": "NvseUsageRequest",
+        "type": "object"
+      },
+      "summary": "Say which commands of the script extenders the active plugins call.",
+      "tool_set": "player"
+    },
+    {
+      "changes": false,
+      "faces": [
+        "cli",
+        "window"
+      ],
+      "help": "Reads the headers of a program or a DLL, such as a plugin of the script extender: 32 or 64 bit, its versions, what it exports and imports, and which entry points of the script extender it has. The file is never run.",
+      "name": "inspect_pe",
+      "outcome_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What a program or a DLL says about itself.",
+        "properties": {
+          "file": {
+            "description": "The file.",
+            "type": "string"
+          },
+          "lines": {
+            "description": "The same, one line each.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "report": {
+            "description": "The machine type, the flags, the versions, the exports, the imports and the view of the script extender."
+          }
+        },
+        "required": [
+          "file",
+          "report",
+          "lines"
+        ],
+        "title": "PeInspected",
+        "type": "object"
+      },
+      "page": "nvdata-inspector",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The program or the DLL.",
+          "kind": "path",
+          "long": "file",
+          "name": "file",
+          "place": 1,
+          "repeated": false,
+          "required": true
+        }
+      ],
+      "path": [
+        "inspect",
+        "pe"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `inspect pe` is asked.",
+        "properties": {
+          "file": {
+            "description": "The program or the DLL.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "InspectPeRequest",
+        "type": "object"
+      },
+      "summary": "Say what a program or a DLL is.",
       "tool_set": "player"
     },
     {
@@ -17673,6 +19701,376 @@
         "window",
         "mcp"
       ],
+      "help": "Starts the game with the engine of the Instance and waits until it has ended. Before the start it brings the Staging tree up to date and places the Profile when the engine needs that, and backs up the saves unless the newest backup has them all. Afterwards it collects what the game changed in the INIs and the plugin list, and says how the game ended and which saves are new, changed or gone. It never writes into the folder of the game. The Instance stays locked while the game runs. The command shows what it does and asks before it starts; --yes does not ask, and --dry-run only shows it.",
+      "name": "play",
+      "outcome_schema": {
+        "$defs": {
+          "EngineName": {
+            "description": "An engine, by the name a person types.",
+            "oneOf": [
+              {
+                "const": "nvengine",
+                "description": "The engine of this project.",
+                "type": "string"
+              },
+              {
+                "const": "nv-rs",
+                "description": "The older engine of its own.",
+                "type": "string"
+              },
+              {
+                "const": "original",
+                "description": "The game's own engine.",
+                "type": "string"
+              }
+            ]
+          },
+          "GameEnd": {
+            "description": "How a game ended.",
+            "oneOf": [
+              {
+                "const": "quit",
+                "description": "The player quit.",
+                "type": "string"
+              },
+              {
+                "const": "stopped",
+                "description": "It was asked to stop.",
+                "type": "string"
+              },
+              {
+                "const": "failed",
+                "description": "It failed or crashed.",
+                "type": "string"
+              }
+            ]
+          },
+          "SaveChange": {
+            "description": "A save file that is another one after the program ended.",
+            "properties": {
+              "change": {
+                "description": "`added`, `modified` or `removed`.",
+                "type": "string"
+              },
+              "expected": {
+                "description": "Whether the Profile was meant to change there.",
+                "type": "boolean"
+              },
+              "folder": {
+                "description": "The folder: `active` for the one the Profile saves to, `shared`, or `profile` and a name.",
+                "type": "string"
+              },
+              "name": {
+                "description": "The name of the file.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "change",
+              "folder",
+              "expected"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What came of a game.",
+        "properties": {
+          "backup": {
+            "description": "The backup of the saves that was made before the start, by its id.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "collected": {
+            "description": "How many files of the Profile the program changed in the Wine prefix. They are in the Profile now.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "ended": {
+            "$ref": "#/$defs/GameEnd",
+            "description": "How the game ended."
+          },
+          "engine": {
+            "$ref": "#/$defs/EngineName",
+            "description": "The engine."
+          },
+          "engine_says": {
+            "description": "The warnings and errors that the engine gave, the first 20.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "notes": {
+            "description": "What was left out, and why.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "profile": {
+            "description": "The Profile.",
+            "type": "string"
+          },
+          "saves": {
+            "description": "The save files that are new, changed or gone.",
+            "items": {
+              "$ref": "#/$defs/SaveChange"
+            },
+            "type": "array"
+          },
+          "seconds": {
+            "description": "How long the program ran, in seconds.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "staged": {
+            "description": "How many files the Staging tree has, when it was built.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "warnings": {
+            "description": "What to look at.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "why": {
+            "description": "Why it failed.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "profile",
+          "engine",
+          "ended",
+          "engine_says",
+          "seconds",
+          "collected",
+          "saves",
+          "warnings",
+          "notes"
+        ],
+        "title": "Played",
+        "type": "object"
+      },
+      "page": "launch-and-run",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The engine for this time only. Without it, the engine of the Instance (`raul engine use`).",
+          "kind": {
+            "choice": [
+              "nvengine",
+              "nv-rs",
+              "original"
+            ]
+          },
+          "long": "engine",
+          "name": "engine",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window"
+          ],
+          "help": "The program of the engine, for a build of your own. Without it, the installed one.",
+          "kind": "path",
+          "long": "engine-program",
+          "name": "engine_program",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": false,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Make no backup of the saves before the start.",
+          "kind": "switch",
+          "long": "no-backup",
+          "name": "no_backup",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+          "kind": "text",
+          "long": "profile",
+          "name": "profile",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window"
+          ],
+          "help": "The Proton program that starts the original engine. Without it, `proton` on the search path.",
+          "kind": "path",
+          "long": "proton",
+          "name": "proton",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": false,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Build the Staging tree again even when it is current.",
+          "kind": "switch",
+          "long": "restage",
+          "name": "restage",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "play"
+      ],
+      "report": false,
+      "request_schema": {
+        "$defs": {
+          "EngineName": {
+            "description": "An engine, by the name a person types.",
+            "oneOf": [
+              {
+                "const": "nvengine",
+                "description": "The engine of this project.",
+                "type": "string"
+              },
+              {
+                "const": "nv-rs",
+                "description": "The older engine of its own.",
+                "type": "string"
+              },
+              {
+                "const": "original",
+                "description": "The game's own engine.",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `play` is asked.",
+        "properties": {
+          "engine": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/EngineName"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The engine for this time only. Without it, the engine of the Instance (`raul engine use`)."
+          },
+          "engine_program": {
+            "default": null,
+            "description": "The program of the engine, for a build of your own. Without it, the installed one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "no_backup": {
+            "default": false,
+            "description": "Make no backup of the saves before the start.",
+            "type": "boolean"
+          },
+          "profile": {
+            "default": null,
+            "description": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "proton": {
+            "default": null,
+            "description": "The Proton program that starts the original engine. Without it, `proton` on the search path.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "restage": {
+            "default": false,
+            "description": "Build the Staging tree again even when it is current.",
+            "type": "boolean"
+          }
+        },
+        "title": "PlayRequest",
+        "type": "object"
+      },
+      "summary": "Start the game.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
       "help": "Makes plugins inactive: they stay in the Load order and the game does not load them. The change writes the plugin lists of the Profile and sets the times of the plugin files to match the Load order. The command shows what it would change and asks first; --yes does not ask and --dry-run only shows. One undo takes the change back.",
       "name": "plugins_disable",
       "outcome_schema": {
@@ -19752,6 +22150,294 @@
         "type": "object"
       },
       "summary": "Build the Staging tree of a Profile.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window"
+      ],
+      "help": "Starts a program from the list of the Instance (`raul exec list`) or by its path, and waits until it has ended. Before the start it brings the Staging tree up to date, so that the program sees the Mods as the game would: the folder is `%DATA%` in the arguments of the list and `NVMOD_DATA_DIR` in the environment. A Windows program runs through Proton where that is needed, and gets the Profile in the Wine prefix. What the program prints is shown. Afterwards the command says how the program ended and which saves changed; it makes no backup of them. It ends as a problem when the program does. The command shows what it does and asks before it starts; --yes does not ask, and --dry-run only shows it. The game itself starts with `raul play`.",
+      "name": "run",
+      "outcome_schema": {
+        "$defs": {
+          "SaveChange": {
+            "description": "A save file that is another one after the program ended.",
+            "properties": {
+              "change": {
+                "description": "`added`, `modified` or `removed`.",
+                "type": "string"
+              },
+              "expected": {
+                "description": "Whether the Profile was meant to change there.",
+                "type": "boolean"
+              },
+              "folder": {
+                "description": "The folder: `active` for the one the Profile saves to, `shared`, or `profile` and a name.",
+                "type": "string"
+              },
+              "name": {
+                "description": "The name of the file.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "change",
+              "folder",
+              "expected"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What came of a program.",
+        "properties": {
+          "backup": {
+            "description": "The backup of the saves that was made before the start, by its id.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "collected": {
+            "description": "How many files of the Profile the program changed in the Wine prefix. They are in the Profile now.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "exit_code": {
+            "description": "The exit code of the program. None when it was asked to stop.",
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "notes": {
+            "description": "What was left out, and why.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "profile": {
+            "description": "The Profile.",
+            "type": "string"
+          },
+          "program": {
+            "description": "The program, by its title or its path.",
+            "type": "string"
+          },
+          "saves": {
+            "description": "The save files that are new, changed or gone.",
+            "items": {
+              "$ref": "#/$defs/SaveChange"
+            },
+            "type": "array"
+          },
+          "seconds": {
+            "description": "How long the program ran, in seconds.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "staged": {
+            "description": "How many files the Staging tree has, when it was built.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "warnings": {
+            "description": "What to look at.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "program",
+          "profile",
+          "seconds",
+          "collected",
+          "saves",
+          "warnings",
+          "notes"
+        ],
+        "title": "ProgramRan",
+        "type": "object"
+      },
+      "page": "launch-and-run",
+      "params": [
+        {
+          "default": [],
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The arguments of the program, after its own from the list. Put `--` before one that starts with a hyphen.",
+          "kind": "text",
+          "long": "args",
+          "name": "args",
+          "place": 2,
+          "repeated": true,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": false,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Leave the Staging tree as it is, also when it is old.",
+          "kind": "switch",
+          "long": "no-stage",
+          "name": "no_stage",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+          "kind": "text",
+          "long": "profile",
+          "name": "profile",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The program: a title from `raul exec list`, or a path.",
+          "kind": "text",
+          "long": "program",
+          "name": "program",
+          "place": 1,
+          "repeated": false,
+          "required": true
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The Proton program that starts a Windows program. Without it, `proton` on the search path.",
+          "kind": "path",
+          "long": "proton",
+          "name": "proton",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": false,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Build the Staging tree again even when it is current.",
+          "kind": "switch",
+          "long": "restage",
+          "name": "restage",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "run"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `run` is asked.",
+        "properties": {
+          "args": {
+            "default": [],
+            "description": "The arguments of the program, after its own from the list. Put `--` before one that starts with a hyphen.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "no_stage": {
+            "default": false,
+            "description": "Leave the Staging tree as it is, also when it is old.",
+            "type": "boolean"
+          },
+          "profile": {
+            "default": null,
+            "description": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "program": {
+            "description": "The program: a title from `raul exec list`, or a path.",
+            "type": "string"
+          },
+          "proton": {
+            "default": null,
+            "description": "The Proton program that starts a Windows program. Without it, `proton` on the search path.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "restage": {
+            "default": false,
+            "description": "Build the Staging tree again even when it is current.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "program"
+        ],
+        "title": "RunRequest",
+        "type": "object"
+      },
+      "summary": "Start a program on the merged view of the Mods.",
       "tool_set": "player"
     },
     {
@@ -22072,6 +24758,688 @@
         "type": "object"
       },
       "summary": "Fetch the masterlist that this Raul pins.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Fetches a tool or data file from the address in the lock file, checks it against the pinned checksum, and keeps it in the store of Raul. A tool with a pinned attestation is checked with `gh` too. A file that fails a check is thrown away. The command shows what it fetches and asks before it does; --yes does not ask, and --dry-run fetches nothing.",
+      "name": "tools_fetch",
+      "outcome_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "A tool that is in the store now.",
+        "properties": {
+          "checks": {
+            "description": "The checks it passed, one line each.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "fetched": {
+            "description": "Whether it was fetched now. If not, it was here already.",
+            "type": "boolean"
+          },
+          "path": {
+            "description": "Its file.",
+            "type": "string"
+          },
+          "sha256": {
+            "description": "The SHA-256 of the file.",
+            "type": "string"
+          },
+          "tool": {
+            "description": "Its name.",
+            "type": "string"
+          },
+          "version": {
+            "description": "Its version.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tool",
+          "version",
+          "path",
+          "sha256",
+          "fetched",
+          "checks"
+        ],
+        "title": "ToolFetched",
+        "type": "object"
+      },
+      "page": "pinned-tools",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance whose confirmed checksums count. Without it, the current Instance, if there is one.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window"
+          ],
+          "help": "Another lock file than the one of Raul. It is trusted as written.",
+          "kind": "path",
+          "long": "lock",
+          "name": "lock",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the tool.",
+          "kind": "text",
+          "long": "tool",
+          "name": "tool",
+          "place": 1,
+          "repeated": false,
+          "required": true
+        }
+      ],
+      "path": [
+        "tools",
+        "fetch"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `tools fetch` is asked.",
+        "properties": {
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance whose confirmed checksums count. Without it, the current Instance, if there is one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lock": {
+            "default": null,
+            "description": "Another lock file than the one of Raul. It is trusted as written.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tool": {
+            "description": "The name of the tool.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tool"
+        ],
+        "title": "ToolFetchRequest",
+        "type": "object"
+      },
+      "summary": "Fetch a tool that Raul pins.",
+      "tool_set": "player"
+    },
+    {
+      "changes": false,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Lists the tools and data files that the lock file of Raul pins: whether each is part of Raul, fetched, or missing. It reads only.",
+      "name": "tools_list",
+      "outcome_schema": {
+        "$defs": {
+          "Tool": {
+            "description": "One pinned tool.",
+            "properties": {
+              "detail": {
+                "description": "What a person should know about it.",
+                "type": "string"
+              },
+              "name": {
+                "description": "Its name.",
+                "type": "string"
+              },
+              "state": {
+                "description": "`linked`, `no-asset`, `needs-trust`, `not-fetched`, `verified` or `corrupt`.",
+                "type": "string"
+              },
+              "version": {
+                "description": "Its version.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "version",
+              "state",
+              "detail"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "The pinned tools.",
+        "properties": {
+          "tools": {
+            "description": "The tools, in the order of the lock file.",
+            "items": {
+              "$ref": "#/$defs/Tool"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "tools"
+        ],
+        "title": "Tools",
+        "type": "object"
+      },
+      "page": "pinned-tools",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance whose confirmed checksums count. Without it, the current Instance, if there is one.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window"
+          ],
+          "help": "Another lock file than the one of Raul. It is trusted as written.",
+          "kind": "path",
+          "long": "lock",
+          "name": "lock",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "tools",
+        "list"
+      ],
+      "report": true,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `tools list` and `tools verify` are asked.",
+        "properties": {
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance whose confirmed checksums count. Without it, the current Instance, if there is one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lock": {
+            "default": null,
+            "description": "Another lock file than the one of Raul. It is trusted as written.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "title": "ToolsRequest",
+        "type": "object"
+      },
+      "summary": "List the tools that Raul pins and where each stands.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window"
+      ],
+      "help": "Starts a tool from the store with the arguments after `--`, once its checksum is found right again, and waits until it has ended. It gets a small environment and no shell, and what it prints is shown. The command ends as a problem when the tool does.",
+      "name": "tools_run",
+      "no_plan": "what a tool changes is up to its arguments, which only the tool knows",
+      "outcome_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "How a tool ended.",
+        "properties": {
+          "exit_code": {
+            "description": "Its exit code.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "tool": {
+            "description": "The name of the tool.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tool",
+          "exit_code"
+        ],
+        "title": "ToolRan",
+        "type": "object"
+      },
+      "page": "pinned-tools",
+      "params": [
+        {
+          "default": [],
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The arguments of the tool, one word each. Those that start with a hyphen come after `--`.",
+          "kind": "text",
+          "long": "args",
+          "name": "args",
+          "place": 2,
+          "repeated": true,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance whose confirmed checksums count. Without it, the current Instance, if there is one.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Another lock file than the one of Raul. It is trusted as written.",
+          "kind": "path",
+          "long": "lock",
+          "name": "lock",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the tool.",
+          "kind": "text",
+          "long": "tool",
+          "name": "tool",
+          "place": 1,
+          "repeated": false,
+          "required": true
+        }
+      ],
+      "path": [
+        "tools",
+        "run"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `tools run` is asked.",
+        "properties": {
+          "args": {
+            "default": [],
+            "description": "The arguments of the tool, one word each. Those that start with a hyphen come after `--`.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance whose confirmed checksums count. Without it, the current Instance, if there is one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lock": {
+            "default": null,
+            "description": "Another lock file than the one of Raul. It is trusted as written.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tool": {
+            "description": "The name of the tool.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tool"
+        ],
+        "title": "ToolRunRequest",
+        "type": "object"
+      },
+      "summary": "Run a tool that was fetched.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Fetches the tool and says which SHA-256 it has. Compare that with what the publisher says, and give it with --sha256 to record it for the Instance; then the tool can be fetched and used. Without --sha256 nothing is recorded. The command shows what it would record and asks before it does; --yes does not ask, and --dry-run records nothing.",
+      "name": "tools_trust",
+      "outcome_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "A checksum that is confirmed now.",
+        "properties": {
+          "recorded_in": {
+            "description": "The file of the Instance that records it.",
+            "type": "string"
+          },
+          "sha256": {
+            "description": "The confirmed SHA-256.",
+            "type": "string"
+          },
+          "tool": {
+            "description": "The name of the tool.",
+            "type": "string"
+          },
+          "version": {
+            "description": "Its version.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tool",
+          "version",
+          "sha256",
+          "recorded_in"
+        ],
+        "title": "ToolTrusted",
+        "type": "object"
+      },
+      "page": "pinned-tools",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window"
+          ],
+          "help": "Another lock file than the one of Raul. It is trusted as written.",
+          "kind": "path",
+          "long": "lock",
+          "name": "lock",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The SHA-256 of the file, once you compared it with what the publisher says. Without it, the command only shows\nwhich one the download has.",
+          "kind": "text",
+          "long": "sha256",
+          "name": "sha256",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the tool.",
+          "kind": "text",
+          "long": "tool",
+          "name": "tool",
+          "place": 1,
+          "repeated": false,
+          "required": true
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Its version in the lock file.",
+          "kind": "text",
+          "long": "tool-version",
+          "name": "tool_version",
+          "place": 2,
+          "repeated": false,
+          "required": true
+        }
+      ],
+      "path": [
+        "tools",
+        "trust"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `tools trust` is asked.",
+        "properties": {
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lock": {
+            "default": null,
+            "description": "Another lock file than the one of Raul. It is trusted as written.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sha256": {
+            "default": null,
+            "description": "The SHA-256 of the file, once you compared it with what the publisher says. Without it, the command only shows\nwhich one the download has.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tool": {
+            "description": "The name of the tool.",
+            "type": "string"
+          },
+          "tool_version": {
+            "description": "Its version in the lock file.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tool",
+          "tool_version"
+        ],
+        "title": "ToolTrustRequest",
+        "type": "object"
+      },
+      "summary": "Confirm the checksum of a tool that the lock file pins without one.",
+      "tool_set": "player"
+    },
+    {
+      "changes": false,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Does what `raul tools list` does, and ends with exit code 3 when a stored file is not the one that is pinned. Such a file is never used.",
+      "name": "tools_verify",
+      "outcome_schema": {
+        "$defs": {
+          "Tool": {
+            "description": "One pinned tool.",
+            "properties": {
+              "detail": {
+                "description": "What a person should know about it.",
+                "type": "string"
+              },
+              "name": {
+                "description": "Its name.",
+                "type": "string"
+              },
+              "state": {
+                "description": "`linked`, `no-asset`, `needs-trust`, `not-fetched`, `verified` or `corrupt`.",
+                "type": "string"
+              },
+              "version": {
+                "description": "Its version.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "version",
+              "state",
+              "detail"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "The pinned tools.",
+        "properties": {
+          "tools": {
+            "description": "The tools, in the order of the lock file.",
+            "items": {
+              "$ref": "#/$defs/Tool"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "tools"
+        ],
+        "title": "Tools",
+        "type": "object"
+      },
+      "page": "pinned-tools",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance whose confirmed checksums count. Without it, the current Instance, if there is one.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window"
+          ],
+          "help": "Another lock file than the one of Raul. It is trusted as written.",
+          "kind": "path",
+          "long": "lock",
+          "name": "lock",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "tools",
+        "verify"
+      ],
+      "report": true,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `tools list` and `tools verify` are asked.",
+        "properties": {
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance whose confirmed checksums count. Without it, the current Instance, if there is one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lock": {
+            "default": null,
+            "description": "Another lock file than the one of Raul. It is trusted as written.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "title": "ToolsRequest",
+        "type": "object"
+      },
+      "summary": "Check the stored tools against their checksums.",
       "tool_set": "player"
     },
     {

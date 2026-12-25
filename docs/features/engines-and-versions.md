@@ -11,8 +11,10 @@ Raul's own for mods a Profile has.
 
 The `raul` commands on this page are in `raul-legacy`, the old Toolbox command line, until it and `raul` merge.
 
-Built in the old Toolbox command line (`raul-legacy`). Not in the new `raul` program ([raul-commands.md](raul-commands.md);
-its planned `engine list | install | use` do not exist). The Stable engine channel offers no engine yet: the list of engines
+Built in the old Toolbox command line (`raul-legacy`). Of these the new `raul` program has `raul engine status` and
+`raul engine use`, which choose the engine of an Instance ([launch-and-run.md](launch-and-run.md)), and `raul addons`
+([pinned-tools.md](pinned-tools.md)). It cannot install an engine yet.
+The Stable engine channel offers no engine yet: the list of engines
 tested with this release (`TESTED`) is empty, so only the Rolling channel (`latest`) finds one. The stability test that
 records a stable point needs the scene library and does not run in this build ([raul-commands.md](raul-commands.md)).
 
