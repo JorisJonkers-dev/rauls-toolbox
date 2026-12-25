@@ -256,7 +256,8 @@ pub fn enough<E>(
 }
 
 /// Ends the conversation with somebody without a choice, and finishes a line that has begun: its second script runs
-/// first, later in the same tick. What it does could be lost for good otherwise, with a quest that then never goes on.
+/// first, later in the same tick, or in the next one when the system has run already. What it does could be lost for good
+/// otherwise, with a quest that then never goes on.
 ///
 /// One that ends already ends for the first reason, also when that script asks for it once more. So the script cannot
 /// begin the same conversation again, and a player who stops it is out of it.

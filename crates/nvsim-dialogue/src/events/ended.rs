@@ -28,7 +28,7 @@ pub enum Why {
     Enough,
     /// Nobody led it, and no player is here who could.
     NobodyHere,
-    /// The one who spoke is not here any more, or cannot talk.
+    /// The one who spoke has died or is not in the world any more. The second script of his line does not run.
     SpeakerGone,
 }
 

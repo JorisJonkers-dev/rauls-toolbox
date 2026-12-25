@@ -161,3 +161,20 @@ impl HashState for Talk {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_save_gives_back_how_far_a_line_is() {
+        let all = [Speech::GoesOn, Speech::Over].into_iter();
+        let all = all.chain(Why::ALL.map(Speech::BrokenOff));
+        let count = all.clone().count();
+        for (number, speech) in all.enumerate() {
+            assert_eq!(usize::from(speech.code()), number);
+            assert_eq!(Speech::from_code(speech.code()), Some(speech));
+        }
+        assert_eq!(Speech::from_code(u8::try_from(count).unwrap()), None);
+    }
+}
