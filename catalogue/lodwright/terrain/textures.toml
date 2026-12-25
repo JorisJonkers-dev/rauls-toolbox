@@ -69,7 +69,8 @@ evidence = ["docs/components/lodwright/contracts/options/far-land-tiles-the-game
 id = "missing_texture_warning"
 title = "See which land texture is missing"
 status = "implemented"
-notes = "A land texture that is in no folder or archive is its own warning kind and names the path only."
+reach = "old programs"
+notes = "A land texture that is in no folder or archive is its own warning kind and names the path only. `raul lod generate` shows these warnings for files and not yet for a Profile."
 evidence = ["crates/lodwright-api/src/generate.rs"]
 
 [[item]]

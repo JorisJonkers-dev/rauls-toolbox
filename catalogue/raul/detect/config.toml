@@ -4,6 +4,7 @@
 id = "detect.config"
 title = "The configuration file"
 origin = "ours"
+reach = "old programs"
 
 [[item]]
 id = "every_key"
@@ -30,6 +31,7 @@ status = "implemented"
 id = "newer_schema"
 title = "Refuse settings of a newer version, and leave them alone"
 status = "implemented"
+reach = "this program"
 notes = "A newer schema version is refused and the file is left alone."
 
 [[item]]
@@ -42,6 +44,7 @@ notes = "Keys this build does not know survive a set."
 id = "ttw_package_by_content"
 title = "Accept the TTW package by its content, not by its name"
 status = "implemented"
+reach = "this program"
 
 [[item]]
 id = "free_space"

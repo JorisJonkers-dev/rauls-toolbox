@@ -74,7 +74,8 @@ evidence = ["crates/lodwright-gen/src/lib.rs"]
 id = "object_warnings"
 title = "See which models and textures are missing or unreadable"
 status = "implemented"
-notes = "A missing or unreadable model, and an absent or undecodable texture, are named in warnings of their own kind."
+reach = "old programs"
+notes = "A missing or unreadable model, and an absent or undecodable texture, are named in warnings of their own kind. `raul lod generate` shows these warnings for files and not yet for a Profile."
 evidence = ["crates/lodwright-gen/src/lib.rs"]
 
 [[item]]

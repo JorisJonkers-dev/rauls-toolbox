@@ -4,6 +4,7 @@
 id = "contract.documents"
 title = "JSON documents"
 origin = "ours"
+reach = "old programs"
 notes = "Every document is a contract with a schema (docs/components/lodwright/contracts.md)."
 
 [[item]]
@@ -44,6 +45,7 @@ notes = "lodwright contracts --json and --version --json list every contract thi
 id = "plan_document"
 title = "Read the plan as JSON, with the worlds and the blocks"
 status = "implemented"
+reach = "this program"
 notes = "The plan document lists the worlds, the blocks and the capabilities of this build."
 evidence = ["crates/lodwright-contract/src/plan.rs"]
 
@@ -51,7 +53,7 @@ evidence = ["crates/lodwright-contract/src/plan.rs"]
 id = "result_document"
 title = "Read the result as JSON, with the counts and the exit code"
 status = "implemented"
-notes = "The result document carries the status, the counts and the exit code that follows the status."
+notes = "The result document carries the status, the counts and the exit code that follows the status. `raul lod generate --json` gives the number of files, without the counts per kind."
 evidence = ["crates/lodwright-contract/src/result.rs"]
 
 [[item]]
@@ -86,6 +88,7 @@ notes = "Digests are SHA-256 over length-prefixed parts, so a different split gi
 id = "manifest_document"
 title = "List every built file with its size and checksum"
 status = "implemented"
+reach = "this program"
 notes = "The manifest lists every file with its size and digest, sorted, and round-trips."
 evidence = ["crates/lodwright-contract/src/manifest.rs"]
 
@@ -93,6 +96,7 @@ evidence = ["crates/lodwright-contract/src/manifest.rs"]
 id = "verify_document"
 title = "Read the result of a check as JSON"
 status = "implemented"
+reach = "this program"
 notes = "The verify document names its contract and version and reads back."
 evidence = ["crates/lodwright-contract/src/verify.rs"]
 
@@ -100,20 +104,21 @@ evidence = ["crates/lodwright-contract/src/verify.rs"]
 id = "defaults_document"
 title = "List every option with its default, its range and its cost"
 status = "implemented"
-notes = "lodwright defaults --json lists every request option with its default, range, tier and the release that added it, read from the code that applies them."
+notes = "lodwright defaults --json lists every request option with its default, range, tier and the release that added it, read from the code that applies them. `raul lod settings show --json` lists the settings of a Profile, without their cost."
 evidence = ["crates/lodwright-api/src/defaults.rs"]
 
 [[item]]
 id = "documents_on_stdout"
 title = "Get the result as JSON without private folders or plugin content"
 status = "implemented"
-notes = "With --json the result or the error document goes to stdout, never to stderr, and holds no data path or plugin content."
+notes = "With --json the result or the error document goes to stdout, never to stderr, and holds no data path or plugin content. `raul lod generate --json` names the output folder."
 evidence = ["crates/lodwright-cli/src/failure.rs"]
 
 [[item]]
 id = "plan_estimate"
 title = "See an estimate of the size and the duration before a run"
 status = "implemented"
+reach = "this program"
 notes = "lodwright plan --json carries an estimate of the terrain output size in bytes and an expected duration, from the plan's blocks and documented constants."
 evidence = ["crates/lodwright-contract/src/plan.rs"]
 

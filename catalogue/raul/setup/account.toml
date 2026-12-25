@@ -4,6 +4,7 @@
 id = "setup.account"
 title = "Sign in to Nexus"
 origin = "ours"
+reach = "old programs"
 
 [[item]]
 id = "keyring"

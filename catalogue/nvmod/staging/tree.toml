@@ -7,75 +7,91 @@ origin = "ours"
 
 [[item]]
 id = "lowercase_paths"
-title = "Every path of the tree is lower case and holds the game's files and the Mods'"
+title = "Build one folder with the game's files and the mods' files"
 status = "implemented"
+notes = "Every path of the tree is lower case and holds the game's files and the Mods'."
 
 [[item]]
 id = "later_mod_wins"
-title = "Where two Mods provide a file the later one in the load order wins"
+title = "Let the later mod win when two mods have the same file"
 status = "implemented"
+notes = "Where two Mods provide a file the later one in the load order wins."
 
 [[item]]
 id = "generated_mod_wins"
-title = "A generated Mod (the far view) wins over every other Mod"
+title = "Let generated LOD win over every other mod"
 status = "implemented"
+notes = "A generated Mod (the far view) wins over every other Mod."
 
 [[item]]
 id = "game_executable_excluded"
-title = "The game's executable never enters the tree"
+title = "Keep the game's executable out of the staged files"
 status = "implemented"
+notes = "The game's executable never enters the tree."
 
 [[item]]
 id = "hard_links"
-title = "Files are hard linked where the file system allows"
+title = "Stage mods without using more disk space"
 status = "implemented"
+notes = "Files are hard linked where the file system allows."
 
 [[item]]
 id = "copy_fallback"
-title = "Where links cannot be made the files are copied, and the Doctor says so"
+title = "Copy the files where links cannot be made, and be told so"
 status = "implemented"
+notes = "Where links cannot be made the files are copied, and the Doctor says so."
 
 [[item]]
 id = "incremental"
-title = "A change to one Mod rebuilds about its files, not the whole tree"
+title = "Stage again quickly after a change to one mod"
 status = "implemented"
+notes = "A change to one Mod rebuilds about its files, not the whole tree."
 
 [[item]]
 id = "crash_safe"
-title = "A killed run is undone by the next one; the old tree stays whole until the swap"
+title = "Keep the old staged files whole when a run is cut off"
 status = "implemented"
+notes = "A killed run is undone by the next one; the old tree stays whole until the swap."
 
 [[item]]
 id = "tree_listing"
-title = "tree lists every path once with the layer that provides it"
+title = "List every staged file with the mod it comes from"
 status = "implemented"
+notes = "tree lists every path once with the layer that provides it."
 
 [[item]]
 id = "hidden_files"
-title = "A hidden file is not a provider"
+title = "Leave out the files that you hid"
 status = "implemented"
+notes = "A hidden file is not a provider."
 
 [[item]]
 id = "overwrite_on_top"
-title = "Overwrite sits above every Mod"
+title = "Let the Overwrite folder win over every mod"
 status = "implemented"
 
 [[item]]
 id = "case_insensitive_index"
-title = "Paths are looked up ignoring case and slash style"
+title = "Find a file whatever its upper and lower case"
 status = "implemented"
+notes = "Paths are looked up ignoring case and slash style."
 
 [[item]]
 id = "tree_without_a_mod"
-title = "A tree without one Mod shows what the next provider gives"
+title = "See what would change without one mod"
 status = "implemented"
+reach = "old programs"
+notes = "A tree without one Mod shows what the next provider gives."
 
 [[item]]
 id = "build_never_writes_the_game"
-title = "A build never opens a file of the game folder or a Mod for writing, even when the target is a link of it"
+title = "Never write to the game folder or a mod while staging"
 status = "implemented"
+notes = "A build never opens a file of the game folder or a Mod for writing, even when the target is a link of it."
 
 [[item]]
 id = "overlapping_builds"
-title = "Two builds of one Profile at once, in one process or two, leave the game files whole and make one correct tree"
+title = "Stage one Profile twice at once without damage"
 status = "implemented"
+reach = "old programs"
+notes = "Two builds of one Profile at once, in one process or two, leave the game files whole and make one correct tree. `raul` refuses the second build while the first is busy."

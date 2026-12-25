@@ -10,7 +10,8 @@ notes = "One JSON line per finished block, and the same events through the libra
 id = "block_lines"
 title = "Follow a run block by block"
 status = "implemented"
-notes = "generate --events writes one JSON line per finished block, terrain first, then objects, then trees."
+reach = "old programs"
+notes = "generate --events writes one JSON line per finished block, terrain first, then objects, then trees. `raul lod generate` shows how far the run is, not each block."
 evidence = ["crates/lodwright-contract/src/event.rs"]
 
 [[item]]
@@ -31,6 +32,7 @@ evidence = ["crates/lodwright-api/src/progress.rs"]
 id = "library_progress_and_cancel"
 title = "Follow a run from another program, and cancel it"
 status = "implemented"
+reach = "old programs"
 notes = "The library reports each step and block through a Progress callback and stops at a cancel token."
 evidence = ["crates/lodwright-api/src/progress.rs"]
 
@@ -38,6 +40,7 @@ evidence = ["crates/lodwright-api/src/progress.rs"]
 id = "minutes_left"
 title = "See how many minutes are left"
 status = "implemented"
+reach = "old programs"
 notes = "Events carry seconds_left and minutes_left (rounded up) from the run's elapsed time and progress, once the run is 3 seconds and 2 percent in."
 evidence = ["crates/lodwright-api/src/progress.rs"]
 

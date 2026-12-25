@@ -4,6 +4,7 @@
 id = "update.install"
 title = "Updating and going back"
 origin = "ours"
+reach = "old programs"
 
 [[item]]
 id = "download_verified"

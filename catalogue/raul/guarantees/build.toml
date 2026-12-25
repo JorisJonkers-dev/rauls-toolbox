@@ -4,6 +4,7 @@
 id = "guarantees.build"
 title = "How raul is built"
 origin = "ours"
+reach = "old programs"
 
 [[item]]
 id = "only_runner_starts_processes"
@@ -72,3 +73,4 @@ notes = "A stop ends the whole process group politely."
 id = "game_folder_untouched"
 title = "Never change the game folder"
 status = "implemented"
+reach = "this program"

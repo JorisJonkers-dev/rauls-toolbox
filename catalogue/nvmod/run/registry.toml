@@ -4,6 +4,7 @@
 id = "run.registry"
 title = "Programs registry"
 origin = "ours"
+reach = "old programs"
 
 [[item]]
 id = "add_edit_remove"

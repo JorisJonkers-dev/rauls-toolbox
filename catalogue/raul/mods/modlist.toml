@@ -4,6 +4,7 @@
 id = "mods.modlist"
 title = "Mod lists"
 origin = "ours"
+reach = "old programs"
 
 [[item]]
 id = "list_read"

@@ -4,12 +4,13 @@
 id = "run.launch"
 title = "Starting the game and other programs"
 origin = "ours"
+reach = "old programs"
 
 [[item]]
 id = "dry_run_plan"
 title = "Preview how the game would start, and change nothing"
 status = "implemented"
-notes = "A dry run prints the plan and changes nothing."
+notes = "A dry run prints the plan and changes nothing. `raul verify` prints the plan as a part of its report."
 
 [[item]]
 id = "proton"
@@ -37,6 +38,7 @@ status = "implemented"
 id = "instance_lock"
 title = "Refuse changes while a program runs, and go on after a crash"
 status = "implemented"
+reach = "this program"
 notes = "A live lock refuses every writing command; a dead one is taken over."
 
 [[item]]

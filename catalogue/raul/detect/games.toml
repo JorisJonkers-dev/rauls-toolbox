@@ -36,6 +36,7 @@ notes = "The executable version of a copy is read and judged supported or not."
 id = "missing_dlc"
 title = "See which DLC a copy lacks"
 status = "implemented"
+reach = "old programs"
 
 [[item]]
 id = "reported_once"
@@ -63,3 +64,4 @@ status = "implemented"
 id = "proton_prefix_read"
 title = "Read a Proton prefix to find the game's files, and nothing else"
 status = "implemented"
+reach = "old programs"

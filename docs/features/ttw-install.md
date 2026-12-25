@@ -1,6 +1,6 @@
 # Installing Tale of Two Wastelands
 
-Summary: install an MPI package such as Tale of Two Wastelands from the player's own game copies with `raul-legacy ttw` or `ttwright`.
+Summary: install an MPI package such as Tale of Two Wastelands from the player's own game copies with `raul ttw`.
 
 `ttwright` reads an installer package (an `.mpi` file) and the player's own copies of the games it names, and writes the
 result into one destination folder. `raul ttw install` runs it inside Raul and adds the output to an Instance as one Mod.

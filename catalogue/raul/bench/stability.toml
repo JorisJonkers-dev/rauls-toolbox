@@ -4,6 +4,7 @@
 id = "bench.stability"
 title = "Run the stability test"
 origin = "ours"
+reach = "old programs"
 
 [[item]]
 id = "sweep"

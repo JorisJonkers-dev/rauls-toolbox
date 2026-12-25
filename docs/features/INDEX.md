@@ -20,7 +20,7 @@ One line per page, sorted by title.
 - [Import from Mod Organizer 2](mo2-import.md): build a new Instance from one Mod Organizer 2 profile, and bring over its custom executables, without writing to the MO2 instance.
 - [Installer packages](installer-packages.md): install an MPI package with `ttwright`, in a safe order, with a check before the first write and a marker for an unfinished install.
 - [Installing a Mod from an archive](mod-install.md): install a Mod from a zip, 7z, rar or tar archive (or a folder) into a Profile, with FOMOD installers, and undo it.
-- [Installing Tale of Two Wastelands](ttw-install.md): install an MPI package such as Tale of Two Wastelands from the player's own game copies with `raul-legacy ttw` or `ttwright`.
+- [Installing Tale of Two Wastelands](ttw-install.md): install an MPI package such as Tale of Two Wastelands from the player's own game copies with `raul ttw`.
 - [Instances and profiles](profiles.md): make an Instance from a game copy, then make, list, copy, rename, delete and select its Profiles, and choose what it runs on.
 - [Ledger of ported pieces](ledger.md): record every piece taken from another project, and check the record against the repository.
 - [Load order sorting](load-order-sorting.md): sort the plugins of a Profile by the masterlist, with no limit on their number.

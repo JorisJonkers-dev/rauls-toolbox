@@ -4,6 +4,7 @@
 id = "mods.install"
 title = "Installing a mod"
 origin = "ours"
+reach = "old programs"
 
 [[item]]
 id = "archive"
@@ -56,6 +57,7 @@ status = "implemented"
 id = "plugin_lists_encoding"
 title = "Write the plugin lists in the encodings that the game and other tools read"
 status = "implemented"
+reach = "this program"
 notes = "plugins.txt is written in the Windows code page, loadorder.txt in UTF-8."
 
 [[item]]

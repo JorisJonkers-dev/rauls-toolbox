@@ -93,19 +93,22 @@ evidence = ["crates/lodwright-api/src/generate.rs"]
 id = "warnings_capped"
 title = "See the first twenty warnings and how many more there are"
 status = "implemented"
-notes = "The result's own warning list holds at most twenty lines and the last line counts the rest."
+reach = "old programs"
+notes = "The result's own warning list holds at most twenty lines and the last line counts the rest. `raul lod generate` shows these warnings for files and not yet for a Profile."
 evidence = ["crates/lodwright-api/src/generate.rs"]
 
 [[item]]
 id = "typed_errors"
 title = "Copy an error with a fixed code and no private data"
 status = "implemented"
-notes = "A failure is a typed error with a stable code and a copy text that holds no command line."
+reach = "old programs"
+notes = "A failure is a typed error with a stable code and a copy text that holds no command line. `raul` prints the reason without the code."
 evidence = ["crates/lodwright-api/src/error.rs"]
 
 [[item]]
 id = "step_profile"
 title = "See how long each step took and what it wrote"
 status = "implemented"
+reach = "old programs"
 notes = "The result profiles every step with its time and the files it wrote."
 evidence = ["crates/lodwright-api/src/profile.rs"]

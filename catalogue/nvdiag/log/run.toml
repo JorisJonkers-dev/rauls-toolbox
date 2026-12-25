@@ -42,6 +42,8 @@ status = "implemented"
 id = "run_log_filter"
 title = "Set the log level of each part, also while the program runs"
 status = "implemented"
+reach = "old programs"
+notes = "`raul --log-level` sets one level for the screen, at the start."
 
 [[item]]
 id = "run_log_recent"
