@@ -23,7 +23,7 @@ ignored = ["nvbase-fetch-curl", "nvplay-contract", "raul-engine", "raul-engine-n
 
 [features]
 # The window itself. `custom-protocol` makes Tauri serve the front end that is built into the program, in every build.
-window = ["dep:tauri", "dep:tauri-build"]
+window = ["dep:gio", "dep:rfd", "dep:tauri", "dep:tauri-build"]
 
 [[bin]]
 name = "raul-desktop"
@@ -50,10 +50,16 @@ raul-engine-nvengine = { path = "../../crates/raul-engine-nvengine" }
 raul-job = { path = "../../crates/raul-job" }
 raul-jobs = { path = "../../crates/raul-jobs" }
 raul-runner = { path = "../../crates/raul-runner" }
+# The dialog of the system in which the player chooses a folder. On Linux it is the one of GTK, which the web view needs anyway.
+rfd = { version = "0.18", default-features = false, features = ["gtk3"], optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tauri = { version = "=2.13.1", default-features = false, features = ["custom-protocol", "wry", "x11"], optional = true }
 tracing = "0.1.44"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# Says whether the settings of GTK's folder dialog are installed. Without them GTK ends the program when the dialog opens.
+gio = { version = "0.22", optional = true }
 
 [dev-dependencies]
 nvmod-instance = { path = "../../crates/nvmod-instance" }
