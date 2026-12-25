@@ -87,9 +87,9 @@ async function start(): Promise<void> {
       <UiPageBar v-if="spec" back :title="commandOf(spec)" :note="v.ended" @back="spec = null">
         <template #actions>
           <UiButton
-            v-if="v.busy" kind="ghost" label="Cancel" data-tour="command-cancel" @click="run?.cancel()"
+            v-if="v.busy" kind="ghost" label="Cancel" @click="run?.cancel()"
           />
-          <UiButton v-else kind="primary" icon="play" label="Start" data-tour="command-start" @click="start()" />
+          <UiButton v-else kind="primary" icon="play" label="Start" @click="start()" />
         </template>
       </UiPageBar>
       <UiPageBar v-else icon="term" title="Commands" note="Everything Raul can do from this window" />

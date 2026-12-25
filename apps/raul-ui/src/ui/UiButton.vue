@@ -37,8 +37,6 @@ const p = withDefaults(defineProps<{
 }>(), { kind: 'sec', arg: '' })
 const inherited = inject(PLACE, undefined)
 const where = computed(() => p.place ?? toValue(inherited))
-/* the legacy script finds the buttons of a dialog by .btn, .primary and .danger: those stay on them as bare hooks */
-const hook = computed(() => where.value === 'dialog')
 /* a verb gives the icon, the label and the busy label */
 const ico = computed(() => p.icon ?? (p.verb ? ACTIONS[p.verb][0] : undefined))
 const text = computed(() => p.verb
@@ -51,7 +49,7 @@ const text = computed(() => p.verb
 <template>
   <button
     type="button" class="ui-btn" :data-act="act" :data-arg="arg"
-    :class="[`ui-btn-${kind}`, { 'btn': hook, 'primary': hook && kind === 'primary', 'danger': hook && danger, 'ui-btn-sm': sm, 'ui-btn-lg': lg, 'ui-btn-danger': danger, 'ui-btn-icon': !text, 'ui-btn-busy': busy, 'ui-nudge': nudge, 'ui-on': pressed, [`ui-btn-in-${where}`]: !!where }]"
+    :class="[`ui-btn-${kind}`, { 'ui-btn-sm': sm, 'ui-btn-lg': lg, 'ui-btn-danger': danger, 'ui-btn-icon': !text, 'ui-btn-busy': busy, 'ui-nudge': nudge, 'ui-on': pressed, [`ui-btn-in-${where}`]: !!where }]"
     :data-k="k || (act ? `${act}:${arg}` : undefined)" :disabled="dis || busy" :title="title"
     :aria-label="text ? undefined : title" :aria-pressed="pressed" :aria-haspopup="pop"
     :aria-expanded="pop ? exp : undefined"

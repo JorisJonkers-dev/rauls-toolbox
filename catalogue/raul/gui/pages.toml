@@ -4,76 +4,121 @@
 id = "gui.pages"
 title = "The pages"
 origin = "ours"
-notes = "The old window had it. The window in apps/raul-desktop is checked for it page by page."
+notes = "Each item names the flow in a browser or the test in the real window that shows it. tally counts marks of Rust tests that run by default, so it cannot count those: an item without another test stays at Built."
 
 [[item]]
 id = "first_run"
 title = "Sort the load order and choose the engine on the first run"
-status = "missing"
+status = "implemented"
+evidence = [
+  "apps/raul-ui/flows/more-pages.flow.ts#the first setup asks its questions",
+  "apps/raul-desktop/tests/window.rs#fn the_first_setup_goes_from_no_settings_to_an_instance_that_plays",
+]
 
 [[item]]
 id = "mods_page"
 title = "List, change and remove mods on the Mods page"
-status = "missing"
+status = "implemented"
+evidence = [
+  "apps/raul-ui/flows/pages.flow.ts#a mod is switched off, the profile knows it",
+  "apps/raul-ui/flows/pages.flow.ts#a mod moves with Alt and an arrow",
+  "apps/raul-ui/flows/pages.flow.ts#a mod that others need is removed only when",
+  "apps/raul-desktop/tests/window.rs#fn a_mod_is_switched_on_in_the_files_of_the_player_and_undo_takes_it_back",
+]
 
 [[item]]
 id = "lod_page"
 title = "Build LOD on the LOD page, and see that a second run has nothing to do"
-status = "missing"
-notes = "The LOD page generates and finds a second run current."
+status = "implemented"
+notes = "The page says that the LOD is up to date, and so does the plan of another build."
+evidence = [
+  "apps/raul-ui/flows/pages.flow.ts#the LOD looks up to date; when it is, nothing is written",
+  "apps/raul-desktop/tests/window.rs#fn a_profile_that_was_never_put_together_is_sorted_and_gets_lod_by_clicks_alone",
+]
 
 [[item]]
 id = "ttw_flow"
 title = "Review a TTW install as a dry run, then install it"
-status = "missing"
+status = "implemented"
+notes = "The dry run is the plan that the window shows before the yes."
+evidence = ["apps/raul-ui/flows/pages.flow.ts#Tale of Two Wastelands is looked at, stopped halfway"]
 
 [[item]]
 id = "settings_save"
 title = "Save a changed setting from the window"
-status = "missing"
+status = "implemented"
+evidence = [
+  "apps/raul-ui/flows/pages.flow.ts#the settings of Raul are changed after the yes",
+  "apps/raul-ui/flows/pages.flow.ts#game settings wait for Apply",
+]
 
 [[item]]
 id = "update_button"
 title = "Check for updates with the button beside the version"
-status = "missing"
+status = "implemented"
+notes = "On the System page, under Updates."
+evidence = ["apps/raul-ui/flows/more-pages.flow.ts#a newer Raul shows what is new"]
 
 [[item]]
 id = "play_blocked"
 title = "See why Play is blocked, with the fix beside it"
-status = "missing"
-notes = "A blocked Play explains itself and offers the fix."
+status = "partial"
+notes = "Home names what is in the way, with a button to the page that puts it right. When Play itself is refused, its dialog says why and what works instead, but has no button for it."
+evidence = ["apps/raul-ui/flows/pages.flow.ts#Home names what is wrong, and the problem is gone"]
 
 [[item]]
 id = "actions_are_commands"
 title = "Do everything the window does on the command line too"
-status = "missing"
+status = "implemented"
+notes = "The window can only start the jobs of raul. How the window itself looks, under Appearance, is kept in the window."
+evidence = ["apps/raul-desktop/tests/window.rs#fn a_page_has_four_commands_and_no_way_out"]
 
 [[item]]
 id = "home_page"
 title = "Open the Home page and see the Instance and the next step"
-status = "missing"
+status = "implemented"
+evidence = [
+  "apps/raul-ui/flows/pages.flow.ts#Home names what is wrong, and the problem is gone",
+  "apps/raul-desktop/tests/window.rs#fn every_page_shows_the_instance_of_the_settings_file",
+]
 
 [[item]]
 id = "settings_page"
 title = "Set the game folders and the update check on the Settings page"
-status = "missing"
+status = "implemented"
+evidence = [
+  "apps/raul-ui/flows/pages.flow.ts#the settings of Raul are changed after the yes",
+  "apps/raul-ui/flows/pages.flow.ts#Look for a new version when the window opens",
+]
 
 [[item]]
 id = "load_order_page"
 title = "Sort the load order from the Load order page"
-status = "missing"
+status = "implemented"
+evidence = [
+  "apps/raul-ui/flows/pages.flow.ts#the load order is sorted, with the reasons",
+  "apps/raul-desktop/tests/window.rs#fn a_profile_that_was_never_put_together_is_sorted_and_gets_lod_by_clicks_alone",
+]
 
 [[item]]
 id = "lod_settings_page"
 title = "Set each LOD option on the LOD settings page"
-status = "missing"
+status = "implemented"
+notes = "A tab of the LOD page. It has a control for every setting that raul lod settings show lists."
+evidence = ["apps/raul-ui/flows/pages.flow.ts#a LOD setting is changed, the build runs on"]
 
 [[item]]
 id = "mod_install_page"
 title = "Install a mod from the Mods install page"
-status = "missing"
+status = "implemented"
+notes = "A dialog of the Mods page."
+evidence = [
+  "apps/raul-ui/flows/pages.flow.ts#a download is installed after the questions of its installer",
+]
 
 [[item]]
 id = "window_built"
 title = "Open the window program"
-status = "missing"
+status = "partial"
+notes = "It opens on Linux when it is built from source. There is no download, no installer and no package, and nobody has opened it on Windows or macOS."
+evidence = ["apps/raul-desktop/tests/window.rs#fn the_doctor_page_shows_what_a_made_up_instance_has"]

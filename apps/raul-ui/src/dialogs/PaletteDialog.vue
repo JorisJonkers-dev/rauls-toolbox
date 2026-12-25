@@ -11,7 +11,7 @@ import { openSetup } from '../parts/setup/setup'
 import { useJobs } from '../service'
 import { navGroups } from '../shell'
 import { UiPalette } from '../ui'
-import { find, searching, want } from './palette'
+import { find, searching, showingKeys, want } from './palette'
 
 const emit = defineEmits<{ page: [id: string] }>()
 const opened = useOpened()
@@ -42,6 +42,15 @@ const all = computed((): Found[] => {
       kind: 'Action',
       words: 'first setup new',
       run: openSetup,
+    },
+    {
+      icon: 'info',
+      label: 'Show the keys',
+      kind: 'Action',
+      words: 'keyboard shortcuts help',
+      run: () => {
+        showingKeys.value = true
+      },
     },
     ...opened.profiles.filter((one) => !one.selected).map((one) => ({
       icon: 'user',

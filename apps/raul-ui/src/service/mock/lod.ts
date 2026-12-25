@@ -279,6 +279,9 @@ export function lodChanges(world: World): Changes {
           there
             ? `put it in the place of the Mod \`${made}\``
             : `add it as the Mod \`${made}\`, above the other Mods`,
+          ...(current
+            ? ['the LOD looks up to date; when it is, nothing is written']
+            : []),
         ]
       }, () => ({
         changed: !current,

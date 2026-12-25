@@ -4,22 +4,28 @@
 id = "gui.shell"
 title = "The shell"
 origin = "ours"
-notes = "The old window had it. The window in apps/raul-desktop is checked for it page by page."
+notes = "Each item names the flow in a browser or the test in the real window that shows it. tally counts marks of Rust tests that run by default, so it cannot count those: an item without another test stays at Built."
 
 [[item]]
 id = "pages_in_order"
 title = "See every page in a fixed order"
-status = "missing"
+status = "implemented"
+evidence = [
+  "apps/raul-ui/flows/look.flow.ts#the sidebar has every page in one order",
+  "apps/raul-desktop/tests/window.rs#fn every_page_shows_the_instance_of_the_settings_file",
+]
 
 [[item]]
 id = "number_keys"
 title = "Open a page with its number key"
-status = "missing"
+status = "n/a"
+reason = "Ctrl K and the first letters of its name open any page. There are more pages than number keys."
 
 [[item]]
 id = "fits_window"
 title = "Use every page at the smallest and at a large window size"
-status = "missing"
+status = "implemented"
+evidence = ["apps/raul-ui/flows/look.flow.ts#every page fits a window of"]
 
 [[item]]
 id = "snapshots"
@@ -30,20 +36,32 @@ retired = "No test compares pictures: they change with every change of the look.
 [[item]]
 id = "overlays_by_keyboard"
 title = "Open and close the palette and the list of shortcuts with the keyboard"
-status = "missing"
+status = "implemented"
+notes = "Ctrl K opens the palette, and the palette the list of shortcuts."
+evidence = [
+  "apps/raul-ui/flows/more-pages.flow.ts#the search opens a page, a mod, a plugin and a command with the keyboard",
+  "apps/raul-ui/flows/more-pages.flow.ts#the list of the keys is opened and closed with the keyboard",
+]
 
 [[item]]
 id = "theme_contrast"
 title = "Read the text well on every background"
-status = "missing"
+status = "implemented"
+notes = "At least 4.5 to 1 on every page, and 3 to 1 for large text, also with high contrast."
+evidence = ["apps/raul-ui/flows/look.flow.ts#the text of every page can be read on what is behind it"]
 
 [[item]]
 id = "fonts_licensed"
 title = "Ship the font together with its licence"
 status = "n/a"
-reason = "a rule of the code, not something a player can do"
+reason = "The window ships no font. It uses Inter where the computer has it, and else the font of the system."
 
 [[item]]
 id = "plain_errors"
 title = "Read every error in plain words"
-status = "missing"
+status = "implemented"
+notes = "A page shows the words that the command line prints."
+evidence = [
+  "apps/raul-ui/flows/pages.flow.ts#a job that refuses says why",
+  "apps/raul-ui/flows/demo.flow.ts#a command that fails says why",
+]

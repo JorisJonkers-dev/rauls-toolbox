@@ -13,7 +13,7 @@ const first = computed(() => changes.titleOf(props.wait.first))
 
 <template>
   <UiEmpty :loading="wait.loading" :text="wait.text" :detail="wait.detail">
-    <UiButton v-if="first && wait.first" kind="primary" sm :label="`${first}…`" data-tour="do-first" @click="changes.askFirst(wait.first)" />
+    <UiButton v-if="first && wait.first" kind="primary" sm :label="`${first}…`" data-test="do-first" @click="changes.askFirst(wait.first)" />
     <UiButton v-else-if="wait.again" kind="ghost" sm label="Try again" @click="wait.again()" />
   </UiEmpty>
 </template>

@@ -250,8 +250,7 @@ const v = computed(() => {
         <template #actions>
           <RunAct
             :job="`bench:${v.id}`" :running="v.running" :items="v.items" cancel-icon="stop" :dis="v.noMod"
-            :title="v.noMod ? NO_MOD : 'Run the benchmark'" menu-title="Window and settings of the run"
-            data-tour="bench-run" @run="act('benchGo', '')"
+            :title="v.noMod ? NO_MOD : 'Run the benchmark'" menu-title="Window and settings of the run" @run="act('benchGo', '')"
           />
         </template>
       </UiPageBar>

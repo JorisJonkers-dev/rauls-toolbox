@@ -90,7 +90,7 @@ it('a job that refuses says why, and what is shown can be tried again', async ()
 })
 
 it('another profile is opened from the top bar, and a new one is made with the keyboard', async () => {
-  const chip = '[data-tour="profile-menu"]'
+  const chip = '[data-test="profile-menu"]'
   await browser.shows('Demo profile', chip)
   await browser.click(chip)
   await browser.click('[role="menu"] button', 'Testing')
@@ -110,7 +110,7 @@ it('another profile is opened from the top bar, and a new one is made with the k
 })
 
 it('a profile is copied with its saves, renamed and deleted, and the open one is not', async () => {
-  const chip = '[data-tour="profile-menu"]'
+  const chip = '[data-test="profile-menu"]'
   const from = (name: string): string => `[aria-label="${name} options"], [title="${name} options"]`
   await browser.click(chip)
   await browser.click('[role="menu"] button', 'Manage profiles')
@@ -313,6 +313,10 @@ it('a LOD setting is changed, the build runs on while another page is open, and 
   await openPage('load')
   await openPage('far')
   await browser.shows('Up to date')
+  await browser.click('button', 'Rebuild…')
+  await browser.shows('the LOD looks up to date; when it is, nothing is written', DIALOG)
+  await browser.click(`${DIALOG} button`, 'Cancel')
+  await noDialog()
   await browser.click('button', 'Check now')
   await browser.shows('312', '.ui-row')
   await openPage('mods')
@@ -344,7 +348,7 @@ it('Tale of Two Wastelands is looked at, stopped halfway, and goes on', async ()
 it('the LOD is built with the keyboard, and a cancel leaves it as it was', async () => {
   await openPage('far')
   await browser.shows('Not built')
-  await browser.run(() => document.querySelector<HTMLElement>('[data-tour="lod-build"]')?.focus())
+  await browser.run(() => document.querySelector<HTMLElement>('[data-test="lod-build"]')?.focus())
   await browser.type(ENTER)
   await browser.shows('Build the LOD?', DIALOG)
   await browser.type(TAB)
@@ -411,6 +415,7 @@ it('game settings wait for Apply, and are written after the yes', async () => {
 
 it('the settings of Raul are changed after the yes, and the looks at once', async () => {
   await openPage('settings')
+  await browser.keep('settings')
   await browser.click('[id="loc-game.fallout3"]')
   await browser.type(`/games/Fallout 3${ENTER}`)
   await browser.shows('change game.fallout3 from nothing to /games/Fallout 3', DIALOG)
@@ -425,6 +430,23 @@ it('the settings of Raul are changed after the yes, and the looks at once', asyn
   await browser.click('[role="tab"]', 'More')
   await browser.click('[role="switch"][aria-label="High contrast"]')
   await browser.until('the contrast is high', () => document.documentElement.dataset.hc === '1')
+  const is = async (label: string, value: string): Promise<void> => browser.until(`${label} is ${value}`, (name, now) =>
+    document.querySelector(`[role="switch"][aria-label="${name}"]`)?.getAttribute('aria-checked') === now, label, value)
+  for (const [label, line, ok] of [
+    ['Back up the lists of a profile before a change', 'backup.automatic: on -> off', 'Turn off'],
+    ['Look for a new version when the window opens', 'change the look for updates at the start from true to false', 'Change'],
+  ] as const) {
+    await is(label, 'true')
+    await browser.click(`[role="switch"][aria-label="${label}"]`)
+    await browser.shows(line, DIALOG)
+    await browser.click(`${DIALOG} button`, 'Cancel')
+    await noDialog()
+    await is(label, 'true')
+    await browser.click(`[role="switch"][aria-label="${label}"]`)
+    await browser.click(`${DIALOG} button`, ok)
+    await noDialog()
+    await is(label, 'false')
+  }
   await browser.click('button', 'Rolling')
   await browser.shows('change the engine channel from stable to rolling', DIALOG)
   await browser.click(`${DIALOG} button`, 'Change')
@@ -433,7 +455,7 @@ it('the settings of Raul are changed after the yes, and the looks at once', asyn
 
 /* makes a profile and opens it; its files were never put together */
 async function openNew(name: string): Promise<void> {
-  const chip = '[data-tour="profile-menu"]'
+  const chip = '[data-test="profile-menu"]'
   await browser.click(chip)
   await browser.click('[role="menu"] button', 'New profile')
   await browser.type(name)
@@ -469,9 +491,9 @@ it('a page that needs something first says so in place of its own state', async 
   await browser.shows('Something else comes first', '.ui-empty')
   await openPage('far')
   await browser.shows('the Profile Winter has no Staging tree', '.ui-empty')
-  await browser.click('[data-tour="do-first"]')
+  await browser.click('[data-test="do-first"]')
   await browser.shows('build the Staging tree of the Profile Winter', DIALOG)
   await browser.click(`${DIALOG} button`, 'Go on')
   await browser.shows('Not built')
-  await browser.shows('Build LOD…', '[data-tour="lod-build"]')
+  await browser.shows('Build LOD…', '[data-test="lod-build"]')
 })

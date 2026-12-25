@@ -4,7 +4,7 @@
 <script setup lang="ts">
 import type { NavGroup } from '../ui'
 import { ref } from 'vue'
-import { UiActionBar, UiButton, UiFolder, UiFooter, UiNextButton, UiNotice, UiPage, UiPageBar, UiPanel, UiSetupLayout, UiSidebar, UiStatus, UiStepNav, UiStepper, UiText, UiTopBar, UiWindow, UiWizNav } from '../ui'
+import { UiActionBar, UiButton, UiFolder, UiFooter, UiNextButton, UiNotice, UiPage, UiPageBar, UiPanel, UiSetupLayout, UiSidebar, UiStatus, UiStepNav, UiStepper, UiText, UiTopBar, UiWizNav } from '../ui'
 import PageStage from './PageStage.vue'
 
 const nav: NavGroup[] = [
@@ -65,11 +65,9 @@ const tab = ref('a')
 
 <template>
   <section class="jg-item">
-    <h2>Window and top bar</h2>
+    <h2>Top bar</h2>
     <div class="jg-stage">
-      <UiWindow inline>
-        <UiTopBar profile="Beautiful"><template #play><UiButton kind="primary" icon="play" label="Play" /></template></UiTopBar>
-      </UiWindow>
+      <UiTopBar profile="Beautiful"><template #play><UiButton kind="primary" icon="play" label="Play" /></template></UiTopBar>
       <UiTopBar setup />
       <UiTopBar profile="Beautiful" can-back can-fwd><template #play><UiButton kind="primary" icon="play" label="Play" /></template></UiTopBar>
       <UiTopBar v-for="pl in plays.slice(1)" :key="pl.label" profile="Beautiful" can-back>
@@ -119,7 +117,7 @@ const tab = ref('a')
   <section class="jg-item">
     <h2>Setup layout: stepper, the step in its card, Back and Next</h2>
     <div class="jg-stage">
-      <UiSetupLayout class="jg-wiz" page-key="gallery">
+      <UiSetupLayout class="jg-wiz">
         <template #stepper><UiStepper :steps="['Game', 'Storage', 'Engine', 'Profile']" :cur="1" /></template>
         <UiPanel>
           <UiFolder id="gl-store" label="Storage folder" path="D:\RaulStorage" state="ok" :space="{ free: 142, need: 60, total: 500 }" />
@@ -141,7 +139,7 @@ const tab = ref('a')
     <h2>Floating bars and footer</h2>
     <div class="jg-stage">
       <div class="jg-bar">
-        <UiActionBar label="Changes" note="Unsaved changes" note-icon="edit" version>
+        <UiActionBar label="Changes" note="Unsaved changes" note-icon="edit">
           <UiButton kind="ghost" label="Discard" /><UiButton kind="primary" label="View changes" /><UiButton kind="ghost" icon="x" title="Dismiss" />
         </UiActionBar>
       </div>

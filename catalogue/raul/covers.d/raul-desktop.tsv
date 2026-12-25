@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The features of the window that a test of its program shows without a screen (docs/testing.md).
+test	covers
+apps/raul-desktop/tests/rights.rs::the_page_may_call_four_commands_and_nothing_that_tauri_ships	gui.pages.actions_are_commands

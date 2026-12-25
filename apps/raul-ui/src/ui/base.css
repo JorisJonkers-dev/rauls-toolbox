@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* What every page and component starts from: the box model, the page, the text cursor and the focus ring. It sits in the
-   lowest layer, so the legacy sheet (layer `legacy`) and every component rule beat it, as they always did. */
+   lowest layer, so every component rule beats it. */
 @layer base {
   * {
     box-sizing: border-box;
@@ -11,6 +11,10 @@
     margin: 0;
     height: 100%;
     overflow: hidden;
+  }
+
+  html {
+    scrollbar-color: var(--ctl) transparent;
   }
 
   body {

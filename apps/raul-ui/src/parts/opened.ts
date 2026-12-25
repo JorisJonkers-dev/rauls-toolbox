@@ -59,7 +59,7 @@ export function useOpened(): Opened {
         return {
           loading: false,
           text: 'No Instance is chosen',
-          detail: `There are several: ${config.value.instances.map((one) => one.name).join(', ')}. Choose one on the Commands page with raul config set instance.`,
+          detail: `There are several: ${config.value.instances.map((one) => one.name).join(', ')}. Choose one at the top of the window, beside Profile.`,
         }
       }
       if (current() === null) {

@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-<!-- Where toasts stack: bottom of the window, announced politely. The legacy script puts its own toasts in .toasts. -->
+<!-- Where toasts stack: bottom of the window, announced politely. -->
 <template>
-  <div class="toasts ui-toasts" aria-live="polite"><slot /></div>
+  <div class="ui-toasts" aria-live="polite"><slot /></div>
 </template>
 
 <style>

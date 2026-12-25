@@ -50,7 +50,7 @@ function key(ev: KeyboardEvent, i: number): void {
 <template>
   <div ref="strip" class="ui-tabs" :class="bar ? 'ui-tabs-bar' : ['ui-tabs-row', { 'ui-tabs-page': onPage }]" role="tablist">
     <button
-      v-for="(t, i) in tabs" :key="t.id" type="button" role="tab" class="ui-tab" :aria-selected="t.id === cur" :data-tour="`tab-${t.id}`"
+      v-for="(t, i) in tabs" :key="t.id" type="button" role="tab" class="ui-tab" :aria-selected="t.id === cur"
       :tabindex="reach(i) ? 0 : -1" @click="cur = t.id" @keydown="key($event, i)"
     >
       {{ t.label }}<UiChip v-if="t.n !== undefined" :n="t.n" /><UiDot v-if="t.dot" :sev="t.dot.sev" :why="t.dot.why" />

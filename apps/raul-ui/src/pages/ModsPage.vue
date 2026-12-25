@@ -286,7 +286,6 @@ const more = computed((): MenuItem[] => [
   {
     label: 'Undo the last change…',
     icon: 'undo',
-    tour: 'undo',
     run: () => opened.instance && undo(opened.instance),
   },
   {
@@ -317,7 +316,7 @@ const more = computed((): MenuItem[] => [
         <template v-if="list.value" #status><UiChip :x="chips[1]?.[2]" :of="chips[0]?.[2]" verb="enabled" /></template>
         <template #actions>
           <UiButton kind="primary" icon="plus" label="Install mod…" :dis="!list.value" @click="installing = true" />
-          <UiMore :items="more" title="More actions" tour="page-more" />
+          <UiMore :items="more" title="More actions" />
         </template>
         <template #search><UiSearch v-model="q" label="Search mods" ph="Search mods" /></template>
         <template #filters><UiSeg v-model="filt" :opts="chips" label="Filter" /></template>
@@ -333,7 +332,7 @@ const more = computed((): MenuItem[] => [
       <template v-for="g in shown" :key="g.name">
         <UiDropLine v-if="drag.kind === 'group' && !drag.end && drag.to === g.label" />
         <UiGroup
-          :title="g.name" :parts="LIST" :grip="!!g.label" tour="group-fold" :open="g.open" :lifted="drag.kind === 'group' && drag.id === g.label"
+          :title="g.name" :parts="LIST" :grip="!!g.label" :open="g.open" :lifted="drag.kind === 'group' && drag.id === g.label"
           :drop="drag.kind === 'mod' && drag.end && drag.to === (g.end ?? '') && !g.open"
           :reorder="g.label ? { kind: 'group', id: g.label, k: `grp:${g.label}` } : undefined"
           :data-drop-kind="drag.kind === 'group' ? g.label && 'group' : 'mod'" :data-drop="drag.kind === 'group' ? g.label : undefined"
@@ -358,7 +357,7 @@ const more = computed((): MenuItem[] => [
               </template>
               <template #sw>
                 <UiSwitch
-                  v-if="isMod(r)" :model-value="on(r)" :label="`${r.name} ${on(r) ? 'enabled' : 'disabled'}`" data-tour="mod-switch"
+                  v-if="isMod(r)" :model-value="on(r)" :label="`${r.name} ${on(r) ? 'enabled' : 'disabled'}`"
                   @update:model-value="turn([r.name], !on(r), r.name)"
                 />
                 <UiStatus v-else kind="lock" title="This belongs to the game, not to a mod of this instance" />
@@ -375,7 +374,7 @@ const more = computed((): MenuItem[] => [
         </UiGroup>
         <UiDropLine v-if="drag.kind === 'group' && drag.end && drag.to === g.label" />
       </template>
-      <UiAddRow v-if="!filtered" label="New group" pop="dialog" k="newgrp" data-tour="new-group" @click="newGroup" />
+      <UiAddRow v-if="!filtered" label="New group" pop="dialog" k="newgrp" @click="newGroup" />
       <UiEmpty v-if="filtered && !shown.length" :text="`No mods match${q.trim() ? ` “${q.trim()}”` : ''}.`">
         <UiButton kind="ghost" sm label="Clear filters" @click="q = ''; filt = 'all'" />
       </UiEmpty>

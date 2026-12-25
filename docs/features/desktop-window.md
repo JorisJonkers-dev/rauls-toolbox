@@ -19,7 +19,8 @@ Partly built. It has the pages that work on the jobs:
 - **Doctor** runs the checks of [`raul doctor`](doctor.md) and shows what they found.
 - **Commands** lists everything that Raul can do from a window, with a form for the options of each command.
 - **System** has the engines, the updates of Raul, the trash, the run logs, and the file for a bug report.
-- **Settings** has the folders of the game, the free space, and the account of Nexus Mods, for which it [saves the key](nexus-key.md).
+- **Settings** has the folders of the game, the free space, and the account of Nexus Mods, for which it [saves the key](nexus-key.md). Under More are how the
+  window looks, whether Raul [backs up a Profile](backups.md) before a change, and whether it looks for a new version when the window opens.
 
 On a computer without an Instance the window opens the first setup. It finds the copy of the game and offers a name and a folder for the
 Instance, asks what goes in, shows the plan, and makes the Instance once you agree ([what a setup does](setup-pipeline.md#what-happens)).
@@ -52,6 +53,8 @@ On Windows the window uses WebView2, which is a part of Windows 11, and on macOS
 An example: open the window, press Run all checks, and read the problems, worst first. Then open Commands, choose `raul logs`, switch Follow on and
 press Start. The lines come in until you press Cancel or close the window.
 
+Ctrl K opens the search. Type the first letters of a page, a mod, a plugin, a Profile or a command, and press Enter. Type `keys` there for a list of the keys.
+
 The window reads the same settings file as `raul`, and the first setup adds the Instance to it.
 
 ## What happens
@@ -67,8 +70,8 @@ that says it is done.
 Profile that was never put together does not have. The window then says so and has a button for what comes first. It shows what that would change, does it after your
 yes, and then asks again about the change that you wanted. The pages Load order and LOD offer it too, in the place of what they cannot show yet.
 
-**Which Instance.** The window opens the current Instance and its active Profile, as a command does that names neither. The only Instance is the current one. With
-several, `raul config set instance <name>` chooses. The bar at the top changes the Profile.
+**Which Instance.** The window opens the current Instance and its active Profile, as a command does that names neither. The only Instance is the current one. The bar at the
+top changes the Profile, and with several Instances also the Instance. `raul config set instance <name>` does the same.
 
 **Closing the window.**
 
@@ -84,7 +87,7 @@ Ctrl-C in the terminal that started the window counts as closing it, and so does
 
 **One window.** A second start brings the window that is open to the front, and ends.
 
-**Its size** is kept when you close it, and whether it filled the screen. Where it stood is not. The size is in `window/size.json`, in the folder that also has the
+**Its size** is at least 800 by 560 points, and every page fits into that. It is kept when you close the window, and whether it filled the screen. Where it stood is not. The size is in `window/size.json`, in the folder that also has the
 run logs (`$XDG_STATE_HOME/nvmod`, on Windows `%LOCALAPPDATA%\nvmod`).
 
 **A link** opens in your browser when it begins with `http` or `https`. Any other link opens nothing.
@@ -98,7 +101,9 @@ the net, to files or to other programs, it loads nothing from outside, and the w
 ## Limits and known faults
 
 - A page that is loaded again, from the menu of the web view, loses its results. What it had started is asked to stop, but for the game.
-- The search in the bar at the top does nothing yet.
+- When Play is refused, the window says why and what works instead, but has no button for it. Home names what is in the way, with a button to the page that helps.
+- A folder or a file is typed: there is no button to look for one.
+- Backups, saves, tools and programs have no page of their own. Their commands are on the page Commands.
 - When you add an Instance while the window is open, the log shows its folder by its path until the window is opened again. The home folder is always replaced.
 - `raul update` in the window is about the window's own program, and a build from source gets no updates.
 - On Windows a release says nothing when it cannot open its window, because it has no terminal to say it in. The reason is in the run log.

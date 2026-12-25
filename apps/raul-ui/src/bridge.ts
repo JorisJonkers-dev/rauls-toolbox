@@ -15,14 +15,9 @@ export const tick = (): number => tickRef.value
 
 export const G: Legacy = reactive<Legacy>(createMock())
 
-/* after each render: the focus a dialog asked for, the top of the page */
+/* after each render: the top of a page that was opened */
 export function afterRender(): void {
   const { U } = G
-  if (U.focus) {
-    const el = document.querySelector<HTMLElement>(`[data-k="${CSS.escape(U.focus)}"]`)
-    U.focus = null
-    el?.focus()
-  }
   if (U.scrollTop) {
     document.querySelector('.mscroll')?.scrollTo({ top: 0 })
     U.scrollTop = false

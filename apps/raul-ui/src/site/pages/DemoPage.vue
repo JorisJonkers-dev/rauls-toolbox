@@ -4,7 +4,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 
-/* the window of the demo with a little room around it (src/app.css) */
+/* the size at which the window of the demo is drawn */
 const WIDTH = 1320
 const HEIGHT = 760
 const box = useTemplateRef<HTMLElement>('box')
@@ -26,8 +26,8 @@ onBeforeUnmount(() => watching?.disconnect())
     touched.
   </p>
   <p>
-    The Doctor and the Commands page run made-up jobs the way the real ones run. The other pages show how they will
-    look, and most buttons there do nothing yet.
+    The pages run made-up jobs the way the real ones run, and a change on one page is there on the next. Side by side,
+    Benchmarks and Stability only show how they will look: their buttons do nothing yet.
   </p>
   <p><a class="s-button" href="./demo/">Open it on a page of its own</a></p>
   <p class="s-narrow s-quiet">The window needs a wide screen.</p>

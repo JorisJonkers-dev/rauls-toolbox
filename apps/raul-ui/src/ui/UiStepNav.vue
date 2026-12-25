@@ -32,8 +32,8 @@ const emit = defineEmits<{ back: []; skip: []; next: []; blocked: []; alt: [] }>
     <UiButton v-if="alt" kind="sec" icon="plus" :label="alt" @click="emit('alt')" />
     <UiButton
       v-else-if="hold !== undefined" kind="primary" :label="label ?? 'Next'" trail="chev" :dis="hold"
-      :title="hold ? holdTitle : undefined" data-tour="setup-next" @click="emit('next')"
+      :title="hold ? holdTitle : undefined" data-test="setup-next" @click="emit('next')"
     />
-    <UiNextButton v-else :ready="ready" :label="label" :busy="busy" data-tour="setup-next" @next="emit('next')" @blocked="emit('blocked')" />
+    <UiNextButton v-else :ready="ready" :label="label" :busy="busy" data-test="setup-next" @next="emit('next')" @blocked="emit('blocked')" />
   </UiWizNav>
 </template>

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /* The style rules of the demo. They keep one look: colours and sizes come from the tokens, nothing forces its way past
-   another rule, and selectors stay short. The legacy sheet (docs/design/demo/src/style.css) is not checked: it goes
-   away page by page. */
+   another rule, and selectors stay short. */
 
 /* sizes that must come from a token: a literal here is how two cards end up with different corners */
 const TOKEN_ONLY = [

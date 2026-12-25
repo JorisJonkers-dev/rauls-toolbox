@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!-- Settings, built only from the shared components. General: where the games are, where this instance keeps its files, and the Nexus
-     account (parts/NexusAccount). More: how the window looks, and updates. -->
+     account (parts/NexusAccount). More: how the window looks, the backup before a change, and updates. -->
 <script setup lang="ts">
 import type { RowParts } from '../ui'
 import { computed, ref } from 'vue'
@@ -55,7 +55,18 @@ const folders = computed(() => space.value
         : undefined),
     }))
   : [])
-const pathOf = (key: string): string => config.value?.settings.find((one) => one.key === key)?.value ?? ''
+const settingOf = (key: string): string => config.value?.settings.find((one) => one.key === key)?.value ?? ''
+function setBackups(on: boolean): void {
+  void changes.ask({
+    job: 'config_set',
+    request: {
+      key: 'backup.automatic',
+      value: on ? 'on' : 'off',
+    },
+    title: on ? 'Back up before a change?' : 'Change without a backup?',
+    ok: on ? 'Turn on' : 'Turn off',
+  })
+}
 function setPath(key: typeof GAMES[number][0], path: string): void {
   void (path
     ? changes.ask({
@@ -83,8 +94,8 @@ function setPath(key: typeof GAMES[number][0], path: string): void {
     <template v-else-if="tab === 'general'">
       <UiGroup title="Game installations" :parts="LOC">
         <UiFolder
-          v-for="[key, label, none] in GAMES" :id="`loc-${key}`" :key="key" :label="label" :path="pathOf(key)" :none="none"
-          :state="pathOf(key) ? 'ok' : 'off'" typed @commit="setPath(key, $event)"
+          v-for="[key, label, none] in GAMES" :id="`loc-${key}`" :key="key" :label="label" :path="settingOf(key)" :none="none"
+          :state="settingOf(key) ? 'ok' : 'off'" typed @commit="setPath(key, $event)"
         />
       </UiGroup>
       <UiGroup v-if="folders.length" :title="`Files of ${opened.instance ?? ''}`" :parts="LOC">
@@ -101,6 +112,19 @@ function setPath(key: typeof GAMES[number][0], path: string): void {
       <UiGroup title="Appearance" :parts="MORE">
         <UiRow v-for="[key, name, sub] in LOOKS" :key="key" :name="name" :sub="sub" sw>
           <template #sw><UiSwitch v-model="looks[key]" :label="name" /></template>
+        </UiRow>
+      </UiGroup>
+      <UiGroup title="Backups" :parts="MORE">
+        <UiRow
+          name="Back up the lists of a profile before a change" sw
+          sub="Its mods, their order and the plugins, at most once an hour."
+        >
+          <template #sw>
+            <UiSwitch
+              :model-value="settingOf('backup.automatic') === 'on'" label="Back up the lists of a profile before a change"
+              @update:model-value="setBackups($event === true)"
+            />
+          </template>
         </UiRow>
       </UiGroup>
       <UiGroup title="Updates" :parts="MORE">

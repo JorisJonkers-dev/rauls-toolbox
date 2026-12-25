@@ -19,8 +19,6 @@ export interface MenuItem {
   /* what the owner of the menu maps a pick back to (the index of a choice) */
   id?: string | undefined
   run?: (() => void) | undefined
-  /* the name the guided tour (site/tour.js) finds this item by: its data-tour */
-  tour?: string | undefined
 }
 export interface NavItem { id: string; label: string; icon: string; on?: boolean | undefined; busy?: boolean | undefined; dot?: { sev: 'warn' | 'err'; why: string } | undefined }
 export interface NavGroup { head: string; items: NavItem[] }

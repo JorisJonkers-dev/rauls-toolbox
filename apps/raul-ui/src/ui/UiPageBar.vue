@@ -75,6 +75,12 @@ const tabList = computed<Tab[]>(() => (props.tabs ?? []).map(([id, label, n, dot
   align-items: center;
   gap: 10px;
   min-height: 52px;
+
+  /* a narrow window: what does not fit beside the title goes under it */
+  @container (max-width: 760px) {
+    flex-wrap: wrap;
+    padding: 8px 0;
+  }
 }
 
 .ui-pbi {

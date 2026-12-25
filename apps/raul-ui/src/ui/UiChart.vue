@@ -103,7 +103,7 @@ const legend = computed(() => [
       <polyline fill="none" stroke="var(--muted)" stroke-width="1.6" stroke-dasharray="5 5" :points="g.low" />
       <polyline fill="none" stroke="var(--accent)" stroke-width="2.4" :points="g.avg" />
       <g
-        v-for="(pt, i) in g.pts" :key="`p${i}`" class="ui-chart-pt" data-tour="chart-point" role="button" tabindex="0" :data-tip="pt.r.tip" :aria-label="pt.r.tip"
+        v-for="(pt, i) in g.pts" :key="`p${i}`" class="ui-chart-pt" role="button" tabindex="0" :data-tip="pt.r.tip" :aria-label="pt.r.tip"
         :data-act="pt.r.menu?.act" :data-arg="pt.r.menu?.arg" :data-k="pt.r.menu?.k" :aria-haspopup="pt.r.menu ? 'menu' : undefined"
         @click="emit('pick', i)" @keydown.enter="emit('pick', i)"
       >

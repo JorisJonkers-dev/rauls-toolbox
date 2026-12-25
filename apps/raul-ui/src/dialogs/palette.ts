@@ -11,6 +11,8 @@ export interface Found extends PaletteItem {
 }
 /** Whether the search is open. */
 export const searching = shallowRef(false)
+/** Whether the list of the keys is open. */
+export const showingKeys = shallowRef(false)
 
 const MOST = 12
 /* how well it fits: the start of the name, the start of a word in it, somewhere in it, or in its other words; null when not at all */

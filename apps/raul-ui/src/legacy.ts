@@ -32,8 +32,7 @@ interface StabLine { k: 'info' | 'warn' | 'err'; tm: string; t: string; d: strin
 type Place = [id: string, name: string, world: string]
 interface UiState {
   page: string
-  /* after the next render: the element with this data-k gets the focus, and the page starts at its top */
-  focus: string | null
+  /* after the next render the page starts at its top */
   scrollTop?: boolean
   ptab?: Record<string, string | undefined>
   stabPick?: string | null

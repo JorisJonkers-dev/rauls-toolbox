@@ -228,7 +228,7 @@ function change<N extends Setting>(job: N, more: Omit<RequestOf<N>, 'instance' |
             v-if="busy" label="Cancel" :dis="build.value.phase === 'stopping' && !build.value.unanswered" @click="build.cancel()"
           />
           <UiButton
-            v-else kind="primary" :label="own ? 'Rebuild…' : 'Build LOD…'" :icon="own ? 'refresh' : 'play'" data-tour="lod-build" @click="generate"
+            v-else kind="primary" :label="own ? 'Rebuild…' : 'Build LOD…'" :icon="own ? 'refresh' : 'play'" data-test="lod-build" @click="generate"
           />
         </template>
       </UiLodHero>

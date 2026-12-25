@@ -38,6 +38,14 @@ export const STEP_ROW: RowParts = {
 
 export const ROW_PARTS: InjectionKey<() => RowParts> = Symbol('row parts')
 
+/* In a narrow window the name keeps enough to know it by, and the columns with a width of their own give up some of theirs. */
+const NAME = 'minmax(120px,1fr)'
+function upTo(width: string): string {
+  return width.endsWith('px')
+    ? `minmax(0,${width})`
+    : width
+}
+
 export function rowGrid(p: RowParts): Grid {
   const w: string[] = []
   const col: Partial<Record<Part, number>> = {}
@@ -48,10 +56,10 @@ export function rowGrid(p: RowParts): Grid {
   if (p.grip) add('grip', '16px')
   if (p.num) add('num', '30px')
   if (p.lead) add('lead', p.lead)
-  add('name', 'minmax(0,1fr)')
-  if (p.tags) add('tags', p.tags)
+  add('name', NAME)
+  if (p.tags) add('tags', upTo(p.tags))
   const meta = (p.meta ?? []).map((m) => {
-    w.push(m)
+    w.push(upTo(m))
     return w.length
   })
   if (p.bar) add('bar', p.bar)

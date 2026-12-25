@@ -112,7 +112,7 @@ function key(ev: KeyboardEvent): void {
 </script>
 
 <template>
-  <div class="mrow ui-row" :class="[{ 'ui-row-open': open, 'ui-tall': tall }, cls, toValue(where) && `ui-row-in-${toValue(where)}`, area && `ui-row-on-${area}`]">
+  <div class="ui-row" :class="[{ 'ui-row-open': open, 'ui-tall': tall }, cls, toValue(where) && `ui-row-in-${toValue(where)}`, area && `ui-row-on-${area}`]">
     <div
       class="ui-r" :class="{ 'ui-click': click }" :style="{ '--rc': grid.template }" :role="click ? 'button' : undefined"
       :tabindex="click ? 0 : undefined" :aria-expanded="click ? open : undefined" @click="press"

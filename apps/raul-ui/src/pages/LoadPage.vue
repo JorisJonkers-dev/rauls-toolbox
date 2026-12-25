@@ -211,7 +211,6 @@ const more = computed((): MenuItem[] => [
   {
     label: 'Undo the last change…',
     icon: 'undo',
-    tour: 'undo',
     run: () => opened.instance && undo(opened.instance),
   },
   {
@@ -232,10 +231,10 @@ const more = computed((): MenuItem[] => [
         </template>
         <template #actions>
           <UiButton
-            :kind="check.value?.says.problems ? 'primary' : 'sec'" label="Sort…" :dis="!list.value" data-tour="sort-go"
+            :kind="check.value?.says.problems ? 'primary' : 'sec'" label="Sort…" :dis="!list.value"
             @click="sort"
           />
-          <UiMore :items="more" title="More actions" tour="page-more" />
+          <UiMore :items="more" title="More actions" />
         </template>
         <template #search><UiSearch v-model="q" label="Search plugins" ph="Search plugins" /></template>
         <template #filters><UiSeg v-model="filt" :opts="chips" label="Filter" /></template>

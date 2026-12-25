@@ -26,7 +26,7 @@ function done(): void {
     <UiText v-if="hint" spacing="block" :text="hint" />
     <template #actions>
       <UiButton kind="ghost" label="Cancel" @click="emit('close')" />
-      <UiButton kind="primary" :label="ok" :dis="!typed.trim()" data-tour="name-ok" @click="done" />
+      <UiButton kind="primary" :label="ok" :dis="!typed.trim()" @click="done" />
     </template>
   </UiDialog>
 </template>

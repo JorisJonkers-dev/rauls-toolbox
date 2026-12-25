@@ -31,7 +31,6 @@ const items = computed((): MenuItem[] => [
     label: one.name,
     note: `${one.mods_enabled} of ${one.mods_total} mods`,
     cur: one.selected,
-    tour: 'profile-pick',
     run: () => {
       if (opened.instance && !one.selected) openProfile(opened.instance, one.name)
     },
