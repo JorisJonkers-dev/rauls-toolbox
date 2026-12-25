@@ -60,7 +60,7 @@ fn there(fs: &dyn FileSystem, path: &Path) -> bool {
 }
 
 /// Whether every file that `manifest` lists is in `dir` with the size and the content it was written with.
-pub(crate) fn holds(fs: &dyn FileSystem, dir: &Path, manifest: &Manifest) -> bool {
+fn holds(fs: &dyn FileSystem, dir: &Path, manifest: &Manifest) -> bool {
     manifest.files.iter().all(|f| {
         fs.read(&dir.join(&f.path))
             .is_ok_and(|bytes| bytes.len() as u64 == f.bytes && sha256_digest(&bytes) == f.digest)

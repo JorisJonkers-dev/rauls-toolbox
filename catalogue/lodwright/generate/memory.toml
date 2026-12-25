@@ -5,7 +5,7 @@ id = "generate.memory"
 title = "Memory budget"
 origin = "ours"
 ported_from = "lodwright-rs"
-notes = "limits.memory_mib scales the terrain workers and never changes a byte (docs/components/lodwright/contracts.md, Memory budget)."
+notes = "limits.memory_mib scales the terrain workers and limits.memory_cap_mib bounds the whole run; neither changes a byte (docs/components/lodwright/contracts.md, Memory budget)."
 
 [[item]]
 id = "workers_scale_to_the_budget"
@@ -45,5 +45,6 @@ evidence = ["crates/lodwright-contract/src/result.rs"]
 [[item]]
 id = "memory_cap_option"
 title = "Limit the memory of the whole run"
-status = "missing"
-notes = "A memory cap option bounds the whole run, not only the terrain workers. The budget is a target; streaming of large plugins is not built."
+status = "implemented"
+notes = "limits.memory_cap_mib bounds the whole run, not only the terrain workers: a run stays below it, measured on Linux, or is refused before it writes anything with the least that it needs. Elsewhere it is an estimate. Streaming of large plugins is not built."
+evidence = ["crates/lodwright-api/src/memory.rs", "crates/lodwright-gen/src/needs.rs", "crates/lodwright-core/src/footprint.rs"]

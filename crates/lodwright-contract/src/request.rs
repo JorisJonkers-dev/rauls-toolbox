@@ -393,6 +393,11 @@ pub struct Limits {
     /// A memory budget in MiB, advisory: the run refuses early when the plugins alone are expected to need more.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub memory_mib: Option<u64>,
+    /// A limit in MiB for the memory of the whole run, beside the advice of `memory_mib`: the run is refused before it
+    /// writes anything when it needs more, with the least that it needs, and else gives each step as many threads as fit.
+    /// It changes no file, so it is not part of the request's digest. Absent by default; written only when set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub memory_cap_mib: Option<u64>,
 }
 
 /// What the output folder holds when the run is done.
@@ -572,6 +577,9 @@ impl Request {
         if self.limits.threads.is_some_and(|t| t < THREADS_MIN) {
             return Err("threads must be at least 1".into());
         }
+        if self.limits.memory_cap_mib == Some(0) {
+            return Err("memory_cap_mib must be at least 1".into());
+        }
         Ok(())
     }
 
@@ -585,6 +593,7 @@ impl Request {
         let mut digested = self.clone();
         digested.output = OutputRequest::default();
         digested.far_view = FarViewRequest::default();
+        digested.limits.memory_cap_mib = None;
         let json = serde_json::to_string(&digested).expect("a request serialises");
         sha256_digest(format!("lodwright-request-v1\n{json}").as_bytes())
     }
@@ -648,6 +657,22 @@ mod tests {
                 .unwrap()
                 .contains("\"far_plants\":false")
         );
+    }
+
+    #[test]
+    fn a_limit_for_the_memory_is_written_when_set_and_leaves_the_digest_as_it_was() {
+        let r = Request::new("/d", &["A.esm"], "/o");
+        assert!(!serde_json::to_string(&r).unwrap().contains("memory_cap"));
+        let mut limited = r.clone();
+        limited.limits.memory_cap_mib = Some(4096);
+        limited.validate().unwrap();
+        assert_eq!(limited.digest(), r.digest());
+        let text = serde_json::to_string(&limited).unwrap();
+        assert!(text.contains(r#""memory_cap_mib":4096"#), "{text}");
+        let read: Request = serde_json::from_str(&text).unwrap();
+        assert_eq!(read, limited);
+        limited.limits.memory_cap_mib = Some(0);
+        assert!(limited.validate().is_err());
     }
 
     #[test]

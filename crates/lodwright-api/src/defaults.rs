@@ -42,6 +42,9 @@ const FAR_GLOW_SINCE: &str = "0.20.0";
 /// The release that adds `trees.density`, `far_view.view_distance` and `far_view.far_plants`.
 const FAR_VIEW_SINCE: &str = "0.22.0";
 
+/// The release that adds `limits.memory_cap_mib`, the land rules of the plugins and `terrain.drop_unseen`.
+const SAFE_RUNS_SINCE: &str = "0.24.0";
+
 /// The value at a dotted `key` of `doc`, `null` when the key is left out.
 fn at(doc: &Value, key: &str) -> Value {
     key.split('.')
@@ -261,6 +264,12 @@ pub fn request_defaults() -> Defaults {
         ..option(&doc, "limits.threads", OptionKind::Integer)
     });
     options.push(option(&doc, "limits.memory_mib", OptionKind::Integer));
+    options.push(OptionInfo {
+        minimum: Some(1.0),
+        tier: 3,
+        since: SAFE_RUNS_SINCE.to_owned(),
+        ..option(&doc, "limits.memory_cap_mib", OptionKind::Integer)
+    });
     Defaults {
         schema_version: 1,
         contract: DEFAULTS_CONTRACT.to_owned(),
@@ -414,7 +423,8 @@ mod tests {
                     || o.since == "0.17.0"
                     || o.since == "0.18.0"
                     || o.since == "0.20.0"
-                    || o.since == "0.22.0"))));
+                    || o.since == "0.22.0"
+                    || o.since == "0.24.0"))));
         let lights = d.option("objects.far_lights").unwrap();
         assert_eq!(
             (lights.tier, lights.kind, &lights.default),

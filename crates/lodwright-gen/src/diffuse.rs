@@ -16,7 +16,7 @@ use crate::assets::{Assets, TextureFault, read_texture, texture_warning};
 use crate::par::par_map;
 
 /// Edge of a reduced tile in pixels.
-const TILE: u32 = 32;
+pub(crate) const TILE: u32 = 32;
 
 /// A land texture reduced to `TILE` by `TILE` colours.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -244,19 +244,11 @@ impl LandTiles {
         assets: &dyn Assets,
         warnings: &mut Vec<String>,
     ) -> Self {
-        // the ini names the file relative to textures\landscape
-        let relative = if path.contains(['\\', '/']) {
-            path.to_owned()
-        } else {
-            format!("landscape/{path}")
-        };
-        let key = format!("textures/{}", relative.replace('\\', "/"));
+        let [key, normal] = default_texture_paths(path);
         let image = read_texture(assets, &key);
         let fault = image.as_ref().err().cloned();
-        // the normal map of a land texture is named after it: `dirt.dds` has `dirt_n.dds`
-        let up = key
-            .strip_suffix(".dds")
-            .map(|stem| format!("{stem}_n.dds"))
+        let up = Some(normal)
+            .filter(|normal| *normal != key)
             .and_then(|normal| read_texture(assets, &normal).ok())
             .and_then(|normal| mean_up(&normal))
             .unwrap_or(1.0);
@@ -343,14 +335,7 @@ impl LandTiles {
         warnings: &mut Vec<String>,
         threads: usize,
     ) -> Self {
-        let mut ids = BTreeSet::new();
-        for ((x, y), _) in world.cells() {
-            if let Some(layers) = world.layers(x, y) {
-                ids.extend(layers.base.iter().flatten().copied());
-                ids.extend(layers.alpha.iter().map(|a| a.texture));
-            }
-        }
-        let ids: Vec<u32> = ids.into_iter().collect();
+        let ids = textures_of(world);
         let made = par_map(&ids, threads, |id| load_tile(*id, resolver, assets));
         let mut tiles = HashMap::new();
         for (id, made) in ids.into_iter().zip(made) {
@@ -369,6 +354,33 @@ impl LandTiles {
             default: None,
         }
     }
+}
+
+/// The files of the default land texture `name`, as the ini of the game names it: the picture and its normal map, which is
+/// named after it (`dirt.dds` has `dirt_n.dds`). The same file twice when it has none.
+pub(crate) fn default_texture_paths(name: &str) -> [String; 2] {
+    // the ini names the file relative to textures\landscape
+    let relative = if name.contains(['\\', '/']) {
+        name.to_owned()
+    } else {
+        format!("landscape/{name}")
+    };
+    let key = format!("textures/{}", relative.replace('\\', "/"));
+    let stem = key.strip_suffix(".dds");
+    let normal = stem.map_or_else(|| key.clone(), |stem| format!("{stem}_n.dds"));
+    [key, normal]
+}
+
+/// The land textures that `world` uses, sorted.
+pub(crate) fn textures_of(world: &Worldspace) -> Vec<u32> {
+    let mut ids = BTreeSet::new();
+    for ((x, y), _) in world.cells() {
+        if let Some(layers) = world.layers(x, y) {
+            ids.extend(layers.base.iter().flatten().copied());
+            ids.extend(layers.alpha.iter().map(|a| a.texture));
+        }
+    }
+    ids.into_iter().collect()
 }
 
 /// The tile of land texture `id`: `Err` with the warning when it names no texture or cannot be read, `Ok(None)` when

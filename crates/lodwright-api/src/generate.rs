@@ -9,14 +9,18 @@ use std::sync::Mutex;
 use lodwright_contract::{
     BlockCounts, LevelRequest, MANIFEST_FILE, Manifest, ManifestBlock, ManifestFile, Request,
     ResultDoc, Status, WARNINGS_FILE, WarningRecord, WarningsFile, Written, sha256_digest,
+    sha256_digest_of_reader,
 };
+use lodwright_core::footprint;
 use lodwright_core::terrain::{LevelSettings, TerrainSettings};
 use lodwright_core::worldspace::Worldspace;
 use lodwright_gen::FileRecord;
 use nvbase_files::{FileSystem, OsFs};
 use serde::{Deserialize, Serialize};
 
-use crate::load::{load_plugins_with, select_worlds};
+use crate::load::{load_plugins_asking, select_worlds};
+use crate::memory::{Cap, Part};
+use crate::objects::WorldObjects;
 use crate::progress::RunTracker;
 use crate::{CancelToken, Error, Progress, Step};
 
@@ -59,6 +63,13 @@ pub enum GenerateOutcome {
     /// request keeps them and builds the rest.
     Cancelled,
 }
+
+/// A plugin's file and what is read from it take at most this many times the size of the file: the file itself, and four
+/// times that for land records that are packed.
+const PLUGIN_READ: u64 = 5;
+
+/// Bytes for each reference of the load order while the winning ones are found.
+const REFERENCE: u64 = 384;
 
 /// Cells per edge of an object block and of a tree block: the `level` of their progress events.
 const OBJECT_BLOCK_CELLS: u32 = lodwright_gen::BLOCK_CELLS.unsigned_abs();
@@ -322,6 +333,22 @@ fn read_manifest(out: &Path) -> Option<Manifest> {
     crate::staging::read_manifest_file(out, MANIFEST_FILE)
 }
 
+/// Whether every file `manifest` lists is in `out` with the size and contents it was written with: a file changed behind
+/// the manifest's back is rebuilt instead of reported up to date. An archive can be gigabytes, so none is read at once.
+fn up_to_date(out: &Path, manifest: &Manifest) -> bool {
+    let digest = |f: &ManifestFile| {
+        let file = std::fs::File::open(out.join(&f.path))?;
+        if file.metadata()?.len() == f.bytes {
+            sha256_digest_of_reader(f.bytes, file).map(Some)
+        } else {
+            Ok(None)
+        }
+    };
+    let is_whole =
+        |f| digest(f).is_ok_and(|found: Option<String>| found.as_ref() == Some(&f.digest));
+    manifest.files.iter().all(is_whole)
+}
+
 /// The files of `old`'s block `key` when its inputs were `inputs` too and every file is still there unchanged
 /// (same digest); the block can then be kept.
 fn reusable(out: &Path, old: &Manifest, key: &str, inputs: &str) -> Option<Vec<FileRecord>> {
@@ -379,11 +406,7 @@ fn gen_error(e: &lodwright_gen::GenError) -> Error {
     }
 }
 
-/// The smallest light radius (game units) that gets a far light point (`objects.far_lights`): street lamps and
-/// building lights, not candles and small fixtures. Own design.
-const FAR_LIGHT_MIN_RADIUS: u32 = 256;
-
-fn load_order_error(e: &impl std::fmt::Display) -> Error {
+pub(crate) fn load_order_error(e: &impl std::fmt::Display) -> Error {
     Error::new("load_order_invalid", "the load order cannot be read").with_detail(e.to_string())
 }
 
@@ -462,7 +485,20 @@ pub(crate) fn generate_on(
     let clock = crate::profile::StepClock::new();
     progress.report(&run.start(Step::ReadPlugins, None));
     clock.begin("read_plugins", None);
-    let loaded = load_plugins_with(data, &request.plugins, read)?;
+    // the limit for the memory of the whole run, when the request has one
+    let mut cap = Cap::new(request.limits.memory_cap_mib);
+    let loaded = load_plugins_asking(data, &request.plugins, read, &mut |file| {
+        cap.room_for(file.saturating_mul(PLUGIN_READ), "the plugins")
+    })?;
+    if cap.is_set() {
+        cap.holds(
+            loaded
+                .plugins
+                .iter()
+                .map(|(_, p)| footprint::plugin(p))
+                .sum(),
+        );
+    }
     clock.begin("setup", None);
     let digest = request.digest();
     crate::swap::repair(fs, &target)?;
@@ -485,8 +521,7 @@ pub(crate) fn generate_on(
         && old.request_digest == digest
         && old.inputs_digest == loaded.inputs_digest
         && crate::pack::is_packed(&old.files) == request.output.pack
-        // a file changed behind the manifest's back is rebuilt instead of reported up to date
-        && crate::swap::holds(&OsFs, out, old)
+        && up_to_date(out, old)
     {
         "up_to_date".clone_into(&mut doc.code);
         "the output folder already holds this request's files".clone_into(&mut doc.reason);
@@ -512,7 +547,11 @@ pub(crate) fn generate_on(
     // the run builds beside the output folder and replaces it only when it succeeds: a kill, a cancel or a failure
     // leaves the previous output untouched and the staging folder to resume from
     let stage = crate::staging::staging_of(&target);
-    let resume = crate::staging::resume_or_clear(&stage, &digest, &loaded.inputs_digest)?;
+    if cap.is_set() {
+        let land = loaded.plugins.iter().map(|(_, p)| footprint::land(p)).sum();
+        cap.room_for(land, "the worlds of the load order")?;
+        cap.holds(land);
+    }
     let worlds = Worldspace::from_load_order(&loaded.plugins).map_err(|e| load_order_error(&e))?;
     let wanted: Vec<Option<&str>> = if request.worlds.is_empty() {
         vec![None]
@@ -565,6 +604,63 @@ pub(crate) fn generate_on(
         .iter()
         .filter_map(|(id, scale)| Some((u32::from_str_radix(id, 16).ok()?, *scale)))
         .collect();
+    let stop = || cancel.is_cancelled();
+    let mut all: Vec<ManifestFile> = Vec::new();
+    // the default land texture of the game's ini, next to the data folder; the documented default without one
+    let default_land = default_land_texture(Path::new(&request.data_folder));
+    let mut blocks: Vec<ManifestBlock> = Vec::new();
+    let mut counts: Option<BlockCounts> = None;
+    let mut patched_tiles = 0_u64;
+    let mut cancelled = false;
+    let mut records: Vec<WarningRecord> = Vec::new();
+    // the base plugins' load order is assembled once for every world's decision about the game's own tiles
+    let shipped_base = if assets.is_some()
+        && request.terrain.enabled
+        && request.terrain.land_textures
+        && !request.terrain.compose_shipped_tiles
+    {
+        if cap.is_set() {
+            // each plugin is copied, and the copies of the game's own are kept
+            let all = loaded
+                .plugins
+                .iter()
+                .map(|(_, p)| footprint::plugin(p))
+                .sum();
+            cap.room_for(all, "the worlds of the load order")?;
+            cap.holds(all);
+        }
+        Some(
+            lodwright_core::shipped::ShippedBase::new(&loaded.plugins, &|name| {
+                lodwright_core::shipped::is_game_master(name)
+            })
+            .map_err(|e| load_order_error(&e))?,
+        )
+    } else {
+        None
+    };
+    // the tree bases do not depend on the world: found once for every world's trees
+    let tree_bases = if assets.is_some() && request.trees.enabled {
+        lodwright_core::trees::tree_bases(&loaded.plugins).map_err(|e| load_order_error(&e))?
+    } else {
+        Vec::new()
+    };
+    if cap.is_set() {
+        clock.begin("memory", None);
+        for world in &chosen {
+            expect_world(
+                &mut cap,
+                request,
+                &loaded.plugins,
+                world,
+                (assets.as_ref(), &resolver, &default_land, &settings),
+                &tree_bases,
+                shipped_base.is_some(),
+            )?;
+        }
+        cap.check()?;
+        clock.begin("setup", None);
+    }
+    let resume = crate::staging::resume_or_clear(&stage, &digest, &loaded.inputs_digest)?;
     // room for the staging copy: about the size of the previous output, less what staging already holds
     let staged: u64 = resume
         .as_ref()
@@ -603,36 +699,6 @@ pub(crate) fn generate_on(
             blocks,
         )
     };
-    let stop = || cancel.is_cancelled();
-    let mut all: Vec<ManifestFile> = Vec::new();
-    // the default land texture of the game's ini, next to the data folder; the documented default without one
-    let default_land = default_land_texture(Path::new(&request.data_folder));
-    let mut blocks: Vec<ManifestBlock> = Vec::new();
-    let mut counts: Option<BlockCounts> = None;
-    let mut patched_tiles = 0_u64;
-    let mut cancelled = false;
-    let mut records: Vec<WarningRecord> = Vec::new();
-    // the base plugins' load order is assembled once for every world's decision about the game's own tiles
-    let shipped_base = if assets.is_some()
-        && request.terrain.enabled
-        && request.terrain.land_textures
-        && !request.terrain.compose_shipped_tiles
-    {
-        Some(
-            lodwright_core::shipped::ShippedBase::new(&loaded.plugins, &|name| {
-                lodwright_core::shipped::is_game_master(name)
-            })
-            .map_err(|e| load_order_error(&e))?,
-        )
-    } else {
-        None
-    };
-    // the tree bases do not depend on the world: found once for every world's trees
-    let tree_bases = if assets.is_some() && request.trees.enabled {
-        lodwright_core::trees::tree_bases(&loaded.plugins).map_err(|e| load_order_error(&e))?
-    } else {
-        Vec::new()
-    };
     'worlds: for world in chosen {
         // the grid every level's blocks start from, as the terrain stage finds it (after dropping outlying edges)
         let anchor = world.without_outliers().grid_anchor();
@@ -654,7 +720,7 @@ pub(crate) fn generate_on(
                     &resolver,
                     assets,
                     &mut warnings,
-                    threads,
+                    cap.threads(world.name(), Part::LandTextures, threads)?,
                 )
                 .with_scales(&texture_scales)
                 .with_default_texture(&default_land, assets, &mut warnings)
@@ -673,6 +739,7 @@ pub(crate) fn generate_on(
             }
             // the diffuse tiles the game ships and nothing outside its masters changed are left to the game
             clock.begin("terrain.shipped_plan", Some(world.name()));
+            cap.threads(world.name(), Part::ShippedTiles, 1)?;
             let keep = match (&assets, &shipped_base) {
                 (Some(assets), Some(base)) => crate::shipped::plan(
                     world,
@@ -704,6 +771,7 @@ pub(crate) fn generate_on(
                 crate::budget::worker_mib(&settings),
                 threads,
             );
+            let workers = cap.threads(world.name(), Part::TerrainBlocks, workers)?;
             if workers < threads {
                 note(
                     &mut doc,
@@ -789,169 +857,35 @@ pub(crate) fn generate_on(
             }
             progress.report(&run.start(Step::Objects, Some(world.name())));
             clock.begin("objects.collect", Some(world.name()));
-            let mut instances =
-                lodwright_core::objects::visible_instances(&loaded.plugins, world.form_id())
-                    .map_err(|e| load_order_error(&e))?;
-            let include = lodwright_gen::IncludeRules::new(
-                &request.inclusion.include_rules,
-                &request.plugins,
-            )
-            .map_err(|e| {
-                Error::new(
-                    "request_invalid",
-                    "the request's inclusion rules are not valid",
-                )
-                .with_detail(e)
-            })?;
-            if !include.is_empty() {
-                let matched = lodwright_core::objects::references_where(
-                    &loaded.plugins,
-                    world.form_id(),
-                    &|b| {
-                        b.model
-                            .as_deref()
-                            .is_some_and(|m| include.matches_base(m, b.signature))
+            let found = WorldObjects::collect(request, &loaded.plugins, world, anchor, assets)?;
+            if let Some(warning) = found.warning(world.name()) {
+                add_warnings(&mut doc, vec![warning.message.clone()]);
+                records.push(warning);
+            }
+            let phase = |name: &str| clock.begin(&format!("objects.{name}"), Some(world.name()));
+            let threads = cap.threads(world.name(), Part::Objects, threads)?;
+            let write = |surfaces: lodwright_gen::Surfaces<'_>| {
+                lodwright_gen::generate_objects_with_progress(
+                    world.name(),
+                    &found.instances,
+                    assets,
+                    &stage,
+                    surfaces,
+                    &mut |done, total| {
+                        progress.report(&run.block(
+                            Step::Objects,
+                            world.name(),
+                            OBJECT_BLOCK_CELLS,
+                            done,
+                            total,
+                            false,
+                        ));
                     },
                 )
-                .map_err(|e| load_order_error(&e))?;
-                let held = include.take(&mut instances, matched.taken, &matched.held_back);
-                if held > 0 {
-                    let text = format!(
-                        "the include rules match {held} references in {} that are disabled when the game starts (themselves or through their enable parent); the far view shows what stands at the start, so they are left out",
-                        world.name()
-                    );
-                    records.push(WarningRecord::new(
-                        "include_rule_reference_not_enabled",
-                        Some(world.name()),
-                        None,
-                        std::iter::empty::<String>(),
-                        Some(held as u64),
-                        text.clone(),
-                    ));
-                    add_warnings(&mut doc, vec![text]);
-                }
-            }
-            if request.objects.far_model_without_flag {
-                instances.extend(far_model_without_flag(
-                    &loaded.plugins,
-                    world.form_id(),
-                    assets,
-                    &instances,
-                )?);
-            }
-            let instances =
-                lodwright_gen::filter_instances(instances, &request.inclusion, &request.plugins)
-                    .map_err(|e| {
-                        Error::new(
-                            "request_invalid",
-                            "the request's inclusion rules are not valid",
-                        )
-                        .with_detail(e)
-                    })?;
-            // the models the request takes from the shipped far blocks in this world: their shapes are read from the
-            // games' own archives, never from a mod's
-            let own_models: Vec<&str> = request
-                .objects
-                .shapes_from_shipped_blocks
-                .iter()
-                .filter(|rule| rule.world.eq_ignore_ascii_case(world.name()))
-                .flat_map(|rule| rule.models.iter().map(String::as_str))
-                .collect();
-            let own_references = lodwright_gen::filter_instances(
-                lodwright_core::objects::references_of_models(
-                    &loaded.plugins,
-                    world.form_id(),
-                    &own_models,
-                )
-                .map_err(|e| load_order_error(&e))?,
-                &request.inclusion,
-                &request.plugins,
-            )
-            .map_err(|e| {
-                Error::new(
-                    "request_invalid",
-                    "the request's inclusion rules are not valid",
-                )
-                .with_detail(e)
-            })?;
-            let own_bounds = if own_references.is_empty() {
-                std::collections::HashMap::new()
-            } else {
-                lodwright_core::objects::base_bounds(&loaded.plugins)
-                    .map_err(|e| load_order_error(&e))?
             };
-            let read_own = |path: &str| {
-                assets.shipped_read(path, &|archive| {
-                    !lodwright_core::shipped::is_game_archive(archive)
-                })
-            };
-            let ground = |x: f32, y: f32| world.ground_height(x, y);
-            let water = |x: f32, y: f32| {
-                // source: cell-size-units
-                #[allow(clippy::cast_possible_truncation)] // a cell number of a world fits an i32
-                let cell = ((x / 4096.0).floor() as i32, (y / 4096.0).floor() as i32);
-                world.water_height(cell.0, cell.1)
-            };
-            let phase = |name: &str| clock.begin(&format!("objects.{name}"), Some(world.name()));
-            let rule_shapes = |i: &lodwright_core::objects::Instance| include.generate_for(i);
-            let far_lights = if request.objects.far_lights {
-                lodwright_core::lights::far_light_sources(
-                    &loaded.plugins,
-                    world.form_id(),
-                    FAR_LIGHT_MIN_RADIUS,
-                )
-                .map_err(|e| load_order_error(&e))?
-            } else {
-                Vec::new()
-            };
-            let surfaces = lodwright_gen::Surfaces {
-                ground: request
-                    .objects
-                    .drop_under_terrain
-                    .then_some(&ground as lodwright_gen::HeightAt),
-                water: request
-                    .objects
-                    .drop_under_water
-                    .then_some(&water as lodwright_gen::HeightAt),
-                grid_anchor: anchor,
-                plugins: &request.plugins,
-                phase: Some(&phase),
-                threads,
-                own: Some(lodwright_gen::OwnSource {
-                    references: &own_references,
-                    bounds: &own_bounds,
-                    read: &read_own,
-                }),
-                full_models: request.objects.shapes_from_full_models.map(|shapes| {
-                    lodwright_gen::FarLimits {
-                        keep: shapes.keep,
-                        max_error: shapes.max_error,
-                    }
-                }),
-                rule_shapes: include
-                    .generates()
-                    .then_some(&rule_shapes as lodwright_gen::RuleShapes<'_>),
-                far_lights: &far_lights,
-                glow: request.objects.far_glow,
-            };
-            let objects = lodwright_gen::generate_objects_with_progress(
-                world.name(),
-                &instances,
-                assets,
-                &stage,
-                surfaces,
-                &mut |done, total| {
-                    progress.report(&run.block(
-                        Step::Objects,
-                        world.name(),
-                        OBJECT_BLOCK_CELLS,
-                        done,
-                        total,
-                        false,
-                    ));
-                },
-            )
-            .map_err(|e| gen_error(&e))?;
+            let objects = found
+                .with_surfaces(request, world, assets, threads, Some(&phase), write)
+                .map_err(|e| gen_error(&e))?;
             add_warnings(&mut doc, objects.warnings.clone());
             records.extend(objects.records.iter().cloned());
             if request.objects.drop_under_terrain || request.objects.drop_under_water {
@@ -971,6 +905,7 @@ pub(crate) fn generate_on(
             }
             progress.report(&run.start(Step::Trees, Some(world.name())));
             clock.begin("trees", Some(world.name()));
+            cap.threads(world.name(), Part::Trees, 1)?;
             let bases = &tree_bases;
             let mut refs =
                 lodwright_core::trees::tree_references(&loaded.plugins, world.form_id(), bases)
@@ -1061,6 +996,66 @@ pub(crate) fn generate_on(
     Ok(GenerateOutcome::Done {
         result: Box::new(doc),
     })
+}
+
+/// Tells `cap` what each step of `world` will hold. Nothing is written.
+fn expect_world(
+    cap: &mut Cap,
+    request: &Request,
+    plugins: &[(String, lodwright_core::plugin::Plugin)],
+    world: &Worldspace,
+    (assets, resolver, default_land, settings): (
+        Option<&lodwright_gen::FolderAssets>,
+        &lodwright_core::texture::TextureResolver,
+        &str,
+        &TerrainSettings,
+    ),
+    tree_bases: &[lodwright_core::trees::TreeBase],
+    compares_shipped_land: bool,
+) -> Result<(), Error> {
+    let name = world.name();
+    if request.terrain.enabled {
+        if let (Some(assets), true) = (assets, request.terrain.land_textures) {
+            let needs = lodwright_gen::land_tiles_needs(world, resolver, default_land, assets);
+            cap.expect(name, Part::LandTextures, needs);
+        }
+        if compares_shipped_land {
+            // the same world, put together from the game's own plugins
+            let needs = lodwright_gen::Needs::of(footprint::world(world), 0);
+            cap.expect(name, Part::ShippedTiles, needs);
+        }
+        let needs = lodwright_gen::terrain_needs(world, settings);
+        cap.expect(name, Part::TerrainBlocks, needs);
+    }
+    // sorting out which reference of the load order wins
+    let references: usize = plugins
+        .iter()
+        .flat_map(|(_, p)| &p.worlds)
+        .map(|w| w.refs.len())
+        .sum();
+    let references = references as u64 * REFERENCE;
+    if let (Some(assets), true) = (assets, request.objects.enabled) {
+        let anchor = world.without_outliers().grid_anchor();
+        let found = WorldObjects::collect(request, plugins, world, anchor, assets)?;
+        let count = |surfaces: lodwright_gen::Surfaces<'_>| {
+            lodwright_gen::objects_needs(name, &found.instances, assets, surfaces)
+        };
+        let needs = found
+            .with_surfaces(request, world, assets, 1, None, count)
+            .map_err(|e| gen_error(&e))?;
+        cap.expect(
+            name,
+            Part::Objects,
+            needs.beside(found.bytes()).then(references, 0),
+        );
+    }
+    if let (Some(assets), true) = (assets, request.trees.enabled) {
+        let refs = lodwright_core::trees::tree_references(plugins, world.form_id(), tree_bases)
+            .map_err(|e| load_order_error(&e))?;
+        let needs = lodwright_gen::trees_needs(tree_bases, refs.len(), &request.plugins, assets);
+        cap.expect(name, Part::Trees, needs.then(references, 0));
+    }
+    Ok(())
 }
 
 /// The references of `world` that `objects.far_model_without_flag` adds to `taken`: nothing marks them visible from

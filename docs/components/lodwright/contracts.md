@@ -71,6 +71,37 @@ and macOS the preflight estimate stands in for it, so the budget is measured on 
 and tree LOD run on one thread per world and are not scaled. The budget is a target, not a hard cap: a single worker
 that needs more than is left still runs. The Toolbox labels it advisory.
 
+### A limit for the memory of the whole run
+
+`limits.memory_cap_mib` is a limit and not a target: a run stays below it, or it is refused before it writes anything.
+
+- **The least that a run needs.** With a limit, the run reads the plugins, puts the worlds together, and then counts for
+  every step of every world what the step will hold: the pictures that it decodes (from the headers of the textures), the
+  pages of the atlases, what encoding a page takes, the heights, and what each thread adds. The largest step with one
+  thread, on top of what the process holds then, and a margin of a sixteenth and 32 MiB, is the least that the run needs.
+  When that is more than the limit, the answer is `memory_limit` with the number (rounded up to 16 MiB), and that number is
+  enough. The step `memory` in the result is the time that the counting took: the far models are read twice.
+- **Earlier refusals.** A limit can be too small for the plugins alone, or for the worlds put together. Then nothing is
+  known of what comes after them, and the message says "more than". The run after it can be refused once more, with the
+  whole number.
+- **The threads.** Each step gets as many threads as fit, one at the least, and never so many that what they leave behind
+  takes the room of a later step. The number of threads changes no byte of the output. The result has a warning for each
+  world whose terrain ran with fewer than were asked for.
+- **What is counted** is the resident size of the process that runs the generator (`VmRSS`), with everything else that this
+  process holds: Raul itself, when it runs the generator inside it. Not counted are what the operating system keeps of
+  files that were read (its cache), and other processes.
+- **Where it is a promise.** On Linux, a test measures the peak of whole runs on made-up worlds
+  (`crates/lodwright-api/tests/memory_cap.rs`). Elsewhere the size of the process is not read, and the counts of what the
+  run holds stand in for it: there the limit is an estimate. No run on a real load order has been measured with a limit.
+- **Two things are held before they are counted.** With `objects.shapes_from_shipped_blocks`, the counting cuts the shapes
+  out of the game's own atlases. And when a packed LOD is put in place by the repair of a stopped swap, its archive (2 GiB
+  at most) is read at once. Either can go above a limit that is far too small for it.
+- **When the count was too low.** Before each step the run looks again. When one thread does not fit any more, it stops
+  with `memory_limit`; the output folder is untouched, and the staging folder keeps what is finished for the next run.
+
+The option is not part of the request's digest, so a run with another limit is `up_to_date` or goes on where the last one
+stopped. `limits.memory_mib` stays as it was, and both may be set.
+
 ### Request defaults
 
 `lodwright defaults --json` and `lodwright_api::request_defaults()` give the same `lodwright-defaults` document (schema:

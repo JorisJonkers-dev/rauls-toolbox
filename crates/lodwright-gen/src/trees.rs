@@ -263,10 +263,18 @@ fn fit(slots: &mut [Slot], width: u32, height: u32) -> bool {
     all
 }
 
+/// The size of a billboard's picture, and the checksum that tells it from the others.
+#[derive(Clone, Copy)]
+struct Picture {
+    width: u32,
+    height: u32,
+    crc: u32,
+}
+
 // source: xedit-tree-lod-atlas
 /// Pack billboards: each distinct picture (by checksum) once, largest side first (stable), into an atlas that
 /// starts at 512 by 512 and doubles its smaller side until everything fits.
-fn pack(found: &[Billboard]) -> Option<(u32, u32, Vec<Slot>)> {
+fn pack(found: &[Picture]) -> Option<(u32, u32, Vec<Slot>)> {
     let mut slots: Vec<Slot> = Vec::new();
     for (i, b) in found.iter().enumerate() {
         if found[..i].iter().any(|o| o.crc == b.crc) {
@@ -276,8 +284,8 @@ fn pack(found: &[Billboard]) -> Option<(u32, u32, Vec<Slot>)> {
             x: 0,
             y: 0,
             // block compression covers whole 4 by 4 blocks: the measured rectangles round the width up to four
-            w: b.image.width().next_multiple_of(4),
-            h: b.image.height().next_multiple_of(4),
+            w: b.width.next_multiple_of(4),
+            h: b.height.next_multiple_of(4),
             crc: b.crc,
         });
     }
@@ -387,7 +395,15 @@ pub fn generate_trees_with_progress(
     if report.trees == 0 {
         return Ok(report);
     }
-    let Some((width, height, slots)) = pack(&found) else {
+    let pictures: Vec<Picture> = found
+        .iter()
+        .map(|b| Picture {
+            width: b.image.width(),
+            height: b.image.height(),
+            crc: b.crc,
+        })
+        .collect();
+    let Some((width, height, slots)) = pack(&pictures) else {
         report
             .warnings
             .push(format!("{world}: the tree billboards do not fit one atlas"));
@@ -452,6 +468,36 @@ pub fn generate_trees_with_progress(
     }
     report.files.sort_by(|a, b| a.path.cmp(&b.path));
     Ok(report)
+}
+
+/// What [`generate_trees_with_progress`] holds in memory for `count` references. It reads the billboards of `bases` and
+/// decodes none of them.
+#[must_use]
+pub fn trees_needs(
+    bases: &[TreeBase],
+    count: usize,
+    plugin_names: &[String],
+    assets: &dyn Assets,
+) -> crate::Needs {
+    let mut largest = 0;
+    let mut pictures = Vec::new();
+    for base in bases {
+        let name = plugin_names.get(base.plugin).map_or("", String::as_str);
+        let Some(bytes) = assets.read(&billboard_path(name, base)) else {
+            continue;
+        };
+        if let Some((width, height)) = crate::needs::picture_size(&bytes) {
+            largest = largest.max(bytes.len() as u64);
+            pictures.push(Picture {
+                width,
+                height,
+                crc: crc32(&bytes),
+            });
+        }
+    }
+    let atlas = pack(&pictures).map_or((0, 0), |(w, h, _)| (w, h));
+    let sizes: Vec<(u32, u32)> = pictures.iter().map(|p| (p.width, p.height)).collect();
+    crate::needs::of_trees(count, &sizes, largest, atlas)
 }
 
 #[cfg(test)]

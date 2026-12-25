@@ -80,6 +80,17 @@ pub fn load_plugins_with(
     names: &[String],
     options: plugin::ReadOptions,
 ) -> Result<LoadedPlugins, Error> {
+    load_plugins_asking(data, names, options, &mut |_| Ok(()))
+}
+
+/// [`load_plugins_with`], with `may` asked before each plugin is read, with the size of its file. When it refuses, its
+/// error is the answer.
+pub(crate) fn load_plugins_asking(
+    data: &Path,
+    names: &[String],
+    options: plugin::ReadOptions,
+    may: &mut dyn FnMut(u64) -> Result<(), Error>,
+) -> Result<LoadedPlugins, Error> {
     if names.is_empty() {
         return Err(Error::new("no_plugins", "no plugins given"));
     }
@@ -88,6 +99,7 @@ pub fn load_plugins_with(
     let mut headers = Vec::with_capacity(names.len());
     for name in names {
         let path = find_plugin(data, name)?;
+        may(std::fs::metadata(&path).map_or(0, |m| m.len()))?;
         let bytes = std::fs::read(&path).map_err(|e| {
             Error::new("plugin_unreadable", format!("cannot read plugin {name}"))
                 .with_detail(e.to_string())

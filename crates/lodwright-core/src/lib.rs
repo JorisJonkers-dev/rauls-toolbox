@@ -15,6 +15,7 @@
 
 pub mod dds;
 pub mod error;
+pub mod footprint;
 pub mod layout;
 pub mod lights;
 pub mod lod;
