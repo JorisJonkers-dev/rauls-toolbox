@@ -5,10 +5,13 @@
 use std::num::NonZeroU32;
 use std::time::Duration;
 
+use nvsim_save::{SaveError, SessionKeys};
+
 use crate::clock::{Advance, TickClock};
 use crate::command::{CommandEnvelope, Inbox, NotTaken};
 use crate::ids::{ModId, Tick};
 use crate::save::CoreSection;
+use crate::shard::{RepairReport, ShardMap, ShardSnapshot};
 use crate::stores::Stores;
 use crate::world::{SimWorld, StepReport};
 
@@ -102,6 +105,25 @@ impl<C, E> SimLoop<C, E> {
         self.clock = self.clock.with_rate(core.per_second);
         self.rate_of_saves = core.per_second;
         self.inbox = core.inbox;
+    }
+
+    /// Puts some shards of another machine, as they were there at the end of the last tick that was made here, in the
+    /// place of these. `shards` is the map with which they were taken.
+    ///
+    /// Nothing else changes: no command is applied, no system runs, and no event is sent, because what followed from the
+    /// events of that machine is in its state already. The change counts as one of the next tick, so every reader learns
+    /// of it.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SaveError`] when the snapshot is of another tick or cannot be read. Nothing is changed then.
+    pub fn repair(
+        &mut self,
+        shards: &ShardMap,
+        snapshot: &ShardSnapshot,
+        keys: &SessionKeys<'_>,
+    ) -> Result<RepairReport, SaveError> {
+        self.world.repair(shards, snapshot, *keys)
     }
 
     /// The commands that wait. A save holds them.

@@ -231,6 +231,15 @@ impl Stores {
         Some(self.by_name.get(&id)?.digest(precision))
     }
 
+    /// One digest of what is in no store: the forms that were made in play with the numbers that are left for more, and
+    /// the forms that play changed.
+    pub(crate) fn digest_of_forms(&self, precision: Precision) -> Sha256 {
+        let mut hash = StateHash::new(precision);
+        hash.put(&self.made);
+        hash.put(&self.overrides);
+        hash.finish()
+    }
+
     /// Forgets in every store which forms changed up to the end of `tick`.
     pub fn forget_through(&mut self, tick: Tick) {
         for store in self.by_name.values_mut() {
