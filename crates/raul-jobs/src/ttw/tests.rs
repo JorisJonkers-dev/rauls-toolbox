@@ -656,11 +656,9 @@ fn a_folder_that_the_package_asks_for_by_name_is_named_on_the_command_line() {
     write(&source.join("textures/a.dds"), b"synthetic");
     let mut request = json!({"package": package, "folder": machine.made.dir.join("plain")});
     let why = failure(plan(machine.install().as_ref(), request.clone()));
-    assert!(
-        why.summary.contains("--location 'Texture Source=PATH'"),
-        "{}",
-        why.summary
-    );
+    let option = install::location_option("Texture Source", Shell::here());
+    assert!(option.contains("Texture Source=PATH"), "{option}");
+    assert!(why.summary.contains(&option), "{}", why.summary);
     request["location"] = json!([format!("Texture Source={}", source.display())]);
     let Outcome::Completed(planned) = plan(machine.install().as_ref(), request.clone()) else {
         panic!("no plan");
