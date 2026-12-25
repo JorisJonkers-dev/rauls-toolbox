@@ -3532,6 +3532,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvengine-audio"
+version = "0.0.0"
+dependencies = [
+ "bevy",
+ "nvdata-resolve",
+ "nvengine-settings",
+ "tracing",
+]
+
+[[package]]
 name = "nvengine-codemod"
 version = "0.0.0"
 dependencies = [

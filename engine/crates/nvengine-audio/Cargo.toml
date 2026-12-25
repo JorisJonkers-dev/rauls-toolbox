@@ -1,0 +1,20 @@
+[package]
+name = "nvengine-audio"
+description = "What is heard, as plain data that a test can read, and the seam to what plays it"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[package.metadata.raul]
+role = "adapter"
+
+[dependencies]
+bevy.workspace = true
+nvdata-resolve = { path = "../../../crates/nvdata-resolve" }
+nvengine-settings = { path = "../nvengine-settings" }
+tracing.workspace = true
+
+[lints]
+workspace = true
