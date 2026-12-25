@@ -3782,9 +3782,26 @@ dependencies = [
  "nvdata-records",
  "nvdata-resolve",
  "nvsim-core",
+ "nvsim-items",
  "nvsim-moddata",
  "nvsim-save",
  "nvsim-script",
+ "nvsim-time",
+ "nvsim-world",
+ "workspace-hack",
+]
+
+[[package]]
+name = "nvsim-items"
+version = "0.0.0"
+dependencies = [
+ "nvbase-digest",
+ "nvbase-discover",
+ "nvdata-records",
+ "nvdata-resolve",
+ "nvsim-core",
+ "nvsim-save",
+ "nvsim-time",
  "nvsim-world",
  "workspace-hack",
 ]
@@ -3847,6 +3864,18 @@ dependencies = [
  "nvsim-game",
  "nvsim-net",
  "nvsim-world",
+ "workspace-hack",
+]
+
+[[package]]
+name = "nvsim-time"
+version = "0.0.0"
+dependencies = [
+ "nvbase-discover",
+ "nvdata-records",
+ "nvdata-resolve",
+ "nvsim-core",
+ "nvsim-save",
  "workspace-hack",
 ]
 

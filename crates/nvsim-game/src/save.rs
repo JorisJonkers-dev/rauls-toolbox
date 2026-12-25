@@ -631,9 +631,13 @@ mod tests {
         played.insert(Section::new(SectionId::new("weather"), 1, vec![1]));
 
         let mut game = loaded(&[base], &played);
-        game.load(new).unwrap();
+        game.load(new.clone()).unwrap();
         let save = game.save().unwrap();
-        assert_eq!(save.sections().len(), 2, "the core and the world");
+        let sections = |save: &SaveFile| {
+            let sections = save.sections().map(Section::owner);
+            sections.cloned().collect::<Vec<_>>()
+        };
+        assert_eq!(sections(&save), sections(&new));
         let whole = loaded(&[base, lamps], &save);
         assert_eq!(at(&whole, id(1, 0x20)), [2.0; 3]);
     }

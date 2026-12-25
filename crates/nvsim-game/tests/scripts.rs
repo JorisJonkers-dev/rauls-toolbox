@@ -420,7 +420,9 @@ impl SimSystem<Event> for Pushes {
 fn the_scripts_run_before_every_other_system() {
     let mut game = start(&plugins(), vec![Box::new(Pushes)]);
     let order: Vec<_> = game.sim().world().schedule().order().collect();
-    assert_eq!(order, [nvsim_script::GameMode::ID, SystemId("a rule")]);
+    let ends = (order.first().copied(), order.last().copied());
+    let expected = (nvsim_script::GameMode::ID, SystemId("a rule"));
+    assert_eq!(ends, (Some(expected.0), Some(expected.1)));
     game.sim_mut().run(4, |_| ());
     assert_eq!(at(&game, id(0, FIRST)), [4.0, 0.0, 0.0]);
 }

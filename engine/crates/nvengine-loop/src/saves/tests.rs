@@ -257,9 +257,12 @@ fn a_save_that_cannot_be_loaded_says_why_and_the_game_goes_on() {
     let mut save = played(3).save().unwrap();
     save.insert(Section::new(hints.clone(), 1, vec![7; 9]));
     let mut bytes = save.to_bytes().unwrap();
-    // The sections are in the order of their names, and the last one is that of the world.
-    let world = save.sections().last().unwrap().body().len();
-    let at = bytes.len() - world - 1;
+    // The bodies are at the end of the file, in the order of the sections.
+    let sections = save
+        .sections()
+        .skip_while(|section| *section.owner() != hints);
+    let from_hints: usize = sections.map(|section| section.body().len()).sum();
+    let at = bytes.len() - from_hints;
     bytes[at] ^= 1;
     let files = shared(MemFs::new().file_bytes(file("slot-1.nvsave"), bytes));
     let mut saves = saves_in(files);

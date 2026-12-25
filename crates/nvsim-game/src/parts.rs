@@ -5,11 +5,14 @@
 use std::collections::BTreeSet;
 
 use nvdata_resolve::{FormKey, LocalId};
-use nvsim_core::{DomainSection, FormKinds, SimSystem, Start, Stores};
+use nvsim_core::{DomainSection, FormKinds, Forms, SimSystem, Start, Stores};
 use nvsim_save::{SaveError, SaveFile, SectionId, SessionKeys};
 use nvsim_script::FunctionTable;
 
 use crate::Event;
+
+/// Makes a system from what the plugins say. One that would have nothing to do is none.
+pub type SystemFrom = fn(Forms<'_>) -> Option<Box<dyn SimSystem<Event>>>;
 
 /// What the domains bring to a simulation. The file of each adds its own with a function `register`.
 pub struct Parts {
@@ -21,6 +24,8 @@ pub struct Parts {
     pub stores: Vec<fn(&mut Start<'_>)>,
     /// The systems, in any order.
     pub systems: Vec<Box<dyn SimSystem<Event>>>,
+    /// The systems that are made when the forms are there.
+    pub systems_from: Vec<SystemFrom>,
     /// What every domain keeps in a save.
     pub sections: Vec<Kept>,
 }
@@ -33,6 +38,7 @@ impl Parts {
             kinds: FormKinds::default(),
             stores: Vec::new(),
             systems: Vec::new(),
+            systems_from: Vec::new(),
             sections: Vec::new(),
         };
         crate::domains::register(&mut parts);

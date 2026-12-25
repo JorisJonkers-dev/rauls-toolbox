@@ -41,10 +41,18 @@ When a plugin has a script, the system `GameMode` of [`nvsim-script`](../nvsim-s
 
 `src/domains/script.rs` joins the scripts and the world. It says which object a reference stands for, and it lets a script move a reference with the function of the command.
 
+## The time in the globals
+
+`src/domains/time.rs` joins the clock of [`nvsim-time`](../nvsim-time/README.md) and the globals of the scripts, so a script that reads `GameHour` reads the clock. The system `time.globals` runs after the clock has moved. A number that a script or a command wrote into such a global in this tick goes to the clock first, and then every one of them shows the clock. So a script sees the time as it was at the end of the tick before, and what it writes itself at once. A game whose plugins have no such global has no such system.
+
+`src/domains/items.rs` joins what containers and people hold. No container is filled again yet, because `nvsim-world` cannot say in which cell a reference stands.
+
 ## A new domain
 
 One file in `src/domains/`, like `world.rs`. It exports the `Command` and the `Event` of the crate of the domain, and its function `register` hands over the kinds of form, the stores and the section of a save. The build finds the file, and nobody edits a list. `cargo fmt` does not find it: format it with `rustfmt --edition 2024 <file>`.
 
 The section of a domain that asks for the forms of another one when it loads says `comes_last`, like the one of the scripts, whose variables belong to references.
+
+A system that needs what the plugins say goes into `systems_from`, which makes it when the forms are there, like `time.globals`. The systems in `Setup`, which only a test has, run after those of all domains.
 
 Two domains that do not fit together, such as two stores with one name, are a `StartError`, before the first tick.
