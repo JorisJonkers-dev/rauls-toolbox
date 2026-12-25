@@ -145,6 +145,17 @@ pub fn request_defaults() -> Defaults {
             ..option(&doc, key, OptionKind::Switch)
         });
     }
+    for (key, plugins) in [
+        ("terrain.exclude_plugins", terrain.exclude_plugins),
+        ("terrain.only_plugins", terrain.only_plugins),
+    ] {
+        options.push(OptionInfo {
+            default: Value::from(plugins),
+            tier: 3,
+            since: SAFE_RUNS_SINCE.to_owned(),
+            ..option(&doc, key, OptionKind::List)
+        });
+    }
     options.push(option(&doc, "objects.enabled", OptionKind::Switch));
     // options that are off by default are not written while off: their default comes from the request type
     let objects = Request::new("", &[], "").objects;
@@ -355,6 +366,7 @@ mod tests {
                             || o.key == "terrain.land_light"
                             || o.key == "far_view.far_plants",
                     ),
+                    Value::Null if o.kind == OptionKind::List => Value::Array(Vec::new()),
                     // a density of 1 and an absent distance are not written
                     Value::Null if o.key == "trees.density" => Value::from(1.0),
                     v => v,

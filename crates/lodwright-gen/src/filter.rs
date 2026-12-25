@@ -2,7 +2,7 @@
 // Ported-From: lodwright-rs/lodwright-gen
 //! Inclusion rules for object LOD: which of the game's visible objects the caller wants left out or kept.
 
-use lodwright_contract::{IncludeRule, Inclusion};
+use lodwright_contract::{IncludeRule, Inclusion, TerrainRequest};
 use lodwright_core::objects::Instance;
 
 use crate::far_simplify::FarLimits;
@@ -146,6 +146,30 @@ impl IncludeRules {
     }
 }
 
+/// The places in the load order `plugins` of the plugins `names`, which the rules for `what` name.
+fn places(names: &[String], plugins: &[String], what: &str) -> Result<Vec<usize>, String> {
+    let place = |name: &String| {
+        plugins
+            .iter()
+            .position(|p| p.eq_ignore_ascii_case(name))
+            .ok_or_else(|| format!("plugin {name} in the {what} rules is not in the load order"))
+    };
+    names.iter().map(place).collect()
+}
+
+/// Whether the land of each of `plugins` counts, by `terrain.exclude_plugins` and `terrain.only_plugins`. The land of a
+/// plugin that both name does not count.
+///
+/// # Errors
+/// A message when a rule names a plugin that is not in the load order.
+pub fn land_counts(terrain: &TerrainRequest, plugins: &[String]) -> Result<Vec<bool>, String> {
+    let exclude = places(&terrain.exclude_plugins, plugins, "land")?;
+    let only = places(&terrain.only_plugins, plugins, "land")?;
+    Ok((0..plugins.len())
+        .map(|i| !exclude.contains(&i) && (only.is_empty() || only.contains(&i)))
+        .collect())
+}
+
 /// Apply `inclusion` to `instances`. `plugins` are the plugin names in load order; the instances carry load-order
 /// indices.
 ///
@@ -156,22 +180,8 @@ pub fn filter_instances(
     inclusion: &Inclusion,
     plugins: &[String],
 ) -> Result<Vec<Instance>, String> {
-    let index_of = |name: &String| {
-        plugins
-            .iter()
-            .position(|p| p.eq_ignore_ascii_case(name))
-            .ok_or_else(|| format!("plugin {name} in the inclusion rules is not in the load order"))
-    };
-    let exclude: Vec<usize> = inclusion
-        .exclude_plugins
-        .iter()
-        .map(index_of)
-        .collect::<Result<_, _>>()?;
-    let only: Vec<usize> = inclusion
-        .only_plugins
-        .iter()
-        .map(index_of)
-        .collect::<Result<_, _>>()?;
+    let exclude = places(&inclusion.exclude_plugins, plugins, "inclusion")?;
+    let only = places(&inclusion.only_plugins, plugins, "inclusion")?;
     let records: Vec<u32> = inclusion
         .exclude_records
         .iter()
@@ -204,8 +214,8 @@ pub fn filter_instances(
 
 #[cfg(test)]
 mod tests {
-    use super::{IncludeRules, filter_instances, glob};
-    use lodwright_contract::{IncludeRule, Inclusion};
+    use super::{IncludeRules, filter_instances, glob, land_counts};
+    use lodwright_contract::{IncludeRule, Inclusion, TerrainRequest};
     use lodwright_core::objects::Instance;
     use lodwright_core::plugin::Placement;
     use lodwright_testkit::{covers, ids};
@@ -228,6 +238,34 @@ mod tests {
             flagged_by: base_plugin,
             part: false,
             cell: None,
+        }
+    }
+
+    #[test]
+    fn the_land_of_a_plugin_counts_unless_a_rule_names_it_or_only_others() {
+        covers(&[ids::objects::selection::TERRAIN_CELL_RULES]);
+        let plugins = ["Base.esm", "Hills.esp", "Lakes.esp"].map(str::to_owned);
+        let rules = |exclude: &[&str], only: &[&str]| {
+            let names = |list: &[&str]| list.iter().map(|n| (*n).to_owned()).collect();
+            let terrain = TerrainRequest {
+                exclude_plugins: names(exclude),
+                only_plugins: names(only),
+                ..TerrainRequest::default()
+            };
+            land_counts(&terrain, &plugins)
+        };
+        assert_eq!(rules(&[], &[]).unwrap(), [true, true, true]);
+        assert_eq!(rules(&["hills.ESP"], &[]).unwrap(), [true, false, true]);
+        assert_eq!(rules(&[], &["BASE.esm"]).unwrap(), [true, false, false]);
+        assert_eq!(
+            rules(&["Base.esm"], &["Base.esm", "Lakes.esp"]).unwrap(),
+            [false, false, true]
+        );
+        for refused in [
+            rules(&["Other.esp"], &[]).unwrap_err(),
+            rules(&[], &["Other.esp"]).unwrap_err(),
+        ] {
+            assert!(refused.contains("Other.esp"), "{refused}");
         }
     }
 

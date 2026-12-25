@@ -196,6 +196,17 @@ pub struct Plugin {
     pub lights: Vec<LightBase>,
 }
 
+impl Plugin {
+    /// Forgets what this plugin says about land: the heights, the textures and the water of its exterior cells. The cells
+    /// stay known, so the grid of the far blocks stays where it is, and so do the plugin's objects and records.
+    pub fn forget_land(&mut self) {
+        for world in &mut self.worlds {
+            world.cells = Vec::new();
+            world.land_coords = Vec::new();
+        }
+    }
+}
+
 /// What [`read_with`] keeps beyond heights.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct ReadOptions {

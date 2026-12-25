@@ -446,6 +446,8 @@ pub(crate) fn generate_on(
     let request = &job.request;
     let version = env!("CARGO_PKG_VERSION");
     check_request(job)?;
+    let land_counts = lodwright_gen::land_counts(&request.terrain, &request.plugins)
+        .map_err(|e| Error::new("request_invalid", "the request is not valid").with_detail(e))?;
     let (data, out) = (
         Path::new(&request.data_folder),
         Path::new(&request.output_dir),
@@ -487,9 +489,14 @@ pub(crate) fn generate_on(
     clock.begin("read_plugins", None);
     // the limit for the memory of the whole run, when the request has one
     let mut cap = Cap::new(request.limits.memory_cap_mib);
-    let loaded = load_plugins_asking(data, &request.plugins, read, &mut |file| {
+    let mut loaded = load_plugins_asking(data, &request.plugins, read, &mut |file| {
         cap.room_for(file.saturating_mul(PLUGIN_READ), "the plugins")
     })?;
+    for ((_, plugin), counts) in loaded.plugins.iter_mut().zip(land_counts) {
+        if !counts {
+            plugin.forget_land();
+        }
+    }
     if cap.is_set() {
         cap.holds(
             loaded

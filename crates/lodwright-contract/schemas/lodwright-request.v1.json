@@ -401,6 +401,13 @@
           "type": "boolean",
           "default": true
         },
+        "exclude_plugins": {
+          "description": "Leave out the land of these plugins (file names): the cells they change look as the plugins before them left them.\nThe same words as in `inclusion`, for land. Empty by default; written only when set.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "land_light": {
           "description": "Darken the composed far land as the near land is lit: each land texture's colours times the mean up component\nof its normal map, and a game tile is used only where it is already that dark (`docs/spec/terrain-lod.md`).\nOn by default; off gives the output the generator wrote before this option existed. Written only when off.",
           "type": "boolean"
@@ -416,6 +423,13 @@
           "default": [],
           "items": {
             "$ref": "#/$defs/LevelRequest"
+          }
+        },
+        "only_plugins": {
+          "description": "When not empty, only the land of these plugins counts. Written only when set.",
+          "type": "array",
+          "items": {
+            "type": "string"
           }
         },
         "texture_scales": {

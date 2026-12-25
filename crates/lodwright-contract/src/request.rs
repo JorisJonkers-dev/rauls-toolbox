@@ -141,6 +141,13 @@ pub struct TerrainRequest {
         skip_serializing_if = "land_light_is_default"
     )]
     pub land_light: bool,
+    /// Leave out the land of these plugins (file names): the cells they change look as the plugins before them left them.
+    /// The same words as in `inclusion`, for land. Empty by default; written only when set.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub exclude_plugins: Vec<String>,
+    /// When not empty, only the land of these plugins counts. Written only when set.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub only_plugins: Vec<String>,
 }
 
 impl Default for TerrainRequest {
@@ -157,6 +164,8 @@ impl Default for TerrainRequest {
             water_polygons: false,
             compose_shipped_tiles: false,
             land_light: true,
+            exclude_plugins: Vec::new(),
+            only_plugins: Vec::new(),
         }
     }
 }

@@ -113,5 +113,6 @@ evidence = ["docs/components/lodwright/contracts/options/far-light-points.md"]
 [[item]]
 id = "terrain_cell_rules"
 title = "Choose by plugin which land counts"
-status = "missing"
-notes = "Inclusion rules per plugin apply to terrain cells."
+status = "implemented"
+notes = "terrain.exclude_plugins and terrain.only_plugins are the words of the rules for objects: a cell that a left out plugin changes keeps the heights, textures and water of the plugin before it. In `raul`: not offered yet."
+evidence = ["crates/lodwright-gen/src/filter.rs", "crates/lodwright-api/tests/land_rules.rs", "docs/components/lodwright/contracts/options/land-of-chosen-plugins.md"]
