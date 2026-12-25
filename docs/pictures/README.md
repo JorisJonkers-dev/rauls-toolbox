@@ -2,9 +2,10 @@
 
 What the project looks like today: first the engine, then Raul.
 
-Every picture here is drawn by our own programs from things that we made up: hills and houses that come from code, and mods that nobody
-can download. Nothing of the game is in them, no model, no texture and no text ([LEGAL.md](../../LEGAL.md)). In the game, the
-engine will draw your own game files.
+Every picture here is drawn by our own programs. The hills, the houses and the mods are made up, by code. The moon, the Milky Way and
+the places of the stars are real and come from NASA, ESO and Wikidata, so whoever uses a picture with a sky [names
+them](#who-made-what-is-in-the-sky). Nothing of the game is in any of them, no model, no texture and no text
+([LEGAL.md](../../LEGAL.md)). In the game, the engine will draw your own game files.
 
 Every picture opens in its full size.
 
@@ -81,6 +82,6 @@ A picture here shows the program of the day it was made. When something looks di
   sky](../features/engine-sky.md) have the commands with the place, the date and the direction.
 - **The menus** come from the example `menus` with `--pictures <folder>` ([the menus of the engine](../features/engine-menus.md)).
 - **Raul** is the preview on the site, in a window of 1280 by 800, dark.
-- Save photographs of the world as JPEG and windows as PNG, below 400 KB each. This folder is on the list of images in
-  [guard.toml](../../guard.toml), for pictures drawn from made-up things only. **A picture of the real game never comes here, not even
-  one drawn by our engine.**
+- Save photographs of the world as JPEG and windows as PNG, below 400 KB each. The list of images in
+  [guard.toml](../../guard.toml) lets this folder through. It cannot see what is in a picture, so whoever adds and whoever reviews
+  one looks at it. **A picture of the real game never comes here, not even one drawn by our engine.**

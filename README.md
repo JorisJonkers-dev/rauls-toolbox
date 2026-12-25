@@ -12,8 +12,9 @@ One repository, two products for Fallout: New Vegas:
 [<img alt="A thin moon and a bright planet at dusk over the roofs, drawn by the engine" src="docs/pictures/crescent-and-jupiter.jpg" width="49%">](docs/pictures/README.md)
 [<img alt="Raul's window with a list of made-up mods in groups" src="docs/pictures/raul-mods.png" width="49%">](docs/pictures/README.md)
 
-**[All pictures of what is built so far](docs/pictures/README.md)**, from worlds and mods that we made up. Moon: NASA's Scientific
-Visualization Studio. Milky Way: ESO/S. Brunier (CC BY 4.0), changed.
+**[All pictures of what is built so far](docs/pictures/README.md)**, from worlds and mods that we made up. The moon in
+them is by NASA's Scientific Visualization Studio, the Milky Way by ESO/S. Brunier
+([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [changed](docs/pictures/README.md#who-made-what-is-in-the-sky)).
 
 Old mods keep working where they are data, scripts or documented script extender functions.
 The engine loads no Windows DLL: a mod that is only a DLL plugin or a graphics injector does
