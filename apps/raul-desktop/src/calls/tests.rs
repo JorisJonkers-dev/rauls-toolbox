@@ -117,6 +117,24 @@ fn start(calls: &Arc<Calls>, message: &Value) -> Result<(String, Receiver<RunEve
     Ok((id, events))
 }
 
+/// Starts a job of the test with a plan, the way a page does it.
+fn apply(calls: &Arc<Calls>, job: &str) -> (String, Receiver<RunEvent>) {
+    let request = json!({"phase": "plan", "job": job, "request": {"steps": 0}});
+    let (_, events) = start(calls, &request).unwrap();
+    let RunResult::Planned { plan, .. } = end(&events) else {
+        panic!("no plan");
+    };
+    // The page had it as JSON.
+    let message = json!({"phase": "apply", "plan": plan});
+    let (id, events) = start(calls, &message).unwrap();
+    // It is at work once it says so.
+    while !matches!(
+        events.recv_timeout(SOON).unwrap(),
+        RunEvent::Progress { .. }
+    ) {}
+    (id, events)
+}
+
 /// How the run ends, which is its last event.
 fn end(events: &Receiver<RunEvent>) -> RunResult {
     loop {
@@ -162,6 +180,7 @@ fn a_run_gives_its_events_in_order_and_its_end_last() {
         (value, text.as_str()),
         (&json!({"steps": 5000}), "5000 steps")
     );
+    assert_eq!(calls.close(Instant::now()), Close::Now, "nothing is left");
 }
 
 #[test]
@@ -284,4 +303,72 @@ fn a_plan_that_a_page_made_up_is_not_applied() {
 fn the_jobs_are_described_with_what_the_window_may_show() {
     let described = calls().describe().unwrap();
     assert_eq!(described["jobs"].as_array().unwrap().len(), 4);
+}
+
+#[test]
+fn a_window_that_closes_waits_until_the_run_that_writes_is_at_a_safe_point() {
+    let whole = Arc::new(AtomicBool::new(true));
+    let calls = calls_with(&whole);
+    let (_, events) = apply(&calls, "write");
+    assert!(
+        !whole.load(Ordering::SeqCst),
+        "it is in the middle of its work"
+    );
+    let now = Instant::now();
+    assert_eq!(calls.close(now), Close::Wait);
+    assert_eq!(
+        calls.close(now),
+        Close::Patience,
+        "asked twice, as a double click does"
+    );
+    let late = json!({"phase": "run", "job": "look", "request": {"steps": 1}});
+    let refused = start(&calls, &late).unwrap_err();
+    assert!(refused.message.contains("closing"), "{refused:?}");
+    let mut said = Vec::new();
+    calls.until_it_may_go(|text| said.push(text.to_owned()));
+    assert!(whole.load(Ordering::SeqCst), "the window waited for it");
+    assert!(matches!(end(&events), RunResult::Cancelled { .. }));
+    assert!(said[0].contains("waiting for `raul write`"), "{said:?}");
+    assert_eq!(calls.close(Instant::now()), Close::Now);
+}
+
+#[test]
+fn a_run_that_does_not_stop_ends_with_the_program_when_it_is_asked_again_later() {
+    let calls = calls();
+    // A run that nobody can stop: its token is not the one of the job.
+    let live = Live {
+        job: "write".to_owned(),
+        running: Running::new("write", true),
+        cancel: CancelToken::new(),
+    };
+    calls.state().live.insert("run-1".to_owned(), live);
+    let now = Instant::now();
+    assert_eq!(calls.close(now), Close::Wait);
+    assert_eq!(calls.close(now + Duration::from_secs(5)), Close::Patience);
+    assert!(!calls.state().has_let_go);
+    assert_eq!(calls.close(now + Duration::from_secs(10)), Close::End);
+    assert!(calls.state().has_let_go, "the log has its end");
+}
+
+#[test]
+fn the_game_outlives_the_first_request_and_a_page_that_is_loaded_again() {
+    let calls = calls();
+    let (_, game) = apply(&calls, "play");
+    let look = json!({"phase": "run", "job": "look", "request": {"steps": 0}});
+    let (_, other) = start(&calls, &look).unwrap();
+    calls.page_left();
+    assert!(matches!(end(&other), RunResult::Cancelled { .. }));
+    let now = Instant::now();
+    assert_eq!(calls.close(now), Close::Wait);
+    let plays = |calls: &Calls| {
+        !calls
+            .state()
+            .live
+            .values()
+            .any(|run| run.cancel.is_cancelled())
+    };
+    assert!(plays(&calls), "the player still plays");
+    assert_eq!(calls.close(now + Duration::from_secs(2)), Close::Patience);
+    assert!(matches!(end(&game), RunResult::Cancelled { .. }));
+    calls.until_it_may_go(|_| {});
 }

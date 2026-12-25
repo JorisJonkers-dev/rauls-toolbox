@@ -6,13 +6,15 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use nvbase_jobs::CancelToken;
 use raul_jobs::{Plan, RunEvent, RunResult, Runner, StartError};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+
+use crate::closing::{Closing, Next, Running};
 
 /// What a page starts. A job that changes something is planned, and then applied with the plan that the player has seen;
 /// the runner refuses to start it in one go.
@@ -66,7 +68,7 @@ pub enum Why {
     Request,
     /// The job has no plan, so it is started as it is.
     NoPlan,
-    /// Raul itself is not able to: its list of jobs is broken.
+    /// Raul itself is not able to: its list of jobs is broken, or the window is closing.
     Unable,
 }
 
@@ -93,8 +95,23 @@ impl From<StartError> for Refused {
     }
 }
 
+/// What the window does about a request to close it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Close {
+    /// It goes: nothing runs.
+    Now,
+    /// It stays for now. The caller waits with [`Calls::until_it_may_go`] and closes it then.
+    Wait,
+    /// Nothing: somebody waits already.
+    Patience,
+    /// It goes although a run has not ended, because it was asked again long after the run was asked to stop.
+    End,
+}
+
 /// A run that goes on.
 struct Live {
+    job: String,
+    running: Running,
     cancel: CancelToken,
 }
 
@@ -104,6 +121,32 @@ struct State {
     live: BTreeMap<String, Live>,
     /// The tokens of the plans that were made here. A token says what is in its plan, but a page could work one out.
     plans: BTreeSet<String>,
+    closing: Option<Closing>,
+    /// Whether the window goes without waiting for the runs that are left. The log has their end already.
+    has_let_go: bool,
+}
+
+impl State {
+    /// Asks the runs that `closing` does not spare to stop.
+    fn stop(&self, closing: Closing) {
+        for run in self.live.values() {
+            if !closing.spares(&run.running) {
+                run.cancel.cancel();
+            }
+        }
+    }
+
+    /// Gives up on the runs that go on, which end with the program.
+    fn let_go(&mut self) {
+        self.has_let_go = true;
+        for (run, live) in &self.live {
+            tracing::warn!(run, job = live.job, how = "cut off", "run ended");
+        }
+    }
+
+    fn running(&self) -> impl Iterator<Item = &Running> {
+        self.live.values().map(|run| &run.running)
+    }
 }
 
 /// The runner of now. It is made again for each call, so that a run knows the Instance that a terminal added a minute ago.
@@ -113,10 +156,14 @@ type Jobs = dyn Fn() -> Result<Runner, String> + Send + Sync;
 pub struct Calls {
     jobs: Box<Jobs>,
     state: Mutex<State>,
+    changed: Condvar,
 }
 
 /// The least time between two events that only say how far a job is. A job may say it for every file.
 const PROGRESS_EVERY: Duration = Duration::from_millis(50);
+
+/// How often the wait for the end looks at the clock.
+const LOOK: Duration = Duration::from_millis(200);
 
 impl Calls {
     /// The calls over the jobs that `jobs` gives.
@@ -124,6 +171,7 @@ impl Calls {
         Arc::new(Self {
             jobs: Box::new(jobs),
             state: Mutex::default(),
+            changed: Condvar::new(),
         })
     }
 
@@ -145,7 +193,7 @@ impl Calls {
     ///
     /// # Errors
     ///
-    /// Fails as [`Runner`] does. Then no event comes.
+    /// Fails as [`Runner`] does, and when the window is closing. Then no event comes.
     pub fn start(
         self: &Arc<Self>,
         ask: Ask,
@@ -153,7 +201,11 @@ impl Calls {
     ) -> Result<String, Refused> {
         let runner = (self.jobs)().map_err(Refused::unable)?;
         let job = ask.job().to_owned();
+        // Held over the start, so that no run begins behind the back of a window that closes.
         let mut state = self.state();
+        if state.closing.is_some() {
+            return Err(Refused::unable("Raul is closing"));
+        }
         if let Ask::Apply { plan } = &ask
             && !state.plans.contains(&plan.token)
         {
@@ -169,11 +221,14 @@ impl Calls {
         }?;
         state.started += 1;
         let id = format!("run-{}", state.started);
+        let running = Running::new(&job, handle.writes());
         // The request may name folders of the player, so it is not in the log.
         tracing::info!(run = id, job, writes = handle.writes(), "run started");
         state.live.insert(
             id.clone(),
             Live {
+                job: job.clone(),
+                running,
                 cancel: handle.cancel_token(),
             },
         );
@@ -187,22 +242,81 @@ impl Calls {
                 on(event);
             });
             calls.state().live.remove(&run);
+            calls.changed.notify_all();
         });
         Ok(id)
     }
 
     /// Keeps what the end of a run says, before the page hears of it.
     fn ended(&self, run: &str, job: &str, result: &RunResult) {
+        let mut state = self.state();
         if let RunResult::Planned { plan, .. } = result {
-            self.state().plans.insert(plan.token.clone());
+            state.plans.insert(plan.token.clone());
         }
-        log_end(run, job, result);
+        if !state.has_let_go {
+            log_end(run, job, result);
+        }
     }
 
     /// Asks a run to stop at its next safe point. One that has ended is no fault.
     pub fn cancel(&self, run: &str) {
         if let Some(live) = self.state().live.get(run) {
             live.cancel.cancel();
+        }
+    }
+
+    /// A new page is about to load, so nobody listens to the runs of the one before and nobody can cancel them. They are
+    /// asked to stop, but for the game, which the player still sees.
+    pub fn page_left(&self) {
+        let state = self.state();
+        state.stop(Closing::gentle(Instant::now()));
+    }
+
+    /// The window was asked to close at `now`. Nothing starts from here on, and what runs is asked to stop.
+    pub fn close(&self, now: Instant) -> Close {
+        let mut state = self.state();
+        let (closing, answer) = match state.closing {
+            None => (Closing::first(now, state.running()), Close::Wait),
+            Some(closing) => match closing.again(now) {
+                Some(harder) => (harder, Close::Patience),
+                None if closing.is_over(now) => (closing, Close::End),
+                None => (closing, Close::Patience),
+            },
+        };
+        state.closing = Some(closing);
+        state.stop(closing);
+        if state.live.is_empty() {
+            return Close::Now;
+        }
+        if answer == Close::End {
+            state.let_go();
+        }
+        answer
+    }
+
+    /// Waits until the window may go, and tells `say` what its title is to say meanwhile. A run that may change something
+    /// is waited for as long as it takes. [`Close::End`] is the way out.
+    pub fn until_it_may_go(&self, mut say: impl FnMut(&str)) {
+        let mut said = String::new();
+        let mut state = self.state();
+        while let Some(closing) = state.closing {
+            match closing.next(Instant::now(), state.running()) {
+                Next::Go => return state.let_go(),
+                Next::Say(text) if text != said => {
+                    // Not while the runs wait for the lock.
+                    drop(state);
+                    say(&text);
+                    said = text;
+                    state = self.state();
+                }
+                Next::Say(_) => {
+                    state = self
+                        .changed
+                        .wait_timeout(state, LOOK)
+                        .unwrap_or_else(PoisonError::into_inner)
+                        .0;
+                }
+            }
         }
     }
 }

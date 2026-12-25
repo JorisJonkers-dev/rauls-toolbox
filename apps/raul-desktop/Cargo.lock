@@ -3876,7 +3876,9 @@ dependencies = [
 name = "raul-desktop"
 version = "0.0.0"
 dependencies = [
+ "ctrlc",
  "nvbase-fetch-curl",
+ "nvbase-files",
  "nvbase-jobs",
  "nvbase-process",
  "nvdiag-log",

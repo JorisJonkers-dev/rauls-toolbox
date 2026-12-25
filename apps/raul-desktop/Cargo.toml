@@ -31,7 +31,9 @@ path = "src/main.rs"
 required-features = ["window"]
 
 [dependencies]
+ctrlc = { version = "3.5.2", features = ["termination"] }
 nvbase-fetch-curl = { path = "../../crates/nvbase-fetch-curl" }
+nvbase-files = { path = "../../crates/nvbase-files" }
 nvbase-jobs = { path = "../../crates/nvbase-jobs" }
 nvbase-process = { path = "../../crates/nvbase-process" }
 nvdiag-log = { path = "../../crates/nvdiag-log" }
