@@ -31,7 +31,10 @@ runs:
       working-directory: apps/raul-desktop
       run: |
         cargo clippy --locked --all-targets --profile ci -- -D warnings
-        cargo nextest run --locked --tests --cargo-profile ci --profile ci --config-file "$GITHUB_WORKSPACE/.config/nextest.toml"
+        cargo metadata --format-version 1 --locked |
+          node "$GITHUB_WORKSPACE/.github/scripts/packages.js" unoptimised >"$RUNNER_TEMP/unoptimised.toml"
+        cargo nextest run --locked --tests --config "$RUNNER_TEMP/unoptimised.toml" \
+          --cargo-profile ci --profile ci --config-file "$GITHUB_WORKSPACE/.config/nextest.toml"
 
     # The web view with its headers, its web driver, and a screen for it.
     - name: The web view of Linux
@@ -64,7 +67,14 @@ runs:
       shell: bash
       working-directory: apps/raul-desktop
       run: |
-        cargo nextest run --locked --features window --cargo-profile ci --profile ci --config-file "$GITHUB_WORKSPACE/.config/nextest.toml"
+        # On Linux as it is tested on the screen below, elsewhere without optimisation (docs/ci.md).
+        settings=()
+        if [ "$RUNNER_OS" != Linux ]; then
+          cargo metadata --format-version 1 --locked |
+            node "$GITHUB_WORKSPACE/.github/scripts/packages.js" unoptimised >"$RUNNER_TEMP/unoptimised.toml"
+          settings=(--config "$RUNNER_TEMP/unoptimised.toml")
+        fi
+        cargo nextest run --locked --features window "${settings[@]}" --cargo-profile ci --profile ci --config-file "$GITHUB_WORKSPACE/.config/nextest.toml"
 
     - name: The window on a virtual screen
       if: inputs.program == 'true' && runner.os == 'Linux'

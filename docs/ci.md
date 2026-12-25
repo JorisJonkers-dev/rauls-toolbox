@@ -106,7 +106,7 @@ job.
 | Run | Linux | macOS and Windows |
 | --- | --- | --- |
 | Pull request | Clippy, and the tests of the affected crates; for the window its library | Clippy, from Linux. With the label `all-os`: the tests of the affected crates, and the window |
-| Merge queue | Clippy and every test, also in the opened window | Clippy, from Linux, every test, and the window is built |
+| Merge queue | Clippy and every test, also in the opened window | Clippy, from Linux, every test, and the window is built; [our own crates without optimisation](#our-own-crates-without-optimisation) |
 | Nightly | Every test, also in the opened window | Every test, and the window is built |
 
 The window is built and tested by `.github/actions/window/`. In the merge queue it builds the front end and the
@@ -363,6 +363,31 @@ a new one: the job on Linux read it and took 2 min 13 s, the one on macOS was re
 Guard reads the Cargo cache that the site saves. The front end builds about 90 of our own crates more; it is not the job
 that a run waits for. The targets of the fuzz workspaces have build folders that no Cargo cache holds, so they keep sccache.
 That is about 900 requests for a job, spread over minutes, and only in a pull request that touches a target.
+
+### Our own crates without optimisation
+
+No cache keeps our own crates, so every test job compiles them. The profile `ci` optimises them a little, and most of that
+time goes there. The jobs on macOS and Windows, and the tests of a pull request, now build them without optimisation and
+without debug information: `packages.js unoptimised` prints the settings, and the job gives them to Cargo with `--config`.
+Measured on one Linux machine, in seconds of processor time, with the packages of others already built:
+
+| Our crates and their tests | Before | Without optimisation |
+| --- | --- | --- |
+| Build of the root tests | 1,371 | 439 |
+| Run of the root tests (7,508) | 474 | 524 |
+| Build of the engine tests | 122 | 64 |
+| Build of the window's library | 435 | 89 |
+
+- **What is lost.** Optimised code of our own crates no longer runs on macOS and Windows in the queue. A test that fails
+  only with optimisation and only there shows up in the nightly run, after the merge. Such a test needs an error of the
+  compiler or a race, because the checks for overflow and `debug_assert!` are the same in both builds and `unsafe` is
+  forbidden. Two crates may use it: `ttwright-media` stays optimised, and `raul-testkit` only sets variables before a test
+  program starts. In the queue Linux still tests the optimised build, and the nightly run does on every system.
+- **Eight more crates stay optimised**, such as `loot-core` and `lodwright-gen`. They calculate much, and without
+  optimisation the longest test took 90 seconds instead of 21. A new crate of that kind belongs in the list in `packages.js`.
+- **The caches stay the same.** The settings name our crates one by one. The engine and the window take theirs from
+  `crates/`, and Cargo counts those as dependencies, which it would optimise fully. The packages of others keep their
+  settings, and after each measurement above Cargo had compiled none of them again.
 
 ### When dependencies change
 

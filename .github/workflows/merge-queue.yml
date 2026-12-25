@@ -148,7 +148,14 @@ jobs:
           packages=$(cargo metadata --no-deps --format-version 1 --locked |
             node "$GITHUB_WORKSPACE/.github/scripts/packages.js" ${{ matrix.slice.part }} ${{ matrix.slice.parts }})
           read -ra packages <<<"$packages"
-          cargo nextest run "${packages[@]}" --tests --cargo-profile ci --profile ci \
+          # On Linux as the nightly run builds them, elsewhere without optimisation (docs/ci.md).
+          settings=()
+          if [ "$RUNNER_OS" != Linux ]; then
+            cargo metadata --format-version 1 --locked |
+              node "$GITHUB_WORKSPACE/.github/scripts/packages.js" unoptimised >"$RUNNER_TEMP/unoptimised.toml"
+            settings=(--config "$RUNNER_TEMP/unoptimised.toml")
+          fi
+          cargo nextest run "${packages[@]}" "${settings[@]}" --tests --cargo-profile ci --profile ci \
             --config-file "$GITHUB_WORKSPACE/.config/nextest.toml"
 
   complete:
