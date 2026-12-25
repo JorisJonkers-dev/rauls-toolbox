@@ -12,9 +12,8 @@ master) takes its size in memory for the moment it is parsed; the heights kept a
 ## 0. Build
 
 ```text
-cargo build --release -p lodwright-cli   # binary: target/release/lodwright
-lodwright --help
-lodwright doctor "<data folder>"
+cargo build --release -p raul   # binary: target/release/raul
+raul lod --help
 ```
 
 ## 1. Check the plugin reader on your plugins
@@ -23,8 +22,8 @@ Give the plugins in load order, masters first (a plugin whose master is missing 
 master). The data folder is the game's `Data` folder; names are matched without regard to case.
 
 ```text
-lodwright plan --data "<data folder>" --plugin FalloutNV.esm --plugin DeadMoney.esm ... --format text
-lodwright plan --data "<data folder>" --load-order plugins.txt --world WastelandNV --blocks
+raul lod plan --data "<data folder>" --plugin FalloutNV.esm --plugin DeadMoney.esm ...
+raul lod plan --data "<data folder>" --plugins plugins.txt --world WastelandNV --blocks
 ```
 
 Report back, per worldspace: the cell count, the bounds, the **max seam error** and the per-level block counts.
@@ -55,13 +54,13 @@ ls "<data folder>/LODSettings"
 
 Report: the folder names and their case, one example file name per kind (mesh, diffuse, normal map, settings), and
 whether block coordinates in the names are the south-west cell coordinates and multiples of the level. These answers
-flip the rows to verified or replace them, and `lodwright plan --blocks` prints the paths the generator would use, for
+flip the rows to verified or replace them, and `raul lod plan --blocks` prints the paths the generator would use, for
 comparison.
 
 ## 3. Look at the heights
 
 ```text
-lodwright heightmap --data "<data folder>" --plugin ... --world WastelandNV --level 32 --out ~/heights.pgm
+raul lod heightmap --data "<data folder>" --plugin ... --world WastelandNV --level 32 --out ~/heights.pgm
 ```
 
 The command refuses output inside a git working tree. It writes a 16-bit greyscale PGM (north up) and prints which
@@ -75,14 +74,14 @@ These need real files and are what the next implementation steps wait for. Each 
 
 1. **`.btr` layout**: header, vertex and triangle record formats, whether it is a NIF container, what the 32767
    vertex cap and index width imply. Method: parse an existing `.btr` of yours with a tool of your own, record the
-   layout, and compare vertex heights with `lodwright heightmap` samples at level 4.
+   layout, and compare vertex heights with `raul lod heightmap` samples at level 4.
 2. **`.lod` fields**: the fields, their order and units, compared across several worldspaces.
 3. **Normal-map and diffuse conventions**: size per level, compression, mip count, suffix (`lodcheck` and `ddsaudit`
    already report these).
 4. **Object LOD**: `.bto` layout, the atlas and its UV remap, which references are selected. Needs the same kind of
    black-box study of an existing output and is the largest remaining piece.
 5. **Quality mapping**: if you want parity with an existing generator's look, sweep its quality setting on one
-   worldspace and record vertex counts per block next to `lodwright plan --blocks` for several tolerances.
+   worldspace and record vertex counts per block next to `raul lod plan --blocks` for several tolerances.
 
 Public-source specs and the measurement protocol for these items are in [spec/](spec/README.md) (M1 to M9). Note
 the finding there: the block meshes are `.nif`, not `.btr`, and the settings file is `.dlodsettings`.
@@ -102,15 +101,15 @@ folder and outside any git tree, check it, then install it as a mod of its own (
 profile:
 
 ```text
-lodwright generate --data "<data folder>" --load-order plugins.txt --out ~/lod-test --json
-lodwright verify ~/lod-test
+raul lod generate --data "<data folder>" --plugins plugins.txt --out ~/lod-test
+raul lod verify ~/lod-test
 ```
 
-`verify` exits 0 when the folder is clean, 1 when it lists a finding, 2 on a usage error and 3 when the folder is
-missing or cannot be read. Install the folder only after an exit code of 0.
+`verify` exits 0 when the folder is clean, 1 when it lists a finding, and 2 when the folder is
+missing, cannot be read or holds no LOD. Install the folder only after an exit code of 0.
 
 Look from a high place over open ground, over a lake and over a town, at a distance where LOD shows. Report per world,
-with the `lodwright --version` line: loads or crashes; terrain seams or holes; whether distant lakes show water at the
+with the `raul --version` line: loads or crashes; terrain seams or holes; whether distant lakes show water at the
 right height (water planes are new and our own design); whether distant buildings stand in place and are textured;
-whether trees show (only with billboard textures from mods). Use `--no-water` for a second run if the water looks
+whether trees show (only with billboard textures from mods). Use `--leave-out water` for a second run if the water looks
 wrong, to tell it apart from the terrain. Numbers and a description only, no screenshots of game content in issues.

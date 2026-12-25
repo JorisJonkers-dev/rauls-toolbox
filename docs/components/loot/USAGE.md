@@ -1,11 +1,11 @@
 <!-- Ported-From: loot-rs@52dfb392bbfcb3f9b8eaa935bf38c47687e2c0b4 docs/USAGE.md -->
 # Using loot-rs
 
-The [README](README.md) is the short version. This page has how the old Toolbox uses loot-rs, the library and the
-command line, what it does not do, executable versions, and the downloads of the old repository.
+The [README](README.md) is the short version. This page has how the old Toolbox used loot-rs, the library and the
+commands, what it does not do, executable versions, and the downloads of the old repository.
 
-This page came with the code from the repository `loot-rs`. Here the library is the crate `loot-api`, the program is
-the crate `loot-cli` (its name is still `loot-rs`), and nothing is published yet.
+This page came with the code from the repository `loot-rs`. Here the library is the crate `loot-api`, and
+nothing is published yet. The program `loot-rs` is gone: `raul sort` does this now.
 
 ## Used from the old Toolbox
 
@@ -18,7 +18,7 @@ anything changes; **Apply** writes the order, and the change can be undone.
   <em>Picture, not carried into this repository: raul's Load order page when the plugins are already in the masterlist's order</em>
 </p>
 
-The same from the command line of this repository: `raul-legacy sort --instance <dir> --fetch-masterlist`, and `--apply` to write it. See
+The same from the command line of this repository: `raul sort` shows the moves and asks before it writes them. See
 [load order sorting](../../features/load-order-sorting.md).
 
 ## On its own
@@ -28,24 +28,24 @@ and Bash Tags that apply, the findings, and the cleaning data that matches the i
 [API.md](API.md) for the contract and the sorting algorithm (a port of libloot's plugin graph, see
 [COMPATIBILITY.md](COMPATIBILITY.md)).
 
-As a program:
+From the command line, without an Instance:
 
 ```text
-loot-rs sort  --masterlist <masterlist.yaml> --plugins <plugins.txt> --data <Data dir> [--json]
-loot-rs check --masterlist <masterlist.yaml> --plugins <plugins.txt> --data <Data dir> [--strict-groups]
+raul sort files --masterlist <masterlist.yaml> --plugins <plugins.txt> --data <Data dir> [--json]
+raul sort check --masterlist <masterlist.yaml> --plugins <plugins.txt> --data <Data dir> [--strict-groups]
 ```
 
-`sort` prints the load order sorted with LOOT's algorithm and what applies to it; `check` reports which rules a given
+`sort files` prints the load order sorted with LOOT's algorithm and what applies to it; `sort check` reports which rules a given
 order breaks. Neither writes anything. The details of both are below.
 
 ## Use (command line)
 
-`loot-rs sort` takes the same arguments as `check` and prints the load order sorted with LOOT's algorithm (see
+`raul sort files` takes the same arguments as `raul sort check` and prints the load order sorted with LOOT's algorithm (see
 [API.md](API.md)), with what applies to it; `--json` prints it for tools. It writes nothing. `--mode minimal` moves only
 the plugins that a hard rule forces, and says why. The rest of this section describes `check`.
 
 ```text
-loot-rs check --masterlist <masterlist.yaml> --plugins <plugins.txt> --data <Data dir> [--strict-groups]
+raul sort check --masterlist <masterlist.yaml> --plugins <plugins.txt> --data <Data dir> [--strict-groups]
 ```
 
 * `--masterlist`: a LOOT masterlist (for example `masterlist.yaml` from https://github.com/loot/falloutnv).
@@ -58,22 +58,21 @@ loot-rs check --masterlist <masterlist.yaml> --plugins <plugins.txt> --data <Dat
 * `--userlist`: a userlist merged over the masterlist.
 * `--prelude`: a file that replaces the masterlist's `prelude:` section.
 * `--language`: a language for the message texts, most wanted first. It can be given more than once.
-* `--json`: one document for programs instead of text (see [API.md](API.md#json-contracts)).
-
-`loot-rs contracts --json` prints the names and versions of the JSON documents, and `loot-rs --version` the version.
+* `--json`: one document for programs instead of text. `raul schema "sort check"` prints its JSON Schema.
 
 It prints, for every installed plugin of the load order that has something to report:
 
 * the messages whose condition holds, and the Bash Tags suggested (`+Tag` add, `-Tag` remove);
-* **VIOLATION** lines (hard): a `req` file that is missing, an `inc` file that is present, an `after` plugin
+* `[problem]` lines (hard): a `req` file that is missing, an `inc` file that is present, an `after` plugin
   (or a `req` plugin) that loads later than the plugin;
-* `note` lines (soft): group-order violations, an undefined group, conditions that could not be evaluated, listed
-  plugins that are not in `Data`.
+* `[note]` lines (soft): group-order violations, an undefined group, conditions that could not be evaluated.
+
+Listed plugins that are not in `Data` are named too.
 
 Group findings are soft unless `--strict-groups` is given, see [GROUPS.md](GROUPS.md).
 
 Exit code `0`: no hard violation. `1`: at least one hard violation (with `--strict-groups`, group violations and
-undefined groups count too). `2`: bad arguments or unreadable input. `check` does not sort and writes nothing.
+undefined groups count too). `2`: an input that cannot be read. `5`: a wrong command line. `check` does not sort and writes nothing.
 
 ## What it does NOT do
 

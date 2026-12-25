@@ -17,7 +17,7 @@ are ported. Report problems with this repository here, not upstream.
 ttwright was one of the Components raul is made of, next to [nv-rs](https://github.com/JorisJonkers-dev/nv-rs),
 [nvmod-rs](https://github.com/JorisJonkers-dev/nvmod-rs), [loot-rs](https://github.com/JorisJonkers-dev/loot-rs) and
 [lodwright-rs](https://github.com/JorisJonkers-dev/lodwright-rs). Each did one job, was tested on its own and
-released on its own schedule; raul linked them into one program and shipped one tested set. Here `raul-legacy` links the
+released on its own schedule; raul linked them into one program and shipped one tested set. Here `raul` links the
 installer as crates of this workspace (through `ttwright_api::api`).
 
 ## Building
@@ -25,12 +25,11 @@ installer as crates of this workspace (through `ttwright_api::api`).
 The Rust version is in `rust-toolchain.toml`. The MP3 and Vorbis encoders need `make`, a C compiler and `pkg-config`.
 
 ```sh
-cargo build --release -p ttwright-cli   # target/release/ttwright
-cargo xtask check ttwright              # format, clippy, tests and the rules for these crates
+cargo xtask check ttwright   # format, clippy, tests and the rules for these crates
 ```
 
 The crates are listed on [their page](../ttwright.md). `ttwright_api::api` is the entry point a program links: a typed job
-and result, progress events, cancel and resume, and errors with `copy_text()`. The `ttwright` command is a wrapper over
-it.
+and result, progress events, cancel and resume, and errors with `copy_text()`. `raul ttw` is a wrapper
+over it.
 
 Upstream's author has a [Ko-Fi](https://ko-fi.com/sulfurnitride) and a [Discord](https://discord.gg/9JWQzSeUWt).

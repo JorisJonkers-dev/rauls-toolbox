@@ -1,6 +1,6 @@
 # lodwright
 
-LOD generation for Fallout: New Vegas and Tale of Two Wastelands: six crates and their companion folders, from the `lodwright-rs` repository (ledger `ports/ledger/lodwright-rs/`). `notices/lodwright-rs/` holds the notice and provenance files that its clean-room rules require, kept as written. What a player does with it in Raul is on the page [LOD generation](../features/lod-generation.md).
+LOD generation for Fallout: New Vegas and Tale of Two Wastelands: five crates and their companion folders, from the `lodwright-rs` repository (ledger `ports/ledger/lodwright-rs/`). `notices/lodwright-rs/` holds the notice and provenance files that its clean-room rules require, kept as written. What a player does with it in Raul is on the page [LOD generation](../features/lod-generation.md).
 
 ## Crates
 
@@ -9,7 +9,6 @@ LOD generation for Fallout: New Vegas and Tale of Two Wastelands: six crates and
 | [`lodwright-core`](../../crates/lodwright-core/) | domain | The clean-room core: the land, cells and placed objects read from plugins, heightfield and raster math, terrain meshes, the choice of far objects and trees, and the names of the output files. |
 | [`lodwright-contract`](../../crates/lodwright-contract/) | contract | The documents lodwright prints for its callers (plan v1, result v1, events), their JSON Schemas and digests. |
 | [`lodwright-api`](../../crates/lodwright-api/) | service | Library API of lodwright: LOD generation called in process, with progress, cancel and copyable errors. |
-| [`lodwright-cli`](../../crates/lodwright-cli/) | app | The program `lodwright`. |
 | [`lodwright-testkit`](../../crates/lodwright-testkit/) | testkit | Synthetic fixture builders for the `lodwright-*` tools: plugin bytes, LAND heights, DDS headers and shape sets, all made in code. |
 | [`lodwright-gen`](../../crates/lodwright-gen/) | service | Library entry point of lodwright: generates the LOD files of a worldspace into an output folder. |
 
@@ -39,7 +38,7 @@ Brought from the `lodwright-rs` repository with their text ([`docs/components/lo
 ## Tests
 
 ```
-cargo nextest run --locked -p lodwright-core -p lodwright-contract -p lodwright-api -p lodwright-cli -p lodwright-testkit -p lodwright-gen
+cargo nextest run --locked -p lodwright-core -p lodwright-contract -p lodwright-api -p lodwright-testkit -p lodwright-gen
 ```
 
 The layout is described in [docs/architecture.md](../architecture.md) and [ADR 0047](../adr/0047-flat-crates-folder.md); where each old repository went is in [docs/where-things-go.md](../where-things-go.md).

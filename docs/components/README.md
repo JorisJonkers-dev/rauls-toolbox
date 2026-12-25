@@ -14,10 +14,10 @@ A component is the set of crates that share a name prefix ([ADR 0047](../adr/004
 | [lodwright](lodwright.md) | `lodwright-*` | Generates LOD. | The `lodwright-rs` repository |
 | [ttwright](ttwright.md) | `ttwright-*` | Builds Tale of Two Wastelands. | The `ttwright-rs` repository |
 | [tally](tally.md) | `tally`, `tally-*` | Feature catalogue, typed test tags and progress reports. | The `tally` repository |
-| [raul](raul.md) | `raul`, `raul-*` | The Raul app: its program and its command line. | New |
-| [nvdev](nvdev.md) | `nvdev-*` | The lab, its MCP server, the test-control wire types and the cross-family tests. Nothing here is shipped. | New |
+| [raul](raul.md) | `raul`, `raul-*` | The Raul app: its program, its command line and its window (`apps/raul-desktop/`). | New |
+| [nvdev](nvdev.md) | `nvdev-*` | The lab, the test-control wire types and the cross-family tests. Nothing here is shipped. | New |
 | [nvengine](nvengine.md) | `nvengine`, `nvengine-*` | The engine, in its own workspace in `engine/`. | New |
-| [raul-ui](raul-ui.md) | `apps/raul-ui/` | The Vue front end of Raul: one package, three builds (demo, judge, gallery). Not a crate. | New |
+| [raul-ui](raul-ui.md) | `apps/raul-ui/` | The Vue front end of Raul: one package for the window, the demo, the judge page, the gallery and the site. Not a crate. | New |
 
 The folders `loot/`, `lodwright/`, `nvmod/` and `ttwright/` hold the pages that came with the code from the old repositories.
 An issue number such as #130 on such a page is one of the old repository, and so are its releases and downloads. A

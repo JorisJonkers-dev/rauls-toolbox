@@ -2,8 +2,8 @@
 # Release test
 
 > **How the old repository did it.** This is the release test of `lodwright-rs`, which released on its own. Here nothing is
-> released yet, and lodwright will not have releases of its own. Steps 1 and 2 still work with the program built here
-> (`cargo build --release -p lodwright-cli`). Step 0 and the bench of step 3 name things of the old repositories.
+> released yet, and lodwright will not have releases of its own. The program `lodwright` is gone too, so the
+> commands below are the old ones. `raul lod generate` and `raul lod verify` do what steps 1 and 2 ask.
 
 A release of lodwright is cut only after this test passes on a real machine. The release pull request
 (release-please, `chore(main): release X.Y.Z`) stays open until then. The results go into that pull request and into

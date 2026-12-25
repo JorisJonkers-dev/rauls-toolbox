@@ -2,8 +2,8 @@
 # nvmod-rs
 
 > This page came with the code from the repository `nvmod-rs`, and its pictures are of that repository. "raul" on it
-> is the old Toolbox. Here the code is in `crates/nvmod-*` ([the crates](../nvmod.md)), nothing is published yet, and the commands for mods
-> are in the program `nvmod` and in `raul-legacy`.
+> is the old Toolbox. Here the code is in `crates/nvmod-*` ([the crates](../nvmod.md)), and nothing is published yet. The program
+> `nvmod` is gone: `raul` ([its commands](../../features/raul-commands.md)) does this now.
 
 **nvmod installs and manages mods for Fallout: New Vegas and Tale of Two Wastelands**, on Linux, Windows and macOS.
 Your game folder stays as it is: mods live in a folder of their own, and the game sees them when you play.
@@ -44,7 +44,7 @@ nvmod, written in Rust, is one part of raul and only manages mods; raul runs the
 ## Get it
 
 The [old Toolbox](https://github.com/JorisJonkers-dev/rauls-trusty-toolbox/releases/latest) has nvmod built in. This
-repository has no release yet. nvmod also works on its own from the command line ([USAGE.md](USAGE.md)).
+repository has no release yet. The commands are in [USAGE.md](USAGE.md).
 
 ## Learn more
 

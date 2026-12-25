@@ -2,8 +2,8 @@
 # lodwright-rs
 
 > This page came with the code from the repository `lodwright-rs`, and its pictures are of that repository.
-> "raul" on it is the old Toolbox. Here the code is in `crates/lodwright-*` ([the crates](../lodwright.md)), nothing is published yet, and
-> the command that generates LOD for a Profile is `raul-legacy lod`.
+> "raul" on it is the old Toolbox. Here the code is in `crates/lodwright-*` ([the crates](../lodwright.md)), and nothing is published yet.
+> The program `lodwright` is gone: `raul lod` ([its page](../../features/lod-generation.md)) does this now.
 
 **lodwright builds the distant view of Fallout: New Vegas for your own mods**: the land, water, buildings and trees
 you see far away. Without it, mods change the world up close while the horizon still shows the old, unmodded one.
@@ -56,8 +56,8 @@ tested on its own: its output is compared, piece by piece, with the game's own f
 ## Get it
 
 The [old Toolbox](https://github.com/JorisJonkers-dev/rauls-trusty-toolbox/releases/latest) has lodwright built in: open
-its LOD page (the far view) and press Generate. This repository has no release yet. lodwright also runs on its own from the command line
-([USAGE.md](USAGE.md)).
+its LOD page (the far view) and press Generate. This repository has no release yet. Its commands are on the page
+[LOD generation](../../features/lod-generation.md).
 
 ## Use as a crate
 
@@ -65,7 +65,6 @@ The crates are members of this workspace and are not on crates.io. `lodwright-ap
 called in process, with progress, cancel and copyable errors. `lodwright-contract` holds the request, plan, result and
 event documents and their schemas. `lodwright-core` and `lodwright-gen` are what the API is built from, on top of the
 readers and writers in the data family (`nvdata-bsa`, `nvdata-vfs`, `nvdata-esm`, `nvdata-nif`, `nvdata-dds`).
-`cargo build --release -p lodwright-cli` builds the program, `target/release/lodwright`.
 
 ## Learn more
 

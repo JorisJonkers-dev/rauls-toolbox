@@ -2,8 +2,8 @@
 # ttwright-rs
 
 > This page came with the code from the repository `ttwright-rs`, and its pictures are of that
-> repository. "raul" on it is the old Toolbox. Here the code is in `crates/ttwright-*` ([the crates](../ttwright.md)), nothing is published yet, and the
-> command that installs TTW into an Instance is `raul-legacy ttw`.
+> repository. "raul" on it is the old Toolbox. Here the code is in `crates/ttwright-*` ([the crates](../ttwright.md)), and nothing is published yet. The
+> program `ttwright` is gone: `raul ttw` ([its page](../../features/ttw-install.md)) does this now.
 
 **ttwright installs [Tale of Two Wastelands](https://taleoftwowastelands.com/)**, the mod that brings Fallout 3's
 world into Fallout: New Vegas. It builds it from your own copies of both
@@ -45,13 +45,13 @@ was rewritten from, [SulfurNitride/TTW_Linux_Installer](https://github.com/Sulfu
 ## Get it
 
 The [old Toolbox](https://github.com/JorisJonkers-dev/rauls-trusty-toolbox/releases/latest) has ttwright built in. This
-repository has no release yet. ttwright also works on its own from the command line ([USAGE.md](USAGE.md)).
+repository has no release yet. The commands are in [USAGE.md](USAGE.md).
 
 ## Use as a crate
 
 The crates are members of this workspace and are not on crates.io. `ttwright-api` is the installer library
 (`ttwright_api::api::install`). `ttwright-contract` holds the result and event documents, the error codes and their JSON
-Schemas. `cargo build --release -p ttwright-cli` builds the program, `target/release/ttwright`.
+Schemas.
 
 ## Learn more
 

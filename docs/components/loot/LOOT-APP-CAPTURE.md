@@ -2,7 +2,7 @@
 # Text captured from the LOOT application
 
 `generated_messages` and `generated_general_messages` reproduce what the LOOT application (not libloot) adds. Their
-expected text in `crates/loot-cli/tests/golden_app/<case>/loot-app.txt` is what LOOT 0.29.2 (libloot 0.29.6) itself showed when it was
+expected text in `crates/loot-api/tests/golden_app/<case>/loot-app.txt` is what LOOT 0.29.2 (libloot 0.29.6) itself showed when it was
 run on the case, so it does not come from documentation or from reading the source.
 
 ## What was run
@@ -27,15 +27,15 @@ the capture, in `runs/<case>/debug.log`) has the message text but without the Ma
 ```sh
 # Wine, Xvfb, xdotool, xclip, bsdtar, gh, cargo are needed; on NixOS:
 nix shell nixpkgs#xorg.xvfb nixpkgs#xdotool nixpkgs#xclip nixpkgs#imagemagick -c \
-  scripts/loot/loot-app-capture/capture.sh crates/loot-cli/tests/golden_app/all_messages \
-  crates/loot-cli/tests/golden_app/self_master crates/loot-cli/tests/golden_app/active_limit \
-  crates/loot-cli/tests/golden_app/sort_cycle
+  scripts/loot/loot-app-capture/capture.sh crates/loot-api/tests/golden_app/all_messages \
+  crates/loot-api/tests/golden_app/self_master crates/loot-api/tests/golden_app/active_limit \
+  crates/loot-api/tests/golden_app/sort_cycle
 ```
 
 The script downloads the release, checks the hash, and keeps everything under
 `~/Games/Fallout New Vegas RS/LOOT capture/<version>/` (override with `LOOT_APP_SCRATCH`), outside every repository. Only the
 resulting `loot-app.txt` (first line: the LOOT version, libloot version and archive hash) is committed. CI does not run
-it; `crates/loot-cli/tests/golden_app.rs` compares the committed text with `loot-rs sort --json`.
+it; `crates/loot-api/tests/golden_app.rs` compares the committed text with the result of a sort.
 
 ## Cases
 

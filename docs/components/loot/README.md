@@ -2,8 +2,8 @@
 # loot-rs
 
 > This page came with the code from the repository `loot-rs`, and its pictures are of that repository.
-> "raul" on it is the old Toolbox. Here the code is in `crates/loot-*` ([the crates](../loot.md)), nothing is published yet, and the
-> command that sorts a Profile is `raul-legacy sort`.
+> "raul" on it is the old Toolbox. Here the code is in `crates/loot-*` ([the crates](../loot.md)), and nothing is published yet.
+> The program `loot-rs` is gone: `raul sort` ([its page](../../features/load-order-sorting.md)) does this now.
 
 **loot-rs puts the mods of Fallout: New Vegas and Tale of Two Wastelands in a working load order.** Mods are loaded
 one after another, and in the wrong order they can stop working properly. loot-rs sorts them with the
@@ -46,7 +46,7 @@ exactly as LOOT's own sorter does ([ORACLE.md](ORACLE.md)).
 ## Get it
 
 The [old Toolbox](https://github.com/JorisJonkers-dev/rauls-trusty-toolbox/releases/latest) has loot-rs built in. This
-repository has no release yet. loot-rs also works on its own, inside another program or from the command line ([USAGE.md](USAGE.md)).
+repository has no release yet. Another program can link the library ([USAGE.md](USAGE.md)).
 
 ## Use as a crate
 
@@ -56,14 +56,14 @@ The library is the crate `loot-api` of this workspace. It is not on crates.io.
 let sorted = loot_api::api::sort(load_order, masterlist, data_dir, options)?;
 ```
 
-The contract is in [API.md](API.md). Cargo features of `loot-api` and `loot-cli`:
+The contract is in [API.md](API.md). Cargo features of `loot-api`:
 
 - `executable-versions` (on by default): `version()` and `product_version()` on executables and DLLs in masterlist
   conditions, through `loot-condition-interpreter`. `default-features = false` leaves it out, and the masterlist items
   that use it are then reported as unsupported.
-- `serde` (off by default): `Serialize` for the sort output, with the keys of `loot-rs sort --json`.
+- `serde` (off by default): `Serialize` for the sort output.
 
-`cargo build --release -p loot-cli` builds the command line program, `target/release/loot-rs`. The Rust version is in
+The Rust version is in
 the root `Cargo.toml` (`rust-version`).
 
 ## Learn more

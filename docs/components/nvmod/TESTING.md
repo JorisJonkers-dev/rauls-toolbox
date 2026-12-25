@@ -18,11 +18,13 @@ Tests say which items they prove, and only what they assert on:
 use nvmod_testkit::{covers, ids};
 
 #[test]
-fn a_clean_instance_exits_0_and_prints_the_doctor_report_and_the_launch_plan() {
-    covers(&[ids::doctor::verify::CLEAN]);
+fn an_overlay_entry_is_recognised_and_marked_as_user() {
+    covers(&[ids::doctor::nvse::OVERLAY]);
     // ...
 }
 ```
+
+The files `catalogue/nvmod/covers.d/*.tsv` say it for tests that do not, such as those of the commands of `raul`.
 
 `crates/nvmod-testkit/build.rs` writes the `ids` module from the catalogue, so a wrong or removed id does not compile.
 Every crate's tests reach it through `nvmod-testkit`. To change an item's state edit its catalogue file; to rename

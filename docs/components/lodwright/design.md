@@ -29,7 +29,6 @@ reading, clean-room process, risks). The process is [clean-room.md](clean-room.m
 | `lodwright-api` | The library API a caller links: `generate(request, &mut dyn Progress, &CancelToken) -> Result<GenerateOutcome, Error>`, with progress events, cooperative cancel and resume, and errors with a stable code and `copy_text()`. Prints nothing and never ends the process |
 | `lodwright-contract` | The documents that programs exchange with lodwright, and their schemas |
 | `lodwright-gen` | Block meshes, textures, object and tree LOD, and what `verify` measures |
-| `lodwright-cli` | Thin binary `lodwright` over `lodwright-api` and the other crates; `lodwright --help` lists its commands |
 | `lodwright-testkit` | Synthetic builders and reference readers for tests and fuzz seeds; the only allowed test data |
 
 ## What exists
@@ -37,7 +36,7 @@ reading, clean-room process, risks). The process is [clean-room.md](clean-room.m
 | Module (`lodwright-core`) | State |
 | --- | --- |
 | `plugin` | `read(&[u8]) -> Result<Plugin, Error>`: TES4 header, masters, group tree, compressed records, extended subrecords; `WRLD`, `CELL` (grid) and `LAND` (VHGT) decoded, everything else skipped |
-| `land` | `decode_vhgt`: 33 x 33 heights in world units from the offset and signed deltas |
+| `land`, `layers` | Re-exported from `nvdata-land`, which reads the ground for this tool and the engine |
 | `worldspace` | `Worldspace::from_load_order`: FormIDs resolved through master lists, later plugins override cells, bounds, seam error |
 | `raster` | `BlockGrid` (cell to block mapping) and `HeightRaster` (whole blocks, shared edge vertices, no-data, cap on size, per-block crop) |
 | `terrain` | `plan_world`: blocks per level, meshes under a tolerance and the 16-bit vertex cap, texture sizes, paths |
@@ -82,7 +81,7 @@ Resolve from allowed inputs only; each answer becomes a provenance row.
 - Archive pickup: how an archive name is tied to a plugin (only "shares its name" is recorded) and whether the archive
   loaded first wins when two hold the same file. The owner's rule since 2026-12-24 is that it does, until the
   [observation](../../../specs/observations/archive-same-file-winner.md) says otherwise. The code is
-  `nvdata-vfs::lod_resolve`, which #250 of this repository brings in line.
+  `nvdata-vfs::lod_resolve`, which follows it.
 
 - `.btr`/`.bto` container layout (believed NIF). Blocks the mesh and object writers.
 - Tree LOD: placement, file layouts and selection are settled (`docs/components/lodwright/spec/object-lod.md`, section 3); the order of trees inside

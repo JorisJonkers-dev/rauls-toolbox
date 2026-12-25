@@ -10,7 +10,6 @@ workspace from the `loot-rs` repository (ledger `ports/ledger/loot-rs/`). What a
 | --- | --- | --- |
 | [`loot-core`](../../crates/loot-core/) | domain | The rules: masterlist, conditions, sort, check. Its readers of formats moved to `nvdata-esm`, `nvdata-bsa` and `nvdata-pe` (the plugin header is `nvdata_esm::read_header`, which `loot-core` reads in the form loot uses; modules `loot_records`, `sorter_index`; the executable version is `nvdata_pe::version_block`). |
 | [`loot-api`](../../crates/loot-api/) | service | Sort or check a load order for a mod manager; reads the files (its edge files open them and hand the reader to the data crates). |
-| [`loot-cli`](../../crates/loot-cli/) | app | The program `loot-rs`. |
 | [`loot-testkit`](../../crates/loot-testkit/) | testkit | Fixtures, a model world and the catalogue ids for tests. |
 
 There is no `loot-contract` crate; see the README of `loot-api` for why.
@@ -30,7 +29,7 @@ Brought from `loot-rs` into [`scripts/loot/`](../../scripts/loot/), with paths f
 
 | Script | Does |
 | --- | --- |
-| `oracle/run.py`, `oracle/compare.py`, `oracle/loot_driver.py`, `oracle/materialise.py` | Run `loot-rs` and libloot on the synthetic cases of `crates/loot-cli/tests/` and compare the sorted orders ([ORACLE](loot/ORACLE.md)). Each has `--selftest`. |
+| `oracle/run.py`, `oracle/compare.py`, `oracle/loot_driver.py`, `oracle/materialise.py` | Run the example `sort_json` of `loot-api` and libloot on the synthetic cases of `crates/loot-api/tests/` and compare the sorted orders ([ORACLE](loot/ORACLE.md)). Each has `--selftest`. |
 | `oracle/random_diff.py`, `oracle/libloot-driver/` | The differential test on random synthetic load orders; the Rust driver is its own workspace and needs libloot from crates.io |
 | `oracle/esplugin-diff/` | The header and record readers of `nvdata-esm` (`read_header` with the sorter's rules, `loot_records`) against esplugin; its own workspace, with its own tests (`cargo test --manifest-path scripts/loot/oracle/esplugin-diff/Cargo.toml`) |
 | `oracle/oracle_run.py`, `oracle/oracle_ci_report.py`, `oracle/oracle-ci/real-data.yml` | The owner's real-data comparison and the workflow template of the private runner ([runbook](loot/runbooks/private-oracle-runner.md)) |
@@ -44,7 +43,7 @@ The community masterlist of LOOT is CC0 data that changes weekly. It is never co
 ## Tests
 
 ```
-cargo nextest run --locked -p loot-core -p loot-api -p loot-cli
+cargo nextest run --locked -p loot-core -p loot-api
 ```
 
 The layout is described in [docs/architecture.md](../architecture.md) and [ADR 0047](../adr/0047-flat-crates-folder.md); where each old repository went is in [docs/where-things-go.md](../where-things-go.md).

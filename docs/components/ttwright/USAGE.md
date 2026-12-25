@@ -1,9 +1,9 @@
 <!-- Ported-From: ttwright-rs@4316ba5e5df69375bc9e3ea06934f7064f448820 docs/USAGE.md -->
 # Using ttwright
 
-The [README](README.md) is the short version. This page has how the old Toolbox uses ttwright, the supported TTW
-versions, where to get the package, the command line and the downloads of the old repository. It came with the code from
-the repository `ttwright-rs`; nothing is published from here yet.
+The [README](README.md) is the short version. This page has how the old Toolbox used ttwright, the supported TTW
+versions, where to get the package, the commands and the downloads of the old repository. It came with the code from
+the repository `ttwright-rs`; nothing is published from here yet. The program `ttwright` is gone: `raul ttw` does this now.
 
 ## Used from the old Toolbox
 
@@ -17,8 +17,8 @@ later. When it is done, it adds TTW to the Instance as one Mod.
   <em>Picture, not carried into this repository: raul's TTW page while it installs, at 25 percent</em>
 </p>
 
-The same from the command line of this repository: `raul-legacy ttw --instance <dir>`, with the game folders and the package taken from
-`raul-legacy config` or given as flags. See [installing TTW](../../features/ttw-install.md).
+The same from the command line of this repository: `raul ttw install <package>`, with the game folders taken from the Instance and the
+settings or given as flags. See [installing TTW](../../features/ttw-install.md).
 
 ## Supported TTW versions
 
@@ -27,12 +27,12 @@ The same from the command line of this repository: `raul-legacy ttw --instance <
 | Tale of Two Wastelands | 3.3 and 3.4 | 3.4.0, the current public release |
 | Other MPI packages | any version | |
 
-A TTW package of another version is refused (`unsupported_version`, exit code 3) unless you pass
+A TTW package of another version is refused (`unsupported_version`, exit code 2) unless you pass
 `--allow-unsupported-version`. Any package whose manifest uses something this build does not implement (an asset
 operation, a location, variable or check type, an audio parameter or format, a post-installation command, a
 manifest field) is refused before the package's files are written, with `unsupported_feature` naming it, for
-example `asset_op:3`. `ttwright contracts --json` lists the versions and every supported feature; `ttwright inspect`
-checks a package without installing it.
+example `asset_op:3`. The example `contracts` of `ttwright-contract` lists the versions and every supported
+feature; `raul ttw inspect` checks a package without installing it.
 
 Implemented: copy from a game folder or archive, new files from the package, VCDIFF (xdelta3) patches, Ogg Vorbis
 resampling, audio encoding to Ogg Vorbis, WAV and MP3, archive (BSA) writing, MD5, SHA-1 and CRC32 file checks,
@@ -47,53 +47,55 @@ No game files and no package are in this repository or its releases.
 ## Command line
 
 ```sh
-# Install
-ttwright install --mpi /path/to/TTW.mpi --fo3 /path/to/Fallout3 --fnv /path/to/FalloutNV --dest /path/to/output
+# Install into the current Instance, or into a folder of its own
+raul ttw install /path/to/TTW.mpi
+raul ttw install /path/to/TTW.mpi --fallout3 /path/to/Fallout3 --new-vegas /path/to/FalloutNV --folder /path/to/output
 
 # Bind a source location declared by the package (repeat for more locations)
-ttwright install --mpi /path/to/other.mpi --dest /path/to/output \
+raul ttw install /path/to/other.mpi --folder /path/to/output \
   --location "TEXTURE SOURCE=/path/to/downloaded/textures"
 
 # Continue an install that was cancelled (Ctrl+C) or interrupted
-ttwright install --resume --mpi ... --dest /path/to/output
+raul ttw install /path/to/TTW.mpi --resume
 
 # Check a package and the game copies without writing anything
-ttwright inspect --mpi /path/to/TTW.mpi
-ttwright install --dry-run --mpi ... --dest ...
+raul ttw inspect /path/to/TTW.mpi
+raul ttw install /path/to/TTW.mpi --dry-run
 
-# Does a destination hold an install that did not finish? (exit 1 with install_incomplete when it does)
-ttwright verify --dest /path/to/output [--json]
+# Does a folder hold an install that did not finish? (exit 3 when it does)
+raul ttw verify --folder /path/to/output
 
-# Other commands: detect, verify, extract, logs, contracts, schema
-ttwright --help
+# Every file of the package, for a look at its parts
+raul ttw extract /path/to/TTW.mpi /path/to/unpacked
 ```
 
-Without `--json`, game copies you leave out are looked for in Steam libraries (`--no-detect` turns that off).
+Where the game copies come from is on [the feature page](../../features/ttw-install.md#how-to-use-it).
 
 An MPI manifest declares its source folders in `Locations` (an array per profile, each entry with a `Name`, a `Type`
 and a `Value`). Most point at a game copy through a variable such as `%FO3DATA%`. A package may also declare a
 location with a value ttwright cannot fill itself (an unrecognised variable token, or no value at all): that
-location is bindable. `ttwright inspect --mpi ...` lists those declared source locations, marks each required or
-optional and says whether it is bound; `--location NAME=PATH` on `inspect` shows the effect without writing
-anything. On install, repeat `--location NAME=PATH` for every required location. Names are matched exactly, apart
+location is bindable. `raul ttw inspect` lists those declared source locations and marks each needed or
+optional. On install, repeat `--location NAME=PATH` for every required location. Names are matched exactly, apart
 from ASCII case, and must name a source location the package declares: a game location cannot be bound. An unbound
 required location stops the install before any of the package's files are written with `location_path_missing`,
-naming the location. Bound folders (and archives) are read only, and a folder inside `--dest` or containing it is
-refused. ttwright writes only inside `--dest`, redirecting anything the manifest aimed outside it.
+naming the location. Bound folders (and archives) are read only, and a folder inside the destination or containing it is
+refused. ttwright writes only inside the destination, redirecting anything the manifest aimed outside it.
 
 ### Driven by another program
 
-`ttwright install --json` prints one `ttwright-result` document on stdout when it ends, also when it fails, and
-`ttwright-events` progress lines (JSON, one per line) on stderr, or into the file named by `--events`. With
-`--json` it never looks for game copies: pass every one the package needs, or it stops with `game_path_missing`.
+A program links `ttwright-api`: an install returns one `ttwright-result` document when it ends, also when it fails, and
+reports `ttwright-events` while it runs. It never looks for game copies: pass every one the package needs, or it stops with
+`game_path_missing`.
 
-| Exit code | Status | Meaning |
-| --- | --- | --- |
-| 0 | `success` | installed |
-| 1 | `failed` | see `error.code` |
-| 2 | `failed` | wrong arguments (`usage`) |
-| 3 | `unsupported` | `unsupported_feature` or `unsupported_version`; no files were installed |
-| 4 | `cancelled` | cancelled; `--resume` continues |
+| Status | Meaning |
+| --- | --- |
+| `success` | installed |
+| `failed` | see `error.code` |
+| `unsupported` | `unsupported_feature` or `unsupported_version`; no files were installed |
+| `cancelled` | cancelled; `--resume` continues |
+
+`raul ttw install` ends with 0 when it is installed, 2 when it was refused before anything was written, 3 for a damaged package
+or a game copy that is not the expected one, 4 when it failed or was stopped, and 5 for a wrong command line.
 
 The error codes are stable: `usage`, `mpi_not_found`, `mpi_invalid`, `not_a_package`, `manifest_missing`, `manifest_invalid`,
 `unsupported_feature`, `unsupported_version`, `game_path_missing`, `location_path_missing`, `game_not_found`, `check_failed`,
@@ -102,13 +104,12 @@ The error codes are stable: `usage`, `mpi_not_found`, `mpi_invalid`, `not_a_pack
 ttwright never writes outside the destination. A file the manifest meant for a place outside it (the real TTW
 package's first assets go to `FNV Root`) is put under `<destination>/_ttwright_game_root/` with its relative path
 instead. The result lists them in `redirected` (up to 100: `step`, `location`, `target`, `written_to`) and counts them
-in `redirected_total`, also on a dry run; the plain output prints a summary and the list. A check on the final path
+in `redirected_total`, also on a dry run. A check on the final path
 (`..` and symbolic links resolved) guards every write, delete, rename and file time.
 
-The schemas are in [`crates/ttwright-contract/schemas/`](../../../crates/ttwright-contract/schemas); `ttwright schema result`,
-`schema events` and `schema contracts` print them.
-Every document carries an integer `schema_version`; `ttwright contracts --json` lists the versions this build
-speaks.
+The schemas are in [`crates/ttwright-contract/schemas/`](../../../crates/ttwright-contract/schemas).
+Every document carries an integer `schema_version`; the example `contracts` of `ttwright-contract` lists the versions this
+build speaks.
 
 ### Order of assets
 
@@ -131,7 +132,7 @@ lines), and nothing is written. A source inside a game archive is checked only w
 An install keeps a journal, `.ttwright-journal.json`, in the destination. It is written before the first asset and
 names how the install stopped (`asset_failed`, `archive_failed` or `cancelled`), and a failed or cancelled or
 interrupted install leaves it; so a destination that holds it holds an install that did not finish, and
-`ttwright verify --dest <folder>` says so with `install_incomplete` (exit code 1). `--resume` skips every loose file
+`raul ttw verify --folder <folder>` says so (exit code 3). `--resume` skips every loose file
 already written and every archive already written, and refuses a journal of another package or other game copies
 (`resume_mismatch`). A finished install removes the journal. An install is not all-or-nothing: the files written
 before a failure stay. See [the feature page](../../features/installer-packages.md).
@@ -157,7 +158,7 @@ To republish an existing tag, for example after the package was renamed, run the
 ## Feature catalogue
 
 `catalogue/ttwright/` lists the MPI manifest features an install supports (`install.features`). The implemented items
-must be exactly the features `ttwright contracts --json` lists (`crates/ttwright-contract/src/supports.rs`): a pull
+must be exactly the features that the example `contracts` of `ttwright-contract` prints (`crates/ttwright-contract/src/supports.rs`): a pull
 request that adds a feature adds its item in the same pull request, or `cargo xtask catalogue check` fails.
 
 Tests say which features they prove, with the typed ids that the `build.rs` of `ttwright-testkit` writes from the

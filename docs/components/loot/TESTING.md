@@ -17,20 +17,19 @@ there and were not counted again. The tests of the readers in `nvdata-*` run wit
 
 | Kind | Where | Count | What it checks |
 | --- | --- | --- | --- |
-| Unit | `crates/loot-*/src/*_tests.rs`, `crates/nvdata-esm/src/header_tests.rs` | 135 | Every module: the condition parser and evaluator, the masterlist reader, the plugin header reader, the file-system environment, the checker, the text and JSON renderers, argument parsing and the `check` command |
-| Property | `crates/loot-core/tests/prop_condition.rs`, `prop_metadata.rs`, `prop_plugin.rs` | 44 properties, 128 to 256 cases each | See below |
-| Golden | `crates/loot-cli/tests/golden.rs`, `golden/<case>/` beside it | 22 cases (5 also in JSON) | The binary's output and exit code on synthetic game directories, one case per rule kind |
+| Unit | `crates/loot-*/src/*_tests.rs`, `crates/nvdata-esm/src/header_tests.rs` | 135 | Every module: the condition parser and evaluator, the masterlist reader, the plugin header reader, the file-system environment, the checker and the reading of the files that a caller names |
+| Property | `crates/loot-core/tests/prop_condition.rs`, `prop_metadata.rs`, `prop_minimal.rs`, `crates/loot-api/tests/prop_plugin.rs` | 44 properties, 128 to 256 cases each | See below |
+| Golden | `crates/loot-api/tests/golden.rs`, `golden_check/<case>/` beside it | 22 cases | What a check says about synthetic game directories, one case per rule kind |
 | Sorter (libloot port) | `crates/loot-core/src/sort/plugins_tests.rs`, `crates/loot-core/src/sort_tests.rs`, `crates/loot-api/tests/prop_sort.rs`, `crates/loot-core/tests/limits_sort.rs` | 50 + 20 + 5 properties + 1 | libloot's own unit tests of its plugin graph, translated (group edges across branches, merges and skipped edges, early loaders, overlap edges, tie-break pinning), then the whole sort (masters, rules, errors, cycles, overlap, limits). Properties: the result is a permutation that holds every edge the sorter added and every rule, errors exist only when an independent model finds a real conflict, sorting is deterministic and a sorted order is a fixed point, a plugin that changes more records loads first, large random inputs finish |
 | Generated messages | `crates/loot-api/src/validate_tests.rs`, `crates/loot-api/src/api_tests.rs` | 12 + 2 | LOOT's install checks and their texts: masters (missing, inactive, itself, `Filter`), header version, undefined group, `BashTags` file conflicts, every combination of cleaning counts, requirements and incompatibilities (display name, detail, once per displayed name), the 255 plugin limit, Markdown escaping |
 | Library API | `crates/loot-api/src/api_tests.rs`, `crates/loot-api/tests/api.rs`, `crates/loot-api/tests/prop_sort.rs` | 17 + 5 + 1 property | `api::sort` over synthetic plugins (headers, `after`, `req`, groups, strict groups, case, duplicates, unreadable headers, cleaning data by CRC, errors) and a consumer of the public API from outside the crate; random load orders sort to an order that holds every rule and is stable |
 | Threads and cache | `crates/loot-core/src/parallel_tests.rs`, `crates/loot-core/src/overlap_tests.rs`, `crates/loot-api/tests/prop_parallel.rs` | 8 + 2 + 2 properties + 4 | The parallel map keeps input order and the shared budget never passes its limit; precomputed overlap answers equal one-at-a-time answers; on random worlds with overlapping records and archives, `api::sort` gives the same result for 1, 2 and 7 threads and with or without a `SortCache`; a changed file is read again; two threads sort against one masterlist and cache |
-| Binary, end to end | `crates/loot-cli/tests/cli.rs` | 15 | Whole runs on generated plugins, including that nothing is written |
-| Golden, sort | `crates/loot-cli/tests/golden_sort.rs`, `golden_sort/<case>/` beside it | 10 cases (text and JSON) | `loot-rs sort`: masters first, header masters (LOOT keeps the load order of the plugins that need not move), `after` and `req`, groups, a dropped group rule, messages with cleaning data, record overlap (the plugin that changes more of the same records goes first, unless a rule says otherwise), archive overlap (the plugin that loads more of the same files) |
-| Golden, LOOT application | `crates/loot-cli/tests/golden_app.rs`, `golden_app/<case>/` beside it | 4 cases | Every generated message and the general ones against the text LOOT 0.29.2 showed on the same synthetic input (`loot-app.txt`, captured by `scripts/loot/loot-app-capture/capture.sh`, see [LOOT-APP-CAPTURE.md](LOOT-APP-CAPTURE.md)) |
-| Binary, errors | `crates/loot-cli/tests/cli_errors.rs` | 25 | Exit code 2 and its messages: arguments, bad or unreadable masterlist, plugin list, Data directory, unreadable plugins |
+| Commands | `crates/raul-jobs/src/sort/tests.rs` | 16 | `raul sort`, `raul sort check` and `raul sort files` on generated plugins: the texts, the options and what is refused |
+| Golden, sort | `crates/loot-api/tests/golden.rs`, `golden_sort/<case>/` beside it | 10 cases | A sort: masters first, header masters (LOOT keeps the load order of the plugins that need not move), `after` and `req`, groups, a dropped group rule, messages with cleaning data, record overlap (the plugin that changes more of the same records goes first, unless a rule says otherwise), archive overlap (the plugin that loads more of the same files) |
+| Golden, LOOT application | `crates/loot-api/tests/golden_app.rs`, `golden_app/<case>/` beside it | 4 cases | Every generated message and the general ones against the text LOOT 0.29.2 showed on the same synthetic input (`loot-app.txt`, captured by `scripts/loot/loot-app-capture/capture.sh`, see [LOOT-APP-CAPTURE.md](LOOT-APP-CAPTURE.md)) |
 | Plugin versions | `crates/loot-core/src/version_tests.rs`, `crates/loot-core/src/env_tests.rs`, `crates/loot-api/src/api_tests.rs` | 24 + 7 + 1 | libloot's `extract_version` tests (every description format it lists), the interpreter's comparison rules, `version()` on synthetic plugins in both argument orders, a missing, unlisted, unreadable, ghosted and multi-directory plugin, a guarded message applied through `sort` |
 | Executable versions | `crates/loot-api/src/exe_version_tests.rs`, `crates/nvdata-pe/src/walk_tests.rs`, `crates/loot-api/tests/limits_exe.rs` | 25 + 1 (+1 ignored) | `version()` and `product_version()` on synthetic PE images built in the test (no game files): both argument orders, LOOT's comparison, case-insensitive paths, missing and non-PE files, a plugin has no product version, hostile sizes, lengths that do not fit, a directory that does not start its section, a PE offset beyond 16 bits, file names with quotes and control characters, the resource walk's bounds, every truncation and byte flip. The ignored test demonstrates the interpreter's own hang |
-| Resource limits | `crates/loot-cli/tests/limits.rs` | 1 (11 hostile inputs) | Every size that comes from the input is bounded; see [RESOURCE-LIMITS.md](RESOURCE-LIMITS.md) |
+| Resource limits | `crates/loot-api/tests/limits.rs` | 1 (11 hostile inputs) | Every size that comes from the input is bounded; see [RESOURCE-LIMITS.md](RESOURCE-LIMITS.md) |
 | Real data (ignored) | `crates/loot-api/tests/real_masterlist.rs` | 3 | The real falloutnv masterlist, by hand, see below |
 | Fuzz | `fuzz/loot/` | 9 targets | Every parser, two round trips and the sorter, with libFuzzer: the committed seeds in pull requests, a minute each in the nightly run |
 | Mutation | `.github/workflows/nightly.yml` | the code changed that day | cargo-mutants |
@@ -62,9 +61,9 @@ explore other cases locally.
 
 ### Golden cases
 
-`crates/loot-cli/tests/golden/<case>/` holds `masterlist.yaml`, `plugins.txt`, `data.txt` (the `Data` directory to build: synthetic
-plugins and small files), optional `args`, and `expected.stdout`, `expected.code` (and `expected.json` for five
-cases). `UPDATE_GOLDEN=1 cargo nextest run -p loot-cli --test golden` rewrites the expected files; read the diff, because a golden file
+`crates/loot-api/tests/golden_check/<case>/` holds `masterlist.yaml`, `plugins.txt`, `data.txt` (the `Data` directory to build: synthetic
+plugins and small files), optional `args`, `covers.toml` (the features that the case shows) and
+`expected.txt`. `UPDATE_GOLDEN=1 cargo nextest run -p loot-api --test golden` rewrites the expected files; read the diff, because a golden file
 is a claim about LOOT's rules.
 
 | Rule kind | Cases |
@@ -154,7 +153,7 @@ before that change. The test prints the new count and fails when a `version()` o
 The sorted order has been compared with the real libloot on random synthetic load orders (3,300 worlds, no difference),
 and so have messages, Bash Tags, groups and cleaning data (2,000 worlds, no difference): see [ORACLE.md](ORACLE.md). `scripts/loot/oracle/` holds the fixture builder, the
 libloot driver, the comparison and the runner, with self-tests on invented data, and
-`scripts/loot/oracle/run.py --loot-rs target/release/loot-rs --all` runs `loot-rs sort` on the golden cases (and compares
+`scripts/loot/oracle/run.py --loot-rs target/release/examples/sort_json --all` runs the sorter on the golden cases (and compares
 with libloot when `--driver` names a driver). No libloot output is stored in the repository, and CI never needs libloot
 or the game.
 
@@ -189,9 +188,9 @@ calls), and a YAML document whose aliases multiply on every level expanded to bi
 
 ## Optional features
 
-`executable-versions` is on by default in `loot-api` and `loot-cli`. Tests that assert the behaviour without it (an
+`executable-versions` is on by default in `loot-api`. Tests that assert the behaviour without it (an
 unsupported `version()` on a missing executable) are compiled out with the feature, and the executable tests only exist
-with it. `cargo nextest run -p loot-api -p loot-cli --no-default-features` runs the other set.
+with it. `cargo nextest run -p loot-api --no-default-features` runs the other set.
 
 ## Mutation testing
 

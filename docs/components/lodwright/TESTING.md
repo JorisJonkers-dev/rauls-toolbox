@@ -25,7 +25,7 @@ at run time, and CI never has it.
 | Golden file | A writer's output for a fixed synthetic input equals a stored expectation | `crates/*/tests/golden/` as text (hex dumps or JSON, never raw binary), updated with `UPDATE_GOLDEN=1` and reviewed in the diff |
 | Property | Invariants of the height and tile math, over random inputs | see below |
 | Library API | Each call in process: result, progress, cancel and resume, error codes | `crates/lodwright-api/tests/` |
-| CLI | Exit codes and output of the binary | `crates/lodwright-cli/tests/` |
+| Commands | What `raul lod` says and its verdicts; a run that is stopped and goes on | `crates/raul-jobs/src/lod/tests.rs`, `crates/raul/tests/lod_killed.rs` |
 | Fuzz | Arbitrary bytes never panic a parser | `fuzz/lodwright/`; the committed seeds in pull requests, a minute per target in the nightly run |
 | Oracle comparison | Generated output against the owner's existing reference-generator output | owner's machine only, see below |
 
@@ -86,8 +86,8 @@ their own data and keeps the output out of every repository. Byte equality with 
    owner's private notes; reference them in `notices/lodwright-rs/provenance/LOG.md` by role only.
 2. **Facts first**: format questions (`.btr`/`.bto`/`.lod` layout) are answered from the open sources and by parsing
    oracle files on the owner's machine; the answer enters the repository as a provenance row, never as a file.
-3. **Heights**: for each worldspace, `lodwright verify` samples the vertices of an existing `.btr` and checks them
-   against the height raster built from the plugins (unsimplified level-4 vertices must coincide with LAND samples
+3. **Heights**: for each worldspace, the vertices of an existing `.btr` are checked
+   against the height raster built from the plugins, which `raul lod heightmap` writes (unsimplified level-4 vertices must coincide with LAND samples
    within the quantisation tolerance).
 4. **Settings and structure**: `.lod` files equal field by field; block counts and names per level equal.
 5. **Statistics**: vertex and triangle counts per block, maximum and mean height error, texture dimensions and
@@ -97,17 +97,17 @@ their own data and keeps the output out of every repository. Byte equality with 
 ## The `verify` command
 
 ```text
-lodwright verify <folder> [--reference <folder> [--water-iou X] [--height-tolerance U] [--known-differences FILE]]
-                 [--allow-in-repo] [--json]
+raul lod verify [<folder>] [--reference <folder> [--water-iou X] [--height-tolerance U] [--known-differences FILE]]
+                [--allow-in-repo] [--json]
 ```
 
-`verify` checks a generated LOD folder against the formats, and with `--reference` also against another folder. What it
+`verify` checks a generated LOD folder (without a name, that of the Profile) against the formats, and with `--reference` also against another folder. What it
 measures and the document it writes are in [contracts.md](contracts.md#verify). Nothing from the files is echoed except
 names of files and numbers.
 
-- Exit codes: 0 clean, 1 findings (an error in the folder, or a difference from the reference), 2 usage error
-  (including a folder inside a git working tree without `--allow-in-repo`), 3 unreadable folder. The tests are in
-  `crates/lodwright-cli/tests/cli.rs` and `verify_reports.rs` beside it.
+- Exit codes: 0 clean, 1 findings (an error in the folder, or a difference from the reference), 2 a folder
+  that cannot be read, that holds no LOD or that is inside a git working tree without `--allow-in-repo`, 5 a wrong command
+  line. The tests are in `crates/raul-jobs/src/lod/tests.rs` and `crates/lodwright-api/tests/compare.rs`.
 - It is read-only and never copies data from either folder into its output beyond counts and statistics.
   It refuses a folder or a `--reference` inside a git working tree unless `--allow-in-repo` is given; the flag applies
   to that run only.
@@ -115,8 +115,8 @@ names of files and numbers.
 ## Tolerance bands for A/B comparisons
 
 A number from one run is not yet a measurement: before an A/B comparison (the protocol is #129) the A side is run
-several times on the same inputs, each run is checked with `lodwright verify <run> --reference <reference> --json`, and
-`lodwright bands run1.json run2.json run3.json` prints, per statistic, the minimum and maximum over those runs (three
+several times on the same inputs, each run is checked with `raul lod verify <run> --reference <reference> --json`, and
+`raul lod bands run1.json run2.json run3.json` prints, per statistic, the minimum and maximum over those runs (three
 decimals, see `docs/components/lodwright/contracts.md`, Bands). A zero-width band means the statistic is exact across runs, which is what a
 deterministic generator should give; a band with width says how much a statistic moves without any change. The B side
 is then verified the same way, and a statistic only counts as changed by the B side where its value leaves the A band.

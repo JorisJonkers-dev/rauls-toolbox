@@ -1,11 +1,11 @@
 <!-- Ported-From: lodwright-rs@683044e217d8567779cf0bde7bb0c8a86f0a6468 docs/USAGE.md -->
 # Using lodwright
 
-The [README](README.md) is the short version. This page has how the old Toolbox uses lodwright, its own commands, and how
+The [README](README.md) is the short version. This page has how the old Toolbox used lodwright, the commands of today, and how
 to download and check a release of the old repository.
 
-This page came with the code from the repository `lodwright-rs`. Here the library is the crate `lodwright-api`, the
-program is the crate `lodwright-cli`, and nothing is published yet.
+This page came with the code from the repository `lodwright-rs`. Here the library is the crate `lodwright-api`,
+and nothing is published yet. The program `lodwright` is gone: `raul lod` does this now.
 
 ## Used from the old Toolbox
 
@@ -19,23 +19,23 @@ sends.
   <em>Picture, not carried into this repository: raul's LOD settings page: worlds, terrain, land textures, water, objects and trees</em>
 </p>
 
-The same from the command line of this repository: `raul-legacy lod plan`, `raul-legacy lod generate` and `raul-legacy lod settings`. See
+The same from the command line of this repository: `raul lod plan`, `raul lod generate` and `raul lod settings`. See
 [generating LOD](../../features/lod-generation.md).
 
-## On its own
+## Without an Instance
 
 ```sh
-lodwright plan --data <Data folder> --load-order plugins.txt              # what a run would build
-lodwright generate --data <Data folder> --load-order plugins.txt --out <folder>
-lodwright verify <folder> [--reference <another folder>]                  # check the output's formats
-lodwright landmarks --request FILE --landmarks FILE                       # are named landmarks drawn?
-lodwright --help                                                          # every command
+raul lod plan --data <Data folder> --plugins plugins.txt                  # what a run would build
+raul lod generate --data <Data folder> --plugins plugins.txt --out <folder>
+raul lod verify <folder> [--reference <another folder>]                   # check the output's formats
+raul lod landmarks <list> --data <Data folder> --plugins plugins.txt --lod <folder>   # are named landmarks drawn?
+raul lod --help                                                           # every command
 ```
 
 `generate` reads archives and loose files, writes terrain blocks with water, terrain textures, the world settings
 file, object blocks with their atlases, tree LOD and a manifest. A second run keeps the terrain blocks whose inputs did
-not change. A request document (`lodwright schema request`) is how a program drives a run; the contracts are in
-[contracts.md](contracts.md). Programs can also link the `lodwright-api` crate, as `raul-legacy` does.
+not change. Programs link the `lodwright-api` crate, as `raul` does; the request and the other documents are
+in [contracts.md](contracts.md).
 
 ## Downloads of the old repository
 
