@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use bevy::ecs::resource::Resource;
 use nvsim_core::{Answer, Answered, CommandEnvelope, CommandSource, EventSeq};
-use nvsim_game::{Command, Simulation};
+use nvsim_game::{Command, LoadReport, Simulation};
 use nvsim_save::{SaveError, SaveFile};
 
 use crate::deltas::Moment;
@@ -109,15 +109,17 @@ impl RunningGame {
         self.simulation.save()
     }
 
-    /// Goes on from a save. The next frame shows it, also when it makes no tick.
+    /// Goes on from a save. The next frame shows it, also when it makes no tick. The report says what did not fit, and
+    /// so does the run log.
     ///
     /// # Errors
     ///
     /// Returns a [`SaveError`] like [`Simulation::load`]. The game is as it was then.
-    pub fn load(&mut self, save: SaveFile) -> Result<(), SaveError> {
-        self.simulation.load(save)?;
+    pub fn load(&mut self, save: SaveFile) -> Result<LoadReport, SaveError> {
+        let report = self.simulation.load(save)?;
         self.next_event = self.world().events().end();
-        Ok(())
+        log_report(&report);
+        Ok(report)
     }
 
     /// Makes the ticks that are due after this much wall time. `tell` gets the world before the
@@ -144,6 +146,19 @@ impl RunningGame {
     }
 }
 
+/// Writes what a load said to the run log. A save can be made with thousands of plugins that are not there, so after
+/// [`LOG_LIMIT`] lines it only says how many more there are.
+fn log_report(report: &LoadReport) {
+    let mut lines = report.lines();
+    for (_, said) in (0..LOG_LIMIT).zip(lines.by_ref()) {
+        tracing::warn!(said, "a save was not found as it was left");
+    }
+    let more = lines.count();
+    if more > 0 {
+        tracing::warn!(more, "there is more like that in the save");
+    }
+}
+
 /// Writes a command that was not applied to the run log.
 fn log(answered: &Answered, refused: &mut u64) {
     let reason = match &answered.answer {
@@ -162,6 +177,7 @@ fn log(answered: &Answered, refused: &mut u64) {
 #[cfg(test)]
 mod tests {
     use nvsim_core::{Refusal, Tick};
+    use nvsim_save::{Section, SectionId};
     use nvsim_testkit::id;
 
     use super::*;
@@ -206,6 +222,32 @@ mod tests {
         let told = "there is no number left for a command of Lab";
         assert_eq!(refused.to_string(), told);
         assert_eq!(game.advance(ONE, |_| ()).answers.len(), 1);
+    }
+
+    #[test]
+    fn what_a_load_says_is_in_the_run_log() {
+        let mut game = RunningGame::new(simulation(false));
+        let save = game.save().unwrap();
+        let lines = logged(|| assert!(game.load(save.clone()).unwrap().is_empty()));
+        assert_eq!(lines, [""; 0]);
+
+        // As many sections as have a line of their own, and three more.
+        let mut unknown = save;
+        for number in 0..LOG_LIMIT + 3 {
+            let name: &'static str = format!("of-a-mod-{number:03}").leak();
+            unknown.insert(Section::new(SectionId::new(name), 1, vec![1]));
+        }
+        let lines = logged(|| assert_eq!(game.load(unknown).unwrap().unknown.len(), 103));
+        assert_eq!(lines.len(), 101);
+        assert_eq!(
+            lines[0],
+            "message=a save was not found as it was left;said=\"no part of this program knows the section \
+             `of-a-mod-000`, which is kept as it is\";"
+        );
+        assert_eq!(
+            lines[100],
+            "message=there is more like that in the save;more=3;"
+        );
     }
 
     #[test]

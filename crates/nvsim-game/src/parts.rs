@@ -4,7 +4,7 @@
 
 use std::collections::BTreeSet;
 
-use nvdata_resolve::LocalId;
+use nvdata_resolve::{FormKey, LocalId};
 use nvsim_core::{DomainSection, FormKinds, SimSystem, Start, Stores};
 use nvsim_save::{SaveError, SaveFile, SectionId, SessionKeys};
 
@@ -32,21 +32,26 @@ impl Parts {
     }
 }
 
+/// The forms that a load came upon.
+#[derive(Debug, Default)]
+pub struct Met {
+    /// The numbers of the forms made in play that something in the save names.
+    pub named: BTreeSet<LocalId>,
+    /// The forms of plugins that something names which has no place now.
+    pub asleep: BTreeSet<FormKey>,
+}
+
 /// The section of one domain, whose type is not known here.
 #[derive(Debug)]
 pub struct Kept {
     /// Its name.
     pub id: SectionId,
+    /// The version that this program writes.
+    pub version: u32,
     /// Puts the state into a save. The section that is there holds what sleeps.
     pub save: fn(&mut SaveFile, &Stores, &SessionKeys<'_>) -> Result<(), SaveError>,
-    /// Puts the state of a save into stores that were just filled. In the save stays what has no place now. The set
-    /// gets the forms made in play that the section names.
-    pub load: fn(
-        &mut SaveFile,
-        &mut Stores,
-        &SessionKeys<'_>,
-        &mut BTreeSet<LocalId>,
-    ) -> Result<(), SaveError>,
+    /// Puts the state of a save into stores that were just filled. In the save stays what has no place now.
+    pub load: fn(&mut SaveFile, &mut Stores, &SessionKeys<'_>, &mut Met) -> Result<(), SaveError>,
 }
 
 impl Kept {
@@ -54,12 +59,16 @@ impl Kept {
     pub fn of<S: DomainSection>() -> Self {
         Self {
             id: S::ID,
+            version: S::VERSION,
             save: |file, stores, keys| {
                 let asleep = file.get::<S>(keys)?.unwrap_or_default();
                 file.put::<S>(&S::of(stores, keys, asleep)?, keys)
             },
-            load: |file, stores, keys, named| match file.get_noting::<S>(keys, named)? {
-                Some(section) => file.put::<S>(&section.restore(stores, keys), keys),
+            load: |file, stores, keys, met| match file.get_noting::<S>(keys, &mut met.named)? {
+                Some(section) => {
+                    let asleep = section.restore(stores, keys);
+                    file.put_noting::<S>(&asleep, keys, &mut met.asleep)
+                }
                 // The game was saved without this domain, so it starts from the plugins.
                 None => Ok(()),
             },

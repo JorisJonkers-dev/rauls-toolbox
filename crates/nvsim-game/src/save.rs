@@ -2,15 +2,14 @@
 
 //! Saving a game and going on from it.
 
-use std::collections::BTreeSet;
-
 use nvsim_core::{CoreSection, Stores};
 use nvsim_save::{
     Damage, Part, SaveError, SaveFile, SaveHeader, SaveSection, SectionId, SessionKeys,
 };
 
+use crate::parts::Met;
 use crate::simulation::first_stores;
-use crate::{Command, Simulation};
+use crate::{Command, LoadReport, Simulation};
 
 /// The section of the loop.
 type Core = CoreSection<Command>;
@@ -41,39 +40,54 @@ impl Simulation {
     /// every reader starts again.
     ///
     /// What has no place now is kept and is in every later save: the state of a form whose plugin is gone, and a
-    /// section that no domain of this program owns.
+    /// section that no domain of this program owns. The report names both.
     ///
     /// # Errors
     ///
     /// Returns a [`SaveError`] with the part that is damaged, newer than this program or missing. Then this simulation
     /// is as it was.
-    pub fn load(&mut self, mut save: SaveFile) -> Result<(), SaveError> {
+    pub fn load(&mut self, mut save: SaveFile) -> Result<LoadReport, SaveError> {
         let keys = SessionKeys::new(&self.order);
-        // The forms made in play that something in the save names.
-        let mut named = BTreeSet::new();
-        let core = save.get_noting::<Core>(&keys, &mut named)?;
+        let mut report = LoadReport::default();
+        for section in save.sections() {
+            let (id, version) = (section.owner(), section.version());
+            match self.version_of(id) {
+                Some(current) if version < current => {
+                    report.brought_up.insert(id.clone(), version);
+                }
+                Some(_) => {}
+                None => report.unknown.push(id.clone()),
+            }
+        }
+        let mut met = Met::default();
+        let core = save.get_noting::<Core>(&keys, &mut met.named)?;
         let mut core = core.ok_or(SaveError::Damaged {
             part: Part::Section(Core::ID),
             damage: Damage::Missing,
         })?;
         let mut stores = self.first_stores();
         for section in &self.sections {
-            (section.load)(&mut save, &mut stores, &keys, &mut named)?;
+            (section.load)(&mut save, &mut stores, &keys, &mut met)?;
         }
         // A section that nobody here can read could name any form, so none is freed then.
-        if save.sections().all(|section| self.reads(section.owner())) {
-            core.free_all_but(&named);
+        if report.unknown.is_empty() {
+            core.free_all_but(&met.named);
         }
+        report.note_missing(&save, &met.asleep, &self.order);
         // Nothing fails from here on.
         save.header = self.asleep.header.clone();
         self.asleep = save;
         self.sim.load(core, stores);
-        Ok(())
+        Ok(report)
     }
 
-    /// Whether this program reads the section.
-    fn reads(&self, id: &SectionId) -> bool {
-        *id == Core::ID || self.sections.iter().any(|section| section.id == *id)
+    /// The version of the section that this program writes, when a part of it owns the section.
+    fn version_of(&self, id: &SectionId) -> Option<u32> {
+        if *id == Core::ID {
+            return Some(Core::VERSION);
+        }
+        let section = self.sections.iter().find(|section| section.id == *id)?;
+        Some(section.version)
     }
 
     fn first_stores(&self) -> Stores {

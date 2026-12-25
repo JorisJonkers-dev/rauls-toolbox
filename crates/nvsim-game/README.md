@@ -9,12 +9,15 @@ Role: `domain`. No file, no clock, no process. The crate holds registrations and
 | `Command`, `Event` | One enum of the commands of every domain, and one of the events. The build joins them from the files in `src/domains/` |
 | `Setup` | What a simulation starts from: the load order, the records of its plugins and their layouts, the order of the code mods, and the `Grants` of every source of commands. Without a grant nobody may do anything, not even the player |
 | `Simulation` | The simulation of a game. `start` gives it with the list of the records that gave no form. `sim` and `sim_mut` give the `SimLoop`, which takes commands, makes ticks and shows the world. `save` gives a `SaveFile`, and `load` goes on from one |
+| `LoadReport` | What a load says: the plugins that are missing with the number of their forms that sleep, the sections that no part of this program knows, and the version that a section was brought up from |
 
 ## Saving
 
 A save is a copy of the state at the end of a tick, so the game can go on while it is written. A game that is saved, loaded and played on has the same hash after every tick as one that was never saved, also when commands were waiting.
 
 A load reads every section into a new state and puts it in place last. When one section cannot be read, the error names it and the game is as it was. The plugins can have another order than in the save. What has no place now is kept as it is and goes into every later save: the state of a form whose plugin is missing, and a section that no domain of this program owns.
+
+The `LoadReport` names what did not fit, for the load screen, and `lines` gives it as text for a log. A form of a missing plugin counts when something that sleeps names it: a reference of that plugin that was moved, or the object of one that was made in play. So a plugin with the number 0 is missing and the save needs nothing of it.
 
 An id of a form that was made in play is free again after a load when nothing in the save names it. A save with a section that no domain here owns frees none, because that section could name any of them.
 

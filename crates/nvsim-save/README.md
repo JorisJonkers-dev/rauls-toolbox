@@ -6,7 +6,7 @@ Role: `domain`. No file, no clock, no process: the file itself is behind the sea
 
 | Item | Is |
 | --- | --- |
-| `SaveFile` | The header and the sections. `to_bytes` and `read` are the whole file; `put` and `get` are the section of one part. `get_noting` also tells which forms made in play the section names |
+| `SaveFile` | The header and the sections. `to_bytes` and `read` are the whole file; `put` and `get` are the section of one part. `get_noting` also tells which forms made in play the section names, and `put_noting` which forms of plugins |
 | `SaveSection` | The trait of a part: its name, its version, and how its state is written and read |
 | `SectionWriter`, `SectionReader` | The values of a section |
 | `StableKey`, `SessionKeys` | The name of a form in a save, and the way between it and the `FormId` of this session |

@@ -215,7 +215,7 @@ classDiagram
     +ID: SectionId
     +VERSION: u32
     +write(view: &SaveView, w: &mut SectionWriter)
-    +read(version: u32, r: &mut SectionReader, ctx: &LoadCtx) Result~LoadReport, LoadError~
+    +read(version: u32, r: &mut SectionReader, keys: &SessionKeys) Result~State, SaveError~
   }
   class SaveView {
     <<unchanging copy of one tick>>
@@ -225,13 +225,11 @@ classDiagram
     +value(v: Scalar)
     +list(len) and text(t), each with its length first
   }
-  class LoadCtx {
-    +order: &LoadOrder
-    +missing: Vec~PluginKey~
-  }
   class LoadReport {
-    +asleep: Vec~StableKey~
-    +migrated_from: Option~u32~
+    <<today, one per load, in nvsim-game>>
+    +missing: Map~PluginKey, number of forms that sleep~
+    +unknown: Vec~SectionId~
+    +brought_up: Map~SectionId, version it had~
   }
   class SaveStore {
     <<trait, seam of nvsim-save>>
@@ -241,10 +239,9 @@ classDiagram
   SaveFile *-- SaveHeader
   SaveFile *-- Section
   SaveSection ..> Section : makes and reads
-  SaveSection ..> LoadCtx
   SaveSection ..> SaveView
   SaveSection ..> SectionWriter
-  SaveSection ..> LoadReport
+  LoadReport ..> SaveFile : what of it did not fit
 ```
 
 - `nvsim-save` is a domain crate over bytes: it turns state into the bytes of a save and back, and
@@ -272,8 +269,10 @@ classDiagram
   refused (P7) and its file stays as it is, for an older save or a later repair. When the save was
   loaded without the section, the damaged bytes are carried along until the player cleans up, so
   nothing is lost by saving again.
-- Forms of a plugin that is missing are treated like those of a missing mod: asleep, named on the
-  load screen, and back when the plugin is.
+- Forms of a plugin that is missing are treated like those of a missing mod: asleep, counted on the
+  load screen under the name of the plugin, and back when the plugin is.
+- A load answers with one `LoadReport`. The engine writes it to the run log, and a load screen shows
+  it.
 - A save is written to a new file and then renamed, so a crash leaves the old one whole. An
   autosave makes a `SaveView`, a copy of the state at the end of a tick, and writes it on another
   thread.

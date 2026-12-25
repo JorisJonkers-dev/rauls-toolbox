@@ -12,6 +12,7 @@
 #![forbid(unsafe_code)]
 
 mod parts;
+mod report;
 mod save;
 mod simulation;
 #[cfg(test)]
@@ -19,6 +20,7 @@ mod testing;
 
 pub use domains::{Command, Event};
 use parts::Parts;
+pub use report::LoadReport;
 pub use simulation::{Setup, Simulation, StartError};
 
 /// One module per file of `src/domains/`, and what the build joins from them.

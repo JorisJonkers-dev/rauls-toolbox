@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use nvbase_digest::Sha256;
 use nvbase_schema::{Contract, ReadPolicy};
-use nvdata_resolve::{LocalId, PluginKey};
+use nvdata_resolve::{FormKey, LocalId, PluginKey};
 
 use crate::bytes::{length, quoted};
 use crate::{
@@ -75,10 +75,38 @@ impl SaveFile {
         state: &S::State,
         keys: &SessionKeys<'_>,
     ) -> Result<(), SaveError> {
-        let mut out = SectionWriter::default();
-        S::write(state, keys, &mut out)?;
-        self.insert(Section::new(S::ID, S::VERSION, out.into_bytes()));
+        self.write::<S>(state, *keys, SectionWriter::default())?;
         Ok(())
+    }
+
+    /// The same as [`SaveFile::put`]. The key of every form of a plugin that the section names goes into `named` too,
+    /// so a load can tell what is left in a section that holds only what sleeps.
+    ///
+    /// # Errors
+    ///
+    /// Like [`SaveFile::put`].
+    pub fn put_noting<S: SaveSection>(
+        &mut self,
+        state: &S::State,
+        keys: &SessionKeys<'_>,
+        named: &mut BTreeSet<FormKey>,
+    ) -> Result<(), SaveError> {
+        let noted = self.write::<S>(state, *keys, SectionWriter::noting())?;
+        named.extend(noted.unwrap_or_default());
+        Ok(())
+    }
+
+    /// Writes the section with `out` and gives what that noted.
+    fn write<S: SaveSection>(
+        &mut self,
+        state: &S::State,
+        keys: SessionKeys<'_>,
+        mut out: SectionWriter,
+    ) -> Result<Option<BTreeSet<FormKey>>, SaveError> {
+        S::write(state, &keys, &mut out)?;
+        let noted = out.noted();
+        self.insert(Section::new(S::ID, S::VERSION, out.into_bytes()));
+        Ok(noted)
     }
 
     /// Reads the section of `S`, or gives `None` when the save has none.
@@ -528,6 +556,29 @@ mod tests {
         let mut named = BTreeSet::new();
         save.get_noting::<Journey>(&keys, &mut named).unwrap_err();
         assert_eq!(named, [].into());
+    }
+
+    #[test]
+    fn a_section_that_is_written_tells_which_forms_of_plugins_it_names() {
+        let order = order();
+        let keys = SessionKeys::new(&order);
+        let mut save = sample();
+        let stops = save.get::<Journey>(&keys).unwrap().unwrap();
+        let mut named = BTreeSet::new();
+        save.put_noting::<Journey>(&stops, &keys, &mut named)
+            .unwrap();
+        assert_eq!(save, sample());
+        let named: Vec<_> = named.iter().map(ToString::to_string).collect();
+        // Not the one that was made in play, and the door only once.
+        let expected = ["Doors.esp:000801", "Doors.esp:000802", "Lamps.esp:FFFFFF"];
+        assert_eq!(named, expected);
+
+        // One that cannot be written tells nothing.
+        let small = LoadOrder::from_names(["Base.esm"]).unwrap();
+        let mut named = BTreeSet::new();
+        save.put_noting::<Journey>(&stops, &SessionKeys::new(&small), &mut named)
+            .unwrap_err();
+        assert_eq!((named, save), (BTreeSet::new(), sample()));
     }
 
     #[test]

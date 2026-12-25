@@ -22,6 +22,8 @@ pub struct SectionWriter {
     /// of a plugin and its number with the others. The names are in the section itself and not in the header, so a
     /// section that is carried along still means the same in a save with other plugins.
     plugins: HashMap<PluginKey, u32>,
+    /// The forms of plugins that were written so far, when somebody asks for them.
+    of_plugins: Option<BTreeSet<FormKey>>,
 }
 
 /// Reads the body of a section, in the order in which it was written.
@@ -69,6 +71,14 @@ macro_rules! numbers {
 numbers!(u8, u16, u32, u64, i32, i64, f32, f64);
 
 impl SectionWriter {
+    /// A writer that notes the forms of plugins.
+    pub(crate) fn noting() -> Self {
+        Self {
+            of_plugins: Some(BTreeSet::new()),
+            ..Self::default()
+        }
+    }
+
     /// Writes yes or no.
     pub fn bool(&mut self, value: bool) {
         self.u8(u8::from(value));
@@ -131,7 +141,11 @@ impl SectionWriter {
                 self.u32(0);
                 *local
             }
-            StableKey::Plugin(FormKey { plugin, local }) => {
+            StableKey::Plugin(key) => {
+                if let Some(noted) = &mut self.of_plugins {
+                    noted.insert(key.clone());
+                }
+                let FormKey { plugin, local } = key;
                 if let Some(&number) = self.plugins.get(plugin) {
                     self.u32(number);
                 } else {
@@ -150,6 +164,11 @@ impl SectionWriter {
     /// Writes bytes of a length that the reader knows.
     pub(crate) fn raw(&mut self, bytes: &[u8]) {
         self.bytes.extend_from_slice(bytes);
+    }
+
+    /// The forms of plugins, when this writer notes them.
+    pub(crate) fn noted(&mut self) -> Option<BTreeSet<FormKey>> {
+        self.of_plugins.take()
     }
 
     pub(crate) fn into_bytes(self) -> Vec<u8> {

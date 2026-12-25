@@ -3,7 +3,7 @@
 //! What the tests of this crate share.
 
 use nvdata_resolve::FormId;
-use nvsim_core::{CommandSource, Grants};
+use nvsim_core::{CommandEnvelope, CommandSource, Grants};
 use nvsim_testkit::{Plugins, object, placed, schema};
 use nvsim_world::WorldCommand;
 use nvsim_world::commands::{move_, place};
@@ -51,4 +51,22 @@ pub fn moved(reference: FormId, to: [f32; 3]) -> Command {
 /// A command that places a reference.
 pub fn made(base: FormId, at: [f32; 3]) -> Command {
     WorldCommand::from(place::Command { base, at }).into()
+}
+
+/// Commands of the lab.
+pub mod lab {
+    use super::{Command, CommandEnvelope, CommandSource, Simulation};
+
+    pub use super::{made, moved};
+
+    /// Sends a command for the next tick.
+    pub fn send(game: &mut Simulation, seq: u64, command: Command) {
+        let envelope = CommandEnvelope {
+            source: CommandSource::Lab,
+            seq,
+            tick: game.sim().next_tick(),
+            command,
+        };
+        game.sim_mut().queue(envelope).unwrap();
+    }
 }
