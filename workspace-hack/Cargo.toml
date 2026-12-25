@@ -35,6 +35,7 @@ num-integer = { version = "0.1", features = ["i128"] }
 num-traits = { version = "0.2", features = ["i128"] }
 once_cell = { version = "1" }
 percent-encoding = { version = "2" }
+rand = { version = "0.10" }
 rars = { version = "0.13", default-features = false, features = ["write"] }
 regex = { version = "1" }
 regex-automata = { version = "0.4", default-features = false, features = ["dfa-build", "dfa-onepass", "hybrid", "meta", "nfa", "perf", "std", "unicode"] }
@@ -44,9 +45,12 @@ serde_core = { version = "1", default-features = false, features = ["alloc", "rc
 serde_json = { version = "1", features = ["alloc", "float_roundtrip"] }
 sevenz-rust2 = { version = "0.27", default-features = false, features = ["bzip2", "compress", "deflate", "ppmd"] }
 simd-adler32 = { version = "0.3", default-features = false, features = ["std"] }
+slab = { version = "0.4" }
 tinyvec = { version = "1", features = ["alloc", "rustc_1_57"] }
+tracing = { version = "0.1" }
 tracing-core = { version = "0.1" }
 twox-hash = { version = "2", default-features = false, features = ["xxhash32", "xxhash64"] }
+zeroize = { version = "1", features = ["derive"] }
 zlib-rs = { version = "0.6", default-features = false, features = ["std"] }
 
 [build-dependencies]
@@ -71,6 +75,7 @@ once_cell = { version = "1" }
 percent-encoding = { version = "2" }
 proc-macro2 = { version = "1" }
 quote = { version = "1" }
+rand = { version = "0.10" }
 rars = { version = "0.13", default-features = false, features = ["write"] }
 regex = { version = "1" }
 regex-automata = { version = "0.4", default-features = false, features = ["dfa-build", "dfa-onepass", "hybrid", "meta", "nfa", "perf", "std", "unicode"] }
@@ -80,11 +85,14 @@ serde_core = { version = "1", default-features = false, features = ["alloc", "rc
 serde_json = { version = "1", features = ["alloc", "float_roundtrip"] }
 sevenz-rust2 = { version = "0.27", default-features = false, features = ["bzip2", "compress", "deflate", "ppmd"] }
 simd-adler32 = { version = "0.3", default-features = false, features = ["std"] }
+slab = { version = "0.4" }
 syn-7b89eefb6aaa9bf3 = { package = "syn", version = "3", features = ["full"] }
 syn-f595c2ba2a3f28df = { package = "syn", version = "2", features = ["extra-traits", "full", "visit", "visit-mut"] }
 tinyvec = { version = "1", features = ["alloc", "rustc_1_57"] }
+tracing = { version = "0.1" }
 tracing-core = { version = "0.1" }
 twox-hash = { version = "2", default-features = false, features = ["xxhash32", "xxhash64"] }
+zeroize = { version = "1", features = ["derive"] }
 zlib-rs = { version = "0.6", default-features = false, features = ["std"] }
 
 [target.aarch64-apple-darwin.dependencies]
@@ -92,31 +100,37 @@ bitflags = { version = "2", default-features = false, features = ["std"] }
 libc = { version = "0.2", default-features = false, features = ["extra_traits"] }
 nix = { version = "0.32", default-features = false, features = ["fs", "signal"] }
 rustix = { version = "1", features = ["fs"] }
+socket2 = { version = "0.6", default-features = false, features = ["all"] }
 
 [target.aarch64-apple-darwin.build-dependencies]
 bitflags = { version = "2", default-features = false, features = ["std"] }
 libc = { version = "0.2", default-features = false, features = ["extra_traits"] }
 nix = { version = "0.32", default-features = false, features = ["fs", "signal"] }
 rustix = { version = "1", features = ["fs"] }
+socket2 = { version = "0.6", default-features = false, features = ["all"] }
 
 [target.x86_64-apple-darwin.dependencies]
 bitflags = { version = "2", default-features = false, features = ["std"] }
 libc = { version = "0.2", default-features = false, features = ["extra_traits"] }
 nix = { version = "0.32", default-features = false, features = ["fs", "signal"] }
 rustix = { version = "1", features = ["fs"] }
+socket2 = { version = "0.6", default-features = false, features = ["all"] }
 
 [target.x86_64-apple-darwin.build-dependencies]
 bitflags = { version = "2", default-features = false, features = ["std"] }
 libc = { version = "0.2", default-features = false, features = ["extra_traits"] }
 nix = { version = "0.32", default-features = false, features = ["fs", "signal"] }
 rustix = { version = "1", features = ["fs"] }
+socket2 = { version = "0.6", default-features = false, features = ["all"] }
 
 [target.x86_64-pc-windows-msvc.dependencies]
 cc = { version = "1", default-features = false, features = ["parallel"] }
+socket2 = { version = "0.6", default-features = false, features = ["all"] }
 windows-sys-26f2e2773eea2a46 = { package = "windows-sys", version = "0.101", features = ["Win32_Globalization", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_Console", "Win32_System_IO", "Win32_UI_Shell"] }
 windows-sys-d4189bed749088b6 = { package = "windows-sys", version = "0.61", features = ["Wdk_Foundation", "Wdk_Storage_FileSystem", "Wdk_System_IO", "Win32_Networking_WinSock", "Win32_Security_Authorization", "Win32_Security_Credentials", "Win32_Storage_FileSystem", "Win32_System_Console", "Win32_System_Diagnostics_Debug", "Win32_System_IO", "Win32_System_Pipes", "Win32_System_SystemInformation", "Win32_System_SystemServices", "Win32_System_Threading", "Win32_System_WindowsProgramming"] }
 
 [target.x86_64-pc-windows-msvc.build-dependencies]
+socket2 = { version = "0.6", default-features = false, features = ["all"] }
 windows-sys-26f2e2773eea2a46 = { package = "windows-sys", version = "0.101", features = ["Win32_Globalization", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_Console", "Win32_System_IO", "Win32_UI_Shell"] }
 windows-sys-d4189bed749088b6 = { package = "windows-sys", version = "0.61", features = ["Wdk_Foundation", "Wdk_Storage_FileSystem", "Wdk_System_IO", "Win32_Networking_WinSock", "Win32_Security_Authorization", "Win32_Security_Credentials", "Win32_Storage_FileSystem", "Win32_System_Console", "Win32_System_Diagnostics_Debug", "Win32_System_IO", "Win32_System_Pipes", "Win32_System_SystemInformation", "Win32_System_SystemServices", "Win32_System_Threading", "Win32_System_WindowsProgramming"] }
 
@@ -124,11 +138,13 @@ windows-sys-d4189bed749088b6 = { package = "windows-sys", version = "0.61", feat
 bitflags = { version = "2", default-features = false, features = ["std"] }
 libc = { version = "0.2", default-features = false, features = ["extra_traits"] }
 rustix = { version = "1", features = ["fs"] }
+socket2 = { version = "0.6", default-features = false, features = ["all"] }
 
 [target.x86_64-unknown-linux-gnu.build-dependencies]
 bitflags = { version = "2", default-features = false, features = ["std"] }
 libc = { version = "0.2", default-features = false, features = ["extra_traits"] }
 rustix = { version = "1", features = ["fs"] }
+socket2 = { version = "0.6", default-features = false, features = ["all"] }
 
 ### END HAKARI SECTION
 
