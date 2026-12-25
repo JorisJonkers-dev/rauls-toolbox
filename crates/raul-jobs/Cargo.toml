@@ -58,6 +58,8 @@ workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
 insta.workspace = true
 lodwright-testkit = { path = "../lodwright-testkit" }
 nvbase-digest = { path = "../nvbase-digest" }
+# The tests do not wait for the disk.
+nvbase-files = { path = "../nvbase-files", features = ["no-flush"] }
 nvdata-testkit = { path = "../nvdata-testkit" }
 nvmod-testkit = { path = "../nvmod-testkit" }
 nvplay-testkit = { path = "../nvplay-testkit" }

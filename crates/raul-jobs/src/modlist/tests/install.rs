@@ -98,6 +98,7 @@ pub(super) fn empty_profile(mods: &str) -> World {
 
 /// The same with an Instance that has no Profile.
 pub(super) fn no_profile(mods: &str) -> World {
+    nvbase_files::skip_flushes();
     let mut world = World::empty();
     let master = PluginBuilder::master().build();
     std::fs::write(world.game().join("Data").join("FalloutNV.esm"), master).unwrap();
