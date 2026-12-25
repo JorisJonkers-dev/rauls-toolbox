@@ -1,0 +1,46 @@
+# nvsim-net
+
+The seam between a session of the simulation and a link to other machines: how messages travel, what they say, and how much one can hold.
+
+Role: `domain`. No socket, no clock, no thread: a link over a real network is an adapter that implements `Transport`. The session itself is [`nvsim-coop`](../nvsim-coop/). The design is in [docs/design/co-op.md](../../docs/design/co-op.md).
+
+| Item | Is |
+| --- | --- |
+| `Transport` | The seam: `send` on a channel, `poll` what arrived, `stats` of a link, `close` |
+| `Channel` | `Ordered`: every message once and in order. `Latest`: only the newest counts, one can be lost, come twice or come late. `Bulk`: every message once, in any order, for what is large |
+| `LinkId` | A link to one machine. It is not the number of a player: a stranger who knocks has a link and no `PeerId`, which the host hands out later |
+| `loopback` | Two sides in one process |
+| `Message` | Everything that machines say to each other, with `to_bytes` and `read` |
+| `limits` | How much a message, a command, a list and a piece can hold, all in one file |
+
+A bad link for tests, which delays, loses, repeats and reorders by a seed, is `ChaosNet` in [`nvsim-testkit`](../nvsim-testkit/).
+
+## Rules
+
+- **The bytes can come from anyone.** `Message::read` never panics. A message, a list and a text have a limit, a length is compared with the bytes that are there, and the room of a list grows with the items that were read. What is over a limit cannot be written either, so nobody sends what the other side refuses.
+- **One way to write a message.** What `read` accepts, `to_bytes` writes again byte for byte.
+- **The version comes first.** The first four bytes of every message are the version of the protocol, in every version of it. Only the present one is read (`ReadPolicy::ExactlyCurrent`), because all machines of a session run the same engine. A machine with another version is recognised by any message, and nothing else of that message is looked at. A change of the bytes or of a limit is a new version.
+- **A transport never looks into a message**, and a message says nothing about the link.
+
+## The bytes
+
+Numbers are little-endian. A list and a text have their length before them as a `u32`. A message is the version (`u32`, now 1), the number of its kind (`u8`) and its fields in the order in which `src/message.rs` states them. A command is the bytes that the simulation writes for a save, with the names of the plugins of its forms, so no place in a load order travels.
+
+| Kind | Message | From | Channel |
+| --- | --- | --- | --- |
+| 1 | `Hello`: the plan digest and the mods of a newcomer | Newcomer | Ordered |
+| 2 | `Offer`: the rules of the session | Host | Ordered |
+| 3 | `Accept` | Newcomer | Ordered |
+| 4 | `Refuse`: the first differences | Host | Ordered |
+| 5 | `Admit`: the number of the player | Host | Ordered |
+| 6 | `Arrived`: a tick and the digest of the state after it | Newcomer | Ordered |
+| 7 | `Commands`: new commands with their numbers, and the last tick that the machine made | Player | Ordered |
+| 8 | `Batch`: the commands of one tick, those that were dropped, and the delay | Host | Ordered |
+| 9 | `Piece`: a piece of a copy of the state | Host | Bulk |
+| 10 | `Leave`: why the session is over for the receiver | Both | Ordered |
+
+## What is not here yet
+
+- Adapters: a link over the internet, a relay and a lobby. Each is a crate of its own with the role `adapter`.
+- `Presence` (where other players look and move) and `Watch` (who watches a conversation). They are for display only and go on `Latest`; each becomes a kind of message here when the engine draws other players.
+- What a gameplay mod may do. `Rules` names the mods and their programs; the grants and the budget join them when code mods run in a session, and so does the list of mods that a batch disables.

@@ -2711,6 +2711,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvsim-net"
+version = "0.0.0"
+dependencies = [
+ "nvbase-digest",
+ "nvbase-schema",
+ "nvsim-core",
+ "proptest",
+ "workspace-hack",
+]
+
+[[package]]
 name = "nvsim-save"
 version = "0.0.0"
 dependencies = [
@@ -2742,6 +2753,7 @@ dependencies = [
  "nvdata-testkit",
  "nvsim-core",
  "nvsim-game",
+ "nvsim-net",
  "nvsim-world",
  "workspace-hack",
 ]

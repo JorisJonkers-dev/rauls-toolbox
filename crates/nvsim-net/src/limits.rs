@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! How much one message can hold. All of it is a choice of this engine, and a change of a number is a new version of the
+//! protocol, because the other side refuses what is over its own limit.
+
+/// The most bytes of a message. A longer one is refused before it is looked at.
+pub const MESSAGE_BYTES: usize = 256 * 1024;
+
+/// The most bytes of one command, without its number.
+pub const COMMAND_BYTES: usize = 1024;
+
+/// The most commands in one message of a player.
+pub const COMMANDS_PER_MESSAGE: usize = 128;
+
+/// The most commands of all players together in the batch of one tick.
+pub const COMMANDS_PER_BATCH: usize = 1024;
+
+/// The most commands that a batch can name as dropped.
+pub const DROPPED_PER_BATCH: usize = 1024;
+
+/// The most mods in a list.
+pub const MODS: usize = 1024;
+
+/// The most bytes in the id of a mod.
+pub const MOD_BYTES: usize = 64;
+
+/// The most differences that a refusal names.
+pub const DIFFERENCES: usize = 16;
+
+/// The most bytes in one piece of a copy.
+pub const PIECE_BYTES: usize = 16 * 1024;
+
+/// The most pieces of a copy. Together they are as large as the largest save.
+pub const PIECES: u32 = 1 << 16;
+
+/// The longest delay in ticks between closing a batch and making its tick that a host can ask for.
+pub const DELAY: u16 = 600;
