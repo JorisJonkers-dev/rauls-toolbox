@@ -107,11 +107,14 @@ fn leaf(word: &str, job: &dyn Job) -> Command {
 
 /// The subcommands below `prefix`, sorted by word.
 fn children(registry: &Registry, prefix: &[String]) -> Vec<Command> {
+    // Whatever its tool set: a set is a choice of the tool server, and a job is in the registry only when this build has
+    // it.
     let jobs: Vec<&Arc<dyn Job>> = registry
-        .visible(Face::Cli, ToolSet::Player)
+        .jobs()
+        .iter()
         .filter(|job| {
-            let path = &job.spec().path;
-            path.len() > prefix.len() && path.starts_with(prefix)
+            let JobSpec { path, faces, .. } = job.spec();
+            faces.contains(Face::Cli) && path.len() > prefix.len() && path.starts_with(prefix)
         })
         .collect();
     let words: BTreeSet<&String> = jobs
@@ -318,7 +321,7 @@ mod tests {
     }
 
     #[test]
-    fn the_command_line_shows_player_jobs_that_have_the_cli_face_only() {
+    fn the_command_line_shows_the_jobs_of_every_set_that_have_the_cli_face() {
         let hidden = JobSpec::of::<Req, Out>(&["hidden"], "S.", "H.", "p")
             .faces(raul_job::Faces::only(Face::Mcp))
             .finish()
@@ -344,7 +347,7 @@ mod tests {
         .unwrap();
         let tree = command_tree(&registry).unwrap();
         let top: Vec<&str> = tree.get_subcommands().map(Command::get_name).collect();
-        assert_eq!(top, ["mcp", "schema", "shown"]);
+        assert_eq!(top, ["lab", "mcp", "schema", "shown"]);
         assert_eq!(tool_sets(&registry), [ToolSet::Player, ToolSet::Lab]);
         assert_eq!(tool_sets(&self::registry()), [ToolSet::Player]);
     }

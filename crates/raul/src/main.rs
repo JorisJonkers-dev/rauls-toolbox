@@ -47,9 +47,9 @@ fn told(settled: Result<Startup, swap::Error>) -> Option<String> {
 fn run(args: &[OsString]) -> u8 {
     let update = settled(args);
     let env = seams::fill(raul_jobs::load_env());
-    let Ok(registry) = raul_jobs::registry(&env) else {
-        // `raul-cli` builds it again and says what is wrong.
-        return raul_cli::run_with(args, &env);
+    let registry = match raul_jobs::registry(&env) {
+        Ok(registry) => registry,
+        Err(error) => return raul_cli::no_registry(&error),
     };
     let session = log::start(args, &registry, &env);
     if let Some(update) = update {
@@ -58,7 +58,7 @@ fn run(args: &[OsString]) -> u8 {
     if let Err(error) = stop::install() {
         tracing::warn!("Ctrl-C ends the program without a safe point: {error}");
     }
-    let code = raul_cli::run_with(args, &env);
+    let code = raul_cli::run_on(args, &registry);
     session.finish(code);
     code
 }
