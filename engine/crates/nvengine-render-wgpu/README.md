@@ -12,6 +12,8 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 | `Picture` | Resource: the last picture that went to memory, to count its pixels |
 | `adapter` | The name of what there is to draw with, or nothing. Bevy stops the program when there is nothing, so a program asks here first. |
 
+[A first picture](../../../docs/features/engine-first-picture.md) says how to see it.
+
 ## A frame
 
 Bevy draws entities. The systems of this crate run after the stage `Present` and bring entities of their own up to date with what the backend was given:
@@ -32,6 +34,10 @@ There is one sun and one light from the whole sky. Their direction, their streng
 ## Tests
 
 The unit tests read the entities and need no graphics card.
+
+`tests/picture.rs` draws the made-up world of the example into memory and looks at the numbers: where the pixels of one colour are, and whether that is where the camera has to see the thing. Drivers round differently, so the edges have room for two pixels and no test compares one pixel with a number. It runs with a driver that draws without a graphics card too, such as llvmpipe of Mesa. Where there is no driver at all, this program has one test in place of the others, and its name says so: `all_left_out_because_there_is_no_graphics_driver`.
+
+`WGPU_ADAPTER_NAME=llvmpipe` picks a driver by a part of its name. That is a variable of Bevy.
 
 ## Open
 
