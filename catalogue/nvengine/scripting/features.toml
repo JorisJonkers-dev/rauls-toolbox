@@ -25,10 +25,10 @@ id = "script_functions"
 title = "A table of script functions that scripts call into the engine"
 status = "partial"
 evidence = ["crates/nvsim-script/src/table.rs"]
-notes = "[documented] docs/PLAN.md 8.8. Scripts call the table. A few rows of the game have a body, and none has an opcode yet, so no script of a plugin reaches them."
+notes = "[documented] docs/PLAN.md 8.8. Scripts call the table. A few rows of the game have a body, and none has an opcode yet, so no script of a plugin reaches them. The functions are counted one by one in crates/nvdata-script/FUNCTIONS.md."
 
 [[item]]
 id = "extender_functions"
 title = "Native implementation of the documented extender functions"
 status = "missing"
-notes = "[documented] docs/PLAN.md 8.8 and decision 54"
+notes = "[documented] docs/PLAN.md 8.8 and decision 54. The functions are counted one by one in crates/nvdata-script/FUNCTIONS.md."

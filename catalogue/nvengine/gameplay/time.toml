@@ -8,20 +8,20 @@ notes = "Facts, sources and tests: docs/research/engine-map-actors-and-gameplay-
 [[item]]
 id = "clock"
 title = "Run a clock and a calendar"
-status = "missing"
-notes = "First version. [documented] docs/PLAN.md 8.3; official manual page 10."
+status = "partial"
+notes = "First version. [documented] docs/PLAN.md 8.3; official manual page 10. Built: every game has a clock and a calendar, which scripts read and which the save keeps. Missing: a start date from the plugins, and anything that shows the time to a player."
 
 [[item]]
 id = "pace"
 title = "Let game time run faster than real time"
-status = "missing"
-notes = "First version. [documented] GECK wiki 'List of Fallout 3 Global Variables' (a page on Fallout 3); GECK wiki 'SetGameHour'."
+status = "partial"
+notes = "First version. [documented] GECK wiki 'List of Fallout 3 Global Variables' (a page on Fallout 3); GECK wiki 'SetGameHour'. Built: the clock runs at the time scale of the plugins, which a script can write. Missing: the parts of the world that have to follow it, such as daylight."
 
 [[item]]
 id = "wait"
 title = "Wait for some hours"
-status = "missing"
-notes = "First version. [documented] GECK wiki 'MenuMode'; specs/tweaks/settings-menus-1.md C1."
+status = "partial"
+notes = "First version. [documented] GECK wiki 'MenuMode'; specs/tweaks/settings-menus-1.md C1. Built: a number of hours can pass at once. Missing: the menu with which a player waits, and what waiting heals."
 
 [[item]]
 id = "sleep"

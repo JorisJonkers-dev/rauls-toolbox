@@ -8,38 +8,38 @@ notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2
 [[item]]
 id = "run_compiled"
 title = "Run compiled scripts"
-status = "missing"
-notes = "First version. [documented] docs/PLAN.md 8.8. [hypothesis] The byte code is as the spec describes."
+status = "partial"
+notes = "First version. [documented] docs/PLAN.md 8.8. [hypothesis] The byte code is as the spec describes. Built: the GameMode blocks of placed references run. Missing: other blocks, quest and effect scripts, loops, and the functions that a script of a plugin calls."
 
 [[item]]
 id = "values"
 title = "Keep numbers and references in variables"
-status = "missing"
-notes = "First version. [documented] specs/script/language-variables-and-values.md C1, C4, C6, C7."
+status = "implemented"
+notes = "First version. [documented] specs/script/language-variables-and-values.md C1, C4, C6, C7. Built: numbers and references are kept in variables, in play and in the save."
 
 [[item]]
 id = "choices"
 title = "Choose with conditions and work out sums"
-status = "missing"
-notes = "First version. [documented] specs/script/language-expressions-and-calls.md C5, C7, C8, C9, C10."
+status = "implemented"
+notes = "First version. [documented] specs/script/language-expressions-and-calls.md C5, C7, C8, C9, C10. Built: conditions with their arms, comparisons, logic and sums."
 
 [[item]]
 id = "own_copy"
 title = "Give every placed thing its own copy of a script"
-status = "missing"
-notes = "First version. [documented] specs/script/language-script-types-and-blocks.md C10, C12."
+status = "implemented"
+notes = "First version. [documented] specs/script/language-script-types-and-blocks.md C10, C12. Built: every placed reference has its own variables."
 
 [[item]]
 id = "reach_others"
 title = "Read values of other scripts, quests and globals"
-status = "missing"
-notes = "First version. [documented] specs/script/language-script-types-and-blocks.md C11, C18; specs/script/language-variables-and-values.md C15, C17."
+status = "partial"
+notes = "First version. [documented] specs/script/language-script-types-and-blocks.md C11, C18; specs/script/language-variables-and-values.md C15, C17. Built: variables of other references and globals. Missing: the values of quests."
 
 [[item]]
 id = "stop_on_error"
 title = "Stop only the script that makes a mistake"
-status = "missing"
-notes = "First version. [documented] specs/script/language-variables-and-values.md C12. [documented] docs/design/logging.md."
+status = "implemented"
+notes = "First version. [documented] specs/script/language-variables-and-values.md C12. [documented] docs/design/logging.md. Built: the script stops and is named, and all others go on."
 
 [[item]]
 id = "console_line"

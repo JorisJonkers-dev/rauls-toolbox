@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The features of scripts that a test shows (docs/testing.md).
+test	covers
+crates/nvdata-script/src/overview.rs::the_page_says_for_every_row_whether_it_has_a_body	scripting.extender_families.table_status
+crates/nvsim-game/tests/scripts.rs::a_game_that_is_saved_goes_on_like_one_that_never_was	scripting.language.values
+crates/nvsim-game/tests/scripts.rs::a_script_that_cannot_go_on_stops_alone_and_is_named	scripting.extender_families.missing_function scripting.language.stop_on_error
+crates/nvsim-game/tests/scripts.rs::the_script_of_every_placed_reference_runs_in_every_tick	scripting.language.own_copy scripting.language.run_compiled scripting.when_scripts_run.each_frame
+crates/nvsim-script/src/game_mode.rs::a_variable_of_another_reference_is_its_own	scripting.language.own_copy scripting.language.reach_others
+crates/nvsim-script/src/table.rs::a_bound_function_is_called_by_name_in_any_case_and_by_opcode	scripting.features.script_functions
+crates/nvsim-script/src/vm/tests.rs::a_form_is_equal_to_itself_and_true_and_no_number	scripting.language.values
+crates/nvsim-script/src/vm/tests.rs::a_return_ends_the_run_and_blocks_of_other_events_do_not_run	scripting.when_scripts_run.in_order
+crates/nvsim-script/src/vm/tests.rs::a_script_counts_in_a_variable_and_reads_and_sets_a_global	scripting.language.reach_others scripting.language.values
+crates/nvsim-script/src/vm/tests.rs::a_whole_number_is_rounded_down_when_it_is_stored	scripting.language.values
+crates/nvsim-script/src/vm/tests.rs::comparisons_and_logic_give_one_or_nothing	scripting.language.choices
+crates/nvsim-script/src/vm/tests.rs::damaged_bytes_stop_a_script_at_their_place	scripting.language.run_compiled
+crates/nvsim-script/src/vm/tests.rs::numbers_are_calculated_in_single_precision_and_stored_as_they_are	scripting.language.choices
+crates/nvsim-script/src/vm/tests.rs::the_first_arm_whose_condition_holds_runs_and_no_other_one	scripting.language.choices
+engine/crates/nvengine-systest/tests/script_functions.rs::no_row_counts_as_built_without_a_body_in_the_engine	scripting.extender_families.table_status

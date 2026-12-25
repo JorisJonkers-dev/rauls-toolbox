@@ -8,8 +8,8 @@ notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2
 [[item]]
 id = "each_frame"
 title = "Run the script of a thing in play or in menus"
-status = "missing"
-notes = "First version. [documented] specs/script/language-script-types-and-blocks.md C9; GECK wiki 'MenuMode'."
+status = "partial"
+notes = "First version. [documented] specs/script/language-script-types-and-blocks.md C9; GECK wiki 'MenuMode'. Built: the GameMode block of every placed reference runs once in every tick. Missing: the blocks that run in menus."
 
 [[item]]
 id = "quest_delay"
@@ -38,8 +38,8 @@ notes = "First version. [documented] GECK wiki 'OnTrigger'."
 [[item]]
 id = "in_order"
 title = "Keep the blocks of a script in the order they are written"
-status = "missing"
-notes = "First version. [documented] specs/script/language-script-types-and-blocks.md C5. [hypothesis] The order between scripts of one frame."
+status = "partial"
+notes = "First version. [documented] specs/script/language-script-types-and-blocks.md C5. [hypothesis] The order between scripts of one frame. Built: the blocks of a script run until a return ends the run. Missing: a test that tells the written order from another one, and a game test with two blocks."
 
 [[item]]
 id = "load_script"
