@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use nvbase_jobs::{CancelToken, Failure, Outcome, ProgressSink};
 use raul_job::{ChangingEntry, Job, JobSpec, Planned, SpecError};
-use raul_modlist::library::{Library, LibraryError};
+use raul_modlist::library::{Library, LibraryError, Move};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -35,31 +35,17 @@ pub struct ShelfMoved {
     pub file: PathBuf,
 }
 
-/// What a plan was made from: the lists and the deleted ones that there were.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-struct Shelves {
-    saved: Vec<String>,
-    deleted: Vec<String>,
-}
-
-impl Shelves {
-    fn of(library: &Library) -> Self {
-        Self {
-            saved: library.lists().into_iter().map(|shelf| shelf.id).collect(),
-            deleted: library.deleted(),
-        }
-    }
-}
-
 fn refused(error: &LibraryError) -> Failure {
     Failure::refused(error.to_string())
 }
 
-/// Makes one of the two jobs: `plan` says what it would do, and `make` does it when the lists are still those of the plan.
+/// Makes one of the two jobs: `may` says which file it would move, `changes` says that in words, and `make` moves it when
+/// the files are still those of the plan.
 fn moving(
     env: &Env,
     spec: JobSpec,
-    plan: fn(&Library, &str) -> Result<Vec<String>, Failure>,
+    may: fn(&Library, &str) -> Result<Move, LibraryError>,
+    changes: fn(&Library, &str, &Move) -> Vec<String>,
     make: fn(&Library, &str) -> Result<PathBuf, LibraryError>,
     text: fn(&ShelfMoved) -> String,
 ) -> Arc<dyn Job> {
@@ -68,18 +54,23 @@ fn moving(
         spec,
         move |request: &ShelfRequest, _: &mut dyn ProgressSink, _: &CancelToken| {
             let library = library(&planning);
-            Outcome::from_result(plan(&library, &request.list).map(|changes| Planned {
-                changes,
-                data: Shelves::of(&library),
-            }))
+            let planned = may(&library, &request.list).map(|data| Planned {
+                changes: changes(&library, &request.list, &data),
+                data,
+            });
+            Outcome::from_result(planned.map_err(|error| refused(&error)))
         },
-        move |request: ShelfRequest, plan: Shelves, _: &mut dyn ProgressSink, _: &CancelToken| {
+        move |request: ShelfRequest, plan: Move, _: &mut dyn ProgressSink, _: &CancelToken| {
             let library = library(&moving);
-            if Shelves::of(&library) != plan {
-                return Outcome::Failed(Failure::refused(
-                    "the plan is out of date: another list was saved, deleted or put back since. Nothing was changed; \
-                     run the command again",
-                ));
+            match may(&library, &request.list) {
+                Ok(now) if now == plan => {}
+                Ok(_) => {
+                    return Outcome::Failed(Failure::refused(
+                        "the plan is out of date: the file of the list, or that of a deleted one of this name, is \
+                         another one since. Nothing was changed; run the command again",
+                    ));
+                }
+                Err(error) => return Outcome::Failed(refused(&error)),
             }
             let done = make(&library, &request.list).map(|file| ShelfMoved {
                 list: request.list,
@@ -110,22 +101,21 @@ pub(super) fn delete(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     Ok(moving(
         env,
         spec,
-        |library, name| {
+        Library::may_delete,
+        |library, name, there| {
             let shelves = library.lists();
-            // The rule says it in the same words when the name means no list, or one that Raul carries.
-            library.may_delete(name).map_err(|error| refused(&error))?;
-            let mods = shelves.iter().find(|shelf| shelf.id == name);
-            let size = match mods.map(|shelf| &shelf.list) {
+            let list = shelves.iter().find(|shelf| shelf.id == name);
+            let size = match list.map(|shelf| &shelf.list) {
                 Some(Ok(list)) => format!(" (`{}`, {} Mods)", list.name, list.mods.len()),
                 _ => String::new(),
             };
             let mut changes = vec![format!("delete the saved list `{name}`{size}")];
-            if library.deleted().iter().any(|kept| kept == name) {
+            if there.replaces.is_some() {
                 changes.push(format!(
                     "the list `{name}` that was deleted before this one is then gone for good"
                 ));
             }
-            Ok(changes)
+            changes
         },
         Library::delete,
         |done| {
@@ -154,12 +144,8 @@ pub(super) fn restore(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     Ok(moving(
         env,
         spec,
-        |library, name| {
-            library
-                .may_put_back(name)
-                .map_err(|error| refused(&error))?;
-            Ok(vec![format!("put the deleted list `{name}` back")])
-        },
+        Library::may_put_back,
+        |_, name, _| vec![format!("put the deleted list `{name}` back")],
         Library::put_back,
         |done| format!("the list `{}` is back", done.list),
     ))

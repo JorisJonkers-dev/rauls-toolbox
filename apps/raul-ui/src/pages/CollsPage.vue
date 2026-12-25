@@ -149,6 +149,7 @@ function menuOf(one: Line): MenuItem[] {
         },
       ]
 }
+const isThere = (id: string): boolean => !!lists.value?.lists.some((one) => one.id === id)
 function putBack(id: string): void {
   void changes.ask({
     job: 'modlist_restore',
@@ -300,7 +301,7 @@ function page(mod: string): void {
     <UiGroup v-if="lists.value?.deleted.length" title="Deleted lists" :parts="GONE" :foldable="false">
       <UiRow v-for="id in lists.value.deleted" :key="id" :name="id">
         <template #lead><UiIcon name="trash" :size="20" /></template>
-        <template #acts><UiButton kind="sec" sm icon="undo" label="Put back…" @click="putBack(id)" /></template>
+        <template #acts><UiButton kind="sec" sm icon="undo" label="Put back…" :dis="isThere(id)" :title="isThere(id) ? 'There is a list with this name again. Delete that one first, or keep it.' : undefined" @click="putBack(id)" /></template>
       </UiRow>
     </UiGroup>
   </UiPage>

@@ -27,7 +27,7 @@ function when(one: Line): string {
 function restore(one: Line): void {
   changeProfile(opened, 'saves_restore', { id: one.id }, `Put the saves back as on ${when(one)}?`, {
     ok: 'Put them back',
-    note: 'A save that you made since then stays. The saves as they are now become a new backup first, so putting that one back undoes this.',
+    note: 'A save of the same name is replaced, and any other one stays. The saves as they are now become a new backup first, so putting that one back undoes this.',
   })
 }
 </script>

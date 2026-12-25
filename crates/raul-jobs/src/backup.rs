@@ -432,18 +432,23 @@ fn restore(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
                 Outcome::Cancelled => return Outcome::Cancelled,
                 Outcome::Failed(failure) => return Outcome::Failed(failure),
             };
-            let id = match named(&found, &request.id) {
-                Ok(snapshot) => snapshot.id.clone(),
+            let snapshot = match named(&found, &request.id) {
+                Ok(snapshot) => snapshot,
                 Err(failure) => return Outcome::Failed(failure),
             };
+            let mut changes = vec![format!(
+                "put the lists of the Profile `{}` back as the snapshot `{}` has them",
+                found.profile, snapshot.id
+            )];
+            if snapshot.with_saves {
+                changes.push(
+                    "put its saves back too: a save of the same name is replaced, and any other one stays"
+                        .to_owned(),
+                );
+            }
+            changes.push("the state of now is kept as a new snapshot first".to_owned());
             Outcome::Completed(Planned {
-                changes: vec![
-                    format!(
-                        "put the lists of the Profile `{}` back as the snapshot `{id}` has them",
-                        found.profile
-                    ),
-                    "the state of now is kept as a new snapshot first".to_owned(),
-                ],
+                changes,
                 data: found,
             })
         },
@@ -669,6 +674,10 @@ mod tests {
         );
         let with_saves = world.plan(&["backup", "create"], json!({"with_saves": true}));
         assert!(with_saves.changes[0].ends_with(", with its saves"));
+        let made = world.ok(&["backup", "create"], json!({"with_saves": true}));
+        let back = world.plan(&["backup", "restore"], json!({"id": made.value["id"]}));
+        assert_eq!(back.changes.len(), 3, "{:?}", back.changes);
+        assert!(back.changes[1].contains("saves back too"));
         let why = world.refused(&["backup", "create"], json!({"profile": "Nope"}));
         assert_eq!(why, "the Instance has no profile `Nope`");
     }

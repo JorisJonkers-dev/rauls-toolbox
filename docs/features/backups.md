@@ -59,7 +59,8 @@ While that file is there and cannot be read, `prune` is refused (exit 2), names 
   read whole or is nested deeper than 64: a snapshot never lacks files without saying so.
 - `restore` verifies the snapshot against its manifest first (exit 3 on a mismatch, nothing changed), takes a snapshot
   of the current state, writes each file through a temporary file and a rename, and removes tracked files the snapshot
-  did not have (only for snapshots of nvmod, not for those of MO2). If the profile has a Staging tree it is built again.
+  did not have (only for snapshots of nvmod, not for those of MO2). A snapshot with the saves puts those back too, and a
+  save with another name stays. If the profile has a Staging tree it is built again.
   A failing step puts the earlier state back; the journal `restore.journal.json` says `in-progress`, `complete`,
   `rolled-back` or `failed`. It refuses while the game runs.
 - A restore that was cut off, by a crash or a power cut, leaves lists that are partly old and partly new. From then on

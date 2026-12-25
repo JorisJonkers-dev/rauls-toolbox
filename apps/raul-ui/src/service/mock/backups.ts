@@ -177,8 +177,8 @@ export function backupReads(world: World): Scripts {
 
 export function backupChanges(world: World): Changes {
   return {
-    backup_create: (request) => change(world, request, ({ lists, kept }) => {
-      const at = timeFor(kept.lists)
+    backup_create: (request) => change(world, request, ({ lists, kept, backups }) => {
+      const at = timeFor(backups)
       const withSaves = !!request.with_saves
       return {
         changes: [
@@ -205,10 +205,13 @@ export function backupChanges(world: World): Changes {
       const { lists, kept } = found
       const one = named(found, request.id)
       if (isRefusal(one)) return one
-      const at = timeFor(kept.lists)
+      const at = timeFor(found.backups)
       return {
         changes: [
           `put the lists of the Profile \`${lists.name}\` back as the snapshot \`${request.id}\` has them`,
+          ...(one.withSaves
+            ? ['put its saves back too: a save of the same name is replaced, and any other one stays']
+            : []),
           'the state of now is kept as a new snapshot first',
         ],
         make: () => {

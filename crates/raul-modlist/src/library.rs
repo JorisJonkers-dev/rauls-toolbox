@@ -7,6 +7,9 @@ use std::fmt;
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
 
+use nvbase_digest::Sha256;
+use serde::{Deserialize, Serialize};
+
 use crate::{BUNDLED_IDS, ModList, bundled};
 
 /// The most bytes that a file with a list may have. The largest known collection is far below it.
@@ -36,6 +39,20 @@ pub struct Shelf {
     pub origin: Origin,
     /// The list, or why its file cannot be read.
     pub list: Result<ModList, String>,
+}
+
+/// The move of a file that deletes a list or puts one back. A plan keeps it: when it is another one later, a file that it
+/// names is not the same any longer.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Move {
+    /// The file with the list.
+    pub from: PathBuf,
+    /// Where it goes.
+    pub to: PathBuf,
+    /// The SHA-256 of the file.
+    pub sha256: String,
+    /// The SHA-256 of the file that is there, which this one replaces.
+    pub replaces: Option<String>,
 }
 
 /// Why there is no list.
@@ -105,60 +122,59 @@ impl Library {
         self.kept().into_iter().map(|(id, _)| id).collect()
     }
 
-    /// The file of the saved list called `name`, which [`Library::delete`] moves.
+    /// What [`Library::delete`] does with the saved list called `name`.
     ///
     /// # Errors
-    /// As [`Library::delete`], but for what the file system refuses.
-    pub fn may_delete(&self, name: &str) -> Result<PathBuf, LibraryError> {
+    /// [`LibraryError::Unknown`] when no list has the name, [`LibraryError::NotMoved`] when Raul carries the list or a
+    /// file cannot be read.
+    pub fn may_delete(&self, name: &str) -> Result<Move, LibraryError> {
         if BUNDLED_IDS.contains(&name) {
             return Err(LibraryError::NotMoved(format!(
                 "Raul carries the list `{name}` itself, so it is not deleted"
             )));
         }
-        file_of(self.saved(), name)
+        let from = file_of(self.saved(), name)?;
+        let to = from
+            .with_file_name(DELETED)
+            .join(format!("{name}.{ENDING}"));
+        move_of(from, to)
     }
 
     /// Deletes the saved list called `name`. Its file is kept aside, in the place of an earlier one of that name, and
     /// [`Library::put_back`] brings it back. Returns where it is kept.
     ///
     /// # Errors
-    /// [`LibraryError::Unknown`] when no list has the name, [`LibraryError::NotMoved`] when Raul carries the list or
-    /// its file cannot be moved.
+    /// Those of [`Library::may_delete`], and [`LibraryError::NotMoved`] when the file cannot be moved.
     pub fn delete(&self, name: &str) -> Result<PathBuf, LibraryError> {
-        let from = self.may_delete(name)?;
-        let to = from
-            .with_file_name(DELETED)
-            .join(format!("{name}.{ENDING}"));
-        moved(&from, &to)?;
-        Ok(to)
+        moved(self.may_delete(name)?)
     }
 
-    /// The file of the deleted list called `name`, which [`Library::put_back`] moves.
+    /// What [`Library::put_back`] does with the deleted list called `name`.
     ///
     /// # Errors
-    /// As [`Library::put_back`], but for what the file system refuses.
-    pub fn may_put_back(&self, name: &str) -> Result<PathBuf, LibraryError> {
+    /// [`LibraryError::Unknown`] when no list of that name was deleted, [`LibraryError::NotMoved`] when a list has the
+    /// name again or a file cannot be read.
+    pub fn may_put_back(&self, name: &str) -> Result<Move, LibraryError> {
         let from = file_of(self.kept(), name)?;
-        if self.saved().iter().any(|(id, _)| id == name) {
+        let folder = self.folder.clone().unwrap_or_default();
+        // The file system says whether the place is free: for some, `Tiny` and `tiny` are one name.
+        let there = move_of(from, folder.join(format!("{name}.{ENDING}")))?;
+        if there.replaces.is_some() {
             return Err(LibraryError::NotMoved(format!(
                 "there is a list called `{name}` again, so the deleted one is not put back; it stays in {}",
-                from.display()
+                there.from.display()
             )));
         }
-        Ok(from)
+        Ok(there)
     }
 
     /// Puts the list called `name` back that was deleted last, and returns its file.
     ///
     /// # Errors
-    /// [`LibraryError::Unknown`] when no list of that name was deleted, [`LibraryError::NotMoved`] when a list has the
-    /// name again or the file cannot be moved. Then both stay where they are.
+    /// Those of [`Library::may_put_back`], and [`LibraryError::NotMoved`] when the file cannot be moved. Then both
+    /// stay where they are.
     pub fn put_back(&self, name: &str) -> Result<PathBuf, LibraryError> {
-        let from = self.may_put_back(name)?;
-        let folder = self.folder.clone().unwrap_or_default();
-        let to = folder.join(format!("{name}.{ENDING}"));
-        moved(&from, &to)?;
-        Ok(to)
+        moved(self.may_put_back(name)?)
     }
 
     /// Every list, those that Raul carries first.
@@ -268,17 +284,46 @@ fn file_of(files: Vec<(String, PathBuf)>, name: &str) -> Result<PathBuf, Library
     }
 }
 
-/// Moves the file `from` to `to`, in the place of what is there.
-fn moved(from: &Path, to: &Path) -> Result<(), LibraryError> {
+/// The move of `from` to `to`, with what both files are now.
+fn move_of(from: PathBuf, to: PathBuf) -> Result<Move, LibraryError> {
+    let digest = |file: &Path| {
+        std::fs::File::open(file)
+            .and_then(Sha256::of_reader)
+            .map(|(_, digest)| digest.to_hex())
+    };
+    let unread = |file: &Path, error: &std::io::Error| {
+        LibraryError::NotMoved(format!(
+            "{} cannot be read, so nothing changed: {error}",
+            file.display()
+        ))
+    };
+    let sha256 = digest(&from).map_err(|error| unread(&from, &error))?;
+    let replaces = match digest(&to) {
+        Ok(there) => Some(there),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+        Err(error) => return Err(unread(&to, &error)),
+    };
+    Ok(Move {
+        from,
+        to,
+        sha256,
+        replaces,
+    })
+}
+
+/// Moves a file, in the place of what is there, and returns where it is now.
+fn moved(what: Move) -> Result<PathBuf, LibraryError> {
+    let Move { from, to, .. } = what;
     to.parent()
         .map_or(Ok(()), std::fs::create_dir_all)
-        .and_then(|()| std::fs::rename(from, to))
+        .and_then(|()| std::fs::rename(&from, &to))
         .map_err(|error| {
             LibraryError::NotMoved(format!(
                 "{} cannot be moved, so nothing changed: {error}",
                 from.display()
             ))
-        })
+        })?;
+    Ok(to)
 }
 
 /// The list in the file `path`.

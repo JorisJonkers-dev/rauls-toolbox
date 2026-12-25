@@ -9,8 +9,13 @@ const RESTORE: &[&str] = &["modlist", "restore"];
 const LIST: &[&str] = &["modlist", "list"];
 
 fn saved(world: &World, name: &str) {
+    saved_as(world, name, "Made up");
+}
+
+/// The saved list `name`, that calls itself `title`.
+fn saved_as(world: &World, name: &str, title: &str) {
     let text = format!(
-        "schema = \"raul-modlist/1\"\nid = \"{name}\"\nname = \"Made up\"\ngame = \"fnv\"\ntarget = \"vanilla\"\n\
+        "schema = \"raul-modlist/1\"\nid = \"{name}\"\nname = \"{title}\"\ngame = \"fnv\"\ntarget = \"vanilla\"\n\
          plugins = \"loot\"\n"
     );
     let folder = world
@@ -85,6 +90,13 @@ fn what_cannot_go_or_come_back_is_refused_and_says_why() {
         2,
         "the earlier one goes for good, and the plan says it"
     );
+    // Another list has nothing to do with it; another one of this name was never in the plan.
     saved(&world, "other");
+    saved_as(&world, "tiny", "Made up later");
     assert!(world.out_of_date(DELETE, plan));
+    assert!(has(&world, "tiny"));
+    let plan = world.plan(DELETE, json!({"list": "tiny"}));
+    saved(&world, "another");
+    let done = world.apply(DELETE, plan);
+    assert!(matches!(done, nvbase_jobs::Outcome::Completed(_)));
 }
