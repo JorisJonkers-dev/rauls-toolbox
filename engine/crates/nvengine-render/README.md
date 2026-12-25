@@ -1,6 +1,6 @@
 # nvengine-render
 
-What is drawn, as plain data that a test can read, and the seam that a graphics backend implements. Nothing is drawn yet: there is no backend with a graphics library.
+What is drawn, as plain data that a test can read, and the seam that a graphics backend implements. [nvengine-render-wgpu](../nvengine-render-wgpu) is the backend that draws.
 
 Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-side.md#rendering).
 
@@ -12,6 +12,7 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 | `Scene` | Resource: the `SceneFrame` of this frame, to read it |
 | `CameraState` | Resource: where the scene is seen from. Nothing moves it yet. |
 | `RenderBackend`, `RenderCaps` | The seam: what draws takes a `SceneFrame`, and says what it can do |
+| `MaterialModel` | A way in which a surface takes the light. A backend lists those that it has. |
 | `Renderer` | Resource: the backend that is switched on. There is none at first. |
 
 ## A frame
@@ -49,4 +50,4 @@ Lights, skins, sky and effects join with the first crate that fills them: a fiel
 
 - **The camera stands still.** It belongs to the player, and the simulation has none yet. Then a mirror writes it.
 - **A reference does not turn**, as in [nvengine-world](../nvengine-world#open).
-- `RenderCaps` says nothing about materials and effects, because there are none. What a backend tells after a frame, such as how long it took, joins with the first one that has something to tell.
+- `RenderCaps` says nothing about effects, because there are none. What a backend tells after a frame, such as how long it took, joins with the first one that has something to tell.

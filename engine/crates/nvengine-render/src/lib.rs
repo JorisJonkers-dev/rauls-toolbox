@@ -24,7 +24,7 @@ use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder, Update};
 use bevy::ecs::schedule::IntoScheduleConfigs;
 use nvengine_loop::Stage;
 
-pub use backend::{RenderBackend, RenderCaps, Renderer};
+pub use backend::{MaterialModel, RenderBackend, RenderCaps, Renderer};
 pub use builder::Scene;
 pub use frame::{CameraState, InstanceId, MeshState, SceneFrame, Tracked};
 

@@ -24,12 +24,22 @@ pub trait RenderBackend: Send + Sync + 'static {
     fn submit(&mut self, frame: &SceneFrame);
 }
 
+/// A way in which the surface of a thing takes the light.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum MaterialModel {
+    /// One texture for the colours, the colours of the vertices, and light that comes back in every
+    /// direction alike. A material whose own model a backend does not have is drawn with this one.
+    Plain,
+}
+
 /// What a [`RenderBackend`] can do. A setting that needs more is shown as not available. What it
-/// says about materials and effects joins with the first of each.
+/// says about effects joins with the first of them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct RenderCaps {
     /// It can follow the path of light, for shadows and mirrors that need no trick.
     pub ray_tracing: bool,
+    /// The material models that it has.
+    pub materials: &'static [MaterialModel],
 }
 
 /// The backend that is switched on. There is none at first, and then nothing is drawn.

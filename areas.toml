@@ -123,6 +123,7 @@ paths = [
     "engine/crates/nvengine-audio/",
     "engine/crates/nvengine-render/",
     "engine/crates/nvengine-render-remix/",
+    "engine/crates/nvengine-render-wgpu/",
     "engine/crates/nvengine-sky/",
     "engine/crates/nvengine-ui/",
     "engine/crates/nvengine-video/",
