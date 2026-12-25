@@ -6,6 +6,7 @@ use nvdata_resolve::FormId;
 use nvdata_script::unit::UnitOwner;
 use nvsim_conditions::{Asked, Asks, Condition, Doubt, Question, Reach, Unanswered, judge};
 use nvsim_core::Change;
+use nvsim_script::Players;
 
 use crate::QuestEvent;
 use crate::stores::players::{PLAYERS, everyone};
@@ -38,6 +39,12 @@ impl Script {
         self.acting
             .as_ref()
             .map_or(&self.players, std::slice::from_ref)
+    }
+
+    /// The same for the functions of a script: whom they mean by "the player".
+    #[must_use]
+    pub fn who_plays(&self) -> Players {
+        Players::of_a_quest(self.acting, self.players.clone())
     }
 }
 

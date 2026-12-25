@@ -19,6 +19,7 @@ nvdata-script = { path = "../nvdata-script" }
 nvsim-conditions = { path = "../nvsim-conditions" }
 nvsim-core = { path = "../nvsim-core" }
 nvsim-save = { path = "../nvsim-save" }
+nvsim-script = { path = "../nvsim-script" }
 workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
 
 [build-dependencies]

@@ -99,7 +99,7 @@ Both are optional. A group file with a word that is not listed here does not rea
 | `time` | The clock and the calendar of the game |
 | `script` | The state of the running script and of the mod it belongs to |
 
-The list is provisional: it follows the domains of the design. `log`, `ui` and `sound` have a trait in [nvsim-script](../nvsim-script#capabilities); the others get theirs with the first body that needs it. On a row that is not sorted yet, an empty `needs` says nothing.
+The list is provisional: it follows the domains of the design. [nvsim-script](../nvsim-script#capabilities) says which of them have a trait; the others get theirs with the first body that needs it. On a row that is not sorted yet, an empty `needs` says nothing.
 
 `effect` says whether the function reads or writes.
 
@@ -114,13 +114,13 @@ The design behind both is in [engine-extension.md](../../docs/design/engine-exte
 
 ## State
 
-The first rows of the game and of four script extenders are in, each from the page its `source` names; [FUNCTIONS.md](FUNCTIONS.md) has the count. None has an opcode and none has a body. They were chosen by use, as far as the saved pages show it: the functions that other pages of the reference call in their examples and guides, the ones the compatibility lists under `specs/rebuilds/` name, and with them the rest of their kind (form lists, input, items and so on), as far as their parameters fit the types a row has. The measure is rough, since the saved pages hold few scripts.
+The first rows of the game and of four script extenders are in, each from the page its `source` names; [FUNCTIONS.md](FUNCTIONS.md) has the count. None has an opcode, and only functions of the game itself have a body. They were chosen by use, as far as the saved pages show it: the functions that other pages of the reference call in their examples and guides, the ones the compatibility lists under `specs/rebuilds/` name, and with them the rest of their kind (form lists, input, items and so on), as far as their parameters fit the types a row has. The measure is rough, since the saved pages hold few scripts.
 
 Not in yet, and why:
 
 - Functions whose parameters are expressions, user-defined functions, arrays, string variables or the values of a format string. The pages use these most of all, and a row cannot state them yet.
 - Functions whose page leaves a part of the row open or states it in two ways. They are listed, each with a tagged claim, in [specs/script/function-rows.md](../../specs/script/function-rows.md).
-- Most functions of the game itself. The archive of saved pages holds six of their pages.
+- Most functions of the game itself. The archive of saved pages holds six of their pages. A row of `vanilla_quests` names a page that shows its function in use, because the function's own page is not saved.
 
 `catalogue/example.toml` holds the synthetic rows. Synthetic rows use opcodes from `SYNTHETIC_OPCODES_FROM` upward; that range is this project's own convention and says nothing about the game. The set of value types is provisional and grows with the first documented row that needs another type.
 

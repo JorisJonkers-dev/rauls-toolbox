@@ -12,11 +12,12 @@ Role: `domain`. No file, no clock, no process.
 | `stores` | State in play, with the functions that change it: the variables, the globals, how often a script stopped, and where the next tick goes on |
 | `commands`, `rows` | `set_global` is what can be asked from outside. The rows show the variables of a reference with their names, and the globals. |
 | `ScriptSection` | What a save keeps of all this |
-| `Around` | What this crate asks of the game around it: the references, their objects and the bridge to the world. `nvsim-game` answers, so no other domain is named here. |
+| `Around` | What this crate asks of the game around it: the references, their objects, who plays, and the bridges to the domains. `nvsim-game` answers, so no other domain is named here. |
 | `FunctionTable` | Joins the rows of `nvdata-script` to bodies by name or alias, checks every call against its row, and reports where rows, bodies and capabilities do not fit together |
 | `Body` | The type of a body: `fn(&mut BodyCtx, &[Value]) -> Result<Value, CallError>` |
-| `BodyCtx` | What a body is given: the log, the `Origin` of the call, and the capabilities that its row names |
-| `capabilities` | One small trait for each capability: `Log`, `Ui`, `Sound` and `World`. `WITH_A_TRAIT` lists them. |
+| `BodyCtx` | What a body is given: the log, the `Origin` of the call, who plays, and the capabilities that its row names |
+| `Players` | Whom a script means by "the player" |
+| `capabilities` | One small trait for each capability: `Log`, `Ui`, `Sound`, `World` and `Quests`. `WITH_A_TRAIT` lists them. |
 | `ScriptEvent` | What a script did for the player to see or to hear, as an event of the simulation |
 | `Recording` | The recording fakes of all capabilities together, for the test of a body |
 | `functions` | The bodies whose domain is scripting itself: one module per file of `src/functions/`, found by the build |
@@ -82,6 +83,7 @@ A body reaches the outside only through its `BodyCtx`. Its row says in `needs` w
 | `ui` | Show a message | `EventUi` writes a `ScriptEvent` into the event log |
 | `sound` | Play a sound that ends by itself | `EventSound` does the same |
 | `world` | Put a reference somewhere | In `nvsim-game`. It calls the function of `nvsim-world` that a command calls, and that function says what happened. |
+| `quests` | Ask and set the stages and the objectives of a quest, start it and stop it | `ScriptQuests` in [`nvsim-quests`](../nvsim-quests/README.md#script-functions), in the same way |
 
 - **What is missing is found when the table is built.** `FunctionTable::new` is told what the program offers. A row with a body that needs more is a `NeedsNotOffered` in `problems()`. It does not count as built, and a call of it returns an error before the body runs.
 - **A body gets what its row names and nothing else.** When it asks for more, it gets `CallError::NotNamed`, also where the capability is there. So a word that is missing in `needs` shows in the first test that calls the body through the table.
@@ -94,13 +96,25 @@ Every capability is one file in `src/capabilities/`, with its trait, a null fake
 
 The other words of `needs` have no trait yet. A row may name them, and only its body has to wait. The capabilities that change the game are functions of a domain. They get their trait here and its implementation in the crate of the domain.
 
+## The player of a script
+
+A script knows one player, and a game can have several. No body of a function asks how many there are. A script names the player as a form that is built into the game and that nobody in the world has (`is_the_player`). `BodyCtx::who_gets` says to whom a gift for a form goes, and `BodyCtx::who_pays` from whom something is taken and who is asked. For every other form both give that form.
+
+| The script | A gift goes to | A cost, a harm and a question go to |
+| --- | --- | --- |
+| Belongs to a quest or a conversation (`Players::of_a_quest`) | Everyone who is here | The player whose action led to it. Without one, each who is here |
+| Any other, with a player whose action led to it (`Players::new`) | That player | That player |
+| Any other, that nobody caused, such as the block `GameMode` | Everyone who is here | Each who is here |
+
+These are P9 and P17 of [docs/design](../../docs/design/README.md) and [co-op.md](../../docs/design/co-op.md). With nobody here, a gift goes to nobody and that is no fault of the script.
+
 ## Rows that are not built
 
 Most rows come from documentation and have no body. Such a row does not say `built = true`, and the table leaves it alone: it is no problem, and a call of it returns `CallError::NoBody`. `problems()` reports the two ways a row and its body can disagree: a row that says `built` and has no body, and a body for a row that does not say it. `is_built` is true only when both agree and the program offers what the row needs, and only then does a call run the body: a body for a row that does not say `built` is not run, and the call returns `CallError::NotBuilt`.
 
 ## State
 
-The interpreter, the stores, the save, the table and the bridges are real. The one body here is a synthetic example, and `world` has no body of the game yet.
+The interpreter, the stores, the save, the table and the bridges are real. The one body here is a synthetic example, and `world` has no body of the game yet. The bodies about quests are in `nvsim-quests`.
 
 - **A real script stops at its first call.** No page gives the opcodes of the functions of the game, so the catalogue has none, and the table finds no row for them.
 - **The code of `GameMode` is a `[hypothesis]`** like some rules in `vm::rules`. Each names the request in [specs/observations](../../specs/observations) that settles it.

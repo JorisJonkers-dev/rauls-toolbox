@@ -7,14 +7,18 @@ use std::cell::RefCell;
 use nvdata_resolve::FormId;
 use nvsim_core::{Change, Forms};
 
-use crate::ScriptEvent;
-use crate::capabilities::World;
+use crate::capabilities::{NullQuests, Quests, World};
 use crate::forms::holder;
+use crate::{Players, ScriptEvent};
 
 /// The game around the scripts.
 ///
 /// It exists so that this crate knows no other domain: the domains bind the bodies of their functions here, so none of
 /// them can be asked from here. What joins the domains answers.
+///
+/// A game without one of the domains leaves the function for it out, and a script that needs it stops at the call and
+/// says so. A game that leaves `players` out is one in which nobody plays: what a script gives to the player goes to
+/// nobody, and that is no fault.
 pub trait Around: Send + Sync + 'static {
     /// What can happen in the game.
     type Event: From<ScriptEvent>;
@@ -30,6 +34,19 @@ pub trait Around: Send + Sync + 'static {
 
     /// The bridge to the world for a script that writes through this change.
     fn world(script: &RefCell<Change<'_, Self::Event>>) -> impl World;
+
+    /// Who plays, for the scripts that this crate runs. Nobody caused those: they are the ones of references that run in
+    /// every tick. Who runs another script, such as that of a stage, says himself who plays.
+    #[must_use]
+    fn players(_: &Change<'_, Self::Event>) -> Players {
+        Players::default()
+    }
+
+    /// The bridge to the quests.
+    #[must_use]
+    fn quests(_: &RefCell<Change<'_, Self::Event>>) -> Option<impl Quests> {
+        None::<NullQuests>
+    }
 }
 
 /// The script of a form: its own, or else that of the object that it stands for. `[hypothesis]`: claim C12 of

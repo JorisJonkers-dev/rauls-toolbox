@@ -9,7 +9,7 @@ use nvdata_script::{Function, ValueType};
 
 use super::plan::{Does, Plan};
 use super::{Held, Host, Why, rules};
-use crate::{CallError, Value};
+use crate::{CallError, Value, is_the_player};
 
 /// How much one run may do. The limits are of this engine and no rule of the language, so they lie far above what a
 /// real script needs. They count work and not time, so a run ends at the same place on every machine.
@@ -195,7 +195,9 @@ impl<H: Host> Run<'_, H> {
     /// of `specs/script/language-variables-and-values.md`.
     fn form(&self, entry: RefIndex) -> Result<FormId, Why> {
         let form = self.entry(entry)?.as_form()?;
-        let there = self.host.is_there(form).then_some(form);
+        // The player is built into the game and no plugin has him.
+        let is_there = is_the_player(form) || self.host.is_there(form);
+        let there = is_there.then_some(form);
         there.ok_or(Why::NoForm(Some(form)))
     }
 

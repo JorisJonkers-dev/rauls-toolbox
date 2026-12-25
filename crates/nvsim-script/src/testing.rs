@@ -11,10 +11,10 @@ use nvsim_core::{
     HashState, Origin, Start, StateHash, Stores, SystemId, Tick,
 };
 use nvsim_save::SessionKeys;
-use nvsim_testkit::{Plugin, Plugins, schema};
+use nvsim_testkit::{Plugin, Plugins, id, schema};
 
-use crate::capabilities::{NullWorld, World};
-use crate::{Around, ScriptEvent};
+use crate::capabilities::{NullWorld, Quests, RecordingQuests, World};
+use crate::{Around, Players, ScriptEvent};
 
 /// A reference, of which the scripts know the object only.
 pub struct Place(pub FormId);
@@ -56,6 +56,20 @@ impl Around for Places {
 
     fn world(_: &RefCell<Change<'_, ScriptEvent>>) -> impl World {
         NullWorld
+    }
+
+    /// Two, and nobody acted.
+    fn players(_: &Change<'_, ScriptEvent>) -> Players {
+        Players::new(None, [0x30, 0x31].map(|local| id(0, local)).to_vec())
+    }
+
+    /// The object of the tests is a quest at stage 7.
+    fn quests(_: &RefCell<Change<'_, ScriptEvent>>) -> Option<impl Quests> {
+        let stages = vec![(id(0, 7), 7, None)];
+        Some(RecordingQuests {
+            stages,
+            ..RecordingQuests::default()
+        })
     }
 }
 

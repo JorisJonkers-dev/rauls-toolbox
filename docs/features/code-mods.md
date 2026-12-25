@@ -9,7 +9,7 @@ A code mod is a program next to the plugins of a mod. The engine runs it inside 
 Partly built. A mod can be written in Rust, and a test plays one in a small made-up game. **No player can use one yet.** These parts are missing:
 
 - **The engine loads no mods.** The parts are there, and `nvengine` does not start them.
-- **Few functions.** A mod can call the eight functions for the data that it keeps, and nothing of the game itself. The rows of the game and of the script extenders have no code behind them yet ([FUNCTIONS.md](../../crates/nvdata-script/FUNCTIONS.md) has the list). A row gets its function in the SDK when it has code.
+- **Few functions.** A mod can call the eight functions for the data that it keeps, and nothing of the game itself. Some functions of the game have code behind them ([FUNCTIONS.md](../../crates/nvdata-script/FUNCTIONS.md) has the list), but each of them takes a form, and a mod has no value for a form yet. Those of the script extenders have none. A row gets its function in the SDK when it has code and a mod has a value for all that it takes and gives.
 - **Nobody asks the player** whether a mod may do what it wants to.
 - **Luau scripts** are planned and cannot run.
 - Raul installs a code mod like any other files. It does not know what one is.

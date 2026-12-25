@@ -8,6 +8,7 @@
 //! bridge of [`Log`] writes to the run log of the program and comes with the program that runs scripts.
 
 mod log;
+mod quests;
 mod sound;
 mod ui;
 mod world;
@@ -15,16 +16,18 @@ mod world;
 use nvdata_script::Capability;
 
 pub use log::{Log, NullLog, RecordingLog};
+pub use quests::{NullQuests, Quests, RecordingQuests};
 pub use sound::{EventSound, NullSound, RecordingSound, Sound, SoundPlayed};
 pub use ui::{EventUi, MessageShown, NullUi, RecordingUi, Ui};
 pub use world::{NullWorld, RecordingWorld, World};
 
 /// Every capability that has a trait here. A program that hands its bodies the bridges offers all of them.
-pub const WITH_A_TRAIT: [Capability; 4] = [
+pub const WITH_A_TRAIT: [Capability; 5] = [
     Capability::Log,
     Capability::Ui,
     Capability::Sound,
     Capability::World,
+    Capability::Quests,
 ];
 
 #[cfg(test)]
@@ -124,7 +127,7 @@ mod tests {
         assert_eq!(
             format!("{ctx:?}"),
             format!(
-                "BodyCtx {{ origin: Script({:?}), has: [Log, Ui, Sound, World], .. }}",
+                "BodyCtx {{ origin: Script({:?}), has: [Log, Ui, Sound, World, Quests], .. }}",
                 id(7)
             )
         );

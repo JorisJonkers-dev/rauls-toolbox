@@ -13,6 +13,7 @@
 #![forbid(unsafe_code)]
 
 mod around;
+mod bridge;
 mod progress;
 mod results;
 mod section;
@@ -23,6 +24,7 @@ mod text;
 use nvsim_core::{Level, Permission};
 
 pub use around::{Around, Script, asks, holds_for};
+pub use bridge::ScriptQuests;
 pub use commands::QuestCommand;
 pub use events::QuestEvent;
 pub use progress::{Mark, Marks, Objective, ObjectiveMark, Progress};
@@ -99,6 +101,11 @@ pub mod commands {
 /// What this domain says has happened: one module per file of `src/events/`.
 pub mod events {
     include!(concat!(env!("OUT_DIR"), "/events.rs"));
+}
+
+/// The bodies of the script functions about quests: one module per file of `src/functions/`.
+pub mod functions {
+    include!(concat!(env!("OUT_DIR"), "/functions.rs"));
 }
 
 /// What readers outside the simulation can subscribe to: one module per file of `src/rows/`.

@@ -5,6 +5,8 @@
 //! Commands and scripts call the same functions. Each looks at everything first and writes after that, so it happens whole
 //! or not at all. The claims are those of `specs/quests/stages-and-objectives.md`.
 
+use std::fmt::Display;
+
 use nvdata_resolve::FormId;
 use nvsim_core::{Change, Forms, Refusal, Start, Store, StoreKey};
 
@@ -64,6 +66,44 @@ pub fn is_running(quests: &Store<Progress>, forms: Forms<'_>, quest: FormId) -> 
     )
 }
 
+/// The highest stage of a quest that was ever set: claim C14. Nothing when none was.
+///
+/// # Errors
+///
+/// Returns [`Refusal::Impossible`] when there is no such quest.
+pub fn highest_stage(
+    quests: &Store<Progress>,
+    forms: Forms<'_>,
+    quest: FormId,
+) -> Result<Option<i16>, Refusal> {
+    match quests.get(quest) {
+        Some(now) => Ok(now.stage()),
+        None if quest_form(forms, quest).is_some() => Ok(None),
+        None => Err(no_quest(quest)),
+    }
+}
+
+/// Whether an objective is shown, or whether it is completed. One that nobody has touched is neither.
+///
+/// # Errors
+///
+/// Returns [`Refusal::Impossible`] when there is no such quest or objective.
+pub fn has_mark(
+    quests: &Store<Progress>,
+    forms: Forms<'_>,
+    (quest, objective): (FormId, i32),
+    mark: ObjectiveMark,
+) -> Result<bool, Refusal> {
+    let form = quest_form(forms, quest).ok_or_else(|| no_quest(quest))?;
+    if !form.objectives.contains_key(&objective) {
+        return Err(no_objective(quest, objective));
+    }
+    let now = quests
+        .get(quest)
+        .and_then(|now| now.objectives.get(&objective));
+    Ok(now.is_some_and(|now| now.has(mark)))
+}
+
 /// Sets a mark of a quest or takes it away. This is how a quest is started, stopped, completed and failed.
 ///
 /// A quest that is completed or failed goes on running until somebody stops it: claim C7, which another page contradicts
@@ -108,9 +148,7 @@ pub fn set_stage<E: From<QuestEvent>>(
     let form = quest_form(change.forms(), quest);
     let entries = form.and_then(|form| form.stages.get(&stage));
     let Some(entries) = entries.map(Vec::len) else {
-        return Err(impossible(format!(
-            "the quest {quest} has no stage {stage}"
-        )));
+        return Err(no_stage(quest, stage));
     };
     let again = now.reached.contains(&stage);
     if again && !now.marks.has(Mark::RepeatsStages) {
@@ -180,8 +218,7 @@ pub fn mark_objective<E: From<QuestEvent>>(
     let mut now = need(change, quest)?;
     let form = quest_form(change.forms(), quest);
     if form.is_none_or(|form| !form.objectives.contains_key(&objective)) {
-        let reason = format!("the quest {quest} has no objective {objective}");
-        return Err(impossible(reason));
+        return Err(no_objective(quest, objective));
     }
     let entry = now.objectives.entry(objective).or_default();
     if entry.has(mark) == on {
@@ -218,7 +255,21 @@ pub fn mark_objective<E: From<QuestEvent>>(
 
 fn need<E>(change: &Change<'_, E>, quest: FormId) -> Result<Progress, Refusal> {
     let now = progress(change.read(QUESTS), change.forms(), quest);
-    now.ok_or_else(|| impossible(format!("there is no quest {quest}")))
+    now.ok_or_else(|| no_quest(quest))
+}
+
+fn no_quest(quest: FormId) -> Refusal {
+    impossible(format!("there is no quest {quest}"))
+}
+
+/// The number can be one that no stage can have.
+pub(crate) fn no_stage(quest: FormId, stage: impl Display) -> Refusal {
+    impossible(format!("the quest {quest} has no stage {stage}"))
+}
+
+/// The number can be one that no objective can have.
+pub(crate) fn no_objective(quest: FormId, objective: impl Display) -> Refusal {
+    impossible(format!("the quest {quest} has no objective {objective}"))
 }
 
 /// Says what happened.

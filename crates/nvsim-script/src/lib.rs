@@ -30,6 +30,7 @@ mod body;
 pub mod capabilities;
 mod event;
 mod game_mode;
+mod players;
 mod section;
 mod table;
 #[cfg(test)]
@@ -44,9 +45,10 @@ pub use body::{Body, BodyCtx, Recording};
 pub use commands::ScriptCommand;
 pub use event::ScriptEvent;
 pub use game_mode::{GameMode, STEPS_OF_A_TICK};
+pub use players::{Players, is_the_player};
 pub use section::ScriptSection;
 pub use table::{BindProblem, CallError, FunctionTable};
-pub use value::Value;
+pub use value::{Value, form_at, int_at};
 
 /// The permission to change what scripts keep, `script.write`.
 pub const WRITE: Permission = Permission::new("script", Level::Write);

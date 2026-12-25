@@ -9,9 +9,9 @@ A row says that a function exists, what it takes and what it returns. **Body** s
 | jip-ln | 25 | 0 | 0 | 25 |
 | johnnyguitar | 6 | 0 | 0 | 6 |
 | showoff | 3 | 0 | 0 | 3 |
-| vanilla | 6 | 0 | 0 | 5 |
+| vanilla | 14 | 8 | 0 | 13 |
 | xnvse | 132 | 0 | 0 | 131 |
-| **All** | 172 | 0 | 0 | 170 |
+| **All** | 180 | 8 | 0 | 178 |
 
 ## `jip_auxiliary_variables` (jip-ln, 10 rows)
 
@@ -77,6 +77,19 @@ A row says that a function exists, what it takes and what it returns. **Body** s
 | `PlayMusic` | `musicName: form` | nothing | Plays a music type. | sound | writes | no | [page](https://geckwiki.com/index.php?title=PlayMusic) |
 | `MenuMode` | `[MenuType: int]` | int | Returns 1 while a menu is open, or with a menu code while that menu is open. | ui | reads | no | [page](https://geckwiki.com/index.php?title=MenuMode_(Function)) |
 | `ExitGame` | none | nothing | Plays the credits and goes back to the main menu. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=ExitGame) |
+
+## `vanilla_quests` (vanilla, 8 rows)
+
+| Function | Parameters | Returns | What it does | Needs | Effect | Body | Source |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `GetStage` | `quest: form` | int | Returns the highest stage of a quest that was ever set. | quests | reads | yes | [page](https://geckwiki.com/index.php?title=SetStageAlt) |
+| `SetStage` | `quest: form`, `stage: int` | nothing | Sets a stage of a quest, which starts the quest and does what the stage holds. | quests | writes | yes | [page](https://geckwiki.com/index.php?title=Bethsoft_Tutorial_Basic_Quest) |
+| `StartQuest` | `quest: form` | nothing | Starts a quest. | quests | writes | yes | [page](https://geckwiki.com/index.php?title=Quest_scripts) |
+| `StopQuest` | `quest: form` | nothing | Stops a quest. Its script runs no more. | quests | writes | yes | [page](https://geckwiki.com/index.php?title=Quest_scripts) |
+| `GetObjectiveDisplayed` | `quest: form`, `objective: int` | int | Returns 1 when an objective of a quest is shown to the player, and 0 when it is not. | quests | reads | yes | [page](https://geckwiki.com/index.php?title=DecompileScript) |
+| `GetObjectiveCompleted` | `quest: form`, `objective: int` | int | Returns 1 when an objective of a quest is completed, and 0 when it is not. | quests | reads | yes | [page](https://geckwiki.com/index.php?title=DecompileScript) |
+| `SetObjectiveDisplayed` | `quest: form`, `objective: int`, `displayed: int` | nothing | Shows an objective of a quest to the player with 1, which starts the quest, and hides it with 0. | quests | writes | yes | [page](https://geckwiki.com/index.php?title=Quest_and_Dialogue_Tutorial) |
+| `SetObjectiveCompleted` | `quest: form`, `objective: int`, `completed: int` | nothing | Marks an objective of a quest as completed with 1, and takes that back with 0. | quests | writes | yes | [page](https://geckwiki.com/index.php?title=Quest_and_Dialogue_Tutorial) |
 
 ## `xnvse_actors_and_quests` (xnvse, 9 rows)
 
