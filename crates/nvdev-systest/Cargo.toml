@@ -31,12 +31,14 @@ nvbase-files = { path = "../nvbase-files" }
 nvdata-bsa = { path = "../nvdata-bsa" }
 nvdata-dds = { path = "../nvdata-dds" }
 nvdata-esm = { path = "../nvdata-esm" }
+nvdata-face = { path = "../nvdata-face" }
 nvdata-inflate = { path = "../nvdata-inflate" }
 nvdata-nif = { path = "../nvdata-nif" }
 nvdata-records = { path = "../nvdata-records" }
 nvdata-resolve = { path = "../nvdata-resolve" }
 nvdata-script = { path = "../nvdata-script" }
 nvdata-testkit = { path = "../nvdata-testkit" }
+nvdata-tree = { path = "../nvdata-tree" }
 nvdev-synth = { path = "../nvdev-synth" }
 nvplay-install = { path = "../nvplay-install" }
 nvplay-ownership = { path = "../nvplay-ownership" }

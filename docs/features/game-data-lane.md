@@ -2,15 +2,15 @@
 
 Summary: see how far the engine gets with every file of your own games, and run every reader on them; you get counts and no content.
 
-`cargo xtask game-data` is test level T3. It runs the readers of this repository (archives, plugins, programs,
-file precedence, records, script bytecode, meshes and textures) over the game files you own, on your machine. It tells
-you counts and kinds of failure. It never prints or keeps a byte of a game file. A change that ports, merges or alters a
-reader of game files lands only after this lane passed on a machine that has the game
+`cargo xtask game-data` is test level T3. It runs the readers of this repository (archives, plugins, programs, file
+precedence, records, script bytecode, meshes, textures, faces and trees) over the game files you own, on your machine.
+It tells you counts and kinds of failure. It never prints or keeps a byte of a game file. A change that ports, merges or
+alters a reader of game files lands only after this lane passed on a machine that has the game
 ([ADR 0026](../adr/0026-test-homes-and-cheap-gates.md)).
 
 ## State
 
-Built. Fifteen test files in the root workspace and one in the engine workspace make up the lane. It needs a real install,
+Built. Sixteen test files in the root workspace and one in the engine workspace make up the lane. It needs a real install,
 so CI does not run it on a pull request; it runs on machines that have the game.
 
 ## How to make a report that you can send
@@ -122,11 +122,11 @@ The task sets `NVENGINE_GAME_DATA_REQUIRED=1` itself.
   `engine/crates/nvengine-systest/tests/every_asset/`. Nextest profile `game-data` in `.config/nextest.toml`. Helper:
   `nvdata_testkit::game_data` in [`nvdata-testkit`](../../crates/nvdata-testkit/).
 - Test files: `crates/nvdata-bsa/tests/game_data_archives.rs`, `crates/nvdata-esm/tests/game_data_plugins.rs`,
-  `crates/nvdata-pe/tests/game_data_executables.rs`, `crates/nvdata-vfs/tests/game_data_precedence.rs` and eleven in
+  `crates/nvdata-pe/tests/game_data_executables.rs`, `crates/nvdata-vfs/tests/game_data_precedence.rs` and twelve in
   `crates/nvdev-systest/tests/` (`assets`, `load_order`, `lodwright_plugins`, `loot_plugins`, `observed_archives`,
-  `observed_plugins`, `observed_textures`, `records`, `script_decode`, `table_files`, `ttwright_archives`), and
-  `engine/crates/nvengine-systest/tests/game_data_table_engine.rs`. The three observed files count what the specs in
-  `specs/observations/` claim and print numbers only.
+  `observed_faces_lips_and_trees`, `observed_plugins`, `observed_textures`, `records`, `script_decode`, `table_files`,
+  `ttwright_archives`), and `engine/crates/nvengine-systest/tests/game_data_table_engine.rs`. The four observed files count
+  what the specs in `specs/observations/` claim and print numbers only.
 - Components: [nvdata](../components/nvdata.md), [nvdev](../components/nvdev.md). The rules for game data are in
   [LEGAL.md](../../LEGAL.md). The unit tests of the task are in `xtask/src/game_data.rs`.
 - Fixtures without a game: [synthetic worlds](synthetic-worlds.md).
