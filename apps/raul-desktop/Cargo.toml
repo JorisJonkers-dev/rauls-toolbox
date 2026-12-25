@@ -1,0 +1,59 @@
+# Raul's window: a Tauri shell around the front end in ../raul-ui (docs/adr/0052). It is a workspace of its own with its own
+# lock file, so that nobody needs the libraries of a web view to build or check the command line.
+#
+# Without the feature `window` nothing of Tauri is compiled: everything but the thin edge in src/main.rs is the library, and
+# its tests need neither a screen nor a web view. docs/features/desktop-window.md says how to build the window.
+[workspace]
+
+[package]
+name = "raul-desktop"
+description = "Raul's window: the front end in the web view of the system, over the jobs of raul"
+edition = "2024"
+license = "GPL-3.0-only"
+publish = false
+rust-version = "1.100"
+version = "0.0.0"
+
+[package.metadata.raul]
+role = "app"
+
+[features]
+# The window itself. `custom-protocol` makes Tauri serve the front end that is built into the program, in every build.
+window = ["dep:tauri", "dep:tauri-build"]
+
+[[bin]]
+name = "raul-desktop"
+path = "src/main.rs"
+required-features = ["window"]
+
+[dependencies]
+nvbase-process = { path = "../../crates/nvbase-process" }
+tauri = { version = "=2.13.1", default-features = false, features = ["custom-protocol", "wry", "x11"], optional = true }
+tracing = "0.1.44"
+
+[dev-dependencies]
+serde_json = "1"
+
+[build-dependencies]
+tauri-build = { version = "=2.8.1", default-features = false, optional = true }
+
+[lints.rust]
+missing_docs = "warn"
+unsafe_code = "forbid"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+
+# As in the root workspace.
+[profile.dev]
+debug = "line-tables-only"
+opt-level = 1
+
+[profile.dev.package."*"]
+debug = false
+opt-level = 3
+
+[profile.ci]
+debug = "line-tables-only"
+incremental = false
+inherits = "dev"
