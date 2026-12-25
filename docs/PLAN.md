@@ -574,7 +574,7 @@ A pull request builds and tests only what its change can affect. The merge queue
 | pr.yml | pull\_request | `plan`; `guard` (game-data guard, ledger check, upstream scan of the diff, clone check, DCO, SPDX headers, naming lint, `xtask deps`, file rules, lock-diff rule, `claim-scope`, conventional title with crate scope); `fmt`; `clippy` and `test` on Linux for affected crates; `cargo xtask catalogue check --base`; macOS and Windows tests only for affected platform-sensitive crates (render, audio, paths, store, GUI) or with the label `all-os`; `deny` when manifests or locks change; the i686 Windows build when `nvdev-harness` changes |
 | merge-queue.yml | merge\_group | Both workspaces, T0 to T2, on all three platforms |
 | nightly.yml | Schedule, `workflow_dispatch` | Full T0 to T2; fuzzing; cargo-mutants on crates changed in the last day; coverage; unused-dependency check; T3 on runners labelled `game-data`; T4 on `gpu-*` runners. Data lanes call `cargo xtask lab …`. |
-| pages.yml | Push to `main`, after nightly | `cargo xtask tally ingest` and `tally site`, lab numbers, deploy to GitHub Pages (section 15) |
+| pages.yml | Push to `main`, after nightly | `cargo xtask tally ingest` and `cargo xtask tally site`, lab numbers, deploy to GitHub Pages (section 15) |
 | imports.yml | Daily | The scout fetches and scans every source and writes the upstream digest |
 | `claims.yml`, `digest.yml` | Issue comments, schedule | Claim bot, expiry sweep, daily digest (section 16) |
 | release.yml | release-please | Builds and signs installers per product and platform; installer smoke tests |

@@ -153,7 +153,7 @@ no others: `[scan] paths` in `catalogue/<product>/tally.toml` lists their flat f
 fails; the `Catalogue ids` job of `pr.yml` runs it with `--base`, so a removed id fails too. Run
 by hand, a catalogue is `cargo xtask tally check --root . --catalogue catalogue/<product>`; tally's own is
 `cargo xtask tally check --root crates/tally --catalogue ../../catalogue/tally`. The ttwright catalogue
-reads `target/contracts.json`, which the task writes with `ttwright contracts --json` first
+reads `target/contracts.json`, which the task writes first with an example of `ttwright-contract`
 (`cargo xtask catalogue prepare` does only that, for `tally report`).
 
 An item whose evidence is a document of the old repository that was not brought over cannot
@@ -362,15 +362,15 @@ mods or the network.
    cleared environment and these variables, as `crates/raul-testkit/src/sandbox.rs` sets them for tests: `HOME`,
    `USERPROFILE`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME`, `XDG_CACHE_HOME`, `APPDATA`, `LOCALAPPDATA`,
    `TMPDIR`, `TMP`, `TEMP`, `RAUL_CONFIG_DIR` and `RAUL_DATA_DIR`, all inside the sandbox.
-3. **Game and mod folders are read-only sources.** Point only inputs at them (`--data`, `--base` of a read-only
-   command, `--fnv`, `--fo3`); every output, instance, staging, prefix or deploy folder is in the sandbox. Do not
+3. **Game and mod folders are read-only sources.** Point only inputs at them (`--game`, `--data` of a read-only
+   command); every Instance, Staging tree, prefix and other output is in the sandbox. Do not
    point `raul setup` or `raul profile stage` at a real game folder: they link its files into the staging tree. Build a
-   small base copy in the sandbox instead (a copied plugin or two, and the files `nvmod doctor --base` expects).
+   small copy of the game in the sandbox instead (a copied plugin or two, and the files that `raul game find` looks for).
 4. **Measure** with `/usr/bin/time -l` (peak memory) and a time limit (`perl -e 'alarm N; exec @ARGV'`); keep
    the stderr tail. Report counts, verdicts, exit codes and timings, never names from a game or mod file
    (LEGAL.md, rule 1).
-5. **No network.** Skip `raul update check|download`, `raul nexus`, `raul modlist fetch`, `nvmod sort
-   --fetch-masterlist` and `nvmod tools fetch`; give `loot-rs` and `nvmod sort` a masterlist file you wrote.
+5. **No network.** Skip whatever downloads: `raul update`, `raul engine update`, `raul modlist fetch`, `raul modlist fill`,
+   `raul tools fetch` and `raul sort rules update`. Give `raul sort --masterlist` a file you wrote.
 6. **Check an order yourself:** read the `MAST` records of each plugin and require every master earlier in the
    list and every master-flagged plugin before the first plain one.
 7. **Workflows:** see "Running the pull request jobs locally with act" in [ci.md](ci.md). Run from a plain clone,
