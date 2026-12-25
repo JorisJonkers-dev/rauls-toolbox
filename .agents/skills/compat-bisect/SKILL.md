@@ -18,9 +18,9 @@ Role: compat tester.
 ## Steps
 
 1. Run the static gate: `raul compat static <list>`. It needs no play session.
-2. If it passes, run the play gate through the lab: `lab mod smoke <list>`. It installs into a side Instance, never the owner's own.
+2. If it passes, run the play gate through the lab: `cargo xtask lab mod smoke <list>`. It installs into a side Instance, never the owner's own.
 3. On a failure, halve the list and rerun until one mod, or one pair, remains.
-4. Read the failing run: `lab logs summary <run_id>`.
+4. Read the failing run: `cargo xtask lab logs summary <run_id>`.
 5. File one Bug per failing mod with the mod's name and public page, the gate, and the first error line. Do not attach the mod or any of its files.
 6. Record the verdict for the mod's compatibility page.
 
@@ -37,4 +37,4 @@ Role: compat tester.
 
 ## Not available yet
 
-- Not available yet: `raul compat` arrives in phase 7 as a stub; `lab mod smoke` arrives with lab phase L4.
+- Not available yet: `raul compat` arrives in phase 7 as a stub; `cargo xtask lab mod smoke` arrives with lab phase L4.

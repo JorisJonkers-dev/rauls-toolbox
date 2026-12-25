@@ -202,7 +202,8 @@ jobs:
       - name: Clippy for Linux
         if: env.AFFECTED == 'true'
         working-directory: ${{ env.DIR }}
-        run: cargo clippy --workspace --all-targets --profile ci -- -D warnings
+        # With the development lab, which no other step compiles. The next step reads the player's build.
+        run: cargo clippy --workspace --all-targets --profile ci ${{ matrix.workspace == 'root' && '--features raul/lab' || '' }} -- -D warnings
       - name: Clippy for Windows and macOS
         if: env.AFFECTED == 'true'
         working-directory: ${{ env.DIR }}

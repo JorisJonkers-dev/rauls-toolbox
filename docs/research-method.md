@@ -160,7 +160,7 @@ One loop answers one question.
    A hypothesis that no result could prove wrong is not ready.
 2. **Probe.** Write the scenario as data under `registry/scenarios/`. It drives the game only
    through the allowed ways above.
-3. **Capture.** Run it with `lab parity record <scenario>`. The owner of the machine confirms
+3. **Capture.** Run it with `cargo xtask lab parity record <scenario>`. The owner of the machine confirms
    each capture. The capture stays in the private store; the request gets its handle.
 4. **Compare.** Compare the recorded values with the expectation. Run it at least three times;
    say how much the values vary.

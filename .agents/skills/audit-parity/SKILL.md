@@ -15,8 +15,8 @@ Load the `copyright-rules` skill first. Its stop conditions apply to every step 
 
 ## Steps
 
-1. Query trends: `lab history query --metric parity`.
-2. List scenarios under `registry/scenarios/` and compare with the lab's list: `lab queue status` and `lab parity next`.
+1. Query trends: `cargo xtask lab history query --metric parity`.
+2. List scenarios under `registry/scenarios/` and compare with the lab's list: `cargo xtask lab queue status` and `cargo xtask lab parity next`.
 3. List `nvsim` crates that have a spec but no scenario.
 4. Search for an existing issue before filing: `gh issue list --search <key>`.
 5. File one issue per finding with the path, the rule or check it breaks, and the command that shows it. Fix nothing in the audit itself.
@@ -35,4 +35,4 @@ Load the `copyright-rules` skill first. Its stop conditions apply to every step 
 
 ## Not available yet
 
-- Not available yet: `lab` arrives in phase 9; parity tools in phase 10.
+- Not available yet: jobs, logs and history of the lab arrive in phase 9; parity tools in phase 10.

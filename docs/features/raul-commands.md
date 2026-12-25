@@ -40,6 +40,8 @@ Partly built. The new `raul` is built from a registry of jobs ([ADR 0056](../adr
 | `raul update` | [self-update.md](self-update.md) |
 | `raul verify` | [verify-install.md](verify-install.md) |
 
+A build with the feature `lab`, for work on this repository, also has `raul lab` ([lab.md](lab.md)). No release has it.
+
 `raul schema` prints the JSON Schemas of the jobs, and `raul mcp` serves them to an assistant, except those that
 are for the person only, such as `logs`, `account` and `update` ([raul-mcp.md](raul-mcp.md)). Of the commands planned in
 section 8.5 of [PLAN.md](../PLAN.md), `game get`, `game verify` and `compat` are not in the new program.

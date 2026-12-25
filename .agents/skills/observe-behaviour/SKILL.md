@@ -44,4 +44,4 @@ Role: builder (writes the request), observer (runs the probe on a machine that h
 
 ## Not available yet
 
-- Not available yet: `lab parity record` and the capture plugin arrive in phase 10. Until then a request can be written and merged with status `open`, and rung 2 requests can be answered with `nvdata` tools as they arrive.
+- Not available yet: `cargo xtask lab parity record` and the capture plugin arrive in phase 10. Until then a request can be written and merged with status `open`, and rung 2 requests can be answered with `nvdata` tools as they arrive.

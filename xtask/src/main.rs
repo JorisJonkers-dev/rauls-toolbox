@@ -24,6 +24,7 @@ mod game_data;
 mod git;
 mod guard;
 mod hook;
+mod lab;
 mod ledger;
 mod lint;
 mod meta;
@@ -109,6 +110,8 @@ enum Task {
     Features(features::FeaturesArgs),
     /// Write a synthetic world (fake installs, mod archives, an installer package) to try the programs on.
     Synth(synth::SynthArgs),
+    /// Run a command of the development lab (`status`, `runs list`, `fixture generate`, `engine check`).
+    Lab(lab::LabArgs),
     /// Run a command of the feature catalogue tool (`check`, `report`, `refs`, `ingest`, `ids`, `doc`).
     Tally(tally::TallyArgs),
     /// Write the job descriptions the front end is built with from `raul schema`; with `--check`, only compare.
@@ -157,7 +160,9 @@ fn run(task: &Task) -> Result<()> {
         Task::GameData(args) => game_data::run(args),
         Task::Features(args) => features::run(args),
         Task::Synth(args) => synth::run(args),
-        Task::Tally(_) => unreachable!("main runs tally and returns its exit code"),
+        Task::Lab(_) | Task::Tally(_) => {
+            unreachable!("main runs the lab and tally and returns their exit codes")
+        }
         Task::UiSchema(args) => ui_schema::run(args),
         Task::Bench(args) => bench::run(args),
     }
@@ -165,11 +170,13 @@ fn run(task: &Task) -> Result<()> {
 
 fn main() -> ExitCode {
     let task = Cli::parse().task;
-    if let Task::Tally(args) = &task {
-        return tally::run(args);
-    }
-    match run(&task) {
-        Ok(()) => ExitCode::SUCCESS,
+    let done = match &task {
+        Task::Tally(args) => Ok(tally::run(args)),
+        Task::Lab(args) => lab::run(args),
+        other => run(other).map(|()| ExitCode::SUCCESS),
+    };
+    match done {
+        Ok(code) => code,
         Err(error) => {
             eprintln!("error: {error:#}");
             ExitCode::FAILURE

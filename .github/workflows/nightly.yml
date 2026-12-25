@@ -56,10 +56,11 @@ jobs:
         with:
           tools: aqua:nextest-rs/nextest/cargo-nextest
           cache-key: ${{ matrix.workspace }}
+      # With the development lab in `raul`. Every other test run is of the player's build.
       - name: Tests
         working-directory: ${{ env.DIR }}
         run: >
-          cargo nextest run --workspace --tests --cargo-profile ci --profile ci
+          cargo nextest run --workspace --tests --cargo-profile ci --profile ci ${{ matrix.workspace == 'root' && '--features raul/lab' || '' }}
           --config-file "$GITHUB_WORKSPACE/.config/nextest.toml"
       # pages.yml reads these: an item counts as covered only when its test passed on all
       # three platforms.
