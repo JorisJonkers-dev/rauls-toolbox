@@ -43,6 +43,9 @@ pub const PROGRAM: &str = "nv-rs-engine";
 /// The pointer file in the engine store.
 pub const POINTER_FILE: &str = "active.json";
 
+/// The start of the name of an engine that is being deleted.
+const REMOVED: &str = ".removed-";
+
 /// The version of the engine linked into this build (`engine/crates/nvengine`, read from the root release manifest by `build.rs`). It runs
 /// when no engine package is active.
 pub const BUILT_IN_VERSION: &str = env!("NV_RS_VERSION");
@@ -81,7 +84,8 @@ pub enum Channel {
 
 /// What is said when a channel offers no engine. Stable offers only engines the Toolbox has tested, and no engine build has
 /// been tested and listed yet; the message says so, and that Rolling exists.
-fn none_offered(channel: Channel) -> String {
+#[must_use]
+pub fn none_offered(channel: Channel) -> String {
     let base = format!("no engine is offered on the {} channel", channel.name());
     match channel {
         Channel::Stable => format!(
@@ -416,34 +420,90 @@ pub fn set_channel(root: &Path, channel: Channel) -> Result<Status, String> {
     status(root)
 }
 
+/// Why an engine is not removed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kept {
+    /// It is the one that runs.
+    Active,
+    /// It is the one Go back returns to.
+    Previous,
+    /// It is not in the store.
+    NotInstalled,
+}
+
+impl Status {
+    /// Why the engine `version` is not removed. None when it can be.
+    #[must_use]
+    pub fn kept(&self, version: &str) -> Option<Kept> {
+        if self.active.as_deref() == Some(version) {
+            Some(Kept::Active)
+        } else if self.previous.as_deref() == Some(version) {
+            Some(Kept::Previous)
+        } else if self.installed.iter().any(|v| v == version) {
+            None
+        } else {
+            Some(Kept::NotInstalled)
+        }
+    }
+}
+
+/// Deletes what an earlier [`remove`] left, such as a file that another program held then.
+fn sweep(root: &Path) {
+    for entry in fs::read_dir(root).into_iter().flatten().flatten() {
+        if entry.file_name().to_string_lossy().starts_with(REMOVED) {
+            let _ = fs::remove_dir_all(entry.path());
+        }
+    }
+}
+
 /// Removes the installed engine `version` from the store. The one that runs and the one Go back returns to are kept.
 ///
 /// # Errors
 /// When it is not installed, is in use, or cannot be removed.
 pub fn remove(root: &Path, version: &str) -> Result<Status, String> {
-    let p = read_pointer(root)?;
-    if p.active.as_deref() == Some(version) || p.previous.as_deref() == Some(version) {
-        return Err(format!(
-            "engine {version} is in use or is the one Go back returns to, so it is kept"
-        ));
+    match status(root)?.kept(version) {
+        Some(Kept::Active | Kept::Previous) => {
+            return Err(format!(
+                "engine {version} is in use or is the one Go back returns to, so it is kept"
+            ));
+        }
+        Some(Kept::NotInstalled) => return Err(format!("engine {version} is not installed")),
+        None => {}
     }
-    if !installed(root).iter().any(|v| v == version) {
-        return Err(format!("engine {version} is not installed"));
-    }
-    fs::remove_dir_all(root.join(version))
-        .map_err(|e| format!("engine {version} cannot be removed ({})", e.kind()))?;
+    let failed = |e: std::io::Error| format!("engine {version} cannot be removed ({})", e.kind());
+    // Out of the list first, so that an engine whose files go only in part is not taken for a whole one.
+    let gone = root.join(format!("{REMOVED}{version}"));
+    sweep(root);
+    fs::rename(root.join(version), &gone).map_err(failed)?;
+    fs::remove_dir_all(&gone).map_err(failed)?;
     status(root)
+}
+
+/// The engine that Go back returns to.
+///
+/// # Errors
+/// When there is none, or its folder is gone.
+pub fn earlier(root: &Path) -> Result<String, String> {
+    let status = status(root)?;
+    let previous = status
+        .previous
+        .ok_or("there is no earlier engine to go back to")?;
+    if status.installed.contains(&previous) {
+        Ok(previous)
+    } else {
+        Err(format!(
+            "engine {previous}, the earlier one, is not installed any more"
+        ))
+    }
 }
 
 /// Goes back to the previous engine: the two pointers swap, so Go back again returns to this one.
 ///
 /// # Errors
-/// When there is no previous engine, or the pointer cannot be written.
+/// When there is no previous engine, its folder is gone, or the pointer cannot be written.
 pub fn rollback(root: &Path) -> Result<Status, String> {
+    let previous = earlier(root)?;
     let mut p = read_pointer(root)?;
-    let Some(previous) = p.previous.take() else {
-        return Err("there is no earlier engine to go back to".to_owned());
-    };
     p.previous = p.active.replace(previous);
     write_pointer(root, &p)?;
     status(root)
@@ -526,15 +586,85 @@ pub struct Installed {
     pub reused: bool,
 }
 
-/// Installs the newest engine the channel offers (or the one named by `to`) next to the active one and makes it
-/// active. The archive is checked against its `SHA256SUMS` line, unpacked into a staging folder, asked to describe
-/// itself and to run its own install check against `instance`, and refused (and removed) if either fails. Only then
-/// does the pointer switch, and the switch takes effect at the next play. The previous engine stays active on any
-/// failure.
+/// Why an engine was not installed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum UpdateError {
+    /// The channel offers none, or not the one that was asked for.
+    NotOffered(String),
+    /// What was downloaded is not what its release says, or is no engine that this program can use.
+    Bad(String),
+    /// The network, the storage or the engine's own check failed.
+    Failed(String),
+}
+
+impl std::fmt::Display for UpdateError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let (Self::NotOffered(why) | Self::Bad(why) | Self::Failed(why)) = self;
+        f.write_str(why)
+    }
+}
+
+impl std::error::Error for UpdateError {}
+
+impl From<String> for UpdateError {
+    fn from(why: String) -> Self {
+        Self::Failed(why)
+    }
+}
+
+/// The engine of `all` that an update gets: the newest one that `channel` offers, or the one named by `to`.
+fn choose(
+    all: &[Candidate],
+    channel: Channel,
+    tested: &[&str],
+    to: Option<&str>,
+) -> Result<Candidate, UpdateError> {
+    let Some(version) = to else {
+        return offered(all, channel, tested)
+            .ok_or_else(|| UpdateError::NotOffered(none_offered(channel)));
+    };
+    let found = all.iter().find(|c| c.version == version).ok_or_else(|| {
+        UpdateError::NotOffered(format!("engine {version} is not published for this system"))
+    })?;
+    if channel == Channel::Stable && !tested.contains(&version) {
+        return Err(UpdateError::NotOffered(format!(
+            "engine {version} is not tested with this Toolbox yet, so Stable does not offer it"
+        )));
+    }
+    Ok(found.clone())
+}
+
+/// The engine that [`install`] would get for the store `root`. It reads the release list and changes nothing.
 ///
 /// # Errors
-/// The plain words of why nothing was installed. The store is left as it was. Without an `instance` nothing is
-/// checked, so nothing is installed.
+/// As [`install`], as far as the list tells.
+pub fn wanted(
+    root: &Path,
+    fetcher: &dyn Fetcher,
+    system: &str,
+    tested: &[&str],
+    to: Option<&str>,
+) -> Result<Candidate, UpdateError> {
+    let channel = read_pointer(root)?.channel;
+    let all = candidates(&read(fetcher, RELEASES_URL)?, system)?;
+    choose(&all, channel, tested, to)
+}
+
+/// What is new in the engine `chosen`. The notes are optional: a manifest that is not there or cannot be read has none.
+#[must_use]
+pub fn notes(fetcher: &dyn Fetcher, chosen: &Candidate) -> Vec<String> {
+    let text = chosen
+        .manifest_url
+        .as_deref()
+        .and_then(|url| read(fetcher, url).ok());
+    text.and_then(|text| manifest_notes(&text).ok())
+        .unwrap_or_default()
+}
+
+/// [`install`] for a caller that only tells the words of an error.
+///
+/// # Errors
+/// As [`install`].
 #[allow(clippy::too_many_arguments)]
 pub fn update(
     root: &Path,
@@ -546,35 +676,41 @@ pub fn update(
     to: Option<&str>,
     progress: &mut dyn FnMut(Progress),
 ) -> Result<Installed, String> {
+    install(root, fetcher, probe, system, tested, instance, to, progress)
+        .map_err(|error| error.to_string())
+}
+
+/// Installs the newest engine the channel offers (or the one named by `to`) next to the active one and makes it
+/// active. The archive is checked against its `SHA256SUMS` line, unpacked into a staging folder, asked to describe
+/// itself and to run its own install check against `instance`, and refused (and removed) if either fails. Only then
+/// does the pointer switch, and the switch takes effect at the next play. The previous engine stays active on any
+/// failure.
+///
+/// # Errors
+/// The plain words of why nothing was installed. The store is left as it was. Without an `instance` nothing is
+/// checked, so nothing is installed.
+#[allow(clippy::too_many_arguments)]
+pub fn install(
+    root: &Path,
+    fetcher: &dyn Fetcher,
+    probe: &dyn Probe,
+    system: &str,
+    tested: &[&str],
+    instance: Option<&Path>,
+    to: Option<&str>,
+    progress: &mut dyn FnMut(Progress),
+) -> Result<Installed, UpdateError> {
     let instance = instance.ok_or_else(|| {
         "the engine check runs against an Instance, and none is configured (raul config sets one)"
             .to_owned()
     })?;
-    let mut pointer = read_pointer(root)?;
+    sweep(root);
+    let pointer = read_pointer(root)?;
     progress(Progress {
         phase: "download",
         message: "Looking for the engine".to_owned(),
     });
-    let list = read(fetcher, RELEASES_URL)?;
-    let all = candidates(&list, system)?;
-    let chosen = match to {
-        Some(v) => {
-            let found = all
-                .iter()
-                .find(|c| c.version == v)
-                .cloned()
-                .ok_or_else(|| format!("engine {v} is not published for this system"))?;
-            if pointer.channel == Channel::Stable && !tested.contains(&v) {
-                return Err(format!(
-                    "engine {v} is not tested with this Toolbox yet, so Stable does not offer it"
-                ));
-            }
-            found
-        }
-        None => {
-            offered(&all, pointer.channel, tested).ok_or_else(|| none_offered(pointer.channel))?
-        }
-    };
+    let chosen = wanted(root, fetcher, system, tested, to)?;
     if pointer.active.as_deref() == Some(chosen.version.as_str()) {
         return Ok(Installed {
             active: chosen.version,
@@ -602,6 +738,8 @@ pub fn update(
         phase: "switch",
         message: format!("Making engine {} the active one", chosen.version),
     });
+    // Read again: the download takes a while, and the channel may have been set meanwhile.
+    let mut pointer = read_pointer(root)?;
     pointer.previous = pointer.active.replace(chosen.version.clone());
     write_pointer(root, &pointer)?;
     Ok(Installed {
@@ -619,10 +757,11 @@ fn install_into(
     probe: &dyn Probe,
     instance: &Path,
     progress: &mut dyn FnMut(Progress),
-) -> Result<(), String> {
+) -> Result<(), UpdateError> {
     fs::create_dir_all(stage)
         .map_err(|e| format!("{} cannot be made ({})", stage.display(), e.kind()))?;
-    let archive = stage.join(&chosen.archive_name);
+    // A name of our own: the one of the release page could lead out of the folder.
+    let archive = stage.join("archive");
     let sums = stage.join("SHA256SUMS");
     progress(Progress {
         phase: "download",
@@ -636,18 +775,23 @@ fn install_into(
     });
     let text = fs::read_to_string(&sums)
         .map_err(|e| format!("SHA256SUMS cannot be read ({})", e.kind()))?;
-    let listed = verify::parse_sums(&text).map_err(|e| e.to_string())?;
+    let listed = verify::parse_sums(&text).map_err(|e| UpdateError::Bad(e.to_string()))?;
     let want = listed
         .iter()
         .find(|(name, _)| *name == chosen.archive_name)
         .map(|(_, hash)| hash.clone())
-        .ok_or_else(|| format!("{} is not listed in SHA256SUMS", chosen.archive_name))?;
+        .ok_or_else(|| {
+            UpdateError::Bad(format!(
+                "{} is not listed in SHA256SUMS",
+                chosen.archive_name
+            ))
+        })?;
     let got = verify::hash_file(&archive).map_err(|e| e.to_string())?;
     if got != want {
-        return Err(format!(
+        return Err(UpdateError::Bad(format!(
             "the download of engine {} does not match its checksum",
             chosen.version
-        ));
+        )));
     }
     progress(Progress {
         phase: "unpack",
@@ -659,20 +803,24 @@ fn install_into(
     } else {
         extract::extract_tar_gz(&archive, &unpacked, 0, Limits::default())
     }
-    .map_err(|e| e.to_string())?;
-    let binary = find_program(&unpacked)
-        .ok_or_else(|| format!("engine {} has no {PROGRAM} program", chosen.version))?;
+    .map_err(|e| UpdateError::Bad(e.to_string()))?;
+    let binary = find_program(&unpacked).ok_or_else(|| {
+        UpdateError::Bad(format!(
+            "engine {} has no {PROGRAM} program",
+            chosen.version
+        ))
+    })?;
     progress(Progress {
         phase: "check",
         message: "Asking the engine what it is".to_owned(),
     });
     let described = probe.describe(&binary)?;
-    compatible(&described)?;
+    compatible(&described).map_err(UpdateError::Bad)?;
     if described.engine.version != chosen.version {
-        return Err(format!(
+        return Err(UpdateError::Bad(format!(
             "the archive is engine {} but says {}",
             chosen.version, described.engine.version
-        ));
+        )));
     }
     progress(Progress {
         phase: "check",
@@ -683,7 +831,8 @@ fn install_into(
         .map_err(|e| format!("{} cannot be made ({})", root.display(), e.kind()))?;
     let dest = root.join(&chosen.version);
     fs::rename(&unpacked, &dest)
-        .map_err(|e| format!("{} cannot be put in place ({})", dest.display(), e.kind()))
+        .map_err(|e| format!("{} cannot be put in place ({})", dest.display(), e.kind()))?;
+    Ok(())
 }
 
 /// The program in an unpacked archive. It sits at the top of the archive, so the engine runs from
@@ -703,13 +852,19 @@ pub fn nvengine_program(data: &Path) -> PathBuf {
     data.join("engines").join("nvengine").join(name)
 }
 
+/// The store of the nv-rs engines under the data folder `data`.
+#[must_use]
+pub fn store(data: &Path) -> PathBuf {
+    data.join("engine")
+}
+
 /// The program of the active nv-rs engine in the store under the data folder `data`. None when no version is active, or
 /// its folder has no program.
 ///
 /// # Errors
 /// When the pointer file cannot be read.
 pub fn nv_rs_program(data: &Path) -> Result<Option<PathBuf>, String> {
-    let store = data.join("engine");
+    let store = store(data);
     let active = read_pointer(&store)?.active;
     Ok(active.and_then(|version| find_program(&store.join(version))))
 }
@@ -917,9 +1072,12 @@ mod tests {
                 .unwrap_err()
                 .contains("not installed")
         );
+        // What an earlier remove could not delete goes with the next one.
+        let left = dir.path().join(".removed-0.25.0");
+        fs::create_dir_all(left.join("data")).unwrap();
         let after = remove(dir.path(), "0.26.0").unwrap();
         assert_eq!(after.installed, ["0.28.0", "0.27.0"]);
-        assert!(!dir.path().join("0.26.0").exists());
+        assert!(!dir.path().join("0.26.0").exists() && !left.exists());
     }
 
     #[test]
@@ -940,6 +1098,9 @@ mod tests {
             },
         )
         .unwrap();
+        let why = rollback(dir.path()).unwrap_err();
+        assert!(why.ends_with("is not installed any more"), "{why}");
+        fs::create_dir_all(dir.path().join("0.27.0")).unwrap();
         let back = rollback(dir.path()).unwrap();
         assert_eq!(
             (back.active.as_deref(), back.previous.as_deref()),
@@ -1080,6 +1241,99 @@ mod tests {
         assert_eq!(installed(dir.path()), Vec::<String>::new());
         assert!(!dir.path().join(".staging-0.27.0").exists());
         assert_eq!(read_pointer(dir.path()).unwrap(), Pointer::default());
+    }
+
+    #[test]
+    fn a_name_of_the_release_page_leads_no_file_out_of_the_folder() {
+        let dir = TempDir::new("engine");
+        let root = dir.path().join("store");
+        let bytes = archive(b"program");
+        let mut net = net_with(
+            bytes.clone(),
+            format!("{}  ../../linux.tar.gz\n", sha(&bytes)),
+        );
+        let list = LIST.replace("nv-rs-linux-x86_64.tar.gz", "../../linux.tar.gz");
+        net.files.insert(RELEASES_URL.to_owned(), list.into());
+        let probe = FakeProbe(Ok(good_describe("0.27.0")), Ok(()));
+        run_update(&root, &net, &probe, &["0.27.0"], None).unwrap();
+        let names = |folder: &Path| {
+            let entries = fs::read_dir(folder).unwrap();
+            let mut names: Vec<_> = entries.map(|e| e.unwrap().file_name()).collect();
+            names.sort();
+            names
+        };
+        assert_eq!(names(dir.path()), ["store"]);
+        assert_eq!(names(&root), ["0.27.0", POINTER_FILE]);
+    }
+
+    #[test]
+    fn a_channel_that_is_set_while_an_update_runs_is_kept() {
+        struct Sets<'a>(&'a Path, FakeProbe);
+        impl Probe for Sets<'_> {
+            fn describe(&self, binary: &Path) -> Result<Describe, String> {
+                self.1.describe(binary)
+            }
+            fn check(&self, binary: &Path, instance: &Path) -> Result<(), String> {
+                set_channel(self.0, Channel::Rolling)?;
+                self.1.check(binary, instance)
+            }
+        }
+        let dir = TempDir::new("engine");
+        let root = dir.path();
+        let bytes = archive(b"program");
+        let sums = format!("{}  nv-rs-linux-x86_64.tar.gz\n", sha(&bytes));
+        let net = net_with(bytes, sums);
+        let probe = Sets(root, FakeProbe(Ok(good_describe("0.27.0")), Ok(())));
+        let tested = &["0.27.0"];
+        update(
+            root,
+            &net,
+            &probe,
+            SYSTEM,
+            tested,
+            Some(root),
+            None,
+            &mut |_| {},
+        )
+        .unwrap();
+        assert_eq!(status(root).unwrap().channel, Channel::Rolling);
+    }
+
+    #[test]
+    fn what_is_wanted_has_its_notes_and_an_error_has_its_kind() {
+        let dir = TempDir::new("engine");
+        let mut net = net_with(b"program".to_vec(), format!("{}  other\n", "0".repeat(64)));
+        let manifest = r#""assets":[{"name":"release-manifest.json","browser_download_url":"https://example.invalid/m27"},"#;
+        let list = LIST.replace(r#"0.27.0","assets":["#, &format!("0.27.0\",{manifest}"));
+        net.files.insert(RELEASES_URL.to_owned(), list.into());
+        let ask = |net: &FakeNet, tested: &[&str]| wanted(dir.path(), net, SYSTEM, tested, None);
+        let chosen = ask(&net, &["0.27.0"]).unwrap();
+        assert_eq!(chosen.version, "0.27.0");
+        assert_eq!(notes(&net, &chosen), Vec::<String>::new(), "no manifest");
+        let new = r#"{"release_notes":["Made up"]}"#;
+        net.files
+            .insert("https://example.invalid/m27".to_owned(), new.into());
+        assert_eq!(notes(&net, &chosen), ["Made up"]);
+        assert!(matches!(ask(&net, &[]), Err(UpdateError::NotOffered(_))));
+        let root = dir.path();
+        let probe = FakeProbe(Err("unused".into()), Ok(()));
+        let get = |net: &FakeNet| {
+            let tested = &["0.27.0"];
+            install(
+                root,
+                net,
+                &probe,
+                SYSTEM,
+                tested,
+                Some(root),
+                None,
+                &mut |_| {},
+            )
+        };
+        let bad = get(&net).unwrap_err();
+        assert!(matches!(bad, UpdateError::Bad(_)), "{bad:?}");
+        net.files.remove(RELEASES_URL);
+        assert!(matches!(get(&net), Err(UpdateError::Failed(_))));
     }
 
     #[test]
