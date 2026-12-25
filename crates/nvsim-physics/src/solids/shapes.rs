@@ -2,6 +2,8 @@
 
 //! [`Shapes`]: what of a model is solid.
 
+use std::sync::Arc;
+
 use nvdata_nif::model::Transform;
 use nvdata_nif::solid::{Filter, Form as Read, SolidModel};
 use parry3d::bounding_volume::{Aabb, BoundingVolume as _};
@@ -11,6 +13,17 @@ use parry3d::shape::{Cuboid, Segment, Triangle};
 
 use super::hull::{Hull, NARROW, faces, less, long};
 use super::piece::Piece;
+
+/// A model may have this many shapes. All of these limits are choices, meant to be far beyond what anybody makes for a game.
+/// They are for a file that is damaged or made to do harm, which could hold up a tick for minutes.
+const MOST_SHAPES: usize = 1 << 14;
+/// So many triangles may the meshes of a model have together, or so many points when they have more of those.
+const MOST_TRIANGLES: usize = 1 << 17;
+/// So many points may one hull have.
+const MOST_POINTS: usize = 1 << 10;
+/// The time for a hull grows with the square of its points. This is how much those squares may be together: two of the
+/// largest hulls, or 512 with 64 points.
+const MOST_WORK: usize = 2 * MOST_POINTS * MOST_POINTS;
 
 /// No number of a shape may be more than this, on either side of zero. It is twice as far as any world reaches.
 pub(super) const FAR: f32 = 524_288.0;
@@ -42,7 +55,7 @@ pub struct Kind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LeftOut {
     /// The name of the node from which its body hangs. It can be empty.
-    pub node: String,
+    pub node: Arc<str>,
     /// The number of its body in the model.
     pub body: usize,
     /// Its number in the body.
@@ -64,12 +77,41 @@ pub enum Flaw {
     NoSize,
     /// A hull without three points that are not on one line.
     TooFewPoints,
-    /// A hull with more than 1,024 different points.
+    /// A hull with more than 1,024 points.
     TooManyPoints,
     /// A triangle that is less wide than a 128th of a unit.
     NoArea,
     /// A triangle with a corner that the mesh does not have.
     NoCorner,
+    /// The model is too large: this mesh or hull would be more than 131,072 triangles or points of meshes, or the work of
+    /// two hulls with 1,024 points, together with those before it in the file. A smaller one after it can still be solid.
+    TooMuch,
+    /// The model has more than 16,384 shapes. This is the first of those that are left out, and all after it are as well.
+    TooManyShapes,
+}
+
+/// What is left of the limits of a model.
+struct Budget {
+    triangles: usize,
+    work: usize,
+}
+
+impl Budget {
+    /// Takes what a shape needs, before anything is made of it.
+    fn take(&mut self, form: &Read) -> Result<(), Flaw> {
+        let (left, needs) = match form {
+            Read::Hull { points, .. } if points.len() > MOST_POINTS => {
+                return Err(Flaw::TooManyPoints);
+            }
+            Read::Hull { points, .. } => (&mut self.work, points.len().pow(2)),
+            Read::Mesh {
+                points, triangles, ..
+            } => (&mut self.triangles, triangles.len().max(points.len())),
+            _ => return Ok(()),
+        };
+        *left = left.checked_sub(needs).ok_or(Flaw::TooMuch)?;
+        Ok(())
+    }
 }
 
 /// One shape, seen from the place of the model.
@@ -102,29 +144,43 @@ impl PartialEq for Shapes {
 impl Shapes {
     /// Makes the solid shapes of what was read of a model.
     ///
-    /// It never fails. A shape that nothing can bump into is in [`Shapes::left_out`], and the rest is solid.
+    /// It never fails. A shape that nothing can bump into is in [`Shapes::left_out`], and so is one that is too much for one
+    /// model. The rest is solid.
     #[must_use]
     pub fn of(model: &SolidModel) -> Self {
-        let (mut shapes, mut left_out) = (Vec::new(), Vec::new());
-        for (number, body) in model.bodies.iter().enumerate() {
-            for (shape, read) in body.shapes.iter().enumerate() {
-                let kind = Kind {
-                    body: body.filter,
-                    shape: read.filter,
-                };
-                let mut leave_out = |triangles, why| {
-                    left_out.push(LeftOut {
-                        node: body.node.clone(),
-                        body: number,
-                        shape,
-                        triangles,
-                        why,
-                    });
-                };
-                match Form::of(&read.form, &read.place, &mut leave_out) {
-                    Ok(form) => shapes.push(Shape { kind, form }),
-                    Err(why) => leave_out(None, why),
-                }
+        let (mut shapes, mut left_out) = (Vec::new(), Vec::<LeftOut>::new());
+        let mut budget = Budget {
+            triangles: MOST_TRIANGLES,
+            work: MOST_WORK,
+        };
+        let read = model.bodies.iter().enumerate().flat_map(|(number, body)| {
+            let shapes = body.shapes.iter().enumerate();
+            shapes.map(move |(shape, read)| (number, body, shape, read))
+        });
+        for (count, (number, body, shape, read)) in read.enumerate() {
+            let mut leave_out = |triangles, why| {
+                // A name can be long, so there is one for all shapes of a body.
+                let last = left_out.last().filter(|last| last.body == number);
+                left_out.push(LeftOut {
+                    node: last.map_or_else(|| body.node.as_str().into(), |last| last.node.clone()),
+                    body: number,
+                    shape,
+                    triangles,
+                    why,
+                });
+            };
+            if count == MOST_SHAPES {
+                leave_out(None, Flaw::TooManyShapes);
+                break;
+            }
+            let kind = Kind {
+                body: body.filter,
+                shape: read.filter,
+            };
+            let form = budget.take(&read.form);
+            match form.and_then(|()| Form::of(&read.form, &read.place, &mut leave_out)) {
+                Ok(form) => shapes.push(Shape { kind, form }),
+                Err(why) => leave_out(None, why),
             }
         }
         #[allow(
@@ -528,7 +584,7 @@ mod tests {
             shapes
                 .left_out()
                 .iter()
-                .all(|left| left.node == "Post" && left.body == 1 && left.triangles.is_none())
+                .all(|left| &*left.node == "Post" && left.body == 1 && left.triangles.is_none())
         );
         // The rest is solid.
         assert!(!shapes.is_empty() && pieces(&shapes).len() == 1);
@@ -545,6 +601,83 @@ mod tests {
         assert_eq!(named.collect::<Vec<_>>(), [Flaw::NoNumber, Flaw::TooFar]);
         assert!(shapes.is_empty() && pieces(&shapes).is_empty());
         assert!(Shapes::of(&SolidModel::default()).is_empty());
+    }
+
+    /// The number of every shape that is left out, and why.
+    fn left(shapes: &Shapes) -> Vec<(usize, Flaw)> {
+        let left = shapes.left_out().iter();
+        left.map(|left| (left.shape, left.why)).collect()
+    }
+
+    #[test]
+    fn the_hulls_of_a_model_have_a_limit_together() {
+        // They take their part of it also when nothing comes of them, as here: all points are one.
+        let same = |count| Read::Hull {
+            points: vec![[7.0; 3]; count],
+            shell: 0.0,
+        };
+        let small = || Read::Hull {
+            points: TRIANGLE.to_vec(),
+            shell: 0.0,
+        };
+        let large = || same(MOST_POINTS);
+        let few = Flaw::TooFewPoints;
+        // One with too many points takes nothing.
+        let one_more = same(MOST_POINTS + 1);
+        let shapes = of([one_more, large(), same(1023), large(), small()]);
+        let first = [(0, Flaw::TooManyPoints), (1, few)];
+        assert_eq!(left(&shapes)[..2], first);
+        assert_eq!(left(&shapes)[2..], [(2, few), (3, Flaw::TooMuch)]);
+        // A small one after it has room, and is solid.
+        assert_eq!(pieces(&shapes).len(), 1);
+        // Up to the last point, and nothing after it.
+        let shapes = of([large(), large(), small()]);
+        let named = [(0, few), (1, few), (2, Flaw::TooMuch)];
+        assert_eq!(left(&shapes), named);
+        assert!(shapes.is_empty());
+    }
+
+    #[test]
+    fn the_meshes_of_a_model_have_a_limit_together() {
+        let many = |count: usize| mesh(&TRIANGLE, &vec![[0, 1, 1]; count]);
+        let whole = |count: usize| mesh(&TRIANGLE, &vec![[0, 1, 2]; count]);
+        // Which one is over it is said by the order of the file. Each of the small ones has three points.
+        let shapes = of([many(MOST_TRIANGLES - 3), whole(4), whole(2), whole(1)]);
+        let named = [(0, Flaw::NoArea), (1, Flaw::TooMuch), (3, Flaw::TooMuch)];
+        assert_eq!(left(&shapes), named);
+        assert_eq!(pieces(&shapes).len(), 2);
+        let shapes = of([whole(2), many(MOST_TRIANGLES - 1), whole(1)]);
+        assert_eq!(left(&shapes), [(1, Flaw::TooMuch)]);
+        assert_eq!(pieces(&shapes).len(), 3);
+        // Points that no triangle needs count as well.
+        let points = |count| mesh(&vec![[0.0; 3]; count], &[[0, 0, 0]]);
+        let shapes = of([points(MOST_TRIANGLES + 1), points(MOST_TRIANGLES), whole(1)]);
+        let named = [(0, Flaw::TooMuch), (1, Flaw::NoArea), (2, Flaw::TooMuch)];
+        assert_eq!(left(&shapes), named);
+    }
+
+    #[test]
+    fn a_model_has_a_limit_of_shapes() {
+        let balls = |count| vec![shape(Read::Ball { radius: 1.0 }); count];
+        let shapes = Shapes::of(&model(balls(MOST_SHAPES)));
+        assert_eq!(shapes.left_out(), []);
+        // One line for all of them, however many there are.
+        let mut bodies = model(balls(MOST_SHAPES - 1));
+        bodies.bodies.push(SolidBody {
+            node: "Rail".to_owned(),
+            shapes: balls(50),
+            ..SolidBody::default()
+        });
+        let over = Shapes::of(&bodies);
+        let named = LeftOut {
+            node: "Rail".into(),
+            body: 2,
+            shape: 1,
+            triangles: None,
+            why: Flaw::TooManyShapes,
+        };
+        assert_eq!(over.left_out(), [named]);
+        assert_eq!(pieces(&over).len(), MOST_SHAPES);
     }
 
     #[test]

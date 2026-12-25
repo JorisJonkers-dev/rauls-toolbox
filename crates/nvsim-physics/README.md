@@ -74,9 +74,13 @@ Where it ends, each with a test in `src/mover/tests.rs` or `src/mover/among_shap
 | Something further than 524,288 units from the middle of the model, twice as far as a world reaches | `TooFar` |
 | A shape without a size, or with one below zero. A box may be flat | `NoSize` |
 | A hull without three points that are not on one line. When all are in one plane, it is a plate | `TooFewPoints` |
-| A hull with more than 1,024 different points, because the time for it grows with the square of their number | `TooManyPoints` |
+| A hull with more than 1,024 points, because the time for it grows with the square of their number | `TooManyPoints` |
 | A triangle that is less wide than a 128th of a unit. Only it is left out, with how many there are of its kind | `NoArea` |
 | A triangle with a corner that the mesh does not have, as before | `NoCorner` |
+| A mesh with which the model comes over 131,072 triangles, or over as many points of meshes. A hull with which the squares of the points of its hulls come over 2,097,152: two hulls with 1,024 points, or 512 with 64 | `TooMuch` |
+| Every shape after the first 16,384. One line says it for all of them | `TooManyShapes` |
+
+The last two and the points of a hull are counted before anything is made of a shape, in the order of the file. The numbers are choices, meant to be far beyond what anybody makes for a game. So a file that is damaged or made to do harm does not hold up the tick that has to make its shapes, and every machine leaves out the same. A shape that is too much takes nothing, so a smaller one after it still has room. One that is left out for another reason has taken its part.
 
 ### Which kind meets which
 
@@ -125,9 +129,13 @@ A tick may take 16.7 ms. The [plan](../../docs/design/first-playable.md) gives t
 | The shapes of a model with 200 triangles | 0.04 to 0.05 ms |
 | The shapes of a model with a hull of 22 points | 0.02 ms |
 | The shapes of a model with a hull of 110 points | 0.18 to 0.19 ms |
-| The largest hull that is made, with 1,024 points around a ball. Measured once, not by the bench | 75 ms |
+| The most hulls of one model: two with 1,024 points, around a ball, or on a twisted curve, the worst that was found | 50 ms, 154 ms |
+| The most triangles of one model, 131,072: side by side, or ever nearer to one point, the worst that was found | 39 ms, 300 ms |
+| The most shapes of one model: 16,384 balls | 4 ms |
 
-It was not measured on a machine that does nothing else. The things of a cell are in a tree and so are the triangles and shapes of a model, so a body looks only at those near it. Nobody measured how the time goes up with more things or triangles.
+The last three rows were measured once and not by the bench, at a load of 14. So the worst model that is accepted takes less than half a second. Without a limit a model of 500 hulls with 1,024 points would take 37 s. Now two of them are solid, after 49 ms.
+
+It was not measured on a machine that does nothing else. The things of a cell are in a tree and so are the triangles and shapes of a model, so a body looks only at those near it. Nobody measured how the time goes up with more things or triangles, except for the worst case: beside 131,072 triangles that are all in one place, a tick takes 121 to 295 ms for one body, every time.
 
 ## What is missing
 
@@ -137,6 +145,7 @@ It was not measured on a machine that does nothing else. The things of a cell ar
 - A thing that moves takes its shapes with it, but its cell is made anew in every tick in which it does.
 - Nothing carries a body along: neither a lift nor a turning thing. It pushes him out of its way.
 - Beyond 262,144 units from the middle of a world a position has steps of 1/32, and bodies start to tremble.
+- Nothing limits how many triangles a body can touch at once. A model made to do harm can have 131,072 of them in one place, and slows down every tick of whoever stands there.
 - There is no swimming, crawling, climbing or flying, and a fall hurts nobody.
 
 ## The library
