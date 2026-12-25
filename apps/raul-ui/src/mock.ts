@@ -298,7 +298,6 @@ export function createMock(): Legacy {
       ['Done', 8],
     ],
     render: nop,
-    placeBars: nop,
     pageTitle: () => 'Home',
     palModel: () => ({ q: '', i: 0, items: [] }),
     menuModel: () => ({
@@ -365,7 +364,6 @@ export function createMock(): Legacy {
       },
     ],
     mlRemoveModel: () => ({ title: list.name, list: list.id }),
-    installModel: () => ({ step: 'pick' }),
     mlAskModel: () => ({ step: 'pick' }),
     zoomModel: () => null,
     techModel: () => [
@@ -571,12 +569,6 @@ export function createMock(): Legacy {
     gsMatch: () => null,
     gsFile: () => [],
     gsModFiles: () => [],
-    modsInOrder: (pr) => pr.mods,
-    modMatches: (m, q) => q === '' || m.id.includes(q),
-    modAttention: () => '',
-    BUILTIN: [],
-    CONFLICTS: [],
-    genState: () => null,
     ftime: () => '12:00',
     GB: (x) => `${x.toFixed(1)} GB`,
     vName: (v) => v.name ?? v.id,

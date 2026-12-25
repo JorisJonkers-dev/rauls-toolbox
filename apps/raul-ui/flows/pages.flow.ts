@@ -137,3 +137,114 @@ it('a profile is copied with its saves, renamed and deleted, and the open one is
     .filter((one) => /Rename|Delete/.test(one.textContent))
     .every((one) => one.matches(':disabled, [aria-disabled="true"]'))))
 })
+
+/* Alt+Up on the name of a row: the browser helper presses one key at a time */
+async function altUp(row: string): Promise<void> {
+  await browser.run((k) => document.querySelector(`[data-k="${CSS.escape(k)}"]`)?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true })), row)
+}
+/* takes a handle and lets it go on the upper edge of something */
+async function drag(grip: string, onto: string): Promise<void> {
+  await browser.run((from, to) => {
+    const at = (selector: string): { el: Element | null; clientX: number; clientY: number } => {
+      const el = document.querySelector(selector)
+      const box = el?.getBoundingClientRect()
+      return { el, clientX: (box?.x ?? 0) + 8, clientY: (box?.y ?? 0) + 2 }
+    }
+    const start = at(from)
+    const end = at(to)
+    start.el?.dispatchEvent(new PointerEvent('pointerdown', { ...start, bubbles: true }))
+    document.dispatchEvent(new PointerEvent('pointermove', end))
+    document.dispatchEvent(new PointerEvent('pointerup', end))
+  }, grip, onto)
+}
+/* the names of the rows of a list, from top to bottom */
+function names(): Promise<string[]> {
+  return browser.run(() => [
+    ...document.querySelectorAll('.ui-row .ui-nm'),
+  ].map((one) => one.textContent.trim()))
+}
+
+it('a mod is switched off, the profile knows it, and undo brings it back', async () => {
+  await openPage('mods')
+  await browser.shows('Better Doors', '.ui-row')
+  await browser.click('[role="switch"][aria-label="Paper Maps enabled"]')
+  await browser.shows('disable Paper Maps in the Profile Demo profile', DIALOG)
+  await browser.click(`${DIALOG} button`, 'Disable')
+  await browser.shows('Done: disable Paper Maps', '.ui-toast')
+  await browser.shows('Paper Maps', '.ui-row')
+  await browser.until('its switch is off', () => !!document.querySelector('[role="switch"][aria-label="Paper Maps disabled"]'))
+  await browser.click('.ui-toast button', 'Undo')
+  await browser.shows('take back: disable Paper Maps in the Profile Demo profile', DIALOG)
+  await browser.click(`${DIALOG} button`, 'Undo')
+  await browser.until('its switch is on again', () => !!document.querySelector('[role="switch"][aria-label="Paper Maps enabled"]'))
+})
+
+it('a mod moves with Alt and an arrow, and its detail says what it shares', async () => {
+  await openPage('mods')
+  await browser.shows('Better Doors', '.ui-row')
+  await browser.click('.ui-row', 'Better Doors')
+  await browser.shows('1 file also in Soft Weather. Better Doors wins.', '.ui-row')
+  assert.deepEqual((await names()).slice(0, 2), ['Better Doors', 'Soft Weather'])
+  await altUp('mod:Soft Weather')
+  await browser.shows('change the place of Soft Weather', DIALOG)
+  await browser.type(`${TAB}${TAB}${TAB}${ENTER}`)
+  await browser.until('it is at the top', () => document.querySelector('.ui-row .ui-nm')?.textContent.trim() === 'Soft Weather')
+  await browser.shows('1 file also in Soft Weather. Soft Weather wins.', '.ui-row')
+})
+
+it('a mod is dragged into another group', async () => {
+  await openPage('mods')
+  await browser.shows('Better Doors', '.ui-row')
+  await drag('[data-grip="mod"][data-id="Lantern Patch"]', '[data-drop="Paper Maps"]')
+  await browser.shows('change the place of Lantern Patch', DIALOG)
+  await browser.click(`${DIALOG} button`, 'Move')
+  await noDialog()
+  await browser.until('it is above Paper Maps', () => {
+    const all = [
+      ...document.querySelectorAll('.ui-row .ui-nm'),
+    ].map((one) => one.textContent.trim())
+    return all.indexOf('Lantern Patch') === all.indexOf('Paper Maps') - 1
+  })
+})
+
+it('a download is installed after the questions of its installer', async () => {
+  await openPage('mods')
+  await browser.click('button', 'Install mod')
+  await browser.click(`${DIALOG} [role="radio"]`, 'Rainy Season')
+  await browser.click(`${DIALOG} button`, 'Next')
+  await browser.shows('A shower now and then.', DIALOG)
+  await browser.click(`${DIALOG} [role="radio"]`, 'Heavy')
+  await browser.click(`${DIALOG} button`, 'Next')
+  await browser.shows('Water stays on the ground.', DIALOG)
+  await browser.click(`${DIALOG} [role="checkbox"]`, 'Puddles')
+  await browser.click(`${DIALOG} button`, 'Next')
+  await browser.shows('Rain/How much', DIALOG)
+  await browser.shows('Heavy', DIALOG)
+  await browser.click(`${DIALOG} button`, 'Install')
+  await browser.shows('install the Mod Rainy Season', DIALOG)
+  await browser.click(`${DIALOG} button`, 'Install')
+  await browser.shows('Rainy Season', '.ui-row')
+  await noDialog()
+})
+
+it('a mod that others need is removed only when the player says so, and the trash holds it', async () => {
+  await openPage('mods')
+  await browser.click('button', 'Install mod')
+  await browser.click(`${DIALOG} [role="radio"]`, 'Lantern Core')
+  await browser.click(`${DIALOG} button`, 'Next')
+  await browser.click(`${DIALOG} button`, 'Install')
+  await browser.shows('install the Mod Lantern Core', DIALOG)
+  await browser.click(`${DIALOG} button`, 'Install')
+  await browser.shows('Lantern Core', '.ui-row')
+  await noDialog()
+  await browser.click('[title="Lantern Core options"]')
+  await browser.click('[role="menu"] button', 'Remove')
+  await browser.shows('Lantern Patch need a plugin of Lantern Core', DIALOG)
+  await browser.click(`${DIALOG} [role="switch"]`)
+  await browser.shows('move the Mod Lantern Core to the trash', DIALOG)
+  await browser.click(`${DIALOG} button`, 'Remove')
+  await noDialog()
+  await browser.click('[title="More actions"]')
+  await browser.click('[role="menu"] button', 'Trash')
+  await browser.shows('4.2 MB in 1 file', DIALOG)
+})

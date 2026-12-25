@@ -7,6 +7,8 @@ import { nextTick, onBeforeUnmount, onMounted, onUpdated, ref, useId } from 'vue
 import { OPEN_DIALOGS, providePlace } from './context'
 import UiButton from './UiButton.vue'
 
+/* a dialog is its own place: the scope of whatever opened it does not reach its buttons */
+defineOptions({ inheritAttrs: false })
 const p = withDefaults(defineProps<{
   title: string
   size?: '' | 'wide' | 'xl' | undefined
@@ -16,10 +18,13 @@ const p = withDefaults(defineProps<{
   still?: boolean | undefined
 }>(), { size: '' })
 const emit = defineEmits<{ close: [] }>()
-/* a dialog is its own place: the scope of whatever opened it does not reach its buttons */
 providePlace('dialog')
 const id = useId()
 const box = ref<HTMLElement | null>(null)
+/* A dialog that a page opens is not inside the page: that moves in when it opens, and would move the dialog along. */
+const host = document.getElementById('win')?.offsetWidth
+  ? '#win'
+  : 'body'
 const me = { id, back: document.activeElement }
 function key(ev: KeyboardEvent): void {
   if (OPEN_DIALOGS.at(-1) !== me) return
@@ -80,20 +85,22 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="ui-scrim" @click.self="emit('close')">
-    <div
-      ref="box" class="dlg ui-dlg" :class="{ 'ui-wide': size === 'wide' || size === 'xl', 'ui-xl': size === 'xl' }" role="dialog"
-      aria-modal="true" :aria-labelledby="id" tabindex="-1"
-    >
-      <div v-if="chip || closable" class="ui-dlgh">
-        <h2 :id="id">{{ title }}</h2><span v-if="chip" class="ui-dlgh-chip">{{ chip }}</span><span class="ui-dlgh-sp" />
-        <UiButton v-if="closable" kind="ghost" icon="x" title="Close, resume later" @click="emit('close')" />
+  <Teleport :to="host">
+    <div class="ui-scrim" v-bind="$attrs" @click.self="emit('close')">
+      <div
+        ref="box" class="dlg ui-dlg" :class="{ 'ui-wide': size === 'wide' || size === 'xl', 'ui-xl': size === 'xl' }" role="dialog"
+        aria-modal="true" :aria-labelledby="id" tabindex="-1"
+      >
+        <div v-if="chip || closable" class="ui-dlgh">
+          <h2 :id="id">{{ title }}</h2><span v-if="chip" class="ui-dlgh-chip">{{ chip }}</span><span class="ui-dlgh-sp" />
+          <UiButton v-if="closable" kind="ghost" icon="x" title="Close, resume later" @click="emit('close')" />
+        </div>
+        <h2 v-else :id="id">{{ title }}</h2>
+        <slot />
+        <div v-if="$slots.actions" class="cca ui-cca"><slot name="actions" /></div>
       </div>
-      <h2 v-else :id="id">{{ title }}</h2>
-      <slot />
-      <div v-if="$slots.actions" class="cca ui-cca"><slot name="actions" /></div>
     </div>
-  </div>
+  </Teleport>
 </template>
 
 <style>

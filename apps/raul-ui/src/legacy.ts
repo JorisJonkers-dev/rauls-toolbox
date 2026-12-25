@@ -97,7 +97,6 @@ interface UiState {
   play?: { state: string; i?: number; list?: HomeCheck[]; why?: string; stopAt?: number } | null
   gsDraft?: unknown
   vbarGone?: string | null
-  pactItems?: MenuItem[]
   updErr?: boolean
   engErr?: boolean
   justUpdated?: boolean
@@ -112,7 +111,6 @@ interface UiState {
   iniFile?: string
   iniQ?: string
   hl?: string | null
-  ttwFlow?: { step: number } | null
   stabPick?: string | null
   stabSuite?: string
   logQ?: string
@@ -346,7 +344,6 @@ export interface Legacy {
   sinceMins: (t: number) => number
   wizSteps: () => [string, number][]
   render: () => void
-  placeBars: () => void
   pageTitle: () => string
   palModel: () => { q: string; i: number; items: { icon: string; label: string; kind: string }[] }
   menuModel: () => MenuModel
@@ -441,19 +438,6 @@ export interface Legacy {
   mlInstallModel: (d: Dialog) => { title: string; cur: string; kv: [string, string][]; opts: [string, string, string][] | null }
   scenModel: () => { id: string; title: string; desc: string; on: boolean }[]
   mlRemoveModel: (d: Dialog) => { title: string; list: string }
-  installModel: (d: Dialog) => {
-    step: string
-    sel?: number | null
-    items?: { id: string; title: string; sub: string; meta: string; dis: boolean }[]
-    fomod?: FomodModel
-    title?: string
-    group?: string
-    groups?: { id: string; name: string }[]
-    kv?: [string, string | string[], number?][]
-    warn?: { text: string; details: string } | null
-    job?: boolean
-    file?: string
-  }
   mlAskModel: (d: Dialog) => {
     step: string
     fomod?: FomodModel
@@ -588,12 +572,6 @@ export interface Legacy {
   gsFile: (p: unknown, file: string) => GsLine[]
   gsModFiles: (p: unknown) => Legacy['GS_MODINIS']
   /* Installed: the mods in group order, the search and filter, and what a mod needs */
-  modsInOrder: (p: Profile) => Mod[]
-  modMatches: (m: Mod, q: string, filt: string, p: Profile) => boolean
-  modAttention: (m: Mod, p: Profile) => string
-  BUILTIN: [name: string, kind: string, ver: string][]
-  CONFLICTS: [a: string, b: string, files: number][]
-  genState: (p: Profile) => 'ok' | 'must' | 'may' | null
   ftime: (t: number) => string
   /* Versions */
   GB: (x: number) => string

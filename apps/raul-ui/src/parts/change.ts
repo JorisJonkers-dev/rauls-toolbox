@@ -15,7 +15,7 @@ export interface Question {
   label: string
   help?: string
   /** The answers to choose from; without them it is a switch. */
-  options?: [value: string, label: string][]
+  options?: [value: string, label: string, text?: string][]
   /** Asked only when the job makes no plan without another answer. */
   refused?: boolean
 }

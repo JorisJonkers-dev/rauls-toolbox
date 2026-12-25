@@ -59,7 +59,7 @@ function chosen(q: Question): string {
     <UiSettings v-if="v.questions.length">
       <template v-for="q in v.questions" :key="q.param">
         <UiChoice
-          v-if="q.options" :label="q.label" :opts="q.options.map(([id, label]) => [id, label, ''])" :model-value="chosen(q)"
+          v-if="q.options" :label="q.label" :opts="q.options.map(([id, label, text = '']) => [id, label, text])" :model-value="chosen(q)"
           @update:model-value="changes.answer(q.param, $event)"
         />
         <UiSetRow v-else :label="q.label" :help="q.help">

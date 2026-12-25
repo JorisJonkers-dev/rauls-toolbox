@@ -1,92 +1,232 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-<!-- Install a mod: pick the archive, its install options one page at a time (with a big picture), the review with the
-     group it goes to, the work, and the damaged archive. -->
+<!-- Install a mod: pick an archive of the downloads folder, answer the questions of its installer one step at a time, and say what it is
+     called and which group it goes to. The install itself is a change with its plan, like every other. -->
 <script setup lang="ts">
-import type { KvItem } from '../ui'
-import { computed } from 'vue'
-import { act, G, inp, tick } from '../made-up'
-import FomodPage from '../parts/FomodPage.vue'
-import { clockBar, jobOf } from '../parts/jobs'
-import { UiBar, UiButton, UiDialog, UiKv, UiNotice, UiPickList, UiSelect, UiText, UiTimeBar } from '../ui'
+import type { ModGroup } from '../parts/mods'
+import type { Of } from '../parts/opened'
+import type { OutcomeOf } from '../service'
+import type { KvItem, Mark, MenuItem, PickItem } from '../ui'
+import { computed, ref, shallowRef, watch } from 'vue'
+import { changes } from '../parts/change'
+import { waitOf } from '../parts/opened'
+import PageWait from '../parts/PageWait.vue'
+import { useRead } from '../parts/reads'
+import { plural, sizeOf } from '../parts/words'
+import { UiButton, UiChoice, UiDialog, UiEmpty, UiField, UiKv, UiMore, UiNotice, UiPickList, UiSelect, UiText } from '../ui'
 
-const m = computed(() => {
-  tick()
-  const d = G.U.dlg
-  return d
-    ? G.installModel(d)
-    : null
-})
-const job = computed(() => {
-  tick()
-  const j = jobOf('install')
-  return j
-    ? clockBar(j, 'Adding the files and the plugins. A big archive takes a while.')
-    : null
-})
+type Step = NonNullable<OutcomeOf<'mods_questions'>['step']>
+type Group = Step['groups'][number]
+const p = defineProps<{ of: Of; groups: ModGroup[] }>()
+const emit = defineEmits<{ close: [] }>()
+const TOP = 'At the top of the list'
+const STATE = {
+  'installed': 'Installed',
+  'not-installed': '',
+  'hidden': 'Hidden',
+  'unfinished': 'Not finished',
+} as const
+
+const downloads = useRead('mods_downloads_list', () => ({ instance: p.of.instance }))
+const archive = ref<string | null>(null)
+const items = computed((): PickItem[] => (downloads.value?.archives ?? []).filter((one) => one.state !== 'hidden').map((one) => ({
+  id: one.file,
+  icon: 'archive',
+  title: one.file,
+  sub: [
+    one.version && `Version ${one.version}`,
+    sizeOf(one.size),
+  ].filter(Boolean).join(' · '),
+  meta: STATE[one.state],
+  dis: one.state === 'unfinished',
+})))
+const more = computed((): MenuItem[] => [
+  {
+    label: 'Hide it',
+    icon: 'off',
+    dis: !archive.value,
+    run: () => put('mods_downloads_hide', 'Hide this archive?', 'Hide'),
+  },
+  {
+    label: 'Move it to the trash…',
+    icon: 'trash',
+    danger: true,
+    dis: !archive.value,
+    run: () => put('mods_downloads_forget', 'Move this archive to the trash?', 'Move it'),
+  },
+])
+function put(job: 'mods_downloads_hide' | 'mods_downloads_forget', title: string, ok: string): void {
+  if (!archive.value) return
+  void changes.ask({
+    job,
+    request: { instance: p.of.instance, archive: archive.value },
+    title,
+    ok,
+    done: () => {
+      archive.value = null
+    },
+  })
+}
+
+/* the answers of each step that was answered; asked: the archive is chosen */
+const asked = ref(false)
+const answers = ref<string[][]>([])
+const questions = useRead('mods_questions', () => asked.value && archive.value && downloads.value
+  ? {
+      ...p.of,
+      archive: `${downloads.value.folder}/${archive.value}`,
+      choose: answers.value.flat(),
+    }
+  : null)
+/* what the player ticked, by the question; without an entry the marks of the installer hold */
+const ticked = shallowRef<Record<string, string[]>>({})
+const step = computed(() => questions.value?.step ?? null)
+const plan = computed(() => questions.value?.plan ?? null)
+const fixed = (group: Group): boolean => !!group.decided || group.kind === 'SelectAll'
+function ticksOf(group: Group): string[] {
+  return ticked.value[group.id] ?? group.decided?.selected ?? group.options.filter((one) => one.selected || group.kind === 'SelectAll').map((one) => one.name)
+}
+function tick(group: Group, names: string[]): void {
+  ticked.value = { ...ticked.value, [group.id]: names }
+}
+const single = (group: Group): boolean => group.max === 1 && group.min === 1
+function marksOf(group: Group): Record<string, Mark> {
+  return Object.fromEntries(group.options.map((one) => [
+    one.name,
+    {
+      tag: one.type === 'Recommended'
+        ? 'Recommended'
+        : undefined,
+      lock: fixed(group) || !one.usable,
+      note: one.usable
+        ? group.decided?.reason
+        : 'This cannot be chosen with your mods',
+    },
+  ]))
+}
+/* what a group still needs */
+function lacks(group: Group): string {
+  const n = ticksOf(group).length
+  if (fixed(group) || (n >= group.min && n <= group.max)) return ''
+  return n < group.min
+    ? `Choose at least ${group.min}`
+    : `Choose at most ${group.max}`
+}
+const ready = computed(() => step.value?.groups.every((group) => !lacks(group)) ?? false)
+
+const name = ref('')
+const places = computed(() => [
+  TOP,
+  ...p.groups.flatMap((one) => one.label ?? []),
+])
+const place = ref(TOP)
 const kv = computed((): KvItem[] => [
-  ...(m.value?.kv ?? []).map(([l, v, mono]): KvItem => [l, v, !!mono]),
+  ['Archive', archive.value ?? '', true],
+  [
+    'Files',
+    plural(plan.value?.files.length ?? 0, 'file'),
+  ],
+  ...Object.entries(plan.value?.answers ?? {}).map(([id, names]): KvItem => [id, names.join(' · ') || 'Nothing']),
   ['Group', ''],
 ])
-const groupName = computed(() => m.value?.groups?.find((g) => g.id === m.value?.group)?.name ?? '')
-const sel = computed(() => m.value?.sel === null || m.value?.sel === undefined
-  ? null
-  : String(m.value.sel))
+/* another archive has other questions, and another name */
+watch(archive, () => {
+  ticked.value = {}
+  name.value = ''
+})
+function next(): void {
+  if (!asked.value) {
+    asked.value = !!archive.value
+  } else if (step.value) {
+    /* a group without an option is an answer too: the question and nothing after the sign */
+    answers.value = [
+      ...answers.value,
+      step.value.groups.filter((group) => !fixed(group)).flatMap((group) => {
+        const names = ticksOf(group)
+        return names.length
+          ? names.map((one) => `${group.id}=${one}`)
+          : [`${group.id}=`]
+      }),
+    ]
+  }
+}
+function back(): void {
+  if (answers.value.length) answers.value = answers.value.slice(0, -1)
+  else asked.value = false
+}
+function install(): void {
+  if (!archive.value) return
+  const position = p.groups.find((one) => one.label === place.value)?.at
+  void changes.ask({
+    job: 'mods_downloads_install',
+    request: {
+      ...p.of,
+      archive: archive.value,
+      choose: answers.value.flat(),
+      ...(name.value.trim() && {
+        name: name.value.trim(),
+      }),
+      ...(position && { position }),
+    },
+    title: `Install ${name.value.trim() || archive.value}?`,
+    ok: 'Install',
+    questions: [
+      {
+        param: 'on_conflict',
+        label: 'The instance has a mod of this name',
+        refused: true,
+        options: [
+          ['refuse', 'Install nothing', 'Go back and give it another name.'],
+          ['replace', 'Replace it', 'The old one goes to the trash.'],
+          ['merge', 'Add to it', 'The files go over those of the mod that is there.'],
+          ['rename', 'Keep both', 'This one gets a number behind its name.'],
+        ],
+      },
+    ],
+    done: () => emit('close'),
+  })
+}
 </script>
 
 <template>
-  <UiDialog v-if="m && m.step === 'pick'" title="Install a mod" size="wide" @close="act('dlgClose')">
-    <UiText spacing="block" text="Archives in your download folder. Pick one." />
-    <UiPickList
-      :model-value="sel" label="Archives" :items="(m.items ?? []).map((i) => ({ ...i, icon: 'archive' }))"
-      @update:model-value="act('archSel', $event ?? '')" @choose="act('instNext')"
-    />
+  <UiDialog v-if="!asked" title="Install a mod" size="wide" @close="emit('close')">
+    <UiText spacing="block" text="Archives in your downloads folder. Pick one." />
+    <UiText v-if="downloads.value" spacing="block" muted :text="downloads.value.folder" />
+    <PageWait v-if="!downloads.value" :wait="waitOf(downloads)" />
+    <UiEmpty v-else-if="!items.length" text="No archives yet" detail="Put the archive of a mod in the downloads folder, then look again." />
+    <UiPickList v-else v-model="archive" label="Archives" scroll :items="items" @choose="next" />
     <template #actions>
-      <UiButton kind="ghost" icon="folder" label="Browse…" act="openLink" arg="browse:archive" />
-      <UiButton kind="ghost" label="Cancel" act="dlgClose" />
-      <UiButton kind="primary" label="Next" act="instNext" :dis="m.sel === null" />
+      <UiMore :items="more" title="More for this archive" />
+      <UiButton kind="ghost" icon="refresh" label="Look again" :busy="downloads.busy" @click="downloads.again()" />
+      <UiButton kind="ghost" label="Cancel" @click="emit('close')" />
+      <UiButton kind="primary" label="Next" :dis="!archive" @click="next" />
     </template>
   </UiDialog>
-  <UiDialog v-else-if="m && m.step === 'opts' && m.fomod" :title="m.fomod.title" size="xl" @close="act('dlgClose')">
-    <FomodPage :m="m.fomod" />
-    <template #actions>
-      <UiButton kind="ghost" label="Back" act="instBack" />
-      <UiButton kind="primary" label="Next" act="instNext" />
-    </template>
-  </UiDialog>
-  <UiDialog v-else-if="m && m.step === 'review'" :title="m.title ?? ''" size="wide" @close="act('dlgClose')">
-    <UiKv :items="kv">
-      <template #value-Group>
-        <UiSelect
-          label="Group" :model-value="groupName" :opts="(m.groups ?? []).map((g) => g.name)"
-          @update:model-value="inp('instGroup', m.groups?.find((g) => g.name === $event)?.id ?? '')"
+  <UiDialog v-else :title="archive ?? ''" size="wide" @close="emit('close')">
+    <PageWait v-if="!questions.value" :wait="waitOf(questions)" />
+    <template v-else-if="step">
+      <UiText spacing="block" :text="step.step" />
+      <UiNotice v-if="step.may_not_apply" kind="info" inline text="The installer may skip this step. Answer it all the same." />
+      <template v-for="group in step.groups" :key="group.id">
+        <UiText :text="group.name" muted />
+        <UiChoice
+          :label="group.name" :multi="!single(group)" :cols="2" :marks="marksOf(group)"
+          :opts="group.options.map((one): [string, string, string] => [one.name, one.name, one.description])"
+          :model-value="ticksOf(group)[0] ?? ''" :ticked="ticksOf(group)"
+          @update:model-value="tick(group, [$event])" @update:ticked="tick(group, $event)"
         />
+        <UiNotice v-if="lacks(group)" kind="warn" inline :text="lacks(group)" />
       </template>
-    </UiKv>
-    <UiNotice v-if="m.warn" kind="warn" inline :text="m.warn.text" :details="m.warn.details" />
-    <UiText spacing="block" text="Plugins go to the end of the load order. Sort puts them in location." />
-    <template #actions>
-      <UiButton kind="ghost" label="Back" act="instBack" />
-      <UiButton kind="primary" icon="dl" label="Install" act="instGo" />
     </template>
-  </UiDialog>
-  <UiDialog v-else-if="m && m.step === 'busy'" :title="m.title ?? ''" size="wide" @close="act('dlgClose')">
-    <UiTimeBar v-if="job" v-bind="job" />
-    <template v-else>
-      <UiText spacing="block" text="Finishing" />
-      <UiBar :p="1" />
+    <template v-else-if="plan">
+      <UiField id="instName" v-model="name" label="Name" hint="Without a name it gets the one of the archive." :max="80" />
+      <UiKv :items="kv">
+        <template #value-Group><UiSelect v-model="place" label="Group" :opts="places" /></template>
+      </UiKv>
     </template>
-    <template #actions><UiButton kind="ghost" label="Cancel" act="instCancel" /></template>
-  </UiDialog>
-  <UiDialog v-else-if="m" :title="m.title ?? ''" size="wide" @close="act('dlgClose')">
-    <UiNotice
-      kind="err" icon="err" inline :text="`${m.file} can’t be opened`"
-      details="It looks like part of a split download. Download the whole file again, then install it."
-    />
     <template #actions>
-      <UiButton kind="ghost" icon="copy" label="Copy details" act="copyDetails" arg="archive" />
-      <UiButton kind="ghost" icon="term" label="Open log" act="openLog" />
-      <UiButton kind="ghost" label="Pick another" act="instBack" arg="pick" />
-      <UiButton kind="primary" label="Close" act="dlgClose" />
+      <UiButton kind="ghost" label="Back" @click="back" />
+      <UiButton v-if="plan" kind="primary" icon="dl" label="Install…" @click="install" />
+      <UiButton v-else kind="primary" label="Next" :dis="!ready" @click="next" />
     </template>
   </UiDialog>
 </template>

@@ -17,10 +17,29 @@ export interface Profile {
 }
 /* what a Mod folder holds. `needs` are the masters of its plugin. */
 export interface Installed { files: string[]; plugin?: string; needs?: string[]; categories: number[] }
+/* an archive in the downloads folder: the Mod in it, and the questions of its installer */
+export interface Download {
+  file: string
+  size: number
+  version: string
+  from: string | null
+  hidden?: boolean
+  holds: Installed
+  asks?: Question[]
+}
+export interface Question {
+  step: string
+  group: string
+  one: boolean
+  options: { name: string; description: string; files: string[]; recommended?: boolean }[]
+}
 export interface Instance {
   name: string
   folder: string
   installed: Record<string, Installed>
+  downloads: Download[]
+  /* what changes took away, the newest last */
+  trash: { about: string; bytes: number }[]
   profiles: Profile[]
   /* the active Profile */
   selected: string | null
@@ -64,6 +83,82 @@ const INSTALLED: Record<string, Installed> = {
     categories: [1],
   },
 }
+const DOWNLOADS: Download[] = [
+  {
+    file: 'Better Doors 1-4.7z',
+    size: 5_400_000,
+    version: '1.4',
+    from: 'Better Doors',
+    holds: { files: [], categories: [] },
+  },
+  {
+    file: 'Lantern Core 2-0.7z',
+    size: 18_200_000,
+    version: '2.0',
+    from: null,
+    holds: {
+      files: ['Lantern Core.esm', 'meshes/lantern/base.nif'],
+      plugin: 'Lantern Core.esm',
+      needs: [BASE],
+      categories: [2],
+    },
+  },
+  {
+    file: 'Rainy Season 0-9.7z',
+    size: 64_000_000,
+    version: '0.9',
+    from: null,
+    holds: {
+      files: ['Rainy Season.esp'],
+      plugin: 'Rainy Season.esp',
+      needs: [BASE],
+      categories: [1],
+    },
+    asks: [
+      {
+        step: 'Rain',
+        group: 'How much',
+        one: true,
+        options: [
+          {
+            name: 'Light',
+            description: 'A shower now and then.',
+            files: ['textures/rain/light.dds'],
+            recommended: true,
+          },
+          {
+            name: 'Heavy',
+            description: 'It hardly stops.',
+            files: ['textures/rain/heavy.dds'],
+          },
+        ],
+      },
+      {
+        step: 'Extras',
+        group: 'Also install',
+        one: false,
+        options: [
+          {
+            name: 'Puddles',
+            description: 'Water stays on the ground.',
+            files: ['meshes/rain/puddle.nif'],
+          },
+          {
+            name: 'Grey sky',
+            description: 'Darker clouds. Soft Weather has these too.',
+            files: ['textures/sky/clouds.dds'],
+          },
+        ],
+      },
+    ],
+  },
+]
+/* what the Instance knows as categories */
+export const CATEGORIES: Record<number, string> = {
+  1: 'Weather',
+  2: 'Objects',
+  3: 'Interface',
+}
 const on = (name: string): ModEntry => ({ name, on: true })
 const off = (name: string): ModEntry => ({ name, on: false })
 const separator = (label: string): ModEntry => ({ name: `${label}_separator`, on: false, separator: true })
@@ -73,6 +168,8 @@ function demo(): Instance {
     name: 'Demo',
     folder: '/games/instances/Demo',
     installed: structuredClone(INSTALLED),
+    downloads: structuredClone(DOWNLOADS),
+    trash: [],
     profiles: [
       {
         name: 'Demo profile',
@@ -112,6 +209,8 @@ function spare(): Instance {
     name: 'Spare',
     folder: '/games/instances/Spare',
     installed: {},
+    downloads: [],
+    trash: [],
     profiles: [
       emptyProfile('Empty profile'),
     ],
@@ -152,6 +251,7 @@ export function instanceOf(world: World, of: Of): Instance | Refusal {
 export function profileNamed(at: Instance, name: string): Profile | Refusal {
   return at.profiles.find((one) => same(one.name, name)) ?? refused(`the Instance \`${at.name}\` has no Profile \`${name}\``)
 }
+/* the lists of the Profile that a request means */
 export function profileOf(at: Instance, of: Of): Profile | Refusal {
   const name = of.profile ?? at.selected
   return name === null
@@ -217,4 +317,16 @@ export function changing<R extends Of>(
     report: null,
     undo,
   }), how)
+}
+/* the same for a change to one Profile */
+export function onProfile<R extends Of>(
+  world: World,
+  edit: (lists: Profile, request: R, at: Instance) => string[] | Refusal,
+): (request: R) => Change<Changed> | Refusal {
+  return changing<R>(world, (at, request) => {
+    const lists = profileOf(at, request)
+    return isRefusal(lists)
+      ? lists
+      : edit(lists, request, at)
+  })
 }

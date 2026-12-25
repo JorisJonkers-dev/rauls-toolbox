@@ -12,7 +12,6 @@ import DesignNotesDialog from './DesignNotesDialog.vue'
 import ExportDialog from './ExportDialog.vue'
 import FolderPicker from './FolderPicker.vue'
 import ImportDialog from './ImportDialog.vue'
-import InstallDialog from './InstallDialog.vue'
 import InstallListDialog from './InstallListDialog.vue'
 import ManualDialog from './ManualDialog.vue'
 import Mo2Dialog from './Mo2Dialog.vue'
@@ -34,7 +33,6 @@ export const DIALOGS: Record<string, Component> = {
   'changes': ChangesDialog,
   'notice': NoticeDialog,
   'mdw': ManualDialog,
-  'install': InstallDialog,
   'ml:ask': AskDialog,
   'ml:catalog': CatalogDialog,
   'ml:remove': RemoveCollectionDialog,

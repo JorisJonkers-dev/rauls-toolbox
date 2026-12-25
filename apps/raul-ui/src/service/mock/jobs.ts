@@ -6,6 +6,7 @@ import type { DoctorOutcome, DoctorOutcomeFindingOut, LogsOutcomeLogRecord } fro
 import type { OutcomeOf, RequestOf } from '../types'
 import type { Changes, End, Scripts, Step } from './script'
 import type { World } from './world'
+import { modChanges, modReads } from './mods'
 import { profileChanges, profileReads } from './profiles'
 import { failed, refused, stepsOf } from './script'
 
@@ -187,10 +188,12 @@ export function readsOf(world: World): Scripts {
     logs,
     verify,
     ...profileReads(world),
+    ...modReads(world),
   }
 }
 export function changesOf(world: World): Changes {
   return {
     ...profileChanges(world),
+    ...modChanges(world),
   }
 }

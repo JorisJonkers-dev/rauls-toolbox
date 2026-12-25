@@ -2,7 +2,9 @@
 /* The Instance and the Profile that are open: the current Instance of the settings, and its active Profile. Every page reads and
    changes this one, and names both in each request, so that a plan is for what the player saw. */
 import type { JobName, OutcomeOf, RequestOf } from '../service'
+import type { Ask } from './change'
 import type { Read } from './reads'
+import { changes } from './change'
 import { useRead } from './reads'
 
 export interface Of { instance: string; profile: string }
@@ -72,8 +74,8 @@ export function waitOf(read: Read<unknown>): Waiting {
     : { loading: true, text: 'Reading', detail: '' }
 }
 
-/* the jobs that take an Instance and a Profile */
-type OfProfile = { [N in JobName]: RequestOf<N> extends { instance?: string | null; profile?: string | null }
+/** The jobs that take an Instance and a Profile. */
+export type OfProfile = { [N in JobName]: RequestOf<N> extends { instance?: string | null; profile?: string | null }
   ? N
   : never }[JobName]
 /* asks a job about the open Profile */
@@ -83,4 +85,25 @@ export function useOfProfile<N extends OfProfile>(opened: Opened, job: N, more: 
     ...more(),
     ...opened.of,
   } as RequestOf<N>)
+}
+/* asks for a change to the open Profile */
+export function changeProfile<N extends OfProfile>(
+  opened: Opened,
+  job: N,
+  more: Omit<RequestOf<N>, 'instance' | 'profile'>,
+  title: string,
+  rest: Omit<Ask<N>, 'job' | 'request' | 'title'> = {},
+): void {
+  if (!opened.of) return
+  // eslint-disable-next-line ts/consistent-type-assertions
+  const request = {
+    ...more,
+    ...opened.of,
+  } as RequestOf<N>
+  void changes.ask({
+    ...rest,
+    job,
+    request,
+    title,
+  })
 }

@@ -69,15 +69,16 @@ it('every job that the demo plays ends well with the request of its blank form',
   const specs: JobSpec[] = readJobs(await mockWire().describe()).jobs
   for (const spec of specs.filter((s) => Object.hasOwn(readsOf(newWorld()), s.name) || s.name === 'my_helper_clean')) {
     const { request, wrong } = requestOf(spec, blankForm(spec))
-    if (Object.keys(wrong).length) continue
+    /* the questions are about an archive or a Mod, and the form cannot say that one of the two is needed */
+    if (Object.keys(wrong).length || spec.name === 'mods_questions') continue
     assert.match(JSON.stringify(endOf(await play(spec.name, request))), /completed/, spec.name)
   }
 })
 
 it('a job that the demo does not play is described, and its run says so', async () => {
-  const events = await play('mods_list', {})
+  const events = await play('modlist_list', {})
   assert.deepEqual(endOf(events), ['failed', 'refused', 2])
-  assert.match(JSON.stringify(events), /no made-up answer for `raul mods list`/)
+  assert.match(JSON.stringify(events), /no made-up answer for `raul modlist list`/)
 })
 
 it('a refusal, a failure and a wrong request end the run with their kind and exit code', async () => {
