@@ -170,25 +170,41 @@ How to add an engine crate:
 ## 4. Code mods
 
 A code mod is a program by a mod author that the engine runs in a sandbox. The interface is
-the WIT file `engine/crates/nvengine-modsdk/wit/mod.wit`. `nvengine-codemod` is the host:
-manifest rules, permissions, budgets, and the `ModRuntime` trait that a sandbox technology
-implements. No real runtime is linked yet; the host's tests use a fake.
+the WIT file `engine/crates/nvengine-modsdk/wit/mod.wit`. `nvengine-codemod` is the host. It
+reads the manifest, puts the mods in their order, checks what the player granted, hands over
+events and rows, takes commands, keeps the limits, and goes on when a mod fails. The
+`ModRuntime` trait is what a sandbox technology implements. No real runtime is linked yet; the
+tests of the host use a made-up one.
 
 The interface and the SDK are GPL-3.0-only. A code mod must state a GPL-3.0-compatible
 licence in its manifest, and the host refuses any other.
 
-How to add a function to the interface:
+Most additions do not change the interface, because a mod reaches the engine through one
+function, `call`, for every row of the function table:
 
-1. Add the function to `mod.wit`, with a comment that names the permission it needs.
+- **Something to read or to change:** add a row to the function table
+  ([section 1](#1-script-function-table)) with its `needs` and its `effect`. A row that reads
+  answers at once. A row that writes becomes a command, and a later delivery says what became of
+  it. A mod cannot call a row that does both.
+- **A kind of event or of row to follow, or a hook:** add it with its name and its permission to
+  the `Offer` that starts the host.
+
+Only what fits neither changes the interface:
+
+1. Change `mod.wit`. The comment of a host function names the permission it needs, or says that
+   it needs none.
 2. Change the version in the `package` line and `INTERFACE_VERSION` in `nvengine-modsdk`
-   together: minor for an addition, major for a removal or a change. A test compares them.
-3. For a host function: add a method to `HostCalls` in `nvengine-codemod`, implement it in
-   the gate in `host.rs` with its permission check first, and add the permission to
-   `Permission` if it is new.
-4. Teach the fake runtime in `tests/host.rs` to call it, and test both the granted and the
-   refused case.
-5. A host function gives a mod plain values, never a reference into the engine, and never
-   game text or asset bytes that the mod could send elsewhere.
+   together: minor for a new function, major for a removal or a change. A test compares them.
+3. For a function of the host: add a method to `HostCalls` in `runtime.rs` and implement it in
+   `call.rs`. It counts the call, then checks the permission, and only then does something.
+4. For a function of the mod: add a method to `ModInstance` and call it from `host.rs` through
+   `enter`, which holds the limits and what follows a failure.
+5. Teach the made-up runtime in `tests/host/made_up.rs` to use it. Test it with the permission,
+   without it, and each way in which a function of a mod can fail.
+
+A function passes plain values: never a reference into the engine, and never game text or asset
+bytes that the mod could send elsewhere. The skill `add-code-mod-interface` has the same steps
+with the commands.
 
 ## 5. Data mods
 
