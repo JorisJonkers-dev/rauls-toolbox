@@ -34,6 +34,7 @@ nvmod-mo2 = { path = "../nvmod-mo2" }
 nvmod-instance = { path = "../nvmod-instance" }
 nvmod-plan = { path = "../nvmod-plan" }
 nvplay-contract = { path = "../nvplay-contract" }
+nvplay-install = { path = "../nvplay-install" }
 raul-drivers = { path = "../raul-drivers" }
 raul-modlist = { path = "../raul-modlist" }
 raul-runner = { path = "../raul-runner" }

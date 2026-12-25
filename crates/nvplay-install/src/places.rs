@@ -27,6 +27,10 @@ const STEAM_FOLDERS: [&str; 3] = ["Fallout New Vegas", "Fallout 3 goty", "Fallou
 /// The folder names the games have in a GOG, Heroic or plain games folder.
 const PLAIN_FOLDERS: [&str; 3] = ["Fallout New Vegas", "Fallout 3 GOTY", "Fallout 3"];
 
+/// The folder names of the prefixes that Steam makes for the games, under `steamapps/compatdata`: the numbers that the
+/// Steam store has for New Vegas and for the two editions of Fallout 3.
+const STEAM_APPS: [&str; 3] = ["22380", "22300", "22370"];
+
 /// Where to look for installs.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Places {
@@ -85,6 +89,28 @@ impl Places {
                 .collect(),
             _ => Vec::new(),
         }
+    }
+
+    /// The Wine prefixes that may have the game in them: the one that Steam makes for it in each library, and the usual
+    /// one of Wine. Windows has none.
+    #[must_use]
+    pub fn prefixes(&self, steam_libraries: &[PathBuf]) -> Vec<PathBuf> {
+        if self.platform == Platform::Windows {
+            return Vec::new();
+        }
+        let mut prefixes: Vec<PathBuf> = self
+            .steam_roots()
+            .iter()
+            .chain(steam_libraries)
+            .chain(&self.extra)
+            .flat_map(|library| {
+                STEAM_APPS.map(|app| library.join("steamapps").join("compatdata").join(app))
+            })
+            .collect();
+        if !self.home.as_os_str().is_empty() {
+            prefixes.push(self.home.join(".wine"));
+        }
+        prefixes
     }
 
     /// The folder that holds Epic's manifests, on Windows.
@@ -147,6 +173,40 @@ impl Places {
     }
 }
 
+/// The folders of the Wine prefix `prefix` where a store puts the game. `prefix` is the folder that Proton is given,
+/// which has the prefix in `pfx`, or the prefix itself. Nothing else in a prefix is of interest: it holds the settings
+/// and the saves of the player.
+#[must_use]
+pub fn candidates_in_prefix(prefix: &Path) -> Vec<Candidate> {
+    let program_files = Path::new("Program Files (x86)");
+    let stores = [
+        (
+            program_files.join("Steam").join("steamapps").join("common"),
+            StoreKind::Steam,
+            STEAM_FOLDERS,
+        ),
+        (PathBuf::from("GOG Games"), StoreKind::Gog, PLAIN_FOLDERS),
+        (
+            program_files.join("GOG Galaxy").join("Games"),
+            StoreKind::Gog,
+            PLAIN_FOLDERS,
+        ),
+    ];
+    [prefix.join("pfx"), prefix.to_path_buf()]
+        .iter()
+        .flat_map(|prefix| {
+            let drive = prefix.join("drive_c");
+            stores.iter().flat_map(move |(parent, store, names)| {
+                let parent = drive.join(parent);
+                names.map(|name| Candidate {
+                    folder: parent.join(name),
+                    store: *store,
+                })
+            })
+        })
+        .collect()
+}
+
 /// The library folders that the text of a Steam `libraryfolders.vdf` names: the value of each `path` line, with the
 /// doubled backslashes of Windows made single.
 #[must_use]
@@ -180,6 +240,36 @@ mod tests {
 
     fn folders(candidates: &[Candidate]) -> Vec<&Path> {
         candidates.iter().map(|c| c.folder.as_path()).collect()
+    }
+
+    #[test]
+    fn a_prefix_is_searched_in_the_folders_of_the_stores_only() {
+        let found = candidates_in_prefix(Path::new("p"));
+        assert_eq!(found.len(), 18);
+        let drive = Path::new("p").join("pfx").join("drive_c");
+        assert_eq!(
+            found[3].folder,
+            drive.join("GOG Games").join("Fallout New Vegas")
+        );
+        assert_eq!(found[3].store, StoreKind::Gog);
+        for candidate in &found {
+            let inside = candidate
+                .folder
+                .strip_prefix(&drive)
+                .or_else(|_| candidate.folder.strip_prefix("p/drive_c"))
+                .unwrap();
+            assert!(
+                inside.starts_with("Program Files (x86)") || inside.starts_with("GOG Games"),
+                "{inside:?}"
+            );
+        }
+        let linux = Places::new(Platform::Linux, Path::new("/h"));
+        let prefixes = linux.prefixes(&[PathBuf::from("/lib")]);
+        assert_eq!(prefixes.len(), 13);
+        assert!(prefixes.contains(&PathBuf::from("/lib/steamapps/compatdata/22380")));
+        assert_eq!(prefixes.last(), Some(&PathBuf::from("/h/.wine")));
+        let windows = Places::new(Platform::Windows, Path::new("C:"));
+        assert_eq!(windows.prefixes(&[PathBuf::from("D:")]).len(), 0);
     }
 
     #[test]

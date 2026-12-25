@@ -383,6 +383,18 @@ mod tests {
         );
     }
 
+    /// The lines of `game find` for made-up copies in `roots`, without the names of the DLC that they all lack.
+    fn copies(out: &str, roots: &[&std::path::Path]) {
+        assert_eq!(out.lines().count(), roots.len(), "{out}");
+        for (line, root) in out.lines().zip(roots) {
+            let start = format!(
+                "{}\tnew-vegas\t1.0.0.1\tlacks DeadMoney.esm, ",
+                root.display()
+            );
+            assert!(line.starts_with(&start), "{line}");
+        }
+    }
+
     #[test]
     fn game_find_prints_the_install_with_its_game_and_version() {
         let temp = tempfile::tempdir().unwrap();
@@ -390,7 +402,7 @@ mod tests {
         let root = game.root.to_str().unwrap();
         let (code, out, err) = go(&["game", "find", "--path", root], &real());
         assert_eq!((code, err.as_str()), (0, ""));
-        assert_eq!(out, format!("{root}\tnew-vegas\t1.0.0.1\n"));
+        copies(&out, &[&game.root]);
     }
 
     #[test]
@@ -461,14 +473,7 @@ mod tests {
         let registry = raul_jobs::registry(&env).unwrap();
         let (code, out, err) = go(&["game", "find"], &registry);
         assert_eq!((code, err.as_str()), (0, ""));
-        assert_eq!(
-            out,
-            format!(
-                "{}\tnew-vegas\t1.0.0.1\n{}\tnew-vegas\t1.0.0.1\n",
-                known.root.display(),
-                usual.root.display()
-            )
-        );
+        copies(&out, &[&known.root, &usual.root]);
         let (code, out, _) = go(&["game", "find", "--json"], &registry);
         assert_eq!(code, 0);
         let value: Value = serde_json::from_str(&out).unwrap();
@@ -493,10 +498,7 @@ mod tests {
             &registry,
         );
         assert_eq!(code, 0);
-        assert_eq!(
-            out,
-            format!("{}\tnew-vegas\t1.0.0.1\n", named.root.display())
-        );
+        copies(&out, &[&named.root]);
     }
 
     #[test]
@@ -770,7 +772,10 @@ mod tests {
     fn play_is_a_job_like_every_other() {
         let (code, out, _) = go(&["play", "--help"], &real());
         assert_eq!(code, 0);
-        assert!(out.starts_with("Start the game, or end one that runs."), "{out}");
+        assert!(
+            out.starts_with("Start the game, or end one that runs."),
+            "{out}"
+        );
         assert!(out.contains("--engine <WORD>"), "{out}");
         // This test has no Instance to play.
         let (code, out, err) = go(&["play", "--dry-run"], &real());

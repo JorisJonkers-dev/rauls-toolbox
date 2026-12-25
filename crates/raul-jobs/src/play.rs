@@ -10,6 +10,8 @@ mod program;
 mod session;
 mod stop;
 
+pub(crate) use game::can_play;
+
 use raul_job::SpecError;
 
 use crate::env::Env;

@@ -60,6 +60,12 @@ pub struct BaseReport {
 }
 
 impl BaseReport {
+    /// Puts `findings` behind its own, for a check that the caller made.
+    pub fn add(&mut self, findings: Vec<Finding>) {
+        self.findings.extend(findings);
+        self.recount();
+    }
+
     fn recount(&mut self) {
         let count = |s| self.findings.iter().filter(|f| f.severity == s).count();
         self.summary = BaseSummary {

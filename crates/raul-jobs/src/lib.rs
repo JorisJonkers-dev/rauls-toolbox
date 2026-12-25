@@ -53,7 +53,7 @@ pub use config_file::{
     FILE_NAME, FOLDER_ENV, INSTANCE_NAME, NewInstance, Settings, config_folder, env_from, load_env,
     parse,
 };
-pub use doctor::{DoctorRequest, FailOn, check_request};
+pub use doctor::{Checked, CommandReady, CommandState, DoctorRequest, FailOn, check_request};
 pub use env::{Env, KnownInstance};
 pub use nvplay_install::{Places, Platform};
 pub use on_instance::{NamesInstance, on_instance};

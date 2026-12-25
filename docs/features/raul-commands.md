@@ -57,6 +57,7 @@ raul game find --path /path/to/nv-copy --json   # the same as JSON; --json works
 raul schema game_find                      # the request and outcome schemas of one job
 raul mcp                                   # the tool server for an assistant, on standard input and output
 raul doctor                                # check the current Instance; exit 1 when a finding counts
+raul doctor --mo2 /path/to/mo2             # check a Mod Organizer 2 folder before you import it
 raul sort --dry-run                        # show how the Load order would be sorted
 raul verify --instance default             # confirm an Instance; exit 3 when it is not confirmed
 raul play --profile Made-Up --dry-run     # show how the game would be started

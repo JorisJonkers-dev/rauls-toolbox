@@ -361,6 +361,17 @@ fn usage_text(done: &NvseUsage) -> String {
     lines.join("\n")
 }
 
+/// The `Data` folder in the Staging tree of `profile`, which the plugins are read from.
+pub(crate) fn staged_data(instance: &NvmodInstance, profile: &str) -> Result<PathBuf, Failure> {
+    let data = instance.staging_dir(profile).join("data");
+    if data.is_dir() {
+        return Ok(data);
+    }
+    Err(Failure::refused(format!(
+        "the Profile `{profile}` has no Staging tree, which the plugins are read from; `raul profile stage` builds it"
+    )))
+}
+
 /// The commands that the scripts of the active plugins in the Staging tree call.
 fn usage_of(
     env: &Env,
@@ -383,12 +394,10 @@ fn usage_of(
         Ok(opened) => opened,
         Err(failure) => return Outcome::Failed(failure),
     };
-    let data = instance.staging_dir(&profile).join("data");
-    if !data.is_dir() {
-        return Outcome::Failed(Failure::refused(format!(
-            "the Profile `{profile}` has no Staging tree, which the plugins are read from; `raul profile stage` builds it"
-        )));
-    }
+    let data = match staged_data(&instance, &profile) {
+        Ok(data) => data,
+        Err(failure) => return Outcome::Failed(failure),
+    };
     let list = plugins::ListRequest {
         instance: instance.root.clone(),
         profile: Some(profile.clone()),

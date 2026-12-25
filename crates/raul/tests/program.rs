@@ -43,7 +43,12 @@ fn game_find_prints_the_install_of_a_made_up_game_and_exits_0() {
     let root = install.root.to_str().expect("utf8");
     let out = raul(temp.path(), &["game", "find", "--path", root]);
     assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
-    assert_eq!(text(&out.stdout), format!("{root}\tnew-vegas\t1.0.0.1\n"));
+    let line = format!("{root}\tnew-vegas\t1.0.0.1\tlacks DeadMoney.esm, ");
+    assert!(
+        text(&out.stdout).starts_with(&line),
+        "{}",
+        text(&out.stdout)
+    );
     assert_eq!(out.stderr, Vec::<u8>::new());
 }
 
@@ -63,7 +68,12 @@ fn game_find_without_a_path_looks_at_the_game_folders_of_the_settings() {
     .expect("config file");
     let out = raul(temp.path(), &["game", "find"]);
     assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
-    assert_eq!(text(&out.stdout), format!("{root}\tnew-vegas\t1.0.0.1\n"));
+    let line = format!("{root}\tnew-vegas\t1.0.0.1\tlacks DeadMoney.esm, ");
+    assert!(
+        text(&out.stdout).starts_with(&line),
+        "{}",
+        text(&out.stdout)
+    );
     let empty = tempfile::tempdir().expect("temp dir");
     let out = raul(empty.path(), &["game", "find"]);
     assert_eq!(

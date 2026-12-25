@@ -19,12 +19,14 @@ use crate::packages::size;
 
 const HELP: &str = "Looks for installs of the game and lists each one that it finds: a folder that has the game's \
 executable (FalloutNV.exe or Fallout3.exe) next to its Data folder. For each install it reports the game, the \
-folder, the executable and the file version of the executable. A Data folder without the executable is not an \
-install. It looks at the folders it is given, at the game folders of Raul's settings, and in the usual places of \
-this machine: Steam libraries, GOG and Heroic folders, and Epic's install locations. Through the tool server it \
-looks at the settings and the usual places only.";
+folder, the executable, the file version of the executable, and the DLC that the copy lacks. A Data folder without \
+the executable is not an install. It looks at the folders it is given, at the game folders of Raul's settings, and in \
+the usual places of this machine: Steam libraries, GOG and Heroic folders, Epic's install locations, and the Wine and \
+Proton prefixes of the game. In a prefix, also one given with --path, it looks only where a store puts the game. \
+Through the tool server it looks at the settings and the usual places only.";
 
-/// The words that say what was found, one line per install: the folder, the game and the file version.
+/// The words that say what was found, one line per install: the folder, the game, the file version, and the DLC that it
+/// lacks when there are any.
 fn text(output: &FindOutput) -> String {
     if output.installs.is_empty() {
         return "no install found in the folders given".to_owned();
@@ -37,11 +39,16 @@ fn text(output: &FindOutput) -> String {
                 .ok()
                 .and_then(|value| value.as_str().map(str::to_owned))
                 .unwrap_or_default();
-            format!(
+            let mut line = format!(
                 "{}\t{game}\t{}",
                 install.root.display(),
                 install.version.as_deref().unwrap_or("-")
-            )
+            );
+            if !install.missing_dlc.is_empty() {
+                line.push_str("\tlacks ");
+                line.push_str(&install.missing_dlc.join(", "));
+            }
+            line
         })
         .collect::<Vec<_>>()
         .join("\n")
@@ -314,7 +321,15 @@ mod tests {
         assert_eq!(done.verdict, Verdict::Clean);
         assert_eq!(
             done.text,
-            format!("{}\tfallout3\t1.7.0.3", game.root.display())
+            format!(
+                "{}\tfallout3\t1.7.0.3\tlacks {}",
+                game.root.display(),
+                Game::Fallout3.dlc().join(", ")
+            )
+        );
+        assert_eq!(
+            done.value["installs"][0]["missing_dlc"],
+            json!(Game::Fallout3.dlc())
         );
         assert_eq!(done.value["installs"][0]["version"], "1.7.0.3");
         assert_eq!(done.value["installs"][0]["game"], "fallout3");
@@ -331,6 +346,7 @@ mod tests {
                 data_folder: PathBuf::from("r/Data"),
                 executable: PathBuf::from("r/FalloutNV.exe"),
                 version: None,
+                missing_dlc: vec![],
             }],
             looked_at: 1,
         };

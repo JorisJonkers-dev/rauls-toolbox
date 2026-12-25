@@ -29,7 +29,38 @@ const EXECUTABLES: [(Game, &str); 2] = [
     (Game::Fallout3, "Fallout3.exe"),
 ];
 
+/// The main file of each DLC of New Vegas.
+const NEW_VEGAS_DLC: [&str; 9] = [
+    "DeadMoney.esm",
+    "HonestHearts.esm",
+    "OldWorldBlues.esm",
+    "LonesomeRoad.esm",
+    "GunRunnersArsenal.esm",
+    "CaravanPack.esm",
+    "ClassicPack.esm",
+    "MercenaryPack.esm",
+    "TribalPack.esm",
+];
+
+/// The main file of each DLC of Fallout 3.
+const FALLOUT3_DLC: [&str; 5] = [
+    "Anchorage.esm",
+    "ThePitt.esm",
+    "BrokenSteel.esm",
+    "PointLookout.esm",
+    "Zeta.esm",
+];
+
 impl Game {
+    /// The main files of this game's DLC.
+    #[must_use]
+    pub fn dlc(self) -> &'static [&'static str] {
+        match self {
+            Self::NewVegas => &NEW_VEGAS_DLC,
+            Self::Fallout3 => &FALLOUT3_DLC,
+        }
+    }
+
     /// The file name of this game's executable.
     #[must_use]
     pub fn executable_name(self) -> &'static str {
@@ -112,6 +143,28 @@ pub fn executable_of(root: &Path) -> Option<(Game, PathBuf)> {
         )
         .map(|path| (*game, path))
     })
+}
+
+/// The DLC that the copy of `game` with `data_folder` lacks, by main file. A copy without a data folder lacks all.
+#[must_use]
+pub fn missing_dlc(game: Game, data_folder: Option<&Path>) -> Vec<String> {
+    let has = |file: &str| {
+        data_folder.is_some_and(|data| {
+            nvbase_files::find_ci(
+                &nvbase_files::OsFs,
+                data,
+                file,
+                nvbase_files::Want::File,
+                nvbase_files::CaseFold::Ascii,
+            )
+            .is_some()
+        })
+    };
+    game.dlc()
+        .iter()
+        .filter(|file| !has(file))
+        .map(|file| (*file).to_owned())
+        .collect()
 }
 
 /// The install in `root`, or `None` when it is not one.
@@ -200,6 +253,22 @@ mod tests {
         assert_eq!(install.data_folder, root.join("Data"));
         assert_eq!(install.executable, root.join("FalloutNV.exe"));
         assert_eq!(install.version.as_deref(), Some("1.2.3.4"));
+    }
+
+    #[test]
+    fn the_dlc_that_a_copy_lacks_are_named_by_their_main_file() {
+        let temp = tempfile::tempdir().unwrap();
+        let data = temp.path().join("Data");
+        assert_eq!(missing_dlc(Game::Fallout3, Some(&data)).len(), 5);
+        assert_eq!(missing_dlc(Game::NewVegas, None).len(), 9);
+        fs::create_dir_all(&data).unwrap();
+        for file in Game::NewVegas.dlc().iter().skip(1) {
+            fs::write(data.join(file.to_lowercase()), b"made up").unwrap();
+        }
+        assert_eq!(
+            missing_dlc(Game::NewVegas, Some(&data)),
+            [Game::NewVegas.dlc()[0]]
+        );
     }
 
     #[test]

@@ -105,6 +105,12 @@ pub struct Report {
 }
 
 impl Report {
+    /// Puts `findings` behind its own, for a check that the caller made.
+    pub fn add(&mut self, findings: Vec<Finding>) {
+        self.findings.extend(findings);
+        self.summary = Summary::of(&self.findings, &self.plugins);
+    }
+
     /// The most serious finding, if any.
     #[must_use]
     pub fn worst(&self) -> Option<Severity> {

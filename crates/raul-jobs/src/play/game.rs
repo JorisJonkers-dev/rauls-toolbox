@@ -418,6 +418,34 @@ fn ready(
     })
 }
 
+/// What `raul play` would start on `instance`, in words, with nothing written and nothing started. None for an engine that
+/// is a program of its own: it would have to be started to say what it can do.
+pub(crate) fn can_play(
+    env: &Env,
+    instance: &KnownInstance,
+    profile: Option<&str>,
+    progress: &mut dyn ProgressSink,
+    cancel: &CancelToken,
+) -> Outcome<Option<String>, Failure> {
+    let name = engine::chosen(instance, progress, cancel);
+    then(name, |name| {
+        if name != EngineName::Original {
+            return Outcome::Completed(None);
+        }
+        let request = PlayRequest {
+            profile: profile.map(str::to_owned),
+            ..PlayRequest::default()
+        };
+        original_engine(env, instance, &request, progress, cancel).map(|ready| {
+            Some(format!(
+                "the game with `{}` and the Profile `{}`",
+                name.word(),
+                ready.plan.profile
+            ))
+        })
+    })
+}
+
 /// The lines of the plan, in the order in which it happens.
 fn changes(instance: &KnownInstance, ready: &Ready, request: &PlayRequest) -> Vec<String> {
     let mut lines = needs::addons_due(&instance.folder, &ready.plan.profile);

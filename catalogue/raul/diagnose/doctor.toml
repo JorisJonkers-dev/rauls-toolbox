@@ -34,8 +34,7 @@ status = "implemented"
 id = "readiness"
 title = "See what each command can run on this Instance"
 status = "implemented"
-reach = "old programs"
-notes = "`raul doctor` says how much nv-rs has of each category, not what each command can run."
+notes = "`raul doctor` says for `raul play`, `raul sort` and `raul lod generate` whether they can do their work on the Instance, and why not."
 
 [[item]]
 id = "extenders"
@@ -45,6 +44,5 @@ status = "implemented"
 [[item]]
 id = "disk_space"
 title = "Check free disk space in the doctor"
-status = "partial"
-reach = "old programs"
-notes = "`raul game space` shows the free space of an Instance and of its downloads. The doctor does not check it yet."
+status = "implemented"
+notes = "A warning when less than 20 GiB is free on the disk of the Instance. `raul game space` shows the figures."
