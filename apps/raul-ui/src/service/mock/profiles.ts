@@ -4,7 +4,7 @@ import type { ProfileListOutcomeProfileRow } from '../jobs.gen'
 import type { Changes, Scripts } from './script'
 import type { Instance, World } from './world'
 import { refused } from './script'
-import { changing, emptyProfile, instanceOf, isRefusal, onInstance, profileNamed } from './world'
+import { changing, emptyProfile, FILE, instanceOf, isRefusal, onInstance, profileNamed } from './world'
 
 const IN_NO_NAME = /[\\/:*?"<>|]/
 /* why a Profile cannot get this name; null when it can */
@@ -25,7 +25,7 @@ export function profileReads(world: World): Scripts {
       const instances = world.instances.map(({ name, folder }) => ({ name, folder, current: name === world.current }))
       return {
         value: {
-          file: '/home/demo/raul/config.toml',
+          file: FILE,
           instances,
           settings: [
             { key: 'game.newvegas', value: world.raul.folders['game.newvegas'] },

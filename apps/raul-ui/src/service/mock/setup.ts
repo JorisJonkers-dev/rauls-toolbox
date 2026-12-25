@@ -1,14 +1,28 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /* The made-up setup of an Instance: the plan with a line for each step, a stop that keeps what is made, going on and starting over. */
 import type { SetupOutcomeStepEnded } from '../jobs.gen'
+import type { Failure } from '../types'
 import type { Changes } from './script'
-import type { Instance, SetupRequest, World } from './world'
+import type { Instance, Of, SetupRequest, World } from './world'
 import { refused } from './script'
-import { emptyProfile, instanceOf, isRefusal } from './world'
+import { emptyProfile, FILE, instanceOf, isRefusal, unmade } from './world'
 
 const PINNED = 'by the LOOT rules that Raul pins, which are fetched first when they are not here'
 const GAME = '/games/New Vegas'
 
+/* The Instance that a setup makes: one of the settings, or a new one in a folder that no other Instance shares. */
+function madeBy(world: World, request: SetupRequest & Of): Instance | { failure: Failure } {
+  const { instance, folder } = request
+  if (!folder) return instanceOf(world, request)
+  if (!instance) return refused('--folder is for a new Instance, which needs a name; add --instance <name>')
+  const inside = (one: string, other: string): boolean => `${one}/`.startsWith(`${other}/`)
+  const near = world.instances.find((one) => inside(one.folder, folder) || inside(folder, one.folder))
+  if (world.instances.some((one) => one.name.toLowerCase() === instance.toLowerCase())) return refused(`there is already an Instance \`${instance}\``)
+  if (near) return refused(`the Instance \`${near.name}\` is in ${near.folder}; choose another folder`)
+  return inside(folder, GAME)
+    ? refused(`${folder} is inside the copy of the game; choose another folder`)
+    : unmade(instance, folder)
+}
 /* the steps of a setup, each with its line of the plan */
 function stepsFor(at: Instance, request: SetupRequest): [id: string, what: string][] {
   const profile = request.profile ?? 'Default'
@@ -53,8 +67,13 @@ function fill(at: Instance, request: SetupRequest): void {
 export function setupChanges(world: World): Changes {
   return {
     setup(request) {
-      const at = instanceOf(world, request)
+      const at = madeBy(world, request)
       if (isRefusal(at)) return at
+      const list = (): void => {
+        if (world.instances.includes(at)) return
+        world.instances.push(at)
+        world.current = at.name
+      }
       const open = world.setup?.instance === at.name
         ? world.setup
         : null
@@ -93,8 +112,14 @@ export function setupChanges(world: World): Changes {
       return {
         looks: ['checking the copy of the game', 'looking what is there'],
         steps: left.map(([, what]) => what.split(/[,:]/)[0]?.replaceAll('`', '') ?? what),
-        changes: left.map(([, what]) => what),
+        changes: [
+          ...(request.folder
+            ? [`add the Instance \`${at.name}\` in ${at.folder} to the settings (${FILE}), as the current one`]
+            : []),
+          ...left.map(([, what]) => what),
+        ],
         stopped: () => {
+          list()
           world.setup = {
             instance: at.name,
             request: asked,
@@ -102,6 +127,7 @@ export function setupChanges(world: World): Changes {
           }
         },
         make: () => {
+          list()
           fill(at, asked)
           world.setup = null
           world.rules = true

@@ -19,6 +19,7 @@ use super::*;
 use crate::instance::tests::World;
 use crate::seams::{Held, InstanceLocks};
 
+mod new;
 mod restart;
 mod rules;
 mod ttw;
@@ -227,7 +228,8 @@ fn a_setup_shows_every_step_and_then_makes_an_instance_that_passes() {
         done.text
             .contains("is ready and passes the check: 8 step(s) done")
     );
-    assert!(done.text.contains("next: `raul play --instance main`"));
+    let next = "next: `raul engine update --instance main` gets its engine `nv-rs` when that is not on this computer yet";
+    assert!(done.text.contains(next), "{}", done.text);
     assert_eq!(snapshot(&world.game()), game, "the game is only read");
     assert!(!world.folder().join(".nvmod/lock").exists());
 }

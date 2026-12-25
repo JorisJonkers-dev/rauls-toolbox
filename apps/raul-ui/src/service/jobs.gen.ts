@@ -986,9 +986,11 @@ export interface InspectPeOutcome {
 export interface InstanceImportMo2Request {
   /** Copy every file instead of making hard links. */
   copy?: boolean
+  /** The folder where a new Instance goes, which is added to the settings. Without it, the settings know the Instance. */
+  folder?: string | null
   /** The folder of the copy of the game that the new Instance is for. It is only read. */
   game: string
-  /** The name of the Instance to make, as the settings list it. Without it, the current Instance. */
+  /** The name of the Instance to make. Without it, the current Instance. */
   instance?: string | null
   /** The folder of the Mod Organizer 2 instance. It is only read. */
   mo2: string
@@ -1032,9 +1034,11 @@ export interface InstanceImportMo2Outcome {
 
 /** What `instance init` is asked. */
 export interface InstanceInitRequest {
+  /** The folder where a new Instance goes, which is added to the settings. Without it, the settings know the Instance. */
+  folder?: string | null
   /** The folder of the copy of the game that the Instance is for. It is only read. */
   game: string
-  /** The name of the Instance to make, as the settings list it. Without it, the current Instance. */
+  /** The name of the Instance to make. Without it, the current Instance. */
   instance?: string | null
 }
 
@@ -6460,9 +6464,11 @@ export interface SetupRequest {
   engine?: SetupRequestEngineName | null
   /** The Fallout 3 folder for the package. Without it, the one copy that this machine has. */
   fallout3?: string | null
+  /** The folder where a new Instance goes, which is added to the settings. Without it, the settings know the Instance. */
+  folder?: string | null
   /** The folder of the copy of the game that the Instance is for. It is only read. A new setup needs it. */
   game?: string | null
-  /** The name of the Instance to set up, as the settings list it. Without it, the current Instance. */
+  /** The name of the Instance to set up. Without it, the current Instance. */
   instance?: string | null
   /** A masterlist file to sort and to check with. Without it, the one that this Raul pins, fetched when it is not here yet. */
   masterlist?: string | null

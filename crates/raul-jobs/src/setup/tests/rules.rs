@@ -15,7 +15,7 @@ use super::*;
 const SUM: &str = "60e267b3e279fec8354c7505479c47a42ecac7abf53b5ad7f8a9f5de41597b81";
 
 /// The rules of these tests as the ones that Raul pins, and what a fetch of them gets.
-fn source(world: &World, script: Vec<Fetched>) -> Source {
+pub(super) fn source(world: &World, script: Vec<Fetched>) -> Source {
     let lock = world.root().join("tools.toml");
     let text = format!(
         "schema_version = 1\n[[tool]]\nname = \"loot-masterlist-falloutnv\"\nversion = \"v1\"\nkind = \"third-party\"\n\

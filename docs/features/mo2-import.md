@@ -15,7 +15,7 @@ findings of each run (see "What happens" and the limits).
 
 ```sh
 raul doctor --mo2 ~/mo2/fnv --game ~/games/fnv                                    # first see what is wrong in it
-raul instance import-mo2 --mo2 ~/mo2/fnv --game ~/games/fnv --profile Default   # --copy never links, --json
+raul instance import-mo2 --instance main --folder ~/games/raul-main --mo2 ~/mo2/fnv --game ~/games/fnv --profile Default
 raul exec import ~/mo2/fnv                                                        # the custom executables
 raul profile stage                                                                # build the Staging tree
 ```
@@ -23,14 +23,16 @@ raul profile stage                                                              
 `raul doctor --mo2` finds more than the import refuses: damaged plugin files, one DLL in two Mods, missing requirements and
 conflicts of extender plugins ([The Doctor](doctor.md)). They are easier to put right in Mod Organizer 2, before the import.
 
-The new Instance goes to the folder that the settings of Raul give for its name: the current Instance, or the one that
-`--instance <name>` names ([Instances and profiles](profiles.md)). The command reads the Profile, shows what it would bring
+The new Instance goes to the folder of `--folder`, and its name and that folder go into the settings of Raul as the current
+Instance. When the import does not end, both are gone again: the folder and the name in the settings. Without `--folder` it goes to the folder that the settings give for its name: the current Instance, or the one that
+`--instance <name>` names ([Instances and profiles](profiles.md)). `--copy` never makes a hard link. The command reads the Profile, shows what it would bring
 over and asks `Go on? [y/N]`; `--yes` does not ask and `--dry-run` shows the plan and stops. Without `--profile` the import takes the
 Profile MO2 last selected, or the only one there is; with several and no selection it refuses and names them.
 
 The plan looks like this:
 
 ```
+add the Instance `main` in /raul/main to the settings (/home/me/.config/raul/config.toml), as the current one
 import the Profile `Default` of the Mod Organizer 2 instance in /mo2/fnv into a new Instance `main` in /raul/main, for the
   Steam copy of the game in /games/fnv
 bring over 212 Mod folder(s) with 48211 file(s), 31.4 GiB (hard links where the disk allows it)

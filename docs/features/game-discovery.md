@@ -30,7 +30,8 @@ The keys of `raul config` are `game.newvegas` and `game.fallout3`, the folders o
 ([Backups of a profile](backups.md)).
 
 The package of Tale of Two Wastelands has no key: you name it in `raul ttw install <package>` ([ttw-install.md](ttw-install.md)).
-The Instance in the folder of `storage.root` has the name `default`, and `raul instance init` makes more.
+The Instance in the folder of `storage.root` has the name `default`, and `raul instance init` makes more
+([Instances and profiles](profiles.md)).
 
 ## What happens
 

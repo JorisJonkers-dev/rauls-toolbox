@@ -57,7 +57,7 @@ export interface Instance {
 export interface SavedVersion { id: string; name: string; at: number; holds: { mods: ModEntry[]; plugins: PluginEntry[]; game: Record<string, string> } }
 /* a Profile as it ran well: when, which Mods and plugins were on, and how many changes its Instance had then */
 export interface StablePoint { at: number; setup: string; changes: number }
-export interface SetupRequest { game?: string | null; mo2?: string | null; profile?: string | null; package?: string | null; engine?: string | null }
+export interface SetupRequest { folder?: string | null; game?: string | null; mo2?: string | null; profile?: string | null; package?: string | null; engine?: string | null }
 export interface World {
   instances: Instance[]
   /* the versions of each Profile, the oldest first, and the one it is on; and its stable point (keyOf) */
@@ -95,6 +95,8 @@ export interface Raul {
 }
 
 export const BASE = 'Demo Base.esm'
+/* the settings file of this Raul */
+export const FILE = '/home/demo/raul/config.toml'
 const INSTALLED: Record<string, Installed> = {
   'Better Doors': {
     files: ['meshes/doors/porch.nif', 'textures/doors/wood.dds', 'Better Doors.esp'],
@@ -308,12 +310,12 @@ function firstVersion(): Pick<World, 'versions' | 'stable' | 'saved'> {
     saved: 1,
   }
 }
-/* an Instance that the settings name and that nobody has made yet */
-function unmade(): Instance {
+/* an Instance that nobody has made yet */
+export function unmade(name = 'default', folder = `/games/instances/${name}`): Instance {
   return {
     ...spare(),
-    name: 'default',
-    folder: '/games/instances/default',
+    name,
+    folder,
     profiles: [],
     selected: null,
   }

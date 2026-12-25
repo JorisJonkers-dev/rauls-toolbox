@@ -13,19 +13,8 @@ Built. Placing a Profile in a Wine prefix before a launch, collecting afterwards
 
 ## How to use it
 
-The settings of Raul (`config.toml`) name the Instances and say which one is the current one:
-
-```toml
-[instances]
-current = "main"
-
-[instances.folders]
-main = "/home/me/fnv"
-```
-
 ```sh
-raul instance init --game ~/games/fnv            # make the current Instance, for a Steam or GOG copy
-raul instance init --instance second --game ~/games/fnv    # make another one that the settings name
+raul instance init --instance main --folder ~/games/raul-main --game ~/games/fnv   # for a Steam or GOG copy
 raul profile create                              # an empty Profile called Default; or: raul profile create Testing
 raul profile copy Default Testing --with-saves   # copy the lists and INIs
 raul profile list                                # counts and switches; * marks the active Profile
@@ -34,6 +23,16 @@ raul profile select Playthrough
 raul profile delete Default                      # to the trash; one undo brings it back
 raul profile set local-saves on                  # a switch: local-saves, local-settings or archive-invalidation
 raul profile stage                               # build the Staging tree; see the page on staging
+```
+
+The settings of Raul (`config.toml`) name the Instances and say which one is the current one. `instance init` writes both:
+
+```toml
+[instances]
+current = "main"
+
+[instances.folders]
+main = "/home/me/games/raul-main"
 ```
 
 Every `raul` command takes `--instance <name>` for an Instance other than the current one, and `--json`. A command that
@@ -47,8 +46,10 @@ has.
 - A `raul` command that changes an Instance holds the lock of the Instance while it plans and while it applies. While
   another command or the game holds it, the command is refused (exit 2). Between the plan and the yes, something else
   may change the Instance. The command then refuses with "the plan is out of date" and changes nothing; run it again.
-- `instance init` makes the Instance in the folder that the settings give for its name. It does not add a name to the
-  settings: write the name and the folder there first. It detects the storefront from marker files of the base copy.
+- `instance init` makes the Instance in the folder of `--folder`, adds its name and the folder to the settings and makes it the
+  current one, as the plan says. The name must not be in the settings yet, and the folder must not be, be inside or
+  be around that of another Instance. When the Instance cannot be made, the settings are again as they were. Without `--folder` it makes the
+  Instance that `--instance`, or else the current one of the settings, names, in the folder that they give for it. It detects the storefront from marker files of the base copy.
   Steam and GOG are accepted. An Epic copy, or one that is not recognised, is refused (exit 2). It also refuses a base
   copy that is not a folder, an Instance folder that already exists and an Instance folder inside the base copy. All
   but the last are refused before the question. It writes `nvmod-instance.json`, `mods/` and `profiles/`; if writing
@@ -76,7 +77,6 @@ has.
 
 ## Limits and known faults
 
-- No `raul` command adds an Instance to the settings yet.
 - Storefront markers are unverified against every edition of the game copy (a comment in `storefront.rs`).
 - `copy` never takes the Mods, only the Profile's own files.
 

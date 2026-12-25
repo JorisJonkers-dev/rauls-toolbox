@@ -88,8 +88,9 @@ raul-legacy bench --quick                 # time a sort, the reading of plugins 
   Instance stay as they are: the next command takes the lock over, and an undo puts back what was half changed.
 - Each run leaves a [log](run-logs.md). `--log-level <level>` says how much of it to show as well.
 - The settings (`config.toml`, which `raul config` shows and changes) give the game folders and the Instances. The Instance
-  under `storage.root` is always there, by the name `default`. More of them go in a list, which has no command yet;
-  `raul config set instance <name>` chooses the current one:
+  under `storage.root`, when that is set, has the name `default`. The others are in a list. `raul setup`, `raul instance init`
+  and `raul instance import-mo2` add a new one with `--instance <name> --folder <folder>`, and make it the current one;
+  `raul config set instance <name>` chooses another:
 
   ```toml
   [instances]

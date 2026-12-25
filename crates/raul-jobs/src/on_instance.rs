@@ -6,6 +6,7 @@
 //! change of the lists of a Profile the `backup` module here makes a backup of them.
 
 mod backup;
+pub(crate) mod new;
 
 use std::sync::Arc;
 
@@ -17,6 +18,8 @@ use serde_json::Value;
 
 use crate::env::{Env, KnownInstance};
 use crate::seams::Held;
+
+pub(crate) use new::{MakesInstance, is_there, on_new_instance};
 
 /// The parameter that names the Instance.
 const PARAM: &str = "instance";
@@ -31,29 +34,43 @@ pub trait NamesInstance {
 struct OnInstance {
     env: Env,
     entry: Box<dyn Job>,
+    of_json: fn(&Env, &mut Value) -> Result<KnownInstance, Failure>,
     beside: Beside,
 }
 
 /// Whether the command that holds the Instance now leaves this request alone, so that both can go on.
 pub(crate) type Beside = fn(&KnownInstance, &Value) -> bool;
 
+/// How a job finds the Instance that a request of type `R` is about.
+struct Which<R> {
+    /// In the request as JSON, where it also writes the name of the Instance.
+    of_json: fn(&Env, &mut Value) -> Result<KnownInstance, Failure>,
+    /// In the request itself.
+    of: fn(&Env, &R) -> Result<KnownInstance, Failure>,
+    beside: Beside,
+}
+
+/// Writes the name of the Instance that `request` means into it. The plan then says which Instance it is for, also when
+/// another one is the current one by the time it is applied.
+fn named(env: &Env, request: &mut Value) -> Result<KnownInstance, Failure> {
+    let instance = env.resolve_instance(request.get(PARAM).and_then(Value::as_str))?;
+    if let Value::Object(fields) = request {
+        fields.insert(PARAM.to_owned(), Value::String(instance.name.clone()));
+    }
+    Ok(instance.clone())
+}
+
 impl OnInstance {
-    /// Writes the name of the Instance that `request` means into it. The plan then says which Instance it is for, also
-    /// when another one is the current one by the time it is applied.
-    fn named(&self, mut request: Value) -> Result<(Value, &KnownInstance), Failure> {
-        let instance = self
-            .env
-            .resolve_instance(request.get(PARAM).and_then(Value::as_str))?;
-        if let Value::Object(fields) = &mut request {
-            fields.insert(PARAM.to_owned(), Value::String(instance.name.clone()));
-        }
+    /// `request` with the name of its Instance, and that Instance.
+    fn named(&self, mut request: Value) -> Result<(Value, KnownInstance), Failure> {
+        let instance = (self.of_json)(&self.env, &mut request)?;
         Ok((request, instance))
     }
 
     /// The same, with the lock of that Instance.
     fn lock(&self, request: Value) -> Result<(Value, Box<dyn Held>), Failure> {
         let (request, instance) = self.named(request)?;
-        if (self.beside)(instance, &request) {
+        if (self.beside)(&instance, &request) {
             return Ok((request, Box::new(())));
         }
         let held = self
@@ -63,9 +80,8 @@ impl OnInstance {
     }
 
     /// The Instance of a request that [`OnInstance::lock`] has named it in.
-    fn instance(&self, request: &Value) -> Result<&KnownInstance, Failure> {
-        self.env
-            .resolve_instance(request.get(PARAM).and_then(Value::as_str))
+    fn instance(&self, request: &Value) -> Result<KnownInstance, Failure> {
+        self.named(request.clone()).map(|(_, instance)| instance)
     }
 
     /// The plan: that of the job, and the backup that comes before it. It changes nothing.
@@ -78,7 +94,7 @@ impl OnInstance {
         match self.entry.plan(request, progress, cancel) {
             Outcome::Completed(plan) => Outcome::from_result(
                 self.instance(&plan.request)
-                    .and_then(|instance| backup::said(&self.env, self.spec(), instance, plan)),
+                    .and_then(|instance| backup::said(&self.env, self.spec(), &instance, plan)),
             ),
             other => other,
         }
@@ -156,7 +172,7 @@ impl Job for OnInstance {
         };
         // Whether a backup is due differs with the time, so the plan is compared without it.
         let (plan, first) = match self.instance(&plan.request) {
-            Ok(instance) => backup::split(instance, plan),
+            Ok(instance) => backup::split(&instance, plan),
             Err(failure) => return Outcome::Failed(failure),
         };
         match self.entry.plan(request, progress, cancel) {
@@ -185,7 +201,7 @@ impl Job for OnInstance {
             Outcome::Failed(failure) => return Outcome::Failed(failure),
         };
         let (plan, first) = match self.instance(&plan.request) {
-            Ok(instance) => backup::split(instance, plan),
+            Ok(instance) => backup::split(&instance, plan),
             Err(failure) => return Outcome::Failed(failure),
         };
         self.change(plan, first, progress, cancel)
@@ -257,6 +273,45 @@ where
     P: Serialize + DeserializeOwned + 'static,
     O: Serialize + 'static,
 {
+    let which = Which {
+        of_json: named,
+        of: |env, request: &R| env.resolve_instance(request.instance()).cloned(),
+        beside,
+    };
+    job(env, spec, &which, plan, apply, text, verdict)
+}
+
+/// A job on the Instance that `which` finds.
+fn job<R, P, O>(
+    env: &Env,
+    spec: JobSpec,
+    which: &Which<R>,
+    plan: impl Fn(
+        &KnownInstance,
+        &R,
+        &mut dyn ProgressSink,
+        &CancelToken,
+    ) -> Outcome<Planned<P>, Failure>
+    + Send
+    + Sync
+    + 'static,
+    apply: impl Fn(&KnownInstance, R, P, &mut dyn ProgressSink, &CancelToken) -> Outcome<O, Failure>
+    + Send
+    + Sync
+    + 'static,
+    text: fn(&O) -> String,
+    verdict: fn(&O) -> Verdict,
+) -> Result<Arc<dyn Job>, SpecError>
+where
+    R: DeserializeOwned + 'static,
+    P: Serialize + DeserializeOwned + 'static,
+    O: Serialize + 'static,
+{
+    let &Which {
+        of_json,
+        of,
+        beside,
+    } = which;
     let problem = |text: &str| SpecError(format!("{}: {text}", spec.name));
     if spec.param(PARAM).is_none() {
         return Err(problem("a job on an Instance has a parameter `instance`"));
@@ -267,13 +322,13 @@ where
     let (for_plan, for_apply) = (env.clone(), env.clone());
     let entry = ChangingEntry::new(
         spec,
-        move |request: &R, progress, cancel| match for_plan.resolve_instance(request.instance()) {
-            Ok(instance) => plan(instance, request, progress, cancel),
+        move |request: &R, progress, cancel| match of(&for_plan, request) {
+            Ok(instance) => plan(&instance, request, progress, cancel),
             Err(failure) => Outcome::Failed(failure),
         },
         move |request: R, data: P, progress, cancel| {
-            let instance = match for_apply.resolve_instance(request.instance()) {
-                Ok(instance) => instance.clone(),
+            let instance = match of(&for_apply, &request) {
+                Ok(instance) => instance,
                 Err(failure) => return Outcome::Failed(failure),
             };
             apply(&instance, request, data, progress, cancel)
@@ -284,6 +339,7 @@ where
     Ok(Arc::new(OnInstance {
         env: env.clone(),
         entry: Box::new(entry),
+        of_json,
         beside,
     }))
 }
