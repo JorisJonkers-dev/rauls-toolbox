@@ -46,8 +46,9 @@ pub const PREFERRED: u64 = 3;
 /// See [`ORDINARY`].
 pub const WATER: u64 = 16;
 
-/// How many steps all searches of one tick make together. A step looks at one place, so this bounds what a tick can cost.
-pub const STEPS_IN_A_TICK: u32 = 400;
+/// How many steps all searches of one tick make together. A step looks at one place, so this bounds what a tick can cost:
+/// about a thousandth of a second. The README has the numbers.
+pub const STEPS_IN_A_TICK: u32 = 1600;
 
 /// How many steps a search makes at most. After that the place is too far away. It is more than the largest worldspace
 /// needs for a way through a town, and it bounds the memory of a search.
@@ -67,3 +68,36 @@ pub const LONGEST_WAIT: u32 = 60 * 60 * 60;
 
 /// How often a point for somebody who wanders is drawn before he stays where he is for a while.
 pub const DRAWS: u32 = 16;
+
+/// How often a person looks whether another task has come, in ticks: 5 seconds. Everybody has his own moment in that time,
+/// so a town does not choose in one tick.
+///
+/// How often it is in the game is not known: claim C4 of `specs/actors/tasks-of-a-person.md`, with the request
+/// `actor-task-choice`.
+pub const CHOICE: u64 = 300;
+
+/// How long somebody who wanders stands before he goes on, in ticks: from 2 to 8 seconds.
+///
+/// That he stands for some seconds is a `[hypothesis]`: claim C22 of the same page, with the request `actor-task-wander`.
+pub const PAUSE: [u32; 2] = [120, 480];
+
+/// Which part of the full speed a person walks with, of 255. The full speed of `nvsim-physics` is 350 units in a second,
+/// so this is about 150, or 2.5 in a tick.
+///
+/// How fast people walk in the game is not known: claim C28 of the same page, with the request `actor-task-arrival`.
+pub const WALK: u8 = 110;
+
+/// How far a person turns in a tick, in steps of which a whole turn has 65,536: a whole turn in a second.
+pub const TURN_IN_A_TICK: u16 = 1092;
+
+/// How often a person who walks looks whether he comes nearer, in ticks, and by how much his way has to be shorter then. He
+/// walks about 150 units in that time.
+pub const LOOK_AT: u64 = 60;
+/// See [`LOOK_AT`].
+pub const NEARER: f64 = 32.0;
+
+/// How many ways to one goal a person takes that he cannot walk to their end, before he gives up.
+pub const WAYS_TO_A_GOAL: u8 = 5;
+
+/// How long somebody stands who has given up, in ticks: 10 seconds. Then he tries again.
+pub const GIVEN_UP: u64 = 600;

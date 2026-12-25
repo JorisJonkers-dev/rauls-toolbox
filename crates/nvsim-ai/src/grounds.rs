@@ -91,6 +91,8 @@ pub struct Grounds {
     /// Of every corner of every triangle, whether the ground ends there: one bit for each corner.
     edges: Vec<Vec<u8>>,
     exits: BTreeMap<(u32, u16), Vec<Exit>>,
+    /// Of every triangle, the number of its island.
+    islands: Vec<Vec<u32>>,
     /// The places at which somebody arrives through a door, by their space.
     arrivals: BTreeMap<Space, Vec<Point>>,
 }
@@ -128,6 +130,7 @@ impl Grounds {
             arrivals.push(exit.lands.at);
         }
         grounds.exits = exits;
+        grounds.islands = grounds.find_islands();
         grounds
     }
 
@@ -272,6 +275,62 @@ impl Grounds {
     #[must_use]
     pub fn exits(&self, mesh: u32, triangle: u16) -> &[Exit] {
         self.exits.get(&(mesh, triangle)).map_or(&[], Vec::as_slice)
+    }
+
+    /// The way through a door. When it is used from several triangles, that of the first.
+    #[must_use]
+    pub fn through(&self, door: FormId) -> Option<&Exit> {
+        let mut exits = self.exits.values().flatten();
+        exits.find(|exit| exit.door == door)
+    }
+
+    /// Whether somebody could get from one place to the other, if every door led both ways. So where this says no there is
+    /// no way, and nobody has to look at all the ground to find that out.
+    #[must_use]
+    pub fn may_be_joined(&self, one: &On, other: &On) -> bool {
+        let island = |on: &On| {
+            let islands = self.islands.get(on.mesh as usize)?;
+            islands.get(usize::from(on.triangle))
+        };
+        island(one) == island(other)
+    }
+
+    /// Gives every triangle the number of its island: what is joined, by sides or by doors, has the same number.
+    fn find_islands(&self) -> Vec<Vec<u32>> {
+        let sizes = self.pieces.iter().map(|piece| piece.mesh.triangles().len());
+        // Where the triangles of a mesh begin in a row of them all.
+        let mut firsts = vec![0];
+        for size in sizes.clone() {
+            firsts.push(firsts[firsts.len() - 1] + size);
+        }
+        let number = |mesh: u32, triangle: u16| firsts[mesh as usize] + usize::from(triangle);
+        // Every triangle points to another one of its island, and the first of them to itself.
+        let mut to: Vec<_> = (0..firsts[self.pieces.len()]).collect();
+        let first = |to: &mut Vec<usize>, mut at: usize| {
+            while to[at] != at {
+                to[at] = to[to[at]];
+                at = to[at];
+            }
+            at
+        };
+        let mut join = |one: usize, other: usize| {
+            let (one, other) = (first(&mut to, one), first(&mut to, other));
+            to[one.max(other)] = one.min(other);
+        };
+        for (mesh, piece) in (0..).zip(&self.pieces) {
+            for (triangle, _) in (0..).zip(piece.mesh.triangles()) {
+                let around = (0..3).filter_map(|side| self.behind(mesh, triangle, side));
+                let doors = self.exits(mesh, triangle).iter();
+                let doors = doors.map(|exit| (exit.lands.mesh, exit.lands.triangle));
+                for (other, there) in around.chain(doors) {
+                    join(number(mesh, triangle), number(other, there));
+                }
+            }
+        }
+        let island = |at| u32::try_from(first(&mut to, at)).unwrap_or(u32::MAX);
+        let all: Vec<_> = (0..firsts[self.pieces.len()]).map(island).collect();
+        let of = |(first, size): (&usize, usize)| all[*first..first + size].to_vec();
+        firsts.iter().zip(sizes).map(of).collect()
     }
 
     /// The places of a space at which somebody arrives through a door.
@@ -455,6 +514,38 @@ mod tests {
         assert_eq!(both.space(2), None);
         assert_eq!(both.exits(0, 0), []);
         assert_eq!(both.arrivals(room(9)), [[0.0; 3]; 0]);
+    }
+
+    #[test]
+    fn what_a_side_or_a_door_joins_is_one_island() {
+        let two = Drawn::squares(&[".#."], 128.0, [0.0; 3]);
+        let one = Drawn::squares(&["."], 128.0, [0.0; 3]);
+        let mut with_a_door = one.clone();
+        with_a_door.doors = vec![(0x30, 0)];
+        let to = spot(8, [10.0; 3]);
+        let door = Doorway {
+            at: [9.0; 3],
+            to,
+            turn: 0,
+        };
+        let drawings = [(1, 9, &two), (2, 8, &one), (3, 7, &with_a_door)];
+        let grounds = grounds(&drawings, &[(0x30, door)]);
+        let on = |mesh, triangle| On {
+            mesh,
+            triangle,
+            at: [0.0; 3],
+        };
+        let joined = |a: (u32, u16), b: (u32, u16)| {
+            let both = [grounds.may_be_joined(&on(a.0, a.1), &on(b.0, b.1))];
+            assert_eq!(both, [grounds.may_be_joined(&on(b.0, b.1), &on(a.0, a.1))]);
+            both[0]
+        };
+        assert!(joined((0, 0), (0, 1)));
+        assert!(!joined((0, 0), (0, 2)), "a hole is between them");
+        assert!(joined((2, 1), (1, 1)), "a door counts both ways");
+        assert!(!joined((0, 0), (1, 0)));
+        assert_eq!(grounds.through(id(0, 0x30)).map(|exit| exit.to), Some(to));
+        assert_eq!(grounds.through(id(0, 0x31)), None);
     }
 
     #[test]

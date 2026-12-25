@@ -136,10 +136,14 @@ impl Search {
     ///
     /// # Errors
     ///
-    /// Returns [`NoWay::NoGroundHere`] or [`NoWay::NoGroundThere`] when one of the two is not on the ground.
+    /// Returns [`NoWay::NoGroundHere`] or [`NoWay::NoGroundThere`] when one of the two is not on the ground, and
+    /// [`NoWay::NotJoined`] when their ground is not joined at all.
     pub fn new(grounds: &Grounds, from: Spot, to: Spot) -> Result<Self, NoWay> {
         let start = grounds.nearest(from).ok_or(NoWay::NoGroundHere)?;
         let goal = grounds.nearest(to).ok_or(NoWay::NoGroundThere)?;
+        if !grounds.may_be_joined(&start, &goal) {
+            return Err(NoWay::NotJoined);
+        }
         let arrivals = grounds.arrivals(to.space).iter();
         let from_a_door = arrivals.map(|arrival| length(*arrival, goal.at));
         let mut search = Self {
@@ -488,7 +492,7 @@ mod tests {
         assert_eq!(find(&grounds, here, nowhere), Err(NoWay::NoGroundThere));
         assert_eq!(find(&grounds, here, there), Err(NoWay::NotJoined));
         // Without a door the goal in another room is given up at once.
-        let mut other = Search::new(&grounds, here, there).unwrap();
+        let mut other = Search::new(&grounds, here, here).unwrap();
         other.goal = room(8);
         assert_eq!(other.at_least(room(9), [0.0; 3]), None);
         let mut far = Search::new(&grounds, here, here).unwrap();
