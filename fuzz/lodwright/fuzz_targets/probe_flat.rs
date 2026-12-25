@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: lodwright-rs/lodwright-fuzz
-//! Fuzz harness for `lodwright probe settings` and `lodwright probe dtl`, which share one reader. The only property:
+//! Fuzz harness for `raul lod probe settings` and `raul lod probe dtl`, which share one reader. The only property:
 //! arbitrary bytes and sizes never panic.
 
 #![no_main]

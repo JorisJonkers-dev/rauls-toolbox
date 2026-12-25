@@ -1,6 +1,9 @@
 <!-- Ported-From: lodwright-rs@683044e217d8567779cf0bde7bb0c8a86f0a6468 docs/contracts.md -->
 # Contracts
 
+> The program `lodwright` is gone: `raul lod` ([its page](../../features/lod-generation.md)) does this now. This page is the text of the old
+> repository and names the old commands.
+
 lodwright emits JSON documents that other tools read. Each document is a contract and says so. lodwright owns these
 Contracts: plan, request, result, manifest, verify and the progress events. Their published schemas are authoritative:
 each is under `schemas/`, printed by `lodwright schema <name>` and published with every release.

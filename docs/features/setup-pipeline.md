@@ -13,9 +13,6 @@ Built. The name and the folder of the Instance have to be in the settings of Rau
 of `storage.root`, always is there; [the raul commands](raul-commands.md#what-happens) shows how to list more. A mod list and the display settings
 are no part of a setup: [`raul modlist`](mod-lists-and-collections.md) and [`raul settings`](game-settings.md) come after it.
 
-The older command `raul-legacy setup` still exists, and the setup wizard of the old window uses it. It is described at the
-end of "What happens".
-
 ## How to use it
 
 ```sh
@@ -90,11 +87,6 @@ check; 4 a step failed or the run was stopped; 5 the options do not go together 
 Instance and nothing else). With `--json` the outcome has `steps`, each with its `state` (`done`, `done-before`,
 `not-needed`, `failed`), `verified`, `findings` and `notes`.
 
-**The older command.** `raul-legacy setup --base <dir> --instance <dir> --masterlist <file>` takes the folder of the Instance
-itself and always needs a masterlist file. A step that fails removes the Instance there, unless `--keep-partial` is given,
-and `--restart` needs `--yes` and does not look for changes of yours. With `--json` it prints one event per line. `raul setup
---resume` goes on with a setup that the older command began, and also with one of `nvmod setup`.
-
 ## Limits and known faults
 
 - The setup makes an Instance for `nv-rs` or `original`. Choose `nvengine` afterwards with `raul engine use nvengine`.
@@ -112,8 +104,7 @@ and `--restart` needs `--yes` and does not look for changes of yours. With `--js
 
 - Component pages: [raul](../components/raul.md), [nvmod](../components/nvmod.md).
 - Crates: [`raul-jobs`](../../crates/raul-jobs/src/setup.rs) (the command), [`raul-core`](../../crates/raul-core/) (`setup`,
-  `journal`), [`nvmod-api`](../../crates/nvmod-api/) (the steps), [`raul-cli-legacy`](../../crates/raul-cli-legacy/src/setup.rs)
-  (the older command).
+  `journal`), [`nvmod-api`](../../crates/nvmod-api/) (the steps).
 - Related: [mod-install.md](mod-install.md), [mo2-import.md](mo2-import.md), [ttw-install.md](ttw-install.md),
   [staging.md](staging.md), [load-order-sorting.md](load-order-sorting.md).
 - Tests: `crates/raul-jobs/src/setup/tests.rs` and the folder beside it, `crates/raul-core/tests/setup.rs`, `journal.rs` and

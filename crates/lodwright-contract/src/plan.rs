@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: lodwright-rs/lodwright-contract
-//! Plan v1: what `lodwright plan --json` prints.
+//! Plan v1: what `raul lod plan --json` prints.
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};

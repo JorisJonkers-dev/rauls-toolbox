@@ -67,7 +67,7 @@ pub struct OptionInfo {
     pub reserved: bool,
 }
 
-/// Defaults v1: the answer of `lodwright defaults --json` and of `lodwright_api::request_defaults`.
+/// Defaults v1: the answer of `lodwright_api::request_defaults`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Defaults {
     /// The document version; 1.

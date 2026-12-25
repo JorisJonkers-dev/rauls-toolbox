@@ -29,7 +29,7 @@ show them; it must not promise an effect until a release notes one. `lodwright d
 
 #### The plan's estimate
 
-`lodwright plan --json` also carries `estimate` on every world and on the plan (since 0.22.0): `output_bytes`,
+`raul lod plan --json` also carries `estimate` on every world and on the plan (since 0.22.0): `output_bytes`,
 `expected_seconds`, `cpu_seconds`, `serial_seconds`, `threads` and `covers` (`["terrain"]`). Textures are counted exactly
 (BC1 with every mip level, 128 byte header); meshes are counted at 64 bytes per vertex, 6 per triangle and 2048 per file.
 The duration is the serial time (20 s a world, 10 s a run) plus the parallel work (0.05 CPU seconds per thousand

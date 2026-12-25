@@ -28,7 +28,7 @@ use sha2::{Digest, Sha256};
 use self::nif::GlowSphere;
 use self::plugin::RecordRule;
 
-/// The Contract name of `raul addons list|apply --json`.
+/// The Contract name of `raul addons list` and `apply` with `--json`.
 pub const CONTRACT: &str = "raul-addons";
 
 /// The version of that document this build prints.

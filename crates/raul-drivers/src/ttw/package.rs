@@ -2,7 +2,7 @@
 // Ported-From: rauls-trusty-toolbox/raul-drivers
 //! What a TTW package is, and how raul gets one from the file a player downloaded.
 //!
-//! The one rule behind `raul ttw`, `raul config set ttw.package` and the TTW page:
+//! The one rule behind `raul ttw install` and `raul ttw inspect`:
 //!
 //! - A package is the `.mpi` file, recognised by its content: it starts with `BSA\0`, whatever it is called
 //!   (`Tale of Two Wastelands 3.4.mpi` for 3.4).

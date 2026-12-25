@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "BandsDoc",
-  "description": "Bands v1: the answer of `lodwright bands`.",
+  "description": "Bands v1: the answer of `raul lod bands`.",
   "type": "object",
   "properties": {
     "bands": {

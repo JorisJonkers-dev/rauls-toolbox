@@ -701,7 +701,7 @@ pub fn install(
     progress: &mut dyn FnMut(Progress),
 ) -> Result<Installed, UpdateError> {
     let instance = instance.ok_or_else(|| {
-        "the engine check runs against an Instance, and none is configured (raul config sets one)"
+        "the engine check runs against an Instance, and there is none; `raul instance init` makes one"
             .to_owned()
     })?;
     sweep(root);

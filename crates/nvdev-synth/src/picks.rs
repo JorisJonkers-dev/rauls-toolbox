@@ -3,7 +3,7 @@
 //! resolutions, one keeps part of its files in an archive, one has folders no rule of the shipped rule set knows, and
 //! the meshes of one refer to the textures of another.
 //!
-//! The mods are stored zips made by `nvmod_testkit::ZipBuilder`, so `nvmod install` takes them as it takes any mod.
+//! The mods are stored zips made by `nvmod_testkit::ZipBuilder`, so `raul mods install` takes them as it takes any mod.
 //! Every name, path and byte is made up here; the folders are the generic ones of the data folder.
 //!
 //! Install them in the order of [`INSTALL_ORDER`] and the first has the highest priority.

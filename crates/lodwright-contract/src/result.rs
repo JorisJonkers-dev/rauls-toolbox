@@ -364,64 +364,6 @@ impl ResultDoc {
     }
 }
 
-/// One contract this build speaks and the schema versions it can print.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-pub struct ContractInfo {
-    /// The contract name, for example `lodwright-plan`.
-    pub name: String,
-    /// The schema versions of that contract, oldest first.
-    pub versions: Vec<u32>,
-}
-
-/// The answer of `lodwright contracts --json` (ADR-0006): every contract this build speaks and its versions.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-pub struct Handshake {
-    /// The contracts: plan, result, request, manifest, verify, events, then the library API.
-    pub contracts: Vec<ContractInfo>,
-}
-
-impl Handshake {
-    /// This build.
-    #[must_use]
-    pub fn current() -> Self {
-        let mut contracts: Vec<ContractInfo> = crate::DocumentKind::ALL
-            .into_iter()
-            .map(|kind| ContractInfo {
-                name: kind.contract().to_owned(),
-                versions: kind.versions().to_vec(),
-            })
-            .collect();
-        contracts.push(ContractInfo {
-            name: crate::API_CONTRACT.to_owned(),
-            versions: vec![crate::API_VERSION],
-        });
-        Self { contracts }
-    }
-}
-
-/// The answer of `lodwright --version --json`: the tool, its version and the contracts it speaks.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-pub struct VersionInfo {
-    /// The tool name.
-    pub tool: String,
-    /// The tool version.
-    pub version: String,
-    /// The contracts spoken, as `lodwright contracts --json` lists them.
-    pub contracts: Vec<ContractInfo>,
-}
-
-impl VersionInfo {
-    /// This build.
-    #[must_use]
-    pub fn current(version: &str) -> Self {
-        Self {
-            tool: crate::TOOL_NAME.to_owned(),
-            version: version.to_owned(),
-            contracts: Handshake::current().contracts,
-        }
-    }
-}
-
 /// CPU time in milliseconds from the text of `/proc/self/stat`: `utime` and `stime`, in ticks of 10 ms.
 #[must_use]
 pub fn parse_cpu_ms(stat: &str) -> Option<u64> {
@@ -443,7 +385,7 @@ pub fn parse_vm_hwm_kib(status: &str) -> Option<u64> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Handshake, ResultDoc, Status, VersionInfo, parse_cpu_ms, parse_vm_hwm_kib};
+    use super::{ResultDoc, Status, parse_cpu_ms, parse_vm_hwm_kib};
     use lodwright_testkit::{covers, ids};
 
     #[test]
@@ -472,17 +414,6 @@ mod tests {
             Some(2049)
         );
         assert_eq!(parse_vm_hwm_kib("Name:\tx\n"), None);
-    }
-
-    #[test]
-    fn the_version_info_and_the_handshake_list_every_contract() {
-        covers(&[ids::contract::documents::HANDSHAKE]);
-        let info = VersionInfo::current("1.2.3");
-        assert_eq!(info.contracts, Handshake::current().contracts);
-        assert_eq!(
-            serde_json::to_string(&Handshake::current()).unwrap(),
-            r#"{"contracts":[{"name":"lodwright-plan","versions":[1]},{"name":"lodwright-result","versions":[1]},{"name":"lodwright-request","versions":[1]},{"name":"lodwright-manifest","versions":[1]},{"name":"lodwright-verify","versions":[1]},{"name":"lodwright-events","versions":[1]},{"name":"lodwright-defaults","versions":[1]},{"name":"lodwright-bands","versions":[1]},{"name":"lodwright-api","versions":[1]}]}"#
-        );
     }
 
     #[test]

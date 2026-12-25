@@ -1,14 +1,13 @@
 # Finding the game and the Toolbox settings
 
-Summary: find the game copies on this machine, check the free space, and keep the folders Raul needs (`raul game find`, `raul game space`, `raul config`, `raul-legacy detect`).
+Summary: find the game copies on this machine, check the free space, and keep the folders Raul needs (`raul game find`, `raul game space`, `raul config`).
 
 Raul finds the player's own copies of Fallout: New Vegas and Fallout 3 (a copy of the original game) and keeps a small
 set of folders in one configuration file. Nothing here writes into a game copy.
 
 ## State
 
-Built. `raul game find`, `raul game space` and `raul config` are in the new `raul` program; `detect`, an older `space` and an older `config` are in
-`raul-legacy`, the old Toolbox command line, until the two merge. Both read and write the same settings file.
+Built.
 `raul game find` looks at the folders it is given with `--path` or, without it, at the game folders of the settings and
 the usual places (Steam libraries, GOG, Heroic, Epic manifests, the Wine and Proton prefixes), and needs the game's executable. `raul game get` and `raul game verify` are not built. See [raul-commands.md](raul-commands.md).
 
@@ -24,29 +23,17 @@ raul config set game.newvegas /path/to/nv-copy
 raul config set instance modded          # the Instance that commands work on
 raul config get instance                 # the value and nothing else, for a script
 raul config unset game.fallout3
-raul-legacy detect                      # every copy found on this machine; --json for a list, --folder <dir> to check one
-raul-legacy space --folder ~/raul-data  # free bytes on the storage the folder is, or would be made, on
-raul-legacy config list                 # set <key> <value>, get <key>, unset <key>, and --json on every form
 ```
 
 The keys of `raul config` are `game.newvegas` and `game.fallout3`, the folders of your copies of the games;
 `instance`, the name of the current Instance; and `backup.automatic`, `on` or `off`, whether Raul makes a backup by itself
 ([Backups of a profile](backups.md)).
 
-| `raul-legacy config` | `raul config` |
-| --- | --- |
-| `game.newvegas`, `game.fallout3` | the same |
-| `ttw.package` | name the package: `raul ttw install <package>` ([ttw-install.md](ttw-install.md)) |
-| `storage.root` | no key: its Instance is listed by the name `default`, and `raul instance init` makes more |
-| `instance`, a folder that cannot be set | the name of the current Instance, which can be set |
+The package of Tale of Two Wastelands has no key: you name it in `raul ttw install <package>` ([ttw-install.md](ttw-install.md)).
+The Instance in the folder of `storage.root` has the name `default`, and `raul instance init` makes more.
 
 ## What happens
 
-- `detect` searches Steam libraries (the roots of Linux, the Flatpak Steam, macOS and Windows, and the libraries named in
-  `libraryfolders.vdf`), the usual GOG and Heroic folders, and on Windows the Epic manifests. Each folder counts once.
-- A copy is a folder that holds the game executable. The report gives the game, the file version from the executable,
-  the storefront (`Steam`, `GOG`, `Epic` or `unknown`, from marker files), whether the version is the supported one and
-  the DLC masters that are missing. Exit 0 when a copy is found, 1 when none is.
 - `raul config list` prints the settings file, every key with its value, and the Instances with their folders; a star marks
   the current one. `raul config get` prints one value, and nothing when it is not set.
 - `raul config set` and `unset` show the old and the new value and ask first. A game key must point at a folder with that
@@ -54,15 +41,11 @@ The keys of `raul config` are `game.newvegas` and `game.fallout3`, the folders o
   keys that this version does not know stay. A file that is written in a way that a change of one line does not fit is
   left alone (exit 2), and the message says which line to write. A change that another program made in the meantime is
   never written over.
-- `raul-legacy config set` checks the value first and writes the file through a temporary file and a rename, so a failed write keeps
-  the old file. A game key must point at a folder `detect` accepts for that game; `ttw.package` must be an installer
-  package (or the archive that holds it); `storage.root` must not be a file. A refused value exits 2 and changes nothing.
-  `RAUL_CONFIG_DIR` names another configuration folder.
+- `RAUL_CONFIG_DIR` names another folder for the settings file.
 - `raul game space` shows how much is free of how much where the folder of the Instance is and where its downloads are.
   The downloads can be on another storage, through a link; when both are on the same one, it says that they share the free
   space. `--instance <name>` names another Instance, and `--json` gives the bytes. A folder that is not made yet is looked up
   by the nearest one above it. Exit 1 when the free space is not known, because the storage is not in the system's list.
-- `raul-legacy space` does the same for one folder that you name.
 - `raul game find` takes one or more `--path` folders (repeat the option). Giving a path looks at that folder only. Without
   a path it looks at the game folders of the settings, then at the usual places, one function in `nvplay-install` that reads
   `libraryfolders.vdf` and the Epic manifests. Through the tool server it never takes a path. A folder is an install only when the game's
@@ -79,9 +62,7 @@ The keys of `raul config` are `game.newvegas` and `game.fallout3`, the folders o
 
 ## Limits and known faults
 
-- `raul game find` and `raul-legacy detect` agree on the executable rule and look in the same kinds of places, but `detect`
-  looks in no prefix and accepts an executable without a `Data` folder. Two other finders remain
-  (`raul-core` `detect`, `ttwright-api`), to merge when the area moves.
+- `ttwright-api` has a finder of its own, to merge with this one.
 - Only one New Vegas version is marked supported. Fallout 3 copies are never marked.
 - No store sign-in and no download of the game exist yet.
 - Paths of the search come from the home folder and the environment of the process. The Windows places are read from the
@@ -90,6 +71,6 @@ The keys of `raul config` are `game.newvegas` and `game.fallout3`, the folders o
 ## Where it lives
 
 - Component pages: [raul](../components/raul.md) and [nvplay](../components/nvplay.md).
-- Crates: [`raul-core`](../../crates/raul-core/) (`detect`, `config`, `space`), [`raul-cli-legacy`](../../crates/raul-cli-legacy/),
-  [`raul-cli`](../../crates/raul-cli/), [`nvplay-install`](../../crates/nvplay-install/).
-- Tests: unit tests in these crates, `crates/raul-cli-legacy/tests/config.rs` and `game.rs`, the tests of `raul-cli`, and the tests of `nvplay-install` (`locate.rs`, `find.rs`) on folders made by the testkit, which writes a made-up executable with version data.
+- Crates: [`raul-core`](../../crates/raul-core/) (`config`, `space`), [`raul-jobs`](../../crates/raul-jobs/) (`game.rs`,
+  `settings/config.rs`), [`nvplay-install`](../../crates/nvplay-install/).
+- Tests: unit tests in these crates, the tests of `raul-cli`, and the tests of `nvplay-install` (`locate.rs`, `find.rs`) on folders made by the testkit, which writes a made-up executable with version data.

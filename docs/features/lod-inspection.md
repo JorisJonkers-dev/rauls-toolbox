@@ -7,7 +7,7 @@ names only. They serve a mod author who wants to know whether generated LOD is w
 
 ## State
 
-Built. The commands on this page are in the new `raul`. The program `lodwright` has the same ones, and goes later.
+Built.
 Judging how the LOD looks in the game is not done by any command (see Limits).
 
 ## How to use it

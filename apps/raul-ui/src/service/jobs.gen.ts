@@ -1164,7 +1164,7 @@ export interface LodBandsOutcomeBand {
   statistic: string
 }
 
-/** Bands v1: the answer of `lodwright bands`. */
+/** Bands v1: the answer of `raul lod bands`. */
 export interface LodBandsOutcome {
   /** One band per statistic, sorted by statistic. */
   bands: LodBandsOutcomeBand[]
@@ -2058,7 +2058,7 @@ export interface LodSettingsResetOutcomeWarning {
 /** The stable codes of a [`Warning`]. */
 export type LodSettingsResetOutcomeWarningCode = 'unknown_world' | 'worlds_unchecked' | 'plugin_not_active' | 'no_object_left'
 
-/** The document `raul lod settings ... --json` prints (Contract `raul-lod-settings`, version 1). */
+/** The document `raul lod settings` prints (Contract `raul-lod-settings`, version 1). */
 export interface LodSettingsResetOutcome {
   /** What the command changed; `null` for `show` and for a refusal. */
   change?: LodSettingsResetOutcomeChange | null
@@ -2180,7 +2180,7 @@ export interface LodSettingsSetOutcomeWarning {
 /** The stable codes of a [`Warning`]. */
 export type LodSettingsSetOutcomeWarningCode = 'unknown_world' | 'worlds_unchecked' | 'plugin_not_active' | 'no_object_left'
 
-/** The document `raul lod settings ... --json` prints (Contract `raul-lod-settings`, version 1). */
+/** The document `raul lod settings` prints (Contract `raul-lod-settings`, version 1). */
 export interface LodSettingsSetOutcome {
   /** What the command changed; `null` for `show` and for a refusal. */
   change?: LodSettingsSetOutcomeChange | null
@@ -2298,7 +2298,7 @@ export interface LodSettingsShowOutcomeWarning {
 /** The stable codes of a [`Warning`]. */
 export type LodSettingsShowOutcomeWarningCode = 'unknown_world' | 'worlds_unchecked' | 'plugin_not_active' | 'no_object_left'
 
-/** The document `raul lod settings ... --json` prints (Contract `raul-lod-settings`, version 1). */
+/** The document `raul lod settings` prints (Contract `raul-lod-settings`, version 1). */
 export interface LodSettingsShowOutcome {
   /** What the command changed; `null` for `show` and for a refusal. */
   change?: LodSettingsShowOutcomeChange | null
@@ -2416,7 +2416,7 @@ export interface LodSettingsUndoOutcomeWarning {
 /** The stable codes of a [`Warning`]. */
 export type LodSettingsUndoOutcomeWarningCode = 'unknown_world' | 'worlds_unchecked' | 'plugin_not_active' | 'no_object_left'
 
-/** The document `raul lod settings ... --json` prints (Contract `raul-lod-settings`, version 1). */
+/** The document `raul lod settings` prints (Contract `raul-lod-settings`, version 1). */
 export interface LodSettingsUndoOutcome {
   /** What the command changed; `null` for `show` and for a refusal. */
   change?: LodSettingsUndoOutcomeChange | null
@@ -2536,7 +2536,7 @@ export interface LodSettingsUnsetOutcomeWarning {
 /** The stable codes of a [`Warning`]. */
 export type LodSettingsUnsetOutcomeWarningCode = 'unknown_world' | 'worlds_unchecked' | 'plugin_not_active' | 'no_object_left'
 
-/** The document `raul lod settings ... --json` prints (Contract `raul-lod-settings`, version 1). */
+/** The document `raul lod settings` prints (Contract `raul-lod-settings`, version 1). */
 export interface LodSettingsUnsetOutcome {
   /** What the command changed; `null` for `show` and for a refusal. */
   change?: LodSettingsUnsetOutcomeChange | null
@@ -2834,7 +2834,7 @@ export interface LodVerifyOutcomeWaterReport {
   under_threshold: number
 }
 
-/** Verify v1, the report of `lodwright verify --json`. */
+/** Verify v1, the report of `raul lod verify --json`. */
 export interface LodVerifyOutcome {
   /** The contract name, `lodwright-verify`: a reader refuses a document that names another. */
   contract: 'lodwright-verify'

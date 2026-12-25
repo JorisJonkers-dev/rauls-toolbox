@@ -138,7 +138,7 @@ def compare(ours: dict, loot: dict) -> list[str]:
                 1 for i, a in enumerate(names) for b in names[i + 1:] if position[a.lower()] > position[b.lower()]
             )
             differences.append(f"info: {apart} of {len(names) * (len(names) - 1) // 2} plugin pairs are in a different order")
-            # loot-rs sort ports LOOT's algorithm and reads the same record and archive data, so the same plugins
+            # the sort ports LOOT's algorithm and reads the same record and archive data, so the same plugins
             # in the same order should come out (docs/COMPATIBILITY.md).
             ours_order = [name.lower() for name in ours["sorted"]]
             loot_order = [name.lower() for name in loot["sorted"]]

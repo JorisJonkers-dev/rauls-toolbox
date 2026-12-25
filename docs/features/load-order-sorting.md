@@ -10,8 +10,7 @@ and writes them only when the person says yes, and one undo takes the whole sort
 
 ## State
 
-Built. `raul sort` and the commands below it are in the new `raul`. The older forms, `raul-legacy sort`,
-`raul-legacy loot rules` and `loot-rs`, still work and go later. There is no fixed limit on the number of plugins
+Built. There is no fixed limit on the number of plugins
 (ADR 0049). The only bounds are the most a load order can hold, memory and a budget of work that grows with the square
 of the load order.
 
@@ -78,7 +77,7 @@ A program that links `loot-api` sorts with `api::sort`. It can pass a lower limi
 Generated plugins with header masters, `after` rules and two groups, in a shuffled load order. One run on a
 development machine, test profile (optimised, with debug information):
 
-| Plugins | `loot-rs` sort of the plugin set only | The whole `api::sort` call on plugin files on disk |
+| Plugins | The sort of the plugin set only | The whole `api::sort` call on plugin files on disk |
 | --- | --- | --- |
 | 300 | 1.3 ms | 28 ms |
 | 1,000 | 44 ms | 0.26 s |

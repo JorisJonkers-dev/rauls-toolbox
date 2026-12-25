@@ -662,7 +662,7 @@ fn run(req: &TtwRequest, stop: Stop<'_>, emit: &mut dyn FnMut(Event)) -> Outcome
                 Status::Cancelled,
                 TtwErrorCode::Cancelled,
                 ttwright_code.clone(),
-                "cancelled; `raul ttw --resume` continues",
+                "cancelled; `raul ttw install` with `--resume` continues",
             );
         }
         other => {
@@ -688,7 +688,7 @@ fn run(req: &TtwRequest, stop: Stop<'_>, emit: &mut dyn FnMut(Event)) -> Outcome
         return draft.fail(
             Status::Cancelled,
             TtwErrorCode::Cancelled,
-            "cancelled before the Mod was added; `raul ttw --resume` continues",
+            "cancelled before the Mod was added; `raul ttw install` with `--resume` continues",
         );
     }
     if req.dry_run {

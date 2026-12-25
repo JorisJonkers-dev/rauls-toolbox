@@ -87,7 +87,7 @@ struct GithubRelease {
 }
 
 /// How the game's window is while a benchmark runs (Settings: "Game window" on the Benchmarks page,
-/// `raul bench game --window`).
+/// `raul-legacy bench game --window`).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum BenchWindow {
     /// No window: the game draws offscreen.

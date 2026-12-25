@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: nvmod-rs/nvmod-runlog
-//! The two `tracing` layers nvmod installs: human text on standard error, and the redacted NDJSON run log.
+//! The two `tracing` layers a program installs: human text on standard error, and the redacted NDJSON run log.
 
 use std::collections::BTreeMap;
 use std::fmt::{Debug, Write as _};

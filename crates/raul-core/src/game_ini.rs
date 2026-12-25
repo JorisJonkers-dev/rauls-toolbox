@@ -458,7 +458,7 @@ mod tests {
     }
 
     /// The bug found on the Megaton pipe: a loose texture lost to `Fallout - Textures.bsa` because the staged INI
-    /// listed no invalidation archive. A run folder as `raul run` and `raul scene run` leave it must list it first,
+    /// listed no invalidation archive. A run folder as `raul play` and `raul-legacy scene run` leave it must list it first,
     /// with older files invalidated and the archive in `Data`, and the Profile's own list must be the one kept.
     #[test]
     fn a_staged_run_folder_lets_a_loose_texture_beat_the_vanilla_archives() {

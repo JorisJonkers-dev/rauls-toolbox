@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: ttwright-rs/ttwright-contract
-//! What an install supports: the TTW versions and the manifest features. The Toolbox shows it from
-//! `ttwright contracts --json`; the installer refuses anything else with `unsupported_feature` or
+//! What an install supports: the TTW versions and the manifest features. The feature catalogue reads it
+//! from the handshake; the installer refuses anything else with `unsupported_feature` or
 //! `unsupported_version` before it writes a file.
 
 use schemars::JsonSchema;

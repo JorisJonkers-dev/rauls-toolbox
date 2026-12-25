@@ -38,7 +38,7 @@ id = "handshake"
 title = "List the documents and versions that this build writes"
 status = "n/a"
 reason = "a rule of the code, not something a player can do"
-notes = "`lodwright_contract::ContractsDoc` lists every contract this build emits and its versions."
+notes = "Gone with the program: the generator is linked into `raul`."
 
 [[item]]
 id = "plan_document"

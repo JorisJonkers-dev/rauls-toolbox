@@ -7,8 +7,7 @@ account, which you make on the page of your account at Nexus Mods. Without a key
 
 ## State
 
-Built in the new `raul` program. The older command `raul-legacy nexus key` uses the same places and stays until the two command
-lines merge. Signing in with a browser is not built.
+Built. Signing in with a browser is not built.
 
 ## How to use it
 
@@ -19,11 +18,6 @@ raul account nexus-key status                # where the key is, and which accou
 raul account nexus-key clear                 # removes the saved key, after a question
 NEXUS_API_KEY=... raul account nexus-key status   # a key from the environment, which is not saved
 ```
-
-| Old | New |
-| --- | --- |
-| `raul-legacy nexus key set`, `clear`, `status` | `raul account nexus-key set`, `clear`, `status` |
-| `raul-legacy nexus key set --file` | set `RAUL_NO_KEYRING=1` for every `raul` command |
 
 ## What happens
 
@@ -36,7 +30,7 @@ NEXUS_API_KEY=... raul account nexus-key status   # a key from the environment, 
 - `NEXUS_API_KEY` in the environment comes before a saved key. `set` and `clear` say so when it is set, and never change it.
 - `status` asks Nexus Mods whether it takes the key, and shows the name of the account and whether it is a Premium one. It
   exits with 1 when there is no key or the key is not taken, and with 4 when Nexus Mods cannot be asked.
-- `set` and `clear` also forget the name of the account that the window of the old Toolbox remembers in its settings.
+- `set` and `clear` also remove the name of the account that an earlier version kept in its settings.
 - `clear` removes the key from this machine. The key still works until you revoke it on the page of your account.
 - The key is in no output, no `--json`, no message, no log and no bug report. The window can check and remove a key, and the
   tool server for an assistant has none of these commands.
@@ -45,7 +39,7 @@ NEXUS_API_KEY=... raul account nexus-key status   # a key from the environment, 
 ## Limits and known faults
 
 - A key that is typed is shown on the screen.
-- `status` does not say how many requests are left today; `raul-legacy nexus key status` does.
+- `status` does not say how many requests are left today.
 
 ## Where it lives
 

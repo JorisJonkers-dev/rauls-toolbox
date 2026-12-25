@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: ttwright-rs/ttwright-contract
-//! Result v1: what `ttwright install --json` prints on stdout at the end, also when it failed or was cancelled.
+//! Result v1: what an install says at the end, also when it failed or was cancelled.
 //!
 //! Version note: `redirected` and `redirected_total` (files the manifest meant for a place outside the destination,
 //! put under `_ttwright_game_root/` instead) were added to v1 as optional members with defaults. That is not a new
@@ -45,7 +45,7 @@ pub struct PackageInfo {
     pub title: String,
     /// The manifest's version, as written there.
     pub version: String,
-    /// Whether this build lists the package and version as supported (`ttwright contracts --json`).
+    /// Whether this build lists the package and version as supported.
     pub supported: bool,
 }
 

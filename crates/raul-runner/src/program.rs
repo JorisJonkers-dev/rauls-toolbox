@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: rauls-trusty-toolbox/raul-runner
-//! Starting a program the user will use, such as the game or a modding tool (`nvmod run`). Unlike [`crate::Runner`]
+//! Starting a program the user will use, such as the game or a modding tool. Unlike [`crate::Runner`]
 //! there is no timeout, output cap or scrubbed environment: the program is long lived, needs the user's display,
 //! audio and Steam variables, and may outlive nvmod. It is still an argument vector, never a shell line.
 

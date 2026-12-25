@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: rauls-trusty-toolbox/raul-drivers
-//! `raul ttw`: Tale of Two Wastelands through ttwright-rs. This module holds the `raul-ttw-result` v1 Contract, the
-//! document the `result` event of `raul ttw --json` carries, and the driver that produces it.
+//! `raul ttw install`: Tale of Two Wastelands through ttwright-rs. This module holds the `raul-ttw-result` v1 Contract, the
+//! document the `result` event of `raul ttw install --json` carries, and the driver that produces it.
 
 pub(crate) mod driver;
 pub(crate) mod inproc;
@@ -59,7 +59,7 @@ pub struct TtwResult {
     /// The folder ttwright wrote to. It is kept after a cancelled or failed run so `--resume` can continue there,
     /// and removed after a successful one.
     pub staging: Option<PathBuf>,
-    /// `raul ttw --resume` with the same arguments continues this run.
+    /// `raul ttw install --resume` with the same arguments continues this run.
     pub resumable: bool,
     /// The ttwright driver that ran in process: the `raul` executable, with its name and version and no SHA-256.
     /// `null` when no install started.

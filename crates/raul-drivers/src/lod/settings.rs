@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: rauls-trusty-toolbox/raul-drivers
 // Seeded-Long-File: 2026-12-14
-//! The LOD settings of a Profile as a list of options: what `raul lod settings show|set|unset|reset|undo` and the
+//! The LOD settings of a Profile as a list of options: what `raul lod settings` and the
 //! GUI's LOD settings view read and change. The file is `raul-lod.toml` in the Profile's folder.
 //!
 //! The file holds only what was set: a key that is absent takes the current default, so a better default reaches
@@ -33,7 +33,7 @@ use super::{SETTINGS_FILE, Settings};
 
 pub use preview::{Difference, Edit, Preview, preview};
 
-/// The Contract name of the document `raul lod settings ... --json` prints.
+/// The Contract name of the document `raul lod settings` prints.
 pub const CONTRACT: &str = "raul-lod-settings";
 
 /// The version of that document this build prints.
@@ -914,7 +914,7 @@ pub enum ChangeAction {
     Undo,
 }
 
-/// The document `raul lod settings ... --json` prints (Contract `raul-lod-settings`, version 1).
+/// The document `raul lod settings` prints (Contract `raul-lod-settings`, version 1).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct SettingsDoc {
     /// The document version; 1.

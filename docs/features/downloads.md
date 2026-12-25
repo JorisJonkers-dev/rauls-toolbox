@@ -35,7 +35,7 @@ matched Mod.
 
 - A missing `.meta` file is not an error. The archive is listed, its Nexus ids come from the file name when it has the
   Nexus pattern (`name-modid-version-time`), and its state is read from the Mods alone.
-- A `.meta` is never written whole. The few keys that nvmod sets (`installed`, `uninstalled`, `removed`) are edited in place,
+- A `.meta` is never written whole. The few keys that Raul sets (`installed`, `uninstalled`, `removed`) are edited in place,
   so every other byte stays as Mod Organizer 2 wrote it. `hide` and `unhide` edit only the `.meta`.
 - `install` is [`raul mods install`](mod-install.md) on the archive (same options: `--profile`, `--name`, `--choose`,
   `--answers`, `--on-conflict`, a place in the Mod list and the extraction limits) and then marks the `.meta`
@@ -46,7 +46,7 @@ matched Mod.
   `raul instance trash` shows and clears them ([Undo and trash](undo-and-trash.md)). A move that fails is put back.
   `raul instance undo` does not bring a forgotten archive back: move the file out of the trash yourself.
 - A name with a directory part, or a file that is not there, is refused (exit 2). Names are always bare file names.
-- A file named `*.unfinished`, or a `.meta` with `paused=true`, shows as `unfinished`. nvmod's own temporary files are
+- A file named `*.unfinished`, or a `.meta` with `paused=true`, shows as `unfinished`. Raul's own temporary files are
   not listed as archives, and sub-folders are not read. A `.meta` with `removed=true` shows as `hidden`.
 
 ## Limits and known faults

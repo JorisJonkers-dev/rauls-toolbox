@@ -37,9 +37,9 @@ pub use request::{
     VIEW_DISTANCE_RANGE,
 };
 pub use result::{
-    BlockCounts, ContractInfo, DroppedFaces, Handshake, ResultDoc, Status, StepProfile,
-    VersionInfo, WARNINGS_CONTRACT, WARNINGS_FILE, WarningCount, WarningRecord, WarningsFile,
-    Written, advice_for, parse_cpu_ms, parse_vm_hwm_kib, warning_counts,
+    BlockCounts, DroppedFaces, ResultDoc, Status, StepProfile, WARNINGS_CONTRACT, WARNINGS_FILE,
+    WarningCount, WarningRecord, WarningsFile, Written, advice_for, parse_cpu_ms, parse_vm_hwm_kib,
+    warning_counts,
 };
 pub use schema::{
     DocumentKind, SchemaError, check_manifest, check_plan, check_request, check_result,
@@ -83,8 +83,6 @@ pub const REQUEST_CONTRACT: &str = "lodwright-request";
 pub const PLAN_CONTRACT: &str = "lodwright-plan";
 /// The contract name of the result document (its `contract` field).
 pub const RESULT_CONTRACT: &str = "lodwright-result";
-/// The contract name of the in-process library API (`lodwright-api`), listed by `contracts --json`.
-pub const API_CONTRACT: &str = "lodwright-api";
 /// The version of the in-process library API. It changes when a call, a type or an error code of that API
 /// changes in a way an existing caller would notice.
 pub const API_VERSION: u32 = 1;

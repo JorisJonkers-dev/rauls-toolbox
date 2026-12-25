@@ -1,6 +1,9 @@
 <!-- Ported-From: loot-rs@52dfb392bbfcb3f9b8eaa935bf38c47687e2c0b4 docs/COMPATIBILITY.md -->
 # Compatibility with LOOT
 
+> The program `loot-rs` is gone: `raul sort` ([its page](../../features/load-order-sorting.md)) does this now. This page is the text of the old
+> repository and names the old commands.
+
 Status of every LOOT metadata and condition feature in this tool: **supported**, **partial** or **unsupported**.
 The tables are generated from the feature catalogue in `catalogue/loot/` (one TOML file per table; the last column is
 the item's id, which tests name in `covers(&[ids::...])`) by `cargo xtask tally doc

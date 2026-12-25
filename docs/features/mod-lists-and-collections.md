@@ -8,8 +8,7 @@ and lacks, and writes a Profile as a list. A list holds names, numbers and pages
 
 ## State
 
-The new `raul` does all of it. `raul-legacy`, the old Toolbox command line, still has its own copy of these commands. The two
-keep one note of what a list put into a Profile, so the new one goes on where the old one ended.
+Built.
 
 ## How to use it
 
@@ -116,6 +115,6 @@ assistant that uses Raul's tool server cannot name a file of your machine, so it
 ## Where it lives
 
 - Component page: [raul](../components/raul.md); see also [mod-install.md](mod-install.md) and [downloads.md](downloads.md).
-- Crates: [`raul-jobs`](../../crates/raul-jobs/src/modlist.rs) (`modlist`), [`raul-modlist`](../../crates/raul-modlist/), [`raul-core`](../../crates/raul-core/) (`nexus`), [`raul-cli-legacy`](../../crates/raul-cli-legacy/src/modlist.rs).
-- Tests: `crates/raul-jobs/src/modlist/tests.rs`, `crates/raul-cli-legacy/tests/modlist.rs`, `modlist_export.rs`, `modlist_fill.rs`, `modlist_fomod.rs`, `modlist_install.rs`;
+- Crates: [`raul-jobs`](../../crates/raul-jobs/src/modlist.rs) (`modlist`), [`raul-modlist`](../../crates/raul-modlist/), [`raul-core`](../../crates/raul-core/) (`nexus`).
+- Tests: `crates/raul-jobs/src/modlist/tests.rs` and the folder beside it;
   unit tests of `raul-modlist`.

@@ -2,7 +2,7 @@
 // Ported-From: lodwright-rs/lodwright-gen
 //! Library entry point of lodwright: turns a worldspace into LOD files in an output folder.
 //!
-//! This is what a mod manager links against; the command line is a thin shell over it. Nothing here prints.
+//! This is what a mod manager links against; `raul lod` is a thin shell over it. Nothing here prints.
 
 #![forbid(unsafe_code)]
 #![allow(

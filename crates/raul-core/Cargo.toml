@@ -27,6 +27,7 @@ nvdata-loadorder = { path = "../nvdata-loadorder" }
 nvdata-text = { path = "../nvdata-text" }
 nvmod-api = { path = "../nvmod-api" }
 nvmod-backup = { path = "../nvmod-backup" }
+nvmod-doctor = { path = "../nvmod-doctor" }
 nvmod-journal = { path = "../nvmod-journal" }
 nvmod-mo2 = { path = "../nvmod-mo2" }
 nvmod-instance = { path = "../nvmod-instance" }

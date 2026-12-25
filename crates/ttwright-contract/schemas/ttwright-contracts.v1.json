@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Handshake",
-  "description": "The answer of `ttwright contracts --json`.",
+  "description": "The Contracts and versions that this build speaks, and what it supports. The feature catalogue reads it.",
   "type": "object",
   "properties": {
     "contract": {

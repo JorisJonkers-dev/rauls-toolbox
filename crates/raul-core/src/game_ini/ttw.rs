@@ -12,6 +12,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use nvmod_doctor::{TTW_SETTINGS as SETTINGS, TtwSetting as Setting};
 use serde::{Deserialize, Serialize};
 
 use super::{get, set};
@@ -20,8 +21,7 @@ use crate::game_settings::{
     FileChange, LineChange, RunChange, bytes_of, read_bytes, stays_inside, text_of, value_words,
 };
 
-/// The master that makes a Profile a Tale of Two Wastelands Profile.
-pub const MASTER: &str = "TaleOfTwoWastelands.esm";
+pub use nvmod_doctor::TTW_MASTER as MASTER;
 
 /// The name of the file in a message.
 const INI: &str = "Fallout.ini";
@@ -29,46 +29,10 @@ const INI: &str = "Fallout.ini";
 /// Where an Instance keeps what was set.
 const RECORD: [&str; 2] = [".nvmod", "ttw-settings.json"];
 
-/// One setting: where it is and the two values it takes.
-struct Setting {
-    section: &'static str,
-    key: &'static str,
-    /// With Tale of Two Wastelands.
-    ttw: &'static str,
-    /// The game's own value.
-    default: &'static str,
+/// The name of a setting in the record.
+fn id(setting: &Setting) -> String {
+    format!("{}/{}", setting.section, setting.key)
 }
-
-impl Setting {
-    /// Its name in the record.
-    fn id(&self) -> String {
-        format!("{}/{}", self.section, self.key)
-    }
-}
-
-const SETTINGS: [Setting; 3] = [
-    // Tale of Two Wastelands' start quest, which shows the choice of wasteland; the default starts New Vegas.
-    Setting {
-        section: "General",
-        key: "SCharGenQuest",
-        ttw: "001FFFF8",
-        default: "00102037",
-    },
-    // The one value its scripts read; 0 gives the "Misconfigured INI settings" box.
-    Setting {
-        section: "BackgroundLoad",
-        key: "bBackgroundLoadLipFiles",
-        ttw: "1",
-        default: "0",
-    },
-    // The guide switches the New Vegas intro film off; no script checks it.
-    Setting {
-        section: "General",
-        key: "sIntroMovie",
-        ttw: "",
-        default: "Fallout INTRO Vsk.bik",
-    },
-];
 
 /// What Raul set in one file: the setting, and the value that was there before.
 type SetHere = BTreeMap<String, Option<String>>;
@@ -236,7 +200,7 @@ pub fn plan(ini: &IniFile, ttw: bool) -> Result<TtwSettings, Refusal> {
         .unwrap_or_default();
     let mut settings = TtwSettings::default();
     for setting in &SETTINGS {
-        let (id, now) = (setting.id(), get(&text, setting.section, setting.key));
+        let (id, now) = (id(setting), get(&text, setting.section, setting.key));
         let own = game
             .as_ref()
             .and_then(|game| get(game, setting.section, setting.key));

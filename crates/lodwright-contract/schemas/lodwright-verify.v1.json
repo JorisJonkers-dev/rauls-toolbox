@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "VerifyDoc",
-  "description": "Verify v1, the report of `lodwright verify --json`.",
+  "description": "Verify v1, the report of `raul lod verify --json`.",
   "type": "object",
   "properties": {
     "contract": {

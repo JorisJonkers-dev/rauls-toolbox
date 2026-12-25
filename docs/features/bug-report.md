@@ -7,8 +7,7 @@ Nothing is sent: the command writes a file and you decide where it goes.
 
 ## State
 
-Built in the new `raul` program. The older commands `raul-legacy support-bundle` and `raul-legacy report bug` stay until
-the two command lines merge.
+Built.
 
 ## How to use it
 
@@ -17,20 +16,6 @@ raul report bug                              # what to do, step by step, and the
 raul report bundle --dry-run                 # every file that would go in, with its size; writes nothing
 raul report bundle --out ~/report.zip        # shows the same, asks, and writes the file
 raul report bundle --hide-names --yes        # without the names of Mods and plugins, and without a question
-```
-
-| Old | New |
-| --- | --- |
-| `raul-legacy support-bundle` | `raul report bundle --dry-run` |
-| `raul-legacy support-bundle --apply --out <file>`, `raul-legacy report bug -o <file>` | `raul report bundle --out <file>` |
-| nothing | `raul report bug`, which says how to report a bug and writes nothing |
-
-The older commands:
-
-```sh
-raul-legacy support-bundle --instance ~/raul/inst            # prints the plan: every item with its size; writes nothing
-raul-legacy support-bundle --instance ~/raul/inst --apply --out ~/bundle.zip --hide-names
-raul-legacy report bug -o ~/bundle.zip --hide-names          # the same, written at once
 ```
 
 ## What happens
@@ -58,7 +43,6 @@ raul-legacy report bug -o ~/bundle.zip --hide-names          # the same, written
 - Without `--out` the file is `raul-report.zip` in the current folder. A file that is there already is never replaced
   (exit 2). The zip is written in one step, so a half-written one is never left. When it cannot be written, the exit code
   is 4.
-- The older `support-bundle` replaces a file that is there, and masks nothing in the logs besides the home folder.
 
 ## Limits and known faults
 
@@ -72,5 +56,5 @@ raul-legacy report bug -o ~/bundle.zip --hide-names          # the same, written
 ## Where it lives
 
 - Component page: [raul](../components/raul.md); the Doctor is described in [doctor.md](doctor.md).
-- Crates: [`raul-jobs`](../../crates/raul-jobs/src/report.rs) (`report`), [`raul-core`](../../crates/raul-core/src/bundle.rs) (`bundle`: what is taken out, the logs, the zip), [`raul-cli-legacy`](../../crates/raul-cli-legacy/src/support_bundle.rs), [`raul-drivers`](../../crates/raul-drivers/) (run log folder).
-- Tests: unit tests at the end of `report.rs`, `bundle.rs` and `support_bundle.rs`.
+- Crates: [`raul-jobs`](../../crates/raul-jobs/src/report.rs) (`report`), [`raul-core`](../../crates/raul-core/src/bundle.rs) (`bundle`: what is taken out, the logs, the zip), [`raul-drivers`](../../crates/raul-drivers/) (run log folder).
+- Tests: unit tests at the end of `report.rs` and `bundle.rs`.

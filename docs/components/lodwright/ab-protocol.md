@@ -11,7 +11,7 @@ instead of restating it. The numbers named below are recorded as the pull reques
    request on the same input, and every gate number is equal or better.
 2. **Parameter set against parameter set, same build.** An option off against on. The off side is today's output, so
    with the option off the output and the default request digest stay unchanged (a golden pins it).
-3. **Build against the oracle.** `lodwright verify <folder> --reference <game's own LOD tree>` on the owner's data:
+3. **Build against the oracle.** `raul lod verify <folder> --reference <game's own LOD tree>` on the owner's data:
    read-only, numbers only, never committed.
 
 ## Layers, in order
@@ -27,10 +27,10 @@ distant buildings, water), not pixels (see `docs/components/lodwright/RELEASE-TE
 
 ## Commands
 
-- Verify against the reference: `lodwright verify <folder> --reference <reference folder> --json > verify.json`
-  (exit 0 clean, 1 findings, 2 usage, 3 unreadable folder; `--known-differences FILE` moves listed differences out of the
+- Verify against the reference: `raul lod verify <folder> --reference <reference folder> --json > verify.json`
+  (exit 0 clean, 1 findings, 2 a folder without LOD, 5 usage; `--known-differences FILE` moves listed differences out of the
   findings; `--water-iou` sets the water threshold). Fields: `docs/components/lodwright/contracts.md`, section Verify.
-- Min and max over several runs of the same inputs: `lodwright bands verify1.json verify2.json ... [--json]`.
+- Min and max over several runs of the same inputs: `raul lod bands verify1.json verify2.json ... [--json]`.
   Equal min and max means the run is reproducible; a change is judged against the band, not against one run.
 - In game: `nv-rs-dev bench run <town> ... --shots DIR,2000` with and without the generated folder, as
   `docs/components/lodwright/RELEASE-TEST.md`, section 3 describes, once the views scenario exists.

@@ -3066,6 +3066,7 @@ dependencies = [
  "nvdata-text",
  "nvmod-api",
  "nvmod-backup",
+ "nvmod-doctor",
  "nvmod-instance",
  "nvmod-journal",
  "nvmod-mo2",

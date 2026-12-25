@@ -8,7 +8,7 @@
 //!
 //! Pipeline so far: [`plugin`] reads plugins, [`worldspace`] assembles worlds across a load order, [`land`] decodes
 //! heights (and, on request, [`layers`] and [`texture`] paths; the ground itself is read by `nvdata-land`), [`raster`] puts them on a block-aligned grid, [`terrain`] plans the LOD blocks and meshes, [`layout`] names the
-//! output files. [`probe`] holds the numbers-only readers behind `lodwright probe`. [`lod`] and [`dds`] are still
+//! output files. [`probe`] holds the numbers-only readers behind `raul lod probe`. [`lod`] and [`dds`] are still
 //! contracts only.
 
 #![forbid(unsafe_code)]

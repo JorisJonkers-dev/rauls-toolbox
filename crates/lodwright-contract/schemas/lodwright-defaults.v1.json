@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Defaults",
-  "description": "Defaults v1: the answer of `lodwright defaults --json` and of `lodwright_api::request_defaults`.",
+  "description": "Defaults v1: the answer of `lodwright_api::request_defaults`.",
   "type": "object",
   "properties": {
     "contract": {
