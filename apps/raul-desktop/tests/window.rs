@@ -119,6 +119,11 @@ impl Window {
 
     /// With the made-up home folder `root`, once the page says `says`.
     fn open_in(root: tempfile::TempDir, says: &str) -> Self {
+        Self::open_under(root, says, &[])
+    }
+
+    /// The same, with these variables of the environment as well.
+    fn open_under(root: tempfile::TempDir, says: &str, more: &[(&str, &str)]) -> Self {
         let at = root.path();
         // In the place of the browser of the player: it keeps the addresses that it is given.
         let keep = format!("echo \"$@\" >> '{}'", at.join("opened").display());
@@ -148,6 +153,7 @@ impl Window {
             // What the driver of Tauri sets, so that the web view can be driven.
             .env("TAURI_AUTOMATION", "true")
             .env("TAURI_WEBVIEW_AUTOMATION", "true")
+            .envs(more.iter().copied())
             .stdin(Stdio::null())
             .stdout(Stdio::null());
         let driver = command
@@ -386,7 +392,42 @@ fn the_doctor_page_shows_what_a_made_up_instance_has() {
 
 #[test]
 #[ignore = "needs a screen and the web view: docs/features/desktop-window.md has the command"]
-fn a_page_has_four_commands_and_no_way_out() {
+fn the_dialog_for_a_folder_opens_once_and_the_page_goes_on() {
+    // It needs the settings of GTK: in a shell of Nix they are not in the usual places.
+    let window = Window::open();
+    // Nobody answers the dialog, so of two calls the one that is refused ends, whichever comes first.
+    let twice = "const { invoke } = window.__TAURI__.core;\
+                 Promise.race([invoke('choose_folder'), invoke('choose_folder')]).then(\
+                 (folder) => done(`chose ${folder}`), (why) => done(why.message ?? String(why)))";
+    let why = window.script(twice, &json!([]));
+    assert_eq!(why, "a dialog to choose a folder is open already");
+    window.page("mods", "Lantern");
+}
+
+#[test]
+#[ignore = "needs a screen and the web view: docs/features/desktop-window.md has the command"]
+fn without_the_settings_of_gtk_no_dialog_opens_and_a_folder_is_typed() {
+    let root = tempfile::tempdir().unwrap();
+    let nowhere = root.path().join("nowhere").to_str().unwrap().to_owned();
+    let window = Window::open_under(
+        root,
+        "get New Vegas ready",
+        &[
+            ("XDG_DATA_DIRS", &nowhere),
+            ("GSETTINGS_SCHEMA_DIR", &nowhere),
+        ],
+    );
+    let (is_ok, why) = window.invoke("choose_folder", &json!({}));
+    assert!(!is_ok && why.contains("not installed"), "{why}");
+    assert!(
+        window.text().contains("get New Vegas ready"),
+        "the window is still there"
+    );
+}
+
+#[test]
+#[ignore = "needs a screen and the web view: docs/features/desktop-window.md has the command"]
+fn a_page_has_the_commands_of_the_window_and_no_way_out() {
     let window = Window::open();
     assert!(window.invoke("describe", &json!({})).0);
     assert!(window.invoke("cancel", &json!({"run": "run-9"})).0);

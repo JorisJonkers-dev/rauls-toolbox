@@ -206,3 +206,25 @@ it('the add-ons and the tools say where they stand, and are updated and fetched 
   await browser.click('.ui-row button', 'Check it')
   await browser.shows('raul tools trust', 'h1')
 })
+
+it('a folder is chosen in the dialog of the system, and typing one still works', async () => {
+  /* the demo has a player who always chooses the same folder */
+  await openPage('settings')
+  await browser.click('[title="Choose the folder"]')
+  await browser.shows('/home/demo/chosen', DIALOG)
+  await yes('Change')
+  const holds = (at: string, path: string): boolean => document.querySelector<HTMLInputElement>(at)?.value === path
+  await browser.until('the setting has the folder', holds, '#loc-game\\.newvegas', '/home/demo/chosen')
+
+  await openPage('colls')
+  await browser.click('.ui-row', 'Demo Weather')
+  await pick('More for this list', 'Look in another folder')
+  await browser.click('#nameIn')
+  await browser.type('/home/demo/typed')
+  await browser.click(`${DIALOG} [title="Choose the folder"]`)
+  await browser.until('the choice takes the place of what was typed', holds, '#nameIn', '/home/demo/chosen')
+  await browser.keep('folder')
+  await browser.click(`${DIALOG} button`, 'Look')
+  await browser.shows('/home/demo/chosen', DIALOG)
+  await browser.click(`${DIALOG} button`, 'Cancel')
+})

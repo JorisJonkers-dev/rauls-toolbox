@@ -5,6 +5,7 @@
 import type { RowParts } from '../ui'
 import { computed, ref } from 'vue'
 import { changes } from '../parts/change'
+import FolderButton from '../parts/FolderButton.vue'
 import { looks } from '../parts/looks'
 import NexusAccount from '../parts/NexusAccount.vue'
 import { useOpened, waitOf } from '../parts/opened'
@@ -96,7 +97,9 @@ function setPath(key: typeof GAMES[number][0], path: string): void {
         <UiFolder
           v-for="[key, label, none] in GAMES" :id="`loc-${key}`" :key="key" :label="label" :path="settingOf(key)" :none="none"
           :state="settingOf(key) ? 'ok' : 'off'" typed @commit="setPath(key, $event)"
-        />
+        >
+          <template #extra><FolderButton @pick="setPath(key, $event)" /></template>
+        </UiFolder>
       </UiGroup>
       <UiGroup v-if="folders.length" :title="`Files of ${opened.instance ?? ''}`" :parts="LOC">
         <UiFolder

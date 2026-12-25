@@ -95,6 +95,7 @@ const TYPED = {
   folder: {
     title: 'Look in a folder',
     label: 'Folder',
+    folder: true,
     ok: 'Look there',
     hint: 'Raul copies the archives of the list from there into your downloads folder as they come.',
   },

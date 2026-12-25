@@ -10,7 +10,7 @@ fn read(text: &str) -> Value {
 }
 
 #[test]
-fn the_page_may_call_four_commands_and_nothing_that_tauri_ships() {
+fn the_page_may_call_the_commands_of_the_window_and_nothing_that_tauri_ships() {
     let rights = read(include_str!("../capabilities/page.json"));
     assert_eq!(
         rights["permissions"],
@@ -18,7 +18,8 @@ fn the_page_may_call_four_commands_and_nothing_that_tauri_ships() {
             "allow-describe",
             "allow-start",
             "allow-save-nexus-key",
-            "allow-cancel"
+            "allow-cancel",
+            "allow-choose-folder"
         ])
     );
     assert!(
@@ -28,7 +29,19 @@ fn the_page_may_call_four_commands_and_nothing_that_tauri_ships() {
     let settings = read(include_str!("../tauri.conf.json"));
     assert_eq!(settings["app"]["security"]["capabilities"], json!(["page"]));
     let build = include_str!("../build.rs");
-    assert!(build.contains(r#"&["describe", "start", "save_nexus_key", "cancel"]"#));
+    let (_, list) = build.split_once("COMMANDS: &[&str] = &[").unwrap();
+    let (list, _) = list.split_once(']').unwrap();
+    let commands: Vec<&str> = list.split('"').skip(1).step_by(2).collect();
+    assert_eq!(
+        commands,
+        [
+            "describe",
+            "start",
+            "save_nexus_key",
+            "cancel",
+            "choose_folder"
+        ]
+    );
 }
 
 #[test]

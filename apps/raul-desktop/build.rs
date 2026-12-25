@@ -5,7 +5,13 @@
 
 /// The commands that the page may call. Only a command in this list has a right that `capabilities/page.json` can give.
 #[cfg(feature = "window")]
-const COMMANDS: &[&str] = &["describe", "start", "save_nexus_key", "cancel"];
+const COMMANDS: &[&str] = &[
+    "describe",
+    "start",
+    "save_nexus_key",
+    "cancel",
+    "choose_folder",
+];
 
 #[cfg(feature = "window")]
 fn main() {

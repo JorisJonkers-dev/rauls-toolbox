@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /* The jobs behind the window of Raul (apps/raul-desktop). It is the only file that knows the desktop shell: the page reaches it
-   through a global that the shell puts there, so there is no package for it, and its types are written here. The shell has four
-   commands, and refuses every other: `describe`, `start` with a channel for the events, `save_nexus_key` with a channel too, and
-   `cancel`. */
+   through a global that the shell puts there, so there is no package for it, and its types are written here. The shell has five
+   commands, and refuses every other: `describe`, `start` with a channel for the events, `save_nexus_key` with a channel too,
+   `cancel`, and `choose_folder`. */
 import type { RunEventPlan } from './jobs.gen'
 import type { Wire } from './types'
 import { isFields } from './event'
@@ -22,6 +22,8 @@ export interface DesktopWire extends Wire {
   apply: (plan: RunEventPlan, on: (event: unknown) => void) => Promise<string>
   /** Saves the key of Nexus Mods. It goes beside every request, and into nothing that is kept here. */
   saveNexusKey: (key: string, on: (event: unknown) => void) => Promise<string>
+  /** Opens the dialog of the system in which the player chooses a folder; null when they chose none. */
+  chooseFolder: () => Promise<string | null>
 }
 
 function isShell(x: unknown): x is Shell {
@@ -75,6 +77,11 @@ export function desktopWire(shell: Shell = shellOf(globalThis)): DesktopWire {
         : failed(error)),
     apply: (plan, on) => start({ phase: 'apply', plan }, on).catch(failed),
     saveNexusKey: (key, on) => run('save_nexus_key', { key }, on).catch(failed),
+    chooseFolder: async () => {
+      const folder = await shell.invoke('choose_folder').catch(failed)
+      if (folder !== null && typeof folder !== 'string') throw new TypeError('the shell gave no folder')
+      return folder
+    },
     cancel: async (id) => {
       await shell.invoke('cancel', { run: id }).catch(failed)
     },

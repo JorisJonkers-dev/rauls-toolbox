@@ -51,6 +51,8 @@ On Linux this needs the development files of WebKitGTK 4.1, GTK 3 and libsoup 3,
 nix-shell -p webkitgtk_4_1 gtk3 libsoup_3 pkg-config
 ```
 
+In that shell GTK does not find the settings of its folder dialog, so a folder is typed. With `export XDG_DATA_DIRS="$GSETTINGS_SCHEMAS_PATH:$XDG_DATA_DIRS"` it does.
+
 On Windows the window uses WebView2, which is a part of Windows 11, and on macOS the web view of the system.
 
 An example: open the window, press Run all checks, and read the problems, worst first. Then open Commands, choose `raul logs`, switch Follow on and
@@ -109,13 +111,16 @@ run logs (`$XDG_STATE_HOME/nvmod`, on Windows `%LOCALAPPDATA%\nvmod`).
 **The run log.** The window writes one log for as long as it is open, and `raul logs` calls it `window`. It says which command started and how it ended, also when
 the window cut it off. The options that you gave are not in it.
 
-**What a page may do.** It can ask what Raul can do, start a command and cancel it, and hand over the key of Nexus Mods that you typed. A plan is only applied when this window made it. A page has no access to
+**What a page may do.** It can ask what Raul can do, start a command and cancel it, hand over the key of Nexus Mods that you typed, and ask you for a folder. Of that folder it gets the path, and it cannot look into it. A plan is only applied when this window made it. A page has no access to
 the net, to files or to other programs, it loads nothing from outside, and the web view keeps nothing between two starts. It has no developer tools.
+
+**Choosing a folder.** The button in a field for a folder opens the dialog of your system. What you choose goes into the field, and nothing else happens until you go on. You can always type the path in its place. On Linux
+it is the dialog of GTK 3; under Wayland it may open beside the window and not on top of it. Where the settings of that dialog are not installed, the window opens none, says so, and you type the path.
 
 ## Limits and known faults
 
 - A page that is loaded again, from the menu of the web view, loses its results. What it had started is asked to stop, but for the game.
-- A folder or a file is typed: there is no button to look for one.
+- A file is typed: there is no button to look for one. A folder can be chosen, but not on the page Commands, where a field does not say which of the two it wants.
 - A tool that was fetched cannot be removed: Raul has no command for that.
 - Programs that you start with `raul run` have no page of their own. Their commands are on the page Commands.
 - When you add an Instance while the window is open, the log shows its folder by its path until the window is opened again. The home folder is always replaced.
@@ -131,7 +136,7 @@ the net, to files or to other programs, it loads nothing from outside, and the w
 measurements, and [raul-ui](../components/raul-ui.md) the front end.
 
 The tests run in that folder. The first line needs neither a screen nor the libraries of the web view. The second opens real windows on a virtual screen, on Linux only, and
-needs the shell above with `xvfb-run` added. Outside of Nix, `WebKitWebDriver` is a package of its own.
+needs the shell above with `xvfb-run` added, and that `export` for the test of the folder dialog. Outside of Nix, `WebKitWebDriver` is a package of its own.
 
 ```sh
 cargo nextest run

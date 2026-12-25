@@ -130,5 +130,5 @@ pnpm lint         # eslint; pnpm lint:css for the styles; pnpm verify runs them 
 ## Known limits
 
 - Side by side, Benchmarks and Stability are a design only: no job answers them. They read the invented state of `made-up.ts`, their buttons do nothing, and [the window](../features/desktop-window.md) leaves them out.
-- A path is typed. No page opens the folder dialog of the system.
+- A file is typed: only a folder can be chosen in the dialog of the system.
 - The [catalogue](../testing.md#feature-catalogues) of the window (`catalogue/raul/gui/`) names the flow that shows each item, and fails when that flow is gone. It cannot count a flow as a test, because tally reads marks and results of Rust tests only.

@@ -65,7 +65,7 @@ pub enum Why {
 }
 
 impl Refused {
-    fn unable(message: impl Into<String>) -> Self {
+    pub(crate) fn unable(message: impl Into<String>) -> Self {
         Self {
             kind: Why::Unable,
             message: message.into(),

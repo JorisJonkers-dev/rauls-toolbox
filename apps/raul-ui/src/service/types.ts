@@ -91,6 +91,8 @@ export interface RaulService {
    * kept with its run. Only a service with a Raul behind it has this: nobody types a key into the demo.
    */
   saveNexusKey?: (key: string, on: (event: JobEvent<OutcomeOf<'account_nexus_key_set'>>) => void) => Promise<string>
+  /** Asks the player for a folder in the dialog of the system; null when they chose none. */
+  chooseFolder?: () => Promise<string | null>
 }
 
 /** What carries the service: the mock in the browser, or the desktop shell. It knows no types; what it gives is checked. */
@@ -108,4 +110,6 @@ export interface Wire {
   cancel: (run: string) => Promise<void>
   /** Saves the key of Nexus Mods, when there is a Raul to save it. */
   saveNexusKey?: (key: string, on: (event: unknown) => void) => Promise<string>
+  /** Asks the player for a folder in the dialog of the system; null when they chose none. It gives the path and reads nothing. */
+  chooseFolder?: () => Promise<string | null>
 }

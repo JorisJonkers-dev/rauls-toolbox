@@ -2,6 +2,7 @@
 <!-- Setup, Mods: begin without mods, or with a profile of Mod Organizer 2. A list of mods comes afterwards, from Collections. -->
 <script setup lang="ts">
 import { computed } from 'vue'
+import FolderButton from '../parts/FolderButton.vue'
 import { draft, move } from '../parts/setup/setup'
 import { UiChoice, UiField, UiPanel, UiStepNav, UiText } from '../ui'
 import { useRequired } from './required'
@@ -23,7 +24,9 @@ function pick(from: string): void {
       @update:model-value="pick"
     />
     <template v-if="draft.from === 'mo2'">
-      <UiField id="setupMo2" v-model="draft.mo2" label="Folder of Mod Organizer 2" mono hint="The folder with ModOrganizer.ini, or the one of the instance." :error="blocked ? 'Required' : undefined" />
+      <UiField id="setupMo2" v-model="draft.mo2" label="Folder of Mod Organizer 2" mono hint="The folder with ModOrganizer.ini, or the one of the instance." :error="blocked ? 'Required' : undefined">
+        <template #trail><FolderButton @pick="draft.mo2 = $event" /></template>
+      </UiField>
       <UiField id="setupMo2Profile" v-model="draft.profile" label="Profile" hint="Without a name, the one that is selected there." :max="80" />
     </template>
     <UiField v-else id="setupProfile" v-model="draft.profile" label="Name of the first profile" hint="Without a name it is called Default." :max="80" />

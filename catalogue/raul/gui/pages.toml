@@ -74,8 +74,8 @@ evidence = [
 id = "actions_are_commands"
 title = "Do everything the window does on the command line too"
 status = "implemented"
-notes = "The window can only start the jobs of raul. How the window itself looks, under Appearance, is kept in the window."
-evidence = ["apps/raul-desktop/tests/window.rs#fn a_page_has_four_commands_and_no_way_out"]
+notes = "The window can only start the jobs of raul. It also asks the player for a folder in the dialog of the system, and a path can be typed on the command line. How the window itself looks, under Appearance, is kept in the window."
+evidence = ["apps/raul-desktop/tests/window.rs#fn a_page_has_the_commands_of_the_window_and_no_way_out"]
 
 [[item]]
 id = "home_page"
@@ -152,6 +152,8 @@ notes = "A tool that was fetched cannot be removed: Raul has no command for that
 evidence = ["apps/raul-ui/flows/ways-back.flow.ts#the add-ons and the tools say where they stand"]
 
 [[item]]
+id = "folder_dialog"
+title = "Choose a folder in the dialog of the system"
 status = "implemented"
 notes = "A path can still be typed. Nobody has opened the dialog on Windows or macOS."
 evidence = [
