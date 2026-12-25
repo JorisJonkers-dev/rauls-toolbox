@@ -11,8 +11,10 @@ Partly built. The new `raul` is built from a registry of jobs ([ADR 0056](../adr
 
 | Command | Page |
 | --- | --- |
+| `raul account` | [nexus-key.md](nexus-key.md) |
 | `raul addons` | [pinned-tools.md](pinned-tools.md) |
 | `raul backup` | [backups.md](backups.md) |
+| `raul config` | [game-discovery.md](game-discovery.md) |
 | `raul doctor` | [doctor.md](doctor.md) |
 | `raul engine` | [launch-and-run.md](launch-and-run.md) |
 | `raul exec` | [launch-and-run.md](launch-and-run.md) |
@@ -26,16 +28,20 @@ Partly built. The new `raul` is built from a registry of jobs ([ADR 0056](../adr
 | `raul play` | [launch-and-run.md](launch-and-run.md) |
 | `raul plugins` | [plugin-order.md](plugin-order.md) |
 | `raul profile` | [profiles.md](profiles.md), [staging.md](staging.md) |
+| `raul report` | [bug-report.md](bug-report.md) |
 | `raul run` | [launch-and-run.md](launch-and-run.md) |
 | `raul saves` | [saves.md](saves.md) |
+| `raul settings` | [game-settings.md](game-settings.md) |
 | `raul sort` | [load-order-sorting.md](load-order-sorting.md) |
 | `raul tools` | [pinned-tools.md](pinned-tools.md) |
 | `raul ttw` | [ttw-install.md](ttw-install.md) |
+| `raul update` | [self-update.md](self-update.md) |
 | `raul verify` | [verify-install.md](verify-install.md) |
 
-`raul schema` prints the JSON Schemas of the jobs, and `raul mcp` serves them, except `logs`, to an assistant
-([raul-mcp.md](raul-mcp.md)). Of the commands planned in section 8.5 of [PLAN.md](../PLAN.md), `game get`, `game verify`,
-`account` and `compat` are not in the new program, and `engine` only shows and chooses an engine.
+`raul schema` prints the JSON Schemas of the jobs, and `raul mcp` serves them to an assistant, except those that
+are for the person only, such as `logs`, `account` and `update` ([raul-mcp.md](raul-mcp.md)). Of the commands planned in
+section 8.5 of [PLAN.md](../PLAN.md), `game get`, `game verify` and `compat` are not in the new program, and `engine` only
+shows and chooses an engine.
 The old command line is complete for what it covers; the two are not merged.
 
 ## How to use it
@@ -51,6 +57,7 @@ raul sort --dry-run                        # show how the Load order would be so
 raul verify --instance default             # confirm an Instance; exit 3 when it is not confirmed
 raul play --profile Made-Up --dry-run     # show how the game would be started
 raul run "Mod Editor"                     # start a program on the merged Mods
+raul config list                          # the game folders and the Instances
 raul-legacy --help                        # the Toolbox's own commands
 raul-legacy mods list --instance ~/inst   # any other command is run by the nvmod command line in the same process
 raul-legacy nvmod-help                    # the list of those commands
@@ -75,8 +82,9 @@ raul-legacy nvmod-help                    # the list of those commands
   gets the rest of its 5 seconds to end. The lock file and the journal of the
   Instance stay as they are: the next command takes the lock over, and an undo puts back what was half changed.
 - Each run leaves a [log](run-logs.md). `--log-level <level>` says how much of it to show as well.
-- The settings (the `config.toml` of `raul-legacy config`) give the game folders and the Instances. The Instance under
-  `storage.root` is always there, by the name `default`. More of them go in a list, which has no command yet:
+- The settings (`config.toml`, which `raul config` shows and changes) give the game folders and the Instances. The Instance
+  under `storage.root` is always there, by the name `default`. More of them go in a list, which has no command yet;
+  `raul config set instance <name>` chooses the current one:
 
   ```toml
   [instances]

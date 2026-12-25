@@ -378,7 +378,9 @@ pub fn run_folders(
     let instance = nvmod_instance::NvmodInstance::open_read_only(instance)
         .map_err(|error| error.to_string())?;
     let profiles = if all {
-        instance.profiles()
+        instance
+            .profile_names()
+            .map_err(|error| error.to_string())?
     } else {
         vec![
             instance

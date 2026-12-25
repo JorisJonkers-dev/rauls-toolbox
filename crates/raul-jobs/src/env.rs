@@ -16,7 +16,7 @@ use std::sync::Arc;
 use nvbase_jobs::Failure;
 use nvplay_install::Places;
 
-use crate::seams::{Engines, Fetches, Held, InstanceLocks, Programs};
+use crate::seams::{Engines, Fetches, Held, InstanceLocks, NexusKeys, Programs};
 
 /// An Instance that Raul knows, by its name.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -60,6 +60,8 @@ pub struct Env {
     pub engines: Option<Arc<dyn Engines>>,
     /// Fetches files. None in a program that must not reach the network.
     pub fetcher: Option<Arc<dyn Fetches>>,
+    /// The API key of Nexus Mods. None in a program that must not look for one.
+    pub nexus_keys: Option<Arc<dyn NexusKeys>>,
     /// Tells how many bytes are free where a folder is, or nothing when the system does not say. None in a program
     /// that must not look. An answer that is not known stops no job.
     pub free_space: Option<fn(&Path) -> Option<u64>>,
@@ -165,6 +167,17 @@ impl Env {
         self.fetcher
             .as_deref()
             .ok_or_else(|| Failure::refused("this program fetches no files"))
+    }
+
+    /// Where the API key of Nexus Mods is.
+    ///
+    /// # Errors
+    ///
+    /// A refusal when this program knows of none.
+    pub fn nexus_keys(&self) -> Result<&dyn NexusKeys, Failure> {
+        self.nexus_keys
+            .as_deref()
+            .ok_or_else(|| Failure::refused("this program has no place for a Nexus API key"))
     }
 }
 
@@ -272,6 +285,8 @@ mod tests {
         assert!(failure.summary.contains("starts no engines"));
         let failure = env.fetcher().err().unwrap();
         assert!(failure.summary.contains("fetches no files"));
+        let failure = env.nexus_keys().err().unwrap();
+        assert!(failure.summary.contains("no place for a Nexus API key"));
     }
 
     #[test]
