@@ -11,7 +11,7 @@ title = "Draws the world, frame after frame, as the game rules left it"
 aliases = ["rendering.features.frame_drawing"]
 status = "partial"
 notes = "Original: the processor and not the graphics card holds a frame up, and many objects cost much [documented] Modding Linked performance guide. RTX: the world goes to the path tracer as objects, bones and lights and not as draw calls [documented] New Vegas RTX README. Built: a made-up world is drawn in every frame from the state of the rules, into a window or into memory. Missing: a game that starts, and people, land and sky in the picture. Needs: platform.graphics.system_choice, platform.frame.steady_speed."
-evidence = ["engine/crates/nvengine-render-wgpu/tests/picture.rs#fn what_moved", "engine/crates/nvengine-render/src/tests.rs#fn a_moved_reference_changes_the_digest_of_the_frame"]
+evidence = ["engine/crates/nvengine-render-wgpu/tests/picture.rs#fn what_moved", "engine/crates/nvengine-render/tests/scene.rs#fn a_moved_reference_changes_the_digest_of_the_frame"]
 
 [[item]]
 id = "static_meshes"

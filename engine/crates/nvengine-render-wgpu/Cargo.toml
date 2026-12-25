@@ -21,17 +21,16 @@ wgpu.workspace = true
 # The window of the example. No program of the engine gets it from here.
 bevy = { workspace = true, features = ["bevy_winit", "x11"] }
 nvdata-land = { path = "../../../crates/nvdata-land", features = ["writer"] }
-nvdata-nif = { path = "../../../crates/nvdata-nif" }
 nvdata-resolve = { path = "../../../crates/nvdata-resolve" }
 nvdata-testkit = { path = "../../../crates/nvdata-testkit" }
 nvengine-app = { path = "../nvengine-app" }
 nvengine-settings = { path = "../nvengine-settings" }
 nvengine-sky = { path = "../nvengine-sky" }
+nvengine-testkit = { path = "../nvengine-testkit" }
 nvengine-world = { path = "../nvengine-world" }
 nvplay-contract = { path = "../../../crates/nvplay-contract" }
 nvsim-almanac = { path = "../../../crates/nvsim-almanac" }
 nvsim-core = { path = "../../../crates/nvsim-core" }
-nvsim-game = { path = "../../../crates/nvsim-game" }
 nvsim-testkit = { path = "../../../crates/nvsim-testkit" }
 nvsim-world = { path = "../../../crates/nvsim-world" }
 

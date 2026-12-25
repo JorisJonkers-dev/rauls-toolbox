@@ -40,11 +40,14 @@ use nvengine_render::{CameraState, RenderBackend, RenderCaps, Renderer, SceneFra
 use nvengine_render_wgpu::{Picture, Target, adapter};
 use nvengine_settings::Settings;
 use nvengine_sky::REAL;
+use nvengine_testkit::MadeUpWorld;
+use nvengine_testkit::places::yard::{BOARD, BOX, POST};
+use nvengine_testkit::places::{Hills, Place, Room, Size, Yard};
+use nvengine_testkit::things::LOST;
 use nvsim_core::CommandSource;
 use nvsim_testkit::id;
+use nvsim_world::WorldCommand;
 use nvsim_world::commands::place;
-use nvsim_world::{Space, WorldCommand};
-use world::{BOARD, BOX, LOST, POST};
 
 type Test = (&'static str, fn());
 
@@ -135,18 +138,14 @@ impl Shown {
             width: WIDTH,
             height: HEIGHT,
         };
-        let folder = world::show(
-            &mut app,
-            target,
-            world::Made {
-                worldspace: world::FLAT,
-                street: world::Street::default(),
-                around: ground::AROUND,
-                // Fewer pixels take less time, and no test looks at them.
-                pixels: 64,
-                after: Some(ground::chart()),
-            },
-        );
+        let size = Size {
+            cells_around: ground::AROUND,
+            // Fewer pixels take less time, and no test looks at them.
+            pixels: 64,
+        };
+        let made_up = MadeUpWorld::of(&[&Yard, &Hills, &Room]).size(size);
+        let made_up = made_up.and("After.esp", ground::chart());
+        let folder = world::show(&mut app, target, &made_up, &Yard);
         // What `App::run` does before the first frame.
         app.finish();
         app.cleanup();
@@ -278,12 +277,15 @@ fn each_thing(shown: &mut Shown) {
     let picture = shown.picture();
     let camera = *shown.app.world().resource::<CameraState>();
     let there = |colour| area(&picture, colour).unwrap();
-    for (area, middle, sides) in [
-        (there(red), BOX.1, Vec3::ONE),
-        (there(blue), POST.1, Vec3::new(0.4, 2.0, 0.4)),
-        (there(yellow), BOARD.1, Vec3::new(1.0, 0.5, 0.05)),
+    for (area, thing) in [
+        (there(red), BOX),
+        (there(blue), POST),
+        (there(yellow), BOARD),
     ] {
-        assert!(is_block(&area, &camera, middle, sides), "{area:?}");
+        assert!(
+            is_block(&area, &camera, thing.middle, thing.sides),
+            "{area:?}"
+        );
         assert!(area.full() > 0.85, "{area:?}");
     }
     // Half of the fence is holes, through which the ground is seen, and the box hides a part.
@@ -303,15 +305,15 @@ fn what_moved(shown: &mut Shown) {
     let camera = *shown.app.world().resource::<CameraState>();
     let is_red_box = |picture: &Picture, at: Vec3| {
         let area = area(picture, red).unwrap();
-        assert!(is_block(&area, &camera, at, Vec3::ONE), "{area:?} {at}");
+        assert!(is_block(&area, &camera, at, BOX.sides), "{area:?} {at}");
         area.middle()
     };
-    let to = BOX.1 + Vec3::new(1.0, 1.0, 0.0);
-    let first = is_red_box(&shown.picture(), BOX.1);
+    let to = BOX.middle + Vec3::new(1.0, 1.0, 0.0);
+    let first = is_red_box(&shown.picture(), BOX.middle);
     shown.send(BOX.moved_to(to));
     // A tick and a half: the box is on its way, half between its two places.
     shown.pass(Duration::from_millis(25));
-    let between = is_red_box(&shown.picture(), BOX.1.midpoint(to));
+    let between = is_red_box(&shown.picture(), BOX.middle.midpoint(to));
     shown.pass(Duration::from_millis(25));
     let picture = shown.picture();
     let last = is_red_box(&picture, to);
@@ -319,7 +321,7 @@ fn what_moved(shown: &mut Shown) {
     assert!(first.y > between.y + 10.0 && between.y > last.y + 10.0);
     // Nothing else moved.
     let post = area(&picture, blue).unwrap();
-    assert!(is_block(&post, &camera, POST.1, Vec3::new(0.4, 2.0, 0.4)));
+    assert!(is_block(&post, &camera, POST.middle, POST.sides));
 }
 
 fn another_camera(shown: &mut Shown) {
@@ -331,8 +333,10 @@ fn another_camera(shown: &mut Shown) {
     };
     shown.app.insert_resource(camera);
     let post = area(&shown.picture(), blue).unwrap();
-    let sides = Vec3::new(0.4, 2.0, 0.4);
-    assert!(is_block(&post, &camera, POST.1, sides), "{post:?}");
+    assert!(
+        is_block(&post, &camera, POST.middle, POST.sides),
+        "{post:?}"
+    );
     shown.app.insert_resource(before);
 }
 
@@ -340,7 +344,7 @@ fn missing_model(shown: &mut Shown) {
     assert!(area(&shown.picture(), magenta).is_none());
     let place = Vec3::new(0.0, 0.5, 1.0);
     let (base, at) = (id(0, LOST), nvengine_world::axes::to_plugin(place));
-    let space = Space::World(id(0, world::FLAT));
+    let space = Yard.space();
     shown.send(place::Command { base, space, at }.into());
     shown.pass(Duration::from_millis(50));
     let camera = *shown.app.world().resource::<CameraState>();

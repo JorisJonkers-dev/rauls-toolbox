@@ -15,13 +15,14 @@ use nvengine_render::{CameraState, Sky};
 use nvengine_render_wgpu::{Picture, Target};
 use nvengine_settings::Settings;
 use nvengine_sky::{Civil, MOON_CREDIT};
+use nvengine_testkit::places::{Hills, Place, Room, Street, hills};
+use nvengine_world::CameraSpace;
 use nvplay_contract::describe::SettingValue;
 use nvsim_almanac::{Moment, Moon, stars, turn};
 
 use crate::clock::{Clock, MONTHS, real, seen, through_lens};
 use crate::label::Label;
 use crate::words::Words;
-use crate::world::{hills, room};
 use crate::{label, made, moon, world};
 
 /// Where the camera looks.
@@ -56,6 +57,8 @@ pub struct View {
     /// The settings of the sky, by their names without `sky.`.
     taste: [(&'static str, i64); 4],
     lens: bool,
+    /// Whether the sky is the real one.
+    real: bool,
 }
 
 impl View {
@@ -72,6 +75,7 @@ impl View {
                 ("milky-way", 100),
             ],
             lens: false,
+            real: true,
         }
     }
 
@@ -81,6 +85,7 @@ impl View {
             "up" => self.up = Some(number.into()),
             "wide" => self.wide = f32::from(number).clamp(1.0, 150.0),
             "lens" => self.lens = number > 0,
+            "real" => self.real = number > 0,
             _ => {
                 let mut taste = self.taste.iter_mut();
                 let taste = taste.find(|taste| taste.0.trim_end_matches("-size") == name)?;
@@ -204,7 +209,7 @@ impl Studio {
     fn new(width: u32, height: u32) -> Self {
         let mut app = App::new();
         app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::ZERO));
-        let folder = world::show(&mut app, Target::Memory { width, height }, made());
+        let folder = world::show(&mut app, Target::Memory { width, height }, &made(), &Street);
         label::add(&mut app);
         app.finish();
         app.cleanup();
@@ -246,8 +251,15 @@ impl Studio {
 pub fn picture(file: &Path, clock: Clock, view: &View) -> std::io::Result<()> {
     let mut studio = Studio::new(1600, 900);
     clock.set(&mut studio.app);
-    let space = world::space(matches!(view.from, From::Room));
-    studio.app.insert_resource(space);
+    real(
+        &mut studio.app.world_mut().resource_mut::<Settings>(),
+        view.real,
+    );
+    let space = match view.from {
+        From::Room => Room.space(),
+        From::Street | From::Hills(_) => Hills.space(),
+    };
+    studio.app.insert_resource(CameraSpace(Some(space)));
     for (name, number) in view.taste {
         let mut settings = studio.app.world_mut().resource_mut::<Settings>();
         let set = settings.set(&format!("sky.{name}"), SettingValue::Integer(number));
@@ -268,7 +280,7 @@ pub fn picture(file: &Path, clock: Clock, view: &View) -> std::io::Result<()> {
         place: match view.from {
             // With the things of the world ahead.
             From::Street => around * Vec3::new(0.0, 1.7, 13.0),
-            From::Room => room::EYE,
+            From::Room => Room.stands()[0].camera().place,
             From::Hills(at) => Vec3::new(at.x, hills::height(at) + 1.7, -at.y),
         },
         rotation: around * Quat::from_rotation_x(up.to_radians()),
@@ -277,13 +289,17 @@ pub fn picture(file: &Path, clock: Clock, view: &View) -> std::io::Result<()> {
     let side = (-to.x).atan2(-to.z).to_degrees();
     let side = (720.0 - side) % 360.0;
     let [sun_size, moon_size, stars, milky_way] = view.taste.map(|taste| taste.1);
-    let words = format!(
-        "{}\nLooking {}, {up:.0} degrees up. Sun x{sun_size}, moon x{moon_size}, stars {stars} %, Milky Way {milky_way} %",
-        clock.words(),
-        side_of(side),
-    );
+    let looking = format!("Looking {}, {up:.0} degrees up.", side_of(side));
+    let words = if view.real {
+        format!(
+            "{}\n{looking} Sun x{sun_size}, moon x{moon_size}, stars {stars} %, Milky Way {milky_way} %",
+            clock.words(),
+        )
+    } else {
+        format!("The plain sky\n{looking}")
+    };
     let mut sheet = studio.draw(camera, words);
-    if view.lens && moon.y > 0.0 {
+    if view.real && view.lens && moon.y > 0.0 {
         let lens = through_lens(&sky, studio.app.world().resource::<Settings>());
         let lens = studio.draw(lens, String::new());
         let side = lens.height / 3;

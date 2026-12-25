@@ -42,7 +42,7 @@ The quarters, the rows of the opacity and the direction of the axes are those of
 
 ## A test of what is drawn
 
-`src/digest.rs` holds `DigestBackend`, which hashes a frame in the place of drawing it. It is compiled for the tests of this crate only, so no program links it. When another crate needs it, it moves to `nvengine-testkit`.
+`DigestBackend` of [nvengine-testkit](../nvengine-testkit) hashes a frame in the place of drawing it. Only tests and examples link that crate. The tests of this one that use it are in `tests/scene.rs`.
 
 It keeps the scene as a backend that uploads does: it takes in only what the frame lists as changed, and hashes what it has then. It fails when that is not the whole scene.
 
@@ -62,7 +62,7 @@ A change that is smaller than a step can go unseen, and a number right at the ed
 
 ## One more kind of thing
 
-Lights, skins and effects join with the first crate that fills them: a field of `SceneFrame`, with the `Tracked` states when there are many of them, a line in `SceneBuilder` that fills it, and its numbers in `DigestBackend` with their steps.
+Lights, skins and effects join with the first crate that fills them: a field of `SceneFrame`, with the `Tracked` states when there are many of them, a line in `SceneBuilder` that fills it, and its numbers in `DigestBackend` of [nvengine-testkit](../nvengine-testkit) with their steps.
 
 ## Open
 

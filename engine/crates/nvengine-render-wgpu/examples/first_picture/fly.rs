@@ -11,9 +11,8 @@ use bevy::input::mouse::{AccumulatedMouseMotion, MouseButton};
 use bevy::math::{EulerRot, Quat, Vec3};
 use bevy::time::{Real, Time};
 use nvengine_render::CameraState;
+use nvengine_testkit::places::{Hills, Place, Room};
 use nvengine_world::CameraSpace;
-
-use crate::world::{room, space};
 
 /// Metres in a second, and how much faster it is with the shift key.
 const SPEED: f32 = 3.0;
@@ -74,13 +73,16 @@ pub fn go_in(
     mut inside: ResMut<'_, CameraSpace>,
 ) {
     if keys.just_pressed(KeyCode::KeyI) {
-        *inside = space(outside.is_none());
-        if let Some(back) = outside.take() {
+        let space = if let Some(back) = outside.take() {
             *camera = back;
+            Hills.space()
         } else {
             *outside = Some(*camera);
-            camera.place = room::EYE;
-            camera.rotation = Quat::from_euler(EulerRot::YXZ, room::TO_THE_WINDOW, -0.1, 0.0);
-        }
+            let comes_in = Room.stands()[0].camera();
+            camera.place = comes_in.place;
+            camera.rotation = comes_in.rotation * Quat::from_rotation_x(-0.1);
+            Room.space()
+        };
+        *inside = CameraSpace(Some(space));
     }
 }

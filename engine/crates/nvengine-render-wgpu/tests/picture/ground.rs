@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The steps with the ground: the hills of the example, a chart that shows how textures mix, and the room.
+//! The steps with the ground: the hills of the made-up world, a chart that shows how textures mix, and the room.
 
 use std::f32::consts::{FRAC_PI_2, PI};
+use std::time::Duration;
 
 use bevy::color::{ColorToComponents, LinearRgba, Srgba};
 use bevy::math::{DVec3, Quat, Vec2, Vec3};
@@ -11,13 +12,16 @@ use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
 use nvengine_render::{CameraState, Scene};
 use nvengine_render_wgpu::Picture;
 use nvengine_settings::{SettingValue, Settings};
+use nvengine_testkit::places::{Hills, Place, Room, hills, room};
+use nvengine_testkit::things::LOST;
+use nvengine_world::axes::to_plugin;
 use nvengine_world::{CELLS_AROUND, CameraSpace};
 use nvsim_almanac::refracted;
 use nvsim_testkit::{CellSpec, cell, id, land_texture, worldspace};
 use nvsim_world::Space;
+use nvsim_world::commands::place;
 
 use super::sky::civil;
-use super::world::{hills, room};
 use super::{HEIGHT, Shown, WIDTH, area, is_block, magenta, seen};
 
 /// The width of a cell in metres.
@@ -45,7 +49,7 @@ impl Shown {
 }
 
 fn on_hills() -> Space {
-    Space::World(id(0, hills::WORLD))
+    Hills.space()
 }
 
 /// A camera that looks straight down, with the north at the top.
@@ -170,15 +174,32 @@ pub fn shadows(shown: &mut Shown) {
     shown.real_sky(false);
 }
 
+/// The colour of the plain sky, seen from high above the hills. It is one colour, so a pixel with another one has something
+/// in front of the sky.
+fn sky(shown: &mut Shown) -> [u8; 4] {
+    let up = CameraState {
+        place: Vec3::Y * 500.0,
+        rotation: Quat::from_rotation_x(FRAC_PI_2),
+        ..CameraState::default()
+    };
+    shown.real_sky(false);
+    shown.go(on_hills(), up);
+    let picture = shown.picture();
+    let mut colours = picture.pixels().map(|(_, colour)| colour);
+    let sky = colours.next().unwrap();
+    assert!(colours.all(|colour| colour == sky));
+    sky
+}
+
 pub fn no_hole(shown: &mut Shown) {
-    let background = shown.picture().pixels().next().unwrap().1;
+    let sky = sky(shown);
     // Over two places on which four cells meet, and over a border within a cell.
     for corner in [[1.0, 0.0], [0.0, 1.0], [1.0, 1.0], [0.5, 0.5]] {
         let at = Vec2::from(corner) * CELL;
         let above = Vec3::new(at.x, hills::height(at) + 12.0, -at.y);
         shown.go(on_hills(), down(above));
         let picture = shown.picture();
-        let holes = picture.pixels().filter(|(_, colour)| *colour == background);
+        let holes = picture.pixels().filter(|(_, colour)| *colour == sky);
         assert_eq!(holes.count(), 0, "at {at}");
     }
 }
@@ -187,33 +208,34 @@ pub fn far_is_gone(shown: &mut Shown) {
     let mut settings = shown.app.world_mut().resource_mut::<Settings>();
     let one = SettingValue::Integer(1);
     settings.set(CELLS_AROUND.name(), one).unwrap();
+    let sky = sky(shown);
     // It looks back to the west from so many cells further east, high enough to see over the hills.
     let from = |cells: f32| CameraState {
         place: Vec3::new((cells + 0.5) * CELL, 60.0, -0.5 * CELL),
         rotation: Quat::from_rotation_y(FRAC_PI_2) * Quat::from_rotation_x(-0.5),
         field_of_view: 0.9,
     };
-    let mut pictures = [(0.0, 9), (2.0, 6), (3.0, 3), (4.0, 0)].map(|(cells, grounds)| {
+    // Before the last camera is a thing whose model is missing, which is seen as a magenta cube.
+    let last = from(4.0);
+    let cube = last.place + last.rotation * Vec3::new(1.0, 1.0, -12.0);
+    let (base, space, at) = (id(0, LOST), Hills.space(), to_plugin(cube));
+    shown.send(place::Command { base, space, at }.into());
+    shown.pass(Duration::from_millis(50));
+    for (cells, grounds) in [(0.0, 9), (2.0, 6), (3.0, 3)] {
         shown.go(on_hills(), from(cells));
         let picture = shown.picture();
         assert_eq!(shown.grounds(), grounds);
-        picture
-    });
-    let [near @ .., last] = &mut pictures;
-    let sky = last.pixels().next().unwrap().1;
-    for picture in near {
-        assert!(
-            picture
-                .pixels()
-                .filter(|(_, colour)| *colour != sky)
-                .count()
-                > 1000
-        );
+        let ground = picture.pixels().filter(|(_, colour)| *colour != sky);
+        assert!(ground.count() > 1000, "{cells}");
     }
-    // Everything is still there for the simulation, and nothing of it is seen. Only the cube of a step before is always
-    // shown: it was made in play, and nobody says in which space it is.
-    let mut left = last.pixels().filter(|(_, colour)| *colour != sky);
-    assert!(left.all(|(_, [r, g, b, _])| magenta([r, g, b].map(f32::from))));
+    // The hills are still there for the simulation, and only the cube is seen.
+    shown.go(on_hills(), last);
+    let picture = shown.picture();
+    assert_eq!(shown.grounds(), 0);
+    let area = area(&picture, magenta).unwrap();
+    assert!(is_block(&area, &last, cube, Vec3::ONE), "{area:?}");
+    let mut seen = picture.pixels().filter(|(_, colour)| *colour != sky);
+    assert!(seen.all(|(_, [r, g, b, _])| magenta([r, g, b].map(f32::from))));
 }
 
 /// A plugin with one flat cell. In its quarter in the south-west yellow comes from nothing in the west to all in the
@@ -279,14 +301,17 @@ pub fn mixed(shown: &mut Shown) {
 
 pub fn room(shown: &mut Shown) {
     let camera = CameraState {
-        place: room::EYE,
         rotation: Quat::from_rotation_y(PI + 0.6),
         field_of_view: 0.9,
+        ..Room.stands()[0].camera()
     };
-    shown.go(Space::Inside(id(0, room::ROOM)), camera);
+    shown.go(Room.space(), camera);
     // No light makes it darker, and wood is never so bright.
     let lamp = area(&shown.picture(), |[r, _, b]| r > 200.0 && b < 100.0).unwrap();
-    let sides = Vec3::new(1.0, 0.5, 0.05);
-    assert!(is_block(&lamp, &camera, room::LAMP, sides), "{lamp:?}");
+    let board = room::LAMP;
+    assert!(
+        is_block(&lamp, &camera, board.middle, board.sides),
+        "{lamp:?}"
+    );
     assert_eq!(shown.grounds(), 0);
 }

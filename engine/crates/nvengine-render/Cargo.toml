@@ -20,7 +20,7 @@ nvengine-world = { path = "../nvengine-world" }
 nvsim-world = { path = "../../../crates/nvsim-world" }
 
 [dev-dependencies]
-nvbase-digest = { path = "../../../crates/nvbase-digest" }
+nvengine-testkit = { path = "../nvengine-testkit" }
 nvsim-core = { path = "../../../crates/nvsim-core" }
 
 [lints]

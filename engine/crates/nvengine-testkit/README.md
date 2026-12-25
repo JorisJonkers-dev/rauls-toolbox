@@ -1,0 +1,68 @@
+# nvengine-testkit
+
+What the tests of the engine share: a made-up world to walk in, a player made by code, and a backend that hashes what is drawn. Code makes every byte of it. Nothing here is a place, a name or a file of any game.
+
+Role: `testkit`. **Only tests and examples use it**, under `[dev-dependencies]`. `cargo xtask deps` refuses it under `[dependencies]` of any crate but a testkit or a support crate, so nothing that ships links it.
+
+| Item | Is |
+| --- | --- |
+| `MadeUpWorld` | Some places as one plugin and one archive. `plugins` gives the first and `archive` the second, and `start` a game before its first tick. `size` makes it larger, and `and` adds a plugin of the test. |
+| `places` | The places, one file for each, and `ALL` of them in one list |
+| `things` | The objects that several places have. Two of them are for tests: `LOST` has a model that is in no archive, and `UNSEEN` has none. |
+| `ScriptedPlayer` | A list of what somebody does. It gives one `Wish` of [nvsim-actors](../../../crates/nvsim-actors) for each tick. |
+| `DigestBackend`, `Digests`, `made_up_sky` | A backend of [nvengine-render](../nvengine-render#a-test-of-what-is-drawn) that hashes a frame in the place of drawing it, and a sky to hash |
+
+The unit tests in `src/` of [nvengine-render](../nvengine-render), [nvengine-world](../nvengine-world) and the crates below them cannot use it: this crate is built on them, so their types are other ones there. Their tests in `tests/` can.
+
+## The places
+
+| Place | Is | Its ids in the plugin |
+| --- | --- | --- |
+| `Yard` | A plate of grass in a worldspace without a land, with a red box, a blue post, a yellow board and a fence. Nothing else is there. | 0x10 to 0x2f, 0x200 and 0x201 |
+| `Hills` | A worldspace with hills around a dry valley, with four textures that fade into each other, and stones | 10 to 12, 0x100 to 0x11f, 0x1110 to 0x1113, `0x1_0000` to `0x2_ffff` |
+| `Street` | Houses, poles, two water towers and crates in the valley of the `Hills`, which it needs | 0x380 to 0x4ff |
+| `Room` | An inner cell with a table and a window | 8, 0x300 to 0x30f |
+
+The objects of `things` have the ids 1 to 7.
+
+A `Place` says:
+
+- **`space`**: what its positions count in. A camera, a player and a thing made in play all have to name it.
+- **`stands`**: where somebody can stand, which way they look, and which blocks of one colour they have before their eyes. A test in `tests/places.rs` goes to every stand of every place and looks whether they are in the scene and in front of the camera. That they are in the picture too is what the drawing test of [nvengine-render-wgpu](../nvengine-render-wgpu) shows, for the places that it draws.
+- **`records`** and **`files`**: what it adds to the plugin and to the archive.
+
+All distances are in metres, with the axes of [nvengine-world](../nvengine-world): X to the east, Y up, Z to the south.
+
+**The world is the same on every system**, byte by byte, and one test holds the hash of it. So machines that start from it can compare what they make of it. That is why the hills have a sine of their own: the last bit of the one in the standard library depends on the system.
+
+### One more place
+
+1. Write `src/places/<name>.rs` with a type that implements `Place`. Take ids that no other place has, and say in its first lines which. A worldspace takes the id after its own as well.
+2. Add its `mod`, its `use` and its line in `ALL`, all in `src/places.rs`.
+3. Write down the new hashes in `src/world.rs`, and add the place to the table above.
+
+`Records` has a list for each thing that a place can add: records of any kind that lie in their own top group, worldspaces, inner cells, and what stands in the worldspace of another place. A place with something new, such as a door between two spaces, puts its records there too and needs no change of `MadeUpWorld`.
+
+A world with one id twice, or with something that stands in a worldspace that no place has, cannot be made: the message names the id.
+
+## The scripted player
+
+```rust
+let stand = &Hills.stands()[0];
+let player = ScriptedPlayer::at(stand)
+    .walks_to(stand.feet + Vec3::new(10.0, 0.0, -4.0), 200)
+    .jumps()
+    .looks_at(Vec3::ZERO, 30)
+    .waits(60);
+for tick in 0..player.ticks() {
+    let wish = player.wish(tick, feet);
+    // Send it as the command `steer`, make a tick, and read where the feet are.
+}
+```
+
+A wish follows from the list, the tick and where the feet are, and from nothing else, with the same bits on every system. So a list goes the same way in a replay and on another machine when the body does, and a test can save in the middle, load, and go on with the next tick. How the body moves is not in this crate, and no test here shows that it is the same everywhere.
+
+- **Everything has its number of ticks**, also a walk. Who arrives early stands still until the time is over. Who is late goes on with the list. The player does not know how fast a body is, so a test that wants to know whether somebody arrived compares the place with `ScriptedPlayer::NEAR`.
+- **A walk goes straight to the place** at full speed, and slower over the last half metre. A body that makes more than half a metre in one tick can run past it. Whoever is pushed aside goes there from where they are. How high the place is does not matter, and nobody looks for a way around a wall.
+- **Whoever walks looks along the way**, from the last place of the list to the next one. Whoever looks at a point goes on with it until they walk again.
+- **A jump takes one tick**, and begins with what comes next in the list: before a walk it is a jump that way, and otherwise on the spot.
