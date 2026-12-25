@@ -296,3 +296,19 @@ fn licence_expressions_are_checked_side_by_side() {
         assert!(!license_is_compatible(bad), "{bad}");
     }
 }
+
+#[test]
+fn a_mod_with_a_hook_or_a_permission_to_change_something_is_no_display_mod() {
+    for (more, shows) in [
+        ("", true),
+        (
+            "permissions = [\"world.read\", \"ui.show\", \"log.write\"]\n",
+            true,
+        ),
+        ("permissions = [\"world.read\", \"world.write\"]\n", false),
+        ("hooks = [\"weight\"]\n", false),
+    ] {
+        let manifest = parse_manifest(&with(more)).unwrap();
+        assert_eq!(manifest.only_shows(), shows, "{more}");
+    }
+}

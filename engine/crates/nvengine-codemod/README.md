@@ -8,6 +8,7 @@ This crate holds everything that does not depend on the sandbox technology.
 | --- | --- |
 | `Manifest`, `parse_manifest` | The `mod.toml` a mod ships, and its rules |
 | `Offer` | What this engine offers: the interface, the events, the rows and the hooks, each with its permission |
+| `order` | In which order the mods of a Profile run, and which of them cannot |
 | `license_is_compatible` | Whether an SPDX expression names only licences compatible with GPL-3.0 |
 | `parse_permission`, `Policy` | What a mod can ask for, and what the player allows. Nothing is granted by default. |
 | `Budget`, `Usage` | What one call may cost and what it did cost |
@@ -59,7 +60,9 @@ steps = 100000
 
 ## Promises of the host
 
-- The runtime sees a program only after the manifest, what it names of the engine, the permissions and the id all pass.
+- A mod runs after the mods it needs, and apart from that in the order of the Profile. The names of mods decide nothing.
+- A missing mod, a wrong version and a circle are refused by name, and so is a mod that changes the game and needs one that only shows something. A mod that is not loaded takes along those that need it, and no other one.
+- The runtime sees a program only after the manifest, its place in the order, what it names of the engine and the permissions all pass.
 - A mod never gets a permission the policy does not grant, and never more budget than the policy allows.
 - Every host function checks the calling mod's permissions.
 - A mod whose call fails or goes over budget is disabled and not called again. The usage a runtime reports is checked again by the host.

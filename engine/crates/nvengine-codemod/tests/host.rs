@@ -3,10 +3,10 @@
 //! The host's promises, shown with a fake runtime. A real runtime must keep every one of them.
 
 use nvengine_codemod::{
-    Budget, CodeModHost, HostCalls, LOG, LoadError, Manifest, ModInstance, ModRuntime, Offer,
-    Policy, Trap, Usage,
+    Budget, CodeModHost, HostCalls, LOG, LoadError, Manifest, ModFiles, ModInstance, ModRuntime,
+    NotLoaded, Offer, Policy, Trap, Usage,
 };
-use nvsim_core::Permission;
+use nvsim_core::{ModId, Permission};
 
 /// A fake program: its "bytes" are lines of text, one step each.
 ///
@@ -74,15 +74,44 @@ fn manifest(id: &str, extra: &str) -> String {
     )
 }
 
-fn host(grant: &[Permission], budget: Budget) -> CodeModHost<FakeRuntime> {
-    CodeModHost::new(
-        FakeRuntime { lax: false },
-        Offer::default(),
-        Policy {
-            grant: grant.to_vec(),
-            budget,
-        },
+/// A host that loaded these mods, each a manifest and a program, and what it did not load.
+fn start(
+    grant: &[Permission],
+    lax: bool,
+    profile: &[(String, &[u8])],
+) -> (CodeModHost, Vec<NotLoaded>) {
+    let policy = Policy {
+        grant: grant.to_vec(),
+        budget: SMALL,
+    };
+    let profile: Vec<ModFiles<'_>> = profile
+        .iter()
+        .map(|(manifest, program)| ModFiles { manifest, program })
+        .collect();
+    CodeModHost::start(
+        &mut FakeRuntime { lax },
+        &Offer::default(),
+        &policy,
+        &profile,
     )
+}
+
+/// The same when every mod is loaded.
+fn host(grant: &[Permission], profile: &[(String, &[u8])]) -> CodeModHost {
+    let (host, not_loaded) = start(grant, false, profile);
+    assert_eq!(not_loaded, []);
+    host
+}
+
+/// Why the only mod was not loaded.
+fn refused(grant: &[Permission], manifest: String, program: &[u8]) -> LoadError {
+    let (host, mut not_loaded) = start(grant, false, &[(manifest, program)]);
+    assert_eq!((host.ids().count(), not_loaded.len()), (0, 1));
+    not_loaded.remove(0).why
+}
+
+fn id(id: &str) -> ModId {
+    id.parse().unwrap()
 }
 
 const SMALL: Budget = Budget {
@@ -90,62 +119,71 @@ const SMALL: Budget = Budget {
     memory_bytes: 100,
 };
 
+const LOGS: &str = "permissions = [\"log.write\"]\n";
+
 #[test]
 fn a_mod_with_a_granted_permission_loads_runs_and_logs_under_its_id() {
-    let mut host = host(&[LOG], SMALL);
-    host.load(
-        &manifest("made-up", "permissions = [\"log.write\"]\n"),
-        b"log hello\nwork 3",
-    )
-    .expect("loads");
+    let mut host = host(&[LOG], &[(manifest("made-up", LOGS), b"log hello\nwork 3")]);
     assert_eq!(
-        host.call("made-up", "on-load"),
+        host.call(&id("made-up"), "on-load"),
         Ok(Usage {
             steps: 5,
             memory_bytes: 0
         })
     );
     assert_eq!(host.log(), ["[made-up] hello"]);
-    assert_eq!(host.ids().collect::<Vec<_>>(), ["made-up"]);
 }
 
 #[test]
-fn a_mod_that_asks_for_a_permission_the_policy_does_not_grant_is_not_loaded() {
-    let mut host = host(&[], SMALL);
-    let result = host.load(&manifest("made-up", "permissions = [\"log.write\"]\n"), b"");
-    assert!(matches!(result, Err(LoadError::NotGranted(LOG))));
-    assert!(host.get("made-up").is_none());
-}
-
-#[test]
-fn a_mod_that_calls_a_host_function_it_did_not_ask_for_is_stopped_and_disabled() {
-    let mut host = host(&[LOG], SMALL);
-    host.load(&manifest("made-up", ""), b"log sneaky")
-        .expect("loads");
-    assert_eq!(host.call("made-up", "on-load"), Err(Trap::Denied("log")));
-    assert_eq!(host.log().len(), 0);
+fn mods_run_in_the_order_of_what_they_need_and_one_that_fails_takes_its_users_along() {
+    let needs = |other: &str| format!("[depends]\n{other} = \"1.0\"\n");
+    let profile = [
+        (manifest("doors", &needs("library")), &b""[..]),
+        ("no manifest".to_owned(), b""),
+        (manifest("lamps", &needs("broken")), b""),
+        (manifest("library", ""), b""),
+        (manifest("broken", ""), &[0xFF, 0xFE]),
+        (manifest("beds", ""), b""),
+    ];
+    let (host, not_loaded) = start(&[], false, &profile);
+    let ids: Vec<&str> = host.ids().map(ModId::as_str).collect();
+    assert_eq!(ids, ["library", "doors", "beds"]);
+    let words: Vec<String> = not_loaded.iter().map(ToString::to_string).collect();
+    assert!(words[0].starts_with("mod 2 was not loaded: the manifest cannot be read"));
     assert_eq!(
-        host.get("made-up").and_then(|m| m.disabled()),
-        Some(&Trap::Denied("log"))
+        words[1..],
+        [
+            "the mod `lamps` was not loaded: it needs the mod `broken`, which was not loaded",
+            "the mod `broken` was not loaded: the mod failed: the program is not text",
+        ]
     );
 }
 
 #[test]
+fn a_mod_that_asks_for_a_permission_the_policy_does_not_grant_is_not_loaded() {
+    let why = refused(&[], manifest("made-up", LOGS), b"");
+    assert_eq!(why, LoadError::NotGranted(LOG));
+}
+
+#[test]
+fn a_mod_that_calls_a_host_function_it_did_not_ask_for_is_stopped_and_disabled() {
+    let mut host = host(&[LOG], &[(manifest("made-up", ""), b"log sneaky")]);
+    let made_up = id("made-up");
+    assert_eq!(host.call(&made_up, "on-load"), Err(Trap::Denied("log")));
+    assert_eq!(host.log().len(), 0);
+    let disabled = host.get(&made_up).and_then(|m| m.disabled());
+    assert_eq!(disabled, Some(&Trap::Denied("log")));
+}
+
+#[test]
 fn a_mod_over_its_budget_is_stopped_and_not_called_again() {
-    let mut host = host(&[LOG], SMALL);
-    host.load(
-        &manifest("greedy", "permissions = [\"log.write\"]\n"),
-        b"work 50\nlog after",
-    )
-    .expect("loads");
-    assert!(matches!(
-        host.call("greedy", "on-load"),
-        Err(Trap::OverBudget(_))
-    ));
-    assert!(matches!(
-        host.call("greedy", "on-load"),
-        Err(Trap::OverBudget(_))
-    ));
+    let mut host = host(&[LOG], &[(manifest("greedy", LOGS), b"work 50\nlog after")]);
+    for _ in 0..2 {
+        assert!(matches!(
+            host.call(&id("greedy"), "on-load"),
+            Err(Trap::OverBudget(_))
+        ));
+    }
     assert_eq!(
         host.log().len(),
         0,
@@ -155,17 +193,9 @@ fn a_mod_over_its_budget_is_stopped_and_not_called_again() {
 
 #[test]
 fn the_host_checks_usage_even_when_the_runtime_does_not_stop_the_mod() {
-    let mut host = CodeModHost::new(
-        FakeRuntime { lax: true },
-        Offer::default(),
-        Policy {
-            grant: Vec::new(),
-            budget: SMALL,
-        },
-    );
-    host.load(&manifest("big", ""), b"hold 101").expect("loads");
+    let (mut host, _) = start(&[], true, &[(manifest("big", ""), b"hold 101")]);
     assert_eq!(
-        host.call("big", "on-load"),
+        host.call(&id("big"), "on-load"),
         Err(Trap::OverBudget(Usage {
             steps: 1,
             memory_bytes: 101
@@ -175,78 +205,44 @@ fn the_host_checks_usage_even_when_the_runtime_does_not_stop_the_mod() {
 
 #[test]
 fn a_manifest_budget_is_capped_by_the_policy_and_may_be_smaller() {
-    let mut host = host(&[], SMALL);
     let asked_more = "[budget]\nsteps = 1000\nmemory_bytes = 50\n";
-    let loaded = host
-        .load(&manifest("made-up", asked_more), b"")
-        .expect("loads");
-    assert_eq!(
-        loaded.budget(),
-        Budget {
-            steps: 10,
-            memory_bytes: 50
-        }
-    );
+    let host = host(&[], &[(manifest("made-up", asked_more), b"")]);
+    let given = Budget {
+        steps: 10,
+        memory_bytes: 50,
+    };
+    assert_eq!(host.get(&id("made-up")).unwrap().budget(), given);
 }
 
+/// The program is not text, so the fake runtime would fail on it. The error shows that the runtime
+/// never saw it.
 #[test]
-fn a_mod_for_another_interface_version_is_refused_before_the_runtime_sees_it() {
-    let mut host = host(&[], SMALL);
+fn a_mod_for_another_interface_or_with_another_licence_never_reaches_the_runtime() {
     let here = Offer::default().packages[nvengine_modsdk::PACKAGE].to_string();
     let text = manifest("made-up", "").replace(&here, "9.0.0");
-    // The program is not text, so the fake runtime would fail on it; the error shows that
-    // the version check came first.
-    assert!(matches!(
-        host.load(&text, &[0xFF, 0xFE]),
-        Err(LoadError::Misfit(_))
-    ));
-}
-
-#[test]
-fn a_mod_with_an_incompatible_licence_is_refused() {
-    let mut host = host(&[], SMALL);
+    let why = refused(&[], text, &[0xFF, 0xFE]);
+    assert!(matches!(why, LoadError::Misfit(_)), "{why}");
     let text = manifest("made-up", "").replace("GPL-3.0-only", "Proprietary");
-    assert!(matches!(host.load(&text, b""), Err(LoadError::Manifest(_))));
-}
-
-#[test]
-fn one_id_loads_once_and_a_bad_program_is_a_runtime_error() {
-    let mut host = host(&[], SMALL);
-    host.load(&manifest("made-up", ""), b"").expect("loads");
-    assert!(matches!(
-        host.load(&manifest("made-up", ""), b""),
-        Err(LoadError::AlreadyLoaded(_))
-    ));
-    assert!(matches!(
-        host.load(&manifest("other", ""), &[0xFF, 0xFE]),
-        Err(LoadError::Runtime(Trap::Failed(_)))
-    ));
+    let why = refused(&[], text, &[0xFF, 0xFE]);
+    assert!(matches!(why, LoadError::Manifest(_)), "{why}");
 }
 
 #[test]
 fn a_failing_mod_is_disabled_and_a_missing_function_or_mod_is_not_a_reason_to_disable() {
-    let mut host = host(&[], SMALL);
-    host.load(&manifest("broken", ""), b"fail").expect("loads");
-    host.load(&manifest("fine", ""), b"work 1").expect("loads");
-    assert!(matches!(
-        host.call("broken", "on-load"),
-        Err(Trap::Failed(_))
-    ));
-    assert!(host.get("broken").and_then(|m| m.disabled()).is_some());
-    assert!(matches!(
-        host.call("fine", "on-save"),
-        Err(Trap::NoSuchExport(_))
-    ));
-    assert!(host.get("fine").and_then(|m| m.disabled()).is_none());
-    assert_eq!(
-        host.call("fine", "on-load"),
-        Ok(Usage {
-            steps: 2,
-            memory_bytes: 0
-        })
+    let mut host = host(
+        &[],
+        &[
+            (manifest("broken", ""), b"fail"),
+            (manifest("fine", ""), b"work 1"),
+        ],
     );
-    assert!(matches!(
-        host.call("absent", "on-load"),
-        Err(Trap::NoSuchExport(_))
-    ));
+    let (broken, fine) = (id("broken"), id("fine"));
+    let failed = host.call(&broken, "on-load");
+    assert!(matches!(failed, Err(Trap::Failed(_))));
+    assert!(host.get(&broken).and_then(|m| m.disabled()).is_some());
+    for (id, export) in [(&fine, "on-save"), (&id("nobody"), "on-load")] {
+        let missing = host.call(id, export);
+        assert!(matches!(missing, Err(Trap::NoSuchExport(_))));
+    }
+    assert!(host.get(&fine).and_then(|m| m.disabled()).is_none());
 }

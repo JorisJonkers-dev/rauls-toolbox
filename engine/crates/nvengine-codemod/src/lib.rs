@@ -8,6 +8,7 @@
 //! - the [`Manifest`] a mod ships, and the checks on it;
 //! - the [`Offer`] of the engine: the interface, the events, the rows and the hooks that a mod can
 //!   ask for, each with its permission;
+//! - the [`order`] in which mods run;
 //! - the [`Policy`], which says what the player allows;
 //! - the [`Budget`] of one call, and what happens when a mod exceeds it;
 //! - the [`ModRuntime`] seam: the one trait a sandbox technology implements;
@@ -22,17 +23,19 @@ mod budget;
 mod host;
 mod manifest;
 mod offer;
+mod order;
 mod permission;
 mod runtime;
 mod text;
 
 pub use budget::{AskedBudget, Budget, Usage};
-pub use host::{CodeModHost, LoadError, LoadedMod, Policy};
+pub use host::{CodeModHost, LoadError, LoadedMod, ModFiles, NotLoaded, Policy};
 pub use manifest::{
     Interest, MOST_MANIFEST_BYTES, MOST_NAME, Manifest, ManifestProblem, RuntimeKind,
     SCHEMA_VERSION, Scope, license_is_compatible, parse_manifest,
 };
 pub use offer::{Misfit, Offer, Offered};
+pub use order::{Order, OrderProblem, order};
 pub use permission::{LOG, parse_permission};
 pub use runtime::{HostCalls, ModInstance, ModRuntime, Trap};
 pub use text::{MOST_SHOWN, shown};

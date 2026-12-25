@@ -2,14 +2,15 @@
 
 //! The host: it loads mods through a runtime and calls them inside policy and budget.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::fmt;
 
-use nvsim_core::Permission;
+use nvsim_core::{ModId, Permission};
 
 use crate::budget::{Budget, Usage};
 use crate::manifest::{Manifest, ManifestProblem, parse_manifest};
 use crate::offer::{Misfit, Offer};
+use crate::order::{OrderProblem, order};
 use crate::permission::LOG;
 use crate::runtime::{HostCalls, ModInstance, ModRuntime, Trap};
 
@@ -41,8 +42,8 @@ pub enum LoadError {
     Misfit(Vec<Misfit>),
     /// The mod asks for a permission the policy does not grant.
     NotGranted(Permission),
-    /// A mod with this id is already loaded.
-    AlreadyLoaded(String),
+    /// The mod has no place in the order.
+    Order(Vec<OrderProblem>),
     /// The runtime could not load the program.
     Runtime(Trap),
 }
@@ -55,7 +56,7 @@ impl fmt::Display for LoadError {
             Self::NotGranted(permission) => {
                 write!(f, "the mod asks for `{permission}`, which is not granted")
             }
-            Self::AlreadyLoaded(id) => write!(f, "a mod `{id}` is already loaded"),
+            Self::Order(problems) => f.write_str(&each(problems)),
             Self::Runtime(trap) => trap.fmt(f),
         }
     }
@@ -67,6 +68,35 @@ impl std::error::Error for LoadError {}
 fn each(problems: &[impl fmt::Display]) -> String {
     let lines: Vec<String> = problems.iter().map(ToString::to_string).collect();
     lines.join("; ")
+}
+
+/// A mod as the Profile has it.
+#[derive(Debug, Clone, Copy)]
+pub struct ModFiles<'a> {
+    /// The text of its manifest.
+    pub manifest: &'a str,
+    /// The bytes of its program.
+    pub program: &'a [u8],
+}
+
+/// A mod that was not loaded.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NotLoaded {
+    /// Its place in the Profile, counted from 0.
+    pub place: usize,
+    /// Its id, when its manifest could be read.
+    pub id: Option<ModId>,
+    /// Why.
+    pub why: LoadError,
+}
+
+impl fmt::Display for NotLoaded {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match &self.id {
+            Some(id) => write!(f, "the mod `{id}` was not loaded: {}", self.why),
+            None => write!(f, "mod {} was not loaded: {}", self.place + 1, self.why),
+        }
+    }
 }
 
 /// A mod the host holds.
@@ -116,73 +146,111 @@ impl HostCalls for Gate<'_> {
 }
 
 /// Loads code mods through a runtime and calls them.
-pub struct CodeModHost<R> {
-    runtime: R,
-    offer: Offer,
-    policy: Policy,
-    mods: BTreeMap<String, LoadedMod>,
+pub struct CodeModHost {
+    /// In the order in which they run.
+    mods: Vec<LoadedMod>,
     log: Vec<String>,
 }
 
-impl<R: ModRuntime> CodeModHost<R> {
-    /// A host with no mod loaded.
-    pub fn new(runtime: R, offer: Offer, policy: Policy) -> Self {
-        Self {
-            runtime,
-            offer,
-            policy,
-            mods: BTreeMap::new(),
-            log: Vec::new(),
+impl CodeModHost {
+    /// Loads the mods of a Profile. `profile` holds them in the order of the Profile; the host has
+    /// them in the [`order`] in which they run. A mod that is not loaded stops no other one, except
+    /// those that need it.
+    ///
+    /// The checks on a mod run in this order, and the runtime sees its program only when all pass:
+    /// the rules of the manifest, its place in the order, what the engine offers, the permissions
+    /// against the policy, and that every mod it needs was loaded.
+    pub fn start(
+        runtime: &mut dyn ModRuntime,
+        offer: &Offer,
+        policy: &Policy,
+        profile: &[ModFiles<'_>],
+    ) -> (Self, Vec<NotLoaded>) {
+        let mut not_loaded = Vec::new();
+        let mut read = Vec::new();
+        for (place, files) in profile.iter().enumerate() {
+            match parse_manifest(files.manifest) {
+                Ok(manifest) => read.push((place, manifest)),
+                Err(problems) => not_loaded.push(NotLoaded {
+                    place,
+                    id: None,
+                    why: LoadError::Manifest(problems),
+                }),
+            }
         }
+        let found = order(read.iter().map(|(_, manifest)| manifest));
+        let mut refuse = |at: usize, why| {
+            let (place, manifest) = &read[at];
+            let (place, id) = (*place, Some(manifest.id.clone()));
+            not_loaded.push(NotLoaded { place, id, why });
+        };
+        for (at, problems) in found.refused {
+            refuse(at, LoadError::Order(problems));
+        }
+        let mut host = Self {
+            mods: Vec::new(),
+            log: Vec::new(),
+        };
+        for at in found.mods {
+            let (place, manifest) = &read[at];
+            match host.load(runtime, offer, policy, manifest, profile[*place].program) {
+                Ok(loaded) => host.mods.push(loaded),
+                Err(why) => refuse(at, why),
+            }
+        }
+        not_loaded.sort_by_key(|mod_| mod_.place);
+        (host, not_loaded)
     }
 
-    /// Loads a mod from the text of its manifest and the bytes of its program.
-    ///
-    /// The checks run in this order, and the runtime sees the program only when all pass:
-    /// manifest rules, what the engine offers, permissions against the policy, id not yet loaded.
-    ///
-    /// # Errors
-    ///
-    /// Returns the [`LoadError`] of the first check that fails.
-    pub fn load(&mut self, manifest: &str, program: &[u8]) -> Result<&LoadedMod, LoadError> {
-        let manifest = parse_manifest(manifest).map_err(LoadError::Manifest)?;
-        let misfits = self.offer.misfits(&manifest);
+    /// Loads a mod whose manifest is right and has its place in the order.
+    fn load(
+        &self,
+        runtime: &mut dyn ModRuntime,
+        offer: &Offer,
+        policy: &Policy,
+        manifest: &Manifest,
+        program: &[u8],
+    ) -> Result<LoadedMod, LoadError> {
+        let misfits = offer.misfits(manifest);
         if !misfits.is_empty() {
             return Err(LoadError::Misfit(misfits));
         }
-        if let Some(permission) = manifest
-            .permissions
-            .iter()
-            .find(|permission| !self.policy.grant.contains(permission))
-        {
+        let mut asked = manifest.permissions.iter();
+        if let Some(permission) = asked.find(|permission| !policy.grant.contains(permission)) {
             return Err(LoadError::NotGranted(*permission));
         }
-        if self.mods.contains_key(manifest.id.as_str()) {
-            return Err(LoadError::AlreadyLoaded(manifest.id.to_string()));
+        if let Some(needs) = manifest.depends.keys().find(|id| self.place(id).is_none()) {
+            let needs = needs.clone();
+            return Err(LoadError::Order(vec![OrderProblem::NotLoaded { needs }]));
         }
-        let instance = self
-            .runtime
-            .load(&manifest, program)
+        let instance = runtime
+            .load(manifest, program)
             .map_err(LoadError::Runtime)?;
-        let budget = manifest.budget.within(self.policy.budget);
-        let id = manifest.id.to_string();
-        Ok(self.mods.entry(id).or_insert(LoadedMod {
-            manifest,
-            budget,
+        Ok(LoadedMod {
+            budget: manifest.budget.within(policy.budget),
+            manifest: manifest.clone(),
             instance,
             disabled: None,
-        }))
+        })
+    }
+
+    /// The place of a mod in the order.
+    fn place(&self, id: &ModId) -> Option<usize> {
+        self.mods
+            .iter()
+            .position(|loaded| loaded.manifest.id == *id)
     }
 
     /// The loaded mod with this id.
     #[must_use]
-    pub fn get(&self, id: &str) -> Option<&LoadedMod> {
-        self.mods.get(id)
+    pub fn get(&self, id: &ModId) -> Option<&LoadedMod> {
+        self.place(id).map(|place| &self.mods[place])
     }
 
-    /// The ids of the loaded mods, sorted.
-    pub fn ids(&self) -> impl Iterator<Item = &str> {
-        self.mods.keys().map(String::as_str)
+    /// The loaded mods in the order in which they run. The simulation applies their commands in the
+    /// same one.
+    pub fn ids(&self) -> impl Iterator<Item = &ModId> {
+        self.mods.iter().map(|loaded| &loaded.manifest.id)
     }
 
     /// The lines mods logged so far, each with the mod's id in front.
@@ -201,10 +269,11 @@ impl<R: ModRuntime> CodeModHost<R> {
     ///
     /// Returns the [`Trap`] that stopped the call, or [`Trap::NoSuchExport`] with the id when
     /// no such mod is loaded.
-    pub fn call(&mut self, id: &str, export: &str) -> Result<Usage, Trap> {
-        let Some(loaded) = self.mods.get_mut(id) else {
+    pub fn call(&mut self, id: &ModId, export: &str) -> Result<Usage, Trap> {
+        let Some(place) = self.place(id) else {
             return Err(Trap::NoSuchExport(format!("{id}:{export}")));
         };
+        let loaded = &mut self.mods[place];
         if let Some(trap) = &loaded.disabled {
             return Err(trap.clone());
         }

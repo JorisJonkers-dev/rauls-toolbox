@@ -17,7 +17,7 @@ use semver::{Op, Version, VersionReq};
 use serde::Deserialize;
 
 use crate::budget::AskedBudget;
-use crate::permission::parse_permission;
+use crate::permission::{changes_the_game, parse_permission};
 use crate::text::MOST_SHOWN;
 
 pub use problem::ManifestProblem;
@@ -116,6 +116,15 @@ pub struct Manifest {
     pub functions: Vec<Function>,
     /// The budget the mod asks for. The host never gives more than its own limits.
     pub budget: AskedBudget,
+}
+
+impl Manifest {
+    /// Whether this is a display mod: it can read, show and log, and has no hook, so it never
+    /// changes the game. In a session every player may have others of these (D31).
+    #[must_use]
+    pub fn only_shows(&self) -> bool {
+        self.hooks.is_empty() && !self.permissions.iter().copied().any(changes_the_game)
+    }
 }
 
 /// The file as its author writes it, before its texts are read.

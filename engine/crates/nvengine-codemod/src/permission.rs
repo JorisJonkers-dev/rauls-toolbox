@@ -35,6 +35,15 @@ pub fn parse_permission(text: &str) -> Option<Permission> {
     Some(Permission::new(capability.name(), level))
 }
 
+/// Whether somebody with this permission can change the game. Reading, showing and logging cannot.
+pub(crate) fn changes_the_game(permission: Permission) -> bool {
+    let harmless = |level| {
+        let mut all = for_mods().map(|capability| Permission::new(capability.name(), level));
+        all.any(|harmless| harmless == permission)
+    };
+    permission != LOG && !harmless(Level::Read) && !harmless(Level::Show)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -62,6 +71,16 @@ mod tests {
             "",
         ] {
             assert_eq!(parse_permission(text), None, "{text}");
+        }
+    }
+
+    #[test]
+    fn reading_showing_and_logging_change_nothing_in_the_game() {
+        for text in ["world.read", "ui.show", "log.write"] {
+            assert!(!changes_the_game(parse_permission(text).unwrap()), "{text}");
+        }
+        for text in ["world.write", "sound.run", "mod_data.write"] {
+            assert!(changes_the_game(parse_permission(text).unwrap()), "{text}");
         }
     }
 }
