@@ -114,7 +114,7 @@ fn has_page(changed: &[String]) -> bool {
 /// the feature pages follows from the pages in the same way.
 /// `.github/scripts/claims.js` follows the same rule.
 #[must_use]
-pub fn without_explained_files(changed: &[String]) -> Vec<String> {
+pub fn without_explained_locks(changed: &[String]) -> Vec<String> {
     changed
         .iter()
         .filter(|path| match path.as_str() {
@@ -227,7 +227,7 @@ mod tests {
         ] {
             let changed = ["Cargo.lock".to_owned(), manifest.to_owned()];
             assert!(check_locks(&changed, false).is_err(), "{manifest}");
-            assert_eq!(without_explained_files(&changed), changed);
+            assert_eq!(without_explained_locks(&changed), changed);
             let own = [
                 manifest.to_owned(),
                 manifest.replace("Cargo.toml", "Cargo.lock"),
@@ -240,7 +240,7 @@ mod tests {
     fn the_page_index_counts_only_without_a_page() {
         let count = |list: &[&str]| {
             let changed: Vec<String> = list.iter().map(|path| (*path).to_owned()).collect();
-            without_explained_files(&changed)
+            without_explained_locks(&changed)
         };
         assert_eq!(
             count(&[PAGE_INDEX, "docs/features/a.md"]),

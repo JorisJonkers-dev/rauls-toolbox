@@ -11,7 +11,7 @@ use clap::Args;
 use serde::Deserialize;
 
 use crate::git;
-use crate::pull_request::without_explained_files;
+use crate::pull_request::without_explained_locks;
 
 /// The contents of `areas.toml`.
 #[derive(Debug, Deserialize)]
@@ -74,7 +74,7 @@ impl Areas {
     /// none, nor does the page index when a page changed.
     #[must_use]
     pub fn touched(&self, changed: &[String]) -> BTreeSet<&str> {
-        without_explained_files(changed)
+        without_explained_locks(changed)
             .iter()
             .filter_map(|path| self.area_of(path))
             .collect()
