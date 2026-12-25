@@ -189,8 +189,8 @@ fn use_writes_the_engine_into_the_instance_and_says_how_to_go_back() {
 fn an_engine_that_cannot_play_can_be_chosen_and_the_answer_says_so() {
     let (world, _) = with_nvengine(World::new(), MadeUp::today());
     let done = world.ok(USE, json!({"engine": "nvengine"}));
-    let note = "note: `nvengine` is not ready: it cannot start the game yet: it does not check yet that you own the \
-                game, and it starts nothing without that";
+    let note = "note: `nvengine` is not ready: it does not check yet that you own the game, and it starts no game \
+                without that";
     assert!(done.text.ends_with(note), "{}", done.text);
     let state = world.ok(STATUS, json!({}));
     assert_eq!(state.verdict, Verdict::Problem);

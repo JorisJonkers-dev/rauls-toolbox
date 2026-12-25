@@ -2,13 +2,22 @@
 
 //! Starting the game or a program: `raul play`, `raul run` and `raul exec`.
 
+mod game;
+mod original;
+mod program;
+mod session;
+
 use raul_job::SpecError;
 
 use crate::env::Env;
 use crate::family::Family;
 
-/// The jobs and the groups of this family. No command has moved here yet.
-#[allow(clippy::unnecessary_wraps, reason = "every family has this shape")]
-pub(crate) fn family(_env: &Env) -> Result<Family, SpecError> {
-    Ok(Family::new())
+const PAGE: &str = "launch-and-run";
+
+/// The jobs and the groups of this family.
+pub(crate) fn family(env: &Env) -> Result<Family, SpecError> {
+    Ok(Family::new().job(game::play(env)?).job(program::run(env)?))
 }
+
+#[cfg(test)]
+mod tests;

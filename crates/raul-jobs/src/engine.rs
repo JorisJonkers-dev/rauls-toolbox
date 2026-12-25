@@ -107,6 +107,10 @@ pub(crate) fn chosen(
     )
 }
 
+/// What the original engine does not do yet, said wherever it is about to start.
+pub(crate) const ORIGINAL_READS_ITS_OWN: &str = "the original engine reads the `Data` folder of the game itself, so \
+                                                 the Mods of the Profile are not in the game yet";
+
 /// How many plugins are active in the Profile that would be played. None when none can be chosen or read, which the
 /// start says in its own words.
 fn active_plugins(instance: &KnownInstance, cancel: &CancelToken) -> Option<u64> {
@@ -155,12 +159,9 @@ fn look(env: &Env, instance: &KnownInstance, name: EngineName, cancel: &CancelTo
         line.plugin_limit = raul_engine::original("").limits.plugins;
         let request = original_request(instance, None, None);
         match run::plan(&request, &mut nvmod_api::NoProgress, cancel) {
-            Ok(nvmod_api::Outcome::Done(plan)) => {
+            Ok(nvmod_api::Outcome::Done(_)) => {
                 line.ready = true;
-                line.note = plan.via_proton.then(|| {
-                    "it runs through Proton, and reads the folder of the game itself: Mods are not in the game yet"
-                        .to_owned()
-                });
+                line.note = Some(ORIGINAL_READS_ITS_OWN.to_owned());
             }
             Ok(nvmod_api::Outcome::Cancelled) => {}
             Err(error) => line.note = Some(error.summary),
@@ -362,4 +363,4 @@ pub(crate) fn family(env: &Env) -> Result<Family, SpecError> {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

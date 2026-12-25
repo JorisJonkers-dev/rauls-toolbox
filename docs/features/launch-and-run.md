@@ -1,10 +1,59 @@
 # Run the game or a tool
 
-Summary: start the game, nv-rs or a registered tool through the Staging tree of a Profile with `nvmod run`, and keep a registry of tools.
+Summary: start the game or a tool on a Profile with `raul play` and `raul run`, choose the engine of an Instance, and see how the program ended and which saves changed; `nvmod run` is the older command.
 
-`nvmod run` plans a start, builds the Staging tree when it is missing or old, places the Profile in the Wine prefix, starts
-the program and locks the Instance while it runs. `nvmod exec` keeps the registry of tools it can start by title. The
-launch plan it prints is a description: `--dry-run` shows it and writes nothing.
+`raul play` starts the game with the engine of the Instance, and `raul run` starts a program that works on the merged Mods,
+such as an editor. Both show what they will do and ask first, wait until the program has ended, and then say what came of it.
+
+## Play
+
+```sh
+raul play                              # the current Instance, its active Profile, its engine
+raul play --profile Hardcore --dry-run # show what it would do, change and start nothing
+raul play --engine original            # another engine for this time only
+raul play --proton ~/proton/proton     # the Proton program that starts the original engine on Linux
+```
+
+Before the start: Raul refuses while Mod Organizer 2 runs or when it cannot tell, and when the Mod list or the Load order is
+another one than in the plan it showed. It takes the lock of the Instance, and builds the Staging tree when the engine needs
+one and it is missing or old. It copies the saves to a new backup unless the newest backup has each of them with the same
+checksum, places the Profile in the Wine prefix of the Instance ([Profile placement](profile-launch.md)), and notes the
+checksum of every save. `--no-backup` leaves the copy out, never the checksums. No step writes into the folder of the game,
+and the Instance stays locked until the game has ended.
+
+Afterwards, also when the game crashed, was stopped or could not be started: Raul collects what the game changed in the INIs
+and the plugin list into the Profile, compares the saves, and says how the game ended, for how long it ran, and which saves
+are new, changed or gone. A save that is gone, or that changed in a folder the Profile does not save to, is a warning. The
+command ends with exit code 1 when the game crashed or there is a warning, and with 2 when it was refused. Ctrl-C asks the
+game to stop, and a game that was stopped so ends with exit code 0. No save is put back by itself: `raul saves restore` does that.
+
+What each engine does today:
+
+| Engine | `raul play` |
+| --- | --- |
+| `original` | Starts the game, through Proton on Linux, and through xNVSE when the copy of the game has its loader. It reads the `Data` folder of the game itself, so **the Mods of the Profile are not in the game yet**; the plan says so. At most 255 plugins. |
+| `nvengine` | Refuses. The engine does not check yet that you own the game ([ADR 0006](../adr/0006-the-engine-starts-only-after-an-ownership-check.md)), and starts no game without that. Raul passes on the reasons of the engine and says what works. |
+| `nv-rs` | Refuses while its program does not speak the contract of Raul. `nvmod run nv-rs --viewer <program>` still starts it. |
+
+An engine that is a program of its own gets a launch plan: the folders of the Mods, the archives, the plugins, the INIs and the
+picks, each list in order of priority. It reads the Mods where they are, so no Staging tree is built for it. A plugin that is
+active and that no enabled Mod has is left out, and the plan names it. A Profile without saves of its own needs a Wine prefix;
+without one, `raul profile set local-saves on` is the way.
+
+A load order with more plugins than the engine takes is refused before anything starts.
+
+## Run a program
+
+```sh
+raul run "Mod Editor"                  # a title from the list of the Instance
+raul run ~/tools/editor.exe -- -quick  # a path; arguments that start with a hyphen come after --
+```
+
+The program finds the merged Mods in the Staging tree: `%DATA%` in the arguments of the list, and `NVMOD_DATA_DIR` in its
+environment. `--no-stage` leaves the tree as it is. A Windows program runs through Proton on Linux, and the Profile is placed
+in the prefix for it. It refuses for the same reasons as `raul play`. The lines that the program prints on its standard output are shown as they come. It gets no input from
+the terminal. When it has ended, `raul run` says its exit code and which saves changed, and ends with exit code 1 when the
+program did not end with 0. No backup of the saves is made for it. The game itself starts with `raul play`.
 
 ## Choose the engine
 
@@ -23,7 +72,14 @@ name it does not know, and leaves the file as it is; `raul engine use original` 
 Neither of the two has a release yet. A build of your own of nvengine goes to `engines/nvengine/` in the data folder of
 Raul, and `engine status` names the place. Installing and updating an engine comes with its first release.
 
-## State
+## The older command: `nvmod run`
+
+`nvmod run` plans a start, builds the Staging tree when it is missing or old, places the Profile in the Wine prefix, starts
+the program and locks the Instance while it runs. `nvmod exec` keeps the registry of tools it can start by title. The
+launch plan it prints is a description: `--dry-run` shows it and writes nothing. It makes no backup of the saves and does not
+compare them. Both stay until `raul` does everything they do.
+
+### State
 
 Built, with a gap. The program starts with the staged Data folder named in its environment (`NVMOD_DATA_DIR`), but the
 Proton path of `game` still reads the base copy's own Data folder: a note in the plan says binding the staged folder waits
@@ -34,7 +90,7 @@ answers running, not running or unknown. On a system that gives no list it can r
 `nvmod run` refuses (exit 2) with "cannot tell whether Mod Organizer 2 is running", because a run stages the Instance;
 `--dry-run` still works.
 
-## How to use it
+### How to use it
 
 ```sh
 nvmod exec add --instance ~/fnv --title "Mod Editor" --binary ~/tools/editor.exe --arguments '-d "%DATA%"'
@@ -48,7 +104,7 @@ nvmod run nv-rs --instance ~/fnv --viewer ~/engine/viewer           # native nv-
 Also `exec edit <title>`, `exec remove <title>` and `exec import --mo2 <dir>` ([import](mo2-import.md)). Arguments after
 `--` go to the program. `--json` prints the plan as JSON.
 
-## What happens
+### What happens
 
 - The target is `game`, `nv-rs`, a registered title (ignoring case) or a path to a program. Titles `game` and `nv-rs` are
   reserved. An unknown target is refused and the entries are listed; a registered program that is not a file is refused.
@@ -82,10 +138,14 @@ Also `exec edit <title>`, `exec remove <title>` and `exec import --mo2 <dir>` ([
 
 ## Where it lives
 
-- Crates: [`nvmod-plan`](../../crates/nvmod-plan/) (plan, registry, lock, native run folder),
+- The jobs: [`raul-jobs`](../../crates/raul-jobs/src/play.rs) (`play`, `engine`). What goes around a start and the lists of
+  the launch plan: [`nvmod-api`](../../crates/nvmod-api/src/run.rs) (`run`). The engines:
+  [`raul-engine`](../../crates/raul-engine/) and [`raul-engine-nvengine`](../../crates/raul-engine-nvengine/).
+- Crates of `nvmod run`: [`nvmod-plan`](../../crates/nvmod-plan/) (plan, registry, lock, native run folder),
   [`nvmod-runner`](../../crates/nvmod-runner/) (the one process starter), [`nvmod-instance`](../../crates/nvmod-instance/)
   (`launch.rs`), the commands in [`nvmod-cli`](../../crates/nvmod-cli/src/run.rs). Component: [nvmod](../components/nvmod.md),
   [modded run](../components/nvmod/modded-run.md).
 - Decision: [run starts only the named program](../components/nvmod/decisions/2026-11-20-run-starts-only-the-named-program.md).
-- Tests: `crates/nvmod-cli/tests/run.rs` (13 tests, with a fake viewer and a fake launcher); 16 in `nvmod-plan`, 12 in
+- Tests: `crates/raul-jobs/src/play/tests.rs`, `crates/raul-jobs/src/engine/tests.rs` and `crates/nvmod-api/src/run/tests.rs`,
+  with a made-up engine and programs that are not started; `crates/nvmod-cli/tests/run.rs` (13 tests, with a fake viewer and a fake launcher); 16 in `nvmod-plan`, 12 in
   `nvmod-runner`.

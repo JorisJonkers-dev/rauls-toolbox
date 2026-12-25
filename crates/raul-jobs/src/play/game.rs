@@ -1,0 +1,539 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! `raul play`: starts the game with the engine of the Instance and waits until it has ended.
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use nvbase_jobs::{CancelToken, Event, Failure, Outcome, ProgressSink};
+use nvmod_api::run::{self, LaunchParts, PartsRequest, PrepareRequest, Staging};
+use nvplay_contract::describe::Description;
+use nvplay_contract::events::{Event as EngineEvent, Level};
+use nvplay_contract::plan::{AssetPick, LaunchPlan};
+use nvplay_contract::protocol::Verb;
+use raul_engine::{Ended, EngineAdapter, EngineError, too_many_plugins};
+use raul_job::{Job, JobSpec, Planned, SpecError, Verdict};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use super::original::Original;
+use super::session::{Around, around, lists, profile_of, program, staging, then, words};
+use crate::engine::{self, EngineName};
+use crate::env::{Env, KnownInstance};
+use crate::instance::{WITH_PATHS, names_instance};
+use crate::nvmod::carry;
+use crate::on_instance::on_instance;
+
+/// How many messages of the engine the outcome keeps.
+const KEPT: usize = 20;
+
+/// What `play` is asked.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(default, deny_unknown_fields)]
+pub struct PlayRequest {
+    /// The name of the Instance. Without it, the current Instance.
+    pub instance: Option<String>,
+    /// The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.
+    pub profile: Option<String>,
+    /// The engine for this time only. Without it, the engine of the Instance (`raul engine use`).
+    pub engine: Option<EngineName>,
+    /// The program of the engine, for a build of your own. Without it, the installed one.
+    pub engine_program: Option<PathBuf>,
+    /// The Proton program that starts the original engine. Without it, `proton` on the search path.
+    pub proton: Option<PathBuf>,
+    /// Build the Staging tree again even when it is current.
+    pub restage: bool,
+    /// Make no backup of the saves before the start.
+    pub no_backup: bool,
+}
+
+names_instance!(PlayRequest);
+
+/// How a game ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum GameEnd {
+    /// The player quit.
+    Quit,
+    /// It was asked to stop.
+    Stopped,
+    /// It failed or crashed.
+    Failed,
+}
+
+/// What came of a game.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct Played {
+    /// The Profile.
+    pub profile: String,
+    /// The engine.
+    pub engine: EngineName,
+    /// How the game ended.
+    pub ended: GameEnd,
+    /// Why it failed.
+    pub why: Option<String>,
+    /// The warnings and errors that the engine gave, the first 20.
+    pub engine_says: Vec<String>,
+    /// What happened around it.
+    #[serde(flatten)]
+    pub around: Around,
+}
+
+/// What `play` starts, as far as a plan has to know it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+struct PlayPlan {
+    engine: EngineName,
+    profile: String,
+    /// The digest of the launch plan, or the words of the command for the original engine.
+    starts: String,
+    /// The digest of the Mod list and the Load order.
+    lists: String,
+}
+
+/// An engine that can start the game, with what it gets.
+struct Ready {
+    engine: Box<dyn EngineAdapter>,
+    launch: LaunchPlan,
+    plan: PlayPlan,
+    /// What the start of the program is, in words.
+    start: Vec<String>,
+    /// What happens to the Staging tree, and in words when something does.
+    staging: (Staging, Option<String>),
+    /// Whether the Profile goes into the Wine prefix.
+    place: bool,
+}
+
+/// Passes the events of an engine on as progress, and keeps what it warns of.
+struct Passing<'a> {
+    to: &'a mut dyn ProgressSink,
+    said: Vec<String>,
+}
+
+impl ProgressSink<EngineEvent> for Passing<'_> {
+    fn report(&mut self, event: &EngineEvent) {
+        match event {
+            EngineEvent::Progress { phase, done, total } => {
+                self.to
+                    .report(&Event::new(phase.clone(), *done, total.unwrap_or(0)));
+            }
+            EngineEvent::Log { level, message } if *level != Level::Debug => {
+                self.to.report(&Event::new(message.clone(), 0, 0));
+                if *level != Level::Info && self.said.len() < KEPT {
+                    self.said.push(message.clone());
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// What works when the engine `name` does not.
+fn other_way(name: EngineName) -> &'static str {
+    match name {
+        EngineName::Original => "`raul engine status` shows the other engines",
+        _ => {
+            "what works: `raul play --engine original` for this time, or `raul engine use original` for every time"
+        }
+    }
+}
+
+fn not_started(name: EngineName, why: &str) -> Failure {
+    let (engine, other) = (name.word(), other_way(name));
+    Failure::refused(format!(
+        "the engine `{engine}` cannot start the game: {why}. Nothing was started and nothing was changed; {other}"
+    ))
+}
+
+/// Refuses a load order that `engine` cannot take.
+fn fits(name: EngineName, engine: &Description, plugins: usize) -> Result<(), Failure> {
+    too_many_plugins(engine, plugins).map_or(Ok(()), |why| {
+        Err(not_started(
+            name,
+            &format!("{why}. Deactivate some, or choose an engine without this limit"),
+        ))
+    })
+}
+
+/// The launch plan of the contract for `parts`.
+fn launch_plan(parts: &LaunchParts, data: &Path) -> Result<LaunchPlan, String> {
+    let text = |path: &Path| {
+        path.to_str().map(str::to_owned).ok_or_else(|| {
+            format!(
+                "the path {} has letters that a launch plan cannot hold",
+                path.display()
+            )
+        })
+    };
+    let texts = |paths: &[PathBuf]| -> Result<Vec<String>, String> {
+        paths.iter().map(|path| text(path)).collect()
+    };
+    let missing = |name: &&String| !parts.missing_plugins.contains(name);
+    Ok(LaunchPlan {
+        data_folders: texts(&parts.data_folders)?,
+        archives: texts(&parts.archives)?,
+        plugins: parts.plugins.iter().filter(missing).cloned().collect(),
+        inis: texts(&parts.inis)?,
+        saves_folder: text(&parts.saves_folder)?,
+        overwrite_folder: text(&parts.overwrite_folder)?,
+        ownership_record: text(&data.join("ownership.json"))?,
+        asset_picks: parts
+            .picks
+            .iter()
+            .map(|(group, folder)| {
+                Ok(AssetPick {
+                    group: group.clone(),
+                    mod_folder: text(folder)?,
+                })
+            })
+            .collect::<Result<_, String>>()?,
+        ..LaunchPlan::default()
+    }
+    .sealed())
+}
+
+/// Why `engine` starts no game, with what it says itself about `launch` when it can check a plan.
+fn reasons(
+    why: String,
+    engine: &dyn EngineAdapter,
+    can: &Description,
+    launch: &LaunchPlan,
+    progress: &mut dyn ProgressSink,
+    cancel: &CancelToken,
+) -> String {
+    if !can.verbs.contains(&Verb::Check) {
+        return why;
+    }
+    let mut passing = Passing {
+        to: progress,
+        said: Vec::new(),
+    };
+    match engine.check(launch, &mut passing, cancel) {
+        Err(
+            EngineError::NotOwned(said) | EngineError::StalePlan(said) | EngineError::Failed(said),
+        ) if !said.is_empty() => {
+            format!("{why} (the engine says: {})", said.join("; "))
+        }
+        _ => why,
+    }
+}
+
+/// An engine that is a program of its own.
+fn own_engine(
+    env: &Env,
+    instance: &KnownInstance,
+    request: &PlayRequest,
+    name: EngineName,
+    progress: &mut dyn ProgressSink,
+    cancel: &CancelToken,
+) -> Outcome<Ready, Failure> {
+    let asked = request
+        .engine_program
+        .clone()
+        .map_or_else(|| engine::program_of(env, name), Ok)
+        .and_then(|program| engine::ask(env, &program));
+    let (adapter, can) = match asked {
+        Ok(asked) => asked,
+        Err(why) => return Outcome::Failed(not_started(name, &why)),
+    };
+    let parts = PartsRequest {
+        instance: instance.folder.clone(),
+        profile: request.profile.clone(),
+        prefix: None,
+    };
+    let parts = carry(
+        progress,
+        cancel,
+        |progress, cancel| run::parts(&parts, progress, cancel),
+        |parts| parts,
+    );
+    let parts = match parts {
+        Outcome::Completed(parts) => parts,
+        Outcome::Cancelled => return Outcome::Cancelled,
+        Outcome::Failed(failure) => return Outcome::Failed(failure),
+    };
+    let data = env.data.clone().unwrap_or_default();
+    let launch = match launch_plan(&parts, &data) {
+        Ok(launch) => launch,
+        Err(why) => return Outcome::Failed(not_started(name, &why)),
+    };
+    if let Err(failure) = fits(name, &can, launch.plugins.len()) {
+        return Outcome::Failed(failure);
+    }
+    if let Some(why) = engine::cannot_play(name, &can) {
+        let why = reasons(why, &*adapter, &can, &launch, progress, cancel);
+        return Outcome::Failed(not_started(name, &why));
+    }
+    let mut start = vec![format!(
+        "start the game with `{}` {} and the Profile `{}`: {} folder(s), {} archive(s), {} plugin(s)",
+        name.word(),
+        can.engine_version,
+        parts.profile,
+        launch.data_folders.len(),
+        launch.archives.len(),
+        launch.plugins.len()
+    )];
+    start.extend(parts.missing_plugins.iter().map(|plugin| {
+        format!("note: `{plugin}` is active, but no enabled Mod has it, so it is left out")
+    }));
+    let lists = lists(instance, &parts.profile, progress, cancel);
+    then(lists, |lists| {
+        Outcome::Completed(Ready {
+            plan: PlayPlan {
+                engine: name,
+                profile: parts.profile,
+                starts: launch.digest.clone(),
+                lists: lists.digest,
+            },
+            engine: adapter,
+            launch,
+            start,
+            staging: (Staging::Leave, None),
+            place: false,
+        })
+    })
+}
+
+/// The original engine, started as `nvmod run game` does.
+fn original_engine(
+    env: &Env,
+    instance: &KnownInstance,
+    request: &PlayRequest,
+    progress: &mut dyn ProgressSink,
+    cancel: &CancelToken,
+) -> Outcome<Ready, Failure> {
+    let name = EngineName::Original;
+    if let Err(failure) = env.programs() {
+        return Outcome::Failed(failure);
+    }
+    let programs = env.programs.clone();
+    let asked = run::PlanRequest {
+        restage: request.restage,
+        steam_client: env.steam_client.clone(),
+        ..engine::original_request(instance, request.profile.clone(), request.proton.clone())
+    };
+    let planned = carry(
+        progress,
+        cancel,
+        |progress, cancel| run::plan(&asked, progress, cancel),
+        |plan| plan,
+    );
+    then(planned, |plan| {
+        let profile = profile_of(&plan);
+        let lists = lists(instance, &profile, progress, cancel);
+        then(lists, |lists| {
+            if let Err(failure) = fits(name, &raul_engine::original(""), lists.active) {
+                return Outcome::Failed(failure);
+            }
+            let through = if plan.via_proton {
+                " through Proton"
+            } else {
+                ""
+            };
+            let command = words(&plan);
+            let mut start = vec![format!(
+                "start the game with `original`{through} and the Profile `{profile}`: {}",
+                command.join(" ")
+            )];
+            start.extend(plan.notes.first().map(|note| format!("note: {note}")));
+            start.push(format!("note: {}", engine::ORIGINAL_READS_ITS_OWN));
+            Outcome::Completed(Ready {
+                plan: PlayPlan {
+                    engine: name,
+                    profile,
+                    starts: command.join("\n"),
+                    lists: lists.digest,
+                },
+                engine: Box::new(Original {
+                    programs: programs.expect("asked for above"),
+                    program: program("the game", &plan),
+                }),
+                launch: LaunchPlan::default(),
+                start,
+                staging: staging(&plan, request.restage),
+                place: true,
+            })
+        })
+    })
+}
+
+/// The engine that `request` means, ready to start the game.
+fn ready(
+    env: &Env,
+    instance: &KnownInstance,
+    request: &PlayRequest,
+    progress: &mut dyn ProgressSink,
+    cancel: &CancelToken,
+) -> Outcome<Ready, Failure> {
+    let name = match request.engine {
+        Some(name) => Outcome::Completed(name),
+        None => engine::chosen(instance, progress, cancel),
+    };
+    then(name, |name| match name {
+        EngineName::Original if request.engine_program.is_some() => {
+            Outcome::Failed(Failure::refused(
+                "the original engine is the program of the game itself: --engine-program is for `nvengine` and `nv-rs`",
+            ))
+        }
+        EngineName::Original => original_engine(env, instance, request, progress, cancel),
+        _ => own_engine(env, instance, request, name, progress, cancel),
+    })
+}
+
+/// The lines of the plan, in the order in which it happens.
+fn changes(ready: &Ready, request: &PlayRequest) -> Vec<String> {
+    let mut lines: Vec<String> = ready.staging.1.iter().cloned().collect();
+    if !request.no_backup {
+        lines.push("back up the saves, unless the newest backup has them all".to_owned());
+    }
+    if ready.place && !cfg!(windows) {
+        lines.push(format!(
+            "place the Profile `{}` in the Wine prefix of the Instance",
+            ready.plan.profile
+        ));
+    }
+    lines.extend(ready.start.iter().cloned());
+    lines
+}
+
+/// The outcome of a game that `ready` started and that ended with `ended`.
+fn outcome(
+    plan: PlayPlan,
+    needs_proton: bool,
+    around: Around,
+    engine_says: Vec<String>,
+    ended: Result<Ended, EngineError>,
+) -> Outcome<Played, Failure> {
+    let (ended, why) = match ended {
+        Ok(Ended::Done) => (GameEnd::Quit, None),
+        Ok(Ended::Stopped) => (GameEnd::Stopped, None),
+        Err(error @ (EngineError::Crashed(_) | EngineError::Failed(_))) => {
+            let hint = if needs_proton && matches!(error, EngineError::Failed(_)) {
+                ". When Proton is not found, name its program with --proton"
+            } else {
+                ""
+            };
+            (GameEnd::Failed, Some(format!("{error}{hint}")))
+        }
+        // The engine said no before there was a game.
+        Err(error) => {
+            let engine = plan.engine.word();
+            let mut said = vec![format!(
+                "the game was not started with `{engine}`: {error}. The saves are as they were; {}",
+                other_way(plan.engine)
+            )];
+            said.extend(around.warnings);
+            return Outcome::Failed(Failure::refused(said.join(". ")));
+        }
+    };
+    Outcome::Completed(Played {
+        profile: plan.profile,
+        engine: plan.engine,
+        ended,
+        why,
+        engine_says,
+        around,
+    })
+}
+
+fn played_text(played: &Played) -> String {
+    let (time, profile) = (played.around.time(), &played.profile);
+    let engine = played.engine.word();
+    let mut lines = vec![match played.ended {
+        GameEnd::Quit => {
+            format!("played the Profile `{profile}` with `{engine}` for {time}")
+        }
+        GameEnd::Stopped => format!(
+            "the game was stopped as asked, after {time} of the Profile `{profile}` with `{engine}`"
+        ),
+        GameEnd::Failed => format!(
+            "the game with the Profile `{profile}` ended after {time}, and not because you quit: {}",
+            played.why.as_deref().unwrap_or("nobody knows why")
+        ),
+    }];
+    lines.extend(played.around.lines());
+    lines.extend(
+        played
+            .engine_says
+            .iter()
+            .map(|said| format!("`{engine}` said: {said}")),
+    );
+    lines.join("\n")
+}
+
+fn played_verdict(played: &Played) -> Verdict {
+    if played.ended == GameEnd::Failed || !played.around.warnings.is_empty() {
+        Verdict::Problem
+    } else {
+        Verdict::Clean
+    }
+}
+
+/// `play`.
+pub(super) fn play(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
+    let spec = JobSpec::of::<PlayRequest, Played>(
+        &["play"],
+        "Start the game.",
+        "Starts the game with the engine of the Instance and waits until it has ended. Before the start it brings the \
+         Staging tree up to date and places the Profile when the engine needs that, and backs up the saves unless the \
+         newest backup has them all. Afterwards it collects what the game changed in the INIs and the plugin list, and \
+         says how the game ended and which saves are new, changed or gone. It never writes into the folder of the game. \
+         The Instance stays locked while the game runs. The command shows what it does and asks before it starts; \
+         --yes does not ask, and --dry-run only shows it.",
+        super::PAGE,
+    )
+    .path_param("engine_program")
+    .param_faces("engine_program", WITH_PATHS)
+    .path_param("proton")
+    .param_faces("proton", WITH_PATHS)
+    .changes(true)
+    .finish()?;
+    let (planning, playing) = (env.clone(), env.clone());
+    on_instance(
+        env,
+        spec,
+        move |instance: &KnownInstance, request: &PlayRequest, progress, cancel| {
+            ready(&planning, instance, request, progress, cancel).map(|ready| Planned {
+                changes: changes(&ready, request),
+                data: ready.plan,
+            })
+        },
+        move |instance: &KnownInstance,
+              request: PlayRequest,
+              planned: PlayPlan,
+              progress,
+              cancel| {
+            let request = PlayRequest {
+                profile: Some(planned.profile.clone()),
+                engine: Some(planned.engine),
+                ..request
+            };
+            let ready = ready(&playing, instance, &request, progress, cancel);
+            then(ready, |ready| {
+                let prepare = PrepareRequest {
+                    instance: instance.folder.clone(),
+                    profile: Some(planned.profile),
+                    staging: ready.staging.0,
+                    place: ready.place,
+                    back_up_saves: !request.no_backup,
+                };
+                let mut said = Vec::new();
+                let ran = around(&prepare, progress, cancel, |progress| {
+                    progress.report(&Event::new("the game runs", 0, 0));
+                    let mut passing = Passing {
+                        to: progress,
+                        said: Vec::new(),
+                    };
+                    let ended = ready.engine.play(&ready.launch, &mut passing, cancel);
+                    said = passing.said;
+                    ended
+                });
+                let needs_proton = ready.place && !cfg!(windows) && request.proton.is_none();
+                then(ran, |(around, ended)| {
+                    outcome(ready.plan, needs_proton, around, said, ended)
+                })
+            })
+        },
+        played_text,
+        played_verdict,
+    )
+}

@@ -3291,6 +3291,7 @@ dependencies = [
  "lodwright-contract",
  "lodwright-testkit",
  "loot-api",
+ "nvbase-digest",
  "nvbase-fetch",
  "nvbase-files",
  "nvbase-jobs",

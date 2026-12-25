@@ -4,7 +4,7 @@
 //! too, the one runner that starts programs and hands them the id of this run, the engines that are programs, `curl` for
 //! the network, and the free space of a folder.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -81,6 +81,12 @@ impl Programs for Started {
         let mut runner = Runner {
             // A tool may work for hours, and the game runs as long as somebody plays.
             timeout: Duration::MAX,
+            // A game may print for hours, and that is no reason to end it. A tool that never stops is one.
+            max_output: if program.whole_env {
+                usize::MAX
+            } else {
+                Runner::default().max_output
+            },
             env: program.env.clone().into_iter().collect(),
             ..Runner::default()
         };
@@ -152,6 +158,14 @@ impl EngineAdapter for CountedEngine {
     }
 }
 
+/// The folder of the Steam client: the one that Steam says itself to what it starts, else the usual link in the home
+/// folder.
+fn steam_client() -> Option<PathBuf> {
+    let said = std::env::var_os("STEAM_COMPAT_CLIENT_INSTALL_PATH").map(PathBuf::from);
+    let usual = std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".steam/steam"));
+    said.into_iter().chain(usual).find(|folder| folder.is_dir())
+}
+
 /// `env` with the seams filled in, and the folders that `raul-core` knows.
 pub fn fill(env: Env) -> Env {
     Env {
@@ -160,6 +174,7 @@ pub fn fill(env: Env) -> Env {
         locks: Some(Arc::new(LockFiles)),
         programs: Some(Arc::new(Started)),
         engines: Some(Arc::new(EnginePrograms)),
+        steam_client: steam_client(),
         fetcher: Some(Arc::new(CurlFetcher::default())),
         free_space: Some(raul_core::space::free_bytes),
         ..env

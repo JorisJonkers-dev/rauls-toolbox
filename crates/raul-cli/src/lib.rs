@@ -4,9 +4,9 @@
 //!
 //! The command tree is built at run time from the job registry with clap's builder ([`tree`]). Parsing, printing and
 //! the exit code are pure functions of `raul-job`; this crate puts clap and the standard streams around them.
-//! `play` is not a job yet: it parses and answers that it is not available. A job that changes things has a plan and
-//! an apply; the command line shows the plan, asks, and applies it. `--dry-run` stops at the plan and `--yes` does not
-//! ask. While a job runs, a terminal shows its progress, and the token of the [`Console`] stops it.
+//! A job that changes things has a plan and an apply; the command line shows the plan, asks, and applies it. `--dry-run`
+//! stops at the plan and `--yes` does not ask. While a job runs, a terminal shows its progress, and the token of the
+//! [`Console`] stops it.
 
 #![forbid(unsafe_code)]
 
@@ -192,10 +192,6 @@ where
         console.terminal = false;
     }
     match path.first().map(String::as_str) {
-        Some("play") => {
-            put(console.err, "raul play: not available yet\n");
-            ExitCode::Problem.code()
-        }
         Some("schema") => schema(
             registry,
             inner.get_one::<String>("job").map(String::as_str),
@@ -672,11 +668,18 @@ mod tests {
     }
 
     #[test]
-    fn play_still_says_it_is_not_available() {
-        let (code, out, err) = go(&["play"], &real());
-        assert_eq!((code, out.as_str()), (1, ""));
-        assert_eq!(err, "raul play: not available yet\n");
-        assert_eq!(go(&["play", "--profile", "Made Up"], &real()).0, 1);
+    fn play_is_a_job_like_every_other() {
+        let (code, out, _) = go(&["play", "--help"], &real());
+        assert_eq!(code, 0);
+        assert!(out.starts_with("Start the game."), "{out}");
+        assert!(out.contains("--engine <WORD>"), "{out}");
+        // This test has no Instance to play.
+        let (code, out, err) = go(&["play", "--dry-run"], &real());
+        assert_eq!((code, out.as_str()), (2, ""));
+        assert!(
+            err.starts_with("raul play: refused: no Instance is set up"),
+            "{err}"
+        );
     }
 
     #[test]
@@ -821,7 +824,7 @@ mod tests {
 
     #[test]
     fn a_job_that_clashes_with_a_command_word_is_a_usage_error() {
-        let spec = JobSpec::of::<Req, Out>(&["play"], "S.", "H.", "p")
+        let spec = JobSpec::of::<Req, Out>(&["schema"], "S.", "H.", "p")
             .finish()
             .unwrap();
         let clash: Arc<dyn Job> = Arc::new(Entry::new(
@@ -833,9 +836,12 @@ mod tests {
             |_| Verdict::Clean,
         ));
         let registry = Registry::new(vec![clash], vec![]).unwrap();
-        let (code, _, err) = go(&["play"], &registry);
+        let (code, _, err) = go(&["schema"], &registry);
         assert_eq!(code, 5);
-        assert_eq!(err, "raul: `play` is the word of a command and of a job\n");
+        assert_eq!(
+            err,
+            "raul: `schema` is the word of a command and of a job\n"
+        );
     }
 
     #[test]

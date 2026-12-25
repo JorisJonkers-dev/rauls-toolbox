@@ -27,6 +27,7 @@ workspace = true
 lodwright-api = { path = "../lodwright-api" }
 lodwright-contract = { path = "../lodwright-contract" }
 loot-api = { path = "../loot-api" }
+nvbase-digest = { path = "../nvbase-digest" }
 nvbase-fetch = { path = "../nvbase-fetch" }
 nvbase-files = { path = "../nvbase-files" }
 nvbase-jobs = { path = "../nvbase-jobs" }

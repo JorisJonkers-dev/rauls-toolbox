@@ -107,9 +107,8 @@ pub(crate) fn cannot_play(name: EngineName, description: &Description) -> Option
         return None;
     }
     Some(if name == EngineName::NvEngine {
-        "it cannot start the game yet: it does not check yet that you own the game, and it starts nothing without that"
-            .to_owned()
+        "it does not check yet that you own the game, and it starts no game without that".to_owned()
     } else {
-        "it cannot start the game yet".to_owned()
+        "it has no way to start the game yet".to_owned()
     })
 }

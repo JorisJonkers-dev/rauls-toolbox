@@ -11,7 +11,7 @@ use clap::{Arg, ArgAction, ArgMatches, Command};
 use raul_job::{Face, Job, JobSpec, ParamKind, ParamSpec, RawArgs, Registry, ToolSet};
 
 /// The words of commands that are not jobs.
-pub const OWN_COMMANDS: [&str; 3] = ["mcp", "play", "schema"];
+pub const OWN_COMMANDS: [&str; 2] = ["mcp", "schema"];
 
 /// What a person sees after `--json` in the help.
 const JSON_HELP: &str = "Print the outcome as JSON instead of text.";
@@ -185,12 +185,6 @@ pub fn command_tree(registry: &Registry) -> Result<Command, String> {
     }
     let sets: Vec<&'static str> = tool_sets(registry).into_iter().map(ToolSet::word).collect();
     let own = vec![
-        Command::new("play").about("Start the game.").arg(
-            Arg::new("profile")
-                .long("profile")
-                .num_args(1)
-                .help("The profile to play. Without it, the profile played last."),
-        ),
         Command::new("schema")
             .about("Print the JSON Schemas of every job's request and outcome, or of one job.")
             .arg(
@@ -274,7 +268,7 @@ mod tests {
     fn the_tree_has_the_own_commands_and_the_jobs_sorted_with_their_groups() {
         let tree = command_tree(&registry()).unwrap();
         let top: Vec<&str> = tree.get_subcommands().map(Command::get_name).collect();
-        assert_eq!(top, ["mcp", "play", "schema", "tool", "top"]);
+        assert_eq!(top, ["mcp", "schema", "tool", "top"]);
         let tool = tree.find_subcommand("tool").unwrap();
         assert_eq!(tool.get_about().unwrap().to_string(), "The tools.");
         let inner: Vec<&str> = tool.get_subcommands().map(Command::get_name).collect();
@@ -350,7 +344,7 @@ mod tests {
         .unwrap();
         let tree = command_tree(&registry).unwrap();
         let top: Vec<&str> = tree.get_subcommands().map(Command::get_name).collect();
-        assert_eq!(top, ["mcp", "play", "schema", "shown"]);
+        assert_eq!(top, ["mcp", "schema", "shown"]);
         assert_eq!(tool_sets(&registry), [ToolSet::Player, ToolSet::Lab]);
         assert_eq!(tool_sets(&self::registry()), [ToolSet::Player]);
     }
@@ -373,9 +367,9 @@ mod tests {
 
     #[test]
     fn a_job_whose_word_is_a_commands_word_is_refused() {
-        let registry = Registry::new(vec![job(&["play"], false)], vec![]).unwrap();
+        let registry = Registry::new(vec![job(&["schema"], false)], vec![]).unwrap();
         let error = command_tree(&registry).unwrap_err();
-        assert_eq!(error, "`play` is the word of a command and of a job");
+        assert_eq!(error, "`schema` is the word of a command and of a job");
     }
 
     #[test]

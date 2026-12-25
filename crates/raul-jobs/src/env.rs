@@ -54,6 +54,8 @@ pub struct Env {
     pub locks: Option<Arc<dyn InstanceLocks>>,
     /// Starts programs. None in a program that must not start any.
     pub programs: Option<Arc<dyn Programs>>,
+    /// The folder of the Steam client, which Proton asks for. None when there is none.
+    pub steam_client: Option<PathBuf>,
     /// Starts the engines that are programs of their own. None in a program that must not start any.
     pub engines: Option<Arc<dyn Engines>>,
     /// Fetches files. None in a program that must not reach the network.
