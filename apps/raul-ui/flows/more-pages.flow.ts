@@ -142,6 +142,7 @@ it('a newer Raul shows what is new, and is downloaded, installed and taken back'
   await browser.click('button', 'Install 0.5.0')
   await yes('Install')
   await browser.shows('Version 0.5.0', '.ui-row')
+  await browser.shows('You have the newest release')
   await browser.click('button', 'Go back to 0.4.0')
   await yes('Go back')
   await browser.shows('Version 0.4.0', '.ui-row')

@@ -17,7 +17,14 @@ const status = useRead('update_status', () => ({}))
 const look = useRun('update_check')
 const getting = useRun('update_download')
 const busy = computed(() => isBusy(getting.value.phase))
-const newer = computed(() => look.value.value?.newer ?? [])
+/* the newest first, up to the version that runs: it can have been installed after the look */
+const newer = computed(() => {
+  const found = look.value.value?.newer ?? []
+  const here = found.findIndex((one) => one.version === status.value?.current)
+  return here < 0
+    ? found
+    : found.slice(0, here)
+})
 const answer = computed(() => {
   const end = endOf(look.value)
   if (end?.kind === 'err') return { kind: 'err' as const, text: 'The releases could not be read', why: end.why }
