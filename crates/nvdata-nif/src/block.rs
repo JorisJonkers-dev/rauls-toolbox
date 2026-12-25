@@ -176,21 +176,26 @@ impl NiTriStripsData {
     /// index, as strips use to join) are dropped.
     #[must_use]
     pub fn to_triangles(&self) -> Vec<[u16; 3]> {
-        let mut out = Vec::new();
-        for strip in self.strips.iter().flatten() {
-            for (i, w) in strip.windows(3).enumerate() {
-                if w[0] == w[1] || w[1] == w[2] || w[0] == w[2] {
-                    continue;
-                }
-                out.push(if i % 2 == 0 {
-                    [w[0], w[1], w[2]]
-                } else {
-                    [w[1], w[0], w[2]]
-                });
-            }
-        }
-        out
+        triangles(self.strips.as_deref().unwrap_or_default())
     }
+}
+
+/// The triangles of strips: each strip alternates its winding, and a triangle with a repeated corner is dropped.
+pub(crate) fn triangles(strips: &[Vec<u16>]) -> Vec<[u16; 3]> {
+    let mut out = Vec::new();
+    for strip in strips {
+        for (i, w) in strip.windows(3).enumerate() {
+            if w[0] == w[1] || w[1] == w[2] || w[0] == w[2] {
+                continue;
+            }
+            out.push(if i % 2 == 0 {
+                [w[0], w[1], w[2]]
+            } else {
+                [w[1], w[0], w[2]]
+            });
+        }
+    }
+    out
 }
 
 /// `NiAlphaProperty`.

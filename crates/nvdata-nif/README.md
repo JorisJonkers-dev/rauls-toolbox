@@ -33,8 +33,16 @@ What it reads that way rests on these claims. The rows are those of [notices/lod
 | M7 | The front of a triangle is where its corners go round counter-clockwise. Bits 10 and 11 of the flags of `NiStencilProperty` say which sides are drawn, and 3 means both. | `[documented]` for the library: [PyFFI, NiStencilProperty](https://pyffi.sourceforge.net/apidocs/pyffi.formats.nif.NifFormat.NiStencilProperty-class.html) and [MWSE, niStencilProperty](https://mwse.github.io/MWSE/types/niStencilProperty/), read 2026-12-25. For this game it is a `[hypothesis]`. |
 | M8 | Bit 0 of the flags of `NiAlphaProperty` mixes a part with what is behind it, bit 9 tests its alpha, and bits 10 to 12 say how: from 0 on always, less, equal, less or equal, greater, not equal, greater or equal, never. | `[documented]`: row `nif-alpha-flags` for the bits; [PyFFI, NiAlphaProperty](https://pyffi.sourceforge.net/apidocs/pyffi.formats.nif.NifFormat.NiAlphaProperty-class.html), read 2026-12-25, for the comparisons |
 
-[fuzz](fuzz/README.md) holds the fuzz target of this reader.
+## A model that moves
+
+`figure::Figure::read` gives the same parts with the tree of nodes that they hang from, and the skin of each part that bones move. A skeleton is a figure without parts. Places are not multiplied out: a node stands in the space of the one above it, and `Figure::places` works out where all of them are in a pose. A skin has its bones with their weights and their way back to the pose in which the part was bound, and its partitions with their body parts. `Skin::influences` gives the bones of each vertex, whichever of the two places in the file has the weights.
+
+What it reads rests on the claims C1 to C13 of [specs/nif/skins-and-animations.md](../../specs/nif/skins-and-animations.md).
+
+A damaged file is refused with the block and the reason: a tree that contains itself, a bone that is not in the tree, a weight for a bone or a vertex that is not there, a triangle without its corners. Every count is compared with what is left of the block before anything is made, and what a file leaves to the reader, such as the triangles of a strip, counts as well. All skins of a file together may take 64 MiB (`MAX_BYTES`).
+
+[fuzz](fuzz/README.md) holds the fuzz targets of these readers.
 
 ## Role
 
-`domain`. It reads and writes the container and the geometry of a model from and to bytes; no input or output.
+`domain`. It reads and writes the container and what is in it from and to bytes; no input or output.

@@ -10,7 +10,8 @@
 //! profile for the New Vegas LOD meshes here: which blocks a terrain or object block mesh holds is a later,
 //! separately recorded step.
 //!
-//! [`model`] gives the static geometry of any model of the game as plain data.
+//! [`model`] gives the static geometry of any model of the game as plain data, and [`figure`] the nodes and the skins of
+//! one that moves.
 //!
 //! Layout facts come from the rows in `provenance/sources.toml` named in the `source:` comments.
 
@@ -18,8 +19,10 @@
 
 mod block;
 mod error;
+pub mod figure;
 mod file;
 mod io;
+mod links;
 pub mod model;
 mod object;
 mod terrain;
@@ -30,6 +33,7 @@ pub use block::{
 };
 pub use error::{NifError, Result};
 pub use file::{Block, ExportInfo, Header, MAX_BLOCKS, NifFile};
+pub use links::MAX_BYTES;
 pub use object::{
     FAR_LIGHTS_MARKER, FarLightsShape, MAX_TEXTURE_PATH, ObjectBlock, ObjectShape, SEGMENTS,
     object_block, object_block_shapes, object_block_with_lights, read_object_shapes,

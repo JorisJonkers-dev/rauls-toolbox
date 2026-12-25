@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! A file from a model that was made in code, for tests, examples and tools.
 
-use super::{Alpha, Model, ModelPart};
+use std::collections::HashMap;
+
+use super::{Alpha, HIDDEN, Model, ModelPart, Transform};
 use crate::block::{
     AvObject, Body, GeometryData, NiAlphaProperty, NiNode, NiTriShape, NiTriShapeData, ObjectNet,
     Profile, names,
@@ -14,21 +16,22 @@ use crate::terrain::file_header;
 /// Flags of a node and of a shape that is shown. The common value by the documentation of `PyFFI` (claim M1).
 const SHOWN: u32 = 0x0e;
 
-fn net() -> ObjectNet {
+fn net(name: i32) -> ObjectNet {
     ObjectNet {
-        name: -1,
+        name,
         extra_data: Vec::new(),
         controller: -1,
     }
 }
 
-fn av() -> AvObject {
+/// What nodes and shapes begin with.
+pub(crate) fn av(name: i32, hidden: bool, transform: &Transform) -> AvObject {
     AvObject {
-        net: net(),
-        flags: SHOWN,
-        translation: [0.0; 3],
-        rotation: [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0],
-        scale: 1.0,
+        net: net(name),
+        flags: if hidden { SHOWN | HIDDEN } else { SHOWN },
+        translation: transform.translation,
+        rotation: std::array::from_fn(|at| transform.rotation[at / 3][at % 3]),
+        scale: transform.scale,
         properties: Vec::new(),
         collision_object: -1,
     }
@@ -46,10 +49,10 @@ impl Model {
         out.add(b"BSFadeNode", Body::Opaque(Vec::new()))?;
         let mut children = Vec::new();
         for part in &self.parts {
-            children.push(out.part(part)?);
+            children.push(out.shape(part, av(-1, false, &part.transform), -1)?);
         }
         let node = NiNode {
-            av: av(),
+            av: av(-1, false, &Transform::default()),
             children,
             effects: Vec::new(),
         };
@@ -57,39 +60,64 @@ impl Model {
             user_version: 11,
             user_version2: 34,
         })?;
-        out.blocks[0].body = Body::Opaque(root);
-        Ok(NifFile {
-            header: file_header(&out.types),
-            blocks: out.blocks,
-            roots: vec![0],
-        })
+        out.list[0].body = Body::Opaque(root);
+        Ok(out.file(vec![0]))
     }
 }
 
+/// The blocks of a file that is being made.
 #[derive(Default)]
-struct Blocks {
+pub(crate) struct Blocks {
     types: Vec<&'static [u8]>,
-    blocks: Vec<Block>,
+    pub list: Vec<Block>,
+    strings: Vec<Vec<u8>>,
+    /// The places of the strings.
+    known: HashMap<Vec<u8>, i32>,
 }
 
 impl Blocks {
+    pub(crate) fn file(self, roots: Vec<i32>) -> NifFile {
+        let mut header = file_header(&self.types);
+        header.strings = self.strings;
+        NifFile {
+            header,
+            blocks: self.list,
+            roots,
+        }
+    }
+
+    /// The place of a text in the string table, or -1 for an empty one.
+    pub(crate) fn text(&mut self, text: &str) -> Result<i32> {
+        if text.is_empty() {
+            return Ok(-1);
+        }
+        if let Some(known) = self.known.get(text.as_bytes()) {
+            return Ok(*known);
+        }
+        let at = i32::try_from(self.strings.len()).map_err(|_| NifError::Inconsistent("texts"))?;
+        self.strings.push(text.as_bytes().to_vec());
+        self.known.insert(text.as_bytes().to_vec(), at);
+        Ok(at)
+    }
+
     /// Adds a block and gives the link to it.
-    fn add(&mut self, kind: &'static [u8], body: Body) -> Result<i32> {
+    pub(crate) fn add(&mut self, kind: &'static [u8], body: Body) -> Result<i32> {
         let known = self.types.iter().position(|one| *one == kind);
         let index = known.unwrap_or_else(|| {
             self.types.push(kind);
             self.types.len() - 1
         });
         let type_index = u16::try_from(index).map_err(|_| NifError::Inconsistent("types"))?;
-        self.blocks.push(Block { type_index, body });
-        i32::try_from(self.blocks.len() - 1).map_err(|_| NifError::Inconsistent("blocks"))
+        self.list.push(Block { type_index, body });
+        i32::try_from(self.list.len() - 1).map_err(|_| NifError::Inconsistent("blocks"))
     }
 
-    fn part(&mut self, part: &ModelPart) -> Result<i32> {
+    /// The blocks of a shape. `av` is without its properties.
+    pub(crate) fn shape(&mut self, part: &ModelPart, av: AvObject, skin: i32) -> Result<i32> {
         let mut properties = vec![self.shader(part)?];
         if part.alpha != Alpha::default() {
             let property = NiAlphaProperty {
-                net: net(),
+                net: net(-1),
                 flags: alpha_flags(part.alpha),
                 threshold: part.alpha.test.map_or(0, |test| test.threshold),
             };
@@ -104,15 +132,9 @@ impl Blocks {
         }
         let data = self.add(names::TRI_SHAPE_DATA, Body::TriShapeData(data(part)?))?;
         let shape = NiTriShape {
-            av: AvObject {
-                translation: part.transform.translation,
-                rotation: std::array::from_fn(|at| part.transform.rotation[at / 3][at % 3]),
-                scale: part.transform.scale,
-                properties,
-                ..av()
-            },
+            av: AvObject { properties, ..av },
             data,
-            skin_instance: -1,
+            skin_instance: skin,
             material_names: Vec::new(),
             material_extra_data: Vec::new(),
             active_material: -1,
