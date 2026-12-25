@@ -17,6 +17,7 @@ pub use nvsim_testkit::{cell, id, land_texture, object, placed};
 
 use crate::stores::disabled::enable_reference;
 use crate::stores::positions::{move_reference, place_reference, turn_reference};
+use crate::stores::spaces::send_reference;
 use crate::{Around, Attend, Body, Space, Stand, WorldCommand, WorldEvent};
 
 /// The forms of generated plugins.
@@ -75,11 +76,11 @@ pub fn small_world(cells: Vec<(RecordSpec, Vec<RecordSpec>)>) -> Game {
 }
 
 /// The record of a reference of this type to `base` that stands like this in the plugin.
-pub fn standing(kind: &[u8; 4], form_id: u32, base: u32, at: impl Into<Stand>) -> RecordSpec {
+pub fn standing(kind: [u8; 4], form_id: u32, base: u32, at: impl Into<Stand>) -> RecordSpec {
     let Stand { xyz, turn } = at.into();
     let place = [xyz, turn.unwrap_or_default()];
     let place = place.map(|three| three.map(f32::to_le_bytes).concat());
-    RecordSpec::new(kind, form_id)
+    RecordSpec::new(&kind, form_id)
         .sub(b"NAME", &base.to_le_bytes())
         .sub(b"DATA", &place.concat())
 }
@@ -94,6 +95,15 @@ pub fn switched_off(record: RecordSpec) -> RecordSpec {
 pub fn with_parent(record: RecordSpec, parent: u32, is_opposite: bool) -> RecordSpec {
     let [a, b, c, d] = parent.to_le_bytes();
     record.sub(b"XESP", &[a, b, c, d, is_opposite.into(), 0, 0, 0])
+}
+
+/// The record of a door that leads to this one, where one comes out like this.
+pub fn leading(record: RecordSpec, to: u32, out: impl Into<Stand>) -> RecordSpec {
+    let Stand { xyz, turn } = out.into();
+    let place = [xyz, turn.unwrap_or_default()].concat();
+    let place = place.into_iter().map(f32::to_le_bytes);
+    let place: Vec<_> = place.flatten().collect();
+    record.sub(b"XTEL", &[&to.to_le_bytes()[..], &place, &[0; 4]].concat())
 }
 
 /// The players of a test, by hand.
@@ -111,7 +121,7 @@ impl Around<WorldEvent> for Hands {
 }
 
 /// Lets everything in.
-struct Open;
+pub struct Open;
 
 impl Gate<WorldCommand> for Open {
     fn check(&self, _: &CommandEnvelope<WorldCommand>) -> Result<(), Refusal> {
@@ -168,6 +178,13 @@ pub fn turn_to(stores: &mut Stores, reference: FormId, radians: [f32; 3]) {
 /// Switches a reference that is there.
 pub fn enable(stores: &mut Stores, reference: FormId, on: bool) {
     by_a_rule(stores, |change| enable_reference(change, reference, on));
+}
+
+/// Puts a reference that is there into this space.
+pub fn send_to(stores: &mut Stores, reference: FormId, space: Space, to: impl Into<Stand>) {
+    by_a_rule(stores, |change| {
+        send_reference(change, reference, space, to)
+    });
 }
 
 /// Places a reference to an object that is there in a space that is there, and returns its id.

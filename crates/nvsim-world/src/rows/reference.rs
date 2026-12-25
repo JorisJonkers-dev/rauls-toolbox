@@ -11,6 +11,7 @@ use crate::forms::object;
 use crate::forms::reference::find;
 use crate::stores::disabled::{DISABLED, is_enabled};
 use crate::stores::positions::POSITIONS;
+use crate::stores::spaces::{SPACES, space_of};
 use crate::stores::turns::{TURNS, turn_of};
 use crate::{Position, Space, Turn};
 
@@ -39,7 +40,7 @@ impl Projection for ReferenceRow {
     type Value = Position;
     type Row = Self;
     const STORE: StoreKey<Position> = POSITIONS;
-    const BESIDE: &'static [StoreId] = &[TURNS.id(), DISABLED.id()];
+    const BESIDE: &'static [StoreId] = &[TURNS.id(), DISABLED.id(), SPACES.id()];
 
     /// The row of a reference that is switched on and of which play changed nothing but the place.
     ///
@@ -67,6 +68,7 @@ impl Projection for ReferenceRow {
         Self {
             model: row.model.filter(|_| !is_disabled),
             turn: turn_of(forms, stores.get(TURNS), id),
+            space: space_of(forms, stores.get(SPACES), id),
             is_disabled,
             ..row
         }
@@ -79,8 +81,8 @@ mod tests {
     use crate::WorldEvent;
     use crate::commands::{enable, move_, place, turn};
     use crate::testing::{
-        Game, Hands, cell, id, looped, made, object, placed, send, standing, switched_off,
-        with_parent,
+        Game, Hands, cell, id, looped, made, object, placed, send, send_to, small_world, standing,
+        switched_off, with_parent,
     };
     use nvdata_testkit::plugin_file::RecordSpec;
 
@@ -167,7 +169,7 @@ mod tests {
 
     #[test]
     fn a_person_has_a_row_without_a_model_and_moves_like_a_thing() {
-        let somebody = |kind, id| standing(kind, id, 8, [1.0; 3]);
+        let somebody = |kind: &[u8; 4], id| standing(*kind, id, 8, [1.0; 3]);
         // Who they are has a model in its record, but it is no object that lies about.
         let who = RecordSpec::new(b"NPC_", 8).sub(b"MODL", b"made\\up.nif\0");
         let records = [who, somebody(b"ACHR", 0x10), somebody(b"ACRE", 0x11)];
@@ -216,6 +218,23 @@ mod tests {
         let next = sim.world().project(&mut reader);
         assert_eq!(next.changed, [off(0x10), off(0x11), on(0x12)]);
         assert!(next.added.is_empty() && next.removed.is_empty());
+    }
+
+    #[test]
+    fn a_row_says_the_space_in_which_a_reference_is_now() {
+        let mut stores = small_world(Vec::new()).stores();
+        let [outside, inside] = [Space::World(id(0, 1)), Space::Inside(id(0, 3))];
+        let reference = id(0, 0x12);
+        let row = |stores: &Stores| {
+            let position = stores.get(POSITIONS).get(reference).unwrap();
+            ReferenceRow::row_beside(reference, position, stores)
+        };
+        let before = row(&stores);
+        assert_eq!(before.space, Some(outside));
+        // It stands where it stood, in another space.
+        send_to(&mut stores, reference, inside, before.position.xyz());
+        let space = Some(inside);
+        assert_eq!(row(&stores), ReferenceRow { space, ..before });
     }
 
     #[test]

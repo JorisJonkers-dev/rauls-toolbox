@@ -21,9 +21,9 @@ pub fn register(start: &mut Start<'_>) {
 }
 
 /// Makes a reference to the object `base` in `space` at X, Y and Z, says so with one event, and returns its id. A command,
-/// a script and a system all place a reference with this function. From then on it is a reference like any other, and it
-/// stays in that space. Its cell follows from where it stands. There need not be a cell at that place. It is not turned
-/// when `at` says nothing of a turn.
+/// a script and a system all place a reference with this function. From then on it is a reference like any other. Its cell
+/// follows from where it stands, and there need not be one at that place. It is not turned when `at` says nothing of a
+/// turn.
 ///
 /// Every record that is not a reference itself counts as an object here. Which types of record the game can place is
 /// not checked, because the simulation does not know them yet.
@@ -61,7 +61,8 @@ pub fn place_reference<E: From<WorldEvent>>(
 }
 
 /// Moves a reference to X, Y and Z, and says so with one event. Nothing else moves one in play: a command, a script and
-/// a system all use this function, so all pass the same checks. It stays in its space.
+/// a system all use this function, so all pass the same checks. It stays in its space:
+/// [`send_reference`](crate::stores::spaces::send_reference) puts it into another one.
 ///
 /// Three numbers alone move it, and it keeps its turn. A [`Stand`] with a turn does both, and that is one event. A system
 /// that does so states that it writes to [`TURNS`](crate::stores::turns::TURNS) too.
@@ -80,7 +81,7 @@ pub fn move_reference<E: From<WorldEvent>>(
     let stands = position_of(change, reference)?;
     let checked = to.into().checked();
     let (to, turn) = checked.map_err(|reason| Refusal::Impossible { reason })?;
-    set(change, reference, stands, (to, turn));
+    stand(change, reference, stands, (to, turn));
     Ok(())
 }
 
@@ -100,7 +101,7 @@ pub fn turn_reference<E: From<WorldEvent>>(
     let turn = Turn::new(radians).map_err(|error| Refusal::Impossible {
         reason: error.to_string(),
     })?;
-    set(change, reference, stands, (stands, Some(turn)));
+    stand(change, reference, stands, (stands, Some(turn)));
     Ok(())
 }
 
@@ -120,8 +121,8 @@ pub(crate) fn not_there(reference: FormId) -> Refusal {
     }
 }
 
-/// Writes what differs and says it.
-fn set<E: From<WorldEvent>>(
+/// Lets a reference stand and be turned like this in the space where it is. Writes what differs and says it.
+pub(crate) fn stand<E: From<WorldEvent>>(
     change: &mut Change<'_, E>,
     reference: FormId,
     stands: Position,

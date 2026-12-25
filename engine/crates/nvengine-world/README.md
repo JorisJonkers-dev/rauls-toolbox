@@ -15,7 +15,7 @@ Role: `adapter`. The design is in [engine-extension.md](../../../docs/design/eng
 | `CELLS_AROUND` | The setting `world.cells-around`: how many cells are shown on each side of the camera, 1 to 16, at first 4 |
 | `axes` | `to_bevy`, `direction_to_bevy` and `to_plugin`: from the axes and the unit of a plugin file to those of Bevy, and back. `turn_to_bevy`: the same for the three angles of a thing |
 
-The `Transform` stands between the last two places of the reference, as far as the frame is between the last two ticks, and it is turned between the last two turns, the short way round. In Bevy X points to the right, Y up and Z towards the viewer. One unit is one metre here.
+The `Transform` stands between the last two places of the reference, as far as the frame is between the last two ticks, and it is turned between the last two turns, the short way round. One that went into another space in that tick, as through a door, is there at once. In Bevy X points to the right, Y up and Z towards the viewer. One unit is one metre here.
 
 ## What is near
 
@@ -34,3 +34,4 @@ The cells come from the simulation when a game starts and after a load, because 
 - **Which way X and Y point is a `[hypothesis]`**: claim C5 of [placed-reference.md](../../../specs/records/placed-reference.md) has X grow to the east and Y to the north. The request [placed-axes-from-map-bounds](../../../specs/observations/placed-axes-from-map-bounds.md) settles it. When it says something else, one table in `src/axes.rs` changes.
 - **The order of the three angles of a thing is a `[hypothesis]`**: claim C10 on the same page. The request [placed-rotation-order](../../../specs/observations/placed-rotation-order.md) settles it, and then `turn_to_bevy` in `src/axes.rs` changes, together with `Turn::axes` of [nvsim-world](../../../crates/nvsim-world). A test holds that both give the same.
 - **An entity has a place and no mesh.** What is seen of it is in the scene of [nvengine-render](../nvengine-render), which a backend draws.
+- **What is switched off has an entity and is not hidden here.** Its row gives no model, and the scene leaves out everything without one, so it is gone from the picture in the same tick. Whoever hangs something else on an entity, like a light or a sound, asks `is_disabled` of the row.

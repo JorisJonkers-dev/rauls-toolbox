@@ -11,8 +11,9 @@ use super::reference::ReferenceForm;
 /// no text there: `ACHR` for a person and `ACRE` for a creature, whose `NAME` and `DATA` have the layouts of `REFR`
 /// (`[documented]` in `nvdata-records` by the definitions of xEdit).
 ///
-/// Nothing stands for a record without a place. Such a person is not in the world, and that is no problem of the plugin,
-/// because other domains read who somebody is from the same record and need no place.
+/// Nothing stands for a record without a place. Such a person is not in the world, and that alone is no problem of the
+/// plugin, because other domains read who somebody is from the same record and need no place. For the same reason a record
+/// that names nobody is a problem, with a place or without one.
 #[derive(Debug, Clone, PartialEq)]
 struct Person<const KIND: u32>(Option<ReferenceForm>);
 
@@ -62,7 +63,7 @@ mod tests {
     #[test]
     fn a_person_and_a_creature_are_references_with_a_base_a_place_and_a_turn() {
         let at = Stand::turned([1.0, 2.0, 3.0], [0.0, 0.0, 1.5]);
-        let somebody = |kind, id| standing(kind, id, 7, at);
+        let somebody = |kind: &[u8; 4], id| standing(*kind, id, 7, at);
         let game = Game::new(&[(
             "Base.esm",
             &[],
@@ -90,7 +91,7 @@ mod tests {
 
     #[test]
     fn a_person_is_in_the_room_where_the_plugin_has_them() {
-        let person = standing(b"ACHR", 0x30, 7, [0.0; 3]);
+        let person = standing(*b"ACHR", 0x30, 7, [0.0; 3]);
         let near = crate::testing::cell(0x20, Some([0, 0]));
         let game = crate::testing::small_world(vec![(near, vec![person])]);
         let stores = game.stores();
@@ -106,10 +107,11 @@ mod tests {
             &[],
             &[
                 bare(1).sub(b"NAME", &[7, 0, 0, 0]),
+                // Without a place too, and without a word of who it is.
                 bare(2),
-                standing(b"ACHR", 3, 0, [1.0; 3]),
+                standing(*b"ACHR", 3, 0, [1.0; 3]),
                 bare(4).sub(b"NAME", &[7, 0, 0, 0]).sub(b"DATA", &[0; 10]),
-                standing(b"ACHR", 5, 7, [f32::NAN; 3]),
+                standing(*b"ACHR", 5, 7, [f32::NAN; 3]),
             ],
         )]);
         let problems: Vec<_> = game.problems.iter().map(ToString::to_string).collect();

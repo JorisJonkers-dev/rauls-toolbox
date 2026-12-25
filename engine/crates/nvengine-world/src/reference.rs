@@ -45,6 +45,9 @@ impl Mirror for ReferenceMirror {
 
     /// Nothing changes at the tick itself: the base object of a reference never changes, and where
     /// it stands and how it is turned is worked out for each frame.
+    ///
+    /// One that is switched off keeps its entity, which has nothing to see that could be hidden. Its row has no model, and
+    /// what makes the scene in `nvengine-render` leaves out what has none.
     fn update(
         _: Entity,
         _: &ReferenceRow,
@@ -61,6 +64,12 @@ impl Mirror for ReferenceMirror {
         fraction: f32,
         out: &mut MirrorWriter<'_, Self>,
     ) {
+        // From one space to another there is no way in between: whoever went through a door is there at once.
+        let previous = if previous.space == current.space {
+            previous
+        } else {
+            current
+        };
         let [from, to] = [previous, current].map(|row| to_bevy(row.position.xyz()));
         let [before, after] = [previous, current].map(|row| turn_to_bevy(row.turn.radians()));
         // The short way round, also when an angle went over a whole turn.
@@ -80,7 +89,7 @@ mod tests {
     use nvengine_loop::{Deltas, Frame, LoopPlugins, Stage};
     use nvengine_mirror::MirrorPlugins;
     use nvsim_core::{EventSeq, ProjectionDelta, Tick};
-    use nvsim_world::{Position, Turn};
+    use nvsim_world::{Position, Space, Turn};
 
     use super::*;
     use crate::WorldPlugins;
@@ -159,6 +168,20 @@ mod tests {
         let places = shown(rows.to_vec(), 3);
         let expected = [1.0, 1.5, 3.0].map(|x| Transform::from_translation(Vec3::X * x));
         assert_eq!(places, expected);
+    }
+
+    #[test]
+    fn a_reference_that_went_through_a_door_is_there_at_once() {
+        let mut rows = [70.0, 210.0, 280.0].map(|x| row(x, [0.0, 0.0, x]));
+        for (_, row) in &mut rows[1..] {
+            row.space = Some(Space::Inside(id(3)));
+        }
+        let shown = shown(rows.to_vec(), 3);
+        assert_eq!(shown[1].translation, Vec3::X * 3.0);
+        let turned = turn_to_bevy([0.0, 0.0, 210.0]);
+        assert!(shown[1].rotation.abs_diff_eq(turned, 1e-6));
+        // Behind the door it moves as before.
+        assert_eq!(shown[2].translation, Vec3::X * 3.25);
     }
 
     #[test]

@@ -17,6 +17,7 @@ use crate::space::SpaceKey;
 use crate::stores::attended::{ATTENDED, CENTRES, HOME, SIDE, side};
 use crate::stores::disabled::{put_back, switched};
 use crate::stores::positions::POSITIONS;
+use crate::stores::spaces::SPACES;
 use crate::stores::turns::{TURNS, turn_of};
 use crate::{CellPlace, Position, Side, Turn};
 
@@ -42,6 +43,18 @@ pub struct WorldSection {
     turned: BTreeMap<StableKey, Turn>,
     /// The references that were switched on or off, and whether each is on. What follows its enable parent is not here.
     switched: BTreeMap<StableKey, bool>,
+    /// The references that are in another space than their plugin has them in. They are not among those that were moved or
+    /// turned, because without the space neither means anything.
+    crossed: BTreeMap<StableKey, Crossed>,
+}
+
+/// Where a reference is that was put into another space.
+#[derive(Debug, Clone, PartialEq)]
+struct Crossed {
+    space: SpaceKey,
+    /// Where it stands there. Nothing for one that is not in the world, like the body of a player who left.
+    at: Option<Position>,
+    turn: Turn,
 }
 
 /// A reference that was made in play.
@@ -76,14 +89,35 @@ impl DomainSection for WorldSection {
                 section.placed.insert(keys.to_stable(id)?, placed);
             }
         }
-        for (id, position) in stores.get(POSITIONS).iter() {
+        let (positions, spaces) = (stores.get(POSITIONS), stores.get(SPACES));
+        let has_crossed = |id| spaces.get(id).is_some();
+        // Whoever was not in the world while the space was gone, and is in it now, came back where they are.
+        section.crossed.retain(|key, crossed| {
+            let id = keys.from_stable(key);
+            crossed.at.is_some() || id.is_none_or(|id| positions.get(id).is_none())
+        });
+        for (id, position) in positions.iter().filter(|(id, _)| !has_crossed(*id)) {
             let placed = find(forms, id).map(|form| form.position);
             if placed != Some(*position) {
-                section.moved.insert(keys.to_stable(id)?, *position);
+                let key = keys.to_stable(id)?;
+                section.crossed.remove(&key);
+                section.moved.insert(key, *position);
             }
         }
         for (id, turn) in stores.get(TURNS).iter() {
-            section.turned.insert(keys.to_stable(id)?, *turn);
+            if !has_crossed(id) {
+                let key = keys.to_stable(id)?;
+                section.crossed.remove(&key);
+                section.turned.insert(key, *turn);
+            }
+        }
+        for (id, space) in spaces.iter() {
+            let crossed = Crossed {
+                space: SpaceKey::of(*space, *keys)?,
+                at: positions.get(id).copied(),
+                turn: turn_of(forms, stores.get(TURNS), id),
+            };
+            section.crossed.insert(keys.to_stable(id)?, crossed);
         }
         for (id, on) in switched(stores) {
             section.switched.insert(keys.to_stable(id)?, on);
@@ -96,8 +130,11 @@ impl DomainSection for WorldSection {
     }
 
     /// A reference of the save stands where it was, and is turned as it was, also when its plugin has put it elsewhere
-    /// since. One that is not in the save stands where its plugin puts it today. One that was made in play is there again when the plugins have its
-    /// object and its space.
+    /// since. One that is not in the save stands where its plugin puts it today. One that was made in play is there again
+    /// when the plugins have its object and its space.
+    ///
+    /// One that is in another space than its plugin has it in is there again, or it stands where its plugin puts it until
+    /// that space is back. What play does with it meanwhile counts, and then the space is forgotten.
     ///
     /// A reference that was switched is on or off as it was, with those that follow it today. When its plugin has given it
     /// an enable parent since, that one decides, and the entry sleeps.
@@ -110,7 +147,8 @@ impl DomainSection for WorldSection {
     /// Panics when these stores were changed in a tick already.
     fn restore(mut self, stores: &mut Stores, keys: &SessionKeys<'_>) -> Self {
         self.placed.retain(|key, placed| {
-            let Some((id, form)) = placed.form(key, stores, *keys) else {
+            let now = self.crossed.get(key);
+            let Some((id, form)) = placed.form(now, key, stores, *keys) else {
                 return true;
             };
             let position = form.position;
@@ -134,13 +172,11 @@ impl DomainSection for WorldSection {
             let id = keys.from_stable(key);
             let id = id.filter(|id| find(stores.forms(), *id).is_some());
             let Some(id) = id else { return true };
-            // The plugin can have turned it in the same way since.
-            if turn_of(stores.forms(), stores.get(TURNS), id) != *turn {
-                let mut turns = stores.get_mut(TURNS).at(Tick(0), &Start::ORIGIN);
-                turns.insert(id, *turn);
-            }
+            put_back_turn(stores, id, *turn);
             false
         });
+        self.crossed
+            .retain(|key, crossed| !crossed.put_back(key, stores, *keys));
         self.switched.retain(|key, on| {
             let id = keys.from_stable(key);
             !id.is_some_and(|id| put_back(stores, id, *on))
@@ -163,15 +199,58 @@ impl DomainSection for WorldSection {
             placed: self.placed,
             turned: self.turned,
             switched: self.switched,
+            crossed: self.crossed,
             ..Self::default()
         }
     }
 }
 
+impl Crossed {
+    /// Puts the reference into its space, and returns whether it could: the plugins have both. One that was not in the world
+    /// is not in it now either, also when the space is gone.
+    fn put_back(&self, key: &StableKey, stores: &mut Stores, keys: SessionKeys<'_>) -> bool {
+        let forms = stores.forms();
+        let form = keys
+            .from_stable(key)
+            .and_then(|id| Some((id, find(forms, id)?.space)));
+        let Some((id, first)) = form else {
+            return false;
+        };
+        let space = self.space.in_session(keys);
+        let space = space.filter(|space| space.is_there(forms).is_ok());
+        let (tick, by) = (Tick(0), &Start::ORIGIN);
+        if self.at.is_none() {
+            stores.get_mut(POSITIONS).at(tick, by).remove(id);
+        }
+        let Some(space) = space else {
+            return false;
+        };
+        // The plugin can have it there itself by now.
+        if first != Some(space) {
+            stores.get_mut(SPACES).at(tick, by).insert(id, space);
+        }
+        if let Some(at) = self.at {
+            stores.get_mut(POSITIONS).at(tick, by).insert(id, at);
+        }
+        put_back_turn(stores, id, self.turn);
+        true
+    }
+}
+
+/// Turns a reference as a save has it. The plugin can have turned it in the same way since.
+fn put_back_turn(stores: &mut Stores, id: FormId, turn: Turn) {
+    if turn_of(stores.forms(), stores.get(TURNS), id) != turn {
+        let mut turns = stores.get_mut(TURNS).at(Tick(0), &Start::ORIGIN);
+        turns.insert(id, turn);
+    }
+}
+
 impl Placed {
-    /// The reference with its id in this session, when the plugins have what it needs.
+    /// The reference with its id in this session, when the plugins have what it needs. `now` is where it is, when that is
+    /// another space than the one in which it was made.
     fn form(
         &self,
+        now: Option<&Crossed>,
         key: &StableKey,
         stores: &Stores,
         keys: SessionKeys<'_>,
@@ -179,15 +258,20 @@ impl Placed {
         let forms = stores.forms();
         let id = keys.from_stable(key)?;
         let base = keys.from_stable(&self.object)?;
-        let space = match &self.space {
-            Some(space) => {
-                let space = space.in_session(keys)?;
-                space.is_there(forms).ok()?;
-                Some(space)
-            }
-            None => None,
+        let is_there = |space: &SpaceKey| {
+            let space = space.in_session(keys)?;
+            space.is_there(forms).ok().map(|()| space)
         };
-        let form = ReferenceForm::made(base, self.position, self.turn, space);
+        let first = self.space.as_ref().map(is_there);
+        let form = if let Some(None) = first {
+            // It has left the space that is gone, so it counts as made where it is. Else the body of a player would be lost
+            // with the room in which they joined.
+            let Crossed { space, at, turn } = now?;
+            let at = at.unwrap_or(self.position);
+            ReferenceForm::made(base, at, *turn, Some(is_there(space)?))
+        } else {
+            ReferenceForm::made(base, self.position, self.turn, first.flatten())
+        };
         is_object(forms, base).then_some((id, form))
     }
 }
@@ -195,7 +279,7 @@ impl Placed {
 /// The byte in the place of a space that nobody knows.
 const NOWHERE: u8 = 0;
 
-/// Version 3 is two lists, the side of the square of cells around a player as `u8`, and four more lists.
+/// Version 3 is two lists, the side of the square of cells around a player as `u8`, and five more lists.
 ///
 /// 1. The references that were moved: which one, and where it stands: X, Y and Z as `f32`.
 /// 2. The references that were made in play: which one, its object, its space, where it was put first, and how it was turned
@@ -205,6 +289,8 @@ const NOWHERE: u8 = 0;
 /// 4. The cells that are near a player.
 /// 5. The references that were turned: which one, and its angles.
 /// 6. The references that were switched on or off: which one, and whether it is on.
+/// 7. The references that are in another space than their plugin has them in: which one, its space, whether it is in the
+///    world, and only then X, Y and Z, and its angles. None of them is in the first list or the fifth.
 ///
 /// Version 2 has no turn in the second list and ends after the fourth. Version 1 is the first two lists, without a space.
 impl SaveSection for WorldSection {
@@ -256,6 +342,16 @@ impl SaveSection for WorldSection {
         out.list(&state.switched, |out, (reference, on)| {
             out.form(reference)?;
             out.bool(*on);
+            Ok(())
+        })?;
+        out.list(&state.crossed, |out, (reference, crossed)| {
+            out.form(reference)?;
+            crossed.space.write(out)?;
+            out.bool(crossed.at.is_some());
+            if let Some(at) = crossed.at {
+                write_position(at, out);
+            }
+            crossed.turn.write(out);
             Ok(())
         })
     }
@@ -328,6 +424,22 @@ impl SaveSection for WorldSection {
             section.switched.insert(reference, on);
             Ok(())
         })?;
+        input.list(|input| {
+            let reference = input.form()?;
+            let kind = input.u8()?;
+            let space = SpaceKey::read(kind, input)?;
+            let at = input.bool()?.then(|| read_position(input)).transpose()?;
+            let turn = Turn::read(input)?;
+            let is_elsewhere = section.moved.contains_key(&reference)
+                || section.turned.contains_key(&reference)
+                || section.crossed.contains_key(&reference);
+            if is_elsewhere {
+                return Err(input.wrong(format!("{reference} is in two places")));
+            }
+            let crossed = Crossed { space, at, turn };
+            section.crossed.insert(reference, crossed);
+            Ok(())
+        })?;
         Ok(section)
     }
 }
@@ -356,7 +468,8 @@ fn nobody_knows_the_space(
 }
 
 /// From version 2 to 3: what was made in play is not turned, and a reference of a plugin is turned as the plugin has it, and
-/// on or off as the plugins have it.
+/// on or off as the plugins have it, and in the space where the plugin has it. What was moved in version 2 was never in
+/// another space.
 fn nothing_is_turned_or_switched(
     input: &mut SectionReader<'_>,
     _: SessionKeys<'_>,
@@ -393,7 +506,8 @@ fn nothing_is_turned_or_switched(
         Ok(())
     })?;
     input.list_into(out, copy_form)?;
-    // Two lists with nothing in them.
+    // Three lists with nothing in them.
+    out.u32(0);
     out.u32(0);
     out.u32(0);
     Ok(())
@@ -425,15 +539,16 @@ fn read_position(input: &mut SectionReader<'_>) -> Result<Position, SaveError> {
 mod tests {
     use super::*;
     use crate::stores::disabled::{DISABLED, is_enabled};
+    use crate::stores::spaces::space_of;
     use crate::testing::{
-        Game, cell, enable, id, made, move_to, object, place, placed, standing, switched_off,
-        turn_to, with_parent,
+        Game, by_a_rule, cell, enable, id, made, move_to, object, place, placed, send_to, standing,
+        switched_off, turn_to, with_parent,
     };
     use crate::{Space, Stand};
-    use nvdata_testkit::plugin_file::RecordSpec;
+    use nvdata_testkit::plugin_file::{PluginFile, RecordSpec};
     use nvsim_core::Precision;
     use nvsim_save::{SaveFile, SaveHeader, Section};
-    use nvsim_testkit::Plugin;
+    use nvsim_testkit::{CellSpec, Plugin, Plugins, inner_cells};
 
     const NONE: &WorldSection = &WorldSection {
         moved: BTreeMap::new(),
@@ -443,13 +558,16 @@ mod tests {
         attended: BTreeSet::new(),
         turned: BTreeMap::new(),
         switched: BTreeMap::new(),
+        crossed: BTreeMap::new(),
     };
 
     /// How a section ended before version 3 in which nobody attends anything.
     const NO_PLAYER: &[u8] = &[5, 0, 0, 0, 0, 0, 0, 0, 0];
 
-    /// How a section ends in which nobody attends anything, and nothing is turned or switched.
-    const NO_MORE: &[u8] = &[5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    /// How a section ends in which nobody attends anything, and nothing is turned, switched or in another space.
+    const NO_MORE: &[u8] = &[
+        5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    ];
 
     /// The cell in which references are placed.
     const ROOM: u32 = 3;
@@ -653,17 +771,23 @@ mod tests {
         }
     }
 
+    /// A form that was made in play, which needs no name of a plugin.
+    const NINE: &[u8] = &[0, 0, 0, 0, 9, 0, 0, 0];
+
+    /// Three numbers, of which the first two are 0.
+    fn xyz(last: f32) -> Vec<u8> {
+        [&[0; 8], &last.to_le_bytes()[..]].concat()
+    }
+
+    fn list(items: &[Vec<u8>]) -> Vec<u8> {
+        let count = u32::try_from(items.len()).unwrap().to_le_bytes();
+        [&count[..], &items.concat()].concat()
+    }
+
     #[test]
     fn a_section_that_cannot_be_true_is_refused() {
-        // A form that was made in play needs no name of a plugin.
-        const NINE: &[u8] = &[0, 0, 0, 0, 9, 0, 0, 0];
         let game = Game::new(&[("Base.esm", &[], &[object(7)])]);
         let base = &[&[1, 0, 0, 0, 8, 0, 0, 0], &b"Base.esm"[..], &[7, 0, 0, 0]].concat();
-        let xyz = |last: f32| [&[0; 8], &last.to_le_bytes()[..]].concat();
-        let list = |items: &[Vec<u8>]| {
-            let count = u32::try_from(items.len()).unwrap().to_le_bytes();
-            [&count[..], &items.concat()].concat()
-        };
         let moved = |last| [NINE, &xyz(last)].concat();
         let made = |reference: &[u8], object: &[u8], last| {
             [reference, object, &[NOWHERE], &xyz(last), &[0; 12]].concat()
@@ -699,29 +823,6 @@ mod tests {
             let error = read(&game, &[list(&moved), list(&placed)].concat()).unwrap_err();
             assert!(error.to_string().contains(told), "{error}");
         }
-        let turned = |last| [NINE, &xyz(last)].concat();
-        for (turned, told) in [
-            (
-                vec![turned(1.0), turned(2.0)],
-                "made in play:000009 was turned twice",
-            ),
-            (vec![turned(f32::NAN)], "(0, 0, NaN) is not a turn"),
-        ] {
-            let error = read(&game, &[&[0; 8], NO_PLAYER, &list(&turned)].concat()).unwrap_err();
-            assert!(error.to_string().contains(told), "{error}");
-        }
-        let switched = |on: u8| [NINE, &[on]].concat();
-        for (switched, told) in [
-            (
-                vec![switched(1), switched(0)],
-                "made in play:000009 was switched twice",
-            ),
-            (vec![switched(2)], "2 is neither yes nor no"),
-        ] {
-            let bytes = [&[0; 8], NO_PLAYER, &[0; 4], &list(&switched)].concat();
-            let error = read(&game, &bytes).unwrap_err();
-            assert!(error.to_string().contains(told), "{error}");
-        }
         let of_a_kind = |kind: u8| [NINE, base, &[kind]].concat();
         let in_room = [NINE, &[2], base].concat();
         for (rest, told) in [
@@ -745,6 +846,52 @@ mod tests {
                 .contains("there is no space of the kind 3"),
             "{error}"
         );
+    }
+
+    #[test]
+    fn a_reference_that_was_turned_switched_or_sent_away_twice_is_refused() {
+        let game = Game::new(&[("Base.esm", &[], &[object(7)])]);
+        let turned = |last| [NINE, &xyz(last)].concat();
+        for (turned, told) in [
+            (
+                vec![turned(1.0), turned(2.0)],
+                "made in play:000009 was turned twice",
+            ),
+            (vec![turned(f32::NAN)], "(0, 0, NaN) is not a turn"),
+        ] {
+            let error = read(&game, &[&[0; 8], NO_PLAYER, &list(&turned)].concat()).unwrap_err();
+            assert!(error.to_string().contains(told), "{error}");
+        }
+        let switched = |on: u8| [NINE, &[on]].concat();
+        for (switched, told) in [
+            (
+                vec![switched(1), switched(0)],
+                "made in play:000009 was switched twice",
+            ),
+            (vec![switched(2)], "2 is neither yes nor no"),
+        ] {
+            let bytes = [&[0; 8], NO_PLAYER, &[0; 4], &list(&switched)].concat();
+            let error = read(&game, &bytes).unwrap_err();
+            assert!(error.to_string().contains(told), "{error}");
+        }
+        let crossed = |kind: u8| [NINE, &[kind], NINE, &[0; 13]].concat();
+        for (turned, crossed, told) in [
+            (
+                vec![],
+                vec![crossed(2), crossed(1)],
+                "made in play:000009 is in two places",
+            ),
+            (
+                vec![turned(1.0)],
+                vec![crossed(2)],
+                "made in play:000009 is in two places",
+            ),
+            (vec![], vec![crossed(0)], "there is no space of the kind 0"),
+        ] {
+            let ends = [NO_PLAYER, &list(&turned), &[0; 4], &list(&crossed)];
+            let error = read(&game, &[&[0; 8], &ends.concat()[..]].concat()).unwrap_err();
+            assert!(error.to_string().contains(told), "{error}");
+        }
     }
 
     /// The bytes that version 1 had: two lists, and no space.
@@ -900,7 +1047,14 @@ mod tests {
         let room = Space::Inside(id(0, ROOM));
         let base = [object(7), cell(ROOM, None), placed(0x10, 7, [1.0; 3])];
         let base = ("Base.esm", &[][..], &base[..]);
-        let lamp = |radians| [standing(b"REFR", 0x20, 7, Stand::turned([1.0; 3], radians))];
+        let lamp = |radians| {
+            [standing(
+                *b"REFR",
+                0x20,
+                7,
+                Stand::turned([1.0; 3], radians),
+            )]
+        };
         let whole = |lamp: &[RecordSpec]| Game::new(&[base, ("Lamps.esp", &[], lamp)]);
         let game = whole(&lamp(FIRST));
         let mut stores = game.stores();
@@ -1006,6 +1160,174 @@ mod tests {
         assert_eq!(saved(&decided, &stores, &asleep), bytes);
     }
 
+    #[test]
+    fn who_went_through_a_door_is_there_after_a_load_and_waits_outside_while_the_room_is_gone() {
+        let world = RecordSpec::new(b"WRLD", 1);
+        let body = placed(0x10, 7, [1.0; 3]);
+        let base = [object(7), cell(ROOM, None), world, body];
+        let base = ("Base.esm", &[][..], &base[..]);
+        let room = [cell(ROOM, None)];
+        let whole = Game::new(&[base, ("Rooms.esp", &[], &room)]);
+        let mut stores = whole.stores();
+        let (body, first) = (id(0, 0x10), Space::Inside(id(0, ROOM)));
+        let behind = Space::Inside(id(1, ROOM));
+        let own = place(&mut stores, id(0, 7), first, [2.0; 3]);
+        // One who left the world while they were behind the door, as a player does.
+        let left = place(&mut stores, id(0, 7), first, [2.0; 3]);
+        let there = Stand::turned([5.0; 3], [0.0, 0.0, 2.0]);
+        for reference in [body, own, left] {
+            send_to(&mut stores, reference, behind, there);
+        }
+        by_a_rule(&mut stores, |change| {
+            change.write(POSITIONS).remove(left);
+            Ok(())
+        });
+        let bytes = saved(&whole, &stores, NONE);
+        let section = read(&whole, &bytes).unwrap();
+        assert!(section.moved.is_empty() && section.turned.is_empty());
+        let is_at = |stores: &Stores, id| {
+            let space = space_of(stores.forms(), stores.get(SPACES), id);
+            (space, at(stores, id), turn(stores, id))
+        };
+        let (again, asleep) = loaded(&whole, &bytes);
+        assert_eq!(&asleep, NONE);
+        for id in [body, own] {
+            assert_eq!(is_at(&again, id), (Some(behind), [5.0; 3], [0.0, 0.0, 2.0]));
+        }
+        assert_eq!(again.get(POSITIONS).get(left), None);
+        let space = space_of(again.forms(), again.get(SPACES), left);
+        assert_eq!(space, Some(behind));
+        let digest = |stores: &Stores| stores.get(SPACES).digest(Precision::Exact);
+        assert_eq!(digest(&again), digest(&stores));
+
+        // The room is gone: everybody stands where they were first, and what sleeps is still in the save.
+        for without in [
+            Game::new(&[base]),
+            Game::new(&[base, ("Rooms.esp", &[], &[])]),
+        ] {
+            let (mut stores, asleep) = loaded(&without, &bytes);
+            assert!(stores.get(SPACES).is_empty());
+            assert_eq!(is_at(&stores, body), (None, [1.0; 3], FIRST));
+            assert_eq!(is_at(&stores, own), (Some(first), [2.0; 3], [0.0; 3]));
+            assert_eq!(asleep.crossed.len(), 3);
+            // Whoever had left is not back because the room is gone.
+            assert_eq!(stores.get(POSITIONS).get(left), None);
+            let (back, asleep_again) = loaded(&whole, &saved(&without, &stores, &asleep));
+            assert_eq!(back.get(POSITIONS).get(left), None);
+            assert_eq!(digest(&back), digest(&again));
+            assert_eq!(
+                is_at(&back, body),
+                (Some(behind), [5.0; 3], [0.0, 0.0, 2.0])
+            );
+            assert_eq!(&asleep_again, NONE);
+
+            // Play goes on without the room: who was moved or turned meanwhile stays.
+            move_to(&mut stores, body, [7.0; 3]);
+            turn_to(&mut stores, own, [1.0; 3]);
+            // And whoever came back is where they came back, also when they were made just there.
+            by_a_rule(&mut stores, |change| {
+                let first = change.forms().get::<ReferenceForm>(left).unwrap().position;
+                change.write(POSITIONS).insert(left, first);
+                Ok(())
+            });
+            let (back, asleep) = loaded(&whole, &saved(&without, &stores, &asleep));
+            assert_eq!(is_at(&back, left), (Some(first), [2.0; 3], [0.0; 3]));
+            assert_eq!(is_at(&back, body), (None, [7.0; 3], FIRST));
+            assert_eq!(is_at(&back, own), (Some(first), [2.0; 3], [1.0; 3]));
+            assert_eq!(&asleep, NONE);
+        }
+    }
+
+    #[test]
+    fn whoever_left_the_room_where_they_were_made_stays_when_that_room_is_gone() {
+        let base = [object(7), cell(ROOM, None)];
+        let base = ("Base.esm", &[][..], &base[..]);
+        let whole = Game::new(&[base, ("Rooms.esp", &[], &[cell(ROOM, None)])]);
+        let mut stores = whole.stores();
+        let (gone, stays) = (Space::Inside(id(1, ROOM)), Space::Inside(id(0, ROOM)));
+        let [one, other] = [(); 2].map(|()| place(&mut stores, id(0, 7), gone, [2.0; 3]));
+        let there = Stand::turned([5.0; 3], [0.0, 0.0, 2.0]);
+        send_to(&mut stores, one, stays, there);
+        let bytes = saved(&whole, &stores, NONE);
+
+        let without = Game::new(&[base]);
+        let (stores, asleep) = loaded(&without, &bytes);
+        let is_at = |stores: &Stores, id| {
+            let space = space_of(stores.forms(), stores.get(SPACES), id);
+            (space, at(stores, id), turn(stores, id))
+        };
+        let expected = (Some(stays), [5.0; 3], [0.0, 0.0, 2.0]);
+        assert_eq!(is_at(&stores, one), expected);
+        assert_eq!(stores.forms().kind(other), None);
+        assert_eq!((asleep.placed.len(), asleep.crossed.len()), (1, 0));
+        // And it is so when the room is back, where the other one still is.
+        let (back, asleep) = loaded(&whole, &saved(&without, &stores, &asleep));
+        assert_eq!(is_at(&back, one), expected);
+        assert_eq!(is_at(&back, other), (Some(gone), [2.0; 3], [0.0; 3]));
+        assert_eq!(&asleep, NONE);
+    }
+
+    #[test]
+    fn a_plugin_that_has_a_reference_where_play_put_it_leaves_nothing_to_keep() {
+        let game = |room: u32, other: u32| {
+            let person = standing(*b"ACHR", 0x10, 7, [1.0; 3]);
+            let rooms = [(room, vec![person]), (other, Vec::new())];
+            let rooms = rooms.map(|(id, held)| CellSpec::new(cell(id, None), held));
+            let file = PluginFile::new().group(inner_cells(rooms.to_vec()));
+            Game::of(Plugins::from_files(&[("Base.esm", file)]))
+        };
+        let (old, new) = (game(ROOM, 4), game(4, ROOM));
+        let mut stores = old.stores();
+        let (person, second) = (id(0, 0x10), Space::Inside(id(0, 4)));
+        send_to(&mut stores, person, second, [2.0; 3]);
+        let bytes = saved(&old, &stores, NONE);
+        assert_eq!(
+            loaded(&old, &bytes).0.get(SPACES).get(person),
+            Some(&second)
+        );
+        let (stores, asleep) = loaded(&new, &bytes);
+        assert_eq!((stores.get(SPACES).len(), &asleep), (0, NONE));
+        assert_eq!(at(&stores, person), [2.0; 3]);
+        assert_eq!(
+            space_of(stores.forms(), stores.get(SPACES), person),
+            Some(second)
+        );
+    }
+
+    #[test]
+    fn what_play_put_back_as_the_plugin_has_it_follows_the_next_version_of_the_plugin() {
+        let game = |room: u32, other: u32, at: Stand, is_off: bool| {
+            let lamp = standing(*b"REFR", 0x10, 7, at);
+            let lamp = if is_off { switched_off(lamp) } else { lamp };
+            let rooms = [(room, vec![lamp]), (other, Vec::new())];
+            let rooms = rooms.map(|(id, held)| CellSpec::new(cell(id, None), held));
+            let file = PluginFile::new().group(inner_cells(rooms.to_vec()));
+            Game::of(Plugins::from_files(&[("Base.esm", file)]))
+        };
+        let first = Stand::turned([1.0; 3], [0.5; 3]);
+        let old = game(ROOM, 4, first, false);
+        let (mut stores, lamp) = (old.stores(), id(0, 0x10));
+        let rooms = [ROOM, 4].map(|room| Space::Inside(id(0, room)));
+        let there = Stand::turned([2.0; 3], [0.0, 0.0, 2.0]);
+        for (space, to) in [(rooms[1], there), (rooms[0], first)] {
+            send_to(&mut stores, lamp, space, to);
+        }
+        for on in [false, true] {
+            enable(&mut stores, lamp, on);
+        }
+        let bytes = saved(&old, &stores, NONE);
+        assert_eq!(bytes, saved(&old, &old.stores(), NONE));
+        let next = Stand::turned([3.0; 3], [0.25; 3]);
+        let (stores, _) = loaded(&game(4, ROOM, next, true), &bytes);
+        assert_eq!(
+            (at(&stores, lamp), turn(&stores, lamp)),
+            ([3.0; 3], [0.25; 3])
+        );
+        let space = space_of(stores.forms(), stores.get(SPACES), lamp);
+        assert_eq!(space, Some(rooms[1]));
+        assert!(!is_enabled(stores.get(DISABLED), lamp));
+    }
+
     /// The references that a save would name as switched.
     fn switched_of(stores: &Stores) -> Vec<FormId> {
         switched(stores).map(|(id, _)| id).collect()
@@ -1015,8 +1337,8 @@ mod tests {
     fn a_person_stands_after_a_load_where_play_put_them_also_when_their_plugin_was_gone() {
         let base = ("Base.esm", &[][..], &[object(7)][..]);
         let people = [
-            standing(b"ACHR", 0x10, 7, [1.0; 3]),
-            standing(b"ACRE", 0x11, 7, [1.0; 3]),
+            standing(*b"ACHR", 0x10, 7, [1.0; 3]),
+            standing(*b"ACRE", 0x11, 7, [1.0; 3]),
         ];
         let whole = Game::new(&[base, ("People.esp", &[], &people)]);
         let ids = [0x10, 0x11].map(|local| id(1, local));
@@ -1055,6 +1377,7 @@ mod tests {
             .map(|two| u8::from_str_radix(two, 16).unwrap())
             .collect();
         let (moved, stays) = (placed(0x10, 7, [1.0; 3]), placed(0x11, 7, [5.0; 3]));
+        let stays = switched_off(stays);
         let records = [object(7), moved, stays, cell(ROOM, None)];
         let game = Game::new(&[("Base.esm", &[], &records)]);
         let room = Space::Inside(id(0, ROOM));
@@ -1077,6 +1400,10 @@ mod tests {
             let form = stores.forms().get::<ReferenceForm>(made).unwrap();
             assert_eq!((form.base, form.space), (id(0, 7), Some(room)));
         }
+        // What that version could not say is as the plugin has it.
+        assert!(stores.get(TURNS).is_empty() && stores.get(SPACES).is_empty());
+        let off: Vec<_> = stores.get(DISABLED).iter().map(|(id, _)| id).collect();
+        assert_eq!((off, switched_of(&stores)), (vec![id(0, 0x11)], vec![]));
         let place = CellPlace::Room(id(0, ROOM));
         let centres: Vec<_> = stores.get(CENTRES).iter().collect();
         assert_eq!(centres, [(made(0), &place)]);

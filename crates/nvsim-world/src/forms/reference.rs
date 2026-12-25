@@ -12,6 +12,7 @@ use crate::{Position, Space, Turn};
 const BASE: [u8; 4] = *b"NAME";
 const POSITION: [u8; 4] = *b"DATA";
 const PARENT: [u8; 4] = *b"XESP";
+const DOOR: [u8; 4] = *b"XTEL";
 
 /// The flag of a record that is switched off when the game starts: `[documented]`, claim C6 of
 /// `specs/script/jip-references-2.md`.
@@ -47,6 +48,8 @@ pub struct ReferenceForm {
     pub is_disabled: bool,
     /// Who decides whether it is switched on, when somebody does.
     pub parent: Option<EnableParent>,
+    /// Where it leads, when it is a door to somewhere else. Few references are.
+    pub door: Option<Box<Door>>,
 }
 
 /// The enable parent of a reference: a reference that is on or off for both. That there is such a thing is `[documented]`:
@@ -59,8 +62,20 @@ pub struct EnableParent {
     pub is_opposite: bool,
 }
 
+/// Where a door leads. The fields are those that the layout of `XTEL` in `nvdata-records` names (`[documented]` there by
+/// the definitions of xEdit). [`behind`](crate::stores::spaces::behind) says what they mean in play.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Door {
+    /// The door on the other side. It is not checked that there is one.
+    pub to: FormId,
+    /// Where one comes out, in the space of that door.
+    pub at: Position,
+    /// How one is turned then.
+    pub turn: Turn,
+}
+
 impl ReferenceForm {
-    /// A reference that is made in play: it is switched on, and nobody decides for it.
+    /// A reference that is made in play: it is switched on, nobody decides for it, and it leads nowhere.
     pub(crate) const fn made(
         base: FormId,
         position: Position,
@@ -74,6 +89,7 @@ impl ReferenceForm {
             space,
             is_disabled: false,
             parent: None,
+            door: None,
         }
     }
 }
@@ -88,6 +104,7 @@ impl HashState for ReferenceForm {
             space,
             is_disabled: _,
             parent: _,
+            door: _,
         } = self;
         hash.put(base);
         hash.put(position);
@@ -128,9 +145,11 @@ impl Form for ReferenceForm {
     /// is a choice of this engine; what the game does with such a record is not known.
     fn from_record(record: &FormRecord<'_>) -> Result<Self, FormError> {
         let form = Self::of(record, "names no object")?;
-        form.ok_or(FormError::Missing {
+        let form = form.ok_or(FormError::Missing {
             subrecord: POSITION,
-        })
+        })?;
+        let door = door(record)?.map(Box::new);
+        Ok(Self { door, ..form })
     }
 }
 
@@ -170,6 +189,21 @@ fn parent(record: &FormRecord<'_>) -> Result<Option<EnableParent>, FormError> {
     }))
 }
 
+/// Where a door leads by its record. One with the id 0 leads nowhere.
+fn door(record: &FormRecord<'_>) -> Result<Option<Door>, FormError> {
+    let Some(value) = record.value(DOOR)? else {
+        return Ok(None);
+    };
+    let (Some(to), Some(place)) = (value.field("door"), value.field("pos_rot")) else {
+        return Err(wrong(DOOR, "has no door and place in its layout"));
+    };
+    let Some(to) = record.form_id(DOOR, to)? else {
+        return Ok(None);
+    };
+    let (at, turn) = stands(place).map_err(|reason| wrong(DOOR, reason))?;
+    Ok(Some(Door { to, at, turn }))
+}
+
 /// The position and the turn in a value that has both, or what is wrong with it.
 fn stands(value: &Value) -> Result<(Position, Turn), String> {
     let three = |name: &str| {
@@ -197,7 +231,8 @@ fn wrong(subrecord: [u8; 4], reason: impl Into<String>) -> FormError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{Game, cell, id, placed, small_world, switched_off, with_parent};
+    use crate::Stand;
+    use crate::testing::{Game, cell, id, leading, placed, small_world, switched_off, with_parent};
     use nvdata_testkit::plugin_file::RecordSpec;
 
     #[test]
@@ -304,6 +339,43 @@ mod tests {
             panic!("{:?}", game.problems)
         };
         assert!(problem.to_string().contains("XESP does not fit its layout"));
+    }
+
+    #[test]
+    fn a_door_knows_the_one_on_the_other_side_and_where_one_comes_out() {
+        let there = |local| placed(local, 7, [0.0; 3]);
+        let way = Stand::turned([1.0, 2.0, 3.0], [0.0, 0.0, -1.5]);
+        // Another plugin leads the second door elsewhere: the top byte 00 is its master, and 01 the plugin itself.
+        let base = [
+            leading(there(0x10), 0x11, way),
+            leading(there(0x11), 0x10, way),
+        ];
+        let other = [
+            leading(there(0x11), 0x0100_0020, [4.0; 3]),
+            there(0x0100_0020),
+        ];
+        let bad = [
+            leading(there(0x30), 0x10, [f32::NAN; 3]),
+            there(0x31).sub(b"XTEL", &[0x10, 0, 0, 0, 0]),
+        ];
+        let game = Game::new(&[
+            ("Base.esm", &[], &base),
+            ("Other.esp", &["Base.esm"], &other),
+            ("Bad.esp", &[], &bad),
+        ]);
+        let door = |id| game.table.get::<ReferenceForm>(id).unwrap().door.clone();
+        let to = |to, xyz, radians| {
+            let (at, turn) = (Position::new(xyz).unwrap(), Turn::new(radians).unwrap());
+            Some(Box::new(Door { to, at, turn }))
+        };
+        let first = to(id(0, 0x11), [1.0, 2.0, 3.0], [0.0, 0.0, -1.5]);
+        assert_eq!(door(id(0, 0x10)), first);
+        assert_eq!(door(id(0, 0x11)), to(id(1, 0x20), [4.0; 3], [0.0; 3]));
+        assert_eq!(door(id(1, 0x20)), None);
+        let problems: Vec<_> = game.problems.iter().map(ToString::to_string).collect();
+        assert_eq!(problems.len(), 2, "{problems:?}");
+        assert!(problems[0].contains("XTEL is wrong: (NaN, NaN, NaN) is not a position"));
+        assert!(problems[1].contains("XTEL does not fit its layout"));
     }
 
     #[test]
