@@ -10,7 +10,6 @@ mod file;
 mod fly;
 mod label;
 mod moon;
-mod street;
 mod words;
 mod world;
 
@@ -30,18 +29,16 @@ use nvengine_loop::{RunningGame, Stage};
 use nvengine_render_wgpu::{Target, adapter};
 use nvengine_settings::Settings;
 use nvengine_sky::{Civil, PLACES};
+use nvengine_testkit::MadeUpWorld;
+use nvengine_testkit::places::{Hills, Room, Size, Street, street};
 use nvsim_core::CommandSource;
-use world::{BOX, Made, hills};
 
 /// The world as this program shows it.
-fn made() -> Made {
-    Made {
-        worldspace: hills::WORLD,
-        street: street::street(),
-        around: 8,
+fn made() -> MadeUpWorld {
+    MadeUpWorld::of(&[&Hills, &Street, &Room]).size(Size {
+        cells_around: 8,
         pixels: 512,
-        after: None,
-    }
+    })
 }
 
 const HELP: &str = "\
@@ -151,7 +148,7 @@ fn window() -> ExitCode {
     };
     let mut app = App::new();
     app.add_plugins((AccessibilityPlugin, WinitPlugin::default()));
-    let _folder = world::show(&mut app, Target::Window(Box::new(window)), made());
+    let _folder = world::show(&mut app, Target::Window(Box::new(window)), &made(), &Street);
     label::add(&mut app);
     clock::real(&mut app.world_mut().resource_mut::<Settings>(), true);
     let start = Clock {
@@ -181,7 +178,7 @@ fn push(mut game: ResMut<'_, RunningGame>, mut last: Local<'_, u64>) {
     let part = u8::try_from(tick % 120).expect("it is below 120");
     let angle = f32::from(part) / 120.0 * std::f32::consts::TAU;
     let up = Vec3::Y * (1.0 - angle.cos()) / 2.0;
-    let command = BOX.moved_to(BOX.1 + up);
+    let command = street::BOX.moved_to(street::BOX.middle + up);
     game.send(CommandSource::Lab, command)
         .expect("there is a number left");
 }

@@ -336,7 +336,7 @@ pub fn hidden(shown: &mut Shown) {
         near.map(|(_, light)| *light).fold(0.0, f32::max)
     };
     assert!(in_the_middle(Vec3::Y * 500.0) > 0.3);
-    assert!(in_the_middle(POST.1 - star * 3.0) < 0.1);
+    assert!(in_the_middle(POST.middle - star * 3.0) < 0.1);
     shown.app.insert_resource(Sky(None));
     shown.app.insert_resource(before);
 }
@@ -354,7 +354,7 @@ pub fn shadows(shown: &mut Shown) {
     shown.pass(Duration::from_millis(50));
     // Straight down, with north at the top.
     let camera = CameraState {
-        place: Vec3::new(POST.1.x, 20.0, 0.0),
+        place: Vec3::new(POST.middle.x, 20.0, 0.0),
         rotation: Quat::from_rotation_x(-FRAC_PI_2),
         field_of_view: 0.5,
     };
@@ -373,7 +373,7 @@ pub fn shadows(shown: &mut Shown) {
         near.iter().sum::<f32>() / count
     };
     let pixel = 20.0 / pixels_per_radian(&camera);
-    let foot = Vec3::new(POST.1.x, 0.0, POST.1.z);
+    let foot = Vec3::new(POST.middle.x, 0.0, POST.middle.z);
     let around = |picture: &Picture| {
         let sides = [Vec3::X, Vec3::Z, Vec3::NEG_X, Vec3::NEG_Z];
         let lights = sides.map(|side| ground(picture, foot + side * 1.5));

@@ -1,6 +1,6 @@
 [package]
 name = "nvengine-testkit"
-description = "What the tests of the engine share: a backend that hashes what is drawn"
+description = "What the tests of the engine share: a made-up world to walk in and a backend that hashes what is drawn"
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
@@ -13,11 +13,22 @@ role = "testkit"
 [dependencies]
 bevy.workspace = true
 nvbase-digest = { path = "../../../crates/nvbase-digest" }
+nvdata-land = { path = "../../../crates/nvdata-land", features = ["writer"] }
+nvdata-nif = { path = "../../../crates/nvdata-nif" }
+nvdata-resolve = { path = "../../../crates/nvdata-resolve" }
+nvdata-testkit = { path = "../../../crates/nvdata-testkit" }
 nvengine-render = { path = "../nvengine-render" }
+nvengine-world = { path = "../nvengine-world" }
+nvsim-actors = { path = "../../../crates/nvsim-actors" }
 nvsim-core = { path = "../../../crates/nvsim-core" }
+nvsim-game = { path = "../../../crates/nvsim-game" }
+nvsim-testkit = { path = "../../../crates/nvsim-testkit" }
+nvsim-world = { path = "../../../crates/nvsim-world" }
 
 [dev-dependencies]
-nvdata-resolve = { path = "../../../crates/nvdata-resolve" }
+nvdata-bsa = { path = "../../../crates/nvdata-bsa" }
+nvengine-app = { path = "../nvengine-app" }
+nvengine-loop = { path = "../nvengine-loop" }
 
 [lints]
 workspace = true

@@ -1,42 +1,94 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! A made-up street in the valley of [`crate::world`], around its things: houses, poles and two water towers
-//! stand before the sky on every side and throw shadows.
+//! A street in the valley of the [hills](super::Hills), without which it cannot be: houses, poles and two water towers
+//! stand before the sky on every side and throw shadows. In the middle are a few things of one colour each. Its ids are
+//! 0x380 to 0x4ff.
 
 use bevy::math::Vec3;
 use nvdata_nif::model::ModelPart;
 use nvengine_world::axes::to_plugin;
+use nvsim_actors::Look;
+use nvsim_world::Space;
 
-use crate::world::{Street, block, moved, squares, texture};
+use super::hills::WORLD;
+use super::{Hills, Place, Records, Size, Stand};
+use crate::models::{block, model, moved, named, squares, surface, texture};
+use crate::things::{FENCE, Thing, UNSEEN, at};
 
-pub fn street() -> Street {
-    Street {
-        models: models(),
-        textures: textures(),
-        things: THINGS.to_vec(),
+/// The first of its models.
+const MODELS: u32 = 0x380;
+/// The first of what stands along the street.
+const FIRST: u32 = 0x400;
+
+/// The red box.
+pub const BOX: Thing = Thing::a_box(0x3f0, Vec3::new(-1.5, 0.5, 0.0));
+/// The blue post.
+pub const POST: Thing = Thing::post(0x3f1, Vec3::new(1.5, 1.0, 0.0));
+
+/// The place.
+#[derive(Debug, Clone, Copy)]
+pub struct Street;
+
+impl Place for Street {
+    fn space(&self) -> Space {
+        Hills.space()
+    }
+
+    fn stands(&self) -> Vec<Stand> {
+        vec![Stand {
+            feet: Vec3::Z * 6.0,
+            look: Look::level(0),
+            sees: vec![BOX, POST],
+        }]
+    }
+
+    fn records(&self, _: Size) -> Records {
+        let models = models();
+        let base = |model: &str| {
+            let place = models.iter().position(|(name, _)| *name == model);
+            MODELS + u32::try_from(place.expect("the model is there")).expect("there are few")
+        };
+        let mut things = vec![
+            BOX.record(),
+            POST.record(),
+            at(0x3f2, FENCE, Vec3::new(0.0, 0.5, -3.0)),
+            // Right in front of the first camera, and it is seen as nothing.
+            at(0x3f3, UNSEEN, Vec3::new(0.0, 1.6, 5.0)),
+        ];
+        things.extend((FIRST..).zip(THINGS).map(|(number, (name, east, south))| {
+            at(number, base(name), Vec3::new(east, 0.0, south))
+        }));
+        Records {
+            top: (models.iter().map(|(name, _)| named(base(name), name))).collect(),
+            outside: vec![(WORLD, things)],
+            ..Records::default()
+        }
+    }
+
+    fn files(&self, _: Size) -> Vec<(String, Vec<u8>)> {
+        let models = models().into_iter();
+        let models = models.map(|(name, parts)| model(name, parts));
+        let textures = [
+            ("wall", squares(0x00b8_ac98, 0x00b2_a692)),
+            ("roof", squares(0x006e_4438, 0x0068_4034)),
+            ("dark", squares(0x0024_2826, 0x0020_2422)),
+            ("wood", squares(0x0064_5040, 0x005c_4a3a)),
+            ("tank", squares(0x008c_7466, 0x0084_6c5e)),
+            ("crate", squares(0x009a_7448, 0x0086_6440)),
+        ];
+        let textures = textures.map(|(name, bytes)| surface(name, bytes));
+        models.chain(textures).collect()
     }
 }
 
 /// The models by name, each with its parts.
-fn models() -> Vec<(&'static str, Vec<ModelPart>)> {
-    vec![
+fn models() -> [(&'static str, Vec<ModelPart>); 5] {
+    [
         ("wide", house(9.0, 6.0)),
         ("deep", house(6.0, 9.0)),
         ("pole", pole()),
         ("tower", tower()),
         ("crate", vec![part([1.2; 3], Vec3::Y * 0.6, "crate", 1.0)]),
-    ]
-}
-
-/// The textures by name.
-fn textures() -> Vec<(&'static str, Vec<u8>)> {
-    vec![
-        ("wall", squares(0x00b8_ac98, 0x00b2_a692)),
-        ("roof", squares(0x006e_4438, 0x0068_4034)),
-        ("dark", squares(0x0024_2826, 0x0020_2422)),
-        ("wood", squares(0x0064_5040, 0x005c_4a3a)),
-        ("tank", squares(0x008c_7466, 0x0084_6c5e)),
-        ("crate", squares(0x009a_7448, 0x0086_6440)),
     ]
 }
 
