@@ -37,6 +37,14 @@ fn is_it_night() -> Result<bool, NotADate> {
 
 `Civil::from_game` gives the real date with the same year, month and day. The game counts its months from 0 `[documented]` ([time-and-cell-reset](../../specs/world/time-and-cell-reset.md), claim C2). Whether it has a 29 February is an open question there; this crate takes it that it has none `[hypothesis]`. Then the sky moves on by two days in the night from 28 February to 1 March of a leap year, the first time in 2284. The other way, to count the days that have passed, would keep the moon even and let the date in the game and the sky drift apart by a day in every four years.
 
+## A map of the sky
+
+```
+cargo run -p nvsim-almanac --example sky_map -- --place las-vegas --date 2281-10-19 --time 18:30 > sky.svg
+```
+
+It draws the whole sky over `las-vegas`, `washington` or any place such as `52.09,5.12,1` (degrees north, degrees east, hours from UTC), by day and by night: sun, moon and planets, the stars by their brightness and colour, the Milky Way, and the names of the brightest. Next to it are the moon as it looks and the times at which sun and moon rise and set. No picture is in the repository.
+
 ## Stars
 
 `data/stars.txt` is a table of numbers from Wikidata, which is free under CC0. [notices/bright-stars](../../notices/bright-stars/README.md) has the terms, where Wikidata has its numbers from, the reasons against other catalogues, and how to make the table again. `stars` reads the table each time; keep what it gives, and ask again when the year changes.

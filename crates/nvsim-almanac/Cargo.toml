@@ -16,3 +16,7 @@ workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
 
 [lints]
 workspace = true
+
+[[example]]
+name = "sky_map"
+test = true
