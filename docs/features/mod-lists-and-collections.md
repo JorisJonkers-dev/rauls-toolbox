@@ -1,39 +1,53 @@
 # Mod lists and Nexus collections
 
-Summary: read, plan, export, fetch and install a Mod list, and read a Nexus collection as one (`raul-legacy modlist`, `raul-legacy nexus key`).
+Summary: read and plan a Mod list with `raul modlist`, and export, fetch and install one with the old `raul-legacy modlist`.
 
 A Mod list is a file (`raul-modlist/1`) that names Mods in the order they go in, where to get each one and, for a Mod
-with an installer, the choices to answer. Raul carries four lists and reads others from a file. It plans what a Profile
-has and lacks, helps you fetch the missing archives, and installs the list from your downloads folder.
+with an installer, the choices to answer. Raul carries four lists and reads others from a file. It says what a Profile has
+and lacks. A list holds names, numbers and pages, and never a file of a Mod.
 
 ## State
 
-The `raul` commands on this page are in `raul-legacy`, the old Toolbox command line, until it and `raul` merge.
-
-Built in the old Toolbox command line (`raul-legacy modlist`, `raul-legacy nexus`). The new `raul` program does not have
-these commands yet ([raul-commands.md](raul-commands.md)). `modlist install` places Mods in the list's order; `modlist watch
---install` places a Mod last and not yet in list order (noted in the help as issue 681).
+The new `raul` lists, shows and plans. Writing a list, fetching the archives and installing are still in `raul-legacy`, the old
+Toolbox command line, which also keeps its copy of the commands that `raul` has now.
 
 ## How to use it
 
 ```sh
-raul-legacy modlist list                                    # the lists raul carries
-raul-legacy modlist show essentials                         # what a list holds, in order
-raul-legacy modlist plan my-list.json --instance ~/raul/inst --profile Default    # has and lacks, where to download
-raul-legacy modlist fetch my-list.json --open --limit 5 --instance ~/raul/inst
-raul-legacy modlist watch my-list.json --install --instance ~/raul/inst            # recognise archives you download
-raul-legacy modlist install my-list.json --instance ~/raul/inst --dry-run
-raul-legacy modlist export --instance ~/raul/inst --profile Default --id my-list -o my-list.json
+raul modlist list                                    # the lists that Raul carries, and those saved on this machine
+raul modlist show essentials                         # what a list holds, in order
+raul modlist show --file my-list.toml                # the same for a list in a file
+raul modlist plan essentials                         # what the active Profile has and lacks, and where to get the rest
+raul modlist masters essentials                      # plugins that wait for one that is not there; exit 1 when there are any
+```
+
+The commands that are still in the old program take the folder of the Instance:
+
+```sh
+raul-legacy modlist export --instance ~/raul/inst --profile Default --id my-list -o my-list.toml
+raul-legacy modlist fetch my-list.toml --open --limit 5 --instance ~/raul/inst
+raul-legacy modlist watch my-list.toml --install --instance ~/raul/inst            # recognise archives you download
+raul-legacy modlist install my-list.toml --instance ~/raul/inst --dry-run
 raul-legacy modlist nexus https://www.nexusmods.com/newvegas/collections/made-up-slug --save                # read a collection; nothing downloaded
 echo "$KEY" | raul-legacy nexus key set                       # the key is read from standard input
 ```
 
+A `raul` command takes the name of a list, as `raul modlist list` shows it, or `--file` with a file. It works on the current
+Instance and its active Profile; `--instance <name>` and `--profile <name>` name others. `--json` gives everything as data. An
+assistant that uses Raul's tool server cannot name a file of your machine, so it only gets the lists by name.
+
 ## What happens
 
-- `list`, `show`, `plan`, `masters`, `fetch`, `nexus` (without `--save`) and `choices` (without `--set`, `--clear`, `--reinstall`)
-  write nothing. `plan` reads nothing from Nexus. `show` takes a bundled id or a file; an unknown name is refused (exit 2).
-- `export` writes a Profile as a list: Mods in order, enabled state, plugins and, from `meta.ini`, the Nexus ids. A Mod with
-  no Nexus id is listed as by hand with a note. A Mod installed from an installer carries its choices. The Instance is only read.
+- `list`, `show`, `plan` and `masters` read only, and ask no server. A name that no list has is refused (exit 2) with the names
+  that there are. A file in the folder of the saved lists cannot take the name of a list that Raul carries.
+- `plan` compares by the names of the Mods: one that the Profile lists and whose folder is there is not needed. For each other
+  Mod it prints the page or the address, the name of the file, and what the list says about getting it.
+- `masters` names each plugin that an active plugin needs and that is not there or not active, and with a list the Mod that
+  brings it.
+- `raul-legacy modlist export` writes a Profile as a list: Mods in order, enabled state, plugins and, from `meta.ini`, the Nexus
+  ids. A Mod with no Nexus id is listed as by hand with a note. A Mod installed from an installer carries its choices. The
+  Instance is only read.
+- In the old program, `fetch`, `nexus` (without `--save`) and `choices` (without `--set`, `--clear`, `--reinstall`) write nothing.
 - `watch` watches your download folders and the Instance's downloads folder and recognises an archive by file name, then
   size, then md5. A match is copied into the Instance's downloads folder; your file stays. `--once` scans and stops;
   `--scan-existing` also takes archives already there; `--fetch` downloads files that have a direct link.

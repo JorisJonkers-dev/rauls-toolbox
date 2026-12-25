@@ -5,6 +5,7 @@
 
 use std::collections::BTreeSet;
 
+use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::model::{ModList, Source};
@@ -33,7 +34,7 @@ impl FileResolver for NoResolver {
 }
 
 /// Where one Mod stands.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum State {
     /// The Instance already has it.
@@ -110,7 +111,7 @@ pub struct Item {
 }
 
 /// How many Mods are in each state.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Counts {
     /// Present in the Instance.
     pub present: usize,
@@ -182,7 +183,9 @@ pub fn plan(list: &ModList, present: &[String], resolver: &dyn FileResolver) -> 
     }
 }
 
-fn acquire(source: &Source, resolver: &dyn FileResolver) -> Acquire {
+/// How the Mod with this `source` is obtained.
+#[must_use]
+pub fn acquire(source: &Source, resolver: &dyn FileResolver) -> Acquire {
     match source {
         Source::Nexus {
             game,

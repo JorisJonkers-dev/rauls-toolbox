@@ -9,6 +9,8 @@
 
 #[cfg(test)]
 use raul_testkit as _;
+#[cfg(test)]
+use tempfile as _;
 
 mod bundled;
 mod error;
@@ -16,6 +18,8 @@ mod export;
 pub mod fomod;
 pub mod groups;
 pub mod install;
+pub mod library;
+pub mod masters;
 pub mod matcher;
 mod model;
 pub mod name;
