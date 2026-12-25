@@ -1,0 +1,166 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! What a command of a list works on: the list, a Profile of an Instance, what the person chose there, and the archives
+//! in the downloads folder.
+
+use std::path::{Path, PathBuf};
+
+use nvbase_jobs::{CancelToken, Failure, FailureKind};
+use nvmod_api::downloads::downloads_dir;
+use nvmod_api::install::LimitOverrides;
+use nvmod_api::{ErrorKind, JobError, Outcome, Progress};
+use nvmod_install::{FomodEvent, GroupKind, Limits, Session, StepEvent};
+use nvmod_instance::NvmodInstance;
+use raul_core::nexus::Secret;
+use raul_modlist::archives::{Staged, staged};
+use raul_modlist::fomod::{
+    Answers, Choices, Event, Installer, InstallerGroup, InstallerOption, InstallerStep,
+};
+use raul_modlist::installed::own_choices;
+use raul_modlist::matcher::NoLookup;
+use raul_modlist::overrides::Overrides;
+use raul_modlist::{ModEntry, ModList};
+
+use super::{done, mods_of, present, refused};
+use crate::env::Env;
+use crate::instance::Ran;
+
+/// What a command of a list works on.
+pub(super) struct Scope {
+    /// The folder of the Instance.
+    pub root: PathBuf,
+    /// The Profile.
+    pub profile: String,
+    /// The downloads folder.
+    pub downloads: PathBuf,
+    /// The list, as it is written.
+    pub list: ModList,
+    /// The answers that the person chose for its Mods.
+    pub own: Overrides,
+    /// The names of the Mods that the Profile has.
+    pub present: Vec<String>,
+    /// The archives of the list in the downloads folder.
+    pub staged: Staged,
+}
+
+impl Scope {
+    /// Reads it all. It writes nothing.
+    pub fn open(
+        folder: &Path,
+        list: ModList,
+        profile: Option<&str>,
+        downloads: Option<&Path>,
+        progress: &mut dyn Progress,
+        cancel: &CancelToken,
+    ) -> Ran<Self> {
+        let rows = done!(mods_of(folder, profile, progress, cancel)?);
+        let (downloads, _) = downloads_dir(folder, downloads);
+        let staged = staged(folder, &downloads, &list, &NoLookup, false)
+            .map_err(|error| refused(format!("{}: {error}", downloads.display())))?;
+        Ok(Outcome::Done(Self {
+            own: own_choices(folder, &rows.profile, &list.id).map_err(refused)?,
+            root: folder.to_owned(),
+            present: present(&rows.mods),
+            profile: rows.profile,
+            downloads,
+            list,
+            staged,
+        }))
+    }
+
+    /// The Mod `id` of the list.
+    pub fn entry(&self, id: &str) -> Result<&ModEntry, JobError> {
+        let mods = &self.list.mods;
+        mods.iter().find(|entry| entry.id == id).ok_or_else(|| {
+            refused(format!(
+                "the list `{}` has no Mod `{id}`; `raul modlist show {} --json` has the id of each one",
+                self.list.id, self.list.id
+            ))
+        })
+    }
+
+    /// The answers that a Mod goes in with: those of the person, or those of the list.
+    pub fn choices<'a>(&'a self, entry: &'a ModEntry) -> Option<&'a Choices> {
+        self.own.mods.get(&entry.id).or(entry.fomod.as_ref())
+    }
+
+    /// The archive of the Mod `id`, when it is in the downloads folder.
+    pub fn archive(&self, id: &str) -> Option<PathBuf> {
+        let chosen = self.staged.chosen.get(id)?;
+        Some(self.downloads.join(&chosen.archive))
+    }
+
+    /// Opens `archive` to ask its installer.
+    pub fn ask(&self, archive: &Path) -> Result<Asked, String> {
+        let instance =
+            NvmodInstance::open_read_only(&self.root).map_err(|error| error.to_string())?;
+        let limits = Limits::with_overrides(&LimitOverrides::default());
+        Session::open(&instance, &self.profile, archive, limits).map(Asked)
+    }
+}
+
+/// An archive that is open, so its installer can be asked as often as it takes.
+pub(super) struct Asked(Session);
+
+impl Asked {
+    /// Whether the archive has an installer.
+    pub fn asks(&self) -> bool {
+        self.0.is_fomod()
+    }
+}
+
+fn step_of(step: StepEvent) -> InstallerStep {
+    let groups = step.groups.into_iter().map(|group| InstallerGroup {
+        id: group.id,
+        name: group.name,
+        one: matches!(
+            group.kind,
+            GroupKind::SelectExactlyOne | GroupKind::SelectAtMostOne
+        ),
+        decided: group.decided.map(|decided| decided.selected),
+        options: group
+            .options
+            .into_iter()
+            .map(|option| InstallerOption {
+                name: option.name,
+                usable: option.usable,
+                ticked: option.selected,
+                description: option.description,
+                image: option.image,
+            })
+            .collect(),
+    });
+    InstallerStep {
+        step: step.step,
+        groups: groups.collect(),
+    }
+}
+
+impl Installer for Asked {
+    fn next(&mut self, answers: &Answers, every_choice: bool) -> Result<Event, String> {
+        match self.0.next_with(answers, &Answers::new(), every_choice)? {
+            FomodEvent::Step(step) => Ok(Event::Step(step_of(step))),
+            FomodEvent::Plan(_) => Ok(Event::Done),
+        }
+    }
+}
+
+/// `failure` as an error of a job of `nvmod-api`.
+pub(super) fn job_error(failure: Failure) -> JobError {
+    let kind = match failure.kind {
+        FailureKind::Refused | FailureKind::Invalid => ErrorKind::Refused,
+        FailureKind::Corrupt => ErrorKind::Corrupt,
+        FailureKind::Failed => ErrorKind::Failed,
+        FailureKind::Internal => ErrorKind::Internal,
+    };
+    JobError::new(kind, "modlist", failure.summary)
+}
+
+/// The API key of Nexus Mods, or None when the person saved none.
+pub(super) fn nexus_key(env: &Env) -> Result<Option<Secret>, JobError> {
+    let Some(keys) = env.nexus_keys.as_deref() else {
+        return Ok(None);
+    };
+    let found = keys.find().map_err(job_error)?;
+    Ok(found.map(|(key, _)| key))
+}

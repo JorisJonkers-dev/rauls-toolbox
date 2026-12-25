@@ -12,6 +12,7 @@ use raul_testkit as _;
 #[cfg(test)]
 use tempfile as _;
 
+pub mod archives;
 mod bundled;
 mod error;
 mod export;

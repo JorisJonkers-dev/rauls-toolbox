@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! What an Instance keeps of the installers of its Mods: the answers that each one got. Reads only.
+//! What an Instance keeps of the installers of its Mods: the answers that each one got, and those that a person chose
+//! for the Mods of a list.
 
 use std::path::Path;
 
@@ -7,6 +8,8 @@ use nvbase_files::{CaseFold, OsFs, Want, find_ci};
 
 use crate::ModList;
 use crate::fomod::{Answers, Choices};
+use crate::library::{LibraryError, write_text};
+use crate::overrides::{self, Overrides};
 
 /// Where a Mod keeps the answers of its installer, below its folder.
 const ANSWERS: &str = ".nvmod/fomod-answers.json";
@@ -51,13 +54,47 @@ pub fn add_choices(list: &mut ModList, root: &Path, notes: Option<&ModList>) -> 
                 continue;
             }
         };
-        let noted = notes
+        let earlier = notes
             .and_then(|notes| {
                 let same = |other: &&crate::ModEntry| other.name.eq_ignore_ascii_case(&entry.name);
                 notes.mods.iter().find(same)
             })
             .and_then(|other| other.fomod.as_ref());
-        entry.fomod = Some(Choices::from_answers(&answers, noted));
+        entry.fomod = Some(Choices::from_answers(&answers, earlier));
     }
     damaged
+}
+
+/// The answers that a person chose for the Mods of the list `list` in `profile`. None were chosen when there is no file.
+///
+/// # Errors
+/// The file cannot be read, or is damaged. A choice of the person is never passed over in silence.
+pub fn own_choices(root: &Path, profile: &str, list: &str) -> Result<Overrides, String> {
+    let path = overrides::path(root, profile, list);
+    let text = match std::fs::read_to_string(&path) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Ok(Overrides::default());
+        }
+        text => text.map_err(|error| error.to_string()),
+    };
+    text.and_then(|text| Overrides::parse(&text))
+        .map_err(|why| format!("{}: {why}", path.display()))
+}
+
+/// Saves the answers that a person chose for the Mods of the list `list` in `profile`.
+///
+/// # Errors
+/// The file cannot be written. The earlier one is then as it was.
+pub fn save_own_choices(
+    root: &Path,
+    profile: &str,
+    list: &str,
+    own: &Overrides,
+) -> Result<(), LibraryError> {
+    let path = overrides::path(root, profile, list);
+    if let Some(folder) = path.parent() {
+        std::fs::create_dir_all(folder)
+            .map_err(|error| LibraryError::NotSaved(format!("{}: {error}", folder.display())))?;
+    }
+    write_text(&path, &own.to_toml())
 }

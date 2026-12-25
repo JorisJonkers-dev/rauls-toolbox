@@ -11,6 +11,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 /// Question id (`step name/group name`, a repeated pair gets ` #2`, ` #3`, ...) to the names of the options chosen:
@@ -142,7 +143,7 @@ pub enum GroupMatch {
 }
 
 /// An option the list locks, or one that a locked option rules out, with the reason.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Lock {
     /// The option, as the installer spells it.
     pub option: String,
@@ -490,7 +491,7 @@ pub fn walk(choices: &Choices, installer: &mut dyn Installer) -> Result<Walk, St
 }
 
 /// Where the chosen options of an explored group come from.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 pub enum Source {
     /// The list's choices answer it.
@@ -502,29 +503,29 @@ pub enum Source {
 }
 
 /// One option of an explored group.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ExploredOption {
     /// The option's name, as the installer spells it.
     pub name: String,
     /// The author's description.
     pub description: String,
     /// The option's picture inside the archive.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub image: Option<String>,
     /// Whether it can be chosen.
     pub usable: bool,
     /// Whether it is chosen on this path.
     pub chosen: bool,
     /// The list's word on it, when the list names it.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub why: Option<String>,
     /// Locked by the list (chosen and kept), or ruled out by a locked option; with the reason.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lock: Option<Lock>,
 }
 
 /// One group of an explored step.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ExploredGroup {
     /// The question id.
     pub id: String,
@@ -537,14 +538,14 @@ pub struct ExploredGroup {
     /// Where the chosen options come from.
     pub source: Source,
     /// The options the list names that the installer lacks (for [`Source::Stale`]).
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub missing: Vec<String>,
     /// The options, in the installer's order.
     pub options: Vec<ExploredOption>,
 }
 
 /// One step of an explored installer.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ExploredStep {
     /// The step's name.
     pub step: String,
@@ -626,6 +627,60 @@ fn ticked(g: &InstallerGroup) -> Vec<String> {
         .filter(|o| o.ticked)
         .map(|o| o.name.clone())
         .collect()
+}
+
+/// What is wrong with the answers for an installer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum ProblemKind {
+    /// The installer has no such option any more.
+    MissingOption,
+    /// The installer asks something that nobody answered.
+    Unanswered,
+    /// The installer does not take the answers.
+    Refused,
+    /// The archive or its installer cannot be read.
+    Unreadable,
+}
+
+/// One thing that is wrong with the answers for an installer.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct Problem {
+    /// What it is.
+    pub kind: ProblemKind,
+    /// The question that it is about.
+    pub question: Option<String>,
+    /// What to tell a person.
+    pub detail: String,
+}
+
+/// What is wrong with `choices` for `installer`. Nothing is when it takes them all and asks nothing more.
+pub fn problems(choices: &Choices, installer: &mut dyn Installer) -> Vec<Problem> {
+    let problem = |kind, question: Option<String>, detail| Problem {
+        kind,
+        question,
+        detail,
+    };
+    let found = match walk(choices, installer) {
+        Ok(Walk::Answers(_)) => return Vec::new(),
+        Ok(Walk::Ask(found)) => found,
+        Err(why) => return vec![problem(ProblemKind::Unreadable, None, why)],
+    };
+    let one = |mismatch| match mismatch {
+        Mismatch::Stale { group, missing } => {
+            let detail = format!("`{group}` has no option `{}`", missing.join("`, `"));
+            problem(ProblemKind::MissingOption, Some(group), detail)
+        }
+        Mismatch::New { group } => {
+            let detail = format!("the installer asks `{group}`, and nobody answered it");
+            problem(ProblemKind::Unanswered, Some(group), detail)
+        }
+        Mismatch::Refused(why) => {
+            let detail = format!("the installer does not take the answers: {why}");
+            problem(ProblemKind::Refused, None, detail)
+        }
+    };
+    found.into_iter().map(one).collect()
 }
 
 #[cfg(test)]

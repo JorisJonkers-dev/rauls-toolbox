@@ -18,8 +18,11 @@ use crate::env::Env;
 use crate::family::Family;
 use crate::instance::{Ran, WITH_PATHS};
 
+mod choices;
 mod export;
+mod nexus;
 mod read;
+mod scope;
 #[cfg(test)]
 mod tests;
 
@@ -33,7 +36,9 @@ pub(crate) fn family(env: &Env) -> Result<Family, SpecError> {
         .job(read::show(env)?)
         .job(read::plan(env)?)
         .job(read::masters(env)?)
-        .job(export::export(env)?))
+        .job(export::export(env)?)
+        .job(choices::choices(env)?)
+        .job(nexus::nexus(env)?))
 }
 
 fn refused(why: impl Into<String>) -> JobError {

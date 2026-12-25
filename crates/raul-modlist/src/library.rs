@@ -135,12 +135,12 @@ impl Library {
         }
     }
 
-    /// Saves `list` under its id, in the place of an earlier one with that id, and returns the file.
+    /// The file that `list` is saved in: one with its id.
     ///
     /// # Errors
-    /// [`LibraryError::NotSaved`] when this machine has no folder for lists, Raul carries a list with this id, the list
-    /// breaks a rule of the format, or the file cannot be written.
-    pub fn save(&self, list: &ModList) -> Result<PathBuf, LibraryError> {
+    /// [`LibraryError::NotSaved`] when this machine has no folder for lists, Raul carries a list with this id, or the
+    /// list breaks a rule of the format.
+    pub fn place(&self, list: &ModList) -> Result<PathBuf, LibraryError> {
         let not_saved =
             |why: String| LibraryError::NotSaved(format!("the list is not saved: {why}"));
         let folder = self
@@ -156,9 +156,21 @@ impl Library {
         if let Some(problem) = list.problems().first() {
             return Err(not_saved(problem.clone()));
         }
-        std::fs::create_dir_all(folder)
-            .map_err(|error| not_saved(format!("{}: {error}", folder.display())))?;
-        let path = folder.join(format!("{}.toml", list.id));
+        Ok(folder.join(format!("{}.toml", list.id)))
+    }
+
+    /// Saves `list` under its id, in the place of an earlier one with that id, and returns the file.
+    ///
+    /// # Errors
+    /// [`LibraryError::NotSaved`] as [`Library::place`], or when the file cannot be written.
+    pub fn save(&self, list: &ModList) -> Result<PathBuf, LibraryError> {
+        let path = self.place(list)?;
+        let not_saved =
+            |why: String| LibraryError::NotSaved(format!("the list is not saved: {why}"));
+        if let Some(folder) = path.parent() {
+            std::fs::create_dir_all(folder)
+                .map_err(|error| not_saved(format!("{}: {error}", folder.display())))?;
+        }
         write_text(&path, &list.to_text()).map_err(|error| not_saved(error.to_string()))?;
         Ok(path)
     }
@@ -180,6 +192,18 @@ pub fn read_list(path: &Path) -> Result<ModList, LibraryError> {
         )));
     }
     ModList::parse(&text).map_err(|error| unreadable(error.to_string()))
+}
+
+/// `list` with every Mod switched on, as another list beside it.
+#[must_use]
+pub fn all_enabled(mut list: ModList) -> ModList {
+    list.id.push_str("-all");
+    list.name.push_str(" (all enabled)");
+    for entry in &mut list.mods {
+        entry.enabled = true;
+        entry.why_off = None;
+    }
+    list
 }
 
 /// Writes `text`, a list, to `path`, whole or not at all.

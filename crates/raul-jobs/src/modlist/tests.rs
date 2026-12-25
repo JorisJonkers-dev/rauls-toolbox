@@ -12,6 +12,9 @@ use serde_json::{Value, json};
 
 use crate::instance::tests::World;
 
+mod choices;
+mod nexus;
+
 /// The start of a list, and one Mod of it.
 const HEAD: &str = r#"
 schema = "raul-modlist/1"
@@ -200,7 +203,7 @@ fn a_profile_becomes_a_list_that_can_be_read_back_and_the_instance_stays_as_it_i
 
     let printed = world.said(&export, json!({}));
     assert!(printed.contains("schema = \"raul-modlist/1\""), "{printed}");
-    assert!(world.plan(&export, json!({})).changes.is_empty());
+    assert_eq!(world.plan(&export, json!({})).changes, [""; 0]);
 
     let request = json!({"output": file, "id": "mine", "name": "Mine"});
     let plan = world.plan(&export, request.clone());
