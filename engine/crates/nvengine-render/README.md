@@ -59,13 +59,13 @@ The quarters, the rows of the opacity and the direction of the axes are those of
 
 It keeps the scene as a backend that uploads does: it takes in only what the frame lists as changed, and hashes what it has then. It fails when that is not the whole scene.
 
-The hash is the SHA-256 of `StateHash` in [nvsim-core](../../../crates/nvsim-core#state-and-its-hash) and the same on every machine. The meshes come in the order of their ids. A number with a fraction counts in whole steps, because its last bit can differ between two processors:
+The hash is the SHA-256 of `StateHash` in [nvsim-core](../../../crates/nvsim-core#state-and-its-hash) and the same on every machine. The meshes come in the order of their ids, and the figures after everything else. A frame without one has the hash that it had before there were any. A number with a fraction counts in whole steps, because its last bit can differ between two processors:
 
 | Number | Step |
 | --- | --- |
-| A place | 1/1024 of a metre |
+| A place, also that of a bone and of a corner | 1/1024 of a metre |
 | `fraction` | 1/1024 |
-| The two directions that a rotation gives, ahead and up, and where the ground faces | 1/4096 |
+| The two directions that a rotation gives, ahead and up, the three axes of a bone, and where the ground or a shape faces | 1/4096 |
 | An angle | 1/4096 of a radian |
 | A direction in the sky | 1/4096, which is about a twentieth of the radius of the real moon |
 | The radius of the sun and the moon | 1/262144 of a radian |

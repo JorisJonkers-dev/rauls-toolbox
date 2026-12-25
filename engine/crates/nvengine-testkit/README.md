@@ -12,6 +12,8 @@ Role: `testkit`. **Only tests and examples use it**, under `[dev-dependencies]`.
 | `ScriptedPlayer` | A list of what somebody does. It gives one `Wish` of [nvsim-actors](../../../crates/nvsim-actors) for each tick. |
 | `DigestBackend`, `Digests`, `made_up_sky` | A backend of [nvengine-render](../nvengine-render#a-test-of-what-is-drawn) that hashes a frame in the place of drawing it, and a sky to hash |
 
+`DigestBackend` counts every part of a figure: where it stands, each part of the plain figure with its corners, and the files and the bones of the skin.
+
 The unit tests in `src/` of [nvengine-render](../nvengine-render), [nvengine-world](../nvengine-world) and the crates below them cannot use it: this crate is built on them, so their types are other ones there. Their tests in `tests/` can.
 
 ## The places
