@@ -874,7 +874,7 @@ What a reader sees ([ADR 0057](adr/0057-progress-tracks-capabilities-and-stages.
 
 | Stage | tally state |
 | --- | --- |
-| Not built | `missing` and `deferred`, the last marked "later"; also when the goal is reached in another way or the feature works only in the old programs (both with a footnote count) |
+| Not built | `missing` and `deferred`, the last marked "later"; also when the goal is reached in another way or the feature works only in the old program `raul-legacy` (both with a footnote count) |
 | Built | `implemented` or `partial` |
 | Tested | tagged, or passing on some systems |
 | Proven on Linux, Windows and macOS | covered |
