@@ -21,6 +21,7 @@ mod sharding;
 mod show;
 #[cfg(test)]
 mod testing;
+mod values;
 mod velocity;
 mod wish;
 
@@ -35,6 +36,7 @@ pub use rows::person::{Happened, PersonRow};
 pub use section::ActorsSection;
 pub use sharding::{Players, Wishes};
 pub use show::{Motion, MotionOf, Show};
+pub use values::{ActorValue, NoSuchValue};
 pub use velocity::{NotAVelocity, Velocity};
 pub use wish::{Walk, Wish};
 
@@ -50,6 +52,11 @@ pub const RUN: Permission = Permission::new("actors", Level::Run);
 #[must_use]
 pub fn systems<E: 'static>(mover: Access, motion: MotionOf<E>) -> Vec<Box<dyn SimSystem<E>>> {
     vec![Box::new(Show::new(mover, motion))]
+}
+
+/// What the records of the plugins become: one module per file of `src/forms/`.
+pub mod forms {
+    include!(concat!(env!("OUT_DIR"), "/forms.rs"));
 }
 
 /// The state of this domain, with the functions that change it: one module per file of `src/stores/`.

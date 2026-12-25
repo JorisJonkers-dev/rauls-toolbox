@@ -1,0 +1,116 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! People for the tests of the values.
+
+use std::sync::Arc;
+
+use nvdata_resolve::FormId;
+use nvdata_testkit::plugin_file::RecordSpec;
+use nvsim_core::{FormKinds, FormTable, Start, Stores};
+use nvsim_testkit::{Plugin, Plugins, schema};
+
+/// The form with this local id of the first plugin.
+pub fn id(local: u32) -> FormId {
+    nvsim_testkit::id(0, local)
+}
+
+/// What the record of a made-up person says.
+#[derive(Debug, Clone)]
+pub struct Figure {
+    local: u32,
+    pub health: i32,
+    pub attributes: [u8; 7],
+    pub skills: [u8; 14],
+    pub fatigue: u16,
+    pub speed: u16,
+    pub karma: f32,
+    /// Aggression, confidence, energy, responsibility, mood and assistance.
+    pub ai: [u8; 6],
+    /// The template, and the marks of what comes from it.
+    pub template: Option<(u32, u16)>,
+}
+
+impl Figure {
+    pub fn new(local: u32) -> Self {
+        Self {
+            local,
+            health: 50,
+            attributes: [5; 7],
+            skills: [20; 14],
+            fatigue: 0,
+            speed: 100,
+            karma: 0.0,
+            ai: [0; 6],
+            template: None,
+        }
+    }
+
+    pub fn record(&self) -> RecordSpec {
+        let (template, marks) = self.template.unwrap_or_default();
+        let acbs = [
+            &[0; 4][..],
+            &self.fatigue.to_le_bytes(),
+            &[0; 8],
+            &self.speed.to_le_bytes(),
+            &self.karma.to_le_bytes(),
+            &[0; 2],
+            &marks.to_le_bytes(),
+        ];
+        let data = [&self.health.to_le_bytes()[..], &self.attributes];
+        let skills = [&self.skills[..], &[0; 14]];
+        let [
+            aggression,
+            confidence,
+            energy,
+            responsibility,
+            mood,
+            assistance,
+        ] = self.ai;
+        let mut ai = [0; 20];
+        ai[..5].copy_from_slice(&[aggression, confidence, energy, responsibility, mood]);
+        ai[14] = assistance;
+        let mut record = RecordSpec::new(b"NPC_", self.local)
+            .sub(b"ACBS", &acbs.concat())
+            .sub(b"AIDT", &ai)
+            .sub(b"DATA", &data.concat())
+            .sub(b"DNAM", &skills.concat());
+        if self.template.is_some() {
+            record = record.sub(b"TPLT", &template.to_le_bytes());
+        }
+        record
+    }
+}
+
+/// The record of a person whom a plugin puts in the world.
+pub fn placed(local: u32, base: u32) -> RecordSpec {
+    RecordSpec::new(b"ACHR", local).sub(b"NAME", &base.to_le_bytes())
+}
+
+/// The people of some plugins, without a game around them.
+pub struct World {
+    pub stores: Stores,
+}
+
+impl World {
+    /// The world of one plugin with these records.
+    pub fn of(records: &[RecordSpec]) -> Self {
+        Self::with(&[("Base.esm", &[], records)])
+    }
+
+    pub fn with(plugins: &[Plugin<'_>]) -> Self {
+        let plugins = Plugins::new(plugins);
+        let mut kinds = FormKinds::new();
+        nvsim_world::forms::register(&mut kinds);
+        crate::forms::register(&mut kinds);
+        let open = |plugin: &_| plugins.open(plugin);
+        let (table, _) =
+            FormTable::build(&kinds, plugins.order(), plugins.records(), schema(), open).unwrap();
+        let table = Arc::new(table);
+        let mut start = Start::new(&table);
+        nvsim_world::stores::register(&mut start);
+        crate::stores::register(&mut start);
+        Self {
+            stores: start.finish().unwrap(),
+        }
+    }
+}

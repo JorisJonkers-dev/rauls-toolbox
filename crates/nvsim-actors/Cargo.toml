@@ -13,6 +13,7 @@ build = "build.rs"
 role = "domain"
 
 [dependencies]
+nvdata-records = { path = "../nvdata-records" }
 nvdata-resolve = { path = "../nvdata-resolve" }
 nvsim-core = { path = "../nvsim-core" }
 nvsim-save = { path = "../nvsim-save" }
