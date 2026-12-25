@@ -18,8 +18,6 @@ use super::shapes::Flaw;
 
 /// The points of the grid along one unit. With it no point is moved by more than a thousandth of a unit.
 const GRID: f32 = 1024.0;
-/// More different points than this are not made into a hull: the time for it grows with the square of their number.
-const MOST_POINTS: usize = 1024;
 /// Triangles that are this near to one plane are one side.
 const EVEN: f64 = 1.0 / 256.0;
 /// What is less wide than this is no place to stand on, but the seam between two sides.
@@ -118,6 +116,7 @@ fn vector(real: Real) -> Vector {
 
 impl Hull {
     /// The hull of some points, with a skin around it. None of their numbers may be beyond [`FAR`](super::shapes::FAR).
+    /// The time for it grows with the square of their number, so whoever calls it has counted them.
     ///
     /// Points in one plane give a plate, which is as thick as one step of the grid.
     pub(super) fn of(points: &[Vector], skin: f32) -> Result<Self, Flaw> {
@@ -134,19 +133,20 @@ impl Hull {
         // So it does not matter in which order they are.
         points.sort_unstable();
         points.dedup();
-        if points.len() > MOST_POINTS {
-            return Err(Flaw::TooManyPoints);
-        }
         let triangles = wrap(&mut points).ok_or(Flaw::TooFewPoints)?;
         Ok(Self::from_triangles(&points, &triangles, skin))
     }
 
     fn from_triangles(points: &[Whole], triangles: &[[usize; 3]], skin: f32) -> Self {
         let place = |number: usize| real(points[number]).map(|number| number / f64::from(GRID));
-        let used = || triangles.iter().flatten().map(|number| place(*number));
+        let mut used: Vec<_> = triangles.iter().flatten().copied().collect();
+        used.sort_unstable();
+        used.dedup();
+        let used: Vec<_> = used.into_iter().map(place).collect();
         // No point is further that way than this plane.
         let up_to = |out: Real, is_narrow| {
-            let far = used().map(|point| dot(point, out)).fold(f64::MIN, f64::max);
+            let far = used.iter().map(|point| dot(*point, out));
+            let far = far.fold(f64::MIN, f64::max);
             (out, far, is_narrow)
         };
         let mut sides: Vec<(Real, f64, bool)> = Vec::new();
@@ -216,7 +216,7 @@ impl Hull {
         Self {
             edges,
             sides: planes.collect(),
-            bounds: Aabb::from_points(used().map(vector)).loosened(skin),
+            bounds: Aabb::from_points(used.iter().copied().map(vector)).loosened(skin),
             skin,
         }
     }
@@ -445,10 +445,6 @@ mod tests {
                 "{points:?}"
             );
         }
-        let mut rng = Rng::new(1);
-        let many: Vec<_> = (0..1100).map(|_| vector(&mut rng, [64.0; 3])).collect();
-        assert_eq!(Hull::of(&many, 0.0), Err(Flaw::TooManyPoints));
-        assert!(Hull::of(&many[..1000], 0.0).is_ok());
     }
 
     /// What is given as the nearest points is that: all of the hull is behind the plane through the one of the hull, and all of
