@@ -224,7 +224,7 @@ export function modReads(world: World): Scripts {
           : 'disabled',
         installed: one.separator || one.name in at.installed,
         position: i + 1,
-        generated: false,
+        generated: !!at.installed[one.name]?.generated,
         group: lists.mods.slice(i).find((next) => next.separator)?.name.slice(0, -END.length) ?? null,
         categories: (at.installed[one.name]?.categories ?? []).map((id) => ({ id, name: CATEGORIES[id] ?? null })),
       }))
@@ -377,6 +377,23 @@ export function modChanges(world: World): Changes {
       }
       followMods(at, lists)
       return [`move the Mod \`${one.name}\` to the trash`]
+    }),
+    mods_rename: onProfile(world, (lists, { name, to }, at) => {
+      const one = entryOf(lists, name)
+      if (isRefusal(one)) return one
+      const holds = at.installed[name]
+      if (!holds || to in at.installed) return refused(`there is a Mod \`${to}\` already`)
+      delete at.installed[name]
+      at.installed[to] = holds
+      for (const other of at.profiles) {
+        for (const entry of other.mods) {
+          if (entry.name === name) entry.name = to
+        }
+      }
+      for (const from of at.downloads) {
+        if (from.from === name) from.from = to
+      }
+      return [`rename the Mod \`${name}\` to \`${to}\``]
     }),
     mods_separator_add: onProfile(world, (lists, request) => {
       if (lists.mods.some((one) => one.name === request.label + END)) return refused(`there is a separator \`${request.label}\` already`)

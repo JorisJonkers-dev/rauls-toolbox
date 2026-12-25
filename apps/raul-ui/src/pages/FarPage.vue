@@ -1,358 +1,319 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-<!-- LOD, built only from the shared components. Build: the picture of the LOD with its state and its one action, and the
-     distant land by type. Settings: the quality, the fine-tune values and the advanced settings. Plugins: what is in the
-     build and what is left out. History: the builds. -->
+<!-- LOD, built only from the shared components. Build: the picture of the LOD with its state and its one action, and the check of what
+     a build made. Settings: what is built, with an explanation for each setting. Plugins: what is left out. History: the builds that the
+     profile has as mods. A build goes on while the player looks at another page. -->
 <script setup lang="ts">
-import type { FarFine } from '../legacy'
+import type { RequestOf } from '../service'
 import type { RowParts } from '../ui'
-import { computed, watchEffect } from 'vue'
-import { act, G, inp, tick } from '../made-up'
-import { clockBar, jobOf } from '../parts/jobs'
-import LodAdvanced from '../parts/LodAdvanced.vue'
-import { tabDot } from '../parts/notes'
+import { computed, ref } from 'vue'
+import { barOf, endOf, UNANSWERED } from '../parts/jobRun'
+import LodSetting from '../parts/LodSetting.vue'
+import { NEEDS, STEPS } from '../parts/lodWords'
+import { changeProfile, isAbout, useOfProfile, useOpened, waitOf } from '../parts/opened'
+import PageWait from '../parts/PageWait.vue'
+import { dateOf, lengthOf, plural, sizeOf } from '../parts/words'
+import { isBusy, useRun } from '../service'
 import {
-  UiBar,
   UiButton,
   UiChip,
   UiEmpty,
   UiGroup,
   UiIcon,
   UiLodHero,
+  UiNotice,
   UiPage,
   UiPageBar,
   UiRow,
-  UiSelect,
-  UiSetGap,
   UiSetRow,
   UiSetSection,
   UiSettings,
-  UiSlider,
   UiStatus,
-  UiSwitch,
   UiTag,
   UiTimeBar,
   UiTip,
 } from '../ui'
 
-const TYPES: RowParts = {
-  bar: '260px',
-  acts: '420px',
-}
+type Tab = [string, string, (number | undefined)?, ({ sev: 'warn' | 'err'; why: string } | undefined)?]
+type Setting = 'lod_settings_set' | 'lod_settings_unset' | 'lod_settings_reset' | 'lod_settings_undo'
 const LEFT: RowParts = {
   lead: '24px',
   meta: ['max-content'],
 }
 const HIST: RowParts = {
   lead: '24px',
-  tags: '90px',
-  meta: ['90px'],
+  tags: '180px',
+  meta: ['110px'],
 }
-const STAGES = [
-  'Reading your mods',
-  'Terrain',
-  'Objects',
-  'Trees',
-  'Packing',
-]
-const TEXT: Record<string, [kind: string, label: string, detail: string]> = {
-  'ok': ['ok', 'Up to date', ''],
-  'never': ['warn', 'Not built', 'Far away looks flat until you build it.'],
-  'stale-mods': ['warn', 'Out of date', 'Mods changed since the last build.'],
-  'stale-q': ['warn', 'Out of date', 'Quality changed since the last build.'],
-  'building': ['run', 'Building', ''],
-}
-const BASE: Record<string, FarFine> = {
-  performance: {
-    tex: 256,
-    dist: 2,
-    trees: 'sparse',
-    plants: false,
-  },
-  balanced: {
-    tex: 512,
-    dist: 3,
-    trees: 'normal',
-    plants: false,
-  },
-  high: {
-    tex: 1024,
-    dist: 5,
-    trees: 'dense',
-    plants: true,
-  },
-}
-const FALLBACK: FarFine = {
-  tex: 512,
-  dist: 3,
-  trees: 'normal',
-  plants: false,
-}
-type Tab = [string, string, (number | undefined)?, ({ sev: 'warn' | 'err'; why: string } | undefined)?]
-const TREES = ['Sparse', 'Normal', 'Dense']
-const DIST = [
-  '',
-  'Near',
-  'Short',
-  'Normal',
-  'Far',
-  'Very far',
-]
-function heroOf(st: string): 'ok' | 'never' | 'building' | 'stale' {
-  return st === 'ok' || st === 'never' || st === 'building'
-    ? st
-    : 'stale'
-}
-function qualOf(q: string): 'performance' | 'balanced' | 'high' {
-  return q === 'performance' || q === 'high'
-    ? q
-    : 'balanced'
-}
-const NO_VALUE = ['', '', '', '', '', '']
-const cap = (x: string): string => x.charAt(0).toUpperCase() + x.slice(1)
+const FOUND: RowParts = { lead: '24px', acts: 'max-content' }
+const WARNING = 'These settings change how distant land is built. Wrong values can leave it missing, slow or broken in the game. Restore defaults takes every change back.'
 
-const v = computed(() => {
-  tick()
-  const p = G.P()
-  if (!p) return null
-  const st = G.farState(p)
-  const j = jobOf(`far:${p.id}`)
-  const b = p.far.built
-  const tx = TEXT[st] ?? ['ok', '', '']
-  const mods = p.mods.filter((m) => m.on).length
-  const src = G.lodSrc(p)
-  /* up to date: the chip says it, a line only when the LOD comes from elsewhere */
-  const detail = st === 'ok'
-    ? (src
-        ? `Reused from ${src}. No rebuild needed.`
-        : undefined)
-    : tx[2]
-  const types = G.lodTypes(p, j)
-  const tot = types.reduce((a, t) => a + t.tot, 0)
-  const got = types.reduce((a, t) => a + t.done, 0)
-  const left = G.lodLeftOut(p)
-  const f = p.far.fine ?? BASE[p.far.q] ?? FALLBACK
-  const quals = Object.entries(G.QUAL)
-  const bq = b
-    ? (G.QUAL[b.q]?.[0] ?? 'Custom')
-    : ''
-  const tabs: Tab[] = [
-    ['b', 'Build'],
-    ['s', 'Settings'],
-    [
-      'p',
-      'Plugins',
-      undefined,
-      tabDot('far:p'),
-    ],
-    [
-      'h',
-      'History',
-      b
-        ? 1
-        : undefined,
-      tabDot('far:h'),
-    ],
-  ]
-  return {
-    tab: G.U.ptab?.far ?? 'b',
-    st,
-    hero: heroOf(st),
-    q: qualOf(p.far.q),
-    kind: j
-      ? 'run'
-      : tx[0],
-    label: j
-      ? 'Building'
-      : tx[1],
-    head: j
-      ? 'Building distant land'
-      : tx[1],
-    detail,
-    facts: b
-      ? [
-        [
-          'Built',
-          G.ago(b.t),
-        ],
-        ['Quality', bq],
-        ['Size', `${b.size} GB`],
-        [
-          'Mods',
-          String(mods),
-        ],
-      ] satisfies [string, string][]
-      : undefined,
-    job: j
-      ? clockBar(j, `Step ${Math.min(5, Math.floor(j.p * 5) + 1)} of 5 · ${STAGES[Math.min(4, Math.floor(j.p * 5))]}`)
-      : null,
-    built: b
-      ? {
-          ago: G.ago(b.t),
-          size: `${b.size} GB`,
-          q: bq,
-          n: b.n,
-        }
-      : null,
-    run: st === 'never'
-      ? ['Build LOD', 'play']
-      : ['Rebuild', 'refresh'],
-    types: types.map((t) => ({
-      ...t,
-      count: `${t.done} of ${t.tot}`,
-      text: t.state === 'done'
-        ? 'Done'
-        : t.state === 'run'
-          ? 'Building…'
-          : t.state === 'queued'
-            ? 'Queued'
-            : t.state === 'part'
-              ? `Missing ${t.miss?.[0] ?? 0} ${t.miss?.[1] ?? ''}`
-              : 'Not built',
-      kind: t.state === 'done'
-        ? 'ok'
-        : t.state === 'part'
-          ? 'warn'
-          : t.state === 'run'
-            ? 'run'
-            : 'wait',
-    })),
-    overall: `${got} of ${tot} · ${Math.round(got / tot * 100)} %`,
-    preset: p.far.fine
-      ? 'Custom'
-      : G.QUAL[p.far.q]?.[0] ?? '',
-    presets: quals.map((x) => x[1][0]),
-    presetHelp: G.QUAL[p.far.q]?.[3] ?? '',
-    tex: String(f.tex),
-    dist: f.dist,
-    distHelp: `How far LOD reaches · ${DIST[f.dist] ?? ''}`,
-    trees: cap(f.trees),
-    plants: f.plants,
-    restorable: G.lodRestorable(p).length > 0,
-    undo: !!p.far.rp,
-    mods,
-    left,
-    hist: b
-      ? {
-          name: `${bq} · ${b.n} mods`,
-          ago: G.ago(b.t),
-          size: `${b.size} GB`,
-        }
-      : null,
-    tabs,
-    adv: !!G.U.secs.lodAdv,
+const opened = useOpened()
+const mods = useOfProfile(opened, 'lod_mods', () => ({}))
+const settings = useOfProfile(opened, 'lod_settings_show', () => ({}))
+const estimate = useOfProfile(opened, 'lod_estimate', () => ({}))
+const masters = useOfProfile(opened, 'lod_masters', () => ({}))
+const wait = computed(() => opened.wait ?? (mods.value
+  ? null
+  : waitOf(mods)))
+const build = useRun('lod_generate')
+const check = useRun('lod_verify')
+/* what a run says about another Profile is not for this page, and a check is about the files of the last build only */
+const mine = computed(() => isAbout(opened, build.value))
+const checked = computed(() => isAbout(opened, check.value)
+  && (check.value.endedAt ?? Infinity) > (build.value.endedAt ?? 0))
+const tab = ref('b')
+const advanced = ref(false)
+
+const busy = computed(() => mine.value && isBusy(build.value.phase))
+const own = computed(() => mods.value?.mods.find((one) => one.own) ?? null)
+const state = computed((): { st: 'ok' | 'never' | 'building' | 'stale'; kind: string; label: string; why: string } => {
+  if (busy.value) {
+    return {
+      st: 'building',
+      kind: 'run',
+      label: 'Building',
+      why: '',
+    }
   }
+  const stale = own.value?.stale
+  if (!own.value) {
+    return {
+      st: 'never',
+      kind: 'warn',
+      label: 'Not built',
+      why: 'Far away looks flat until you build it.',
+    }
+  }
+  if (stale?.state === 'current') {
+    return {
+      st: 'ok',
+      kind: 'ok',
+      label: 'Up to date',
+      why: '',
+    }
+  }
+  return stale?.state === 'unknown' || !stale
+    ? {
+        st: 'stale',
+        kind: 'info',
+        label: 'Not known',
+        why: stale?.reason ?? '',
+      }
+    : {
+        st: 'stale',
+        kind: 'warn',
+        label: stale.state === 'must'
+          ? 'Out of date'
+          : 'May be out of date',
+        why: stale.reason,
+      }
 })
-/* the LOD settings were a page of their own once: whatever still goes there lands on the Settings tab */
-watchEffect(() => {
-  tick()
-  const { U } = G
-  if (U.page !== 'farset') return
-  U.ptab = { ...U.ptab, far: 's' }
-  U.page = 'far'
-  G.render()
+const facts = computed((): [string, string][] => {
+  const next = estimate.value?.estimate
+  return [
+    ...(own.value?.generated_at
+      ? [
+[
+  'Built',
+  dateOf(own.value.generated_at),
+] satisfies [string, string],
+        ]
+      : []),
+    ...(own.value?.files
+      ? [
+[
+  'Files',
+  String(own.value.files),
+] satisfies [string, string],
+        ]
+      : []),
+    ...(next
+      ? [
+          [
+            'A build takes',
+            lengthOf(next.expected_seconds),
+          ] satisfies [string, string],
+          ['Size', `about ${sizeOf(next.output_bytes)}`] satisfies [string, string],
+        ]
+      : []),
+  ]
 })
-function setPreset(label: string): void {
-  const q = Object.entries(G.QUAL).find((x) => x[1][0] === label)
-  if (q) act('farQ', q[0])
+const bar = computed(() => {
+  const { left, ...rest } = barOf(build.value)
+  return { ...rest, left: STEPS[left ?? ''] ?? left }
+})
+/* how the last build ended, when the player should know more than that it is done */
+const end = computed(() => {
+  const ended = endOf(build.value)
+  return mine.value && ended?.kind === 'err'
+    ? ended
+    : null
+})
+const left = computed(() => masters.value?.left_out ?? [])
+const tabs = computed((): Tab[] => [
+  ['b', 'Build'],
+  ['s', 'Settings'],
+  [
+    'p',
+    'Plugins',
+    undefined,
+    left.value.length
+      ? { sev: 'warn', why: `${plural(left.value.length, 'plugin')} left out` }
+      : undefined,
+  ],
+  ['h', 'History', mods.value?.mods.length || undefined],
+])
+function generate(): void {
+  changeProfile(opened, 'lod_generate', {}, own.value ? 'Build the LOD again?' : 'Build the LOD?', { ok: 'Build', long: true })
+}
+
+const found = computed(() => {
+  const made = check.value.value
+  return made && checked.value
+    ? {
+        errors: made.errors,
+        counts: [
+          ['Terrain', made.terrain_blocks],
+          ['Objects', made.object_blocks],
+          ['Trees', made.tree_blocks],
+          ['Textures', made.textures],
+        ] satisfies [string, number][],
+      }
+    : null
+})
+const checkEnd = computed(() => checked.value
+  ? endOf(check.value)
+  : null)
+
+const options = computed(() => settings.value?.options ?? [])
+const plain = computed(() => options.value.filter((one) => one.tier === 1))
+const deep = computed(() => options.value.filter((one) => one.tier > 1))
+const warnings = computed(() => new Map(settings.value?.warnings.map((one) => [
+  one.key,
+  one.value
+    ? `${one.what} (${one.value})`
+    : one.what,
+])))
+function change<N extends Setting>(job: N, more: Omit<RequestOf<N>, 'instance' | 'profile'>, title: string): void {
+  changeProfile(opened, job, more, title, { ok: 'Change' })
 }
 </script>
 
 <template>
-  <UiPage v-if="v" id="far">
+  <UiPage id="far">
     <template #bar>
-      <UiPageBar
-        icon="lod" title="LOD" :tab="v.tab" :tabs="v.tabs" @update:tab="act('ptab', `far:${$event}`)"
-      >
+      <UiPageBar v-model:tab="tab" icon="lod" title="LOD" :tabs="tabs">
         <template #chips><UiTip tip="Render distance"><UiIcon name="info" :size="16" /></UiTip></template>
-        <template #status><UiStatus :kind="v.kind" :label="v.label" /></template>
-        <template v-if="v.tab === 's'" #actions>
+        <template v-if="mods.value" #status><UiStatus :kind="state.kind" :label="state.label" /></template>
+        <template v-if="tab === 's'" #actions>
           <UiButton
-            kind="ghost" sm :icon="v.adv ? 'check' : 'sliders'" label="Show advanced settings" :pressed="v.adv"
-            act="sec" arg="lodAdv" k="lodadv"
+            kind="ghost" sm :icon="advanced ? 'check' : 'sliders'" label="Show advanced settings" :pressed="advanced" @click="advanced = !advanced"
           />
         </template>
       </UiPageBar>
     </template>
 
-    <template v-if="v.tab === 'b'">
-      <UiLodHero :st="v.hero" :q="v.q" :head="v.job ? v.head : 'Distant land'" :sub="v.job ? undefined : v.detail" :facts="v.job ? undefined : v.facts">
-        <template v-if="!v.job" #chip><UiStatus :kind="v.kind" :label="v.label" /></template>
-        <UiTimeBar v-if="v.job" v-bind="v.job" />
+    <PageWait v-if="wait" :wait="wait" />
+    <template v-else-if="tab === 'b'">
+      <UiLodHero
+        :st="state.st" q="balanced" :head="busy ? 'Building distant land' : 'Distant land'" :sub="busy ? undefined : state.why || undefined"
+        :facts="busy ? undefined : facts"
+      >
+        <template v-if="!busy" #chip><UiStatus :kind="state.kind" :label="state.label" /></template>
+        <UiTimeBar v-if="busy" v-bind="bar" />
         <template #actions>
-          <UiButton v-if="v.built && !v.job" kind="ghost" sm icon="mods" label="Manage in Installed" act="lodManage" />
-          <UiButton v-if="v.job" label="Cancel…" act="farCancel" />
-          <UiButton v-else kind="primary" :label="v.run[0]" :icon="v.run[1]" act="farBuild" data-tour="lod-build" />
+          <UiButton
+            v-if="busy" label="Cancel" :dis="build.value.phase === 'stopping' && !build.value.unanswered" @click="build.cancel()"
+          />
+          <UiButton
+            v-else kind="primary" :label="own ? 'Rebuild…' : 'Build LOD…'" :icon="own ? 'refresh' : 'play'" data-tour="lod-build" @click="generate"
+          />
         </template>
       </UiLodHero>
-      <UiGroup title="Distant land by type" :parts="TYPES" :foldable="false">
-        <template #chip><UiChip :label="v.overall" /></template>
-        <UiRow v-for="t in v.types" :key="t.k" :name="t.n" :sub="t.sub">
-          <template #bar><UiBar :p="t.p" :segs="[['ok', t.done]]" :total="t.tot" :incomplete="t.state === 'part'" /></template>
-          <template #acts>
-            <UiChip :x="t.done" :of="t.tot" :warn="t.state === 'part'" />
-            <UiStatus :kind="t.kind" :label="t.text" :title="t.miss?.[2]" />
-            <UiButton v-if="t.state === 'part'" kind="ghost" sm label="Show missing" act="lodMissing" :arg="t.k" />
-          </template>
-        </UiRow>
+      <UiNotice v-if="busy && build.value.unanswered" kind="warn" inline :text="UNANSWERED.text" :details="UNANSWERED.details" />
+      <UiNotice v-if="end" :kind="end.kind" :text="end.title" :details="end.why" />
+      <UiNotice v-for="text in mine ? build.value.value?.warnings ?? [] : []" :key="text" kind="warn" :text="text" />
+      <UiGroup v-if="own" title="Check of the files" :parts="FOUND" :foldable="false">
+        <template #extra>
+          <UiButton
+            v-if="isBusy(check.value.phase)" kind="ghost" sm label="Cancel" @click="check.cancel()"
+          />
+          <UiButton v-else kind="ghost" sm icon="refresh" label="Check now" :dis="busy" @click="opened.of && check.start({ ...opened.of })" />
+        </template>
+        <template v-if="isBusy(check.value.phase)">
+          <UiRow name="Reading what the build made"><template #lead><UiStatus kind="run" /></template></UiRow>
+        </template>
+        <template v-else-if="found">
+          <UiRow v-for="one in found.errors" :key="one.path + one.problem" :name="one.path" mono :sub="one.problem">
+            <template #lead><UiStatus kind="err" /></template>
+          </UiRow>
+          <UiRow v-for="[name, n] in found.counts" :key="name" :name="name">
+            <template #lead><UiStatus :kind="found.errors.length ? 'wait' : 'ok'" /></template>
+            <template #acts><UiChip :n="n" /></template>
+          </UiRow>
+        </template>
+        <UiEmpty
+          v-else :text="checkEnd?.title ?? 'Not checked yet'"
+          :detail="checkEnd?.why || 'The check reads every file of the last build again. It says that they are whole, not how they look.'"
+        />
       </UiGroup>
     </template>
 
-    <UiSettings v-else-if="v.tab === 's'">
-      <UiSetSection title="Quality">
-        <UiSetRow label="Preset" :help="v.presetHelp">
-          <UiSelect
-            :model-value="v.preset" :opts="v.preset === 'Custom' ? [...v.presets, 'Custom'] : v.presets"
-            label="LOD quality" @update:model-value="setPreset"
-          />
-        </UiSetRow>
-      </UiSetSection>
-      <UiSetSection title="Fine-tune">
-        <UiSetRow label="Texture size" help="Bigger looks sharper and uses more video memory.">
-          <UiSelect
-            :model-value="v.tex" :opts="['256', '512', '1024']" label="Texture size"
-            @update:model-value="act('fine', `tex:${$event}`)"
-          />
-        </UiSetRow>
-        <UiSetRow label="Distance" :help="v.distHelp">
-          <UiSlider
-            :model-value="v.dist" :min="1" :max="5" :step="1" label="Distance" :names="NO_VALUE"
-            @update:model-value="inp('fineDist', String($event))"
-          />
-        </UiSetRow>
-        <UiSetRow label="Tree density" help="Trees and big shrubs in the distance.">
-          <UiSelect
-            :model-value="v.trees" :opts="TREES" label="Tree density"
-            @update:model-value="act('fine', `trees:${$event.toLowerCase()}`)"
-          />
-        </UiSetRow>
-        <UiSetRow label="Far desert plants" help="Small desert plants in the distance. Costs some frames.">
-          <UiSwitch :model-value="v.plants" label="Far desert plants" @update:model-value="act('fine', `plants:${!v.plants}`)" />
-        </UiSetRow>
-        <UiSetGap />
+    <PageWait v-else-if="tab === 's' && !settings.value" :wait="waitOf(settings)" />
+    <UiSettings v-else-if="tab === 's'">
+      <UiNotice v-if="settings.value?.run_in_progress || busy" kind="info" inline text="A build is running. A change is for the next one." />
+      <UiSetSection title="What is built">
+        <LodSetting
+          v-for="one in plain" :key="one.key" :option="one" :warning="warnings.get(one.key)"
+          @set="change('lod_settings_set', { key: one.key, value: $event }, 'Change the LOD settings?')"
+          @unset="change('lod_settings_unset', { key: one.key }, 'Change the LOD settings?')"
+        />
         <UiSetRow label="">
-          <UiButton kind="ghost" sm icon="undo" label="Restore defaults" act="fineReset" :dis="!v.restorable" />
-          <UiButton v-if="v.undo" kind="ghost" sm icon="undo" label="Undo restore" act="fineUndo" />
+          <UiButton
+            kind="ghost" sm icon="undo" label="Restore defaults…" :dis="!options.some((one) => one.overridden && one.restores)"
+            @click="change('lod_settings_reset', {}, 'Restore the defaults?')"
+          />
+          <UiButton
+            v-if="settings.value?.restore_point" kind="ghost" sm icon="undo" label="Undo the last change…"
+            @click="change('lod_settings_undo', {}, 'Undo the last change to the settings?')"
+          />
         </UiSetRow>
       </UiSetSection>
-      <LodAdvanced />
+      <UiSetSection v-if="advanced" title="Advanced">
+        <UiNotice inline kind="warn" text="Warning" :details="WARNING" />
+        <LodSetting
+          v-for="one in deep" :key="one.key" :option="one" :warning="warnings.get(one.key)"
+          @set="change('lod_settings_set', { key: one.key, value: $event }, 'Change the LOD settings?')"
+          @unset="change('lod_settings_unset', { key: one.key }, 'Change the LOD settings?')"
+        />
+      </UiSetSection>
     </UiSettings>
 
-    <template v-else-if="v.tab === 'p'">
-      <UiGroup :title="`${v.mods} mods included`" :parts="LEFT" :foldable="false">
-        <template #chip><UiChip v-if="v.left.length" :label="`${v.left.length} left out`" /></template>
-        <UiRow v-for="l in v.left" :key="l[0]" :name="l[0]" mono :meta="[`needs ${l[1]}, which is not installed`]">
-          <template #lead><UiStatus kind="warn" /></template>
-        </UiRow>
-        <UiRow v-if="!v.left.length" name="Every plugin is in the build.">
-          <template #lead><UiStatus kind="ok" /></template>
-        </UiRow>
-      </UiGroup>
-    </template>
-
-    <UiGroup v-else-if="v.hist" title="Builds" :foldable="false" :parts="HIST">
-      <UiRow :name="v.hist.name" :sub="v.hist.ago" :meta="[v.hist.size]">
+    <PageWait v-else-if="tab === 'p' && !masters.value" :wait="waitOf(masters)" />
+    <UiGroup v-else-if="tab === 'p'" :title="left.length ? 'Left out of the build' : 'Plugins'" :parts="LEFT" :foldable="false">
+      <template #chip><UiChip v-if="left.length" :n="left.length" /></template>
+      <UiRow
+        v-for="one in left" :key="one.plugin" :name="one.plugin" mono
+        :sub="one.needs.map((need) => `Needs ${need.master}, ${NEEDS[need.why] ?? need.why}`).join('; ')"
+      >
+        <template #lead><UiStatus kind="warn" /></template>
+      </UiRow>
+      <UiRow v-if="!left.length" name="Every plugin is in the build.">
         <template #lead><UiStatus kind="ok" /></template>
-        <template #tags><UiTag label="current" tone="acc" /></template>
+      </UiRow>
+    </UiGroup>
+
+    <UiGroup v-else-if="mods.value?.mods.length" title="Builds" :foldable="false" :parts="HIST">
+      <UiRow
+        v-for="one in mods.value.mods" :key="one.name" :name="one.name" :dim="!one.enabled"
+        :sub="one.generated_at ? dateOf(one.generated_at) : undefined"
+        :meta="[one.files ? plural(one.files, 'file') : '']"
+      >
+        <template #lead><UiStatus :kind="one.enabled ? 'ok' : 'off'" /></template>
+        <template #tags>
+          <UiTag v-if="one.own" label="Of this profile" tone="acc" />
+          <UiTag v-if="!one.enabled" label="Disabled" />
+        </template>
       </UiRow>
     </UiGroup>
     <UiEmpty v-else text="No build yet." />

@@ -14,9 +14,12 @@ export interface Profile {
   name: string
   mods: ModEntry[]
   plugins: PluginEntry[]
+  lod: Lod
 }
+/* the LOD settings that differ from the default, those before the last change, and what the last build was made from */
+export interface Lod { set: Record<string, unknown>; before: Record<string, unknown> | null; built: string | null }
 /* what a Mod folder holds. `needs` are the masters of its plugin. */
-export interface Installed { files: string[]; plugin?: string; needs?: string[]; categories: number[] }
+export interface Installed { files: string[]; plugin?: string; needs?: string[]; categories: number[]; generated?: boolean }
 /* an archive in the downloads folder: the Mod in it, and the questions of its installer */
 export interface Download {
   file: string
@@ -50,6 +53,8 @@ export interface World {
   instances: Instance[]
   /* the name of the current Instance */
   current: string
+  /* whether an install of Tale of Two Wastelands stopped halfway */
+  halfway: boolean
   /* whether the masterlist is on this machine */
   rules: boolean
 }
@@ -165,6 +170,7 @@ const on = (name: string): ModEntry => ({ name, on: true })
 const off = (name: string): ModEntry => ({ name, on: false })
 const separator = (label: string): ModEntry => ({ name: `${label}_separator`, on: false, separator: true })
 
+const noLod = (): Lod => ({ set: {}, before: null, built: null })
 function demo(): Instance {
   return {
     name: 'Demo',
@@ -190,6 +196,7 @@ function demo(): Instance {
           { name: 'Better Doors.esp', on: true, locked: 3 },
           { name: 'Paper Maps.esp', on: true },
         ],
+        lod: noLod(),
       },
       {
         name: 'Testing',
@@ -200,6 +207,7 @@ function demo(): Instance {
         plugins: [
           { name: BASE, on: true },
         ],
+        lod: noLod(),
       },
     ],
     selected: 'Demo profile',
@@ -224,6 +232,7 @@ export function emptyProfile(name: string): Profile {
   return {
     name,
     mods: [],
+    lod: noLod(),
     plugins: [
       { name: BASE, on: true },
     ],
@@ -237,6 +246,7 @@ export function newWorld(): World {
     ],
     current: 'Demo',
     rules: false,
+    halfway: false,
   }
 }
 

@@ -215,7 +215,6 @@ export function createMock(): Legacy {
   const mock: Legacy = {
     S: {
       g: {
-        lodUnderstood: true,
         hc: false,
         motion: true,
         big: false,
@@ -497,7 +496,6 @@ export function createMock(): Legacy {
         ? p.name
         : id,
     }),
-    ttwFileOk: () => false,
     isDev: () => false,
     updAvail: () => false,
     engUpd: () => false,
@@ -523,7 +521,6 @@ export function createMock(): Legacy {
     engShown: (v) => v,
     DEV_WHY: '',
     jobEta: () => ({ el: 0, left: null }),
-    BASE: [],
     ttwActive: () => false,
     stableNow: () => true,
     lastStable: () => null,
@@ -556,16 +553,6 @@ export function createMock(): Legacy {
     vStatus: () => 'untested',
     vSize: () => 0,
     vShare: () => '',
-    farState: () => 'built',
-    lodTypes: () => [],
-    lodSrc: () => 'Demo',
-    lodLeftOut: () => [],
-    lodRestorable: () => [],
-    lodWarnText: () => '',
-    ADV_FREE: [],
-    ADV_LOCKED: [],
-    advVal: () => '',
-    advChanged: () => false,
     testParts: (pr) => ({
       A: { pr, v: V1 },
       B: { pr, v: V2 },

@@ -23,7 +23,6 @@ export const PAGES_VUE: Record<string, Component> = {
   commands: CommandsPage,
   doctor: DoctorPage,
   far: FarPage,
-  farset: FarPage,
   game: GamePage,
   home: HomePage,
   load: LoadPage,

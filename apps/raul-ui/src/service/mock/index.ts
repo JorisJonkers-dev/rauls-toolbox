@@ -61,7 +61,13 @@ function* planning(job: string, request: Request, look: Look): Steps {
 function* applying(plan: Plan, request: Request, look: Look): Steps {
   const before = look(request)
   if ('failure' in before) return before
-  yield* stepsOf(before.steps ?? [])
+  let stopped = true
+  try {
+    yield* stepsOf(before.steps ?? [])
+    stopped = false
+  } finally {
+    if (stopped) before.stopped?.()
+  }
   const change = look(request)
   if ('failure' in change) return change
   if (planOf(plan.job, request, change.changes).token !== plan.token) return refused(OLD)
@@ -131,6 +137,7 @@ export function mockWire(options: MockOptions = {}): Wire {
         : { event: 'part', ...step.value })
       await pause()
       if (!live.has(id)) {
+        steps.return({ value: null, text: '', exit: 0 })
         on({
           event: 'finished',
           result: { status: 'cancelled', exit_code: CANCELLED },

@@ -6,10 +6,12 @@ import type { DoctorOutcome, DoctorOutcomeFindingOut, LogsOutcomeLogRecord } fro
 import type { OutcomeOf, RequestOf } from '../types'
 import type { Changes, End, Scripts, Step } from './script'
 import type { World } from './world'
+import { lodChanges, lodReads } from './lod'
 import { modChanges, modReads } from './mods'
 import { pluginChanges, pluginReads } from './plugins'
 import { profileChanges, profileReads } from './profiles'
 import { failed, refused, stepsOf } from './script'
+import { ttwChanges, ttwReads } from './ttw'
 
 const INSTANCES = ['Demo', 'Spare']
 const FINDINGS: DoctorOutcomeFindingOut[] = [
@@ -191,6 +193,8 @@ export function readsOf(world: World): Scripts {
     ...profileReads(world),
     ...modReads(world),
     ...pluginReads(world),
+    ...lodReads(world),
+    ...ttwReads(world),
   }
 }
 export function changesOf(world: World): Changes {
@@ -198,5 +202,7 @@ export function changesOf(world: World): Changes {
     ...profileChanges(world),
     ...modChanges(world),
     ...pluginChanges(world),
+    ...lodChanges(world),
+    ...ttwChanges(world),
   }
 }

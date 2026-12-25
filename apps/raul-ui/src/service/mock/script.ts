@@ -16,6 +16,8 @@ export interface Change<T> {
   /* what it does while it makes the plan, and while it makes the change */
   looks?: string[]
   steps?: string[]
+  /* what a cancel leaves behind */
+  stopped?: () => void
   make: () => { value: T; text: string; exit?: number }
 }
 export type Changes = { [N in JobName]?: (request: RequestOf<N>) => Change<OutcomeOf<N>> | { failure: Failure } }

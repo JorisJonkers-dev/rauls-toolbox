@@ -292,6 +292,13 @@ const more = computed((): MenuItem[] => [
       trash.value = true
     },
   },
+  { sep: true },
+  {
+    label: 'Tale of Two Wastelands…',
+    icon: 'ttw',
+    act: 'nav',
+    arg: 'ttw',
+  },
 ])
 </script>
 

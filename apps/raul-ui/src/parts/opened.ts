@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /* The Instance and the Profile that are open: the current Instance of the settings, and its active Profile. Every page reads and
    changes this one, and names both in each request, so that a plan is for what the player saw. */
-import type { JobName, OutcomeOf, RequestOf } from '../service'
+import type { JobName, OutcomeOf, RequestOf, RunState } from '../service'
 import type { Ask } from './change'
 import type { Read } from './reads'
 import { changes } from './change'
@@ -85,6 +85,11 @@ export function useOfProfile<N extends OfProfile>(opened: Opened, job: N, more: 
     ...more(),
     ...opened.of,
   } as RequestOf<N>)
+}
+/* whether a run is about the open Profile: it may have been started before another one was opened */
+export function isAbout(opened: Opened, { request }: RunState<unknown>): boolean {
+  return !!opened.of && typeof request === 'object' && request !== null && 'instance' in request && 'profile' in request
+    && request.instance === opened.of.instance && request.profile === opened.of.profile
 }
 /* asks for a change to the open Profile */
 export function changeProfile<N extends OfProfile>(

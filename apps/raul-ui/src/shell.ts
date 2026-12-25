@@ -3,11 +3,18 @@
    button, the unsaved-changes bar. The components themselves only draw. */
 import type { NavGroup } from './ui/types'
 import { G } from './made-up'
+import { isBusy, useRun } from './service'
+
+/* the runs that go on while the player looks at another page, by the page that shows them */
+const LONG = { far: 'lod_generate', mods: 'ttw_install' } as const
 
 export function navGroups(): NavGroup[] {
   const { U } = G
   const notes = G.NOTES()
-  const busy = new Set(G.runningJobs().map((j) => j.nav))
+  const busy = new Set([
+    ...G.runningJobs().map((j) => j.nav),
+    ...Object.entries(LONG).filter(([, job]) => isBusy(useRun(job).value.phase)).map(([nav]) => nav),
+  ])
   return G.NAV.map(([head, items]) => ({
     head,
     items: items.map(([id, label, icon]) => {
@@ -26,7 +33,7 @@ export function navGroups(): NavGroup[] {
         id,
         label,
         icon,
-        on: U.page === id || (id === 'far' && U.page === 'farset') || (id === 'mods' && U.page === 'ttw'),
+        on: U.page === id || (id === 'mods' && U.page === 'ttw'),
         busy: busy.has(id),
         dot: mine.length
           ? { sev, why: `${mine.length} ${word}: ${mine.map((x) => x.text).join('; ')}` }

@@ -6,6 +6,7 @@ import { barOf, endOf } from './jobRun'
 
 const RUNNING: RunState<unknown> = {
   phase: 'running',
+  request: null,
   unanswered: false,
   progress: null,
   parts: [],

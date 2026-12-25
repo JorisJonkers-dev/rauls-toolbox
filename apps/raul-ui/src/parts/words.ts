@@ -12,9 +12,24 @@ export function sizeOf(bytes: number): string {
     ['MB', 1e6],
     ['kB', 1e3],
   ] as const) {
-    if (bytes >= size) return `${(bytes / size).toFixed(1)} ${unit}`
+    if (bytes >= size) {
+      return `${(bytes / size).toFixed(bytes < 100 * size
+        ? 1
+        : 0)} ${unit}`
+    }
   }
   return plural(bytes, 'byte')
+}
+/* a time in seconds since 1970, as a date and a time of day */
+export function dateOf(seconds: number): string {
+  return new Date(seconds * 1000).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
+}
+/* how long something takes, roughly: nobody can say it to the second */
+export function lengthOf(seconds: number): string {
+  if (seconds < 90) return 'about a minute'
+  return seconds < 5400
+    ? `about ${Math.round(seconds / 60)} minutes`
+    : `about ${plural(Math.round(seconds / 3600), 'hour')}`
 }
 /* A message of the masterlist is written in Markdown. It is shown as text, so its marks go, and a link gives its address. */
 export function plainMarkdown(text: string): string {

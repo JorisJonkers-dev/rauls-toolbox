@@ -65,12 +65,13 @@ it('a run is started, makes progress and ends with the outcome', async () => {
   assert.deepEqual(endOf(events), ['completed', 1])
 })
 
+/* the questions are about an archive or a Mod, and a check of the LOD needs a build: neither is there with a blank form */
+const UNREADY = new Set(['mods_questions', 'lod_verify'])
 it('every job that the demo plays ends well with the request of its blank form', async () => {
   const specs: JobSpec[] = readJobs(await mockWire().describe()).jobs
   for (const spec of specs.filter((s) => Object.hasOwn(readsOf(newWorld()), s.name) || s.name === 'my_helper_clean')) {
     const { request, wrong } = requestOf(spec, blankForm(spec))
-    /* the questions are about an archive or a Mod, and the form cannot say that one of the two is needed */
-    if (Object.keys(wrong).length || spec.name === 'mods_questions') continue
+    if (Object.keys(wrong).length || UNREADY.has(spec.name)) continue
     assert.match(JSON.stringify(endOf(await play(spec.name, request))), /completed/, spec.name)
   }
 })

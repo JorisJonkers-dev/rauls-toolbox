@@ -6,7 +6,6 @@ export interface MenuItem { title?: string | undefined; head?: string; label?: s
 /* the open menu: what it is for, the data-k of its trigger, which edge it lines up with, and its items */
 interface MenuModel { id: string; anchor: string; alignLeft: boolean; scroll: boolean; label: string; items: MenuItem[] }
 interface GameSettings {
-  lodUnderstood?: boolean
   hc?: boolean
   motion?: boolean
   big?: boolean
@@ -31,7 +30,6 @@ interface GameSettings {
   sessions: Session[]
   /* the game window of a benchmark: head, min or full */
   benchWin?: string
-  ttwUpdate?: boolean
 }
 /* a finding of the Mod Organizer 2 import: how bad, what it is about, what it says, and its code */
 export interface Mo2Find { sev: string; name: string; text: string; code: string }
@@ -262,10 +260,6 @@ export interface Group { id: string; name: string; open?: boolean }
 export interface FarFine { tex: number; dist: number; trees: string; plants: boolean }
 interface FarBuilt { t: number; size: number; q: string; n: number }
 interface FarState { genOff?: boolean; q: string; fine: FarFine | null; built: FarBuilt | null; adv?: Record<string, string | boolean | undefined>; rp?: unknown }
-/* an advanced LOD setting: id, label, help, kind, default and a default text */
-export type AdvSetting = [id: string, label: string, help: string, kind: 'sw' | 'num' | 'names', def?: boolean | null, defText?: string]
-/* one kind of LOD in the build: how many of it are made, and what is missing */
-interface LodType { k: string; n: string; sub: string; tot: number; unit: string; done: number; state: 'none' | 'run' | 'queued' | 'done' | 'part'; miss: [number, string, string, string[]] | null; p: number }
 /* a saved version of a profile: its snapshot of the mods */
 export interface Version { id: string; t: number; name?: string; snap: { mods: { id: string; on: boolean }[] } }
 /* the sorting preview of Load order: the files in the order Sort would put them, and what moves (positive: up) */
@@ -498,7 +492,6 @@ export interface Legacy {
   ROWNAV: Record<string, string | undefined>
   dayLabel: (t: number) => string
   prof: (id: string) => { name: string }
-  ttwFileOk: () => boolean
   /* System */
   isDev: () => boolean
   updAvail: () => boolean
@@ -514,7 +507,6 @@ export interface Legacy {
   DEV_WHY: string
   jobEta: (j: Job) => { el: number; left: number | null }
   /* Load order */
-  BASE: string[]
   ttwActive: (p: Profile) => boolean
   stableNow: (p: { id: string }) => boolean
   lastStable: (p: Profile) => unknown
@@ -545,16 +537,6 @@ export interface Legacy {
   vSize: (p: Profile, v: Version) => number
   vShare: (p: Profile, v: Version) => string
   /* LOD */
-  farState: (p: Profile) => string
-  lodTypes: (p: Profile, j: Job | null) => LodType[]
-  lodSrc: (p: Profile) => string
-  lodLeftOut: (p: Profile) => [file: string, master: string][]
-  lodRestorable: (p: Profile) => string[]
-  lodWarnText: (p: Profile, s: AdvSetting) => string
-  ADV_FREE: AdvSetting[]
-  ADV_LOCKED: AdvSetting[]
-  advVal: (p: Profile, s: AdvSetting) => string | boolean
-  advChanged: (p: Profile, s: AdvSetting) => boolean
   /* Side by side: a place is [id, name, world]; A and B are a profile with one of its versions */
   testParts: (p: Profile) => {
     A: { pr: Profile; v: Version }

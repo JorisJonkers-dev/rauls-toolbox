@@ -14,6 +14,8 @@ export type Phase = 'idle' | 'running' | 'stopping' | 'completed' | 'planned' | 
 
 export interface RunState<T> {
   readonly phase: Phase
+  /** What it was asked, so that a page can tell whether it is about the open Profile. */
+  readonly request: unknown
   /** Whether a cancel did not arrive, or the job has not ended a while after it. The cancel can be sent again. */
   readonly unanswered: boolean
   /** What the job is doing now. `total` is 0 when it is not known. */
@@ -35,6 +37,7 @@ export interface RunState<T> {
 
 const IDLE: RunState<never> = {
   phase: 'idle',
+  request: null,
   unanswered: false,
   progress: null,
   parts: [],
@@ -144,12 +147,13 @@ function runOf<N extends string>(service: RaulService, job: N, changed: () => vo
     }
   }
   /* begins a run with one of the three calls of the service; one that only plans changes nothing */
-  async function begin(call: (on: (event: JobEvent<OutcomeOf<N>>) => void) => Promise<string | null>, plans = false): Promise<boolean> {
+  type Call = (on: (event: JobEvent<OutcomeOf<N>>) => void) => Promise<string | null>
+  async function begin(request: unknown, call: Call, plans = false): Promise<boolean> {
     if (isBusy(state.value.phase)) return false
     const start: { id: string | null } = { id: null }
     let changes = false
     current = start
-    state.value = { ...IDLE, phase: 'running' }
+    state.value = { ...IDLE, phase: 'running', request }
     try {
       const id = await call((event) => {
         if (!isOpen(start)) return
@@ -175,6 +179,7 @@ function runOf<N extends string>(service: RaulService, job: N, changed: () => vo
       if (!isOpen(start)) return true
       state.value = {
         ...IDLE,
+        request,
         phase: 'failed',
         failure: {
           kind: error instanceof StartError
@@ -192,9 +197,9 @@ function runOf<N extends string>(service: RaulService, job: N, changed: () => vo
     get value() {
       return state.value
     },
-    start: (request) => begin((on) => service.start(job, request, on)),
-    plan: (request) => begin((on) => service.plan(job, request, on), true),
-    apply: (plan) => begin((on) => service.apply(job, plan, on)),
+    start: (request) => begin(request, (on) => service.start(job, request, on)),
+    plan: (request) => begin(request, (on) => service.plan(job, request, on), true),
+    apply: (plan) => begin(plan.request, (on) => service.apply(job, plan, on)),
     ended: () => isBusy(state.value.phase)
       ? new Promise((done) => waiting.push(done))
       : Promise.resolve(state.value),
