@@ -9,14 +9,14 @@ notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2
 id = "keyboard_and_mouse"
 title = "Play with keyboard and mouse"
 status = "partial"
-notes = "First version. [documented] official manual page 2; specs/script/xnvse-input.md C1, C5, C6. Built: keys, buttons and the way of the mouse become commands of the next tick. Missing: the actions of the game, the wheel and typed text."
+notes = "First version. [documented] official manual page 2; specs/script/xnvse-input.md C1, C5, C6. Built: keys, buttons and the mouse become commands of the next tick, walking, jumping and looking have their actions, and a menu takes letters. Missing: a program that puts it together, and the other actions of the game."
 evidence = ["engine/crates/nvengine-systest/tests/input.rs#fn a_key_gives_the_simulation_a_command_in_the_next_tick", "engine/crates/nvengine-input/src/bridge.rs#fn each_input_gives_the_commands_of_its_actions"]
 
 [[item]]
 id = "change_keys"
 title = "Change the key of every control"
 status = "partial"
-notes = "First version. [documented] specs/tweaks/settings-input.md C28; specs/original-faults/engine-bugs-tweaks-menus.md C25; specs/tweaks/hotkeys-and-default-features.md C1. Built: every action has a setting for its keys, and a key that is taken is refused with the name of who has it. Missing: a page to change them."
+notes = "First version. [documented] specs/tweaks/settings-input.md C28; specs/original-faults/engine-bugs-tweaks-menus.md C25; specs/tweaks/hotkeys-and-default-features.md C1. Built: every action has a setting for its keys, which the settings page changes by their names, and a key that is taken is refused. Missing: pressing the new key, and a program that shows the page."
 evidence = ["engine/crates/nvengine-systest/tests/input.rs#fn another_key_does_the_action_from_the_next_frame_on", "engine/crates/nvengine-systest/tests/input.rs#fn what_the_player_wrote_into_the_file_counts_from_the_start", "engine/crates/nvengine-input/src/map.rs#fn a_key_that_is_taken_is_a_conflict_with_the_name_of_who_has_it"]
 
 [[item]]
@@ -35,14 +35,14 @@ notes = "First version. [documented] specs/tweaks/settings-combat-3.md C30; offi
 [[item]]
 id = "mouse_feel"
 title = "Set the speed and direction of the mouse"
-status = "missing"
-notes = "First version. [documented] official manual page 24; specs/tweaks/settings-input.md C26, C29. [hypothesis] Which of the two is right. [hypothesis] The mouse of the original is not smoothed."
+status = "partial"
+notes = "First version. [documented] official manual page 24; specs/tweaks/settings-input.md C26, C29. [hypothesis] Which of the two is right. [hypothesis] The mouse of the original is not smoothed. Built: up and down can be turned the other way, and there is a setting for the speed of the view. Missing: the speed in menus, and a program that steers with the mouse."
 
 [[item]]
 id = "window_focus"
 title = "Act only when the window is in front"
-status = "missing"
-notes = "First version. [documented] specs/original-faults/engine-bugs-tweaks-menus.md C44; specs/tweaks/settings-input.md C20."
+status = "partial"
+notes = "First version. [documented] specs/original-faults/engine-bugs-tweaks-menus.md C44; specs/tweaks/settings-input.md C20. Built: when another window takes the keyboard, what is held on the keyboard and the mouse is let go. Missing: a rule for the controller while the window is behind."
 
 [[item]]
 id = "mod_actions"

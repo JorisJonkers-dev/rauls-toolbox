@@ -16,7 +16,7 @@ evidence = ["engine/crates/nvengine-codemod/tests/host/sample.rs#fn the_sample_m
 id = "typed_calls"
 title = "Call functions of the game with names and kinds"
 status = "partial"
-notes = "First version. [documented] design decision D29. Built: a function for each row that a mod can call, made from the function table. Missing: rows that take or give a form, and those of the game, which have no code yet."
+notes = "First version. [documented] design decision D29. Built: a function for each row that a mod can call, made from the function table. Missing: rows that take or give a form, as those of the game do."
 evidence = ["engine/crates/nvengine-modsdk/src/rows/tests.rs#fn a_row_that_reads_gives_its_value_and_one_that_writes_a_ticket"]
 
 [[item]]

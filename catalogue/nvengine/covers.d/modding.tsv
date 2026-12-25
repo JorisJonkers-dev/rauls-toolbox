@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The features of the interface for mods that a test shows (docs/testing.md).
+test	covers
+crates/nvsim-core/src/form/record.rs::an_id_in_a_record_counts_in_the_masters_of_its_plugin	modding.data_mods.missing_master
+crates/nvsim-core/src/form/table/tests.rs::a_form_is_made_from_the_winning_record	modding.data_mods.last_wins
+crates/nvsim-game/tests/moddata.rs::the_data_of_a_mod_that_was_away_is_there_when_it_is_back	modding.code_mods.keep_data
+engine/crates/nvengine-codemod-wasm/tests/wasm/limits.rs::a_program_that_never_ends_is_stopped_and_can_be_called_again	modding.code_mods.limits
+engine/crates/nvengine-codemod/src/grant.rs::the_player_is_shown_a_few_plain_groups_that_cover_every_permission	modding.code_mods.permissions
+engine/crates/nvengine-codemod/src/news.rs::a_mod_that_falls_too_far_behind_is_told_that_it_missed_something_and_goes_on	modding.code_mods.get_events
+engine/crates/nvengine-codemod/tests/host/calls.rs::a_function_gives_a_script_its_value_and_sends_what_it_changes_as_the_mod	modding.code_mods.functions_for_scripts
+engine/crates/nvengine-codemod/tests/host/calls.rs::a_hook_goes_through_the_mods_in_their_order_and_can_only_read	modding.code_mods.hooks
+engine/crates/nvengine-codemod/tests/host/calls.rs::a_row_that_reads_is_answered_at_once_and_one_that_writes_gives_a_ticket	modding.code_mods.read_state
+engine/crates/nvengine-codemod/tests/host/data.rs::what_a_mod_keeps_is_there_in_the_next_tick_and_a_call_that_fails_changes_nothing	modding.code_mods.keep_data
+engine/crates/nvengine-codemod/tests/host/failing.rs::a_mod_that_fails_too_often_is_disabled_with_those_that_need_it	modding.code_mods.limits
+engine/crates/nvengine-codemod/tests/host/limits.rs::many_small_calls_in_one_tick_are_stopped_and_the_next_tick_begins_anew	modding.code_mods.limits
+engine/crates/nvengine-codemod/tests/host/loading.rs::a_mod_that_asks_for_more_than_was_granted_is_not_loaded_and_says_what_is_new	modding.code_mods.permissions
+engine/crates/nvengine-codemod/tests/host/migrating.rs::an_update_two_schemas_ahead_migrates_once	modding.code_mods.keep_data
+engine/crates/nvengine-codemod/tests/host/nested.rs::a_mod_calls_a_function_of_one_that_it_needs_and_pays_for_it	modding.code_mods.functions_for_scripts
+engine/crates/nvengine-codemod/tests/host/sample.rs::the_sample_mod_reads_sends_hears_the_answer_and_goes_on_after_a_load	modding.sdk.template modding.sdk.test_without_game
+engine/crates/nvengine-codemod/tests/host/simulation.rs::what_a_mod_sends_is_applied_in_the_next_tick_and_comes_back_as_an_answer_and_as_news	modding.code_mods.get_events modding.code_mods.send_commands
+engine/crates/nvengine-modsdk/src/rows/tests.rs::a_row_that_reads_gives_its_value_and_one_that_writes_a_ticket	modding.sdk.typed_calls
+engine/crates/nvengine-ui-bevy/src/pieces/tests.rs::the_name_of_a_mod_stands_above_its_menu	modding.code_mods.mod_menus
+engine/crates/nvengine-ui-bevy/src/settings_page/tests.rs::each_kind_of_setting_is_the_part_that_fits_it	modding.settings_of_mods.mod_pages modding.settings_of_mods.option_kinds
+engine/crates/nvengine-ui/src/host/tests.rs::a_menu_says_of_which_mod_it_is	modding.code_mods.mod_menus
+engine/crates/nvengine/tests/plugins.rs::a_damaged_record_is_named_with_its_plugin	modding.data_mods.play_with_plugins
+engine/crates/nvengine/tests/plugins.rs::a_plugin_that_is_gone_makes_the_plan_stale	modding.data_mods.play_with_plugins
+engine/crates/nvengine/tests/plugins.rs::three_hundred_plugins_are_read	modding.data_mods.many_plugins

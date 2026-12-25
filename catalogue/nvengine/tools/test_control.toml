@@ -32,8 +32,9 @@ notes = "First version. [documented] docs/PLAN.md 14.4."
 [[item]]
 id = "picture"
 title = "Take a picture of one frame"
-status = "missing"
-notes = "Later. [documented] docs/PLAN.md 14.4; LEGAL.md."
+status = "partial"
+notes = "Later. [documented] docs/PLAN.md 14.4; LEGAL.md. Built: the renderer draws one frame into memory for a test. Missing: asking a running engine for a picture."
+evidence = ["engine/crates/nvengine-render-wgpu/tests/picture.rs#fn all_steps"]
 
 [[item]]
 id = "walk_route"

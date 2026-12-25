@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The features of input that a test shows (docs/testing.md).
+test	covers
+engine/crates/nvengine-actors/src/tests.rs::the_mouse_turns_the_view_in_the_frame_in_which_it_moves	input.actions.keyboard_and_mouse
+engine/crates/nvengine-actors/src/wish.rs::a_stick_half_way_out_turns_at_a_quarter_of_its_speed	input.controller.play
+engine/crates/nvengine-actors/src/wish.rs::every_action_can_be_declared_and_no_two_want_one_key	input.actions.keyboard_and_mouse
+engine/crates/nvengine-actors/src/wish.rs::up_is_down_when_the_player_wants_that	input.actions.mouse_feel
+engine/crates/nvengine-input/src/bridge.rs::a_device_that_is_gone_holds_nothing	input.controller.switch
+engine/crates/nvengine-input/src/bridge.rs::each_input_gives_the_commands_of_its_actions	input.actions.keyboard_and_mouse
+engine/crates/nvengine-input/src/bridge.rs::the_commands_of_a_tick_do_not_depend_on_which_device_told_first	input.controller.switch
+engine/crates/nvengine-input/src/bridge.rs::what_is_held_over_a_change_of_the_context_lets_go	input.actions.contexts
+engine/crates/nvengine-input/src/map.rs::a_key_that_is_taken_is_a_conflict_with_the_name_of_who_has_it	input.actions.change_keys
+engine/crates/nvengine-input/src/map.rs::a_mod_whose_default_is_taken_starts_without_it_and_that_can_be_seen	input.actions.mod_actions
+engine/crates/nvengine-systest/tests/input.rs::a_controller_is_enough_without_a_keyboard	input.controller.play
+engine/crates/nvengine-systest/tests/input.rs::a_key_gives_the_simulation_a_command_in_the_next_tick	input.actions.keyboard_and_mouse
+engine/crates/nvengine-systest/tests/input.rs::a_key_goes_where_the_context_says	input.actions.contexts input.actions.window_focus
+engine/crates/nvengine-systest/tests/input.rs::another_key_does_the_action_from_the_next_frame_on	input.actions.change_keys
+engine/crates/nvengine-systest/tests/input.rs::what_the_player_wrote_into_the_file_counts_from_the_start	input.actions.change_keys
+engine/crates/nvengine-ui-bevy/src/menus/tests.rs::a_key_is_written_and_one_that_does_not_fit_is_refused_with_the_reason	input.actions.change_keys
+engine/crates/nvengine-ui/src/host/tests.rs::a_controller_goes_through_the_pages	input.controller.play
+engine/crates/nvengine-ui/src/host/tests.rs::a_keyboard_writes_into_the_field_itself	input.actions.keyboard_and_mouse
