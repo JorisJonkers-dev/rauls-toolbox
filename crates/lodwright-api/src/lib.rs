@@ -39,6 +39,7 @@ mod profile;
 mod progress;
 mod shipped;
 mod staging;
+mod swap;
 pub mod terrain_plan;
 pub mod verify;
 

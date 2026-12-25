@@ -13,6 +13,7 @@ use lodwright_contract::{
 use lodwright_core::terrain::{LevelSettings, TerrainSettings};
 use lodwright_core::worldspace::Worldspace;
 use lodwright_gen::FileRecord;
+use nvbase_files::{FileSystem, OsFs};
 use serde::{Deserialize, Serialize};
 
 use crate::load::{load_plugins_with, select_worlds};
@@ -153,6 +154,12 @@ fn refuse_output(request: &Request, allow_in_repo: bool) -> Result<(), Error> {
     );
     // where a link leads, also one whose folder is not there yet
     let target = crate::staging::target_of(out);
+    if target.is_file() {
+        return Err(Error::new(
+            "output_failed",
+            "there is a file in the place of the output folder",
+        ));
+    }
     if !allow_in_repo && (inside_git_tree(out) || inside_git_tree(&target)) {
         return Err(Error::new(
             "output_in_repo",
@@ -315,16 +322,6 @@ fn read_manifest(out: &Path) -> Option<Manifest> {
     crate::staging::read_manifest_file(out, MANIFEST_FILE)
 }
 
-/// Whether every file `manifest` lists is in `out` with the size and contents it was written with. A cancelled run
-/// leaves a manifest whose `request_digest` never matches, so its files are checked again by the next run that does
-/// compare digests, and a file changed behind the manifest's back is rebuilt instead of reported up to date.
-fn up_to_date(out: &Path, manifest: &Manifest) -> bool {
-    manifest.files.iter().all(|f| {
-        std::fs::read(out.join(&f.path))
-            .is_ok_and(|bytes| bytes.len() as u64 == f.bytes && sha256_digest(&bytes) == f.digest)
-    })
-}
-
 /// The files of `old`'s block `key` when its inputs were `inputs` too and every file is still there unchanged
 /// (same digest); the block can then be kept.
 fn reusable(out: &Path, old: &Manifest, key: &str, inputs: &str) -> Option<Vec<FileRecord>> {
@@ -407,8 +404,18 @@ fn load_order_error(e: &impl std::fmt::Display) -> Error {
 /// An [`Error`] whose `code` says why: `request_invalid`, `output_in_repo`, `output_in_data`, `output_not_empty`,
 /// `output_busy` (another run is writing to this output folder), `memory_limit`, `plugin_not_found`, `plugin_invalid`, `master_order`, `world_not_found`, `no_worlds`,
 /// `load_order_invalid`, `assets_unreadable`, `generate_failed`, `pack_failed`, `pack_too_large` or `output_failed`.
-#[allow(clippy::too_many_lines)] // one pass: refuse, load, check manifest, generate, write manifest
 pub fn generate(
+    job: &GenerateRequest,
+    progress: &mut dyn Progress,
+    cancel: &CancelToken,
+) -> Result<GenerateOutcome, Error> {
+    generate_on(&OsFs, job, progress, cancel)
+}
+
+/// [`generate`], with the replacement of the output folder done on `fs`: a test stops it there after each step.
+#[allow(clippy::too_many_lines)] // one pass: refuse, load, check manifest, generate, write manifest
+pub(crate) fn generate_on(
+    fs: &dyn FileSystem,
     job: &GenerateRequest,
     progress: &mut dyn Progress,
     cancel: &CancelToken,
@@ -458,7 +465,7 @@ pub fn generate(
     let loaded = load_plugins_with(data, &request.plugins, read)?;
     clock.begin("setup", None);
     let digest = request.digest();
-    crate::staging::recover_swap(&target)?;
+    crate::swap::repair(fs, &target)?;
     let mut old = read_manifest(out);
     // an output written by another version of lodwright is rebuilt whole: a fix of what a version writes (#294)
     // must reach folders that already hold the same request's files
@@ -478,7 +485,8 @@ pub fn generate(
         && old.request_digest == digest
         && old.inputs_digest == loaded.inputs_digest
         && crate::pack::is_packed(&old.files) == request.output.pack
-        && up_to_date(out, old)
+        // a file changed behind the manifest's back is rebuilt instead of reported up to date
+        && crate::swap::holds(&OsFs, out, old)
     {
         "up_to_date".clone_into(&mut doc.code);
         "the output folder already holds this request's files".clone_into(&mut doc.reason);
@@ -1044,7 +1052,7 @@ pub fn generate(
     crate::staging::prune(&stage, &manifest.files);
     write_warnings(&mut doc, &stage, records)?;
     crate::staging::finish_manifest(&stage, &manifest)?;
-    crate::staging::swap(&target, &stage)?;
+    crate::swap::replace(fs, &target)?;
     doc.manifest = Some(MANIFEST_FILE.to_owned());
     doc.steps = clock.finish();
     // the peak of the whole run: the steps reset the kernel's high-water mark as they start

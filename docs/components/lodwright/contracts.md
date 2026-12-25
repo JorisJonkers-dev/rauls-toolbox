@@ -192,7 +192,7 @@ on over a loose output keeps every block (`blocks.up_to_date` counts them) and o
 
 A run builds into a staging folder next to the output folder, `<output>.lodwright-staging`, and replaces the output
 folder only when every world and step has finished. The output folder is therefore never half written: after a
-cancel, a kill (`SIGKILL`, a crash, power loss) or a failed run it is the previous complete output, untouched (apart from the two-rename window of the swap, below). Blocks
+cancel, a kill (`SIGKILL`, a crash, power loss) or a failed run it is the previous complete output, untouched (apart from the moment between the two renames of the swap, below). Blocks
 the previous output holds and whose digests are unchanged are hard linked into staging (copied where links are not
 possible).
 
@@ -205,12 +205,21 @@ possible).
   finished folder equals the one an uninterrupted run writes, file for file, because a block's bytes depend only on its
   inputs. Object and tree LOD of a world interrupted part-way are built again for that world; the checkpoint is
   written per world, so a kill inside a world's terrain step repeats that step.
-- **Swap.** The finished staging folder holds exactly the manifest's files; the previous output folder is renamed to
-  `<output>.lodwright-old`, staging takes its name and the old folder is removed. A directory cannot be renamed over
-  a non-empty one, so this is two renames; a kill between them leaves no output folder and an `.lodwright-old` folder,
-  and the next run puts that folder back before anything else. Top-level entries of the previous output that the new
-  output does not have (a file the user keeps there) are carried over. Staging and the output folder must be on the same
-  file system.
+- **Swap.** The finished staging folder holds exactly the manifest's files, and the checkpoint. A directory cannot be
+  renamed over a non-empty one, so its way into place is two renames: the marker `<output>.lodwright-swap` is written, the
+  previous output folder is renamed to `<output>.lodwright-old`, staging takes its name, top-level entries of the previous
+  output that the new one does not have (a file the user keeps there) are carried over, and the checkpoint, the previous
+  output and the marker are removed, in this order. Staging and the output folder must be on the same file system.
+- **A stopped swap.** From the marker on, the next run ends the swap before anything else, from whichever step it stopped
+  at, also when the run that repairs is stopped too. Before the marker, the old LOD is in place and the run is resumed. So
+  after the next run the output folder is one whole LOD, the old or the new, and never a mix. Between the two renames there
+  is no output folder for a moment; a program that is killed there leaves none until the next run. The staging folder is
+  read and compared with its manifest before it is put in place by a repair; one that is not whole is not used, and the
+  old LOD is put back. When somebody made a new folder in the place of the output in the meantime, an empty one is
+  removed, and any other is refused with `output_failed` and left alone.
+- **A swap that fails** (a program has a file of the folder open) leaves the old LOD in place and the new one finished, and
+  the next run puts it in place without building it again. A user's own file that cannot be carried over is never removed:
+  it stays in `<output>.lodwright-old`, and the next run says so.
 - **Space.** Before building, the run compares the free space of the output's file system with the size of the
   previous output (less what staging already holds) and refuses with `output_no_space` when it cannot fit. It does
   not apply where the platform does not report free space.
@@ -223,7 +232,7 @@ possible).
   writes nothing.
 - An output folder that is a link is replaced where the link points, also when that folder is not there (yet, or because a
   stopped replacement set it aside).
-- The sibling names `<output>.lodwright-staging`, `-old`, `-lock` and `-holder` are reserved. `plan` reports
+- The sibling names `<output>.lodwright-staging`, `-old`, `-swap`, `-lock` and `-holder` are reserved. `plan` reports
   `resume_after_kill` as true.
 
 Version note. This changes where a run writes and when the output folder appears, not a document: the capability
@@ -233,8 +242,7 @@ optional manifest field would not raise it either), and no call, type or existin
 `lodwright-api` stays at version 1. A consumer built for the earlier contract keeps working and sees a run that no longer
 touches the output folder until it has finished.
 
-Not yet in the contract (see `docs/components/lodwright/interrupted-runs.md`): the swap marker and the `fsync` of files and
-folders.
+Not yet in the contract (see `docs/components/lodwright/interrupted-runs.md`): the `fsync` of files and folders.
 
 ## Verify
 

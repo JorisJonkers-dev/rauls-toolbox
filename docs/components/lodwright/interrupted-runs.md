@@ -1,7 +1,7 @@
 <!-- Ported-From: lodwright-rs@683044e217d8567779cf0bde7bb0c8a86f0a6468 docs/interrupted-runs.md -->
 # Interrupted runs: staging, swap, cancel and resume
 
-Status: staging, per-world checkpoints, swap, recovery of a killed swap and the free-space check are built (issue #134), and so is the lock (section 4); the swap marker (sections 1 and 3) and `fsync` are not. Where this page and `contracts.md` differ, `contracts.md` is current.
+Status: staging, per-world checkpoints, swap, recovery of a killed swap and the free-space check are built (issue #134), and so are the lock (section 4) and the swap marker (sections 1 and 3); `fsync` is not. Where this page and `contracts.md` differ, `contracts.md` is current.
 The contract today is in [contracts.md](contracts.md) under "Request and manifest".
 
 ## The problem
@@ -30,13 +30,13 @@ uninterrupted run byte for byte. The design below also makes sure the folder the
 - Blocks that a previous complete run already holds and whose inputs did not change (the #84 reuse) are **hard
   linked** from the output folder into staging (same file system), falling back to a copy where links are not
   possible. Their digests are checked as today.
-- When every world and step is done, the run removes `checkpoint.json` from staging (it is never part of the
-  output, and the lock is not in staging: section 4), writes the final manifest into staging and **swaps**:
-  1. write `<output>.lodwright-swap` (a small marker naming the two folders, written to a temporary name and
-     renamed);
+- When every world and step is done, the run writes the final manifest into staging, whose checkpoint stays until the end
+  (a run that is stopped before the marker is resumed from it), and **swaps**:
+  1. write `<output>.lodwright-swap` (a small marker, written to a temporary name and renamed);
   2. rename `<output>` to `<output>.lodwright-old` (skipped on a first run, when there is no `<output>`);
   3. rename staging to `<output>`;
-  4. remove the marker, then `<output>.lodwright-old`.
+  4. carry over the user's own files from `-old`, remove `checkpoint.json`, remove `-old` (its manifest last: it says which
+     files in it are not the user's) and then the marker. Each part of this step can be done twice.
 - A directory cannot be renamed over a non-empty one on Linux, Windows or macOS, so the swap is two renames, not one.
   Between steps 2 and 3 `<output>` does not exist: a kill there leaves no LOD folder until the next `generate` (or the
   Toolbox at start, through a library call) finishes the swap from the marker (section 3). That window is two renames
@@ -51,7 +51,7 @@ uninterrupted run byte for byte. The design below also makes sure the folder the
 - The sibling names pass the same guards as the output folder (not in the data folder, not in a git working tree,
   not through a link).
 - On Windows a folder cannot be renamed while a process holds a file in it open (the game, an antivirus scan). The
-  swap retries for a short time and then fails with `output_failed`, leaving staging complete so the next run only
+  swap retries for about a second and then fails with `output_failed`, leaving staging and the marker, so the next run only
   swaps.
 - Disk use: up to the size of the old output plus the new files (reused blocks are links, not copies, where the file
   system allows).
@@ -79,17 +79,23 @@ enabled during a run.
 ### 3. What the next `generate` does
 
 At start, after taking the lock (section 4) and before anything else, the run looks for the sibling names. With a
-swap marker, which rename finished is read from which folders exist:
+swap marker, which step finished is read from which folders exist:
 
 | Marker | `<output>` | `-old` | Staging | Meaning | Action |
 | --- | --- | --- | --- | --- | --- |
 | yes | yes | no | yes | Killed before step 2 | Continue the swap from step 2 |
 | yes | no | yes | yes | Killed between steps 2 and 3 | Rename staging to `<output>`, then step 4 |
-| yes | yes | yes | no | Killed before step 4 | Step 4 |
-| yes | yes | no | no | Killed during step 4 | Remove the marker |
-| yes | no | no | yes | First run, killed before step 3 | Rename staging to `<output>`, remove the marker |
-| yes | any other | | | Inconsistent | Change nothing, refuse with `output_failed` and name the folders |
-| no | | yes | | Leftover of a finished swap | Remove `-old` |
+| yes | no | no | yes | First run, killed before step 3 | Rename staging to `<output>`, then step 4 |
+| yes | yes | yes | no | Killed in step 4 | Step 4 |
+| yes | yes | no | no | Killed before the marker went | Remove the marker |
+| yes | no | yes | no | Somebody removed the new LOD | Rename `-old` to `<output>` |
+| yes | yes | yes | yes | Somebody made a folder in the gap | Remove it when it is empty, then step 3; else change nothing, refuse with `output_failed` and name it |
+| no | no | yes | | Killed between the renames of a version without a marker | Rename `-old` to `<output>` |
+| no | yes | yes | | Killed after the renames of a version without a marker | Step 4 |
+
+Staging is put in place by a repair only when every file that its manifest lists has its size and digest. Otherwise it is
+treated as if there were no marker: the old output is put back, and staging is judged by its checkpoint. After the repair
+there is no marker, so a later run never takes a staging folder for a finished one while it builds in it.
 
 Recovery never renames onto an existing `<output>`, so it cannot replace a good folder with an older one. Without a
 marker, staging is judged by its checkpoint:
