@@ -36,6 +36,37 @@ jobs:
       - run: cargo fmt --all --check
         working-directory: engine
 
+  # When a pull request drops out, GitHub builds the groups behind it anew and lets their first runs go on, with the
+  # machines they hold. This stops the runs whose branch the queue has deleted, which it does before it starts the new ones.
+  # It is no check, so Pipeline Complete does not ask for it. Nothing of the repository runs here: the token may stop runs.
+  given-up:
+    name: Stop the runs of groups that the queue gave up
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # The runs first and then the branches, so that a group that begins in between has no run in the list.
+          runs=$(gh run list --workflow merge-queue.yml --event merge_group --limit 50 --json databaseId,headBranch,status \
+            --jq '.[] | select(.status != "completed") | "\(.databaseId) \(.headBranch)"')
+          branches=$(gh api --paginate "repos/$GH_REPO/git/matching-refs/heads/gh-readonly-queue/" --jq '.[].ref')
+          if ! grep -qxF "$GITHUB_REF" <<<"$branches"; then
+            echo "The queue has given up this group itself, or the list is not complete. Nothing is stopped."
+            exit 0
+          fi
+          while read -r run branch; do
+            [ -n "$run" ] && [ "$run" -lt "$GITHUB_RUN_ID" ] || continue
+            if ! grep -qxF "refs/heads/$branch" <<<"$branches"; then
+              echo "stopping $run of $branch"
+              gh run cancel "$run"
+            fi
+          done <<<"$runs"
+
   # Clippy for all three systems, on Linux: the runners of macOS and Windows only build and run the tests.
   clippy:
     name: Clippy (${{ matrix.workspace }}, three systems)

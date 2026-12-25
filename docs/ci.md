@@ -156,6 +156,33 @@ Three things followed from the first measurement:
 - **Only a run on `main` can fill the cache of the fuzz targets**, so the nightly run has the job as well. The same holds
   for the front end, and for the window since #463.
 
+### Runs of groups that the queue gave up
+
+When a pull request leaves the queue, GitHub deletes the branches of its group and of those behind it, and builds the ones
+behind it anew. It does not stop the runs of the deleted branches. On 25 December 2026 the first runs of #412 and #424 went on
+for ten minutes beside the second ones and took 16 and 19 machine minutes on macOS. When #461 was given up at 16:40 UTC,
+three such runs went on. One of them (51814392969) took another 24 machine minutes on macOS until it was stopped by hand,
+while eleven jobs waited for such a machine.
+
+So every run of the queue has a job that stops those runs. It cannot stop one that the queue still needs:
+
+- It stops a run only when the branch of its group is gone. The queue deletes the branch when it gives a group up, or after it
+  has merged it, and only the result of a group that has a branch can lead to a merge.
+- It reads the list of runs before the list of branches, and leaves runs alone that are newer than its own. So a group that
+  begins in that moment is safe.
+- When GitHub does not answer, or the list lacks the branch of its own group, it stops nothing.
+
+When no new group begins, for example after somebody took the last pull request out of the queue, the old run goes on. Then
+no other group waits for its machines.
+
+In the three cases above the branches were gone two seconds or more before the new runs began. A stopped run is red, and no
+group is left that this could hold back. It leaves no half cache behind, because the merge queue saves none. The job is not
+part of `Pipeline Complete`: when it fails, both runs go on, as before.
+
+To stop a run the job needs the right `actions: write`, with which one can also start runs and delete caches. No other job of
+the queue has it. This one checks nothing out, uses no action, and reads nothing that the author of a pull request writes:
+the name of a branch of the queue holds only a number and a commit.
+
 ### How a run sees the pull request
 
 **What a pull request is compared with.** GitHub checks out the merge of the pull request with
@@ -215,8 +242,9 @@ The same commands run without act are the "done when" list of the end-to-end tas
 
 ## Rules the workflows keep
 
-- **Least privilege.** Every workflow starts from `contents: read`. Only the release job
-  (opening a pull request) and the Pages deploy job get more.
+- **Least privilege.** Every workflow starts from `contents: read`. Only a job that needs more gets more, such as the
+  release job (opening a pull request), the Pages deploy job, and the job of the merge queue that stops the runs of groups
+  that were given up. That one checks nothing out.
 - **`pull_request`, never `pull_request_target`**, for every job that runs code from the
   change.
 - **One run per pull request.** A new push cancels the run before it.
