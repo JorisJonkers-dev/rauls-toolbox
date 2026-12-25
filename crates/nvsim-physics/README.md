@@ -84,7 +84,7 @@ It is open (question B4, claim C7). So every shape of a thing that rests is soli
 
 ## In a game
 
-`Around` answers who has a body, where it is, what it wants, what is in a cell, and takes the new place. [`nvsim-game`](../nvsim-game/README.md) answers from the stores of the other domains. The system runs after every system that writes what `Around::access` names.
+`Around` answers who has a body, where it is, what it wants, what is in a cell and how long a tick is, and takes the new place. The rate belongs to the save. So a game that lets a save have its own has to answer `Around::seconds` with it: without an answer a tick is a sixtieth of a second, the rate with which every game starts. [`nvsim-game`](../nvsim-game/README.md) answers from the stores of the other domains. The system runs after every system that writes what `Around::access` names.
 
 - `stores::motion::MOTION` has the speed of each body, as it really was in the tick, and whether something holds it. A body that comes to rest is no change any more, so nobody is told of it.
 - A script, a code mod and an explosion throw a body with `stores::motion::throw`, and from outside the command `throw` does it, with the permission `physics.write`. The event `thrown` says so. Whoever puts a body somewhere else does that in the domain that owns places, and it keeps its speed.
@@ -135,7 +135,6 @@ It was not measured on a machine that does nothing else. The things of a cell ar
 - A thing that reaches further than one cell from its own cell is not met there.
 - A thing has the size of its model. The scale of a placed thing is not read yet by any crate.
 - A thing that moves takes its shapes with it, but its cell is made anew in every tick in which it does.
-- A tick is a sixtieth of a second, the rate with which every game starts. A system is not told the rate of a save.
 - Nothing carries a body along: neither a lift nor a turning thing. It pushes him out of its way.
 - Beyond 262,144 units from the middle of a world a position has steps of 1/32, and bodies start to tremble.
 - There is no swimming, crawling, climbing or flying, and a fall hurts nobody.
