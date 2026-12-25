@@ -9,14 +9,14 @@ later without doing a step twice.
 
 ## State
 
-Built. The name and the folder of the Instance have to be in the settings of Raul first. The Instance `default`, in the folder
-of `storage.root`, always is there; [the raul commands](raul-commands.md#what-happens) shows how to list more. A mod list and the display settings
-are no part of a setup: [`raul modlist`](mod-lists-and-collections.md) and [`raul settings`](game-settings.md) come after it.
+Built. A mod list and the display settings are no part of a setup: [`raul modlist`](mod-lists-and-collections.md) and
+[`raul settings`](game-settings.md) come after it.
 
 ## How to use it
 
 ```sh
-raul setup --instance main --game ~/games/fnv                         # an empty Instance that plays
+raul setup --instance main --folder ~/games/raul-main --game ~/games/fnv   # a new Instance, empty, that plays
+raul setup --instance main --game ~/games/fnv                         # one that the settings know, and that is not made yet
 raul setup --instance main --game ~/games/fnv --mod roads.zip --mod lights.7z --answers answers.json
 raul setup --instance main --game ~/games/fnv --mo2 ~/mo2/fnv --profile Default
 raul setup --instance main --game ~/games/fnv --fallout3 ~/games/fo3 --package ttw.mpi
@@ -28,6 +28,7 @@ The command shows what it will do and asks `Go on? [y/N]`. `--yes` does not ask,
 A plan with two Mods looks like this:
 
 ```
+add the Instance `main` in /raul/main to the settings (/home/me/.config/raul/config.toml), as the current one
 make the Instance `main` in /raul/main for the Steam copy of the game in /games/fnv
 make the empty Profile `Default`
 play it with the engine `nv-rs`
@@ -40,6 +41,8 @@ check the Instance, also by the LOOT rules that Raul pins, version v0.29, which 
 
 | Option | Use |
 | --- | --- |
+| `--instance <name>` | The name of the Instance. Without it, the current Instance. A new one needs a name |
+| `--folder <folder>` | Where a new Instance goes. Only for one that the settings do not know: they get its name and this folder |
 | `--game <folder>` | The copy of the game. It is only read. `raul game find` lists the copies on this machine |
 | `--mo2 <folder>` | Import a Profile of this Mod Organizer 2 instance instead of making an empty Instance |
 | `--profile <name>` | The Profile to make, or the one to import |
@@ -60,6 +63,15 @@ copy of the game that does not pass the Doctor, an archive that cannot be read, 
 `--answers` does not answer, two archives that would become the same Mod, lists of Mod Organizer 2 that contradict each
 other, LOOT rules that cannot be read, and a package of Tale of Two Wastelands that Raul does not install. When one of
 the files changes between the plan and the yes, the command says that the plan is out of date and writes nothing.
+
+**A new Instance.** When the settings do not know the name, the command is refused and says what to add: a name, and a folder that
+fits the copy of the game ([`raul game space --game`](game-discovery.md#what-happens) shows the same with its free space). With `--folder`, the first line of the plan says what the settings get: the name and the folder, and
+that this Instance is the current one from then on. A name that the settings have already, and a folder that another
+Instance is in, that is inside another Instance or around one, that is inside the copy of the game or that is there already, is
+refused before anything is written. The settings are written right before the first step. When that step fails or is
+stopped, there is no Instance, and the settings are again as they were. After it, the Instance stays in the settings, so
+`--resume` needs only its name. Of two setups that write the settings at the same moment, one is refused. `--resume` and `--restart` take no
+`--folder`. After a `--restart` the Instance is still in the settings: set it up again with its name.
 
 **The steps.** They run in the order of the plan. An imported Instance keeps the Load order of Mod Organizer 2, and its
 plugins get the file times that go with it, unless you give `--sort`. The LOOT rules are fetched before the first step, so
@@ -90,12 +102,16 @@ Instance and nothing else). With `--json` the outcome has `steps`, each with its
 ## Limits and known faults
 
 - The setup makes an Instance for `nv-rs` or `original`. Choose `nvengine` afterwards with `raul engine use nvengine`.
+- The setup does not get the engine `nv-rs`. Until `raul engine update` has got it, `raul play` refuses and says so. With
+  `--engine original` the game can be played at once.
 - Each archive is read twice: once for the plan and once for its install.
 - An installer that looks for a plugin of Tale of Two Wastelands is tried in the plan without it, so it may still stop the run
   with a question. Add the answer to the file of `--answers`, and go on with `--resume`.
 - After a crash in the middle of a step, `--restart` cannot tell what that step wrote from what you did, so it refuses and
   names the parts. When the crash came in the install of a Mod or right after it, `--resume` refuses too, until
   `raul instance undo` has taken the install back.
+- When something else changes the settings while the first step of a new Instance fails, its name stays in them. The message
+  says so, and `raul setup` with only the name makes it.
 - `--restart` refuses an Instance whose setup was begun by a Raul that kept no record of what it made.
 - A resume does not check again the files of the steps that are done. The check at the end does.
 - A stop that arrives while the last step runs is not seen; the run ends as done.

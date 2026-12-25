@@ -17,20 +17,23 @@ const status = useRead('update_status', () => ({}))
 const look = useRun('update_check')
 const getting = useRun('update_download')
 const busy = computed(() => isBusy(getting.value.phase))
-/* the newest first, up to the version that runs: it can have been installed after the look */
-const newer = computed(() => {
-  const found = look.value.value?.newer ?? []
-  const here = found.findIndex((one) => one.version === status.value?.current)
-  return here < 0
-    ? found
-    : found.slice(0, here)
+/* What the last look says about the version that runs now: that version can have changed since then. After an install it is one of the
+   found ones, and those before it are newer. After going back it is another one, so nothing is said until the next look. */
+const found = computed(() => {
+  const value = look.value.value
+  const now = status.value?.current
+  if (!value || value.current === now) return value
+  const here = value.newer.findIndex((one) => one.version === now)
+  if (here < 0) return undefined
+  const newer = value.newer.slice(0, here)
+  return { ...value, newer }
 })
+const newer = computed(() => found.value?.newer ?? [])
 const answer = computed(() => {
   const end = endOf(look.value)
   if (end?.kind === 'err') return { kind: 'err' as const, text: 'The releases could not be read', why: end.why }
-  const found = look.value.value
-  if (!found || newer.value.length) return null
-  return found.compared
+  if (!found.value || newer.value.length) return null
+  return found.value.compared
     ? { kind: 'ok' as const, text: 'You have the newest release', why: undefined }
     : { kind: 'info' as const, text: 'This copy is no release, so it is not compared with them', why: undefined }
 })

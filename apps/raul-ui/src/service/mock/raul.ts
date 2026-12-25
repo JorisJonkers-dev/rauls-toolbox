@@ -133,9 +133,24 @@ export function raulReads(world: World): Scripts {
           }
     },
     * game_space(request) {
+      const free = { free_bytes: 142_000_000_000, total_bytes: 500_000_000_000 }
+      if (request.game) {
+        const name = request.instance ?? 'main'
+        const at = `/games/raul-${name}`
+        return {
+          value: {
+            instance: name,
+            offered: 'next-to-the-game',
+            folder: { folder: at, ...free },
+            downloads: { folder: `${at}/downloads`, ...free },
+            shared: true,
+          },
+          text: `a new Instance \`${name}\` in ${at}: 142 GB free`,
+          exit: 0,
+        }
+      }
       const at = instanceOf(world, request)
       if (isRefusal(at)) return at
-      const free = { free_bytes: 142_000_000_000, total_bytes: 500_000_000_000 }
       return {
         value: {
           instance: at.name,

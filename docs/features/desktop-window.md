@@ -19,9 +19,10 @@ Partly built. It has the pages that work on the jobs:
 - **Doctor** runs the checks of [`raul doctor`](doctor.md) and shows what they found.
 - **Commands** lists everything that Raul can do from a window, with a form for the options of each command.
 - **System** has the engines, the updates of Raul, the trash, the run logs, and the file for a bug report.
-- **Settings** has the folders of the game, the free space, and the account of Nexus Mods.
+- **Settings** has the folders of the game, the free space, and the account of Nexus Mods, for which it [saves the key](nexus-key.md).
 
-On a computer without an Instance the window opens the first setup. Its folder has to be in the settings of Raul first; the step says how.
+On a computer without an Instance the window opens the first setup. It finds the copy of the game and offers a name and a folder for the
+Instance, asks what goes in, shows the plan, and makes the Instance once you agree ([what a setup does](setup-pipeline.md#what-happens)).
 
 Three pages of [the design demo](front-end-demo.md) have no job yet and show invented data, so the window leaves them out: Side by side, Benchmarks and Stability.
 
@@ -51,7 +52,7 @@ On Windows the window uses WebView2, which is a part of Windows 11, and on macOS
 An example: open the window, press Run all checks, and read the problems, worst first. Then open Commands, choose `raul logs`, switch Follow on and
 press Start. The lines come in until you press Cancel or close the window.
 
-The window reads the same settings file as `raul`. Without an Instance in it, Doctor says that none is set up.
+The window reads the same settings file as `raul`, and the first setup adds the Instance to it.
 
 ## What happens
 
@@ -87,7 +88,7 @@ run logs (`$XDG_STATE_HOME/nvmod`, on Windows `%LOCALAPPDATA%\nvmod`).
 **The run log.** The window writes one log for as long as it is open, and `raul logs` calls it `window`. It says which command started and how it ended, also when
 the window cut it off. The options that you gave are not in it.
 
-**What a page may do.** It can ask what Raul can do, start a command and cancel it. A plan is only applied when this window made it. A page has no access to
+**What a page may do.** It can ask what Raul can do, start a command and cancel it, and hand over the key of Nexus Mods that you typed. A plan is only applied when this window made it. A page has no access to
 the net, to files or to other programs, it loads nothing from outside, and the web view keeps nothing between two starts. It has no developer tools.
 
 ## Limits and known faults

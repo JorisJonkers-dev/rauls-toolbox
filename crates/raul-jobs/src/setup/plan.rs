@@ -143,6 +143,7 @@ fn new(
         };
         let shown = ImportMo2Request {
             instance: None,
+            folder: None,
             mo2: wanted.mo2,
             game: wanted.base,
             profile: wanted.profile,

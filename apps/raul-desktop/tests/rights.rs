@@ -10,11 +10,16 @@ fn read(text: &str) -> Value {
 }
 
 #[test]
-fn the_page_may_call_three_commands_and_nothing_that_tauri_ships() {
+fn the_page_may_call_four_commands_and_nothing_that_tauri_ships() {
     let rights = read(include_str!("../capabilities/page.json"));
     assert_eq!(
         rights["permissions"],
-        json!(["allow-describe", "allow-start", "allow-cancel"])
+        json!([
+            "allow-describe",
+            "allow-start",
+            "allow-save-nexus-key",
+            "allow-cancel"
+        ])
     );
     assert!(
         rights.get("remote").is_none(),
@@ -23,7 +28,7 @@ fn the_page_may_call_three_commands_and_nothing_that_tauri_ships() {
     let settings = read(include_str!("../tauri.conf.json"));
     assert_eq!(settings["app"]["security"]["capabilities"], json!(["page"]));
     let build = include_str!("../build.rs");
-    assert!(build.contains(r#"&["describe", "start", "cancel"]"#));
+    assert!(build.contains(r#"&["describe", "start", "save_nexus_key", "cancel"]"#));
 }
 
 #[test]
@@ -48,4 +53,7 @@ fn there_are_no_developer_tools_and_no_plugin_of_tauri() {
     let manifest = include_str!("../Cargo.toml");
     assert!(!manifest.contains("devtools") && !manifest.contains("tauri-plugin"));
     assert!(manifest.contains("default-features = false"));
+    // With the feature `tracing`, Tauri would write what a page sends into the log, and one message has the key of Nexus Mods.
+    let tauri = manifest.lines().find(|line| line.starts_with("tauri = "));
+    assert!(!tauri.unwrap().contains("tracing"), "{tauri:?}");
 }

@@ -143,9 +143,15 @@ it('a newer Raul shows what is new, and is downloaded, installed and taken back'
   await yes('Install')
   await browser.shows('Version 0.5.0', '.ui-row')
   await browser.shows('You have the newest release')
+  await browser.click('button', 'Look for a newer one')
+  await browser.shows('You have the newest release')
   await browser.click('button', 'Go back to 0.4.0')
   await yes('Go back')
   await browser.shows('Version 0.4.0', '.ui-row')
+  /* what the look said was about the version that ran then */
+  assert.ok(!(await browser.text()).includes('You have the newest release'))
+  await browser.click('button', 'Look for a newer one')
+  await browser.shows('Get 0.5.0', 'button')
 })
 
 it('the files show the space and the trash, and take the last change back', async () => {
@@ -279,6 +285,10 @@ async function firstTime(): Promise<void> {
 async function next(label = 'Next'): Promise<void> {
   await browser.click('[data-tour="setup-next"]', label)
 }
+/* the step with the instance, whose folder is the one that Raul offers */
+async function offered(folder: string): Promise<void> {
+  await browser.until('a folder is offered', (path) => document.querySelector<HTMLInputElement>('#setupFolder')?.value === path, folder)
+}
 
 it('the first setup asks its questions, runs while another page is open, and ends with an instance', async () => {
   await firstTime()
@@ -286,7 +296,17 @@ it('the first setup asks its questions, runs while another page is open, and end
   await browser.shows('/games/New Vegas', '[role="radio"][aria-checked="true"]')
   await browser.keep('setup-game')
   await next()
-  await browser.shows('Raul makes the instance default')
+  await offered('/games/raul-main')
+  await browser.shows('Next to the game', '.ui-fld-h')
+  await browser.keep('setup-instance')
+  await browser.click('#setupName')
+  await browser.type('-2')
+  await next()
+  await browser.shows('No mods', '[role="radio"]')
+  await browser.click('button', 'Back')
+  await offered('/games/raul-main-2')
+  await browser.click('#setupFolder')
+  await browser.type('/more')
   await next()
   await browser.click('[role="radio"]', 'Mod Organizer 2')
   await next()
@@ -298,12 +318,12 @@ it('the first setup asks its questions, runs while another page is open, and end
   await browser.click('button', 'Skip')
   await browser.shows('The mods of /old/mo2', '.ui-kv')
   await next('Set it up')
-  await browser.shows('import the Profile Default of /old/mo2 as the Instance default', DIALOG)
+  await browser.shows('add the Instance main-2 in /games/raul-main-2/more to the settings', DIALOG)
   await yes('Set it up')
   await next('Look around')
   await browser.shows('Setting up')
   await browser.click('button', 'Show')
-  await browser.shows('default is ready to play')
+  await browser.shows('main-2 is ready to play')
   await browser.keep('setup-done')
   await next('Done')
   await openPage('mods')
@@ -314,8 +334,9 @@ it('a setup that is stopped goes on where it was, and starting over removes what
   const stop = async (): Promise<void> => {
     await next('Start')
     await browser.shows('/games/New Vegas', '[role="radio"][aria-checked="true"]')
+    await next()
+    await offered('/games/raul-main')
     for (const words of [
-      'Raul makes the instance default',
       'No mods',
       'nv-rs',
       'Leave this out when',
@@ -335,7 +356,7 @@ it('a setup that is stopped goes on where it was, and starting over removes what
   await browser.click('button', 'Go on')
   await browser.shows('make the empty Profile Default', DIALOG)
   await yes('Go on')
-  await browser.shows('default is ready to play')
+  await browser.shows('main is ready to play')
 
   await firstTime()
   await stop()
@@ -343,7 +364,7 @@ it('a setup that is stopped goes on where it was, and starting over removes what
   for (let i = 0; i < 6; i++) await browser.click('button', 'Back')
   await browser.shows('The setup stopped halfway')
   await browser.click('button', 'Start over')
-  await browser.shows('remove the Instance default', DIALOG)
+  await browser.shows('remove the Instance main', DIALOG)
   await yes('Remove it')
   await browser.shows('get New Vegas ready')
   await browser.click('button', 'Not now')

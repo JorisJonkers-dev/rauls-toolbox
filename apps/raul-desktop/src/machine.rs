@@ -4,7 +4,6 @@
 //! an Instance, the programs and the network are the same behind both.
 
 use raul_jobs::{Env, Runner};
-use std::sync::Arc;
 
 #[path = "../../../crates/raul/src/seams.rs"]
 mod seams;
@@ -32,8 +31,7 @@ pub fn runner() -> Result<Runner, String> {
 ///
 /// As [`runner`].
 pub fn runner_over(env: &Env) -> Result<Runner, String> {
-    let registry = raul_jobs::registry(env).map_err(|error| error.to_string())?;
-    Ok(Runner::new(Arc::new(registry)))
+    Runner::over(env).map_err(|error| error.to_string())
 }
 
 #[cfg(test)]

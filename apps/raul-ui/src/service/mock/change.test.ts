@@ -161,3 +161,31 @@ it('a job without a plan is started at the yes', async () => {
   await changes.goOn()
   assert.deepEqual(told, ['One.esp: 12 records cleaned'])
 })
+
+it('a setup makes a new Instance in a folder, which is the current one then', async () => {
+  const { changes, pages } = open()
+  const ask = async (instance: string, folder: string): Promise<string[]> => {
+    await changes.ask({
+      job: 'setup',
+      request: { instance, folder, game: '/games/New Vegas' },
+      title: 'Set it up',
+    })
+    return changes.open.value?.plan?.changes ?? [changes.open.value?.run.value.failure?.summary ?? '']
+  }
+  for (const [name, folder, why] of [
+    ['demo', '/games/new', 'there is already'],
+    ['Main', '/games/instances/Demo/new', 'choose another folder'],
+    ['Main', '/games/New Vegas/new', 'inside the copy'],
+  ] as const) {
+    assert.match((await ask(name, folder))[0] ?? '', new RegExp(why))
+    changes.close()
+  }
+  assert.match((await ask('Main', '/games/main'))[0] ?? '', /^add the Instance `Main` in \/games\/main to the settings/)
+  await changes.goOn()
+  const run = pages.newRun('config_list')
+  void run.start({})
+  const { value } = await run.ended()
+  assert.deepEqual(value?.instances.filter((one) => one.current), [
+    { name: 'Main', folder: '/games/main', current: true },
+  ])
+})

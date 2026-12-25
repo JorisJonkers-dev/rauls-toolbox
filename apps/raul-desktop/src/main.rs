@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! The window of Raul: the front end in the web view of the system. What it does is in the library; this connects it to
-//! Tauri. The page may call the three commands below and nothing else (`capabilities/page.json`).
+//! Tauri. The page may call the four commands below and nothing else (`capabilities/page.json`).
 
 #![forbid(unsafe_code)]
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
@@ -16,7 +16,7 @@ use raul_desktop::link::{self, Lead};
 use raul_desktop::only::OnlyWindow;
 use raul_desktop::size::{LEAST, Size};
 use raul_desktop::{log, machine};
-use raul_jobs::RunEvent;
+use raul_jobs::{RunEvent, TypedKey};
 use raul_runner::STOP_GRACE;
 use serde_json::Value;
 use tauri::ipc::Channel;
@@ -40,7 +40,7 @@ const FAILED: u8 = 4;
     reason = "Tauri hands the arguments over by value"
 )]
 mod page {
-    use super::{Arc, Ask, Calls, Channel, Refused, RunEvent, State, Value};
+    use super::{Arc, Ask, Calls, Channel, Refused, RunEvent, State, TypedKey, Value};
 
     /// The jobs, as `raul schema` prints them.
     #[tauri::command(async)]
@@ -57,6 +57,19 @@ mod page {
     ) -> Result<String, Refused> {
         calls.start(ask, move |event| {
             // The page may be gone, and nobody else wants to hear of it.
+            let _ = events.send(event);
+        })
+    }
+
+    /// Saves the key of Nexus Mods that the player typed, and gives the id of the run. No request has the key, so it is an
+    /// argument of its own.
+    #[tauri::command(async)]
+    pub fn save_nexus_key(
+        calls: State<'_, Arc<Calls>>,
+        key: TypedKey,
+        events: Channel<RunEvent>,
+    ) -> Result<String, Refused> {
+        calls.save_nexus_key(key, move |event| {
             let _ = events.send(event);
         })
     }
@@ -184,6 +197,7 @@ fn run(only: Option<OnlyWindow>, size_file: PathBuf) -> i32 {
         .invoke_handler(tauri::generate_handler![
             page::describe,
             page::start,
+            page::save_nexus_key,
             page::cancel
         ])
         .setup(move |app| {

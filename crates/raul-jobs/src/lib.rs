@@ -52,6 +52,7 @@ use raul_job::{Registry, RegistryError, SpecError};
 
 use crate::family::Family;
 
+pub use account::TypedKey;
 pub use config_file::{
     FILE_NAME, FOLDER_ENV, INSTANCE_NAME, NewInstance, Settings, config_folder, env_from, load_env,
     parse,

@@ -2,42 +2,20 @@
 import type { Draft } from './setup'
 import assert from 'node:assert/strict'
 import { it } from 'node:test'
-import { isFirst, requestOf, takesFolder } from './setup'
+import { isFirst, requestOf } from './setup'
 
 const DRAFT: Draft = {
   game: '/games/New Vegas',
   place: 'listed',
   name: '',
   folder: '',
+  offered: '/games/raul-main',
   from: 'empty',
   mo2: '/old/mo2',
   profile: '',
   engine: 'nv-rs',
   pack: '',
   fallout3: '/games/Fallout 3',
-}
-function jobs(...names: string[]): Parameters<typeof takesFolder>[0] {
-  return {
-    jobs: [
-      {
-        name: 'setup',
-        path: ['setup'],
-        summary: '',
-        help: '',
-        changes: true,
-        params: names.map((name) => ({
-          name,
-          long: name,
-          kind: 'path' as const,
-          repeated: false,
-          required: false,
-          help: '',
-          default: null,
-        })),
-      },
-    ],
-
-  }
 }
 
 it('only what was chosen is asked for', () => {
@@ -60,12 +38,6 @@ it('only what was chosen is asked for', () => {
     package: '/downloads/ttw.mpi',
     fallout3: '/games/Fallout 3',
   })
-})
-
-it('whether a folder can be named is read from what the job takes', () => {
-  assert.equal(takesFolder(null), false)
-  assert.equal(takesFolder(jobs('game', 'instance')), false)
-  assert.equal(takesFolder(jobs('game', 'folder')), true)
 })
 
 it('the window opens with the setup only when there is no instance, or one that was never made', () => {

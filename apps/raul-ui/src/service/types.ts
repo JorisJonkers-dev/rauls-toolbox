@@ -84,6 +84,11 @@ export interface RaulService {
    * A run that has ended is not an error.
    */
   cancel: (run: string) => Promise<void>
+  /**
+   * Saves the key of Nexus Mods that the player typed, as `start` does with a job. The key is in no request, because a request is
+   * kept with its run. Only a service with a Raul behind it has this: nobody types a key into the demo.
+   */
+  saveNexusKey?: (key: string, on: (event: JobEvent<OutcomeOf<'account_nexus_key_set'>>) => void) => Promise<string>
 }
 
 /** What carries the service: the mock in the browser, or the desktop shell. It knows no types; what it gives is checked. */
@@ -99,4 +104,6 @@ export interface Wire {
   /** Applies a plan. It goes back as it came. */
   apply: (plan: Plan, on: (event: unknown) => void) => Promise<string>
   cancel: (run: string) => Promise<void>
+  /** Saves the key of Nexus Mods, when there is a Raul to save it. */
+  saveNexusKey?: (key: string, on: (event: unknown) => void) => Promise<string>
 }

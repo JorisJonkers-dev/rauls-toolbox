@@ -19,8 +19,9 @@
 //! leaves them alone. The Instance in `storage.root` is always in the list, by the name `default`, and is the current
 //! one as long as `current` does not name another. Which Profile is active is not here but in the Instance's own file.
 //!
-//! [`NewInstance`] adds an Instance to the list. It changes lines of the text and leaves the others as they are, because
-//! the file is the player's: their comments, their order and the keys that this build does not know stay.
+//! [`NewInstance`] adds an Instance to the list, for a job that makes one in a folder that it is told. It changes lines of
+//! the text and leaves the others as they are, because the file is the player's: their comments, their order and the keys
+//! that this build does not know stay.
 
 use std::collections::BTreeMap;
 use std::ffi::OsString;
@@ -29,6 +30,7 @@ use std::time::Duration;
 
 use nvbase_files::{Atomic, OsFs, SystemLock};
 use nvbase_jobs::Failure;
+use nvmod_instance::NvmodInstance;
 use nvplay_install::{Places, Platform};
 
 use crate::env::{Env, KnownInstance};
@@ -291,6 +293,70 @@ fn same_folder(one: &Path, other: &Path) -> bool {
             .is_ok_and(|one| std::fs::canonicalize(other).is_ok_and(|other| one == other))
 }
 
+/// Whether `folder` is `other` or lies in it. Links are followed where the folders exist.
+fn is_in(folder: &Path, other: &Path) -> bool {
+    folder.ancestors().any(|above| same_folder(above, other))
+}
+
+/// Why a new Instance cannot go to `folder`, seen from the Instances that are there: two that share files would break each
+/// other. What else a folder has to be, such as not there yet and not in the game, the jobs that make an Instance check.
+fn taken(instances: &[KnownInstance], folder: &Path) -> Option<String> {
+    for other in instances {
+        let name = &other.name;
+        let at = folder.display();
+        // Two names for one Instance would make it look like two.
+        if same_folder(&other.folder, folder) {
+            return Some(format!(
+                "{at} is already the Instance `{name}`; use that name"
+            ));
+        }
+        if is_in(folder, &other.folder) {
+            return Some(format!(
+                "{at} is inside the Instance `{name}`; choose another folder"
+            ));
+        }
+        if is_in(&other.folder, folder) {
+            return Some(format!(
+                "the Instance `{name}` is inside {at}; choose another folder"
+            ));
+        }
+    }
+    let above = folder.ancestors().skip(1);
+    above
+        .into_iter()
+        .find(|above| NvmodInstance::is_instance(above))
+        .map(|above| {
+            format!(
+                "{} is inside the Instance in {}; choose another folder",
+                folder.display(),
+                above.display()
+            )
+        })
+}
+
+/// `folder` from the root of the disk, as the settings hold it. A `..` is followed, because everything else compares
+/// folders by their parts.
+///
+/// # Errors
+///
+/// A refusal when a `..` comes after a folder that is not there.
+pub(crate) fn whole(folder: &Path) -> Result<PathBuf, Failure> {
+    let refused = |error: std::io::Error| {
+        Failure::refused(format!("{} is no folder: {error}", folder.display()))
+    };
+    let absolute = std::path::absolute(folder).map_err(refused)?;
+    let parts: Vec<_> = absolute.components().collect();
+    let up = parts
+        .iter()
+        .rposition(|part| *part == std::path::Component::ParentDir);
+    let Some(up) = up else {
+        return Ok(parts.iter().collect());
+    };
+    let there: PathBuf = parts[..=up].iter().collect();
+    let there = std::fs::canonicalize(there).map_err(refused)?;
+    Ok(there.join(parts[up + 1..].iter().collect::<PathBuf>()))
+}
+
 /// The settings `text` with the Instance `name` in `folder` in the list, and as the current one.
 fn with_instance(text: &str, name: &str, folder: &Path) -> Result<String, String> {
     let settings = parse(text)?;
@@ -314,17 +380,10 @@ fn with_instance(text: &str, name: &str, folder: &Path) -> Result<String, String
             other.folder.display()
         ));
     }
-    // Two names for one Instance would make it look like two.
     if known.is_none()
-        && let Some(other) = instances
-            .iter()
-            .find(|instance| same_folder(&instance.folder, folder))
+        && let Some(why) = taken(&instances, folder)
     {
-        return Err(format!(
-            "{} is already the Instance `{}`; use that name",
-            folder.display(),
-            other.name
-        ));
+        return Err(why);
     }
     let value = |text: &str| toml::Value::String(text.to_owned());
     let mut wanted: toml::Table = text.parse().map_err(|error| format!("{error}"))?;
@@ -375,6 +434,7 @@ pub struct NewInstance {
     file: PathBuf,
     before: Option<String>,
     after: String,
+    line: String,
 }
 
 impl NewInstance {
@@ -384,8 +444,8 @@ impl NewInstance {
     /// # Errors
     ///
     /// A refusal when the machine has no place for the settings, when the file cannot be read or added to, when the
-    /// name is of an Instance in another folder or cannot be a name, and when the folder is not absolute or is in the
-    /// list under another name.
+    /// name is of an Instance in another folder or cannot be a name, and when the folder is not absolute, is in the
+    /// list under another name, or lies in another Instance or around one.
     pub fn plan(env: &Env, name: &str, folder: &Path) -> Result<Self, Failure> {
         let file = env.settings_file.as_ref().ok_or_else(|| {
             Failure::refused(
@@ -398,20 +458,50 @@ impl NewInstance {
         let text = before.as_deref().unwrap_or("schema_version = 1\n");
         let after = with_instance(text, name, folder)
             .map_err(|why| Failure::refused(format!("{}: {why}", file.display())))?;
+        let is_listed = parse(text).is_ok_and(|settings| {
+            let known = env_from(&settings, None, None, None).instances;
+            known.iter().any(|instance| instance.name == name)
+        });
+        let line = if is_listed {
+            format!(
+                "make the Instance `{name}` the current one in the settings ({})",
+                file.display()
+            )
+        } else {
+            format!(
+                "add the Instance `{name}` in {} to the settings ({}), as the current one",
+                folder.display(),
+                file.display()
+            )
+        };
         Ok(Self {
             file,
             before,
             after,
+            line,
         })
     }
 
-    /// Writes the settings file, in one step.
+    /// What [`NewInstance::write`] would do, for a plan. None when the settings say it all already.
+    #[must_use]
+    pub fn line(&self) -> Option<&str> {
+        self.changes().then_some(self.line.as_str())
+    }
+
+    fn changes(&self) -> bool {
+        self.before.as_ref() != Some(&self.after)
+    }
+
+    /// Writes the settings file, in one step. It writes nothing when there is nothing to change.
     ///
     /// # Errors
     ///
     /// A refusal when the file has changed since the plan or another program is changing it, and a failure when it
     /// cannot be written.
     pub fn write(&self) -> Result<(), Failure> {
+        if !self.changes() {
+            return Ok(());
+        }
         self.replace(self.before.as_deref(), Some(&self.after), PATIENCE, || ())
     }
 
@@ -422,6 +512,9 @@ impl NewInstance {
     /// A refusal when the file has changed since it was written or another program is changing it, and a failure when
     /// it cannot be written.
     pub fn undo(&self) -> Result<(), Failure> {
+        if !self.changes() {
+            return Ok(());
+        }
         self.replace(Some(&self.after), self.before.as_deref(), PATIENCE, || ())
     }
 
@@ -632,6 +725,13 @@ mod tests {
         parse(&text)
     }
 
+    /// A settings file with this list.
+    fn listing(list: &[(&str, &Path)]) -> String {
+        let line = |(name, folder): &(&str, &Path)| format!("{name} = '{}'\n", folder.display());
+        let lines: String = list.iter().map(line).collect();
+        format!("[instances.folders]\n{lines}")
+    }
+
     fn known(settings: &Settings) -> (Vec<(String, PathBuf)>, Option<String>) {
         let env = env_from(settings, None, None, None);
         let instances = env.instances.into_iter().map(|i| (i.name, i.folder));
@@ -768,6 +868,90 @@ mod tests {
             (vec![default, one], Some("default".to_owned()))
         });
         assert!(!current.contains("\"default\" ="), "{current}");
+    }
+
+    #[test]
+    fn a_new_instance_shares_no_folder_with_another_one() {
+        let temp = tempfile::tempdir().unwrap();
+        let at = |name: &str| temp.path().join(name);
+        std::fs::create_dir_all(at("made").join("mods")).unwrap();
+        let text = listing(&[("made", &at("made")), ("later", &at("a").join("later"))]);
+        let refused = |folder: &Path| with_instance(&text, "new", folder).unwrap_err();
+        let inside = refused(&at("made").join("mods").join("new"));
+        assert!(inside.contains("inside the Instance `made`"), "{inside}");
+        let not_made = refused(&at("a").join("later").join("new"));
+        assert!(not_made.contains("the Instance `later`"), "{not_made}");
+        let around = refused(&at("a"));
+        assert!(around.contains("`later` is inside"), "{around}");
+        // One that the settings do not know, as other tools of Raul make them.
+        std::fs::create_dir(at("other")).unwrap();
+        std::fs::write(at("other").join(nvmod_instance::INSTANCE_FILE), "{}").unwrap();
+        let unknown = refused(&at("other").join("new"));
+        assert!(unknown.contains("inside the Instance in"), "{unknown}");
+        with_instance(&text, "new", &at("a").join("new")).unwrap();
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn a_link_into_another_instance_is_followed() {
+        let temp = tempfile::tempdir().unwrap();
+        let (made, link) = (temp.path().join("made"), temp.path().join("link"));
+        std::fs::create_dir(&made).unwrap();
+        std::os::unix::fs::symlink(&made, &link).unwrap();
+        let text = listing(&[("made", &made)]);
+        let why = with_instance(&text, "new", &link.join("new")).unwrap_err();
+        assert!(why.contains("inside the Instance `made`"), "{why}");
+    }
+
+    #[test]
+    fn a_folder_is_kept_whole_and_a_way_up_is_followed() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = std::fs::canonicalize(temp.path()).unwrap();
+        std::fs::create_dir(root.join("there")).unwrap();
+        let same = |folder: &Path, wanted: &Path| {
+            let found = whole(folder).unwrap();
+            assert!(found.is_absolute() && same_folder(found.parent().unwrap(), wanted));
+            assert_eq!(found.file_name().unwrap(), "new");
+        };
+        same(&root.join("new"), &root);
+        same(&root.join("there").join("..").join("new"), &root);
+        same(Path::new("new"), &std::env::current_dir().unwrap());
+        // Windows takes a way up without a look at the disk.
+        if cfg!(unix) {
+            let why = whole(&root.join("gone").join("..").join("new")).unwrap_err();
+            assert!(why.summary.contains("is no folder"), "{why}");
+        }
+        assert!(whole(Path::new("")).is_err());
+    }
+
+    #[test]
+    fn a_new_instance_says_what_it_does_to_the_settings() {
+        let temp = tempfile::tempdir().unwrap();
+        let file = temp.path().join(FILE_NAME);
+        let env = Env {
+            settings_file: Some(file.clone()),
+            ..Env::default()
+        };
+        let new = |name: &str| NewInstance::plan(&env, name, &temp.path().join(name)).unwrap();
+        let first = new("one");
+        let line = first.line().unwrap();
+        assert!(line.starts_with("add the Instance `one` in "), "{line}");
+        first.write().unwrap();
+        assert_eq!(new("one").line(), None, "it is there, and the current one");
+        new("two").write().unwrap();
+        let back = new("one");
+        let line = back.line().unwrap();
+        assert!(
+            line.starts_with("make the Instance `one` the current"),
+            "{line}"
+        );
+        // Without a change there is nothing to write and nothing to take back.
+        back.write().unwrap();
+        let before = std::fs::read_to_string(&file).unwrap();
+        let same = new("one");
+        same.write().unwrap();
+        same.undo().unwrap();
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), before);
     }
 
     #[test]

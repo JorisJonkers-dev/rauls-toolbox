@@ -23,7 +23,7 @@ use serde_json::Value;
 use crate::env::{Env, KnownInstance};
 use crate::family::Family;
 use crate::nvmod::carry;
-use crate::on_instance::{NamesInstance, on_instance};
+use crate::on_instance::{MakesInstance, NamesInstance, is_there, on_instance, on_new_instance};
 use crate::packages::size;
 
 /// How a job of `nvmod-api` ends.
@@ -201,9 +201,12 @@ pub(crate) const WITH_PATHS: Faces = Faces::only(Face::Cli).with(Face::Window);
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct InitRequest {
-    /// The name of the Instance to make, as the settings list it. Without it, the current Instance.
+    /// The name of the Instance to make. Without it, the current Instance.
     #[serde(default)]
     pub instance: Option<String>,
+    /// The folder where a new Instance goes, which is added to the settings. Without it, the settings know the Instance.
+    #[serde(default)]
+    pub folder: Option<PathBuf>,
     /// The folder of the copy of the game that the Instance is for. It is only read.
     pub game: PathBuf,
 }
@@ -225,9 +228,12 @@ pub struct InstanceMade {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ImportMo2Request {
-    /// The name of the Instance to make, as the settings list it. Without it, the current Instance.
+    /// The name of the Instance to make. Without it, the current Instance.
     #[serde(default)]
     pub instance: Option<String>,
+    /// The folder where a new Instance goes, which is added to the settings. Without it, the settings know the Instance.
+    #[serde(default)]
+    pub folder: Option<PathBuf>,
     /// The folder of the Mod Organizer 2 instance. It is only read.
     pub mo2: PathBuf,
     /// The folder of the copy of the game that the new Instance is for. It is only read.
@@ -241,6 +247,26 @@ pub struct ImportMo2Request {
 }
 
 names_instance!(InitRequest, ImportMo2Request);
+
+impl MakesInstance for InitRequest {
+    fn folder(&self) -> Option<&Path> {
+        self.folder.as_deref()
+    }
+
+    fn game(&self) -> Option<&Path> {
+        Some(&self.game)
+    }
+}
+
+impl MakesInstance for ImportMo2Request {
+    fn folder(&self) -> Option<&Path> {
+        self.folder.as_deref()
+    }
+
+    fn game(&self) -> Option<&Path> {
+        Some(&self.game)
+    }
+}
 
 /// Something that the import does not bring over.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
@@ -307,8 +333,9 @@ fn made_text(made: &InstanceMade) -> String {
 }
 
 const INIT_HELP: &str = "Makes an Instance: the folder that holds the Mods and the Profiles for one copy of the game. \
-The folder is the one the settings give for the name (--instance, or the current Instance) and must not exist yet. \
---game is the folder of a Steam or GOG copy of the game; it is only read, never changed. The command shows what it \
+A new one needs a name and a folder, which must not exist yet: --instance main --folder <folder>. It is added to the \
+settings and becomes the current Instance. Without --folder the command makes the Instance that the settings give for the \
+name, or the current one. --game is the folder of a Steam or GOG copy of the game; it is only read, never changed. The command shows what it \
 would make and asks first; --yes does not ask and --dry-run only shows. Exit code 2 when the folders do not allow it: \
 nothing was written then.";
 
@@ -320,13 +347,15 @@ fn init(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
         INIT_HELP,
         "profiles",
     )
+    .path_param("folder")
     .path_param("game")
     .faces(WITH_PATHS)
     .changes(true)
     .finish()?;
-    on_instance(
+    on_new_instance(
         env,
         spec,
+        is_there,
         |instance, request: &InitRequest, progress, cancel| {
             carry(
                 progress,
@@ -477,9 +506,10 @@ pub(crate) fn import_lines(
 }
 
 const IMPORT_HELP: &str = "Makes an Instance from one Profile of a Mod Organizer 2 instance: its Mods, its Mod list \
-and its Load order. The Mod Organizer 2 instance (--mo2) and the copy of the game (--game) are only read. The new \
-Instance goes to the folder the settings give for the name (--instance, or the current Instance), which must not \
-exist yet and must not lie inside the Mod Organizer 2 instance. Files become hard links where the disk allows it, and \
+and its Load order. The Mod Organizer 2 instance (--mo2) and the copy of the game (--game) are only read. A new Instance \
+needs a name and a folder: --instance main --folder <folder>. It is added to the settings and becomes the current one. \
+Without --folder it is the one that the settings give for the name, or the current one. The folder must not exist yet and \
+must not lie inside the Mod Organizer 2 instance. Files become hard links where the disk allows it, and \
 copies otherwise or with --copy. The command first reads the Profile and shows what it would bring over and what not, \
 and asks; --yes does not ask and --dry-run only shows. Exit code 2 when the files of the Profile contradict each other, \
 which the command names before it asks, or when the folders do not allow it; nothing was written in both cases. \
@@ -503,14 +533,16 @@ fn import_mo2(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
         IMPORT_HELP,
         "mo2-import",
     )
+    .path_param("folder")
     .path_param("mo2")
     .path_param("game")
     .faces(WITH_PATHS)
     .changes(true)
     .finish()?;
-    on_instance(
+    on_new_instance(
         env,
         spec,
+        is_there,
         |instance, request: &ImportMo2Request, progress, cancel| {
             let import = import_request(instance, request);
             carry(

@@ -14,7 +14,7 @@ use std::sync::Arc;
 
 use nvbase_jobs::{Failure, Outcome};
 use nvplay_install::Game;
-use raul_core::setup::{Request, Ttw};
+use raul_core::setup::{Request, Ttw, start};
 use raul_job::{Job, JobSpec, SpecError, Verdict};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -23,7 +23,7 @@ use crate::engine::EngineName;
 use crate::env::{Env, KnownInstance};
 use crate::family::Family;
 use crate::instance::{WITH_PATHS, names_instance};
-use crate::on_instance::on_instance;
+use crate::on_instance::{MakesInstance, on_new_instance};
 use crate::sort::source::Source;
 use crate::ttw::only_copy;
 
@@ -35,8 +35,10 @@ use crate::ttw::only_copy;
     reason = "one for each switch of the command line"
 )]
 pub(crate) struct SetupRequest {
-    /// The name of the Instance to set up, as the settings list it. Without it, the current Instance.
+    /// The name of the Instance to set up. Without it, the current Instance.
     pub instance: Option<String>,
+    /// The folder where a new Instance goes, which is added to the settings. Without it, the settings know the Instance.
+    pub folder: Option<PathBuf>,
     /// The folder of the copy of the game that the Instance is for. It is only read. A new setup needs it.
     pub game: Option<PathBuf>,
     /// The folder of a Mod Organizer 2 instance to import, instead of making an empty Instance. It is only read.
@@ -72,6 +74,29 @@ pub(crate) struct SetupRequest {
 }
 
 names_instance!(SetupRequest);
+
+impl MakesInstance for SetupRequest {
+    fn folder(&self) -> Option<&Path> {
+        self.folder.as_deref()
+    }
+
+    fn game(&self) -> Option<&Path> {
+        self.game.as_deref()
+    }
+
+    fn begins(&self) -> bool {
+        !(self.resume || self.restart)
+    }
+}
+
+/// Whether a setup that did not end left an Instance to go on with: a step has ended, or another command works in it. What
+/// a first step that was cut off left is not one, and the message says to delete it.
+fn stays(env: &Env, instance: &KnownInstance) -> bool {
+    let folder = &instance.folder;
+    start::is_made(folder)
+        && (start::journal(folder).is_ok_and(|journal| !journal.finished().is_empty())
+            || env.lock(folder, "setup").is_err())
+}
 
 /// A step of the setup.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
@@ -239,13 +264,14 @@ fn asked(env: &Env, instance: &KnownInstance, request: &SetupRequest) -> Result<
 const HELP: &str = "Makes an Instance that is ready to play in one run, from a copy of the game (--game), which is only \
 read. In this order it makes the Instance and its first Profile, or imports a Profile of Mod Organizer 2 (--mo2), \
 installs Tale of Two Wastelands (--package), installs Mods (--mod, once for each), builds the Staging tree, sorts the Load \
-order and checks the result. The Instance goes to the folder the settings give for its name, which must not exist yet. The \
-command first reads everything it was given, shows what it will do and asks; --yes does not ask and --dry-run only shows. \
-A run that stops or fails keeps what it made: --resume goes on with the step that is next, and --restart removes the \
-Instance. --restart refuses when something in the Instance was changed since, and it never touches the game or Mod \
-Organizer 2. The exit code is 0 when the Instance is ready, 2 when it was refused before anything changed, 3 when the \
-Instance does not pass the check at the end, 4 when a step failed or the run was stopped, and 5 when the options do not go \
-together.";
+order and checks the result. A new Instance needs a name and a folder, which must not exist yet: --instance main --folder \
+<folder>. It is added to the settings and becomes the current one; when the first step does not end, it is taken out again. \
+Without --folder it is the one that the settings give for the name, or the current one. The command first reads \
+everything it was given, shows what it will do and asks; --yes does not ask and --dry-run only shows. A run that stops or \
+fails keeps what it made: --resume goes on with the step that is next, and --restart removes the Instance. --restart \
+refuses when something in the Instance was changed since, and it never touches the game or Mod Organizer 2. The exit code \
+is 0 when the Instance is ready, 2 when it was refused before anything changed, 3 when the Instance does not pass the \
+check at the end, 4 when a step failed or the run was stopped, and 5 when the options do not go together.";
 
 /// `setup`, with the masterlist from `source`.
 fn setup_with(env: &Env, source: &Source) -> Result<Arc<dyn Job>, SpecError> {
@@ -256,6 +282,7 @@ fn setup_with(env: &Env, source: &Source) -> Result<Arc<dyn Job>, SpecError> {
         "setup-pipeline",
     );
     for path in [
+        "folder",
         "game",
         "mo2",
         "package",
@@ -270,9 +297,10 @@ fn setup_with(env: &Env, source: &Source) -> Result<Arc<dyn Job>, SpecError> {
     let spec = spec.faces(WITH_PATHS).changes(true).finish()?;
     let (planning, planned_with) = (env.clone(), source.clone());
     let (running, run_with) = (env.clone(), source.clone());
-    on_instance(
+    on_new_instance(
         env,
         spec,
+        stays,
         move |instance, request: &SetupRequest, progress, cancel| match asked(
             &planning, instance, request,
         ) {

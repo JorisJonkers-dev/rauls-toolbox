@@ -9,7 +9,7 @@ origin = "ours"
 id = "create"
 title = "Create an Instance with its folders and settings, from the window or the command line"
 status = "implemented"
-notes = "`raul config set storage.root` says where, and `raul instance init` or `raul setup` makes it."
+notes = "`raul setup` or `raul instance init` makes it in the folder of `--folder`, and adds it to the settings."
 
 [[item]]
 id = "base_refused"
