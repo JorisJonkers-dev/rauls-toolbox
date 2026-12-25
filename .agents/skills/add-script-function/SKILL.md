@@ -35,7 +35,7 @@ Role: builder.
 - Never guess an opcode. A row without one is complete.
 - Write the summary in your own words. Where the page leaves a part of the row open, or states it in two ways, leave that part out of the row, write the question into `specs/script/function-rows.md` with a claim tagged `hypothesis`, and add no row when the open part is one a row must state.
 - `built = true` goes on a row only together with its body. Without a body the key is left out.
-- A body reaches the outside only through its `Host`. It reads no global and opens no file.
+- A body reaches the outside only through its `BodyCtx`, and gets the capabilities that its row names in `needs`. It reads no global and opens no file.
 - Text shown to the player comes from the player's data files at run time, never from the body.
 - Edit no list: the build finds the group file and the body file.
 

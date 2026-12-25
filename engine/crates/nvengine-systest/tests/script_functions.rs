@@ -2,19 +2,25 @@
 
 //! Joins `nvdata-script` (rows), `nvsim-script` (table and simulation bodies),
 //! `nvengine-extenders` (client bodies) and `nvengine-app` (wiring). No lower level can show
-//! that the engine's own plugin list ends with a table in which every row that says it is built has its body,
-//! and no other row has one. The functions called here are synthetic examples.
+//! that the engine's own plugin list ends with a table in which every row that says it is built has
+//! its body and every capability it needs, and no other row has a body. The functions called here
+//! are synthetic examples.
 
 use bevy::app::App;
 use nvengine_app::EnginePlugins;
-use nvengine_extenders::{BindingProblems, ClientHost, ScriptFunctions};
-use nvsim_script::{CallError, RecordingHost, Value};
+use nvengine_extenders::{BindingProblems, ScriptFunctions};
+use nvsim_core::{Origin, SystemId};
+use nvsim_script::{CallError, Recording, Value};
 
 fn engine() -> App {
     let mut app = App::new();
     app.add_plugins(EnginePlugins);
     app.update();
     app
+}
+
+fn asked() -> Recording {
+    Recording::new(Origin::System(SystemId("a test")))
 }
 
 #[test]
@@ -56,11 +62,11 @@ fn no_row_counts_as_built_without_a_body_in_the_engine() {
 fn a_documented_function_without_a_body_says_so_when_it_is_called() {
     let app = engine();
     let table = &app.world().resource::<ScriptFunctions>().0;
-    let mut host = ClientHost::default();
+    let mut asked = asked();
     for name in ["ListGetCount", "dk", "GetNVSEVersion"] {
         let row = table.catalogue().by_name(name).expect("the row");
         assert_eq!(
-            table.call(&mut host, name, &[]),
+            table.call(&mut asked.ctx(), name, &[]),
             Err(CallError::NoBody(row.name.clone())),
             "{name}"
         );
@@ -71,29 +77,19 @@ fn a_documented_function_without_a_body_says_so_when_it_is_called() {
 fn a_simulation_body_and_a_client_body_run_through_the_engine_table() {
     let app = engine();
     let table = &app.world().resource::<ScriptFunctions>().0;
-    let mut host = ClientHost::default();
+    let mut asked = asked();
+    let sum = [Value::Int(1), Value::Int(2)];
     assert_eq!(
-        table.call(&mut host, "ExampleAdd", &[Value::Int(1), Value::Int(2)]),
+        table.call(&mut asked.ctx(), "ExampleAdd", &sum),
         Ok(Value::Int(3))
     );
     assert_eq!(
-        table.call(&mut host, "ExampleClientBeep", &[]),
+        table.call(&mut asked.ctx(), "ExampleClientBeep", &[]),
         Ok(Value::Int(1))
     );
     assert_eq!(
-        table.call(&mut host, "exampleclientbeep", &[Value::Int(2)]),
-        Ok(Value::Int(3))
+        table.call(&mut asked.ctx(), "exampleclientbeep", &[Value::Int(2)]),
+        Ok(Value::Int(2))
     );
-    assert_eq!(host.example.beeps, 3);
-}
-
-#[test]
-fn a_client_body_says_so_when_the_host_has_no_client() {
-    let app = engine();
-    let table = &app.world().resource::<ScriptFunctions>().0;
-    let mut headless = RecordingHost::default();
-    assert_eq!(
-        table.call(&mut headless, "ExampleClientBeep", &[]),
-        Err(CallError::HostLacks("client"))
-    );
+    assert_eq!(asked.sound.sounds.len(), 3);
 }

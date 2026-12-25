@@ -4,53 +4,77 @@
 //! describe no function of the game or of any script extender. They show the shape of a
 //! client-side body file.
 
-use nvsim_script::{CallError, FunctionTable, Host, Value, extension};
+use nvdata_resolve::{FormId, LocalId};
+use nvsim_script::{BodyCtx, CallError, FunctionTable, Value};
 
-use crate::ExampleClient;
+/// SYNTHETIC. The form of the beep. It is no form of a plugin, so nobody hears anything.
+const BEEP: FormId = FormId::run_time(LocalId::MAX);
+
+/// The most beeps of one call. Every beep is an event, and a script gives the number.
+const MOST: i64 = 100;
 
 /// Binds the bodies of this file. The build calls it; nobody lists this file.
 pub fn register(table: &mut FunctionTable) {
     table.register("ExampleClientBeep", example_client_beep);
 }
 
-fn example_client_beep(host: &mut dyn Host, args: &[Value]) -> Result<Value, CallError> {
+fn example_client_beep(ctx: &mut BodyCtx<'_>, args: &[Value]) -> Result<Value, CallError> {
     let times = args.first().and_then(Value::as_int).unwrap_or(1);
-    let times = u32::try_from(times)
-        .map_err(|_| CallError::Failed("ExampleClientBeep needs a count from 0".to_owned()))?;
-    let client = extension::<ExampleClient>(host).ok_or(CallError::HostLacks("client"))?;
-    client.beeps = client.beeps.saturating_add(times);
-    Ok(Value::Int(i64::from(client.beeps)))
+    if !(0..=MOST).contains(&times) {
+        let reason = format!("ExampleClientBeep needs a count from 0 to {MOST}");
+        return Err(CallError::Failed(reason));
+    }
+    let sound = ctx.sound()?;
+    for _ in 0..times {
+        sound.play(BEEP, None);
+    }
+    Ok(Value::Int(times))
 }
 
 #[cfg(test)]
 mod tests {
-    use nvsim_script::RecordingHost;
+    use nvdata_script::Capability;
+    use nvsim_core::{Origin, SystemId};
+    use nvsim_script::Recording;
+    use nvsim_script::capabilities::{RecordingLog, SoundPlayed};
 
     use super::*;
-    use crate::ClientHost;
 
-    #[test]
-    fn the_body_counts_on_the_client_and_defaults_to_one() {
-        let mut host = ClientHost::default();
-        assert_eq!(example_client_beep(&mut host, &[]), Ok(Value::Int(1)));
-        assert_eq!(
-            example_client_beep(&mut host, &[Value::Int(3)]),
-            Ok(Value::Int(4))
-        );
-        assert_eq!(host.example.beeps, 4);
+    fn asked() -> Recording {
+        Recording::new(Origin::System(SystemId("a test")))
     }
 
     #[test]
-    fn a_negative_count_and_a_headless_host_are_refused() {
-        let mut host = ClientHost::default();
-        assert!(matches!(
-            example_client_beep(&mut host, &[Value::Int(-1)]),
-            Err(CallError::Failed(_))
-        ));
-        let mut headless = RecordingHost::default();
-        assert_eq!(
-            example_client_beep(&mut headless, &[]),
-            Err(CallError::HostLacks("client"))
-        );
+    fn the_body_plays_as_many_sounds_as_it_says_and_one_without_a_number() {
+        for (args, times) in [
+            (vec![], 1),
+            (vec![Value::Int(0)], 0),
+            (vec![Value::Int(MOST)], MOST),
+        ] {
+            let mut asked = asked();
+            let count = example_client_beep(&mut asked.ctx(), &args);
+            assert_eq!(count, Ok(Value::Int(times)));
+            let (sound, at) = (BEEP, None);
+            let beeps = vec![SoundPlayed { sound, at }; usize::try_from(times).unwrap()];
+            assert_eq!(asked.sound.sounds, beeps);
+        }
+    }
+
+    #[test]
+    fn a_count_below_zero_or_beyond_the_most_plays_nothing() {
+        let mut asked = asked();
+        for times in [-1, MOST + 1, i64::MAX] {
+            let refused = example_client_beep(&mut asked.ctx(), &[Value::Int(times)]);
+            assert!(matches!(refused, Err(CallError::Failed(_))), "{times}");
+        }
+        assert_eq!(asked, self::asked());
+    }
+
+    #[test]
+    fn without_sounds_the_body_says_which_word_its_row_lacks() {
+        let (mut log, origin) = (RecordingLog::default(), asked().origin);
+        let mut ctx = BodyCtx::new(&mut log, &origin);
+        let refused = example_client_beep(&mut ctx, &[]);
+        assert_eq!(refused, Err(CallError::NotNamed(Capability::Sound)));
     }
 }

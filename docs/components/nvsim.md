@@ -11,11 +11,11 @@ Game simulation, one crate per game system, written from `specs/`. Never Bevy, n
 | [`nvsim-world`](../../crates/nvsim-world/) | domain | What a plugin places in the world: each reference from its record to its position in play, its row, its command, its event and its save section. The pattern for every later domain. |
 | [`nvsim-game`](../../crates/nvsim-game/) | domain | The domains joined into one simulation: it starts from the plugins, saves, and goes on from a save. |
 | [`nvsim-testkit`](../../crates/nvsim-testkit/) | testkit | What the tests share: generated plugins, and whole games with their commands from a seed. |
-| [`nvsim-script`](../../crates/nvsim-script/) | domain | The table that binds script function rows to their bodies, and the host those bodies run against. |
+| [`nvsim-script`](../../crates/nvsim-script/) | domain | The table that binds script function rows to their bodies, and the capabilities those bodies are given: the log, messages and sounds. |
 
-## The host-trait pattern
+## Capability traits
 
-Every crate here meets the outside through a host trait of its own ([docs/extension-points.md](../extension-points.md)).
+A crate here meets the outside only through small traits, one for each purpose. Each has a null fake, a recording fake for tests and one bridge to the real thing. Those that script functions use are in `nvsim-script` ([docs/extension-points.md](../extension-points.md#2-capability-traits-of-the-simulation)).
 
 ## Tests
 

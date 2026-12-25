@@ -99,11 +99,10 @@ How to add a function:
    `nvsim_script::Body`, and one `table.register("<Name>", <body>)` line in that file's
    `register` function. A new file needs only `pub fn register(table: &mut FunctionTable)`;
    the build finds it.
-4. A body reaches the outside only through what it is given. Today that is `Host`, of which a
-   new body uses `log` and nothing else. **Decided, not built**: the body gets a context with one small trait per
-   domain, and its row names the ones it needs, so that a missing one is found when the table is
-   built and not in the middle of a call ([section 2](#2-capability-traits-of-the-simulation)).
-   The example `example_client.rs` still asks for its part by type; do not copy that.
+4. A body reaches the outside only through the `BodyCtx` it is given: the log, and the
+   capabilities that its row names in `needs`. A capability that the program does not offer is
+   found when the table is built, and not in the middle of a call
+   ([section 2](#2-capability-traits-of-the-simulation)).
 5. Test the body next to it, including what it refuses. Format the file with
    `rustfmt --edition 2024 <file>`: `cargo fmt` does not find modules that only generated
    code declares.
@@ -117,9 +116,10 @@ per crate.
 
 ## 2. Capability traits of the simulation
 
-Every `nvsim` crate owns small traits for what it needs from the outside. Whoever runs the
-crate implements them: the engine with real parts, a test with a recording fake. The crate never
-reaches for a global, a window or the engine.
+What script bodies need from the outside is a small trait each, in
+`crates/nvsim-script/src/capabilities/`, one file for one trait. A trait that is about the state of
+the game is implemented by the crate of its domain. A body never reaches for a global, a window or
+the engine.
 
 One trait serves one domain and one purpose, such as writing to the log, playing a sound or
 showing a message. A body or a system asks for the traits it needs and for no others. Each trait
@@ -129,18 +129,18 @@ has three implementations and no more:
 - a **recording fake** that keeps what was asked, for tests;
 - **one bridge** to the real thing.
 
-**Decided, not built** (D11 in [design/README.md](design/README.md), and
-[Capability traits](design/engine-extension.md#capability-traits-d11)). Today there is one trait,
-`nvsim_script::Host`, with the log and a method that hands out any type at all, and
-`RecordingHost` for tests. The traits above replace it.
+The traits of today are `Log`, `Ui` and `Sound`. The bridges of `Ui` and `Sound` write an event into
+the event log, which the engine reads like any other. The other words of `needs` get their trait
+with the first body that needs it
+([Capability traits](design/engine-extension.md#capability-traits-d11)).
 
 How to extend:
 
 1. A body or system needs something new from the outside. Check that a spec describes it.
 2. See whether it changes the state of the game. Then it is no new way out: a body calls the
    functions of the domain, which it is given as a trait too, and everyone else sends a command.
-3. Otherwise add a method to the trait of that domain, or a trait when the domain has none. Do
-   not widen `Host` for a part that only some bodies need, and do not reach the part by its type.
+3. Otherwise add a method to the trait of that domain, or a trait when the domain has none, and
+   add its word to `WITH_A_TRAIT`.
 4. Write the null fake, the recording fake and the bridge in the same change, and a test that
    uses the recording fake.
 

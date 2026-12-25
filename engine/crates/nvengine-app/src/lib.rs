@@ -13,6 +13,7 @@ use bevy::app::{PluginGroup, PluginGroupBuilder};
 use nvengine_extenders::ExtenderPlugins;
 use nvengine_loop::LoopPlugins;
 use nvengine_mirror::MirrorPlugins;
+use nvengine_render::RenderPlugins;
 use nvengine_world::WorldPlugins;
 
 /// Every plugin group of the engine, in the order they are added.
@@ -28,6 +29,7 @@ impl PluginGroup for EnginePlugins {
             .add_group(LoopPlugins)
             .add_group(MirrorPlugins)
             .add_group(WorldPlugins)
+            .add_group(RenderPlugins)
             .add_group(ExtenderPlugins)
     }
 }

@@ -99,7 +99,7 @@ Both are optional. A group file with a word that is not listed here does not rea
 | `time` | The clock and the calendar of the game |
 | `script` | The state of the running script and of the mod it belongs to |
 
-The list is provisional: it follows the domains of the design, and no capability trait exists yet. A capability is added together with the first row that needs it. On a row that is not sorted yet, an empty `needs` says nothing.
+The list is provisional: it follows the domains of the design. `log`, `ui` and `sound` have a trait in [nvsim-script](../nvsim-script#capabilities); the others get theirs with the first body that needs it. On a row that is not sorted yet, an empty `needs` says nothing.
 
 `effect` says whether the function reads or writes.
 
@@ -110,7 +110,7 @@ The list is provisional: it follows the domains of the design, and no capability
 | `both` | Changes something and returns a value that a caller needs at once | Cannot be called |
 | `unsorted` | Nobody sorted the row yet. A row without `effect` is this. | Cannot be called |
 
-The design behind both is in [engine-extension.md](../../docs/design/engine-extension.md) (Capability traits) and [code-mods.md](../../docs/design/code-mods.md) (Calling the function table). Nothing reads the two fields yet: the table that binds bodies checks `needs` against its host when the capability traits exist.
+The design behind both is in [engine-extension.md](../../docs/design/engine-extension.md) (Capability traits) and [code-mods.md](../../docs/design/code-mods.md) (Calling the function table). The table that binds bodies refuses a body whose `needs` the program does not offer, and gives a body only what its row names. Nothing reads `effect` yet.
 
 ## State
 

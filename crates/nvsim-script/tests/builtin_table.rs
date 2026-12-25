@@ -3,19 +3,30 @@
 //! The shipped rows and the bodies of this crate, joined through the public API.
 
 use nvdata_script::Catalogue;
-use nvsim_script::{BindProblem, CallError, FunctionTable, RecordingHost, Value, functions};
+use nvsim_core::{Origin, SystemId};
+use nvsim_script::capabilities::WITH_A_TRAIT;
+use nvsim_script::{BindProblem, CallError, FunctionTable, Recording, Value, functions};
 
 fn table() -> FunctionTable {
-    let mut table = FunctionTable::new(Catalogue::builtin().expect("the catalogue reads"));
+    let catalogue = Catalogue::builtin().expect("the catalogue reads");
+    let mut table = FunctionTable::new(catalogue, &WITH_A_TRAIT);
     functions::register(&mut table);
     table
 }
 
+fn recording() -> Recording {
+    Recording::new(Origin::System(SystemId("a test")))
+}
+
 #[test]
 fn the_synthetic_function_runs_through_the_table() {
-    let mut host = RecordingHost::default();
+    let mut asked = recording();
     assert_eq!(
-        table().call(&mut host, "ExampleAdd", &[Value::Int(40), Value::Int(2)]),
+        table().call(
+            &mut asked.ctx(),
+            "ExampleAdd",
+            &[Value::Int(40), Value::Int(2)]
+        ),
         Ok(Value::Int(42))
     );
 }
@@ -41,9 +52,9 @@ fn a_row_whose_body_lives_in_the_engine_is_reported_here_and_cannot_run_headless
             .problems()
             .contains(&BindProblem::RowWithoutBody("ExampleClientBeep".to_owned()))
     );
-    let mut host = RecordingHost::default();
+    let mut asked = recording();
     assert_eq!(
-        table.call(&mut host, "ExampleClientBeep", &[]),
+        table.call(&mut asked.ctx(), "ExampleClientBeep", &[]),
         Err(CallError::NoBody("ExampleClientBeep".to_owned()))
     );
 }
@@ -64,9 +75,9 @@ fn a_row_from_documentation_has_no_body_and_is_no_problem() {
             .problems()
             .contains(&BindProblem::RowWithoutBody("ListGetCount".to_owned()))
     );
-    let mut host = RecordingHost::default();
+    let mut asked = recording();
     assert_eq!(
-        table.call(&mut host, "ListGetCount", &[]),
+        table.call(&mut asked.ctx(), "ListGetCount", &[]),
         Err(CallError::NoBody("ListGetCount".to_owned()))
     );
 }

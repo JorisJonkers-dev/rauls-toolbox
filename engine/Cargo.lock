@@ -2822,6 +2822,7 @@ dependencies = [
  "nvengine-extenders",
  "nvengine-loop",
  "nvengine-mirror",
+ "nvengine-render",
  "nvengine-world",
  "nvplay-contract",
  "tracing",
@@ -2855,7 +2856,9 @@ version = "0.0.0"
 dependencies = [
  "bevy",
  "nvbase-discover",
+ "nvdata-resolve",
  "nvdata-script",
+ "nvsim-core",
  "nvsim-script",
 ]
 
@@ -2891,6 +2894,20 @@ dependencies = [
 [[package]]
 name = "nvengine-modsdk"
 version = "0.0.0"
+
+[[package]]
+name = "nvengine-render"
+version = "0.0.0"
+dependencies = [
+ "bevy",
+ "nvbase-digest",
+ "nvdata-resolve",
+ "nvengine-loop",
+ "nvengine-mirror",
+ "nvengine-world",
+ "nvsim-core",
+ "nvsim-world",
+]
 
 [[package]]
 name = "nvengine-systest"
@@ -2983,7 +3000,9 @@ name = "nvsim-script"
 version = "0.0.0"
 dependencies = [
  "nvbase-discover",
+ "nvdata-resolve",
  "nvdata-script",
+ "nvsim-core",
  "workspace-hack",
 ]
 
