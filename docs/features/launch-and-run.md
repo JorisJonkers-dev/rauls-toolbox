@@ -55,6 +55,23 @@ in the prefix for it. It refuses for the same reasons as `raul play`. The lines 
 the terminal. When it has ended, `raul run` says its exit code and which saves changed, and ends with exit code 1 when the
 program did not end with 0. No backup of the saves is made for it. The game itself starts with `raul play`.
 
+## Keep a list of programs
+
+```sh
+raul exec list                         # the programs that `raul run` starts by title; --all shows the hidden ones too
+raul exec add "Mod Editor" ~/tools/editor.exe --arguments '-d "%DATA%"'
+raul exec edit "Mod Editor" --new-title Editor --hidden
+raul exec remove Editor
+raul exec import ~/mo2                 # the programs of a Mod Organizer 2 instance, which is only read
+```
+
+The list belongs to the Instance and is in its file. A title is free text and ignores case; `game` and the names of the
+engines cannot be one. In the arguments `%DATA%` is the folder of the merged Mods, `%INSTANCE%` that of the Instance and
+`%PROFILE%` the name of the Profile, as Wine writes them for a Windows program. A program that is added must exist, and a path
+that is not whole starts from the folder you are in. An import takes the programs that are on a drive of this machine
+(under Wine drive `Z:`) and whose title is free, and names the others. It does not look whether each program is there.
+`nvmod exec` keeps the same list.
+
 ## Choose the engine
 
 ```sh

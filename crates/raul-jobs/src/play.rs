@@ -2,6 +2,7 @@
 
 //! Starting the game or a program: `raul play`, `raul run` and `raul exec`.
 
+mod exec;
 mod game;
 mod original;
 mod program;
@@ -16,7 +17,10 @@ const PAGE: &str = "launch-and-run";
 
 /// The jobs and the groups of this family.
 pub(crate) fn family(env: &Env) -> Result<Family, SpecError> {
-    Ok(Family::new().job(game::play(env)?).job(program::run(env)?))
+    exec::jobs(
+        env,
+        Family::new().job(game::play(env)?).job(program::run(env)?),
+    )
 }
 
 #[cfg(test)]

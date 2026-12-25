@@ -464,3 +464,81 @@ fn a_job_that_is_cancelled_before_the_start_starts_nothing() {
     assert!(matches!(ended, Outcome::Cancelled), "{ended:?}");
     assert!(programs.asked.lock().unwrap().is_empty());
 }
+
+#[test]
+fn exec_keeps_a_list_of_programs_that_run_starts_by_their_title() {
+    let (world, programs) = with_programs(with_a_save(), Outcome::Completed(0), None);
+    world.write("tool", b"made up");
+    let tool = world.folder().join("tool");
+    let list = &["exec", "list"];
+    assert_eq!(
+        world.ok(list, json!({})).text,
+        "no program is in the list; add one with `raul exec add`"
+    );
+    let add = json!({"title": "Editor", "binary": tool, "arguments": "-d \"%DATA%\""});
+    let plan = world.plan(&["exec", "add"], add.clone());
+    let shown = format!("`Editor`: {} -d \"%DATA%\"", tool.display());
+    assert_eq!(plan.changes, [format!("add {shown}")]);
+    world.ok(&["exec", "add"], add.clone());
+    assert_eq!(world.ok(list, json!({})).text, shown);
+    let why = world.refused(&["exec", "add"], add);
+    assert!(why.contains("`Editor` exists already"), "{why}");
+
+    let done = world.ok(RUN, json!({"program": "editor", "no_stage": true}));
+    assert_eq!(done.value["program"], "Editor");
+    let asked = programs.asked.lock().unwrap();
+    let data = asked[0].env["NVMOD_DATA_DIR"].as_str();
+    assert_eq!(asked[0].args, ["-d", data]);
+
+    let edit = &["exec", "edit"];
+    let done = world.ok(
+        edit,
+        json!({"title": "Editor", "new_title": "Old Editor", "arguments": "", "hidden": true}),
+    );
+    let now = format!("`Old Editor`: {} (hidden)", tool.display());
+    assert_eq!(done.text, format!("done: change {shown} to {now}"));
+    assert_eq!(
+        world.ok(list, json!({})).text,
+        "no program is in the list; add one with `raul exec add`\n1 hidden; --all lists them too"
+    );
+    assert_eq!(world.ok(list, json!({"all": true})).text, now);
+    let both = json!({"title": "Old Editor", "hidden": true, "visible": true});
+    assert!(world.refused(edit, both).contains("exclude each other"));
+
+    let remove = &["exec", "remove"];
+    let done = world.ok(remove, json!({"title": "old editor"}));
+    assert_eq!(done.text, format!("done: take {now} off the list"));
+    let why = world.refused(remove, json!({"title": "old editor"}));
+    assert!(why.contains("no entry titled"), "{why}");
+    assert!(tool.is_file(), "only the list changed");
+}
+
+// On Windows every drive letter is a path of this machine, so nothing is left out for its drive.
+#[cfg(unix)]
+#[test]
+fn exec_import_adds_what_is_on_this_machine_and_names_the_rest() {
+    let world = World::new();
+    let why = world.refused(&["exec", "import"], json!({"mo2": world.game()}));
+    assert!(why.contains("ModOrganizer.ini"), "{why}");
+    let mo2 = world.root().join("mo2");
+    let ini = mo2.join("ModOrganizer.ini");
+    let mut text = std::fs::read_to_string(&ini).unwrap();
+    text.push_str(
+        "\n[customExecutables]\nsize=3\n1\\title=Far\n1\\binary=D:/far/tool.exe\n2\\title=Near\n2\\binary=Z:/near/tool.exe\n3\\title=NVEngine\n3\\binary=Z:/near/engine.exe\n",
+    );
+    std::fs::write(&ini, text).unwrap();
+    let request = json!({"mo2": mo2});
+    let plan = world.plan(&["exec", "import"], request.clone());
+    assert_eq!(plan.changes.len(), 3, "{:?}", plan.changes);
+    assert!(plan.changes[0].starts_with("add `Near`: "));
+    assert!(plan.changes[1].starts_with("note: `Far`: the binary `D:/far/tool.exe`"));
+    assert!(plan.changes[2].starts_with("note: `NVEngine`: not imported"));
+    world.ok(&["exec", "import"], request.clone());
+    let done = world.ok(&["exec", "list"], json!({}));
+    assert_eq!(done.value["programs"][0]["title"], "Near");
+    // A second import finds the title taken.
+    assert_eq!(
+        world.ok(&["exec", "import"], request).text,
+        "nothing to change"
+    );
+}

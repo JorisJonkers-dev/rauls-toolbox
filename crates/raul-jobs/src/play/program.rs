@@ -14,7 +14,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use super::session::{self, Around, around, lists, profile_of, staging, then, words};
-use crate::engine::EngineName;
 use crate::env::{Env, KnownInstance};
 use crate::instance::{WITH_PATHS, names_instance};
 use crate::nvmod::carry;
@@ -73,13 +72,7 @@ struct StartPlan {
 
 /// Why `program` is not for this command.
 fn not_a_program(program: &str) -> Option<Failure> {
-    let engine = match program.to_ascii_lowercase().as_str() {
-        "game" => EngineName::Original,
-        "nv-rs" => EngineName::NvRs,
-        "nvengine" => EngineName::NvEngine,
-        _ => return None,
-    };
-    let engine = engine.word();
+    let engine = run::engine_of_title(program)?.engine();
     Some(Failure::refused(format!(
         "`{program}` is the game and not a program of the list: `raul play --engine {engine}` starts it"
     )))

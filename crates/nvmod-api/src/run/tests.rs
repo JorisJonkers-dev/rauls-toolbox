@@ -382,3 +382,67 @@ fn the_profile_is_placed_in_the_prefix_and_what_the_game_changes_there_comes_bac
     let kept = world.root().join("profiles/Default/falloutprefs.ini");
     assert!(std::fs::read_to_string(kept).unwrap().contains("iSize W"));
 }
+
+#[test]
+fn the_list_of_programs_changes_only_when_it_is_no_dry_run_and_the_program_exists() {
+    let world = World::new();
+    write_file(&world.root(), "editor.exe", b"made up");
+    let binary = world.root().join("editor.exe").display().to_string();
+    let program = |title: &str, binary: &str| Executable {
+        title: title.to_owned(),
+        binary: binary.to_owned(),
+        arguments: "-d \"%DATA%\"".to_owned(),
+        working_directory: None,
+        steam_app_id: None,
+        hidden: false,
+    };
+    let change = |change: &ProgramChange, dry_run| {
+        change_programs(
+            &world.root(),
+            change,
+            dry_run,
+            &mut crate::NoProgress,
+            &CancelToken::new(),
+        )
+        .map(|outcome| outcome.done().unwrap())
+    };
+    let listed = || {
+        programs(&world.root(), &mut crate::NoProgress, &CancelToken::new())
+            .unwrap()
+            .done()
+            .unwrap()
+    };
+    let add = ProgramChange::Add(program("Editor", &binary));
+    let planned = change(&add, true).unwrap();
+    assert_eq!(listed(), []);
+    assert_eq!(change(&add, false).unwrap(), planned);
+    assert_eq!(listed(), planned.after);
+    let edit = ProgramChange::Edit {
+        title: "EDITOR".to_owned(),
+        patch: Patch {
+            hidden: Some(true),
+            ..Patch::default()
+        },
+    };
+    let done = change(&edit, false).unwrap();
+    assert_eq!((done.before.len(), done.after.len()), (1, 1));
+    assert!(done.after[0].hidden && !done.before[0].hidden);
+    for refused in [
+        ProgramChange::Add(program("Editor", &binary)),
+        ProgramChange::Add(program("Other", "/no/such/program")),
+        ProgramChange::Add(program("Game", &binary)),
+        ProgramChange::Add(program("nvengine", &binary)),
+        ProgramChange::Remove {
+            title: "Other".to_owned(),
+        },
+        ProgramChange::Import { mo2: world.root() },
+    ] {
+        let error = change(&refused, false).unwrap_err();
+        assert_eq!(error.kind, ErrorKind::Refused, "{refused:?}");
+    }
+    let remove = ProgramChange::Remove {
+        title: "editor".to_owned(),
+    };
+    assert_eq!(change(&remove, false).unwrap().after, []);
+    assert_eq!(listed(), []);
+}

@@ -2,14 +2,18 @@
 // Ported-From: nvmod-rs/nvmod-api
 //! The run plan: what starting the game or a tool on a profile would do. Planning starts nothing; the launch
 //! itself is the game launcher's. [`parts`] has the lists of the launch plan of an engine, and [`prepare`] what comes
-//! before a start and after its end.
+//! before a start and after its end. [`programs`] and [`change_programs`] are the list of what can be started by a title.
 
 mod launch;
+mod programs;
 mod session;
 
 use crate::{CancelToken, ErrorKind, Event, JobError, Outcome, Progress};
 pub use launch::{LaunchParts, PartsRequest, parts};
 pub use nvmod_plan::{Platform, RunPlan, StagingAction, host_processes};
+pub use programs::{
+    Executable, Patch, ProgramChange, ProgramsReport, change_programs, engine_of_title, programs,
+};
 use serde::{Deserialize, Serialize};
 pub use session::{Change, Finished, PrepareRequest, Prepared, Staging, may_start, prepare};
 use std::path::PathBuf;
