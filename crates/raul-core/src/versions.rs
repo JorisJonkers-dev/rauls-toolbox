@@ -23,6 +23,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::stability::{Setup, signature};
+use crate::stable_point;
 
 /// The schema version of the list file.
 pub const SCHEMA: u32 = 1;
@@ -95,7 +96,8 @@ impl Store {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Refusal {
     /// A stable code: `empty_name`, `name_too_long`, `bad_name`, `name_taken`, `no_version`, `unknown_version`,
-    /// `would_replace_stable`, `game_running`, `unreadable`, `no_profile` or `failed`.
+    /// `would_replace_stable`, `is_current`, `game_running`, `unreadable`, `no_instance`, `no_profile`, `refused` (the
+    /// snapshots refuse it, and nothing changed) or `failed`.
     pub code: &'static str,
     /// What went wrong and what to do.
     pub summary: String,
@@ -118,7 +120,8 @@ fn refusal(code: &'static str, summary: impl Into<String>) -> Refusal {
 
 fn backup_refusal(e: BackupError) -> Refusal {
     match e {
-        BackupError::Refused(why) | BackupError::Failed(why) => refusal("failed", why),
+        BackupError::Refused(why) => refusal("refused", why),
+        BackupError::Failed(why) => refusal("failed", why),
         BackupError::Corrupt(why) => refusal(
             "unreadable",
             format!("the saved snapshot does not match its record: {why}"),
@@ -371,9 +374,10 @@ pub fn profile_signature(dir: &Path) -> String {
         .map(|e| (e.name.clone(), e.state == ModState::Enabled))
         .collect();
     let ttw = mods.iter().any(|(n, _)| n == TTW_MOD);
-    let plugins = text("plugins.txt")
-        .lines()
-        .filter_map(|l| l.trim().strip_prefix('*').map(str::to_owned))
+    let plugins = contents_of(dir)
+        .plugins
+        .into_iter()
+        .filter_map(|(plugin, active)| active.then_some(plugin))
         .collect();
     signature(&Setup { mods, plugins, ttw })
 }
@@ -444,22 +448,8 @@ pub fn update(
     replace_stable: bool,
 ) -> Result<Version, Refusal> {
     let mut store = load(&instance.root, profile)?;
-    let Some(old) = store.current_version().cloned() else {
-        return Err(refusal(
-            "no_version",
-            "The profile is not on a saved version yet. Save it as a new version first.",
-        ));
-    };
+    let old = check_update(instance, profile, &store, known_stable, replace_stable)?;
     let signature = profile_signature(&instance.profile_dir(profile));
-    if !replace_stable && signature != old.signature && known_stable.contains(&old.signature) {
-        return Err(refusal(
-            "would_replace_stable",
-            format!(
-                "Updating \"{}\" replaces a setup that passed a stability test. Save as a new version to keep both.",
-                old.name
-            ),
-        ));
-    }
     let manifest = nvmod_backup::create(instance, profile, now, false).map_err(backup_refusal)?;
     let new = Version {
         snapshot: manifest.id.clone(),
@@ -483,6 +473,44 @@ pub fn update(
         drop_snapshot(instance, profile, &old.snapshot);
     }
     Ok(new)
+}
+
+/// The version that [`update`] would change.
+fn check_update(
+    instance: &NvmodInstance,
+    profile: &str,
+    store: &Store,
+    known_stable: &BTreeSet<String>,
+    replace_stable: bool,
+) -> Result<Version, Refusal> {
+    let Some(old) = store.current_version().cloned() else {
+        return Err(refusal(
+            "no_version",
+            "The profile is not on a saved version yet. Save it as a new version first.",
+        ));
+    };
+    // Read from the files and not from the record, which an older build may have made without the plugins.
+    let differs = profile_signature(&instance.profile_dir(profile))
+        != profile_signature(&snapshot_dir(instance, profile, &old.snapshot));
+    if !replace_stable && differs && known_stable.contains(&old.signature) {
+        return Err(refusal(
+            "would_replace_stable",
+            format!(
+                "Updating \"{}\" replaces a setup that passed a stability test. Save as a new version to keep both.",
+                old.name
+            ),
+        ));
+    }
+    Ok(old)
+}
+
+/// The folder of a snapshot of `profile`.
+fn snapshot_dir(instance: &NvmodInstance, profile: &str, snapshot: &str) -> PathBuf {
+    instance
+        .root
+        .join(".nvmod/backups")
+        .join(profile)
+        .join(snapshot)
 }
 
 /// What a revert to a version would do, read only: the mods that version lists that are no longer installed, and
@@ -510,11 +538,7 @@ pub fn plan(instance: &NvmodInstance, profile: &str, wanted: &str) -> Result<Pla
         )
     })?;
     nvmod_backup::verify(instance, profile, &version.snapshot).map_err(backup_refusal)?;
-    let snapshot = instance
-        .root
-        .join(".nvmod/backups")
-        .join(profile)
-        .join(&version.snapshot);
+    let snapshot = snapshot_dir(instance, profile, &version.snapshot);
     let modlist = fs::read(snapshot.join("modlist.txt"))
         .map_or_else(|_| String::new(), |b| nvdata_text::decode(&b));
     let mods = instance.root.join("mods");
@@ -545,14 +569,42 @@ pub fn revert(
     wanted: &str,
     now: i64,
 ) -> Result<Plan, Refusal> {
+    go_back(instance, profile, wanted, now).map(|back| back.plan)
+}
+
+/// What [`go_back`] did.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WentBack {
+    /// What [`plan`] said just before.
+    pub plan: Plan,
+    /// The snapshot of the state before: restoring it takes the revert back.
+    pub before: String,
+    /// The files in the Staging tree afterwards, `None` when the profile was not staged.
+    pub staged_files: Option<usize>,
+}
+
+/// [`revert`], and what it left behind.
+///
+/// # Errors
+/// As [`revert`].
+pub fn go_back(
+    instance: &NvmodInstance,
+    profile: &str,
+    wanted: &str,
+    now: i64,
+) -> Result<WentBack, Refusal> {
     game_check(instance)?;
     let plan = plan(instance, profile, wanted)?;
-    nvmod_backup::restore(instance, profile, &plan.version.snapshot, now)
+    let restored = nvmod_backup::restore(instance, profile, &plan.version.snapshot, now)
         .map_err(backup_refusal)?;
     let mut store = load(&instance.root, profile)?;
     store.current = Some(plan.version.id.clone());
     write(&instance.root, profile, &store)?;
-    Ok(plan)
+    Ok(WentBack {
+        plan,
+        before: restored.pre_restore,
+        staged_files: restored.staged_files,
+    })
 }
 
 /// Drops the changes since the current version: the same as reverting to it.
@@ -578,6 +630,15 @@ pub fn discard(instance: &NvmodInstance, profile: &str, now: i64) -> Result<Plan
 /// could not be written; then nothing is changed.
 pub fn delete(instance: &NvmodInstance, profile: &str, wanted: &str) -> Result<Version, Refusal> {
     let mut store = load(&instance.root, profile)?;
+    let version = check_delete(&store, wanted)?;
+    store.versions.retain(|v| v.id != version.id);
+    write(&instance.root, profile, &store)?;
+    drop_snapshot(instance, profile, &version.snapshot);
+    Ok(version)
+}
+
+/// The version that [`delete`] would remove.
+fn check_delete(store: &Store, wanted: &str) -> Result<Version, Refusal> {
     let version = store.find(wanted).cloned().ok_or_else(|| {
         refusal(
             "unknown_version",
@@ -593,9 +654,6 @@ pub fn delete(instance: &NvmodInstance, profile: &str, wanted: &str) -> Result<V
             ),
         ));
     }
-    store.versions.retain(|v| v.id != version.id);
-    write(&instance.root, profile, &store)?;
-    drop_snapshot(instance, profile, &version.snapshot);
     Ok(version)
 }
 
@@ -617,13 +675,7 @@ pub fn snapshot_bytes(instance: &NvmodInstance, profile: &str, snapshot: &str) -
             meta.len()
         }
     }
-    walk(
-        &instance
-            .root
-            .join(".nvmod/backups")
-            .join(profile)
-            .join(snapshot),
-    )
+    walk(&snapshot_dir(instance, profile, snapshot))
 }
 
 /// How many saved versions of `profile` list the mod `name` (case-insensitive), by reading each snapshot's
@@ -637,12 +689,7 @@ pub fn versions_holding(instance: &NvmodInstance, profile: &str, name: &str) -> 
         .versions
         .iter()
         .filter(|v| {
-            let path = instance
-                .root
-                .join(".nvmod/backups")
-                .join(profile)
-                .join(&v.snapshot)
-                .join("modlist.txt");
+            let path = snapshot_dir(instance, profile, &v.snapshot).join("modlist.txt");
             fs::read(path)
                 .map(|b| Modlist::parse(&nvdata_text::decode(&b)))
                 .is_ok_and(|m| {
@@ -741,6 +788,217 @@ pub fn contents_of(dir: &Path) -> Contents {
             .collect()
     };
     contents
+}
+
+/// What the files of a version hold, in numbers.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Held {
+    /// The size of its snapshot on the disk.
+    pub bytes: u64,
+    /// The mods it lists.
+    pub mods: usize,
+    /// How many of them are enabled.
+    pub enabled: usize,
+    /// Its active plugins.
+    pub plugins: usize,
+    /// Whether it is the setup that was recorded as stable.
+    pub stable: bool,
+}
+
+/// The versions of one profile, opened by the folder of the Instance: for a caller that has no [`NvmodInstance`]. Each
+/// change has a check beside it that answers the same refusals and changes nothing. What is stable comes from
+/// [`stable_point`]. No method takes the Instance lock: who changes something holds it.
+#[derive(Debug)]
+pub struct ProfileVersions {
+    instance: NvmodInstance,
+    profile: String,
+}
+
+impl ProfileVersions {
+    /// Opens `profile` of the Instance at `root`, or the profile that the Instance means without a name. `changes` says
+    /// whether the caller will change something.
+    ///
+    /// # Errors
+    /// `no_instance` or `no_profile`.
+    pub fn open(root: &Path, profile: Option<&str>, changes: bool) -> Result<Self, Refusal> {
+        let instance = if changes {
+            NvmodInstance::open(root)
+        } else {
+            NvmodInstance::open_read_only(root)
+        }
+        .map_err(|e| refusal("no_instance", format!("{}: {e}", root.display())))?;
+        let profile = instance
+            .resolve_profile(profile)
+            .map_err(|e| refusal("no_profile", e.to_string()))?;
+        Ok(Self { instance, profile })
+    }
+
+    /// The name of the profile.
+    #[must_use]
+    pub fn profile(&self) -> &str {
+        &self.profile
+    }
+
+    /// [`status`].
+    ///
+    /// # Errors
+    /// As [`status`].
+    pub fn status(&self) -> Result<Status, Refusal> {
+        status(&self.instance, &self.profile)
+    }
+
+    /// A digest of the tracked files as they are now: another one after any of them changed.
+    ///
+    /// # Errors
+    /// `unreadable` when a file cannot be read.
+    pub fn state(&self) -> Result<String, Refusal> {
+        let mut all = Sha256::new();
+        for (path, hash) in hash_profile(&self.dir())? {
+            all.update(format!("{hash} {path}\n"));
+        }
+        Ok(hex(&all.finalize()))
+    }
+
+    /// How the files of now differ from those of `version`.
+    ///
+    /// # Errors
+    /// `unreadable` when the snapshot does not match its record.
+    pub fn differences_from(&self, version: &Version) -> Result<Vec<Difference>, Refusal> {
+        let saved = manifest_hashes(&self.instance, &self.profile, &version.snapshot)?;
+        Ok(differences(&saved, &hash_profile(&self.dir())?))
+    }
+
+    /// What the files of `version` hold.
+    ///
+    /// # Errors
+    /// `unreadable` when the stable points cannot be read.
+    pub fn held(&self, version: &Version) -> Result<Held, Refusal> {
+        let files = self.snapshot(version);
+        let contents = contents_of(&files);
+        Ok(Held {
+            bytes: snapshot_bytes(&self.instance, &self.profile, &version.snapshot),
+            mods: contents.mods.len(),
+            enabled: contents.enabled_mods(),
+            plugins: contents.active_plugins(),
+            stable: self.stable_setup()?.as_ref() == Some(&profile_signature(&files)),
+        })
+    }
+
+    /// The version the profile is on.
+    ///
+    /// # Errors
+    /// `no_version` when it is on none.
+    pub fn current(&self) -> Result<Version, Refusal> {
+        self.store()?.current_version().cloned().ok_or_else(|| {
+            refusal(
+                "no_version",
+                "The profile is not on a saved version, so there is nothing to go back to.",
+            )
+        })
+    }
+
+    /// The name that [`Self::save`] would keep.
+    ///
+    /// # Errors
+    /// As [`check_name`].
+    pub fn check_save(&self, name: &str) -> Result<String, Refusal> {
+        check_name(&self.store()?, name, None)
+    }
+
+    /// [`save`].
+    ///
+    /// # Errors
+    /// As [`save`].
+    pub fn save(&self, name: &str, now: i64) -> Result<Version, Refusal> {
+        save(&self.instance, &self.profile, name, now)
+    }
+
+    /// The version that [`Self::update`] would change.
+    ///
+    /// # Errors
+    /// `no_version` or `would_replace_stable`.
+    pub fn check_update(&self, replace_stable: bool) -> Result<Version, Refusal> {
+        let store = self.store()?;
+        let stable = self.known_stable(&store)?;
+        check_update(
+            &self.instance,
+            &self.profile,
+            &store,
+            &stable,
+            replace_stable,
+        )
+    }
+
+    /// [`update`], with the setup of the stable point as the known stable one.
+    ///
+    /// # Errors
+    /// As [`update`].
+    pub fn update(&self, replace_stable: bool, now: i64) -> Result<Version, Refusal> {
+        let stable = self.known_stable(&self.store()?)?;
+        update(&self.instance, &self.profile, now, &stable, replace_stable)
+    }
+
+    /// [`plan`].
+    ///
+    /// # Errors
+    /// As [`plan`].
+    pub fn plan(&self, wanted: &str) -> Result<Plan, Refusal> {
+        plan(&self.instance, &self.profile, wanted)
+    }
+
+    /// [`go_back`].
+    ///
+    /// # Errors
+    /// As [`go_back`].
+    pub fn go_back(&self, wanted: &str, now: i64) -> Result<WentBack, Refusal> {
+        go_back(&self.instance, &self.profile, wanted, now)
+    }
+
+    /// The version that [`Self::delete`] would remove.
+    ///
+    /// # Errors
+    /// `unknown_version` or `is_current`.
+    pub fn check_delete(&self, wanted: &str) -> Result<Version, Refusal> {
+        check_delete(&self.store()?, wanted)
+    }
+
+    /// [`delete`].
+    ///
+    /// # Errors
+    /// As [`delete`].
+    pub fn delete(&self, wanted: &str) -> Result<Version, Refusal> {
+        delete(&self.instance, &self.profile, wanted)
+    }
+
+    fn dir(&self) -> PathBuf {
+        self.instance.profile_dir(&self.profile)
+    }
+
+    fn snapshot(&self, version: &Version) -> PathBuf {
+        snapshot_dir(&self.instance, &self.profile, &version.snapshot)
+    }
+
+    fn store(&self) -> Result<Store, Refusal> {
+        load(&self.instance.root, &self.profile)
+    }
+
+    fn stable_setup(&self) -> Result<Option<String>, Refusal> {
+        stable_point::setup(&self.instance.root, &self.profile)
+            .map_err(|e| refusal(e.code, e.summary))
+    }
+
+    /// The signatures, as the list has them, of the versions with the setup of the stable point.
+    fn known_stable(&self, store: &Store) -> Result<BTreeSet<String>, Refusal> {
+        let Some(stable) = self.stable_setup()? else {
+            return Ok(BTreeSet::new());
+        };
+        Ok(store
+            .versions
+            .iter()
+            .filter(|version| profile_signature(&self.snapshot(version)) == stable)
+            .map(|version| version.signature.clone())
+            .collect())
+    }
 }
 
 #[cfg(test)]
@@ -954,6 +1212,26 @@ mod tests {
             .map(|s| s.id)
             .collect();
         assert!(ids.contains(&u.snapshot) && !ids.contains(&v.snapshot));
+    }
+
+    #[test]
+    fn the_signature_of_a_setup_has_its_plugins_as_the_game_lists_them() {
+        let f = Fixture::new();
+        let dir = f.root().join("profiles/Default");
+        write_file(&dir, "loadorder.txt", b"Alpha.esp\r\nBeta.esp\r\n");
+        write_file(&dir, "plugins.txt", b"Alpha.esp\r\nBeta.esp\r\n");
+        let both = profile_signature(&dir);
+        write_file(&dir, "plugins.txt", b"Alpha.esp\r\n");
+        assert_ne!(profile_signature(&dir), both);
+    }
+
+    #[test]
+    fn a_snapshot_that_is_refused_is_a_refusal_and_not_a_failure() {
+        let f = Fixture::new();
+        fs::create_dir(f.root().join("profiles/Default/custom.ini")).unwrap();
+        let refused = save(&f.instance(), "Default", "One", T0).unwrap_err();
+        assert_eq!(refused.code, "refused", "{refused}");
+        assert_eq!(load(&f.root(), "Default").unwrap().versions.len(), 0);
     }
 
     #[test]

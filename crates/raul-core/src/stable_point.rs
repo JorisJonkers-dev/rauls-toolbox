@@ -16,10 +16,12 @@ use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use nvmod_api::install::NextUndo;
 use nvmod_instance::NvmodInstance;
 use serde::{Deserialize, Serialize};
 
 use crate::instance_lock::InstanceGuard;
+use crate::versions::profile_signature;
 
 /// The folder inside the Instance that holds `raul`'s own files.
 const FOLDER: &str = ".raul";
@@ -34,6 +36,10 @@ pub struct StablePoint {
     pub journal: String,
     /// Unix seconds when the test passed.
     pub at_secs: u64,
+    /// The setup then ([`profile_signature`]), `None` for a point of an older build. The journal does not see every
+    /// change: a restored snapshot is none of it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signature: Option<String>,
 }
 
 /// Why a stable point could not be recorded or used. `summary` is plain words.
@@ -62,6 +68,8 @@ fn refusal(code: &'static str, summary: String) -> Refusal {
 pub struct Reverted {
     /// The journal entries undone, newest first.
     pub undone: Vec<String>,
+    /// What was not removed because someone added or changed it since: where it is now, relative to the Instance folder.
+    pub kept: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -73,6 +81,12 @@ struct Entry {
     status: String,
     #[serde(default)]
     kind: String,
+    #[serde(default)]
+    r#mod: String,
+    #[serde(default)]
+    label: String,
+    #[serde(default)]
+    at_ms: Option<u64>,
 }
 
 fn points_file(root: &Path) -> PathBuf {
@@ -180,6 +194,7 @@ pub fn record(root: &Path, profile: &str, now: u64) -> Result<StablePoint, Refus
     let point = StablePoint {
         journal: current_position(root),
         at_secs: now,
+        signature: Some(setup_now(root, profile)),
     };
     points.insert(profile.to_owned(), point.clone());
     save(root, &points)?;
@@ -201,11 +216,79 @@ pub fn reachable_default(root: &Path) -> bool {
     resolve_profile(root, None).is_ok_and(|profile| plan(root, &profile).is_ok())
 }
 
+fn setup_now(root: &Path, profile: &str) -> String {
+    profile_signature(&root.join("profiles").join(profile))
+}
+
+/// The setup of `profile` that was recorded as stable, as its signature. For a point of an older build, which has none,
+/// it is known only while nothing changed since.
+///
+/// # Errors
+/// `unreadable` when the file of the points cannot be read.
+pub fn setup(root: &Path, profile: &str) -> Result<Option<String>, Refusal> {
+    Ok(get(root, profile)?.and_then(|point| {
+        point
+            .signature
+            .or_else(|| (point.journal == current_position(root)).then(|| setup_now(root, profile)))
+    }))
+}
+
+/// Where a profile stands against its stable point.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Standing {
+    /// The point.
+    pub point: StablePoint,
+    /// The changes since, newest first: what [`go_back`] undoes.
+    pub later: Vec<NextUndo>,
+    /// Whether the mods and plugins of now are those of the point; `None` when the point does not say.
+    pub same_setup: Option<bool>,
+}
+
+/// Where `profile` stands against its stable point, `None` without one. Reads only.
+///
+/// # Errors
+/// A [`Refusal`] when the journal cannot reach the point.
+pub fn standing(root: &Path, profile: &str) -> Result<Option<Standing>, Refusal> {
+    let Some(point) = get(root, profile)? else {
+        return Ok(None);
+    };
+    let same_setup = point
+        .signature
+        .as_ref()
+        .map(|then| *then == setup_now(root, profile));
+    let later = later(root, profile)?
+        .into_iter()
+        .map(|entry| NextUndo {
+            // An entry without a time has it in its id, as in the journal itself.
+            at_ms: entry.at_ms.unwrap_or_else(|| {
+                let millis = entry.id.split('-').next().unwrap_or_default();
+                millis.parse().unwrap_or_default()
+            }),
+            cut_off: entry.status == "in-progress",
+            journal: entry.id,
+            kind: entry.kind,
+            r#mod: entry.r#mod,
+            profile: entry.profile,
+            label: entry.label,
+        })
+        .collect();
+    Ok(Some(Standing {
+        point,
+        later,
+        same_setup,
+    }))
+}
+
 /// What a revert would undo for `profile`, newest first, without changing anything.
 ///
 /// # Errors
 /// A [`Refusal`] when there is no stable point, or the journal cannot reach it.
 pub fn plan(root: &Path, profile: &str) -> Result<Vec<String>, Refusal> {
+    Ok(later(root, profile)?.into_iter().map(|e| e.id).collect())
+}
+
+/// The journal entries after the stable point of `profile`, newest first.
+fn later(root: &Path, profile: &str) -> Result<Vec<Entry>, Refusal> {
     let Some(point) = get(root, profile)? else {
         return Err(refusal(
             "no_stable_point",
@@ -234,8 +317,8 @@ pub fn plan(root: &Path, profile: &str) -> Result<Vec<String>, Refusal> {
             Some(_) => {}
         }
     }
-    let later: Vec<&Entry> = all
-        .iter()
+    let later: Vec<Entry> = all
+        .into_iter()
         .filter(|e| e.id > point.journal && in_force(e))
         .collect();
     if let Some(other) = later
@@ -250,7 +333,7 @@ pub fn plan(root: &Path, profile: &str) -> Result<Vec<String>, Refusal> {
             ),
         ));
     }
-    Ok(later.into_iter().rev().map(|e| e.id.clone()).collect())
+    Ok(later.into_iter().rev().collect())
 }
 
 /// Takes `profile` back to its stable point by undoing every change after it, newest first.
@@ -261,9 +344,18 @@ pub fn plan(root: &Path, profile: &str) -> Result<Vec<String>, Refusal> {
 pub fn revert(root: &Path, profile: &str) -> Result<Reverted, Refusal> {
     let _guard = InstanceGuard::acquire(root, "revert-stable")
         .map_err(|e| refusal("in_use", e.to_string()))?;
+    go_back(root, profile)
+}
+
+/// [`revert`] for a caller that holds the Instance lock already.
+///
+/// # Errors
+/// As [`revert`], but never `in_use`.
+pub fn go_back(root: &Path, profile: &str) -> Result<Reverted, Refusal> {
     let todo = plan(root, profile)?;
+    let mut kept = Vec::new();
     if todo.is_empty() {
-        return Ok(Reverted { undone: todo });
+        return Ok(Reverted { undone: todo, kept });
     }
     let instance = NvmodInstance::open(root)
         .map_err(|e| refusal("failed", format!("The Instance cannot be opened: {e:?}")))?;
@@ -285,8 +377,9 @@ pub fn revert(root: &Path, profile: &str) -> Result<Reverted, Refusal> {
             ));
         }
         undone.push(id);
+        kept.extend(report.kept);
     }
-    Ok(Reverted { undone })
+    Ok(Reverted { undone, kept })
 }
 
 #[cfg(test)]
@@ -321,6 +414,35 @@ mod tests {
         entry(t.path(), "003", "", "complete", "mods");
         assert_eq!(plan(t.path(), "P").unwrap(), ["003", "002"]);
         assert_eq!(get(t.path(), "P").unwrap().unwrap().at_secs, 5);
+    }
+
+    #[test]
+    fn the_setup_of_a_point_of_an_older_build_is_known_until_the_first_change() {
+        let t = TempDir::new("sp-older");
+        entry(
+            t.path(),
+            "0000000000000005-000001-9",
+            "P",
+            "complete",
+            "mods",
+        );
+        fs::create_dir_all(t.path().join(FOLDER)).unwrap();
+        let old = r#"{"P":{"journal":"0000000000000005-000001-9","at_secs":5}}"#;
+        fs::write(points_file(t.path()), old).unwrap();
+        let now = setup_now(t.path(), "P");
+        assert_eq!(setup(t.path(), "P").unwrap(), Some(now.clone()));
+        entry(
+            t.path(),
+            "0000000000000007-000001-9",
+            "P",
+            "in-progress",
+            "sort",
+        );
+        assert_eq!(setup(t.path(), "P").unwrap(), None);
+        let standing = standing(t.path(), "P").unwrap().unwrap();
+        assert_eq!(standing.same_setup, None);
+        record(t.path(), "P", 6).unwrap();
+        assert_eq!(setup(t.path(), "P").unwrap(), Some(now));
     }
 
     #[test]
