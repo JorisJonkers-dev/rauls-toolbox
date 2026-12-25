@@ -238,6 +238,11 @@ impl Game {
         self.does(player::Command { character, seat })
     }
 
+    /// The stores with which this game started.
+    pub fn first_stores(&self) -> Stores {
+        stores(&self.table)
+    }
+
     pub fn stores(&self) -> &Stores {
         self.sim.world().stores()
     }
