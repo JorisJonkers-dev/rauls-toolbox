@@ -68,23 +68,23 @@ fn a_program_for_another_interface_is_refused_by_name() {
         };
         why
     };
-    let version = refused("mod@0.3.0;", "mod@0.9.1;");
+    let version = refused("code-mod@0.4.0;", "code-mod@0.9.1;");
     assert_eq!(
         version,
-        "it wants `nvengine:mod/types@0.9.1`, `nvengine:mod/host@0.9.1`, and a mod gets nothing \
-         but `nvengine:mod/host@0.3.0`"
+        "it wants `nvengine:code-mod/types@0.9.1`, `nvengine:code-mod/host@0.9.1`, and a mod gets nothing \
+         but `nvengine:code-mod/host@0.4.0`"
     );
     let row = refused(
         "log: func(line: string)",
         "log: func(line: string, loud: bool)",
     );
     assert!(
-        row.starts_with("it was built for another interface than `nvengine:mod`: "),
+        row.starts_with("it was built for another interface than `nvengine:code-mod`: "),
         "{row}"
     );
     let function = refused("on-hook: func(hook: number,", "on-hook: func(hook: u64,");
     assert!(
-        function.starts_with("its function `on-hook` is not that of `nvengine:mod`: "),
+        function.starts_with("its function `on-hook` is not that of `nvengine:code-mod`: "),
         "{function}"
     );
 }

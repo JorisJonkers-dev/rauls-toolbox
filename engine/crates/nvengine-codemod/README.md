@@ -41,7 +41,7 @@ permissions = [                            # <capability>.<read|write|show|run>
 hooks = []
 
 [requires]                                 # the interface the program was built for
-"nvengine:mod" = "0.3"
+"nvengine:code-mod" = "0.4"
 
 [depends]                                  # other mods; 1.2 means 1.2 or newer, below 2.0
 made-up-library = "1.2"

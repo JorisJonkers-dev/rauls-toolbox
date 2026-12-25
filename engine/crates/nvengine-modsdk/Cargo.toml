@@ -12,5 +12,13 @@ version.workspace = true
 [package.metadata.raul]
 role = "contract"
 
+[build-dependencies]
+nvdata-script = { path = "../../../crates/nvdata-script" }
+
+# A mod has no `main`.
+[[example]]
+name = "visits"
+crate-type = ["lib"]
+
 [lints]
 workspace = true

@@ -20,7 +20,7 @@
       (field "tick" u64) (field "answers" (list (tuple u64 $answer))) (field "events" (list $event))
       (field "changes" (list $row-change)) (field "missing" bool) (field "more" bool)))
     (export "delivery" (type $delivery (eq $delivery')))))
-  (import "nvengine:mod/types@0.3.0" (instance $types (type $types)))
+  (import "nvengine:code-mod/types@0.4.0" (instance $types (type $types)))
   (alias export $types "value" (type $value))
   (alias export $types "kept" (type $kept))
   (alias export $types "delivery" (type $delivery))
@@ -36,7 +36,7 @@
     (export "event-number" (func (type $number)))
     (export "row-number" (func (type $number)))
     (export "hook-number" (func (type $number)))))
-  (import "nvengine:mod/host@0.3.0" (instance $host (type $host)))
+  (import "nvengine:code-mod/host@0.4.0" (instance $host (type $host)))
   (core module $memory
     (memory (export "memory") {pages})
     (global $next (mut i32) (i32.const {heap}))
@@ -83,4 +83,4 @@
   (instance $guest
     (export "on-events" (func $on-events)) (export "on-hook" (func $on-hook))
     (export "call-function" (func $call-function)) (export "migrate" (func $migrate)))
-  (export "nvengine:mod/guest@0.3.0" (instance $guest)))
+  (export "nvengine:code-mod/guest@0.4.0" (instance $guest)))

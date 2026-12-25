@@ -19,11 +19,17 @@ mod loading;
 mod made_up;
 #[path = "host/migrating.rs"]
 mod migrating;
+#[path = "host/native.rs"]
+mod native;
 #[path = "host/nested.rs"]
 mod nested;
 #[path = "host/interpreter.rs"]
 mod runtime;
+#[path = "host/sample.rs"]
+mod sample;
 #[path = "host/simulation.rs"]
 mod simulation;
+#[path = "../../nvengine-modsdk/examples/visits.rs"]
+mod visits;
 #[path = "host/watched.rs"]
 mod watched;

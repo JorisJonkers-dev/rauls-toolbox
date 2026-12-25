@@ -1,0 +1,159 @@
+/// Makes the program of a mod out of a type of the same module that is a
+/// [`Mod`](guest::Mod).
+///
+/// It stands once in the crate of the mod, which is a `cdylib` for the target
+/// `wasm32-unknown-unknown` and needs the crate `wit-bindgen`, version 0.64.
+#[macro_export]
+macro_rules! export_mod {
+    ($made:ident) => {
+        /// What crosses the border, as `wit-bindgen` makes it from `mod.wit`.
+        mod border {
+            use $crate::guest;
+
+            ::wit_bindgen::generate!({
+                world: "code-mod",
+                inline: r####"{WIT}"####,
+            });
+
+            use nvengine::code_mod::{host, types};
+
+            struct Engine;
+
+            impl From<types::Value> for guest::Value {
+                fn from(value: types::Value) -> Self {
+                    match value {
+                        types::Value::Nothing => Self::Nothing,
+                        types::Value::Int(int) => Self::Int(int),
+                        types::Value::Float(float) => Self::Float(float),
+                        types::Value::Text(text) => Self::Text(text),
+                    }
+                }
+            }
+
+            impl From<guest::Value> for types::Value {
+                fn from(value: guest::Value) -> Self {
+                    match value {
+                        guest::Value::Nothing => Self::Nothing,
+                        guest::Value::Int(int) => Self::Int(int),
+                        guest::Value::Float(float) => Self::Float(float),
+                        guest::Value::Text(text) => Self::Text(text),
+                    }
+                }
+            }
+
+            fn values<A, B: From<A>>(values: Vec<A>) -> Vec<B> {
+                values.into_iter().map(B::from).collect()
+            }
+
+            impl guest::Engine for Engine {
+                fn call(
+                    &mut self,
+                    function: u32,
+                    arguments: &[guest::Value],
+                ) -> Result<guest::Reply, String> {
+                    let reply = host::call(function, &values(arguments.to_vec()))?;
+                    Ok(match reply {
+                        host::Reply::Value(value) => guest::Reply::Value(value.into()),
+                        host::Reply::Ticket(ticket) => guest::Reply::Ticket(guest::Ticket(ticket)),
+                    })
+                }
+
+                fn log(&mut self, line: &str) -> Result<(), String> {
+                    host::log(line)
+                }
+
+                fn function_number(&mut self, name: &str) -> Option<u32> {
+                    host::function_number(name)
+                }
+
+                fn event_number(&mut self, name: &str) -> Option<u32> {
+                    host::event_number(name)
+                }
+
+                fn row_number(&mut self, name: &str) -> Option<u32> {
+                    host::row_number(name)
+                }
+
+                fn hook_number(&mut self, name: &str) -> Option<u32> {
+                    host::hook_number(name)
+                }
+            }
+
+            impl From<types::Answer> for guest::Answer {
+                fn from(answer: types::Answer) -> Self {
+                    match answer {
+                        types::Answer::Applied(types::Applied { tick, created }) => {
+                            Self::Applied { tick, created }
+                        }
+                        types::Answer::Refused(why) => Self::Refused(why),
+                        types::Answer::Dropped => Self::Dropped,
+                    }
+                }
+            }
+
+            impl From<types::Delivery> for guest::News {
+                fn from(news: types::Delivery) -> Self {
+                    let answers = news.answers.into_iter();
+                    let events = news.events.into_iter().map(|event| guest::Event {
+                        kind: event.kind,
+                        tick: event.tick,
+                        about: event.about,
+                        values: values(event.values),
+                    });
+                    let changes = news.changes.into_iter().map(|row| guest::RowChange {
+                        kind: row.kind,
+                        form: row.form,
+                        added: row.added,
+                        values: row.values.map(values),
+                    });
+                    Self {
+                        tick: news.tick,
+                        answers: answers
+                            .map(|(ticket, answer)| (guest::Ticket(ticket), answer.into()))
+                            .collect(),
+                        events: events.collect(),
+                        changes: changes.collect(),
+                        missing: news.missing,
+                        more: news.more,
+                    }
+                }
+            }
+
+            struct Program;
+
+            impl exports::nvengine::code_mod::guest::Guest for Program {
+                fn on_events(news: types::Delivery) {
+                    <super::$made as guest::Mod>::on_events(&mut Engine, news.into());
+                }
+
+                fn on_hook(hook: u32, input: types::Value) -> types::Value {
+                    <super::$made as guest::Mod>::on_hook(&mut Engine, hook, input.into()).into()
+                }
+
+                fn call_function(function: u32, arguments: Vec<types::Value>) -> types::Value {
+                    let arguments = values(arguments);
+                    <super::$made as guest::Mod>::call_function(&mut Engine, function, arguments)
+                        .into()
+                }
+
+                fn migrate(old_schema: u32, old: Vec<types::Kept>) -> Vec<types::Kept> {
+                    let old = old.into_iter().map(|kept| guest::Kept {
+                        name: kept.name,
+                        about: kept.about,
+                        value: kept.value.into(),
+                    });
+                    let old = old.collect();
+                    let new = <super::$made as guest::Mod>::migrate(&mut Engine, old_schema, old);
+                    let new = new.into_iter().map(|kept| types::Kept {
+                        name: kept.name,
+                        about: kept.about,
+                        value: kept.value.into(),
+                    });
+                    new.collect()
+                }
+            }
+
+            export!(Program);
+        }
+    };
+}

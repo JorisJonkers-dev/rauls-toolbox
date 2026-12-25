@@ -37,8 +37,12 @@ impl Default for Watched {
 impl Watched {
     /// The runtime of these tests. One that is lax counts, and never stops a mod itself.
     pub fn lax(lax: bool) -> Self {
+        Self::around(crate::runtime::runtime(lax))
+    }
+
+    pub fn around(runtime: Box<dyn ModRuntime>) -> Self {
         Self {
-            runtime: crate::runtime::runtime(lax),
+            runtime,
             journal: Journal::default(),
         }
     }

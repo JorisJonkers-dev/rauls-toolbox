@@ -21,7 +21,7 @@ pub fn manifest() -> Manifest {
     let text = format!(
         "schema_version = 2\nid = \"made-up\"\nname = \"Made-up mod\"\nversion = \"1.0.0\"\n\
          license = \"GPL-3.0-only\"\nruntime = \"component\"\nprogram = \"made_up.wasm\"\n\
-         requires = {{ \"nvengine:mod\" = \"{}.{}\" }}\n",
+         requires = {{ \"nvengine:code-mod\" = \"{}.{}\" }}\n",
         interface.0, interface.1
     );
     parse_manifest(&text).unwrap()
