@@ -18,6 +18,7 @@
 mod character;
 mod look;
 mod player;
+mod reach;
 mod section;
 #[cfg(test)]
 mod session_tests;
@@ -36,6 +37,7 @@ pub use commands::ActorCommand;
 pub use events::ActorEvent;
 pub use look::{Look, NotALook};
 pub use player::{FIRST, player_of};
+pub use reach::{REACH, Used, in_reach};
 pub use rows::person::{Happened, PersonRow};
 pub use rows::values::{Stands, ValuesRow};
 pub use section::ActorsSection;
@@ -45,7 +47,7 @@ pub use values::{ActorValue, NoNumber, NoSuchValue, People, ShowValues};
 pub use velocity::{NotAVelocity, Velocity};
 pub use wish::{Walk, Wish};
 
-/// The permission to steer the own body, `actors.write`. Every player has it.
+/// The permission to steer the own body and to use things with it, `actors.write`. Every player has it.
 pub const WRITE: Permission = Permission::new("actors", Level::Write);
 
 /// The permission to say who plays and as whom, and to change a value of somebody, `actors.run`. Whoever starts the game

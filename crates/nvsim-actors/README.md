@@ -24,6 +24,7 @@ Role: `domain`. No file, no clock of the machine, no process. The plan is in [co
 | `src/show.rs` | `Show`, the system that writes the rows, and `Motion`, what it asks the mover |
 | `src/look.rs` | `Look`: how a body is turned and where it looks, in whole steps |
 | `src/velocity.rs` | `Velocity`: how fast a body moves |
+| `src/reach.rs` | What a player can reach, for `Use` |
 | `src/player.rs` | Which player sends a command, and the number of the one who is alone |
 
 ## Players and their bodies
@@ -61,6 +62,12 @@ A player and the game move a person in the same way: both say what it wants, and
 - **While the world rests**, such as during a conversation, the mover does not run. Whoever brings the world to rest calls `halt` in the same tick, so that nobody walks on afterwards with a wish from before. A wish that comes during the rest is kept and moves nobody, and the newest one counts when the world goes on, as long as it holds. A player who joins during a rest gets a body like any other.
 
 `Wish::over_ground` gives the mover the walk along X and Y of the world, with the same bits on every system. `bodies` gives every body in the world with its place and its wish of this tick, in the order of the ids.
+
+## Using a thing
+
+`Use` names a reference and no body: the body of the sender uses it, so no player acts for another. It needs the permission `actors.write`, which every player has. The simulation checks from its own state that the thing is in the world, in the same space, and at most 200 units from the feet of the body (`REACH`, a choice of this engine), so a program of a player cannot say that it is nearer.
+
+What happens then depends on the kind of the thing, and this crate knows none. Whoever joins the domains asks the command what is in reach (`used`) and hands that on. A thing with which one does nothing is refused, and that is no fault. The row of a person does not show yet that they used something.
 
 ## Health, attributes and skills
 
