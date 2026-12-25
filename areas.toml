@@ -65,7 +65,7 @@ paths = ["crates/nvdiag-*/", "catalogue/nvdiag/"]
 
 [[area]]
 name = "nvsim"
-paths = ["crates/nvsim-*/", "catalogue/nvsim/"]
+paths = ["crates/nvsim-*/", "catalogue/nvsim/", "notices/bright-stars/"]
 
 [[area]]
 name = "loot"

@@ -1,0 +1,22 @@
+[package]
+name = "nvsim-almanac"
+description = "Where the sun, the moon, the planets and the stars are for a date, a time and a place on Earth, and how the moon looks from there"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+
+[package.metadata.raul]
+role = "domain"
+
+[dependencies]
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[lints]
+workspace = true
+
+[[example]]
+name = "sky_map"
+test = true
