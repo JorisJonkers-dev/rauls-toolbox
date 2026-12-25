@@ -8,7 +8,7 @@ Edge files: `src/source.rs`.
 
 ## To tighten
 
-- The crate would become a domain crate. `FileSource` and `inspect_file` would move to the callers (`nvmod-doctor`, `nvmod-cli`) or an adapter, which leaves `inspect_bytes` and `inspect` over a `ReadAt`.
+- The crate would become a domain crate. `FileSource` and `inspect_file` would move to the callers (`nvmod-doctor`, `raul-jobs`) or an adapter, which leaves `inspect_bytes` and `inspect` over a `ReadAt`.
 
 Seeded from the `nvmod-rs` repository (ledger `ports/ledger/nvmod-rs/nvmod-pe.toml`). Moved to the data family from `nvmod-*`. See [docs/components/nvdata.md](../../docs/components/nvdata.md).
 

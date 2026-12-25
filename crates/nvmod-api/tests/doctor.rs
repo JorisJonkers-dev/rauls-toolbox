@@ -569,10 +569,7 @@ provenance = { source = "s", verified_on = "2026-01-01", verified = true }
         assert!(done.found, "a library that cannot be read is an error");
         let base = std::fs::canonicalize(s.base.path()).expect("the base copy");
         let text = done.text.replace(&base.display().to_string(), "<base>");
-        assert_eq!(
-            text,
-            include_str!("../../nvmod-cli/tests/golden/doctor-instance.txt")
-        );
+        assert_eq!(text, include_str!("golden/doctor-instance.txt"));
     }
 
     #[test]

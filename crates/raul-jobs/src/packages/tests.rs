@@ -437,6 +437,42 @@ fn an_answer_comes_back_from_choose_whatever_the_names_are() {
 }
 
 #[test]
+fn an_installer_writes_nothing_outside_the_folder_of_its_mod() {
+    let world = World::new();
+    let xml = r#"<config><requiredInstallFiles><file source="x.txt" destination="..\..\escape.txt"/>
+        </requiredInstallFiles></config>"#;
+    let files = [("fomod/ModuleConfig.xml", xml.as_bytes()), ("x.txt", b"x")];
+    let slip = world.zip("archives/Slip.zip", &files);
+    let why = world.refused(&["mods", "install"], json!({"archive": slip}));
+    assert!(why.contains("escape.txt"), "{why}");
+}
+
+#[test]
+fn a_folder_and_an_archive_with_a_folder_around_its_files_are_installed() {
+    let world = World::new();
+    let install = &["mods", "install"];
+    let made = world.folder().join("archives").join("Made Mod");
+    world.write("archives/Made Mod/textures/made.txt", b"made");
+    let before = nvmod_testkit::snapshot(&made);
+    world.ok(install, json!({"archive": made}));
+    assert_eq!(world.text("mods/Made Mod/textures/made.txt"), "made");
+    assert_eq!(nvmod_testkit::snapshot(&made), before);
+
+    let wrapped = world.zip(
+        "archives/Wrapped-58277-1-2-1600000000.zip",
+        &[
+            ("Wrapped v1/Data/textures/a.txt", b"a"),
+            ("Wrapped v1/Data/Wrapped.esp", b"made up"),
+        ],
+    );
+    world.ok(install, json!({"archive": wrapped, "name": "Wrapped"}));
+    assert_eq!(world.text("mods/Wrapped/textures/a.txt"), "a");
+    assert!(world.active("Wrapped.esp"));
+    let meta = world.text("mods/Wrapped/meta.ini");
+    assert!(meta.contains("modid=58277\n"), "{meta}");
+}
+
+#[test]
 fn reinstall_keeps_the_answers_and_reconfigure_changes_them() {
     let world = World::new();
     let paint = world.paint();

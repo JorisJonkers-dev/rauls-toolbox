@@ -30,7 +30,7 @@ Several old crates did the same job. Each job gets one crate, shared by everythi
 | Inspect an executable | `nvmod-pe`, loot-rs `exe_version.rs` | `nvdata-pe` (`inspect`; the strict version block of loot is `version_block`) |
 | Decide which file wins | `lodwright-assets` resolver, deployment logic in nvmod | `nvdata-vfs` (module `lod_resolve` is in; not merged yet) |
 | Load-order list files | Part of `nvmod-loadorder` | `nvdata-loadorder`; sorting moves to `nvmod-sort` |
-| Run another program | `nvmod-runner`, `raul-runner` | `nvbase-process` |
+| Run another program | `raul-runner` | `nvbase-process` |
 | The shape of a job | `nvmod-api`, `lodwright-api` | `nvbase-jobs` |
 | Test fixtures | `nvmod-testkit`, `lodwright-testkit` | One testkit per family, for example `nvdata-testkit`. Generators of game-format files (PE, BSA, plugin, save) and temporary folders live in `nvdata-testkit`; `nvmod-testkit` keeps what is about mod management |
 

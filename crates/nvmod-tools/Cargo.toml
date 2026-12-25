@@ -6,7 +6,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "Runs the external tools nvmod drives: versioned contracts, schema validation of their output and the one subprocess runner."
+description = "The external tools the mod manager pins: lock file, checked fetch, store and trust, and what the installed nv-rs can do."
 
 [package.metadata.raul]
 role = "service"
@@ -24,8 +24,8 @@ nvbase-digest = { path = "../nvbase-digest" }
 nvbase-fetch = { path = "../nvbase-fetch" }
 nvbase-files = { path = "../nvbase-files" }
 nvbase-jobs = { path = "../nvbase-jobs" }
+nvbase-process = { path = "../nvbase-process" }
 nvdata-esm = { path = "../nvdata-esm" }
-nvmod-runner = { path = "../nvmod-runner" }
 jsonschema.workspace = true
 schemars.workspace = true
 serde.workspace = true

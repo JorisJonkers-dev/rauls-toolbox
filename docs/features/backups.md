@@ -8,8 +8,7 @@ A restore first snapshots the state it is about to replace, so it can be undone.
 
 ## State
 
-Built. Snapshots can be made, listed, verified, pinned, unpinned, pruned and restored with `raul backup`; each command
-runs the job of `nvmod-api` that `nvmod backup` runs. Snapshots made by Mod Organizer 2 itself in a
+Built. Snapshots can be made, listed, verified, pinned, unpinned, pruned and restored with `raul backup`. Snapshots made by Mod Organizer 2 itself in a
 profile folder (the lists with a stamp in the name) are listed and can be restored, never pruned.
 
 ## How to use it
@@ -37,9 +36,7 @@ an install, a sort, `raul modlist install` and `fill` (an update of a Mod list t
 raul config set backup.automatic off    # no snapshot by itself any more; `on` turns it on again
 ```
 
-The older command `nvmod backup` still exists and follows the same rules. It takes the folder of the Instance
-(`--instance <dir>`) and does not ask. Its `install`, `mods` and `sort --apply` take a snapshot by the same rule, but go on
-with a warning when that fails. The defaults (an hour, the newest 10, one per day for 14 days) change in `.nvmod/backups.json`.
+The defaults (an hour, the newest 10, one per day for 14 days) change in `.nvmod/backups.json`.
 While that file is there and cannot be read, `prune` is refused (exit 2), names it and removes nothing.
 
 ## What happens
@@ -89,10 +86,9 @@ While that file is there and cannot be read, `prune` is refused (exit 2), names 
 ## Where it lives
 
 - Crate: [`nvmod-backup`](../../crates/nvmod-backup/), the rules as jobs in `nvmod-api` (`backup.rs`), the `raul` commands
-  in [`raul-jobs`](../../crates/raul-jobs/src/backup.rs), the older command in
-  [`nvmod-cli`](../../crates/nvmod-cli/src/backup.rs).
+  in [`raul-jobs`](../../crates/raul-jobs/src/backup.rs).
 - The snapshot by itself: when it is due and for which commands in `nvmod-api` (`backup/automatic.rs`), and its place in a
   plan in [`raul-jobs`](../../crates/raul-jobs/src/on_instance/backup.rs).
 - Time arithmetic: [`nvbase-time`](../../crates/nvbase-time/README.md). Component: [nvmod](../components/nvmod.md).
-- Tests: unit tests in the crate (75), `crates/nvmod-backup/tests/`, `crates/nvmod-cli/tests/backup.rs`; the test module
+- Tests: unit tests in the crate, `crates/nvmod-backup/tests/`; the test module
   of `crates/raul-jobs/src/backup.rs`, which also walks one Instance from its making to a restore.

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! The pinned tools of one lock file, with the store they are kept in and the confirmations of one Instance: where
-//! each tool stands, and what may be done with it. `nvmod tools` has these rules in its command line still.
+//! each tool stands, and what may be done with it.
 
 use crate::{
     Acquire, AcquireError, Acquired, Asset, Kind, Lock, Pin, Store, StoreState, ToolEntry, Trust,
@@ -399,5 +399,68 @@ mod tests {
         assert!(open().to_string().contains("cannot be read"));
         std::fs::write(&file, "schema_version = 99\n").unwrap();
         assert!(open().to_string().contains("is not valid"));
+    }
+
+    /// A lock file that pins the tool `built` with a checksum and the workflow that built it.
+    fn attested(dir: &TempDir, sha256: &str) -> Toolbox {
+        let file = dir.path().join("lock.toml");
+        let text = format!(
+            "schema_version = 1\n[[tool]]\nname = \"built\"\nversion = \"5\"\n[tool.attestation]\nrepository = \"o/built\"\n\
+             workflow = \".github/workflows/release.yml\"\n[tool.assets.{}]\nurl = \"https://example.test/built\"\n\
+             sha256 = \"{sha256}\"\n",
+            platform()
+        );
+        std::fs::write(&file, text).unwrap();
+        Toolbox::open(Some(&file), Store::new(dir.path().join("store")), None).unwrap()
+    }
+
+    /// Fetches the only tool of `toolbox`, whose attestation `gh` checks.
+    fn fetch_with(toolbox: &Toolbox, gh: &Path) -> Result<Acquired, AcquireError> {
+        let entry = &toolbox.tools()[0];
+        fetching(|with| toolbox.fetch(entry, &Acquire { gh, ..*with }))
+    }
+
+    fn kept(dir: &TempDir) -> usize {
+        std::fs::read_dir(dir.path().join("store")).unwrap().count()
+    }
+
+    #[test]
+    fn a_file_with_another_checksum_or_without_a_proof_of_its_origin_is_not_kept() {
+        let dir = TempDir::new("toolbox-refused");
+        let toolbox = attested(&dir, &sha(b"another file"));
+        let gh = dir.path().join("no-gh");
+        let why = fetch_with(&toolbox, &gh).unwrap_err();
+        assert!(
+            matches!(&why, AcquireError::Verification(why) if why.contains("checksum mismatch"))
+        );
+        assert_eq!(kept(&dir), 0);
+        let toolbox = attested(&dir, &sha(BODY));
+        let why = fetch_with(&toolbox, &gh).unwrap_err();
+        assert!(matches!(&why, AcquireError::Verification(why) if why.contains("GitHub CLI")));
+        assert_eq!(kept(&dir), 0);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_origin_of_a_file_is_checked_against_the_pinned_workflow() {
+        let dir = TempDir::new("toolbox-attested");
+        let toolbox = attested(&dir, &sha(BODY));
+        let gh = |name: &str, body: &str| nvmod_testkit::write_script(dir.path(), name, body);
+        let refuses = gh("refuses", "echo 'made-up refusal' >&2; exit 1");
+        let why = fetch_with(&toolbox, &refuses).unwrap_err();
+        assert!(matches!(&why, AcquireError::Verification(why) if why.contains("made-up refusal")));
+        assert_eq!(kept(&dir), 0);
+        let asked = dir.path().join("asked");
+        let accepts = gh("accepts", &format!("echo \"$@\" > '{}'", asked.display()));
+        let done = fetch_with(&toolbox, &accepts).unwrap();
+        assert!(done.fetched && done.path.is_file());
+        let asked = std::fs::read_to_string(asked).unwrap();
+        assert!(asked.starts_with("attestation verify "), "{asked}");
+        assert!(
+            asked.ends_with(
+                "--repo o/built --signer-workflow o/built/.github/workflows/release.yml\n"
+            ),
+            "{asked}"
+        );
     }
 }

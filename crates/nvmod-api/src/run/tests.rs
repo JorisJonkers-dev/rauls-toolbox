@@ -486,3 +486,60 @@ fn the_list_of_programs_changes_only_when_it_is_no_dry_run_and_the_program_exist
     assert_eq!(change(&remove, false).unwrap().after, []);
     assert_eq!(listed(), []);
 }
+
+#[test]
+fn a_plan_repairs_wrong_file_times_and_starts_the_game_as_the_verification_says() {
+    let world = World::new();
+    let proton = world.dir.path().join("proton");
+    std::fs::write(&proton, b"made up").unwrap();
+    let proton = Some(proton.display().to_string());
+    let planned = || {
+        let request = PlanRequest {
+            instance: world.root(),
+            profile: None,
+            target: "game".into(),
+            args: Vec::new(),
+            proton: proton.clone(),
+            steam_client: None,
+            via_proton: false,
+            viewer: None,
+            restage: false,
+            no_stage: false,
+        };
+        let plan = plan(&request, &mut crate::NoProgress, &CancelToken::new());
+        plan.unwrap().done().unwrap()
+    };
+    world
+        .prepare(PrepareRequest {
+            staging: Staging::WhenOld,
+            ..PrepareRequest::default()
+        })
+        .unwrap();
+    let plan = planned();
+    assert_eq!(plan.staging, StagingAction::Current);
+    let instance = NvmodInstance::open_read_only(&world.root()).unwrap();
+    let verified = nvmod_instance::launch_plan(&instance, proton.as_deref());
+    let platform = if cfg!(windows) { "windows" } else { "linux" };
+    let mut entries = verified.entries.iter();
+    let entry = entries.find(|e| e.platform == platform).unwrap();
+    assert_eq!(plan.command.program, entry.program);
+    assert_eq!(plan.command.args, entry.args);
+    assert_eq!(plan.command.working_dir, PathBuf::from(&entry.working_dir));
+    for (name, value) in &entry.env {
+        assert_eq!(plan.command.env.get(name), Some(value), "{name}");
+    }
+    if cfg!(not(windows)) {
+        assert!(plan.via_proton);
+        assert_eq!(Some(&plan.command.program), proton.as_ref());
+        assert!(plan.command.env.contains_key("STEAM_COMPAT_DATA_PATH"));
+    }
+
+    let plugin = world.root().join("staging/Default/data/low.esp");
+    let late = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_900_000_000);
+    let plugin = std::fs::OpenOptions::new().write(true).open(plugin);
+    plugin.unwrap().set_modified(late).unwrap();
+    let StagingAction::Rebuild { reason } = planned().staging else {
+        panic!("the tree is used with wrong times");
+    };
+    assert!(reason.contains("file times"), "{reason}");
+}

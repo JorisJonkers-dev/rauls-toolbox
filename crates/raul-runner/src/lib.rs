@@ -6,7 +6,7 @@
 //! `std::process::Command`; `clippy.toml` forbids it everywhere else and a test of this crate scans the sources.
 //! [`Runner::run_streaming`] is its streaming mode for long jobs: a process group, each output line as it is
 //! printed, and a stop that asks first and forces after a grace period.
-//! It was copied with its history from nvmod-rs's `nvmod-runner`, which keeps its own copy until its removal.
+//! It was copied with its history from nvmod-rs's `nvmod-runner`, which is gone.
 
 #![forbid(unsafe_code)]
 

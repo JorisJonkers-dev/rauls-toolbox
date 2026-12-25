@@ -9,8 +9,8 @@ today with the parts that exist.
 ## State
 
 `raul inspect` has three commands, below. The rest is planned. There is no `nvdata` program: no crate of the `nvdata` family has a binary, and the name `nvdata-cli` is only
-reserved in [docs/port-map.md](../port-map.md). The readers exist as libraries ([nvdata](../components/nvdata.md)). Two
-other command lines expose a small part of them, below.
+reserved in [docs/port-map.md](../port-map.md). The readers exist as libraries ([nvdata](../components/nvdata.md)). `raul lod probe` exposes a small part of them,
+below.
 
 ## How to use it
 
@@ -35,33 +35,25 @@ raul inspect nvse-usage --names ~/names.tsv            # which extender commands
   file, because its counts are too low; `--json` has these plugins in `plugins_read_in_part`. One that cannot be opened is
   named too, with the reason. It shows numbers and names only, never the text of a script.
 
-The older command `nvmod pe` does the same as `raul inspect pe`, and `raul lod probe` looks into meshes and textures:
+`raul lod probe` looks into meshes and textures:
 
 ```sh
-nvmod pe ~/mods/MadeUpPlugin/MadeUpPlugin.dll --json   # inspect one PE file (a plugin DLL or an executable)
 raul lod probe nif ~/scratch/made-up.nif --json        # structure and numbers of one mesh file
 raul lod probe dds ~/scratch/made-up.dds               # header and channel statistics of one texture
 ```
 
-- `nvmod pe <file> [--json]` prints the machine type, 32 or 64 bit, whether it is a DLL, whether it is large-address
-  aware, the number of sections, the file and product versions of the version resource, the exports, the imports and the
-  NVSE view of the exports. The file is read, never run.
 - `raul lod probe <nif|dds|settings|dtl> <file>` prints only structure and numbers of one file. A file inside a git
   working tree is refused unless you give `--allow-in-repo`.
-- `nvmod nvse-usage` counts the extender opcodes the compiled scripts of the active plugins call; it prints opcode numbers,
-  counts and plugin file names only.
 
 ## What happens
 
-- `nvmod pe` exits 0 when the file was inspected and 1 when it could not be (with `--json`, an object with the file and
-  the error is printed); wrong arguments exit 5.
 - `raul lod probe` prints no text from the file.
 
 ## Limits and known faults
 
 - Nothing dumps the records of a plugin, the entries of a BSA or the blocks of a NIF as a whole. There is no verify
   command for plugins or archives, and no JSON contract named `nvdata`.
-- `nvmod pe` does not print the `ProductVersion` string of the resource; it is not part of the JSON.
+- `raul inspect pe` does not print the `ProductVersion` string of the resource; it is not part of the JSON.
 - `probe` covers meshes and textures as lodwright reads them, not every form of the formats.
 
 ## Where it lives
@@ -69,6 +61,6 @@ raul lod probe dds ~/scratch/made-up.dds               # header and channel stat
 - Libraries: [`nvdata-pe`](../../crates/nvdata-pe/), [`nvdata-esm`](../../crates/nvdata-esm/),
   [`nvdata-bsa`](../../crates/nvdata-bsa/), [`nvdata-nif`](../../crates/nvdata-nif/),
   [`nvdata-dds`](../../crates/nvdata-dds/). Commands: [`raul-jobs`](../../crates/raul-jobs/src/inspect.rs) (`inspect`),
-  over [`nvmod-tools`](../../crates/nvmod-tools/src/usage.rs) for the use of extender commands; `crates/nvmod-cli/src/pe.rs`.
+  over [`nvmod-tools`](../../crates/nvmod-tools/src/usage.rs) for the use of extender commands.
   Components: [nvdata](../components/nvdata.md), [nvmod](../components/nvmod.md), [lodwright](../components/lodwright.md).
 - Tests: `crates/raul-jobs/src/inspect/tests.rs`, and of the readers unit tests in each crate and the [real-file lane](game-data-lane.md).

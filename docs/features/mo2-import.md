@@ -3,8 +3,8 @@
 Summary: build a new Instance from one Mod Organizer 2 profile, and bring over its custom executables, without writing to the MO2 instance.
 
 `raul instance import-mo2` reads one Profile of a Mod Organizer 2 (MO2) instance and makes a new Instance from it: the
-Profile's lists, every Mod folder it names, and a Profile record. `nvmod exec import` reads the custom executables of an
-MO2 instance into the executables registry of an Instance. MO2 is only read.
+Profile's lists, every Mod folder it names, and a Profile record. `raul exec import` reads the custom executables of an
+MO2 instance into the list of programs of an Instance. MO2 is only read.
 
 ## State
 
@@ -16,7 +16,7 @@ findings of each run (see "What happens" and the limits).
 ```sh
 raul doctor --mo2 ~/mo2/fnv --game ~/games/fnv                                    # first see what is wrong in it
 raul instance import-mo2 --mo2 ~/mo2/fnv --game ~/games/fnv --profile Default   # --copy never links, --json
-nvmod exec import --mo2 ~/mo2/fnv --instance ~/fnv                                # the custom executables
+raul exec import ~/mo2/fnv                                                        # the custom executables
 raul profile stage                                                                # build the Staging tree
 ```
 
@@ -39,15 +39,13 @@ the Mod list has 205 Mod(s), 190 enabled; the Load order has 143 plugin(s), 140 
 [warning] Old Roads: listed in modlist.txt but has no folder in the MO2 mods folder; not imported (import.mod-folder-missing)
 ```
 
-The older command `nvmod import-mo2 --mo2 <dir> --instance <dir> --base <dir>` still exists and follows the same rules.
-
 ## What happens
 
 - The MO2 instance needs a `ModOrganizer.ini`. The new Instance folder must not exist and must not lie inside the MO2
   instance. `--game` is the base copy of the game (Steam or GOG) as for `raul instance init`
   ([Profiles](profiles.md)).
 - Before you are asked, and before anything is written, the three lists are checked against each other. The import is refused
-  (exit 2, nothing written; `nvmod import-mo2` exits 1) when `plugins.txt` or `loadorder.txt` is missing, a Plugin is active but not in `loadorder.txt`, the active
+  (exit 2, nothing written) when `plugins.txt` or `loadorder.txt` is missing, a Plugin is active but not in `loadorder.txt`, the active
   Plugins are in another order in the two files, or an active Plugin comes only from a disabled Mod. Each is one
   finding with a code such as `import.plugin-not-in-loadorder`; the refusal names the first eight.
 - The plan and the import read the Profile in the same way, so they agree. When the Profile or a Mod folder changed between
@@ -85,7 +83,6 @@ The older command `nvmod import-mo2 --mo2 <dir> --instance <dir> --base <dir>` s
 
 - Crates: [`nvmod-mo2`](../../crates/nvmod-mo2/) (reading and import), [`nvmod-plan`](../../crates/nvmod-plan/src/registry.rs)
   (`import_mo2` of the registry), the job in [`nvmod-api`](../../crates/nvmod-api/src/import_mo2.rs), the `raul` command in
-  [`raul-jobs`](../../crates/raul-jobs/src/instance.rs), the older commands in
-  [`nvmod-cli`](../../crates/nvmod-cli/src/import.rs). Component: [nvmod](../components/nvmod.md).
-- Tests: 32 in `nvmod-mo2`; `crates/raul-jobs/src/instance/tests.rs`; `crates/nvmod-cli/tests/import_mo2.rs` (12 tests) and
-  the registry import test in `tests/run.rs`. The fixtures are written in code.
+  [`raul-jobs`](../../crates/raul-jobs/src/instance.rs). Component: [nvmod](../components/nvmod.md).
+- Tests: those of `nvmod-mo2`; in `raul-jobs` the test modules of `src/instance.rs` and `src/play/tests.rs`, and
+  `src/mod_manager_tests.rs`. The fixtures are written in code.

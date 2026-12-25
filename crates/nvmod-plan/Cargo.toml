@@ -22,7 +22,6 @@ nvbase-process = { path = "../nvbase-process" }
 nvmod-core = { path = "../nvmod-core" }
 nvmod-mo2 = { path = "../nvmod-mo2" }
 nvmod-instance = { path = "../nvmod-instance" }
-nvmod-runner = { path = "../nvmod-runner" }
 nvmod-deploy = { path = "../nvmod-deploy" }
 serde.workspace = true
 serde_json.workspace = true

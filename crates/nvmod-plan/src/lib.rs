@@ -10,7 +10,7 @@ mod native;
 mod plan;
 mod registry;
 
-pub use launch::{LaunchSpec, Launcher, ProcessLauncher, Running};
+pub use launch::{LaunchSpec, Launcher, Running};
 pub use lock::{
     Holder, InstanceLock, LOCK_FILE, LockError, PROC_DIR_VAR, host_processes, mo2_check,
 };

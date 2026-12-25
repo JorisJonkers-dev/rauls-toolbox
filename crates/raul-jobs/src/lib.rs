@@ -24,6 +24,8 @@ mod inspect;
 mod instance;
 mod lod;
 mod logs;
+#[cfg(test)]
+mod mod_manager_tests;
 mod modlist;
 mod mods;
 mod nvmod;

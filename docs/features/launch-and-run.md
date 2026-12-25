@@ -1,6 +1,6 @@
 # Run the game or a tool
 
-Summary: start the game or a tool on a Profile with `raul play` and `raul run`, choose the engine of an Instance, and see how the program ended and which saves changed; `nvmod run` is the older command.
+Summary: start the game or a tool on a Profile with `raul play` and `raul run`, choose the engine of an Instance, and see how the program ended and which saves changed.
 
 `raul play` starts the game with the engine of the Instance, and `raul run` starts a program that works on the merged Mods,
 such as an editor. Both show what they will do and ask first, wait until the program has ended, and then say what came of it.
@@ -53,7 +53,7 @@ What each engine does today:
 | --- | --- |
 | `original` | Starts the game, through Proton on Linux, and through xNVSE when the copy of the game has its loader. It reads the `Data` folder of the game itself, so **the Mods of the Profile are not in the game yet**; the plan says so. At most 255 plugins. |
 | `nvengine` | Refuses. The engine does not check yet that you own the game ([ADR 0006](../adr/0006-the-engine-starts-only-after-an-ownership-check.md)), and starts no game without that. Raul passes on the reasons of the engine and says what works. |
-| `nv-rs` | Refuses while its program does not speak the contract of Raul. `nvmod run nv-rs --viewer <program>` still starts it. |
+| `nv-rs` | Refuses while its program does not speak the contract of Raul. `raul-legacy run` starts it until then, [below](#play-on-nv-rs-raul-legacy-run). |
 
 An engine that is a program of its own gets a launch plan: the folders of the Mods, the archives, the plugins, the INIs and the
 picks, each list in order of priority. It reads the Mods where they are, so no Staging tree is built for it. A plugin that is
@@ -90,7 +90,6 @@ engines cannot be one. In the arguments `%DATA%` is the folder of the merged Mod
 `%PROFILE%` the name of the Profile, as Wine writes them for a Windows program. A program that is added must exist, and a path
 that is not whole starts from the folder you are in. An import takes the programs that are on a drive of this machine
 (under Wine drive `Z:`) and whose title is free, and names the others. It does not look whether each program is there.
-`nvmod exec` keeps the same list.
 
 ## Choose the engine
 
@@ -101,7 +100,7 @@ raul engine use nvengine      # or nv-rs, or original
 
 Each Instance has its own engine: `original`, the game's own; `nvengine`, the engine of this project; or `nv-rs`. A new
 Instance has `original`. The choice is in `nvmod-instance.json` (`target`, where the original engine is called `vanilla`).
-The old commands of this version read all three. A program from before `nvengine` refuses a file that names it, says which
+A program from before `nvengine` refuses a file that names it, says which
 name it does not know, and leaves the file as it is; `raul engine use original` makes the file readable for it again.
 
 `raul engine status` asks each engine that is a program of its own what it can do, in the contract of
@@ -110,85 +109,53 @@ Neither of the two has a release yet. A build of your own of nvengine goes to `e
 Raul, and `engine status` names the place. `raul engine update` gets a version of nv-rs
 ([engines-and-versions.md](engines-and-versions.md)).
 
-## The older command: `nvmod run`
+## Play on nv-rs: `raul-legacy run`
 
-`nvmod run` plans a start, builds the Staging tree when it is missing or old, places the Profile in the Wine prefix, starts
-the program and locks the Instance while it runs. `nvmod exec` keeps the registry of tools it can start by title. The
-launch plan it prints is a description: `--dry-run` shows it and writes nothing. It makes no backup of the saves and does not
-compare them. Both stay until `raul` does everything they do.
-
-### State
-
-Built, with a gap. The program starts with the staged Data folder named in its environment (`NVMOD_DATA_DIR`), but the
-Proton path of `game` still reads the base copy's own Data folder: a note in the plan says binding the staged folder waits
-for the overlay backend. Native nv-rs needs a program named by `--viewer` or `NV_VIEWER`; nothing is searched for. On
-Windows the Profile is not placed in the Windows folders yet. The check for a running Mod Organizer 2 is the shared
-process check of `nvbase-process`: it reads `/proc` on Linux and the system's process list on macOS and Windows. It
-answers running, not running or unknown. On a system that gives no list it can read, the answer is unknown, and
-`nvmod run` refuses (exit 2) with "cannot tell whether Mod Organizer 2 is running", because a run stages the Instance;
-`--dry-run` still works.
-
-### How to use it
+`raul play` cannot start nv-rs yet, so a second, small program does ([raul commands](raul-commands.md)):
 
 ```sh
-nvmod exec add --instance ~/fnv --title "Mod Editor" --binary ~/tools/editor.exe --arguments '-d "%DATA%"'
-nvmod exec list --instance ~/fnv                                    # the built-in entries and the registered ones
-nvmod run "Mod Editor" --instance ~/fnv --profile Default --dry-run # print the plan, change nothing
-nvmod run "Mod Editor" --instance ~/fnv --profile Default --wait    # stage, place the Profile, start, wait, collect
-nvmod run game --instance ~/fnv --proton ~/proton/proton            # the game on Linux, through Proton
-nvmod run nv-rs --instance ~/fnv --viewer ~/engine/viewer           # native nv-rs from a run folder
+raul engine use nv-rs                                               # the Instance plays on nv-rs
+raul-legacy run game --instance ~/fnv --viewer ~/engine/viewer --dry-run   # print the plan, change nothing
+raul-legacy run game --instance ~/fnv --viewer ~/engine/viewer --wait      # stage, start, wait, collect
 ```
 
-Also `exec edit <title>`, `exec remove <title>` and `exec import --mo2 <dir>` ([import](mo2-import.md)). Arguments after
-`--` go to the program. `--json` prints the plan as JSON.
-
-### What happens
-
-- The target is `game`, `nv-rs`, a registered title (ignoring case) or a path to a program. Titles `game` and `nv-rs` are
-  reserved. An unknown target is refused and the entries are listed; a registered program that is not a file is refused.
-- `game` follows the same launch plan as `nvmod verify`: on Linux, Proton runs `nvse_loader.exe` when the base copy has it,
-  else the game executable (the plan says that no NVSE plugin loads in that case); on Windows the executable runs directly.
-  On an Instance whose target is `nv-rs` on Linux, `game` is the native run; `--via-proton` takes the Proton plan instead.
-- A registered Windows program (`.exe`) runs through Proton on Linux. In its arguments `%DATA%`, `%INSTANCE%` and
-  `%PROFILE%` are replaced, as Wine paths for a Windows program. Every program sees `NVMOD_DATA_DIR`, `NVMOD_INSTANCE` and
-  `NVMOD_PROFILE`. A value whose variable name looks secret is shown as `<hidden>`.
-- The native nv-rs run builds `run/<profile>/` with a link to the Staging tree as `Data`, a link to the base copy's
-  executable, a profile file and `userdata/`. No game file is copied. Output goes to a log in
-  `$XDG_STATE_HOME/nv-rs/logs` (else `~/.local/state/nv-rs/logs`). `NV_D3D9`, `NV_SOUND`, `RUST_LOG` and `RUST_BACKTRACE`
-  get defaults unless set.
-- Order: plan, refuse while Mod Organizer 2 runs or when the check cannot tell (see State), take the Instance lock, stage if the tree is missing or older than
-  `modlist.txt`, `profile.json`, `mods/` or `overwrite/` (or `--restage`; `--no-stage` skips), place the Profile in
-  the prefix (`--no-profile` skips), start.
-- Detached (the default), the lock passes to the program and stays until it ends; every writing `nvmod` command is refused
-  meanwhile (exit 2, naming the holder). A lock of a process that is gone is taken over with an info line. With `--wait`
-  the program's exit code is the command's, and what the program changed in the prefix is collected afterwards; detached,
-  run `nvmod profile finish` ([Profile placement](profile-launch.md)).
-- Failures: refusals exit 2 with the reason; a failed staging, run folder or Profile placement exits 4 and rolls back; a
-  command line that is not understood exits 5.
+- It takes the folder of the Instance. `nv-rs` in the place of `game` starts nv-rs whatever engine the Instance has. The
+  program is the one that `--viewer` or `NV_VIEWER` names; nothing is searched for. Arguments after `--` go to it, and
+  `--json` prints the plan as JSON.
+- The run builds `run/<profile>/` with a link to the Staging tree as `Data`, a link to the base copy's executable, a profile
+  file and `userdata/`. No game file is copied. Output goes to a log in `$XDG_STATE_HOME/nv-rs/logs` (else
+  `~/.local/state/nv-rs/logs`). `NV_D3D9`, `NV_SOUND`, `RUST_LOG` and `RUST_BACKTRACE` get defaults unless set.
+- Order: plan, refuse while Mod Organizer 2 runs or when the system does not say whether it runs, take the lock of the
+  Instance, stage if the tree is missing or old (`--restage` always, `--no-stage` never), place the Profile in the run
+  folder (`--no-profile` skips), start.
+- Without `--wait` the lock passes to the program and stays until it ends; every command that changes the Instance is
+  refused meanwhile, and names the holder. With `--wait` the exit code of the program is that of the command, and what the
+  game changed is collected afterwards.
+- It makes no backup of the saves and does not compare them. A refusal ends with exit code 2 and the reason, a step that
+  fails with 4, and a command line that is not understood with 5.
 
 ## Limits and known faults
 
 - On Windows, and before the Wine prefix of the Instance is there, `raul play` does not set what Tale of Two Wastelands
   needs. The plan says so, and on Windows it names the lines for you to set.
 - The standard error of the game is in the log as one record of at most 64 KiB, written when the game has ended.
-- See State: the Proton path does not bind the staged Data folder; no viewer is found for you.
 - Fault: the older document [modded-run](../components/nvmod/modded-run.md) lists three environment defaults; the code also
   sets `NV_SOUND`.
 - Every system that is not Windows is planned as Linux: a Windows program is started through Proton there.
-- `exec` entries have no per-program Overwrite target; use `nvmod sweep --to` ([Overwrite](overwrite-folder.md)).
+- `exec` entries have no per-program Overwrite target; use `raul mods overwrite sweep --to` ([Overwrite](overwrite-folder.md)).
 
 ## Where it lives
 
 - The jobs: [`raul-jobs`](../../crates/raul-jobs/src/play.rs) (`play`, `engine`). What goes around a start and the lists of
   the launch plan: [`nvmod-api`](../../crates/nvmod-api/src/run.rs) (`run`). The engines:
   [`raul-engine`](../../crates/raul-engine/) and [`raul-engine-nvengine`](../../crates/raul-engine-nvengine/).
-- Crates of `nvmod run`: [`nvmod-plan`](../../crates/nvmod-plan/) (plan, registry, lock, native run folder),
-  [`nvmod-runner`](../../crates/nvmod-runner/) (the one process starter), [`nvmod-instance`](../../crates/nvmod-instance/)
-  (`launch.rs`), the commands in [`nvmod-cli`](../../crates/nvmod-cli/src/run.rs). Component: [nvmod](../components/nvmod.md),
+- The start itself: [`nvmod-plan`](../../crates/nvmod-plan/) (plan, registry, lock, native run folder),
+  [`nvmod-instance`](../../crates/nvmod-instance/) (`launch.rs`) and [`raul-runner`](../../crates/raul-runner/). The run on
+  nv-rs: [`raul-cli-legacy`](../../crates/raul-cli-legacy/src/run.rs). Component: [nvmod](../components/nvmod.md),
   [modded run](../components/nvmod/modded-run.md).
 - Decision: [run starts only the named program](../components/nvmod/decisions/2026-11-20-run-starts-only-the-named-program.md).
 - What Tale of Two Wastelands needs, and the request to stop: [`raul-core`](../../crates/raul-core/) (`game_ini::ttw`,
   `instance_lock::stop`).
 - Tests: `crates/raul-jobs/src/play/tests.rs` and `tests/needs.rs`, `crates/raul/tests/program.rs` (a game that another program ends), `crates/raul-jobs/src/engine/tests.rs` and `crates/nvmod-api/src/run/tests.rs`,
-  with a made-up engine and programs that are not started; `crates/nvmod-cli/tests/run.rs` (13 tests, with a fake viewer and a fake launcher); 16 in `nvmod-plan`, 12 in
-  `nvmod-runner`.
+  with a made-up engine and programs that are not started; `crates/raul-cli-legacy/tests/run.rs`, with a script in place of
+  nv-rs; the unit tests of `nvmod-plan`.

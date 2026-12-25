@@ -1,0 +1,85 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The features that tests of the commands of `raul` show (docs/testing.md).
+test	covers
+crates/raul-cli-legacy/tests/run.rs::a_run_in_the_background_keeps_the_instance_locked_until_the_game_ends	run.launch.detached_run_locks
+crates/raul-cli-legacy/tests/run.rs::the_game_starts_through_the_launcher_in_the_run_folder_and_its_output_is_logged	run.launch.nv_rs_native
+crates/raul-jobs/src/doctor.rs::a_base_copy_is_checked_by_itself_and_not_together_with_an_instance	doctor.base.one_target
+crates/raul-jobs/src/doctor.rs::a_mod_organizer_2_folder_is_looked_at_before_it_is_imported	doctor.checks.bad_plugin_files, doctor.checks.shadowed_dll, doctor.checks.catalogue_rules, doctor.checks.profile_problems
+crates/raul-jobs/src/inspect/tests.rs::catalog_lists_what_provides_each_plugin_and_what_the_installed_nv_rs_has	doctor.nvse.catalogue_listing
+crates/raul-jobs/src/inspect/tests.rs::nvse_usage_counts_the_calls_of_the_active_plugins_in_the_staging_tree	doctor.nvse.opcode_usage
+crates/raul-jobs/src/inspect/tests.rs::pe_says_what_a_dll_is_and_a_file_that_is_none_is_damaged	doctor.nvse.pe_inspection, doctor.nvse.pe_not_a_plugin
+crates/raul-jobs/src/instance.rs::import_mo2_brings_over_the_mods_the_mod_list_and_the_load_order	safety.import.same_mods_same_order
+crates/raul-jobs/src/instance.rs::import_mo2_of_a_profile_that_contradicts_itself_is_refused_before_anyone_is_asked	safety.import.disagreement_refused
+crates/raul-jobs/src/instance.rs::init_makes_the_named_instance_and_never_touches_the_game	instance.init.game_folder_untouched
+crates/raul-jobs/src/instance.rs::init_shows_its_plan_and_makes_the_instance_in_the_folder_of_the_settings	instance.init.init_from_base
+crates/raul-jobs/src/instance.rs::the_plan_of_an_import_names_what_stays_behind_and_is_out_of_date_when_the_list_changed	safety.import.unmapped_listed
+crates/raul-jobs/src/mod_manager_tests.rs::a_generated_mod_is_told_apart_and_is_in_no_conflict	staging.conflicts.generated_left_out
+crates/raul-jobs/src/mod_manager_tests.rs::a_plugin_is_active_only_with_its_masters_and_a_master_leaves_only_with_what_needs_it	plugins.order.disable_names_dependants, plugins.order.enable_with_masters, plugins.order.missing_master_refused, plugins.order.lists_round_trip
+crates/raul-jobs/src/mod_manager_tests.rs::a_plugin_never_moves_before_its_master_and_that_of_the_game_stays_first	plugins.order.forced_plugins, plugins.order.move_plugin
+crates/raul-jobs/src/mod_manager_tests.rs::a_protected_file_is_a_copy_that_a_program_changes_alone	staging.sweep.protect, staging.sweep.replaced_file
+crates/raul-jobs/src/mod_manager_tests.rs::a_requirement_that_nv_rs_has_built_in_is_a_note_and_an_error_without_nv_rs	plugins.sort.requirement_messages, plugins.sort.engine_provided_requirements
+crates/raul-jobs/src/mod_manager_tests.rs::a_separator_moves_in_every_profile_that_has_it_and_a_mod_moves_between_groups	mods.lifecycle.separator_move_all_profiles, mods.lifecycle.move_mod_between_groups
+crates/raul-jobs/src/mod_manager_tests.rs::a_sort_refuses_rules_that_contradict_and_in_minimal_mode_moves_what_it_must	plugins.sort.contradicting_rules_refused, plugins.sort.minimal_mode
+crates/raul-jobs/src/mod_manager_tests.rs::a_staging_tree_changes_nothing_it_is_made_of_and_has_no_program_of_the_game	staging.tree.copy_fallback, staging.tree.game_executable_excluded, staging.tree.hard_links, instance.init.game_folder_untouched
+crates/raul-jobs/src/mod_manager_tests.rs::a_sweep_brings_a_deleted_file_back_and_takes_new_ones_to_the_named_mod	staging.sweep.custom_target, staging.sweep.deleted_restored
+crates/raul-jobs/src/mod_manager_tests.rs::an_import_reads_the_code_page_leaves_its_source_alone_and_can_be_used_right_away	safety.import.code_page, safety.import.hard_links, safety.import.imported_instance_works, safety.import.mo2_untouched
+crates/raul-jobs/src/mod_manager_tests.rs::an_instance_of_the_first_version_is_read_as_it_is_and_an_undo_gives_its_bytes_back	doctor.checks.old_instance_read_only, safety.undo.schema_rollback
+crates/raul-jobs/src/mod_manager_tests.rs::the_doctor_sees_a_lock_that_a_sort_would_break	doctor.checks.lock_violation
+crates/raul-jobs/src/mod_manager_tests.rs::the_doctor_sees_what_is_wrong_with_the_archives_of_a_profile	staging.conflicts.archive_corrupt_header, staging.conflicts.archive_invalidation, staging.conflicts.archive_listed_missing, staging.conflicts.archive_not_listed
+crates/raul-jobs/src/mods/tests.rs::a_mod_is_made_renamed_annotated_and_copied	mods.lifecycle.clone, mods.lifecycle.create, mods.lifecycle.rename, mods.lifecycle.notes
+crates/raul-jobs/src/mods/tests.rs::a_separator_is_added_renamed_moved_with_its_group_and_removed	mods.lifecycle.separator_move, mods.lifecycle.separators
+crates/raul-jobs/src/mods/tests.rs::category_set_changes_the_category_and_nothing_else_and_one_undo_takes_it_back	mods.lifecycle.categories
+crates/raul-jobs/src/mods/tests.rs::disable_and_enable_show_which_plugins_go_and_come_back	mods.lifecycle.enable_disable, mods.lifecycle.disable_deactivates_plugins, mods.lifecycle.enable_restores_plugins
+crates/raul-jobs/src/mods/tests.rs::hide_takes_a_file_out_of_the_tree_and_unhide_brings_it_back	mods.lifecycle.hide_unhide
+crates/raul-jobs/src/mods/tests.rs::remove_moves_a_mod_to_the_trash_with_its_plugins	mods.lifecycle.remove
+crates/raul-jobs/src/mods/tests.rs::reorder_changes_which_mod_wins_a_file_that_two_have	mods.lifecycle.reorder, staging.conflicts.reorder_changes_winner, staging.conflicts.winners_and_losers
+crates/raul-jobs/src/mods/tests.rs::unlisted_finds_a_folder_the_profile_does_not_list_and_adopt_lists_it	mods.lifecycle.adopt, mods.lifecycle.unlisted_mods
+crates/raul-jobs/src/on_instance.rs::a_running_game_refuses_a_change_but_not_a_preview	mods.lifecycle.running_game_refuses_change
+crates/raul-jobs/src/on_instance/backup.rs::a_change_of_the_lists_makes_a_backup_first_when_the_last_one_is_too_old	safety.backup.automatic_snapshot
+crates/raul-jobs/src/packages/tests.rs::a_download_is_listed_installed_hidden_and_forgotten	mods.downloads.list
+crates/raul-jobs/src/packages/tests.rs::a_folder_and_an_archive_with_a_folder_around_its_files_are_installed	mods.install.folder, mods.install.wrapper_stripped, mods.install.nexus_provenance
+crates/raul-jobs/src/packages/tests.rs::a_mod_of_the_same_name_is_refused_until_the_player_says_what_to_do	mods.install.duplicate_name_refused
+crates/raul-jobs/src/packages/tests.rs::a_person_at_a_terminal_answers_one_by_one_and_can_repeat_it_from_the_file	mods.fomod.terminal_session, mods.fomod.same_answers_same_plan
+crates/raul-jobs/src/packages/tests.rs::a_sweep_takes_the_files_of_a_program_to_overwrite_and_has_no_undo	mods.overwrite.list, staging.sweep.to_overwrite, staging.sweep.never_rolled_back
+crates/raul-jobs/src/packages/tests.rs::an_installer_that_asks_is_answered_step_by_step_or_nothing_is_installed	mods.fomod.questions, mods.fomod.answers_file, mods.fomod.bad_answers_refused
+crates/raul-jobs/src/packages/tests.rs::an_installer_writes_nothing_outside_the_folder_of_its_mod	mods.fomod.destination_escape_refused
+crates/raul-jobs/src/packages/tests.rs::install_shows_its_plan_installs_and_undo_removes_the_mod_again	mods.install.archive, mods.install.dry_run, mods.install.rollback
+crates/raul-jobs/src/packages/tests.rs::reinstall_keeps_the_answers_and_reconfigure_changes_them	mods.fomod.reinstall_reconfigure
+crates/raul-jobs/src/packages/tests.rs::the_files_of_overwrite_go_to_a_new_mod_to_a_mod_that_is_there_or_to_the_trash	mods.overwrite.create_mod, mods.overwrite.move_into_mod, mods.overwrite.sync, mods.overwrite.delete_to_trash
+crates/raul-jobs/src/play/tests.rs::exec_import_adds_what_is_on_this_machine_and_names_the_rest	run.registry.import_mapped_paths
+crates/raul-jobs/src/play/tests.rs::exec_keeps_a_list_of_programs_that_run_starts_by_their_title	run.registry.add_edit_remove
+crates/raul-jobs/src/play/tests.rs::play_starts_the_original_engine_and_tells_what_changed	run.launch.callers_launcher, run.launch.dry_run_plan
+crates/raul-jobs/src/plugins.rs::list_shows_the_load_order_with_the_mod_each_plugin_comes_from	plugins.order.list
+crates/raul-jobs/src/plugins.rs::lock_keeps_a_plugin_at_its_position_and_unlock_lets_it_go	plugins.order.lock_unlock
+crates/raul-jobs/src/profile.rs::copy_takes_the_lists_and_never_the_mods_and_its_undo_is_in_the_journal	instance.profiles.copy
+crates/raul-jobs/src/profile.rs::rename_and_delete_refuse_the_active_profile_and_work_on_another_one	instance.profiles.rename, instance.profiles.delete_to_trash, instance.profiles.selected_protected
+crates/raul-jobs/src/profile.rs::select_writes_the_active_profile_and_asks_nothing_when_it_is_the_one_already	instance.profiles.select
+crates/raul-jobs/src/profile.rs::set_records_a_switch_and_has_nothing_to_change_the_second_time	instance.profiles.settings
+crates/raul-jobs/src/profile.rs::stage_builds_the_tree_with_the_file_of_the_mod_of_the_highest_priority	staging.tree.later_mod_wins
+crates/raul-jobs/src/profile/prefix.rs::apply_shows_each_file_places_it_and_then_has_nothing_to_do	run.prefix.apply_places_profile, run.prefix.dry_run
+crates/raul-jobs/src/profile/prefix.rs::finish_collects_what_the_game_wrote_into_the_profile_that_is_placed	run.prefix.finish_collects
+crates/raul-jobs/src/saves.rs::checksum_gives_the_size_and_the_sum_of_every_file	safety.saves.checksums
+crates/raul-jobs/src/saves.rs::list_shows_the_saves_of_the_profile_and_says_when_no_prefix_holds_them	safety.saves.list
+crates/raul-jobs/src/saves.rs::transfer_copies_the_saves_to_another_profile_and_asks_for_force_without_a_cosave	safety.saves.transfer
+crates/raul-jobs/src/saves/delete.rs::a_save_goes_to_the_trash_with_its_cosave_and_a_backup_still_brings_it_back	safety.saves.backup_restore
+crates/raul-jobs/src/sort/tests.rs::a_preview_shows_the_moves_and_writes_nothing	plugins.sort.proposal_only
+crates/raul-jobs/src/sort/tests.rs::a_sort_fetches_the_pinned_rules_and_says_when_it_uses_older_ones	plugins.sort.pinned_masterlist
+crates/raul-jobs/src/sort/tests.rs::a_sort_that_cannot_start_is_refused_and_writes_nothing	plugins.sort.needs_staging
+crates/raul-jobs/src/sort/tests.rs::a_sort_writes_the_order_it_showed_and_one_rollback_takes_it_back	plugins.sort.apply, plugins.sort.rollback
+crates/raul-jobs/src/sort/tests.rs::a_sorted_order_is_left_alone	plugins.sort.idempotent
+crates/raul-jobs/src/sort/tests.rs::an_update_that_fails_its_check_or_is_for_another_version_keeps_nothing	plugins.sort.masterlist_checksum
+crates/raul-jobs/src/sort/tests.rs::keeping_the_order_only_sets_the_file_times	plugins.sort.keep_order
+crates/raul-jobs/src/tools/tests.rs::a_pinned_tool_is_fetched_once_and_run_with_its_checksum	tools.pins.fetch_verified, tools.pins.runner_rechecks
+crates/raul-jobs/src/tools/tests.rs::a_tool_runs_as_long_as_it_takes_or_as_long_as_the_person_says	tools.runner.time_and_output_limits
+crates/raul-jobs/src/tools/tests.rs::a_tool_that_ends_badly_is_a_problem_and_a_stored_file_that_changed_is_never_run	tools.pins.offline_verify, tools.pins.runner_rechecks, tools.runner.failure_reported
+crates/raul-jobs/src/tools/tests.rs::a_tool_without_a_checksum_waits_until_a_person_confirms_one	tools.pins.third_party_trust
+crates/raul-runner/src/runner.rs::a_tool_that_writes_past_the_cap_is_killed	tools.runner.time_and_output_limits
+crates/raul-runner/src/runner.rs::arguments_are_passed_as_words_with_no_shell	tools.runner.no_shell
+crates/raul-runner/src/runner.rs::the_environment_is_scrubbed_and_extras_are_passed	tools.runner.scrubbed_environment
+crates/raul/src/log.rs::the_level_is_taken_out_wherever_it_stands_and_never_from_the_values	api.cli.log_level
+crates/raul/src/seams.rs::one_command_at_a_time_has_the_lock_of_an_instance	run.launch.instance_lock
+crates/raul/src/stop.rs::after_a_second_signal_the_next_command_takes_the_lock_over_and_undoes_the_change	run.launch.instance_lock
+crates/raul/tests/cut_off.rs::a_change_that_fails_at_any_step_leaves_every_file_as_it_was	mods.install.failed_step_rolls_back, mods.lifecycle.failed_step_restores, mods.overwrite.failure_puts_back
+crates/raul/tests/cut_off.rs::a_change_that_is_stopped_from_outside_leaves_every_file_as_it_was	safety.undo.sigterm_import, safety.undo.sigterm_install, safety.undo.sigterm_lists
+crates/raul/tests/cut_off.rs::a_sweep_that_was_cut_off_gives_the_same_files_when_it_runs_again	staging.sweep.repeatable
+crates/raul/tests/program.rs::a_command_leaves_a_run_log_and_looking_at_it_leaves_none	api.cli.run_log

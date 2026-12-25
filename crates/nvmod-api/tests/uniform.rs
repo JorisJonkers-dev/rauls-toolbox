@@ -10,7 +10,7 @@ use nvmod_api::doctor::{CheckRequest, Severity, Target};
 use nvmod_api::uniform::{self, DoctorOutcome, VerifyOutcome};
 use nvmod_api::verify::VerifyRequest;
 use nvmod_instance::NvmodInstance;
-use nvmod_testkit::{BaseBuilder, Mo2Builder, ModSpec};
+use nvmod_testkit::{BaseBuilder, Mo2Builder, ModSpec, snapshot};
 
 fn completed<T, E: std::fmt::Debug>(outcome: Outcome<T, E>) -> T {
     match outcome {
@@ -224,10 +224,12 @@ fn a_clean_instance_is_verified_with_findings_nv_rs_and_the_launch_plan() {
         proton: None,
         fail_on: Severity::Error,
     };
+    let before = snapshot(inst.path());
     let mut labels = Vec::new();
     let mut sink = |event: &Event| labels.push(event.label.clone());
     let done: VerifyOutcome = completed(uniform::verify(&request, &mut sink, &CancelToken::new()));
     assert!(done.verified, "{}", done.text);
+    assert_eq!(snapshot(inst.path()), before, "it writes nothing");
     assert_eq!(done.fail_on, "error");
     assert!(!done.nv_rs.installed && done.nv_rs.verified);
     assert_eq!(done.launch_plan["path"], "vanilla+xnvse");
@@ -265,7 +267,7 @@ fn a_verification_that_fails_is_a_result_that_says_so_and_a_folder_that_is_no_in
     );
     write_file(
         inst.path().join("fnv").as_path(),
-        "nv-rs/bin/nv-viewer",
+        &format!("nv-rs/bin/nv-viewer{}", std::env::consts::EXE_SUFFIX),
         b"program",
     );
     let request = VerifyRequest {
@@ -288,6 +290,17 @@ fn a_verification_that_fails_is_a_result_that_says_so_and_a_folder_that_is_no_in
         "{}",
         done.text
     );
+
+    // The same program with the checksum that its record names.
+    let sha256 = nvbase_digest::Sha256::of(b"program").to_hex();
+    let record = serde_json::json!({"sha256": sha256}).to_string();
+    write_file(&request.instance, "nv-rs/install.json", record.as_bytes());
+    let done = completed(uniform::verify(
+        &request,
+        &mut NoProgress,
+        &CancelToken::new(),
+    ));
+    assert!(done.verified && done.nv_rs.verified, "{}", done.text);
 
     let none = TempDir::new("uniform-none");
     let outcome = uniform::verify(

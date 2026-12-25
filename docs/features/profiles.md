@@ -4,7 +4,7 @@ Summary: make an Instance from a game copy, then make, list, copy, rename, delet
 
 An Instance is one managed set of Mods for one base copy of the game. A Profile is one selection and order of those Mods,
 with its own plugin lists. `raul instance init` makes the Instance and `raul profile` makes and manages the Profiles. The
-base copy is only read. `nvmod target` says whether the Instance runs on the vanilla game or on nv-rs.
+base copy is only read. `raul engine use` chooses the engine that plays it ([Run the game](launch-and-run.md)).
 
 ## State
 
@@ -34,7 +34,6 @@ raul profile select Playthrough
 raul profile delete Default                      # to the trash; one undo brings it back
 raul profile set local-saves on                  # a switch: local-saves, local-settings or archive-invalidation
 raul profile stage                               # build the Staging tree; see the page on staging
-nvmod target nv-rs --instance ~/fnv              # or vanilla
 ```
 
 Every `raul` command takes `--instance <name>` for an Instance other than the current one, and `--json`. A command that
@@ -42,9 +41,6 @@ changes something shows what it would change and asks `Go on? [y/N]`. `--yes` do
 plan and stops. Where nobody can answer, as in a script, the command refuses (exit 2) unless one of the two is given.
 Commands that need a Profile and get no `--profile` use the active Profile, or the only one the Instance
 has.
-
-The older commands `nvmod init`, `nvmod profile` and `nvmod stage` still exist and follow the same rules. They take the
-folder of the Instance (`--instance <dir>`) and do not ask.
 
 ## What happens
 
@@ -67,14 +63,12 @@ folder of the Instance (`--instance <dir>`) and do not ask.
   by `raul instance undo` ([Undo and the trash](undo-and-trash.md)); a deleted Profile is kept 14 days. `raul` says so after
   the change.
 - `rename` and `delete` refuse the selected Profile ("select another profile first") and a Profile whose files are placed
-  in a Wine prefix ("run `nvmod profile finish` first"). A change that is not a dry run is refused while the game or Mod
+  in a Wine prefix (run `raul profile finish` first). A change that is not a dry run is refused while the game or Mod
   Organizer 2 runs. `select` accepts the one Profile that matches ignoring case. `raul profile select` asks nothing when
   the Profile is the active one already.
 - `set` records one of the three switches in the `settings.ini` of the Profile. The launch of the game applies it
   ([Profile launch](profile-launch.md)). Setting a switch to what it is already changes nothing.
 - `list` shows, per Profile, the Mods enabled and listed, the active and listed Plugins, and the three switches.
-- `target` writes `vanilla` or `nv-rs` into the Instance file. The Doctor reads it (the vanilla target needs xNVSE's DLL in
-  the base copy) and `nvmod run game` starts nv-rs natively on an nv-rs Instance ([Launch and run](launch-and-run.md)).
 - Opening an Instance whose file has an older schema migrates it on disk and backs the old file up under the journal, so
   `raul instance undo` restores it byte for byte. A file of a newer schema is refused.
 - Exit codes: 0 done, 2 refused, 4 a step failed and was rolled back, or the answer to the question was no, 5 command
@@ -82,8 +76,6 @@ folder of the Instance (`--instance <dir>`) and do not ask.
 
 ## Limits and known faults
 
-- Fault: the text of `nvmod rollback` after a Profile change names no Mod and reads "removed `` and restored profile"
-  (see [Undo and the trash](undo-and-trash.md)).
 - No `raul` command adds an Instance to the settings yet.
 - Storefront markers are unverified against every edition of the game copy (a comment in `storefront.rs`).
 - `copy` never takes the Mods, only the Profile's own files.
@@ -93,9 +85,7 @@ folder of the Instance (`--instance <dir>`) and do not ask.
 - Crates: [`nvmod-instance`](../../crates/nvmod-instance/) (the Instance, storefront, name rule),
   [`nvmod-install`](../../crates/nvmod-install/) (`profiles.rs`), the rules as jobs in
   [`nvmod-api`](../../crates/nvmod-api/src/profile_ops.rs), the `raul` commands in
-  [`raul-jobs`](../../crates/raul-jobs/src/profile.rs) (`instance.rs`, `profile.rs`), the older commands in
-  [`nvmod-cli`](../../crates/nvmod-cli/src/profile_ops.rs). Components: [nvmod](../components/nvmod.md),
+  [`raul-jobs`](../../crates/raul-jobs/src/profile.rs) (`instance.rs`, `profile.rs`). Components: [nvmod](../components/nvmod.md),
   [raul](../components/raul.md).
-- Tests: 25 in `nvmod-instance`; `crates/raul-jobs/src/instance/tests.rs` and `src/profile/tests.rs`, one or more for each
-  command, on an Instance made in code; `crates/nvmod-cli/tests/profile_ops.rs` (17 tests), `tests/instance_schema.rs`
-  (6 tests).
+- Tests: those of `nvmod-instance`; the test modules of `crates/raul-jobs/src/instance.rs` and `src/profile.rs`, one or more
+  for each command, on an Instance made in code, and `src/mod_manager_tests.rs` for an Instance with an older schema.

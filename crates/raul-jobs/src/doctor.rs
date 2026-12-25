@@ -265,7 +265,7 @@ pub(crate) mod tests {
 
     use nvbase_jobs::NoProgress;
     use nvdata_testkit::PeBuilder;
-    use nvmod_testkit::{Mo2Builder, ModSpec, covers, ids, snapshot};
+    use nvmod_testkit::{Mo2Builder, ModSpec, snapshot};
     use raul_job::{ExitCode, Face, Format, render, run_guarded};
     use serde_json::{Value, json};
 
@@ -604,12 +604,6 @@ pub(crate) mod tests {
 
     #[test]
     fn a_mod_organizer_2_folder_is_looked_at_before_it_is_imported() {
-        covers(&[
-            ids::doctor::checks::BAD_PLUGIN_FILES,
-            ids::doctor::checks::SHADOWED_DLL,
-            ids::doctor::checks::CATALOGUE_RULES,
-            ids::doctor::checks::PROFILE_PROBLEMS,
-        ]);
         let world = World::empty();
         let plugin = PeBuilder::nvse_plugin().build();
         let with_dll = |name: &str| ModSpec::new(name).file("NVSE/Plugins/twice.dll", &plugin);

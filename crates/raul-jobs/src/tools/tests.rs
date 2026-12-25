@@ -7,7 +7,6 @@ use nvbase_digest::Sha256;
 use nvbase_fetch::{ScriptedFetcher, Step};
 use nvbase_jobs::{FailureKind, Outcome};
 use nvdata_testkit::plugin_builder::PluginBuilder;
-use nvmod_testkit::{covers, ids};
 use raul_drivers::addons::{known, plugin::synthetic_plugin};
 use raul_job::Verdict;
 use serde_json::{Value, json};
@@ -75,7 +74,6 @@ fn a_pinned_tool_is_fetched_once_and_run_with_its_checksum() {
 
 #[test]
 fn a_tool_that_ends_badly_is_a_problem_and_a_stored_file_that_changed_is_never_run() {
-    covers(&[ids::tools::runner::FAILURE_REPORTED]);
     let (world, programs, lock) = world(1, 7);
     let request = json!({"tool": "pinned", "lock": lock});
     let done = world.ok(&["tools", "fetch"], request.clone());
@@ -104,7 +102,6 @@ fn a_tool_that_ends_badly_is_a_problem_and_a_stored_file_that_changed_is_never_r
 
 #[test]
 fn a_tool_runs_as_long_as_it_takes_or_as_long_as_the_person_says() {
-    covers(&[ids::tools::runner::TIME_AND_OUTPUT_LIMITS]);
     let (world, programs, lock) = world(1, 0);
     let request = |limit: Option<u64>| json!({"tool": "pinned", "lock": lock, "time_limit": limit});
     world.ok(&["tools", "fetch"], json!({"tool": "pinned", "lock": lock}));

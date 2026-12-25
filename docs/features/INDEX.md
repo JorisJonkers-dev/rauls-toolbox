@@ -33,7 +33,7 @@ One line per page, sorted by title.
 - [Raul's window](desktop-window.md): a window (`raul-desktop`) with the pages of Raul over the same jobs as the commands, to be built from source today: eight pages work on your own Instance, from the mods and the load order to LOD and playing.
 - [Reading textures](texture-reading.md): read the header and every mip level of a DDS texture, block-compressed or uncompressed (16, 24 and 32 bits), with `nvdata-dds`.
 - [Run logs](run-logs.md): show, filter and count what the programs wrote while they ran, with `raul logs`.
-- [Run the game or a tool](launch-and-run.md): start the game or a tool on a Profile with `raul play` and `raul run`, choose the engine of an Instance, and see how the program ended and which saves changed; `nvmod run` is the older command.
+- [Run the game or a tool](launch-and-run.md): start the game or a tool on a Profile with `raul play` and `raul run`, choose the engine of an Instance, and see how the program ended and which saves changed.
 - [Saves: list, back up, restore, transfer, check, delete](saves.md): list the saves of a Profile, back them up with hashes, restore, copy them to another Profile, check their Plugins, and move old ones to the trash.
 - [Setting up an Instance in one run](setup-pipeline.md): make an Instance that is ready to play with `raul setup`, and go on after a stop or start again.
 - [Settings and keys of the engine](engine-settings.md): change what the new engine lets you choose, and which key does what; it keeps your choices in `engine-settings.toml`.
@@ -41,7 +41,7 @@ One line per page, sorted by title.
 - [Synthetic worlds](synthetic-worlds.md): write a made-up game install, mod archives and an installer package to try the programs on by hand.
 - [The clickable design demo](front-end-demo.md): the Vue front end of Raul, built as a clickable demo with mock data: every page and dialog of the design is shown, and the sidebar, the dialogs and the gallery work, but the actions only partly do what the real app does.
 - [The conflicts view and the virtual Data tree](mod-conflicts-view.md): see which Mod wins each contested file of a Profile, and which Mod provides each path of the Data folder.
-- [The Doctor](doctor.md): check a base copy, an Instance or a Mod Organizer 2 folder for what is wrong, read only, and say it as findings with a severity and an id (`raul doctor`, also `nvmod doctor`).
+- [The Doctor](doctor.md): check a base copy, an Instance or a Mod Organizer 2 folder for what is wrong, read only, and say it as findings with a severity and an id (`raul doctor`).
 - [The downloads library](downloads.md): list the archives in the downloads folder with their Mod Organizer 2 state, match them to Mods, install and tidy them.
 - [The Mod list and its priority](mod-list-and-priority.md): list the Mods of a Profile, turn them on and off, move them, group them with separators, and manage their folders.
 - [The Nexus Mods key](nexus-key.md): save, check and remove the API key with which Raul asks Nexus Mods (`raul account nexus-key set`, `status`, `clear`).
@@ -53,4 +53,4 @@ One line per page, sorted by title.
 - [Undo and the trash](undo-and-trash.md): undo the last change to an Instance with `raul instance undo`, and see or empty the trash that makes undo possible.
 - [Updating Raul](self-update.md): look for a newer Raul release, download and verify it, install it with a check and a way back (`raul update`).
 - [Upstream scan](upstream-scan.md): fetch a source project into a cache outside the repository, and sort its files into clear, review or excluded.
-- [Verify an install](verify-install.md): confirm that an Instance is sound with `raul verify` (or `nvmod verify`), and look at one program file, the plugin catalogue and extender use with `pe`, `catalog` and `nvse-usage`.
+- [Verify an install](verify-install.md): confirm that an Instance is sound with `raul verify`, and look at one program file, the plugin catalogue and extender use with `raul inspect`.

@@ -3,7 +3,7 @@
 
 //! Which commands of the script extenders the compiled scripts of some plugins call, and whether the installed nv-rs
 //! has them. Only opcode numbers, the names that the caller gives, counts and plugin names come out: no text of a
-//! script and no content of a record. `nvmod nvse-usage` has these rules in its command line still.
+//! script and no content of a record.
 
 use crate::{Capabilities, CapabilitiesError};
 use nvbase_files::{CaseFold, OsFs, Want, find_ci};

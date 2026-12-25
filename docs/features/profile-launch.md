@@ -8,8 +8,7 @@ INIs, a regenerated `initweaks.ini`, the local-saves redirect, `plugins.txt`, `l
 
 ## State
 
-Built. `raul profile apply` and `raul profile finish` do it for the Wine prefix of an Instance; the older `nvmod` commands
-take any prefix.
+Built. `raul profile apply` and `raul profile finish` do it for the Wine prefix of an Instance.
 
 ## How to use it
 
@@ -21,11 +20,6 @@ raul profile set local-saves on                  # see the page on Profiles
 raul profile apply                               # shows each file, asks, then places the active Profile
 raul profile apply --profile Testing --dry-run   # only shows
 raul profile finish                              # collects what the game changed
-
-nvmod profile set LocalSaves true --instance ~/fnv --profile Default
-nvmod profile apply --instance ~/fnv --profile Default --prefix <prefix> --dry-run
-nvmod profile apply --instance ~/fnv --profile Default --prefix <prefix>
-nvmod profile finish --instance ~/fnv --prefix <prefix>
 ```
 
 You need the two `raul` commands only for a program that you start in the prefix yourself: run `raul profile apply` before it
@@ -39,10 +33,9 @@ and `raul profile finish` after it. They take `--instance <name>`; `--yes` does 
   lists or settings files of the Profile changed between the plan and the yes, nothing is done.
 - `raul profile finish` collects into the Profile that is placed, whichever Profile is active. With none placed there is
   nothing to collect, and it says so.
-- `nvmod profile set` accepts `LocalSaves`, `LocalSettings` and `AutomaticArchiveInvalidation` (any case) and edits one line of
-  `[General]` in the profile's `settings.ini`; every other byte stays, a missing key or file is added in CRLF, and a value
-  already there writes nothing. The write goes through a temporary file with a unique name, flushed and renamed; before
-  this change the temporary name was fixed (`nvmod-tmp`).
+- `raul profile set` edits one line of `[General]` in the profile's `settings.ini` (`LocalSaves`, `LocalSettings` or
+  `AutomaticArchiveInvalidation`); every other byte stays, a missing key or file is added in CRLF, and a value already there
+  writes nothing.
 - `apply` writes only in the Instance and the named prefix, through a transaction with a journal; a failed or interrupted
   run is rolled back, and what apply displaces is backed up. The next `apply` or `finish` copies back what the game
   changed. `--dry-run` writes nothing.
@@ -67,6 +60,5 @@ and `raul profile finish` after it. They take `--instance <name>`; `--yes` does 
 ## Where it lives
 
 - Crate: [`nvmod-profile`](../../crates/nvmod-profile/); the jobs in [`nvmod-api`](../../crates/nvmod-api/src/profile.rs) and
-  [`raul-jobs`](../../crates/raul-jobs/src/profile/prefix.rs), the older commands in
-  [`nvmod-cli`](../../crates/nvmod-cli/src/profile_apply.rs). Component: [nvmod](../components/nvmod.md).
+  [`raul-jobs`](../../crates/raul-jobs/src/profile/prefix.rs). Component: [nvmod](../components/nvmod.md).
 - Tests: 73 unit tests in the crate (the golden cases of apply among them), one crate test of apply then finish.

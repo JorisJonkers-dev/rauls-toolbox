@@ -1,32 +1,25 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The mod manager on a synthetic game install and synthetic mod archives, in the process, through `run_main` (the
-//! function the `nvmod` program calls).
+//! The mod manager on a synthetic game install and synthetic mod archives, in the process, through the command line of
+//! `raul`.
 //!
-//! Joins: `nvdev-synth` (the install and the archives), `nvmod-cli` (init, install, stage, sort, rollback) and
-//! `nvdata-resolve` is not needed. What no lower level could show: that a real-shaped base copy (an executable
+//! Joins: `nvdev-synth` (the install and the archives), `raul-cli` and `raul-jobs` (init, install, stage, sort, undo).
+//! What no lower level could show: that a real-shaped base copy (an executable
 //! with a version resource, the master, the archives) is accepted by `init`; that every kind of archive of the
 //! generator ends in the outcome the format promises (installed, or refused with nothing written); that the base
 //! copy is byte for byte the same after all of it; and that a profile of many mods stages and sorts.
 
 #![allow(clippy::needless_pass_by_value, clippy::cast_possible_truncation)]
 
+mod common;
+
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+
+use common::{change, raul};
 
 use nvdata_testkit::TempDir;
 use nvdev_synth::mods::{Kind, archive, conflicting_pair, stress};
 use nvdev_synth::{Game, Size, Spec, build, write};
-
-fn nvmod(args: &[&str]) -> (u8, String, String) {
-    let args: Vec<String> = args.iter().map(|a| (*a).to_owned()).collect();
-    let (mut out, mut err) = (Vec::new(), Vec::new());
-    let code = nvmod_cli::run(&args, &mut out, &mut err);
-    (
-        code,
-        String::from_utf8_lossy(&out).into_owned(),
-        String::from_utf8_lossy(&err).into_owned(),
-    )
-}
 
 fn snapshot(root: &Path) -> BTreeMap<String, Vec<u8>> {
     nvmod_testkit::snapshot(root)
@@ -47,20 +40,10 @@ fn lab() -> Lab {
     // The marker of a store copy: init refuses a copy it cannot tell.
     std::fs::write(base.join("steam_api.dll"), b"synthetic store marker").unwrap();
     let instance = dir.path().join("instance");
-    let (code, _, err) = nvmod(&[
-        "init",
-        "--base",
-        base.to_str().unwrap(),
-        "--instance",
-        instance.to_str().unwrap(),
-    ]);
+    let init = ["instance", "init", "--game", base.to_str().unwrap()];
+    let (code, _, err) = change(&instance, &init);
     assert_eq!(code, 0, "{err}");
-    let (code, _, err) = nvmod(&[
-        "profile",
-        "create",
-        "--instance",
-        instance.to_str().unwrap(),
-    ]);
+    let (code, _, err) = change(&instance, &["profile", "create"]);
     assert_eq!(code, 0, "{err}");
     let work = dir.path().join("work");
     std::fs::create_dir_all(&work).unwrap();
@@ -76,14 +59,9 @@ impl Lab {
     fn install(&self, a: &nvdev_synth::mods::ModArchive, extra: &[&str]) -> (u8, String, String) {
         let path = self.work.join(&a.file_name);
         std::fs::write(&path, &a.bytes).unwrap();
-        let mut args = vec![
-            "install",
-            path.to_str().unwrap(),
-            "--instance",
-            self.instance.to_str().unwrap(),
-        ];
+        let mut args = vec!["mods", "install", path.to_str().unwrap()];
         args.extend_from_slice(extra);
-        nvmod(&args)
+        change(&self.instance, &args)
     }
     fn mod_dir(&self, name: &str) -> PathBuf {
         self.instance.join("mods").join(name)
@@ -144,14 +122,7 @@ fn a_conflict_is_won_by_the_mod_with_the_higher_priority_in_the_staged_tree() {
         .instance
         .join("staging/Default/data/meshes/synth/shared.nif");
     assert_eq!(std::fs::read(&staged).unwrap(), high.expected[0].1);
-    let (code, _, err) = nvmod(&[
-        "mods",
-        "reorder",
-        "SynthLow",
-        "--top",
-        "--instance",
-        l.instance.to_str().unwrap(),
-    ]);
+    let (code, _, err) = change(&l.instance, &["mods", "reorder", "SynthLow", "--top"]);
     assert_eq!(code, 0, "{err}");
     assert_eq!(
         std::fs::read(&staged).unwrap(),
@@ -199,7 +170,7 @@ fn hostile_archives_are_refused_and_nothing_leaves_the_instance() {
 }
 
 #[test]
-fn many_mods_stage_and_a_rollback_undoes_the_last_install() {
+fn many_mods_stage_and_an_undo_takes_back_the_last_install() {
     let l = lab();
     let mods = stress(40, 5);
     for m in &mods {
@@ -214,7 +185,7 @@ fn many_mods_stage_and_a_rollback_undoes_the_last_install() {
         41,
         "one file per mod and the shared one"
     );
-    let (code, _, err) = nvmod(&["rollback", "--instance", l.instance.to_str().unwrap()]);
+    let (code, _, err) = change(&l.instance, &["instance", "undo"]);
     assert_eq!(code, 0, "{err}");
     assert!(!l.mod_dir("SynthMod0039").exists());
     assert_eq!(
@@ -242,17 +213,12 @@ fn the_installed_plugins_sort_with_a_masterlist_and_apply_writes_the_load_order(
     )
     .unwrap();
     let args = |apply: bool| {
-        let mut a = vec![
-            "sort",
-            "--instance",
-            l.instance.to_str().unwrap(),
-            "--masterlist",
-            masterlist.to_str().unwrap(),
-        ];
+        let mut a = vec!["sort", "--masterlist", masterlist.to_str().unwrap()];
         if apply {
-            a.push("--apply");
+            return change(&l.instance, &a);
         }
-        nvmod(&a)
+        a.push("--dry-run");
+        raul(&l.instance, &a)
     };
     let (code, out, err) = args(false);
     assert_eq!(code, 0, "{err}");

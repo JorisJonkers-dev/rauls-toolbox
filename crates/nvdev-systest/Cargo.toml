@@ -22,9 +22,10 @@ loot-core = { path = "../loot-core" }
 ttwright-api = { path = "../ttwright-api" }
 ttwright-contract = { path = "../ttwright-contract" }
 ttwright-media = { path = "../ttwright-media" }
+nvbase-jobs = { path = "../nvbase-jobs" }
 raul-cli = { path = "../raul-cli" }
+raul-jobs = { path = "../raul-jobs" }
 nvmod-conflicts = { path = "../nvmod-conflicts" }
-nvmod-cli = { path = "../nvmod-cli" }
 nvmod-testkit = { path = "../nvmod-testkit" }
 nvbase-files = { path = "../nvbase-files" }
 nvdata-bsa = { path = "../nvdata-bsa" }

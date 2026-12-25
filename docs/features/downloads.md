@@ -31,9 +31,6 @@ stops.
 A line of `list` looks like `installed     Fine Grass-777-2-0-1700000000.zip -> Fine Grass`: the state, the file and the
 matched Mod.
 
-The older command `nvmod downloads` still exists and follows the same rules. It takes the folder of the Instance
-(`--instance <dir>`) and does not ask.
-
 ## What happens
 
 - A missing `.meta` file is not an error. The archive is listed, its Nexus ids come from the file name when it has the
@@ -63,6 +60,6 @@ The older command `nvmod downloads` still exists and follows the same rules. It 
 ## Where it lives
 
 - Crate: [`nvmod-downloads`](../../crates/nvmod-downloads/), the rules as jobs in `nvmod-api` (`downloads.rs`), the `raul`
-  commands in [`raul-jobs`](../../crates/raul-jobs/src/packages/downloads.rs), the older command in
-  [`nvmod-cli`](../../crates/nvmod-cli/src/downloads.rs). Component: [nvmod](../components/nvmod.md).
-- Tests: unit tests in the crate, `packages/tests.rs` of `raul-jobs` and `crates/nvmod-cli/tests/downloads.rs`.
+  commands in [`raul-jobs`](../../crates/raul-jobs/src/packages/downloads.rs). Component: [nvmod](../components/nvmod.md).
+- Tests: `crates/nvmod-downloads/tests/library.rs`, `crates/nvmod-api/tests/downloads.rs` and `packages/tests.rs` of
+  `raul-jobs`.

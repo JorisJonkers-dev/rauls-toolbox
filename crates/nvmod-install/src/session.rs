@@ -125,12 +125,6 @@ impl Session {
         self.module.is_some()
     }
 
-    /// The module's name, when the archive is a FOMOD.
-    #[must_use]
-    pub fn module_name(&self) -> Option<&str> {
-        self.module.as_ref().map(Module::name)
-    }
-
     /// The next event, given the `answers` so far (`step name/group name` to the chosen option names).
     /// `previous` only decides which options show ticked in a group that is not answered yet, so a reconfigure
     /// can start from the old choices. An archive that is not a FOMOD gives the plan at once.

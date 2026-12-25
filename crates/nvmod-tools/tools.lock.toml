@@ -1,13 +1,12 @@
 # Ported-From: nvmod-rs/nvmod-tools
-# The external tools nvmod links or fetches, pinned (docs/architecture/integration.md, section 5).
+# The external tools the mod manager links or fetches, pinned.
 #
 # A fetched tool needs, per platform, the asset URL and its SHA-256, and the attestation identity (repository and
 # workflow) that built it. A third-party tool (`kind = "third-party"`) may lack the attestation, and may lack the
-# checksum too: it is then refused until the owner runs `nvmod tools trust <tool> <version>`.
+# checksum too: it is then refused until the player runs `raul tools trust <tool> <version>`.
 #
 # Apart from the masterlist data file at the end, nothing is pinned for download yet: nv-rs and lodwright-rs have published no release asset
-# with a checksum and an attestation. The first one to appear is added here in the bump pull request that also
-# refreshes its contract snapshots.
+# with a checksum and an attestation. The first one to appear is added here.
 schema_version = 1
 
 # loot-rs is linked, not fetched: its version is the tag Cargo.toml depends on (a test keeps the two equal).
@@ -15,13 +14,12 @@ schema_version = 1
 name = "loot-rs"
 version = "0.11.2"
 kind = "linked"
-contracts = { loot-sort = 1 }
 
 [tool.source]
 git = "https://github.com/JorisJonkers-dev/loot-rs"
 tag = "v0.11.2"
 
-# The LOOT masterlist of Fallout: New Vegas, a data file that `nvmod sort --fetch-masterlist` fetches (checked
+# The LOOT masterlist of Fallout: New Vegas, a data file that `raul sort` fetches (checked
 # 2026-11-14). The URL names a commit of branch v0.29 of github.com/loot/falloutnv (CC0-1.0), not the branch, so the
 # bytes never change under the checksum. The file is published without an attestation, so only the checksum is
 # checked. It has the platform key `any`. Bump the commit and the checksum together.

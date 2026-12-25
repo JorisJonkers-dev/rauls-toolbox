@@ -1997,6 +1997,7 @@ dependencies = [
  "loot-api",
  "loot-core",
  "nvbase-files",
+ "nvbase-jobs",
  "nvdata-bsa",
  "nvdata-dds",
  "nvdata-esm",
@@ -2007,12 +2008,12 @@ dependencies = [
  "nvdata-script",
  "nvdata-testkit",
  "nvdev-synth",
- "nvmod-cli",
  "nvmod-conflicts",
  "nvmod-testkit",
  "nvplay-install",
  "nvplay-ownership",
  "raul-cli",
+ "raul-jobs",
  "serde_json",
  "ttwright-api",
  "ttwright-contract",
@@ -2179,45 +2180,6 @@ dependencies = [
  "serde",
  "serde_json",
  "toml",
- "workspace-hack",
-]
-
-[[package]]
-name = "nvmod-cli"
-version = "0.0.0"
-dependencies = [
- "ctrlc",
- "jsonschema",
- "loot-api",
- "nvbase-digest",
- "nvbase-fetch-curl",
- "nvbase-files",
- "nvbase-jobs",
- "nvbase-process",
- "nvdata-esm",
- "nvdata-loadorder",
- "nvdata-pe",
- "nvdata-testkit",
- "nvdiag-log",
- "nvmod-api",
- "nvmod-assets",
- "nvmod-backup",
- "nvmod-catalog",
- "nvmod-conflicts",
- "nvmod-core",
- "nvmod-deploy",
- "nvmod-install",
- "nvmod-instance",
- "nvmod-mo2",
- "nvmod-plan",
- "nvmod-plugins",
- "nvmod-profile",
- "nvmod-sort",
- "nvmod-testkit",
- "nvmod-tools",
- "serde",
- "serde_json",
- "tracing",
  "workspace-hack",
 ]
 
@@ -2414,7 +2376,6 @@ dependencies = [
  "nvmod-deploy",
  "nvmod-instance",
  "nvmod-mo2",
- "nvmod-runner",
  "nvmod-testkit",
  "serde",
  "serde_json",
@@ -2454,19 +2415,6 @@ dependencies = [
  "nvmod-testkit",
  "serde",
  "serde_json",
- "workspace-hack",
-]
-
-[[package]]
-name = "nvmod-runner"
-version = "0.0.0"
-dependencies = [
- "nvbase-digest",
- "nvbase-jobs",
- "nvdata-testkit",
- "nvdiag-log",
- "nvmod-testkit",
- "tracing",
  "workspace-hack",
 ]
 
@@ -2527,9 +2475,9 @@ dependencies = [
  "nvbase-fetch",
  "nvbase-files",
  "nvbase-jobs",
+ "nvbase-process",
  "nvdata-esm",
  "nvdata-testkit",
- "nvmod-runner",
  "nvmod-testkit",
  "schemars",
  "serde",

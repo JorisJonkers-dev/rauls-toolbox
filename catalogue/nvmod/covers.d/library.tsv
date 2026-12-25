@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The features that tests of the libraries of the mod manager show, besides those that name them with `covers`
+# (docs/testing.md).
+test	covers
+crates/nvmod-api/src/init.rs::the_plan_refuses_what_create_refuses_in_the_same_words_and_writes_nothing	instance.init.init_never_overwrites, instance.init.init_refuses_unsupported_base
+crates/nvmod-api/src/run/tests.rs::a_plan_repairs_wrong_file_times_and_starts_the_game_as_the_verification_says	plugins.sort.run_fixes_times, run.launch.game_agrees_with_verify, run.launch.proton
+crates/nvmod-api/src/run/tests.rs::nothing_starts_while_mod_organizer_runs_or_when_nobody_can_tell	run.launch.mo2_running_refuses
+crates/nvmod-api/src/run/tests.rs::the_profile_is_placed_in_the_prefix_and_what_the_game_changes_there_comes_back	run.launch.profile_placed_collected
+crates/nvmod-api/tests/doctor.rs::a_base_copy_is_checked_and_reported_without_writing	doctor.base.steam_copy, instance.init.game_folder_untouched
+crates/nvmod-api/tests/doctor.rs::a_base_copy_the_doctor_refuses_is_a_refusal_with_copyable_text	doctor.base.epic_refused
+crates/nvmod-api/tests/downloads.rs::show_hashes_on_request_and_list_reports_progress	mods.downloads.show_hash
+crates/nvmod-api/tests/downloads.rs::the_downloads_folder_can_be_named_relative_to_the_instance_or_absolute	mods.downloads.other_folder
+crates/nvmod-api/tests/jobs.rs::a_mods_remove_with_dependants_is_refused_without_force_and_changes_nothing	mods.lifecycle.remove_dependants
+crates/nvmod-api/tests/profile_masters.rs::the_profile_job_lists_the_present_masters_in_both_lists	instance.init.base_masters_listed
+crates/nvmod-api/tests/trash.rs::clean_removes_the_change_outside_the_window_with_its_trash	safety.retention.clean
+crates/nvmod-api/tests/uniform.rs::a_base_copy_is_reported_with_its_target_counts_and_the_text_of_nvmod	doctor.checks.json_report
+crates/nvmod-api/tests/uniform.rs::a_clean_instance_is_verified_with_findings_nv_rs_and_the_launch_plan	doctor.verify.clean, doctor.verify.writes_nothing
+crates/nvmod-api/tests/uniform.rs::a_verification_that_fails_is_a_result_that_says_so_and_a_folder_that_is_no_instance_is_refused	doctor.verify.doctor_error_exit, doctor.verify.engine_changed, doctor.verify.engine_matches_record
+crates/nvmod-api/tests/uniform.rs::fail_on_decides_found_and_the_findings_carry_code_severity_subject_and_message	doctor.checks.fail_on_threshold
+crates/nvmod-backup/src/lib.rs::saves_are_in_a_snapshot_only_when_asked_for	safety.backup.saves_on_request
+crates/nvmod-backup/src/restore.rs::a_restore_puts_the_snapshot_back_and_removes_tracked_files_it_did_not_have	safety.backup.round_trip
+crates/nvmod-backup/src/restore.rs::a_snapshot_that_does_not_match_its_manifest_is_corrupt_and_changes_nothing	safety.backup.damaged_refused
+crates/nvmod-backup/src/restore.rs::a_step_that_fails_puts_the_profile_back_as_it_was_and_says_so	safety.backup.failed_restore_puts_back
+crates/nvmod-backup/src/restore.rs::an_mo2_backup_restores_its_lists_and_removes_nothing	safety.backup.mo2_backups
+crates/nvmod-backup/tests/game_guard.rs::a_lock_of_a_live_process_names_the_run_whatever_the_program_is	safety.backup.refused_while_running
+crates/nvmod-conflicts/src/lib.rs::a_mod_that_loses_everything_is_redundant	staging.conflicts.redundant_mods
+crates/nvmod-conflicts/src/lib.rs::winners_losers_and_flags	staging.conflicts.winners_and_losers
+crates/nvmod-deploy/src/incremental.rs::a_run_killed_after_its_first_operation_leaves_the_journal_and_the_next_recovery_restores_the_old_tree	staging.tree.crash_safe
+crates/nvmod-deploy/src/incremental.rs::a_run_replaces_a_file_that_a_mod_changed	staging.tree.incremental
+crates/nvmod-deploy/src/lib.rs::a_generated_mod_wins_over_a_mod_listed_above_it_and_an_ordinary_mod_loses_its_place	staging.tree.generated_mod_wins
+crates/nvmod-deploy/src/lib.rs::a_second_build_is_incremental_and_does_nothing_when_nothing_changed	staging.tree.incremental
+crates/nvmod-deploy/src/lib.rs::the_doctor_reports_files_of_one_mod_that_differ_only_in_case	doctor.checks.lowercase_collisions
+crates/nvmod-deploy/src/lib.rs::the_doctor_reports_paths_a_program_wrote_into_the_tree	doctor.checks.unswept_tree
+crates/nvmod-deploy/src/lib.rs::the_doctor_sees_a_profile_that_was_never_staged_as_missing	doctor.checks.no_staging_tree
+crates/nvmod-deploy/src/plan.rs::a_base_file_is_keyed_lowercase_and_owned_with_its_own_spelling	staging.tree.lowercase_paths
+crates/nvmod-deploy/src/stamp.rs::a_plugin_with_the_wrong_time_is_stamped_and_then_the_plan_is_empty	plugins.order.file_times_restamped
+crates/nvmod-doctor/src/base.rs::a_four_gb_patched_supported_build_is_an_info	doctor.base.four_gb_patch
+crates/nvmod-doctor/src/builtin.rs::a_present_dll_is_judged_by_what_the_catalogue_says_provides_it_on_nv_rs	doctor.nvse.nv_rs_absent_plugin, doctor.nvse.nv_rs_builtin_redundant
+crates/nvmod-doctor/src/builtin.rs::an_extender_at_another_version_is_a_warning_with_both_versions	doctor.nvse.extender_version
+crates/nvmod-doctor/src/builtin.rs::an_extender_dll_that_is_not_in_the_base_copy_is_an_error	doctor.nvse.vanilla_needs_dll
+crates/nvmod-doctor/src/order.rs::a_load_order_that_loot_would_change_names_the_first_position_that_differs	doctor.checks.missing_master_wrong_order
+crates/nvmod-doctor/src/order.rs::a_master_that_is_not_in_the_load_order_is_an_error_naming_the_plugin_and_the_master	doctor.checks.missing_master_wrong_order
+crates/nvmod-doctor/src/order.rs::a_time_that_is_not_later_than_the_one_before_is_a_warning_naming_both_plugins	doctor.checks.file_times
+crates/nvmod-doctor/src/order.rs::several_unlisted_base_masters_are_told_about_in_the_plural_with_the_enable_command	doctor.checks.base_masters_repair
+crates/nvmod-doctor/src/readiness.rs::dlls_are_counted_in_their_category_by_what_provides_them	doctor.nvse.readiness
+crates/nvmod-doctor/src/ttw_ini.rs::an_empty_ini_lacks_all_three_and_says_so_as_a_missing_line	doctor.checks.ttw_ini_values
+crates/nvmod-doctor/tests/doctor.rs::missing_or_broken_game_files_are_reported	doctor.base.missing_files
+crates/nvmod-install/src/fomod.rs::each_group_kind_infers_only_what_is_unambiguous	mods.fomod.inferred_choices
+crates/nvmod-install/src/groups.rs::a_separator_closes_its_group	mods.lifecycle.groups_by_separator
+crates/nvmod-install/src/lists.rs::names_the_code_page_lacks_are_refused	plugins.order.code_page
+crates/nvmod-install/tests/in_process_archives.rs::concatenated_gzip_members_extract_all_files	mods.install.tar
+crates/nvmod-instance/src/storefront.rs::each_fixture_is_detected_and_only_steam_and_gog_are_supported	doctor.base.gog_copy, doctor.base.epic_refused
+crates/nvmod-profile/src/golden.rs::local_saves_redirect_and_restore_byte_for_byte	run.prefix.archive_invalidation
+crates/nvmod-saves/src/check.rs::the_missing_plugins_keep_their_spelling_and_the_order_of_the_save	safety.saves.check_missing_plugin
+crates/nvmod-sort/src/lib.rs::list_bytes_write_the_header_active_plugins_and_the_code_page	mods.install.plugin_lists_encoding
+crates/nvmod-tools/src/fetch.rs::a_failure_of_the_network_is_tried_again_three_times	tools.pins.retries
+crates/nvmod-tools/src/lock.rs::schema_names_and_duplicates_are_checked	tools.pins.lock_rules
+crates/nvmod-tools/src/store.rs::a_second_pin_does_not_touch_the_first_tool	tools.pins.pin_bump_safe
+crates/nvmod-tools/src/toolbox.rs::a_file_with_another_checksum_or_without_a_proof_of_its_origin_is_not_kept	tools.pins.attestation_failure, tools.pins.checksum_mismatch
+crates/nvmod-tools/src/toolbox.rs::the_origin_of_a_file_is_checked_against_the_pinned_workflow	tools.pins.fetch_verified
+crates/nvmod-tools/src/usage.rs::calls_are_counted_for_each_command_of_an_extender_and_nothing_else_is_told	doctor.nvse.opcode_usage_privacy

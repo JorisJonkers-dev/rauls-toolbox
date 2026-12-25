@@ -1,6 +1,7 @@
 # nvmod
 
-Mod management: instances, profiles, installs, deployment, conflicts, sorting.
+Mod management: instances, profiles, installs, deployment, conflicts, sorting. A component of libraries: its commands are
+jobs of `raul` ([raul](raul.md)), and the old program `nvmod` is gone.
 
 ## Crates
 
@@ -8,9 +9,8 @@ Mod management: instances, profiles, installs, deployment, conflicts, sorting.
 | --- | --- | --- |
 | [`nvmod-core`](../../crates/nvmod-core/) | domain | Shared types of nvmod: severities, findings, the plain form of a path and the Instance and Profile data model with its schema. |
 | [`nvmod-api`](../../crates/nvmod-api/) | service (4 edge files) | The library API of nvmod: typed requests and results for mods, the Load order, saves and the run plan, with progress, cancel and copyable errors, called in process. |
-| [`nvmod-cli`](../../crates/nvmod-cli/) | app | Command line of nvmod. |
 | [`nvmod-testkit`](../../crates/nvmod-testkit/) | testkit | Builds synthetic MO2 instances, base game stand-ins and mod archives in code, so no real game or mod file is ever needed. The PE, BSA, plugin and save generators are in `nvdata-testkit`. |
-| [`nvmod-assets`](../../crates/nvmod-assets/) | domain | Asset groups and picks: sorts the files of mods into named groups by rules that are data, classifies them, validates the picks of a Profile and resolves the winners by the same rules as `nvdata-vfs` (from `nvdata-precedence`). It reads and writes nothing: `nvmod-instance` reads the picks and the rules of an Instance, `nvmod-conflicts` the files of the mods. Staging, the conflict view and `nvmod picks` / `nvmod groups` use it ([feature page](../features/asset-groups-and-picks.md), [ADR 0054](../adr/0054-asset-groups-and-picks.md)). |
+| [`nvmod-assets`](../../crates/nvmod-assets/) | domain | Asset groups and picks: sorts the files of mods into named groups by rules that are data, classifies them, validates the picks of a Profile and resolves the winners by the same rules as `nvdata-vfs` (from `nvdata-precedence`). It reads and writes nothing: `nvmod-instance` reads the picks and the rules of an Instance, `nvmod-conflicts` the files of the mods. Staging, the conflict view and `raul picks` use it ([feature page](../features/asset-groups-and-picks.md), [ADR 0054](../adr/0054-asset-groups-and-picks.md)). |
 | [`nvmod-backup`](../../crates/nvmod-backup/) | service (6 edge files) | Snapshots of a profile's lists and INIs: create, list, restore and prune, with a manifest of hashes. |
 | [`nvmod-catalog`](../../crates/nvmod-catalog/) | domain | The NVSE plugin catalogue (data/nvse-plugins.toml): loading, validation and lookup. |
 | [`nvmod-conflicts`](../../crates/nvmod-conflicts/) | service (3 edge files) | File-level conflicts between the Mods of an nvmod profile and the virtual Data tree (read only). Winners, and the order of the copies that lose, come from `nvdata-vfs`, the one source of file precedence (picks are its override ranks); the archive axes put the archives of the report in its INI and plugin tiers. It keeps no winner rule of its own. Module `groups` reads what the mods offer to the asset groups. |
@@ -24,20 +24,19 @@ Mod management: instances, profiles, installs, deployment, conflicts, sorting.
 | [`nvmod-plugins`](../../crates/nvmod-plugins/) | service | Reads and edits the plugin list of an nvmod profile: enable, disable, move, lock. It asks the view of `nvmod-conflicts` (and so `nvdata-vfs`) which Mod provides a plugin file. |
 | [`nvmod-profile`](../../crates/nvmod-profile/) | service (5 edge files) | Profile materialisation: the per-profile game INIs, the INI tweak merge, local saves, the plugin lists and archive invalidation, placed in a Wine prefix before a... |
 | [`nvmod-plan`](../../crates/nvmod-plan/) | service (3 edge files) | Runs the game and tools through an Instance's staged view: the executables registry, the Instance lock and the launch plan. |
-| [`nvmod-runner`](../../crates/nvmod-runner/) | service (2 edge files) | The one subprocess runner of nvmod: argument vector, timeout, output cap and a scrubbed environment (ADR-0005). |
 | [`nvmod-saves`](../../crates/nvmod-saves/) | service (5 edge files) | Saves are never damaged: list, back up, restore, transfer and check the saves of a profile, and guard them across a run. |
 | [`nvmod-deploy`](../../crates/nvmod-deploy/) | service (7 edge files) | Builds the Staging tree of an nvmod Instance: a hard-link tree of lowercased paths. Which file wins a path is asked of `nvdata-vfs`; the plan only turns that view into links. |
-| [`nvmod-tools`](../../crates/nvmod-tools/) | service (4 edge files) | Runs the external tools nvmod drives: versioned contracts, schema validation of their output and the one subprocess runner. |
+| [`nvmod-tools`](../../crates/nvmod-tools/) | service (4 edge files) | The tools with a pinned version: the lock file, the fetch, the checks and the store, and the count of extender commands in plugins. |
 
 Not crates:
 
 - [`catalogue/nvmod/`](../../catalogue/nvmod/): The feature catalogue that tally reads. Its PE and BSA reading items moved to [`catalogue/nvdata/`](../../catalogue/nvdata/).
-- `schemas/` folders inside the crates that own the documents: `nvmod-core` (Instance and Profile), `nvmod-api` (profile list), `nvmod-downloads`, `nvmod-install` (FOMOD events and answers) and `nvmod-plugins`; `nvmod-tools/schemas/pinned/` holds the pinned copies of other producers' schemas, with their `SHA256SUMS`.
+- `schemas/` folders inside the crates that own the documents: `nvmod-core` (Instance and Profile), `nvmod-api` (profile list), `nvmod-downloads`, `nvmod-install` (FOMOD events and answers) and `nvmod-plugins`; `nvmod-tools/schemas/pinned/` holds the pinned copy of the schema of nv-rs's `capabilities.json`, with its `SHA256SUMS`.
 - `fuzz/nvmod/` also holds the targets `rule_set_parse` and `picks_parse` of `nvmod-assets`.
 - [`notices/nvmod-rs/`](../../notices/nvmod-rs/): The mark that the schema files are ported from `nvmod-rs` (the JSON files cannot carry one).
 - [`fuzz/nvmod/`](../../fuzz/nvmod/): The fuzz workspace for the component's parsers (its own package, outside the workspaces).
 
-The crates of `nvmod-rs` are here, sorted by role: `nvmod-core`, `nvmod-catalog` and `nvmod-assets` are domain crates, `nvmod-api` is a service, `nvmod-cli` is the app and `nvmod-testkit` the testkit; the rest are services whose input and output sits in the edge files named in their manifests. `fuzz/nvmod/` is the fuzz harness. Five crates took the names of [docs/PLAN.md](../PLAN.md): `nvmod-stage` is `nvmod-deploy`, `nvmod-loadorder` is `nvmod-sort`, `nvmod-runlog` is now `nvdiag-log` of the diagnostics component (ADR 0046, [nvdiag](nvdiag.md); it is used by `nvmod-runner` and `nvmod-cli`), `nvmod-import` is `nvmod-mo2` (which also took the Mod Organizer 2 readers of `nvmod-formats`, deleted when its general readers went to `nvdata-ini`, `nvdata-fos`, `nvdata-text`, `nvdata-loadorder`, `nvdata-esm` and `nvdata-vfs`), `nvmod-run` is `nvmod-plan` and `nvmod-modinstall` is `nvmod-install`. The crates the plan merges, splits or moves to `nvdata`, `nvbase` or `nvplay` stay as they are; each README says what would move under `## To tighten`. See [docs/where-things-go.md](../where-things-go.md).
+The crates of `nvmod-rs` are here, sorted by role: `nvmod-core`, `nvmod-catalog` and `nvmod-assets` are domain crates, `nvmod-api` is a service and `nvmod-testkit` the testkit; the rest are services whose input and output sits in the edge files named in their manifests. `fuzz/nvmod/` is the fuzz harness. Five crates took the names of [docs/PLAN.md](../PLAN.md): `nvmod-stage` is `nvmod-deploy`, `nvmod-loadorder` is `nvmod-sort`, `nvmod-runlog` is now `nvdiag-log` of the diagnostics component (ADR 0046, [nvdiag](nvdiag.md)), `nvmod-import` is `nvmod-mo2` (which also took the Mod Organizer 2 readers of `nvmod-formats`, deleted when its general readers went to `nvdata-ini`, `nvdata-fos`, `nvdata-text`, `nvdata-loadorder`, `nvdata-esm` and `nvdata-vfs`), `nvmod-run` is `nvmod-plan` and `nvmod-modinstall` is `nvmod-install`. `nvmod-cli`, the program, and `nvmod-runner` are gone: the jobs of `raul-jobs` took the commands, and `raul-runner` and `nvbase-process` start programs. The crates the plan merges, splits or moves to `nvdata`, `nvbase` or `nvplay` stay as they are; each README says what would move under `## To tighten`. See [docs/where-things-go.md](../where-things-go.md).
 
 ## Documents of `nvmod-rs`
 
@@ -46,10 +45,8 @@ Brought from the `nvmod-rs` repository with their text ([`docs/components/nvmod/
 ## Tests
 
 ```
-cargo nextest run --locked -p nvmod-core -p nvmod-api -p nvmod-assets -p nvmod-cli -p nvmod-testkit -p nvmod-backup -p nvmod-catalog -p nvmod-conflicts -p nvmod-doctor -p nvmod-downloads -p nvmod-mo2 -p nvmod-instance -p nvmod-journal -p nvmod-sort -p nvmod-install -p nvmod-plugins -p nvmod-profile -p nvmod-plan -p nvmod-runner -p nvmod-saves -p nvmod-deploy -p nvmod-tools
+cargo nextest run --locked -p nvmod-core -p nvmod-api -p nvmod-assets -p nvmod-testkit -p nvmod-backup -p nvmod-catalog -p nvmod-conflicts -p nvmod-doctor -p nvmod-downloads -p nvmod-mo2 -p nvmod-instance -p nvmod-journal -p nvmod-sort -p nvmod-install -p nvmod-plugins -p nvmod-profile -p nvmod-plan -p nvmod-saves -p nvmod-deploy -p nvmod-tools
 ```
-
-`nvmod-runner` owns `std::process::Command`; its test `no_command_elsewhere` walks every other crate of this component.
 
 The layout is described in [docs/architecture.md](../architecture.md) and [ADR 0047](../adr/0047-flat-crates-folder.md); where each old repository went is in [docs/where-things-go.md](../where-things-go.md).
 
