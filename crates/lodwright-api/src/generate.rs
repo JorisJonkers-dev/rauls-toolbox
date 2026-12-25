@@ -151,13 +151,15 @@ fn refuse_output(request: &Request, allow_in_repo: bool) -> Result<(), Error> {
         Path::new(&request.output_dir),
         Path::new(&request.data_folder),
     );
-    if !allow_in_repo && inside_git_tree(out) {
+    // where a link leads, also one whose folder is not there yet
+    let target = crate::staging::target_of(out);
+    if !allow_in_repo && (inside_git_tree(out) || inside_git_tree(&target)) {
         return Err(Error::new(
             "output_in_repo",
             "refusing to write inside a git working tree",
         ));
     }
-    if resolve(out).starts_with(resolve(data)) {
+    if resolve(&target).starts_with(resolve(data)) {
         return Err(Error::new(
             "output_in_data",
             "refusing to write inside the data folder: generate into a separate folder and install it from there",
@@ -403,7 +405,7 @@ fn load_order_error(e: &impl std::fmt::Display) -> Error {
 ///
 /// # Errors
 /// An [`Error`] whose `code` says why: `request_invalid`, `output_in_repo`, `output_in_data`, `output_not_empty`,
-/// `memory_limit`, `plugin_not_found`, `plugin_invalid`, `master_order`, `world_not_found`, `no_worlds`,
+/// `output_busy` (another run is writing to this output folder), `memory_limit`, `plugin_not_found`, `plugin_invalid`, `master_order`, `world_not_found`, `no_worlds`,
 /// `load_order_invalid`, `assets_unreadable`, `generate_failed`, `pack_failed`, `pack_too_large` or `output_failed`.
 #[allow(clippy::too_many_lines)] // one pass: refuse, load, check manifest, generate, write manifest
 pub fn generate(
@@ -445,6 +447,10 @@ pub fn generate(
     if cancel.is_cancelled() {
         return Ok(GenerateOutcome::Cancelled);
     }
+    // an output folder that is a link is replaced where it points: the swap renames the folder, never the link
+    let target = crate::staging::target_of(out);
+    // held until this returns: everything below reads or changes the output folder and what stands beside it
+    let _alone = crate::lock::RunLock::take(&target)?;
     let mut run = RunTracker::new();
     let clock = crate::profile::StepClock::new();
     progress.report(&run.start(Step::ReadPlugins, None));
@@ -452,8 +458,6 @@ pub fn generate(
     let loaded = load_plugins_with(data, &request.plugins, read)?;
     clock.begin("setup", None);
     let digest = request.digest();
-    // an output folder that is a link is replaced where it points: the swap renames the folder, never the link
-    let target = std::fs::canonicalize(out).unwrap_or_else(|_| out.to_path_buf());
     crate::staging::recover_swap(&target)?;
     let mut old = read_manifest(out);
     // an output written by another version of lodwright is rebuilt whole: a fix of what a version writes (#294)

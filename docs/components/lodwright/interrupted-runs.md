@@ -1,7 +1,7 @@
 <!-- Ported-From: lodwright-rs@683044e217d8567779cf0bde7bb0c8a86f0a6468 docs/interrupted-runs.md -->
 # Interrupted runs: staging, swap, cancel and resume
 
-Status: staging, per-world checkpoints, swap, recovery of a killed swap and the free-space check are built (issue #134); the lock (section 4), the swap marker (sections 1 and 3) and `fsync` are not. Where this page and `contracts.md` differ, `contracts.md` is current.
+Status: staging, per-world checkpoints, swap, recovery of a killed swap and the free-space check are built (issue #134), and so is the lock (section 4); the swap marker (sections 1 and 3) and `fsync` are not. Where this page and `contracts.md` differ, `contracts.md` is current.
 The contract today is in [contracts.md](contracts.md) under "Request and manifest".
 
 ## The problem
@@ -109,8 +109,10 @@ finished), and a kept file is kept only when its digest matches.
 ### 4. One run at a time
 
 The run first takes an operating-system lock on a fixed sibling file, `<output>.lodwright-lock` (`flock` on Linux
-and macOS, `LockFileEx` on Windows), and holds it until it returns. The lock file stays where it is: it is not in
-staging (which cleanup removes and the swap renames) and not in the output. A second run on the same output folder
+and macOS; on Windows a file that nobody else can open), and holds it until it returns. It is not in
+staging (which cleanup removes and the swap renames) and not in the output. It is the lock of `nvbase-files`
+(`SystemLock`), which removes the file when it is given back. A second small file, `<output>.lodwright-holder`, has the
+process id and the start for the message to the second run; it decides nothing. A second run on the same output folder
 while the lock is held is refused with a new error code, `output_busy`. The operating system drops the lock when
 the process ends, so a killed run leaves no stale lock to judge by process id. The Toolbox should also not start a
 second run itself, but the library must not rely on that.

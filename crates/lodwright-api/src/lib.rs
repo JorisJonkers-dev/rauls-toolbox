@@ -31,6 +31,7 @@ mod generate;
 pub mod heightmap;
 pub mod landmarks;
 pub mod load;
+mod lock;
 mod pack;
 pub mod probe;
 pub mod process;

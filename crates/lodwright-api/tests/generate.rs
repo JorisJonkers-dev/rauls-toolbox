@@ -527,6 +527,39 @@ fn a_swap_killed_between_its_renames_is_restored_by_the_next_call() {
 }
 
 #[test]
+fn a_second_run_on_the_same_output_folder_is_refused_until_the_first_is_done() {
+    covers(&[ids::generate::staging::RUN_LOCK]);
+    let (job, out) = job("busy");
+    let mut refused = Vec::new();
+    let mut during = |_: &ProgressEvent| {
+        let second = generate(&job, &mut NoProgress, &CancelToken::new());
+        refused.push(second.unwrap_err());
+    };
+    done(generate(&job, &mut during, &CancelToken::new()).unwrap());
+    assert_ne!(refused.len(), 0);
+    for e in &refused {
+        assert_eq!(e.code, "output_busy");
+        let me = format!("process {}", std::process::id());
+        assert!(e.summary.contains(&me), "{}", e.summary);
+    }
+    let again = done(generate(&job, &mut NoProgress, &CancelToken::new()).unwrap());
+    assert_eq!(again.code, "up_to_date");
+    // an error gives the folder back too
+    let mut broken = job;
+    broken.request.worlds = vec!["Nowhere".to_owned()];
+    for _ in 0..2 {
+        let failed = generate(&broken, &mut NoProgress, &CancelToken::new());
+        assert_eq!(failed.unwrap_err().code, "world_not_found");
+    }
+    let beside: Vec<String> = std::fs::read_dir(out.parent().unwrap())
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .filter(|name| name.starts_with(out.file_name().unwrap().to_str().unwrap()))
+        .collect();
+    assert_eq!(beside, [out.file_name().unwrap().to_str().unwrap()]);
+}
+
+#[test]
 fn a_file_the_user_keeps_at_the_top_of_the_output_survives_a_regenerate() {
     covers(&[ids::generate::staging::USERS_FILES_KEPT]);
     let (mut job, out) = job("carry-over");

@@ -22,6 +22,23 @@ pub(crate) fn sibling(out: &Path, suffix: &str) -> PathBuf {
     out.with_file_name(name)
 }
 
+/// The folder that a run writing to `out` replaces: `out` with every link on it followed. A link that leads nowhere is
+/// followed too: a stopped replacement may have set aside the folder it points to, and then this is where to look.
+pub(crate) fn target_of(out: &Path) -> PathBuf {
+    let mut path = out.to_path_buf();
+    // more links than any system follows are a circle
+    for _ in 0..64 {
+        if let Ok(real) = std::fs::canonicalize(&path) {
+            return real;
+        }
+        let Ok(to) = std::fs::read_link(&path) else {
+            break;
+        };
+        path = path.parent().unwrap_or(Path::new("")).join(to);
+    }
+    path
+}
+
 /// The staging folder of `out`.
 pub(crate) fn staging_of(out: &Path) -> PathBuf {
     sibling(out, ".lodwright-staging")

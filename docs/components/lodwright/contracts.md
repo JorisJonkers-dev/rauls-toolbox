@@ -214,18 +214,27 @@ possible).
 - **Space.** Before building, the run compares the free space of the output's file system with the size of the
   previous output (less what staging already holds) and refuses with `output_no_space` when it cannot fit. It does
   not apply where the platform does not report free space.
-- The two sibling names `<output>.lodwright-staging` and `<output>.lodwright-old` are reserved. `plan` reports
+- **One run at a time.** A run holds a lock of the system on `<output>.lodwright-lock` from before it reads the first
+  plugin until it returns. A second run on the same folder, by whatever path or link, is refused with `output_busy`, and
+  the message has the process id of the first and how long ago it started. The system gives the lock back when a program
+  ends, by whatever way, so a run that was killed stops nobody; no process id is ever judged. What it leaves is at most two
+  small files, which the next run uses again: the lock, and `<output>.lodwright-holder` with the process id for the
+  message. A file system that knows no locks gives `output_failed`. The preview (`check_output`) takes no lock, because it
+  writes nothing.
+- An output folder that is a link is replaced where the link points, also when that folder is not there (yet, or because a
+  stopped replacement set it aside).
+- The sibling names `<output>.lodwright-staging`, `-old`, `-lock` and `-holder` are reserved. `plan` reports
   `resume_after_kill` as true.
 
 Version note. This changes where a run writes and when the output folder appears, not a document: the capability
 flag `resume_after_kill` already existed, no manifest, request or result key was added, removed or retyped, and
-`output_no_space` is a new value of an open error code string. `schema_version` of every document stays 1 (a later
+`output_no_space` and `output_busy` are new values of an open error code string. `schema_version` of every document stays 1 (a later
 optional manifest field would not raise it either), and no call, type or existing error code of the library changed, so
 `lodwright-api` stays at version 1. A consumer built for the earlier contract keeps working and sees a run that no longer
 touches the output folder until it has finished.
 
-Not yet in the contract (see `docs/components/lodwright/interrupted-runs.md`): the lock that refuses two runs on one output folder, the
-swap marker and the `fsync` of files and folders.
+Not yet in the contract (see `docs/components/lodwright/interrupted-runs.md`): the swap marker and the `fsync` of files and
+folders.
 
 ## Verify
 

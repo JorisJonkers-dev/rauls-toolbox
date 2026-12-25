@@ -16,6 +16,7 @@ edge = [
     "src/error.rs",
     "src/generate.rs",
     "src/load.rs",
+    "src/lock.rs",
     "src/pack.rs",
     "src/process.rs",
     "src/profile.rs",

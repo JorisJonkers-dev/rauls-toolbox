@@ -167,6 +167,41 @@ fn an_output_folder_that_is_a_link_to_a_separate_folder_is_written_through_and_s
 }
 
 #[test]
+fn a_link_to_a_folder_that_is_not_there_is_judged_and_written_where_it_points() {
+    covers(&[ids::generate::output_safety::LINKED_OUTPUT_FOLDER_ALLOWED]);
+    let root = temp("dangling");
+    let link = root.join("link");
+    // a link to a link, with a path relative to the first
+    symlink("second", &link).unwrap();
+    symlink(root.join("data").join("lod"), root.join("second")).unwrap();
+    let job = job(&root, &link);
+    assert_eq!(run(&job).unwrap_err().code, "output_in_data");
+    assert!(!root.join("data").join("lod").exists());
+
+    std::fs::remove_file(root.join("second")).unwrap();
+    symlink(root.join("far"), root.join("second")).unwrap();
+    run(&job).unwrap();
+    assert!(root.join("far").join(MANIFEST_FILE).is_file());
+    // what a replacement that stopped halfway leaves: the folder the link points to is set aside
+    std::fs::rename(root.join("far"), root.join("far.lodwright-old")).unwrap();
+    let GenerateOutcome::Done { result } = run(&job).unwrap() else {
+        panic!("the run was cancelled");
+    };
+    assert_eq!(result.code, "up_to_date");
+    assert_eq!(entries(&root), ["data", "far", "link", "second"]);
+}
+
+#[test]
+fn a_link_that_leads_in_a_circle_gives_way_to_the_output_folder() {
+    let root = temp("circle");
+    let link = root.join("link");
+    symlink(&link, &link).unwrap();
+    run(&job(&root, &link)).unwrap();
+    assert!(link.join(MANIFEST_FILE).is_file());
+    assert_eq!(entries(&root), ["data", "link"]);
+}
+
+#[test]
 fn a_link_at_the_path_of_an_output_file_is_replaced_and_its_target_left_alone() {
     covers(&[ids::generate::output_safety::LINKS_NEVER_FOLLOWED]);
     let path = written_paths("file-link-paths").remove(0);

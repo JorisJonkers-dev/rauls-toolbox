@@ -73,7 +73,9 @@ evidence = ["crates/lodwright-api/src/staging.rs"]
 [[item]]
 id = "run_lock"
 title = "Refuse two runs on one output folder"
-status = "missing"
+status = "implemented"
+notes = "A second run is refused with output_busy, and the message names the process that holds the folder. The lock is the system's, so a run that was killed stops nobody."
+evidence = ["crates/lodwright-api/src/lock.rs"]
 
 [[item]]
 id = "swap_marker"
