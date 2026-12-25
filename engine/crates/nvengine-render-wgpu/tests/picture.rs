@@ -340,7 +340,8 @@ fn missing_model(shown: &mut Shown) {
     assert!(area(&shown.picture(), magenta).is_none());
     let place = Vec3::new(0.0, 0.5, 1.0);
     let (base, at) = (id(0, LOST), nvengine_world::axes::to_plugin(place));
-    shown.send(place::Command { base, at }.into());
+    let space = world::space(false).0.unwrap();
+    shown.send(place::Command { base, space, at }.into());
     shown.pass(Duration::from_millis(50));
     let camera = *shown.app.world().resource::<CameraState>();
     let cube = area(&shown.picture(), magenta).unwrap();

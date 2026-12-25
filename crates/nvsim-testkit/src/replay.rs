@@ -10,10 +10,10 @@ use nvsim_core::{
     CommandEnvelope, CommandSource, Grants, ModId, PeerId, Precision, SimSystem, Tick,
 };
 use nvsim_game::{Command, Event, Setup, Simulation};
-use nvsim_world::WorldCommand;
 use nvsim_world::commands::{move_, place};
+use nvsim_world::{Space, WorldCommand};
 
-use crate::{Plugins, id, object, placed, schema};
+use crate::{Plugins, cell, id, object, placed, schema};
 
 /// A game from a seed: its plugins, and every command that is sent to it.
 ///
@@ -29,6 +29,9 @@ pub struct Replay {
 impl Replay {
     /// For how many ticks commands are sent.
     pub const TICKS: u32 = 40;
+
+    /// The cell of the first plugin in which references are placed.
+    pub const ROOM: u32 = 0x80;
 
     /// The game of this seed.
     ///
@@ -48,6 +51,7 @@ impl Replay {
         let again = (0..base).step_by(3).map(|at| 0x10 + at);
         let second = records(&mut again.chain((0..more).map(|at| 0x0100_0010 + at)));
         first.extend((1..=OBJECTS).map(object));
+        first.push(cell(Self::ROOM, None));
         let plugins = Plugins::new(&[
             ("Base.esm", &[], &first),
             ("Mod.esp", &["Base.esm"], &second),
@@ -186,7 +190,9 @@ fn command(rng: &mut Rng, references: &[FormId]) -> Command {
         3..6 => {
             // One more than there are.
             let base = id(0, 1 + rng.below(OBJECTS + 1));
-            return WorldCommand::from(place::Command { base, at: to }).into();
+            let space = Space::Inside(id(0, Replay::ROOM));
+            let at = to;
+            return WorldCommand::from(place::Command { base, space, at }).into();
         }
         _ => {}
     }

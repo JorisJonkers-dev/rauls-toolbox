@@ -75,7 +75,7 @@ The section `actors` holds every character, and for one that is played the place
 - **A character whose player is not there** stays in the save for as long as the save lives, with its place and its look. Nothing removes one yet.
 - **A body whose object no plugin has any more** is not in the world after the load, and its character stays with nobody. `Join` is refused with the reason until the plugin is back. Then the character comes back where it was. The player can play another character until then.
 - **A save from another set of plugins** is the same case. The order of the plugins does not matter, because a body is named by its number and its object by the name of its plugin.
-- **A place in a cell that no plugin has any more** stays what it is, because a position does not name a cell yet. A body can then stand where nothing holds it. When `nvsim-world` knows cells, a character there comes back at the place that `Join` names.
+- **A worldspace or a room that no plugin has any more** is that case too: whoever is in it is away until its plugin is back. When only a cell of a worldspace is gone, a body there stays where it is, and can stand where nothing holds it.
 - **A save from before this crate** has nobody in it, and everybody who joins gets a new body.
 - **When this part is damaged the game does not load.** Going on without it would leave every body in the world as a thing that nobody plays, and everybody would get a second one.
 

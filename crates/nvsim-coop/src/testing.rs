@@ -13,10 +13,12 @@ use nvsim_core::{
 use nvsim_game::{Command, Event, Setup, Simulation};
 use nvsim_net::{Channel, LinkId, Loopback, Message, Transport as _, loopback};
 pub use nvsim_testkit::id;
-use nvsim_testkit::{ChaosNet, ChaosTransport, Plugins, Weather, object, placed, schema, systems};
+use nvsim_testkit::{
+    ChaosNet, ChaosTransport, Plugins, Weather, cell, object, placed, schema, systems,
+};
 use nvsim_world::commands::{move_, place};
 use nvsim_world::stores::positions::POSITIONS;
-use nvsim_world::{Position, WorldCommand};
+use nvsim_world::{Position, Space, WorldCommand};
 
 use crate::{Characters, Host, HostSetup, JoinSetup, Peer, Session, SessionEvent};
 
@@ -29,9 +31,13 @@ pub fn moved(reference: FormId, to: [f32; 3]) -> Command {
     WorldCommand::from(move_::Command { reference, to }).into()
 }
 
+/// The cell in which references are placed.
+const ROOM: u32 = 0x80;
+
 /// A command that places a reference.
 pub fn placed_at(base: FormId, at: [f32; 3]) -> Command {
-    WorldCommand::from(place::Command { base, at }).into()
+    let space = Space::Inside(id(0, ROOM));
+    WorldCommand::from(place::Command { base, space, at }).into()
 }
 
 /// The reference with this number, which stands in the cell `number / 4` along X.
@@ -52,7 +58,7 @@ type Systems = Vec<Box<dyn SimSystem<Event>>>;
 
 /// The game of every machine, with these systems. The players may do everything.
 pub fn game(systems: Systems) -> Simulation {
-    let mut records = vec![object(1), object(2)];
+    let mut records = vec![object(1), object(2), cell(ROOM, None)];
     records.extend((0..REFERENCES).map(|number| placed(0x10 + number, 1, first_place(number))));
     let plugins = Plugins::new(&[("Base.esm", &[], &records)]);
     let setup = Setup {

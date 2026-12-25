@@ -10,6 +10,7 @@ use nvsim_world::stores::positions::{POSITIONS, place_reference};
 
 use super::held::{Open, impossible, not_zero, put, take};
 use crate::events::{dropped, taken};
+use crate::holder::space_of;
 use crate::thing::can_be_taken;
 use crate::{Details, ItemEvent, Thing};
 
@@ -99,13 +100,13 @@ pub fn take_reference<E: From<ItemEvent>>(
 }
 
 /// Puts things that a container or a person holds into the world at X, Y and Z, as one reference for the whole count,
-/// and returns its id. It keeps the details, as the drop functions of an extender do: `[documented]`, claim C5 of
+/// and returns its id. It is in the space of the holder. It keeps the details, as the drop functions of an extender do: `[documented]`, claim C5 of
 /// `specs/inventory/stacks.md`.
 ///
 /// # Errors
 ///
 /// Returns [`Refusal::Impossible`] with the reason like [`remove`](super::held::remove) and
-/// [`place_reference`]. Nothing is changed then.
+/// [`place_reference`], and when the holder is in no space. Nothing is changed then.
 pub fn drop_things<E: From<ItemEvent> + From<WorldEvent>>(
     change: &mut Change<'_, E>,
     holder: FormId,
@@ -118,8 +119,13 @@ pub fn drop_things<E: From<ItemEvent> + From<WorldEvent>>(
     let mut contents = open.holder(change, holder)?;
     let thing = thing.tidy(change.forms());
     take(&mut contents, holder, thing, count)?;
+    let space = space_of(change.forms(), holder).ok_or_else(|| {
+        impossible(format!(
+            "{holder} is in no space, so nothing can lie beside it"
+        ))
+    })?;
     // The last thing that can be refused, and it changes nothing then.
-    let reference = place_reference(change, thing.base, at)?;
+    let reference = place_reference(change, thing.base, space, at)?;
     open.close(change, [(holder, contents)]);
     let details = thing.details;
     let lies = Lying { details, count };
@@ -141,7 +147,7 @@ mod tests {
     use super::*;
     use crate::commands::{add, drop, take};
     use crate::rows::lying::LyingRow;
-    use crate::testing::{ANN, BOB, BOX, COIN, CUP, Game, LAID, SMITH, WORN, made, of};
+    use crate::testing::{ANN, BOB, BOX, COIN, CUP, Game, LAID, SMITH, WORN, made, of, room};
     use crate::{Condition, Contents, ItemCommand};
     use nvsim_core::{Answer, CommandSource, PeerId};
     use nvsim_world::commands::{move_, place};
@@ -180,6 +186,7 @@ mod tests {
         assert_eq!(game.holds(of(ANN)), Some(vec![]));
         let row = &game.sim.world().project(&mut world).added[0];
         assert_eq!((row.0, row.1.base), (lies, of(CUP)));
+        assert_eq!(row.1.space, Some(room()));
         assert_eq!(row.1.position.xyz(), [5.0, 0.0, 0.0]);
         assert_eq!(game.sim.world().project(&mut lying).added, []);
 
@@ -268,10 +275,10 @@ mod tests {
             nvsim_world::WorldCommand::from(move_::Command { reference, to }),
         );
         // What the console places is one plain thing.
-        let (base, at) = (of(CUP), [0.0; 3]);
+        let (base, space, at) = (of(CUP), room(), [0.0; 3]);
         game.send_as(
             CommandSource::Lab,
-            nvsim_world::WorldCommand::from(place::Command { base, at }),
+            nvsim_world::WorldCommand::from(place::Command { base, space, at }),
         );
         let answers = game.tick();
         assert!(matches!(answers[0], Answer::Refused(_)), "{answers:?}");

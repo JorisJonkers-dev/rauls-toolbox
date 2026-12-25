@@ -93,7 +93,7 @@ impl LoadReport {
 mod tests {
     use super::*;
     use crate::Simulation;
-    use crate::testing::{lab, simulation};
+    use crate::testing::{lab, room, simulation};
     use nvsim_save::Section;
     use nvsim_testkit::{Plugin, Plugins, id, object, placed};
 
@@ -115,6 +115,8 @@ mod tests {
 
     #[test]
     fn a_load_names_the_plugins_that_are_gone_and_counts_what_sleeps() {
+        let room = [room()];
+        let base = ("Base.esm", &[][..], &room[..]);
         let lamps = [
             object(8),
             placed(0x20, 7, [2.0; 3]),
@@ -122,7 +124,7 @@ mod tests {
         ];
         let lamps = ("Lamps.esp", &[][..], &lamps[..]);
         let rugs = ("Rugs.esp", &[][..], &[placed(0x20, 7, [2.0; 3])][..]);
-        let mut whole = simulation(&Plugins::new(&[BASE, lamps, rugs]));
+        let mut whole = simulation(&Plugins::new(&[base, lamps, rugs]));
         // Both lamps are moved, one of them twice, and two more are made. That is the object and two references.
         for (seq, command) in (1..).zip([
             lab::moved(id(1, 0x20), [3.0; 3]),
@@ -135,12 +137,12 @@ mod tests {
         }
         whole.sim_mut().run(1, |_| ());
         let save = whole.save().unwrap();
-        let (_, report) = loaded(&[rugs, lamps, BASE], &save);
+        let (_, report) = loaded(&[rugs, lamps, base], &save);
         assert!(report.is_empty(), "{report:?}");
         assert_eq!(report.lines().count(), 0);
 
         // Without both, twice in a row. The second save was made without them, and one of them is in no need of it.
-        let (without, report) = loaded(&[BASE], &save);
+        let (without, report) = loaded(&[base], &save);
         let (three, none) = (("Lamps.esp".to_owned(), 3), ("Rugs.esp".to_owned(), 0));
         assert_eq!(missing(&report), [three.clone(), none]);
         let lines: Vec<_> = report.lines().collect();
@@ -150,9 +152,9 @@ mod tests {
         ];
         assert_eq!(lines, expected);
         let save = without.save().unwrap();
-        let (_, report) = loaded(&[BASE], &save);
+        let (_, report) = loaded(&[base], &save);
         assert_eq!(missing(&report), [three]);
-        assert!(loaded(&[BASE, lamps], &save).1.is_empty());
+        assert!(loaded(&[base, lamps], &save).1.is_empty());
     }
 
     #[test]
