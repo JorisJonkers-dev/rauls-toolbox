@@ -104,7 +104,9 @@ impl<M: Mirror> RowHistory<M> {
         for id in gone {
             if let Some(kept) = self.rows.remove(&id) {
                 M::remove(kept.entity, &mut MirrorWriter::new(world));
-                index.remove(id);
+                if M::IN_INDEX {
+                    index.remove(id);
+                }
                 if !delta.full {
                     self.going.insert(id, kept.current);
                 }
@@ -121,7 +123,9 @@ impl<M: Mirror> RowHistory<M> {
     ) {
         for (id, row) in &delta.added {
             let entity = M::spawn(*id, row, index, &mut MirrorWriter::new(world));
-            index.add(*id, entity, M::ID);
+            if M::IN_INDEX {
+                index.add(*id, entity, M::ID);
+            }
             let kept = Kept {
                 entity,
                 previous: row.clone(),

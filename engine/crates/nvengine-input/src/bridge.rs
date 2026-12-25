@@ -2,9 +2,11 @@
 
 //! From actions to commands and to steps in a menu.
 
+use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::Arc;
 
+use nvsim_core::Tick;
 use nvsim_game::Command;
 
 use crate::action::{ActionId, InputContext};
@@ -47,6 +49,21 @@ pub enum Gives {
     Step(MenuStep),
     /// A command of the player.
     Command(Way),
+    /// What the crate that declared it makes of it. It reads the action in [`Acts`](crate::Acts).
+    Told,
+}
+
+/// What happened to the actions that [give nothing here](Gives::Told), and which tick it counts for.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Act {
+    /// It was pressed or released, or the mouse moved it so far. This comes at once, also in a frame without a tick.
+    Change(ActionId, ActionChange),
+    /// The player does something else from now on, such as looking at a menu. Right before this, everything that was
+    /// held was let go. A crate that keeps something for the next tick, such as a jump, forgets it now.
+    Context(InputContext),
+    /// Everything before this counts for this tick, and so does where the actions stand: 1 for one that is pressed,
+    /// and from -1 to 1 for one that has a direction. One that is at rest is left out.
+    Tick(Tick, BTreeMap<ActionId, f32>),
 }
 
 impl fmt::Debug for Gives {
@@ -55,12 +72,13 @@ impl fmt::Debug for Gives {
             Self::Nothing => f.write_str("Nothing"),
             Self::Step(step) => write!(f, "Step({step:?})"),
             Self::Command(_) => f.write_str("Command"),
+            Self::Told => f.write_str("Told"),
         }
     }
 }
 
 /// The one place where the input of the player becomes commands and steps in a menu. Nothing else in
-/// the engine makes either from input.
+/// the engine makes either from input, but for the crates that read [`Act`]s.
 ///
 /// It is a plain value: it knows no window, no device and no clock. The same list of
 /// [`InputChange`]s, with the ticks at the same places in it, always gives the same.
@@ -70,6 +88,7 @@ pub struct InputBridge {
     held: Held,
     /// The commands for the next tick, each with its action.
     waiting: Vec<(ActionId, Command)>,
+    acts: Vec<Act>,
 }
 
 impl InputBridge {
@@ -107,8 +126,13 @@ impl InputBridge {
     /// When the context changes, everything that is held lets go: what was pressed is released, and
     /// what is still down does nothing until the player lets it go and presses again.
     pub fn hear(&mut self, change: InputChange) -> Vec<MenuStep> {
+        let before = self.context();
         let events = self.held.hear(&self.map, change);
-        self.give(events)
+        let steps = self.give(events);
+        if self.context() != before {
+            self.acts.push(Act::Context(self.context()));
+        }
+        steps
     }
 
     /// The commands of the player for one tick. Call it once for each tick, right before it.
@@ -123,6 +147,17 @@ impl InputBridge {
         commands.into_iter().map(|(_, command)| command).collect()
     }
 
+    /// Everything that was heard counts for this tick. Call it once for each tick, after [`InputBridge::for_tick`].
+    pub(crate) fn mark(&mut self, tick: Tick) {
+        let standing = self.held.standing(&self.map);
+        self.acts.push(Act::Tick(tick, standing));
+    }
+
+    /// What happened since the last call to the actions that other crates read.
+    pub(crate) fn take_acts(&mut self) -> Vec<Act> {
+        std::mem::take(&mut self.acts)
+    }
+
     fn give(&mut self, events: Events) -> Vec<MenuStep> {
         let mut steps = Vec::new();
         for (action, change) in events {
@@ -132,6 +167,10 @@ impl InputBridge {
                     let command = way(change);
                     self.waiting
                         .extend(command.map(|command| (action, command)));
+                }
+                // Where it stands is told with the tick.
+                Some(Gives::Told) if !matches!(change, ActionChange::At(_)) => {
+                    self.acts.push(Act::Change(action, change));
                 }
                 _ => {}
             }
@@ -389,6 +428,72 @@ mod tests {
             let got = tick(&mut bridge, &order.map(|at| input[at]));
             assert_eq!(got, commands(&told), "{order:?}");
         }
+    }
+
+    #[test]
+    fn an_action_that_another_crate_reads_is_told_at_once_and_with_every_tick() {
+        let (turn, ring) = (ActionId::new("play.turn"), ActionId::new("play.ring"));
+        let mut defs = ActionDefs::default();
+        for def in [
+            ActionDef::axis(turn.clone(), Play, "Turn", "Turns.", AXIS),
+            ActionDef::button(ring.clone(), Play, "Ring", "Rings.", "key:KeyR"),
+        ] {
+            defs.add(def.told()).unwrap();
+        }
+        let mut bridge = InputBridge::default();
+        bridge.set_map(InputMap::new(&defs, &Settings::default()));
+        bridge.hear(InputChange::Context(Play));
+        let is = |action: &ActionId, change| Act::Change(action.clone(), change);
+        let ticked = |tick, standing: &[(&ActionId, f32)]| {
+            let standing = standing.iter().map(|(id, at)| ((*id).clone(), *at));
+            Act::Tick(Tick(tick), standing.collect())
+        };
+        let tick = |bridge: &mut InputBridge, input: &[&str], number| {
+            assert_eq!(tick(bridge, input), [], "no command is made here");
+            bridge.mark(Tick(number));
+            bridge.take_acts()
+        };
+
+        // No tick is needed to hear of the mouse and of a key. A way of no length is none.
+        for text in ["mouse:X 3", "mouse:X 0", "mouse:X inf", "key:KeyR"] {
+            bridge.hear(raw(text));
+        }
+        let heard = [
+            Act::Context(Play),
+            is(&turn, moved(3.0)),
+            is(&ring, PRESSED),
+        ];
+        assert_eq!(bridge.take_acts(), heard);
+        // A stick is told with each tick, for as long as it is held.
+        let held = [(&ring, 1.0), (&turn, 0.5)];
+        assert_eq!(
+            tick(&mut bridge, &["pad:LeftStickX 0.5"], 1),
+            [ticked(1, &held)]
+        );
+        assert_eq!(tick(&mut bridge, &[], 2), [ticked(2, &held)]);
+        // A menu opens: all of it lets go at once, and what is still held does nothing after it.
+        bridge.hear(InputChange::Context(Menu));
+        assert_eq!(
+            tick(&mut bridge, &["mouse:X 9"], 3),
+            [is(&ring, RELEASED), Act::Context(Menu), ticked(3, &[])]
+        );
+        bridge.hear(InputChange::Context(Play));
+        let still = ["key:KeyR", "pad:LeftStickX 0.6"];
+        assert_eq!(
+            tick(&mut bridge, &still, 4),
+            [Act::Context(Play), ticked(4, &[])]
+        );
+        // It was let go, so it counts again.
+        let again = [
+            "!key:KeyR",
+            "key:KeyR",
+            "pad:LeftStickX 0",
+            "pad:LeftStickX 0.5",
+        ];
+        assert_eq!(
+            tick(&mut bridge, &again, 5),
+            [is(&ring, PRESSED), ticked(5, &held)]
+        );
     }
 
     #[test]

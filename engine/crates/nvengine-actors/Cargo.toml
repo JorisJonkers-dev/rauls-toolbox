@@ -1,0 +1,31 @@
+[package]
+name = "nvengine-actors"
+description = "People in the picture, the view through the eyes of the player's own body, and the actions that move it"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[package.metadata.raul]
+role = "adapter"
+
+[dependencies]
+bevy.workspace = true
+nvdata-resolve = { path = "../../../crates/nvdata-resolve" }
+nvengine-input = { path = "../nvengine-input" }
+nvengine-loop = { path = "../nvengine-loop" }
+nvengine-mirror = { path = "../nvengine-mirror" }
+nvengine-render = { path = "../nvengine-render" }
+nvengine-settings = { path = "../nvengine-settings" }
+nvengine-world = { path = "../nvengine-world" }
+nvsim-actors = { path = "../../../crates/nvsim-actors" }
+nvsim-core = { path = "../../../crates/nvsim-core" }
+nvsim-game = { path = "../../../crates/nvsim-game" }
+
+[dev-dependencies]
+nvsim-testkit = { path = "../../../crates/nvsim-testkit" }
+nvsim-world = { path = "../../../crates/nvsim-world" }
+
+[lints]
+workspace = true

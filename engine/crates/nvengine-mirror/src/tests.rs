@@ -408,8 +408,57 @@ fn an_entity_that_something_else_took_away_is_left_alone() {
 
 #[test]
 #[should_panic(expected = "the form 00000009 has an entity of `test.shelves`")]
-fn two_mirrors_cannot_show_one_form() {
+fn two_mirrors_in_the_index_cannot_show_one_form() {
     let _ = with_cups(&[9]);
+}
+
+/// The name on a shelf: something else about a form that another mirror shows.
+#[derive(Component, Debug, Clone, Copy)]
+// state: mirror
+struct NameShown;
+
+struct NameMirror;
+
+impl Writes<NameShown> for NameMirror {}
+
+impl Mirror for NameMirror {
+    type Rows = Shelf;
+    const ID: MirrorId = MirrorId("test.names");
+    const IN_INDEX: bool = false;
+
+    fn spawn(_: FormId, _: &Shelf, _: &MirrorIndices, out: &mut MirrorWriter<'_, Self>) -> Entity {
+        let name = out.spawn();
+        out.insert(name, NameShown);
+        name
+    }
+
+    fn update(_: Entity, _: &Shelf, _: &Shelf, _: &MirrorIndices, _: &mut MirrorWriter<'_, Self>) {}
+}
+
+#[test]
+fn a_mirror_that_is_not_in_the_index_shows_forms_of_another_one() {
+    let mut app = app();
+    app.add_plugins(MirrorPlugin::<NameMirror>::default());
+    let names = |app: &mut App| {
+        let mut shown = app.world_mut().query::<(Entity, &NameShown)>();
+        let names = shown.iter(app.world()).map(|(entity, _)| entity);
+        names.collect::<Vec<_>>()
+    };
+    let shelf = || vec![delta(vec![(id(9), Shelf)], Vec::new())];
+    frame(&mut app, shelf(), Vec::new(), 0.0);
+    let shown = entity(&app, 9).unwrap();
+    assert!(app.world().get::<ShelfShown>(shown).is_some());
+    let name = names(&mut app);
+    assert!(name.len() == 1 && name[0] != shown);
+
+    // Both go in one tick and come back in the next.
+    let mut ticks = vec![gone(&[9])];
+    ticks.extend(shelf());
+    frame(&mut app, ticks, Vec::new(), 0.0);
+    let (again, new_name) = (entity(&app, 9).unwrap(), names(&mut app));
+    assert!(again != shown && new_name.len() == 1 && new_name != name);
+    frame(&mut app, vec![gone(&[9])], Vec::new(), 0.0);
+    assert_eq!((entity(&app, 9), names(&mut app)), (None, Vec::new()));
 }
 
 /// A mirror with this name and these parents.

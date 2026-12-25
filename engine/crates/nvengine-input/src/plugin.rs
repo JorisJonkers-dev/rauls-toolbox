@@ -21,7 +21,7 @@ use nvsim_core::{CommandSource, Tick};
 use nvsim_game::Command;
 
 use crate::action::{ActionDef, ActionDefs, InputContext, NotAnAction};
-use crate::bridge::{InputBridge, MenuStep};
+use crate::bridge::{Act, InputBridge, MenuStep};
 use crate::devices::Devices;
 use crate::held::InputChange;
 use crate::map::InputMap;
@@ -65,6 +65,23 @@ impl Recording {
 #[derive(Resource, Debug, Clone, Default, PartialEq, Eq)]
 // state: presentation
 pub struct MenuSteps(pub Vec<MenuStep>);
+
+/// What happened in this frame to the actions that a crate [reads by itself](ActionDef::told), in its order: what counts
+/// for the first tick of the frame, that tick, what counts for the next one, and at the end what the next frame's tick
+/// gets. They are written in [`Stage::Input`] and hold for the rest of the frame. A replay gives the same ones for the
+/// same ticks, whatever the frame rate is.
+#[derive(Resource, Debug, Clone, Default, PartialEq)]
+// state: presentation
+pub struct Acts(pub Vec<Act>);
+
+/// Sends a command of the player for this tick. It is for a crate that makes one command of several [`Acts`]; a command
+/// that one action gives is sent here already.
+pub fn send(game: &mut RunningGame, tick: Tick, command: Command) {
+    if let Err(error) = game.send_for(tick, CommandSource::Input, command) {
+        let error = error.to_string();
+        tracing::warn!(error, "a command of the player was not sent");
+    }
+}
 
 impl Controls {
     /// Declares an action, and the setting of the player with its keys. An action of a mod whose
@@ -167,6 +184,7 @@ impl Controls {
             for command in self.bridge.for_tick() {
                 send(tick, command);
             }
+            self.bridge.mark(tick);
             tick = tick.next();
         }
         steps
@@ -207,6 +225,7 @@ fn take_input(
     mut devices: Devices<'_, '_>,
     mut controls: ResMut<'_, Controls>,
     mut steps: ResMut<'_, MenuSteps>,
+    mut acts: ResMut<'_, Acts>,
     settings: Res<'_, Settings>,
     time: Res<'_, Time<Real>>,
     game: Option<ResMut<'_, RunningGame>>,
@@ -218,15 +237,14 @@ fn take_input(
         // The menus work without a game. A command for a game that is not there goes nowhere.
         steps.0 = controls.frame(Tick::default(), 0, |_, _| ());
         controls.bridge.for_tick();
+        acts.0 = controls.bridge.take_acts();
         return;
     };
     let due = game.ticks_due(time.delta());
     steps.0 = controls.frame(game.next_tick(), due, |tick, command| {
-        if let Err(error) = game.send_for(tick, CommandSource::Input, command) {
-            let error = error.to_string();
-            tracing::warn!(error, "a command of the player was not sent");
-        }
+        send(&mut game, tick, command);
     });
+    acts.0 = controls.bridge.take_acts();
 }
 
 /// Hears the devices in [`Stage::Input`], and declares the actions of the menus.
@@ -236,6 +254,7 @@ pub struct ControlsPlugin;
 impl Plugin for ControlsPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<MenuSteps>()
+            .init_resource::<Acts>()
             .add_systems(Update, take_input.in_set(Stage::Input));
         declare_actions(app, menu_actions());
     }

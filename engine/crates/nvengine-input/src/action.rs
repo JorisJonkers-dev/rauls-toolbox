@@ -130,6 +130,14 @@ impl ActionDef {
         Self { gives, ..self }
     }
 
+    /// The action, for the crate that declares it to read by itself in [`Acts`](crate::Acts). It is for several
+    /// actions that make one command together, and for what a player sees before the next tick.
+    #[must_use]
+    pub fn told(self) -> Self {
+        let gives = Gives::Told;
+        Self { gives, ..self }
+    }
+
     /// An action that is pressed.
     #[must_use]
     pub fn button(

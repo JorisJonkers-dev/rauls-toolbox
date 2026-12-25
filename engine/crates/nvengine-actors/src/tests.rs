@@ -1,0 +1,674 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! People and the player in an app without a window. The rows are made up and handed in where the simulation would give
+//! them, so no test needs a mover.
+
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "Bevy hands a system its parameters by value"
+)]
+
+use std::time::Duration;
+
+use bevy::app::{App, Update};
+use bevy::ecs::entity::Entity;
+use bevy::ecs::resource::Resource;
+use bevy::ecs::schedule::IntoScheduleConfigs;
+use bevy::ecs::system::{Res, ResMut};
+use bevy::input::ButtonState;
+use bevy::input::gamepad::{
+    GamepadAxis, GamepadConnection, GamepadConnectionEvent, RawGamepadAxisChangedEvent,
+    RawGamepadEvent,
+};
+use bevy::input::keyboard::{Key, KeyCode, KeyboardInput};
+use bevy::input::mouse::MouseMotion;
+use bevy::math::{Quat, Vec2, Vec3};
+use bevy::time::TimeUpdateStrategy;
+use bevy::transform::components::Transform;
+use nvdata_resolve::FormId;
+use nvengine_input::{Controls, InputContext, InputPlugins};
+use nvengine_loop::{Deltas, Frame, LoopPlugins, RunningGame, Stage};
+use nvengine_mirror::{MirrorIndices, MirrorPlugins};
+use nvengine_render::{CameraState, RenderPlugins, Scene};
+use nvengine_settings::{SettingValue, Settings};
+use nvengine_world::axes::to_bevy;
+use nvengine_world::{PlacedReference, WorldPlugins};
+use nvsim_actors::rows::person::PersonRow;
+use nvsim_actors::{FIRST, Look, Velocity};
+use nvsim_core::{Answer, CommandSource, EventSeq, Grants, PeerId, ProjectionDelta, Tick};
+use nvsim_game::{Command, Setup, Simulation};
+use nvsim_testkit::{Plugins, id, object, placed, schema};
+use nvsim_world::commands::move_;
+use nvsim_world::rows::reference::ReferenceRow;
+use nvsim_world::{Position, WorldCommand};
+
+use super::*;
+
+type Rows = Vec<(FormId, PersonRow)>;
+type Delta = ProjectionDelta<PersonRow>;
+
+const ANNA: u32 = 0x10;
+const BEN: u32 = 0x11;
+/// In the unit of a plugin file.
+const METRE: f32 = 70.0;
+
+fn person(local: u32, place: [f32; 3], around: u16) -> (FormId, PersonRow) {
+    let place = Position::new(place).unwrap();
+    (
+        id(0, local),
+        PersonRow::standing(place, Look::level(around)),
+    )
+}
+
+/// The same, played by this player.
+fn played(player: PeerId, (id, row): (FormId, PersonRow)) -> (FormId, PersonRow) {
+    let mut row = row;
+    row.player = Some(player);
+    (id, row)
+}
+
+fn delta<R>(added: Vec<(FormId, R)>, changed: Vec<(FormId, R)>) -> ProjectionDelta<R> {
+    ProjectionDelta {
+        tick: Tick(0),
+        events: EventSeq(0),
+        full: false,
+        added,
+        changed,
+        removed: Vec::new(),
+    }
+}
+
+fn come(rows: Rows) -> Delta {
+    delta(rows, Vec::new())
+}
+
+fn go_on(rows: Rows) -> Delta {
+    delta(Vec::new(), rows)
+}
+
+fn leave(locals: &[u32]) -> Delta {
+    let removed = locals.iter().map(|local| id(0, *local)).collect();
+    Delta {
+        removed,
+        ..go_on(Vec::new())
+    }
+}
+
+/// What a load gives: everything that is there now.
+fn load(rows: Rows) -> Delta {
+    Delta {
+        full: true,
+        ..come(rows)
+    }
+}
+
+/// What the next frame gets in the place of what a simulation gives.
+#[derive(Resource, Default)]
+// state: presentation
+struct Next {
+    people: Vec<Delta>,
+    references: Vec<ProjectionDelta<ReferenceRow>>,
+    fraction: f32,
+}
+
+fn hand_in(
+    mut next: ResMut<'_, Next>,
+    mut people: ResMut<'_, Deltas<PersonRow>>,
+    mut references: ResMut<'_, Deltas<ReferenceRow>>,
+    mut frame: ResMut<'_, Frame>,
+) {
+    people.ticks = std::mem::take(&mut next.people);
+    references.ticks = std::mem::take(&mut next.references);
+    frame.fraction = next.fraction;
+}
+
+/// The engine as far as this crate needs it, without a game.
+fn app() -> App {
+    let mut app = App::new();
+    app.add_plugins((LoopPlugins, InputPlugins, MirrorPlugins))
+        .add_plugins((WorldPlugins, RenderPlugins, ActorPlugins))
+        .init_resource::<Next>()
+        .add_systems(Update, hand_in.after(Stage::Step).before(Stage::Mirror));
+    app.world_mut()
+        .resource_mut::<Controls>()
+        .enter(InputContext::Play);
+    app
+}
+
+/// Shows a frame with these ticks, so far after the last of them.
+fn frame(app: &mut App, people: Vec<Delta>, fraction: f32) {
+    app.insert_resource(Next {
+        people,
+        fraction,
+        ..Next::default()
+    });
+    app.update();
+}
+
+fn entity(app: &mut App, local: u32) -> Option<Entity> {
+    let mut people = app.world_mut().query::<(Entity, &Person)>();
+    let mut people = people.iter(app.world());
+    let found = people.find(|(_, person)| person.0 == id(0, local));
+    found.map(|(entity, _)| entity)
+}
+
+/// Where the feet of a person are in the picture.
+fn stands(app: &mut App, local: u32) -> Transform {
+    let entity = entity(app, local).unwrap();
+    *app.world().get::<Transform>(entity).unwrap()
+}
+
+fn is_at(app: &mut App, local: u32, place: [f32; 3]) -> bool {
+    let (is, wanted) = (stands(app, local).translation, to_bevy(place));
+    assert!(is.distance(wanted) < 1e-3, "{is} and not {wanted}");
+    true
+}
+
+fn figures(app: &mut App) -> usize {
+    app.world_mut().query::<&Figure>().iter(app.world()).count()
+}
+
+fn camera(app: &App) -> CameraState {
+    let drawn = app.world().resource::<Scene>().frame().camera;
+    assert_eq!(drawn, *app.world().resource::<CameraState>());
+    drawn
+}
+
+#[test]
+fn people_stand_and_look_between_their_last_two_rows() {
+    let mut app = app();
+    let walks = |metres: f32, around| {
+        go_on(vec![
+            person(ANNA, [metres * METRE, 0.0, 0.0], around),
+            person(BEN, [0.0, 10.0 * METRE, metres * METRE], 0),
+        ])
+    };
+    let there = vec![
+        person(ANNA, [0.0; 3], 0),
+        person(BEN, [0.0, 10.0 * METRE, 0.0], 0),
+    ];
+    frame(&mut app, vec![come(there)], 0.6);
+    assert!(is_at(&mut app, ANNA, [0.0; 3]) && is_at(&mut app, BEN, [0.0, 10.0 * METRE, 0.0]));
+
+    // One tick, and then a picture without one.
+    let mut tick = vec![walks(1.0, 16_384)];
+    for fraction in [0.25, 0.75] {
+        frame(&mut app, std::mem::take(&mut tick), fraction);
+        is_at(&mut app, ANNA, [fraction * METRE, 0.0, 0.0]);
+        is_at(&mut app, BEN, [0.0, 10.0 * METRE, fraction * METRE]);
+        let turned = Quat::from_rotation_y(-fraction * std::f32::consts::FRAC_PI_2);
+        assert!(stands(&mut app, ANNA).rotation.angle_between(turned) < 1e-3);
+    }
+
+    // The machine was late and makes two ticks for one picture.
+    frame(&mut app, vec![walks(1.5, 16_384), walks(2.0, 16_384)], 0.5);
+    is_at(&mut app, ANNA, [1.75 * METRE, 0.0, 0.0]);
+    // They stand still.
+    frame(&mut app, vec![go_on(Vec::new())], 0.5);
+    is_at(&mut app, ANNA, [2.0 * METRE, 0.0, 0.0]);
+}
+
+#[test]
+fn who_is_put_elsewhere_or_comes_back_is_there_at_once() {
+    let mut app = app();
+    let there = vec![person(ANNA, [0.0; 3], 0), person(BEN, [0.0; 3], 0)];
+    frame(&mut app, vec![come(there)], 0.0);
+    let through_a_door = [100.0 * METRE, 0.0, 0.0];
+    let ticks = vec![go_on(vec![
+        person(ANNA, through_a_door, 32_768),
+        person(BEN, [METRE, 0.0, 0.0], 0),
+    ])];
+    frame(&mut app, ticks, 0.5);
+    is_at(&mut app, ANNA, through_a_door);
+    let turned = Quat::from_rotation_y(std::f32::consts::PI);
+    assert!(stands(&mut app, ANNA).rotation.angle_between(turned) < 1e-3);
+    // Nobody else is touched by that.
+    is_at(&mut app, BEN, [0.5 * METRE, 0.0, 0.0]);
+
+    let first = entity(&mut app, BEN);
+    frame(&mut app, vec![leave(&[BEN])], 0.5);
+    assert_eq!(entity(&mut app, BEN), None);
+    assert!(entity(&mut app, ANNA).is_some());
+    let back = [3.0 * METRE, 0.0, 0.0];
+    frame(&mut app, vec![come(vec![person(BEN, back, 0)])], 0.5);
+    is_at(&mut app, BEN, back);
+    assert_ne!(entity(&mut app, BEN), first);
+}
+
+#[test]
+fn who_comes_and_leaves_within_one_frame_leaves_nothing() {
+    let mut app = app();
+    let mine = played(FIRST, person(ANNA, [0.0; 3], 0));
+    let ticks = vec![
+        come(vec![mine, person(BEN, [0.0; 3], 0)]),
+        leave(&[ANNA, BEN]),
+    ];
+    frame(&mut app, ticks, 0.5);
+    assert_eq!(
+        (entity(&mut app, ANNA), entity(&mut app, BEN)),
+        (None, None)
+    );
+    assert_eq!(figures(&mut app), 0);
+    assert_eq!(app.world().resource::<OwnBody>().id(), None);
+    assert_eq!(camera(&app), CameraState::default());
+}
+
+#[test]
+fn a_person_needs_no_reference_and_stands_beside_the_one_that_is_there() {
+    let mut app = app();
+    let people = vec![come(vec![
+        person(ANNA, [0.0; 3], 0),
+        person(BEN, [METRE; 3], 0),
+    ])];
+    // Only the reference of one of them is there.
+    let reference = ReferenceRow {
+        base: id(0, 7),
+        model: None,
+        position: Position::new([0.0; 3]).unwrap(),
+        space: None,
+    };
+    app.insert_resource(Next {
+        people,
+        references: vec![delta(vec![(id(0, ANNA), reference)], Vec::new())],
+        fraction: 0.0,
+    });
+    app.update();
+    is_at(&mut app, BEN, [METRE; 3]);
+    let index = app.world().resource::<MirrorIndices>();
+    let (shown, none) = (index.entity(id(0, ANNA)).unwrap(), index.entity(id(0, BEN)));
+    assert!(app.world().get::<PlacedReference>(shown).is_some());
+    assert!(app.world().get::<Person>(shown).is_none() && none.is_none());
+    assert_eq!(figures(&mut app), 2);
+}
+
+#[test]
+fn everybody_has_a_figure_but_the_player_who_looks() {
+    let mut app = app();
+    let (anna, ben) = (person(ANNA, [0.0; 3], 0), person(BEN, [METRE, 0.0, 0.0], 0));
+    let rows = vec![played(FIRST, anna), played(PeerId(2), ben)];
+    frame(&mut app, vec![come(rows)], 0.0);
+    let has = |app: &mut App, local| {
+        let entity = entity(app, local).unwrap();
+        app.world().get::<Figure>(entity).copied()
+    };
+    assert_eq!(has(&mut app, ANNA), None);
+    let figure = has(&mut app, BEN).unwrap();
+    assert_eq!(figure.body, stands(&mut app, BEN));
+
+    // Ben looks up, and only his head does.
+    let (_, mut row) = played(PeerId(2), ben);
+    row.look = Look::new(0, 8192).unwrap();
+    frame(&mut app, vec![go_on(vec![(id(0, BEN), row)])], 1.0);
+    let looks = has(&mut app, BEN).unwrap();
+    assert_eq!(looks.body, figure.body);
+    assert!((looks.head.rotation * Vec3::NEG_Z).y > 0.7);
+
+    // The host gave this machine the number 2: now it is Ben who looks.
+    app.insert_resource(Me(PeerId(2)));
+    frame(&mut app, Vec::new(), 0.0);
+    assert!(has(&mut app, ANNA).is_some() && has(&mut app, BEN).is_none());
+    let own = app.world().resource::<OwnBody>();
+    assert_eq!((own.id(), own.look()), (Some(id(0, BEN)), row.look));
+    // Nobody plays Ben any more.
+    frame(&mut app, vec![go_on(vec![ben])], 0.0);
+    assert_eq!(figures(&mut app), 2);
+}
+
+/// How the camera would be turned with this look.
+fn looks(look: Look) -> Quat {
+    view::View::of(look).rotation()
+}
+
+#[test]
+fn the_picture_is_seen_from_the_eyes_of_the_own_body() {
+    let mut app = app();
+    let look = Look::new(16_384, -4000).unwrap();
+    let mine = |x: f32| {
+        let (id, mut row) = played(FIRST, person(ANNA, [x * METRE, 0.0, 0.0], 0));
+        (row.look, row.velocity) = (look, Velocity::new([60.0 * METRE, 0.0, 0.0]).unwrap());
+        (id, row)
+    };
+    // Somebody else is in the world for longer, and that is no matter.
+    let other = person(BEN, [0.0; 3], 0);
+    frame(&mut app, vec![come(vec![other])], 0.0);
+    assert_eq!(camera(&app), CameraState::default());
+    frame(&mut app, vec![come(vec![mine(5.0)])], 0.0);
+    let seen = camera(&app);
+    assert!(seen.place.distance(Vec3::new(5.0, 1.65, 0.0)) < 1e-4);
+    assert!(seen.rotation.angle_between(looks(look)) < 1e-3);
+    assert!((seen.field_of_view.to_degrees() - 60.0).abs() < 1e-3);
+
+    frame(&mut app, vec![go_on(vec![mine(6.0)])], 0.25);
+    assert!(camera(&app).place.distance(Vec3::new(5.25, 1.65, 0.0)) < 1e-4);
+    // The two settings count at once.
+    let mut settings = app.world_mut().resource_mut::<Settings>();
+    for (key, value) in [(FIELD_OF_VIEW, 90), (HEIGHT_OF_EYES, 200)] {
+        settings
+            .set(key.name(), SettingValue::Integer(value))
+            .unwrap();
+    }
+    frame(&mut app, Vec::new(), 0.5);
+    let seen = camera(&app);
+    assert!(seen.place.distance(Vec3::new(5.5, 2.0, 0.0)) < 1e-4);
+    assert!((seen.field_of_view.to_degrees() - 90.0).abs() < 1e-3);
+
+    // The body leaves, and the picture stays where it is.
+    frame(&mut app, vec![leave(&[ANNA])], 0.0);
+    assert_eq!(camera(&app), seen);
+    // After a load the player looks where the loaded body does, and nothing glides there.
+    let (loaded, mut row) = mine(-9.0);
+    row.look = Look::level(300);
+    frame(&mut app, vec![load(vec![(loaded, row)])], 0.5);
+    let seen = camera(&app);
+    assert!(seen.place.distance(Vec3::new(-9.0, 2.0, 0.0)) < 1e-4);
+    assert!(seen.rotation.angle_between(looks(row.look)) < 1e-3);
+}
+
+#[test]
+fn of_two_bodies_with_one_player_the_one_that_was_there_stays() {
+    let mut app = app();
+    let anna = played(FIRST, person(ANNA, [0.0; 3], 0));
+    let ben = played(FIRST, person(BEN, [METRE; 3], 0));
+    let own = |app: &App| app.world().resource::<OwnBody>().id();
+    // Both at once is a fault. Then it is the one with the lower id on every machine.
+    frame(&mut app, vec![load(vec![anna, ben])], 0.0);
+    assert_eq!(own(&app), Some(anna.0));
+    frame(&mut app, vec![load(vec![ben])], 0.0);
+    frame(&mut app, vec![come(vec![anna])], 0.0);
+    assert_eq!(own(&app), Some(ben.0));
+    // It leaves, and the other one did not change in that tick.
+    frame(&mut app, vec![leave(&[BEN])], 0.0);
+    assert_eq!(own(&app), Some(anna.0));
+    frame(&mut app, vec![load(vec![ben])], 0.0);
+    // The player goes on with another character: one row loses the number in the tick in which the other gets it.
+    let nobody = person(BEN, [METRE; 3], 0);
+    frame(&mut app, vec![delta(vec![anna], vec![nobody])], 0.0);
+    assert_eq!(own(&app), Some(anna.0));
+}
+
+/// The mouse says that it moved.
+fn mouse(app: &mut App, right: f32, towards: f32) {
+    let delta = Vec2::new(right, towards);
+    app.world_mut().write_message(MouseMotion { delta });
+}
+
+fn key(app: &mut App, key_code: KeyCode, down: bool) {
+    let state = if down {
+        ButtonState::Pressed
+    } else {
+        ButtonState::Released
+    };
+    app.world_mut().write_message(KeyboardInput {
+        key_code,
+        logical_key: Key::Enter,
+        state,
+        text: None,
+        repeat: false,
+        window: Entity::PLACEHOLDER,
+    });
+}
+
+#[test]
+fn the_mouse_turns_the_view_in_the_frame_in_which_it_moves() {
+    let mut app = app();
+    frame(
+        &mut app,
+        vec![load(vec![played(FIRST, person(ANNA, [0.0; 3], 0))])],
+        0.0,
+    );
+    let before = camera(&app);
+    mouse(&mut app, 100.0, -50.0);
+    // No tick is made in this frame.
+    frame(&mut app, Vec::new(), 0.4);
+    // 0.06 degrees for each step of the mouse.
+    let steps = |degrees: f32| view::whole(degrees, 65_536.0 / 360.0);
+    let look = app.world().resource::<OwnBody>().look();
+    assert_eq!(i64::from(look.around()), steps(6.0));
+    assert_eq!(i64::from(look.up()), steps(3.0));
+    assert!(camera(&app).rotation.angle_between(looks(look)) < 1e-3);
+    assert_ne!(camera(&app).rotation, before.rotation);
+    assert_eq!(camera(&app).place, before.place);
+    // A row that says where the body looked in the last tick does not turn it back.
+    let ticks = vec![go_on(vec![played(FIRST, person(ANNA, [1.0; 3], 0))])];
+    frame(&mut app, ticks, 0.0);
+    assert_eq!(app.world().resource::<OwnBody>().look(), look);
+}
+
+/// The game of a generated plugin. It has no people yet, so the test hands in the row of the player.
+fn game() -> RunningGame {
+    let records = [object(7), placed(ANNA, 7, [0.0; 3])];
+    let plugins = Plugins::new(&[("Base.esm", &[], &records)]);
+    let setup = Setup {
+        order: plugins.order().clone(),
+        records: plugins.records(),
+        schema: schema(),
+        plan_digest: [7; 32].into(),
+        mods: Vec::new(),
+        grants: Grants::new().with_everything(CommandSource::Input),
+        systems: Vec::new(),
+    };
+    let started = Simulation::start(setup, |plugin| plugins.open(plugin));
+    RunningGame::new(started.unwrap().0)
+}
+
+/// A made-up command: a reference stands where the numbers of the wish say.
+fn told(wish: Wish) -> Command {
+    let walk = f32::from(wish.direction) + 256.0 * f32::from(wish.share);
+    let up = f32::from(wish.look.up()) + if wish.jump { 100_000.0 } else { 0.0 };
+    let to = [walk, f32::from(wish.look.around()), up];
+    let reference = id(0, ANNA);
+    WorldCommand::from(move_::Command { reference, to }).into()
+}
+
+/// The first delivery of the next game that runs.
+#[derive(Resource)]
+// state: presentation
+struct Begins(Option<Delta>);
+
+fn rows_of_a_game(
+    game: Res<'_, RunningGame>,
+    frame: Res<'_, Frame>,
+    mut begins: ResMut<'_, Begins>,
+    mut people: ResMut<'_, Deltas<PersonRow>>,
+) {
+    let before = game.world().tick().0 - u64::from(frame.ticks);
+    people.start = begins.0.take();
+    if let Some(start) = &mut people.start {
+        start.tick = Tick(before);
+    }
+    let ticks = (1..=u64::from(frame.ticks)).map(|number| Delta {
+        tick: Tick(before + number),
+        ..go_on(Vec::new())
+    });
+    people.ticks = ticks.collect();
+}
+
+/// A game that runs, in which the player has a body. The rows are not followed, because this game has none.
+fn playing() -> App {
+    playing_with(vec![played(FIRST, person(ANNA, [0.0; 3], 0))])
+}
+
+fn playing_with(people: Rows) -> App {
+    let mut app = App::new();
+    app.init_resource::<Deltas<PersonRow>>()
+        .add_plugins((LoopPlugins, InputPlugins, OwnBodyPlugin))
+        .insert_resource(WishCommand(|wish| Some(told(wish))))
+        .insert_resource(game())
+        .insert_resource(Begins(Some(load(people))))
+        .add_systems(
+            Update,
+            rows_of_a_game.after(Stage::Step).before(Stage::Mirror),
+        );
+    app.world_mut()
+        .resource_mut::<Controls>()
+        .enter(InputContext::Play);
+    pass(&mut app, 0);
+    app
+}
+
+/// Shows a frame after so many milliseconds, and gives its wishes. Each of them was a command that the simulation took.
+fn pass(app: &mut App, milliseconds: u64) -> Vec<(Tick, Wish)> {
+    let wall = Duration::from_millis(milliseconds);
+    app.insert_resource(TimeUpdateStrategy::ManualDuration(wall));
+    app.update();
+    let wishes = app.world().resource::<Wishes>().0.clone();
+    let answers = &app.world().resource::<Frame>().answers;
+    let applied = |answer: &Answer| matches!(answer, Answer::Applied { .. });
+    assert!(answers.iter().all(|answered| applied(&answered.answer)));
+    assert_eq!(answers.len(), wishes.len());
+    if let Some((_, wish)) = wishes.last() {
+        let world = app.world().resource::<RunningGame>().world();
+        let positions = world
+            .stores()
+            .get(nvsim_world::stores::positions::POSITIONS);
+        let to = positions.get(id(0, ANNA)).unwrap().xyz();
+        let reference = id(0, ANNA);
+        let is = Command::from(WorldCommand::from(move_::Command { reference, to }));
+        assert_eq!(is, told(*wish));
+    }
+    wishes
+}
+
+#[test]
+fn every_tick_gets_one_wish_and_it_is_the_view_of_the_picture() {
+    let mut app = playing();
+    key(&mut app, KeyCode::KeyW, true);
+    mouse(&mut app, 10.0, 0.0);
+    // Too short for a tick.
+    assert_eq!(pass(&mut app, 5), []);
+    let seen = app.world().resource::<OwnBody>().look();
+    assert_eq!(seen.around(), 109);
+    let wishes = pass(&mut app, 45);
+    let ticks: Vec<_> = wishes.iter().map(|(tick, _)| *tick).collect();
+    assert_eq!(ticks, [Tick(1), Tick(2), Tick(3)]);
+    let walks = wishes[0].1;
+    assert!(walks.look == seen && walks.share > 0);
+    assert!(wishes.iter().all(|(_, wish)| *wish == walks));
+
+    // A jump waits for its tick when a menu opens, with the other key still down. The next tick has neither a walk nor
+    // the jump, and nor has one after the menu.
+    key(&mut app, KeyCode::Space, true);
+    assert_eq!(pass(&mut app, 5), []);
+    app.world_mut()
+        .resource_mut::<Controls>()
+        .enter(InputContext::Menu);
+    let stands = Wish { share: 0, ..walks };
+    assert_eq!(pass(&mut app, 20)[0].1, stands);
+    app.world_mut()
+        .resource_mut::<Controls>()
+        .enter(InputContext::Play);
+    assert_eq!(pass(&mut app, 20)[0].1, stands);
+    key(&mut app, KeyCode::KeyW, false);
+    key(&mut app, KeyCode::KeyW, true);
+    assert_eq!(pass(&mut app, 20)[0].1, walks);
+}
+
+#[test]
+fn another_game_gets_no_wish_before_its_body_was_seen() {
+    let mut app = playing();
+    key(&mut app, KeyCode::KeyW, true);
+    mouse(&mut app, 100.0, 0.0);
+    assert_eq!(pass(&mut app, 50).len(), 3);
+    // The other one begins at tick 0, and its body looks somewhere else.
+    let body = played(FIRST, person(ANNA, [0.0; 3], 5000));
+    app.insert_resource(game());
+    app.insert_resource(Begins(Some(load(vec![body]))));
+    assert_eq!(pass(&mut app, 50), []);
+    let first = pass(&mut app, 50)[0];
+    assert_eq!((first.0, first.1.look), (Tick(4), Look::level(5000)));
+}
+
+#[test]
+fn another_number_steers_the_body_with_that_number_at_once() {
+    let ben = played(PeerId(2), person(BEN, [0.0; 3], 5000));
+    let mut app = playing_with(vec![played(FIRST, person(ANNA, [0.0; 3], 0)), ben]);
+    app.insert_resource(Me(PeerId(2)));
+    let looks = pass(&mut app, 50).into_iter().map(|(_, wish)| wish.look);
+    assert_eq!(looks.collect::<Vec<_>>(), [Look::level(5000); 3]);
+}
+
+fn connect_a_controller(app: &mut App) -> Entity {
+    let pad = app.world_mut().spawn_empty().id();
+    let connected = GamepadConnection::Connected {
+        name: "made up".to_owned(),
+        vendor_id: None,
+        product_id: None,
+    };
+    let event = GamepadConnectionEvent::new(pad, connected);
+    app.world_mut()
+        .write_message(RawGamepadEvent::Connection(event.clone()));
+    app.world_mut().write_message(event);
+    pass(app, 0);
+    pad
+}
+
+/// What a player does before a frame: the mouse moves, keys go down and up, the right stick goes around, and a menu
+/// opens for a while.
+fn is_busy(app: &mut App, pad: Entity, number: u16) {
+    let far = f32::from(number);
+    mouse(app, far * 1.3 - 40.0, 7.5 - far * 0.2);
+    let around = (far % 21.0 - 10.0) / 10.0;
+    for (axis, value) in [
+        (GamepadAxis::RightStickX, around),
+        (GamepadAxis::RightStickY, 0.4 - around.abs()),
+    ] {
+        let event = RawGamepadAxisChangedEvent::new(pad, axis, value);
+        app.world_mut().write_message(RawGamepadEvent::Axis(event));
+    }
+    let keys = [
+        KeyCode::KeyW,
+        KeyCode::KeyD,
+        KeyCode::ShiftLeft,
+        KeyCode::Space,
+    ];
+    for (every, code) in (3..).zip(keys) {
+        if number.is_multiple_of(every) {
+            key(app, code, number.is_multiple_of(2 * every));
+        }
+    }
+    let mut controls = app.world_mut().resource_mut::<Controls>();
+    match number {
+        20 => controls.enter(InputContext::Menu),
+        26 => controls.enter(InputContext::Play),
+        _ => {}
+    }
+}
+
+/// Plays a second in frames of these lengths.
+fn a_second(app: &mut App, frames: &[u64], before: impl Fn(&mut App, u16)) -> Vec<(Tick, Wish)> {
+    let mut wishes = Vec::new();
+    for (number, length) in (0..).zip(frames.iter().cycle()) {
+        before(app, number);
+        wishes.extend(pass(app, *length));
+        if wishes.len() >= 60 {
+            break;
+        }
+    }
+    wishes.truncate(60);
+    wishes
+}
+
+#[test]
+fn a_recording_gives_the_same_wishes_at_every_frame_rate() {
+    let mut live = playing();
+    let pad = connect_a_controller(&mut live);
+    live.world_mut().resource_mut::<Controls>().record();
+    let wished = a_second(&mut live, &[20], |app, number| is_busy(app, pad, number));
+    for is in [
+        |wish: &Wish| wish.jump,
+        |wish: &Wish| wish.share == 255,
+        |wish: &Wish| wish.share == 0,
+        |wish: &Wish| wish.direction == 32,
+        |wish: &Wish| wish.look.around() > 1000 && wish.look.up() < -1000,
+    ] {
+        assert!(wished.iter().any(|(_, wish)| is(wish)), "{wished:?}");
+    }
+    let recording = live.world().resource::<Controls>().recording().cloned();
+    for frames in [&[5][..], &[50], &[1, 70, 9, 20]] {
+        let mut again = playing();
+        let mut controls = again.world_mut().resource_mut::<Controls>();
+        controls.replay(recording.clone().unwrap());
+        let replayed = a_second(&mut again, frames, |_, _| ());
+        assert_eq!(replayed, wished, "{frames:?}");
+    }
+}
