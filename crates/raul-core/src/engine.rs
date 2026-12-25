@@ -695,9 +695,52 @@ fn find_program(unpacked: &Path) -> Option<PathBuf> {
         .find(|p| p.is_file())
 }
 
+/// Where the program of nvengine is looked for: `engines/nvengine/nvengine` (`nvengine.exe` on Windows) in the data
+/// folder `data`. There is no release of it yet, so nothing puts it there but a person who built it.
+#[must_use]
+pub fn nvengine_program(data: &Path) -> PathBuf {
+    let name = format!("nvengine{}", std::env::consts::EXE_SUFFIX);
+    data.join("engines").join("nvengine").join(name)
+}
+
+/// The program of the active nv-rs engine in the store under the data folder `data`. None when no version is active, or
+/// its folder has no program.
+///
+/// # Errors
+/// When the pointer file cannot be read.
+pub fn nv_rs_program(data: &Path) -> Result<Option<PathBuf>, String> {
+    let store = data.join("engine");
+    let active = read_pointer(&store)?.active;
+    Ok(active.and_then(|version| find_program(&store.join(version))))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_programs_of_the_engines_are_found_under_the_data_folder() {
+        let temp = TempDir::new("engine-programs");
+        let data = temp.path();
+        let at = nvengine_program(data);
+        assert!(at.starts_with(data.join("engines")), "{}", at.display());
+        assert_eq!(nv_rs_program(data), Ok(None));
+        let store = data.join("engine");
+        let pointer = Pointer {
+            active: Some("1.2.0".to_owned()),
+            ..Pointer::default()
+        };
+        write_pointer(&store, &pointer).unwrap();
+        assert_eq!(nv_rs_program(data), Ok(None), "the version is gone");
+        fs::create_dir_all(store.join("1.2.0")).unwrap();
+        fs::write(store.join("1.2.0").join(PROGRAM), b"x").unwrap();
+        assert_eq!(
+            nv_rs_program(data),
+            Ok(Some(store.join("1.2.0").join(PROGRAM)))
+        );
+        fs::write(store.join(POINTER_FILE), "{").unwrap();
+        assert!(nv_rs_program(data).is_err());
+    }
     use nvbase_fetch::{FetchDone, FetchError, FetchRequest, ScriptedFetcher, Step, TempFile};
     use nvbase_jobs::{CancelToken, ProgressSink};
     use nvdata_testkit::TempDir;

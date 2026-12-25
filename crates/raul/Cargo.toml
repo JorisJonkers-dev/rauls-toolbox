@@ -15,8 +15,11 @@ ctrlc = { workspace = true, features = ["termination"] }
 nvbase-fetch-curl = { path = "../nvbase-fetch-curl" }
 nvbase-jobs = { path = "../nvbase-jobs" }
 nvdiag-log = { path = "../nvdiag-log" }
+nvplay-contract = { path = "../nvplay-contract" }
 raul-cli = { path = "../raul-cli" }
 raul-core = { path = "../raul-core" }
+raul-engine = { path = "../raul-engine" }
+raul-engine-nvengine = { path = "../raul-engine-nvengine" }
 raul-job = { path = "../raul-job" }
 raul-jobs = { path = "../raul-jobs" }
 raul-runner = { path = "../raul-runner" }

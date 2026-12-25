@@ -16,7 +16,7 @@ use std::sync::Arc;
 use nvbase_jobs::Failure;
 use nvplay_install::Places;
 
-use crate::seams::{Fetches, Held, InstanceLocks, Programs};
+use crate::seams::{Engines, Fetches, Held, InstanceLocks, Programs};
 
 /// An Instance that Raul knows, by its name.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -54,6 +54,10 @@ pub struct Env {
     pub locks: Option<Arc<dyn InstanceLocks>>,
     /// Starts programs. None in a program that must not start any.
     pub programs: Option<Arc<dyn Programs>>,
+    /// The folder of the Steam client, which Proton asks for. None when there is none.
+    pub steam_client: Option<PathBuf>,
+    /// Starts the engines that are programs of their own. None in a program that must not start any.
+    pub engines: Option<Arc<dyn Engines>>,
     /// Fetches files. None in a program that must not reach the network.
     pub fetcher: Option<Arc<dyn Fetches>>,
     /// Tells how many bytes are free where a folder is, or nothing when the system does not say. None in a program
@@ -139,6 +143,17 @@ impl Env {
         self.programs
             .as_deref()
             .ok_or_else(|| Failure::refused("this program starts no other programs"))
+    }
+
+    /// What starts the engines that are programs of their own.
+    ///
+    /// # Errors
+    ///
+    /// A refusal when this program starts none.
+    pub fn engines(&self) -> Result<&dyn Engines, Failure> {
+        self.engines
+            .as_deref()
+            .ok_or_else(|| Failure::refused("this program starts no engines"))
     }
 
     /// What fetches files.
@@ -253,6 +268,8 @@ mod tests {
         assert!(failure.summary.contains("cannot lock an Instance"));
         let failure = env.programs().err().unwrap();
         assert!(failure.summary.contains("starts no other programs"));
+        let failure = env.engines().err().unwrap();
+        assert!(failure.summary.contains("starts no engines"));
         let failure = env.fetcher().err().unwrap();
         assert!(failure.summary.contains("fetches no files"));
     }

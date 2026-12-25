@@ -1,28 +1,31 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The asset picks of a Profile (ADR 0054): list them, set one, clear them, and the `groups` view that shows what
 //! each group offers and which mod wins it. An edge file: it reads the Profile's mod folders and its `profile.json`
-//! and writes only that file, and only in [`set`] and [`clear`].
+//! and writes only that file, and only in [`set`] and [`clear`]. [`plan_set`] and [`plan_clear`] say what those would
+//! change, and [`rules`] says which asset rules an Instance uses.
 
 use crate::{CancelToken, ErrorKind, Event, JobError, Outcome, Progress};
 use nvbase_files::OsFs;
 use nvdata_loadorder::pluginlist::parse_plugin_list;
 use nvmod_assets::{
-    EditError, GroupId, GroupsReport, ModId, PickRow, Picks, UseTable, classify, clear_picks,
-    groups_report, preview, resolve, set_pick,
+    EditError, GroupId, ModId, Picks, UseTable, classify, clear_picks, groups_report, preview,
+    resolve, set_pick,
 };
+pub use nvmod_assets::{GroupsReport, ModRow, PickRow};
 use nvmod_conflicts::archives::load_order;
 use nvmod_conflicts::groups::{ModDir, list_mods, read_mesh_table, read_offerings};
 use nvmod_core::Profile;
-use nvmod_instance::picks::{load_checked, load_picks, load_rules, save_picks};
+use nvmod_instance::picks::{RULES_FILE, load_checked, load_picks, load_rules, save_picks};
 use nvmod_instance::{NvmodInstance, find_ci};
 use nvmod_mo2::modlist::{EntryKind, ModState, Modlist};
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 const LIST: &str = "picks.list";
 const SET: &str = "picks.set";
 const CLEAR: &str = "picks.clear";
 const GROUPS: &str = "picks.groups";
+const RULES: &str = "picks.rules";
 
 /// The version of the layout of [`ListOutput`] and [`ChangeOutput`] in JSON.
 pub const SCHEMA_VERSION: u32 = 1;
@@ -106,6 +109,28 @@ pub struct ChangeOutput {
     pub removed: usize,
     /// The picks of the group afterwards, strongest first.
     pub picks: Vec<String>,
+}
+
+/// A group of files that a mod can be picked for.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct RuleGroup {
+    /// The group's id.
+    pub id: String,
+    /// The group's title.
+    pub title: String,
+}
+
+/// The asset rules of an Instance.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct RulesOutput {
+    /// Where the player's own rules are, or would be.
+    pub file: PathBuf,
+    /// Whether there is such a file.
+    pub exists: bool,
+    /// Why the file is not in use, when there is one and it is refused. The shipped rules alone are in use then.
+    pub problem: Option<String>,
+    /// The groups of the rules in use, in their order.
+    pub groups: Vec<RuleGroup>,
 }
 
 /// The enabled mods of a Profile, lowest priority first, and where their folders are.
@@ -258,12 +283,33 @@ pub fn set(
     progress: &mut dyn Progress,
     cancel: &CancelToken,
 ) -> Result<Outcome<ChangeOutput>, JobError> {
+    progress.report(&Event::step("write-picks", "picks.set.writing"));
+    pick(request, true, cancel)
+}
+
+/// What [`set`] would change. Writes nothing.
+///
+/// # Errors
+/// As [`set`].
+pub fn plan_set(
+    request: &SetRequest,
+    progress: &mut dyn Progress,
+    cancel: &CancelToken,
+) -> Result<Outcome<ChangeOutput>, JobError> {
+    progress.report(&Event::step("read-picks", "picks.set.reading"));
+    pick(request, false, cancel)
+}
+
+fn pick(
+    request: &SetRequest,
+    write: bool,
+    cancel: &CancelToken,
+) -> Result<Outcome<ChangeOutput>, JobError> {
     let _scope = cancel.scope();
     if cancel.is_cancelled() {
         return Ok(Outcome::Cancelled);
     }
-    progress.report(&Event::step("write-picks", "picks.set.writing"));
-    let opened = open(&request.target, true, SET)?;
+    let opened = open(&request.target, write, SET)?;
     let dir = opened.instance.profile_dir(&opened.profile);
     let stored = load_picks(&OsFs, &dir).map_err(|e| refused(SET, e))?;
     let rules = load_rules(&OsFs, &opened.instance.root);
@@ -276,7 +322,7 @@ pub fn set(
         request.fallback,
     )
     .map_err(|e| unknown_or_refused(SET, &e, rules.problem.as_deref()))?;
-    if changed {
+    if changed && write {
         save_picks(&OsFs, &dir, &edited, &|| {
             fresh_record(&opened.instance, &opened.profile, &opened.mods)
         })
@@ -302,17 +348,38 @@ pub fn clear(
     progress: &mut dyn Progress,
     cancel: &CancelToken,
 ) -> Result<Outcome<ChangeOutput>, JobError> {
+    progress.report(&Event::step("write-picks", "picks.clear.writing"));
+    unpick(request, true, cancel)
+}
+
+/// What [`clear`] would change. Writes nothing.
+///
+/// # Errors
+/// As [`clear`].
+pub fn plan_clear(
+    request: &ClearRequest,
+    progress: &mut dyn Progress,
+    cancel: &CancelToken,
+) -> Result<Outcome<ChangeOutput>, JobError> {
+    progress.report(&Event::step("read-picks", "picks.clear.reading"));
+    unpick(request, false, cancel)
+}
+
+fn unpick(
+    request: &ClearRequest,
+    write: bool,
+    cancel: &CancelToken,
+) -> Result<Outcome<ChangeOutput>, JobError> {
     let _scope = cancel.scope();
     if cancel.is_cancelled() {
         return Ok(Outcome::Cancelled);
     }
-    progress.report(&Event::step("write-picks", "picks.clear.writing"));
-    let opened = open(&request.target, true, CLEAR)?;
+    let opened = open(&request.target, write, CLEAR)?;
     let dir = opened.instance.profile_dir(&opened.profile);
     let stored = load_picks(&OsFs, &dir).map_err(|e| refused(CLEAR, e))?;
     let (edited, removed) = clear_picks(&stored, &request.group, request.mod_name.as_deref())
         .map_err(|e| edit_refused(CLEAR, &e))?;
-    if removed > 0 {
+    if removed > 0 && write {
         save_picks(&OsFs, &dir, &edited, &|| {
             fresh_record(&opened.instance, &opened.profile, &opened.mods)
         })
@@ -396,6 +463,41 @@ pub fn groups(
         report.groups.retain(|g| g.id == id.as_str());
     }
     Ok(Outcome::Done(report))
+}
+
+/// The asset rules of the Instance in `instance`: the player's file, whether it is in use, and the groups. Reads only.
+///
+/// # Errors
+/// [`ErrorKind::Refused`] when the Instance cannot be opened. A file of rules with a mistake is not an error: it is in
+/// `problem`.
+pub fn rules(
+    instance: &Path,
+    progress: &mut dyn Progress,
+    cancel: &CancelToken,
+) -> Result<Outcome<RulesOutput>, JobError> {
+    let _scope = cancel.scope();
+    if cancel.is_cancelled() {
+        return Ok(Outcome::Cancelled);
+    }
+    progress.report(&Event::step("read-rules", "picks.rules.reading"));
+    let instance = crate::open(instance, false, RULES)?;
+    let rules = load_rules(&OsFs, &instance.root);
+    let file = instance.root.join(RULES_FILE);
+    Ok(Outcome::Done(RulesOutput {
+        // A file that cannot be looked at is there, and `problem` says what is wrong with it.
+        exists: rules.problem.is_some() || file.exists(),
+        file,
+        problem: rules.problem,
+        groups: rules
+            .rule_set
+            .groups()
+            .iter()
+            .map(|group| RuleGroup {
+                id: group.id.as_str().to_owned(),
+                title: group.title.clone(),
+            })
+            .collect(),
+    }))
 }
 
 #[cfg(test)]

@@ -1,17 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! What the program puts behind the seams of the jobs: the lock of an Instance, which `nvmod` and the launcher take
-//! too, the one runner that starts programs and hands them the id of this run, `curl` for the network, and the free
-//! space of a folder.
+//! too, the one runner that starts programs and hands them the id of this run, the engines that are programs, `curl` for
+//! the network, and the free space of a folder.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::Duration;
 
 use nvbase_fetch_curl::CurlFetcher;
-use nvbase_jobs::{CancelToken, Failure, Outcome};
+use nvbase_jobs::{CancelToken, Failure, Outcome, ProgressSink};
+use nvplay_contract::describe::Description;
+use nvplay_contract::events::Event;
+use nvplay_contract::plan::LaunchPlan;
 use raul_core::instance_lock::{InstanceGuard, LockRefused};
-use raul_jobs::{Env, Held, InstanceLocks, Program, Programs};
+use raul_engine::{Ended, EngineAdapter, EngineError};
+use raul_engine_nvengine::ProgramEngine;
+use raul_jobs::{Engines, Env, Held, InstanceLocks, Program, Programs};
 use raul_runner::{Call, Runner, STOP_GRACE, StopHandle, ToolError};
 
 /// The lock file of each Instance.
@@ -76,6 +81,12 @@ impl Programs for Started {
         let mut runner = Runner {
             // A tool may work for hours, and the game runs as long as somebody plays.
             timeout: Duration::MAX,
+            // A game may print for hours, and that is no reason to end it. A tool that never stops is one.
+            max_output: if program.whole_env {
+                usize::MAX
+            } else {
+                Runner::default().max_output
+            },
             env: program.env.clone().into_iter().collect(),
             ..Runner::default()
         };
@@ -104,6 +115,57 @@ impl Programs for Started {
     }
 }
 
+/// The engines that are programs and speak the contract of the launch plan.
+#[derive(Debug)]
+struct EnginePrograms;
+
+impl Engines for EnginePrograms {
+    fn at(&self, program: &Path, work: &Path) -> Box<dyn EngineAdapter> {
+        Box::new(CountedEngine(ProgramEngine::new(
+            program.to_owned(),
+            work.to_owned(),
+        )))
+    }
+}
+
+/// An engine that counts as a running program while it does something, so that Raul does not end before it.
+struct CountedEngine(ProgramEngine);
+
+impl EngineAdapter for CountedEngine {
+    fn describe(&self) -> Result<Description, EngineError> {
+        let _counted = Counted::new();
+        self.0.describe()
+    }
+
+    fn check(
+        &self,
+        plan: &LaunchPlan,
+        progress: &mut dyn ProgressSink<Event>,
+        cancel: &CancelToken,
+    ) -> Result<Ended, EngineError> {
+        let _counted = Counted::new();
+        self.0.check(plan, progress, cancel)
+    }
+
+    fn play(
+        &self,
+        plan: &LaunchPlan,
+        progress: &mut dyn ProgressSink<Event>,
+        cancel: &CancelToken,
+    ) -> Result<Ended, EngineError> {
+        let _counted = Counted::new();
+        self.0.play(plan, progress, cancel)
+    }
+}
+
+/// The folder of the Steam client: the one that Steam says itself to what it starts, else the usual link in the home
+/// folder.
+fn steam_client() -> Option<PathBuf> {
+    let said = std::env::var_os("STEAM_COMPAT_CLIENT_INSTALL_PATH").map(PathBuf::from);
+    let usual = std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".steam/steam"));
+    said.into_iter().chain(usual).find(|folder| folder.is_dir())
+}
+
 /// `env` with the seams filled in, and the folders that `raul-core` knows.
 pub fn fill(env: Env) -> Env {
     Env {
@@ -111,6 +173,8 @@ pub fn fill(env: Env) -> Env {
         tools: Some(raul_core::pinned::Store::default_location()),
         locks: Some(Arc::new(LockFiles)),
         programs: Some(Arc::new(Started)),
+        engines: Some(Arc::new(EnginePrograms)),
+        steam_client: steam_client(),
         fetcher: Some(Arc::new(CurlFetcher::default())),
         free_space: Some(raul_core::space::free_bytes),
         ..env
@@ -140,6 +204,9 @@ mod tests {
     fn the_program_may_lock_start_and_fetch_and_knows_its_folders() {
         let env = fill(Env::default());
         assert!(env.locks.is_some() && env.programs().is_ok());
+        let nowhere = Path::new("not/there");
+        let engine = env.engines().unwrap().at(nowhere, nowhere);
+        assert!(matches!(engine.describe(), Err(EngineError::DidNotRun(_))));
         let fetcher = format!("{:?}", env.fetcher().unwrap());
         assert!(fetcher.contains("curl"), "{fetcher}");
         assert_eq!(env.data, raul_core::data::folder());

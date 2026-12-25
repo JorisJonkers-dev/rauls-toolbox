@@ -12,6 +12,9 @@ Built. Only the write of `settings.ini` changed in this pass.
 
 ## How to use it
 
+`raul play` and `raul run` place and collect the Profile by themselves ([Run the game or a tool](launch-and-run.md)).
+The commands below do each step alone:
+
 ```sh
 nvmod profile set LocalSaves true --instance ~/fnv --profile Default
 nvmod profile apply --instance ~/fnv --profile Default --prefix <prefix> --dry-run

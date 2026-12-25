@@ -64,7 +64,8 @@ impl fmt::Display for Storefront {
     }
 }
 
-/// What the Instance runs on: the vanilla engine with the script extender DLLs, or nv-rs with them built in.
+/// What the Instance runs on: the vanilla engine with the script extender DLLs, nv-rs with them built in, or
+/// nvengine.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 pub enum Target {
@@ -73,6 +74,25 @@ pub enum Target {
     Vanilla,
     /// The nv-rs engine port, which has xNVSE and JIP LN built in.
     NvRs,
+    /// The engine of this project. A program from before it existed refuses the file with the name it does not know,
+    /// and leaves it as it is.
+    #[serde(rename = "nvengine")]
+    NvEngine,
+}
+
+impl Target {
+    /// Every engine, the one of this project first.
+    pub const ALL: [Target; 3] = [Target::NvEngine, Target::NvRs, Target::Vanilla];
+
+    /// The name of the engine that a person types and reads. The file says `vanilla` for the original one.
+    #[must_use]
+    pub const fn engine(self) -> &'static str {
+        match self {
+            Target::Vanilla => "original",
+            Target::NvRs => "nv-rs",
+            Target::NvEngine => "nvengine",
+        }
+    }
 }
 
 /// The contents of `nvmod-instance.json`: an Instance and the base copy it points at.
@@ -397,6 +417,29 @@ mod tests {
             loaded.instance,
             Instance::new(PathBuf::from("/games/fnv"), Storefront::Steam)
         );
+    }
+
+    #[test]
+    fn every_engine_is_written_under_its_own_word_and_an_unknown_one_is_refused_by_name() {
+        let on = |target: &str| {
+            load_instance(&format!(
+                r#"{{"schema_version":2,"base":"/x","storefront":"gog","target":"{target}"}}"#
+            ))
+        };
+        for (target, word, engine) in [
+            (Target::Vanilla, "vanilla", "original"),
+            (Target::NvRs, "nv-rs", "nv-rs"),
+            (Target::NvEngine, "nvengine", "nvengine"),
+        ] {
+            assert_eq!(serde_json::to_value(target).unwrap(), word);
+            assert_eq!(on(word).unwrap().instance.target, target);
+            assert_eq!(target.engine(), engine);
+            assert!(Target::ALL.contains(&target));
+        }
+        // What a program does with an engine that came after it: it reads nothing, so it writes nothing.
+        let why = on("later").unwrap_err();
+        assert!(matches!(why, LoadError::Malformed(_)), "{why:?}");
+        assert!(why.to_string().contains("`later`"), "{why}");
     }
 
     #[test]

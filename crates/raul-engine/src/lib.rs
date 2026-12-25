@@ -10,6 +10,7 @@
 
 mod answer;
 mod error;
+mod fit;
 
 use nvbase_jobs::{CancelToken, ProgressSink};
 use nvplay_contract::describe::Description;
@@ -18,6 +19,7 @@ use nvplay_contract::plan::LaunchPlan;
 
 pub use answer::Answer;
 pub use error::EngineError;
+pub use fit::{original, too_many_plugins};
 
 /// How a verb ended that did not fail.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

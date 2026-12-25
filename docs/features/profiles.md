@@ -64,7 +64,7 @@ folder of the Instance (`--instance <dir>`) and do not ask.
 - `copy` copies the lists and INIs; `--with-saves` adds `saves/`. It never copies Mods. A link or special file in a
   Profile folder refuses the copy. `rename` moves the folder and rewrites the name in `profile.json`; a Staging tree it
   had is built again. `delete` moves the folder to `.nvmod/trash/<id>/profiles/<name>`. All three are journaled and undone
-  by `nvmod rollback` ([Undo and the trash](undo-and-trash.md)); a deleted Profile is kept 14 days. `raul` says so after
+  by `raul instance undo` ([Undo and the trash](undo-and-trash.md)); a deleted Profile is kept 14 days. `raul` says so after
   the change.
 - `rename` and `delete` refuse the selected Profile ("select another profile first") and a Profile whose files are placed
   in a Wine prefix ("run `nvmod profile finish` first"). A change that is not a dry run is refused while the game or Mod
@@ -76,7 +76,7 @@ folder of the Instance (`--instance <dir>`) and do not ask.
 - `target` writes `vanilla` or `nv-rs` into the Instance file. The Doctor reads it (the vanilla target needs xNVSE's DLL in
   the base copy) and `nvmod run game` starts nv-rs natively on an nv-rs Instance ([Launch and run](launch-and-run.md)).
 - Opening an Instance whose file has an older schema migrates it on disk and backs the old file up under the journal, so
-  `nvmod rollback` restores it byte for byte. A file of a newer schema is refused.
+  `raul instance undo` restores it byte for byte. A file of a newer schema is refused.
 - Exit codes: 0 done, 2 refused, 4 a step failed and was rolled back, or the answer to the question was no, 5 command
   line not understood.
 

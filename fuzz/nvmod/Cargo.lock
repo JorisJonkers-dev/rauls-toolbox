@@ -1161,6 +1161,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvbase-discover"
+version = "0.0.0"
+dependencies = [
+ "workspace-hack",
+]
+
+[[package]]
 name = "nvbase-fetch"
 version = "0.0.0"
 dependencies = [
@@ -1232,10 +1239,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvdata-esm"
+version = "0.0.0"
+dependencies = [
+ "nvbase-jobs",
+ "nvdata-inflate",
+ "nvdata-resolve",
+ "nvdata-script",
+ "nvdata-text",
+ "workspace-hack",
+]
+
+[[package]]
 name = "nvdata-fos"
 version = "0.0.0"
 dependencies = [
  "nvdata-text",
+ "workspace-hack",
+]
+
+[[package]]
+name = "nvdata-inflate"
+version = "0.0.0"
+dependencies = [
+ "flate2",
  "workspace-hack",
 ]
 
@@ -1274,6 +1301,25 @@ dependencies = [
 name = "nvdata-precedence"
 version = "0.0.0"
 dependencies = [
+ "workspace-hack",
+]
+
+[[package]]
+name = "nvdata-resolve"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "workspace-hack",
+]
+
+[[package]]
+name = "nvdata-script"
+version = "0.0.0"
+dependencies = [
+ "nvbase-discover",
+ "nvdata-text",
+ "serde",
+ "toml",
  "workspace-hack",
 ]
 
@@ -1490,8 +1536,11 @@ dependencies = [
  "jsonschema",
  "nvbase-digest",
  "nvbase-fetch",
+ "nvbase-files",
  "nvbase-jobs",
+ "nvdata-esm",
  "nvmod-runner",
+ "schemars",
  "serde",
  "serde_json",
  "toml",

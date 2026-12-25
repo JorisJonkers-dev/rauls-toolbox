@@ -113,7 +113,7 @@
       ]
     },
     "Target": {
-      "description": "What the Instance runs on: the vanilla engine with the script extender DLLs, or nv-rs with them built in.",
+      "description": "What the Instance runs on: the vanilla engine with the script extender DLLs, nv-rs with them built in, or\nnvengine.",
       "oneOf": [
         {
           "description": "The original engine (Proton on Linux, native on Windows); xNVSE and JIP LN are external DLLs.",
@@ -124,6 +124,11 @@
           "description": "The nv-rs engine port, which has xNVSE and JIP LN built in.",
           "type": "string",
           "const": "nv-rs"
+        },
+        {
+          "description": "The engine of this project. A program from before it existed refuses the file with the name it does not know,\nand leaves it as it is.",
+          "type": "string",
+          "const": "nvengine"
         }
       ]
     }
