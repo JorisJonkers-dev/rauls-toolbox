@@ -21,6 +21,8 @@ pub struct Rig {
     steps: Vec<Step>,
     /// What is played for each movement. One that is not here is rest.
     played: BTreeMap<Does, Played>,
+    /// The bone that turns to where the person looks, if there is one.
+    head: Option<u16>,
 }
 
 /// What is played for a movement.
@@ -54,6 +56,7 @@ impl Rig {
         });
         Self {
             played: played.collect(),
+            head: skeleton.find(&files.head).map(|found| found.bone),
             files,
             skeleton,
             steps,
@@ -70,6 +73,11 @@ impl Rig {
     #[must_use]
     pub const fn skeleton(&self) -> &Skeleton {
         &self.skeleton
+    }
+
+    /// The bone that turns to where the person looks, if there is one.
+    pub(super) const fn head(&self) -> Option<u16> {
+        self.head
     }
 
     /// What is played for a movement, or nothing for rest.

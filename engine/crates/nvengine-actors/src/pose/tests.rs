@@ -6,13 +6,13 @@ use std::f32::consts::PI;
 use std::sync::Arc;
 
 use bevy::app::App;
-use bevy::math::Quat;
+use bevy::math::{Quat, Vec3};
 use bevy::transform::components::Transform;
 use nvdata_nif::motion::Sequence;
 use nvdata_testkit::TempDir;
 use nvengine_assets::{Animation, Loads, Pose, Skeleton};
 use nvengine_render::CameraState;
-use nvsim_actors::{FIRST, Velocity};
+use nvsim_actors::{FIRST, Look, Velocity};
 use nvsim_core::PeerId;
 
 use super::Does::{self, InAir, Jumps, Lands, Runs, Stands, Walks};
@@ -421,4 +421,48 @@ fn whoever_is_behind_the_camera_keeps_a_pose_and_is_right_when_they_are_seen() {
     frame(&mut other, vec![come(goes(BEN, 50.0, 0.0, 0.0))], 0.0);
     frame(&mut other, ticks(15), 0.0);
     assert_eq!(seen.0, posed(&mut other, BEN).unwrap().0);
+}
+
+#[test]
+fn the_head_turns_to_the_look_and_only_when_there_is_such_a_bone() {
+    let dir = TempDir::new("pose-head");
+    let animations = [(Stands, made::still(1.0))];
+    let mut app = ready(&dir, &animations);
+    let looks = |up: i16| {
+        let mut rows = goes(BEN, 0.0, 0.0, 0.0);
+        rows[0].1.look = Look::new(0, up).unwrap();
+        rows
+    };
+    // How far up the nose points, with the head being the last bone, and the turns of all the others.
+    let nose = |app: &mut App| {
+        let mut places = posed(app, BEN).unwrap().0.places;
+        let head = places.pop().unwrap().rotation;
+        assert!(places.iter().all(|place| place.rotation == Quat::IDENTITY));
+        (head * Vec3::NEG_Z).y.asin().to_degrees()
+    };
+    // An eighth of a turn is more than a neck can do, and whoever comes into view has looked there for a while.
+    frame(&mut app, vec![come(looks(8192))], 0.0);
+    assert!((nose(&mut app) - 40.1).abs() < 0.1);
+    // Then he looks straight ahead. The head does not jump, and a second later it is there.
+    frame(&mut app, vec![go_on(looks(0))], 0.0);
+    assert!((nose(&mut app) - 40.1).abs() < 0.1);
+    frame(&mut app, Vec::new(), 0.9);
+    assert!((30.0..36.0).contains(&nose(&mut app)));
+    frame(&mut app, vec![go_on(Vec::new()); 60], 0.0);
+    assert!(nose(&mut app).abs() < 0.1);
+
+    // The same with files that name another bone.
+    frame(&mut app, vec![go_on(looks(8192))], 0.0);
+    let mut files = app.world_mut().resource_mut::<FilesOfPeople>();
+    let others = files.others.as_deref().unwrap();
+    let mut moves = (*others.moves).clone();
+    "Made Tail".clone_into(&mut moves.head);
+    let others = PersonFiles {
+        moves: Arc::new(moves),
+        ..others.clone()
+    };
+    files.others = Some(Arc::new(others));
+    wait(&mut app);
+    frame(&mut app, vec![go_on(looks(8192)); 60], 0.0);
+    assert!(nose(&mut app).abs() < 1e-3);
 }

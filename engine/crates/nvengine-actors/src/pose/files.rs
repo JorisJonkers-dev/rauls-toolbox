@@ -22,6 +22,9 @@ pub struct MoveFiles {
     pub skeleton: String,
     /// The animation for each movement, a `.kf`. One that is not here has something else in its place.
     pub animations: BTreeMap<Does, String>,
+    /// The name of the bone that turns to where the person looks. When it is empty, or the skeleton has no such bone, the
+    /// head stays as the animations have it.
+    pub head: String,
 }
 
 /// The files of a person.

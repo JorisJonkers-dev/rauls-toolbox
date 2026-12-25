@@ -149,6 +149,7 @@ fn files_on(
     let mut folder = ModFolder::new(dir.path().join("Made Mod")).file(SKELETON, &bones);
     let mut files = MoveFiles {
         skeleton: SKELETON.to_owned(),
+        head: HEAD.to_owned(),
         ..MoveFiles::default()
     };
     for (number, (does, sequence)) in animations.iter().enumerate() {
@@ -203,10 +204,11 @@ fn name(bone: usize) -> String {
     format!("Made Bone {bone}")
 }
 
-/// So many bones, each on the one before it. The first of them is the hip.
+/// So many bones, each on the one before it, and a head at the end.
 pub fn chain(bones: usize) -> Vec<Node> {
     let bone = |bone: usize| node(&name(bone), bone.checked_sub(1), [0.0, 0.0, 0.01]);
-    (0..bones).map(bone).collect()
+    let head = node(HEAD, bones.checked_sub(1), [0.0, 0.0, 0.01]);
+    (0..bones).map(bone).chain([head]).collect()
 }
 
 /// An animation of a second in which every bone of a [`chain`] turns and moves, with so many keys for each.

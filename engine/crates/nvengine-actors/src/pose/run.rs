@@ -25,6 +25,7 @@ use nvsim_core::ProjectionDelta;
 
 use super::does::{Does, Doing, Takes, Went};
 use super::files::{FilesOfPeople, PersonFiles};
+use super::head::Head;
 use super::load::{Rigs, ask, put_together};
 use super::playing::Playing;
 use super::rig::Rig;
@@ -57,6 +58,7 @@ pub struct Moving {
 struct Figured {
     rig: Arc<Rig>,
     playing: Playing,
+    head: Head,
 }
 
 /// The pose of a person in this frame, for whoever draws them.
@@ -76,15 +78,21 @@ pub struct Posed {
 
 impl Figured {
     /// Somebody who is in the middle of what they do.
-    fn first(rig: &Arc<Rig>, does: Does, along: f64) -> Self {
+    fn first(rig: &Arc<Rig>, does: Does, row: &PersonRow, along: f64) -> Self {
         Self {
             rig: Arc::clone(rig),
             playing: Playing::first(rig, does, along),
+            head: Head::first(row.look),
         }
     }
 
     fn pose(&self, fraction: f32) -> Pose {
-        self.playing.pose(&self.rig, fraction)
+        let mut pose = self.playing.pose(&self.rig, fraction);
+        if let Some(head) = self.rig.head() {
+            let skeleton = self.rig.skeleton();
+            self.head.turn(skeleton, head, &mut pose, fraction);
+        }
+        pose
     }
 }
 
@@ -111,7 +119,7 @@ impl Moving {
     fn has(&mut self, rig: Option<&Arc<Rig>>) {
         let before = self.figure.as_ref().map(|figure| Arc::as_ptr(&figure.rig));
         if before != rig.map(Arc::as_ptr) {
-            let first = |rig| Figured::first(rig, self.does(), self.along);
+            let first = |rig| Figured::first(rig, self.does(), &self.row, self.along);
             self.figure = rig.map(first);
         }
     }
@@ -134,8 +142,9 @@ impl Moving {
         let takes = rig.map_or_else(Takes::default, |rig| rig.takes());
         let begins = self.doing.tick(&went, takes, seconds).is_some();
         let does = self.does();
-        if let Some(Figured { rig, playing }) = &mut self.figure {
+        if let Some(Figured { rig, playing, head }) = &mut self.figure {
             playing.tick(rig, does, begins, &went, seconds);
+            head.tick(row.look, seconds);
         }
     }
 }
@@ -332,8 +341,8 @@ mod tests {
     fn the_poses_of_forty_people_fit_into_a_frame() {
         const PEOPLE: u32 = 40;
         const FRAMES: u16 = 300;
-        let files = [Stands, Walks(Ahead), Runs(Ahead)].map(|does| (does, made::busy(100, 30)));
-        let rig = Arc::new(made::rig_on(made::chain(100), &files));
+        let files = [Stands, Walks(Ahead), Runs(Ahead)].map(|does| (does, made::busy(99, 30)));
+        let rig = Arc::new(made::rig_on(made::chain(99), &files));
         let person = |local| FormId::from_parts(0, local).unwrap();
         let row = |speed: f32| {
             let mut row = PersonRow::standing(Position::new([0.0; 3]).unwrap(), Look::default());
