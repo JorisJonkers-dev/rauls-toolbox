@@ -735,6 +735,11 @@ mod tests {
         );
         assert_eq!(manifest_needed_bytes("{}"), None, "no free-space check");
         assert_eq!(
+            manifest_needed_bytes(r#"{"FreeSize":0}"#),
+            None,
+            "a check for no space says nothing"
+        );
+        assert_eq!(
             manifest_needed_bytes(r#"{"FreeSize":10000}"#),
             Some(10_000 * 1024 * 1024)
         );

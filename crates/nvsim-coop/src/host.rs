@@ -235,6 +235,14 @@ impl Host {
     }
 
     /// How many copies of the state each machine got.
+    /// How many ticks lie between the oldest and the newest state that a newcomer can still be compared with.
+    #[cfg(test)]
+    pub(crate) fn digest_span(&self) -> Option<u64> {
+        let (oldest, _) = self.digests.first_key_value()?;
+        let (newest, _) = self.digests.last_key_value()?;
+        Some(newest.0 - oldest.0)
+    }
+
     #[cfg(test)]
     pub(crate) fn copies(&self) -> BTreeMap<PeerId, u32> {
         let guests = self.guests.values();

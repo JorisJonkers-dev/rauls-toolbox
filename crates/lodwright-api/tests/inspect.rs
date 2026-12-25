@@ -137,6 +137,37 @@ fn a_height_picture_is_written_outside_a_working_tree_only() {
 }
 
 #[test]
+fn land_that_is_flat_everywhere_is_the_middle_of_the_scale() {
+    let dir = scratch("flat");
+    let world = SyntheticWorld::new(0xB00, "Island").cell(0, 0, Heights::flat(16.0));
+    std::fs::write(
+        dir.join("data/Island.esm"),
+        world_plugin(&[], &world, false),
+    )
+    .unwrap();
+    let request = HeightmapRequest {
+        data: dir.join("data"),
+        plugins: plugins(),
+        world: None,
+        level: 4,
+        out: dir.join("h.pgm"),
+        allow_in_repo: false,
+    };
+    let done = heightmap(&request).unwrap();
+    assert!(done.high <= done.low, "{done:?}");
+    let bytes = std::fs::read(&request.out).unwrap();
+    let samples = &bytes[bytes.len() - 2 * done.width * done.height..];
+    let levels: std::collections::BTreeSet<u16> = samples
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|two| u16::from_be_bytes(*two))
+        .collect();
+    // 0 is where no cell is.
+    assert_eq!(levels.into_iter().collect::<Vec<_>>(), [0, 32768]);
+}
+
+#[test]
 fn a_probe_reads_numbers_and_never_names_the_path_it_refuses() {
     let dir = scratch("probe");
     let file = dir.join("some.dlodsettings");

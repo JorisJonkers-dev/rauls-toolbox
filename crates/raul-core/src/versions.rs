@@ -1044,6 +1044,15 @@ mod tests {
     }
 
     #[test]
+    fn the_check_of_a_save_answers_the_name_that_would_be_kept() {
+        let f = Fixture::new();
+        let versions = ProfileVersions::open(&f.root(), Some("Default"), false).unwrap();
+        let kept = versions.check_save("  Before the mods ").unwrap();
+        assert_eq!(kept, "Before the mods");
+        assert_eq!(versions.check_save("  ").unwrap_err().code, "empty_name");
+    }
+
+    #[test]
     fn contents_read_the_mods_groups_membership_plugins_and_tale_of_a_folder() {
         let dir = TempDir::new("contents");
         write_file(

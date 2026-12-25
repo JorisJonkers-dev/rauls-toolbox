@@ -207,6 +207,18 @@ mod tests {
         hash.finish()
     }
 
+    #[test]
+    fn small_values_wait_until_they_are_a_block() {
+        let mut hash = StateHash::new(Precision::Exact);
+        hash.put(&1_u8);
+        assert_eq!(hash.waiting.len(), 1);
+        for _ in 0..BLOCK {
+            hash.put(&1_u8);
+        }
+        assert_eq!(hash.waiting.len(), 1, "a full block has gone to the digest");
+        assert_eq!(hash.finish(), Sha256::of(&vec![1; BLOCK + 1]));
+    }
+
     fn exact<T: HashState + ?Sized>(value: &T) -> Sha256 {
         of(Precision::Exact, |hash| hash.put(value))
     }

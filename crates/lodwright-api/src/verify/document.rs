@@ -367,3 +367,53 @@ pub(super) fn add_correlation_report(
         per_level,
     });
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use lodwright_gen::{BlockComparison, TerrainHeightDifference, WaterOverlap, WaterProfile};
+
+    #[test]
+    fn each_level_counts_its_blocks_under_the_limit_and_means_over_its_blocks() {
+        let path = |x: u32| format!("made.level4.x{x}.y0.nif");
+        let water = |x, iou, vertices| WaterOverlap {
+            path: path(x),
+            iou,
+            profile: WaterProfile {
+                depth_mine: 0.0,
+                depth_theirs: 0.0,
+                wall_mine: 0.0,
+                wall_theirs: 0.0,
+                height_agreement: None,
+                vertices_mine: vertices,
+                vertices_theirs: vertices * 2.0,
+            },
+        };
+        let terrain = |x, mean| TerrainHeightDifference {
+            path: path(x),
+            max: mean,
+            mean,
+        };
+        let blocks = BlockComparison {
+            water: vec![
+                water(0, 0.5, 10.0),
+                water(1, 0.99, 20.0),
+                water(2, 1.0, 40.0),
+            ],
+            terrain: vec![terrain(0, 2.0), terrain(1, 4.0)],
+            ..BlockComparison::default()
+        };
+        let mut doc = VerifyDoc::new();
+        add_block_reports(&mut doc, &blocks, None);
+        add_terrain_report(&mut doc, &blocks, None);
+        let water = doc.water.expect("there is water");
+        assert_eq!(water.per_level[0].under_threshold, 1);
+        let profile = &water.profile[0];
+        assert_eq!(
+            [profile.vertices_mine, profile.vertices_theirs].map(|n| n.to_string()),
+            ["23.333", "46.667"]
+        );
+        let terrain = doc.terrain.expect("there is terrain");
+        assert_eq!(terrain.per_level[0].mean.to_string(), "3");
+    }
+}

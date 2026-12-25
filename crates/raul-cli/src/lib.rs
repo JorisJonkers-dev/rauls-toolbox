@@ -518,6 +518,14 @@ mod tests {
     }
 
     #[test]
+    fn mcp_starts_the_tool_server_which_a_stop_ends() {
+        let (code, out, err) = go_with(&["mcp"], &real(), |console| console.stop.cancel());
+        // The stop may come after the server has found that nothing is on its input, which it then says.
+        assert!(code == 0 || err.starts_with("raul mcp: "), "{code} {err}");
+        assert_eq!(out, "");
+    }
+
+    #[test]
     fn what_clap_refuses_is_a_usage_error_with_exit_5() {
         for args in [
             &["frobnicate"][..],

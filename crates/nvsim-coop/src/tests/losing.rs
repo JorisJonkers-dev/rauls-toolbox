@@ -255,6 +255,7 @@ fn a_machine_that_is_not_compared_any_more_ends_the_session_and_can_go_back() {
     let confirmed = peer.confirmed().unwrap();
     let mut next = tick(pair.host.simulation()).next();
     let mut frames = 0;
+    let mut most = 0;
     let said = loop {
         let batch = Message::Batch(Batch {
             tick: Tick(next.0 + 1),
@@ -269,8 +270,12 @@ fn a_machine_that_is_not_compared_any_more_ends_the_session_and_can_go_back() {
             break said;
         }
         frames += 1;
+        if let crate::Session::Peer(peer) = &pair.other {
+            most = most.max(peer.batches());
+        }
     };
     assert_eq!(said, [SessionEvent::Over(WhyOver::Unconfirmed)]);
+    assert_eq!(most, 100, "it goes on while it holds as many as it may");
     assert!((70..=100).contains(&frames), "{frames}");
     let simulation = pair.other.into_simulation().unwrap();
     assert_eq!(tick(&simulation), confirmed);

@@ -80,3 +80,30 @@ impl SimSystem<Event> for Follow {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Replay;
+
+    #[test]
+    fn a_turn_keeps_every_reference_as_far_from_the_middle_as_it_was() {
+        let mut simulation = Replay::from_seed(5).start(vec![Box::new(Turn { slip: None })]);
+        let all = |simulation: &nvsim_game::Simulation| -> Vec<[f32; 3]> {
+            let stores = simulation.sim().world().stores();
+            stores
+                .get(POSITIONS)
+                .iter()
+                .map(|(_, at)| at.xyz())
+                .collect()
+        };
+        let before = all(&simulation);
+        simulation.sim_mut().run(1, |_| ());
+        for ([x, y, z], [to_x, to_y, to_z]) in before.into_iter().zip(all(&simulation)) {
+            let (was, is) = (x.hypot(y), to_x.hypot(to_y));
+            assert!((was - is).abs() <= was * 1e-5, "{was} -> {is}");
+            assert!(was < 1.0 || (x, y) != (to_x, to_y), "it has moved");
+            assert!((z - to_z).abs() < f32::EPSILON, "{z} -> {to_z}");
+        }
+    }
+}

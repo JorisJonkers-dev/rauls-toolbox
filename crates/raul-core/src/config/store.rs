@@ -218,6 +218,18 @@ mod tests {
     use super::*;
 
     #[test]
+    fn each_key_is_read_from_its_own_place_and_one_that_is_not_there_has_no_folder() {
+        let dir = nvdata_testkit::TempDir::new("config-keys");
+        let file = dir.path().join("config.toml");
+        let text = "schema_version = 1\n[game]\nnewvegas = \"nv\"\n[storage]\nroot = \"store\"\n";
+        std::fs::write(&file, text).unwrap();
+        let config = Config::load(&file).unwrap();
+        assert_eq!(config.get(Key::GameNewVegas), Some(PathBuf::from("nv")));
+        assert_eq!(config.get(Key::GameFallout3), None);
+        assert_eq!(config.get(Key::StorageRoot), Some(PathBuf::from("store")));
+    }
+
+    #[test]
     fn a_relative_folder_is_kept_as_an_absolute_one() {
         let folder = Path::new("made-up").join("storage");
         let kept = check(Key::StorageRoot, &folder).unwrap();

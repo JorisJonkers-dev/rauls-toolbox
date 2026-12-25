@@ -375,6 +375,26 @@ mod tests {
         assert!(InstanceLock::acquire(dir.path(), "run x").is_ok());
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn a_dead_lock_that_cannot_be_removed_is_reported_with_the_reason_of_the_system() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = TempDir::new("lock-stuck");
+        write_lock(&dir, 4242);
+        let folder = dir.path().join(".nvmod");
+        fs::write(folder.join("lock.turn"), "").unwrap();
+        let may = |mode| fs::set_permissions(&folder, fs::Permissions::from_mode(mode)).unwrap();
+        may(0o555);
+        let refused = InstanceLock::acquire_with(dir.path(), "stage", &FakeProcesses::new());
+        may(0o755);
+        // For an administrator the folder is not closed, and the lock is then taken.
+        if let Err(refused) = refused {
+            let why = refused.to_string();
+            let file = dir.path().join(LOCK_FILE).display().to_string();
+            assert!(why.contains(&file) && why.contains("os error"), "{why}");
+        }
+    }
+
     #[test]
     fn a_dead_pid_is_taken_over() {
         let dir = TempDir::new("lock-dead");

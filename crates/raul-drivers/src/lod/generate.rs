@@ -959,6 +959,34 @@ mod tests {
     }
 
     #[test]
+    fn an_own_lod_mod_that_was_replaced_is_removed_and_the_old_shared_one_stays() {
+        let dir = TempDir::new("raul-lod-own");
+        let game = dir.path().join("game");
+        BaseBuilder::steam().write(&game);
+        let instance = NvmodInstance::create(&dir.path().join("inst"), &game).unwrap();
+        instance.create_profile("Mine").unwrap();
+        let list = format!("+LOD previous\r\n+{LEGACY_MOD_NAME}\r\n");
+        write_file(
+            &instance.profile_dir("Mine"),
+            "modlist.txt",
+            list.as_bytes(),
+        );
+        for name in ["LOD previous", LEGACY_MOD_NAME] {
+            write_file(&instance.mod_dir(name), "Textures/far.dds", b"x");
+        }
+        let replaced = Replaced {
+            line: "LOD previous".to_owned(),
+            enabled: Some(true),
+            legacy: false,
+        };
+        let warnings = drop_replaced(&instance, "Mine", Some(&replaced), "LOD previous");
+        assert_eq!(warnings, Vec::<String>::new());
+        assert!(!instance.mod_dir("LOD previous").exists());
+        assert!(instance.mod_dir(LEGACY_MOD_NAME).exists());
+        assert_eq!(listed(&instance, "Mine", LEGACY_MOD_NAME), Some(true));
+    }
+
+    #[test]
     fn a_run_without_an_instance_that_outlasts_its_time_is_an_error_and_the_next_one_finishes() {
         let dir = TempDir::new("raul-lod-folder");
         let world = SyntheticWorld::new(0xB00, "Island").cell(0, 0, Heights::flat(16.0));

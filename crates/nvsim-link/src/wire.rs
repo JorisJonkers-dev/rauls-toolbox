@@ -120,6 +120,28 @@ mod tests {
         assert_eq!(error.kind(), io::ErrorKind::AddrInUse);
     }
 
+    /// A frame can be slow while a copy arrives: what comes meanwhile is still there afterwards.
+    #[test]
+    fn a_burst_that_arrives_while_nobody_looks_is_kept() {
+        let here = Udp::at((Ipv4Addr::LOCALHOST, 0).into()).unwrap();
+        let there = Udp::at((Ipv4Addr::LOCALHOST, 0).into()).unwrap();
+        let to = here.address().unwrap();
+        // A system without this setting raised gives at least 200 KiB, and these are 40 KiB.
+        for number in 0..40 {
+            there.send(to, &[number; 1000]).unwrap();
+        }
+        let mut packet = [0; 1000];
+        let since = Instant::now();
+        let mut read = 0;
+        while read < 40 && since.elapsed() < Duration::from_secs(1) {
+            match here.receive(&mut packet) {
+                Ok(_) => read += 1,
+                Err(why) => assert_eq!(why.kind(), io::ErrorKind::WouldBlock),
+            }
+        }
+        assert_eq!(read, 40);
+    }
+
     #[test]
     fn an_address_has_its_plain_form() {
         let both = Udp::everywhere(0).unwrap();
