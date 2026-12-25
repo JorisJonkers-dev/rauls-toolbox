@@ -7,6 +7,15 @@ One repository, two products for Fallout: New Vegas:
 - **A new engine**, `nvengine`: a clean-room engine that plays the game from your own data
   files, natively on Windows, macOS and Linux.
 
+[<img alt="A small village of white houses and two water towers in a valley, drawn by the engine in the early morning" src="docs/pictures/village-in-the-morning.jpg" width="49%">](docs/pictures/README.md)
+[<img alt="The bright middle of the Milky Way behind a dark hill, drawn by the engine" src="docs/pictures/milky-way-over-the-rocks.jpg" width="49%">](docs/pictures/README.md)
+[<img alt="A thin moon and a bright planet at dusk over the roofs, drawn by the engine" src="docs/pictures/crescent-and-jupiter.jpg" width="49%">](docs/pictures/README.md)
+[<img alt="Raul's window with a list of made-up mods in groups" src="docs/pictures/raul-mods.png" width="49%">](docs/pictures/README.md)
+
+**[All pictures of what is built so far](docs/pictures/README.md)**, from worlds and mods that we made up. The moon in
+them is by NASA's Scientific Visualization Studio, the Milky Way by ESO/S. Brunier
+([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [changed](docs/pictures/README.md#who-made-what-is-in-the-sky)).
+
 Old mods keep working where they are data, scripts or documented script extender functions.
 The engine loads no Windows DLL: a mod that is only a DLL plugin or a graphics injector does
 not run in it. Its function has to exist as an engine setting, a natively implemented extender
@@ -41,6 +50,7 @@ the engine is still being made.
 
 | You want to | Read |
 | --- | --- |
+| See pictures of it | [docs/pictures/](docs/pictures/README.md) |
 | See what Raul can do and how | [docs/features/INDEX.md](docs/features/INDEX.md) |
 | Help out | [CONTRIBUTING.md](CONTRIBUTING.md) |
 | Know what may and may not go into this repository | [LEGAL.md](LEGAL.md) |
