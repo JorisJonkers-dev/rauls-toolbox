@@ -100,11 +100,22 @@ classDiagram
 | `cargo xtask contracts --base <rev>` | A committed schema that changed in a way that needs a new version, without one |
 | A run of every example that is still promised through each step to the newest reader | A field that is lost on the way, or a step that broke later |
 
-The third check compares the two schemas by the list in point 3 above. A schema states the unit of
-a number, so a change of the unit shows as well; a change of meaning does not, and is left to the
-review. The interface of code mods is compared in the same way from its WIT files. Every
-difference, also an allowed one, needs a line in the change list of the contract. The check is new;
-the first two exist for some contracts and are extended to the rest.
+The third check compares the two schemas by the list in point 3 above, and the interface of code
+mods in the same way from its WIT files. `xtask/contracts.toml` names the contracts; a committed
+schema that it neither names nor leaves out, with a reason, fails the check, and so does a file that
+it cannot read at all. The job Guard runs it on every pull request. The first two checks exist for some contracts and are extended to the rest.
+
+| Point | How the check reads it |
+| --- | --- |
+| New version | A higher `.vN` in the file name; without one, a higher number in the Rust constant that the list names. For WIT the package: a new major, before 1.0 a new minor |
+| Allowed within a version | A new optional field, a new entry of an open list, a new type, a new function that no mod has to offer. Everything else needs a new version, also what the check cannot compare |
+| Open list | Named in `open` of its contract, such as the kinds of an event stream. Every other list is read completely |
+| Unit | The check sees that a known word for a unit (milliseconds, bytes, percent, …) is gone from a description. Another wording of a unit and any change of meaning are left to the review |
+| Change list | Every difference needs a new line that holds `<file name>#<place>` in backticks, in the file that the contract names |
+| Before 1.0 | A change that needs a version may keep it when its line says `breaks readers`. The check prints such changes. `before_1_0` in the list ends this |
+
+The check compares schemas and not the code that reads them. A new optional field is allowed also
+where the reader refuses unknown fields; the check says so where the schema shows it.
 
 ## One permission model
 

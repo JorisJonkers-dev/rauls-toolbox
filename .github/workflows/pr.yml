@@ -104,6 +104,8 @@ jobs:
         run: cargo xtask codeowners --check
       - name: Feature page index is current
         run: cargo xtask features --check
+      - name: No contract changed in a way that needs a new version, without one
+        run: cargo xtask contracts --base "$BASE"
       - name: Agent projections can be generated
         run: cargo xtask agents sync --check
       - name: Tests of the workflow scripts
