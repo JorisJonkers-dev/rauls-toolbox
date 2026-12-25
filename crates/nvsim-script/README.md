@@ -8,6 +8,7 @@ Role: `domain`. No file, no clock, no process.
 | --- | --- |
 | `vm` | Runs one event of a decoded script over a small `Host`. The rules of the language are one function each in `vm::rules`. |
 | `GameMode` | The system that runs the block `GameMode` of every placed reference with a script, once in every tick |
+| `run_once` | Runs the script of a stage or of a line of dialogue, when the quest or the conversation is there |
 | `forms` | What the plugins say: a script with its plan, a global, and which record has which script |
 | `stores` | State in play, with the functions that change it: the variables, the globals, how often a script stopped, and where the next tick goes on |
 | `commands`, `rows` | `set_global` is what can be asked from outside. The rows show the variables of a reference with their names, and the globals. |
@@ -41,12 +42,20 @@ This crate never links Bevy and needs no GPU.
 
 ## The scripts of a tick
 
-- The scripts run after the commands of the tick and before every other system, in the order of the ids of their references. After a tick that was full, that order begins in the middle and goes round.
+- The scripts run in the order of the ids of their references. [`nvsim-game`](../nvsim-game/README.md) says when in a tick. After a tick that was full, that order begins in the middle and goes round.
 - **A script that stops is named and not skipped.** It begins again in the next tick. `ScriptEvent::Stopped` says the script, the place, the reason and the count, the first time, the tenth, the hundredth and so on. A script without a program is said once.
 - **A tick has room for 100,000 steps** (`STEPS_OF_A_TICK`). The script that is running then goes on to its end. The others wait, and the next tick begins with them, so every script gets its turn. `ScriptEvent::Waits` says when that begins.
 - The simulation does not know which cells are loaded, so every reference in the world counts as loaded.
 
-What that costs, from `cargo bench -p nvsim-script --bench tick`, on a desktop with an 8-core x86-64 processor. A tick at 60 per second is 16,667 µs.
+## The scripts of a stage and of a line
+
+`run_once` runs a script that stands in the record of a quest or of a line of dialogue. It is a script without a block, and it runs once from its first statement to its last, with the limits of any other. Where it stops goes back to whoever let it run, and the quest or the conversation says it in its own event. The variables that it declares itself are gone at its end; that is a `[hypothesis]`.
+
+Such a script calls no other. One that sets a stage puts the scripts of that stage behind itself: [`nvsim-quests`](../nvsim-quests/README.md) says how many follow in one tick.
+
+## What the scripts of a tick cost
+
+From `cargo bench -p nvsim-script --bench tick`, on a desktop with an 8-core x86-64 processor. A tick at 60 per second is 16,667 µs.
 
 | A game with 1,000 scripted references | A tick, middle of 300 |
 | --- | --- |

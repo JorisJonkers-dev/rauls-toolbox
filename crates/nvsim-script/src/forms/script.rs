@@ -7,8 +7,8 @@ use std::sync::{Arc, LazyLock};
 use nvdata_esm::container::{Limits, Node, parse_nodes, write_subrecords};
 use nvdata_esm::script_units::{ReadIssues, read_record};
 use nvdata_records::Value;
-use nvdata_resolve::FormId;
-use nvdata_script::unit::{RefSlot, VarDecl};
+use nvdata_resolve::{FormId, RawFormId};
+use nvdata_script::unit::{RefSlot, ScriptUnit, VarDecl};
 use nvdata_script::{Catalogue, decode, table::FunctionTable};
 use nvsim_core::{Form, FormError, FormKind, FormKinds, FormRecord};
 
@@ -69,15 +69,15 @@ impl Form for ScriptForm {
     /// Nothing in the record leaves the script out: one without a program still has its variables, and it is named when
     /// it should run.
     fn from_record(record: &FormRecord<'_>) -> Result<Self, FormError> {
-        let bytes = bytes(record).unwrap_or_default();
-        let nodes = parse_nodes(&bytes, &Limits::default()).unwrap_or_default();
-        let unit = nodes.iter().find_map(|node| match node {
-            Node::Record(whole) => {
-                let units = read_record(whole, &mut ReadIssues::default());
-                units.into_iter().next()
-            }
-            Node::Group(_) => None,
-        });
+        let unit = units(record, *b"SCPT").into_iter().next();
+        let script = Script::of(record, unit);
+        Ok(Self(Arc::new(script)))
+    }
+}
+
+impl Script {
+    /// The script that a record has as one unit. Without one it has nothing that runs.
+    pub(super) fn of(record: &FormRecord<'_>, unit: Option<ScriptUnit<RawFormId>>) -> Self {
         let plan = match unit.as_ref().filter(|unit| unit.has_compiled) {
             None => Err(NoProgram::NotCompiled),
             Some(unit) => match decode::decode(&unit.bytes, &TABLE) {
@@ -97,12 +97,23 @@ impl Form for ScriptForm {
             RefSlot::Local(index) => RefSlot::Local(index),
             RefSlot::Unmapped(bits) => RefSlot::Unmapped(bits),
         });
-        Ok(Self(Arc::new(Script {
+        Self {
             variables,
             references: references.collect(),
             plan,
-        })))
+        }
     }
+}
+
+/// Every script in a record of this type, in its order.
+pub(super) fn units(record: &FormRecord<'_>, kind: [u8; 4]) -> Vec<ScriptUnit<RawFormId>> {
+    let bytes = bytes(record, kind).unwrap_or_default();
+    let nodes = parse_nodes(&bytes, &Limits::default()).unwrap_or_default();
+    let units = nodes.iter().map(|node| match node {
+        Node::Record(whole) => read_record(whole, &mut ReadIssues::default()),
+        Node::Group(_) => Vec::new(),
+    });
+    units.flatten().collect()
 }
 
 /// The bytes in front of the data of a record: its type, the size of its data, and what [`bytes`] leaves at 0.
@@ -110,10 +121,10 @@ const HEADER: usize = 24;
 
 /// The record again as the bytes of a plugin file, for the one reader of scripts, which takes a whole record. The id in
 /// the header is left out, because the reader does not use it. What the unit says about forms is resolved by the caller.
-fn bytes(record: &FormRecord<'_>) -> Option<Vec<u8>> {
+fn bytes(record: &FormRecord<'_>, kind: [u8; 4]) -> Option<Vec<u8>> {
     let body = write_subrecords(record.subrecords()).ok()?;
     let mut bytes = vec![0; HEADER];
-    bytes[..4].copy_from_slice(b"SCPT");
+    bytes[..4].copy_from_slice(&kind);
     bytes[4..8].copy_from_slice(&u32::try_from(body.len()).ok()?.to_le_bytes());
     bytes.extend(body);
     Some(bytes)

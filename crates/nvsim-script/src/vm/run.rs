@@ -2,6 +2,8 @@
 
 //! One run of one script.
 
+use std::fmt;
+
 use nvdata_resolve::FormId;
 use nvdata_script::ir::{Arg, Call, Expr, RefIndex, Token, VarRef, VarSlot};
 use nvdata_script::unit::RefSlot;
@@ -38,6 +40,18 @@ pub struct Stop {
     pub why: Why,
 }
 
+impl fmt::Display for Stop {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "the script stopped at statement {}: {}",
+            self.place, self.why
+        )
+    }
+}
+
+impl std::error::Error for Stop {}
+
 /// What a run came to.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Ran {
@@ -64,6 +78,29 @@ pub fn run<H: Host>(
     limits: Limits,
     host: &mut H,
 ) -> Ran {
+    let blocks = plan.blocks.iter().filter(|(of, _)| *of == event);
+    let blocks = blocks.map(|(_, steps)| steps.clone());
+    run_all(plan, references, blocks, limits, host)
+}
+
+/// Runs a result script, whose statements stand in no block: the one of a stage, or of a line of dialogue. The rest is as
+/// in [`run`].
+pub fn run_result<H: Host>(
+    plan: &Plan,
+    references: &[RefSlot<FormId>],
+    limits: Limits,
+    host: &mut H,
+) -> Ran {
+    run_all(plan, references, [plan.outside.clone()], limits, host)
+}
+
+fn run_all<H: Host>(
+    plan: &Plan,
+    references: &[RefSlot<FormId>],
+    blocks: impl IntoIterator<Item = std::ops::Range<usize>>,
+    limits: Limits,
+    host: &mut H,
+) -> Ran {
     let mut run = Run {
         references,
         host,
@@ -72,8 +109,8 @@ pub fn run<H: Host>(
         waiting: Vec::new(),
     };
     let mut stop = None;
-    for (_, steps) in plan.blocks.iter().filter(|(of, _)| *of == event) {
-        match run.block(plan, steps.clone()) {
+    for steps in blocks {
+        match run.block(plan, steps) {
             Ok(true) => {}
             Ok(false) => break,
             Err(at) => {
