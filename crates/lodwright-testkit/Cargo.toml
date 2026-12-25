@@ -14,6 +14,7 @@ role = "testkit"
 [dependencies]
 nvdata-testkit = { path = "../nvdata-testkit" }
 miniz_oxide.workspace = true
+nvdata-land = { path = "../nvdata-land", features = ["writer"] }
 workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
 
 [lints]

@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Ported-From: lodwright-rs/lodwright-core
-//! LAND heightfield: decoding the VHGT subrecord of a LAND record into heights.
+// Ported-From: lodwright-rs/lodwright-land
+//! The heights of a cell: decoding the VHGT subrecord of a LAND record into heights.
 //!
 //! A cell has a 33 x 33 vertex grid, stored as an `f32` offset and signed byte deltas. Adjacent cells share their
-//! edge vertices (column 32 of one cell is column 0 of its eastern neighbour), which the raster module relies on.
+//! edge vertices (column 32 of one cell is column 0 of its eastern neighbour), which callers may rely on.
 //!
-//! Derived from: the UESP LAND record page (`provenance/sources.toml`: `land-vhgt-layout`,
-//! `land-vhgt-integration`).
+//! The layout is `[documented]` for New Vegas (claim C8 of `specs/records/cell-world-land.md`). That the bytes are
+//! signed, how they add up and the scale are `[documented]` for Oblivion only (claims C9 to C12); that New Vegas does the
+//! same is `[hypothesis]` (claim C27).
+//!
+//! Derived from: the UESP LAND record page (provenance rows `land-vhgt-layout`, `land-vhgt-integration`).
 
 use crate::Error;
 
@@ -85,9 +88,8 @@ pub fn decode_vhgt(payload: &[u8]) -> Result<CellHeights, Error> {
 mod tests {
     use super::{CellHeights, SCALE, SIDE, VHGT_LEN, decode_vhgt};
     use crate::Error;
-    use lodwright_testkit::land::{Heights, encode_vhgt};
-    use lodwright_testkit::rng::Rng;
-    use lodwright_testkit::{covers, ids};
+    use crate::write::{Heights, encode_vhgt};
+    use nvdata_testkit::rng::Rng;
 
     fn payload(offset: f32, deltas: impl Fn(usize, usize) -> i8) -> Vec<u8> {
         let mut bytes = offset.to_le_bytes().to_vec();
@@ -169,7 +171,6 @@ mod tests {
 
     #[test]
     fn random_walks_on_the_grid_round_trip_exactly() {
-        covers(&[ids::terrain::worlds::LAND_HEIGHTS]);
         let mut rng = Rng::new(0x5EED);
         for _ in 0..200 {
             let base = f32::from(i16::try_from(rng.below(2000)).unwrap() - 1000);
@@ -207,7 +208,6 @@ mod tests {
 
     #[test]
     fn arbitrary_heights_decode_within_half_a_step() {
-        covers(&[ids::terrain::worlds::LAND_HEIGHTS]);
         let mut rng = Rng::new(99);
         for _ in 0..100 {
             let noise: Vec<f32> = (0..SIDE)

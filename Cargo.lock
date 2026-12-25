@@ -1407,6 +1407,7 @@ version = "0.0.0"
 dependencies = [
  "lodwright-testkit",
  "miniz_oxide",
+ "nvdata-land",
  "workspace-hack",
 ]
 
@@ -1431,6 +1432,7 @@ name = "lodwright-testkit"
 version = "0.0.0"
 dependencies = [
  "miniz_oxide",
+ "nvdata-land",
  "nvdata-testkit",
  "workspace-hack",
 ]
@@ -1921,6 +1923,14 @@ dependencies = [
  "nvdata-testkit",
  "nvdata-text",
  "proptest",
+ "workspace-hack",
+]
+
+[[package]]
+name = "nvdata-land"
+version = "0.0.0"
+dependencies = [
+ "nvdata-testkit",
  "workspace-hack",
 ]
 

@@ -14,6 +14,9 @@ Plain files, not a crate. They are the notices and the clean-room provenance rec
 | `THIRD-PARTY-NOTICES.md` | The notices of the crates the tools depend on |
 | `unused-rows.tsv` | The dated, counted list of rows that no `// source:` comment cites. Not a record of the source repository: it belongs to the lint rule below |
 
+The reader of the ground of a cell came from `lodwright-core` and now lives in `nvdata-land` (ledger
+`ports/ledger/lodwright-rs/lodwright-land.toml`). The rows about it stay here, and its comments cite them.
+
 The source files refer to the rows with `// source: <id>` comments. The source repository checked
 those references with its own `xtask guards provenance`. That check is carried as `xtask/src/provenance_rows.rs`
 and runs in `cargo xtask lint` (ledger `ports/ledger/lodwright-rs/lodwright-provenance-check.toml`): every comment names a row,

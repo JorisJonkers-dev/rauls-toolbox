@@ -17,6 +17,8 @@ use crate::Error;
 use crate::land::{CellHeights, SIDE};
 use crate::layers::CellLayers;
 use crate::plugin::{DeclaredBounds, Plugin, WorldRecord};
+use nvdata_land::cell::{CELL_UNITS, own_water_height};
+use nvdata_land::world::TAKES_LAND_DATA;
 
 /// The extent the game's settings file and level set follow (`game-lod-settings-extent`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -30,9 +32,6 @@ pub struct LodExtent {
     /// Highest terrain level: a quarter of the width, from 4 to 32.
     pub highest_level: u32,
 }
-
-/// World units per cell edge.
-const CELL_UNITS: f32 = 4096.0;
 
 /// Cells a side of the window the game's LOD covers.
 const WINDOW_CELLS: i32 = 128;
@@ -87,8 +86,6 @@ pub enum Inheritance {
     FlaggedDefaults,
 }
 
-/// The `PNAM` flag bit 0, "use land data" (`wrld-parent`).
-const USE_LAND_DATA: u16 = 0x1;
 /// Longest chain of parents followed; a longer chain or a cycle stops there.
 const MAX_PARENT_DEPTH: usize = 16;
 
@@ -306,7 +303,7 @@ impl Worldspace {
         let water = self.water.get(&(x, y))?;
         // source: game-lod-water-height
         // an XCLW of the largest float stands for "no height of its own": the game's blocks use the default there
-        water.height.filter(|h| *h < f32::MAX).or_else(|| {
+        own_water_height(water.height).or_else(|| {
             water
                 .has_water
                 .then_some(self.record.default_water_height)
@@ -321,7 +318,7 @@ impl Worldspace {
         // source: game-lod-water-height
         self.water
             .get(&(x, y))
-            .is_some_and(|w| w.has_water && w.height.is_none_or(|h| h >= f32::MAX))
+            .is_some_and(|w| w.has_water && own_water_height(w.height).is_none())
     }
 
     /// The ground height at world position (`x`, `y`) in world units, interpolated between the four height samples
@@ -329,7 +326,6 @@ impl Worldspace {
     #[must_use]
     pub fn ground_height(&self, x: f32, y: f32) -> Option<f32> {
         // source: cell-size-units
-        const CELL_UNITS: f32 = 4096.0;
         // source: land-vhgt-layout
         const INTERVALS: f32 = 32.0;
         let (cell_x, cell_y) = ((x / CELL_UNITS).floor(), (y / CELL_UNITS).floor());
@@ -648,7 +644,9 @@ impl WorldIndex {
         let mut record = &world.record;
         let mut seen = vec![world.form_id];
         for _ in 0..MAX_PARENT_DEPTH {
-            let flagged = record.parent_flags.is_some_and(|f| f & USE_LAND_DATA != 0);
+            let flagged = record
+                .parent_flags
+                .is_some_and(|f| f & TAKES_LAND_DATA != 0);
             let Some(parent) = record.parent.filter(|_| flagged) else {
                 return;
             };
@@ -660,7 +658,9 @@ impl WorldIndex {
             };
             seen.push(parent);
             record = &entry.record;
-            let inherited_flags = record.parent_flags.is_some_and(|f| f & USE_LAND_DATA != 0)
+            let inherited_flags = record
+                .parent_flags
+                .is_some_and(|f| f & TAKES_LAND_DATA != 0)
                 && record.parent.is_some();
             if !inherited_flags {
                 if let (Some(land), water) =

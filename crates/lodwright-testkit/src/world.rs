@@ -5,6 +5,11 @@
 
 use crate::land::{Heights, encode_vhgt};
 use crate::plugin::{Group, PluginBuilder, Record};
+use nvdata_land::cell::CellFlags;
+use nvdata_land::write::{
+    encode_cell_flags, encode_corner, encode_dnam, encode_pnam, encode_wnam, encode_xclc,
+    encode_xclw,
+};
 
 // source: plugin-group-types
 const TOP: u32 = 0;
@@ -173,19 +178,16 @@ fn world_record(world: &SyntheticWorld) -> Record {
     }
     if let Some((parent, flags)) = world.parent {
         record = record
-            .with_subrecord(*b"WNAM", parent.to_le_bytes().to_vec())
-            .with_subrecord(*b"PNAM", flags.to_le_bytes().to_vec());
+            .with_subrecord(*b"WNAM", encode_wnam(parent))
+            .with_subrecord(*b"PNAM", encode_pnam(flags));
     }
     if let Some((land, water)) = world.land_data {
-        let mut bytes = land.to_le_bytes().to_vec();
-        bytes.extend_from_slice(&water.to_le_bytes());
-        record = record.with_subrecord(*b"DNAM", bytes);
+        record = record.with_subrecord(*b"DNAM", encode_dnam(land, water));
     }
     if let Some((min, max)) = world.bounds {
-        let pair = |p: [f32; 2]| [p[0].to_le_bytes(), p[1].to_le_bytes()].concat();
         record = record
-            .with_subrecord(*b"NAM0", pair(min))
-            .with_subrecord(*b"NAM9", pair(max));
+            .with_subrecord(*b"NAM0", encode_corner(min))
+            .with_subrecord(*b"NAM9", encode_corner(max));
     }
     record
 }
@@ -199,18 +201,16 @@ pub fn world_group(world: &SyntheticWorld, compress_land: bool) -> Group {
     for (index, cell) in world.cells.iter().enumerate() {
         let offset = u32::try_from(index).unwrap_or(0);
         let cell_id = world.form_id + 1 + offset;
-        let mut xclc = Vec::new();
-        xclc.extend_from_slice(&cell.x.to_le_bytes());
-        xclc.extend_from_slice(&cell.y.to_le_bytes());
-        xclc.extend_from_slice(&0_u32.to_le_bytes());
         // source: cell-water
         let (has_water, water_height) = cell.water.unwrap_or((false, None));
-        let mut cell_record = Record::new(*b"CELL", cell_id)
-            .with_subrecord(*b"DATA", vec![if has_water { 0x02 } else { 0 }]);
+        let mut cell_record = Record::new(*b"CELL", cell_id).with_subrecord(
+            *b"DATA",
+            encode_cell_flags(CellFlags(if has_water { 0x02 } else { 0 })),
+        );
         if let Some(height) = water_height {
-            cell_record = cell_record.with_subrecord(*b"XCLW", height.to_le_bytes().to_vec());
+            cell_record = cell_record.with_subrecord(*b"XCLW", encode_xclw(height));
         }
-        let cell_record = cell_record.with_subrecord(*b"XCLC", xclc);
+        let cell_record = cell_record.with_subrecord(*b"XCLC", encode_xclc(cell.x, cell.y, 0));
         let mut cell_children = Group::new(CELL_CHILDREN, cell_id.to_le_bytes());
         if let Some(heights) = &cell.heights {
             let mut land = Record::new(*b"LAND", world.form_id + 0x1000 + offset)

@@ -824,6 +824,7 @@ name = "lodwright-core"
 version = "0.0.0"
 dependencies = [
  "miniz_oxide",
+ "nvdata-land",
  "workspace-hack",
 ]
 
@@ -844,6 +845,7 @@ name = "lodwright-testkit"
 version = "0.0.0"
 dependencies = [
  "miniz_oxide",
+ "nvdata-land",
  "nvdata-testkit",
  "workspace-hack",
 ]
@@ -966,6 +968,13 @@ version = "0.0.0"
 dependencies = [
  "ddsfile",
  "texpresso",
+ "workspace-hack",
+]
+
+[[package]]
+name = "nvdata-land"
+version = "0.0.0"
+dependencies = [
  "workspace-hack",
 ]
 

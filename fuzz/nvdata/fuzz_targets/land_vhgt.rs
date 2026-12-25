@@ -8,8 +8,7 @@
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|data: &[u8]| {
-    if let Ok(cell) = lodwright_core::land::decode_vhgt(data) {
+    if let Ok(cell) = nvdata_land::heights::decode_vhgt(data) {
         assert!(cell.as_slice().iter().all(|h| h.is_finite()));
     }
-    let _ = lodwright_testkit::land::reference_decode(data);
 });
