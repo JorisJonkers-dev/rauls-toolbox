@@ -10,6 +10,7 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 | `SceneFrame` | Everything that is drawn in one frame: the camera, the meshes, and how far the frame is between two ticks. It holds no type of a graphics library. |
 | `Tracked` | The state of many things after the last two ticks, and a list of what changed since the last frame |
 | `Scene` | Resource: the `SceneFrame` of this frame, to read it |
+| `Sky`, `SkyState` | Resource: the sky, with the air, the sun, the moon, the planets, the stars and the light that they give. Nothing in it is the plain sky, in which there is one colour. [nvengine-sky](../nvengine-sky) fills it. |
 | `CameraState` | Resource: where the scene is seen from. Nothing moves it yet. |
 | `RenderBackend`, `RenderCaps` | The seam: what draws takes a `SceneFrame`, and says what it can do |
 | `MaterialModel` | A way in which a surface takes the light. A backend lists those that it has. |
@@ -23,6 +24,7 @@ Everything is in the stage `Present`, after the mirrors. The scene of the last f
 - A mesh has its state after the last tick and after the one before it. `fraction` says how far the frame is between the two, so what moves is drawn that far between them. A frame without a tick changes `fraction` and nothing else.
 - `changed` names what is new, what has other states than in the last frame, and what is gone. What is gone has no state. So a backend uploads only that and needs to look at nothing else.
 - For a backend that was just switched on, everything is new, whether it is the first or takes the place of another.
+- The sky is shared and not copied. As long as nobody made a new one, the frame has the same `Arc`, and by that a backend knows that there is nothing to do.
 - After a load every reference is new. Nothing glides from where it stood in the game before.
 
 ## A test of what is drawn
@@ -39,12 +41,15 @@ The hash is the SHA-256 of `StateHash` in [nvsim-core](../../../crates/nvsim-cor
 | `fraction` | 1/1024 |
 | The two directions that a rotation gives, ahead and up | 1/4096 |
 | An angle | 1/4096 of a radian |
+| A direction in the sky | 1/4096, which is about a twentieth of the radius of the moon |
+| The radius of the sun and the moon | 1/262144 of a radian |
+| A brightness, a colour and a magnitude | 1/4096 |
 
 A change that is smaller than a step can go unseen, and a number right at the edge of a step can still give two hashes, so a test keeps clear of both. One test holds the hash of a made-up scene, which shows on every system that they agree.
 
 ## One more kind of thing
 
-Lights, skins, sky and effects join with the first crate that fills them: a field of `SceneFrame`, with the `Tracked` states when there are many of them, a line in `SceneBuilder` that fills it, and its numbers in `DigestBackend` with their steps.
+Lights, skins and effects join with the first crate that fills them: a field of `SceneFrame`, with the `Tracked` states when there are many of them, a line in `SceneBuilder` that fills it, and its numbers in `DigestBackend` with their steps.
 
 ## Open
 

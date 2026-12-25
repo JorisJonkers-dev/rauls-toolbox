@@ -17,6 +17,7 @@ mod builder;
 #[cfg(test)]
 mod digest;
 mod frame;
+mod sky;
 #[cfg(test)]
 mod tests;
 
@@ -27,6 +28,9 @@ use nvengine_loop::Stage;
 pub use backend::{MaterialModel, RenderBackend, RenderCaps, Renderer};
 pub use builder::Scene;
 pub use frame::{CameraState, InstanceId, MeshState, SceneFrame, Tracked};
+pub use sky::{
+    AirState, LightState, MoonState, Sky, SkyState, StarState, StarlightState, SunState,
+};
 
 /// Makes the [`Scene`] of every frame and hands it to the [`Renderer`].
 #[derive(Debug, Clone, Copy, Default)]
@@ -37,6 +41,7 @@ impl Plugin for ScenePlugin {
         let present = (builder::build, backend::submit).chain();
         app.init_resource::<CameraState>()
             .init_resource::<Scene>()
+            .init_resource::<Sky>()
             .init_resource::<Renderer>()
             .add_systems(Update, present.in_set(Stage::Present));
     }

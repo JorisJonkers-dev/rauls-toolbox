@@ -9,6 +9,8 @@ use bevy::ecs::resource::Resource;
 use bevy::math::{Quat, Vec3};
 use nvdata_resolve::FormId;
 
+use crate::sky::SkyState;
+
 /// Everything that is drawn in one frame.
 ///
 /// It exists so that a graphics backend and a test read the same thing. It is made anew from the
@@ -22,6 +24,9 @@ pub struct SceneFrame {
     pub camera: CameraState,
     /// Every thing that has a model. One without a model is seen as nothing, so it is not here.
     pub meshes: Tracked<InstanceId, MeshState>,
+    /// What is behind everything. Nothing is the plain sky. As long as it is the same `Arc`, nothing in
+    /// it changed.
+    pub sky: Option<Arc<SkyState>>,
 }
 
 impl SceneFrame {
@@ -32,6 +37,7 @@ impl SceneFrame {
             fraction: self.fraction,
             camera: self.camera,
             meshes: self.meshes.all_new(),
+            sky: self.sky.clone(),
         }
     }
 }

@@ -16,6 +16,7 @@ use nvengine_world::axes::to_bevy;
 use nvengine_world::{PlacedReference, ReferenceMirror};
 
 use crate::frame::{CameraState, InstanceId, MeshState, SceneFrame};
+use crate::sky::Sky;
 
 /// The scene of this frame, to read it. It is made in
 /// [`Stage::Present`](nvengine_loop::Stage::Present).
@@ -36,6 +37,7 @@ impl Scene {
 pub struct SceneBuilder<'w, 's> {
     frame: Res<'w, Frame>,
     camera: Res<'w, CameraState>,
+    sky: Res<'w, Sky>,
     /// The mirror writes the place of a reference whenever its last two rows are others than
     /// before. Between two ticks it does so too, and then the scene sees that both are the same.
     placed: Query<'w, 's, (Entity, &'static PlacedReference), Changed<Transform>>,
@@ -50,6 +52,7 @@ impl SceneBuilder<'_, '_> {
     fn collect(&mut self, scene: &mut SceneFrame) {
         scene.fraction = self.frame.fraction;
         scene.camera = *self.camera;
+        scene.sky.clone_from(&self.sky.0);
         scene.meshes.begin();
         // A load gives a reference a new entity, so the old one goes first.
         for entity in self.gone.read() {

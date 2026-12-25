@@ -2,6 +2,8 @@
 
 //! A made-up scene in an app without a simulation: the test hands in what the ticks of a frame gave.
 
+use std::sync::Arc;
+
 use bevy::app::{App, Update};
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
@@ -16,8 +18,8 @@ use nvsim_core::{EventSeq, ProjectionDelta, Tick};
 use nvsim_world::Position;
 use nvsim_world::rows::reference::ReferenceRow;
 
-use crate::digest::{DigestBackend, Digests};
-use crate::{CameraState, InstanceId, RenderCaps, RenderPlugins, Renderer, Scene, SceneFrame};
+use crate::digest::{DigestBackend, Digests, sky};
+use crate::{CameraState, InstanceId, RenderCaps, RenderPlugins, Renderer, Scene, SceneFrame, Sky};
 
 type Delta = ProjectionDelta<ReferenceRow>;
 
@@ -247,6 +249,30 @@ fn a_mesh_is_drawn_where_the_entity_of_its_reference_stands() {
     let entity = app.world().resource::<MirrorIndices>().entity(id.0);
     let place = app.world().get::<Transform>(entity.unwrap()).unwrap();
     assert_eq!(place.translation, drawn);
+}
+
+#[test]
+fn the_sky_goes_with_the_frame_and_is_the_same_one_until_somebody_changes_it() {
+    let mut app = app();
+    let digests = watched(&mut app);
+    assert_eq!(frame(&mut app, Vec::new(), 0.0).sky, None);
+    let plain = digests.last();
+
+    let real = Arc::new(sky());
+    app.insert_resource(Sky(Some(Arc::clone(&real))));
+    for _ in 0..2 {
+        let scene = frame(&mut app, Vec::new(), 0.0);
+        assert!(Arc::ptr_eq(scene.sky.as_ref().unwrap(), &real));
+        assert_ne!(digests.last(), plain);
+    }
+    // A backend that joins now gets it too.
+    let late = watched(&mut app);
+    frame(&mut app, Vec::new(), 0.0);
+    assert_eq!(late.last(), digests.last());
+
+    app.insert_resource(Sky::default());
+    assert_eq!(frame(&mut app, Vec::new(), 0.0).sky, None);
+    assert_eq!(late.last(), plain);
 }
 
 #[test]
