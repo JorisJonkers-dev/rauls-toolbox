@@ -88,7 +88,7 @@ The build script of the crate calls `nvbase_discover::modules` on the folder wit
 3. Every system runs once, in the order of the `Schedule`.
 4. The function that the caller handed in gets the world and the answers. What it queues applies in the next tick, also within the same frame, so two ticks in one frame give the same as two frames of one tick.
 
-The step itself is not public, so nothing but the loop can make one. `SimWorld::hash` is one digest of the tick and all state. A new clock makes 60 ticks a second and at most 5 in one frame. Those numbers are a choice of this engine and no fact about a game; the rate belongs to the save.
+The step itself is not public, so nothing but the loop can make one. `SimWorld::hash` is one digest of the tick and all state. A new clock makes 60 ticks a second and at most 5 in one frame. Those numbers are a choice of this engine and no fact about a game. The rate belongs to the save: `SimLoop::set_rate_from_next_load` puts another one into every save from then on, and the game that runs keeps its own. The most ticks in one frame belong to the machine, and `SimLoop::set_most_ticks_at_once` changes them at once.
 
 ## Permissions
 

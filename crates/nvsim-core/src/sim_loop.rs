@@ -2,6 +2,7 @@
 
 //! The loop that makes the ticks.
 
+use std::num::NonZeroU32;
 use std::time::Duration;
 
 use crate::clock::{Advance, TickClock};
@@ -21,6 +22,8 @@ pub struct SimLoop<C, E> {
     world: SimWorld<C, E>,
     inbox: Inbox<C>,
     clock: TickClock,
+    /// The rate that a save gets. It is the one of the clock until somebody chooses another.
+    rate_of_saves: NonZeroU32,
     /// The order of the mods, which is the same on every machine of a session.
     mods: Vec<ModId>,
 }
@@ -58,6 +61,7 @@ impl<C, E> SimLoop<C, E> {
         Self {
             inbox: Inbox::new(world.tick().next()),
             world,
+            rate_of_saves: clock.per_second(),
             clock,
             mods,
         }
@@ -77,7 +81,7 @@ impl<C, E> SimLoop<C, E> {
     {
         CoreSection {
             inbox: self.inbox.clone(),
-            per_second: self.clock.per_second(),
+            per_second: self.rate_of_saves,
             next_event: self.world.events().end(),
             numbers: self.world.stores().numbers().clone(),
         }
@@ -96,6 +100,7 @@ impl<C, E> SimLoop<C, E> {
         self.world
             .load(core.tick(), stores, core.numbers, core.next_event);
         self.clock = self.clock.with_rate(core.per_second);
+        self.rate_of_saves = core.per_second;
         self.inbox = core.inbox;
     }
 
@@ -105,10 +110,28 @@ impl<C, E> SimLoop<C, E> {
         &self.inbox
     }
 
-    /// The clock. A save holds its rate.
+    /// The clock. A save holds its rate, unless [`SimLoop::set_rate_from_next_load`] chose another.
     #[must_use]
     pub const fn clock(&self) -> &TickClock {
         &self.clock
+    }
+
+    /// How many ticks a second has after the load of a save that is made now.
+    #[must_use]
+    pub const fn rate_from_next_load(&self) -> NonZeroU32 {
+        self.rate_of_saves
+    }
+
+    /// Chooses how many ticks a second has. Every save from now on holds this rate, so it counts from its load on. The
+    /// game that runs keeps the rate that it has, because a rate never changes in the middle of a game.
+    pub const fn set_rate_from_next_load(&mut self, per_second: NonZeroU32) {
+        self.rate_of_saves = per_second;
+    }
+
+    /// Asks for at most this many ticks in one [`SimLoop::advance`]. It is a matter of the machine and not of the game:
+    /// no tick depends on it and no save holds it, so it counts at once.
+    pub const fn set_most_ticks_at_once(&mut self, most_at_once: NonZeroU32) {
+        self.clock.set_most_at_once(most_at_once);
     }
 
     /// The next tick that will be made.
@@ -362,6 +385,27 @@ mod tests {
         assert_eq!(answers, 1);
         assert_eq!(again.world().stores().get(COUNTS).get(form(1)), Some(&15));
         again.run(5, |stepped| assert_eq!(stepped.report.answers, []));
+    }
+
+    #[test]
+    fn a_new_rate_is_in_every_save_and_counts_from_its_load() {
+        let mut playing = SimLoop::new(world(3), clock(60, 4), Vec::new());
+        assert_eq!(playing.rate_from_next_load().get(), 60);
+        playing.set_rate_from_next_load(NonZeroU32::new(30).unwrap());
+        // The game goes on as before.
+        let frame = Duration::from_millis(50);
+        assert_eq!(playing.advance(frame, |_| ()).ticks, 3);
+        assert_eq!(playing.clock().per_second().get(), 60);
+
+        let mut other = SimLoop::new(world(3), clock(60, 4), Vec::new());
+        other.set_most_ticks_at_once(NonZeroU32::new(2).unwrap());
+        assert_eq!(other.advance(frame, |_| ()).ticks, 2);
+        other.load(playing.core(), stores(3));
+        assert_eq!(other.clock().per_second().get(), 30);
+        assert_eq!(other.rate_from_next_load().get(), 30);
+        // The most ticks at once are of this machine and stay.
+        assert_eq!(other.clock().most_at_once().get(), 2);
+        assert_eq!(other.advance(frame, |_| ()).ticks, 1);
     }
 
     #[test]
