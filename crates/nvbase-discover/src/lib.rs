@@ -6,10 +6,10 @@
 //! build finds it. This crate is the one implementation of that, used from `build.rs`:
 //!
 //! - [`data_files`] writes Rust code that embeds every data file of a folder;
-//! - [`modules`] writes Rust code that declares every Rust file of a folder as a module and
-//!   calls one function of each;
+//! - [`declared`] writes Rust code that declares every Rust file of a folder as a module;
+//! - [`modules`] does that too, and calls one function of each;
 //! - [`joined_enum`] writes an enum with one variant for every Rust file of a folder, which
-//!   holds the type that the file exports.
+//!   holds the type that the file exports, and a macro that does the same with each of them.
 //!
 //! All sort by file name, so the result does not depend on the file system's order. All
 //! return the `cargo::rerun-if-changed` lines to print, so that adding a file rebuilds.
@@ -47,6 +47,14 @@ impl Generated {
             println!("cargo::rerun-if-changed={}", path.display());
         }
         Ok(())
+    }
+
+    /// This code with `more` after it, for two pieces of code that are made from one folder and go into one file.
+    #[must_use]
+    pub fn and(mut self, more: &Self) -> Self {
+        self.code.push('\n');
+        self.code.push_str(&more.code);
+        self
     }
 }
 
@@ -158,39 +166,51 @@ pub fn data_files(dir: &Path, extension: &str, const_name: &str) -> io::Result<G
     })
 }
 
-/// Declares every `*.rs` file of `dir`, except `mod.rs`, as a public module, and defines
-/// `pub fn <function>(target: &mut <target_type>)` that calls `<module>::<function>(target)`
-/// for each, in name order.
+/// Declares every `*.rs` file of `dir`, except `mod.rs`, as a public module.
 ///
 /// # Errors
 ///
 /// Returns the I/O error when the folder cannot be read or a file name is not a module name.
-pub fn modules(dir: &Path, function: &str, target_type: &str) -> io::Result<Generated> {
+pub fn declared(dir: &Path) -> io::Result<Generated> {
     let found = rust_files(dir)?;
     let mut code = String::new();
     for (stem, path) in &found {
+        // Writing to a `String` cannot fail.
         let _ = writeln!(
             code,
             "#[path = {:?}]\npub mod {stem};",
             path.display().to_string()
         );
     }
-    let _ = writeln!(
-        code,
-        "\n/// Calls `{function}` of every module of the folder, in name order.\npub fn {function}(target: &mut {target_type}) {{"
-    );
-    if found.is_empty() {
-        code.push_str("    let _ = target;\n");
-    }
-    for (stem, _) in &found {
-        let _ = writeln!(code, "    {stem}::{function}(target);");
-    }
-    code.push_str("}\n");
     Ok(Generated {
         code,
         watch: watch(dir, &found),
         names: found.into_iter().map(|(stem, _)| stem).collect(),
     })
+}
+
+/// Declares the files like [`declared`], and defines
+/// `pub fn <function>(target: &mut <target_type>)` that calls `<module>::<function>(target)`
+/// for each, in name order.
+///
+/// # Errors
+///
+/// Like [`declared`].
+pub fn modules(dir: &Path, function: &str, target_type: &str) -> io::Result<Generated> {
+    let mut generated = declared(dir)?;
+    let code = &mut generated.code;
+    let _ = writeln!(
+        code,
+        "\n/// Calls `{function}` of every module of the folder, in name order.\npub fn {function}(target: &mut {target_type}) {{"
+    );
+    if generated.names.is_empty() {
+        code.push_str("    let _ = target;\n");
+    }
+    for stem in &generated.names {
+        let _ = writeln!(code, "    {stem}::{function}(target);");
+    }
+    code.push_str("}\n");
+    Ok(generated)
 }
 
 /// Joins one type of every `*.rs` file of `dir`, except `mod.rs`, into one enum.
@@ -201,9 +221,16 @@ pub fn modules(dir: &Path, function: &str, target_type: &str) -> io::Result<Gene
 /// `WideWorld(wide_world::Command)`. Each part converts into the enum with `From`, `NAMES` is the
 /// list of the file names, and `name` says which file a value comes from.
 ///
+/// A macro called like the enum does one thing with every part. It can be used below the place where the code is
+/// included, in the same Rust module. For an enum `Command`:
+///
+/// - `command!(value, part => part.apply(world))` calls `apply` of the part that the value holds;
+/// - `command!(name, type Part => Part::read(bytes).into(), _ => return None)` calls `read` of the type that the file
+///   with this name exports, and does the last thing when there is no such file.
+///
 /// The enum derives `Debug`, `Clone` and `PartialEq`, so every part has to have them. The code
-/// does not declare the modules: [`modules`] over the same folder does, once, however many enums
-/// a crate joins from it. Include both in the same Rust module.
+/// does not declare the modules: [`declared`] or [`modules`] over the same folder does, once,
+/// however many enums a crate joins from it. Include both in the same Rust module.
 ///
 /// # Errors
 ///
@@ -271,11 +298,48 @@ pub fn joined_enum(dir: &Path, name: &str, part: &str) -> io::Result<Generated> 
                      Self::{variant}(part)\n    }}\n}}\n"
         );
     }
+    let _ = write!(
+        code,
+        "\n\
+         /// Gives `$result` for the part of a value, or for the type of the file with this name.\n\
+         #[allow(unused_macros)]\n\
+         macro_rules! {} {{\n    \
+             ($name:expr, type $part:ident => $result:expr, _ => $none:expr) => {{\n        \
+                 match $name {{\n",
+        snake_case(name)
+    );
+    for (_, stem) in &variants {
+        let _ = writeln!(
+            code,
+            "            {stem:?} => {{\n                type $part = {stem}::{part};\n                $result\n            }}"
+        );
+    }
+    code.push_str(
+        "            _ => $none,\n        }\n    };\n    \
+             ($value:expr, $part:ident => $result:expr) => {\n        \
+                 match $value {\n",
+    );
+    for (variant, _) in &variants {
+        let _ = writeln!(code, "            {name}::{variant}($part) => $result,");
+    }
+    code.push_str("        }\n    };\n}\n");
     Ok(Generated {
         code,
         watch: watch(dir, &found),
         names: found.into_iter().map(|(stem, _)| stem).collect(),
     })
+}
+
+/// `WideWorld` as `wide_world`.
+fn snake_case(name: &str) -> String {
+    let mut snake = String::new();
+    for letter in name.chars() {
+        if letter.is_ascii_uppercase() && !snake.is_empty() {
+            snake.push('_');
+        }
+        snake.push(letter.to_ascii_lowercase());
+    }
+    snake
 }
 
 /// `wide_world` as `WideWorld`.
@@ -338,6 +402,30 @@ mod tests {
     }
 
     #[test]
+    fn a_folder_without_a_function_is_only_declared() {
+        let dir = folder(&["second.rs", "first.rs", "mod.rs"]);
+        let generated = declared(dir.path()).expect("generated");
+        assert_eq!(generated.names, ["first", "second"]);
+        assert_eq!(generated.watch.len(), 3);
+        let lines: Vec<_> = generated.code.lines().collect();
+        assert_eq!((lines[1], lines[3]), ("pub mod first;", "pub mod second;"));
+        assert_eq!(lines.len(), 4, "nothing but the modules");
+    }
+
+    #[test]
+    fn two_pieces_of_code_go_into_one_file() {
+        let dir = folder(&["door.rs"]);
+        let modules = declared(dir.path()).expect("generated");
+        let command = joined_enum(dir.path(), "Command", "Command").expect("generated");
+        let both = modules.clone().and(&command);
+        assert_eq!(both.code, format!("{}\n{}", modules.code, command.code));
+        assert_eq!(
+            (both.names, both.watch),
+            (command.names.clone(), command.watch)
+        );
+    }
+
+    #[test]
     fn an_empty_folder_gives_an_empty_list_and_a_function_that_does_nothing() {
         let dir = folder(&[]);
         let data = data_files(dir.path(), "toml", "GROUPS").expect("generated");
@@ -388,6 +476,17 @@ mod tests {
         .map(|line| generated.code.find(line).expect(line))
         .into();
         assert!(places.is_sorted());
+    }
+
+    #[test]
+    fn the_macro_of_an_enum_is_called_like_it() {
+        let code = |name| {
+            joined_enum(folder(&["door.rs"]).path(), name, "Command")
+                .expect("generated")
+                .code
+        };
+        assert!(code("WorldCommand").contains("macro_rules! world_command {"));
+        assert!(code("Command").contains("macro_rules! command {"));
     }
 
     #[test]

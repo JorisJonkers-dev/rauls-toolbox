@@ -1,0 +1,54 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! What the tests of this crate share.
+
+use nvdata_resolve::FormId;
+use nvsim_core::{CommandSource, Grants};
+use nvsim_testkit::{Plugins, object, placed, schema};
+use nvsim_world::WorldCommand;
+use nvsim_world::commands::{move_, place};
+
+use crate::{Command, Setup, Simulation};
+
+/// What these plugins start.
+pub fn setup(plugins: &Plugins) -> Setup<'_> {
+    Setup {
+        order: plugins.order().clone(),
+        records: plugins.records(),
+        schema: schema(),
+        plan_digest: [7; 32].into(),
+        mods: Vec::new(),
+        grants: Grants::new().with_everything(CommandSource::Lab),
+        systems: Vec::new(),
+    }
+}
+
+/// One plugin with the references 10 and 11.
+pub fn two_places() -> Plugins {
+    let records = [placed(0x10, 7, [1.0; 3]), placed(0x11, 8, [2.0; 3])];
+    Plugins::new(&[("Base.esm", &[], &records)])
+}
+
+/// One plugin with the object 7 and a reference to it.
+pub fn one_object() -> Plugins {
+    let records = [object(7), placed(0x10, 7, [1.0; 3])];
+    Plugins::new(&[("Base.esm", &[], &records)])
+}
+
+/// The simulation of these plugins, which have no problem.
+pub fn simulation(plugins: &Plugins) -> Simulation {
+    let started = Simulation::start(setup(plugins), |plugin| plugins.open(plugin));
+    let (simulation, problems) = started.unwrap();
+    assert_eq!(problems, []);
+    simulation
+}
+
+/// A command that moves a reference.
+pub fn moved(reference: FormId, to: [f32; 3]) -> Command {
+    WorldCommand::from(move_::Command { reference, to }).into()
+}
+
+/// A command that places a reference.
+pub fn made(base: FormId, at: [f32; 3]) -> Command {
+    WorldCommand::from(place::Command { base, at }).into()
+}

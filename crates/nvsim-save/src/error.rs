@@ -35,6 +35,8 @@ impl fmt::Display for Part {
 pub enum Damage {
     /// Its digest is not the one that was written. At least one byte was changed.
     Digest,
+    /// It is not there, and no game can go on without it.
+    Missing,
     /// It ends before something that has to be in it.
     Short,
     /// This many bytes follow the last value.
@@ -52,6 +54,7 @@ impl fmt::Display for Damage {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Digest => f.write_str("its bytes were changed after it was written"),
+            Self::Missing => f.write_str("it is not there"),
             Self::Short => f.write_str("it ends too early"),
             Self::TooMuch(bytes) => write!(f, "it has {bytes} bytes too many"),
             Self::Value { at, problem } => write!(f, "{problem} (before byte {at})"),

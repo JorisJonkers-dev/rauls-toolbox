@@ -3,11 +3,15 @@
 //! A made-up game for the tests of this crate: forms that hold a count, and one system that adds the counts up.
 
 use nvdata_resolve::FormId;
+use nvsim_save::{SaveError, SectionReader, SectionWriter, SessionKeys};
 
 use crate::change::Change;
 use crate::command::{CommandEnvelope, CommandSource, Gate, Refusal};
 use crate::event::Origin;
+use crate::form::testing::Chest;
 use crate::ids::{SystemId, Tick};
+use crate::permission::{Guarded, Level, Permission};
+use crate::save::SaveCommand;
 use crate::schedule::{Access, Schedule, SimSystem};
 use crate::store::StoreKey;
 use crate::stores::Stores;
@@ -37,6 +41,8 @@ pub(crate) enum Order {
     Remove(u32),
     /// A fault on purpose: changes a count and then refuses.
     WriteThenRefuse(u32),
+    /// Makes a chest with this count, which gets the same count in the store.
+    Make(u32),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -44,6 +50,46 @@ pub(crate) enum Happened {
     Counted(FormId, u64),
     Removed(FormId),
     Summed(u64),
+}
+
+/// What every order needs.
+pub(crate) const COUNTS_WRITE: Permission = Permission::new("counts", Level::Write);
+
+impl Guarded for Order {
+    fn permission(&self) -> Permission {
+        COUNTS_WRITE
+    }
+}
+
+/// The place of the kind among those of [`Order`], then its numbers.
+impl SaveCommand for Order {
+    fn write(&self, _: &SessionKeys<'_>, out: &mut SectionWriter) -> Result<(), SaveError> {
+        let (kind, local, count) = match *self {
+            Self::Set(local, count) => (0, local, Some(count)),
+            Self::Add(local, more) => (1, local, Some(more)),
+            Self::Remove(local) => (2, local, None),
+            Self::WriteThenRefuse(local) => (3, local, None),
+            Self::Make(count) => (4, count, None),
+        };
+        out.u8(kind);
+        out.u32(local);
+        if let Some(count) = count {
+            out.u64(count);
+        }
+        Ok(())
+    }
+
+    fn read(_: u32, input: &mut SectionReader<'_>, _: &SessionKeys<'_>) -> Result<Self, SaveError> {
+        let (kind, local) = (input.u8()?, input.u32()?);
+        Ok(match kind {
+            0 => Self::Set(local, input.u64()?),
+            1 => Self::Add(local, input.u64()?),
+            2 => Self::Remove(local),
+            3 => Self::WriteThenRefuse(local),
+            4 => Self::Make(local),
+            _ => return Err(input.wrong("there is no such order")),
+        })
+    }
 }
 
 fn no_such(id: FormId) -> Refusal {
@@ -82,6 +128,12 @@ pub(crate) fn apply(
             change.write(COUNTS).insert(form(local), 0);
             Err(no_such(form(local)))
         }
+        Order::Make(count) => {
+            let id = change.make(Chest { count, lid: None })?;
+            change.write(COUNTS).insert(id, count.into());
+            change.emit(Happened::Counted(id, count.into()));
+            Ok(Some(id))
+        }
     }
 }
 
@@ -116,7 +168,7 @@ impl Gate<Order> for Door {
     fn check(&self, envelope: &CommandEnvelope<Order>) -> Result<(), Refusal> {
         match envelope.source {
             CommandSource::CodeMod(_) => Err(Refusal::NotAllowed {
-                permission: "counts.write".to_owned(),
+                permission: COUNTS_WRITE,
             }),
             _ => Ok(()),
         }
@@ -130,8 +182,8 @@ impl Gate<Order> for Door {
     }
 }
 
-/// A world in which the forms 1 to `forms` start with the count 10. It remembers 4 ticks.
-pub(crate) fn world(forms: u32) -> SimWorld<Order, Happened> {
+/// The stores of a world in which the forms 1 to `forms` start with the count 10.
+pub(crate) fn stores(forms: u32) -> Stores {
     let mut stores = Stores::new();
     stores.add(COUNTS).unwrap();
     stores.add(TOTALS).unwrap();
@@ -140,8 +192,21 @@ pub(crate) fn world(forms: u32) -> SimWorld<Order, Happened> {
     for local in 1..=forms {
         counts.insert(form(local), 10);
     }
+    stores
+}
+
+/// A world with these [`stores`]. It remembers 4 ticks.
+pub(crate) fn world(forms: u32) -> SimWorld<Order, Happened> {
+    world_behind(forms, Door)
+}
+
+/// The same with another gate.
+pub(crate) fn world_behind(
+    forms: u32,
+    gate: impl Gate<Order> + 'static,
+) -> SimWorld<Order, Happened> {
     let schedule = Schedule::new([Box::new(Total) as Box<dyn SimSystem<_>>]).unwrap();
-    SimWorld::new(stores, schedule, apply, Door, 4).unwrap()
+    SimWorld::new(stores(forms), schedule, apply, gate, 4).unwrap()
 }
 
 pub(crate) fn from(

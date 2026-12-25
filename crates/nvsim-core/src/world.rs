@@ -11,6 +11,7 @@ use nvdata_resolve::FormId;
 use crate::change::Change;
 use crate::command::{Answer, Answered, CommandBatch, CommandSource, Gate, Refusal};
 use crate::event::{EventLog, EventSeq, Origin};
+use crate::form::made::Numbers;
 use crate::hash::{Precision, StateHash};
 use crate::ids::{StoreId, SystemId, Tick};
 use crate::schedule::Schedule;
@@ -177,6 +178,38 @@ impl<C, E> SimWorld<C, E> {
         hash.finish()
     }
 
+    /// Puts the state of a save in the place of this one. `next_event` is the number of the next event in that game.
+    ///
+    /// For every reader this is another world.
+    pub(crate) fn load(
+        &mut self,
+        tick: Tick,
+        mut stores: Stores,
+        numbers: Numbers,
+        next_event: EventSeq,
+    ) {
+        assert!(
+            stores.ids().eq(self.stores.ids()),
+            "a world that has {:?} was given {stores:?}",
+            self.stores
+        );
+        stores.go_on_with(numbers);
+        // Whoever asks a store what changed since a tick of the game before this one is told to start again.
+        stores.forget_through(tick);
+        // The number goes on behind every position that somebody can hold, so none of them is taken for one of this
+        // log. A world without an event has no such position, and the number is exactly that of the save.
+        let end = self.events.end();
+        let next = if end == EventSeq(0) {
+            next_event
+        } else {
+            next_event.max(EventSeq(end.0 + 1))
+        };
+        self.id = WORLDS.fetch_add(1, Ordering::Relaxed);
+        self.tick = tick;
+        self.stores = stores;
+        self.events = EventLog::new(self.keep, next);
+    }
+
     /// Makes one tick: every command of the batch passes the gate and is applied, in the order of the batch, and
     /// then every system runs once.
     pub(crate) fn step(&mut self, batch: CommandBatch<C>) -> StepReport {
@@ -244,7 +277,7 @@ mod tests {
     use crate::ids::ModId;
     use crate::schedule::{Access, SimSystem};
     use crate::store::StoreKey;
-    use crate::testing::{COUNTS, Happened, Order, TOTALS, form, from, sum, world};
+    use crate::testing::{COUNTS, COUNTS_WRITE, Happened, Order, TOTALS, form, from, sum, world};
 
     /// Makes the next tick of `world` from these commands, which may come in any order.
     fn step(
@@ -353,7 +386,7 @@ mod tests {
             })
         };
         let not_allowed = Answer::Refused(Refusal::NotAllowed {
-            permission: "counts.write".to_owned(),
+            permission: COUNTS_WRITE,
         });
         assert_eq!(
             answers,

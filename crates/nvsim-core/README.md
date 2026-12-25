@@ -7,13 +7,16 @@ Role: `domain`. No file, no clock, no process. The design is in [docs/design/eng
 | Module | Holds |
 | --- | --- |
 | `ids` | `ModId`, `PeerId`, `StoreId`, `SystemId` and `Tick` |
-| `form` | `Form`: what one type of record becomes. `FormTable` makes a form from every record in play when the game starts and never changes after that. `Forms` is what systems and scripts ask. A record that gives no form is a `FormProblem` |
+| `form` | `Form`: what one type of record becomes. `FormTable` makes a form from every record in play when the game starts and never changes after that. `Forms` is what systems and scripts ask, for these forms and for those that were made in play. A record that gives no form is a `FormProblem` |
 | `store` | `Store`: the values of one domain by form. It notes in which tick each value changed and who changed it, and `changed_since` names what a reader has to learn. Writing goes through a `StoreMut`, which carries the tick and the `Origin` |
-| `stores` | `Stores`: every store of a world under its name. A `StoreKey` gives the store with the type of its values |
+| `stores` | `Stores`: every store of a world under its name, beside the forms it is about. A `StoreKey` gives the store with the type of its values, and `forms` gives the forms |
+| `start` | `Start`: the stores before the first tick. The file of a store hands it over with the values that follow from the plugins |
+| `save` | `CoreSection`: the section `core` of a save. `SaveCommand`: how a command that waits is written. `DomainSection`: what the section of a domain does, so that all are saved and loaded in one way |
 | `schedule` | `SimSystem`: a part of the simulation that runs once per tick and keeps nothing itself. `Access` says which stores it reads and writes, what it runs after, and whether it may run scripts. `Schedule` puts the systems in one order |
 | `change` | `Change`: the stores and the event log in the hands of one writer for one tick. Every change and every event made through it carries the same `Origin`, so a command, a system and a script write through the same functions of a domain |
 | `hash` | `StateHash`: one SHA-256 of the state. A type says with `HashState` what of it is state |
 | `command` | `CommandEnvelope` with its `CommandSource`; `Inbox`, which takes every command once and gives one `CommandBatch` per tick in one fixed order; `Gate`, which every command passes; and one `Answer` for each: applied, with the tick and the form it made, refused with the reason, or dropped over the limit of the gate |
+| `permission` | `Permission`: a capability and a level, written `world.write`. A command says with `Guarded` which one it needs. `Grants` says what each source has, and is the `Gate` of a game: a source without an entry may do nothing |
 | `event` | `EventLog`: one list for all domains with a number that never repeats. Every reader keeps its own position. `Origin` says who caused an event, and `began_with` follows the causes back to the first |
 | `project` | `Projection`: a kind of row made from one store. A reader holds a `Subscription` and gets a `ProjectionDelta`: everything at first, and then only what was added, changed or removed |
 | `world` | `SimWorld`: the state, the event log and the systems. It can be read from outside and changed only by a step. `Apply` is what the crate that joins the domains implements to apply its commands |
@@ -54,6 +57,16 @@ The build script of the crate calls `nvbase_discover::modules` on the folder wit
 - A record that cannot be converted is left out, and the version of an earlier plugin does not take its place. The `FormProblem` names the plugin, the record and the subrecord. After 100 problems of one plugin the rest is counted.
 - The ids of a kind come in the order of the ids, so a system that goes through them does the same on every machine.
 
+### Forms made in play
+
+`Change::make` makes a form that no plugin has, such as a reference that a command places. Whoever asks `Forms` finds it like any other. Its id has the place 255 in the load order, which no plugin has, and a number.
+
+- **The number is settled when the command is applied**, never when it is sent. Commands apply in one order on every machine, so every machine gives the same number, and the `Answer` names the form.
+- **No number comes twice in a session.** The next form gets the lowest number that is not used up. When none is left, the command is refused and nothing is changed.
+- **Only a load frees numbers**, and only those that no section of the save names. `SaveFile::get_noting` collects the names while the sections are read, and `CoreSection::free_all_but` frees the rest. When a section that nobody here can read is in the save, nothing is freed.
+- **They are state.** The forms, the numbers and who made each form (`Creator`) are part of the hash. The domain of a kind saves its forms and gives them back with `Stores::put_back`; the section `core` holds the numbers and the makers.
+- **A system that makes a form has to state that it runs scripts**, so it runs alone. The number depends on what was made before it.
+
 ## One tick
 
 `SimLoop::advance` takes the wall time of a frame and makes the ticks that are due; `SimLoop::run` makes a number of ticks without the clock, for a replay or a machine that catches up. In every tick:
@@ -65,9 +78,21 @@ The build script of the crate calls `nvbase_discover::modules` on the folder wit
 
 The step itself is not public, so nothing but the loop can make one. `SimWorld::hash` is one digest of the tick and all state. A new clock makes 60 ticks a second and at most 5 in one frame. Those numbers are a choice of this engine and no fact about a game; the rate belongs to the save.
 
+## Permissions
+
+The gate looks at every command in its tick, whoever sent it. A command that is refused changes nothing, and its sender gets the permission that is missing in the `Answer`. The refusal is not in the event log, where other mods could read it. This crate writes no log: whoever runs the loop writes the refusals that a `StepReport` holds to the run log.
+
+All machines of a session need the same `Grants`, because the gate decides what a tick does. A peer is a player and may do what `CommandSource::Input` may do.
+
+## A save
+
+`SimLoop::core` gives what a save holds of the loop: the last tick, the rate, the number of the next event, the highest number that was taken from each source, the commands that wait, and the numbers of the forms made in play. `SimLoop::load` takes that and new stores with the state of the domains, and goes on from there. It cannot fail, so whoever loads reads every section first and calls it last. The mods, the systems and the gate stay those of the program.
+
+A form that a waiting command names is not checked, neither when it is saved nor when it is loaded. When its plugin is gone, the command is refused in its tick, as it would be for any other form that is not there, and its sender gets the answer.
+
 ## Readers
 
-A reader outside the simulation never holds a reference into it. `SimWorld::subscribe` gives the first delivery at once, with a row for every form. `SimWorld::project` then gives what changed since the reader was last told. A row is made only for a form that changed, and only for a kind that somebody asked for. The marks of the store say what changed, so nobody keeps a second list, and the reader keeps its own place.
+A reader outside the simulation never holds a reference into it. `SimWorld::subscribe` gives the first delivery at once, with a row for every form. `SimWorld::project` then gives what changed since the reader was last told. A row is made from the value in one store and from the forms, only for a form that changed, and only for a kind that somebody asked for. The marks of the store say what changed, so nobody keeps a second list, and the reader keeps its own place.
 
 Every delivery names its tick and its position in the event log. A reader that starts with a full delivery reads events from that position, so it misses none and sees none twice. A reader that was not told for longer than the world remembers gets a full delivery again, and so does a reader that hands its `Subscription` to another world, such as the one that a load made. A reader of the event log gets `Expired` in the same cases. Both then start from the present state.
 

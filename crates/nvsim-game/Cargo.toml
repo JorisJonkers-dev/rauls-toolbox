@@ -1,0 +1,33 @@
+[package]
+name = "nvsim-game"
+description = "The domains of the simulation joined into one: its commands and events, and how it starts from the plugins"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+build = "build.rs"
+
+[package.metadata.raul]
+role = "domain"
+
+[dependencies]
+nvbase-digest = { path = "../nvbase-digest" }
+nvdata-records = { path = "../nvdata-records" }
+nvdata-resolve = { path = "../nvdata-resolve" }
+nvsim-core = { path = "../nvsim-core" }
+nvsim-save = { path = "../nvsim-save" }
+nvsim-world = { path = "../nvsim-world" }
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[build-dependencies]
+nvbase-discover = { path = "../nvbase-discover" }
+
+[dev-dependencies]
+nvdata-testkit = { path = "../nvdata-testkit" }
+nvsim-testkit = { path = "../nvsim-testkit" }
+proptest.workspace = true
+
+[lints]
+workspace = true

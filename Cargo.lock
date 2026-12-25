@@ -2718,6 +2718,24 @@ dependencies = [
  "nvdata-records",
  "nvdata-resolve",
  "nvdata-testkit",
+ "nvsim-save",
+ "proptest",
+ "workspace-hack",
+]
+
+[[package]]
+name = "nvsim-game"
+version = "0.0.0"
+dependencies = [
+ "nvbase-digest",
+ "nvbase-discover",
+ "nvdata-records",
+ "nvdata-resolve",
+ "nvdata-testkit",
+ "nvsim-core",
+ "nvsim-save",
+ "nvsim-testkit",
+ "nvsim-world",
  "proptest",
  "workspace-hack",
 ]
@@ -2739,6 +2757,34 @@ version = "0.0.0"
 dependencies = [
  "nvbase-discover",
  "nvdata-script",
+ "workspace-hack",
+]
+
+[[package]]
+name = "nvsim-testkit"
+version = "0.0.0"
+dependencies = [
+ "nvbase-digest",
+ "nvdata-records",
+ "nvdata-resolve",
+ "nvdata-testkit",
+ "nvsim-core",
+ "nvsim-game",
+ "nvsim-world",
+ "workspace-hack",
+]
+
+[[package]]
+name = "nvsim-world"
+version = "0.0.0"
+dependencies = [
+ "nvbase-discover",
+ "nvdata-records",
+ "nvdata-resolve",
+ "nvdata-testkit",
+ "nvsim-core",
+ "nvsim-save",
+ "nvsim-testkit",
  "workspace-hack",
 ]
 

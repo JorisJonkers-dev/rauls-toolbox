@@ -1,0 +1,33 @@
+# nvsim-game
+
+The domains of the simulation joined into one, and how it starts from the plugins of a game. Everything that runs the simulation starts it here: the engine, a server without a window, and the lab.
+
+Role: `domain`. No file, no clock, no process. The crate holds registrations and no rule of the game. The design is in [engine-extension.md](../../docs/design/engine-extension.md).
+
+| Item | Is |
+| --- | --- |
+| `Command`, `Event` | One enum of the commands of every domain, and one of the events. The build joins them from the files in `src/domains/` |
+| `Setup` | What a simulation starts from: the load order, the records of its plugins and their layouts, the order of the code mods, and the `Grants` of every source of commands. Without a grant nobody may do anything, not even the player |
+| `Simulation` | The simulation of a game. `start` gives it with the list of the records that gave no form. `sim` and `sim_mut` give the `SimLoop`, which takes commands, makes ticks and shows the world. `save` gives a `SaveFile`, and `load` goes on from one |
+
+## Saving
+
+A save is a copy of the state at the end of a tick, so the game can go on while it is written. A game that is saved, loaded and played on has the same hash after every tick as one that was never saved, also when commands were waiting.
+
+A load reads every section into a new state and puts it in place last. When one section cannot be read, the error names it and the game is as it was. The plugins can have another order than in the save. What has no place now is kept as it is and goes into every later save: the state of a form whose plugin is missing, and a section that no domain of this program owns.
+
+An id of a form that was made in play is free again after a load when nothing in the save names it. A save with a section that no domain here owns frees none, because that section could name any of them.
+
+## The same on every machine
+
+`tests/replay.rs` plays games that a seed decides and compares the hash after every tick with [tests/golden/replay.txt](tests/golden/replay.txt). The merge queue does that on Linux, macOS and Windows. A tick that depends on anything but its commands, such as the order of a hash map or a function of the system's library, fails there. After a change that is meant to change the hashes, write the file again:
+
+```sh
+UPDATE_GOLDEN=1 mise exec -- cargo nextest run -p nvsim-game a_replay_gives_the_committed_hashes
+```
+
+## A new domain
+
+One file in `src/domains/`, like `world.rs`. It exports the `Command` and the `Event` of the crate of the domain, and its function `register` hands over the kinds of form, the stores and the section of a save. The build finds the file, and nobody edits a list. `cargo fmt` does not find it: format it with `rustfmt --edition 2024 <file>`.
+
+Two domains that do not fit together, such as two stores with one name, are a `StartError`, before the first tick.

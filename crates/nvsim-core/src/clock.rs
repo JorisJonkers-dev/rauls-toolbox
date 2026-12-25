@@ -59,6 +59,12 @@ impl TickClock {
         }
     }
 
+    /// A clock with another rate that asks for as many ticks in one call as this one.
+    #[must_use]
+    pub(crate) const fn with_rate(&self, per_second: NonZeroU32) -> Self {
+        Self::new(per_second, self.most_at_once)
+    }
+
     /// Adds the wall time since the last call.
     pub fn advance(&mut self, wall: Duration) -> Advance {
         self.rest += wall.as_nanos() * u128::from(self.per_second.get());

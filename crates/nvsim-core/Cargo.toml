@@ -16,6 +16,7 @@ nvbase-digest = { path = "../nvbase-digest" }
 nvdata-esm = { path = "../nvdata-esm" }
 nvdata-records = { path = "../nvdata-records" }
 nvdata-resolve = { path = "../nvdata-resolve" }
+nvsim-save = { path = "../nvsim-save" }
 workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
 
 [dev-dependencies]

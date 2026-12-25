@@ -8,6 +8,7 @@ use std::marker::PhantomData;
 use nvdata_resolve::FormId;
 
 use crate::event::EventSeq;
+use crate::form::Forms;
 use crate::ids::Tick;
 use crate::store::{Seen, StoreKey};
 use crate::world::SimWorld;
@@ -24,8 +25,9 @@ pub trait Projection: 'static {
     /// The store that the rows are made from. Its marks say which rows are made again.
     const STORE: StoreKey<Self::Value>;
 
-    /// The row of one form.
-    fn row(id: FormId, value: &Self::Value) -> Self::Row;
+    /// The row of one form. `forms` gives what the plugins say about it, such as its base object. A row is made again
+    /// when the value changes, and for no other reason, so it holds nothing of another store.
+    fn row(id: FormId, value: &Self::Value, forms: Forms<'_>) -> Self::Row;
 }
 
 /// The place of one reader: up to which tick of which world it was told. The reader keeps it and hands it in with
@@ -106,9 +108,10 @@ impl<C, E> SimWorld<C, E> {
             removed: Vec::new(),
         };
         let store = self.stores().get(P::STORE);
+        let forms = self.stores().forms();
         delta.full = store.visit_since(since, |id, seen| match seen {
-            Seen::Added(value) => delta.added.push((id, P::row(id, value))),
-            Seen::Changed(value) => delta.changed.push((id, P::row(id, value))),
+            Seen::Added(value) => delta.added.push((id, P::row(id, value, forms))),
+            Seen::Changed(value) => delta.changed.push((id, P::row(id, value, forms))),
             Seen::Removed => delta.removed.push(id),
         });
         delta
@@ -134,7 +137,7 @@ mod tests {
         type Row = String;
         const STORE: StoreKey<u64> = COUNTS;
 
-        fn row(_: FormId, count: &u64) -> String {
+        fn row(_: FormId, count: &u64, _: Forms<'_>) -> String {
             format!("{count} pieces")
         }
     }
@@ -271,7 +274,7 @@ mod tests {
         type Row = u64;
         const STORE: StoreKey<u64> = COUNTS;
 
-        fn row(_: FormId, count: &u64) -> u64 {
+        fn row(_: FormId, count: &u64, _: Forms<'_>) -> u64 {
             ROWS_MADE.fetch_add(1, Ordering::Relaxed);
             *count
         }
@@ -358,7 +361,7 @@ mod tests {
                     .stores()
                     .get(COUNTS)
                     .iter()
-                    .map(|(id, count)| (id, Labels::row(id, count)))
+                    .map(|(id, count)| (id, Labels::row(id, count, world.stores().forms())))
                     .collect();
                 prop_assert_eq!(&copy, &state);
                 // The events between two deliveries are those of the ticks between them, when they are still kept.

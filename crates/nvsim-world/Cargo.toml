@@ -1,0 +1,30 @@
+[package]
+name = "nvsim-world"
+description = "What a plugin places in the world: each reference from its record to its position in play, its row, its command, its event and its save section"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+build = "build.rs"
+
+[package.metadata.raul]
+role = "domain"
+
+[dependencies]
+nvdata-records = { path = "../nvdata-records" }
+nvdata-resolve = { path = "../nvdata-resolve" }
+nvsim-core = { path = "../nvsim-core" }
+nvsim-save = { path = "../nvsim-save" }
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[build-dependencies]
+nvbase-discover = { path = "../nvbase-discover" }
+
+[dev-dependencies]
+nvdata-testkit = { path = "../nvdata-testkit" }
+nvsim-testkit = { path = "../nvsim-testkit" }
+
+[lints]
+workspace = true

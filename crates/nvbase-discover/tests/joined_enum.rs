@@ -13,6 +13,18 @@ mod joined {
 
     include!("joined/golden/command.rs");
 
+    impl Command {
+        /// How long the command takes, which each part says for itself.
+        pub fn hours(&self) -> u32 {
+            command!(self, part => part.hours())
+        }
+
+        /// The command of the file with this name that takes so long.
+        pub fn taking(name: &str, hours: u32) -> Option<Self> {
+            command!(name, type Part => Part::taking(hours).map(Self::from), _ => None)
+        }
+    }
+
     // `cargo fmt` does not follow `include!`. This shows it the file, so that `cargo fmt --check` refuses generated
     // code that is not formatted.
     #[cfg(rustfmt)]
@@ -28,6 +40,20 @@ fn the_code_for_a_folder_is_the_committed_file() {
     let code = committed.strip_prefix("// SPDX-License-Identifier: GPL-3.0-only\n\n");
     assert_eq!(Some(&*generated.code), code);
     assert_eq!(generated.names, Command::NAMES);
+}
+
+#[test]
+fn the_macro_hands_a_value_to_its_part() {
+    assert_eq!(Command::from(door::Command::Open).hours(), 0);
+    assert_eq!(Command::from(wide_world::Command { hours: 3 }).hours(), 3);
+}
+
+#[test]
+fn the_macro_finds_the_type_of_a_file_by_its_name() {
+    let wait = wide_world::Command { hours: 3 };
+    assert_eq!(Command::taking("wide_world", 3), Some(wait.into()));
+    assert_eq!(Command::taking("door", 3), None);
+    assert_eq!(Command::taking("window", 3), None);
 }
 
 #[test]

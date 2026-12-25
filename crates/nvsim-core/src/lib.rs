@@ -10,7 +10,8 @@
 //! - A **form** is what the plugins say about one thing. Each [`Form`] is made from its record when the game starts,
 //!   and the [`FormTable`] never changes after that. Systems and scripts ask [`Forms`].
 //! - **State** lives in a [`Store`] per domain, and all of them are in [`Stores`]. A store knows what changed and who
-//!   changed it. [`StateHash`] turns all state into one digest that is the same on every machine.
+//!   changed it. [`StateHash`] turns all state into one digest that is the same on every machine. [`Start`] fills the
+//!   stores when a game starts.
 //! - A **system** ([`SimSystem`]) is a part of the simulation that runs once per tick. The [`Schedule`] gives the
 //!   systems one order, from what each states with [`Access`]. Whoever writes, writes through a [`Change`].
 //! - A [`SimWorld`] owns all of that. Only a [`SimLoop`] can move it on, one tick at a time: the commands of the tick,
@@ -29,9 +30,12 @@ mod event;
 mod form;
 mod hash;
 mod ids;
+mod permission;
 mod project;
+mod save;
 mod schedule;
 mod sim_loop;
+mod start;
 mod store;
 mod stores;
 #[cfg(test)]
@@ -45,14 +49,17 @@ pub use command::{
 };
 pub use event::{EventLog, EventRecord, EventSeq, Expired, Origin};
 pub use form::{
-    Form, FormError, FormFault, FormKind, FormKinds, FormProblem, FormRecord, FormTable, Forms,
-    KindTwice,
+    Creator, Form, FormError, FormFault, FormKind, FormKinds, FormProblem, FormRecord, FormTable,
+    Forms, KindTwice,
 };
 pub use hash::{HashState, Precision, StateHash};
 pub use ids::{ModId, NotAModId, PeerId, StoreId, SystemId, Tick};
+pub use permission::{Grants, Guarded, Level, Permission};
 pub use project::{Projection, ProjectionDelta, Subscription};
+pub use save::{CoreSection, DomainSection, SaveCommand, read_named, write_named};
 pub use schedule::{Access, NoOrder, Schedule, SimSystem};
 pub use sim_loop::{SimLoop, Stepped};
+pub use start::Start;
 pub use store::{Changes, Mark, Store, StoreKey, StoreMut};
 pub use stores::{StoreTwice, Stores};
 pub use world::{Apply, NoStore, SimWorld, StepReport};

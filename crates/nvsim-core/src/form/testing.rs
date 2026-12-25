@@ -10,6 +10,8 @@ use nvdata_records::{Schema, Value};
 use nvdata_resolve::{FormId, LoadOrder, PluginKey};
 use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
 
+use crate::hash::{HashState, StateHash};
+
 use super::{Form, FormError, FormKind, FormKinds, FormProblem, FormRecord, FormTable};
 
 /// A chest: how many things are in it, and its lid when it has one.
@@ -17,6 +19,13 @@ use super::{Form, FormError, FormKind, FormKinds, FormProblem, FormRecord, FormT
 pub(crate) struct Chest {
     pub(crate) count: u32,
     pub(crate) lid: Option<FormId>,
+}
+
+impl HashState for Chest {
+    fn hash_state(&self, hash: &mut StateHash) {
+        hash.put(&self.count);
+        hash.put(&self.lid);
+    }
 }
 
 /// A lid with a name.
@@ -53,6 +62,12 @@ impl Form for Chest {
             })?,
             lid: lid.flatten(),
         })
+    }
+}
+
+impl HashState for Lid {
+    fn hash_state(&self, hash: &mut StateHash) {
+        hash.put(&self.0);
     }
 }
 

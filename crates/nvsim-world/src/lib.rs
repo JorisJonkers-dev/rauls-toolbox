@@ -1,0 +1,104 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! What a plugin places in the world, and where it stands in play.
+//!
+//! One kind of thing goes the whole way here, a placed reference:
+//!
+//! 1. its record becomes a [`ReferenceForm`](forms::reference::ReferenceForm) when the game starts, and never changes;
+//! 2. when the game starts, its position goes into the store [`POSITIONS`](stores::positions::POSITIONS), where play
+//!    changes it;
+//! 3. [`move_reference`](stores::positions::move_reference) is the only function that moves one, and
+//!    [`place_reference`](stores::positions::place_reference) the only one that makes a new one in play. A
+//!    [`WorldCommand`] calls them, and so does a script;
+//! 4. a [`WorldEvent`] says that it happened;
+//! 5. a [`ReferenceRow`](rows::reference::ReferenceRow) shows it to readers outside the simulation;
+//! 6. the [`WorldSection`] of a save holds the references that do not stand where they were put first, and those that
+//!    were made in play.
+//!
+//! Each of these is one file in the folder of its kind, and the build finds the files. The README says how to add one.
+
+#![forbid(unsafe_code)]
+
+mod position;
+mod section;
+#[cfg(test)]
+mod testing;
+
+use nvsim_core::{Level, Permission};
+
+pub use commands::WorldCommand;
+pub use events::WorldEvent;
+pub use position::{NotAPosition, Position};
+pub use section::WorldSection;
+
+/// The permission to change what is in the world, `world.write`.
+pub const WRITE: Permission = Permission::new("world", Level::Write);
+
+/// What the records of the plugins become: one module per file of `src/forms/`.
+pub mod forms {
+    include!(concat!(env!("OUT_DIR"), "/forms.rs"));
+}
+
+/// The state of this domain, with the functions that change it: one module per file of `src/stores/`.
+pub mod stores {
+    include!(concat!(env!("OUT_DIR"), "/stores.rs"));
+}
+
+/// What can be asked of this domain from outside: one module per file of `src/commands/`.
+pub mod commands {
+    use nvdata_resolve::FormId;
+    use nvsim_core::{Change, Guarded, Permission, Refusal, SaveCommand};
+    use nvsim_save::{SaveError, SectionReader, SectionWriter, SessionKeys};
+
+    include!(concat!(env!("OUT_DIR"), "/commands.rs"));
+
+    impl WorldCommand {
+        /// Applies the command and returns the form that it made, when it made one.
+        ///
+        /// # Errors
+        ///
+        /// The [`Refusal`] for the sender. Nothing was changed then.
+        pub fn apply<E: From<crate::WorldEvent>>(
+            &self,
+            change: &mut Change<'_, E>,
+        ) -> Result<Option<FormId>, Refusal> {
+            world_command!(self, command => command.apply(change))
+        }
+    }
+
+    impl Guarded for WorldCommand {
+        fn permission(&self) -> Permission {
+            world_command!(self, command => command.permission())
+        }
+    }
+
+    /// The name of the file, then the command.
+    impl SaveCommand for WorldCommand {
+        fn write(&self, keys: &SessionKeys<'_>, out: &mut SectionWriter) -> Result<(), SaveError> {
+            out.text(self.name())?;
+            world_command!(self, command => command.write(keys, out))
+        }
+
+        fn read(
+            version: u32,
+            input: &mut SectionReader<'_>,
+            keys: &SessionKeys<'_>,
+        ) -> Result<Self, SaveError> {
+            world_command!(
+                input.text()?,
+                type Part => Part::read(version, input, keys).map(Self::from),
+                _ => Err(input.wrong("there is no command with this name"))
+            )
+        }
+    }
+}
+
+/// What this domain says has happened: one module per file of `src/events/`.
+pub mod events {
+    include!(concat!(env!("OUT_DIR"), "/events.rs"));
+}
+
+/// What readers outside the simulation can subscribe to: one module per file of `src/rows/`.
+pub mod rows {
+    include!(concat!(env!("OUT_DIR"), "/rows.rs"));
+}

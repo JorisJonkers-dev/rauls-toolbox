@@ -1,0 +1,25 @@
+[package]
+name = "nvsim-testkit"
+description = "What the tests of the simulation share: generated plugins, and whole games with their commands from a seed"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+
+[package.metadata.raul]
+role = "testkit"
+
+[dependencies]
+nvbase-digest = { path = "../nvbase-digest" }
+nvdata-records = { path = "../nvdata-records" }
+nvdata-resolve = { path = "../nvdata-resolve" }
+nvdata-testkit = { path = "../nvdata-testkit" }
+nvsim-core = { path = "../nvsim-core" }
+nvsim-game = { path = "../nvsim-game" }
+nvsim-world = { path = "../nvsim-world" }
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[lints]
+workspace = true

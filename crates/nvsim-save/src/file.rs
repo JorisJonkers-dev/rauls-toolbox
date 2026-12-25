@@ -2,11 +2,11 @@
 
 //! The save file: a head that lists the sections, and their bodies.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use nvbase_digest::Sha256;
 use nvbase_schema::{Contract, ReadPolicy};
-use nvdata_resolve::PluginKey;
+use nvdata_resolve::{LocalId, PluginKey};
 
 use crate::bytes::{length, quoted};
 use crate::{
@@ -91,6 +91,20 @@ impl SaveFile {
         &self,
         keys: &SessionKeys<'_>,
     ) -> Result<Option<S::State>, SaveError> {
+        self.get_noting::<S>(keys, &mut BTreeSet::new())
+    }
+
+    /// The same as [`SaveFile::get`]. The number of every form made in play that the section names goes into `named`
+    /// too, so a load that has read all sections knows which numbers are still in use.
+    ///
+    /// # Errors
+    ///
+    /// Like [`SaveFile::get`].
+    pub fn get_noting<S: SaveSection>(
+        &self,
+        keys: &SessionKeys<'_>,
+        named: &mut BTreeSet<LocalId>,
+    ) -> Result<Option<S::State>, SaveError> {
         let Some(section) = self.section(&S::ID) else {
             return Ok(None);
         };
@@ -104,6 +118,7 @@ impl SaveFile {
         let mut input = SectionReader::new(part(), section.body());
         let state = S::read(section.version(), &mut input, keys)?;
         input.finish()?;
+        named.append(&mut input.made_in_play);
         Ok(Some(state))
     }
 
@@ -490,6 +505,29 @@ mod tests {
             "{error}"
         );
         assert!(error.to_string().contains("Doors.esp:000801"), "{error}");
+    }
+
+    #[test]
+    fn a_section_tells_which_forms_made_in_play_it_names() {
+        let (order, mut save) = (order(), sample());
+        let keys = SessionKeys::new(&order);
+        let [four, nine] = [4, 9].map(|number| LocalId::new(number).unwrap());
+        let mut named = BTreeSet::from([four]);
+        let stops = save.get_noting::<Journey>(&keys, &mut named);
+        assert_eq!(stops, save.get::<Journey>(&keys));
+        assert_eq!(
+            named,
+            [four, nine].into(),
+            "forms of plugins are not among them"
+        );
+
+        // One that is refused tells nothing.
+        let mut body = save.section(&Journey::ID).unwrap().body().to_vec();
+        body.push(0);
+        save.insert(Section::new(Journey::ID, 3, body));
+        let mut named = BTreeSet::new();
+        save.get_noting::<Journey>(&keys, &mut named).unwrap_err();
+        assert_eq!(named, [].into());
     }
 
     #[test]

@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! Every store of a world, by name.
+//! Every store of a world, by name, and the forms that the stores say something about.
 
 use std::any::Any;
 use std::collections::BTreeMap;
 use std::fmt;
+use std::sync::Arc;
 
 use nvbase_digest::Sha256;
+use nvdata_resolve::FormId;
 
+use crate::form::made::{Numbers, RunTimeForms};
+use crate::form::{Creator, Form, FormTable, Forms};
 use crate::hash::{HashState, Precision, StateHash};
 use crate::ids::{StoreId, Tick};
 use crate::store::{Store, StoreKey};
@@ -40,12 +44,16 @@ impl fmt::Display for StoreTwice {
 
 impl std::error::Error for StoreTwice {}
 
-/// All state of a simulation: every [`Store`] under its name.
+/// All state of a simulation: every [`Store`] under its name, beside the forms that it is about.
 ///
 /// It exists so that the core can hash, save and watch all state without knowing a domain. A domain crate adds its
 /// stores when the game starts and asks for them with the same [`StoreKey`].
 #[derive(Default)]
 pub struct Stores {
+    /// Shared, because nothing changes it: a load fills new stores for the same forms.
+    table: Arc<FormTable>,
+    /// The forms that were made in play.
+    made: RunTimeForms,
     by_name: BTreeMap<StoreId, Box<dyn AnyStore>>,
 }
 
@@ -56,10 +64,50 @@ impl fmt::Debug for Stores {
 }
 
 impl Stores {
-    /// No store yet.
+    /// No store yet, and no form.
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// No store yet, for the forms of `table`.
+    #[must_use]
+    pub fn with_forms(table: Arc<FormTable>) -> Self {
+        Self {
+            table,
+            made: RunTimeForms::default(),
+            by_name: BTreeMap::new(),
+        }
+    }
+
+    /// Every form there is.
+    #[must_use]
+    pub fn forms(&self) -> Forms<'_> {
+        Forms::of(&self.table, &self.made)
+    }
+
+    /// Adds a form of a save again, under the id that it had. A domain does that before it fills its stores.
+    ///
+    /// # Panics
+    ///
+    /// Panics when the id is not one of a form that was made in play.
+    pub fn put_back<F: Form + HashState>(&mut self, id: FormId, form: F) {
+        self.made.put_back(id, form);
+    }
+
+    /// Makes a form, or gives nothing when there is no id left for it.
+    pub(crate) fn make<F: Form + HashState>(&mut self, form: F, by: Creator) -> Option<FormId> {
+        self.made.make(form, by)
+    }
+
+    /// The numbers that the forms made in play have used up.
+    pub(crate) const fn numbers(&self) -> &Numbers {
+        &self.made.numbers
+    }
+
+    /// Goes on with the numbers of a save.
+    pub(crate) fn go_on_with(&mut self, numbers: Numbers) {
+        self.made.go_on_with(numbers);
     }
 
     /// Adds an empty store.
@@ -114,7 +162,8 @@ impl Stores {
         store.downcast_mut().unwrap_or_else(|| other_type(key))
     }
 
-    /// One digest of all state: the name and the digest of every store, in the order of the names.
+    /// One digest of all state: the name and the digest of every store, in the order of the names, and the forms that
+    /// were made in play with the numbers that are left for more.
     #[must_use]
     pub fn digest(&self, precision: Precision) -> Sha256 {
         let mut hash = StateHash::new(precision);
@@ -123,6 +172,7 @@ impl Stores {
             hash.put(id.0);
             hash.put(store.digest(precision).as_bytes().as_slice());
         }
+        hash.put(&self.made);
         hash.finish()
     }
 
@@ -155,9 +205,11 @@ fn other_type<T, S>(key: StoreKey<T>) -> S {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::command::CommandSource;
     use crate::event::Origin;
+    use crate::form::testing::{Chest, Lid};
     use crate::ids::SystemId;
-    use nvdata_resolve::FormId;
+    use nvdata_resolve::LocalId;
 
     const WEIGHT: StoreKey<u32> = StoreKey::new("test.weight");
     const NAME: StoreKey<String> = StoreKey::new("test.name");
@@ -263,6 +315,45 @@ mod tests {
             renamed.digest(Precision::Exact),
             plain.digest(Precision::Exact)
         );
+    }
+
+    #[test]
+    fn the_hash_covers_the_forms_made_in_play_and_what_is_left_for_more() {
+        let digest = |make: &dyn Fn(&mut Stores)| {
+            let mut stores = Stores::new();
+            make(&mut stores);
+            stores.digest(Precision::Exact)
+        };
+        let chest = |count| Chest { count, lid: None };
+        let make = |stores: &mut Stores, count, by| {
+            stores.make(chest(count), by).unwrap();
+        };
+        let lab = || Creator::Source(CommandSource::Lab);
+        let first = FormId::run_time(LocalId::new(0).unwrap());
+        let numbers = |runs: &[(u32, u32)]| Numbers {
+            runs: runs.iter().copied().collect(),
+            creators: BTreeMap::new(),
+        };
+        let digests = [
+            digest(&|_| ()),
+            digest(&|stores| make(stores, 1, lab())),
+            digest(&|stores| make(stores, 2, lab())),
+            digest(&|stores| make(stores, 1, Creator::Game)),
+            digest(&|stores| stores.put_back(first, chest(1))),
+            digest(&|stores| stores.put_back(first, Lid(String::new()))),
+            digest(&|stores| stores.go_on_with(numbers(&[(0, 0)]))),
+            digest(&|stores| stores.go_on_with(numbers(&[(1, 1)]))),
+        ];
+        for (at, one) in digests.iter().enumerate() {
+            assert!(!digests[..at].contains(one), "the state {at}");
+        }
+    }
+
+    #[test]
+    #[should_panic(expected = "0000000A was not made in play")]
+    fn the_form_of_a_plugin_cannot_be_put_back() {
+        let id = FormId::from_parts(0, 10).unwrap();
+        Stores::new().put_back(id, Lid(String::new()));
     }
 
     #[test]
