@@ -7,6 +7,8 @@
 
 #![allow(dead_code, reason = "every test uses a part of it")]
 
+pub mod cells;
+
 use std::collections::BTreeMap;
 
 use nvdata_testkit::plugin_file::RecordSpec;

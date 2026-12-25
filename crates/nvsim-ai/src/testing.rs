@@ -11,7 +11,7 @@ use nvsim_world::Space;
 
 use crate::ground::{Marks, Mesh, Parts, RawTriangle, joint};
 use crate::made::Drawn;
-use crate::{Doorway, Grounds, Piece};
+use crate::{Doorway, Grounds, Piece, Spot};
 
 /// The forms of this crate that a plugin with these records gives, and what is wrong with it.
 pub fn table(records: &[RecordSpec]) -> (FormTable, Vec<String>) {
@@ -60,6 +60,12 @@ pub fn mesh(drawn: &Drawn) -> Arc<Mesh> {
 /// The room with this number.
 pub fn room(local: u32) -> Space {
     Space::Inside(id(0, local))
+}
+
+/// A place in the room with this number.
+pub fn spot(cell: u32, at: [f32; 3]) -> Spot {
+    let space = room(cell);
+    Spot { space, at }
 }
 
 /// Grounds of these drawings, each with its number and the room in which it lies.

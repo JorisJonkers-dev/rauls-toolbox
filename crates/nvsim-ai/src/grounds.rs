@@ -2,7 +2,7 @@
 
 //! [`Grounds`]: every mesh of a game, with the joints between them and the doors that lead from one to another.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use nvdata_resolve::FormId;
@@ -88,6 +88,8 @@ pub struct Grounds {
     boxes: Vec<[[f64; 2]; 2]>,
     /// The meshes of a space, in the order of their numbers.
     in_space: BTreeMap<Space, Vec<u32>>,
+    /// Of every corner of every triangle, whether the ground ends there: one bit for each corner.
+    edges: Vec<Vec<u8>>,
     exits: BTreeMap<(u32, u16), Vec<Exit>>,
     /// The places at which somebody arrives through a door, by their space.
     arrivals: BTreeMap<Space, Vec<Point>>,
@@ -111,6 +113,7 @@ impl Grounds {
             let same = grounds.in_space.entry(piece.space).or_default();
             same.push(number);
         }
+        grounds.edges = grounds.find_edges();
         let mut exits: BTreeMap<_, Vec<_>> = BTreeMap::new();
         for (number, piece) in (0..).zip(&grounds.pieces) {
             for &(id, triangle) in piece.mesh.doors() {
@@ -175,6 +178,46 @@ impl Grounds {
             turn: way.turn,
             lands: self.nearest(way.to)?,
         })
+    }
+
+    /// Finds the corners at which the ground ends. It ends there for every triangle that has the corner, also for one of
+    /// another mesh behind a border, whose corner lies at the same place.
+    fn find_edges(&self) -> Vec<Vec<u8>> {
+        let place = |at: Point| at.map(f64::to_bits);
+        let mut ends = BTreeSet::new();
+        let every = || {
+            let pieces = (0..).zip(&self.pieces);
+            pieces.flat_map(|(mesh, piece)| {
+                let triangles = (0..).zip(piece.mesh.triangles());
+                triangles.map(move |(triangle, found)| (piece, mesh, triangle, found))
+            })
+        };
+        for (piece, mesh, triangle, found) in every() {
+            let corners = piece.mesh.corners_of(found);
+            for side in (0..3).filter(|side| self.behind(mesh, triangle, *side).is_none()) {
+                if is_ground(found) {
+                    ends.extend(
+                        [side, (side + 1) % 3].map(|corner| (piece.space, place(corners[corner]))),
+                    );
+                }
+            }
+        }
+        let mut edges = vec![Vec::new(); self.pieces.len()];
+        for (piece, mesh, _, found) in every() {
+            let corners = piece.mesh.corners_of(found);
+            let ends = |corner: usize| ends.contains(&(piece.space, place(corners[corner])));
+            let bits = (0..3).map(|corner| u8::from(ends(corner)) << corner);
+            edges[mesh as usize].push(bits.sum());
+        }
+        edges
+    }
+
+    /// Whether the ground ends at each of the corners of a triangle.
+    #[must_use]
+    pub fn edges(&self, mesh: u32, triangle: u16) -> Option<[bool; 3]> {
+        let edges = self.edges.get(usize::try_from(mesh).ok()?)?;
+        let bits = edges.get(usize::from(triangle))?;
+        Some([0, 1, 2].map(|corner| bits & (1 << corner) != 0))
     }
 
     /// The meshes, in the order of their numbers.
@@ -349,16 +392,11 @@ mod tests {
 
     use super::*;
     use crate::made::{Drawn, teleport};
-    use crate::testing::{grounds, room};
+    use crate::testing::{grounds, room, spot};
     use nvdata_testkit::plugin_file::{PluginFile, RecordSpec};
     use nvsim_core::{FormKinds, FormTable};
 
     const SIDE: f32 = 128.0;
-
-    fn spot(cell: u32, at: [f32; 3]) -> Spot {
-        let space = room(cell);
-        Spot { space, at }
-    }
 
     /// Two meshes of one room whose borders touch.
     fn joined() -> [Drawn; 2] {
@@ -387,6 +425,23 @@ mod tests {
         wrong.links[0].2 = 2;
         let wrong = grounds(&[(1, 9, &wrong), (2, 9, &east)], &[]);
         assert_eq!(wrong.behind(0, 0, 1), None);
+    }
+
+    #[test]
+    fn the_ground_ends_at_the_corners_of_a_wall_also_for_the_mesh_beside_it() {
+        // Two rows of two squares, and a hole in the other mesh that touches the border in its middle.
+        let mut west = Drawn::squares(&["..", ".."], SIDE, [0.0; 3]);
+        let mut east = Drawn::squares(&["..", "#."], SIDE, [2.0 * SIDE, 0.0, 0.0]);
+        Drawn::join((&mut west, 1), (&mut east, 2));
+        let grounds = grounds(&[(1, 9, &west), (2, 9, &east)], &[]);
+        let [first, second] = west.at(0, 0);
+        // South and west, south and east, north and east: only the last is in the middle of the ground.
+        assert_eq!(grounds.edges(0, first), Some([true, true, false]));
+        assert_eq!(grounds.edges(0, second), Some([true, false, true]));
+        let [first, _] = west.at(1, 1);
+        assert_eq!(grounds.edges(0, first), Some([false, true, true]));
+        assert_eq!(grounds.edges(0, 99), None);
+        assert_eq!(grounds.edges(9, 0), None);
     }
 
     #[test]

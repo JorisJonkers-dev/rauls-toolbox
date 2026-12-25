@@ -14,6 +14,13 @@ pub fn point(at: [f32; 3]) -> Point {
     at.map(f64::from)
 }
 
+/// The nearest place that a store can hold.
+#[must_use]
+pub fn stored(at: Point) -> [f32; 3] {
+    #[allow(clippy::cast_possible_truncation, reason = "the nearest is wanted")]
+    at.map(|number| number as f32)
+}
+
 /// How far it is, over the ground and up.
 #[must_use]
 pub fn length(from: Point, to: Point) -> f64 {
