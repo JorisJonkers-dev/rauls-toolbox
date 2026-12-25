@@ -738,6 +738,27 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_refusal_counts_the_categories_that_it_leaves_out_only_when_there_are_some() {
+        let said = |count: u32| {
+            let known: Vec<Category> = (1..=count)
+                .map(|id| Category {
+                    id,
+                    name: format!("Kind{id}"),
+                    nexus_ids: String::new(),
+                    parent: 0,
+                })
+                .collect();
+            category(&known, "Trees").unwrap_err()
+        };
+        assert!(said(20).ends_with("Kind20 (20)"), "{}", said(20));
+        assert!(
+            said(21).ends_with("Kind20 (20), and 1 more"),
+            "{}",
+            said(21)
+        );
+    }
+
     fn instance(temp: &TempDir) -> PathBuf {
         let base = temp.path().join("base");
         BaseBuilder::steam().write(&base);
