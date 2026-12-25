@@ -3,10 +3,11 @@
 //! What the tests of this crate share.
 
 use nvdata_resolve::FormId;
+use nvdata_testkit::plugin_file::RecordSpec;
 use nvsim_core::{CommandEnvelope, CommandSource, Grants};
-use nvsim_testkit::{Plugins, object, placed, schema};
-use nvsim_world::WorldCommand;
+use nvsim_testkit::{Plugins, cell, id, object, placed, schema};
 use nvsim_world::commands::{move_, place};
+use nvsim_world::{Space, WorldCommand};
 
 use crate::{Command, Setup, Simulation};
 
@@ -29,9 +30,9 @@ pub fn two_places() -> Plugins {
     Plugins::new(&[("Base.esm", &[], &records)])
 }
 
-/// One plugin with the object 7 and a reference to it.
+/// One plugin with the object 7, a reference to it, and a [`room`].
 pub fn one_object() -> Plugins {
-    let records = [object(7), placed(0x10, 7, [1.0; 3])];
+    let records = [object(7), placed(0x10, 7, [1.0; 3]), room()];
     Plugins::new(&[("Base.esm", &[], &records)])
 }
 
@@ -48,9 +49,17 @@ pub fn moved(reference: FormId, to: [f32; 3]) -> Command {
     WorldCommand::from(move_::Command { reference, to }).into()
 }
 
-/// A command that places a reference.
+const ROOM: u32 = 0x80;
+
+/// The cell in which [`made`] places a reference. The first plugin has to have it.
+pub fn room() -> RecordSpec {
+    cell(ROOM, None)
+}
+
+/// A command that places a reference in the [`room`].
 pub fn made(base: FormId, at: [f32; 3]) -> Command {
-    WorldCommand::from(place::Command { base, at }).into()
+    let space = Space::Inside(id(0, ROOM));
+    WorldCommand::from(place::Command { base, space, at }).into()
 }
 
 /// Commands of the lab.

@@ -198,6 +198,7 @@ fn an_id_that_a_damaged_section_could_name_is_not_free() {
             "Base.esm",
             &[],
             &[
+                crate::testing::room(),
                 nvsim_testkit::object(7),
                 nvsim_testkit::placed(0x10, 7, [1.0; 3]),
             ],

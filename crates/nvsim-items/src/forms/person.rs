@@ -4,6 +4,7 @@
 
 use nvdata_resolve::FormId;
 use nvsim_core::{Form, FormError, FormKind, FormKinds, FormRecord, Forms};
+use nvsim_world::Space;
 
 const BASE: [u8; 4] = *b"NAME";
 
@@ -14,6 +15,8 @@ const BASE: [u8; 4] = *b"NAME";
 struct Person<const KIND: u32> {
     /// Who it is, which several in the world can share.
     base: FormId,
+    /// The worldspace or the room in which the plugin puts it.
+    space: Option<Space>,
 }
 
 impl<const KIND: u32> Form for Person<KIND> {
@@ -25,7 +28,8 @@ impl<const KIND: u32> Form for Person<KIND> {
             subrecord: BASE,
             reason: "names nobody".to_owned(),
         })?;
-        Ok(Self { base })
+        let space = Space::of_record(record);
+        Ok(Self { base, space })
     }
 }
 
@@ -42,6 +46,12 @@ pub fn register(kinds: &mut FormKinds) {
 pub(crate) fn base(forms: Forms<'_>, id: FormId) -> Option<FormId> {
     let human = forms.get::<Human>(id).map(|human| human.base);
     human.or_else(|| forms.get::<Creature>(id).map(|creature| creature.base))
+}
+
+/// The space in which the person or the creature with this id is.
+pub(crate) fn space(forms: Forms<'_>, id: FormId) -> Option<Space> {
+    let human = forms.get::<Human>(id).and_then(|human| human.space);
+    human.or_else(|| forms.get::<Creature>(id)?.space)
 }
 
 #[cfg(test)]

@@ -28,5 +28,9 @@ nvdata-land = { path = "../nvdata-land", features = ["writer"] }
 nvdata-testkit = { path = "../nvdata-testkit" }
 nvsim-testkit = { path = "../nvsim-testkit" }
 
+[[bench]]
+name = "attend"
+harness = false
+
 [lints]
 workspace = true

@@ -26,10 +26,10 @@ use nvsim_testkit::script::{
     Arg, Ins, Line, On, Part, Script, Var, a_global, constant, count, global, num, op, scripted,
     set, set_global, var,
 };
-use nvsim_testkit::{Plugins, id, object, placed, schema};
-use nvsim_world::WorldCommand;
+use nvsim_testkit::{Plugins, cell, id, object, placed, schema};
 use nvsim_world::commands::place;
 use nvsim_world::stores::positions::POSITIONS;
+use nvsim_world::{Space, WorldCommand};
 
 /// The rows that the scripts of these tests call.
 const ROWS: &str = r#"
@@ -99,6 +99,7 @@ fn start(plugins: &Plugins, systems: Vec<Box<dyn SimSystem<Event>>>) -> Simulati
 
 const SCRIPT: u32 = 0x20;
 const LAMP: u32 = 7;
+const ROOM: u32 = 0x40;
 /// Two references to the lamp. The script of each counts, and it tells the first one what it has.
 const FIRST: u32 = 0x10;
 const SECOND: u32 = 0x11;
@@ -142,6 +143,7 @@ fn plugins() -> Plugins {
         busy().record(SCRIPT),
         scripted(LAMP, SCRIPT),
         object(8),
+        cell(ROOM, None),
         placed(FIRST, LAMP, [1.0; 3]),
         placed(SECOND, LAMP, [2.0; 3]),
         placed(0x12, 8, [3.0; 3]),
@@ -157,8 +159,8 @@ fn tick(game: &mut Simulation) -> Sha256 {
     let sim = game.sim_mut();
     let next = sim.next_tick();
     if next == Tick(5) {
-        let (base, at) = (id(0, LAMP), [9.0; 3]);
-        let command = Command::from(WorldCommand::from(place::Command { base, at }));
+        let (base, space, at) = (id(0, LAMP), Space::Inside(id(0, ROOM)), [9.0; 3]);
+        let command = Command::from(WorldCommand::from(place::Command { base, space, at }));
         sim.queue(CommandEnvelope {
             source: CommandSource::Lab,
             seq: 1,
