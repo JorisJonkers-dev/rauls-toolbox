@@ -15,12 +15,17 @@
 //! 6. the [`WorldSection`] of a save holds the references that do not stand where they were put first, and those that
 //!    were made in play.
 //!
+//! Cells and their land come from the plugins and never change: a [`CellForm`](forms::cell::CellForm) and a
+//! [`LandForm`](forms::land::LandForm), and a [`CellRow`](rows::cell::CellRow) for readers outside.
+//!
 //! Each of these is one file in the folder of its kind, and the build finds the files. The README says how to add one.
 
 #![forbid(unsafe_code)]
 
+mod ground;
 mod position;
 mod section;
+mod space;
 #[cfg(test)]
 mod testing;
 
@@ -28,8 +33,10 @@ use nvsim_core::{Level, Permission};
 
 pub use commands::WorldCommand;
 pub use events::WorldEvent;
+pub use ground::{Ground, Layer, Quarter};
 pub use position::{NotAPosition, Position};
 pub use section::WorldSection;
+pub use space::Space;
 
 /// The permission to change what is in the world, `world.write`.
 pub const WRITE: Permission = Permission::new("world", Level::Write);

@@ -12,7 +12,14 @@ use nvdata_resolve::{
 };
 
 use super::problem::Faults;
-use super::{Fault, Limits, RecordPlace};
+use super::{ChildGroup, Children, Fault, Limits, RecordPlace};
+
+/// The types of group that hold the children of a worldspace, a cell and a topic; the label of each is the id of that
+/// record.
+/// `[observed]`: claim C8 of `specs/esm/container.md`.
+const WORLD_CHILDREN: u32 = 1;
+const CELL_CHILDREN: u32 = 6;
+const TOPIC_CHILDREN: u32 = 7;
 
 /// The size of a record header as an offset.
 const HEADER: u64 = RECORD_HEADER_SIZE as u64;
@@ -34,6 +41,10 @@ pub struct ScannedPlugin {
     pub(super) versions: Vec<RecordVersion<RecordPlace>>,
     /// The records with the id 0, in the order of the file.
     pub(super) nameless: Vec<RecordVersion<RecordPlace>>,
+    /// The groups that say whose child a record is.
+    pub(super) children: Children,
+    /// How many of them name a cell, a worldspace or a topic that cannot be there, and where the first is.
+    pub(super) lost_groups: Option<(usize, u64)>,
     /// The versions and the nameless records that the walk found.
     pub(super) found: usize,
     /// Whether every byte of the file was understood, so that a record that is not here is not in the plugin.
@@ -49,6 +60,8 @@ impl ScannedPlugin {
             masters: None,
             versions: Vec::new(),
             nameless: Vec::new(),
+            children: Children::default(),
+            lost_groups: None,
             found: 0,
             whole: false,
             left_out: false,
@@ -60,8 +73,16 @@ impl ScannedPlugin {
     pub(super) fn leave_out(&mut self) {
         self.versions = Vec::new();
         self.nameless = Vec::new();
+        self.children = Children::default();
+        self.lost_groups = None;
         self.whole = false;
         self.left_out = true;
+    }
+
+    /// Counts a group of children whose cell, worldspace or topic is not there.
+    pub(super) fn lose_group(&mut self, offset: u64) {
+        let (groups, first) = self.lost_groups.unwrap_or((0, offset));
+        self.lost_groups = Some((groups + 1, first.min(offset)));
     }
 
     /// The master list, and what was wrong.
@@ -211,6 +232,10 @@ impl<R: Read + Seek> Walk<'_, R> {
         }
         self.plugin.versions.shrink_to_fit();
         self.plugin.nameless.shrink_to_fit();
+        let children = &mut self.plugin.children;
+        children.cells.shrink_to_fit();
+        children.worlds.shrink_to_fit();
+        children.topics.shrink_to_fit();
         self.plugin.found = self.plugin.versions.len() + self.plugin.nameless.len();
         self.plugin.masters = Some(masters);
         done
@@ -262,6 +287,7 @@ impl<R: Read + Seek> Walk<'_, R> {
                         // As in a file that was cut: what is there is still read, up to the end of what holds it.
                         self.leave_out(overrun, self.at, self.at)?;
                     }
+                    self.children(masters, &header, offset, inside.min(end));
                     ends.push(inside.min(end));
                 }
             } else if !is_record_type(header.sig) {
@@ -280,6 +306,21 @@ impl<R: Read + Seek> Walk<'_, R> {
             }
         }
         Ok(())
+    }
+
+    /// Keeps where a group is when it holds the children of a cell, a worldspace or a topic.
+    fn children(&mut self, masters: &MasterMap, header: &RecordHeader, offset: u64, end: u64) {
+        // In the header of a group the label is where a record has its flags, and the type where it has its id.
+        let groups = match header.form_id.as_u32() {
+            WORLD_CHILDREN => &mut self.plugin.children.worlds,
+            CELL_CHILDREN => &mut self.plugin.children.cells,
+            TOPIC_CHILDREN => &mut self.plugin.children.topics,
+            _ => return,
+        };
+        match masters.resolve(RawFormId::new(header.flags)) {
+            Ok(of) => groups.push(ChildGroup { offset, end, of }),
+            Err(_) => self.plugin.lose_group(offset),
+        }
     }
 
     fn record(&mut self, masters: &MasterMap, header: &RecordHeader, offset: u64) {

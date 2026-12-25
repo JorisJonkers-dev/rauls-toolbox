@@ -7,10 +7,10 @@ use std::sync::Arc;
 use nvdata_resolve::FormId;
 use nvsim_core::{Forms, Projection, StoreKey};
 
-use crate::Position;
 use crate::forms::object;
 use crate::forms::reference::ReferenceForm;
 use crate::stores::positions::POSITIONS;
+use crate::{Position, Space};
 
 /// A placed reference, for whoever shows or follows it.
 #[derive(Debug, Clone, PartialEq)]
@@ -22,6 +22,8 @@ pub struct ReferenceRow {
     pub model: Option<Arc<str>>,
     /// Where it stands.
     pub position: Position,
+    /// What its position counts in. Nothing for one of which nobody says it: see [`ReferenceForm::space`].
+    pub space: Option<Space>,
 }
 
 impl Projection for ReferenceRow {
@@ -35,8 +37,10 @@ impl Projection for ReferenceRow {
     /// that, so it is a fault in the code of this crate.
     fn row(id: FormId, position: &Position, forms: Forms<'_>) -> Self {
         let form = forms.get::<ReferenceForm>(id);
-        let base = form.expect("what has a position is a reference").base;
+        let form = form.expect("what has a position is a reference");
+        let base = form.base;
         Self {
+            space: form.space,
             base,
             model: object::model(forms, base),
             position: *position,
@@ -71,6 +75,7 @@ mod tests {
             base,
             model,
             position,
+            space: None,
         };
         (id(0, local), row)
     }

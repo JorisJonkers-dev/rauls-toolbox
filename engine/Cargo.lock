@@ -3388,6 +3388,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvdata-land"
+version = "0.0.0"
+dependencies = [
+ "workspace-hack",
+]
+
+[[package]]
 name = "nvdata-nif"
 version = "0.0.0"
 dependencies = [
@@ -3856,6 +3863,7 @@ name = "nvsim-world"
 version = "0.0.0"
 dependencies = [
  "nvbase-discover",
+ "nvdata-land",
  "nvdata-records",
  "nvdata-resolve",
  "nvsim-core",

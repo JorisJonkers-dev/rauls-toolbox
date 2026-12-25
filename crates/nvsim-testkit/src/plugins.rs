@@ -66,9 +66,21 @@ impl Plugins {
     /// Panics when two plugins have one name, or a master is not there.
     #[must_use]
     pub fn new(plugins: &[Plugin<'_>]) -> Self {
-        let names = plugins.iter().map(|(name, ..)| name);
+        let files = plugins.iter().map(|plugin| (plugin.0, file(plugin)));
+        Self::from_files(&files.collect::<Vec<_>>())
+    }
+
+    /// The plugins of these files, in this order, each with its name. That is for a plugin whose records lie in groups of
+    /// their own, such as those that [`worldspace`](crate::worldspace) and [`inner_cells`](crate::inner_cells) make.
+    ///
+    /// # Panics
+    ///
+    /// Panics like [`Plugins::new`].
+    #[must_use]
+    pub fn from_files(files: &[(&str, PluginFile)]) -> Self {
+        let names = files.iter().map(|(name, _)| name);
         let order = LoadOrder::from_names(names).expect("names of plugins");
-        let files: Vec<Vec<u8>> = plugins.iter().map(file).collect();
+        let files: Vec<Vec<u8>> = files.iter().map(|(_, file)| file.build()).collect();
         let limits = Limits::DEFAULT;
         let mut loader = TableLoader::new(&order, limits);
         for (key, bytes) in order.iter().zip(&files) {
@@ -107,12 +119,11 @@ impl Plugins {
     }
 }
 
-fn file((_, masters, records): &Plugin<'_>) -> Vec<u8> {
+fn file((_, masters, records): &Plugin<'_>) -> PluginFile {
     let start = PluginFile::new();
     let file = masters.iter().fold(start, |file, name| file.master(name));
     let records = records.iter().cloned();
     file.group(records.fold(GroupSpec::top(b"CELL"), GroupSpec::record))
-        .build()
 }
 
 #[cfg(test)]

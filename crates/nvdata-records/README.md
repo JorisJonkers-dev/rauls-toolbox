@@ -26,6 +26,11 @@ keeps the offset of each record, on any thread; `TableLoader` joins the scans; `
 when it is asked for. The same files give the same table and the same problems in any order of reading. Which version
 counts is decided in `nvdata-resolve`, not here.
 
+A record does not say in which cell or worldspace it is; only the group around it does. The walk keeps where those groups
+are, and `LoadedTable::cell_of` and `world_of` answer for one version. A persistent reference of a worldspace is a child of the
+one cell that stands for the whole worldspace, so only its position says where it stands. `LoadedTable::topic_of` says the
+same of a line of dialogue and its topic.
+
 A damaged plugin does not stop the rest. Each `Problem` names the plugin and says what is left out:
 
 | What is wrong | What is kept |
@@ -36,6 +41,7 @@ A damaged plugin does not stop the rest. Each `Problem` names the plugin and say
 | A master is not in the load order | The records of the plugin that do not belong to that master |
 | An id counts to a master that the plugin does not have ([#33](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/33)) | Every other record |
 | An id of a master that does not define it, an id twice in one plugin, or a record that changes its type | All of it; the problem is only told |
+| A group of children names a cell, a worldspace or a topic that is no such record | Every record in it, and nothing says to which one it belongs |
 | The load order holds more than 16 million versions | The plugins before the one that passes the limit |
 
 One limit is known: the walk takes four capitals, digits or underscores for a record type. After a size that is too small,

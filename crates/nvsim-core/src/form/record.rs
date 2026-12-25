@@ -23,6 +23,15 @@ pub struct FormRecord<'a> {
     subrecords: Vec<Subrecord>,
     schema: &'a Schema,
     masters: &'a MasterMap,
+    parents: Parents,
+}
+
+/// Whose child a record is.
+#[derive(Debug, Clone, Copy, Default)]
+pub(super) struct Parents {
+    pub(super) cell: Option<FormId>,
+    pub(super) world: Option<FormId>,
+    pub(super) topic: Option<FormId>,
 }
 
 impl<'a> FormRecord<'a> {
@@ -32,6 +41,7 @@ impl<'a> FormRecord<'a> {
         record: &Record<'_>,
         schema: &'a Schema,
         masters: &'a MasterMap,
+        parents: Parents,
     ) -> Result<Self, FormError> {
         Ok(Self {
             id,
@@ -40,6 +50,7 @@ impl<'a> FormRecord<'a> {
             subrecords: record.subrecords().map_err(FormError::Container)?,
             schema,
             masters,
+            parents,
         })
     }
 
@@ -53,6 +64,30 @@ impl<'a> FormRecord<'a> {
     #[must_use]
     pub const fn flags(&self) -> u32 {
         self.flags
+    }
+
+    /// The cell whose child the record is, such as the one that a reference or a land belongs to. It comes from the
+    /// plugin whose version counts. Nothing for a record that is in no cell.
+    ///
+    /// A persistent reference of a worldspace gives the one cell that stands for the whole worldspace, so where such a
+    /// reference is comes from its position and never from here: see [`LoadedTable::cell_of`].
+    ///
+    /// [`LoadedTable::cell_of`]: nvdata_records::table::LoadedTable::cell_of
+    #[must_use]
+    pub const fn cell(&self) -> Option<FormId> {
+        self.parents.cell
+    }
+
+    /// The worldspace whose child the record is. Nothing for an inner cell and what is in one.
+    #[must_use]
+    pub const fn world(&self) -> Option<FormId> {
+        self.parents.world
+    }
+
+    /// The topic whose child the record is, for a line of dialogue.
+    #[must_use]
+    pub const fn topic(&self) -> Option<FormId> {
+        self.parents.topic
     }
 
     /// All subrecords in the order of the file, for a form whose subrecords belong together in groups.
@@ -157,7 +192,12 @@ mod tests {
         let Node::Record(record) = &group.children[0] else {
             panic!("a group with one record")
         };
-        check(FormRecord::new(id(2, 0x10), record, &schema(), &masters).unwrap())
+        let parents = Parents {
+            cell: Some(id(1, 0x30)),
+            world: None,
+            topic: None,
+        };
+        check(FormRecord::new(id(2, 0x10), record, &schema(), &masters, parents).unwrap())
     }
 
     fn data(count: u32) -> Value {

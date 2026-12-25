@@ -25,7 +25,9 @@ mod scan;
 use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
 
-use nvdata_resolve::{FormId, LoadOrder, MasterMap, PluginSlot, RecordTable, RecordVersion};
+use nvdata_resolve::{
+    FormId, LoadOrder, MasterMap, PluginSlot, RecordKind, RecordTable, RecordVersion,
+};
 
 pub use body::{BodyError, BodyReader};
 use problem::Faults;
@@ -67,6 +69,33 @@ impl Default for Limits {
 pub struct RecordPlace {
     /// The offset of the record header.
     pub offset: u64,
+}
+
+/// Where in a plugin the children of one cell, one worldspace or one topic are.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct ChildGroup {
+    /// The offset of the group.
+    offset: u64,
+    /// The offset behind its last child.
+    end: u64,
+    /// The cell, the worldspace or the topic.
+    of: FormId,
+}
+
+/// The groups of one plugin that say whose child a record is, each list in the order of the file.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+struct Children {
+    cells: Vec<ChildGroup>,
+    worlds: Vec<ChildGroup>,
+    topics: Vec<ChildGroup>,
+}
+
+/// The parent of what is at this offset. Such groups do not lie in one another, so it is the last one that begins before
+/// it. In a damaged plugin in which they do, what comes after the inner one has no parent.
+fn parent(groups: &[ChildGroup], offset: u64) -> Option<FormId> {
+    let begun = groups.partition_point(|group| group.offset < offset);
+    let last = groups[..begun].last()?;
+    (offset < last.end).then_some(last.of)
 }
 
 /// Collects the scans of the plugins of one load order.
@@ -129,14 +158,18 @@ impl<'o> TableLoader<'o> {
         }
         let table = RecordTable::new(versions);
         self.check(&table);
+        self.check_parents(&table);
 
         let mut masters = Vec::with_capacity(self.order.len());
+        let mut children = Vec::with_capacity(self.order.len());
         let mut problems = Vec::new();
         for key in self.order.iter() {
-            let scanned = self
+            let mut scanned = self
                 .order
                 .slot_of(key)
                 .and_then(|slot| self.plugins.remove(&slot));
+            let groups = scanned.as_mut().map(|plugin| &mut plugin.children);
+            children.push(groups.map_or_else(Children::default, std::mem::take));
             let (map, faults) = match scanned {
                 Some(plugin) => plugin.finish(self.limits.max_versions),
                 None => (None, vec![Fault::NotRead]),
@@ -152,6 +185,38 @@ impl<'o> TableLoader<'o> {
             nameless,
             problems,
             masters,
+            children,
+        }
+    }
+
+    /// Lets go of the groups whose cell, worldspace or topic is no such record, and counts them.
+    fn check_parents(&mut self, table: &RecordTable<RecordPlace>) {
+        let is = |id, kind: &[u8; 4]| {
+            let version = table.winner(id);
+            version.is_some_and(|version| version.kind == RecordKind::new(*kind))
+        };
+        for plugin in self.plugins.values_mut() {
+            let mut lost = Vec::new();
+            let Children {
+                cells,
+                worlds,
+                topics,
+            } = &mut plugin.children;
+            for (groups, kind) in [(cells, b"CELL"), (worlds, b"WRLD"), (topics, b"DIAL")] {
+                groups.retain(|group| {
+                    let there = is(group.of, kind);
+                    if !there {
+                        lost.push(group.offset);
+                    }
+                    there
+                });
+            }
+            for offset in lost {
+                plugin.lose_group(offset);
+            }
+            if let Some((groups, offset)) = plugin.lost_groups {
+                plugin.faults.push(Fault::LostGroups { groups, offset });
+            }
         }
     }
 
@@ -227,6 +292,8 @@ pub struct LoadedTable {
     pub problems: Vec<Problem>,
     /// By position in the load order.
     masters: Vec<Option<MasterMap>>,
+    /// By position in the load order.
+    children: Vec<Children>,
 }
 
 impl LoadedTable {
@@ -235,6 +302,37 @@ impl LoadedTable {
     #[must_use]
     pub fn masters(&self, plugin: PluginSlot) -> Option<&MasterMap> {
         self.masters.get(plugin.position()?)?.as_ref()
+    }
+
+    /// The cell whose child this version of a record is: the group in which its plugin has it says so, and the record
+    /// itself does not. Ask with the version that counts, because a plugin can have the record in another cell than the
+    /// one before it. Nothing for a record that is in no such group, such as a cell itself, and for one in a group whose
+    /// cell is no record of the load order ([`Fault::LostGroups`]).
+    ///
+    /// **It is not where a persistent reference of a worldspace stands.** All of those are children of one cell that
+    /// stands for the whole worldspace, so only the position of such a reference says where it is. `[documented]` for
+    /// Oblivion: claims C8 and C9 of `specs/esm/group-hierarchy.md`.
+    #[must_use]
+    pub fn cell_of(&self, version: &RecordVersion<RecordPlace>) -> Option<FormId> {
+        parent(&self.children_in(version)?.cells, version.handle.offset)
+    }
+
+    /// The worldspace whose child this version of a record is, like [`LoadedTable::cell_of`]. A cell of a worldspace and
+    /// everything in it are its children. Nothing for an inner cell and for what is in one.
+    #[must_use]
+    pub fn world_of(&self, version: &RecordVersion<RecordPlace>) -> Option<FormId> {
+        parent(&self.children_in(version)?.worlds, version.handle.offset)
+    }
+
+    /// The topic whose child this version of a line of dialogue is, like [`LoadedTable::cell_of`]. `[documented]` for
+    /// Oblivion: claim C3 of `specs/esm/group-hierarchy.md`.
+    #[must_use]
+    pub fn topic_of(&self, version: &RecordVersion<RecordPlace>) -> Option<FormId> {
+        parent(&self.children_in(version)?.topics, version.handle.offset)
+    }
+
+    fn children_in(&self, version: &RecordVersion<RecordPlace>) -> Option<&Children> {
+        self.children.get(version.plugin.position()?)
     }
 }
 

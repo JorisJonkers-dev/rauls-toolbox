@@ -13,6 +13,7 @@ build = "build.rs"
 role = "domain"
 
 [dependencies]
+nvdata-land = { path = "../nvdata-land" }
 nvdata-records = { path = "../nvdata-records" }
 nvdata-resolve = { path = "../nvdata-resolve" }
 nvsim-core = { path = "../nvsim-core" }
@@ -23,6 +24,7 @@ workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
 nvbase-discover = { path = "../nvbase-discover" }
 
 [dev-dependencies]
+nvdata-land = { path = "../nvdata-land", features = ["writer"] }
 nvdata-testkit = { path = "../nvdata-testkit" }
 nvsim-testkit = { path = "../nvsim-testkit" }
 

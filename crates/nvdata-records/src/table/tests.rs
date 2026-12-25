@@ -180,6 +180,138 @@ fn placed_objects_in_nested_groups_are_records_of_their_own() {
     assert_eq!(holders(&loaded, id(1, 0x800)), [1]);
 }
 
+/// The group with the children of a cell (6) or a worldspace (1), of the kind that holds them in the end.
+fn children(kind: i32, of: u32) -> GroupSpec {
+    GroupSpec::new(kind, of.to_le_bytes())
+}
+
+fn cell(form_id: u32) -> RecordSpec {
+    RecordSpec::new(b"CELL", form_id)
+}
+
+fn reference(form_id: u32) -> RecordSpec {
+    RecordSpec::new(b"REFR", form_id)
+}
+
+/// A worldspace with the cell that stands for all of it, which has a persistent reference, and one cell of its grid.
+fn worldspace(world: u32, stand_in: (u32, u32), on_grid: (u32, u32)) -> GroupSpec {
+    let persistent = children(8, stand_in.0).record(reference(stand_in.1));
+    let temporary = children(9, on_grid.0).record(reference(on_grid.1));
+    let block = GroupSpec::new(5, [0; 4])
+        .record(cell(on_grid.0))
+        .group(children(6, on_grid.0).group(temporary));
+    GroupSpec::top(b"WRLD")
+        .record(RecordSpec::new(b"WRLD", world))
+        .group(
+            children(1, world)
+                .record(cell(stand_in.0))
+                .group(children(6, stand_in.0).group(persistent))
+                .group(GroupSpec::new(4, [0; 4]).group(block)),
+        )
+}
+
+/// The cell and the worldspace of the version that counts.
+fn parents(loaded: &LoadedTable, id: FormId) -> [Option<FormId>; 2] {
+    let version = loaded.table.winner(id).unwrap();
+    [loaded.cell_of(version), loaded.world_of(version)]
+}
+
+#[test]
+fn a_record_is_the_child_of_the_cell_and_the_worldspace_around_it() {
+    let inner = GroupSpec::new(3, [0; 4])
+        .record(cell(0x20))
+        .group(children(6, 0x20).group(children(9, 0x20).record(reference(0x21))))
+        .record(cell(0x22));
+    let inner = GroupSpec::top(b"CELL").group(GroupSpec::new(2, [0; 4]).group(inner));
+    let bytes = PluginFile::new()
+        .group(inner)
+        .group(worldspace(0x10, (0x11, 0x12), (0x13, 0x14)))
+        .build();
+    let loaded = load(&[("Base.esm", bytes)]);
+    assert_eq!(loaded.problems, []);
+    let base = |local| Some(id(0, local));
+    let of = |local| parents(&loaded, id(0, local));
+    assert_eq!(of(0x21), [base(0x20), None]);
+    assert_eq!(of(0x14), [base(0x13), base(0x10)]);
+    // A cell lies in its worldspace and in no cell, and neither does the one after the children of another.
+    assert_eq!([of(0x13), of(0x11)], [[None, base(0x10)]; 2]);
+    assert_eq!([of(0x20), of(0x22), of(0x10)], [[None, None]; 3]);
+}
+
+#[test]
+fn a_persistent_reference_of_a_worldspace_gives_the_cell_that_stands_for_all_of_it() {
+    let bytes = PluginFile::new()
+        .group(worldspace(0x10, (0x11, 0x12), (0x13, 0x14)))
+        .build();
+    let loaded = load(&[("Base.esm", bytes)]);
+    let [cell, world] = parents(&loaded, id(0, 0x12));
+    assert_eq!([cell, world], [Some(id(0, 0x11)), Some(id(0, 0x10))]);
+}
+
+#[test]
+fn the_plugin_of_the_version_says_which_cell_it_is() {
+    let base = PluginFile::new()
+        .group(worldspace(0x10, (0x11, 0x12), (0x13, 0x14)))
+        .build();
+    // The mod has the reference in an inner cell of its own.
+    let own = GroupSpec::top(b"CELL")
+        .record(cell(0x0100_0001))
+        .group(children(6, 0x0100_0001).record(reference(0x14)));
+    let own = PluginFile::new().master("Base.esm").group(own).build();
+    let loaded = load(&[("Base.esm", base), ("Mod.esp", own)]);
+    assert_eq!(loaded.problems, []);
+    let moved = id(0, 0x14);
+    assert_eq!(parents(&loaded, moved), [Some(id(1, 1)), None]);
+    let first = &loaded.table.versions(moved)[0];
+    assert_eq!(loaded.cell_of(first), Some(id(0, 0x13)));
+}
+
+#[test]
+fn a_line_of_dialogue_is_the_child_of_the_topic_around_it() {
+    let line = |form_id| RecordSpec::new(b"INFO", form_id);
+    let topic = |form_id| RecordSpec::new(b"DIAL", form_id);
+    let group = GroupSpec::top(b"DIAL")
+        .record(topic(0x30))
+        .group(children(7, 0x30).record(line(0x31)).record(line(0x32)))
+        .record(topic(0x33))
+        // It names a line and no topic.
+        .group(children(7, 0x31).record(line(0x34)));
+    let bytes = PluginFile::new().group(group).build();
+    let loaded = load(&[("Base.esm", bytes)]);
+    let of = |local| loaded.topic_of(loaded.table.winner(id(0, local)).unwrap());
+    let first = Some(id(0, 0x30));
+    assert_eq!([of(0x30), of(0x31), of(0x32)], [None, first, first]);
+    assert_eq!([of(0x33), of(0x34)], [None; 2]);
+    let [("Base.esm", Fault::LostGroups { groups: 1, .. })] = faults(&loaded)[..] else {
+        panic!("{:?}", loaded.problems)
+    };
+}
+
+#[test]
+fn a_group_of_something_that_is_no_cell_is_counted_and_passed_over() {
+    let within = |of, held| children(6, of).record(reference(held));
+    let group = GroupSpec::top(b"CELL")
+        .record(cell(0x20))
+        // One is not there, one is a reference, one counts to a master that the plugin does not have.
+        .group(within(0x99, 1))
+        .group(within(1, 2))
+        .group(within(0x0500_0020, 3))
+        .group(children(1, 0x20).record(reference(4)))
+        .group(within(0x20, 5));
+    let bytes = PluginFile::new().group(group).build();
+    let first = position(&bytes, &0x99_u32.to_le_bytes()) as u64 - 8;
+    let loaded = load(&[("Base.esm", bytes)]);
+    let lost = Fault::LostGroups {
+        groups: 4,
+        offset: first,
+    };
+    assert_eq!(faults(&loaded), [("Base.esm", &lost)]);
+    for held in 1..5 {
+        assert_eq!(parents(&loaded, id(0, held)), [None, None]);
+    }
+    assert_eq!(parents(&loaded, id(0, 5)), [Some(id(0, 0x20)), None]);
+}
+
 #[test]
 fn a_cut_plugin_keeps_what_was_before_the_cut_and_the_rest_loads() {
     let whole = plugin(&[], vec![weapon(0x10), weapon(0x11)]);

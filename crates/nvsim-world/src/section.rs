@@ -63,7 +63,12 @@ impl DomainSection for WorldSection {
             match ids {
                 (Some(id), Some(base)) if is_object(stores.forms(), base) => {
                     let position = *position;
-                    stores.put_back(id, ReferenceForm { base, position });
+                    let form = ReferenceForm {
+                        base,
+                        position,
+                        space: None,
+                    };
+                    stores.put_back(id, form);
                     let mut positions = stores.get_mut(POSITIONS).at(Tick(0), &Start::ORIGIN);
                     positions.insert(id, position);
                     false

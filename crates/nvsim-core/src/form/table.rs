@@ -12,6 +12,7 @@ use nvdata_records::table::{BodyReader, LoadedTable, RecordPlace};
 use nvdata_resolve::{FormId, FormKey, LoadOrder, MasterMap, PluginKey, PluginSlot, RecordVersion};
 
 use super::overrides::Codec;
+use super::record::Parents;
 use super::{
     Form, FormError, FormFault, FormKind, FormKinds, FormProblem, FormRecord, KindTwice, KnownForm,
 };
@@ -121,6 +122,7 @@ impl FormTable {
         };
         let mut building = Building {
             order,
+            loaded,
             schema,
             converters: kinds.by_kind.iter().map(start).collect(),
             problems: Vec::new(),
@@ -252,6 +254,7 @@ fn plugin_at(order: &LoadOrder, slot: PluginSlot) -> &PluginKey {
 /// A table that is being built.
 struct Building<'a> {
     order: &'a LoadOrder,
+    loaded: &'a LoadedTable,
     schema: &'a Schema,
     converters: BTreeMap<FormKind, Vec<Box<dyn Converter>>>,
     problems: Vec<FormProblem>,
@@ -308,7 +311,12 @@ impl Building<'_> {
             Ok(body) => body,
             Err(error) => return (false, vec![FormError::Body(error)]),
         };
-        let record = match FormRecord::new(version.id, &body, self.schema, masters) {
+        let parents = Parents {
+            cell: self.loaded.cell_of(version),
+            world: self.loaded.world_of(version),
+            topic: self.loaded.topic_of(version),
+        };
+        let record = match FormRecord::new(version.id, &body, self.schema, masters, parents) {
             Ok(record) => record,
             Err(error) => return (false, vec![error]),
         };
