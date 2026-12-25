@@ -125,7 +125,7 @@ may join again.
 | `ShardSnapshot` of one tick | Host | Bulk |
 | Pieces of the snapshot for a newcomer | Host | Bulk |
 | `Presence`: where another player looks and moves, for display only | All | Latest |
-| `Watch`: which conversation a player watches, and the answer they vote for, for display only | All | Latest |
+| `Watch`: the answer that a player votes for in the conversation, for display only | All | Latest |
 | `Hello`, `Offer`, `Accept`, `Admit`, `Refuse`, `Leave` | Both | Ordered |
 
 `Presence` smooths other players between ticks. It never enters the simulation.
@@ -227,14 +227,20 @@ sequenceDiagram
   each player by themselves (P17). The stage and what changes in the world still come once, and so
   does the reward: every player gets it one time, as the rule above says, however many of them
   fulfil the condition.
+- **A conversation stops the world** (P21), as it does in a game alone. While it runs, nothing moves,
+  fights or gets older for anybody, because a conversation can be forced on a player in the middle
+  of a fight, and nobody may die because they cannot leave it. Every player of the session is in it,
+  wherever their character stands, also one who joins meanwhile. An answer is a command, so it and
+  what its script changes go on. A second conversation waits for the first, and the world rests on
+  between the two, without a single tick in which somebody could be hurt. A leader who went away
+  holds nobody: the others can end the conversation together, without a choice (provisional).
 - **One player leads a conversation** (P9): the one who started it. They choose, and are the acting
-  player of what follows from it. The others can watch and stop watching when they want. Everyone
-  who watches sees who leads, and can vote for an answer that is open to the leader. The leader
-  sees the votes and decides alone (P17). Watching and voting are a matter of the display and
-  travel in `Watch`: they never enter the simulation, only the leader's choice is a command. A conversation that
-  a script starts is led by the acting player, or without one by the first player who answers.
-  When the leader leaves or dies it ends without a choice. What it did until then stays, and it can
-  be started again like any other (P17).
+  player of what follows from it. Everyone sees who leads, and can vote for an answer that is open to
+  the leader. The leader sees the votes and decides alone (P17). Voting is a matter of the display and
+  travels in `Watch`: it never enters the simulation, only the leader's choice is a command. A
+  conversation that a script starts is led by the acting player, or without one by the first player
+  who answers. When the leader leaves it ends without a choice, and the world goes on. What it did
+  until then stays, and it can be started again like any other (P17).
 - **Quest items belong to the group** (P14). They lie in a shared store that every player's
   inventory shows and can use, so no one can leave with the only key. This rule goes before the one
   on rewards and costs: a quest item is given to that store and taken from it, once. The spec of
@@ -242,7 +248,7 @@ sequenceDiagram
 - Time is skipped when everyone who was in the session at the moment of the question agrees. The
   question and each answer are commands, so every machine counts the same votes in the same tick.
   Someone who leaves does not count any more; someone who joins comes in afterwards; no answer
-  within a set time means no. Menus do not stop the time.
+  within a set time means no. Menus do not stop the time; a conversation does (P21).
 
 ## The link
 
@@ -275,7 +281,10 @@ and time (P10).
 - One player leads a conversation that costs caps, and another completes the objective. The stage
   changes once, every player has the full reward, and only the leader has paid.
 - A quest item that is given as a reward exists once, in the shared store.
-- The leader of a conversation leaves: it ends, nothing is chosen, and another player can start it.
+- The leader of a conversation leaves: it ends, nothing is chosen, the world goes on, and another
+  player can start it.
+- A conversation begins in the middle of a fight: nobody moves or is hurt until it ends, a player who
+  joins meanwhile is in it, and every machine has the same hashes.
 - A trap set by one player kills after a while, and that player is the acting one.
 - A refused command gives an answer with its `seq`, and the display goes back.
 - Recordings of commands replay to the same hashes on Linux, macOS and Windows.

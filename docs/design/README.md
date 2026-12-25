@@ -21,6 +21,7 @@ the owner confirms a page, the decisions on it that pass the test in
 | [engine-side.md](engine-side.md) | Bevy plugins, rendering, assets, input, menus, sound and settings |
 | [raul-and-tools.md](raul-and-tools.md) | Jobs, fetching, engine adapters, mod sites, and tools described as data |
 | [contracts.md](contracts.md) | The version rule for every contract, and one permission model for every guest |
+| [first-playable.md](first-playable.md) | The way from the first picture to a stretch of game that somebody can play: moving and colliding, people, cells that come and go, starting a game, and the Tasks |
 
 Lessons from the structure of other projects are in
 [research/upstream-structure-2026-12-22.md](../research/upstream-structure-2026-12-22.md).
@@ -121,7 +122,7 @@ from the new P9; the owner confirmed it the same day and added the votes.
 | P6 | A record that cannot be converted | The game goes on without that form, and names the plugin and the record in the log and in Raul's check | Refuse to start |
 | P7 | A damaged section of a save | The player may load without it when that domain can start empty. A save whose quests are damaged is refused. The damaged bytes are kept. | Always refuse the whole save |
 | P8 | When a difference between a peer and the host is repaired | After the second comparison that differs, so that rounding does not start a repair | At once |
-| P9 | Who "the player" is for a quest script in co-op | Quests are shared. Every player can complete objectives and trigger quest events, and every player receives the full rewards, unique items included. Whoever starts a conversation leads it, and the others can watch. What a script takes, and the harm it does, falls on the player whose action led to it. | Only the player whose action led to it, for rewards as well; the host's character |
+| P9 | Who "the player" is for a quest script in co-op | Quests are shared. Every player can complete objectives and trigger quest events, and every player receives the full rewards, unique items included. Whoever starts a conversation leads it, and the others are in it (P21). What a script takes, and the harm it does, falls on the player whose action led to it. | Only the player whose action led to it, for rewards as well; the host's character |
 | P10 | How many players a session takes at first | Four, and more when a measured session stays in the budget | Six from the start |
 | P11 | How far Bevy's renderer is hidden | Its render graph stays inside the wgpu backend, and everything else sees `SceneFrame` only | Let other crates add render passes |
 | P12 | Whether an agent that uses Raul's tool server can start external tools | No. The tool server does not offer those jobs. | Offer them after the player agreed once |
@@ -129,4 +130,13 @@ from the new P9; the owner confirmed it the same day and added the votes.
 | P14 | Quest items in co-op | They belong to the group: every inventory shows them. This is an exception to D38. | They stay with one player, who can leave with them |
 | P15 | What is masked on standard error | Clear secrets only. Folders and file names stay readable for the person at the screen. | Everything that is masked in the file |
 | P16 | How long a game may take to save after Raul stops it | Half a minute, then it is ended | Wait until the player decides |
-| P17 | Edges of shared quests: a script while no player acted, or the one who acted has left; a conversation without a leader; what the others can do in a conversation | Its conditions, costs and harm are worked out for each player by themselves; the stage comes once, as soon as one of them fulfils its condition, and every player gets the reward of P9 one time. The first player who answers leads; when the leader leaves or dies, the conversation ends without a choice. Everyone who watches sees who leads and can vote for an answer; the leader decides. | It applies to nobody; the conversation waits until the leader is back; another player takes over |
+| P17 | Edges of shared quests: a script while no player acted, or the one who acted has left; a conversation without a leader; what the others can do in a conversation | Its conditions, costs and harm are worked out for each player by themselves; the stage comes once, as soon as one of them fulfils its condition, and every player gets the reward of P9 one time. The first player who answers leads; when the leader leaves or dies, the conversation ends without a choice. Everyone sees who leads and can vote for an answer; the leader decides. | It applies to nobody; the conversation waits until the leader is back; another player takes over |
+
+Four more, taken by the owner on 2026-12-25 with the page on the first stretch that can be played:
+
+| # | Question | Decision | Alternatives |
+| --- | --- | --- | --- |
+| P18 | How bodies meet the ground, walls and steps | Rules of our own over the geometry of `parry3d`, so that no state is hidden from the save, the hash and the repair. [ADR 0060](../adr/0060-bodies-move-by-our-own-rules.md) | Rapier with its own bodies and step; geometry of our own as well |
+| P19 | Made-up worlds or the player's own files first | Both beside each other. Made-up worlds are examples; the ownership check and the sign-in are built meanwhile, and `play` stays refused without the record that only the sign-in gives. | Either of them first |
+| P20 | Where a new game with real files begins, until scripts can run its own beginning | At a place that a setting names, and the start screen says that this is a walk | A list of places; the game's own first quest |
+| P21 | What the world does during a conversation | It rests, always, alone and in co-op, and every player is in the conversation. Nobody may be killed in one that was forced on them. This changes the watching of P9 and P17. | It goes on in co-op; a setting |
