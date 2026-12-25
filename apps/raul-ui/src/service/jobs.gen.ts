@@ -1,6 +1,55 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /* Generated from jobs.json by `pnpm types`. Do not edit. */
 
+/** What the commands of `account nexus-key` are asked: nothing. The key itself is no parameter. */
+export type AccountNexusKeyClearRequest = Record<string, never>
+
+/** What `account nexus-key clear` did. */
+export interface AccountNexusKeyClearOutcome {
+  /** Whether there was a saved key. */
+  removed: boolean
+  /** Whether Raul still has a key, because one is in the environment. */
+  still_in_environment: boolean
+}
+
+/** What the commands of `account nexus-key` are asked: nothing. The key itself is no parameter. */
+export type AccountNexusKeySetRequest = Record<string, never>
+
+/** Where a key is. */
+export type AccountNexusKeySetOutcomeKeyPlace = 'environment' | 'keyring' | 'file'
+
+/** What `account nexus-key set` did. */
+export interface AccountNexusKeySetOutcome {
+  /** Where the key is that Raul uses now. It is the environment when a variable is set there, which comes before the key that was saved. */
+  used: AccountNexusKeySetOutcomeKeyPlace
+}
+
+/** What the commands of `account nexus-key` are asked: nothing. The key itself is no parameter. */
+export type AccountNexusKeyStatusRequest = Record<string, never>
+
+/** Where a key is. */
+export type AccountNexusKeyStatusOutcomeKeyPlace = 'environment' | 'keyring' | 'file'
+
+/** An account of Nexus Mods. */
+export interface AccountNexusKeyStatusOutcomeNexusAccount {
+  /** Its name. */
+  name: string
+  /** Whether it is a Premium account, for which Raul can download files. */
+  premium: boolean
+  /** Whether it is a Supporter account. */
+  supporter: boolean
+}
+
+/** What Nexus Mods says to the key. */
+export interface AccountNexusKeyStatusOutcome {
+  /** Whether Nexus Mods takes the key. */
+  accepted: boolean
+  /** The account that the key belongs to. */
+  account?: AccountNexusKeyStatusOutcomeNexusAccount | null
+  /** Where the key is. None when there is none. */
+  place?: AccountNexusKeyStatusOutcomeKeyPlace | null
+}
+
 /** What `addons list` and `addons apply` are asked. */
 export interface AddonsApplyRequest {
   /** The name of the Instance. Without it, the current Instance. */
@@ -249,6 +298,106 @@ export interface BackupUnpinOutcome {
   pinned: boolean
   /** The Profile. */
   profile: string
+}
+
+/** A setting of Raul. */
+export type ConfigGetRequestSetting = 'game.newvegas' | 'game.fallout3' | 'instance'
+
+/** What `config get` and `config unset` are asked. */
+export interface ConfigGetRequest {
+  /** The setting: `game.newvegas`, `game.fallout3` or `instance`. */
+  key: ConfigGetRequestSetting
+}
+
+/** A setting of Raul. */
+export type ConfigGetOutcomeSetting = 'game.newvegas' | 'game.fallout3' | 'instance'
+
+/** One setting and its value. */
+export interface ConfigGetOutcome {
+  /** The setting. */
+  key: ConfigGetOutcomeSetting
+  /** Its value. None when it is not set. */
+  value?: string | null
+}
+
+/** What `config list` is asked: nothing. */
+export type ConfigListRequest = Record<string, never>
+
+/** An Instance that the settings know. */
+export interface ConfigListOutcomeConfigInstance {
+  /** Whether it is the current one. */
+  current: boolean
+  /** Its folder. */
+  folder: string
+  /** Its name, as `--instance` takes it. */
+  name: string
+}
+
+/** One setting and its value. */
+export interface ConfigListOutcomeConfigValue {
+  /** The setting. */
+  key: ConfigListOutcomeSetting
+  /** Its value. None when it is not set. */
+  value?: string | null
+}
+
+/** A setting of Raul. */
+export type ConfigListOutcomeSetting = 'game.newvegas' | 'game.fallout3' | 'instance'
+
+/** The settings of Raul. */
+export interface ConfigListOutcome {
+  /** The settings file. It need not be there yet. */
+  file: string
+  /** The Instances, by name. */
+  instances: ConfigListOutcomeConfigInstance[]
+  /** Every setting. */
+  settings: ConfigListOutcomeConfigValue[]
+}
+
+/** A setting of Raul. */
+export type ConfigSetRequestSetting = 'game.newvegas' | 'game.fallout3' | 'instance'
+
+/** What `config set` is asked. */
+export interface ConfigSetRequest {
+  /** The setting: `game.newvegas`, `game.fallout3` or `instance`. */
+  key: ConfigSetRequestSetting
+  /** The folder of the game, or the name of the Instance. */
+  value: string
+}
+
+/** A setting of Raul. */
+export type ConfigSetOutcomeSetting = 'game.newvegas' | 'game.fallout3' | 'instance'
+
+/** A change to one setting. It is the plan of the change and also its outcome. */
+export interface ConfigSetOutcome {
+  /** The setting. */
+  key: ConfigSetOutcomeSetting
+  /** The value now. None when it is not set. */
+  new?: string | null
+  /** The value before. None when it was not set. */
+  old?: string | null
+}
+
+/** A setting of Raul. */
+export type ConfigUnsetRequestSetting = 'game.newvegas' | 'game.fallout3' | 'instance'
+
+/** What `config get` and `config unset` are asked. */
+export interface ConfigUnsetRequest {
+  /** The setting: `game.newvegas`, `game.fallout3` or `instance`. */
+  key: ConfigUnsetRequestSetting
+}
+
+/** A setting of Raul. */
+export type ConfigUnsetOutcomeSetting = 'game.newvegas' | 'game.fallout3' | 'instance'
+
+/** A change to one setting. It is the plan of the change and also its outcome. */
+export interface ConfigUnsetOutcome {
+  /** The setting. */
+  key: ConfigUnsetOutcomeSetting
+  /** The value now. None when it is not set. */
+  new?: string | null
+  /** The value before. None when it was not set. */
+  old?: string | null
 }
 
 /** The severity at or above which a finding counts as a problem. */
@@ -4321,6 +4470,53 @@ export interface ProfileStageOutcome {
   tree: string
 }
 
+/** What `report bug` is asked: nothing. */
+export type ReportBugRequest = Record<string, never>
+
+/** How to report a bug. */
+export interface ReportBugOutcome {
+  /** The address of the form. */
+  address: string
+  /** What to do, one step each. */
+  steps: string[]
+  /** The system, which the form asks for. */
+  system: string
+  /** The version of this program, which the form asks for. */
+  version: string
+}
+
+/** What `report bundle` is asked. */
+export interface ReportBundleRequest {
+  /** Write a stable word in the place of every Mod and plugin name. */
+  hide_names?: boolean
+  /** The name of the Instance the report is about. Without it, the current Instance, when there is one. */
+  instance?: string | null
+  /** The file to write. Without it, `raul-report.zip` in the current folder. */
+  out?: string | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** One file of the bundle. */
+export interface ReportBundleOutcomeBundleItem {
+  /** Its size in bytes, before it is packed. */
+  bytes: number
+  /** Its name in the zip. */
+  name: string
+  /** What it is. */
+  what: string
+}
+
+/** A bundle: what goes in and where it goes. It is the plan and also the outcome. */
+export interface ReportBundleOutcome {
+  /** The zip. */
+  file: string
+  /** Whether the names of Mods and plugins are replaced. */
+  hide_names: boolean
+  /** The files in it. */
+  items: ReportBundleOutcomeBundleItem[]
+}
+
 /** What `run` is asked. */
 export interface RunRequest {
   /** The arguments of the program, after its own from the list. Put `--` before one that starts with a hyphen. */
@@ -4555,6 +4751,217 @@ export interface SavesTransferOutcome {
   copied: string[]
   /** The saves that were copied without a co-save. */
   without_cosave: string[]
+}
+
+/** On or off. */
+export type SettingsDisplaySetRequestOnOff = 'on' | 'off'
+
+/** How the game is shown. */
+export type SettingsDisplaySetRequestWindowMode = 'fullscreen' | 'windowed'
+
+/** What `settings display set` is asked. */
+export interface SettingsDisplaySetRequest {
+  /** Change every Profile of the Instance. */
+  all_profiles?: boolean
+  /** Frames a second at most, up to 1000. 0 is no limit. */
+  frame_rate?: number | null
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+  /** The size of the picture, such as `1920x1080`. A side has 320 to 16384 pixels. */
+  resolution?: string | null
+  /** Whether the picture waits for the display: `on` or `off`. */
+  vsync?: SettingsDisplaySetRequestOnOff | null
+  /** `fullscreen` or `windowed`. */
+  window?: SettingsDisplaySetRequestWindowMode | null
+}
+
+/** One line of an INI file that a change writes. */
+export interface SettingsDisplaySetOutcomeLineChange {
+  /** The name of the file. */
+  file: string
+  /** The key. */
+  key: string
+  /** The text of the value after. */
+  new: string
+  /** The text of the value before. None when the file had no such line. */
+  old?: string | null
+  /** The section, without brackets. */
+  section: string
+}
+
+/** The lines that change in the files of one Profile. */
+export interface SettingsDisplaySetOutcomeProfileChange {
+  /** Why nothing is changed in this Profile, when it is left alone. */
+  left_alone?: string | null
+  /** The lines. None when the options have these values already. */
+  lines: SettingsDisplaySetOutcomeLineChange[]
+  /** The Profile. */
+  profile: string
+}
+
+/** What `set` changed. */
+export interface SettingsDisplaySetOutcome {
+  /** Each Profile that was asked for. */
+  profiles: SettingsDisplaySetOutcomeProfileChange[]
+}
+
+/** What `settings display show` and `settings game show` are asked. */
+export interface SettingsDisplayShowRequest {
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** One line of an INI file. */
+export interface SettingsDisplayShowOutcomeIniLine {
+  /** The name of the file. */
+  file: string
+  /** The key. */
+  key: string
+  /** The section, without brackets. */
+  section: string
+  /** The text of the value. None when the file has no such line. */
+  value?: string | null
+}
+
+/** One option of the game. */
+export interface SettingsDisplayShowOutcomeOptionShown {
+  /** The lines of the files that hold it. */
+  lines: SettingsDisplayShowOutcomeIniLine[]
+  /** Its name, as `set` takes it. */
+  option: string
+  /** Its value in the words that `set` takes. None when the files do not say it, or in words of their own. */
+  value?: string | null
+}
+
+/** The options of the game in a Profile. */
+export interface SettingsDisplayShowOutcome {
+  /** The options. */
+  options: SettingsDisplayShowOutcomeOptionShown[]
+  /** The Profile. */
+  profile: string
+}
+
+/** The look of the picture. */
+export type SettingsGameSetRequestLookPreset = 'original' | 'modern'
+
+/** On or off. */
+export type SettingsGameSetRequestOnOff = 'on' | 'off'
+
+/** How the game is shown. */
+export type SettingsGameSetRequestWindowMode = 'fullscreen' | 'windowed'
+
+/** What `settings game set` is asked. */
+export interface SettingsGameSetRequest {
+  /** Change every Profile of the Instance. */
+  all_profiles?: boolean
+  /** The filtering of textures: 1 for off, 4, 8 or 16. */
+  anisotropy?: number | null
+  /** The field of view, 60 to 110 degrees. */
+  fov?: number | null
+  /** Frames a second at most, up to 1000. 0 is no limit. */
+  frame_rate?: number | null
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** Whether up and down are swapped for the mouse: `on` or `off`. */
+  invert_y?: SettingsGameSetRequestOnOff | null
+  /** The look of the picture: `original` or `modern`. */
+  look?: SettingsGameSetRequestLookPreset | null
+  /** Whether the mouse accelerates: `on` or `off`. */
+  mouse_acceleration?: SettingsGameSetRequestOnOff | null
+  /** Whether music plays: `on` or `off`. */
+  music?: SettingsGameSetRequestOnOff | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+  /** The size of the picture, such as `1920x1080`. A side has 320 to 16384 pixels. */
+  resolution?: string | null
+  /** The sensitivity of the mouse, 1 to 10 in steps of 0.1. */
+  sensitivity?: number | null
+  /** How far shadows are drawn, from 1, near, to 5, very far. */
+  shadow?: number | null
+  /** Whether subtitles are shown: `on` or `off`. */
+  subtitles?: SettingsGameSetRequestOnOff | null
+  /** Whether the picture is made larger from a smaller one: `on` or `off`. */
+  upscaling?: SettingsGameSetRequestOnOff | null
+  /** Whether the mouse is as fast up and down as it is sideways: `on` or `off`. */
+  vertical_match?: SettingsGameSetRequestOnOff | null
+  /** The volume of everything, 0 to 100. */
+  volume?: number | null
+  /** Whether the picture waits for the display: `on` or `off`. */
+  vsync?: SettingsGameSetRequestOnOff | null
+  /** `fullscreen` or `windowed`. */
+  window?: SettingsGameSetRequestWindowMode | null
+}
+
+/** One line of an INI file that a change writes. */
+export interface SettingsGameSetOutcomeLineChange {
+  /** The name of the file. */
+  file: string
+  /** The key. */
+  key: string
+  /** The text of the value after. */
+  new: string
+  /** The text of the value before. None when the file had no such line. */
+  old?: string | null
+  /** The section, without brackets. */
+  section: string
+}
+
+/** The lines that change in the files of one Profile. */
+export interface SettingsGameSetOutcomeProfileChange {
+  /** Why nothing is changed in this Profile, when it is left alone. */
+  left_alone?: string | null
+  /** The lines. None when the options have these values already. */
+  lines: SettingsGameSetOutcomeLineChange[]
+  /** The Profile. */
+  profile: string
+}
+
+/** What `set` changed. */
+export interface SettingsGameSetOutcome {
+  /** Each Profile that was asked for. */
+  profiles: SettingsGameSetOutcomeProfileChange[]
+}
+
+/** What `settings display show` and `settings game show` are asked. */
+export interface SettingsGameShowRequest {
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** One line of an INI file. */
+export interface SettingsGameShowOutcomeIniLine {
+  /** The name of the file. */
+  file: string
+  /** The key. */
+  key: string
+  /** The section, without brackets. */
+  section: string
+  /** The text of the value. None when the file has no such line. */
+  value?: string | null
+}
+
+/** One option of the game. */
+export interface SettingsGameShowOutcomeOptionShown {
+  /** The lines of the files that hold it. */
+  lines: SettingsGameShowOutcomeIniLine[]
+  /** Its name, as `set` takes it. */
+  option: string
+  /** Its value in the words that `set` takes. None when the files do not say it, or in words of their own. */
+  value?: string | null
+}
+
+/** The options of the game in a Profile. */
+export interface SettingsGameShowOutcome {
+  /** The options. */
+  options: SettingsGameShowOutcomeOptionShown[]
+  /** The Profile. */
+  profile: string
 }
 
 /** How `sort` orders the plugins. */
@@ -5089,6 +5496,129 @@ export interface TtwVerifyOutcome {
   unfinished?: TtwVerifyOutcomeUnfinished | null
 }
 
+/** On or off. */
+export type UpdateAutoRequestAtStart = 'on' | 'off'
+
+/** What `update auto` is asked. */
+export interface UpdateAutoRequest {
+  /** Whether the window looks for a newer release when it starts: on or off. */
+  at_start: UpdateAutoRequestAtStart
+}
+
+/** The setting that `update auto` changes, before and after. */
+export interface UpdateAutoOutcome {
+  /** Whether it does now. */
+  new: boolean
+  /** Whether the window looked for a newer release when it started. */
+  old: boolean
+}
+
+/** What a command without options is asked. */
+export type UpdateCheckRequest = Record<string, never>
+
+/** A release that is newer than this program. */
+export interface UpdateCheckOutcomeNewRelease {
+  /** What is new in it, for each part of the program. */
+  notes: UpdateCheckOutcomeReleaseNotes[]
+  /** The day it came out, as year, month and day. Empty when the release page does not say. */
+  published: string
+  /** Its page. */
+  url: string
+  /** Its version. */
+  version: string
+}
+
+/** What is new in one part of the program. */
+export interface UpdateCheckOutcomeReleaseNotes {
+  /** One line for each change. */
+  lines: string[]
+  /** The name of the part. */
+  part: string
+}
+
+/** What `update check` found. */
+export interface UpdateCheckOutcome {
+  /** Whether it was compared with the releases. A build from a checkout is not. */
+  compared: boolean
+  /** The version of this program. */
+  current: string
+  /** Every release that is newer, the newest first. */
+  newer: UpdateCheckOutcomeNewRelease[]
+}
+
+/** Which release `update download` gets. */
+export interface UpdateDownloadRequest {
+  /** Get the release of --tag also when it is older than the version you have. */
+  allow_older?: boolean
+  /** The release to get, such as v0.6.0. Without it, the newest one. */
+  tag?: string | null
+}
+
+/** What `update download` did. */
+export interface UpdateDownloadOutcome {
+  /** The version of this program. */
+  current: string
+  /** The version that is ready to install. None when there is no newer one. */
+  ready?: string | null
+}
+
+/** What a command without options is asked. */
+export type UpdateInstallRequest = Record<string, never>
+
+/** What `update install` and `update rollback` did. */
+export interface UpdateInstallOutcome {
+  /** The version that was installed before. */
+  from: string
+  /** The version that is installed now. */
+  to: string
+}
+
+/** What a command without options is asked. */
+export type UpdateRollbackRequest = Record<string, never>
+
+/** What `update install` and `update rollback` did. */
+export interface UpdateRollbackOutcome {
+  /** The version that was installed before. */
+  from: string
+  /** The version that is installed now. */
+  to: string
+}
+
+/** What `update self-check` is asked. */
+export interface UpdateSelfCheckRequest {
+  /** The version that this program should be. */
+  expect?: string | null
+}
+
+/** What `update self-check` found. An older version reads this answer after an update, so its fields do not change. */
+export interface UpdateSelfCheckOutcome {
+  /** Whether it works. */
+  ok: boolean
+  /** What does not. */
+  problems: string[]
+  /** The version of this program. */
+  version: string
+}
+
+/** What a command without options is asked. */
+export type UpdateStatusRequest = Record<string, never>
+
+/** The update state of this program. */
+export interface UpdateStatusOutcome {
+  /** Whether the window looks for a newer release when it starts. */
+  check_at_start: boolean
+  /** The version of this program. */
+  current: string
+  /** The version before the last update, which is kept to go back to. */
+  previous?: string | null
+  /** The version that is downloaded and ready to install. */
+  ready?: string | null
+  /** Why not, when it cannot. */
+  reason?: string | null
+  /** Whether this copy can be updated by itself. */
+  updatable: boolean
+}
+
 /** The severity at or above which a finding counts as a problem. */
 export type VerifyRequestFailOn = 'info' | 'warning' | 'error'
 
@@ -5241,6 +5771,9 @@ export type RunEvent = {
 
 /** The request and the outcome of each job that this build knows, by the name of the job. */
 export interface JobTypes {
+  account_nexus_key_clear: { request: AccountNexusKeyClearRequest; outcome: AccountNexusKeyClearOutcome }
+  account_nexus_key_set: { request: AccountNexusKeySetRequest; outcome: AccountNexusKeySetOutcome }
+  account_nexus_key_status: { request: AccountNexusKeyStatusRequest; outcome: AccountNexusKeyStatusOutcome }
   addons_apply: { request: AddonsApplyRequest; outcome: AddonsApplyOutcome }
   addons_list: { request: AddonsListRequest; outcome: AddonsListOutcome }
   backup_create: { request: BackupCreateRequest; outcome: BackupCreateOutcome }
@@ -5249,6 +5782,10 @@ export interface JobTypes {
   backup_prune: { request: BackupPruneRequest; outcome: BackupPruneOutcome }
   backup_restore: { request: BackupRestoreRequest; outcome: BackupRestoreOutcome }
   backup_unpin: { request: BackupUnpinRequest; outcome: BackupUnpinOutcome }
+  config_get: { request: ConfigGetRequest; outcome: ConfigGetOutcome }
+  config_list: { request: ConfigListRequest; outcome: ConfigListOutcome }
+  config_set: { request: ConfigSetRequest; outcome: ConfigSetOutcome }
+  config_unset: { request: ConfigUnsetRequest; outcome: ConfigUnsetOutcome }
   doctor: { request: DoctorRequest; outcome: DoctorOutcome }
   engine_status: { request: EngineStatusRequest; outcome: EngineStatusOutcome }
   engine_use: { request: EngineUseRequest; outcome: EngineUseOutcome }
@@ -5339,6 +5876,8 @@ export interface JobTypes {
   profile_select: { request: ProfileSelectRequest; outcome: ProfileSelectOutcome }
   profile_set: { request: ProfileSetRequest; outcome: ProfileSetOutcome }
   profile_stage: { request: ProfileStageRequest; outcome: ProfileStageOutcome }
+  report_bug: { request: ReportBugRequest; outcome: ReportBugOutcome }
+  report_bundle: { request: ReportBundleRequest; outcome: ReportBundleOutcome }
   run: { request: RunRequest; outcome: RunOutcome }
   saves_backup: { request: SavesBackupRequest; outcome: SavesBackupOutcome }
   saves_check: { request: SavesCheckRequest; outcome: SavesCheckOutcome }
@@ -5346,6 +5885,10 @@ export interface JobTypes {
   saves_list: { request: SavesListRequest; outcome: SavesListOutcome }
   saves_restore: { request: SavesRestoreRequest; outcome: SavesRestoreOutcome }
   saves_transfer: { request: SavesTransferRequest; outcome: SavesTransferOutcome }
+  settings_display_set: { request: SettingsDisplaySetRequest; outcome: SettingsDisplaySetOutcome }
+  settings_display_show: { request: SettingsDisplayShowRequest; outcome: SettingsDisplayShowOutcome }
+  settings_game_set: { request: SettingsGameSetRequest; outcome: SettingsGameSetOutcome }
+  settings_game_show: { request: SettingsGameShowRequest; outcome: SettingsGameShowOutcome }
   sort: { request: SortRequest; outcome: SortOutcome }
   sort_check: { request: SortCheckRequest; outcome: SortCheckOutcome }
   sort_files: { request: SortFilesRequest; outcome: SortFilesOutcome }
@@ -5360,5 +5903,12 @@ export interface JobTypes {
   ttw_inspect: { request: TtwInspectRequest; outcome: TtwInspectOutcome }
   ttw_install: { request: TtwInstallRequest; outcome: TtwInstallOutcome }
   ttw_verify: { request: TtwVerifyRequest; outcome: TtwVerifyOutcome }
+  update_auto: { request: UpdateAutoRequest; outcome: UpdateAutoOutcome }
+  update_check: { request: UpdateCheckRequest; outcome: UpdateCheckOutcome }
+  update_download: { request: UpdateDownloadRequest; outcome: UpdateDownloadOutcome }
+  update_install: { request: UpdateInstallRequest; outcome: UpdateInstallOutcome }
+  update_rollback: { request: UpdateRollbackRequest; outcome: UpdateRollbackOutcome }
+  update_self_check: { request: UpdateSelfCheckRequest; outcome: UpdateSelfCheckOutcome }
+  update_status: { request: UpdateStatusRequest; outcome: UpdateStatusOutcome }
   verify: { request: VerifyRequest; outcome: VerifyOutcome }
 }

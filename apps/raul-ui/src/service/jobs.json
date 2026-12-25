@@ -4,6 +4,223 @@
       "changes": true,
       "faces": [
         "cli",
+        "window"
+      ],
+      "help": "Removes the saved API key of Nexus Mods from the keyring and from the file beside the settings. The command asks first; --yes does not ask and --dry-run only shows. The key itself still works until you revoke it on the page of your account at Nexus Mods. The variable NEXUS_API_KEY is not Raul's to change.",
+      "name": "account_nexus_key_clear",
+      "outcome_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What `account nexus-key clear` did.",
+        "properties": {
+          "removed": {
+            "description": "Whether there was a saved key.",
+            "type": "boolean"
+          },
+          "still_in_environment": {
+            "description": "Whether Raul still has a key, because one is in the environment.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "removed",
+          "still_in_environment"
+        ],
+        "title": "NexusKeyCleared",
+        "type": "object"
+      },
+      "page": "nexus-key",
+      "params": [],
+      "path": [
+        "account",
+        "nexus-key",
+        "clear"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What the commands of `account nexus-key` are asked: nothing. The key itself is no parameter.",
+        "title": "NexusKeyRequest",
+        "type": "object"
+      },
+      "summary": "Remove the saved API key of Nexus Mods.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli"
+      ],
+      "help": "Saves your API key of Nexus Mods, which you make on the page of your account there. The key is the first line of standard input: paste it when the command asks, or give it with `raul account nexus-key set < file`. It is never an argument, because other programs can read those. It is kept in the keyring of macOS or Windows, and on Linux in a file beside the settings that only you can read. An earlier key is replaced. The variable NEXUS_API_KEY, when it is set, is used instead of a saved key.",
+      "name": "account_nexus_key_set",
+      "no_plan": "the key comes from standard input, where a question would be answered",
+      "outcome_schema": {
+        "$defs": {
+          "KeyPlace": {
+            "description": "Where a key is.",
+            "oneOf": [
+              {
+                "const": "environment",
+                "description": "The variable `NEXUS_API_KEY` in the environment.",
+                "type": "string"
+              },
+              {
+                "const": "keyring",
+                "description": "The keyring of the system.",
+                "type": "string"
+              },
+              {
+                "const": "file",
+                "description": "A file in the folder of the settings that only the person can read.",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What `account nexus-key set` did.",
+        "properties": {
+          "used": {
+            "$ref": "#/$defs/KeyPlace",
+            "description": "Where the key is that Raul uses now. It is the environment when a variable is set there, which comes before the\nkey that was saved."
+          }
+        },
+        "required": [
+          "used"
+        ],
+        "title": "NexusKeySaved",
+        "type": "object"
+      },
+      "page": "nexus-key",
+      "params": [],
+      "path": [
+        "account",
+        "nexus-key",
+        "set"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What the commands of `account nexus-key` are asked: nothing. The key itself is no parameter.",
+        "title": "NexusKeyRequest",
+        "type": "object"
+      },
+      "summary": "Save the API key of Nexus Mods.",
+      "tool_set": "player"
+    },
+    {
+      "changes": false,
+      "faces": [
+        "cli",
+        "window"
+      ],
+      "help": "Says where the API key of Nexus Mods is, and asks Nexus Mods whether it takes the key and which account it belongs to. The key itself is never shown. Exit code 1 when there is no key or it is not taken, and 4 when Nexus Mods cannot be asked.",
+      "name": "account_nexus_key_status",
+      "outcome_schema": {
+        "$defs": {
+          "KeyPlace": {
+            "description": "Where a key is.",
+            "oneOf": [
+              {
+                "const": "environment",
+                "description": "The variable `NEXUS_API_KEY` in the environment.",
+                "type": "string"
+              },
+              {
+                "const": "keyring",
+                "description": "The keyring of the system.",
+                "type": "string"
+              },
+              {
+                "const": "file",
+                "description": "A file in the folder of the settings that only the person can read.",
+                "type": "string"
+              }
+            ]
+          },
+          "NexusAccount": {
+            "description": "An account of Nexus Mods.",
+            "properties": {
+              "name": {
+                "description": "Its name.",
+                "type": "string"
+              },
+              "premium": {
+                "description": "Whether it is a Premium account, for which Raul can download files.",
+                "type": "boolean"
+              },
+              "supporter": {
+                "description": "Whether it is a Supporter account.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "name",
+              "premium",
+              "supporter"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What Nexus Mods says to the key.",
+        "properties": {
+          "accepted": {
+            "description": "Whether Nexus Mods takes the key.",
+            "type": "boolean"
+          },
+          "account": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/NexusAccount"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The account that the key belongs to."
+          },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/KeyPlace"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the key is. None when there is none."
+          }
+        },
+        "required": [
+          "accepted"
+        ],
+        "title": "NexusKeyStatus",
+        "type": "object"
+      },
+      "page": "nexus-key",
+      "params": [],
+      "path": [
+        "account",
+        "nexus-key",
+        "status"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What the commands of `account nexus-key` are asked: nothing. The key itself is no parameter.",
+        "title": "NexusKeyRequest",
+        "type": "object"
+      },
+      "summary": "Check the API key of Nexus Mods.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
         "window",
         "mcp"
       ],
@@ -1272,6 +1489,529 @@
         "type": "object"
       },
       "summary": "Let a snapshot be removed with the old ones again.",
+      "tool_set": "player"
+    },
+    {
+      "changes": false,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Prints the value of one setting and nothing else, for a script. Nothing is printed when it is not set. The settings are game.newvegas and game.fallout3, the folders of your copies of the games, and instance, the name of the current Instance.",
+      "name": "config_get",
+      "outcome_schema": {
+        "$defs": {
+          "Setting": {
+            "description": "A setting of Raul.",
+            "oneOf": [
+              {
+                "const": "game.newvegas",
+                "description": "The folder of the player's copy of Fallout: New Vegas.",
+                "type": "string"
+              },
+              {
+                "const": "game.fallout3",
+                "description": "The folder of the player's copy of Fallout 3.",
+                "type": "string"
+              },
+              {
+                "const": "instance",
+                "description": "The name of the current Instance, which a command works on when it is not told another.",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "One setting and its value.",
+        "properties": {
+          "key": {
+            "$ref": "#/$defs/Setting",
+            "description": "The setting."
+          },
+          "value": {
+            "description": "Its value. None when it is not set.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "title": "ConfigValue",
+        "type": "object"
+      },
+      "page": "game-discovery",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The setting: `game.newvegas`, `game.fallout3` or `instance`.",
+          "kind": {
+            "choice": [
+              "game.newvegas",
+              "game.fallout3",
+              "instance"
+            ]
+          },
+          "long": "key",
+          "name": "key",
+          "place": 1,
+          "repeated": false,
+          "required": true
+        }
+      ],
+      "path": [
+        "config",
+        "get"
+      ],
+      "report": false,
+      "request_schema": {
+        "$defs": {
+          "Setting": {
+            "description": "A setting of Raul.",
+            "oneOf": [
+              {
+                "const": "game.newvegas",
+                "description": "The folder of the player's copy of Fallout: New Vegas.",
+                "type": "string"
+              },
+              {
+                "const": "game.fallout3",
+                "description": "The folder of the player's copy of Fallout 3.",
+                "type": "string"
+              },
+              {
+                "const": "instance",
+                "description": "The name of the current Instance, which a command works on when it is not told another.",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `config get` and `config unset` are asked.",
+        "properties": {
+          "key": {
+            "$ref": "#/$defs/Setting",
+            "description": "The setting: `game.newvegas`, `game.fallout3` or `instance`."
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "title": "ConfigKeyRequest",
+        "type": "object"
+      },
+      "summary": "Print one setting of Raul.",
+      "tool_set": "player"
+    },
+    {
+      "changes": false,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Shows the settings file, every setting with its value, and the Instances with their folders. A star marks the current Instance, which a command works on when --instance does not name another. It reads only.",
+      "name": "config_list",
+      "outcome_schema": {
+        "$defs": {
+          "ConfigInstance": {
+            "description": "An Instance that the settings know.",
+            "properties": {
+              "current": {
+                "description": "Whether it is the current one.",
+                "type": "boolean"
+              },
+              "folder": {
+                "description": "Its folder.",
+                "type": "string"
+              },
+              "name": {
+                "description": "Its name, as `--instance` takes it.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "folder",
+              "current"
+            ],
+            "type": "object"
+          },
+          "ConfigValue": {
+            "description": "One setting and its value.",
+            "properties": {
+              "key": {
+                "$ref": "#/$defs/Setting",
+                "description": "The setting."
+              },
+              "value": {
+                "description": "Its value. None when it is not set.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "key"
+            ],
+            "type": "object"
+          },
+          "Setting": {
+            "description": "A setting of Raul.",
+            "oneOf": [
+              {
+                "const": "game.newvegas",
+                "description": "The folder of the player's copy of Fallout: New Vegas.",
+                "type": "string"
+              },
+              {
+                "const": "game.fallout3",
+                "description": "The folder of the player's copy of Fallout 3.",
+                "type": "string"
+              },
+              {
+                "const": "instance",
+                "description": "The name of the current Instance, which a command works on when it is not told another.",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "The settings of Raul.",
+        "properties": {
+          "file": {
+            "description": "The settings file. It need not be there yet.",
+            "type": "string"
+          },
+          "instances": {
+            "description": "The Instances, by name.",
+            "items": {
+              "$ref": "#/$defs/ConfigInstance"
+            },
+            "type": "array"
+          },
+          "settings": {
+            "description": "Every setting.",
+            "items": {
+              "$ref": "#/$defs/ConfigValue"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "file",
+          "settings",
+          "instances"
+        ],
+        "title": "ConfigList",
+        "type": "object"
+      },
+      "page": "game-discovery",
+      "params": [],
+      "path": [
+        "config",
+        "list"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `config list` is asked: nothing.",
+        "title": "ConfigListRequest",
+        "type": "object"
+      },
+      "summary": "Show the settings of Raul and the Instances.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window"
+      ],
+      "help": "Changes one setting. game.newvegas and game.fallout3 take the folder of your copy of that game, and a folder without that game is refused; instance takes the name of an Instance that `raul config list` shows. The command shows the old and the new value and asks first; --yes does not ask and --dry-run only shows. Only the line of the setting changes in the file; your comments stay. Exit code 2 when the value is refused.",
+      "name": "config_set",
+      "outcome_schema": {
+        "$defs": {
+          "Setting": {
+            "description": "A setting of Raul.",
+            "oneOf": [
+              {
+                "const": "game.newvegas",
+                "description": "The folder of the player's copy of Fallout: New Vegas.",
+                "type": "string"
+              },
+              {
+                "const": "game.fallout3",
+                "description": "The folder of the player's copy of Fallout 3.",
+                "type": "string"
+              },
+              {
+                "const": "instance",
+                "description": "The name of the current Instance, which a command works on when it is not told another.",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "A change to one setting. It is the plan of the change and also its outcome.",
+        "properties": {
+          "key": {
+            "$ref": "#/$defs/Setting",
+            "description": "The setting."
+          },
+          "new": {
+            "description": "The value now. None when it is not set.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "old": {
+            "description": "The value before. None when it was not set.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "title": "ConfigChange",
+        "type": "object"
+      },
+      "page": "game-discovery",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The setting: `game.newvegas`, `game.fallout3` or `instance`.",
+          "kind": {
+            "choice": [
+              "game.newvegas",
+              "game.fallout3",
+              "instance"
+            ]
+          },
+          "long": "key",
+          "name": "key",
+          "place": 1,
+          "repeated": false,
+          "required": true
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The folder of the game, or the name of the Instance.",
+          "kind": "text",
+          "long": "value",
+          "name": "value",
+          "place": 2,
+          "repeated": false,
+          "required": true
+        }
+      ],
+      "path": [
+        "config",
+        "set"
+      ],
+      "report": false,
+      "request_schema": {
+        "$defs": {
+          "Setting": {
+            "description": "A setting of Raul.",
+            "oneOf": [
+              {
+                "const": "game.newvegas",
+                "description": "The folder of the player's copy of Fallout: New Vegas.",
+                "type": "string"
+              },
+              {
+                "const": "game.fallout3",
+                "description": "The folder of the player's copy of Fallout 3.",
+                "type": "string"
+              },
+              {
+                "const": "instance",
+                "description": "The name of the current Instance, which a command works on when it is not told another.",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `config set` is asked.",
+        "properties": {
+          "key": {
+            "$ref": "#/$defs/Setting",
+            "description": "The setting: `game.newvegas`, `game.fallout3` or `instance`."
+          },
+          "value": {
+            "description": "The folder of the game, or the name of the Instance.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "value"
+        ],
+        "title": "ConfigSetRequest",
+        "type": "object"
+      },
+      "summary": "Change one setting of Raul.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window"
+      ],
+      "help": "Takes one setting out of the settings file. Nothing else is removed: a game copy and an Instance stay where they are. The command shows the old value and asks first; --yes does not ask and --dry-run only shows.",
+      "name": "config_unset",
+      "outcome_schema": {
+        "$defs": {
+          "Setting": {
+            "description": "A setting of Raul.",
+            "oneOf": [
+              {
+                "const": "game.newvegas",
+                "description": "The folder of the player's copy of Fallout: New Vegas.",
+                "type": "string"
+              },
+              {
+                "const": "game.fallout3",
+                "description": "The folder of the player's copy of Fallout 3.",
+                "type": "string"
+              },
+              {
+                "const": "instance",
+                "description": "The name of the current Instance, which a command works on when it is not told another.",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "A change to one setting. It is the plan of the change and also its outcome.",
+        "properties": {
+          "key": {
+            "$ref": "#/$defs/Setting",
+            "description": "The setting."
+          },
+          "new": {
+            "description": "The value now. None when it is not set.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "old": {
+            "description": "The value before. None when it was not set.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "title": "ConfigChange",
+        "type": "object"
+      },
+      "page": "game-discovery",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The setting: `game.newvegas`, `game.fallout3` or `instance`.",
+          "kind": {
+            "choice": [
+              "game.newvegas",
+              "game.fallout3",
+              "instance"
+            ]
+          },
+          "long": "key",
+          "name": "key",
+          "place": 1,
+          "repeated": false,
+          "required": true
+        }
+      ],
+      "path": [
+        "config",
+        "unset"
+      ],
+      "report": false,
+      "request_schema": {
+        "$defs": {
+          "Setting": {
+            "description": "A setting of Raul.",
+            "oneOf": [
+              {
+                "const": "game.newvegas",
+                "description": "The folder of the player's copy of Fallout: New Vegas.",
+                "type": "string"
+              },
+              {
+                "const": "game.fallout3",
+                "description": "The folder of the player's copy of Fallout 3.",
+                "type": "string"
+              },
+              {
+                "const": "instance",
+                "description": "The name of the current Instance, which a command works on when it is not told another.",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `config get` and `config unset` are asked.",
+        "properties": {
+          "key": {
+            "$ref": "#/$defs/Setting",
+            "description": "The setting: `game.newvegas`, `game.fallout3` or `instance`."
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "title": "ConfigKeyRequest",
+        "type": "object"
+      },
+      "summary": "Take one setting of Raul out.",
       "tool_set": "player"
     },
     {
@@ -22153,6 +22893,233 @@
       "tool_set": "player"
     },
     {
+      "changes": false,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Says how to report a bug, step by step, with the address of the form and what the form asks for. It opens no browser, writes nothing and sends nothing.",
+      "name": "report_bug",
+      "outcome_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "How to report a bug.",
+        "properties": {
+          "address": {
+            "description": "The address of the form.",
+            "type": "string"
+          },
+          "steps": {
+            "description": "What to do, one step each.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "system": {
+            "description": "The system, which the form asks for.",
+            "type": "string"
+          },
+          "version": {
+            "description": "The version of this program, which the form asks for.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "steps",
+          "address",
+          "version",
+          "system"
+        ],
+        "title": "BugReport",
+        "type": "object"
+      },
+      "page": "bug-report",
+      "params": [],
+      "path": [
+        "report",
+        "bug"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `report bug` is asked: nothing.",
+        "title": "BugRequest",
+        "type": "object"
+      },
+      "summary": "Say how to report a bug.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window"
+      ],
+      "help": "Writes one zip with what others need to help you: the versions, the settings of Raul, the Mods and plugins of the Profile, what the Doctor found, and the logs of the last five runs, the last megabyte of each. The command first shows every file that goes in with its size, and asks; --yes does not ask and --dry-run only shows. Nothing is sent. No file of the game or of a Mod goes in. The home folder is written as ~, the name of your account is taken out of paths, and so are the Nexus key and what looks like a password. With --hide-names a word stands in for each Mod and plugin. A file that is there already is not replaced: exit code 2.",
+      "name": "report_bundle",
+      "outcome_schema": {
+        "$defs": {
+          "BundleItem": {
+            "description": "One file of the bundle.",
+            "properties": {
+              "bytes": {
+                "description": "Its size in bytes, before it is packed.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "name": {
+                "description": "Its name in the zip.",
+                "type": "string"
+              },
+              "what": {
+                "description": "What it is.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "what",
+              "bytes"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "A bundle: what goes in and where it goes. It is the plan and also the outcome.",
+        "properties": {
+          "file": {
+            "description": "The zip.",
+            "type": "string"
+          },
+          "hide_names": {
+            "description": "Whether the names of Mods and plugins are replaced.",
+            "type": "boolean"
+          },
+          "items": {
+            "description": "The files in it.",
+            "items": {
+              "$ref": "#/$defs/BundleItem"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "file",
+          "hide_names",
+          "items"
+        ],
+        "title": "Bundle",
+        "type": "object"
+      },
+      "page": "bug-report",
+      "params": [
+        {
+          "default": false,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Write a stable word in the place of every Mod and plugin name.",
+          "kind": "switch",
+          "long": "hide-names",
+          "name": "hide_names",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance the report is about. Without it, the current Instance, when there is one.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The file to write. Without it, `raul-report.zip` in the current folder.",
+          "kind": "path",
+          "long": "out",
+          "name": "out",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+          "kind": "text",
+          "long": "profile",
+          "name": "profile",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "report",
+        "bundle"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `report bundle` is asked.",
+        "properties": {
+          "hide_names": {
+            "default": false,
+            "description": "Write a stable word in the place of every Mod and plugin name.",
+            "type": "boolean"
+          },
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance the report is about. Without it, the current Instance, when there is one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "out": {
+            "default": null,
+            "description": "The file to write. Without it, `raul-report.zip` in the current folder.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "profile": {
+            "default": null,
+            "description": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "title": "BundleRequest",
+        "type": "object"
+      },
+      "summary": "Put what a bug report needs into one file.",
+      "tool_set": "player"
+    },
+    {
       "changes": true,
       "faces": [
         "cli",
@@ -23406,6 +24373,1304 @@
         "type": "object"
       },
       "summary": "Copy the saves of one Profile to another.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Changes the options of the picture that you name, in the INI files of the Profile. The command shows each line with its old and its new value and asks first; --yes does not ask and --dry-run only shows. No other line changes, and only the files in the folder of the Profile are written, never those of another program. The files must be there: start the game once from the Profile. With --all-profiles a Profile without files is left alone. Exit code 2 when a value is out of range or a file is missing.",
+      "name": "settings_display_set",
+      "outcome_schema": {
+        "$defs": {
+          "LineChange": {
+            "description": "One line of an INI file that a change writes.",
+            "properties": {
+              "file": {
+                "description": "The name of the file.",
+                "type": "string"
+              },
+              "key": {
+                "description": "The key.",
+                "type": "string"
+              },
+              "new": {
+                "description": "The text of the value after.",
+                "type": "string"
+              },
+              "old": {
+                "description": "The text of the value before. None when the file had no such line.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "section": {
+                "description": "The section, without brackets.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "file",
+              "section",
+              "key",
+              "new"
+            ],
+            "type": "object"
+          },
+          "ProfileChange": {
+            "description": "The lines that change in the files of one Profile.",
+            "properties": {
+              "left_alone": {
+                "description": "Why nothing is changed in this Profile, when it is left alone.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lines": {
+                "description": "The lines. None when the options have these values already.",
+                "items": {
+                  "$ref": "#/$defs/LineChange"
+                },
+                "type": "array"
+              },
+              "profile": {
+                "description": "The Profile.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "profile",
+              "lines"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What `set` changed.",
+        "properties": {
+          "profiles": {
+            "description": "Each Profile that was asked for.",
+            "items": {
+              "$ref": "#/$defs/ProfileChange"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "profiles"
+        ],
+        "title": "SettingsChanged",
+        "type": "object"
+      },
+      "page": "game-settings",
+      "params": [
+        {
+          "default": false,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Change every Profile of the Instance.",
+          "kind": "switch",
+          "long": "all-profiles",
+          "name": "all_profiles",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Frames a second at most, up to 1000. 0 is no limit.",
+          "kind": "integer",
+          "long": "frame-rate",
+          "name": "frame_rate",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+          "kind": "text",
+          "long": "profile",
+          "name": "profile",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The size of the picture, such as `1920x1080`. A side has 320 to 16384 pixels.",
+          "kind": "text",
+          "long": "resolution",
+          "name": "resolution",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Whether the picture waits for the display: `on` or `off`.",
+          "kind": {
+            "choice": [
+              "on",
+              "off"
+            ]
+          },
+          "long": "vsync",
+          "name": "vsync",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "`fullscreen` or `windowed`.",
+          "kind": {
+            "choice": [
+              "fullscreen",
+              "windowed"
+            ]
+          },
+          "long": "window",
+          "name": "window",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "settings",
+        "display",
+        "set"
+      ],
+      "report": false,
+      "request_schema": {
+        "$defs": {
+          "OnOff": {
+            "description": "On or off.",
+            "oneOf": [
+              {
+                "const": "on",
+                "description": "On.",
+                "type": "string"
+              },
+              {
+                "const": "off",
+                "description": "Off.",
+                "type": "string"
+              }
+            ]
+          },
+          "WindowMode": {
+            "description": "How the game is shown.",
+            "oneOf": [
+              {
+                "const": "fullscreen",
+                "description": "The whole screen.",
+                "type": "string"
+              },
+              {
+                "const": "windowed",
+                "description": "In a window.",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `settings display set` is asked.",
+        "properties": {
+          "all_profiles": {
+            "default": false,
+            "description": "Change every Profile of the Instance.",
+            "type": "boolean"
+          },
+          "frame_rate": {
+            "default": null,
+            "description": "Frames a second at most, up to 1000. 0 is no limit.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "profile": {
+            "default": null,
+            "description": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "resolution": {
+            "default": null,
+            "description": "The size of the picture, such as `1920x1080`. A side has 320 to 16384 pixels.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vsync": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/OnOff"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Whether the picture waits for the display: `on` or `off`."
+          },
+          "window": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/WindowMode"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "`fullscreen` or `windowed`."
+          }
+        },
+        "title": "DisplaySetRequest",
+        "type": "object"
+      },
+      "summary": "Change the display settings of a Profile.",
+      "tool_set": "player"
+    },
+    {
+      "changes": false,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Shows the size of the picture, full screen or a window, whether the picture waits for the display, and the frame rate limit, as the INI files of the Profile hold them. An option that the files do not say is shown as not set: the game then uses its own value. It reads only.",
+      "name": "settings_display_show",
+      "outcome_schema": {
+        "$defs": {
+          "IniLine": {
+            "description": "One line of an INI file.",
+            "properties": {
+              "file": {
+                "description": "The name of the file.",
+                "type": "string"
+              },
+              "key": {
+                "description": "The key.",
+                "type": "string"
+              },
+              "section": {
+                "description": "The section, without brackets.",
+                "type": "string"
+              },
+              "value": {
+                "description": "The text of the value. None when the file has no such line.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "file",
+              "section",
+              "key"
+            ],
+            "type": "object"
+          },
+          "OptionShown": {
+            "description": "One option of the game.",
+            "properties": {
+              "lines": {
+                "description": "The lines of the files that hold it.",
+                "items": {
+                  "$ref": "#/$defs/IniLine"
+                },
+                "type": "array"
+              },
+              "option": {
+                "description": "Its name, as `set` takes it.",
+                "type": "string"
+              },
+              "value": {
+                "description": "Its value in the words that `set` takes. None when the files do not say it, or in words of their own.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "option",
+              "lines"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "The options of the game in a Profile.",
+        "properties": {
+          "options": {
+            "description": "The options.",
+            "items": {
+              "$ref": "#/$defs/OptionShown"
+            },
+            "type": "array"
+          },
+          "profile": {
+            "description": "The Profile.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "profile",
+          "options"
+        ],
+        "title": "SettingsShown",
+        "type": "object"
+      },
+      "page": "game-settings",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+          "kind": "text",
+          "long": "profile",
+          "name": "profile",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "settings",
+        "display",
+        "show"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `settings display show` and `settings game show` are asked.",
+        "properties": {
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "profile": {
+            "default": null,
+            "description": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "title": "SettingsShowRequest",
+        "type": "object"
+      },
+      "summary": "Show the display settings of a Profile.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Changes the options of the game that you name, in the INI files of the Profile. The command shows each line with its old and its new value and asks first; --yes does not ask and --dry-run only shows. No other line changes, and only the files in the folder of the Profile are written, never those of another program. The files must be there: start the game once from the Profile. With --all-profiles a Profile without files is left alone. Exit code 2 when a value is out of range or a file is missing.",
+      "name": "settings_game_set",
+      "outcome_schema": {
+        "$defs": {
+          "LineChange": {
+            "description": "One line of an INI file that a change writes.",
+            "properties": {
+              "file": {
+                "description": "The name of the file.",
+                "type": "string"
+              },
+              "key": {
+                "description": "The key.",
+                "type": "string"
+              },
+              "new": {
+                "description": "The text of the value after.",
+                "type": "string"
+              },
+              "old": {
+                "description": "The text of the value before. None when the file had no such line.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "section": {
+                "description": "The section, without brackets.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "file",
+              "section",
+              "key",
+              "new"
+            ],
+            "type": "object"
+          },
+          "ProfileChange": {
+            "description": "The lines that change in the files of one Profile.",
+            "properties": {
+              "left_alone": {
+                "description": "Why nothing is changed in this Profile, when it is left alone.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lines": {
+                "description": "The lines. None when the options have these values already.",
+                "items": {
+                  "$ref": "#/$defs/LineChange"
+                },
+                "type": "array"
+              },
+              "profile": {
+                "description": "The Profile.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "profile",
+              "lines"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What `set` changed.",
+        "properties": {
+          "profiles": {
+            "description": "Each Profile that was asked for.",
+            "items": {
+              "$ref": "#/$defs/ProfileChange"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "profiles"
+        ],
+        "title": "SettingsChanged",
+        "type": "object"
+      },
+      "page": "game-settings",
+      "params": [
+        {
+          "default": false,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Change every Profile of the Instance.",
+          "kind": "switch",
+          "long": "all-profiles",
+          "name": "all_profiles",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The filtering of textures: 1 for off, 4, 8 or 16.",
+          "kind": "integer",
+          "long": "anisotropy",
+          "name": "anisotropy",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The field of view, 60 to 110 degrees.",
+          "kind": "integer",
+          "long": "fov",
+          "name": "fov",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Frames a second at most, up to 1000. 0 is no limit.",
+          "kind": "integer",
+          "long": "frame-rate",
+          "name": "frame_rate",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Whether up and down are swapped for the mouse: `on` or `off`.",
+          "kind": {
+            "choice": [
+              "on",
+              "off"
+            ]
+          },
+          "long": "invert-y",
+          "name": "invert_y",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The look of the picture: `original` or `modern`.",
+          "kind": {
+            "choice": [
+              "original",
+              "modern"
+            ]
+          },
+          "long": "look",
+          "name": "look",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Whether the mouse accelerates: `on` or `off`.",
+          "kind": {
+            "choice": [
+              "on",
+              "off"
+            ]
+          },
+          "long": "mouse-acceleration",
+          "name": "mouse_acceleration",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Whether music plays: `on` or `off`.",
+          "kind": {
+            "choice": [
+              "on",
+              "off"
+            ]
+          },
+          "long": "music",
+          "name": "music",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+          "kind": "text",
+          "long": "profile",
+          "name": "profile",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The size of the picture, such as `1920x1080`. A side has 320 to 16384 pixels.",
+          "kind": "text",
+          "long": "resolution",
+          "name": "resolution",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The sensitivity of the mouse, 1 to 10 in steps of 0.1.",
+          "kind": "number",
+          "long": "sensitivity",
+          "name": "sensitivity",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "How far shadows are drawn, from 1, near, to 5, very far.",
+          "kind": "integer",
+          "long": "shadow",
+          "name": "shadow",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Whether subtitles are shown: `on` or `off`.",
+          "kind": {
+            "choice": [
+              "on",
+              "off"
+            ]
+          },
+          "long": "subtitles",
+          "name": "subtitles",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Whether the picture is made larger from a smaller one: `on` or `off`.",
+          "kind": {
+            "choice": [
+              "on",
+              "off"
+            ]
+          },
+          "long": "upscaling",
+          "name": "upscaling",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Whether the mouse is as fast up and down as it is sideways: `on` or `off`.",
+          "kind": {
+            "choice": [
+              "on",
+              "off"
+            ]
+          },
+          "long": "vertical-match",
+          "name": "vertical_match",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The volume of everything, 0 to 100.",
+          "kind": "integer",
+          "long": "volume",
+          "name": "volume",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Whether the picture waits for the display: `on` or `off`.",
+          "kind": {
+            "choice": [
+              "on",
+              "off"
+            ]
+          },
+          "long": "vsync",
+          "name": "vsync",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "`fullscreen` or `windowed`.",
+          "kind": {
+            "choice": [
+              "fullscreen",
+              "windowed"
+            ]
+          },
+          "long": "window",
+          "name": "window",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "settings",
+        "game",
+        "set"
+      ],
+      "report": false,
+      "request_schema": {
+        "$defs": {
+          "LookPreset": {
+            "description": "The look of the picture.",
+            "oneOf": [
+              {
+                "const": "original",
+                "description": "The light of the original game.",
+                "type": "string"
+              },
+              {
+                "const": "modern",
+                "description": "The modern preset.",
+                "type": "string"
+              }
+            ]
+          },
+          "OnOff": {
+            "description": "On or off.",
+            "oneOf": [
+              {
+                "const": "on",
+                "description": "On.",
+                "type": "string"
+              },
+              {
+                "const": "off",
+                "description": "Off.",
+                "type": "string"
+              }
+            ]
+          },
+          "WindowMode": {
+            "description": "How the game is shown.",
+            "oneOf": [
+              {
+                "const": "fullscreen",
+                "description": "The whole screen.",
+                "type": "string"
+              },
+              {
+                "const": "windowed",
+                "description": "In a window.",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `settings game set` is asked.",
+        "properties": {
+          "all_profiles": {
+            "default": false,
+            "description": "Change every Profile of the Instance.",
+            "type": "boolean"
+          },
+          "anisotropy": {
+            "default": null,
+            "description": "The filtering of textures: 1 for off, 4, 8 or 16.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "fov": {
+            "default": null,
+            "description": "The field of view, 60 to 110 degrees.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "frame_rate": {
+            "default": null,
+            "description": "Frames a second at most, up to 1000. 0 is no limit.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "invert_y": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/OnOff"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Whether up and down are swapped for the mouse: `on` or `off`."
+          },
+          "look": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/LookPreset"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The look of the picture: `original` or `modern`."
+          },
+          "mouse_acceleration": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/OnOff"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Whether the mouse accelerates: `on` or `off`."
+          },
+          "music": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/OnOff"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Whether music plays: `on` or `off`."
+          },
+          "profile": {
+            "default": null,
+            "description": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "resolution": {
+            "default": null,
+            "description": "The size of the picture, such as `1920x1080`. A side has 320 to 16384 pixels.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sensitivity": {
+            "default": null,
+            "description": "The sensitivity of the mouse, 1 to 10 in steps of 0.1.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "shadow": {
+            "default": null,
+            "description": "How far shadows are drawn, from 1, near, to 5, very far.",
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "subtitles": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/OnOff"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Whether subtitles are shown: `on` or `off`."
+          },
+          "upscaling": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/OnOff"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Whether the picture is made larger from a smaller one: `on` or `off`."
+          },
+          "vertical_match": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/OnOff"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Whether the mouse is as fast up and down as it is sideways: `on` or `off`."
+          },
+          "volume": {
+            "default": null,
+            "description": "The volume of everything, 0 to 100.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "vsync": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/OnOff"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Whether the picture waits for the display: `on` or `off`."
+          },
+          "window": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/WindowMode"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "`fullscreen` or `windowed`."
+          }
+        },
+        "title": "GameSetRequest",
+        "type": "object"
+      },
+      "summary": "Change the game settings of a Profile.",
+      "tool_set": "player"
+    },
+    {
+      "changes": false,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Shows the options of the game as the INI files of the Profile hold them, in the words that `raul settings game set` takes. An option that the files do not say is shown as not set: the game then uses its own value. With --json, each option has the lines of the files it is in. It reads only.",
+      "name": "settings_game_show",
+      "outcome_schema": {
+        "$defs": {
+          "IniLine": {
+            "description": "One line of an INI file.",
+            "properties": {
+              "file": {
+                "description": "The name of the file.",
+                "type": "string"
+              },
+              "key": {
+                "description": "The key.",
+                "type": "string"
+              },
+              "section": {
+                "description": "The section, without brackets.",
+                "type": "string"
+              },
+              "value": {
+                "description": "The text of the value. None when the file has no such line.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "file",
+              "section",
+              "key"
+            ],
+            "type": "object"
+          },
+          "OptionShown": {
+            "description": "One option of the game.",
+            "properties": {
+              "lines": {
+                "description": "The lines of the files that hold it.",
+                "items": {
+                  "$ref": "#/$defs/IniLine"
+                },
+                "type": "array"
+              },
+              "option": {
+                "description": "Its name, as `set` takes it.",
+                "type": "string"
+              },
+              "value": {
+                "description": "Its value in the words that `set` takes. None when the files do not say it, or in words of their own.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "option",
+              "lines"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "The options of the game in a Profile.",
+        "properties": {
+          "options": {
+            "description": "The options.",
+            "items": {
+              "$ref": "#/$defs/OptionShown"
+            },
+            "type": "array"
+          },
+          "profile": {
+            "description": "The Profile.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "profile",
+          "options"
+        ],
+        "title": "SettingsShown",
+        "type": "object"
+      },
+      "page": "game-settings",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+          "kind": "text",
+          "long": "profile",
+          "name": "profile",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "settings",
+        "game",
+        "show"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `settings display show` and `settings game show` are asked.",
+        "properties": {
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "profile": {
+            "default": null,
+            "description": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "title": "SettingsShowRequest",
+        "type": "object"
+      },
+      "summary": "Show the game settings of a Profile.",
       "tool_set": "player"
     },
     {
@@ -26059,6 +28324,534 @@
         "type": "object"
       },
       "summary": "Check the game copies, and whether an install stopped halfway.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window"
+      ],
+      "help": "Sets whether the window looks for a newer release when it starts. It is off until you turn it on. The check reads the list of releases and downloads nothing. `raul update status` shows the setting. The command asks first; --yes does not ask and --dry-run only shows.",
+      "name": "update_auto",
+      "outcome_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "The setting that `update auto` changes, before and after.",
+        "properties": {
+          "new": {
+            "description": "Whether it does now.",
+            "type": "boolean"
+          },
+          "old": {
+            "description": "Whether the window looked for a newer release when it started.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "old",
+          "new"
+        ],
+        "title": "UpdateAutoChange",
+        "type": "object"
+      },
+      "page": "self-update",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Whether the window looks for a newer release when it starts: on or off.",
+          "kind": {
+            "choice": [
+              "on",
+              "off"
+            ]
+          },
+          "long": "at-start",
+          "name": "at_start",
+          "place": 1,
+          "repeated": false,
+          "required": true
+        }
+      ],
+      "path": [
+        "update",
+        "auto"
+      ],
+      "report": false,
+      "request_schema": {
+        "$defs": {
+          "AtStart": {
+            "description": "On or off.",
+            "oneOf": [
+              {
+                "const": "on",
+                "description": "The window looks for a newer release when it starts.",
+                "type": "string"
+              },
+              {
+                "const": "off",
+                "description": "It does not.",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `update auto` is asked.",
+        "properties": {
+          "at_start": {
+            "$ref": "#/$defs/AtStart",
+            "description": "Whether the window looks for a newer release when it starts: on or off."
+          }
+        },
+        "required": [
+          "at_start"
+        ],
+        "title": "UpdateAutoRequest",
+        "type": "object"
+      },
+      "summary": "Turn the check when the window starts on or off.",
+      "tool_set": "player"
+    },
+    {
+      "changes": false,
+      "faces": [
+        "cli",
+        "window"
+      ],
+      "help": "Reads the list of releases on the project's release page and shows each one that is newer than this program, with what is new in it. It downloads nothing else and sends nothing about you. A build from a checkout is not a release, so it is not compared and nothing is fetched. Exit code 4 when the list cannot be read.",
+      "name": "update_check",
+      "outcome_schema": {
+        "$defs": {
+          "NewRelease": {
+            "description": "A release that is newer than this program.",
+            "properties": {
+              "notes": {
+                "description": "What is new in it, for each part of the program.",
+                "items": {
+                  "$ref": "#/$defs/ReleaseNotes"
+                },
+                "type": "array"
+              },
+              "published": {
+                "description": "The day it came out, as year, month and day. Empty when the release page does not say.",
+                "type": "string"
+              },
+              "url": {
+                "description": "Its page.",
+                "type": "string"
+              },
+              "version": {
+                "description": "Its version.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "version",
+              "url",
+              "published",
+              "notes"
+            ],
+            "type": "object"
+          },
+          "ReleaseNotes": {
+            "description": "What is new in one part of the program.",
+            "properties": {
+              "lines": {
+                "description": "One line for each change.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "part": {
+                "description": "The name of the part.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "part",
+              "lines"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What `update check` found.",
+        "properties": {
+          "compared": {
+            "description": "Whether it was compared with the releases. A build from a checkout is not.",
+            "type": "boolean"
+          },
+          "current": {
+            "description": "The version of this program.",
+            "type": "string"
+          },
+          "newer": {
+            "description": "Every release that is newer, the newest first.",
+            "items": {
+              "$ref": "#/$defs/NewRelease"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "current",
+          "compared",
+          "newer"
+        ],
+        "title": "UpdateChecked",
+        "type": "object"
+      },
+      "page": "self-update",
+      "params": [],
+      "path": [
+        "update",
+        "check"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What a command without options is asked.",
+        "title": "UpdateRequest",
+        "type": "object"
+      },
+      "summary": "Look for a newer release.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window"
+      ],
+      "help": "Downloads the newest release, or the one that --tag names, checks it against the checksums of that release, and keeps it ready to install. The version you have stays in place. The command asks first; --yes does not ask and --dry-run only shows. Nothing is ready when a download fails. Exit code 2 when this copy cannot update itself or the release is not newer, 3 when the download is damaged.",
+      "name": "update_download",
+      "outcome_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What `update download` did.",
+        "properties": {
+          "current": {
+            "description": "The version of this program.",
+            "type": "string"
+          },
+          "ready": {
+            "description": "The version that is ready to install. None when there is no newer one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "current"
+        ],
+        "title": "UpdateDownloaded",
+        "type": "object"
+      },
+      "page": "self-update",
+      "params": [
+        {
+          "default": false,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Get the release of --tag also when it is older than the version you have.",
+          "kind": "switch",
+          "long": "allow-older",
+          "name": "allow_older",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The release to get, such as v0.6.0. Without it, the newest one.",
+          "kind": "text",
+          "long": "tag",
+          "name": "tag",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "update",
+        "download"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "Which release `update download` gets.",
+        "properties": {
+          "allow_older": {
+            "default": false,
+            "description": "Get the release of --tag also when it is older than the version you have.",
+            "type": "boolean"
+          },
+          "tag": {
+            "default": null,
+            "description": "The release to get, such as v0.6.0. Without it, the newest one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "title": "UpdateDownloadRequest",
+        "type": "object"
+      },
+      "summary": "Download a newer release and get it ready.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window"
+      ],
+      "help": "Installs the version that `raul update download` got. The version before it is kept. The command starts the new version once and goes back at once when it does not work. It asks first; --yes does not ask and --dry-run only shows. Exit code 2 when nothing is downloaded, 4 when the update did not stay.",
+      "name": "update_install",
+      "outcome_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What `update install` and `update rollback` did.",
+        "properties": {
+          "from": {
+            "description": "The version that was installed before.",
+            "type": "string"
+          },
+          "to": {
+            "description": "The version that is installed now.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ],
+        "title": "VersionChanged",
+        "type": "object"
+      },
+      "page": "self-update",
+      "params": [],
+      "path": [
+        "update",
+        "install"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What a command without options is asked.",
+        "title": "UpdateRequest",
+        "type": "object"
+      },
+      "summary": "Install the version that is ready.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window"
+      ],
+      "help": "Goes back to the version before the last update, which is kept beside the program. The command asks first; --yes does not ask and --dry-run only shows. Your Instances and your settings stay as they are. Exit code 2 when there is no earlier version.",
+      "name": "update_rollback",
+      "outcome_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What `update install` and `update rollback` did.",
+        "properties": {
+          "from": {
+            "description": "The version that was installed before.",
+            "type": "string"
+          },
+          "to": {
+            "description": "The version that is installed now.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ],
+        "title": "VersionChanged",
+        "type": "object"
+      },
+      "page": "self-update",
+      "params": [],
+      "path": [
+        "update",
+        "rollback"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What a command without options is asked.",
+        "title": "UpdateRequest",
+        "type": "object"
+      },
+      "summary": "Go back to the version before the last update.",
+      "tool_set": "player"
+    },
+    {
+      "changes": false,
+      "faces": [
+        "cli"
+      ],
+      "help": "Checks that the files of this program are those of its release and that it can read your settings. `raul update install` runs it on a new version. Exit code 3 when something is wrong.",
+      "name": "update_self_check",
+      "outcome_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What `update self-check` found. An older version reads this answer after an update, so its fields do not change.",
+        "properties": {
+          "ok": {
+            "description": "Whether it works.",
+            "type": "boolean"
+          },
+          "problems": {
+            "description": "What does not.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "version": {
+            "description": "The version of this program.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "ok",
+          "problems"
+        ],
+        "title": "SelfChecked",
+        "type": "object"
+      },
+      "page": "self-update",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The version that this program should be.",
+          "kind": "text",
+          "long": "expect",
+          "name": "expect",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "update",
+        "self-check"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `update self-check` is asked.",
+        "properties": {
+          "expect": {
+            "default": null,
+            "description": "The version that this program should be.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "title": "UpdateSelfCheckRequest",
+        "type": "object"
+      },
+      "summary": "Check that this program works.",
+      "tool_set": "player"
+    },
+    {
+      "changes": false,
+      "faces": [
+        "cli",
+        "window"
+      ],
+      "help": "Shows the version of this program, whether this copy can update itself and why not, which version is downloaded and ready, which one is kept to go back to, and whether the window looks for a newer release when it starts. It reads only and asks nobody.",
+      "name": "update_status",
+      "outcome_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "The update state of this program.",
+        "properties": {
+          "check_at_start": {
+            "description": "Whether the window looks for a newer release when it starts.",
+            "type": "boolean"
+          },
+          "current": {
+            "description": "The version of this program.",
+            "type": "string"
+          },
+          "previous": {
+            "description": "The version before the last update, which is kept to go back to.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ready": {
+            "description": "The version that is downloaded and ready to install.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "description": "Why not, when it cannot.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updatable": {
+            "description": "Whether this copy can be updated by itself.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "current",
+          "updatable",
+          "check_at_start"
+        ],
+        "title": "UpdateStatus",
+        "type": "object"
+      },
+      "page": "self-update",
+      "params": [],
+      "path": [
+        "update",
+        "status"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What a command without options is asked.",
+        "title": "UpdateRequest",
+        "type": "object"
+      },
+      "summary": "Show the version and what is ready to install.",
       "tool_set": "player"
     },
     {
