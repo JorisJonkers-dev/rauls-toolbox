@@ -7,12 +7,11 @@
     reason = "the names are lower-cased before the comparison"
 )]
 
-use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use nvdata_dds::{Image, decode_image};
 
-use crate::verify::files_below;
+use crate::lod_files::{LodFile, LodFiles};
 
 /// The correlation of the textures of one terrain block with the reference's.
 #[derive(Debug, Clone, PartialEq)]
@@ -69,8 +68,8 @@ pub fn channel_correlation(a: &Image, b: &Image) -> Option<[f64; 3]> {
     Some(out)
 }
 
-fn decode(path: &Path) -> Option<Image> {
-    decode_image(&std::fs::read(path).ok()?).ok()
+fn decode(file: &LodFile) -> Option<Image> {
+    decode_image(&file.read()?).ok()
 }
 
 /// Correlate the terrain diffuse texture, and the normal map where both sides have one, of every block present in
@@ -79,23 +78,21 @@ fn decode(path: &Path) -> Option<Image> {
 /// [`crate::compare_folders`] report those.
 #[must_use]
 pub fn compare_textures(folder: &Path, reference: &Path) -> Vec<TextureCorrelation> {
-    let lower = |root: &Path| -> BTreeMap<String, PathBuf> {
-        files_below(root)
-            .into_iter()
-            .map(|(n, p)| (n.to_ascii_lowercase(), p))
-            .filter(|(n, _)| n.starts_with("textures/landscape/lod/") && n.ends_with(".dds"))
-            .collect()
+    let textures = |root: &Path| {
+        LodFiles::by_name(root, |n| {
+            n.starts_with("textures/landscape/lod/") && n.ends_with(".dds")
+        })
     };
-    let (mine, theirs) = (lower(folder), lower(reference));
+    let (mine, theirs) = (textures(folder), textures(reference));
     let mut out = Vec::new();
-    for (name, path) in &mine {
+    for (name, file) in &mine {
         if !name.contains("/diffuse/") {
             continue;
         }
         let Some(other) = theirs.get(name) else {
             continue;
         };
-        let Some(diffuse) = decode(path)
+        let Some(diffuse) = decode(file)
             .zip(decode(other))
             .and_then(|(a, b)| channel_correlation(&a, &b))
         else {

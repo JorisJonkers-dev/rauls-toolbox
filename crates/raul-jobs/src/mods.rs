@@ -14,18 +14,19 @@ use raul_job::{Job, JobSpec, SpecError};
 
 use crate::env::Env;
 use crate::family::Family;
-use crate::instance::{Changed, Ran, Shown, changing, clean, json, reading};
+use crate::instance::{Changed, Ran, Shown, changing, clean, reading};
 
+mod conflicts;
 mod requests;
 #[cfg(test)]
 mod tests;
 
 use requests::{
-    AdoptRequest, CategoryLine, ConflictsFound, ConflictsRequest, ModCloneRequest,
-    ModCreateRequest, ModFileRequest, ModLine, ModNoteRequest, ModRemoveRequest, ModsListRequest,
-    ModsListed, ModsNamedRequest, ModsUnlisted, OfProfileRequest, RenameRequest, ReorderRequest,
-    SeparatorAddRequest, SeparatorMoveRequest, SeparatorRemoveRequest, SeparatorRenameRequest,
-    TreeLine, TreeRequest, TreeShown, UnlistedLine, needed,
+    AdoptRequest, CategoryLine, ModCloneRequest, ModCreateRequest, ModFileRequest, ModLine,
+    ModNoteRequest, ModRemoveRequest, ModsListRequest, ModsListed, ModsNamedRequest, ModsUnlisted,
+    OfProfileRequest, RenameRequest, ReorderRequest, SeparatorAddRequest, SeparatorMoveRequest,
+    SeparatorRemoveRequest, SeparatorRenameRequest, TreeLine, TreeRequest, TreeShown, UnlistedLine,
+    needed,
 };
 
 const PAGE: &str = "mod-list-and-priority";
@@ -730,88 +731,6 @@ fn adopt(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     )
 }
 
-fn conflicts_found(
-    request: &ConflictsRequest,
-    output: nvmod_api::conflicts::ReportOutput,
-) -> ConflictsFound {
-    let report = output.report;
-    let mut lines = Vec::new();
-    for found in &report.mods {
-        if found.wins + found.losses > 0 {
-            lines.push(format!(
-                "{}: {} file(s), wins {}, loses {}",
-                found.name, found.files, found.wins, found.losses
-            ));
-        }
-    }
-    for contested in &report.conflicts {
-        let losers: Vec<&str> = contested
-            .losers
-            .iter()
-            .map(|loser| loser.name.as_str())
-            .collect();
-        lines.push(format!(
-            "  {}: {} over {}",
-            contested.path,
-            contested.winner.name,
-            losers.join(", ")
-        ));
-    }
-    ConflictsFound {
-        profile: report.profile.clone(),
-        only: request.only.clone(),
-        contested: report.conflicts.len() as u64,
-        report: json(&report),
-        lines,
-    }
-}
-
-fn conflicts_text(found: &ConflictsFound) -> String {
-    let scope = found.only.as_ref().map_or_else(
-        || format!("of the Profile `{}`", found.profile),
-        |name| format!("of the Mod `{name}` in the Profile `{}`", found.profile),
-    );
-    if found.contested == 0 {
-        return format!("no file {scope} comes from more than one source");
-    }
-    let mut lines = vec![format!(
-        "{} file(s) {scope} come from more than one source; the first one named wins",
-        found.contested
-    )];
-    lines.extend(found.lines.iter().cloned());
-    lines.join("\n")
-}
-
-/// `mods conflicts`.
-fn conflicts(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
-    let spec = JobSpec::of::<ConflictsRequest, ConflictsFound>(
-        &["mods", "conflicts"],
-        "Show the files that more than one Mod has, and which Mod wins.",
-        "Shows every file that more than one enabled Mod of a Profile has, or a Mod and the game, and whose copy the \
-         game will see: the one of the Mod with the highest priority. Each Mod is listed with how many files it wins \
-         and loses. --only shows what involves one Mod, and --archives adds the archives. It reads only; change the \
-         outcome with `raul mods reorder` or `raul mods hide`.",
-        PAGE,
-    )
-    .finish()?;
-    Ok(reading(
-        env,
-        spec,
-        |folder, request: &ConflictsRequest, progress, cancel| {
-            let report = nvmod_api::conflicts::ReportRequest {
-                instance: folder.to_owned(),
-                profile: request.profile.clone(),
-                mod_name: request.only.clone(),
-                archives: request.archives,
-            };
-            nvmod_api::conflicts::report(&report, progress, cancel)
-        },
-        conflicts_found,
-        conflicts_text,
-        clean,
-    ))
-}
-
 fn tree_text(shown: &TreeShown) -> String {
     let scope = shown
         .under
@@ -1035,7 +954,7 @@ pub(crate) fn family(env: &Env) -> Result<Family, SpecError> {
         .job(note(env)?)
         .job(unlisted(env)?)
         .job(adopt(env)?)
-        .job(conflicts(env)?)
+        .job(conflicts::job(env)?)
         .job(tree(env)?)
         .job(separator_add(env)?)
         .job(separator_rename(env)?)

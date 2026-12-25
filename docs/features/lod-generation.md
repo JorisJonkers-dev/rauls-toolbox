@@ -60,6 +60,8 @@ file is not an input any more: `--data`, `--plugins` and `--out` take its place.
 - With files the LOD goes into the folder of `--out`, and no Instance is read or changed. A folder with other files is
   refused unless `--overwrite` is given; then those files stay. `--leave-out` leaves out `land-textures`, `water`, `objects`
   or `trees`. A Profile says this in its LOD settings, and packs its LOD into an archive unless `output.pack` is off.
+- What the generator left out or could not find, for example the texture of a landscape, is told as `warning:` lines after the
+  outcome, and under `warnings` with `--json`. A run that finds nothing to do builds nothing, so it repeats no warning.
 - `--json` prints the outcome as one document. Exit codes: 0 done, 2 refused, 3 a file that is damaged, 4 failed or
   stopped, 5 a wrong command line.
 

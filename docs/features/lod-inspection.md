@@ -28,8 +28,13 @@ raul lod bands run1.json run2.json run3.json         # the smallest and largest 
 ## What happens
 
 - `verify <folder>` re-reads every NIF and writes it back byte for byte, and checks indices, bounds, UVs, texture formats
-  and mips, names and settings. It prints a count line, for example `0 terrain blocks, ... 0 errors, 0 differences`.
-  Exit 0 clean, 1 findings, 2 the folder cannot be read, 5 a wrong command line.
+  and mips, names and settings. It prints a count line, for example `4 terrain blocks, ... 0 errors, 0 differences`.
+  Exit 0 clean, 1 findings, 2 the folder cannot be read or holds no LOD, 5 a wrong command line.
+- `verify` reads the archives (`.bsa`) directly in the folder too, so the packed LOD of a Profile is checked like loose
+  files. It unpacks nothing on the disk: it takes one file at a time out of the archive. Of a loose and a packed file with
+  the same name the loose one is checked. An archive that cannot be read is an error of the check. A file larger than
+  256 MiB, loose or packed, is not read and is an error.
+- A folder with no LOD in it, neither loose nor packed, is refused (exit 2): nothing was checked, so it is no success.
 - With `--reference <folder>` it also compares names and block types, measures the water overlap per terrain block
   (`--water-iou X` marks a block under X as a difference), compares terrain height (`--height-tolerance U` marks a block
   whose largest difference is over U), and checks that each object block is exact. `--known-differences FILE` names

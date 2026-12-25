@@ -792,6 +792,12 @@ fn generate_stopped(
         t.version = Some(doc.tool.version.clone());
     }
     r.lodwright = serde_json::to_value(&doc).ok();
+    // What the generator left out, such as a land texture that is missing: a run that ends well says it as well.
+    for message in &doc.warnings {
+        emit(Event::Warning {
+            message: message.clone(),
+        });
+    }
     if doc.status != LodwrightStatus::Ok {
         let why = format!(
             "LOD generation reported {:?}; nothing was added",

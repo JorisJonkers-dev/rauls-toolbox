@@ -13,12 +13,13 @@
 )]
 
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use lodwright_core::lod::LodSettings;
 use nvdata_dds::{Format, read_header};
 use nvdata_nif::{Body, NifFile};
 
+use crate::lod_files::{LodFile, LodFiles};
 use crate::metrics::{AtlasCover, MetricShape, ShapeError, shape_error};
 
 /// One finding.
@@ -47,17 +48,6 @@ pub struct Verification {
     pub errors: Vec<Finding>,
     /// Differences from the reference folder, when one was given, sorted.
     pub differences: Vec<Finding>,
-}
-
-pub(crate) fn files_below(root: &Path) -> Vec<(String, PathBuf)> {
-    let walked = nvbase_files::Walk::new()
-        .links(nvbase_files::Links::Follow)
-        .run(&nvbase_files::OsFs, root);
-    walked
-        .into_iter()
-        .flat_map(|w| w.files)
-        .map(|f| (f.rel, f.path))
-        .collect()
 }
 
 /// Block coordinates from a file name such as `w.level32.x-64.y0.nif` or `w.n.level4.x4.y8.dds`.
@@ -301,7 +291,7 @@ impl Ctx {
     // source: xedit-tree-lod-files, game-tree-lod-dtl, game-tree-lod-lst
     fn check_trees(
         &mut self,
-        names: &BTreeMap<String, &PathBuf>,
+        names: &BTreeMap<String, &LodFile>,
         lists: &[(String, Vec<u8>)],
         trees: &[(String, Vec<u8>)],
     ) {
@@ -418,27 +408,30 @@ impl Ctx {
     }
 }
 
-/// Verify the LOD folder `root`.
+/// Verify the LOD folder `root`: its loose files, and those in the archives at its top.
 ///
 /// # Errors
 /// Never for problems in the files: they are findings. An unreadable folder gives an empty verification.
 #[must_use]
 pub fn verify_folder(root: &Path) -> Verification {
+    let LodFiles { files, damaged } = LodFiles::below(root);
     let mut ctx = Ctx {
-        out: Verification::default(),
+        out: Verification {
+            errors: damaged,
+            ..Verification::default()
+        },
     };
-    let files = files_below(root);
-    let names: BTreeMap<String, &PathBuf> = files.iter().map(|(n, p)| (n.clone(), p)).collect();
+    let names: BTreeMap<String, &LodFile> = files.iter().map(|(n, f)| (n.clone(), f)).collect();
     // the cell each world's block grid starts at is the south-west cell of its settings file (`game-lod-block-grid`)
     let anchors: BTreeMap<String, (i32, i32)> = files
         .iter()
-        .filter_map(|(rel, path)| {
+        .filter_map(|(rel, file)| {
             let lower = rel.to_ascii_lowercase();
             let world = lower
                 .strip_prefix("lodsettings/")?
                 .strip_suffix(".dlodsettings")?
                 .to_owned();
-            let parsed = LodSettings::parse(&std::fs::read(path).ok()?).ok()?;
+            let parsed = LodSettings::parse(&file.read()?).ok()?;
             Some((
                 world,
                 (
@@ -451,9 +444,9 @@ pub fn verify_folder(root: &Path) -> Verification {
     let mut terrain: Vec<(String, u32, i32, i32)> = Vec::new();
     let mut trees: Vec<(String, Vec<u8>)> = Vec::new();
     let mut lists: Vec<(String, Vec<u8>)> = Vec::new();
-    for (rel, path) in &files {
+    for (rel, file) in &files {
         let lower = rel.to_ascii_lowercase();
-        let Ok(bytes) = std::fs::read(path) else {
+        let Some(bytes) = file.read() else {
             ctx.err(rel, "cannot be read");
             continue;
         };
@@ -568,18 +561,21 @@ pub fn verify_folder(root: &Path) -> Verification {
 }
 
 /// Compare the structure of `folder` with `reference`: file names per kind and level, and per matching file the
-/// block types and counts. Differences are listed; they are not errors by themselves.
+/// block types and counts. Differences are listed; they are not errors by themselves. An archive of `reference` that
+/// cannot be read comes first; one of `folder` is an error of [`verify_folder`].
 #[must_use]
 pub fn compare_folders(folder: &Path, reference: &Path) -> Vec<Finding> {
-    let mine: BTreeMap<String, PathBuf> = files_below(folder)
-        .into_iter()
-        .map(|(n, p)| (n.to_ascii_lowercase(), p))
+    let mine = LodFiles::by_name(folder, |_| true);
+    let theirs = LodFiles::below(reference);
+    let mut out: Vec<Finding> = theirs
+        .damaged
+        .iter()
+        .map(|archive| Finding {
+            path: archive.path.clone(),
+            problem: format!("in the reference: {}", archive.problem),
+        })
         .collect();
-    let theirs: BTreeMap<String, PathBuf> = files_below(reference)
-        .into_iter()
-        .map(|(n, p)| (n.to_ascii_lowercase(), p))
-        .collect();
-    let mut out = Vec::new();
+    let theirs = theirs.into_by_name(|_| true);
     for name in theirs.keys().filter(|n| !mine.contains_key(*n)) {
         out.push(Finding {
             path: name.clone(),
@@ -592,12 +588,12 @@ pub fn compare_folders(folder: &Path, reference: &Path) -> Vec<Finding> {
             problem: "not in the reference".into(),
         });
     }
-    for (name, path) in &mine {
+    for (name, file) in &mine {
         let Some(other) = theirs.get(name) else {
             continue;
         };
         if name.ends_with(".dtl") {
-            let (Ok(a), Ok(b)) = (std::fs::read(path), std::fs::read(other)) else {
+            let (Some(a), Some(b)) = (file.read(), other.read()) else {
                 continue;
             };
             if let (Ok(a), Ok(b)) = (
@@ -615,7 +611,7 @@ pub fn compare_folders(folder: &Path, reference: &Path) -> Vec<Finding> {
         if !name.ends_with(".nif") {
             continue;
         }
-        let (Ok(a), Ok(b)) = (std::fs::read(path), std::fs::read(other)) else {
+        let (Some(a), Some(b)) = (file.read(), other.read()) else {
             continue;
         };
         let (Ok(a), Ok(b)) = (NifFile::read(&a), NifFile::read(&b)) else {
@@ -1155,19 +1151,15 @@ fn texture_key(path: &str) -> String {
 
 /// The size of every object atlas below `root`, by lower-case path; a file that cannot be read is left out.
 fn atlas_sizes(root: &Path) -> BTreeMap<String, (u32, u32)> {
-    files_below(root)
-        .into_iter()
-        .map(|(n, p)| (n.replace('\\', "/").to_ascii_lowercase(), p))
-        .filter(|(n, _)| {
-            n.starts_with("textures/landscape/lod/")
-                && n.contains("/blocks/")
-                && n.ends_with(".dds")
-        })
-        .filter_map(|(n, p)| {
-            let header = read_header(&std::fs::read(p).ok()?).ok()?;
-            Some((n, (header.width, header.height)))
-        })
-        .collect()
+    LodFiles::by_name(root, |n| {
+        n.starts_with("textures/landscape/lod/") && n.contains("/blocks/") && n.ends_with(".dds")
+    })
+    .into_iter()
+    .filter_map(|(n, file)| {
+        let header = read_header(&file.read()?).ok()?;
+        Some((n, (header.width, header.height)))
+    })
+    .collect()
 }
 
 /// The shapes of an object block in world units, each with its atlas size when `sizes` knows it. Empty for a block
@@ -1191,15 +1183,12 @@ fn metric_shapes(nif: &NifFile, sizes: &BTreeMap<String, (u32, u32)>) -> Vec<Met
 
 /// How much of each atlas the object blocks in `files` use.
 fn atlas_use(
-    files: &BTreeMap<String, PathBuf>,
+    files: &BTreeMap<String, LodFile>,
     sizes: &BTreeMap<String, (u32, u32)>,
 ) -> Vec<AtlasUse> {
     let mut covers: BTreeMap<String, AtlasCover> = BTreeMap::new();
-    for (_, path) in files.iter().filter(|(n, _)| n.contains("/blocks/")) {
-        let Some(nif) = std::fs::read(path)
-            .ok()
-            .and_then(|b| NifFile::read(&b).ok())
-        else {
+    for (_, file) in files.iter().filter(|(n, _)| n.contains("/blocks/")) {
+        let Some(nif) = file.read().and_then(|b| NifFile::read(&b).ok()) else {
             continue;
         };
         for shape in nvdata_nif::read_object_shapes(&nif).unwrap_or_default() {
@@ -1264,25 +1253,23 @@ fn all_vertices_and_triangles(nif: &NifFile) -> (Vec<[f32; 3]>, usize) {
 /// read on either side is skipped; [`verify_folder`] and [`compare_folders`] report those.
 #[must_use]
 pub fn compare_blocks(folder: &Path, reference: &Path) -> BlockComparison {
-    let lower = |root: &Path| -> BTreeMap<String, PathBuf> {
-        files_below(root)
-            .into_iter()
-            .map(|(n, p)| (n.to_ascii_lowercase(), p))
-            .filter(|(n, _)| n.starts_with("meshes/landscape/lod/") && n.ends_with(".nif"))
-            .collect()
+    let meshes = |root: &Path| {
+        LodFiles::by_name(root, |n| {
+            n.starts_with("meshes/landscape/lod/") && n.ends_with(".nif")
+        })
     };
-    let (mine, theirs) = (lower(folder), lower(reference));
+    let (mine, theirs) = (meshes(folder), meshes(reference));
     let (my_sizes, their_sizes) = (atlas_sizes(folder), atlas_sizes(reference));
     let mut out = BlockComparison {
         atlases: atlas_use(&mine, &my_sizes),
         ..BlockComparison::default()
     };
-    for (name, path) in &mine {
+    for (name, file) in &mine {
         let Some(other) = theirs.get(name) else {
             continue;
         };
-        let read = |p: &PathBuf| std::fs::read(p).ok().and_then(|b| NifFile::read(&b).ok());
-        let (Some(a), Some(b)) = (read(path), read(other)) else {
+        let read = |f: &LodFile| f.read().and_then(|b| NifFile::read(&b).ok());
+        let (Some(a), Some(b)) = (read(file), read(other)) else {
             continue;
         };
         if name.contains("/blocks/") {
@@ -1354,29 +1341,14 @@ fn water_difference(mine: f64, theirs: f64) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::{
-        Flat, compare_blocks, files_below, parse_block, unmatched_vertices, verify_folder,
-        water_difference, water_iou,
+        Flat, compare_blocks, parse_block, unmatched_vertices, verify_folder, water_difference,
+        water_iou,
     };
     use crate::{Options, generate_terrain};
     use lodwright_core::land::CellHeights;
     use lodwright_core::terrain::TerrainSettings;
     use lodwright_core::worldspace::Worldspace;
     use lodwright_testkit::{covers, ids};
-
-    #[test]
-    fn the_files_below_a_folder_come_in_name_order_with_slash_paths() {
-        let dir = temp("files-below");
-        std::fs::create_dir_all(dir.join("b")).unwrap();
-        std::fs::write(dir.join("b/x.nif"), b"x").unwrap();
-        std::fs::write(dir.join("a.dds"), b"a").unwrap();
-        let names: Vec<String> = files_below(&dir).into_iter().map(|(n, _)| n).collect();
-        assert_eq!(names, ["a.dds", "b/x.nif"]);
-        assert_eq!(
-            files_below(&dir.join("missing")),
-            Vec::<(String, std::path::PathBuf)>::new()
-        );
-        let _ = std::fs::remove_dir_all(&dir);
-    }
 
     fn temp(name: &str) -> std::path::PathBuf {
         let dir =
@@ -1442,6 +1414,66 @@ mod tests {
         assert_eq!((atlas.width, atlas.height), (64, 64));
         assert!((atlas.used - 0.5).abs() < 0.05, "{atlas:?}");
         for dir in [mine, theirs] {
+            std::fs::remove_dir_all(dir).unwrap();
+        }
+    }
+
+    /// Moves every file of `folder` into the archive `Made up.bsa` in it, with the plugin and the marker of a packed run.
+    fn pack(folder: &std::path::Path) {
+        let entries: Vec<_> = crate::lod_files::LodFiles::by_name(folder, |_| true)
+            .into_iter()
+            .map(|(path, file)| nvdata_bsa::lod_writer::PackEntry {
+                data: file.read().unwrap(),
+                compress: path.ends_with(".dds"),
+                path,
+            })
+            .collect();
+        let archive = nvdata_bsa::lod_writer::write(&entries).unwrap();
+        std::fs::remove_dir_all(folder).unwrap();
+        std::fs::create_dir(folder).unwrap();
+        std::fs::write(folder.join("Made up.bsa"), archive).unwrap();
+        std::fs::write(folder.join("Made up.esp"), b"").unwrap();
+        std::fs::write(folder.join("Made up.override"), b"").unwrap();
+    }
+
+    #[test]
+    fn packed_files_are_checked_and_compared_like_loose_ones() {
+        covers(&[
+            ids::verify::folder::STRUCTURE_CHECKS,
+            ids::verify::folder::OBJECT_AGREEMENT,
+        ]);
+        let (loose, packed) = (
+            object_folder("as-loose", 0.0),
+            object_folder("as-packed", 0.0),
+        );
+        pack(&packed);
+        assert!(!packed.join("meshes").exists());
+        let checked = verify_folder(&packed);
+        assert_eq!((checked.object_blocks, checked.textures), (1, 1));
+        assert_eq!(checked, verify_folder(&loose));
+        assert_eq!(super::compare_folders(&packed, &loose), []);
+        assert_eq!(super::compare_folders(&loose, &packed), []);
+        let compared = compare_blocks(&packed, &loose);
+        assert!(compared.objects[0].exact());
+        assert_eq!(compared.atlases, compare_blocks(&loose, &loose).atlases);
+
+        // A file that is damaged in its archive, and an archive that is no archive.
+        std::fs::write(packed.join("Other.bsa"), b"no archive").unwrap();
+        let mesh = "meshes/landscape/lod/w/blocks/w.level4.x0.y0.nif";
+        let bad = nvdata_bsa::lod_writer::PackEntry {
+            path: mesh.into(),
+            data: b"no mesh".to_vec(),
+            compress: false,
+        };
+        let archive = nvdata_bsa::lod_writer::write(&[bad]).unwrap();
+        std::fs::write(packed.join("Made up.bsa"), archive).unwrap();
+        let errors = verify_folder(&packed).errors;
+        let found: Vec<_> = errors.iter().map(|e| e.path.as_str()).collect();
+        assert_eq!(found, ["Other.bsa", mesh], "{errors:?}");
+        let compared = super::compare_folders(&loose, &packed);
+        assert_eq!(compared[0].path, "Other.bsa");
+        assert!(compared[0].problem.starts_with("in the reference: not a"));
+        for dir in [loose, packed] {
             std::fs::remove_dir_all(dir).unwrap();
         }
     }

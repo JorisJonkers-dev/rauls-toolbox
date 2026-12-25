@@ -314,7 +314,7 @@ pub struct ConflictsRequest {
     pub profile: Option<String>,
     /// Only what involves this enabled Mod.
     pub only: Option<String>,
-    /// Also say which archives load, and where an archive collides with a loose file or another archive.
+    /// Also show the archives that the game loads, and the files in them that another source has too.
     pub archives: bool,
 }
 
@@ -421,6 +421,9 @@ pub struct ConflictsFound {
     /// The whole report: each Mod with what it wins and loses, each contested file with its winner, and the
     /// archives when they were asked for.
     pub report: Value,
+    /// What is not in the report, and why; the report has it too.
+    #[serde(skip)]
+    pub notes: Vec<String>,
     /// The report as lines.
     #[serde(skip)]
     pub lines: Vec<String>,

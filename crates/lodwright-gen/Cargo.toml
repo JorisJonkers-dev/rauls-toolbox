@@ -15,6 +15,7 @@ edge = [
     "src/assets.rs",
     "src/correlation.rs",
     "src/landmarks.rs",
+    "src/lod_files.rs",
     "src/output.rs",
     "src/verify.rs",
 ]

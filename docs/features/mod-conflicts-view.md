@@ -17,8 +17,22 @@ tree and the engine cannot disagree.
 
 ```sh
 raul mods conflicts                                      # the active Profile of the current Instance
-raul mods conflicts --only "Better Roads" --archives      # only what involves that Mod, with the archives
+raul mods conflicts --only "Better Roads" --archives     # only what involves that Mod, with the archives
 raul mods tree --under meshes/roads                      # each path of a folder with its provider
+```
+
+`raul mods conflicts --archives` answers like this. Under the loose files it says which archives the game loads and why, and
+which files in them another source has too:
+
+```
+1 loose file(s) of the Profile `Default` come from more than one source; the first one named wins
+Better Roads: 3 file(s), wins 1, loses 0
+Tall Walls: 3 file(s), wins 0, loses 1
+  meshes/roadkit/shared.nif: Better Roads over Tall Walls
+2 archive(s) are loaded, and 1 file(s) in them come from more than one source (from public documentation, ...)
+  Better Roads.bsa of Better Roads: 12 file(s), loaded by plugin Better Roads.esp
+  Tall Walls.bsa of Tall Walls: 7 file(s), loaded by plugin Tall Walls.esp
+  textures/roadkit/stone.dds: Tall Walls (Tall Walls.bsa) over Better Roads (Better Roads.bsa)
 ```
 
 The older commands do the same for the folder of an Instance:
@@ -52,6 +66,9 @@ nvmod conflicts: profile `Default`: 1 contested path(s)
   so. The base copy's own archives are neither checked nor compared. An archive whose directory is damaged (a table or
   the data of a file runs past the end of the file, a folder block is not where its record says, a file has no name)
   is reported as unreadable and none of its files is listed: an archive is never listed in part.
+- With `--only`, the archives of that Mod are shown and no others.
+- A line `note:` says what the answer leaves out: a Mod that cannot be read, or the file with your own asset rules
+  (`asset-rules.toml` in the folder of the Instance) when it cannot be read. Then only the rules that Raul ships count.
 - A Profile that cannot be read, or a `--mod` that the Profile does not list, is refused (exit 2). `--json` prints the
   same data for scripts.
 

@@ -52,7 +52,8 @@ pub struct BackupPruneRequest {
     pub profile: Option<String>,
     /// How many of the newest snapshots to keep. Without it, the number the Instance is set to.
     pub keep: Option<u64>,
-    /// Also keep every snapshot that is younger than this many days. Without it, the number the Instance is set to.
+    /// Also keep the newest snapshot of each of the last this many days, today included; the others of those days go.
+    /// Without it, the number the Instance is set to.
     pub days: Option<u64>,
 }
 
@@ -329,14 +330,18 @@ fn prune_shown(output: &PruneOutput) -> Shown {
     }
 }
 
+const PRUNE_HELP: &str = "Removes old snapshots of a Profile. What stays is the newest --keep snapshots, the newest \
+snapshot of each of the last --days days (today is the first of them), and every pinned one. The other snapshots of \
+those days go too: with --keep 1 --days 14, a day with five snapshots keeps one. Without the two options the Instance \
+says how many. A removed snapshot is gone: there is no undo. The command shows which snapshots it would remove and asks \
+first; --yes does not ask and --dry-run only shows.";
+
 /// `backup prune`.
 fn prune(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<BackupPruneRequest, Changed>(
         &["backup", "prune"],
         "Remove old snapshots of a Profile.",
-        "Removes old snapshots of a Profile. The newest --keep snapshots stay, and so does every snapshot younger \
-         than --days days and every pinned one. A removed snapshot is gone: there is no undo. The command shows which \
-         snapshots it would remove and asks first; --yes does not ask and --dry-run only shows.",
+        PRUNE_HELP,
         PAGE,
     )
     .changes(true)
@@ -772,6 +777,44 @@ mod tests {
         for word in ["pin", "unpin"] {
             let why = world.no_plan(&["backup", word], json!({"id": "nope"}));
             assert_eq!(why, "`nope` is not a snapshot of profile `Default`");
+        }
+    }
+
+    #[test]
+    fn prune_keeps_the_newest_snapshot_of_a_day_and_not_every_one_and_its_help_says_so() {
+        let world = World::new();
+        // Three snapshots of one day and one of the day after, at made-up times.
+        let day = 1_700_006_400;
+        let made: Vec<String> = [day, day + 60, day + 120, day + 86_400]
+            .into_iter()
+            .map(|now| {
+                let request = nvmod_api::backup::CreateRequest {
+                    instance: world.folder(),
+                    profile: None,
+                    with_saves: false,
+                    now: Some(now),
+                };
+                let made = nvmod_api::backup::create(
+                    &request,
+                    &mut nvmod_api::NoProgress,
+                    &nvbase_jobs::CancelToken::new(),
+                );
+                match made.unwrap() {
+                    nvmod_api::Outcome::Done(done) => done.snapshot.id,
+                    nvmod_api::Outcome::Cancelled => panic!("cancelled"),
+                }
+            })
+            .collect();
+        // Enough days for any clock.
+        world.ok(&["backup", "prune"], json!({"keep": 0, "days": 100_000}));
+        assert_eq!(ids(&world), [made[3].clone(), made[2].clone()]);
+        let job = world.job(&["backup", "prune"]);
+        let days = &job.spec().param("days").unwrap().help;
+        for text in [days, &job.spec().help] {
+            assert!(
+                text.contains("newest snapshot of each of the last"),
+                "{text}"
+            );
         }
     }
 

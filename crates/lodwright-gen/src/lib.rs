@@ -25,6 +25,7 @@ mod far_simplify;
 mod filter;
 mod images;
 mod landmarks;
+mod lod_files;
 mod lodmodel;
 mod metrics;
 mod objects;
