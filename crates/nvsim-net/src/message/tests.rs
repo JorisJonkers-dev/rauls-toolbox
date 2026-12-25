@@ -57,7 +57,7 @@ fn every_message() -> Vec<Message> {
             display_mods: vec![id("clock"), id("compass")],
         }),
         Message::Offer(rules()),
-        Message::Accept,
+        Message::Accept(0x1122_3344_5566_7788),
         Message::Refuse(reasons),
         Message::Admit(PeerId(3)),
         Message::Arrived(Arrived {
@@ -146,7 +146,7 @@ fn a_message_that_was_cut_anywhere_or_goes_on_is_refused() {
 
 #[test]
 fn another_version_is_refused_whatever_follows() {
-    for version in [0, 1, Message::CURRENT + 1, u32::MAX] {
+    for version in [0, 2, Message::CURRENT + 1, u32::MAX] {
         let mut bytes = version.to_le_bytes().to_vec();
         bytes.extend_from_slice(&[0xff; 9]);
         let error = Message::read(&bytes).unwrap_err();
@@ -154,6 +154,10 @@ fn another_version_is_refused_whatever_follows() {
         let told = "co-op protocol: version ";
         assert!(error.to_string().starts_with(told), "{error}");
     }
+    // In version 2 whoever agreed did not say which character it is.
+    let error = Message::read(&[2, 0, 0, 0, ACCEPT]).unwrap_err();
+    let told = "co-op protocol: version 2 is not supported; this program reads version 3 only";
+    assert!(error.to_string().starts_with(told), "{error}");
 }
 
 /// What claims to be long and is not. Nothing is reserved for it, or this test would need gigabytes.

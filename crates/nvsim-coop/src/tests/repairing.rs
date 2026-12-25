@@ -12,7 +12,8 @@ use nvsim_testkit::{Weather, systems};
 use nvsim_world::stores::positions::POSITIONS;
 
 use crate::testing::{
-    Pair, REFERENCES, Table, Wrong, at, busy_game, first_place, game, moved, reference, state, tell,
+    CHARACTER, Pair, REFERENCES, Table, Wrong, at, busy_game, first_place, game, moved, reference,
+    state, tell,
 };
 use crate::{HostSetup, JoinSetup, Numbers, Outcome, Repair, Repaired, SessionEvent};
 
@@ -261,7 +262,7 @@ fn who_asks_for_a_repair_out_of_turn_is_out() {
         vec![ask(u64::MAX, Wanted::Whole), ask(u64::MAX, Wanted::Whole)],
     ];
     for messages in cases {
-        let mut pair = Pair::playing(HostSetup::default(), JoinSetup::default());
+        let mut pair = Pair::playing(HostSetup::default(), JoinSetup::new(CHARACTER));
         for message in &messages[1..] {
             tell(&mut pair.there, message);
         }
@@ -288,7 +289,7 @@ fn a_host_that_sends_what_nobody_asked_for_ends_the_session_and_leaves_the_state
         shards: vec![],
     };
     for message in [Message::Piece(piece), Message::Hashes(hashes)] {
-        let mut pair = Pair::playing(HostSetup::default(), JoinSetup::default());
+        let mut pair = Pair::playing(HostSetup::default(), JoinSetup::new(CHARACTER));
         let before = state(pair.other.simulation());
         let said = pair.tell_other(&message);
         assert_eq!(said, [SessionEvent::Over(WhyOver::Broken)], "{message:?}");

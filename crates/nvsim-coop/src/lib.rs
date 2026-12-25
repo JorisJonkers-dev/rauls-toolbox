@@ -11,6 +11,7 @@
 
 #![forbid(unsafe_code)]
 
+mod bodies;
 mod compare;
 mod confirmed;
 mod copy;
@@ -30,6 +31,7 @@ mod testing;
 #[cfg(test)]
 mod tests;
 
+pub use bodies::Bodies;
 pub use event::{Characters, HOST, NotSent, Outcome, SessionEvent};
 pub use host::{Host, HostSetup};
 pub use joining::{JoinSetup, Joining};

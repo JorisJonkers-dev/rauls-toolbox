@@ -23,8 +23,9 @@ pub enum Message {
     Hello(Hello),
     /// The host says under which rules. The player reads them and agrees, or goes away.
     Offer(Rules),
-    /// The player agrees.
-    Accept,
+    /// The player agrees, and plays the character with this number. The program of the player has made it, and whoever
+    /// joins the domains knows what it means.
+    Accept(u64),
     /// The host does not let the newcomer in. These are the first differences.
     Refuse(Vec<Refusal>),
     /// The newcomer is this player from now on. A copy of the state and every batch after it follow.
@@ -49,7 +50,7 @@ pub enum Message {
 /// Both sides run the same version of the engine, and a difference would only hide a fault.
 impl Contract for Message {
     const NAME: &'static str = "co-op protocol";
-    const CURRENT: u32 = 2;
+    const CURRENT: u32 = 3;
     const POLICY: ReadPolicy = ReadPolicy::ExactlyCurrent;
 }
 
@@ -344,7 +345,10 @@ impl Message {
                 out.u8(OFFER);
                 rules.write(&mut out)?;
             }
-            Self::Accept => out.u8(ACCEPT),
+            Self::Accept(character) => {
+                out.u8(ACCEPT);
+                out.u64(*character);
+            }
             Self::Refuse(reasons) => {
                 out.u8(REFUSE);
                 let most = limits::DIFFERENCES;
@@ -403,7 +407,7 @@ impl Message {
         let message = match input.u8()? {
             HELLO => Self::Hello(Hello::read(&mut input)?),
             OFFER => Self::Offer(Rules::read(&mut input)?),
-            ACCEPT => Self::Accept,
+            ACCEPT => Self::Accept(input.u64()?),
             REFUSE => Self::Refuse(input.list(limits::DIFFERENCES, Refusal::read)?),
             ADMIT => Self::Admit(PeerId(input.u16()?)),
             ARRIVED => Self::Arrived(Arrived {

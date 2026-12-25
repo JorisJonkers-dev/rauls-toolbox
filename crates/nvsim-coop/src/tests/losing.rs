@@ -13,7 +13,8 @@ use nvsim_net::{Batch, Message, WhyOver};
 use nvsim_testkit::Weather;
 
 use crate::testing::{
-    Figures, Pair, REFERENCES, Table, Wrong, busy_game, game, moved, reference, state, tick,
+    CHARACTER, Figures, Pair, REFERENCES, Table, Wrong, busy_game, game, moved, reference, state,
+    tick,
 };
 use crate::{HostSetup, JoinSetup, Numbers, Outcome, Repaired, SessionEvent};
 
@@ -246,7 +247,7 @@ fn a_machine_that_is_not_compared_any_more_ends_the_session_and_can_go_back() {
             batches_kept: 100,
             ..Numbers::default()
         },
-        ..JoinSetup::default()
+        ..JoinSetup::new(CHARACTER)
     };
     let mut pair = Pair::playing(HostSetup::default(), joins);
     let crate::Session::Peer(peer) = &pair.other else {

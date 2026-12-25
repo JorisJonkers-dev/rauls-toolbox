@@ -3,10 +3,12 @@
 //! How the state of the game is cut for a comparison.
 
 use nvdata_resolve::FormId;
+use nvsim_actors::{Players, Values, Wishes};
 use nvsim_core::{Place, ShardMap, Sharding, StoreKey};
+use nvsim_physics::Motions;
 use nvsim_save::{SaveError, SectionId, SectionReader, SectionWriter, SessionKeys};
-use nvsim_world::Position;
 use nvsim_world::stores::positions::POSITIONS;
+use nvsim_world::{Attended, Centres, Position};
 
 /// How long the side of a cell is, in the unit of a [`Position`]. It is a choice for comparing and repairing, and no
 /// fact about any game: the simulation has no cells of its own yet. When it streams the world, its own cells take the
@@ -16,7 +18,14 @@ const SIDE: f32 = 2048.0;
 /// The stores that are cut, one line each. A store that is not here is compared as one shard, and a difference in it
 /// needs a copy of the whole state.
 pub fn shards() -> ShardMap {
-    ShardMap::new().with::<Positions>()
+    ShardMap::new()
+        .with::<Positions>()
+        .with::<Attended>()
+        .with::<Centres>()
+        .with::<Players>()
+        .with::<Wishes>()
+        .with::<Values>()
+        .with::<Motions>()
 }
 
 /// Where every placed reference stands.

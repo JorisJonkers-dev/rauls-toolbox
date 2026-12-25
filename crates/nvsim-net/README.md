@@ -24,13 +24,13 @@ A bad link for tests, which delays, loses, repeats and reorders by a seed, is `C
 
 ## The bytes
 
-Numbers are little-endian. A list and a text have their length before them as a `u32`. A message is the version (`u32`, now 2), the number of its kind (`u8`) and its fields in the order in which `src/message.rs` states them. A command is the bytes that the simulation writes for a save, with the names of the plugins of its forms, so no place in a load order travels. A shard is named by the text of its store and its place: 0 for the whole store, 1 with two `i32` for a cell, 2 with a `u16` for a player.
+Numbers are little-endian. A list and a text have their length before them as a `u32`. A message is the version (`u32`, now 3), the number of its kind (`u8`) and its fields in the order in which `src/message.rs` states them. A command is the bytes that the simulation writes for a save, with the names of the plugins of its forms, so no place in a load order travels. A shard is named by the text of its store and its place: 0 for the whole store, 1 with two `i32` for a cell, 2 with a `u16` for a player.
 
 | Kind | Message | From | Channel |
 | --- | --- | --- | --- |
 | 1 | `Hello`: the plan digest and the mods of a newcomer | Newcomer | Ordered |
 | 2 | `Offer`: the rules of the session | Host | Ordered |
-| 3 | `Accept` | Newcomer | Ordered |
+| 3 | `Accept`: the number of the character that the player plays, 8 bytes | Newcomer | Ordered |
 | 4 | `Refuse`: the first differences | Host | Ordered |
 | 5 | `Admit`: the number of the player | Host | Ordered |
 | 6 | `Arrived`: a tick and the digest of the state after it. The host says the same back when the newcomer plays | Both | Ordered |

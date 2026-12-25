@@ -9,7 +9,9 @@ use nvsim_net::WhyOver;
 use nvsim_testkit::Weather;
 use nvsim_world::stores::positions::POSITIONS;
 
-use crate::testing::{Figures, Table, Wrong, at, busy_game, game, made, moved, reference};
+use crate::testing::{
+    CHARACTER, Figures, Table, Wrong, at, busy_game, game, made, moved, reference,
+};
 use crate::{HOST, HostSetup, NotSent, Numbers, Outcome, SessionEvent};
 
 fn with_figures() -> HostSetup {
@@ -229,7 +231,7 @@ fn who_is_new_on_a_long_way_is_not_silent() {
     };
     let mut table = Table::new(45, far, busy_game(), setup);
     let (_, back, link) = table.connect();
-    let session = crate::Session::join(busy_game(), back, crate::JoinSetup::default());
+    let session = crate::Session::join(busy_game(), back, crate::JoinSetup::new(CHARACTER));
     let seat = table.sit(session, link);
     table.run(Duration::from_secs(10));
     let joined = SessionEvent::Joined(PeerId(1));

@@ -14,9 +14,11 @@ role = "domain"
 [dependencies]
 nvbase-digest = { path = "../nvbase-digest" }
 nvdata-resolve = { path = "../nvdata-resolve" }
+nvsim-actors = { path = "../nvsim-actors" }
 nvsim-core = { path = "../nvsim-core" }
 nvsim-game = { path = "../nvsim-game" }
 nvsim-net = { path = "../nvsim-net" }
+nvsim-physics = { path = "../nvsim-physics" }
 nvsim-save = { path = "../nvsim-save" }
 nvsim-world = { path = "../nvsim-world" }
 workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }

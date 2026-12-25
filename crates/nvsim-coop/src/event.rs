@@ -3,6 +3,7 @@
 //! What a session tells the program that runs it.
 
 use nvdata_resolve::FormId;
+use nvsim_actors::CharacterId;
 use nvsim_core::{Answer, PeerId};
 use nvsim_game::Command;
 use nvsim_net::{Refusal, Rules, WhyOver};
@@ -71,18 +72,20 @@ impl std::error::Error for NotSent {}
 /// Which commands bring the character of a player into the world and take it out again.
 ///
 /// The host asks when a player joins and leaves, and puts the command into a batch as one of its own, so it applies in
-/// the same tick on every machine. The session does not know what a character is.
+/// the same tick on every machine. So a machine only says which character it plays, and never sends the command itself.
+/// [`Bodies`](crate::Bodies) does it for a game in which everybody walks about.
 pub trait Characters {
-    /// Brings the character of this player into the world.
-    fn enter(&mut self, peer: PeerId) -> Option<Command>;
+    /// Brings this character of this player into the world. The number is that of the machine of the player, which the
+    /// host cannot check.
+    fn enter(&mut self, peer: PeerId, character: CharacterId) -> Option<Command>;
 
-    /// Takes it out. `character` is the form that the command of [`Characters::enter`] made, when it made one.
-    fn leave(&mut self, peer: PeerId, character: Option<FormId>) -> Option<Command>;
+    /// Takes it out. `form` is the one that the command of [`Characters::enter`] made, when it made one.
+    fn leave(&mut self, peer: PeerId, form: Option<FormId>) -> Option<Command>;
 }
 
 /// Players without a character.
 impl Characters for () {
-    fn enter(&mut self, _: PeerId) -> Option<Command> {
+    fn enter(&mut self, _: PeerId, _: CharacterId) -> Option<Command> {
         None
     }
 

@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use nvbase_digest::Sha256;
 use nvdata_resolve::FormId;
+use nvsim_actors::CharacterId;
 use nvsim_core::{Answer, Answered, CommandSource, PeerId, ShardHashes, ShardId, ShardMap, Tick};
 use nvsim_game::{Command, Simulation};
 use nvsim_net::{
@@ -102,6 +103,8 @@ enum Mine {
 /// A player at another machine.
 struct Guest {
     peer: PeerId,
+    /// The character that their machine named.
+    plays: CharacterId,
     /// Since when the machine has been getting the state. One that plays is not doing that.
     arriving: Option<Duration>,
     /// The number of their last command.
@@ -428,7 +431,9 @@ impl Host {
             Ok(Message::Hello(hello)) if !self.door.has(from) => {
                 self.answer_hello(from, &hello, now, link);
             }
-            Ok(Message::Accept) if self.door.remove(from) => self.let_in(from, now, link),
+            Ok(Message::Accept(character)) if self.door.remove(from) => {
+                self.let_in(from, CharacterId(character), now, link);
+            }
             Ok(Message::Leave(_)) => self.lose(from, WhyOver::Left, link),
             Err(Unreadable::Version(refused)) => {
                 self.refuse(from, vec![Refusal::Version(refused.current)], link);
@@ -471,7 +476,13 @@ impl Host {
 
     /// The player of a newcomer agreed. The machine gets a copy of the state at the end of the last tick that is made in
     /// this call, the batches after it that are closed already, and with everybody else all that follow.
-    fn let_in(&mut self, from: LinkId, now: Duration, link: &mut dyn Transport) {
+    fn let_in(
+        &mut self,
+        from: LinkId,
+        plays: CharacterId,
+        now: Duration,
+        link: &mut dyn Transport,
+    ) {
         // Somebody else can have been faster.
         let Some(peer) = self.next_peer() else {
             return self.refuse(from, vec![Refusal::Full], link);
@@ -486,6 +497,7 @@ impl Host {
         }
         let guest = Guest {
             peer,
+            plays,
             arriving: Some(now),
             seq: 0,
             made: tick,
@@ -527,7 +539,7 @@ impl Host {
         let peer = guest.peer;
         send(link, from, Channel::Ordered, &Message::Arrived(arrived));
         self.events.push(SessionEvent::Joined(peer));
-        if let Some(command) = self.characters.enter(peer) {
+        if let Some(command) = self.characters.enter(peer, guest.plays) {
             guest.character = Character::Entering;
             self.order(command, Mine::Enter(peer));
         }
