@@ -141,27 +141,19 @@ pub fn check_edge(from: &str, to: &str) -> Result<(), String> {
     ))
 }
 
-/// Packages that only the engine workspace may resolve, and the root crate that may still
-/// resolve one of them.
-const ENGINE_ONLY: &[(&str, Option<&str>)] = &[("bevy", None), ("wgpu", Some("raul-gui"))];
+/// Packages that only the engine workspace may resolve.
+const ENGINE_ONLY: &[&str] = &["bevy", "wgpu"];
 
 /// Finds engine-only packages among the packages the root workspace resolves.
-///
-/// `members` are the root workspace's own crates; an exemption counts only while its crate
-/// exists.
-pub fn engine_only_in_root<'a>(
-    resolved: impl IntoIterator<Item = &'a str>,
-    members: &[&str],
-) -> Vec<String> {
+pub fn engine_only_in_root<'a>(resolved: impl IntoIterator<Item = &'a str>) -> Vec<String> {
     let mut found = Vec::new();
     for package in resolved {
-        for (banned, exempt) in ENGINE_ONLY {
+        for banned in ENGINE_ONLY {
             let hit = package == *banned
                 || package
                     .strip_prefix(banned)
                     .is_some_and(|rest| rest.starts_with(['_', '-']));
-            let exempted = exempt.is_some_and(|name| members.contains(&name));
-            if hit && !exempted {
+            if hit {
                 found.push(format!(
                     "the root workspace resolves `{package}`; only the engine workspace may link {banned}"
                 ));
@@ -196,15 +188,8 @@ pub fn run() -> Result<()> {
         }
     }
     if let Some(root_workspace) = workspaces.iter().find(|workspace| workspace.dir.is_empty()) {
-        let members: Vec<&str> = root_workspace
-            .members
-            .iter()
-            .map(|member| member.name.as_str())
-            .collect();
-        problems.extend(engine_only_in_root(
-            root_workspace.resolved.iter().map(String::as_str),
-            &members,
-        ));
+        let resolved = root_workspace.resolved.iter().map(String::as_str);
+        problems.extend(engine_only_in_root(resolved));
     }
     problems.extend(crate::roles::check_direction(&root, &workspaces));
     if problems.is_empty() {
@@ -323,24 +308,13 @@ mod tests {
 
     #[test]
     fn a_root_crate_that_resolves_bevy_is_refused() {
-        let found = engine_only_in_root(["serde", "bevy", "bevy_app", "bevyhow"], &["raul-cli"]);
+        let found = engine_only_in_root(["serde", "bevy", "bevy_app", "bevyhow"]);
         assert_eq!(found.len(), 2);
-        assert_eq!(
-            engine_only_in_root(["serde", "clap"], &["raul-cli"]),
-            Vec::<String>::new()
-        );
+        assert_eq!(engine_only_in_root(["serde", "clap"]), Vec::<String>::new());
     }
 
     #[test]
-    fn wgpu_is_exempt_only_while_the_gui_crate_exists() {
-        assert_eq!(
-            engine_only_in_root(["wgpu", "wgpu-core"], &["raul-cli"]).len(),
-            2
-        );
-        assert_eq!(
-            engine_only_in_root(["wgpu", "wgpu-core"], &["raul-gui"]),
-            Vec::<String>::new()
-        );
-        assert_eq!(engine_only_in_root(["bevy"], &["raul-gui"]).len(), 1);
+    fn a_root_crate_that_resolves_wgpu_is_refused() {
+        assert_eq!(engine_only_in_root(["wgpu", "wgpu-core"]).len(), 2);
     }
 }
