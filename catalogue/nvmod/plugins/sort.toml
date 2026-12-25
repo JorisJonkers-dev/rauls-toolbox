@@ -4,6 +4,7 @@
 id = "plugins.sort"
 title = "Sorting the load order"
 origin = "ours"
+ported_from = "nvmod-rs"
 
 [[item]]
 id = "proposal_only"

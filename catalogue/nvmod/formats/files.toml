@@ -4,6 +4,7 @@
 id = "formats.files"
 title = "Mod Organizer 2 file readers"
 origin = "ours"
+ported_from = "nvmod-rs"
 
 [[item]]
 id = "meta_ini_edit"

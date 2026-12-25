@@ -4,6 +4,7 @@
 id = "mods.lifecycle"
 title = "The life of a Mod"
 origin = "ours"
+ported_from = "nvmod-rs"
 
 [[item]]
 id = "list_priority"

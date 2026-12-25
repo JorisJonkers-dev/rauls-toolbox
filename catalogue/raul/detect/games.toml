@@ -8,50 +8,59 @@ origin = "ours"
 [[item]]
 id = "steam_libraries"
 title = "Find a New Vegas copy in any Steam library"
+ported_from = "rauls-trusty-toolbox"
 status = "implemented"
 
 [[item]]
 id = "epic"
 title = "Find a copy from the Epic store"
+ported_from = "rauls-trusty-toolbox"
 status = "implemented"
 notes = "An Epic manifest points at the install location."
 
 [[item]]
 id = "gog"
 title = "Find a copy from GOG"
+ported_from = "rauls-trusty-toolbox"
 status = "implemented"
 
 [[item]]
 id = "fallout3_for_ttw"
 title = "Find a Fallout 3 GOTY copy for Tale of Two Wastelands"
+ported_from = "rauls-trusty-toolbox"
 status = "implemented"
 
 [[item]]
 id = "version_judged"
 title = "See the version of a copy and whether it is supported"
+ported_from = "rauls-trusty-toolbox"
 status = "implemented"
 notes = "The executable version of a copy is read and judged supported or not."
 
 [[item]]
 id = "missing_dlc"
 title = "See which DLC a copy lacks"
+ported_from = "rauls-trusty-toolbox"
 status = "implemented"
 notes = "`raul game find` names them by their main file."
 
 [[item]]
 id = "reported_once"
 title = "List a copy once, also when two folders lead to it"
+ported_from = "rauls-trusty-toolbox"
 status = "implemented"
 notes = "A copy reachable from two roots is reported once."
 
 [[item]]
 id = "not_a_copy"
 title = "Pass over a folder that does not hold the game"
+ported_from = "rauls-trusty-toolbox"
 status = "implemented"
 
 [[item]]
 id = "picked_folder"
 title = "Check one folder that you name, with the answer as JSON"
+ported_from = "rauls-trusty-toolbox"
 status = "implemented"
 notes = "Detect on a picked folder reports the copy as JSON."
 

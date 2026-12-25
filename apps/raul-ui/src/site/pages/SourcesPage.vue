@@ -29,8 +29,9 @@ const sources = computed(() => (site.progress?.sources ?? []).map((source) => ({
   <nav class="s-crumbs" aria-label="The pages above"><a :href="to('progress')">Progress</a></nav>
   <h1>Where the code comes from</h1>
   <p class="s-lead">
-    Some features came here with the code of another project. Each bar counts the features of one source, in the
-    stages of the progress. The rest is the project's own work.
+    Some features came here from another project, and count for it also when their code was rewritten since. Each bar
+    counts the features of one source, in the stages of the progress. What names no source counts as the project's
+    own work. For the readers of the game's files that is not sorted out yet.
   </p>
   <UiEmpty v-if="!sources.length" text="The sources have not been counted yet." />
 

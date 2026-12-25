@@ -4,6 +4,7 @@
 id = "api.jobs"
 title = "The nvmod-api jobs"
 origin = "ours"
+ported_from = "nvmod-rs"
 
 [[item]]
 id = "typed_jobs"

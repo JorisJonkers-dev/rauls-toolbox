@@ -8,39 +8,46 @@ origin = "ours"
 [[item]]
 id = "run_folder"
 title = "Start the game from its run folder, with its output in a log"
+ported_from = "rauls-trusty-toolbox"
 status = "implemented"
 notes = "`raul play` starts the game and writes each line that it prints into the log of the run, where `raul logs` finds it."
 
 [[item]]
 id = "bad_exit"
 title = "Report a game that ended badly"
+ported_from = "rauls-trusty-toolbox"
 status = "implemented"
 
 [[item]]
 id = "missing_viewer"
 title = "Refuse to start when the engine program is missing"
+ported_from = "rauls-trusty-toolbox"
 status = "implemented"
 
 [[item]]
 id = "exit_words"
 title = "Read in plain words how the game ended"
+ported_from = "rauls-trusty-toolbox"
 status = "implemented"
 
 [[item]]
 id = "stop"
 title = "Stop every running game, or the one you name"
+ported_from = "rauls-trusty-toolbox"
 status = "implemented"
 notes = "`raul play --stop` ends the game of --instance, or every game that `raul play` started and that still runs. The `raul` that waits for a game hears it and ends that game itself."
 
 [[item]]
 id = "ttw_settings"
 title = "Get the TTW game settings in place before the game starts"
+ported_from = "rauls-trusty-toolbox"
 status = "implemented"
 notes = "Only for a Profile that has Tale of Two Wastelands, and never over a value of your own."
 
 [[item]]
 id = "engine_target"
 title = "Tell an engine what Raul knows about its abilities"
+ported_from = "rauls-trusty-toolbox"
 status = "implemented"
 reach = "old programs"
 notes = "The nv-rs target writes the engine's capabilities and vanilla writes none. No program gives Raul the list of what the engine can do, so nothing is written yet."
@@ -48,6 +55,7 @@ notes = "The nv-rs target writes the engine's capabilities and vanilla writes no
 [[item]]
 id = "real_game"
 title = "Play the game on the built-in engine"
+ported_from = "rauls-trusty-toolbox"
 status = "implemented"
 reach = "old programs"
 gated = "needs the player's game data"

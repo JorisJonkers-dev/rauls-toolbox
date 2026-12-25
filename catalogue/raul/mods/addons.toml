@@ -4,6 +4,7 @@
 id = "mods.addons"
 title = "Add-ons for the mods you have"
 origin = "ours"
+ported_from = "rauls-trusty-toolbox"
 
 [[item]]
 id = "list_complete"

@@ -8,52 +8,61 @@ origin = "ours"
 [[item]]
 id = "winners_and_losers"
 title = "See the winner and the losers of each contested file"
+ported_from = "nvmod-rs"
 status = "implemented"
 notes = "Each contested path lists its winner and its losers in order."
 
 [[item]]
 id = "reorder_changes_winner"
 title = "Change the winner by moving a mod"
+ported_from = "nvmod-rs"
 status = "implemented"
 
 [[item]]
 id = "redundant_mods"
 title = "See mods that lose every file"
+ported_from = "nvmod-rs"
 status = "implemented"
 notes = "A Mod that loses every file is redundant."
 
 [[item]]
 id = "generated_left_out"
 title = "See generated mods apart from the conflicts"
+ported_from = "nvmod-rs"
 status = "implemented"
 notes = "A generated Mod is listed as generated and left out of the conflicts."
 
 [[item]]
 id = "per_mod_view"
 title = "See the conflicts of one mod"
+ported_from = "nvmod-rs"
 status = "implemented"
 notes = "One Mod's own row and the paths it is in."
 
 [[item]]
 id = "archive_axes"
 title = "See which loose files win over an archive"
+ported_from = "nvmod-rs"
 status = "implemented"
 notes = "Loose files over archives are reported when asked for."
 
 [[item]]
 id = "archive_not_listed"
 title = "See an archive that no game setting lists"
+ported_from = "nvmod-rs"
 status = "implemented"
 notes = "An archive no ini lists is reported."
 
 [[item]]
 id = "archive_listed_missing"
 title = "See an archive that the settings name and that is not there"
+ported_from = "nvmod-rs"
 status = "implemented"
 
 [[item]]
 id = "archive_invalidation"
 title = "See a problem with archive invalidation"
+ported_from = "nvmod-rs"
 status = "implemented"
 
 [[item]]
@@ -64,4 +73,5 @@ status = "implemented"
 [[item]]
 id = "archive_corrupt_header"
 title = "See an archive that is damaged"
+ported_from = "nvmod-rs"
 status = "implemented"

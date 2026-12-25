@@ -4,6 +4,7 @@
 id = "run.registry"
 title = "Programs registry"
 origin = "ours"
+ported_from = "nvmod-rs"
 
 [[item]]
 id = "add_edit_remove"

@@ -4,6 +4,7 @@
 id = "update.install"
 title = "Updating and going back"
 origin = "ours"
+ported_from = "rauls-trusty-toolbox"
 
 [[item]]
 id = "download_verified"

@@ -4,6 +4,7 @@
 id = "staging.tree"
 title = "The Staging tree"
 origin = "ours"
+ported_from = "nvmod-rs"
 
 [[item]]
 id = "lowercase_paths"

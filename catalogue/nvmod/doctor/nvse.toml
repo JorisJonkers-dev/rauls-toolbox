@@ -4,6 +4,7 @@
 id = "doctor.nvse"
 title = "NVSE plugins and the catalogue"
 origin = "ours"
+ported_from = "nvmod-rs"
 
 [[item]]
 id = "pe_inspection"

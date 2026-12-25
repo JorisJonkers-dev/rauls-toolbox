@@ -4,6 +4,7 @@
 id = "ttw.install"
 title = "Installing Tale of Two Wastelands"
 origin = "ours"
+ported_from = "rauls-trusty-toolbox"
 
 [[item]]
 id = "package_by_content"

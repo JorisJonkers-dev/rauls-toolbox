@@ -4,6 +4,7 @@
 id = "safety.import"
 title = "Importing from Mod Organizer 2"
 origin = "ours"
+ported_from = "nvmod-rs"
 
 [[item]]
 id = "same_mods_same_order"

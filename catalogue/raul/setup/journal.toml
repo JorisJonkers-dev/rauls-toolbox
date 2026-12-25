@@ -4,6 +4,7 @@
 id = "setup.journal"
 title = "The setup journal"
 origin = "ours"
+ported_from = "rauls-trusty-toolbox"
 
 [[item]]
 id = "written_each_step"

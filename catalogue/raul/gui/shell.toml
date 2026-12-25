@@ -4,6 +4,7 @@
 id = "gui.shell"
 title = "The shell"
 origin = "ours"
+ported_from = "rauls-trusty-toolbox"
 notes = "Each item names the flow in a browser or the test in the real window that shows it. tally counts marks of Rust tests that run by default, so it cannot count those: an item without another test stays at Built."
 
 [[item]]

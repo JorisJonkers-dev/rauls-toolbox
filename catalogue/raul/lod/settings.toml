@@ -4,6 +4,7 @@
 id = "lod.settings"
 title = "The LOD settings"
 origin = "ours"
+ported_from = "rauls-trusty-toolbox"
 
 [[item]]
 id = "defaults"
