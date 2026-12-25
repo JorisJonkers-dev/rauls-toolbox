@@ -17,9 +17,9 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::scope::Scope;
-use super::{PAGE, done, list_of, names_list, refused, with_list};
+use super::{PAGE, done, names_scope, refused, with_list};
 use crate::env::Env;
-use crate::instance::{Ran, WITH_PATHS, names_instance};
+use crate::instance::{Ran, WITH_PATHS};
 use crate::nvmod::carry;
 use crate::on_instance::on_instance;
 use crate::packages::answers;
@@ -50,8 +50,7 @@ pub struct ChoicesRequest {
     pub clear: bool,
 }
 
-names_list!(ChoicesRequest);
-names_instance!(ChoicesRequest);
+names_scope!(ChoicesRequest);
 
 /// A Mod whose installer asks something.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -207,15 +206,7 @@ fn plan(
     if request.clear && (!request.choose.is_empty() || request.answers.is_some()) {
         return Err(refused("give answers or --clear, not both"));
     }
-    let list = list_of(env, request)?;
-    let mut scope = done!(Scope::open(
-        folder,
-        list,
-        request.profile.as_deref(),
-        request.downloads.as_deref(),
-        progress,
-        cancel
-    )?);
+    let mut scope = done!(Scope::open(env, folder, request, progress, cancel)?);
     let mut shown = ListChoices {
         list: scope.list.id.clone(),
         profile: scope.profile.clone(),
@@ -279,7 +270,7 @@ fn plan(
                  comes from",
                 entry.name,
                 scope.downloads.display(),
-                scope.list.id
+                scope.called
             )));
         }
         (shown.steps, found) = questions(&scope, &entry)?;

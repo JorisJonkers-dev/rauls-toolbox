@@ -79,7 +79,7 @@ pub fn want_of(m: &ModEntry) -> Option<Wanted> {
             sha256,
             ..
         } => (
-            file_name.clone(),
+            file_name.clone().or_else(|| name_of_url(url)),
             None,
             None,
             None,
@@ -246,6 +246,17 @@ pub fn download_dirs(
     let mut seen = BTreeSet::new();
     dirs.retain(|d| seen.insert(d.clone()));
     dirs
+}
+
+/// The folders below `home` that a browser may save to and that are there: the one that the desktop names, and
+/// `Downloads`.
+#[must_use]
+pub fn browser_folders(home: &Path) -> Vec<PathBuf> {
+    let user_dirs = std::fs::read_to_string(home.join(".config/user-dirs.dirs")).ok();
+    let env = |name: &str| (name == "HOME").then(|| home.to_string_lossy().into_owned());
+    let mut folders = download_dirs(&env, user_dirs.as_deref(), None);
+    folders.retain(|folder| folder.is_dir());
+    folders
 }
 
 fn xdg_download(text: &str, home: &Path) -> Option<PathBuf> {

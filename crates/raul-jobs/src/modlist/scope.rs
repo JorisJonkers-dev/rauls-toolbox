@@ -5,7 +5,7 @@
 
 use std::path::{Path, PathBuf};
 
-use nvbase_jobs::{CancelToken, Failure, FailureKind};
+use nvbase_jobs::{CancelToken, Failure, FailureKind, ProgressSink};
 use nvmod_api::downloads::downloads_dir;
 use nvmod_api::install::LimitOverrides;
 use nvmod_api::{ErrorKind, JobError, Outcome, Progress};
@@ -21,9 +21,16 @@ use raul_modlist::matcher::NoLookup;
 use raul_modlist::overrides::Overrides;
 use raul_modlist::{ModEntry, ModList};
 
-use super::{done, mods_of, present, refused};
+use super::{NamesList, called, done, list_of, mods_of, present, refused};
 use crate::env::Env;
 use crate::instance::Ran;
+use crate::nvmod::carry;
+
+/// A request that names what a [`Scope`] is made of.
+pub(super) trait NamesScope: NamesList {
+    /// The Profile and the downloads folder.
+    fn place(&self) -> (Option<&str>, Option<&Path>);
+}
 
 /// What a command of a list works on.
 pub(super) struct Scope {
@@ -33,6 +40,8 @@ pub(super) struct Scope {
     pub profile: String,
     /// The downloads folder.
     pub downloads: PathBuf,
+    /// The words that name the list in another command.
+    pub called: String,
     /// The list, as it is written.
     pub list: ModList,
     /// The answers that the person chose for its Mods.
@@ -44,15 +53,16 @@ pub(super) struct Scope {
 }
 
 impl Scope {
-    /// Reads it all. It writes nothing.
+    /// Reads all that `request` names, in the Instance in `folder`. It writes nothing.
     pub fn open(
+        env: &Env,
         folder: &Path,
-        list: ModList,
-        profile: Option<&str>,
-        downloads: Option<&Path>,
+        request: &impl NamesScope,
         progress: &mut dyn Progress,
         cancel: &CancelToken,
     ) -> Ran<Self> {
+        let list = list_of(env, request)?;
+        let (profile, downloads) = request.place();
         let rows = done!(mods_of(folder, profile, progress, cancel)?);
         let (downloads, _) = downloads_dir(folder, downloads);
         let staged = staged(folder, &downloads, &list, &NoLookup, false)
@@ -62,6 +72,7 @@ impl Scope {
             root: folder.to_owned(),
             present: present(&rows.mods),
             profile: rows.profile,
+            called: called(request),
             downloads,
             list,
             staged,
@@ -74,7 +85,7 @@ impl Scope {
         mods.iter().find(|entry| entry.id == id).ok_or_else(|| {
             refused(format!(
                 "the list `{}` has no Mod `{id}`; `raul modlist show {} --json` has the id of each one",
-                self.list.id, self.list.id
+                self.list.id, self.called
             ))
         })
     }
@@ -97,6 +108,26 @@ impl Scope {
         let limits = Limits::with_overrides(&LimitOverrides::default());
         Session::open(&instance, &self.profile, archive, limits).map(Asked)
     }
+}
+
+/// What `request` names, for a job that works on the list outside of `nvmod-api`. `only` is a Mod of the list, when the
+/// person named one.
+pub(super) fn scope_of(
+    env: &Env,
+    folder: &Path,
+    request: &impl NamesScope,
+    only: Option<&str>,
+    progress: &mut dyn ProgressSink,
+    cancel: &CancelToken,
+) -> nvbase_jobs::Outcome<Scope, Failure> {
+    let open = |progress: &mut dyn Progress, cancel: &CancelToken| {
+        let scope = done!(Scope::open(env, folder, request, progress, cancel)?);
+        if let Some(only) = only {
+            scope.entry(only)?;
+        }
+        Ok(Outcome::Done(scope))
+    };
+    carry(progress, cancel, open, |scope| scope)
 }
 
 /// An archive that is open, so its installer can be asked as often as it takes.

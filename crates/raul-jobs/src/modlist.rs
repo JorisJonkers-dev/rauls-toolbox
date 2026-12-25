@@ -20,11 +20,14 @@ use crate::instance::{Ran, WITH_PATHS};
 
 mod choices;
 mod export;
+mod fetch;
+mod get;
 mod nexus;
 mod read;
 mod scope;
 #[cfg(test)]
 mod tests;
+mod watch;
 
 const PAGE: &str = "mod-lists-and-collections";
 
@@ -38,7 +41,9 @@ pub(crate) fn family(env: &Env) -> Result<Family, SpecError> {
         .job(read::masters(env)?)
         .job(export::export(env)?)
         .job(choices::choices(env)?)
-        .job(nexus::nexus(env)?))
+        .job(nexus::nexus(env)?)
+        .job(fetch::fetch(env)?)
+        .job(watch::watch(env)?))
 }
 
 fn refused(why: impl Into<String>) -> JobError {
@@ -63,6 +68,20 @@ macro_rules! names_list {
 }
 use names_list;
 
+/// Says that each of these request types names a list, an Instance, a Profile and a downloads folder.
+macro_rules! names_scope {
+    ($($request:ty),+ $(,)?) => {
+        $crate::modlist::names_list!($($request),+);
+        $crate::instance::names_instance!($($request),+);
+        $(impl $crate::modlist::scope::NamesScope for $request {
+            fn place(&self) -> (Option<&str>, Option<&std::path::Path>) {
+                (self.profile.as_deref(), self.downloads.as_deref())
+            }
+        })+
+    };
+}
+use names_scope;
+
 /// A request with the name of a list, or a file with one.
 trait NamesList {
     /// The name and the file.
@@ -75,6 +94,14 @@ fn with_list(draft: SpecDraft) -> SpecDraft {
         .positional("list")
         .path_param("file")
         .param_faces("file", WITH_PATHS)
+}
+
+/// The words that name the same list in another command.
+fn called(request: &impl NamesList) -> String {
+    match request.named() {
+        (_, Some(file)) => format!("--file \"{}\"", file.display()),
+        (name, None) => name.unwrap_or_default().to_owned(),
+    }
 }
 
 /// The list that `request` names, or None when it names none.
@@ -139,3 +166,15 @@ macro_rules! done {
     };
 }
 use done;
+
+/// The value of an outcome of a job, or the end of the function with its cancel or its failure.
+macro_rules! completed {
+    ($outcome:expr) => {
+        match $outcome {
+            nvbase_jobs::Outcome::Completed(value) => value,
+            nvbase_jobs::Outcome::Cancelled => return nvbase_jobs::Outcome::Cancelled,
+            nvbase_jobs::Outcome::Failed(why) => return nvbase_jobs::Outcome::Failed(why),
+        }
+    };
+}
+use completed;

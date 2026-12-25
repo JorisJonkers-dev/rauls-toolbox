@@ -32,6 +32,7 @@ pub mod picks;
 pub mod plan;
 pub mod store;
 pub mod watch;
+pub mod way;
 
 pub use bundled::{BUNDLED_IDS, bundled};
 pub use error::Error;
