@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "saves.safe"
+title = "Saves that survive"
+origin = "ours"
+notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2026-12-24.md, section saves.safe. How to test it without game files: files cut at every place and with changed bytes; the old file is still whole and the message names the section."
+
+[[item]]
+id = "whole_or_nothing"
+title = "Keep the old save when writing the new one fails"
+status = "implemented"
+notes = "First version. [documented] docs/design/data-and-identity.md. Built: the new file replaces the old one only when it is whole and on the disk."
+evidence = ["crates/nvsim-save/src/store.rs#fn whatever_step_fails_the_old_save_is_whole_and_the_next_one_is_stored", "engine/crates/nvengine-loop/src/saves/tests.rs#fn whatever_goes_wrong_the_save_before_it_is_whole"]
+
+[[item]]
+id = "say_failure"
+title = "Tell the player when a save could not be written"
+status = "partial"
+notes = "First version. [documented] specs/original-faults/engine-bugs-tweaks-gameplay.md C47. Built: the program and the run log get the reason. Missing: a message on the screen."
+evidence = ["engine/crates/nvengine-loop/src/saves/tests.rs#fn whatever_goes_wrong_the_save_before_it_is_whole"]
+
+[[item]]
+id = "missing_plugins"
+title = "Load a save although a plugin is gone, and bring its things back later"
+status = "partial"
+notes = "First version. [documented] design decision D30; docs/design/data-and-identity.md. Built: its forms sleep in every later save, come back with the plugin, and the load names it to the program. Missing: naming them on the screen."
+evidence = ["crates/nvsim-game/src/report.rs#fn a_load_names_the_plugins_that_are_gone_and_counts_what_sleeps", "crates/nvsim-game/src/save.rs#fn what_has_no_place_is_in_every_later_save", "crates/nvsim-game/src/save/changed_tests.rs#fn a_change_of_a_missing_plugin_is_counted_and_comes_back_with_it"]
+
+[[item]]
+id = "damaged_part"
+title = "Load without a damaged part when that is safe"
+status = "implemented"
+notes = "Later. [documented] design decision P7; docs/design/data-and-identity.md. Built: a part that can start empty is left out by name and its bytes stay in every later save."
+evidence = ["crates/nvsim-game/src/save/damage_tests.rs#fn a_damaged_section_is_left_out_when_its_part_can_start_empty", "crates/nvsim-game/src/save/damage_tests.rs#fn a_part_that_cannot_start_empty_refuses_the_save_whoever_asks", "crates/nvsim-save/src/damaged.rs#fn a_damaged_section_is_left_out_by_name_and_its_bytes_are_in_every_later_save"]
+
+[[item]]
+id = "old_versions"
+title = "Load saves of every version since 1.0"
+status = "partial"
+notes = "Later. [documented] docs/design/data-and-identity.md. Built: each part brings an older section up step by step. Missing: a released version to come from."
+evidence = ["crates/nvsim-game/src/save/upgrade_tests.rs#fn an_older_section_is_brought_up_and_the_load_says_from_which_version", "crates/nvsim-save/src/file.rs#fn a_save_of_version_1_is_read_and_written_as_ever"]
+
+[[item]]
+id = "clean_up"
+title = "Remove for good what missing mods left"
+status = "partial"
+notes = "Later. [documented] design decision D30; docs/design/code-mods.md. Built: the data of one code mod, after naming what goes. Missing: what missing plugins left."
+evidence = ["crates/nvsim-moddata/src/commands/clean_up.rs#fn a_clean_up_says_what_goes_and_takes_it_from_one_mod"]

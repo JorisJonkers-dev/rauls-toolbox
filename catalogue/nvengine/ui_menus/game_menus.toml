@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "ui_menus.game_menus"
+title = "Start, pause, load and settings"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2026-12-24.md, section ui_menus.game_menus. How to test it without game files: no game data is needed: tests walk every screen by actions, change each setting and read it back after a restart."
+
+[[item]]
+id = "start_menu"
+title = "Continue, start, load, set and quit from a first screen"
+status = "missing"
+notes = "First version. [documented] official manual page 3."
+
+[[item]]
+id = "pause_menu"
+title = "Pause and choose save, load, settings or quit"
+status = "missing"
+notes = "First version. [documented] official manual page 24; specs/original-faults/engine-bugs-tweaks-menus.md C21, C22."
+
+[[item]]
+id = "save_list"
+title = "List saves with picture, name, level, place and time"
+status = "missing"
+notes = "First version. [documented] specs/original-faults/engine-bugs-tweaks-menus.md C20, C29."
+
+[[item]]
+id = "settings_page"
+title = "Change settings for play, picture, sound and controls"
+status = "missing"
+origin = "ours"
+notes = "First version. [documented] docs/design/engine-side.md; official manual page 24."
+
+[[item]]
+id = "loading_screen"
+title = "Show progress, tips and pictures while loading"
+status = "missing"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/lscr.json LNAM, WMI1; crates/nvdata-records/layouts/fnv/lsct.json DATA."
+
+[[item]]
+id = "missing_content"
+title = "Name what is missing before a save is loaded"
+status = "missing"
+notes = "First version. [documented] specs/original-faults/engine-bugs-tweaks-menus.md C28; docs/design/data-and-identity.md."
+
+[[item]]
+id = "ownership_page"
+title = "Say what to do when ownership is not proven"
+status = "missing"
+origin = "ours"
+notes = "First version. [documented] docs/PLAN.md 8.5."
+
+[[item]]
+id = "credits"
+title = "Show the credits and who made the parts"
+status = "missing"
+notes = "Later. [documented] official manual page 3; GECK wiki 'MenuMode'."

@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "ui_menus.locks_and_computers"
+title = "Locks and computers on the screen"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2026-12-24.md, section ui_menus.locks_and_computers. How to test it without game files: the rules run without a screen; tests read the tree for a made-up computer with three pages and play a word game with a fixed list."
+
+[[item]]
+id = "lock_screen"
+title = "Turn a lock and a pin"
+status = "missing"
+notes = "First version. [documented] GECK wiki 'MenuMode'; specs/tweaks/settings-input.md C3, C22. [documented] specs/original-faults/engine-bugs-tweaks-menus.md C17."
+
+[[item]]
+id = "word_game"
+title = "Pick words until one is right"
+status = "missing"
+notes = "First version. [documented] specs/tweaks/settings-world-2.md C1; specs/tweaks/settings-world-1.md C25."
+
+[[item]]
+id = "computer_pages"
+title = "Read the pages of a computer and choose entries"
+status = "missing"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/term.json ITXT, RNAM, INAM, TNAM, ANAM."
+
+[[item]]
+id = "computer_writes"
+title = "Write the text out letter by letter"
+status = "missing"
+notes = "First version. [documented] specs/tweaks/settings-menus-1.md C18; specs/tweaks/settings-menus-2.md C10."
+
+[[item]]
+id = "computer_pictures"
+title = "Show pictures and notes on a computer"
+status = "missing"
+notes = "Later. [documented] crates/nvdata-records/layouts/fnv/term.json INAM, DNAM; crates/nvdata-records/layouts/fnv/note.json XNAM."

@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "tools.console"
+title = "The console"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2026-12-24.md, section tools.console. How to test it without game files: commands go in as text and the answers are read; the same commands run in a test without a screen."
+
+[[item]]
+id = "run_command"
+title = "Run a command of the script language"
+status = "missing"
+notes = "First version. [documented] docs/PLAN.md 8.8; specs/script/language-expressions-and-calls.md C21."
+
+[[item]]
+id = "pick_thing"
+title = "Click a thing and use it in a command"
+status = "missing"
+notes = "First version. [documented] specs/original-faults/engine-bugs-tweaks-menus.md C32."
+
+[[item]]
+id = "developer_commands"
+title = "Fly, pass walls, be safe, travel and give items"
+status = "missing"
+notes = "First version. [documented] specs/original-faults/engine-bugs-tweaks-menus.md C33; specs/tweaks/settings-console.md C6, C12."
+
+[[item]]
+id = "history"
+title = "Find commands typed before"
+status = "missing"
+notes = "Later. [documented] specs/tweaks/settings-console.md C4, C5."
+
+[[item]]
+id = "search_forms"
+title = "Search a thing by its name"
+status = "missing"
+notes = "Later. [documented] specs/script/jip-utility.md C12."
+
+[[item]]
+id = "output_file"
+title = "Write the output to a file"
+status = "missing"
+notes = "Later. [documented] specs/tweaks/settings-console.md C15; specs/script/xnvse-debugging.md C9."
+
+[[item]]
+id = "mod_messages"
+title = "Show errors with the mod they come from"
+status = "missing"
+notes = "First version. [documented] specs/tweaks/settings-console.md C9, C14; docs/design/logging.md."
+
+[[item]]
+id = "not_in_session"
+title = "Keep commands that change the game from peers"
+status = "missing"
+origin = "ours"
+notes = "First version. Open question for the owner: Who may use such commands in a session."

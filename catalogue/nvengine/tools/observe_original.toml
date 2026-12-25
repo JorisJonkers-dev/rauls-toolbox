@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "tools.observe_original"
+title = "Measuring the original game"
+origin = "ours"
+notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2026-12-24.md, section tools.observe_original. How to test it without game files: generated recordings in the same form; the original game itself runs only on the owner's machine."
+
+[[item]]
+id = "record"
+title = "Record what the original does in a scenario"
+status = "missing"
+notes = "First version. [documented] docs/research-method.md."
+
+[[item]]
+id = "compare"
+title = "Compare a recording with the engine"
+status = "missing"
+notes = "Later. [documented] docs/PLAN.md 14.4; docs/research-method.md."
+
+[[item]]
+id = "keep_private"
+title = "Keep recordings on the machine"
+status = "missing"
+notes = "First version. [documented] LEGAL.md."

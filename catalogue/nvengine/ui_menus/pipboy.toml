@@ -1,0 +1,66 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "ui_menus.pipboy"
+title = "The Pip-Boy"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2026-12-24.md, section ui_menus.pipboy. How to test it without game files: made-up state goes in, the pages come out as a tree; tests move through all pages with keys only and with a controller only."
+
+[[item]]
+id = "status_page"
+title = "Show health, limbs, radiation, effects and needs"
+status = "missing"
+notes = "First version. [documented] official manual page 7."
+
+[[item]]
+id = "character_page"
+title = "Show attributes, skills, perks, standing and statistics"
+status = "missing"
+notes = "First version. [documented] official manual page 8."
+
+[[item]]
+id = "items_page"
+title = "List, use, wear, drop and repair items"
+status = "missing"
+notes = "First version. [documented] official manual page 9."
+
+[[item]]
+id = "world_map"
+title = "Show the world map with known places"
+status = "missing"
+notes = "First version. [documented] official manual page 10."
+
+[[item]]
+id = "local_map"
+title = "Show a map of the place around the player"
+status = "missing"
+notes = "Later. [documented] official manual page 10; specs/tweaks/settings-hud-2.md C41. [hypothesis] Places where the player has not been stay dark."
+
+[[item]]
+id = "quest_page"
+title = "List quests with their objectives and pick the followed one"
+status = "missing"
+notes = "First version. [documented] official manual page 10."
+
+[[item]]
+id = "notes_page"
+title = "Read notes and hear recordings"
+status = "missing"
+notes = "First version. [documented] official manual page 10; crates/nvdata-records/layouts/fnv/note.json DATA."
+
+[[item]]
+id = "radio_page"
+title = "Choose a radio station"
+status = "missing"
+notes = "First version. [documented] official manual page 10."
+
+[[item]]
+id = "light"
+title = "Light the way with the device"
+status = "missing"
+notes = "First version. [documented] official manual page 2; specs/tweaks/settings-world-1.md C4."
+
+[[item]]
+id = "shortcuts"
+title = "Open a page straight away"
+status = "missing"
+notes = "Later. [documented] specs/tweaks/hotkeys-and-default-features.md C1, C6."

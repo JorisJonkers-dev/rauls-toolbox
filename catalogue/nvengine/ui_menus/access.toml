@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "ui_menus.access"
+title = "For every screen, hand and eye"
+origin = "ours"
+notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2026-12-24.md, section ui_menus.access. How to test it without game files: tests walk each menu with four directions and one button, and check at three sizes that no part leaves the screen."
+
+[[item]]
+id = "size"
+title = "Make menus and text larger or smaller"
+status = "missing"
+notes = "First version. [documented] docs/design/engine-side.md."
+
+[[item]]
+id = "controller_everywhere"
+title = "Use every menu with a controller"
+status = "missing"
+notes = "First version. [documented] docs/design/engine-side.md."
+
+[[item]]
+id = "read_aloud"
+title = "Read menus aloud through the screen reader"
+status = "missing"
+notes = "Later. [documented] docs/design/engine-side.md."
+
+[[item]]
+id = "colours"
+title = "Choose the colour of the display"
+status = "missing"
+notes = "Later. [documented] official manual page 24; specs/tweaks/settings-menus-1.md C29."
+
+[[item]]
+id = "wide_screens"
+title = "Use wide and narrow screens fully"
+status = "missing"
+notes = "First version. [documented] specs/original-faults/engine-bugs-tweaks-gameplay.md C45."
+
+[[item]]
+id = "less_motion"
+title = "Turn down shaking, flashes and blur"
+status = "missing"
+notes = "Later. [documented] specs/tweaks/settings-audio-visual-1.md C4, C5, C29."

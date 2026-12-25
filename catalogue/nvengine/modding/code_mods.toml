@@ -1,0 +1,80 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "modding.code_mods"
+title = "Code mods"
+origin = "ours"
+notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2026-12-24.md, section modding.code_mods. How to test it without game files: one suite runs the same made-up mod in both runtimes over a fake game, and a fake runtime that fails at each entry."
+
+[[item]]
+id = "read_state"
+title = "Let a mod read the state of the game"
+status = "partial"
+notes = "First version. [documented] docs/design/code-mods.md; design decision D23. Built: a call that reads is answered in the call. Missing: functions of the game: a mod can read its own data only."
+evidence = ["engine/crates/nvengine-codemod/tests/host/calls.rs#fn a_row_that_reads_is_answered_at_once_and_one_that_writes_gives_a_ticket"]
+
+[[item]]
+id = "send_commands"
+title = "Let a mod change the game by commands"
+status = "partial"
+notes = "First version. [documented] docs/design/code-mods.md; design decision D23. Built: a command applies in the next tick and its ticket says what became of it. Missing: functions of the game: a mod can change its own data only."
+evidence = ["engine/crates/nvengine-codemod/tests/host/simulation.rs#fn what_a_mod_sends_is_applied_in_the_next_tick_and_comes_back_as_an_answer_and_as_news"]
+
+[[item]]
+id = "get_events"
+title = "Tell a mod what happened"
+status = "partial"
+notes = "First version. [documented] docs/design/code-mods.md. Built: events and changed rows in parts, with a mark when something is missing. Missing: a game that starts the mods."
+evidence = ["engine/crates/nvengine-codemod/tests/host/simulation.rs#fn what_a_mod_sends_is_applied_in_the_next_tick_and_comes_back_as_an_answer_and_as_news", "engine/crates/nvengine-codemod/src/news.rs#fn a_mod_that_falls_too_far_behind_is_told_that_it_missed_something_and_goes_on"]
+
+[[item]]
+id = "permissions"
+title = "Ask the player what a mod may do"
+status = "partial"
+notes = "First version. [documented] design decision D24. Built: the permissions fall into a few plain groups, and an update that asks for more is not loaded and says what is new. Missing: the question to the player that shows them."
+evidence = ["engine/crates/nvengine-codemod/src/grant.rs#fn the_player_is_shown_a_few_plain_groups_that_cover_every_permission", "engine/crates/nvengine-codemod/tests/host/loading.rs#fn a_mod_that_asks_for_more_than_was_granted_is_not_loaded_and_says_what_is_new"]
+
+[[item]]
+id = "limits"
+title = "Stop a mod that takes too long"
+status = "implemented"
+notes = "First version. [documented] design decision D26; docs/design/code-mods.md. Built: steps, memory, commands and calls have limits that do not depend on time, and a mod that fails too often is disabled."
+evidence = ["engine/crates/nvengine-codemod-wasm/tests/wasm/limits.rs#fn a_program_that_never_ends_is_stopped_and_can_be_called_again", "engine/crates/nvengine-codemod/tests/host/limits.rs#fn many_small_calls_in_one_tick_are_stopped_and_the_next_tick_begins_anew", "engine/crates/nvengine-codemod/tests/host/failing.rs#fn a_mod_that_fails_too_often_is_disabled_with_those_that_need_it"]
+
+[[item]]
+id = "keep_data"
+title = "Keep the data of a mod in the save"
+status = "implemented"
+notes = "First version. [documented] design decisions D10, D28, P1. Built: one store by mod with a version, which an update can migrate; the memory of the mod is cleared every tick."
+evidence = ["crates/nvsim-game/tests/moddata.rs#fn the_data_of_a_mod_that_was_away_is_there_when_it_is_back", "engine/crates/nvengine-codemod/tests/host/data.rs#fn what_a_mod_keeps_is_there_in_the_next_tick_and_a_call_that_fails_changes_nothing", "engine/crates/nvengine-codemod/tests/host/migrating.rs#fn an_update_two_schemas_ahead_migrates_once"]
+
+[[item]]
+id = "mod_menus"
+title = "Let a mod show menus made of ready parts"
+status = "missing"
+notes = "Later. [documented] design decision D39."
+
+[[item]]
+id = "hooks"
+title = "Let a mod change a number while a rule is worked out"
+status = "partial"
+notes = "Later. [documented] design decision D9; docs/design/code-mods.md. Built: mods get a number in their order and answer with a new one, and can change nothing else. Missing: a rule of the game that asks them."
+evidence = ["engine/crates/nvengine-codemod/tests/host/calls.rs#fn a_hook_goes_through_the_mods_in_their_order_and_can_only_read"]
+
+[[item]]
+id = "functions_for_scripts"
+title = "Offer functions to scripts and other mods"
+status = "partial"
+notes = "Later. [documented] design decisions D10, D32; docs/design/code-mods.md. Built: other mods can call them, and a call for a script gives a value. Missing: scripts that run."
+evidence = ["engine/crates/nvengine-codemod/tests/host/nested.rs#fn a_mod_calls_a_function_of_one_that_it_needs_and_pays_for_it", "engine/crates/nvengine-codemod/tests/host/calls.rs#fn a_function_gives_a_script_its_value_and_sends_what_it_changes_as_the_mod"]
+
+[[item]]
+id = "make_forms"
+title = "Make new items, effects, perks and messages while playing"
+status = "missing"
+notes = "Later. [documented] design decision D34."
+
+[[item]]
+id = "old_mods"
+title = "Keep running mods made for the version before"
+status = "missing"
+notes = "Later. [documented] design decision D25."

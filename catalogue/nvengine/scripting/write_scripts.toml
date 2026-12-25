@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "scripting.write_scripts"
+title = "Turning text into a script"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2026-12-24.md, section scripting.write_scripts. How to test it without game files: pairs of text and expected statements written for the tests; compile, read back, compile again gives the same."
+
+[[item]]
+id = "compile"
+title = "Turn script text into a compiled script"
+status = "missing"
+notes = "First version. [documented] docs/PLAN.md 8.8."
+
+[[item]]
+id = "find_mistakes"
+title = "Say in which line a mistake is and what was expected"
+status = "missing"
+notes = "First version. [documented] specs/script/language-script-types-and-blocks.md C20; specs/mcm/menu-protocol.md C15."
+
+[[item]]
+id = "name_checks"
+title = "Refuse a name that means two things"
+status = "missing"
+notes = "First version. [documented] specs/script/language-variables-and-values.md C2, C3."
+
+[[item]]
+id = "compile_extended"
+title = "Compile the language of the extender"
+status = "missing"
+notes = "Later. [documented] specs/script/xnvse-expressions.md C1, C2, C3."
+
+[[item]]
+id = "compile_all"
+title = "Compile all scripts of a plugin again"
+status = "missing"
+notes = "Later. [documented] specs/script/language-script-types-and-blocks.md C21."

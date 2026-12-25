@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "coop.quests"
+title = "Quests together"
+origin = "ours"
+notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2026-12-24.md, section coop.quests. How to test it without game files: a made-up quest with a cost and a reward and two or three players; tests read stage, money and items of each after every step."
+
+[[item]]
+id = "done_together"
+title = "Let every player finish objectives"
+status = "missing"
+notes = "First version. [documented] design decision P9."
+
+[[item]]
+id = "everyone_rewarded"
+title = "Give the full reward to everyone in the world"
+status = "missing"
+notes = "First version. [documented] design decision P9."
+
+[[item]]
+id = "one_pays"
+title = "Let the one who acted pay and take the harm"
+status = "missing"
+notes = "First version. [documented] design decision P9."
+
+[[item]]
+id = "nobody_acted"
+title = "Work it out for each player when nobody acted"
+status = "missing"
+notes = "First version. [documented] design decision P17."
+
+[[item]]
+id = "late_effects"
+title = "Remember who set a trap or gave a poison"
+status = "missing"
+notes = "First version. [documented] docs/design/co-op.md."
+
+[[item]]
+id = "quest_item_once"
+title = "Give and take a quest item once"
+status = "missing"
+notes = "First version. [documented] design decision P14; docs/design/co-op.md."

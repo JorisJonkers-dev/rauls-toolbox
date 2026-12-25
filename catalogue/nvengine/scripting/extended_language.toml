@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "scripting.extended_language"
+title = "The language of the script extender"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2026-12-24.md, section scripting.extended_language. How to test it without game files: each documented example, rewritten with own names, is a test; a second list holds what must fail."
+
+[[item]]
+id = "arrays"
+title = "Keep lists and maps in variables"
+status = "missing"
+notes = "First version. [documented] specs/script/xnvse-arrays-1.md C1, C2, C3, C5, C6, C9."
+
+[[item]]
+id = "texts"
+title = "Keep and change text in variables"
+status = "missing"
+notes = "First version. [documented] specs/script/xnvse-strings-1.md C1, C2, C3, C6, C7."
+
+[[item]]
+id = "own_functions"
+title = "Write functions with inputs and a result"
+status = "missing"
+notes = "First version. [documented] specs/script/language-script-types-and-blocks.md C14; GECK wiki 'User Defined Function'."
+
+[[item]]
+id = "loops"
+title = "Repeat over numbers and lists"
+status = "missing"
+notes = "First version. [documented] specs/script/xnvse-loops-and-language.md C1, C4, C5, C6, C7."
+
+[[item]]
+id = "richer_sums"
+title = "Use more operators in one expression"
+status = "missing"
+notes = "First version. [documented] specs/script/xnvse-expressions.md C3, C4, C5, C6, C7, C8, C9."
+
+[[item]]
+id = "in_place"
+title = "Write a function right where it is used"
+status = "missing"
+notes = "Later. [documented] specs/script/xnvse-scheduling.md C1."
+
+[[item]]
+id = "clean_up"
+title = "Forget texts and lists that nobody uses"
+status = "missing"
+notes = "First version. [documented] specs/script/xnvse-strings-1.md C8, C9."

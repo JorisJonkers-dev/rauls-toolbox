@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "scripting.extender_families"
+title = "The extenders that mods ask for"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2026-12-24.md, section scripting.extender_families. How to test it without game files: for every family a list of names and versions from its documentation; tests ask as a mod asks, and count what is missing in the function table."
+
+[[item]]
+id = "say_present"
+title = "Tell a mod which extender and version it runs on"
+status = "missing"
+notes = "First version. [documented] GECK wiki 'GetNVSEVersion'; specs/knvse/text-keys.md C16; docs/adr/0012-extender-interfaces-are-implemented-natively.md."
+
+[[item]]
+id = "known_numbers"
+title = "Accept the numbers that compiled scripts hold for functions"
+status = "missing"
+notes = "First version. [documented] specs/mcm/commands.md C3; specs/knvse/text-keys.md C20; specs/tweaks/identity-and-settings-model.md C7."
+
+[[item]]
+id = "missing_function"
+title = "Go on when a function is missing, and say so once"
+status = "missing"
+origin = "ours"
+notes = "First version. [documented] docs/design/code-mods.md."
+
+[[item]]
+id = "values_on_things"
+title = "Keep values that mods hang on things"
+status = "missing"
+notes = "First version. [documented] specs/script/jip-auxiliary-variables.md C1, C2, C3, C4, C6."
+
+[[item]]
+id = "extender_save"
+title = "Save what extenders keep, next to the game"
+status = "missing"
+notes = "First version. [documented] specs/script/xnvse-strings-1.md C2; docs/design/data-and-identity.md."
+
+[[item]]
+id = "animation_family"
+title = "Offer the animation functions of kNVSE"
+status = "missing"
+notes = "Later. [documented] specs/knvse/animation-folders.md C1; specs/knvse/commands-overrides-and-queries.md C1."
+
+[[item]]
+id = "table_status"
+title = "Show which functions of each family work"
+status = "implemented"
+origin = "ours"
+notes = "First version. [documented] docs/PLAN.md 18; docs/design/contracts.md. Built: a page lists every row by family with whether it has a body, and the engine checks that."
+evidence = ["crates/nvdata-script/FUNCTIONS.md#With a body", "crates/nvdata-script/src/overview.rs#fn the_page_says_for_every_row_whether_it_has_a_body", "engine/crates/nvengine-systest/tests/script_functions.rs#fn no_row_counts_as_built_without_a_body_in_the_engine"]

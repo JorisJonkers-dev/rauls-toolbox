@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "scripting.extender_events"
+title = "Events and timers for mods"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2026-12-24.md, section scripting.extender_events. How to test it without game files: a made-up world raises each event once; tests read which handler ran, with which values, and that none is left after loading."
+
+[[item]]
+id = "handlers"
+title = "Call a mod's function when something happens"
+status = "missing"
+notes = "First version. [documented] specs/script/xnvse-events-1.md C1, C7, C8."
+
+[[item]]
+id = "filters"
+title = "Call it only for certain things"
+status = "missing"
+notes = "First version. [documented] specs/script/xnvse-events-1.md C9, C10, C11, C12, C13, C15."
+
+[[item]]
+id = "own_events"
+title = "Let mods send events to each other"
+status = "missing"
+notes = "Later. [documented] specs/script/xnvse-events-1.md C6."
+
+[[item]]
+id = "later_calls"
+title = "Call a function after some seconds or for a while"
+status = "missing"
+notes = "First version. [documented] specs/script/xnvse-scheduling.md C5, C6, C7, C8, C9."
+
+[[item]]
+id = "after_loading"
+title = "Forget timers and some handlers when a save is loaded"
+status = "missing"
+notes = "First version. [documented] specs/script/xnvse-events-1.md C2, C3; specs/script/xnvse-scheduling.md C2."
+
+[[item]]
+id = "start_files"
+title = "Run text files of script when a game starts, loads or saves"
+status = "missing"
+notes = "First version. [documented] specs/script/jip-script-runner.md C1, C2, C4."
+
+[[item]]
+id = "wait_inside"
+title = "Pause a block for a while"
+status = "missing"
+notes = "Later. [documented] specs/script/jip-scripts-and-events.md C8, C9."
+
+[[item]]
+id = "switch_off"
+title = "Switch off a script or one of its blocks"
+status = "missing"
+notes = "Later. [documented] specs/script/jip-scripts-and-events.md C1, C2, C3."

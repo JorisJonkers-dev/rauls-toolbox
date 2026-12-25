@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "coop.mods"
+title = "Mods with several players"
+origin = "ours"
+notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2026-12-24.md, section coop.mods. How to test it without game files: a session with a gameplay mod that differs is refused by name; one with a display mod that differs goes on with equal hashes."
+
+[[item]]
+id = "same_mods"
+title = "Ask for the same gameplay mods in the same order"
+status = "partial"
+notes = "First version. [documented] design decision D31; docs/design/code-mods.md. Built: the mods, their programs and their order are compared. Missing: their limits."
+evidence = ["crates/nvsim-coop/src/door.rs#fn a_newcomer_is_told_what_differs_and_the_plan_first", "crates/nvsim-coop/src/tests/joining.rs#fn a_newcomer_with_other_mods_is_told_which"]
+
+[[item]]
+id = "display_mods"
+title = "Allow own mods that only show things"
+status = "partial"
+notes = "First version. [documented] design decision D31. Built: a newcomer may bring own display mods, and a mod with a hook or a permission to change something is none. Missing: a session in which mods run."
+evidence = ["crates/nvsim-coop/src/door.rs#fn a_newcomer_is_told_what_differs_and_the_plan_first", "engine/crates/nvengine-codemod/src/manifest/tests.rs#fn a_mod_with_a_hook_or_a_permission_to_change_something_is_no_display_mod"]
+
+[[item]]
+id = "host_events"
+title = "Let only the host's copy of a mod act on events"
+status = "missing"
+notes = "First version. [documented] docs/design/code-mods.md."
+
+[[item]]
+id = "off_for_all"
+title = "Disable a failing mod for everyone at one tick"
+status = "missing"
+notes = "First version. [documented] docs/design/code-mods.md."
+
+[[item]]
+id = "forbid_display"
+title = "Let the host switch display mods off"
+status = "partial"
+notes = "Later. [documented] docs/design/code-mods.md. Built: a host that allows none refuses a newcomer with one and names it. Missing: turning them off for the session, without refusing the player."
+evidence = ["crates/nvsim-coop/src/tests/joining.rs#fn a_newcomer_with_other_mods_is_told_which"]
+
+[[item]]
+id = "no_program_plugins"
+title = "Name the plugins that prevent a session"
+status = "missing"
+notes = "First version. [documented] design decision D33."

@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "tools.inspect"
+title = "Looking into a running game"
+origin = "ours"
+notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2026-12-24.md, section tools.inspect. How to test it without game files: a made-up world with two plugins; tests ask about one thing and compare the answer."
+
+[[item]]
+id = "about_thing"
+title = "Show what a thing is and which plugin won"
+status = "missing"
+notes = "First version. [documented] specs/tweaks/settings-console.md C8."
+
+[[item]]
+id = "why"
+title = "Show which command and event led to a change"
+status = "missing"
+notes = "Later. [documented] docs/design/co-op.md; docs/design/engine-extension.md."
+
+[[item]]
+id = "frame_time"
+title = "Show where the time of a frame goes"
+status = "missing"
+notes = "First version. [hypothesis] Scripts, tasks of characters, physics and drawing are enough groups to find a stall."
+
+[[item]]
+id = "script_trace"
+title = "Follow one script line by line"
+status = "missing"
+notes = "Later. [documented] specs/script/xnvse-debugging.md C2, C4, C5."
+
+[[item]]
+id = "draw_helpers"
+title = "Draw walkable ground, sight lines and sounds"
+status = "missing"
+notes = "Later. [hypothesis] These three answer most reports about characters that stand still."

@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "audio_video.music_and_radio"
+title = "Music and radio"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2026-12-24.md, section audio_video.music_and_radio. How to test it without game files: made-up sets with generated tones; a clock runs and the recording fake lists what plays when."
+
+[[item]]
+id = "place_music"
+title = "Play the music of a place"
+status = "missing"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/wrld.json ZNAM; crates/nvdata-records/layouts/fnv/cell.json XCMO; crates/nvdata-records/layouts/fnv/regn.json RDMO; crates/nvdata-records/layouts/fnv/musc.json ANAM, FNAM."
+
+[[item]]
+id = "fight_music"
+title = "Change to fight music and back"
+status = "missing"
+notes = "First version. [documented] specs/tweaks/settings-audio-visual-1.md C19; crates/nvdata-records/layouts/fnv/mset.json NAM1, HNAM, NAM2, INAM."
+
+[[item]]
+id = "music_sets"
+title = "Mix music by distance to a place and by day or night"
+status = "missing"
+notes = "Later. [documented] crates/nvdata-records/layouts/fnv/mset.json NAM1, NAM2, NAM3, NAM4, NAM5, NAM6, NAM7. [hypothesis] How the music changes from ring to ring."
+
+[[item]]
+id = "stations"
+title = "Play a radio station that goes on while nobody listens"
+status = "missing"
+notes = "First version. [documented] GECK wiki 'Creating Radio Stations'; crates/nvdata-records/layouts/fnv/tact.json INAM. [documented] specs/original-faults/engine-bugs-jip-jg-ttw.md C26."
+
+[[item]]
+id = "range"
+title = "Lose a station with distance"
+status = "missing"
+notes = "Later. [documented] crates/nvdata-records/layouts/fnv/refr.json XRDO; specs/tweaks/settings-audio-visual-1.md C32."
+
+[[item]]
+id = "radios_in_world"
+title = "Hear a station from radios in the world"
+status = "missing"
+notes = "First version. [documented] GECK wiki 'Creating Radio Stations'; specs/original-faults/engine-bugs-jip-jg-ttw.md C42."
+
+[[item]]
+id = "quiet_for_talk"
+title = "Turn music and radio down while somebody talks"
+status = "missing"
+notes = "First version. [documented] specs/original-faults/engine-bugs-tweaks-gameplay.md C33, C34."

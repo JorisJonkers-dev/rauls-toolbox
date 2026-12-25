@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "ui_menus.item_menus"
+title = "Moving, trading and making things"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2026-12-24.md, section ui_menus.item_menus. How to test it without game files: lists of made-up items; tests press actions and read the lists on both sides, the sums and what cannot be pressed."
+
+[[item]]
+id = "container"
+title = "Move things between the player and a container"
+status = "missing"
+notes = "First version. [documented] official manual page 20."
+
+[[item]]
+id = "trade"
+title = "Trade on one screen and see the balance"
+status = "missing"
+notes = "First version. [documented] official manual page 20; specs/tweaks/settings-menus-2.md C46."
+
+[[item]]
+id = "repair"
+title = "Repair from the inventory and at a merchant"
+status = "missing"
+notes = "First version. [documented] GECK wiki 'MenuMode'; specs/tweaks/settings-menus-2.md C11."
+
+[[item]]
+id = "recipes"
+title = "Choose a recipe and see what is missing"
+status = "missing"
+notes = "First version. [documented] GECK wiki 'MenuMode'; crates/nvdata-records/layouts/fnv/rcpe.json DATA, RCIL, RCQY; specs/tweaks/settings-menus-2.md C23. [documented] specs/original-faults/engine-bugs-tweaks-menus.md C11."
+
+[[item]]
+id = "how_many"
+title = "Ask how many of a stack"
+status = "missing"
+notes = "First version. [documented] GECK wiki 'MenuMode'; specs/tweaks/settings-menus-3.md C2."
+
+[[item]]
+id = "weapon_parts"
+title = "Attach parts to a weapon on a screen"
+status = "missing"
+notes = "Later. [documented] GECK wiki 'MenuMode'; specs/original-faults/engine-bugs-tweaks-menus.md C8."
+
+[[item]]
+id = "companion_wheel"
+title = "Order a companion on a wheel"
+status = "missing"
+notes = "Later. [documented] official manual page 15; GECK wiki 'MenuMode'."

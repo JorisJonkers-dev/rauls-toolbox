@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "scripting.when_scripts_run"
+title = "When a script runs"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2026-12-24.md, section scripting.when_scripts_run. How to test it without game files: a trace of blocks from a made-up world: which ran, in which order, in which tick, compared with a written list."
+
+[[item]]
+id = "each_frame"
+title = "Run the script of a thing in play or in menus"
+status = "missing"
+notes = "First version. [documented] specs/script/language-script-types-and-blocks.md C9; GECK wiki 'MenuMode'."
+
+[[item]]
+id = "quest_delay"
+title = "Run the script of a quest every few seconds"
+status = "missing"
+notes = "First version. [documented] specs/script/language-script-types-and-blocks.md C16, C17."
+
+[[item]]
+id = "on_events"
+title = "Run a block when something happens to a thing"
+status = "missing"
+notes = "First version. [documented] specs/script/language-script-types-and-blocks.md C6, C7; GECK wiki 'Object scripts'."
+
+[[item]]
+id = "result_scripts"
+title = "Run a short script from a quest stage, a line or a computer"
+status = "missing"
+notes = "First version. [documented] specs/script/language-script-types-and-blocks.md C1, C2, C4."
+
+[[item]]
+id = "who_did_it"
+title = "Tell a script who used or hit the thing"
+status = "missing"
+notes = "First version. [documented] GECK wiki 'OnTrigger'."
+
+[[item]]
+id = "in_order"
+title = "Keep the blocks of a script in the order they are written"
+status = "missing"
+notes = "First version. [documented] specs/script/language-script-types-and-blocks.md C5. [hypothesis] The order between scripts of one frame."
+
+[[item]]
+id = "load_script"
+title = "Run blocks when a thing is loaded"
+status = "missing"
+notes = "First version. [documented] GECK wiki 'OnLoad'."
+
+[[item]]
+id = "cost"
+title = "Show which scripts take the most time"
+status = "missing"
+origin = "ours"
+notes = "Later. [documented] specs/original-faults/unofficial-patch-nvse.md C4, C5."

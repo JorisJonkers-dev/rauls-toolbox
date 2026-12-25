@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "ui_menus.character_menus"
+title = "Making and raising a character"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2026-12-24.md, section ui_menus.character_menus. How to test it without game files: made-up rules for points; tests spend points by actions, and check that no point is lost or won and that every screen can be left."
+
+[[item]]
+id = "face"
+title = "Choose sex, looks and face"
+status = "missing"
+notes = "First version. [documented] GECK wiki 'MenuMode'."
+
+[[item]]
+id = "attributes"
+title = "Share out points over seven attributes"
+status = "missing"
+notes = "First version. [documented] GECK wiki 'MenuMode'; specs/tweaks/settings-misc.md C21."
+
+[[item]]
+id = "tag_skills"
+title = "Pick the skills to begin with"
+status = "missing"
+notes = "First version. [documented] GECK wiki 'Settings'."
+
+[[item]]
+id = "level_up"
+title = "Spend skill points and pick a perk"
+status = "missing"
+notes = "First version. [documented] GECK wiki 'MenuMode'; specs/tweaks/settings-menus-1.md C43. [documented] specs/original-faults/engine-bugs-tweaks-menus.md C15, C16."
+
+[[item]]
+id = "traits_screen"
+title = "Pick traits"
+status = "missing"
+notes = "Later. [documented] GECK wiki 'MenuMode'."
+
+[[item]]
+id = "change_later"
+title = "Offer to change choices at the end of the opening"
+status = "missing"
+notes = "Later. [documented] specs/tweaks/settings-misc.md C13."

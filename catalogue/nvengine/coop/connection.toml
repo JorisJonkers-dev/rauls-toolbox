@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "coop.connection"
+title = "Finding each other"
+origin = "ours"
+notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2026-12-24.md, section coop.connection. How to test it without game files: a transport in memory with bad lines for the tests; the real one runs between two processes on one machine."
+
+[[item]]
+id = "code"
+title = "Join by a short code"
+status = "partial"
+notes = "First version. [documented] docs/PLAN.md 8.8. Built: a code of 40 letters or more is all that two machines need. Missing: a short code, and the small server for it."
+evidence = ["crates/nvsim-link/tests/link.rs#fn two_machines_need_only_the_text_of_a_code", "crates/nvsim-link/src/code.rs#fn one_wrong_letter_is_always_found"]
+
+[[item]]
+id = "direct"
+title = "Connect directly through home routers"
+status = "missing"
+notes = "First version. [documented] docs/PLAN.md 8.8."
+
+[[item]]
+id = "relay"
+title = "Use an encrypted relay when no direct way works"
+status = "missing"
+notes = "First version. [documented] docs/PLAN.md 8.8."
+
+[[item]]
+id = "own_servers"
+title = "Run the relay and the code server oneself"
+status = "missing"
+notes = "Later. [documented] docs/PLAN.md 8.8."
+
+[[item]]
+id = "line_quality"
+title = "Show delay and loss for each player"
+status = "missing"
+notes = "Later. [documented] docs/design/co-op.md."
+
+[[item]]
+id = "store_network"
+title = "Connect through the network of a game store"
+status = "missing"
+notes = "Later. [documented] docs/PLAN.md 8.8."

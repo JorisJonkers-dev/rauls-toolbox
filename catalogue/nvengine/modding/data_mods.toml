@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "modding.data_mods"
+title = "Mods made of data"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2026-12-24.md, section modding.data_mods. How to test it without game files: generated plugins that change one made-up record; tests ask the engine which version it plays with."
+
+[[item]]
+id = "play_with_plugins"
+title = "Play with the plugins of the profile in their order"
+status = "partial"
+notes = "First version. [documented] docs/PLAN.md 8.6. Built: the plugins of the plan are read in its order, and one that is gone is named. Missing: a game that starts from them."
+evidence = ["engine/crates/nvengine/tests/plugins.rs#fn a_damaged_record_is_named_with_its_plugin", "engine/crates/nvengine/tests/plugins.rs#fn a_plugin_that_is_gone_makes_the_plan_stale"]
+
+[[item]]
+id = "many_plugins"
+title = "Play with more plugins than the original allows"
+status = "partial"
+origin = "ours"
+notes = "First version. [documented] specs/original-faults/file-handle-limit.md C1, C2, C4, C5; docs/adr/0049-no-fixed-limit-on-plugins-and-mods.md. Built: 300 plugins are read in one check. Missing: a game with them."
+evidence = ["engine/crates/nvengine/tests/plugins.rs#fn three_hundred_plugins_are_read"]
+
+[[item]]
+id = "last_wins"
+title = "Let the last plugin win for each record"
+status = "partial"
+notes = "First version. [documented] specs/original-faults/engine-bugs-open.md C7; docs/PLAN.md 8.6. Built: for the kinds of record that the rules read so far. Missing: all other kinds."
+evidence = ["crates/nvsim-core/src/form/table/tests.rs#fn a_form_is_made_from_the_winning_record"]
+
+[[item]]
+id = "missing_master"
+title = "Say which file a plugin misses"
+status = "partial"
+notes = "First version. [documented] specs/tweaks/hotkeys-and-default-features.md C28. [hypothesis] The original alone stops without a message. Built: a record that points into a master that is not there names its plugin and the master. Missing: one message for the plugin."
+evidence = ["crates/nvsim-core/src/form/record.rs#fn an_id_in_a_record_counts_in_the_masters_of_its_plugin"]
+
+[[item]]
+id = "total_conversion"
+title = "Play Tale of Two Wastelands"
+status = "missing"
+notes = "Later. [documented] docs/PLAN.md 8.8."
+
+[[item]]
+id = "reload_data"
+title = "See a changed file without a restart"
+status = "missing"
+origin = "ours"
+notes = "Later. [hypothesis] Textures, menus and sounds can be read again; records cannot."

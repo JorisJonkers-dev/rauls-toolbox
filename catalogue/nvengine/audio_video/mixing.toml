@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "audio_video.mixing"
+title = "Loudness and voices"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2026-12-24.md, section audio_video.mixing. How to test it without game files: the recording fake lists what was asked to play, how loud and in which group; no sound card is needed."
+
+[[item]]
+id = "groups"
+title = "Set the loudness of effects, voice, music, radio and steps"
+status = "missing"
+notes = "First version. [documented] specs/script/jip-recipes-and-sounds.md C13; official manual page 24."
+
+[[item]]
+id = "importance"
+title = "Drop the least important sounds when there are too many"
+status = "missing"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/soun.json HNAM; docs/design/engine-side.md."
+
+[[item]]
+id = "many_shots"
+title = "Keep many sounds at once from stopping the game"
+status = "missing"
+notes = "First version. [documented] specs/original-faults/engine-bugs-jip-jg-ttw.md C9."
+
+[[item]]
+id = "rooms"
+title = "Let a cave, a hall or water change the sound"
+status = "missing"
+notes = "Later. [documented] crates/nvdata-records/layouts/fnv/cell.json XCAS; crates/nvdata-records/layouts/fnv/aspc.json ANAM; specs/original-faults/engine-bugs-jip-jg-ttw.md C25."
+
+[[item]]
+id = "pause"
+title = "Quiet the world in menus and when the window loses the focus"
+status = "missing"
+notes = "First version. [documented] specs/tweaks/settings-misc.md C3."
+
+[[item]]
+id = "device_change"
+title = "Go on when headphones are plugged in or out"
+status = "missing"
+origin = "ours"
+notes = "First version. [hypothesis] The original stays silent until a restart."

@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "input.controller"
+title = "Controllers"
+origin = "original"
+notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2026-12-24.md, section input.controller. How to test it without game files: tests send sticks and buttons as numbers and read actions."
+
+[[item]]
+id = "play"
+title = "Play with a controller"
+status = "partial"
+notes = "First version. [documented] specs/tweaks/settings-input.md C10, C11, C21, C24. Built: a controller alone gives the commands of actions and the steps through a menu. Missing: the menus and the actions of the game."
+evidence = ["engine/crates/nvengine-systest/tests/input.rs#fn a_controller_is_enough_without_a_keyboard"]
+
+[[item]]
+id = "switch"
+title = "Change between controller and keys at any time"
+status = "implemented"
+notes = "First version. [documented] specs/tweaks/settings-input.md C16, C24; specs/original-faults/engine-bugs-tweaks-menus.md C26. Built: all devices are heard at the same time."
+evidence = ["engine/crates/nvengine-input/src/bridge.rs#fn the_commands_of_a_tick_do_not_depend_on_which_device_told_first", "engine/crates/nvengine-input/src/bridge.rs#fn a_device_that_is_gone_holds_nothing"]
+
+[[item]]
+id = "sticks"
+title = "Set the dead zone and the curve of the sticks"
+status = "missing"
+notes = "First version. [documented] specs/tweaks/settings-input.md C8, C27, C31."
+
+[[item]]
+id = "right_symbols"
+title = "Show the symbols of the controller in hand"
+status = "missing"
+origin = "ours"
+notes = "First version. [hypothesis] The original shows one kind of symbol only."
+
+[[item]]
+id = "vibration"
+title = "Feel hits and explosions"
+status = "missing"
+notes = "Later. [documented] specs/original-faults/engine-bugs-tweaks-menus.md C43."
+
+[[item]]
+id = "aim_help"
+title = "Help aiming with a controller"
+status = "missing"
+notes = "Later. [documented] GECK wiki 'Settings'. [hypothesis] It works with a controller only."
