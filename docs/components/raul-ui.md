@@ -1,6 +1,6 @@
 # raul-ui
 
-The Vue front end of Raul ([ADR 0052](../adr/0052-raul-desktop-app-with-a-shared-web-front-end.md), decision 68 of [PLAN.md](../PLAN.md)). It is one Vite package in `apps/raul-ui/`, not a crate. It has five builds: the page of [Raul's window](../features/desktop-window.md), the clickable demo with mock data, the judge page, the component gallery and [the site](../features/site.md). The desktop shell comes later (Task #65).
+The Vue front end of Raul ([ADR 0052](../adr/0052-raul-desktop-app-with-a-shared-web-front-end.md), decision 68 of [PLAN.md](../PLAN.md)). It is one Vite package in `apps/raul-ui/`, not a crate. It has five builds: the page of [Raul's window](../features/desktop-window.md), the clickable demo with mock data, the judge page, the component gallery and [the site](../features/site.md). The shell around that page is `apps/raul-desktop/`.
 
 ## What is in the package
 
