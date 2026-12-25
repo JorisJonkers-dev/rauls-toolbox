@@ -248,3 +248,43 @@ it('a mod that others need is removed only when the player says so, and the tras
   await browser.click('[role="menu"] button', 'Trash')
   await browser.shows('4.2 MB in 1 file', DIALOG)
 })
+
+it('the load order is sorted, with the reasons, and a plugin that is locked stays', async () => {
+  await openPage('load')
+  await browser.shows('Requires Lantern Core.esm, which is missing', '.ui-row')
+  await browser.click('button', 'Get the rules')
+  await browser.shows('fetch the masterlist', DIALOG)
+  await browser.click(`${DIALOG} button`, 'Get them')
+  await browser.shows('has to load after Better Doors.esp', '.ui-row')
+  await browser.shows('Clean it once, then sort again.', '.ui-row')
+  await browser.click('button', 'Sort')
+  await browser.shows('move Paper Maps.esp from 4 to 2, to load after Demo Base.esm (masterlist)', DIALOG)
+  await browser.click(`${DIALOG} button`, 'Sort')
+  await browser.shows('Sorted: 2 moves')
+  assert.deepEqual((await names()).slice(-4), [
+    'Demo Base.esm',
+    'Paper Maps.esp',
+    'Better Doors.esp',
+    'Lantern Patch.esp',
+  ])
+  await browser.shows('Stays at 3', '.ui-row')
+  await browser.click('button', 'Unlock')
+  await browser.click(`${DIALOG} button`, 'Unlock')
+  await browser.until('there is no rule of the player', () => !document.body.innerText.includes('Your rules'))
+})
+
+it('a plugin moves with the keyboard, and is switched off on its page', async () => {
+  await openPage('load')
+  await browser.shows('Paper Maps.esp', '.ui-row')
+  await altUp('plug:Paper Maps.esp')
+  await browser.shows('change the place in the Load order of the Profile Demo profile of: Paper Maps.esp', DIALOG)
+  await browser.type(`${TAB}${TAB}${TAB}${ENTER}`)
+  await browser.until('it moved', () => [
+    ...document.querySelectorAll('.ui-row .ui-nm'),
+  ].map((one) => one.textContent.trim()).indexOf('Paper Maps.esp') < 4)
+  await browser.click('[title="Paper Maps.esp options"]')
+  await browser.click('[role="menu"] button', 'Switch it off')
+  await browser.shows('make inactive in the Profile Demo profile: Paper Maps.esp', DIALOG)
+  await browser.click(`${DIALOG} button`, 'Switch off')
+  await browser.shows('4 plugins · 3 enabled')
+})

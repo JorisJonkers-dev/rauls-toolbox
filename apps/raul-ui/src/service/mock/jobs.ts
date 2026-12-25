@@ -7,6 +7,7 @@ import type { OutcomeOf, RequestOf } from '../types'
 import type { Changes, End, Scripts, Step } from './script'
 import type { World } from './world'
 import { modChanges, modReads } from './mods'
+import { pluginChanges, pluginReads } from './plugins'
 import { profileChanges, profileReads } from './profiles'
 import { failed, refused, stepsOf } from './script'
 
@@ -189,11 +190,13 @@ export function readsOf(world: World): Scripts {
     verify,
     ...profileReads(world),
     ...modReads(world),
+    ...pluginReads(world),
   }
 }
 export function changesOf(world: World): Changes {
   return {
     ...profileChanges(world),
     ...modChanges(world),
+    ...pluginChanges(world),
   }
 }

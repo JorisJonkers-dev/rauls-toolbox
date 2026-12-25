@@ -16,3 +16,11 @@ export function sizeOf(bytes: number): string {
   }
   return plural(bytes, 'byte')
 }
+/* A message of the masterlist is written in Markdown. It is shown as text, so its marks go, and a link gives its address. */
+export function plainMarkdown(text: string): string {
+  return text
+    .replace(/!?\[([^[\]]*)\]\(([^()]*)\)/g, (_, words: string, to: string) => `${words} (${to.trim().split(/\s/)[0]})`)
+    .replace(/(\*\*|__|`)(\S(?:.*?\S)?)\1/g, '$2')
+    .replace(/\s+/g, ' ')
+    .trim()
+}

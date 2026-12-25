@@ -50,6 +50,8 @@ export interface World {
   instances: Instance[]
   /* the name of the current Instance */
   current: string
+  /* whether the masterlist is on this machine */
+  rules: boolean
 }
 
 export const BASE = 'Demo Base.esm'
@@ -234,6 +236,7 @@ export function newWorld(): World {
       spare(),
     ],
     current: 'Demo',
+    rules: false,
   }
 }
 

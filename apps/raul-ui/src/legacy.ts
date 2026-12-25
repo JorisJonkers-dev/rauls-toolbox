@@ -103,11 +103,7 @@ interface UiState {
   vopen?: string | null
   doc?: unknown
   gadv?: boolean
-  lq?: string
-  lfilt?: string
   sortPrev?: SortPreview | null
-  drag?: Drag | null
-  undo: Record<string, { label: string }[] | undefined>
   iniFile?: string
   iniQ?: string
   hl?: string | null
@@ -262,16 +258,6 @@ export interface Profile {
 /* a mod of a profile: its group, when it was installed and the options it was installed with */
 export interface Mod { id: string; on: boolean; g: string; at: number; ver?: string; opts?: string[] }
 export interface Group { id: string; name: string; open?: boolean }
-/* a mod of the catalogue: its plugins are [file, rank, masters, note] */
-interface CatMod {
-  name: string
-  ver?: string
-  kind?: string
-  size?: number
-  plugins?: [file: string, rank: number, masters: string[], note: string][]
-  what?: string
-  addon?: boolean
-}
 /* the LOD of a profile: its quality, the fine-tune values, what was built, the advanced settings and the restore point */
 export interface FarFine { tex: number; dist: number; trees: string; plants: boolean }
 interface FarBuilt { t: number; size: number; q: string; n: number }
@@ -284,18 +270,6 @@ interface LodType { k: string; n: string; sub: string; tot: number; unit: string
 export interface Version { id: string; t: number; name?: string; snap: { mods: { id: string; on: boolean }[] } }
 /* the sorting preview of Load order: the files in the order Sort would put them, and what moves (positive: up) */
 interface SortPreview { pid: string; sorted: string[]; moves: [file: string, by: number][] }
-/* the drag of a row in progress */
-export interface Drag {
-  kind: string
-  id: string
-  x: number
-  y: number
-  moved: boolean
-  to?: number | null
-  /* a mod: the group it would land in and its place there */
-  toG?: string
-  toI?: number
-}
 /* Game settings: one option with its control and the INI keys it writes */
 export interface GsField {
   id: string
@@ -541,20 +515,10 @@ export interface Legacy {
   jobEta: (j: Job) => { el: number; left: number | null }
   /* Load order */
   BASE: string[]
-  CAT: Record<string, CatMod | undefined>
-  pinfo: (f: string) => { f: string; mod: string | null; rank: number; masters: string[]; note: string }
-  visPlugins: (p: Profile) => Plugin[]
-  allActiveFiles: (p: Profile) => string[]
-  missingMasters: (p: Profile) => [file: string, master: string][]
-  outOfOrder: (p: Profile) => number
-  sortMoves: (p: Profile) => { moves: [string, number][]; sorted: string[] }
   ttwActive: (p: Profile) => boolean
-  ttwFiles: (p: Profile) => string[]
   stableNow: (p: { id: string }) => boolean
   lastStable: (p: Profile) => unknown
   sig: (p: Profile) => string
-  gx: (x: number) => number
-  gy: (y: number) => number
   /* Game settings */
   GS_FIELDS: GsField[]
   GS_FILES: string[]
