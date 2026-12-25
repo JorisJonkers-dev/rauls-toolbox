@@ -26,8 +26,8 @@ pub struct ReferenceForm {
     pub base: FormId,
     /// Where it was put first.
     pub position: Position,
-    /// What its position counts in: the worldspace or the inner cell in which its plugin has it. Nothing for one that was
-    /// made in play, because nobody says yet where that is, and for one of a plugin that has it in no cell.
+    /// What its position counts in: the worldspace or the inner cell in which its plugin has it, or in which it was made in
+    /// play. Nothing for one of a plugin that has it in no cell, and for one that was made before a save said where.
     ///
     /// Which cell of a worldspace it is in follows from its position alone, also at the start: all persistent references
     /// of a worldspace are in the one cell that stands for the whole of it (`[documented]` for Oblivion: claim C9 of
@@ -35,16 +35,17 @@ pub struct ReferenceForm {
     pub space: Option<Space>,
 }
 
-/// A reference that was made in play is state. It has no space.
+/// A reference that was made in play is state.
 impl HashState for ReferenceForm {
     fn hash_state(&self, hash: &mut StateHash) {
         let Self {
             base,
             position,
-            space: _,
+            space,
         } = self;
         hash.put(base);
         hash.put(position);
+        hash.put(space);
     }
 }
 
@@ -69,8 +70,7 @@ impl Form for ReferenceForm {
         Ok(Self {
             base: base.ok_or_else(|| wrong(BASE, "names no object"))?,
             position: position(&record.need(POSITION)?)?,
-            // In a damaged plugin the cell can be lost and the worldspace is still known.
-            space: (record.world().map(Space::World)).or(record.cell().map(Space::Inside)),
+            space: Space::of_record(record),
         })
     }
 }

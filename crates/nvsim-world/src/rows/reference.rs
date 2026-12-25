@@ -53,7 +53,7 @@ mod tests {
     use super::*;
     use crate::WorldEvent;
     use crate::commands::{move_, place};
-    use crate::testing::{Game, Hands, id, looped, made, object, placed, send};
+    use crate::testing::{Game, Hands, cell, id, looped, made, object, placed, send};
 
     fn row(local: u32, base: u32, xyz: [f32; 3]) -> (FormId, ReferenceRow) {
         let (base, position) = (id(0, base), Position::new(xyz).unwrap());
@@ -75,6 +75,7 @@ mod tests {
             placed(0x12, 9, [3.0; 3]),
             placed(0x10, 7, [1.0; 3]),
             placed(0x11, 8, [2.0; 3]),
+            cell(3, None),
         ];
         let game = Game::new(&[("Base.esm", &[], &records)]);
         let mut sim = looped(&game, Hands::default());
@@ -95,13 +96,17 @@ mod tests {
             let reference = id(0, local);
             send(&mut sim, seq, move_::Command { reference, to }.into());
         }
-        let (base, at) = (id(0, 7), [4.0; 3]);
-        send(&mut sim, 4, place::Command { base, at }.into());
+        let (base, space, at) = (id(0, 7), Space::Inside(id(0, 3)), [4.0; 3]);
+        send(&mut sim, 4, place::Command { base, space, at }.into());
         sim.run(1, |_| ());
         let next = sim.world().project(&mut reader);
         assert_eq!((next.full, next.removed.len()), (false, 0));
         let new = made(0);
-        assert_eq!(next.added, [(new, row(0, 7, at).1)]);
+        let row_of_new = ReferenceRow {
+            space: Some(space),
+            ..row(0, 7, at).1
+        };
+        assert_eq!(next.added, [(new, row_of_new)]);
         // One row for each, in the order of the ids, with where it stands in the end.
         assert_eq!(
             next.changed,

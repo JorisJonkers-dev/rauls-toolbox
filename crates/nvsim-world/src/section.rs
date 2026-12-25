@@ -160,7 +160,8 @@ fn read_position(input: &mut SectionReader<'_>) -> Result<Position, SaveError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{Game, id, made, move_to, object, place, placed};
+    use crate::Space;
+    use crate::testing::{Game, cell, id, made, move_to, object, place, placed};
     use nvdata_resolve::FormId;
     use nvsim_core::Precision;
     use nvsim_save::{SaveFile, SaveHeader, Section};
@@ -317,15 +318,16 @@ mod tests {
     fn with_two_placed(plugins: &[Plugin<'_>]) -> (Game, Stores) {
         let game = Game::new(plugins);
         let mut stores = game.stores();
-        assert_eq!(place(&mut stores, id(0, 7), [2.0; 3]), made(0));
-        assert_eq!(place(&mut stores, id(1, 8), [3.0; 3]), made(1));
+        let room = Space::Inside(id(0, 3));
+        assert_eq!(place(&mut stores, id(0, 7), room, [2.0; 3]), made(0));
+        assert_eq!(place(&mut stores, id(1, 8), room, [3.0; 3]), made(1));
         move_to(&mut stores, made(1), [4.0; 3]);
         (game, stores)
     }
 
     #[test]
     fn a_reference_that_was_made_in_play_is_there_again_with_its_object() {
-        let base = ("Base.esm", &[][..], &[object(7)][..]);
+        let base = ("Base.esm", &[][..], &[object(7), cell(3, None)][..]);
         let lamps = ("Lamps.esp", &[][..], &[object(8)][..]);
         let (game, stores) = with_two_placed(&[base, lamps]);
         let bytes = saved(&game, &stores, NONE);

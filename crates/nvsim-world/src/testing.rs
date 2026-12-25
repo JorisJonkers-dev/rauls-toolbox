@@ -16,7 +16,7 @@ use nvsim_testkit::{CellSpec, Plugin, Plugins, inner_cells, schema, worldspace};
 pub use nvsim_testkit::{cell, id, land_texture, object, placed};
 
 use crate::stores::positions::{move_reference, place_reference};
-use crate::{Around, Attend, Body, WorldCommand, WorldEvent};
+use crate::{Around, Attend, Body, Space, WorldCommand, WorldEvent};
 
 /// The forms of generated plugins.
 pub struct Game {
@@ -130,12 +130,12 @@ pub fn move_to(stores: &mut Stores, reference: FormId, xyz: [f32; 3]) {
     move_reference(&mut change, reference, xyz).unwrap();
 }
 
-/// Places a reference to an object that is there, and returns its id.
-pub fn place(stores: &mut Stores, base: FormId, xyz: [f32; 3]) -> FormId {
+/// Places a reference to an object that is there in a space that is there, and returns its id.
+pub fn place(stores: &mut Stores, base: FormId, space: Space, xyz: [f32; 3]) -> FormId {
     let origin = Origin::System(SystemId("a script"));
     let mut events = log();
     let mut change = Change::new(stores, &mut events, Tick(1), origin);
-    place_reference(&mut change, base, xyz).unwrap()
+    place_reference(&mut change, base, space, xyz).unwrap()
 }
 
 /// The id of the reference that was made in play with this number.

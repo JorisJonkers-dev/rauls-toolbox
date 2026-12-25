@@ -3,7 +3,8 @@
 //! [`Space`]: what shares one set of positions.
 
 use nvdata_resolve::FormId;
-use nvsim_core::{Forms, HashState, StateHash};
+use nvsim_core::{FormRecord, Forms, HashState, StateHash, read_named, write_named};
+use nvsim_save::{SaveError, SectionReader, SectionWriter, SessionKeys};
 
 use crate::forms::cell::CellForm;
 use crate::forms::worldspace::WorldspaceForm;
@@ -53,6 +54,67 @@ impl Space {
         there
             .then_some(())
             .ok_or_else(|| format!("there is no {what} with the id {id}"))
+    }
+
+    /// The space of what this record puts into the world. Nothing when the plugin has the record in no cell.
+    #[must_use]
+    pub fn of_record(record: &FormRecord<'_>) -> Option<Self> {
+        // In a damaged plugin the cell can be lost and the worldspace is still known.
+        let world = record.world().map(Self::World);
+        world.or(record.cell().map(Self::Inside))
+    }
+
+    /// What a waiting command begins its space with, for a worldspace and for a cell. They are not 0 or 1, with which a form
+    /// by its name begins, so a command that got a space later can tell its older bytes.
+    const NAMED: [u8; 2] = [2, 3];
+
+    /// Writes the space of a command that waits: 2 and a worldspace, or 3 and a cell, by its name like
+    /// [`nvsim_core::write_named`]. So it can also be one that no plugin has.
+    ///
+    /// # Errors
+    ///
+    /// Like [`nvsim_core::write_named`].
+    pub fn write_named(
+        self,
+        keys: &SessionKeys<'_>,
+        out: &mut SectionWriter,
+    ) -> Result<(), SaveError> {
+        let [in_world, in_cell] = Self::NAMED;
+        let (kind, form) = match self {
+            Self::World(world) => (in_world, world),
+            Self::Inside(cell) => (in_cell, cell),
+        };
+        out.u8(kind);
+        write_named(form, keys, out)
+    }
+
+    /// Reads what [`Space::write_named`] wrote.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SaveError`] when the bytes are no space.
+    pub fn read_named(
+        input: &mut SectionReader<'_>,
+        keys: &SessionKeys<'_>,
+    ) -> Result<Self, SaveError> {
+        let kind = input.u8()?;
+        Self::read_kind(kind, input, *keys)
+    }
+
+    /// Reads what [`Space::write_named`] wrote after its first byte, which was read already.
+    pub(crate) fn read_kind(
+        kind: u8,
+        input: &mut SectionReader<'_>,
+        keys: SessionKeys<'_>,
+    ) -> Result<Self, SaveError> {
+        let [in_world, in_cell] = Self::NAMED;
+        if kind == in_world {
+            read_named(input, &keys).map(Self::World)
+        } else if kind == in_cell {
+            read_named(input, &keys).map(Self::Inside)
+        } else {
+            Err(input.wrong(format!("there is no space of the kind {kind}")))
+        }
     }
 }
 
