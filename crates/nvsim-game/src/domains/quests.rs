@@ -12,16 +12,24 @@ use nvsim_core::Change;
 use nvsim_quests::stores::progress::{QUESTS, progress};
 use nvsim_quests::{Around, Mark, ObjectiveMark, Progress, Quests, QuestsSection, Script};
 use nvsim_script::stores::globals::GLOBALS;
+use nvsim_script::{FunctionTable, run_once};
 
+use super::script::References;
 use crate::Parts;
 use crate::parts::{Answers, Given, Kept, Phase};
 
-/// The game, for quests and conversations. No script of a quest or of a line runs yet, and each says so in an event.
-pub(super) struct ByGame(Arc<Answers>);
+/// The game, for quests and conversations.
+pub(super) struct ByGame {
+    answers: Arc<Answers>,
+    functions: Arc<FunctionTable>,
+}
 
 impl ByGame {
     pub(super) fn of(given: Given<'_>) -> Self {
-        Self(Arc::clone(given.answers))
+        Self {
+            answers: Arc::clone(given.answers),
+            functions: Arc::clone(given.functions),
+        }
     }
 }
 
@@ -33,7 +41,7 @@ impl Around for ByGame {
         change: &Change<'_, crate::Event>,
         question: &Question,
     ) -> Result<f32, Unanswered> {
-        let answer = self.0.get(&question.function);
+        let answer = self.answers.get(&question.function);
         answer.ok_or(Unanswered::UnknownFunction)?(change, question)
     }
 
@@ -50,8 +58,10 @@ impl Around for ByGame {
         Err(Unanswered::UnknownFunction)
     }
 
-    fn run(&self, _: &mut Change<'_, crate::Event>, _: &Script) -> Result<(), String> {
-        Err("the engine for scripts does not run it yet".to_owned())
+    fn run(&self, change: &mut Change<'_, crate::Event>, script: &Script) -> Result<(), String> {
+        let (owner, players) = (&script.owner, script.who_plays());
+        let ran = run_once::<References>(change, &self.functions, owner, script.on, &players);
+        ran.map_err(|stop| stop.to_string())
     }
 }
 
@@ -88,6 +98,7 @@ pub(super) const fn yes(is_so: bool) -> f32 {
 
 /// Hands the parts of this domain over. The build calls it.
 pub fn register(parts: &mut Parts) {
+    nvsim_quests::functions::register(&mut parts.functions);
     nvsim_quests::forms::register(&mut parts.kinds);
     parts.stores.push(nvsim_quests::stores::register);
     let quests = |given: Given<'_>| Some(Box::new(Quests(ByGame::of(given))) as Box<_>);

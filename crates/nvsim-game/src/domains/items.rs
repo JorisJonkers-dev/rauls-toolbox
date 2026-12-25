@@ -31,6 +31,7 @@ fn count(change: &Change<'_, crate::Event>, question: &Question) -> Result<f32, 
 
 /// Hands the parts of this domain over. The build calls it.
 pub fn register(parts: &mut Parts) {
+    nvsim_items::functions::register(&mut parts.functions);
     nvsim_items::forms::register(&mut parts.kinds);
     parts.stores.push(nvsim_items::stores::register);
     for system in nvsim_items::systems(CELL_OF) {

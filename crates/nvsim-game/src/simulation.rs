@@ -17,9 +17,8 @@ use nvsim_core::{
     SystemId, TickClock,
 };
 use nvsim_save::{SaveFile, SaveHeader, SaveSection as _, SectionId};
-use nvsim_script::{FunctionTable, GameMode};
+use nvsim_script::FunctionTable;
 
-use crate::domains::script::References;
 use crate::parts::{Given, Kept, Phase};
 use crate::rest::{self, rests};
 use crate::{Command, Event, Parts};
@@ -124,13 +123,14 @@ impl Simulation {
         let (table, problems) = FormTable::build(&parts.kinds, &order, records, schema, open)?;
         let table = Arc::new(table);
         let forms = Forms::new(&table);
-        let answers = &Arc::new(parts.answers);
+        let given = Given {
+            forms,
+            answers: &Arc::new(parts.answers),
+            functions: &Arc::new(parts.functions),
+        };
         let made = parts.systems_from.iter();
-        let made = made.filter_map(|(phase, make)| Some((*phase, make(Given { forms, answers })?)));
+        let made = made.filter_map(|(phase, make)| Some((*phase, make(given)?)));
         parts.systems.extend(made);
-        if let Some(scripts) = GameMode::<References>::new(parts.functions, forms) {
-            parts.systems.push((Phase::Scripts, Box::new(scripts)));
-        }
         let schedule = Schedule::new(in_order(parts.systems, systems))?;
         let stores = first_stores(&table, &Overrides::default(), &parts.stores)?;
         let world = SimWorld::new(stores, schedule, Command::apply, grants, KEEP)?;
@@ -307,6 +307,7 @@ mod tests {
         Origin, Permission, Refusal, StoreId, StoreKey, SystemId, Tick,
     };
     use nvsim_save::SaveSection;
+    use nvsim_script::GameMode;
     use nvsim_testkit::{Plugins, id, placed};
     use nvsim_world::WorldSection;
     use nvsim_world::forms::reference::ReferenceForm;

@@ -23,6 +23,8 @@ pub struct Given<'a> {
     pub forms: Forms<'a>,
     /// The answers of every domain.
     pub answers: &'a Arc<Answers>,
+    /// The functions that a script can call.
+    pub functions: &'a Arc<FunctionTable>,
 }
 
 /// When in a tick a system runs. The commands come before all of them.

@@ -5,18 +5,23 @@
 pub use nvsim_script::{ScriptCommand as Command, ScriptEvent as Event};
 
 use std::cell::RefCell;
+use std::sync::Arc;
 
 use nvdata_resolve::FormId;
 use nvsim_core::{Change, DomainSection as _, Forms};
+use nvsim_items::ScriptInventory;
+use nvsim_quests::ScriptQuests;
+use nvsim_quests::stores::players::{PLAYERS, everyone};
 use nvsim_save::SaveSection as _;
-use nvsim_script::capabilities::World;
+use nvsim_script::capabilities::{Inventory, Quests, World};
 use nvsim_script::stores::globals::take_constants_back;
-use nvsim_script::{Around, CallError, ScriptSection};
+use nvsim_script::{Around, CallError, GameMode, Players, ScriptSection};
+use nvsim_world::Space;
 use nvsim_world::forms::reference::ReferenceForm;
 use nvsim_world::stores::positions::{POSITIONS, move_reference};
 
 use crate::Parts;
-use crate::parts::Kept;
+use crate::parts::{Kept, Phase};
 
 /// The world, for the scripts of its references.
 pub struct References;
@@ -39,6 +44,19 @@ impl Around for References {
     fn world(script: &RefCell<Change<'_, crate::Event>>) -> impl World {
         Bridge(script)
     }
+
+    /// Those whose character is here. Nobody caused a script of a tick.
+    fn players(change: &Change<'_, crate::Event>) -> Players {
+        Players::new(None, everyone(change.read(PLAYERS)))
+    }
+
+    fn inventory(script: &RefCell<Change<'_, crate::Event>>) -> Option<impl Inventory> {
+        Some(ScriptInventory::new(script))
+    }
+
+    fn quests(script: &RefCell<Change<'_, crate::Event>>) -> Option<impl Quests> {
+        Some(ScriptQuests::new(script))
+    }
 }
 
 /// Lets a script change the world with the functions of the commands.
@@ -49,6 +67,27 @@ impl World for Bridge<'_, '_> {
         let moved = move_reference(&mut self.0.borrow_mut(), reference, xyz);
         moved.map_err(|refusal| CallError::Failed(refusal.to_string()))
     }
+
+    fn way(&self, from: FormId, to: FormId) -> Result<Option<[f64; 3]>, CallError> {
+        let change = self.0.borrow();
+        let both = place(&change, from).zip(place(&change, to));
+        Ok(both.and_then(|((from, one), (to, other))| {
+            // Nobody knows the space of what was made in play, so it counts as beside everything.
+            let apart = one.is_some() && other.is_some() && one != other;
+            let way = [0, 1, 2].map(|axis| f64::from(to[axis]) - f64::from(from[axis]));
+            (!apart).then_some(way)
+        }))
+    }
+}
+
+/// Where a reference stands, and what its position counts in.
+fn place(
+    change: &Change<'_, crate::Event>,
+    reference: FormId,
+) -> Option<([f32; 3], Option<Space>)> {
+    let stands = change.read(POSITIONS).get(reference)?;
+    let form = change.forms().get::<ReferenceForm>(reference)?;
+    Some((stands.xyz(), form.space))
 }
 
 /// What a save keeps of the scripts of this world.
@@ -58,6 +97,10 @@ type Section = ScriptSection<References>;
 pub fn register(parts: &mut Parts) {
     nvsim_script::forms::register(&mut parts.kinds);
     parts.stores.push(nvsim_script::stores::register);
+    parts.systems_from.push((Phase::Scripts, |given| {
+        let scripts = GameMode::<References>::new(Arc::clone(given.functions), given.forms)?;
+        Some(Box::new(scripts))
+    }));
     parts.sections.push(Kept {
         // The variables of a reference that was made in play need the reference first.
         comes_last: true,

@@ -65,9 +65,13 @@ A conversation goes on for as long as the leader does not answer, and a player w
 
 `Parts::answer` adds the functions that a condition of a quest or a line can ask, each with its name and its number. Every domain adds those about itself in its own file: the hour, how many of a thing somebody holds, and how far a quest and its objectives are. A function that nobody has added gives no answer, and the quest or the conversation says so in an event. What somebody holds who was never looked into is drawn at the first look, and a question changes nothing, so there is no answer until then either.
 
-## The scripts of a tick
+## The scripts
 
-`src/domains/script.rs` joins the scripts and the world. It says which object a reference stands for, and it lets a script move a reference with the function of the command.
+`src/domains/script.rs` joins the scripts of [`nvsim-script`](../nvsim-script/README.md) and the other domains. It says which object a reference stands for and who plays, and it lets a script change the world, the things and the quests with the functions of the commands.
+
+`src/domains/quests.rs` runs the script of a stage and of a line when the quest or the conversation comes to it, with the same functions. Such a script means everyone who is here when it gives something to the player, and the one who acted when it takes something (P9).
+
+A script that sets a stage puts the script of that stage behind itself, in the same tick. That goes 100 deep; then the stage is refused, and the script stops there. So stages that set each other end, and they end at the same place on every machine.
 
 ## The time in the globals
 
