@@ -20,7 +20,7 @@ The Vue front end of Raul ([ADR 0052](../adr/0052-raul-desktop-app-with-a-shared
 | `src/made-up.ts` | What the screens without a job read and run. A file that imports it shows something that is not real |
 | `src/site/` | The site: its frame, its pages and parts, its look (`site.css`), and made-up data for the checks (`example/`) |
 | `src/bridge.ts`, `src/mock.ts`, `src/legacy.ts` | Behind `made-up.ts`: the click and input handlers, the made-up state, and its types |
-| `src/shell.ts`, `src/tour.ts`, `src/App.vue`, `src/main.ts` | The app shell, the Play button and sidebar data, the guided-tour hook |
+| `src/shell.ts`, `src/App.vue`, `src/main.ts` | The app shell: the sidebar with what runs behind a page, and the keys that work on every page |
 | `flows/` | The flows of the demo and of the site in a browser: the checks, the driver of the browser and the server |
 | `scripts/check-components.ts` | Part of `pnpm check`: every shared component is exported, shown in the gallery and used; class names are the component's own |
 | `scripts/gen-types.ts`, `schema-types.ts` | `pnpm types`, and the other part of `pnpm check`: `jobs.gen.ts` fits `jobs.json` |
@@ -84,13 +84,17 @@ policy that names no other host.
 ## The flows
 
 `flows/demo.flow.ts` does what [the page of the demo](../features/front-end-demo.md) promises, with the mouse and the keyboard in a
-browser: it is the acceptance test of the front end. `flows/pages.flow.ts` does the same for each page that runs on the jobs. `flows/site.flow.ts` opens the pages of the site with made-up data. After each flow it also checks that the page logged no error and asked no
+browser: it is the acceptance test of the front end. `flows/pages.flow.ts` and `more-pages.flow.ts` do the same for each page that runs on the jobs. `flows/look.flow.ts` opens every page and
+tab at the least size of the window, at a usual one and at a large one, where nothing may be cut off, and measures whether each text can be read on what is behind it.
+`flows/site.flow.ts` opens the pages of the site with made-up data. After each flow it also checks that the page logged no error and asked no
 other host for anything. `pnpm flows` runs them on what `pnpm build` made, in under a minute; `pnpm verify` does not.
 
 The browser is a Firefox that is on the machine already, started without a window. `flows/browser.ts` drives it through WebDriver
 BiDi, a standard that Firefox speaks itself, over the WebSocket of Node. So there is no package for it and no download. Set
 `FIREFOX` to the path of another Firefox. With `FLOWS_PICTURES=<folder>` the flows keep a picture of each page there, of made-up data
 only.
+
+A flow finds a control by its words. Where the words change with the state, the control has a `data-test`, and only then.
 
 ## Rules that hold
 
@@ -122,4 +126,6 @@ pnpm lint         # eslint; pnpm lint:css for the styles; pnpm verify runs them 
 
 ## Known limits
 
-- Collections, Versions, Side by side, Benchmarks, Stability, System and Setup still show made-up state, and most of their actions do nothing; see [the feature page](../features/front-end-demo.md).
+- Side by side, Benchmarks and Stability are a design only: no job answers them. They read the invented state of `made-up.ts`, their buttons do nothing, and [the window](../features/desktop-window.md) leaves them out.
+- A path is typed. No page opens the folder dialog of the system.
+- The [catalogue](../testing.md#feature-catalogues) of the window (`catalogue/raul/gui/`) names the flow that shows each item, and fails when that flow is gone. It cannot count a flow as a test, because tally reads marks and results of Rust tests only.
