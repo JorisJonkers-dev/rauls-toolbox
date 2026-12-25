@@ -28,7 +28,8 @@ pub trait SaveStore {
     ///
     /// # Errors
     ///
-    /// The file keeps its name, and so does the other one.
+    /// The file keeps its name, and so does the other one. There is one exception: when only the flush of the names
+    /// failed, the new file has the name already. Then a power cut can bring the old file back. Either of them is whole.
     fn rename(&mut self, from: &str, to: &str) -> io::Result<()>;
 
     /// Removes the file `name`.
@@ -178,7 +179,8 @@ impl From<SaveError> for StoreError {
 ///
 /// # Errors
 ///
-/// [`StoreError`]. Then the save that had this name is still there, unchanged.
+/// [`StoreError`]. Then the save that had this name is still there, unchanged. Only when the last flush failed, the new
+/// one can be there in its place, which is whole too ([`SaveStore::rename`]).
 pub fn save(store: &mut dyn SaveStore, name: &SaveName, save: &SaveFile) -> Result<(), StoreError> {
     let bytes = save.to_bytes()?;
     let new = name.unfinished_file();

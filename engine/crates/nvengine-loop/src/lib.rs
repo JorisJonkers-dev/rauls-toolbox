@@ -8,7 +8,8 @@
 //! frame: the [`Deltas`] of every kind of row that somebody [follows](follow), and in [`Frame`] the
 //! events, the answers to commands and how far the frame is between two ticks.
 //!
-//! A game starts from the [`PluginFiles`] of a launch plan.
+//! A game starts from the [`PluginFiles`] of a launch plan. [`Saves`] writes it to the disk while it
+//! goes on.
 //!
 //! [`LoopPlugins`] is this crate's one plugin group.
 
@@ -18,10 +19,11 @@ mod deltas;
 mod frame;
 mod game;
 mod plugins;
+mod saves;
 #[cfg(test)]
 mod testing;
 
-use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder, Update};
+use bevy::app::{App, Last, Plugin, PluginGroup, PluginGroupBuilder, Update};
 use bevy::ecs::schedule::{IntoScheduleConfigs, SystemSet};
 use bevy::time::TimePlugin;
 use nvsim_core::SimWorld;
@@ -31,6 +33,7 @@ pub use deltas::{Deltas, Followed, follow};
 pub use frame::Frame;
 pub use game::{LOG_LIMIT, NoNumberLeft, RunningGame};
 pub use plugins::{PluginFiles, PluginFilesError, PluginProblem};
+pub use saves::{NotSaved, SaveFolder, Saved, Saves};
 
 /// The world of the simulation, to read it.
 pub type GameWorld = SimWorld<Command, Event>;
@@ -50,7 +53,8 @@ pub enum Stage {
     Present,
 }
 
-/// Puts the stages into [`Update`], in their order, and makes the ticks in [`Stage::Step`].
+/// Puts the stages into [`Update`], in their order, and makes the ticks in [`Stage::Step`]. After them
+/// it looks whether a save has ended.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct StepPlugin;
 
@@ -60,7 +64,8 @@ impl Plugin for StepPlugin {
         app.init_resource::<Frame>()
             .init_resource::<deltas::Followers>()
             .configure_sets(Update, stages.chain())
-            .add_systems(Update, frame::step.in_set(Stage::Step));
+            .add_systems(Update, frame::step.in_set(Stage::Step))
+            .add_systems(Last, saves::finish);
     }
 }
 

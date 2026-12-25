@@ -10,6 +10,7 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 | `Stage` | The four stages of a frame, `Input`, `Step`, `Mirror` and `Present`, as system sets in `Update`. A system says in which one it is and nothing about the systems of other crates. |
 | `PluginFiles`, `PluginProblem` | The plugins of a launch plan. `find` looks for their files, and `start` reads them and gives a simulation with everything that is wrong with a plugin. `nvengine check` uses it, and so will `play`. |
 | `RunningGame` | Resource: the simulation in the hands of the engine. Put it in to start a game, take it out to end one. It sends commands, saves and loads. What a load did not find as it was left is in its `LoadReport` and in the run log. `load_without` goes on without damaged sections. |
+| `Saves`, `SaveFolder` | `Saves` is the resource that writes the game to the disk and loads it. `SaveFolder` is the seam `SaveStore` of `nvsim-save` over `nvbase-files` |
 | `follow`, `Deltas` | `follow` asks for one kind of row, and from then on the resource `Deltas` of that kind has what this frame changed |
 | `Frame` | Resource: how many ticks the frame made, how far it is between two ticks, the events, and the answers to commands |
 
@@ -31,5 +32,14 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 `RunningGame::send` gives a command the next number of its source and the next tick. The number is one above the highest that the simulation took, so it goes on behind the numbers of a save that was loaded. When there is no higher number, the command is not sent. In a session the host numbers the commands; that is not built yet.
 
 A command that is refused has a line in the run log with its sender, its number and the reason. After 100 of them the log only says how many there are, once for every 100 more. The reason holds ids and no text of a record.
+
+## Saves
+
+`Saves::save` copies the state at the end of the last tick and returns, so it costs the frame the copy and no more. A thread turns the copy into a file while the game goes on. When it is through, `Saves::last` says how it ended, and so does the run log.
+
+- **A whole save has the name at every moment.** The bytes go to a new file, which is flushed to the disk and then takes the name of the old one. So a save that fails leaves the one before it. There is one exception: when only the last flush, that of the name, fails, the new save is there already. It still counts as failed, because a power cut could bring the old one back. What a crash leaves of a new file is replaced by the next save of that name.
+- **One save is written at a time.** A second one is refused with `NotSaved::Busy`, and the game decides whether it tries again.
+- **`Saves::load` waits for the save that is being written**, because it can be the one that is asked for. So does whoever drops `Saves`, which the end of the program does.
+- When the game saves by itself, and how many of those saves it keeps, is not decided here.
 
 Tests set Bevy's `TimeUpdateStrategy`, so no test depends on the clock of the machine.

@@ -287,9 +287,11 @@ classDiagram
   load screen under the name of the plugin, and back when the plugin is.
 - A load answers with one `LoadReport`. The engine writes it to the run log, and a load screen shows
   it.
-- A save is written to a new file and then renamed, so a crash leaves the old one whole. An
-  autosave makes a `SaveView`, a copy of the state at the end of a tick, and writes it on another
-  thread.
+- A save is written to a new file and then renamed, so a crash or a full disk leaves the old one
+  whole. An autosave copies the state at the end of a tick, and `Saves` of `nvengine-loop` turns the
+  copy into a file on another thread while the game goes on. One save is written at a time, and a
+  load and the end of the program wait for it. When the game saves by itself, and how many of those
+  it keeps, is not settled here.
 - Original saves are read only by `nvdata-fos`, on explicit import, into the same stores.
 
 ## Tests
