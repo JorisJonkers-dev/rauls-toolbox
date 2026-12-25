@@ -1,16 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `cargo xtask claim`: claim a Task and start its worktree, and the check that a claim is
-//! still live (docs/tickets.md).
+//! `cargo xtask claim`: claim a Task and start its worktree, look at the claims of others before
+//! that ([`look`]), and the check that a claim is still live (docs/tickets.md).
 //!
 //! The claim bot (`.github/scripts/claims.js`) holds the state in one status comment per
 //! issue. Everything that talks to GitHub goes through the [`Forge`] seam, so the rules here
 //! are tested with a fake and no test reaches the network.
 
+mod look;
+mod paths;
+
+use std::io::ErrorKind;
 use std::process::Command;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, anyhow, bail};
 use clap::Args;
 use globset::Glob;
 use serde::Deserialize;
@@ -61,15 +65,37 @@ fn gh(args: &[&str]) -> Result<String> {
     let output = Command::new("gh")
         .args(args)
         .output()
-        .context("cannot run gh")?;
+        .map_err(|error| anyhow!(no_start(&error)))?;
     if !output.status.success() {
-        bail!(
-            "gh {} failed: {}",
-            args.join(" "),
-            String::from_utf8_lossy(&output.stderr).trim()
-        );
+        let said = String::from_utf8_lossy(&output.stderr);
+        bail!(refusal_of_gh(args, output.status.code(), &said));
     }
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
+/// Why `gh` did not start, in one line that helps.
+fn no_start(error: &std::io::Error) -> String {
+    match error.kind() {
+        ErrorKind::NotFound => "`gh` is not installed or not on the PATH, and GitHub is asked \
+                                through it: https://cli.github.com"
+            .to_owned(),
+        _ => format!("cannot run gh: {error}"),
+    }
+}
+
+/// Why `gh` failed, in one line that helps. It ends with 4 when it has no login.
+fn refusal_of_gh(args: &[&str], code: Option<i32>, said: &str) -> String {
+    if code == Some(4) || said.contains("HTTP 401") {
+        return "`gh` has no login that GitHub takes: run `gh auth login`, or set GH_TOKEN"
+            .to_owned();
+    }
+    let said: Vec<&str> = said.split_whitespace().collect();
+    let said = match (said.as_slice(), code) {
+        ([], Some(code)) => format!("it gave no reason and ended with {code}"),
+        ([], None) => "it was stopped".to_owned(),
+        _ => said.join(" "),
+    };
+    format!("gh {} failed: {said}", args.join(" "))
 }
 
 impl Forge for Gh {
@@ -123,9 +149,17 @@ impl Forge for Gh {
 #[derive(Debug, Deserialize)]
 struct State {
     claimant: Option<String>,
+    agent: Option<String>,
     branch: Option<String>,
     expires_at: Option<String>,
     released_at: Option<String>,
+}
+
+impl State {
+    /// Whether somebody holds the claim. The bot asks no more than this before its sweep.
+    fn is_held(&self) -> bool {
+        self.claimant.as_deref().is_some_and(|who| !who.is_empty()) && self.released_at.is_none()
+    }
 }
 
 fn parse_state(body: &str) -> Option<State> {
@@ -163,7 +197,7 @@ pub fn liveness(status: Option<&str>, branch: &str, now: &str) -> Lookup {
     let Some(state) = status.and_then(parse_state) else {
         return Lookup::NotLive("the issue has no claim status comment".to_owned());
     };
-    if state.claimant.as_deref().is_none_or(str::is_empty) || state.released_at.is_some() {
+    if !state.is_held() {
         return Lookup::NotLive("the claim was released".to_owned());
     }
     if state.expires_at.as_deref().is_none_or(|end| end <= now) {
@@ -327,9 +361,13 @@ pub fn claim_issue(
 
 /// Arguments of `cargo xtask claim`.
 #[derive(Debug, Args)]
+#[command(args_conflicts_with_subcommands = true, subcommand_negates_reqs = true)]
 pub struct ClaimArgs {
+    #[command(subcommand)]
+    look: Option<look::Look>,
     /// The number of the Task issue.
-    issue: u64,
+    #[arg(required = true)]
+    issue: Option<u64>,
     /// The agent id, for an agent's claim. Leave it out for a person.
     #[arg(long)]
     agent: Option<String>,
@@ -348,34 +386,31 @@ pub struct ClaimArgs {
 
 /// Runs `cargo xtask claim`.
 pub fn run(args: &ClaimArgs) -> Result<()> {
+    if let Some(look) = &args.look {
+        return look::run(look);
+    }
+    let issue = args.issue.context("name the Task issue to claim")?;
     // The worktree's place is checked first, so that no claim is taken that cannot be used.
     let name = match (&args.name, &args.agent) {
         (Some(name), _) => name.clone(),
         (None, Some(agent)) => slugify(agent),
-        (None, None) => slugify(&Gh.issue(args.issue)?.title),
+        (None, None) => slugify(&Gh.issue(issue)?.title),
     };
     agent::free_worktree(&name, &args.place)?;
-    let granted = claim_issue(
-        &Gh,
-        args.issue,
-        args.agent.as_deref(),
-        &args.branch_type,
-        WAIT,
-    )?;
-    println!("claim accepted: #{} on {}", args.issue, granted.branch);
+    let granted = claim_issue(&Gh, issue, args.agent.as_deref(), &args.branch_type, WAIT)?;
+    println!("claim accepted: #{issue} on {}", granted.branch);
     agent::create_claimed(
         &name,
         &args.base,
         &granted.branch,
-        args.issue,
+        issue,
         granted.paths,
         &args.place,
     )
     .with_context(|| {
         format!(
-            "the claim on #{0} is live, but its worktree was not finished. Make it with \
-             `cargo xtask agent new`, or give the claim back with a comment `/release` on #{0}",
-            args.issue
+            "the claim on #{issue} is live, but its worktree was not finished. Make it with \
+             `cargo xtask agent new`, or give the claim back with a comment `/release` on #{issue}"
         )
     })
 }

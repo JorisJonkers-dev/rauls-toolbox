@@ -68,7 +68,11 @@ Run Cargo through mise: `mise exec -- cargo …`. Never set `CARGO_TARGET_DIR`, 
 | `cargo xtask deps` | Family dependency rules; no Bevy outside the engine |
 | `cargo xtask areas --base <rev> --one` | Check that a change stays inside one area |
 | `cargo xtask affected --base <rev>` | Which crates a change can affect |
+| `cargo xtask contracts --base <rev>` | Refuse a committed schema or WIT file that changed in a way that needs a new version and has none. `xtask/contracts.toml` names the contracts and their change lists |
 | `cargo xtask claim <issue> [--agent <id>]` | Claim a Task with the bot, wait for the answer, and make its worktree. A refusal prints the bot's reason and exits non-zero |
+| `cargo xtask claim list` | The live claims: Task, branch, holder, end and Paths. Reads only, like the next two |
+| `cargo xtask claim overlap <issue>… [--with <path>…]` | Do the Paths of these Tasks meet each other, a live claim or a file of an open pull request? By the rule of the claim bot; names each pair and exits 1. `--with` asks for one Task whether it may take these paths too |
+| `cargo xtask claim duplicates <words>` | The open issues whose title holds at least half of the words. Run it before you file one |
 | `cargo xtask agent new <name> (--issue <n> --paths <glob>… \| --no-task)` | A worktree for an agent outside the repository, with its claim (or the `no-task` mark) and projections. `agent list` and `agent rm <name>` find it again |
 | `cargo xtask features [--check]` | Write `docs/features/INDEX.md` from the feature pages, or fail when it is stale or a page lacks its title or `Summary:` line |
 | `cargo xtask agents sync` | Write the per-tool projections of `.agents/`. They are committed: change `.agents/`, run the sync, commit both. `--check` fails when one is stale |
