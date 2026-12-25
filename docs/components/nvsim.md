@@ -15,7 +15,7 @@ Game simulation, one crate per game system, written from `specs/`. Never Bevy, n
 | [`nvsim-moddata`](../../crates/nvsim-moddata/) | domain | What code mods keep in the simulation: declared values for each mod, with limits and a part of the save for each mod. |
 | [`nvsim-almanac`](../../crates/nvsim-almanac/) | domain | Where the sun, the moon, the planets and the stars are for a date, a time and a place on Earth. The simulation does not use it: the engine draws its sky from it. |
 | [`nvsim-testkit`](../../crates/nvsim-testkit/) | testkit | What the tests share: generated plugins, and whole games with their commands from a seed. |
-| [`nvsim-script`](../../crates/nvsim-script/) | domain | The table that binds script function rows to their bodies, and the capabilities those bodies are given: the log, messages and sounds. |
+| [`nvsim-script`](../../crates/nvsim-script/) | domain | The scripts: the interpreter, the system that runs them in every tick, what their variables and the globals hold, and the table that binds script functions to their bodies and to the capabilities that those are given. |
 
 ## Capability traits
 

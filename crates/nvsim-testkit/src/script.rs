@@ -93,7 +93,7 @@ pub enum Line {
 /// An object that has this script. It can be placed.
 #[must_use]
 pub fn scripted(form_id: u32, script: u32) -> RecordSpec {
-    RecordSpec::new(b"ACTI", form_id).sub(b"SCRI", &script.to_le_bytes())
+    RecordSpec::new(b"WEAP", form_id).sub(b"SCRI", &script.to_le_bytes())
 }
 
 /// A global with this number. The kind is the letter of the record: `f` for a float, `s` and `l` for whole numbers.

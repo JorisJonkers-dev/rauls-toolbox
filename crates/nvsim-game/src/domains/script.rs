@@ -78,15 +78,36 @@ pub fn register(parts: &mut Parts) {
 
 #[cfg(test)]
 mod tests {
+    use nvdata_testkit::plugin_file::RecordSpec;
     use nvsim_core::Precision;
     use nvsim_script::commands::set_global;
     use nvsim_script::stores::globals::GLOBALS;
-    use nvsim_testkit::script::{a_global, constant};
-    use nvsim_testkit::{Plugins, id};
+    use nvsim_testkit::script::{Script, a_global, constant};
+    use nvsim_testkit::{Plugins, id, placed};
 
     use super::*;
     use crate::Simulation;
     use crate::testing::{lab, simulation};
+
+    #[test]
+    fn a_reference_to_an_object_of_any_type_has_its_script() {
+        let kinds = [
+            b"ACTI", b"ALCH", b"AMMO", b"ARMO", b"BOOK", b"CONT", b"DOOR", b"FURN", b"KEYM",
+            b"LIGH", b"MISC", b"TACT", b"TERM", b"WEAP",
+        ];
+        let script = 0x20_u32;
+        let mut records = vec![Script::new().record(script)];
+        for (at, kind) in (0..).zip(kinds) {
+            let object = RecordSpec::new(kind, 0x100 + at).sub(b"SCRI", &script.to_le_bytes());
+            records.extend([object, placed(0x200 + at, 0x100 + at, [0.0; 3])]);
+        }
+        let game = simulation(&Plugins::new(&[("Base.esm", &[], &records)]));
+        let forms = game.sim().world().stores().forms();
+        for (at, kind) in (0..).zip(kinds) {
+            let found = nvsim_script::script_of::<References>(forms, id(0, 0x200 + at));
+            assert_eq!(found, Some(id(0, script)), "{}", kind.escape_ascii());
+        }
+    }
 
     /// What the globals hold, in the order of their ids.
     fn globals(game: &Simulation) -> Vec<f32> {
