@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `cargo xtask affected`: which crates a change can affect, across both workspaces
+//! `cargo xtask affected`: which crates a change can affect, across the root workspace, the engine and Raul's window
 //! (docs/PLAN.md, section 11).
 //!
 //! A changed file marks the crate that holds it; every crate that depends on a marked crate is
@@ -29,7 +29,7 @@ const EVERYTHING: &[&str] = &[
 /// What a change affects.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Affected {
-    /// Every crate of both workspaces is affected.
+    /// Every crate of every workspace is affected.
     pub everything: bool,
     /// The affected crates, by name.
     pub crates: BTreeSet<String>,
@@ -163,7 +163,7 @@ pub struct AffectedArgs {
 /// Prints what a change affects.
 pub fn run(args: &AffectedArgs) -> Result<()> {
     let root = git::root()?;
-    let workspaces = meta::load_all(&root)?;
+    let workspaces = meta::load_with_window(&root)?;
     let changed = git::all_changed_paths(&root, &args.base)?;
     let result = affected(&workspaces, &changed);
     let filter = |dir: &str| {
@@ -175,6 +175,7 @@ pub fn run(args: &AffectedArgs) -> Result<()> {
     let (root_filter, engine_filter) = (filter(""), filter("engine"));
     let fuzz = fuzz_affected(&fuzz::all_fuzzed_crates(&root)?, &changed, &result);
     let front_end = front_end_affected(&changed, &result);
+    let window = filter(meta::WINDOW).is_some();
     let fast = fast_path(&changed, &result);
     let lines = [
         format!("fast_path={fast}"),
@@ -186,6 +187,7 @@ pub fn run(args: &AffectedArgs) -> Result<()> {
         format!("deny={}", result.deny),
         format!("fuzz={fuzz}"),
         format!("front_end={front_end}"),
+        format!("window={window}"),
     ];
     if args.github_output {
         let path = std::env::var_os("GITHUB_OUTPUT").context("GITHUB_OUTPUT is not set")?;
@@ -240,6 +242,11 @@ mod tests {
                 )],
                 resolved: BTreeSet::new(),
             },
+            meta::Workspace {
+                dir: meta::WINDOW,
+                members: vec![member("raul-desktop", meta::WINDOW, &["raul-cli"])],
+                resolved: BTreeSet::new(),
+            },
         ]
     }
 
@@ -253,7 +260,7 @@ mod tests {
             &workspaces(),
             &["crates/raul/raul-cli/src/lib.rs".to_owned()],
         );
-        assert_eq!(names(&result), ["raul", "raul-cli"]);
+        assert_eq!(names(&result), ["raul", "raul-cli", "raul-desktop"]);
         let all = workspaces();
         assert_eq!(
             filterset(&all[0], &result).as_deref(),
@@ -272,6 +279,31 @@ mod tests {
             names(&result),
             ["nvbase-schema", "nvengine", "nvplay-contract"]
         );
+    }
+
+    #[test]
+    fn the_window_is_reached_through_its_own_files_its_crates_and_their_manifests_only() {
+        let run = |path: &str| {
+            let all = workspaces();
+            filterset(&all[2], &affected(&all, &[path.to_owned()])).is_some()
+        };
+        for path in [
+            "apps/raul-desktop/src/machine.rs",
+            "apps/raul-desktop/Cargo.lock",
+            "crates/raul/raul-cli/Cargo.toml",
+            "Cargo.lock",
+            ".github/workflows/pr.yml",
+        ] {
+            assert!(run(path), "{path}");
+        }
+        for path in [
+            "crates/raul/raul/src/main.rs",
+            "engine/crates/nvengine/src/lib.rs",
+            "apps/raul-desktop-notes.md",
+            "docs/PLAN.md",
+        ] {
+            assert!(!run(path), "{path}");
+        }
     }
 
     #[test]
@@ -393,7 +425,7 @@ mod tests {
     fn a_workflow_change_marks_everything_and_a_lock_change_its_workspace() {
         let result = affected(&workspaces(), &[".github/workflows/pr.yml".to_owned()]);
         assert!(result.everything);
-        assert_eq!(result.crates.len(), 5);
+        assert_eq!(result.crates.len(), 6);
         let result = affected(&workspaces(), &["engine/Cargo.lock".to_owned()]);
         assert!(!result.everything && result.deny);
         assert_eq!(names(&result), ["nvengine"]);
