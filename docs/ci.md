@@ -19,6 +19,7 @@ reasons are in section 11 of [PLAN.md](PLAN.md).
 | `workflows/advisories.yml` | Daily, or by hand | `cargo deny check advisories` on both lock files; its own workflow so that a new advisory does not hold back the Pages deploy |
 | `workflows/pages.yml` | A push to `main`, daily at 05:17 UTC, a change of a release, or by hand | Builds and deploys [the site](features/site.md); see [The site](#the-site). It does not use `workflow_run`, which zizmor refuses. |
 | `workflows/release.yml` | Weekly, or by hand | Opens one combined release pull request |
+| `workflows/release-labels.yml` | An issue gets or loses a milestone | Copies the milestone to the label `release:<product>-<version>`: `Raul 0.1` becomes `release:raul-0.1`. Any other `release:` label is taken off. It checks out nothing and may write issues only |
 | `actions/setup` | Used by the others | Pinned tools, the compiler cache and the Cargo cache |
 | `rulesets/main.json` | Applied on 2026-12-15 | The rules for `main` |
 

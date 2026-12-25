@@ -66,7 +66,9 @@ more; a token that may read is enough. `--repo <owner>/<name>` reads another rep
   of the milestone stands above the version. A closed milestone is a finished version. Any other milestone is left out.
 - **An issue belongs to the version of its milestone.** One that was closed as not planned or as a duplicate counts
   nowhere. An issue without a milestone is not on the roadmap.
-- **An issue names its features.** The heading `### Features` holds the ids of a catalogue, one on each line. An id with
+- The label `release:raul-0.1` is a copy of the milestone `Raul 0.1`, for a search in the issues. A workflow sets it when an issue
+  gets or loses its milestone. Set the milestone and not the label.
+- **An issue names its features.** The Task form asks for them. The heading `### Features` holds the ids of a catalogue, one on each line. An id with
   its catalogue in front, such as `raul.mods.install.zip`, names one feature. Without the catalogue it has to be the id
   of one feature only. The field may be empty.
 - A feature that is not built and that no issue plans is not planned yet: neither one with a version nor an open one names
@@ -97,6 +99,8 @@ with `name`, `bytes`, `url` and `digest`.
 ## Limits and known faults
 
 - An issue, a milestone or a release that changes is on the site after its next build.
+- A milestone that gets another name keeps the old label on its issues. The site is right all the same, because it reads the
+  milestone, and `cargo xtask site-data` names each such label.
 - The titles of issues are shown as their authors wrote them.
 - The demo needs a wide window. In a narrow one the page has only the link to it.
 - The guide has no page that is not a file of this repository.
@@ -105,6 +109,7 @@ with `name`, `bytes`, `url` and `digest`.
 
 - The pages: `apps/raul-ui/src/site/` ([raul-ui](../components/raul-ui.md)); the build and its check are
   `apps/raul-ui/scripts/site.ts` and `check-site.ts`. The guide is made by `guide.ts` and `markdown.ts` there.
-- `.github/workflows/pages.yml` gathers the data, builds and publishes ([CI](../ci.md)).
+- `.github/workflows/pages.yml` gathers the data, builds and publishes; `release-labels.yml` there copies a milestone to its label
+  ([CI](../ci.md)). The rule for the name of a milestone stands in that file and in `xtask/src/site_data/version.rs`.
 - `xtask/src/site_data.rs` and the folder `xtask/src/site_data/`, with the tests, which need no net.
 - Decision: [ADR 0058](../adr/0058-one-site-on-two-hosts-with-roadmap-and-releases.md).
