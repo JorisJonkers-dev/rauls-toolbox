@@ -12,8 +12,11 @@
 
 mod args;
 mod command;
+pub(crate) mod made;
 mod plan;
 mod run;
+pub mod start;
+pub mod trial;
 
 use nvbase_paths::tilde;
 use std::fmt;
@@ -30,6 +33,7 @@ pub use command::{
 };
 pub use nvbase_jobs::CancelToken;
 use nvbase_jobs::ProgressSink;
+pub use nvmod_api::import_mo2::Finding;
 pub use plan::plan;
 pub use run::run;
 
@@ -232,6 +236,15 @@ pub enum Event {
         index: usize,
         /// The number of steps in the plan.
         total: usize,
+    },
+    /// What the check of the finished Instance found, whether or not it passes.
+    Checked {
+        /// The step.
+        step: Step,
+        /// Whether the Instance passes.
+        verified: bool,
+        /// What was found, also what is no more than worth knowing.
+        findings: Vec<Finding>,
     },
     /// A line for people about something a step changed beside its own work: an add-on raul added to the Profile
     /// before Staging (raul changes nothing without saying so).

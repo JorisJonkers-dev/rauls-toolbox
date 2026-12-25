@@ -148,6 +148,24 @@ fn addons(req: &Request, step: &Step, progress: &mut dyn Progress) {
     }
 }
 
+/// The install of `archive`, as its step asks for it.
+pub(super) fn install_request(req: &Request, archive: &Path) -> nvmod_api::install::InstallRequest {
+    use nvmod_api::install::{InstallRequest, LimitOverrides, OnConflict, Placement};
+    InstallRequest {
+        instance: req.instance.clone(),
+        profile: req.profile.clone(),
+        archive: archive.to_owned(),
+        name: None,
+        dry_run: false,
+        answers: req.answers.clone(),
+        max_extract_bytes: None,
+        extract_limits: LimitOverrides::default(),
+        fomod_answers: None,
+        on_conflict: OnConflict::default(),
+        placement: Placement::Top,
+    }
+}
+
 /// Run one step. `Ok(false)` means the step was cancelled.
 #[allow(clippy::too_many_lines)] // one arm per step
 fn execute(
@@ -198,6 +216,13 @@ fn execute(
             }
         }
         Step::Profile => {
+            // A crash can come between the end of this step and its entry in the journal. The Instance is new, so a
+            // Profile of this name is the one of the setup; its last file says that it is whole.
+            let name = profile.as_deref().unwrap_or(api::profile::DEFAULT_NAME);
+            let folder = instance.join("profiles").join(name);
+            if folder.join("loadorder.txt").is_file() {
+                return Ok(true);
+            }
             let request = api::profile::CreateRequest {
                 instance,
                 name: profile,
@@ -225,19 +250,7 @@ fn execute(
         }
         Step::Ttw => run_ttw(req, step, progress, cancel),
         Step::Mod(archive) => {
-            let request = api::install::InstallRequest {
-                instance,
-                profile,
-                archive: archive.clone(),
-                name: None,
-                dry_run: false,
-                answers: req.answers.clone(),
-                max_extract_bytes: None,
-                extract_limits: api::install::LimitOverrides::default(),
-                fomod_answers: None,
-                on_conflict: api::install::OnConflict::default(),
-                placement: api::install::Placement::Top,
-            };
+            let request = install_request(req, archive);
             let r = api::install::install(&request, &mut detail(step, progress), cancel);
             match finish(step, r)? {
                 None => Ok(false),
@@ -294,6 +307,11 @@ fn execute(
                 return Ok(false);
             };
             let passed = verify.verified;
+            progress.report(&Event::Checked {
+                step: step.clone(),
+                verified: passed,
+                findings: verify.doctor.findings.clone(),
+            });
             let why = if verify.nv_rs.verified {
                 "the Doctor reports problems at the error level or above".to_owned()
             } else {
