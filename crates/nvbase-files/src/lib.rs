@@ -26,6 +26,8 @@ pub use lookup::{CaseFold, Want, find_ci, find_path_ci, resolve_ci};
 pub use memory::{MemFs, Op};
 pub use moved::move_to;
 pub use os::OsFs;
+#[cfg(any(test, feature = "no-flush"))]
+pub use os::skip_flushes;
 pub use system::{DirEntry, FileSystem, Kind, Meta};
 pub use tree::remove_tree;
 pub use walk::{DEFAULT_MAX_DEPTH, Found, Links, OnError, Walk, WalkError, Walked};

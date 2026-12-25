@@ -41,6 +41,7 @@ impl InstanceLocks for LockFiles {
 
 /// A machine with a copy of the game that passes the Doctor, a masterlist, and no Instance.
 fn machine() -> World {
+    nvbase_files::skip_flushes();
     let mut world = World::empty();
     world.env.locks = Some(Arc::new(LockFiles));
     let game = world.game();

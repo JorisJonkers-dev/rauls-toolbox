@@ -57,6 +57,7 @@ fn a_restart_refuses_what_it_would_take_from_the_player() {
     let why = world.refused(SETUP, restart());
     assert!(why.contains("holds no unfinished setup"), "{why}");
     // An Instance that no setup made.
+    nvbase_files::skip_flushes();
     let world = World::new();
     let why = world.refused(SETUP, restart());
     assert!(why.contains("holds no unfinished setup"), "{why}");

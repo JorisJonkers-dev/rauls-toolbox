@@ -31,6 +31,7 @@ requires = ["fnv"]
 
 /// A world that knows the list `made-up`, with these Mods.
 fn world_with(mods: &str) -> World {
+    nvbase_files::skip_flushes();
     let mut world = World::new();
     world.env.settings_file = Some(world.root().join("config/config.toml"));
     world.save_list(mods);

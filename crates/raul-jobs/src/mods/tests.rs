@@ -9,6 +9,12 @@ use serde_json::{Value, json};
 use crate::instance::UNDO;
 use crate::instance::tests::World;
 
+/// The made-up machine of these tests, which do not wait for the disk.
+fn made_up() -> World {
+    nvbase_files::skip_flushes();
+    World::new()
+}
+
 /// The active plugins of the Profile, in the Load order.
 fn active_plugins(world: &World) -> Vec<String> {
     let done = world.ok(&["plugins", "list"], json!({}));
@@ -52,7 +58,7 @@ fn provider(world: &World, file: &str) -> Option<String> {
 
 #[test]
 fn list_shows_the_mods_in_the_order_of_their_priority() {
-    let world = World::new();
+    let world = made_up();
     let done = world.ok(&["mods", "list"], json!({}));
     assert_eq!(
         done.text,
@@ -72,7 +78,7 @@ fn list_shows_the_mods_in_the_order_of_their_priority() {
 
 #[test]
 fn disable_and_enable_show_which_plugins_go_and_come_back() {
-    let world = World::new();
+    let world = made_up();
     let plan = world.plan(&["mods", "disable"], json!({"mods": ["Beta"]}));
     assert_eq!(
         plan.changes,
@@ -117,7 +123,7 @@ fn disable_and_enable_show_which_plugins_go_and_come_back() {
 
 #[test]
 fn reorder_changes_which_mod_wins_a_file_that_two_have() {
-    let world = World::new();
+    let world = made_up();
     assert_eq!(
         provider(&world, "textures/shared.txt").as_deref(),
         Some("Alpha")
@@ -147,7 +153,7 @@ fn reorder_changes_which_mod_wins_a_file_that_two_have() {
 
 #[test]
 fn a_place_is_asked_for_once_and_an_unknown_mod_is_refused() {
-    let world = World::new();
+    let world = made_up();
     assert_eq!(
         world.refused(&["mods", "reorder"], json!({"name": "Beta"})),
         "say where it goes: top, bottom, before, after or position"
@@ -172,7 +178,7 @@ fn a_place_is_asked_for_once_and_an_unknown_mod_is_refused() {
 
 #[test]
 fn a_plan_to_disable_is_out_of_date_when_the_mod_list_changed_since() {
-    let world = World::new();
+    let world = made_up();
     let plan = world.plan(&["mods", "disable"], json!({"mods": ["Beta"]}));
     world.ok(&["mods", "enable"], json!({"mods": ["Gamma"]}));
     assert!(world.out_of_date(&["mods", "disable"], plan));
@@ -181,7 +187,7 @@ fn a_plan_to_disable_is_out_of_date_when_the_mod_list_changed_since() {
 
 #[test]
 fn a_mod_is_made_renamed_annotated_and_copied() {
-    let world = World::new();
+    let world = made_up();
     let done = world.ok(&["mods", "create"], json!({"name": "Made", "bottom": true}));
     assert_eq!(
         done.text,
@@ -246,7 +252,7 @@ fn a_mod_is_made_renamed_annotated_and_copied() {
 
 #[test]
 fn hide_takes_a_file_out_of_the_tree_and_unhide_brings_it_back() {
-    let world = World::new();
+    let world = made_up();
     let request = json!({"name": "Alpha", "file": "textures/shared.txt"});
     let plan = world.plan(&["mods", "hide"], request.clone());
     assert_eq!(
@@ -291,7 +297,7 @@ fn hide_takes_a_file_out_of_the_tree_and_unhide_brings_it_back() {
 
 #[test]
 fn remove_moves_a_mod_to_the_trash_with_its_plugins() {
-    let world = World::new();
+    let world = made_up();
     let plan = world.plan(&["mods", "remove"], json!({"name": "Alpha"}));
     assert_eq!(
         plan.changes,
@@ -317,7 +323,7 @@ fn remove_moves_a_mod_to_the_trash_with_its_plugins() {
 
 #[test]
 fn a_plan_to_remove_is_out_of_date_when_the_mod_was_renamed_since() {
-    let world = World::new();
+    let world = made_up();
     let plan = world.plan(&["mods", "remove"], json!({"name": "Gamma"}));
     world.ok(&["mods", "rename"], json!({"name": "Gamma", "to": "Delta"}));
     let Outcome::Failed(failure) = world.apply(&["mods", "remove"], plan) else {
@@ -329,7 +335,7 @@ fn a_plan_to_remove_is_out_of_date_when_the_mod_was_renamed_since() {
 
 #[test]
 fn unlisted_finds_a_folder_the_profile_does_not_list_and_adopt_lists_it() {
-    let world = World::new();
+    let world = made_up();
     let none = world.ok(&["mods", "unlisted"], json!({}));
     assert_eq!(none.text, "the Profile `Default` lists every installed Mod");
     world.write("mods/Stray/textures/stray.txt", b"made up");
@@ -360,7 +366,7 @@ fn unlisted_finds_a_folder_the_profile_does_not_list_and_adopt_lists_it() {
 
 #[test]
 fn category_set_changes_the_category_and_nothing_else_and_one_undo_takes_it_back() {
-    let world = World::new();
+    let world = made_up();
     let set = ["mods", "category", "set"];
     let why = world.refused(&set, json!({"name": "Alpha", "categories": ["Roads"]}));
     assert!(why.contains("knows no category"), "{why}");
@@ -416,7 +422,7 @@ fn category_set_changes_the_category_and_nothing_else_and_one_undo_takes_it_back
 
 #[test]
 fn the_text_of_the_conflicts_has_the_archives_with_their_files_and_who_wins() {
-    let world = World::new();
+    let world = made_up();
     let archive = |file: &str| {
         nvdata_testkit::lod_bsa::BsaBuilder::new()
             .file(file, b"made up")
@@ -468,7 +474,7 @@ fn the_text_of_the_conflicts_has_the_archives_with_their_files_and_who_wins() {
 
 #[test]
 fn the_text_of_the_conflicts_says_when_the_asset_rules_of_the_player_are_not_used() {
-    let world = World::new();
+    let world = made_up();
     world.write("asset-rules.toml", b"not [ rules");
     let found = world.ok(&["mods", "conflicts"], json!({}));
     let note = found.text.lines().nth(1).unwrap();
@@ -480,7 +486,7 @@ fn the_text_of_the_conflicts_says_when_the_asset_rules_of_the_player_are_not_use
 
 #[test]
 fn conflicts_and_tree_read_only_and_refuse_a_mod_that_is_not_enabled() {
-    let world = World::new();
+    let world = made_up();
     let found = world.ok(&["mods", "conflicts"], json!({"only": "Beta"}));
     assert_eq!(found.value["contested"], 1);
     assert_eq!(
@@ -516,7 +522,7 @@ fn conflicts_and_tree_read_only_and_refuse_a_mod_that_is_not_enabled() {
 /// `staging.tree.tree_without_a_mod`.
 #[test]
 fn the_tree_without_a_mod_says_what_another_one_gives_then_and_what_is_gone() {
-    let world = World::new();
+    let world = made_up();
     let whole = world.ok(&["mods", "tree"], json!({}));
     assert_eq!(whole.value["changes"], json!([]));
     let shown = world.ok(&["mods", "tree"], json!({"without": ["alpha"]}));
@@ -545,7 +551,7 @@ fn the_tree_without_a_mod_says_what_another_one_gives_then_and_what_is_gone() {
 
 #[test]
 fn a_separator_is_added_renamed_moved_with_its_group_and_removed() {
-    let world = World::new();
+    let world = made_up();
     let done = world.ok(
         &["mods", "separator", "add"],
         json!({"label": "Looks", "after": "Alpha"}),

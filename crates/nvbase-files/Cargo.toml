@@ -11,6 +11,11 @@ version.workspace = true
 role = "service"
 edge = ["src/held.rs", "src/os.rs"]
 
+[features]
+# `skip_flushes`, which leaves out the flushes of `OsFs`. For a `dev-dependencies` entry only: a test of this crate
+# fails for any other.
+no-flush = []
+
 [lints]
 workspace = true
 
