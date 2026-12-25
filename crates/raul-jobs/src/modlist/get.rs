@@ -415,9 +415,9 @@ fn from_nexus(
     );
     for at in summary.done {
         let (need, file) = (asked[at], &files[at]);
-        if need.want.file_name.is_none() && need.want.md5.is_none() {
-            // The list cannot name this file. Without the note a later run may not know it, and gets it again.
-            let place = download::place(&scope.downloads, file);
+        // The list cannot name this file. Without the note a later run may not know it, and gets it again.
+        let unnamed = need.want.file_name.is_none() && need.want.md5.is_none();
+        if unnamed && let Some(place) = download::place(&scope.downloads, file) {
             let _ = remember(&scope.root, &scope.list.id, &need.want.id, &place);
         }
         done.got.push(need.got(&file.name));
