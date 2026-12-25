@@ -7,9 +7,9 @@ use std::ops::RangeInclusive;
 
 use crate::maths::polynomial;
 
-/// The years that a [`Civil`] takes. The formulas are checked from 1900 to 2400 and slowly lose digits outside of that;
-/// the elements of the planets end in the year 3000.
-pub const YEARS: RangeInclusive<i32> = 1000..=3000;
+/// The years that a [`Civil`] takes. The formulas are checked from 1900 to 2400 and slowly lose digits after that; the
+/// elements of the planets end in the year 3000.
+pub const YEARS: RangeInclusive<i32> = 1900..=3000;
 
 const SECONDS_OF_A_DAY: f64 = 86_400.0;
 
@@ -92,6 +92,50 @@ impl Civil {
         })
     }
 
+    /// The date of the real calendar for one of the game: the same year, month and day.
+    ///
+    /// The game counts its months from 0 to 11 `[documented]` (claim C2 of `specs/world/time-and-cell-reset.md`). It has no
+    /// 29 February `[hypothesis]`, so every fourth year the sky moves on by two days in one night at the end of February.
+    /// Should the game show a day that the real month does not have, this is the day after its last one, and an hour of 24
+    /// or more goes on into the next days, because the hour and the day of the game do not change at the same instant
+    /// `[documented]` (C3).
+    ///
+    /// # Errors
+    ///
+    /// [`NotADate`] when the month is not from 0 to 11, the day not from 1 to 31, the hour below 0 or beyond 31 days, or the
+    /// year outside of [`YEARS`].
+    pub fn from_game(year: i32, month: u8, day: u8, hour: f64) -> Result<Self, NotADate> {
+        let first = Self::new(year, month.saturating_add(1), 1, 0.0)?;
+        if !(1..=31).contains(&day) {
+            return Err(NotADate::Day);
+        }
+        if !(0.0..=31.0 * 24.0).contains(&hour) {
+            return Err(NotADate::Time);
+        }
+        let mut date = first;
+        let mut later = day - 1;
+        let mut hour = hour;
+        while hour >= 24.0 {
+            hour -= 24.0;
+            later += 1;
+        }
+        for _ in 0..later {
+            date = date.next_day()?;
+        }
+        Self::new(date.year, date.month, date.day, hour * 3600.0)
+    }
+
+    /// The first instant of the day after this one.
+    fn next_day(self) -> Result<Self, NotADate> {
+        if self.day < days_of(self.year, self.month) {
+            Self::new(self.year, self.month, self.day + 1, 0.0)
+        } else if self.month < 12 {
+            Self::new(self.year, self.month + 1, 1, 0.0)
+        } else {
+            Self::new(self.year + 1, 1, 1, 0.0)
+        }
+    }
+
     /// The year.
     #[must_use]
     pub const fn year(self) -> i32 {
@@ -138,6 +182,9 @@ impl Civil {
 }
 
 /// A place on Earth and its time zone.
+///
+/// The numbers are not checked. A sky for a latitude beyond 90 degrees, or for a number that is not finite, has no meaning,
+/// but nothing stops.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Place {
     /// Degrees north of the equator; south is negative.
@@ -221,7 +268,7 @@ impl Moment {
 /// Terrestrial minus Universal Time in seconds, for a year with its fraction.
 ///
 /// F. Espenak and J. Meeus, Polynomial Expressions for Delta T, in Five Millennium Canon of Solar Eclipses (NASA
-/// TP-2006-214141). Before 1900 this takes their parabola for all years, which is some seconds off. After 2050 it is a
+/// TP-2006-214141). Before 1900, where no [`Civil`] goes, this takes their parabola for all years. After 2050 it is a
 /// forecast: nobody can know how the Earth will turn, and in 2281 it may be minutes wrong.
 fn delta_t(year: f64) -> f64 {
     let since = |start: f64| year - start;
@@ -277,7 +324,6 @@ mod tests {
             (days(1987, 1, 27, 0.0), 2_446_822.5 - 2_451_545.0),
             (days(1988, 6, 19, 12.0), 2_447_332.0 - 2_451_545.0),
             (days(1900, 1, 1, 0.0), 2_415_020.5 - 2_451_545.0),
-            (days(1600, 12, 31, 0.0), 2_305_812.5 - 2_451_545.0),
         ] {
             assert!((found - table).abs() < 1e-9, "{found} {table}");
         }
@@ -316,6 +362,34 @@ mod tests {
             assert!(part.to_string().contains(' '));
         }
         assert!(Civil::new(2284, 2, 29, 86_399.999).is_ok());
+    }
+
+    #[test]
+    fn a_date_of_the_game_is_the_same_date_and_counts_its_months_from_0() {
+        let of = |year, month, day, hour| Civil::from_game(year, month, day, hour);
+        assert_eq!(of(2281, 9, 19, 21.5), Civil::new(2281, 10, 19, 77_400.0));
+        // No such day in the real month: the day after the last one.
+        assert_eq!(of(2281, 1, 30, 1.0), Civil::new(2281, 3, 2, 3_600.0));
+        assert_eq!(of(2284, 1, 29, 1.0), Civil::new(2284, 2, 29, 3_600.0));
+        // The hour runs over midnight, also at the end of a year.
+        assert_eq!(of(2281, 11, 31, 24.5), Civil::new(2282, 1, 1, 1_800.0));
+        assert_eq!(of(2281, 9, 19, 104.0), Civil::new(2281, 10, 23, 28_800.0));
+    }
+
+    #[test]
+    fn a_date_that_the_game_cannot_have_is_refused() {
+        for (date, part) in [
+            (Civil::from_game(12, 0, 1, 0.0), NotADate::Year),
+            (Civil::from_game(2281, 12, 1, 0.0), NotADate::Month),
+            (Civil::from_game(2281, 255, 1, 0.0), NotADate::Month),
+            (Civil::from_game(2281, 0, 0, 0.0), NotADate::Day),
+            (Civil::from_game(2281, 0, 32, 0.0), NotADate::Day),
+            (Civil::from_game(2281, 0, 1, -0.1), NotADate::Time),
+            (Civil::from_game(2281, 0, 1, f64::INFINITY), NotADate::Time),
+            (Civil::from_game(3000, 11, 31, 24.0), NotADate::Year),
+        ] {
+            assert_eq!(date, Err(part));
+        }
     }
 
     #[test]

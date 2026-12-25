@@ -334,9 +334,10 @@ mod tests {
 
     #[test]
     fn polaris_stands_in_the_north_as_high_as_the_place_is_north_of_the_equator() {
-        // Right ascension 2 h 31 min 49 s and declination 89 degrees 15 minutes 51 seconds in 2000 (Hipparcos).
-        let polaris =
-            crate::maths::from_angles(37.954_f64.to_radians(), 89.264_f64.to_radians(), 1.0);
+        let polaris = crate::stars(2281)
+            .find(|star| star.name == Some("Polaris"))
+            .expect("it is among the stars")
+            .direction;
         for (place, date) in [
             (Place::WASHINGTON, [2277, 8, 17]),
             (Place::LAS_VEGAS, [2281, 10, 19]),

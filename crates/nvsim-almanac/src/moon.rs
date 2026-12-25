@@ -99,7 +99,7 @@ pub struct Moon {
     pub lit: f64,
     /// Days since the last new moon, as seen from the centre of the Earth.
     pub age_days: f64,
-    /// The name of its look.
+    /// The name of its look, for the centre of the Earth like its age, so that it is the same everywhere.
     pub phase: Phase,
     /// The point of its map in the middle of the disc: degrees east and degrees north. It sways by some degrees.
     pub libration: [f64; 2],

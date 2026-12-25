@@ -80,6 +80,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
     }
+    if lines == 0.0 {
+        return Err("this file has no hour of NASA's table in it".into());
+    }
     println!("{lines} hours");
     for ((name, (size, when)), sum) in names.iter().zip(largest).zip(squares) {
         let usual: f64 = (sum / lines).sqrt();

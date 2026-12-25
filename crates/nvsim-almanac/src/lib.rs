@@ -15,12 +15,14 @@ mod moon;
 mod moon_path;
 mod planets;
 mod sky;
+mod stars;
 mod turning;
 
 pub use date::{Civil, Moment, NotADate, Place, YEARS};
 pub use moon::{Moon, Phase};
 pub use planets::Planet;
 pub use sky::{Body, Sky, altitude, azimuth, refracted};
+pub use stars::{Star, stars};
 
 /// Turns a direction with three rows such as [`Sky::from_stars`] or [`Moon::from_map`].
 #[must_use]
