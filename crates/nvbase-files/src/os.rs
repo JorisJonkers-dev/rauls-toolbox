@@ -6,6 +6,8 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
+#[cfg(any(test, feature = "no-flush"))]
+use std::sync::atomic::AtomicBool;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Mutex, PoisonError};
 
@@ -78,13 +80,50 @@ fn new_file(path: &Path, private: bool) -> io::Result<fs::File> {
     options.open(path)
 }
 
+/// Whether [`skip_flushes`] was called.
+#[cfg(any(test, feature = "no-flush"))]
+static NO_FLUSHES: AtomicBool = AtomicBool::new(false);
+
+/// Leaves out the flushes of [`OsFs`] for the rest of this process. It is for tests, which learn nothing from a flush:
+/// what a program wrote is there for the next read, flushed or not. Everything else stays. A file or a folder that was
+/// to be flushed is still opened, so one that is missing is still an error; only a failure of the flush itself cannot
+/// happen.
+///
+/// It is there with the feature `no-flush` only, which a crate asks for in its `dev-dependencies` and nowhere else, so
+/// that no program that is shipped has it.
+#[cfg(any(test, feature = "no-flush"))]
+pub fn skip_flushes() {
+    NO_FLUSHES.store(true, Ordering::Relaxed);
+}
+
+/// What was flushed, so that a test can see that it happens.
+#[cfg(test)]
+static FLUSHED: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+
+/// Waits until the disk has `file`, which is the file or the folder `path`.
+fn to_disk(file: &fs::File, path: &Path) -> io::Result<()> {
+    #[cfg(any(test, feature = "no-flush"))]
+    if NO_FLUSHES.load(Ordering::Relaxed) {
+        return Ok(());
+    }
+    #[cfg(test)]
+    FLUSHED
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .push(path.to_path_buf());
+    #[cfg(not(test))]
+    let _ = path;
+    file.sync_all()
+}
+
 /// How many files are flushed at the same time.
 const FLUSHES: usize = 8;
 
 /// Flushes the file `path`, which can be opened for writing.
 fn flush(path: &Path) -> io::Result<()> {
     // Windows flushes only what is open for writing.
-    when_free(|| fs::OpenOptions::new().write(true).open(path))?.sync_all()
+    let file = when_free(|| fs::OpenOptions::new().write(true).open(path))?;
+    to_disk(&file, path)
 }
 
 /// `path` when it is a file that can be opened for writing, or such a file somewhere in the folder `path`.
@@ -156,7 +195,7 @@ impl FileSystem for OsFs {
         let mut file = new_file(path, private)?;
         let mut written = file.write_all(bytes);
         if written.is_ok() && sync {
-            written = file.sync_all();
+            written = to_disk(&file, path);
         }
         drop(file);
         if written.is_err() {
@@ -182,7 +221,7 @@ impl FileSystem for OsFs {
             }
             let _ = file.set_permissions(like.permissions());
             if sync {
-                written = file.sync_all();
+                written = to_disk(&file, to);
             }
         }
         drop(file);
@@ -259,7 +298,7 @@ impl FileSystem for OsFs {
     fn sync_dir(&self, dir: &Path) -> io::Result<()> {
         #[cfg(unix)]
         {
-            fs::File::open(dir)?.sync_all()
+            to_disk(&fs::File::open(dir)?, dir)
         }
         #[cfg(not(unix))]
         {
@@ -442,6 +481,87 @@ mod tests {
         files.insert(40, dir.path().join("none"));
         let failed = OsFs.sync_files(&files).unwrap_err();
         assert_eq!(failed.kind(), io::ErrorKind::NotFound);
+    }
+
+    /// What was flushed below `dir` since the start, by the names below `dir`.
+    fn flushed_in(dir: &Path) -> Vec<String> {
+        let flushed = FLUSHED.lock().unwrap_or_else(PoisonError::into_inner);
+        let below = flushed
+            .iter()
+            .filter_map(|path| path.strip_prefix(dir).ok());
+        let mut names: Vec<_> = below
+            .map(|path| path.to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        names
+    }
+
+    /// Every operation that flushes, on a folder that [`disk`] made.
+    fn write_and_flush(dir: &Path) {
+        let (new, copy) = (dir.join("new"), dir.join("copy"));
+        OsFs.create_new(&new, b"n", false, true).unwrap();
+        OsFs.copy_new(&dir.join("a.txt"), &copy, true).unwrap();
+        OsFs.sync_files(&[dir.join("a.txt")]).unwrap();
+        OsFs.sync_dir(dir).unwrap();
+        OsFs.sync_name(&new).unwrap();
+        assert_eq!(fs::read(new).unwrap(), b"n");
+        assert_eq!(fs::read(copy).unwrap(), b"abc");
+        let none = dir.join("none");
+        assert!(OsFs.sync_files(std::slice::from_ref(&none)).is_err());
+        assert!(OsFs.sync_dir(&none).is_err() || cfg!(not(unix)));
+    }
+
+    /// The only test of this crate that leaves the flushes out, and no other one counts on them.
+    #[test]
+    fn the_flushes_happen_until_they_are_left_out_and_the_rest_is_done_all_the_same() {
+        let (before, after) = (disk(), disk());
+        write_and_flush(before.path());
+        // The empty name is the folder itself. Unix flushes a name with its folder, Windows with its file.
+        #[cfg(unix)]
+        let wanted = ["", "", "a.txt", "copy", "new"];
+        #[cfg(not(unix))]
+        let wanted = ["a.txt", "copy", "new", "new"];
+        assert_eq!(flushed_in(before.path()), wanted);
+        skip_flushes();
+        write_and_flush(after.path());
+        assert_eq!(flushed_in(after.path()), [""; 0]);
+    }
+
+    /// A feature of a `dev-dependencies` entry is in no program that `cargo build` makes, and this is the only kind of
+    /// entry that may ask for `no-flush`.
+    #[test]
+    fn only_dev_dependencies_ask_for_the_feature_that_leaves_out_the_flushes() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let below = |folder: &str| {
+            let entries = fs::read_dir(root.join(folder)).unwrap();
+            entries.map(|entry| entry.unwrap().path().join("Cargo.toml"))
+        };
+        let single = ["", "engine", "xtask", "workspace-hack"];
+        let manifests = single.map(|folder| root.join(folder).join("Cargo.toml"));
+        let own = Path::new("nvbase-files").join("Cargo.toml");
+        let (mut tests, mut others) = (0, Vec::new());
+        let crates = below("crates").chain(below("engine/crates"));
+        for manifest in manifests.into_iter().chain(crates) {
+            let Ok(text) = fs::read_to_string(&manifest) else {
+                continue;
+            };
+            let mut table = "";
+            for line in text.lines().map(str::trim) {
+                if line.starts_with('[') {
+                    table = line;
+                }
+                if line.starts_with('#') || !line.contains("no-flush") {
+                    continue;
+                }
+                if table.contains("dev-dependencies") {
+                    tests += 1;
+                } else if !(line == "no-flush = []" && manifest.ends_with(&own)) {
+                    others.push(format!("{}: {line}", manifest.display()));
+                }
+            }
+        }
+        assert_eq!(others, [""; 0]);
+        assert!(tests > 0, "no manifest was found that asks for it");
     }
 
     #[test]
