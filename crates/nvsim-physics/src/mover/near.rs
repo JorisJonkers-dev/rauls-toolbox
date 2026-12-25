@@ -199,11 +199,16 @@ fn faces(piece: &Piece<'_>, touch: &Touch, kept: f32) -> Vector {
 
 /// How far a piece is from the line in the middle of a body, up to `reach`.
 fn gap(line: &Segment, piece: &Piece<'_>, reach: f32) -> Gap {
-    let (body, under) = match piece {
-        Piece::Ground(triangle) | Piece::Plate(triangle, _) => near_ground(line, triangle),
-        Piece::Block(pose, block) => near_block(line, pose, block),
-        Piece::Hull(pose, hull) => hull.nearest_at(pose, line),
-        Piece::Round(middle, _) => nearest_of_lines(line, middle).unwrap_or((line.a, line.b)),
+    // Most triangles and hulls that are asked for are told apart by one of their sides, and that is far less work.
+    let most = reach + piece.skin() + CLOSE;
+    let nearest = match piece {
+        Piece::Ground(triangle) | Piece::Plate(triangle, _) => near_ground(line, triangle, most),
+        Piece::Block(pose, block) => Some(near_block(line, pose, block)),
+        Piece::Hull(pose, hull) => hull.nearest_at(pose, line, most),
+        Piece::Round(middle, _) => nearest_of_lines(line, middle),
+    };
+    let Some((body, under)) = nearest else {
+        return Gap::Far;
     };
     let way = body - under;
     let (length, skin) = (way.length(), piece.skin());
@@ -222,14 +227,24 @@ fn gap(line: &Segment, piece: &Piece<'_>, reach: f32) -> Gap {
     }
 }
 
-/// The nearest points of a line that goes straight up and of a triangle. Where the line goes through the triangle they are
-/// the same.
+/// The nearest points of a line that goes straight up and of a triangle, or nothing when all of the line is further than
+/// `most` from the plane of the triangle. Where the line goes through the triangle they are the same.
 ///
 /// Seen from above an upright triangle is a line, and whether something is over it cannot be told from there. So a line that
 /// seems to go through is looked at once more.
-fn near_ground(line: &Segment, triangle: &Triangle) -> (Vector, Vector) {
+fn near_ground(line: &Segment, triangle: &Triangle, most: f32) -> Option<(Vector, Vector)> {
+    const ROUNDING: f32 = 8.0 * f32::EPSILON;
     let up = triangle.scaled_normal();
     let [below, above] = [line.a, line.b].map(|end| (end - triangle.a).dot(up));
+    // Which way a narrow triangle faces is not known well. This is how much all of the rounding can be worth.
+    let lengths =
+        [triangle.b, triangle.c, line.a, line.b].map(|at| at.distance_squared(triangle.a));
+    let [one, other, below_it, above_it] = lengths;
+    let lost = (one * other * below_it.max(above_it)).sqrt() * ROUNDING;
+    let beside = below.min(above).max(-below.max(above)) - lost;
+    if beside > 0.0 && beside * beside > most * most * up.length_squared() {
+        return None;
+    }
     let edges = triangle.edges();
     let is_over = |edge: &Segment| (line.a - edge.a).cross(edge.b - edge.a).z * up.z <= 0.0;
     if below.min(above) <= 0.0 && below.max(above) >= 0.0 && edges.iter().all(is_over) {
@@ -239,17 +254,16 @@ fn near_ground(line: &Segment, triangle: &Triangle) -> (Vector, Vector) {
         let through = line.a.lerp(line.b, share);
         let on = triangle.project_local_point(through, false).point;
         if on.distance_squared(through) < CLOSE * CLOSE {
-            return (through, through);
+            return Some((through, through));
         }
     }
     let ends = [line.a, line.b].map(|end| (end, triangle.project_local_point(end, false).point));
     let along = edges.iter().filter_map(|edge| nearest_of_lines(line, edge));
     let all = ends.into_iter().chain(along);
-    let nearest = all.min_by(|one, other| {
+    all.min_by(|one, other| {
         let [one, other] = [one, other].map(|(body, on)| body.distance_squared(*on));
         one.total_cmp(&other)
-    });
-    nearest.expect("a line has two ends")
+    })
 }
 
 /// The nearest points of a line and of a box. Where the line goes through the box they are the same.
@@ -298,10 +312,7 @@ mod tests {
     use parry3d::math::Rotation;
 
     use super::*;
-
-    /// What rounding may be worth. Only a triangle that is less than a unit wide needs so much, and hardly ever. In four
-    /// million triangles none was further off.
-    const LITTLE: f32 = CLOSE;
+    use crate::solids::{Real, cross, dot, less, long};
 
     /// How far a line is from a flat piece with these corners, found slowly: the line is tried in many places, ever nearer to
     /// the best one.
@@ -317,6 +328,33 @@ mod tests {
             }
         }
         at(f32::midpoint(from, to)).min(at(0.0)).min(at(1.0))
+    }
+
+    /// How far a point is from a triangle, with numbers of 64 bits. The library was 0.034 off once, so it is no measure.
+    fn exactly(triangle: &Triangle, point: Vector) -> f32 {
+        let corners = [triangle.a, triangle.b, triangle.c].map(|corner| corner.to_array());
+        let [a, b, c] = corners.map(|corner| corner.map(f64::from));
+        let point = point.to_array().map(f64::from);
+        let up = cross(less(b, a), less(c, a));
+        let edges = [(a, b), (b, c), (c, a)];
+        let is_over =
+            |(from, to): &(Real, Real)| dot(cross(less(*to, *from), less(point, *from)), up) >= 0.0;
+        let far = if long(up) > 0.0 && edges.iter().all(is_over) {
+            (dot(less(point, a), up) / long(up)).abs()
+        } else {
+            let from_edge = edges.map(|(from, to)| {
+                let (way, there) = (less(to, from), less(point, from));
+                let share = (dot(there, way) / dot(way, way)).clamp(0.0, 1.0);
+                long(less(there, way.map(|part| part * share)))
+            });
+            from_edge.into_iter().fold(f64::MAX, f64::min)
+        };
+        #[allow(
+            clippy::cast_possible_truncation,
+            reason = "rounding is what is wanted"
+        )]
+        let far = far as f32;
+        far
     }
 
     fn number(rng: &mut Rng, most: f32) -> f32 {
@@ -335,7 +373,7 @@ mod tests {
             "{distance} and not {slow}: {line:?}"
         );
         // The point is one of the piece, and the other one of the line.
-        assert!(on_piece < LITTLE, "{on} is {on_piece} from the piece");
+        assert!(on_piece < 0.001, "{on} is {on_piece} from the piece");
         assert!(body.x.abs() < 0.001 && body.y.abs() < 0.001, "{body}");
     }
 
@@ -349,7 +387,8 @@ mod tests {
             let mut rise = |x, y| corner + Vector::new(x, y, number(&mut rng, 200.0));
             let ground = Triangle::new(corner, rise(128.0, 0.0), rise(128.0, 128.0));
             let distance = |at| ground.project_local_point(at, false).point.distance(at);
-            let found = near_ground(&line, &ground);
+            let found = near_ground(&line, &ground, f32::MAX).unwrap();
+            assert!(near_ground(&line, &ground, found.0.distance(found.1) + CLOSE).is_some());
             through += u32::from(found.0 == found.1);
             check(&line, found, slowly(&line, distance), distance(found.1));
         }
@@ -382,7 +421,8 @@ mod tests {
     }
 
     /// A triangle of a mesh can stand in any way. Every third one here is upright, and every sixth is in one plane with the
-    /// line.
+    /// line. Every fifth is a hair, less than 0.05 wide. Of that the library takes an edge where the nearest point is between
+    /// two of them, so it may be off by the width.
     #[test]
     fn the_nearest_points_of_a_line_and_a_triangle_that_stands_in_any_way_are_as_near_as_any() {
         let mut rng = Rng::new(514);
@@ -400,16 +440,25 @@ mod tests {
                 corners =
                     corners.map(|corner| Vector::new(corner.x, middle + corner.x * way, corner.z));
             }
+            if case % 5 == 0 {
+                let [a, b, _] = corners;
+                corners[2] = a.lerp(b, 0.4) + vector(&mut rng, 0.02);
+            }
             let [a, b, c] = corners;
             let triangle = Triangle::new(a, b, c);
-            let distance = |at| triangle.project_local_point(at, false).point.distance(at);
-            let found = near_ground(&line, &triangle);
+            let distance = |at| exactly(&triangle, at);
+            let found = near_ground(&line, &triangle, f32::MAX).unwrap();
+            assert!(near_ground(&line, &triangle, found.0.distance(found.1) + CLOSE).is_some());
             if found.0 == found.1 {
                 // That is what `gap` calls inside.
                 assert!(distance(found.1) < CLOSE, "{triangle:?}");
                 through += 1;
             } else {
-                check(&line, found, slowly(&line, distance), distance(found.1));
+                let slow = slowly(&line, distance);
+                let far = found.0.distance(found.1);
+                let is_hair = case % 5 == 0 && (far - slow).abs() < 0.05;
+                let slow = if is_hair { far } else { slow };
+                check(&line, found, slow, distance(found.1));
             }
         }
         assert!(through > 100, "{through}");

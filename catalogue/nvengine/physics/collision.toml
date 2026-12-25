@@ -9,8 +9,9 @@ notes = "How the set is tested, its numbers, its order and its sources: docs/res
 id = "solid_world"
 title = "Stops bodies at walls, floors and objects"
 aliases = ["physics.features.collision"]
-status = "missing"
-notes = "Original: models carry their own collision shapes, apart from what is drawn [documented] NifTools nif.xml. Rapier: has boxes, balls, capsules, convex shapes, triangle meshes, height fields and groups of shapes [documented] Rapier documentation. Bevy: has no physics. Needs: world_streaming.worlds.object_placement, Foundations: collision shapes."
+status = "partial"
+notes = "Original: models carry their own collision shapes, apart from what is drawn [documented] NifTools nif.xml. Rapier: has boxes, balls, capsules, convex shapes, triangle meshes, height fields and groups of shapes [documented] Rapier documentation. Bevy: has no physics. Needs: world_streaming.worlds.object_placement, Foundations: collision shapes. Built: a body is held by the shapes of a model and goes through a door frame, up a stair and around a pillar, in the tests of nvsim-physics. Missing: the game that hands in its models."
+evidence = ["crates/nvsim-physics/src/mover/among_shapes.rs#fn a_door_frame_is_walked_through_and_its_posts_are_walls", "crates/nvsim-physics/src/solids/shapes.rs#pub fn of(model: &SolidModel) -> Self"]
 
 [[item]]
 id = "land"
