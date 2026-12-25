@@ -40,7 +40,8 @@ active Profile. A run without an Instance takes `--data`, `--plugins` or `--plug
 
 - `raul lod request` builds the request from the active plugins of the Profile, its Staging tree and `raul-lod.toml` in
   the folder of the Profile, checks it against the published schema and shows it. A Profile without a Staging tree is
-  refused, with the command that builds one.
+  refused, and the last line is the command that builds one, with the Instance and the Profile. That goes for
+  `raul lod estimate`, `raul lod masters` and `raul lod generate` too.
 - `raul lod generate` first says what it builds, how large that is and how long it takes, which plugins are left out, and
   whether it adds the Mod or takes the place of the one before. A plan is refused when the plugins or the settings changed
   since it was made.

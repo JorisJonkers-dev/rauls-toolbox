@@ -78,10 +78,6 @@ pub struct Applied {
     pub journal: Option<String>,
 }
 
-fn refuse<T>(text: impl Into<String>) -> Result<T, Error> {
-    Err(Error::Refused(text.into()))
-}
-
 /// The plugins of `profile_dir` in `loadorder.txt` order (or `plugins.txt` order when there is no
 /// `loadorder.txt`), each marked active when `plugins.txt` lists it. Plugins only in `plugins.txt` follow at the end.
 ///
@@ -94,16 +90,10 @@ pub fn read_slots(profile_dir: &Path) -> Result<Vec<Slot>, Error> {
 /// The `Data` folder of the Staging tree of `profile`.
 ///
 /// # Errors
-/// `Refused`, telling the user to run `raul profile stage`, when the tree does not exist.
+/// `Refused` when the tree does not exist.
 pub fn staging_data(instance: &NvmodInstance, profile: &str) -> Result<PathBuf, Error> {
-    let data = instance.staging_dir(profile).join("data");
-    if data.is_dir() {
-        Ok(data)
-    } else {
-        refuse(format!(
-            "profile `{profile}` has no Staging tree; run `raul profile stage`"
-        ))
-    }
+    let data = instance.staged_data(profile);
+    data.map_err(|missing| Error::Refused(format!("{missing}; `raul profile stage` builds it")))
 }
 
 /// Read a masterlist.

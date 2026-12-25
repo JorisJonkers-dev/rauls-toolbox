@@ -312,21 +312,54 @@ fn states(
     )))
 }
 
-/// The tool that `tools fetch` is about, when it can be fetched.
-fn to_fetch(env: &Env, request: &ToolFetchRequest) -> Result<(Toolbox, ToolEntry), Failure> {
-    let toolbox = toolbox(env, request.instance.as_deref(), request.lock.as_deref())?;
-    let entry = toolbox.tool(&request.tool).map_err(|e| fail(&e))?.clone();
-    if toolbox.state(&entry) == ToolState::NeedsTrust {
-        return Err(Failure::refused(format!(
-            "{name} {version} has no pinned checksum, so nothing says that the download is the right file. `raul \
-             tools trust {name} {version}` shows which one the download has, for you to compare with what the \
-             publisher says",
-            name = entry.name,
-            version = entry.version
-        )));
+/// The tool `name` of the lock file that `toolbox` reads, when something says which file is the right one. `instance`
+/// and `lock` are as the request has them, for the command that comes first otherwise.
+fn checkable(
+    toolbox: &Toolbox,
+    name: &str,
+    instance: Option<&str>,
+    lock: Option<&Path>,
+) -> Result<ToolEntry, Failure> {
+    let entry = toolbox.tool(name).map_err(|e| fail(&e))?.clone();
+    if toolbox.state(&entry) != ToolState::NeedsTrust {
+        return Ok(entry);
     }
+    let (tool, version) = (&entry.name, &entry.version);
+    let why = format!(
+        "{tool} {version} has no pinned checksum, so nothing says that the download is the right file. Raul can show \
+         which one the download has, for you to compare with what the publisher says"
+    );
+    // Without the checksum, so that the person compares it before it is recorded.
+    let request =
+        json!({"tool": tool, "tool_version": version, "instance": instance, "lock": lock});
+    Err(Failure::refused(why).with_first("tools_trust", request))
+}
+
+/// The toolbox and the tool of `request`, when the tool can be fetched. One without a pinned checksum has to be
+/// confirmed first, and the refusal says how.
+fn to_fetch(env: &Env, request: &ToolFetchRequest) -> Result<(Toolbox, ToolEntry), Failure> {
+    let (instance, lock) = (request.instance.as_deref(), request.lock.as_deref());
+    let toolbox = toolbox(env, instance, lock)?;
+    let entry = checkable(&toolbox, &request.tool, instance, lock)?;
     toolbox.may_fetch(&entry).map_err(|e| fail(&e))?;
     Ok((toolbox, entry))
+}
+
+/// The file of the tool of `request` and its checksum, when it is in the store and is the right one.
+fn to_run(env: &Env, request: &ToolRunRequest) -> Result<(PathBuf, String), Failure> {
+    let (instance, lock) = (request.instance.as_deref(), request.lock.as_deref());
+    let toolbox = toolbox(env, instance, lock)?;
+    let entry = checkable(&toolbox, &request.tool, instance, lock)?;
+    toolbox.program(&request.tool).map_err(|error| {
+        let failure = fail(&error);
+        match toolbox.state(&entry) {
+            ToolState::NotFetched { .. } | ToolState::Corrupt { .. } => failure.with_first(
+                "tools_fetch",
+                json!({"tool": entry.name, "instance": instance, "lock": lock}),
+            ),
+            _ => failure,
+        }
+    })
 }
 
 fn fetched_text(done: &ToolFetched) -> String {
@@ -518,8 +551,7 @@ fn run(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
                     "a tool cannot run for 0 seconds, so it was not started; leave --time-limit out for no limit",
                 ));
             }
-            let ready = toolbox(&env, request.instance.as_deref(), request.lock.as_deref())
-                .and_then(|toolbox| toolbox.program(&request.tool).map_err(|e| fail(&e)))
+            let ready = to_run(&env, &request)
                 .and_then(|(file, sha256)| Ok((env.programs()?, file, sha256)));
             let (programs, file, sha256) = match ready {
                 Ok(ready) => ready,

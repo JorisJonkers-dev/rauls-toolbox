@@ -8,7 +8,7 @@ use nvbase_jobs::Failure;
 
 use lodwright_contract::Request;
 
-use super::{failure, opened};
+use super::{failure, opened_staged};
 use crate::env::Env;
 
 /// The parameters of a request that say where the plugins are.
@@ -85,7 +85,7 @@ impl Names<'_> {
         if let Some(files) = self.named_files()? {
             return Ok(files);
         }
-        let profile = opened(env, self.instance, self.profile)?;
+        let profile = opened_staged(env, self.instance, self.profile)?;
         // Where the output may be does not matter here: nothing is written.
         let plan = profile.plan(&[], true).map_err(Failure::refused)?;
         let request: Request = serde_json::from_value(plan.request)

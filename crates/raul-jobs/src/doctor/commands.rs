@@ -4,7 +4,7 @@
 //! plan the way the command makes it, with nothing written and nothing started. Only a problem of the Instance itself
 //! is a finding of the Doctor; that a command has to wait for something is not.
 
-use nvbase_jobs::{CancelToken, Failure, Outcome, ProgressSink};
+use nvbase_jobs::{CancelToken, Failure, First, Outcome, ProgressSink};
 use nvmod_api::describe_open_error;
 use nvmod_api::sort_apply::{KeepOrderRequest, order};
 use nvmod_api::uniform::failure_of;
@@ -14,7 +14,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::env::{Env, KnownInstance};
-use crate::inspect::staged_data;
+use crate::nvmod::not_staged;
 use crate::play;
 
 /// Whether a command can do its work.
@@ -38,18 +38,22 @@ pub struct CommandReady {
     pub state: CommandState,
     /// What it would work with, or why it cannot.
     pub says: String,
+    /// The job that makes it ready, when there is one with a known request.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub first: Option<First>,
 }
 
 impl CommandReady {
     fn of(command: &str, can: Result<String, Failure>) -> Self {
-        let (state, says) = match can {
-            Ok(says) => (CommandState::Ready, says),
-            Err(failure) => (CommandState::Refused, failure.summary),
+        let (state, says, first) = match can {
+            Ok(says) => (CommandState::Ready, says, None),
+            Err(failure) => (CommandState::Refused, failure.summary, failure.first),
         };
         Self {
             command: command.to_owned(),
             state,
             says,
+            first,
         }
     }
 
@@ -77,6 +81,7 @@ pub(super) fn commands(
             command: "raul play".to_owned(),
             state: CommandState::NotChecked,
             says: "the Doctor starts no engine to ask it; `raul play --dry-run` does".to_owned(),
+            first: None,
         },
         Outcome::Failed(failure) => CommandReady::of("raul play", Err(failure)),
         Outcome::Cancelled => return None,
@@ -100,7 +105,13 @@ fn staged(instance: &KnownInstance, profile: Option<&str>) -> Result<(), Failure
     let profile = opened
         .resolve_profile(profile)
         .map_err(|error| refused(error.to_string()))?;
-    staged_data(&opened, &profile).map(|_| ())
+    let Err(missing) = opened.staged_data(&profile) else {
+        return Ok(());
+    };
+    let mut failure = not_staged(&instance.name, &missing);
+    // Here it is one line of a report, which has no place for a command of its own.
+    failure.summary.push_str("; `raul profile stage` builds it");
+    Err(failure)
 }
 
 fn sorting(instance: &KnownInstance, profile: Option<&str>) -> Result<String, Failure> {

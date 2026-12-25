@@ -15,7 +15,7 @@ use schemars::JsonSchema;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
-use super::{LodIn, PAGE, mib, opened, read};
+use super::{LodIn, PAGE, mib, opened, opened_staged, read};
 use crate::env::Env;
 
 /// What `lod request` and `lod estimate` are asked.
@@ -194,7 +194,7 @@ where
 }
 
 fn request(env: &Env, asked: &LodRunIn) -> Result<LodRequest, Failure> {
-    let profile = opened(env, asked.instance.as_deref(), asked.profile.as_deref())?;
+    let profile = opened_staged(env, asked.instance.as_deref(), asked.profile.as_deref())?;
     let plan = profile
         .plan(&asked.world, asked.allow_in_repo)
         .map_err(Failure::refused)?;
@@ -207,7 +207,7 @@ fn request(env: &Env, asked: &LodRunIn) -> Result<LodRequest, Failure> {
 }
 
 fn estimate(env: &Env, asked: &LodRunIn) -> Result<LodExpected, Failure> {
-    let profile = opened(env, asked.instance.as_deref(), asked.profile.as_deref())?;
+    let profile = opened_staged(env, asked.instance.as_deref(), asked.profile.as_deref())?;
     Ok(LodExpected {
         estimate: profile
             .estimate(&asked.world, asked.allow_in_repo)
@@ -217,7 +217,7 @@ fn estimate(env: &Env, asked: &LodRunIn) -> Result<LodExpected, Failure> {
 }
 
 fn masters(env: &Env, asked: &LodIn) -> Result<LodLeftOut, Failure> {
-    let profile = opened(env, asked.instance.as_deref(), asked.profile.as_deref())?;
+    let profile = opened_staged(env, asked.instance.as_deref(), asked.profile.as_deref())?;
     Ok(LodLeftOut {
         left_out: profile.left_out().map_err(Failure::refused)?,
         profile: profile.profile().to_owned(),

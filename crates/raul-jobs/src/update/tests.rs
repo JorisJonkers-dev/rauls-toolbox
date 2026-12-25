@@ -10,7 +10,7 @@ use nvbase_fetch::{FetchError, ScriptedFetcher, Step};
 use nvbase_jobs::{CancelToken, FailureKind, NoProgress};
 use raul_core::selfupdate::layout::Os;
 use raul_core::selfupdate::verify::{REPO, SUMS};
-use raul_job::{Done, Plan};
+use raul_job::{Done, Face, Plan};
 use serde_json::{Value, json};
 
 use super::*;
@@ -206,10 +206,9 @@ fn a_damaged_download_is_not_kept() {
     assert_eq!(failure.kind, FailureKind::Corrupt);
     let nothing = copy.plan("install", json!({})).unwrap_err();
     assert_eq!(nothing.kind, FailureKind::Refused);
-    assert!(
-        nothing.summary.contains("raul update download"),
-        "{nothing}"
-    );
+    let registry = crate::registry(&Env::default()).unwrap();
+    let first = registry.first(&nothing, Face::Window).unwrap();
+    assert_eq!(first.spec.name, "update_download");
 }
 
 #[test]

@@ -13,6 +13,25 @@ use std::path::{Path, PathBuf};
 pub const INSTANCE_FILE: &str = "nvmod-instance.json";
 /// The file in a profile folder that holds the Profile record (see `nvmod_core::Profile`).
 pub const PROFILE_FILE: &str = "profile.json";
+/// A profile has no Staging tree. Whoever knows a way to build one adds it to the message.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NotStaged {
+    /// The profile.
+    pub profile: String,
+}
+
+impl std::fmt::Display for NotStaged {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "the Profile `{}` has no Staging tree, which the plugins are read from",
+            self.profile
+        )
+    }
+}
+
+impl std::error::Error for NotStaged {}
+
 /// The kind of journal that a schema migration writes: `raul instance undo` restores the old Instance file from it.
 pub const KIND_MIGRATE: &str = "migrate";
 
@@ -236,6 +255,22 @@ impl NvmodInstance {
     #[must_use]
     pub fn staging_dir(&self, name: &str) -> PathBuf {
         self.root.join("staging").join(name)
+    }
+
+    /// The `data` folder of the Staging tree of the profile `name`: the files of the game and of its Mods as one
+    /// folder, which a sort, a LOD run and every other reader of the plugins reads.
+    ///
+    /// # Errors
+    /// [`NotStaged`] when the tree was never built, as for a new profile, or is gone.
+    pub fn staged_data(&self, name: &str) -> Result<PathBuf, NotStaged> {
+        let data = self.staging_dir(name).join("data");
+        if data.is_dir() {
+            Ok(data)
+        } else {
+            Err(NotStaged {
+                profile: name.to_owned(),
+            })
+        }
     }
 
     /// The names of the profile folders, sorted. None when the Instance has no `profiles` folder.

@@ -27,7 +27,7 @@ use serde::{Deserialize, Serialize};
 use crate::env::{Env, KnownInstance};
 use crate::family::Family;
 use crate::instance::UNDO;
-use crate::nvmod::carry;
+use crate::nvmod::{carry, needs_staging};
 use crate::on_instance::{NamesInstance, on_instance};
 use says::{RulesFrom, RulesSay};
 pub(crate) use source::Source;
@@ -236,6 +236,9 @@ fn plan(
         return Outcome::Failed(Failure::invalid(
             "`--mode keep` keeps the order as it is, so it takes no masterlist",
         ));
+    }
+    if let Err(failure) = needs_staging(instance, request.profile.as_deref()) {
+        return Outcome::Failed(failure);
     }
     let of_profile = KeepOrderRequest {
         instance: instance.folder.clone(),

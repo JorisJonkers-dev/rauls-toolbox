@@ -22,7 +22,7 @@ use serde_json::Value;
 use crate::env::Env;
 use crate::family::Family;
 use crate::instance::{WITH_PATHS, clean, json};
-use crate::nvmod::carry;
+use crate::nvmod::{carry, not_staged};
 
 const PAGE: &str = "nvdata-inspector";
 
@@ -361,17 +361,6 @@ fn usage_text(done: &NvseUsage) -> String {
     lines.join("\n")
 }
 
-/// The `Data` folder in the Staging tree of `profile`, which the plugins are read from.
-pub(crate) fn staged_data(instance: &NvmodInstance, profile: &str) -> Result<PathBuf, Failure> {
-    let data = instance.staging_dir(profile).join("data");
-    if data.is_dir() {
-        return Ok(data);
-    }
-    Err(Failure::refused(format!(
-        "the Profile `{profile}` has no Staging tree, which the plugins are read from; `raul profile stage` builds it"
-    )))
-}
-
 /// The commands that the scripts of the active plugins in the Staging tree call.
 fn usage_of(
     env: &Env,
@@ -388,14 +377,12 @@ fn usage_of(
             let profile = profile.map_err(|error| refused(&error))?;
             let names = request.names.as_deref().map(CommandNames::load);
             let names = names.transpose().map_err(Failure::refused)?;
-            Ok((instance, profile, names.unwrap_or_default()))
+            let data = instance.staged_data(&profile);
+            let data = data.map_err(|missing| not_staged(&known.name, &missing))?;
+            Ok((instance, profile, names.unwrap_or_default(), data))
         });
-    let (instance, profile, names) = match opened {
+    let (instance, profile, names, data) = match opened {
         Ok(opened) => opened,
-        Err(failure) => return Outcome::Failed(failure),
-    };
-    let data = match staged_data(&instance, &profile) {
-        Ok(data) => data,
         Err(failure) => return Outcome::Failed(failure),
     };
     let list = plugins::ListRequest {

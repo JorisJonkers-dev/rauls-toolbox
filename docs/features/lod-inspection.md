@@ -36,6 +36,7 @@ raul lod bands run1.json run2.json run3.json         # the smallest and largest 
   the same name the loose one is checked. An archive that cannot be read is an error of the check. A file larger than
   256 MiB, loose or packed, is not read and is an error.
 - A folder with no LOD in it, neither loose nor packed, is refused (exit 2): nothing was checked, so it is no success.
+  For a Profile without generated LOD the refusal ends with the `raul lod generate` that builds it.
 - With `--reference <folder>` it also compares names and block types, measures the water overlap per terrain block
   (`--water-iou X` marks a block under X as a difference), compares terrain height (`--height-tolerance U` marks a block
   whose largest difference is over U), and checks that each object block is exact. `--known-differences FILE` names
