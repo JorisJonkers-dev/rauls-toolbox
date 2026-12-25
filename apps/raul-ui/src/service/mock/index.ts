@@ -155,6 +155,8 @@ export function mockWire(options: MockOptions = {}): Wire {
 
   return {
     madeUp: true,
+    /* a browser gives no page the path of a folder, so the demo has a player who always chooses the same one */
+    chooseFolder: async () => '/home/demo/chosen',
     describe: async () => described,
     start: async (job, request, on) => {
       const spec = specOf(job, request)

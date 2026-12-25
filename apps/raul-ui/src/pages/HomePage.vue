@@ -4,6 +4,7 @@
 <script setup lang="ts">
 import type { RowParts } from '../ui'
 import { computed } from 'vue'
+import { helpFor } from '../parts/helps'
 import { barOf, endOf } from '../parts/jobRun'
 import { useOfProfile, useOpened, waitOf } from '../parts/opened'
 import PageWait from '../parts/PageWait.vue'
@@ -37,13 +38,6 @@ const HERO = {
   ok: ['ok', 'ok', 'Ready to play'],
   run: ['refresh', 'off', 'Checking this profile'],
 } as const
-/* the page that a finding of the Doctor is about, by the first word of its code */
-const WHERE: Record<string, string | undefined> = {
-  loadorder: 'load',
-  mod: 'mods',
-  profile: 'mods',
-  meta: 'mods',
-}
 const FEW = 5
 
 const opened = useOpened()
@@ -74,7 +68,7 @@ const findings = computed((): Check[] => {
           text: one.severity === 'error'
             ? 'Problem'
             : 'Warning',
-          fix: ['Review', WHERE[one.code.split('.')[0] ?? ''] ?? 'doctor'],
+          fix: ['Review', helpFor(one.code)?.page ?? 'doctor'],
         },
       ]
     : [])

@@ -62,16 +62,20 @@ evidence = ["apps/raul-ui/flows/more-pages.flow.ts#a newer Raul shows what is ne
 [[item]]
 id = "play_blocked"
 title = "See why Play is blocked, with the fix beside it"
-status = "partial"
-notes = "Home names what is in the way, with a button to the page that puts it right. When Play itself is refused, its dialog says why and what works instead, but has no button for it."
-evidence = ["apps/raul-ui/flows/pages.flow.ts#Home names what is wrong, and the problem is gone"]
+status = "implemented"
+notes = "Home names what is in the way, with a button to the page that puts it right. When Play itself is refused, its dialog has the button that helps beside the reason."
+evidence = [
+  "apps/raul-ui/flows/pages.flow.ts#Home names what is wrong, and the problem is gone",
+  "apps/raul-ui/flows/ways-back.flow.ts#a refused Play has the button that helps beside the reason",
+  "apps/raul-ui/flows/ways-back.flow.ts#the Doctor has the page that helps with a finding",
+]
 
 [[item]]
 id = "actions_are_commands"
 title = "Do everything the window does on the command line too"
 status = "implemented"
-notes = "The window can only start the jobs of raul. How the window itself looks, under Appearance, is kept in the window."
-evidence = ["apps/raul-desktop/tests/window.rs#fn a_page_has_four_commands_and_no_way_out"]
+notes = "The window can only start the jobs of raul. It also asks the player for a folder in the dialog of the system, and a path can be typed on the command line. How the window itself looks, under Appearance, is kept in the window."
+evidence = ["apps/raul-desktop/tests/window.rs#fn a_page_has_the_commands_of_the_window_and_no_way_out"]
 
 [[item]]
 id = "home_page"
@@ -114,6 +118,47 @@ status = "implemented"
 notes = "A dialog of the Mods page."
 evidence = [
   "apps/raul-ui/flows/pages.flow.ts#a download is installed after the questions of its installer",
+]
+
+[[item]]
+id = "backups_page"
+title = "See the backups and the saves of a profile, and put one back"
+status = "implemented"
+notes = "The page Backups and saves. A saved version is a backup too, and is opened on the page Versions."
+evidence = [
+  "apps/raul-ui/flows/ways-back.flow.ts#a backup is made, kept, and put back",
+  "apps/raul-ui/flows/ways-back.flow.ts#a backup that is kept stays when old ones go",
+  "apps/raul-ui/flows/ways-back.flow.ts#the saves say what they need, are copied and put back",
+]
+
+[[item]]
+id = "installer_answers"
+title = "See the answers that you gave to an installer, and change them"
+status = "implemented"
+notes = "In the menu of a mod on the page Installed. Those for the mods of a list are under Choices of that list."
+evidence = ["apps/raul-ui/flows/ways-back.flow.ts#the answers that a player gave to an installer are seen"]
+
+[[item]]
+id = "saved_list_deleted"
+title = "Delete a saved mod list, and put it back"
+status = "implemented"
+evidence = ["apps/raul-ui/flows/ways-back.flow.ts#a saved list is deleted and put back"]
+
+[[item]]
+id = "tools_page"
+title = "See the add-ons and the tools, and fetch or update one"
+status = "implemented"
+notes = "A tool that was fetched cannot be removed: Raul has no command for that."
+evidence = ["apps/raul-ui/flows/ways-back.flow.ts#the add-ons and the tools say where they stand"]
+
+[[item]]
+id = "folder_dialog"
+title = "Choose a folder in the dialog of the system"
+status = "implemented"
+notes = "A path can still be typed. Nobody has opened the dialog on Windows or macOS."
+evidence = [
+  "apps/raul-ui/flows/ways-back.flow.ts#a folder is chosen in the dialog of the system",
+  "apps/raul-desktop/tests/window.rs#fn the_dialog_for_a_folder_opens_once_and_the_page_goes_on",
 ]
 
 [[item]]

@@ -120,6 +120,8 @@ function detailOf(one: ModLine): KvItem[] {
 
 /* what a player does here */
 const installing = ref(false)
+/* the mod whose installer is asked again */
+const again = ref<string | null>(null)
 const trash = ref(false)
 /* the name that is asked for */
 interface Naming { title: string; ok: string; name?: string; hint?: string; then: (name: string) => void }
@@ -207,6 +209,11 @@ function menuOf(one: ModLine, group: ModGroup): MenuItem[] {
           }),
         }
       },
+    },
+    {
+      label: 'Answers of its installer…',
+      icon: 'help',
+      run: () => void (again.value = one.name),
     },
     {
       label: 'Rename…',
@@ -383,6 +390,10 @@ const more = computed((): MenuItem[] => [
       v-if="drag.kind" :x="drag.x" :y="drag.y" :label="drag.id" :tag="drag.kind === 'group' ? 'Moving group' : 'Moving'"
     />
     <InstallDialog v-if="installing && opened.of" :of="opened.of" :groups="groups" @close="installing = false" />
+    <InstallDialog
+      v-if="again !== null && opened.of" :of="opened.of" :groups="groups" :again="again"
+      @close="again = null"
+    />
     <TrashDialog v-if="trash && opened.instance" :instance="opened.instance" @close="trash = false" />
     <NameDialog
       v-if="naming" :title="naming.title" :ok="naming.ok" :name="naming.name" :hint="naming.hint" @name="named"

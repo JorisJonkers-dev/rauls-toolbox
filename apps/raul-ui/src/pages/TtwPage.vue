@@ -4,6 +4,7 @@
 <script setup lang="ts">
 import type { KvItem, RowParts } from '../ui'
 import { computed, ref } from 'vue'
+import FolderButton from '../parts/FolderButton.vue'
 import { barOf, endOf, UNANSWERED } from '../parts/jobRun'
 import { changeProfile, useOpened, waitOf } from '../parts/opened'
 import PageWait from '../parts/PageWait.vue'
@@ -147,7 +148,9 @@ function install(resume: boolean): void {
         <UiField
           id="ttw-fallout3" v-model="typed.fallout3" label="The folder of Fallout 3" mono :dis="busy" hint="Empty uses the copy that was found."
           @enter="look"
-        />
+        >
+          <template #trail><FolderButton :dis="busy" @pick="typed.fallout3 = $event" /></template>
+        </UiField>
         <UiNotice v-if="pack.error && !pack.busy" kind="err" inline text="This package cannot be used" :details="pack.error" />
         <UiKv v-if="pack.value" :items="about" />
         <UiNotice v-for="text in pack.value?.problems ?? []" :key="text" kind="err" inline text="Raul does not install this package" :details="text" />

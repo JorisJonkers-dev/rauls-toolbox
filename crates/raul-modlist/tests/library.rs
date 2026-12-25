@@ -62,3 +62,59 @@ fn a_file_that_holds_no_list_is_named() {
     assert!(why.contains("list.toml") && why.contains("schema"), "{why}");
     assert!(Library::default().save(&list("made-up")).is_err());
 }
+
+#[test]
+fn a_saved_list_is_deleted_and_put_back() {
+    let temp = tempfile::tempdir().unwrap();
+    let folder = temp.path().join("lists");
+    let library = Library::new(Some(folder.clone()));
+    let made = list("made-up");
+    let file = library.save(&made).unwrap();
+    assert!(library.put_back("made-up").is_err(), "nothing was deleted");
+    let kept = library.delete("made-up").unwrap();
+    assert!(kept.is_file() && !file.exists());
+    assert!(library.get("made-up").is_err());
+    assert_eq!(library.lists().len(), BUNDLED_IDS.len());
+    assert_eq!(library.deleted(), ["made-up"]);
+    assert_eq!(library.put_back("made-up").unwrap(), file);
+    assert_eq!(library.get("made-up").unwrap(), made);
+    assert_eq!(library.deleted(), Vec::<String>::new());
+}
+
+#[test]
+fn a_deleted_list_is_not_put_over_one_that_has_its_name_again() {
+    let temp = tempfile::tempdir().unwrap();
+    let library = Library::new(Some(temp.path().to_owned()));
+    let (old, mut new) = (list("made-up"), list("made-up"));
+    new.name = "Another one".to_owned();
+    library.save(&old).unwrap();
+    let kept = library.delete("made-up").unwrap();
+    library.save(&new).unwrap();
+    let why = library.put_back("made-up").unwrap_err().to_string();
+    assert!(
+        why.contains("again") && why.contains(&kept.display().to_string()),
+        "{why}"
+    );
+    assert_eq!(library.get("made-up").unwrap(), new);
+    assert_eq!(read_list(&kept).unwrap(), old);
+    // The one that is deleted last is the one that comes back.
+    library.delete("made-up").unwrap();
+    library.put_back("made-up").unwrap();
+    assert_eq!(library.get("made-up").unwrap(), new);
+}
+
+#[test]
+fn only_a_saved_list_is_deleted_and_no_name_is_a_path() {
+    let temp = tempfile::tempdir().unwrap();
+    std::fs::write(temp.path().join("other.toml"), list("other").to_text()).unwrap();
+    let library = Library::new(Some(temp.path().join("lists")));
+    let why = library.delete("essentials").unwrap_err();
+    assert!(matches!(&why, LibraryError::NotMoved(_)), "{why}");
+    for name in ["../other", "", ".", "deleted"] {
+        let why = library.delete(name).unwrap_err();
+        assert!(matches!(&why, LibraryError::Unknown { .. }), "{why}");
+        let why = library.put_back(name).unwrap_err();
+        assert!(matches!(&why, LibraryError::Unknown { .. }), "{why}");
+    }
+    assert!(temp.path().join("other.toml").is_file());
+}

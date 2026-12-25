@@ -386,7 +386,21 @@ fn the_doctor_page_shows_what_a_made_up_instance_has() {
 
 #[test]
 #[ignore = "needs a screen and the web view: docs/features/desktop-window.md has the command"]
-fn a_page_has_four_commands_and_no_way_out() {
+fn the_dialog_for_a_folder_opens_once_and_the_page_goes_on() {
+    // It needs the settings of GTK: in a shell of Nix they are not in the usual places.
+    let window = Window::open();
+    // Nobody answers the dialog, so of two calls the one that is refused ends, whichever comes first.
+    let twice = "const { invoke } = window.__TAURI__.core;\
+                 Promise.race([invoke('choose_folder'), invoke('choose_folder')]).then(\
+                 (folder) => done(`chose ${folder}`), (why) => done(why.message ?? String(why)))";
+    let why = window.script(twice, &json!([]));
+    assert_eq!(why, "a dialog to choose a folder is open already");
+    window.page("mods", "Lantern");
+}
+
+#[test]
+#[ignore = "needs a screen and the web view: docs/features/desktop-window.md has the command"]
+fn a_page_has_the_commands_of_the_window_and_no_way_out() {
     let window = Window::open();
     assert!(window.invoke("describe", &json!({})).0);
     assert!(window.invoke("cancel", &json!({"run": "run-9"})).0);
@@ -433,10 +447,8 @@ fn a_page_has_four_commands_and_no_way_out() {
             .filter(|text| text.ends_with('\n'))
     });
     assert_eq!(opened, "https://example.org/a?b=c&d\n");
-    assert!(
-        window.text().contains("Engine: original"),
-        "the page is still there"
-    );
+    // The page is still there, and goes on reading what it shows.
+    window.sees("body", "Engine: original");
 }
 
 #[test]
@@ -501,6 +513,8 @@ fn every_page_shows_the_instance_of_the_settings_file() {
         ("game", "Field of view"),
         ("far", "Something else comes first"),
         ("vers", "No saved version yet"),
+        ("backups", "Backups of the lists"),
+        ("tools", "Tools and data"),
         ("colls", "Collections"),
         ("system", "Engine of"),
         ("doctor", "Run all checks"),

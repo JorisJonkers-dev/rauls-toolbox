@@ -204,6 +204,21 @@ it('the page holds the key no longer than the call', async () => {
   assert.equal(pages.useRun('account_nexus_key_set').value.phase, 'completed')
 })
 
+it('a folder is chosen in the dialog of the system, and none is chosen when it is closed', async () => {
+  const answers = ['/games/made up', null, 4]
+  const { wire, calls } = wireTo(() => answers.shift())
+  const { chooseFolder } = pagesOver(wire)
+  assert.equal(await chooseFolder?.(), '/games/made up')
+  assert.equal(await chooseFolder?.(), null)
+  await assert.rejects(async () => chooseFolder?.(), /no folder/)
+  assert.deepEqual(calls[0], ['choose_folder', {}])
+})
+
+it('a dialog that does not open says why', async () => {
+  const { wire } = wireTo(() => Promise.reject(Object.assign(new Error('x'), { kind: 'unable', message: 'one is open already' })))
+  await assert.rejects(async () => pagesOver(wire).chooseFolder?.(), /one is open already/)
+})
+
 it('nobody types a key into the demo', () => {
   assert.equal(pagesOver(mockWire()).saveNexusKey, null)
 })

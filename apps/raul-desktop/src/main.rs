@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! The window of Raul: the front end in the web view of the system. What it does is in the library; this connects it to
-//! Tauri. The page may call the four commands below and nothing else (`capabilities/page.json`).
+//! Tauri. The page may call the five commands below and nothing else (`capabilities/page.json`).
 
 #![forbid(unsafe_code)]
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
@@ -12,6 +12,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use raul_desktop::calls::{Ask, Calls, Close, Refused};
+use raul_desktop::folder::Dialog;
 use raul_desktop::link::{self, Lead};
 use raul_desktop::only::OnlyWindow;
 use raul_desktop::size::{LEAST, Size};
@@ -40,7 +41,12 @@ const FAILED: u8 = 4;
     reason = "Tauri hands the arguments over by value"
 )]
 mod page {
-    use super::{Arc, Ask, Calls, Channel, Refused, RunEvent, State, TypedKey, Value};
+    use raul_desktop::folder;
+    use rfd::AsyncFileDialog;
+
+    use super::{
+        Arc, Ask, Calls, Channel, Dialog, Refused, RunEvent, State, TypedKey, Value, WebviewWindow,
+    };
 
     /// The jobs, as `raul schema` prints them.
     #[tauri::command(async)]
@@ -78,6 +84,32 @@ mod page {
     #[tauri::command(async)]
     pub fn cancel(calls: State<'_, Arc<Calls>>, run: &str) {
         calls.cancel(run);
+    }
+
+    /// Whether the settings of GTK's dialog are installed. GTK ends the whole program when it opens the dialog without them.
+    #[cfg(target_os = "linux")]
+    fn has_dialog() -> bool {
+        gio::SettingsSchemaSource::default()
+            .is_some_and(|all| all.lookup("org.gtk.Settings.FileChooser", true).is_some())
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    fn has_dialog() -> bool {
+        true
+    }
+
+    /// Asks the player for a folder in the dialog of the system, and gives its path, or nothing when they chose none.
+    #[tauri::command]
+    pub async fn choose_folder(
+        window: WebviewWindow,
+        dialog: State<'_, Dialog>,
+    ) -> Result<Option<String>, Refused> {
+        let _open = dialog.open(has_dialog())?;
+        let asked = AsyncFileDialog::new()
+            .set_title("Choose a folder")
+            .set_parent(&window)
+            .pick_folder();
+        folder::chosen(asked.await.map(|folder| folder.path().to_owned()))
     }
 }
 
@@ -194,11 +226,13 @@ fn run(only: Option<OnlyWindow>, size_file: PathBuf) -> i32 {
     let size = Size::read(&size_file);
     let built = tauri::Builder::default()
         .manage(Calls::new(machine::runner))
+        .manage(Dialog::default())
         .invoke_handler(tauri::generate_handler![
             page::describe,
             page::start,
             page::save_nexus_key,
-            page::cancel
+            page::cancel,
+            page::choose_folder
         ])
         .setup(move |app| {
             open_window(app, size)?;

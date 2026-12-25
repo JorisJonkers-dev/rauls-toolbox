@@ -71,6 +71,8 @@ pub struct ListLine {
 pub struct Lists {
     /// The lists, those that Raul carries first.
     pub lists: Vec<ListLine>,
+    /// The names of the saved lists that were deleted and that `raul modlist restore` brings back.
+    pub deleted: Vec<String>,
 }
 
 /// `modlist list`.
@@ -79,7 +81,8 @@ pub(super) fn list(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
         &["modlist", "list"],
         "List the Mod lists that can be installed.",
         "Lists the Mod lists that Raul carries, and those that `raul modlist nexus --save` saved on this machine. The \
-         first word of a line is the name that the other commands take.",
+         first word of a line is the name that the other commands take. A last line names the saved lists that were \
+         deleted and can come back.",
         PAGE,
     )
     .finish()?;
@@ -87,7 +90,8 @@ pub(super) fn list(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     Ok(Arc::new(Entry::new(
         spec,
         move |_: ListsRequest, _: &mut dyn ProgressSink, _: &CancelToken| {
-            let lists = library(&env).lists().into_iter().map(|shelf| ListLine {
+            let library = library(&env);
+            let lists = library.lists().into_iter().map(|shelf| ListLine {
                 id: shelf.id,
                 bundled: shelf.origin == Origin::Bundled,
                 name: shelf.list.as_ref().ok().map(|list| list.name.clone()),
@@ -96,6 +100,7 @@ pub(super) fn list(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
             });
             Ended::<_, Failure>::Completed(Lists {
                 lists: lists.collect(),
+                deleted: library.deleted(),
             })
         },
         |found: &Lists| {
@@ -107,7 +112,14 @@ pub(super) fn list(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
                     why.as_deref().unwrap_or("unknown")
                 ),
             };
-            found.lists.iter().map(line).collect::<Vec<_>>().join("\n")
+            let mut lines: Vec<String> = found.lists.iter().map(line).collect();
+            if !found.deleted.is_empty() {
+                lines.push(format!(
+                    "deleted, and `raul modlist restore <name>` brings one back: {}",
+                    found.deleted.join(", ")
+                ));
+            }
+            lines.join("\n")
         },
         clean,
     )))

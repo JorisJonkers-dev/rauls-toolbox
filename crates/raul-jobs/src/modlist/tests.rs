@@ -17,6 +17,7 @@ mod fill;
 mod get;
 mod install;
 mod nexus;
+mod shelf;
 
 /// The start of a list, and one Mod of it.
 const HEAD: &str = r#"

@@ -18,8 +18,10 @@ const REAL = [
   'far',
   'doctor',
   'vers',
+  'backups',
   'colls',
   'system',
+  'tools',
   'commands',
   'settings',
 ]

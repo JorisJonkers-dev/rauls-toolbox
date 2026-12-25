@@ -28,7 +28,7 @@ function find(world: World, of: Of): Found | Refusal {
     point: world.stable[key] ?? null,
   }
 }
-const keep = ({ mods, plugins, game }: Profile): SavedVersion['holds'] => structuredClone({ mods, plugins, game: game ?? {} })
+export const keep = ({ mods, plugins, game }: Profile): SavedVersion['holds'] => structuredClone({ mods, plugins, game: game ?? {} })
 /* the setup that counts for the stable point: which Mods and plugins are on */
 const setupOf = ({ mods, plugins }: Pick<Profile, 'mods' | 'plugins'>): string => JSON.stringify([mods, plugins].map((all) => all.filter((one) => one.on).map((one) => one.name)))
 function differences(from: SavedVersion['holds'], to: Profile): ProfileVersionsListOutcomeFileDifference[] {
@@ -39,7 +39,7 @@ function differences(from: SavedVersion['holds'], to: Profile): ProfileVersionsL
     ['FalloutPrefs.ini', 'game'],
   ] as const).filter(([, what]) => JSON.stringify(from[what]) !== JSON.stringify(now[what])).map(([file]) => ({ file, how: 'changed' }))
 }
-const bytesOf = (one: SavedVersion): number => 2_000 + JSON.stringify(one.holds).length
+export const bytesOf = (one: Pick<SavedVersion, 'holds'>): number => 2_000 + JSON.stringify(one.holds).length
 const files = (all: ProfileVersionsListOutcomeFileDifference[]): string => all.map(({ file, how }) => `\`${file}\` ${how}`).join(', ')
 /* the changes since the stable point, the newest first */
 function since({ at, point }: Found): string[] {

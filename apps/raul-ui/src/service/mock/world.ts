@@ -22,8 +22,8 @@ export interface Profile {
 }
 /* the LOD settings that differ from the default, those before the last change, and what the last build was made from */
 export interface Lod { set: Record<string, unknown>; before: Record<string, unknown> | null; built: string | null }
-/* what a Mod folder holds. `needs` are the masters of its plugin. */
-export interface Installed { files: string[]; plugin?: string; needs?: string[]; categories: number[]; generated?: boolean }
+/* what a Mod folder holds. `needs` are the masters of its plugin, and `answers` those that its installer got. */
+export interface Installed { files: string[]; plugin?: string; needs?: string[]; categories: number[]; generated?: boolean; answers?: Record<string, string[]> }
 /* an archive in the downloads folder: the Mod in it, and the questions of its installer */
 export interface Download {
   file: string
@@ -57,6 +57,10 @@ export interface Instance {
 }
 /* the lists of a Profile under a name */
 export interface SavedVersion { id: string; name: string; at: number; holds: { mods: ModEntry[]; plugins: PluginEntry[]; game: Record<string, string> } }
+/* a backup of the lists of a Profile, a save with the plugins it was made with, and a backup of the saves */
+export interface Backup { at: number; holds: SavedVersion['holds']; pinned?: boolean; withSaves?: boolean; mo2?: boolean }
+export interface Save { name: string; at: number; player: string; size: number; needs: string[] }
+export interface Kept { lists: Backup[]; saves: Save[]; copies: { id: string; at: number; saves: Save[] }[] }
 /* a Profile as it ran well: when, which Mods and plugins were on, and how many changes its Instance had then */
 export interface StablePoint { at: number; setup: string; changes: number }
 export interface SetupRequest { folder?: string | null; game?: string | null; mo2?: string | null; profile?: string | null; package?: string | null; engine?: string | null }
@@ -67,16 +71,23 @@ export interface World {
   stable: Record<string, StablePoint>
   /* how many versions were ever saved */
   saved: number
+  /* the backups and the saves of each Profile (keyOf) */
+  kept: Record<string, Kept>
   /* the name of the current Instance; empty while there is none */
   current: string
   /* whether an install of Tale of Two Wastelands stopped halfway */
   halfway: boolean
   /* whether the masterlist is on this machine */
   rules: boolean
+  /* the tools that were fetched, and the Profiles (keyOf) that got the add-on of Raul */
+  fetched: string[]
+  given: string[]
   /* the files that were written beside the Instances */
   written: string[]
   /* the collections of Nexus Mods that were saved as a Mod list, and the answers of the player for the installers of a list's Mods */
   collections: string[]
+  /* the saved lists that were deleted and can come back */
+  deleted: string[]
   answers: Record<string, string[]>
   /* a setup that stopped: what it was asked, and how many of its steps are done */
   setup: { instance: string; request: SetupRequest; done: number } | null
@@ -313,6 +324,56 @@ function firstVersion(): Pick<World, 'versions' | 'stable' | 'saved'> {
     saved: 1,
   }
 }
+/* two backups of the demo Profile, and three saves: one was made with a plugin that is not there now */
+function firstKept(): World['kept'] {
+  const at = 1_764_600_000
+  const save = (name: string, hours: number, needs: string[]): Save => ({
+    name,
+    needs,
+    at: at + hours * 3600,
+    player: 'Demo',
+    size: 2_300_000 + hours * 1000,
+  })
+  return {
+    'Demo/Demo profile': {
+      lists: [
+        {
+          at,
+          holds: {
+            mods: [
+              on('Better Doors'),
+              off('Paper Maps'),
+            ],
+            plugins: [
+              { name: BASE, on: true },
+              { name: 'Better Doors.esp', on: true },
+            ],
+            game: {},
+          },
+        },
+        {
+          at: at - 90_000,
+          mo2: true,
+          holds: {
+            mods: [
+              on('Better Doors'),
+            ],
+            plugins: [
+              { name: BASE, on: true },
+            ],
+            game: {},
+          },
+        },
+      ],
+      saves: [
+        save('Save 1.fos', 1, [BASE, 'Old Rain.esp']),
+        save('Save 2.fos', 5, [BASE, 'Better Doors.esp']),
+        save('Save 3.fos', 30, [BASE, 'Better Doors.esp', 'Paper Maps.esp']),
+      ],
+      copies: [],
+    },
+  }
+}
 /* an Instance that nobody has made yet */
 export function unmade(name: string, folder: string): Instance {
   return {
@@ -335,9 +396,13 @@ export function newWorld(first = globalThis.location?.hash === '#first'): World 
     current: first ? '' : 'Demo',
     setup: null,
     ...firstVersion(),
+    kept: firstKept(),
     rules: false,
+    fetched: [],
+    given: [],
     written: [],
-    collections: [],
+    collections: ['half-written'],
+    deleted: [],
     answers: {},
     raul: {
       version: '0.4.0',

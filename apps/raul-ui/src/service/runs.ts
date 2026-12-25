@@ -225,7 +225,7 @@ export function serviceOver(wire: Wire): RaulService {
     // eslint-disable-next-line ts/consistent-type-assertions
     if (event) on(event as JobEvent<T>)
   }
-  const { saveNexusKey } = wire
+  const { saveNexusKey, chooseFolder } = wire
   const calls = {
     start: (job: string, request: Record<string, unknown>, on: On) => wire.start(job, request, reader(on)),
     plan: (job: string, request: Record<string, unknown>, on: On) => wire.plan(job, request, reader(on)),
@@ -239,6 +239,7 @@ export function serviceOver(wire: Wire): RaulService {
     ...(saveNexusKey && {
       saveNexusKey: (key, on) => saveNexusKey(key, reader(on)),
     }),
+    ...(chooseFolder && { chooseFolder }),
   }
 }
 
@@ -258,6 +259,8 @@ export interface Pages {
    * which is not told the key: once the call is made, nothing here holds it.
    */
   saveNexusKey: ((key: string) => Promise<boolean>) | null
+  /** Asks the player for a folder in the dialog of the system; null when there is no such dialog here. */
+  chooseFolder: (() => Promise<string | null>) | null
   /** The jobs; null until they are there. They are asked for once, and again when that failed. */
   useJobs: () => Readonly<ShallowRef<Jobs | null>>
 }
@@ -282,6 +285,7 @@ export function pagesOver(wire: Wire): Pages {
     saveNexusKey: saveNexusKey
       ? (key) => saving.begin({}, (on) => saveNexusKey(key, on))
       : null,
+    chooseFolder: service.chooseFolder ?? null,
     useRun<N extends string>(job: N) {
       const known = runs.get(job)
       // eslint-disable-next-line ts/consistent-type-assertions
@@ -333,5 +337,7 @@ export const useChanges = (): Pages['changes'] => pages().changes
 export const useJobs: Pages['useJobs'] = () => pages().useJobs()
 /* what saves the key of Nexus Mods that the player typed; null when nobody can, as in the demo */
 export const useSaveNexusKey = (): Pages['saveNexusKey'] => pages().saveNexusKey
+/* what asks the player for a folder in the dialog of the system; null when there is none, and then a folder is typed */
+export const useChooseFolder = (): Pages['chooseFolder'] => pages().chooseFolder
 /* whether the jobs are made up, so that the window says it */
 export const isMadeUp = (): boolean => pages().madeUp

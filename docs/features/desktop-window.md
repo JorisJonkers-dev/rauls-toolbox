@@ -14,11 +14,14 @@ Partly built. It has the pages that work on the jobs:
 - **Collections** gets and installs lists of mods: those that Raul carries, a collection of Nexus Mods, or a list from a file.
 - **Load order** has the plugins, and sorts them.
 - **Versions** saves the Profile under a name and opens a version again.
+- **Backups and saves** lists the [backups](backups.md) of the Profile's lists, its [saves](saves.md) and the backups of those, makes new ones and puts one back.
 - **Game settings** has the settings of the game that Raul knows, for this Profile.
 - **Distant land** builds the [LOD](lod-generation.md) and shows what of it is there.
-- **Doctor** runs the checks of [`raul doctor`](doctor.md) and shows what they found.
+- **Doctor** runs the checks of [`raul doctor`](doctor.md) and shows what they found, and which commands can start now. A finding has a button to the page that helps
+  with it, and a command that waits for something has one for what comes first.
 - **Commands** lists everything that Raul can do from a window, with a form for the options of each command.
 - **System** has the engines, the updates of Raul, the trash, the run logs, and the file for a bug report.
+- **Add-ons and tools** has the small mods that Raul makes for yours and the [tools and data files](pinned-tools.md) that it fetches, each with its version and where it stands.
 - **Settings** has the folders of the game, the free space, and the account of Nexus Mods, for which it [saves the key](nexus-key.md). Under More are how the
   window looks, whether Raul [backs up a Profile](backups.md) before a change, and whether it looks for a new version when the window opens.
 
@@ -48,6 +51,8 @@ On Linux this needs the development files of WebKitGTK 4.1, GTK 3 and libsoup 3,
 nix-shell -p webkitgtk_4_1 gtk3 libsoup_3 pkg-config
 ```
 
+In that shell GTK does not find the settings of its folder dialog, so a folder is typed. With `export XDG_DATA_DIRS="$GSETTINGS_SCHEMAS_PATH:$XDG_DATA_DIRS"` it does.
+
 On Windows the window uses WebView2, which is a part of Windows 11, and on macOS the web view of the system.
 
 An example: open the window, press Run all checks, and read the problems, worst first. Then open Commands, choose `raul logs`, switch Follow on and
@@ -70,6 +75,16 @@ that says it is done.
 **When something else comes first.** Some commands need another one before them: sorting and building LOD read the plugins of a Profile in its Staging tree, which a
 Profile that was never put together does not have. The window then says so and has a button for what comes first. It shows what that would change, does it after your
 yes, and then asks again about the change that you wanted. The pages Load order and LOD offer it too, in the place of what they cannot show yet.
+
+**When Play is refused.** The window says why, and has the button that helps beside the reason: for an engine that cannot play, the one that goes back to the game's own engine,
+which then asks about Play again; for anything else, the Doctor. Nothing is started and nothing is changed until your yes.
+
+**What is gone, and how it comes back.** A backup, or a set of saves, that you put back first keeps the state before as a new backup, so putting that one back undoes it. Only a save that came back with it stays. A save that you delete goes
+to the trash of the Instance. Undo does not bring it back, and the window says so before your yes. Old backups that you remove are gone for good, and it says that too.
+A mod list that you saved and delete under Collections stands there under Deleted lists, with a button that puts it back.
+
+**Your answers to installers.** The menu of a mod on Installed has the answers that its installer got from you: other answers install the mod again in its place, and Undo takes that back.
+An open list under Collections has those that you gave for its mods, and drops them when you want the ones of the list again.
 
 **Which Instance.** The window opens the current Instance and its active Profile, as a command does that names neither. The only Instance is the current one. The bar at the
 top changes the Profile, and with several Instances also the Instance. `raul config set instance <name>` does the same.
@@ -96,15 +111,18 @@ run logs (`$XDG_STATE_HOME/nvmod`, on Windows `%LOCALAPPDATA%\nvmod`).
 **The run log.** The window writes one log for as long as it is open, and `raul logs` calls it `window`. It says which command started and how it ended, also when
 the window cut it off. The options that you gave are not in it.
 
-**What a page may do.** It can ask what Raul can do, start a command and cancel it, and hand over the key of Nexus Mods that you typed. A plan is only applied when this window made it. A page has no access to
+**What a page may do.** It can ask what Raul can do, start a command and cancel it, hand over the key of Nexus Mods that you typed, and ask you for a folder. Of that folder it gets the path, and it cannot look into it. A plan is only applied when this window made it. A page has no access to
 the net, to files or to other programs, it loads nothing from outside, and the web view keeps nothing between two starts. It has no developer tools.
+
+**Choosing a folder.** The button in a field for a folder opens the dialog of your system. What you choose goes into the field, and nothing else happens until you go on. You can always type the path in its place. On Linux
+it is the dialog of GTK 3; under Wayland it may open beside the window and not on top of it. Where the settings of that dialog are not installed, the window opens none, says so, and you type the path.
 
 ## Limits and known faults
 
 - A page that is loaded again, from the menu of the web view, loses its results. What it had started is asked to stop, but for the game.
-- When Play is refused, the window says why and what works instead, but has no button for it. Home names what is in the way, with a button to the page that helps.
-- A folder or a file is typed: there is no button to look for one.
-- Backups, saves, tools and programs have no page of their own. Their commands are on the page Commands.
+- A file is typed: there is no button to look for one. A folder can be chosen, but not on the page Commands, where a field does not say which of the two it wants.
+- A tool that was fetched cannot be removed: Raul has no command for that.
+- Programs that you start with `raul run` have no page of their own. Their commands are on the page Commands.
 - When you add an Instance while the window is open, the log shows its folder by its path until the window is opened again. The home folder is always replaced.
 - `raul update` in the window is about the window's own program, and a build from source gets no updates.
 - On Windows a release says nothing when it cannot open its window, because it has no terminal to say it in. The reason is in the run log.
@@ -118,7 +136,7 @@ the net, to files or to other programs, it loads nothing from outside, and the w
 measurements, and [raul-ui](../components/raul-ui.md) the front end.
 
 The tests run in that folder. The first line needs neither a screen nor the libraries of the web view. The second opens real windows on a virtual screen, on Linux only, and
-needs the shell above with `xvfb-run` added. Outside of Nix, `WebKitWebDriver` is a package of its own.
+needs the shell above with `xvfb-run` added, and that `export` for the test of the folder dialog. Outside of Nix, `WebKitWebDriver` is a package of its own.
 
 ```sh
 cargo nextest run

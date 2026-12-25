@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!-- Install a mod: pick an archive of the downloads folder, answer the questions of its installer one step at a time, and say what it is
-     called and which group it goes to. The install itself is a change with its plan, like every other. -->
+     called and which group it goes to. The install itself is a change with its plan, like every other. With `again` it is about a mod that
+     is there: its questions show what was answered, and other answers install it once more in its place. -->
 <script setup lang="ts">
 import type { ModGroup } from '../parts/mods'
 import type { Of } from '../parts/opened'
@@ -16,7 +17,7 @@ import { UiButton, UiChoice, UiDialog, UiEmpty, UiField, UiKv, UiMore, UiNotice,
 
 type Step = NonNullable<OutcomeOf<'mods_questions'>['step']>
 type Group = Step['groups'][number]
-const p = defineProps<{ of: Of; groups: ModGroup[] }>()
+const p = defineProps<{ of: Of; groups: ModGroup[]; again?: string | undefined }>()
 const emit = defineEmits<{ close: [] }>()
 const TOP = 'At the top of the list'
 const STATE = {
@@ -26,7 +27,9 @@ const STATE = {
   'unfinished': 'Not finished',
 } as const
 
-const downloads = useRead('mods_downloads_list', () => ({ instance: p.of.instance }))
+const downloads = useRead('mods_downloads_list', () => p.again === undefined
+  ? { instance: p.of.instance }
+  : null)
 const archive = ref<string | null>(null)
 const items = computed((): PickItem[] => (downloads.value?.archives ?? []).filter((one) => one.state !== 'hidden').map((one) => ({
   id: one.file,
@@ -68,15 +71,26 @@ function put(job: 'mods_downloads_hide' | 'mods_downloads_forget', title: string
 }
 
 /* the answers of each step that was answered; asked: the archive is chosen */
-const asked = ref(false)
+const asked = ref(p.again !== undefined)
 const answers = ref<string[][]>([])
-const questions = useRead('mods_questions', () => asked.value && archive.value && downloads.value
-  ? {
+const questions = useRead('mods_questions', () => {
+  const choose = answers.value.flat()
+  if (p.again !== undefined) {
+    return {
       ...p.of,
-      archive: `${downloads.value.folder}/${archive.value}`,
-      choose: answers.value.flat(),
+      installed: p.again,
+      every_choice: true,
+      choose,
     }
-  : null)
+  }
+  return asked.value && archive.value && downloads.value
+    ? {
+        ...p.of,
+        archive: `${downloads.value.folder}/${archive.value}`,
+        choose,
+      }
+    : null
+})
 /* what the player ticked, by the question; without an entry the marks of the installer hold */
 const ticked = shallowRef<Record<string, string[]>>({})
 const step = computed(() => questions.value?.step ?? null)
@@ -120,13 +134,21 @@ const places = computed(() => [
 ])
 const place = ref(TOP)
 const kv = computed((): KvItem[] => [
-  ['Archive', archive.value ?? '', true],
+  ...p.again === undefined
+    ? [
+['Archive', archive.value ?? '', true] satisfies KvItem,
+      ]
+    : [],
   [
     'Files',
     plural(plan.value?.files.length ?? 0, 'file'),
   ],
   ...Object.entries(plan.value?.answers ?? {}).map(([id, names]): KvItem => [id, names.join(' · ') || 'Nothing']),
-  ['Group', ''],
+  ...p.again === undefined
+    ? [
+['Group', ''] satisfies KvItem,
+      ]
+    : [],
 ])
 /* another archive has other questions, and another name */
 watch(archive, () => {
@@ -151,9 +173,24 @@ function next(): void {
 }
 function back(): void {
   if (answers.value.length) answers.value = answers.value.slice(0, -1)
-  else asked.value = false
+  else if (p.again === undefined) asked.value = false
+  else emit('close')
 }
 function install(): void {
+  if (p.again !== undefined) {
+    void changes.ask({
+      job: 'mods_reconfigure',
+      request: {
+        ...p.of,
+        name: p.again,
+        choose: answers.value.flat(),
+      },
+      title: `Install ${p.again} again with these answers?`,
+      ok: 'Install',
+      done: () => emit('close'),
+    })
+    return
+  }
   if (!archive.value) return
   const position = p.groups.find((one) => one.label === place.value)?.at
   void changes.ask({
@@ -201,7 +238,7 @@ function install(): void {
       <UiButton kind="primary" label="Next" :dis="!archive" @click="next" />
     </template>
   </UiDialog>
-  <UiDialog v-else :title="archive ?? ''" size="wide" @close="emit('close')">
+  <UiDialog v-else :title="again === undefined ? archive ?? '' : `Your answers for ${again}`" size="wide" @close="emit('close')">
     <PageWait v-if="!questions.value" :wait="waitOf(questions)" />
     <template v-else-if="step">
       <UiText spacing="block" :text="step.step" />
@@ -217,15 +254,16 @@ function install(): void {
         <UiNotice v-if="lacks(group)" kind="warn" inline :text="lacks(group)" />
       </template>
     </template>
+    <UiEmpty v-else-if="again !== undefined && !answers.length" text="Its installer asks nothing" detail="There is only one way to install this mod." />
     <template v-else-if="plan">
-      <UiField id="instName" v-model="name" label="Name" hint="Without a name it gets the one of the archive." :max="80" />
+      <UiField v-if="again === undefined" id="instName" v-model="name" label="Name" hint="Without a name it gets the one of the archive." :max="80" />
       <UiKv :items="kv">
         <template #value-Group><UiSelect v-model="place" label="Group" :opts="places" /></template>
       </UiKv>
     </template>
     <template #actions>
-      <UiButton kind="ghost" label="Back" @click="back" />
-      <UiButton v-if="plan" kind="primary" icon="dl" label="Install…" @click="install" />
+      <UiButton kind="ghost" :label="again !== undefined && !answers.length ? 'Cancel' : 'Back'" @click="back" />
+      <UiButton v-if="plan" kind="primary" icon="dl" label="Install…" :dis="again !== undefined && !answers.length" @click="install" />
       <UiButton v-else kind="primary" label="Next" :dis="!ready" @click="next" />
     </template>
   </UiDialog>

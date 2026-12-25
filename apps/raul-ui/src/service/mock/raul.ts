@@ -209,6 +209,12 @@ export function raulChanges(world: World): Changes {
       if (isRefusal(at)) return at
       const lists = profileOf(at, request)
       if (isRefusal(lists)) return lists
+      if (at.engine === 'nvengine') {
+        return refused('the engine `nvengine` cannot start the game: it is not installed. Nothing was started and nothing was changed; what works: `raul play --engine original` for this time, or `raul engine use original` for every time', {
+          job: 'engine_use',
+          request: { instance: at.name, engine: 'original' },
+        })
+      }
       return {
         changes: [
           ...(request.no_backup

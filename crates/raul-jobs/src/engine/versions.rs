@@ -406,7 +406,7 @@ fn failure(error: &UpdateError) -> Failure {
     }
 }
 
-/// The two phases of a command as one job. Each holds every Instance, unless the command locks nothing.
+/// The two phases of a command as one job. The second one holds every Instance, unless the command locks nothing.
 fn changing<R, P, O>(
     spec: JobSpec,
     plan: impl Fn(&R, &CancelToken) -> Result<Planned<P>, Failure> + Send + Sync + 'static,

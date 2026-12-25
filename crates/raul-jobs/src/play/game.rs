@@ -16,6 +16,7 @@ use raul_engine::{Ended, EngineAdapter, EngineError, too_many_plugins};
 use raul_job::{Job, JobSpec, Planned, SpecError, Verdict};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 
 use super::needs::{self, Seen, Settings};
 use super::original::Original;
@@ -259,6 +260,16 @@ fn own_engine(
     progress: &mut dyn ProgressSink,
     cancel: &CancelToken,
 ) -> Outcome<Ready, Failure> {
+    // An engine that was named for this time only is not that of the Instance, so there is nothing to change back.
+    let no = |failure: Failure| {
+        Outcome::Failed(match request.engine {
+            Some(_) => failure,
+            None => failure.with_first(
+                "engine_use",
+                json!({"instance": instance.name, "engine": EngineName::Original}),
+            ),
+        })
+    };
     let asked = request
         .engine_program
         .clone()
@@ -266,7 +277,7 @@ fn own_engine(
         .and_then(|program| engine::ask(env, &program));
     let (adapter, can) = match asked {
         Ok(asked) => asked,
-        Err(why) => return Outcome::Failed(not_started(name, &why)),
+        Err(why) => return no(not_started(name, &why)),
     };
     let parts = PartsRequest {
         instance: instance.folder.clone(),
@@ -287,14 +298,14 @@ fn own_engine(
     let data = env.data.clone().unwrap_or_default();
     let launch = match launch_plan(&parts, &data) {
         Ok(launch) => launch,
-        Err(why) => return Outcome::Failed(not_started(name, &why)),
+        Err(why) => return no(not_started(name, &why)),
     };
     if let Err(failure) = fits(name, &can, launch.plugins.len()) {
-        return Outcome::Failed(failure);
+        return no(failure);
     }
     if let Some(why) = engine::cannot_play(name, &can) {
         let why = reasons(why, &*adapter, &can, &launch, progress, cancel);
-        return Outcome::Failed(not_started(name, &why));
+        return no(not_started(name, &why));
     }
     let mut start = vec![format!(
         "start the game with `{}` {} and the Profile `{}`: {} folder(s), {} archive(s), {} plugin(s)",

@@ -4,6 +4,7 @@
 <script setup lang="ts">
 import type { OutcomeOf } from '../service'
 import { computed, ref, watch } from 'vue'
+import FolderButton from '../parts/FolderButton.vue'
 import { waitOf } from '../parts/opened'
 import PageWait from '../parts/PageWait.vue'
 import { useRead } from '../parts/reads'
@@ -53,11 +54,13 @@ const { blocked, press } = useRequired(() => !!draft.value.game)
   <UiPanel>
     <PageWait v-if="!found.value" :wait="waitOf(found)" />
     <UiChoice v-else-if="opts.length" v-model="draft.game" :opts="opts" label="Copies of Fallout: New Vegas on this computer" keys="game" />
-    <UiText v-else spacing="block" text="No copy of Fallout: New Vegas was found in the usual places. Type its folder." />
+    <UiText v-else spacing="block" text="No copy of Fallout: New Vegas was found in the usual places. Choose or type its folder." />
     <UiFolder
       id="setupGame" label="Another folder with the game" :path="typed" typed :state="blocked && !typed ? 'err' : state.state"
       :why="blocked && !typed ? 'Required' : state.why" @commit="typed = $event"
-    />
+    >
+      <template #extra><FolderButton @pick="typed = $event" /></template>
+    </UiFolder>
   </UiPanel>
   <UiStepNav :ready="!!draft.game" @back="move(-1)" @next="move(1)" @blocked="press" />
 </template>

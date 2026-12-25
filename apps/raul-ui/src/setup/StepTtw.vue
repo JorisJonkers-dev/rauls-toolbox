@@ -3,6 +3,7 @@
      Tale of Two Wastelands does the same later. -->
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import FolderButton from '../parts/FolderButton.vue'
 import { useRead } from '../parts/reads'
 import { draft, move } from '../parts/setup/setup'
 import { UiFolder, UiPanel, UiStepNav, UiText } from '../ui'
@@ -42,7 +43,9 @@ function next(): void {
     <UiFolder
       v-if="pack" id="setupFallout3" label="Folder of Fallout 3" :path="draft.fallout3" typed state="off"
       :why="fallout3 ? `Without one, ${fallout3}` : 'Raul found no copy in the usual places'" @commit="draft.fallout3 = $event"
-    />
+    >
+      <template #extra><FolderButton @pick="draft.fallout3 = $event" /></template>
+    </UiFolder>
   </UiPanel>
   <UiStepNav :ready="ready" skip @back="move(-1)" @skip="skip" @next="next" />
 </template>

@@ -11,11 +11,13 @@ use nvbase_fetch::{FetchError, ScriptedFetcher, Step};
 use nvbase_jobs::{CancelToken, Failure, FailureKind, NoProgress, Outcome};
 use nvmod_testkit::ZipBuilder;
 use raul_core::engine::{self, Channel, Describe, PROGRAM, Pointer, Probe};
+use raul_core::instance_lock::stop::Holding;
 use raul_job::{Done, Job, Plan};
 use serde_json::{Value, json};
 
 use super::versions::Releases;
 use crate::instance::tests::World;
+use crate::seams::{Held, InstanceLocks};
 
 const CHANNEL: &str = "channel";
 const UPDATE: &str = "update";
@@ -349,6 +351,33 @@ fn no_engine_changes_while_any_instance_is_in_use() {
     machine.go(CHANNEL, json!({"channel": "stable"})).unwrap();
     drop(second);
     machine.go(ROLLBACK, json!({})).unwrap();
+}
+
+/// Locks that nobody holds and that nobody may take.
+#[derive(Debug)]
+struct OnlyAsked;
+
+impl InstanceLocks for OnlyAsked {
+    fn lock(&self, _: &Path, command: &str) -> Result<Box<dyn Held>, Failure> {
+        panic!("a plan takes no lock, and `{command}` did")
+    }
+
+    fn holding(&self, _: &Path) -> Result<Option<Holding>, Failure> {
+        Ok(None)
+    }
+}
+
+#[test]
+fn a_plan_for_the_versions_takes_no_lock() {
+    let mut machine = Machine::new([list()]);
+    machine.world.env.locks = Some(Arc::new(OnlyAsked));
+    for (name, request) in [
+        (UPDATE, json!({})),
+        (ROLLBACK, json!({})),
+        (REMOVE, json!({"release": "0.25.0"})),
+    ] {
+        machine.plan(name, request).unwrap();
+    }
 }
 
 #[test]

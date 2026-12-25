@@ -3,6 +3,7 @@
      folder that fit the copy of the game; the folder follows the name until the player types one. -->
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import FolderButton from '../parts/FolderButton.vue'
 import { useOpened } from '../parts/opened'
 import { useRead } from '../parts/reads'
 import { draft, move } from '../parts/setup/setup'
@@ -97,7 +98,9 @@ watch(() => waits.value && (!!offer.value || !!offer.error), (known) => {
         id="setupName" v-model="draft.name" label="Name" :max="80"
         :error="taken ? 'There is an instance with this name already' : blocked && !draft.name.trim() ? 'Required' : undefined" @blur="named = draft.name.trim()"
       />
-      <UiField id="setupFolder" v-model="draft.folder" label="Folder" mono :hint="hint" :error="blocked ? problem : undefined" />
+      <UiField id="setupFolder" v-model="draft.folder" label="Folder" mono :hint="hint" :error="blocked ? problem : undefined">
+        <template #trail><FolderButton @pick="draft.folder = $event" /></template>
+      </UiField>
     </template>
   </UiPanel>
   <UiStepNav :ready="ready" @back="move(-1)" @next="next" @blocked="press" />

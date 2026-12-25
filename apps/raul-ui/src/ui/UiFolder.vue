@@ -20,7 +20,7 @@ const p = defineProps<{
   state: 'ok' | 'warn' | 'err' | 'run' | 'off'
   /* fixed: the Toolbox decides this folder; it shows and opens, it is not typed in or picked */
   fixed?: boolean | undefined
-  /* typed: nothing here can look for a folder, pick one or open it, so the field has no buttons */
+  /* typed: nothing here can look for a folder or open it, so the field has only the buttons that the page puts in #extra */
   typed?: boolean | undefined
   /* divided: a line and room above, for a section after another in a card */
   divided?: boolean | undefined

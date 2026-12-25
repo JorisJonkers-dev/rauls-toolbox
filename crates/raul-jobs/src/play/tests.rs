@@ -264,6 +264,29 @@ fn nvengine_of_today_is_refused_with_its_own_reasons_and_with_what_works() {
 }
 
 #[test]
+fn an_engine_of_the_instance_that_cannot_play_names_the_change_that_helps() {
+    let (world, _engine) = with_nvengine(with_a_save(), MadeUp::today());
+    let first = |request| match world.run(PLAY, request) {
+        Outcome::Failed(failure) => failure.first,
+        other => panic!("it was started: {other:?}"),
+    };
+    let once = first(json!({"engine": "nvengine"}));
+    assert!(
+        once.is_none(),
+        "the engine of the Instance is another one: {once:?}"
+    );
+    world.ok(&["engine", "use"], json!({"engine": "nvengine"}));
+    let change = first(json!({})).expect("something comes first");
+    assert_eq!(change.job, "engine_use");
+    world.ok(&["engine", "use"], json!(change.request));
+    let after = first(json!({}));
+    assert!(
+        after.is_none(),
+        "the engine is not in the way any longer: {after:?}"
+    );
+}
+
+#[test]
 fn an_engine_that_is_not_there_or_says_no_starts_nothing() {
     let mut world = with_a_save();
     world.env.data = Some(world.root().join("data"));

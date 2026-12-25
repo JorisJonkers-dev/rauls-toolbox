@@ -1,51 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /* The flows of the pages that came last: Versions, System, Collections, the first setup and the search. Each one does with the mouse
    and the keyboard what a player does, and looks whether a change is there afterwards. */
-import type { Served } from './serve.ts'
+import type { Browser } from './browser.ts'
 import assert from 'node:assert/strict'
-import { after, afterEach, before, beforeEach, it } from 'node:test'
-import { Browser, ENTER } from './browser.ts'
-import { serve } from './serve.ts'
+import { it } from 'node:test'
+import { ENTER } from './browser.ts'
+import { DIALOG, onDemo } from './onDemo.ts'
 
-let demo: Served
 let browser: Browser
-before(async () => {
-  demo = await serve('dist')
-  browser = await Browser.open()
-})
-after(async () => {
-  await browser?.close()
-  await demo?.close()
-})
-beforeEach(async () => {
-  await browser.go(demo.url)
-  await browser.shows('Demo data: nothing here is checked or changed on your computer')
-})
-afterEach(async () => {
-  assert.deepEqual(browser.errors.splice(0), [])
-  assert.deepEqual(browser.askedElsewhere(demo.url), [])
-  assert.ok(await browser.run(() => document.documentElement.scrollWidth <= innerWidth), 'the page is wider than its window')
-})
+const { go, noDialog, openPage, pick, yes } = onDemo((opened) => void (browser = opened))
 
-const DIALOG = '[role="dialog"]'
 /* the keys as WebDriver writes them */
 const DOWN = '\uE015'
 const ESCAPE = '\uE00C'
-async function openPage(id: string): Promise<void> {
-  await browser.click(`[data-act="nav"][data-arg="${id}"]`)
-  await browser.until(`the page ${id} is open`, (page) => document.querySelector(`[data-arg="${page}"]`)?.getAttribute('aria-current') === 'page', id)
-}
-async function noDialog(): Promise<void> {
-  await browser.until('the dialog is closed', (at) => !document.querySelector(at), DIALOG)
-}
-async function yes(label: string): Promise<void> {
-  await browser.click(`${DIALOG} button`, label)
-  await noDialog()
-}
-async function pick(menu: string, item: string): Promise<void> {
-  await browser.click(`[aria-label="${menu}"], [title="${menu}"]`)
-  await browser.click('[role="menu"] button', item)
-}
 /* switches a mod of the open profile off or on */
 async function turn(mod: string, word: string): Promise<void> {
   await openPage('mods')
@@ -280,7 +247,7 @@ it('a collection of Nexus Mods becomes a list, and the profile is exported as on
 /* the demo as a computer on which Raul runs for the first time; the way over an empty page is what loads it again */
 async function firstTime(): Promise<void> {
   await browser.go('about:blank')
-  await browser.go(`${demo.url}#first`)
+  await go('#first')
   await browser.shows('get New Vegas ready')
 }
 async function next(label = 'Next'): Promise<void> {

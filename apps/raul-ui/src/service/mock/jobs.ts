@@ -2,10 +2,11 @@
 /* The made-up runs of the jobs that Raul has. Every mod, plugin, folder and message here is invented; the shapes are those of
    the real jobs, and the compiler checks them. A job without a script here is still described; its run says that the demo has no
    answer for it. */
-import type { DoctorOutcome, DoctorOutcomeFindingOut } from '../jobs.gen'
+import type { DoctorOutcome, DoctorOutcomeCommandReady, DoctorOutcomeFindingOut } from '../jobs.gen'
 import type { OutcomeOf, RequestOf } from '../types'
 import type { Changes, End, Scripts, Step } from './script'
 import type { Of, World } from './world'
+import { backupChanges, backupReads } from './backups'
 import { listChanges, listReads } from './lists'
 import { lodChanges, lodReads } from './lod'
 import { modChanges, modReads } from './mods'
@@ -15,9 +16,10 @@ import { raulChanges, raulReads } from './raul'
 import { stepsOf } from './script'
 import { setupChanges } from './setup'
 import { systemChanges, systemReads } from './system'
+import { toolChanges, toolReads } from './tools'
 import { ttwChanges, ttwReads } from './ttw'
 import { versionChanges, versionReads } from './versions'
-import { instanceOf, isRefusal, profileOf } from './world'
+import { instanceOf, isRefusal, notStaged, profileOf } from './world'
 
 const FINDINGS: DoctorOutcomeFindingOut[] = [
   {
@@ -71,6 +73,28 @@ function summary(found: DoctorOutcomeFindingOut[]): DoctorOutcome['summary'] {
 }
 const lines = (found: DoctorOutcomeFindingOut[]): string => found.map((f) => `${f.severity}\t${f.code}\t${f.subject}: ${f.message}`).join('\n')
 
+/* whether the plugins of this Profile can be read, which a sort needs */
+function sortable(world: World, of: Of): DoctorOutcomeCommandReady {
+  const command = 'raul sort'
+  const at = instanceOf(world, of)
+  const lists = isRefusal(at)
+    ? at
+    : profileOf(at, of)
+  const no = isRefusal(at)
+    ? at
+    : isRefusal(lists)
+      ? lists
+      : notStaged(at, lists)
+  return no
+    ? {
+        command,
+        state: 'refused',
+        says: no.failure.summary,
+        first: no.failure.first ?? null,
+      }
+    : { command, state: 'ready', says: '143 plugin(s)' }
+}
+
 function* doctor(world: World, request: RequestOf<'doctor'>): Generator<Step, End<OutcomeOf<'doctor'>>, void> {
   if (request.base && (request.instance || request.profile)) {
     return {
@@ -92,7 +116,12 @@ function* doctor(world: World, request: RequestOf<'doctor'>): Generator<Step, En
       commands: request.base
         ? []
         : [
-            { command: 'raul sort', state: 'ready', says: '143 plugin(s)' },
+            {
+              command: 'raul play',
+              state: 'not-checked',
+              says: 'the Doctor starts no engine to ask it; `raul play --dry-run` does',
+            },
+            sortable(world, request),
           ],
     },
     text: lines(all),
@@ -151,9 +180,11 @@ export function readsOf(world: World): Scripts {
     ...modReads(world),
     ...pluginReads(world),
     ...lodReads(world),
+    ...toolReads(world),
     ...ttwReads(world),
     ...raulReads(world),
     ...versionReads(world),
+    ...backupReads(world),
     ...systemReads(world),
     ...listReads(world),
   }
@@ -164,9 +195,11 @@ export function changesOf(world: World): Changes {
     ...modChanges(world),
     ...pluginChanges(world),
     ...lodChanges(world),
+    ...toolChanges(world),
     ...ttwChanges(world),
     ...raulChanges(world),
     ...versionChanges(world),
+    ...backupChanges(world),
     ...systemChanges(world),
     ...listChanges(world),
     ...setupChanges(world),

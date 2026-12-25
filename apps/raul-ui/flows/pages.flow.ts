@@ -1,45 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /* The flows of the pages that run on the jobs of Raul: each one does with the mouse and the keyboard what a player does, and looks
    whether a change on one page is there on the next. */
-import type { Served } from './serve.ts'
+import type { Browser } from './browser.ts'
 import assert from 'node:assert/strict'
-import { after, afterEach, before, beforeEach, it } from 'node:test'
-import { Browser, ENTER, TAB } from './browser.ts'
-import { serve } from './serve.ts'
+import { it } from 'node:test'
+import { ENTER, TAB } from './browser.ts'
+import { DIALOG, onDemo } from './onDemo.ts'
 
-let demo: Served
 let browser: Browser
-before(async () => {
-  demo = await serve('dist')
-  browser = await Browser.open()
-})
-after(async () => {
-  await browser?.close()
-  await demo?.close()
-})
-beforeEach(async () => {
-  await browser.go(demo.url)
-  await browser.shows('Demo data: nothing here is checked or changed on your computer')
-})
-afterEach(async () => {
-  assert.deepEqual(browser.errors.splice(0), [])
-  assert.deepEqual(browser.askedElsewhere(demo.url), [])
-  assert.ok(await browser.run(() => document.documentElement.scrollWidth <= innerWidth), 'the page is wider than its window')
-})
-
-const DIALOG = '[role="dialog"]'
-async function openPage(id: string): Promise<void> {
-  await browser.click(`[data-act="nav"][data-arg="${id}"]`)
-  await browser.until(`the page ${id} is open`, (page) => document.querySelector(`[data-arg="${page}"]`)?.getAttribute('aria-current') === 'page', id)
-}
-async function openCommand(name: string): Promise<void> {
-  await openPage('commands')
-  await browser.click('.ui-row', name)
-  await browser.shows(name, 'h1')
-}
-async function noDialog(): Promise<void> {
-  await browser.until('the dialog is closed', (at) => !document.querySelector(at), DIALOG)
-}
+const { noDialog, openCommand, openPage } = onDemo((opened) => void (browser = opened))
 
 it('a command shows what it would change, and changes nothing until the yes', async () => {
   await openCommand('raul profile rename')
@@ -430,7 +399,7 @@ it('the settings of Raul are changed after the yes, and the looks at once', asyn
   await browser.click('[role="tab"]', 'More')
   await browser.click('[role="switch"][aria-label="High contrast"]')
   await browser.until('the contrast is high', () => document.documentElement.dataset.hc === '1')
-  const is = async (label: string, value: string): Promise<void> => browser.until(`${label} is ${value}`, (name, now) =>
+  const is = async (label: string, value: string): Promise<unknown> => browser.until(`${label} is ${value}`, (name, now) =>
     document.querySelector(`[role="switch"][aria-label="${name}"]`)?.getAttribute('aria-checked') === now, label, value)
   for (const [label, line, ok] of [
     ['Back up the lists of a profile before a change', 'backup.automatic: on -> off', 'Turn off'],
