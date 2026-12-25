@@ -18,8 +18,8 @@ mod host;
 mod run;
 
 pub use check::{
-    FakeProcesses, PidCheck, ProcessCheck, ProcessEntry, ProcessSource, find_named, find_pid,
-    is_ended_state, stat_state,
+    FakeProcesses, PidCheck, ProcessCheck, ProcessEntry, ProcessSource, Started, find_named,
+    find_pid, is_ended_state, name_of_pid, stat_state,
 };
 pub use folder::ProcFolder;
 pub use host::{HostProcesses, source_from_env};

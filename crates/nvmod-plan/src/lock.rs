@@ -3,15 +3,31 @@
 //! The Instance lock: `.nvmod/lock` holds the pid, start time and command of whoever may change the Instance,
 //! so the Staging tree cannot be rebuilt while a program runs through it. A lock whose pid is gone is taken over.
 //!
+//! The system gives a pid to another program after a while, and a program that got the number of a dead holder does not
+//! hold its lock. So the file also has the mark of the holder's process ([`nvbase_process::Started`]), which no later
+//! process has. A lock of an older version has no mark: there a process that started well after the lock was written is
+//! another one. Where the system does not say when a process started, the lock stays, and the message says what to do.
+//!
 //! `nvmod run` hands the lock to the program it started: the file then names the program's pid and stays until
 //! that process ends, which is how a detached run keeps the tree safe after `nvmod` itself has exited.
 
-use nvbase_process::{HostProcesses, PidCheck, ProcessCheck, ProcessSource, find_named, find_pid};
+use nvbase_files::SystemLock;
+use nvbase_process::{
+    HostProcesses, PidCheck, ProcessCheck, ProcessSource, find_named, find_pid, name_of_pid,
+};
 use serde::{Deserialize, Serialize};
 use std::fmt;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+/// How many seconds a process may seem to have started after it took the lock: both times are rounded, and the clock may
+/// have been set in between.
+const SLACK: u64 = 60;
+
+/// How long one program waits for another that is taking the lock at the same moment. That takes a moment only.
+const PATIENCE: Duration = Duration::from_secs(5);
 
 /// The lock file, relative to the Instance folder.
 pub const LOCK_FILE: &str = ".nvmod/lock";
@@ -25,6 +41,52 @@ pub struct Holder {
     pub started: u64,
     /// What it is doing, such as `run Fallout Launcher` or `stage`.
     pub command: String,
+    /// The mark of its process; a lock of an older version has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mark: Option<String>,
+    /// Why nobody can say whether this is still the holder, and what to do then; not in the file.
+    #[serde(skip)]
+    pub doubt: Option<String>,
+}
+
+/// What to say when a process has the number of the holder and the system does not say since when: it may be another
+/// program.
+fn doubt(program: Option<String>, file: &Path) -> String {
+    let now = match program {
+        Some(program) => format!("its number belongs to `{program}` now"),
+        None => "a program has its number now".to_owned(),
+    };
+    format!(
+        "{now}, and this system does not say whether that is still the same one; when neither the game nor a program that \
+         changes this Instance runs, it is safe to delete {}",
+        file.display()
+    )
+}
+
+impl Holder {
+    /// The process `pid`, which does `command` from now on.
+    fn new(pid: u32, command: &str, source: &dyn ProcessSource) -> Holder {
+        Holder {
+            pid,
+            started: now(),
+            command: command.to_owned(),
+            mark: source.started(pid).map(|started| started.mark),
+            doubt: None,
+        }
+    }
+
+    /// Whether the holder still runs, as `source` says. A process that has its number and is not it does not count.
+    fn state(&self, source: &dyn ProcessSource) -> PidCheck {
+        let state = find_pid(source, self.pid);
+        let another = |now: nvbase_process::Started| match &self.mark {
+            Some(mark) => *mark != now.mark,
+            None => now.at > self.started.saturating_add(SLACK),
+        };
+        if state == PidCheck::Running && source.started(self.pid).is_some_and(another) {
+            return PidCheck::NotRunning;
+        }
+        state
+    }
 }
 
 impl fmt::Display for Holder {
@@ -33,7 +95,11 @@ impl fmt::Display for Holder {
             f,
             "pid {} (`{}`, started at Unix time {})",
             self.pid, self.command, self.started
-        )
+        )?;
+        match &self.doubt {
+            Some(doubt) => write!(f, "; {doubt}"),
+            None => Ok(()),
+        }
     }
 }
 
@@ -89,6 +155,22 @@ impl InstanceLock {
         serde_json::from_str(&fs::read_to_string(root.join(LOCK_FILE)).ok()?).ok()
     }
 
+    /// The holder of the lock at `root`, as far as it may still run: `None` when nobody holds it, or its process is gone.
+    /// The check is [`PidCheck::Unknown`] when the system cannot say; a guard of a write takes that for running.
+    #[must_use]
+    pub fn holder(root: &Path, source: &dyn ProcessSource) -> Option<(Holder, PidCheck)> {
+        let mut holder = InstanceLock::read(root)?;
+        let state = holder.state(source);
+        if state == PidCheck::Running
+            && holder.pid != std::process::id()
+            && source.started(holder.pid).is_none()
+        {
+            let program = name_of_pid(source, holder.pid);
+            holder.doubt = Some(doubt(program, &root.join(LOCK_FILE)));
+        }
+        (state != PidCheck::NotRunning).then_some((holder, state))
+    }
+
     /// Take the lock of the Instance at `root` for `command`.
     ///
     /// # Errors
@@ -113,11 +195,18 @@ impl InstanceLock {
         let dir = path.parent().unwrap_or(root);
         let made_dir = !dir.exists();
         fs::create_dir_all(dir).map_err(io)?;
-        let me = Holder {
-            pid: std::process::id(),
-            started: now(),
-            command: command.to_owned(),
-        };
+        let me = Holder::new(std::process::id(), command, source);
+        // One program at a time judges a lock and takes it: of two that find the same dead lock, the second would remove
+        // the one that the first has just taken.
+        let turn = path.with_extension("turn");
+        let turn = SystemLock::take_within(&turn, PATIENCE).map_err(io)?;
+        if turn.is_none() {
+            return Err(LockError::Io(format!(
+                "another program is taking {} for {} seconds now; try again",
+                path.display(),
+                PATIENCE.as_secs()
+            )));
+        }
         let mut took_over = None;
         for _ in 0..3 {
             match write_new(&path, &me) {
@@ -137,7 +226,7 @@ impl InstanceLock {
                             path.display()
                         )));
                     };
-                    if find_pid(source, holder.pid) != PidCheck::NotRunning {
+                    if let Some((holder, _)) = InstanceLock::holder(root, source) {
                         return Err(LockError::Held(holder));
                     }
                     fs::remove_file(&path).map_err(io)?;
@@ -159,11 +248,7 @@ impl InstanceLock {
     /// `Io` when the file cannot be rewritten; the lock is then still ours.
     pub fn hand_over(&mut self, pid: u32, command: &str) -> Result<(), LockError> {
         let io = |e: std::io::Error| LockError::Io(format!("{}: {e}", self.path.display()));
-        let holder = Holder {
-            pid,
-            started: now(),
-            command: command.to_owned(),
-        };
+        let holder = Holder::new(pid, command, &HostProcesses);
         let temp = self.path.with_extension("tmp");
         fs::write(
             &temp,
@@ -316,6 +401,84 @@ mod tests {
             InstanceLock::acquire_with(dir.path(), "stage", &FakeProcesses::new().running(1, "x"))
                 .unwrap();
         assert_eq!(lock.took_over.as_ref().unwrap().pid, 4242);
+    }
+
+    #[test]
+    fn a_stranger_with_the_number_of_a_dead_holder_does_not_hold_the_lock() {
+        // The lock of an older version: it was written in second 1, and the process of now started an hour later.
+        let dir = TempDir::new("lock-stranger");
+        write_lock(&dir, 4242);
+        let later = FakeProcesses::new()
+            .running(4242, "browser")
+            .started(4242, 3600, "x");
+        assert_eq!(InstanceLock::holder(dir.path(), &later), None);
+        let lock = InstanceLock::acquire_with(dir.path(), "stage", &later).unwrap();
+        assert_eq!(lock.took_over.as_ref().unwrap().pid, 4242);
+        // The holder itself started before it wrote the lock, or a moment later by a clock that was set.
+        for at in [0, 1, 30] {
+            let dir = TempDir::new("lock-itself");
+            write_lock(&dir, 4242);
+            let itself = FakeProcesses::new()
+                .running(4242, "game")
+                .started(4242, at, "x");
+            let refused = InstanceLock::acquire_with(dir.path(), "stage", &itself);
+            assert!(matches!(refused, Err(LockError::Held(_))), "{at}");
+        }
+    }
+
+    #[test]
+    fn a_lock_knows_its_process_by_the_mark_whatever_the_clock_says() {
+        let dir = TempDir::new("lock-mark");
+        let mut lock = InstanceLock::acquire(dir.path(), "run x").unwrap();
+        lock.hand_over(std::process::id(), "run x (program)")
+            .unwrap();
+        drop(lock);
+        let held = InstanceLock::read(dir.path()).unwrap();
+        let mark = held.mark.expect("this system says when a process started");
+        let me = |at, mark: &str| {
+            FakeProcesses::new()
+                .running(held.pid, "game")
+                .started(held.pid, at, mark)
+        };
+        assert!(InstanceLock::holder(dir.path(), &me(u64::MAX, &mark)).is_some());
+        assert_eq!(InstanceLock::holder(dir.path(), &me(0, "another")), None);
+    }
+
+    #[test]
+    fn a_holder_that_may_be_a_stranger_is_named_with_the_lock_file() {
+        let dir = TempDir::new("lock-doubt");
+        write_lock(&dir, 4242);
+        let source = FakeProcesses::new().running(4242, "service.exe");
+        let refused = InstanceLock::acquire_with(dir.path(), "stage", &source).unwrap_err();
+        let said = refused.to_string();
+        let file = dir.path().join(LOCK_FILE).display().to_string();
+        assert!(
+            said.contains("`service.exe`") && said.contains(&file),
+            "{said}"
+        );
+        assert!(said.contains("safe to delete"), "{said}");
+    }
+
+    #[test]
+    fn two_programs_that_find_the_same_dead_lock_do_not_both_take_it() {
+        /// Says that the holder is gone, and lets a second program take the lock while the first one asks.
+        struct Meanwhile<'a>(&'a Path, std::cell::Cell<bool>);
+        impl ProcessSource for Meanwhile<'_> {
+            fn snapshot(&self) -> Option<Vec<nvbase_process::ProcessEntry>> {
+                Some(Vec::new())
+            }
+
+            fn pid_state(&self, _: u32) -> PidCheck {
+                let turn = self.0.join(LOCK_FILE).with_extension("turn");
+                self.1.set(SystemLock::try_take(&turn).unwrap().is_none());
+                PidCheck::NotRunning
+            }
+        }
+        let dir = TempDir::new("lock-two");
+        write_lock(&dir, 4242);
+        let source = Meanwhile(dir.path(), false.into());
+        let _lock = InstanceLock::acquire_with(dir.path(), "stage", &source).unwrap();
+        assert!(source.1.get(), "the second one cannot take its turn");
     }
 
     // The system cannot say whether the holder runs: the lock is kept rather than taken over by guesswork.

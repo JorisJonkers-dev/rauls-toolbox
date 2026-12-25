@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! A process list read from a folder laid out like Linux's `/proc`: one folder per process id, holding `comm` (the
-//! name), `stat` and `cmdline`. It is `/proc` itself on Linux, and a folder a test writes anywhere else.
+//! name), `stat` and `cmdline`, and next to them `stat` and `sys/kernel/random/boot_id` of the system. It is `/proc`
+//! itself on Linux, and a folder a test writes anywhere else.
 
-use crate::check::{ProcessEntry, ProcessSource, is_ended_state, stat_state};
+use crate::check::{ProcessEntry, ProcessSource, Started, is_ended_state, stat_state};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -65,6 +66,23 @@ fn entry_of(dir: &Path, file_name: &str) -> Option<ProcessEntry> {
     })
 }
 
+/// How many times a second the clock of the kernel ticks in the times that it shows to programs, on every machine that
+/// this project is built for.
+const TICKS_PER_SECOND: u64 = 100;
+
+/// When a process started, in ticks after the start of the system, from its `stat` line: the field with number 22. The name
+/// before it can hold spaces and parentheses.
+fn start_ticks(stat: &str) -> Option<u64> {
+    let (_, after_name) = stat.rsplit_once(')')?;
+    after_name.split_ascii_whitespace().nth(19)?.parse().ok()
+}
+
+/// When the system started, in seconds since the Unix epoch, from the `stat` file of the whole system.
+fn boot_time(stat: &str) -> Option<u64> {
+    let line = stat.lines().find_map(|line| line.strip_prefix("btime "))?;
+    line.trim().parse().ok()
+}
+
 impl ProcessSource for ProcFolder {
     fn snapshot(&self) -> Option<Vec<ProcessEntry>> {
         let mut list = Vec::new();
@@ -76,6 +94,18 @@ impl ProcessSource for ProcFolder {
             list.extend(entry_of(&entry.path(), &file_name));
         }
         Some(list)
+    }
+
+    fn started(&self, pid: u32) -> Option<Started> {
+        // As bytes, because the line holds the name of the program, which need not be text.
+        let stat = fs::read(self.0.join(pid.to_string()).join("stat")).ok()?;
+        let ticks = start_ticks(&String::from_utf8_lossy(&stat))?;
+        let boot = boot_time(&fs::read_to_string(self.0.join("stat")).ok()?)?;
+        let boot_id = fs::read_to_string(self.0.join("sys/kernel/random/boot_id")).ok()?;
+        Some(Started {
+            at: boot + ticks / TICKS_PER_SECOND,
+            mark: format!("{ticks} {}", boot_id.trim()),
+        })
     }
 }
 
@@ -218,6 +248,28 @@ mod tests {
             find_named(&source, &wanted(&["Test"])),
             ProcessCheck::NotRunning
         );
+    }
+
+    #[test]
+    fn a_process_has_the_time_and_the_mark_of_its_start() {
+        let dir = Scratch::new("started");
+        let source = ProcFolder::new(&dir.0);
+        let rest = "S 1 1 1 0 -1 4194304 1 2 3 4 5 6 7 8 20 0 1 0 1234 9 9";
+        fs::create_dir_all(dir.0.join("7")).unwrap();
+        fs::write(dir.0.join("7/stat"), format!("7 (a) b) {rest}")).unwrap();
+        assert_eq!(
+            source.started(7),
+            None,
+            "nothing tells when the system started"
+        );
+        fs::write(dir.0.join("stat"), "cpu 1 2\nbtime 1000\nprocesses 5\n").unwrap();
+        fs::create_dir_all(dir.0.join("sys/kernel/random")).unwrap();
+        fs::write(dir.0.join("sys/kernel/random/boot_id"), "ab-cd\n").unwrap();
+        let started = source.started(7).unwrap();
+        assert_eq!((started.at, started.mark.as_str()), (1012, "1234 ab-cd"));
+        assert_eq!(source.started(8), None);
+        fs::write(dir.0.join("7/stat"), "7 (a) S 1 1").unwrap();
+        assert_eq!(source.started(7), None);
     }
 
     #[test]

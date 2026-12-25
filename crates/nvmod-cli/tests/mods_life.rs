@@ -609,7 +609,7 @@ fn hold(root: &std::path::Path, command: &str) {
         root,
         ".nvmod/lock",
         format!(
-            r#"{{"pid":{},"started":1,"command":"{command}"}}"#,
+            r#"{{"pid":{},"started":4102444800,"command":"{command}"}}"#,
             std::process::id()
         )
         .as_bytes(),

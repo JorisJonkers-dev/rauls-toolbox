@@ -2514,6 +2514,7 @@ dependencies = [
 name = "nvmod-plan"
 version = "0.0.0"
 dependencies = [
+ "nvbase-files",
  "nvbase-process",
  "nvdata-testkit",
  "nvmod-core",

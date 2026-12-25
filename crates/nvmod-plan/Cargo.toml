@@ -17,6 +17,7 @@ edge = [
 ]
 
 [dependencies]
+nvbase-files = { path = "../nvbase-files" }
 nvbase-process = { path = "../nvbase-process" }
 nvmod-core = { path = "../nvmod-core" }
 nvmod-mo2 = { path = "../nvmod-mo2" }

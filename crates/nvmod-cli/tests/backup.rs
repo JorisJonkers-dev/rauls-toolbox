@@ -299,7 +299,7 @@ fn restore_refuses_while_a_run_of_the_instance_is_alive_and_ignores_other_games(
         &other,
         ".nvmod/lock",
         format!(
-            r#"{{"pid":{},"started":1,"command":"run nv-rs"}}"#,
+            r#"{{"pid":{},"started":4102444800,"command":"run nv-rs"}}"#,
             std::process::id()
         )
         .as_bytes(),
@@ -311,7 +311,7 @@ fn restore_refuses_while_a_run_of_the_instance_is_alive_and_ignores_other_games(
         &root,
         ".nvmod/lock",
         format!(
-            r#"{{"pid":{},"started":1,"command":"run raul --play-mode"}}"#,
+            r#"{{"pid":{},"started":4102444800,"command":"run raul --play-mode"}}"#,
             std::process::id()
         )
         .as_bytes(),

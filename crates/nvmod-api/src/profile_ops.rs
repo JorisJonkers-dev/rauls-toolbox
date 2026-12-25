@@ -145,15 +145,6 @@ fn refuse_when_in_use(instance: &NvmodInstance, job: &'static str) -> Result<(),
     if let Some(busy) = nvmod_backup::in_use(&instance.root) {
         return refused(busy.to_string());
     }
-    if let Some(holder) = nvmod_plan::InstanceLock::read(&instance.root)
-        && holder.pid != std::process::id()
-        && nvbase_process::find_pid(&nvbase_process::HostProcesses, holder.pid)
-            != nvbase_process::PidCheck::NotRunning
-    {
-        return refused(format!(
-            "the Instance is in use by {holder}; wait for it to end (a dry run is allowed)"
-        ));
-    }
     Ok(())
 }
 

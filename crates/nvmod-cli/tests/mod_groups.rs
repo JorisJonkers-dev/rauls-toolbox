@@ -435,7 +435,7 @@ fn a_held_lock_or_a_running_game_refuses_a_move_but_not_a_dry_run() {
         &s.root(),
         ".nvmod/lock",
         format!(
-            r#"{{"pid":{},"started":1,"command":"run raul --play-mode"}}"#,
+            r#"{{"pid":{},"started":4102444800,"command":"run raul --play-mode"}}"#,
             std::process::id()
         )
         .as_bytes(),

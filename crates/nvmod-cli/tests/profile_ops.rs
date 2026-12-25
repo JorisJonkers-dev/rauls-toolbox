@@ -336,7 +336,7 @@ fn a_running_game_or_a_held_lock_refuses_a_change_but_not_a_dry_run() {
 
     // Another live process holds the Instance lock (the test's own parent stands in for a running game).
     let lock = format!(
-        "{{\"pid\":{},\"started\":1,\"command\":\"run Fallout\"}}\n",
+        "{{\"pid\":{},\"started\":4102444800,\"command\":\"run Fallout\"}}\n",
         std::process::id()
     );
     write_file(&s.root(), ".nvmod/lock", lock.as_bytes());

@@ -5,7 +5,7 @@
 use crate::{Snapshot, clock};
 use nvbase_digest::{Sha256, Sha256Hasher};
 use nvbase_files::{FileSystem, Kind, OnError, Walk};
-use nvbase_process::{HostProcesses, PidCheck, ProcessCheck, ProcessSource, find_pid};
+use nvbase_process::{HostProcesses, PidCheck, ProcessCheck, ProcessSource};
 use std::fs;
 use std::io::{Read, Write};
 use std::path::Path;
@@ -203,7 +203,7 @@ pub(crate) fn mo2_backups(profile_dir: &Path) -> Vec<Snapshot> {
 #[must_use]
 pub fn game_running(root: &Path) -> Option<String> {
     game_in_use(root, &HostProcesses).map(|use_| match use_ {
-        InUse::Running(who) | InUse::Unknown(who) => who,
+        InUse::Running(who) | InUse::Unknown(who) | InUse::Doubt(who, _) => who,
     })
 }
 
@@ -215,6 +215,9 @@ pub enum InUse {
     Running(String),
     /// The system cannot say whether this runs; the text names it. A guard of a write refuses.
     Unknown(String),
+    /// A program has the process id of this run, and the system cannot say whether it is the run; the second text says
+    /// what to do then.
+    Doubt(String, String),
 }
 
 impl std::fmt::Display for InUse {
@@ -231,22 +234,25 @@ impl std::fmt::Display for InUse {
                 "cannot tell whether {what} is running (this system gives no process list nvmod can read); \
                  nothing is written while that is unknown (a dry run is allowed)"
             ),
+            InUse::Doubt(who, doubt) => {
+                write!(f, "`{who}` may be running: {doubt} (a dry run is allowed)")
+            }
         }
     }
 }
 
 /// The holder of the Instance lock at `root`, as [`game_running`] sees it, with `source` asked whether it runs.
 fn game_in_use(root: &Path, source: &dyn ProcessSource) -> Option<InUse> {
-    let holder = nvmod_plan::InstanceLock::read(root)?;
+    let (holder, state) = nvmod_plan::InstanceLock::holder(root, source)?;
     if holder.pid == std::process::id() {
         return None;
     }
     let who = format!("{}, pid {}", holder.command, holder.pid);
-    match find_pid(source, holder.pid) {
-        PidCheck::NotRunning => None,
-        PidCheck::Running => Some(InUse::Running(who)),
-        PidCheck::Unknown => Some(InUse::Unknown(format!("`{who}`"))),
-    }
+    Some(match (state, holder.doubt) {
+        (PidCheck::Unknown, _) => InUse::Unknown(format!("`{who}`")),
+        (_, Some(doubt)) => InUse::Doubt(who, doubt),
+        (_, None) => InUse::Running(who),
+    })
 }
 
 /// What stops a write to the Instance at `root`: the game or a run that holds its lock, or Mod Organizer 2
@@ -311,11 +317,23 @@ mod tests {
     fn a_lock_whose_holder_runs_is_in_use_by_its_run() {
         let dir = nvdata_testkit::TempDir::new("gr-live-fake");
         lock(dir.path(), 4242, "run nv-rs");
-        let source = FakeProcesses::new().running(4242, "nv-rs");
+        let nobody = FakeProcesses::new();
+        let runs = FakeProcesses::new().running(4242, "nv-rs");
+        let itself = runs.clone().started(4242, 1, "x");
         assert_eq!(
-            in_use_with(dir.path(), &source, &FakeProcesses::new()),
+            in_use_with(dir.path(), &itself, &nobody),
             Some(InUse::Running("run nv-rs, pid 4242".to_owned()))
         );
+        // The number went to a program that started long after the lock was written.
+        let stranger = runs.clone().started(4242, 3600, "x");
+        assert_eq!(in_use_with(dir.path(), &stranger, &nobody), None);
+        // Where nobody can say when it started, the player is told how to find out.
+        let doubt = in_use_with(dir.path(), &runs, &nobody).unwrap().to_string();
+        assert!(
+            doubt.contains("`run nv-rs, pid 4242` may be running"),
+            "{doubt}"
+        );
+        assert!(doubt.contains("safe to delete"), "{doubt}");
     }
 
     // The system cannot say whether the holder runs: it counts, because a guard of a write never takes "unknown" for

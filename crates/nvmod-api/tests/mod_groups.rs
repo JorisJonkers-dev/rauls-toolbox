@@ -212,7 +212,7 @@ fn a_cancelled_call_is_a_result_and_a_running_game_refuses() {
         &s.root(),
         ".nvmod/lock",
         format!(
-            r#"{{"pid":{},"started":1,"command":"run raul --play-mode"}}"#,
+            r#"{{"pid":{},"started":4102444800,"command":"run raul --play-mode"}}"#,
             child.id()
         )
         .as_bytes(),

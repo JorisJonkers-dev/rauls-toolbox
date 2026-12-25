@@ -33,11 +33,17 @@ impl fmt::Display for LockRefused {
             Self::InUse(holder) if holder.pid == std::process::id() => f.write_str(
                 "the Instance is in use by another job of this program; wait for it to end",
             ),
-            Self::InUse(holder) => write!(
-                f,
-                "the Instance is in use by another program (process {}); wait for it to end",
-                holder.pid
-            ),
+            Self::InUse(holder) => {
+                let pid = holder.pid;
+                write!(
+                    f,
+                    "the Instance is in use by another program (process {pid})"
+                )?;
+                match &holder.doubt {
+                    Some(doubt) => write!(f, "; {doubt}"),
+                    None => f.write_str("; wait for it to end"),
+                }
+            }
             Self::Io(why) => write!(f, "cannot take the Instance lock: {why}"),
         }
     }
@@ -182,14 +188,24 @@ mod tests {
 
     #[test]
     fn the_refusal_names_no_command_line() {
-        let holder = Holder {
+        let mut holder = Holder {
             pid: 7,
             started: 1,
             command: "run Some Tool".into(),
+            mark: None,
+            doubt: None,
         };
-        let said = LockRefused::InUse(holder).to_string();
+        let said = LockRefused::InUse(holder.clone()).to_string();
         assert!(
             said.contains("process 7") && !said.contains("run Some Tool"),
+            "{said}"
+        );
+        assert!(said.ends_with("wait for it to end"), "{said}");
+        // Where the system cannot say whose the number is now, waiting may not help.
+        holder.doubt = Some("its number belongs to `service.exe` now".into());
+        let said = LockRefused::InUse(holder).to_string();
+        assert!(
+            said.ends_with("(process 7); its number belongs to `service.exe` now"),
             "{said}"
         );
     }
