@@ -2,7 +2,7 @@
 
 The seam between a session of the simulation and a link to other machines: how messages travel, what they say, and how much one can hold.
 
-Role: `domain`. No socket, no clock, no thread: a link over a real network is an adapter that implements `Transport`. The session itself is [`nvsim-coop`](../nvsim-coop/). The design is in [docs/design/co-op.md](../../docs/design/co-op.md).
+Role: `domain`. No socket, no clock, no thread: a link over a real network is an adapter that implements `Transport`, and [`nvsim-link`](../nvsim-link/) is the one for the internet. The session itself is [`nvsim-coop`](../nvsim-coop/). The design is in [docs/design/co-op.md](../../docs/design/co-op.md).
 
 | Item | Is |
 | --- | --- |
@@ -43,6 +43,6 @@ Numbers are little-endian. A list and a text have their length before them as a 
 
 ## What is not here yet
 
-- Adapters: a link over the internet, a relay and a lobby. Each is a crate of its own with the role `adapter`.
+- More adapters: a relay and a lobby. Each is a crate of its own with the role `adapter`.
 - `Presence` (where other players look and move) and `Watch` (who watches a conversation). They are for display only and go on `Latest`; each becomes a kind of message here when the engine draws other players.
 - What a gameplay mod may do. `Rules` names the mods and their programs; the grants and the budget join them when code mods run in a session, and so does the list of mods that a batch disables.

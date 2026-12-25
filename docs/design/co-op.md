@@ -77,7 +77,9 @@ classDiagram
     Latest
     Bulk
   }
-  class UdpTransport
+  class UdpTransport {
+    <<nvsim-link>>
+  }
   class RelayTransport
   class LoopbackTransport
   class ChaosTransport {
@@ -241,6 +243,19 @@ sequenceDiagram
   question and each answer are commands, so every machine counts the same votes in the same tick.
   Someone who leaves does not count any more; someone who joins comes in afterwards; no answer
   within a set time means no. Menus do not stop the time.
+
+## The link
+
+`UdpTransport` is in [`nvsim-link`](../../crates/nvsim-link/README.md). It speaks QUIC over one UDP
+port of the host, driven from `poll` and `send`, without a thread.
+
+- The host gives the others a **code** outside of the game. It holds the addresses, the port, the
+  fingerprint of a key and a secret word, both new in every session.
+- A newcomer who does not know the word has no `LinkId`, and the host reads no message of theirs. A
+  host with another key than that of the code is refused.
+- A link says who has the code. Who may play is up to the session, with `Hello` and `Offer`.
+- The host has to be reachable from outside: a port that its router forwards, or IPv6. What to do
+  without that is the matter of `RelayTransport`.
 
 ## Limits
 
