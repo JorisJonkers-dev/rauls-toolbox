@@ -24,8 +24,8 @@ const next = computed(() => (site.roadmap?.products ?? []).flatMap((product) => 
   <h1>Mods and a new engine for Fallout: New Vegas</h1>
   <p class="s-lead">
     Raul is a mod manager and launcher: it finds your copy of the game, installs and sorts mods, builds the distant land
-    and starts the game. Next to it grows a new engine that plays the game from your own files, on Windows, macOS and
-    Linux.
+    and starts the game. Next to it grows a new engine that will play the game from your own files, on Windows, macOS
+    and Linux.
   </p>
   <p class="s-actions">
     <a class="s-button s-first" :href="to('demo')">Try the demo</a>
