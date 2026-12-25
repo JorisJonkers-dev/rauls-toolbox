@@ -166,10 +166,12 @@ export class Browser {
     return JSON.parse(answer.result?.value ?? 'null')
   }
 
-  /* waits until what the function gives in the page is true, and fails with `what` when it never is */
-  async until<A extends unknown[]>(what: string, ask: InPage<A, unknown>, ...args: A): Promise<void> {
+  /* waits until what the function gives in the page is true, gives that, and fails with `what` when it never is */
+  async until<A extends unknown[], T>(what: string, ask: InPage<A, T>, ...args: A): Promise<NonNullable<Awaited<T>>> {
     const end = Date.now() + PATIENCE
-    while (!await this.run(ask, ...args)) {
+    for (;;) {
+      const found = await this.run(ask, ...args)
+      if (found) return found
       if (Date.now() > end) throw new Error(`not after ${PATIENCE} ms: ${what}\nThe page shows:\n${await this.text()}`)
       await new Promise((done) => setTimeout(done, 50))
     }
@@ -194,25 +196,33 @@ export class Browser {
   }
 
   /* clicks as a person does: the mouse goes to the middle of what the selector finds, with this text on it when one is
-     given, and presses there. So what lies under something else cannot be clicked. */
+     given, and presses there. So what lies under something else cannot be clicked. It waits until that stands still: a page
+     that has just opened moves for a moment, and a press beside a button does nothing. */
   async click(selector: string, text = ''): Promise<void> {
-    const find = (at: string, wanted: string): { x: number; y: number } | null => {
+    const find = async (at: string, wanted: string): Promise<{ x: number; y: number } | null> => {
       const words = (one: HTMLElement): string => (one.innerText || one.getAttribute('aria-label') || one.title).replace(/\s+/g, ' ').trim()
       const all = [
         ...document.querySelectorAll<HTMLElement>(at),
       ].filter((one) => one.checkVisibility())
       const one = all.find((it) => words(it) === wanted) ?? all.find((it) => words(it).includes(wanted))
       one?.scrollIntoView({ block: 'center', behavior: 'instant' })
-      const box = one?.getBoundingClientRect()
-      return box
-        ? {
-            x: Math.round(box.x + box.width / 2),
-            y: Math.round(box.y + box.height / 2),
-          }
+      const middle = (): { x: number; y: number } | null => {
+        const box = one?.isConnected && one.getBoundingClientRect()
+        return box
+          ? {
+              x: Math.round(box.x + box.width / 2),
+              y: Math.round(box.y + box.height / 2),
+            }
+          : null
+      }
+      const before = middle()
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+      const now = middle()
+      return now?.x === before?.x && now?.y === before?.y
+        ? now
         : null
     }
-    await this.until(`there is ${selector} "${text}"`, find, selector, text)
-    const place = await this.run(find, selector, text)
+    const place = await this.until(`there is ${selector} "${text}", and it stands still`, find, selector, text)
     await this.#say('input.performActions', {
       context: this.#context,
       actions: [
@@ -220,7 +230,7 @@ export class Browser {
           type: 'pointer',
           id: 'mouse',
           actions: [
-            { type: 'pointerMove', x: place?.x ?? 0, y: place?.y ?? 0 },
+            { type: 'pointerMove', ...place },
             { type: 'pointerDown', button: 0 },
             { type: 'pointerUp', button: 0 },
           ],

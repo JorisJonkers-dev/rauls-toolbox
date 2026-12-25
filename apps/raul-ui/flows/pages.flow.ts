@@ -430,7 +430,7 @@ it('the settings of Raul are changed after the yes, and the looks at once', asyn
   await browser.click('[role="tab"]', 'More')
   await browser.click('[role="switch"][aria-label="High contrast"]')
   await browser.until('the contrast is high', () => document.documentElement.dataset.hc === '1')
-  const is = async (label: string, value: string): Promise<void> => browser.until(`${label} is ${value}`, (name, now) =>
+  const is = async (label: string, value: string): Promise<unknown> => browser.until(`${label} is ${value}`, (name, now) =>
     document.querySelector(`[role="switch"][aria-label="${name}"]`)?.getAttribute('aria-checked') === now, label, value)
   for (const [label, line, ok] of [
     ['Back up the lists of a profile before a change', 'backup.automatic: on -> off', 'Turn off'],
