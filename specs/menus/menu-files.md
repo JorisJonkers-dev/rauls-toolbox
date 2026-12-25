@@ -1,0 +1,527 @@
+---
+topic: menu-files
+system: menus
+status: draft
+---
+
+# The format of the menu files, as far as it is published
+
+## Scope
+
+What a menu file of Fallout 3 and New Vegas holds and how its values follow each other: areas, texts, pictures, values worked out from other values, files inside files, templates, the values that the program and scripts fill in, fonts and colours. It is written for three pieces of code: a reader, an evaluator and something that draws. What nobody has published is a hypothesis here, with the request that settles it.
+
+How a script names a part of a menu is in [script/xnvse-ui](../script/xnvse-ui.md) C1 to C5, and the protocol of the mod configuration menu in [mcm/menu-protocol](../mcm/menu-protocol.md). What each menu shows is in the other files of this folder. No line of a menu file of the game is written here; the names of elements are those of the tutorial.
+
+## Sources
+
+| Page | Address | Saved or read |
+| --- | --- | --- |
+| GECK wiki, Tutorial: Understanding XML (last edited 12 June 2025) | https://geckwiki.com/index.php?title=Tutorial:_Understanding_XML | saved 2026-11-21 |
+| GECK wiki, the pages of the script functions named in the claims | under https://geckwiki.com/index.php?title= | saved 2026-11-21 |
+
+The tutorial says of itself that it is incomplete, and it points to the pages on the menu files of Oblivion for the rest. Those pages refuse automated readers; they are asked for in the open questions.
+
+## Claims
+
+### C1
+
+- claim: A menu file is an XML text. Every element is closed, names of elements are told apart by upper and lower case, elements are nested without crossing, and one element at the top holds all others. A comment stands between the usual marks of XML and may not hold two hyphens in its middle.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=Tutorial:_Understanding_XML
+- method: read; page saved 2026-11-21
+- tried: rung 1
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A menu file of the unchanged game that the game shows, and that has two elements at the top or an element that is never closed.
+
+### C2
+
+- claim: A word between an ampersand and a semicolon is an entity: a fixed word of the program that stands for a value. Two of them stand for true and false.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=Tutorial:_Understanding_XML
+- method: read; page saved 2026-11-21
+- tried: rung 1
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A menu file of the unchanged game without any such word, or one in which such a word is defined inside the file itself.
+
+### C3
+
+- claim: The elements are of three kinds: object elements, which put a thing into the menu; property elements, also called traits, which say something about the object element they are in; and operator elements, which work a property out from numbers and from other properties.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=Tutorial:_Understanding_XML
+- method: read; page saved 2026-11-21
+- tried: rung 1
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: An element of a menu file of the unchanged game that is none of the three, other than the element that puts another file in (C23).
+
+### C4
+
+- claim: The object elements are: menu, the element at the top of a menu file; rect, a region of the screen that is not seen itself and whose properties hold for what is in it; text; image, a rectangle filled with a texture; nif, a model that moves, which the loading menu and the meter for breath use; hotrect; and template. The tutorial does not say how hotrect differs from rect.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=Tutorial:_Understanding_XML
+- method: read; page saved 2026-11-21
+- tried: rung 1
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: An object element with another name in a menu file of the unchanged game. Request menu-folder-inventory counts the names.
+
+### C5
+
+- claim: An object element gets a name in an attribute called name. Operators and script functions find it by that name.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=Tutorial:_Understanding_XML
+- method: read; page saved 2026-11-21
+- tried: rung 1
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: An operator in a menu file of the unchanged game that names an element by something other than its name attribute or one of the forms of C20.
+
+### C6
+
+- claim: A property is a number, a text or an entity, or it is worked out by operator elements. When one element holds the same property twice, the last one counts. A property that is not given where it would mean something has a standard value, mostly 0 or the empty text.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=Tutorial:_Understanding_XML
+- method: read; page saved 2026-11-21
+- tried: rung 1
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A part with one property given twice, for which a script reads the first value.
+
+### C7
+
+- claim: When a property changes, by the program or by a script, every property that uses it is worked out again at once.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=Tutorial:_Understanding_XML
+- method: read; page saved 2026-11-21
+- tried: rung 1
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A script sets a value that a second property copies, and reads the old value from the second one in the same run.
+
+### C8
+
+- claim: A property whose name starts with an underscore is one of the file's own. The program gives it no meaning, operators and scripts can name it, and it can hold operators, so it serves to keep a value and to work one out in steps.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=Tutorial:_Understanding_XML
+- method: read; page saved 2026-11-21
+- tried: rung 1
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A property with a leading underscore that changes what is drawn without any other property copying it.
+
+### C9
+
+- claim: x and y say where an object element stands, width and height how large it is. locus is true or false: when true, x and y of the elements inside count from this element; when false, they count from the screen.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=Tutorial:_Understanding_XML
+- method: read; page saved 2026-11-21
+- tried: rung 1
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A part inside an element with locus true whose place on the screen does not move when the x of that element is changed.
+
+### C10
+
+- claim: visible shows or hides an element with all that is in it. A hidden element takes no click and no pointer, and a script can still use it. alpha is how solid it is, from 0 to 255, and 255 is fully seen.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=Tutorial:_Understanding_XML
+- method: read; page saved 2026-11-21
+- tried: rung 1
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A hidden element that reacts to a click, or an alpha of 255 that is drawn half clear.
+
+### C11
+
+- claim: depth decides which of two elements that overlap is on top: the higher number. Without a depth an element inside another is above the one it is in. clips, with clipwindow on the element around it, hides whatever lies outside that element.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=Tutorial:_Understanding_XML
+- method: read; page saved 2026-11-21
+- tried: rung 1
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: Two elements that overlap, where the one with the lower depth is drawn on top.
+
+### C12
+
+- claim: systemcolor takes an entity that names one of the colours of the interface, mostly the main colour of the display while playing. An element inside a rect takes the systemcolor of that rect.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=Tutorial:_Understanding_XML
+- method: read; page saved 2026-11-21
+- tried: rung 1
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A text inside a rect with a systemcolor, without one of its own, that is drawn in another colour.
+
+### C13
+
+- claim: target is true or false and says whether a rect or an image reacts to the player. When it is true, the program sets mouseover to 1 while the pointer is on the element and to 0 otherwise. When the element also has an id, a click sets clicked to 1 for one frame and plays the sound that clicksound names by number.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=Tutorial:_Understanding_XML
+- method: read; page saved 2026-11-21
+- tried: rung 1
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: An element with target false whose mouseover a script reads as 1 under the pointer, or a clicked that stays 1 for longer than a frame.
+
+### C14
+
+- claim: An image has: filename, the path of its texture below the folder of textures; zoom in percent, where more than 100 enlarges, 0 hides and -1 fits the texture into width and height instead of cutting it; tile, which repeats the texture when the element is larger than it; cropx and cropy, the point of the texture that goes to the upper left corner; and texatlas, which names a file that holds several textures. filewidth and fileheight are set by the program to the size of the loaded texture after the zoom, and are 0 when zoom is -1.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=Tutorial:_Understanding_XML
+- method: read; page saved 2026-11-21
+- tried: rung 1
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: An image with zoom -1 that is cut instead of fitted, or a filewidth other than the width of the texture times the zoom.
+
+### C15
+
+- claim: A text has: string, what is shown; red, green and blue from 0 to 255, which also work on an image; font, the number of a font in the list of the game's settings file, where a missing or wrong number means font 1; justify, with the three values left, center and right, which says where the text begins from the x of the element; wrapwidth, the widest a line may be before the text breaks; and wraplines, the most lines that are shown.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=Tutorial:_Understanding_XML
+- method: read; page saved 2026-11-21
+- tried: rung 1
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A text with a font number that is in no list and that is not drawn in font 1, or a text wider than its wrapwidth that stays on one line.
+
+### C16
+
+- claim: Three more properties of a text are named for text in pages, with a pointer to the pages on Oblivion and without a description.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=Tutorial:_Understanding_XML
+- method: read; page saved 2026-11-21
+- tried: rung 1
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: The pages on Oblivion, once they are saved, describe no property for text in pages, or a menu file of the unchanged game shows text in pages without any of the three.
+
+### C17
+
+- claim: The element menu has: class, which says which part of the program fills the menu and hears the player, as one of the numbers of menus (see [list-of-menus](list-of-menus.md)) or as an entity for it; stackingtype, which says whether the menu keeps the player from other menus and from play, as most do; and menufade, the seconds that the menu takes to come and to go, during which it neither changes nor hears the player. A menu with a class that the program does not know opens, is never filled and hears nothing.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=Tutorial:_Understanding_XML
+- method: read; page saved 2026-11-21
+- tried: rung 1
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A menu file with a made-up class number whose texts the game fills in.
+
+### C18
+
+- claim: id says which part of its menu's class an element is, so that the program knows which element to fill and which click means what; the tutorial calls its working in these two games unclear. Properties whose name is user and a number are places that single classes read and write.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=Tutorial:_Understanding_XML
+- method: read; page saved 2026-11-21
+- tried: rung 1
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A menu of the unchanged game in which an element can be given another id and is filled as before.
+
+### C19
+
+- claim: An operator changes the value so far by a number between its tags, or by a property of another element that the attributes src and trait name. The operators of one property are applied from the first to the last. An operator can hold operators, which are worked out first and give its number.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=Tutorial:_Understanding_XML
+- method: read; page saved 2026-11-21
+- tried: rung 1
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A property with the steps copy 10, add 5, mul 2 that a script reads as 20 and not as 30.
+
+### C20
+
+- claim: src is one of: the name of an element; me(), the element itself; parent(), the element it is in; sibling(name), an element beside it, and without a name the one written directly before it; child(name), an element inside it at any depth, and of several with one name the last one in the file; screen(), whose width and height are those of the screen; and io(), values that scripts set and that the file need not declare.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=Tutorial:_Understanding_XML
+- method: read; page saved 2026-11-21
+- tried: rung 1
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A child(name) with two elements of that name inside, for which the first one is taken.
+
+### C21
+
+- claim: The operators are: copy, add, sub, mul, div, mod, rand (a random number from 0 to its content), min and max (the smaller or the larger of the value so far and the content), the comparisons lt, lte, gt, gte, eq and neq, the joins and, or and not, and onlyif and onlyifnot, which let the step before them count only under a condition.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=Tutorial:_Understanding_XML
+- method: read; page saved 2026-11-21
+- tried: rung 1
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: An operator with another name in a menu file of the unchanged game. Request menu-folder-inventory counts the names.
+
+### C22
+
+- claim: By the tutorial the comparisons and joins give the entity for true, which stands for the number 2, or the entity for false, which stands for 1, and any other number counts as false too.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=Tutorial:_Understanding_XML
+- method: read; page saved 2026-11-21
+- tried: rung 1
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A script reads a property that is the result of a comparison that holds, and gets a number other than 2.
+
+### C23
+
+- claim: The element include puts the content of another file in its place, named by the attribute src. The files of the game use it in many places.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=Tutorial:_Understanding_XML
+- method: read; page saved 2026-11-21
+- tried: rung 1
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: An include whose file exists and whose content is not found in the menu by any script path.
+
+### C24
+
+- claim: A template is an object element with a name whose content is kept for use elsewhere and is not shown where it stands. The tutorial is not sure of its rules. A script function of an extender makes a new part from a template: it names the part that the new one goes into, the template, and optionally another name for the new part.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=AddTileFromTemplate
+- method: read; page saved 2026-11-21
+- tried: rung 1
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A template whose content is drawn once where it stands without anything asking for it.
+
+### C25
+
+- claim: A template is used once for each row of a list, such as each thing in a list of things or each saved game.
+- tag: hypothesis
+- source: none
+- method: none; a guess from how the screen is remembered, to be measured
+- tried: rung 1: no saved page and neither manual says. rung 2: request menu-folder-inventory, not run.
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: The count of request menu-folder-inventory finds no template inside or beside an element that is a list, or a made-up list of three rows shows other than three copies.
+
+### C26
+
+- claim: Most menus are in memory only while they are open. Six are always there: the display while playing, the inventory, the map, the repair menu, the stats menu and the menu for weapon parts. What a script put into another menu is gone when that menu is opened again.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=InjectUIXML
+- method: read; page saved 2026-11-21
+- tried: rung 1
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A part that a script put into the pause menu and that is still there after the menu was closed and opened.
+
+### C27
+
+- claim: A script function of an extender puts the content of a file, or of a text with values filled in, into a menu that is in memory, at a part that it names. The file may lie loose or in an archive.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=InjectUIXML
+- method: read; page saved 2026-11-21; and the page InjectUIComponent
+- tried: rung 1
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A file that is only in an archive and that the function refuses.
+
+### C28
+
+- claim: A menu file counts in units of its own and not in pixels of the screen: a script function gives the width and the height of the screen as menu files use them, the real width and height, and a number that converts between them.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=GetScreenTrait
+- method: read; page saved 2026-11-21
+- tried: rung 1
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: The function gives the same numbers for the first and the second pair at every size of the window.
+
+### C29
+
+- claim: The height of the screen in the units of menu files is the same at every size of the window, and the width follows the shape of the window.
+- tag: hypothesis
+- source: none
+- method: none; a guess from the two pairs of numbers that the function tells apart
+- tried: rung 1: the manuals and the saved pages of the GECK wiki do not say. rung 3: request menu-screen-units, not run.
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: Request menu-screen-units reads another height in menu units at 1280 by 720 than at 1920 by 1080, or the same width at 4:3 and at 16:9.
+
+### C30
+
+- claim: The interface has five colours that a script can read and set, each as red, green and blue from 0 to 255: the main one of the display while playing, a second one of the display, that of computers, that of the wrist computer, and that of the first screen and the pause.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=GetSystemColor
+- method: read; page saved 2026-11-21
+- tried: rung 1
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A sixth number that the function accepts, or a change of the fourth colour that does not change the wrist computer.
+
+### C31
+
+- claim: A font is known by a number. For each number a script can read and set the path of a font file, which ends in .fnt and lies below the folder of the game's data. The numbers 1 to 8 are the game's own, and an extender adds 10 to 89.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=GetFontFile
+- method: read; page saved 2026-11-21; and the page SetFontFile
+- tried: rung 1
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A font number from 1 to 8 for which the function gives no path in the unchanged game.
+
+### C32
+
+- claim: A font has a base height, which is the height that a text element gets, and a line height.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=GetFontTrait
+- method: read; page saved 2026-11-21
+- tried: rung 1
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: Two fonts of the game for which the function gives the same two numbers although their letters differ in height on the screen.
+
+### C33
+
+- claim: A font is two files with one name: a table of a fixed size with one entry for each letter code, which says where the letter is in a picture and how wide it is, and the picture with all letters.
+- tag: hypothesis
+- source: none
+- method: none; a guess from the page SetFontFile, which names one file with a path, and from the common build of such fonts
+- tried: rung 1: no saved page and neither manual says. rung 2: request menu-font-file-layout, not run.
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: Request menu-font-file-layout finds font files of the game whose sizes differ by more than the length of a name, or no second file of the same name.
+
+### C34
+
+- claim: A part that can be clicked and has an id can be named by the name of its menu, a hash sign and the number of its id, so within one menu a number of an id means one part.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=ClickMenuButton
+- method: read; page saved 2026-11-21
+- tried: rung 1
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: Two parts of one menu of the unchanged game that can both be clicked and have the same id.
+
+### C35
+
+- claim: The pointer of the menus has an alpha, a width, a height and a colour of its own that scripts can read.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=GetCursorTrait
+- method: read; page saved 2026-11-21
+- tried: rung 1
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: The function gives no value while a menu with a pointer is open.
+
+### C36
+
+- claim: The text of the box that asks for a number comes from a game setting of the plugins whose value is a text.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=ShowQuantityMenu
+- method: read; page saved 2026-11-21
+- tried: rung 1
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: Changing that setting by a script leaves the text of the box as it was.
+
+### C37
+
+- claim: Beside the menu files the folder of menus holds one file with texts by name, which menu files use for words that no game setting holds.
+- tag: hypothesis
+- source: none
+- method: none; a guess, because prompts need words that belong to no record
+- tried: rung 1: no saved page and neither manual says. rung 2: request menu-folder-inventory, not run.
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: Request menu-folder-inventory finds no file in the folder of menus whose elements are only names with texts.
+
+### C38
+
+- claim: The file that texatlas names is a text with one line for each picture: its name, the larger picture that holds it and where it lies in that one.
+- tag: hypothesis
+- source: none
+- method: none; a guess from the name and from what the tutorial says the file is for
+- tried: rung 1: no saved page and neither manual says. rung 2: request menu-folder-inventory, not run.
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: Request menu-folder-inventory finds that the files with that ending are not text, or hold no line for each picture.
+
+### C39
+
+- claim: A menu file can name keys, so that a prompt shows the key that the player has bound; the names of the unchanged game do not cover the number keys, the function keys, the caps lock key, the tab key and the alt key.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=Engine_Bugs_(Fallout_New_Vegas)
+- method: the merged spec read the page, which states what the original game does; it was not opened again here; taken from the merged spec [original-faults/engine-bugs-tweaks-menus](../original-faults/engine-bugs-tweaks-menus.md), C36
+- tried: rung 1
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A menu file of the unchanged game that shows the name of the tab key from a key name.
+
+### C40
+
+- claim: A property that depends on itself through other properties does not hang the game: it is worked out a limited number of times in a frame and then keeps its value until something else changes.
+- tag: hypothesis
+- source: none
+- method: none; a guess, needed because the evaluator of the engine must end
+- tried: rung 1: the tutorial does not say what a circle of properties does. rung 3: request menu-screen-units, which puts a made-up piece with two properties that each add 1 to the other into a menu with the documented function and reads both after 1 and after 60 frames, not run.
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: The game hangs or closes on such a piece, or the two properties still grow from frame to frame.
+
+### C41
+
+- claim: What counts as true depends on where a value comes from: the result of a comparison is 2 (C22); a property that the program or a script sets for yes, such as mouseover or visible, is 1 (C13); an operator that asks whether a value holds takes both as yes and 0 as no; and a switch of the program, such as visible, is on for every number but 0.
+- tag: hypothesis
+- source: none
+- method: none; a guess that makes the statements of the tutorial and of the other spec hold together
+- tried: rung 1: the tutorial gives 2 for true and 1 for false in one place and has the program set mouseover to 1 and 0 in another, and does not say how the two meet; in [mcm/menu-protocol](../mcm/menu-protocol.md) a script shows a tile by setting visible to 1 and hides it with 0. rung 3: request menu-screen-units, which reads the result of a comparison, shows a made-up element only if mouseover holds, and sets visible to 0, 1 and 2 in turn, not run.
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: The made-up element of that request stays hidden under the pointer, a comparison that holds reads as 1, or an element whose visible a script set to 1 is hidden.
+
+## Open questions
+
+- C22 and C13 do not agree as they stand: by C22 only the number 2 is true and 1 is false, while by C13 the program sets mouseover to 1 for yes, and in [mcm/menu-protocol](../mcm/menu-protocol.md) a script shows a tile with visible set to 1. A file that shows something only if mouseover holds would never show it under C22. C41 is the guess that joins them, and request menu-screen-units measures it. Until then a reader builds C22 for the results of comparisons and joins, and takes a switch of the program as on for every number but 0.
+- What hotrect is for, what a template may hold and when it is used, where the path of an include counts from, and every property that the tutorial leaves out: the pages on the menu files of Oblivion that the tutorial links (the category "Oblivion XML" of the Construction Set wiki, with its pages on object, property and operator elements and on entities) answer part of it. They refuse automated readers and are asked for in [the design page](../../docs/design/menus-like-the-original.md#pages-to-save).
+- Which elements, properties, operators, entities and forms of src the files of the two games really use, and how often: request menu-folder-inventory (rung 2). It also says whether the files of Fallout 3 and of New Vegas use the same set.
+- The layout of a font file: request menu-font-file-layout (rung 2).
+- The units of the screen: request menu-screen-units (rung 3).
+- Which id means what in each menu, and which properties the program fills in: request menu-bound-traits (rung 3), run menu by menu.
+- Whether the number for true is 2, as C22 has it from the tutorial.
+- What a circle of properties does (C40).
