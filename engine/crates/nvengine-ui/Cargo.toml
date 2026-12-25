@@ -1,0 +1,17 @@
+[package]
+name = "nvengine-ui"
+description = "Every menu as one tree of parts: what a menu is, which one is open, and what has the focus"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[package.metadata.raul]
+role = "domain"
+
+[dependencies]
+nvsim-core = { path = "../../../crates/nvsim-core" }
+
+[lints]
+workspace = true
