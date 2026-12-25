@@ -523,13 +523,31 @@ fn every_page_shows_the_instance_of_the_settings_file() {
 
 #[test]
 #[ignore = "needs a screen and the web view: docs/features/desktop-window.md has the command"]
-fn a_page_asks_for_a_choice_when_there_are_several_instances() {
+fn a_page_asks_for_a_choice_of_several_instances_and_the_settings_file_keeps_what_is_chosen() {
     let window = Window::open_with(&["one", "two"]);
     for page in ["home", "mods", "load"] {
         window.page(page, "No Instance is chosen");
         window.sees("body", "There are several: one, two.");
         assert!(!window.text().contains("Lantern"), "{page}");
     }
+    let settings = || std::fs::read_to_string(window.file("config/config.toml")).unwrap();
+    let before = settings();
+    window.press("[data-tour=profile-menu]", "");
+    window.press("[role=menu] button", "two");
+    window.sees("[role=dialog]", "Open the instance two?");
+    window.press("[role=dialog] button", "Open");
+    window.page("mods", "Lantern");
+    assert!(settings().contains("current = \"two\""), "{}", settings());
+
+    window.page("settings", "Files of two");
+    window.press("[role=tab]", "More");
+    let backups = "[role=switch][aria-label^='Back up the lists']";
+    window.press(&format!("{backups}[aria-checked=true]"), "");
+    window.sees("[role=dialog]", "backup.automatic: on -> off");
+    window.press("[role=dialog] button", "Turn off");
+    window.sees(&format!("{backups}[aria-checked=false]"), "");
+    assert!(settings().contains("automatic = false"), "{}", settings());
+    assert!(settings().starts_with(&before), "{}", settings());
 }
 
 #[test]

@@ -32,7 +32,7 @@ title = "Build LOD on the LOD page, and see that a second run has nothing to do"
 status = "implemented"
 notes = "The page says that the LOD is up to date, and so does the plan of another build."
 evidence = [
-  "apps/raul-ui/flows/pages.flow.ts#a LOD setting is changed, the build runs on",
+  "apps/raul-ui/flows/pages.flow.ts#the LOD looks up to date; when it is, nothing is written",
   "apps/raul-desktop/tests/window.rs#fn a_profile_that_was_never_put_together_is_sorted_and_gets_lod_by_clicks_alone",
 ]
 
@@ -86,7 +86,7 @@ evidence = [
 id = "settings_page"
 title = "Set the game folders and the update check on the Settings page"
 status = "implemented"
-evidence = ["apps/raul-ui/flows/pages.flow.ts#the settings of Raul are changed after the yes"]
+evidence = ["apps/raul-ui/flows/pages.flow.ts#Look for a new version when the window opens"]
 
 [[item]]
 id = "load_order_page"

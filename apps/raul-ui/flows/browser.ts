@@ -80,15 +80,20 @@ export class Browser {
       /* a new tab has the focus, which the one of the start has not: without it Enter on a button does not press it */
       const { context } = await browser.#say<{ context: string }>('browsingContext.create', { type: 'tab' })
       browser.#context = context
-      await browser.#say('browsingContext.setViewport', {
-        context: browser.#context,
-        viewport: { width, height },
-      })
+      await browser.size(width, height)
       return browser
     } catch (error) {
       await browser.close()
       throw error
     }
+  }
+
+  /* gives the window another size, in points of the screen */
+  async size(width: number, height: number): Promise<void> {
+    await this.#say('browsingContext.setViewport', {
+      context: this.#context,
+      viewport: { width, height },
+    })
   }
 
   /* Firefox says on its error stream where it listens */

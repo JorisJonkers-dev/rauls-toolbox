@@ -183,8 +183,6 @@ export function raulReads(world: World): Scripts {
   }
 }
 
-const NO_BACKUPS = refused('this demo makes no backup by itself')
-
 export function raulChanges(world: World): Changes {
   return {
     settings_game_set: onInstance(world, (at, request) => {
@@ -267,7 +265,7 @@ export function raulChanges(world: World): Changes {
       },
     }),
     config_set: ({ key, value }) => {
-      if (key === 'backup.automatic') return NO_BACKUPS
+      if (key === 'backup.automatic') return backups(world, value)
       if (key !== 'instance') return folder(world, key, value)
       const at = instanceOf(world, { instance: value })
       if (isRefusal(at)) return at
@@ -286,10 +284,30 @@ export function raulChanges(world: World): Changes {
       }
     },
     config_unset: ({ key }) => {
-      if (key === 'backup.automatic') return NO_BACKUPS
+      if (key === 'backup.automatic') return backups(world, 'on')
       return key === 'instance'
         ? refused('this demo keeps a current Instance')
         : folder(world, key, null)
+    },
+  }
+}
+/* the backup before a change: a switch, so its value is one of two words */
+function backups({ raul }: World, next: string): Change<{ key: 'backup.automatic'; old: string; new: string }> | ReturnType<typeof refused> {
+  const key = 'backup.automatic'
+  const old = raul.backups
+    ? 'on'
+    : 'off'
+  if (next !== 'on' && next !== 'off') return refused(`${key} is \`on\` or \`off\`, not \`${next}\``)
+  return {
+    changes: old === next
+      ? []
+      : [`${key}: ${old} -> ${next}`],
+    make: () => {
+      raul.backups = next === 'on'
+      return {
+        value: { key, old, new: next },
+        text: `${key}: ${old} -> ${next}`,
+      }
     },
   }
 }

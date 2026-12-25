@@ -89,6 +89,7 @@ export interface Raul {
   folders: Record<'game.newvegas' | 'game.fallout3', string | null>
   channel: 'stable' | 'rolling'
   atStart: boolean
+  backups: boolean
   key: boolean
   version: string
   ready: string | null
@@ -350,6 +351,7 @@ export function newWorld(first = globalThis.location?.hash === '#first'): World 
       folders: { 'game.newvegas': '/games/New Vegas', 'game.fallout3': null },
       channel: 'stable',
       atStart: true,
+      backups: true,
       key: true,
     },
     halfway: false,

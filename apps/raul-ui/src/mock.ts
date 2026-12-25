@@ -38,25 +38,25 @@ const NAV: Legacy['NAV'] = [
     'Mods',
     [
       ['mods', 'Installed', 'mods'],
-      ['colls', 'Collections', 'list'],
-      ['load', 'Load order', 'sort'],
-      ['vers', 'Versions', 'history'],
+      ['colls', 'Collections', 'box'],
+      ['load', 'Load order', 'load'],
+      ['vers', 'Versions', 'clock'],
     ],
   ],
   [
     'Tune',
     [
       ['game', 'Game settings', 'sliders'],
-      ['pics', 'Side by side', 'image'],
-      ['far', 'Distant land', 'terrain'],
+      ['pics', 'Side by side', 'camera'],
+      ['far', 'Distant land', 'lod'],
     ],
   ],
   [
     'Check',
     [
-      ['bench', 'Benchmarks', 'gauge'],
-      ['stab', 'Stability', 'pulse'],
-      ['doctor', 'Doctor', 'stethoscope'],
+      ['bench', 'Benchmarks', 'bolt'],
+      ['stab', 'Stability', 'shield'],
+      ['doctor', 'Doctor', 'doctor'],
     ],
   ],
   [
@@ -64,7 +64,7 @@ const NAV: Legacy['NAV'] = [
     [
       ['commands', 'Commands', 'term'],
       ['system', 'System', 'info'],
-      ['settings', 'Settings', 'gear'],
+      ['settings', 'Settings', 'settings'],
     ],
   ],
 ]

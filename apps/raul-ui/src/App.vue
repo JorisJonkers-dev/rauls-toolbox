@@ -5,7 +5,8 @@
 <script setup lang="ts">
 import type { Component } from 'vue'
 import { computed, shallowRef } from 'vue'
-import { searching } from './dialogs/palette'
+import KeysDialog from './dialogs/KeysDialog.vue'
+import { searching, showingKeys } from './dialogs/palette'
 import PaletteDialog from './dialogs/PaletteDialog.vue'
 import PlanDialog from './dialogs/PlanDialog.vue'
 import { act, G, tick } from './made-up'
@@ -115,6 +116,7 @@ function goStep(i: number): void {
     <UiFooter><UiStatus v-if="madeUp" kind="warn" :label="DEMO" /></UiFooter>
     <PlanDialog />
     <PaletteDialog v-if="searching" @page="act('nav', $event)" />
+    <KeysDialog v-if="showingKeys" @close="showingKeys = false" />
     <ToastLayer />
   </template>
 </template>

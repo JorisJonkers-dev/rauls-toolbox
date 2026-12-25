@@ -17,16 +17,13 @@ const status = useRead('update_status', () => ({}))
 const look = useRun('update_check')
 const getting = useRun('update_download')
 const busy = computed(() => isBusy(getting.value.phase))
-/* What the last look says about the version that runs now: that version can have changed since then. After an install it is one of the
-   found ones, and those before it are newer. After going back it is another one, so nothing is said until the next look. */
+/* What the last look found. It is about the version that ran then: after an install, or after going back, nothing is said until the
+   next look. */
 const found = computed(() => {
-  const value = look.value.value
-  const now = status.value?.current
-  if (!value || value.current === now) return value
-  const here = value.newer.findIndex((one) => one.version === now)
-  if (here < 0) return undefined
-  const newer = value.newer.slice(0, here)
-  return { ...value, newer }
+  const { value } = look.value
+  return value && value.current === status.value?.current
+    ? value
+    : undefined
 })
 const newer = computed(() => found.value?.newer ?? [])
 const answer = computed(() => {

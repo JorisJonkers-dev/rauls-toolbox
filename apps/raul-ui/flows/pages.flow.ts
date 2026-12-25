@@ -313,6 +313,10 @@ it('a LOD setting is changed, the build runs on while another page is open, and 
   await openPage('load')
   await openPage('far')
   await browser.shows('Up to date')
+  await browser.click('button', 'Rebuild…')
+  await browser.shows('the LOD looks up to date; when it is, nothing is written', DIALOG)
+  await browser.click(`${DIALOG} button`, 'Cancel')
+  await noDialog()
   await browser.click('button', 'Check now')
   await browser.shows('312', '.ui-row')
   await openPage('mods')
@@ -411,6 +415,7 @@ it('game settings wait for Apply, and are written after the yes', async () => {
 
 it('the settings of Raul are changed after the yes, and the looks at once', async () => {
   await openPage('settings')
+  await browser.keep('settings')
   await browser.click('[id="loc-game.fallout3"]')
   await browser.type(`/games/Fallout 3${ENTER}`)
   await browser.shows('change game.fallout3 from nothing to /games/Fallout 3', DIALOG)
@@ -425,6 +430,23 @@ it('the settings of Raul are changed after the yes, and the looks at once', asyn
   await browser.click('[role="tab"]', 'More')
   await browser.click('[role="switch"][aria-label="High contrast"]')
   await browser.until('the contrast is high', () => document.documentElement.dataset.hc === '1')
+  const is = async (label: string, value: string): Promise<void> => browser.until(`${label} is ${value}`, (name, now) =>
+    document.querySelector(`[role="switch"][aria-label="${name}"]`)?.getAttribute('aria-checked') === now, label, value)
+  for (const [label, line, ok] of [
+    ['Back up the lists of a profile before a change', 'backup.automatic: on -> off', 'Turn off'],
+    ['Look for a new version when the window opens', 'change the look for updates at the start from true to false', 'Change'],
+  ] as const) {
+    await is(label, 'true')
+    await browser.click(`[role="switch"][aria-label="${label}"]`)
+    await browser.shows(line, DIALOG)
+    await browser.click(`${DIALOG} button`, 'Cancel')
+    await noDialog()
+    await is(label, 'true')
+    await browser.click(`[role="switch"][aria-label="${label}"]`)
+    await browser.click(`${DIALOG} button`, ok)
+    await noDialog()
+    await is(label, 'false')
+  }
   await browser.click('button', 'Rolling')
   await browser.shows('change the engine channel from stable to rolling', DIALOG)
   await browser.click(`${DIALOG} button`, 'Change')

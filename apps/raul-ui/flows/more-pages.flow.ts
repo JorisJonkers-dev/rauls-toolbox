@@ -142,13 +142,14 @@ it('a newer Raul shows what is new, and is downloaded, installed and taken back'
   await browser.click('button', 'Install 0.5.0')
   await yes('Install')
   await browser.shows('Version 0.5.0', '.ui-row')
-  await browser.shows('You have the newest release')
+  /* what the look said was about the version that ran then */
+  assert.ok(!(await browser.text()).includes('You have the newest release'))
+  assert.ok(!(await browser.text()).includes('A build uses all the processors'))
   await browser.click('button', 'Look for a newer one')
   await browser.shows('You have the newest release')
   await browser.click('button', 'Go back to 0.4.0')
   await yes('Go back')
   await browser.shows('Version 0.4.0', '.ui-row')
-  /* what the look said was about the version that ran then */
   assert.ok(!(await browser.text()).includes('You have the newest release'))
   await browser.click('button', 'Look for a newer one')
   await browser.shows('Get 0.5.0', 'button')
@@ -416,6 +417,18 @@ it('the search opens a page, a mod, a plugin and a command with the keyboard, an
   await search('raul doctor', 'raul doctor')
   await browser.type(ENTER)
   await browser.shows('Start')
+})
+
+it('the list of the keys is opened and closed with the keyboard', async () => {
+  await browser.run(() => {
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }))
+  })
+  await browser.type('shortcuts')
+  await browser.shows('Show the keys', `${DIALOG} [aria-selected="true"]`)
+  await browser.type(ENTER)
+  await browser.shows('Back and forward through the pages', DIALOG)
+  await browser.type(ESCAPE)
+  await noDialog()
 })
 
 it('a page that is a design only says so, and the arrows go back and forward through the pages', async () => {

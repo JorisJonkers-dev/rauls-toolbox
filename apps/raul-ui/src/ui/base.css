@@ -13,6 +13,10 @@
     overflow: hidden;
   }
 
+  html {
+    scrollbar-color: var(--ctl) transparent;
+  }
+
   body {
     background: var(--ui-desk);
     color: var(--text);
