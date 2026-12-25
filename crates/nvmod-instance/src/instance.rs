@@ -278,12 +278,6 @@ impl NvmodInstance {
         Ok(names)
     }
 
-    /// The names of the profile folders that can be read, sorted.
-    #[must_use]
-    pub fn profiles(&self) -> Vec<String> {
-        self.profile_names().unwrap_or_default()
-    }
-
     /// The profile a command works on: `wanted` when given and present, else the active Profile (the one
     /// `nvmod profile select` recorded, or the only profile there is).
     ///
