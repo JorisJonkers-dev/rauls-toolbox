@@ -259,7 +259,8 @@ fn prepare(req: &TtwRequest, profile: &mut String) -> Result<Ready, (TtwErrorCod
                 return Err((
                     MissingInput,
                     format!(
-                        "{} is inside the Instance in {}; without `--folder` the files become a Mod of it",
+                        "{} is inside the Instance in {}; choose a folder outside it, or leave out `--folder` to add the files as a \
+                         Mod of it",
                         folder.display(),
                         instance.display()
                     ),
