@@ -96,6 +96,18 @@ impl<'a> Reader<'a> {
         (0..n).map(|_| self.i32()).collect()
     }
 
+    /// That many numbers, when there are so many left.
+    pub(crate) fn u16s(&mut self, what: &'static str, count: u16) -> Result<Vec<u16>> {
+        self.check_count(what, u32::from(count), 2)?;
+        (0..count).map(|_| self.u16()).collect()
+    }
+
+    /// That many numbers, when there are so many left.
+    pub(crate) fn floats(&mut self, what: &'static str, count: u32) -> Result<Vec<f32>> {
+        let count = self.check_count(what, count, 4)?;
+        (0..count).map(|_| self.f32()).collect()
+    }
+
     pub(crate) fn f32s<const N: usize>(&mut self) -> Result<[f32; N]> {
         let mut out = [0.0_f32; N];
         for v in &mut out {

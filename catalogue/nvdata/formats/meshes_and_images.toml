@@ -75,3 +75,31 @@ title = "Write and read an empty water surface in a mesh of distant terrain"
 status = "implemented"
 notes = "A terrain block NIF with a placeholder water shape keeps it between the terrain and the water, and reads back."
 evidence = ["crates/nvdata-nif/src/terrain.rs"]
+
+[[item]]
+id = "nif_skeleton_and_skin"
+title = "Read the skeleton of a mesh, and which bones move which part of it"
+status = "implemented"
+notes = "A model gives its tree of nodes, its parts with the node each hangs from, and the bones, weights, partitions and body parts of a skin, and writes and reads back equal (specs/nif/skins-and-animations.md)."
+evidence = ["crates/nvdata-nif/src/figure.rs"]
+
+[[item]]
+id = "nif_animations"
+title = "Read the animations of a file with their text keys"
+status = "implemented"
+notes = "A file gives its sequences with a track for each thing they move, for every kind of key and for compressed splines, and writes and reads back equal."
+evidence = ["crates/nvdata-nif/src/motion.rs"]
+
+[[item]]
+id = "nif_track_values"
+title = "Tell where an animated part is at any time, the same on every system"
+status = "implemented"
+notes = "The value of a track at, between, before and after its keys is a pure function with the same bits everywhere, checked against numbers worked out by hand. How the game combines the curves is a hypothesis with open observation requests."
+evidence = ["crates/nvdata-nif/src/motion/value.rs"]
+
+[[item]]
+id = "nif_motion_hostile_input"
+title = "Refuse a damaged skeleton, skin or animation with the reason"
+status = "implemented"
+notes = "A tree that contains itself, a bone, vertex or corner that is not there, a key out of order and a count beyond the file are typed errors, never a panic, and memory has a limit."
+evidence = ["crates/nvdata-nif/src/links.rs"]

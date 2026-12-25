@@ -9,7 +9,9 @@ cargo +nightly fuzz run --fuzz-dir crates/nvdata-nif/fuzz model -- -max_total_ti
 | Target | Calls | Beyond "does not panic" |
 | --- | --- | --- |
 | `model` | `Model::read`, on a sound file with the words that the input names changed, or on the input as it is | A model that reads is within the limits, every triangle has its vertices, every number is finite, and its parts come back the same from a file of their own |
+| `figure` | `Figure::read` and `Skin::influences`, in the same two ways | Every number of a node, a bone, a vertex or a corner is one that is there, and the figure comes back the same from a file of its own |
+| `motion` | `Motion::read` and `Track::at`, in the same two ways | Every value is finite at every time and the same when it is asked for again, and the animations come back the same from a file of their own |
 
 The container itself and the reader of LOD blocks have their targets in `fuzz/lodwright`.
 
-`seeds/model/` is made by the test `the_committed_fuzz_seeds_are_the_generated_ones` of `nvdata-nif`. `UPDATE_GOLDEN=1` writes the files anew.
+`seeds/` is made by the test `the_committed_fuzz_seeds_are_the_generated_ones` of `nvdata-nif`. `UPDATE_GOLDEN=1` writes the files anew.

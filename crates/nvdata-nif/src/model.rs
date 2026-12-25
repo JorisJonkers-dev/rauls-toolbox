@@ -6,7 +6,7 @@
 //! left out, and [`Model::left_out`] names it.
 
 mod property;
-mod write;
+pub(crate) mod write;
 
 use std::borrow::Cow;
 use std::collections::HashSet;
@@ -16,6 +16,7 @@ use crate::block::{Body, GeometryData, NiNode, NiTriShape, read_node, read_tri_s
 use crate::error::NifError;
 use crate::file::NifFile;
 use crate::io::Reader;
+use crate::links::{Links, Result, wrong};
 use property::Look;
 
 /// The most vertices of one model. A block of vertices has 65,535 at most, but many shapes may name one block, so a
@@ -32,12 +33,8 @@ pub const MAX_PARTS: usize = 1 << 13;
 /// The most properties of one shape. There is one of each type, and the game has some ten types.
 const MAX_PROPERTIES: usize = 64;
 
-/// The longest name of a block type that [`LeftOut::kind`] repeats, in bytes.
-const MAX_KIND: usize = 64;
-
-/// The newest stream that is read: the second user version of Fallout: New Vegas. A later one belongs to a later game,
-/// whose shapes name their textures in another way.
-const NEWEST_STREAM: u32 = 34;
+/// The flag of a node or a shape that is not shown (claim M1).
+pub(crate) const HIDDEN: u32 = 1;
 
 /// Blocks that begin like a `NiNode` and only group what is below them (claim M2).
 const NODES: [&[u8]; 4] = [
@@ -62,7 +59,8 @@ pub struct Model {
 /// One shape of a model.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct ModelPart {
-    /// From the space of the part to that of the model.
+    /// From the space of the part to that of the model, or to that of its node in a
+    /// [`Figure`](crate::figure::Figure).
     pub transform: Transform,
     /// The places of the vertices, in units of the game.
     pub positions: Vec<[f32; 3]>,
@@ -164,7 +162,7 @@ impl Transform {
         }
     }
 
-    fn of(av: &crate::block::AvObject) -> Self {
+    pub(crate) fn of(av: &crate::block::AvObject) -> Self {
         let r = &av.rotation;
         Self {
             rotation: [[r[0], r[1], r[2]], [r[3], r[4], r[5]], [r[6], r[7], r[8]]],
@@ -173,7 +171,7 @@ impl Transform {
         }
     }
 
-    fn is_finite(&self) -> bool {
+    pub(crate) fn is_finite(&self) -> bool {
         self.rotation.as_flattened().iter().all(|n| n.is_finite())
             && self.scale.is_finite()
             && self.translation.iter().all(|n| n.is_finite())
@@ -247,8 +245,6 @@ impl From<NifError> for ModelError {
     }
 }
 
-type Result<T> = std::result::Result<T, ModelError>;
-
 impl Model {
     /// Reads the model of a file. Bytes behind the footer are ignored, as [`NifFile::read_ignoring_trailing_bytes`]
     /// does it.
@@ -268,95 +264,62 @@ impl Model {
     /// which could be a circle, names one that is not there or is of another type, is too short, has a number that is
     /// not finite, or a triangle without its vertices, and when the model has more than [`MAX_PARTS`], [`MAX_VERTICES`] or [`MAX_TRIANGLES`].
     pub fn of(file: &NifFile) -> Result<Self> {
-        let stream = file.header.profile().user_version2;
-        if stream > NEWEST_STREAM {
-            return Err(ModelError::LaterGame(stream));
-        }
-        let mut walk = Walk {
-            file,
-            model: Self::default(),
-            seen: HashSet::new(),
-            told: HashSet::new(),
-            vertices: 0,
-            triangles: 0,
-        };
+        let mut walk = Walk::new(file)?;
         // The next one is at the end.
         let mut waiting = Vec::new();
         for root in file.roots.iter().rev() {
-            if let Some(block) = walk.link(0, *root)? {
+            if let Some(block) = walk.links.link(0, *root)? {
                 waiting.push((block, Transform::default()));
             }
         }
         while let Some((block, outer)) = waiting.pop() {
             walk.visit(block, &outer, &mut waiting)?;
         }
-        Ok(walk.model)
+        Ok(Self {
+            parts: walk.parts,
+            left_out: walk.links.left_out,
+        })
     }
 }
 
 /// The way through the tree of a file.
-struct Walk<'a> {
-    file: &'a NifFile,
-    model: Model,
+pub(crate) struct Walk<'a> {
+    pub links: Links<'a>,
+    parts: Vec<ModelPart>,
     /// The nodes and the shapes.
     seen: HashSet<usize>,
-    /// The blocks that are in [`Model::left_out`].
-    told: HashSet<usize>,
+    shapes: usize,
     vertices: usize,
     triangles: usize,
 }
 
-const fn wrong(block: usize, what: &'static str) -> ModelError {
-    ModelError::Block { block, what }
-}
-
 impl<'a> Walk<'a> {
-    /// The block that another one names.
-    fn link(&self, from: usize, link: i32) -> Result<Option<usize>> {
-        if link == -1 {
-            return Ok(None);
+    pub(crate) fn new(file: &'a NifFile) -> Result<Self> {
+        Ok(Self {
+            links: Links::new(file)?,
+            parts: Vec::new(),
+            seen: HashSet::new(),
+            shapes: 0,
+            vertices: 0,
+            triangles: 0,
+        })
+    }
+
+    /// Notes that the way comes to a block, which may happen once.
+    pub(crate) fn enter(&mut self, block: usize) -> Result<()> {
+        if self.seen.insert(block) {
+            Ok(())
+        } else {
+            Err(wrong(block, "is in the tree twice"))
         }
-        let block = usize::try_from(link).ok();
-        let there = block.filter(|block| *block < self.file.blocks.len());
-        there
-            .map(Some)
-            .ok_or(wrong(from, "names a block that is not there"))
-    }
-
-    fn body(&self, block: usize) -> &'a Body {
-        &self.file.blocks[block].body
-    }
-
-    /// The name of the type of a block. A file that was made in code may have a number without one.
-    fn kind(&self, block: usize) -> &'a [u8] {
-        let index = usize::from(self.file.blocks[block].type_index);
-        let types = &self.file.header.block_types;
-        types.get(index).map_or(b"", Vec::as_slice)
-    }
-
-    fn leave_out(&mut self, block: usize, why: Why) {
-        if !self.told.insert(block) {
-            return;
-        }
-        let kind = self.kind(block);
-        let kind = String::from_utf8_lossy(&kind[..kind.len().min(MAX_KIND)]).into_owned();
-        self.model.left_out.push(LeftOut { block, kind, why });
-    }
-
-    /// Names the block of a link, when there is one.
-    fn leave_out_link(&mut self, from: usize, link: i32, why: Why) -> Result<()> {
-        if let Some(block) = self.link(from, link)? {
-            self.leave_out(block, why);
-        }
-        Ok(())
     }
 
     /// The fields that a block of this type begins with, when it is a node that only groups.
-    fn node(&self, block: usize) -> Result<Option<Cow<'a, NiNode>>> {
-        let profile = self.file.header.profile();
-        Ok(match self.body(block) {
+    pub(crate) fn node(&self, block: usize) -> Result<Option<Cow<'a, NiNode>>> {
+        let profile = self.links.profile();
+        Ok(match self.links.body(block) {
             Body::Node(node) => Some(Cow::Borrowed(node)),
-            Body::Opaque(bytes) if NODES.contains(&self.kind(block)) => {
+            Body::Opaque(bytes) if NODES.contains(&self.links.kind(block)) => {
                 let node = read_node(&mut Reader::new(bytes), profile);
                 Some(Cow::Owned(node.map_err(|_| misfit(block))?))
             }
@@ -365,11 +328,11 @@ impl<'a> Walk<'a> {
     }
 
     /// The same for a shape.
-    fn shape(&self, block: usize) -> Result<Option<Cow<'a, NiTriShape>>> {
-        let profile = self.file.header.profile();
-        Ok(match self.body(block) {
+    pub(crate) fn shape(&self, block: usize) -> Result<Option<Cow<'a, NiTriShape>>> {
+        let profile = self.links.profile();
+        Ok(match self.links.body(block) {
             Body::TriShape(shape) | Body::TriStrips(shape) => Some(Cow::Borrowed(shape)),
-            Body::Opaque(bytes) if self.kind(block) == SEGMENTED_SHAPE => {
+            Body::Opaque(bytes) if self.links.kind(block) == SEGMENTED_SHAPE => {
                 let shape = read_tri_shape(&mut Reader::new(bytes), profile);
                 Some(Cow::Owned(shape.map_err(|_| misfit(block))?))
             }
@@ -383,27 +346,29 @@ impl<'a> Walk<'a> {
         outer: &Transform,
         waiting: &mut Vec<(usize, Transform)>,
     ) -> Result<()> {
-        if !self.seen.insert(block) {
-            return Err(wrong(block, "is in the tree twice"));
-        }
+        self.enter(block)?;
         if let Some(node) = self.node(block)? {
             let Some(transform) = self.place(block, &node.av, outer)? else {
                 return Ok(());
             };
             for property in &node.av.properties {
-                self.leave_out_link(block, *property, Why::Property)?;
+                self.links.leave_out_link(block, *property, Why::Property)?;
             }
             for child in node.children.iter().rev() {
-                if let Some(child) = self.link(block, *child)? {
+                if let Some(child) = self.links.link(block, *child)? {
                     waiting.push((child, transform));
                 }
             }
         } else if let Some(shape) = self.shape(block)? {
             if let Some(transform) = self.place(block, &shape.av, outer)? {
-                self.part(block, &shape, transform)?;
+                if self.links.link(block, shape.skin_instance)?.is_some() {
+                    self.links.leave_out(block, Why::Skin);
+                } else if let Some(part) = self.part(block, &shape, transform)? {
+                    self.parts.push(part);
+                }
             }
         } else {
-            self.leave_out(block, Why::Unknown);
+            self.links.leave_out(block, Why::Unknown);
         }
         Ok(())
     }
@@ -415,32 +380,44 @@ impl<'a> Walk<'a> {
         av: &crate::block::AvObject,
         outer: &Transform,
     ) -> Result<Option<Transform>> {
-        // Claim M1.
-        const HIDDEN: u32 = 1;
         if av.flags & HIDDEN != 0 {
-            self.leave_out(block, Why::Hidden);
+            self.links.leave_out(block, Why::Hidden);
             return Ok(None);
         }
-        self.leave_out_link(block, av.net.controller, Why::Movement)?;
-        self.leave_out_link(block, av.collision_object, Why::Physics)?;
+        self.whole(block, av, outer).map(Some)
+    }
+
+    /// The same whether it is hidden or not.
+    pub(crate) fn whole(
+        &mut self,
+        block: usize,
+        av: &crate::block::AvObject,
+        outer: &Transform,
+    ) -> Result<Transform> {
+        self.links
+            .leave_out_link(block, av.net.controller, Why::Movement)?;
+        self.links
+            .leave_out_link(block, av.collision_object, Why::Physics)?;
         let transform = outer.after(&Transform::of(av));
         if transform.is_finite() {
-            Ok(Some(transform))
+            Ok(transform)
         } else {
             Err(wrong(block, "has a place that is no number"))
         }
     }
 
-    fn part(&mut self, block: usize, shape: &NiTriShape, transform: Transform) -> Result<()> {
-        if self.link(block, shape.skin_instance)?.is_some() {
-            self.leave_out(block, Why::Skin);
-            return Ok(());
-        }
-        let Some(data) = self.link(block, shape.data)? else {
-            self.leave_out(block, Why::Empty);
-            return Ok(());
+    /// What can be drawn of a shape, whatever moves it. Nothing when it has no triangle.
+    pub(crate) fn part(
+        &mut self,
+        block: usize,
+        shape: &NiTriShape,
+        transform: Transform,
+    ) -> Result<Option<ModelPart>> {
+        let Some(data) = self.links.link(block, shape.data)? else {
+            self.links.leave_out(block, Why::Empty);
+            return Ok(None);
         };
-        let (geometry, triangles) = match self.body(data) {
+        let (geometry, triangles) = match self.links.body(data) {
             Body::TriShapeData(data) => {
                 let triangles = data.triangles.as_deref().unwrap_or_default();
                 (&data.geometry, Cow::Borrowed(triangles))
@@ -450,12 +427,13 @@ impl<'a> Walk<'a> {
         };
         let positions = geometry.vertices.as_deref().unwrap_or_default();
         if triangles.is_empty() {
-            self.leave_out(block, Why::Empty);
-            return Ok(());
+            self.links.leave_out(block, Why::Empty);
+            return Ok(None);
         }
-        if self.model.parts.len() == MAX_PARTS {
+        if self.shapes == MAX_PARTS {
             return Err(wrong(block, "gives the model more parts than are read"));
         }
+        self.shapes += 1;
         self.vertices += positions.len();
         self.triangles += triangles.len();
         if self.vertices > MAX_VERTICES || self.triangles > MAX_TRIANGLES {
@@ -463,7 +441,7 @@ impl<'a> Walk<'a> {
         }
         check(data, geometry, positions, &triangles)?;
         let look = self.look(block, shape)?;
-        self.model.parts.push(ModelPart {
+        Ok(Some(ModelPart {
             transform,
             positions: positions.to_vec(),
             normals: geometry.normals.clone(),
@@ -474,8 +452,7 @@ impl<'a> Walk<'a> {
             unlit: look.unlit,
             double_sided: look.double_sided,
             alpha: look.alpha,
-        });
-        Ok(())
+        }))
     }
 
     /// What the properties of a shape say.
@@ -485,19 +462,20 @@ impl<'a> Walk<'a> {
             return Err(wrong(block, "has more properties than are read"));
         }
         for link in &shape.av.properties {
-            let Some(property) = self.link(block, *link)? else {
+            let Some(property) = self.links.link(block, *link)? else {
                 continue;
             };
-            let set = look.read(self.kind(property), self.body(property));
+            let set = look.read(self.links.kind(property), self.links.body(property));
             match set.map_err(|_| misfit(property))? {
                 property::Read::Whole => {}
-                property::Read::Unknown => self.leave_out(property, Why::Property),
+                property::Read::Unknown => self.links.leave_out(property, Why::Property),
                 property::Read::TextureSet(link) => {
-                    let Some(set) = self.link(property, link)? else {
+                    let Some(set) = self.links.link(property, link)? else {
                         continue;
                     };
-                    look.textures = property::texture_set(self.kind(set), self.body(set))
-                        .map_err(|what| wrong(set, what))?;
+                    look.textures =
+                        property::texture_set(self.links.kind(set), self.links.body(set))
+                            .map_err(|what| wrong(set, what))?;
                 }
             }
         }

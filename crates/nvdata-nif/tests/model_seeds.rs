@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The seeds of the fuzz target `model`.
+//! The seeds of the fuzz targets.
 
 use std::path::Path;
 
-/// One input for each file. What it does is in the target: a word of a sound file is changed, at six places in it.
-fn seeds() -> Vec<Vec<u8>> {
+/// One input for each file. What it does is in the target: a word of a sound file is changed, at six places in it that
+/// are so far from each other.
+fn seeds(apart: u16) -> Vec<Vec<u8>> {
     let changes = (2_u16..8).flat_map(|at| {
-        let place = (at * 96).to_le_bytes();
+        let place = (at * apart).to_le_bytes();
         [[0xff; 4], [2, 0, 0, 0]].map(|word| [&[0], &place[..], &word].concat())
     });
     // One without a change, and one that is no file.
@@ -17,14 +18,19 @@ fn seeds() -> Vec<Vec<u8>> {
 /// `UPDATE_GOLDEN=1` writes them.
 #[test]
 fn the_committed_fuzz_seeds_are_the_generated_ones() {
-    let mut folder = Path::new(env!("CARGO_MANIFEST_DIR")).to_path_buf();
-    folder.extend(["fuzz", "seeds", "model"]);
-    for (number, bytes) in seeds().iter().enumerate() {
-        let path = folder.join(format!("{number:02}"));
-        if std::env::var_os("UPDATE_GOLDEN").is_some() {
-            std::fs::create_dir_all(&folder).unwrap();
-            std::fs::write(&path, bytes).unwrap();
+    for (target, apart) in [("model", 96), ("figure", 180), ("motion", 350)] {
+        let mut folder = Path::new(env!("CARGO_MANIFEST_DIR")).to_path_buf();
+        folder.extend(["fuzz", "seeds", target]);
+        for (number, bytes) in seeds(apart).iter().enumerate() {
+            let path = folder.join(format!("{number:02}"));
+            if std::env::var_os("UPDATE_GOLDEN").is_some() {
+                std::fs::create_dir_all(&folder).unwrap();
+                std::fs::write(&path, bytes).unwrap();
+            }
+            assert!(
+                std::fs::read(&path).unwrap() == *bytes,
+                "{target} {number:02}"
+            );
         }
-        assert!(std::fs::read(&path).unwrap() == *bytes, "{number:02}");
     }
 }
