@@ -111,9 +111,10 @@ impl Table {
         while !self.seats.last().is_some_and(Seat::plays) {
             assert!(self.net.time() < end, "it does not get in");
             self.step(|_| true);
-            // On a bad network each try to knock can be lost. Then the player tries again.
+            // On a bad network every try to knock can be lost. Then both layers give up, and the player tries again.
             let last = self.seats.last().unwrap();
-            if last.link.links.ended() == Some(Ended::NoAnswer) {
+            let silent = SessionEvent::Over(WhyOver::Silent);
+            if last.link.links.ended() == Some(Ended::NoAnswer) || last.said.contains(&silent) {
                 self.seats.pop();
                 self.knock();
             }
