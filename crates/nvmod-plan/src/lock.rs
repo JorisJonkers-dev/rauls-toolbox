@@ -498,30 +498,50 @@ mod tests {
         assert!(source.1.get(), "the second one cannot take its turn");
     }
 
+    /// Lets the holder let go when something is asked: its file goes, and the folder when it is empty then.
+    struct LetsGo<'a> {
+        root: &'a Path,
+        /// When this process is asked about, before it takes its turn. Else when the holder is.
+        before_the_turn: bool,
+    }
+
+    impl LetsGo<'_> {
+        fn let_go(&self) {
+            let file = self.root.join(LOCK_FILE);
+            let _ = fs::remove_file(&file);
+            let _ = fs::remove_dir(file.parent().unwrap());
+        }
+    }
+
+    impl ProcessSource for LetsGo<'_> {
+        fn snapshot(&self) -> Option<Vec<nvbase_process::ProcessEntry>> {
+            if !self.before_the_turn {
+                self.let_go();
+            }
+            Some(Vec::new())
+        }
+
+        fn started(&self, _: u32) -> Option<nvbase_process::Started> {
+            if self.before_the_turn {
+                self.let_go();
+            }
+            None
+        }
+    }
+
     #[test]
     fn a_holder_that_lets_go_at_that_moment_is_no_error() {
-        /// Lets the holder let go whenever something is asked: its file goes, and the folder that it made.
-        struct LetsGo<'a>(&'a Path);
-        impl ProcessSource for LetsGo<'_> {
-            fn snapshot(&self) -> Option<Vec<nvbase_process::ProcessEntry>> {
-                let file = self.0.join(LOCK_FILE);
-                let _ = fs::remove_file(&file);
-                let _ = fs::remove_dir(file.parent().unwrap());
-                Some(Vec::new())
-            }
-
-            fn started(&self, _: u32) -> Option<nvbase_process::Started> {
-                self.snapshot().and(None)
-            }
+        for before_the_turn in [true, false] {
+            let dir = TempDir::new("lock-let-go");
+            write_lock(&dir, 4242);
+            let source = LetsGo {
+                root: dir.path(),
+                before_the_turn,
+            };
+            let mine = InstanceLock::acquire_with(dir.path(), "stage", &source).unwrap();
+            assert_eq!(mine.took_over, None, "nobody held it any more");
+            assert_eq!(InstanceLock::read(dir.path()).unwrap().command, "stage");
         }
-        let dir = TempDir::new("lock-let-go");
-        // The folder goes before this one takes its turn, and then the lock file while it asks about the holder.
-        let lock = InstanceLock::acquire_with(dir.path(), "stage", &LetsGo(dir.path())).unwrap();
-        drop(lock);
-        write_lock(&dir, 4242);
-        let mine = InstanceLock::acquire_with(dir.path(), "stage", &LetsGo(dir.path())).unwrap();
-        assert_eq!(mine.took_over, None);
-        assert_eq!(InstanceLock::read(dir.path()).unwrap().command, "stage");
     }
 
     // The system cannot say whether the holder runs: the lock is kept rather than taken over by guesswork.
