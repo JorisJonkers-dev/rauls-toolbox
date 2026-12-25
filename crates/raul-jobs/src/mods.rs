@@ -10,6 +10,8 @@ use std::sync::Arc;
 use nvbase_jobs::CancelToken;
 use nvmod_api::Progress;
 use nvmod_api::mods::{self as api, CategoryRef, Change, Edit, EditReport, SeparatorOp};
+use nvmod_instance::NvmodInstance;
+use raul_core::versions::versions_holding;
 use raul_job::{Job, JobSpec, SpecError};
 use serde::Serialize;
 
@@ -253,6 +255,8 @@ fn listed(output: api::ListOutput) -> ModsListed {
                         name: category.name,
                     })
                     .collect(),
+                version: found.version,
+                note: found.note,
                 generated: found.generated,
             })
             .collect(),
@@ -287,9 +291,16 @@ fn listed_text(list: &ModsListed) -> String {
                 format!("  [{}]", names.collect::<Vec<_>>().join(", "))
             }
         };
+        let or_empty = |text: &Option<String>, before: &str| {
+            text.as_ref()
+                .map_or_default(|text| format!("{before}{text}"))
+        };
         format!(
-            "{:>4} {mark} {}{note}{categories}",
-            entry.position, entry.name
+            "{:>4} {mark} {}{}{note}{categories}{}",
+            entry.position,
+            entry.name,
+            or_empty(&entry.version, " "),
+            or_empty(&entry.note, "  note: "),
         )
     }));
     lines.join("\n")
@@ -301,7 +312,7 @@ fn list(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
         &["mods", "list"],
         "List the Mods of a Profile in the order of their priority.",
         "Lists the Mod list of a Profile, the highest priority first: the Mod at the top wins a file that several \
-         Mods have. Each line has the position, the name and the categories of the Mod, the main one first. `+` marks an enabled Mod, `-` a disabled one and `*` an entry that is not a Mod of this Instance. \
+         Mods have. Each line has the position, the name, the version, the categories (the main one first) and the note of the Mod. `+` marks an enabled Mod, `-` a disabled one and `*` an entry that is not a Mod of this Instance. \
          With --category, only the Mods of that category. It reads only.",
         PAGE,
     )
@@ -421,6 +432,53 @@ fn reorder(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     )
 }
 
+/// A report of a removal with the saved versions that still list the Mod.
+#[derive(Debug, Serialize)]
+struct Removed {
+    #[serde(flatten)]
+    report: EditReport,
+    /// Each Profile with saved versions that list the Mod, and how many.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    in_versions: Vec<(String, usize)>,
+}
+
+impl Removed {
+    fn of(folder: &Path, report: EditReport) -> Self {
+        let in_versions = NvmodInstance::open_read_only(folder)
+            .ok()
+            .and_then(|instance| {
+                let profiles = instance.profile_names().ok()?;
+                Some(
+                    profiles
+                        .into_iter()
+                        .map(|profile| {
+                            let versions = versions_holding(&instance, &profile, &report.name);
+                            (profile, versions)
+                        })
+                        .filter(|(_, versions)| *versions > 0)
+                        .collect(),
+                )
+            })
+            .unwrap_or_default();
+        Self {
+            report,
+            in_versions,
+        }
+    }
+
+    fn shown(&self) -> Shown {
+        let mut shown = edit_shown(&self.report);
+        if !shown.lines.is_empty() {
+            shown
+                .lines
+                .extend(self.in_versions.iter().map(|(profile, versions)| {
+                    format!("saved versions of the Profile `{profile}` that need it: {versions}")
+                }));
+        }
+        shown
+    }
+}
+
 /// `mods remove`.
 fn remove(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<ModRemoveRequest, Changed>(
@@ -429,7 +487,7 @@ fn remove(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
         &help(
             "Removes a Mod: its folder goes to the trash of the Instance, its line leaves the Mod list and its \
              plugins leave the Load order. It is refused when active plugins of other Mods need its plugins, unless \
-             --force is given.",
+             --force is given. The plan says how many saved versions of a Profile still list it.",
         ),
         PAGE,
     )
@@ -447,9 +505,14 @@ fn remove(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
                 force: request.force,
                 dry_run,
             };
-            api::remove(&remove, progress, cancel)
+            Ok(match api::remove(&remove, progress, cancel)? {
+                nvmod_api::Outcome::Done(report) => {
+                    nvmod_api::Outcome::Done(Removed::of(folder, report))
+                }
+                nvmod_api::Outcome::Cancelled => nvmod_api::Outcome::Cancelled,
+            })
         },
-        edit_shown,
+        Removed::shown,
     )
 }
 

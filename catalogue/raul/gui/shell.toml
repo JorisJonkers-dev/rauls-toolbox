@@ -4,23 +4,22 @@
 id = "gui.shell"
 title = "The shell"
 origin = "ours"
-reach = "old programs"
-notes = "The window works only with its demo, so nothing reaches these features yet."
+notes = "The old window had it. The window in apps/raul-desktop is checked for it page by page."
 
 [[item]]
 id = "pages_in_order"
 title = "See every page in a fixed order"
-status = "implemented"
+status = "missing"
 
 [[item]]
 id = "number_keys"
 title = "Open a page with its number key"
-status = "implemented"
+status = "missing"
 
 [[item]]
 id = "fits_window"
 title = "Use every page at the smallest and at a large window size"
-status = "implemented"
+status = "missing"
 
 [[item]]
 id = "snapshots"
@@ -31,12 +30,12 @@ retired = "No test compares pictures: they change with every change of the look.
 [[item]]
 id = "overlays_by_keyboard"
 title = "Open and close the palette and the list of shortcuts with the keyboard"
-status = "implemented"
+status = "missing"
 
 [[item]]
 id = "theme_contrast"
 title = "Read the text well on every background"
-status = "implemented"
+status = "missing"
 
 [[item]]
 id = "fonts_licensed"
@@ -47,4 +46,4 @@ reason = "a rule of the code, not something a player can do"
 [[item]]
 id = "plain_errors"
 title = "Read every error in plain words"
-status = "implemented"
+status = "missing"

@@ -239,42 +239,6 @@ fn tree(name: &str, files: &[(&str, &str)]) -> nvdata_testkit::TempDir {
 }
 
 #[test]
-#[ignore = "crates/raul-gui (the window, a nested workspace of the old repository) is not in this repository yet"]
-fn the_guard_covers_the_gui_workspace() {
-    let gui = toolbox_crates().join("raul-gui");
-    assert!(
-        gui.join("crates").is_dir(),
-        "the GUI workspace moved; point the guard at it"
-    );
-    let dir = tree(
-        "guard-nested",
-        &[
-            ("raul-gui/src/main.rs", "use std::process::Command;"),
-            (
-                "raul-gui/crates/raul-ui-service/src/exec.rs",
-                "#![allow(clippy::disallowed_methods)]",
-            ),
-            (
-                "raul-gui/crates/raul-runner/src/lib.rs",
-                "use std::process::Command;",
-            ),
-            (
-                "raul-gui/crates/raul-ui-model/src/lib.rs",
-                "pub struct Route;",
-            ),
-        ],
-    );
-    assert_eq!(
-        offenders(dir.path(), &[]),
-        [
-            "raul-gui/crates/raul-runner/src/lib.rs",
-            "raul-gui/crates/raul-ui-service/src/exec.rs",
-            "raul-gui/src/main.rs",
-        ]
-    );
-}
-
-#[test]
 fn the_guard_finds_every_way_to_start_a_process() {
     let dir = tree(
         "guard-catches",

@@ -4346,10 +4346,14 @@ export interface ModsListOutcomeModLine {
   kind: string
   /** The name of its folder. */
   name: string
+  /** Its note. */
+  note?: string | null
   /** Its position, 1 at the top. The Mod at the top has the highest priority and wins a file that several have. */
   position: number
   /** `enabled`, `disabled`, or another word for an entry that is not a Mod of this Instance. */
   state: string
+  /** Its version, when its archive or a page said one. */
+  version?: string | null
 }
 
 /** The Mod list of a Profile. */

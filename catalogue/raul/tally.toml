@@ -18,9 +18,11 @@ paths = [
   "crates/raul-modlist",
   "crates/raul-runner",
   "crates/raul-testkit",
-  "crates/raul-ui-model",
-  "crates/raul-ui-service",
 ]
+
+# The tests of the jobs show features of more than one catalogue, so each catalogue lists its own here.
+[[map]]
+files = "catalogue/raul/covers.d/*.tsv"
 
 [areas]
 setup = "First-run setup"

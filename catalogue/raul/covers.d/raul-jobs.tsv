@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The features that tests outside the scanned crates show (docs/testing.md).
+test	covers
+crates/raul-jobs/src/doctor.rs::a_finding_is_a_problem_with_exit_1_and_an_install_not_confirmed_is_unverified_with_exit_3	diagnose.doctor.finding
+crates/raul-jobs/src/doctor.rs::the_doctor_job_reports_a_clean_base_copy_on_standard_output_with_exit_0	diagnose.doctor.run
+crates/raul-jobs/src/instance.rs::import_mo2_brings_over_the_mods_the_mod_list_and_the_load_order	setup.import.mo2
+crates/raul-jobs/src/instance.rs::import_mo2_of_a_profile_that_contradicts_itself_is_refused_before_anyone_is_asked	setup.import.review
+crates/raul-jobs/src/instance.rs::import_mo2_refuses_a_folder_that_is_no_mod_organizer_instance_and_an_instance_that_exists	setup.import.missing_folder
+crates/raul-jobs/src/instance.rs::init_refuses_a_folder_that_exists_a_game_that_is_none_and_an_unknown_instance	setup.instance.base_refused
+crates/raul-jobs/src/instance.rs::init_shows_its_plan_and_makes_the_instance_in_the_folder_of_the_settings	setup.instance.create
+crates/raul-jobs/src/mods/tests.rs::the_text_of_the_conflicts_has_the_archives_with_their_files_and_who_wins	mods.conflicts.view
+crates/raul-jobs/src/on_instance.rs::an_instance_in_use_an_unknown_one_and_a_program_without_locks_are_refusals	backup.snapshot.held
+crates/raul-jobs/src/on_instance/backup.rs::a_change_of_the_lists_makes_a_backup_first_when_the_last_one_is_too_old	backup.snapshot.automatic
+crates/raul-jobs/src/packages/tests.rs::an_archive_that_is_not_there_is_refused_before_anything_is_written	mods.install.missing_archive
+crates/raul-jobs/src/packages/tests.rs::install_shows_its_plan_installs_and_undo_removes_the_mod_again	backup.snapshot.undo_install, mods.install.plan_apply
+crates/raul-jobs/src/packages/tests.rs::undo_goes_back_one_change_at_a_time_and_ends_with_a_refusal	backup.snapshot.nothing_to_undo
+crates/raul-jobs/src/profile.rs::create_makes_an_empty_profile_called_default_unless_it_is_named	mods.profile.create, setup.instance.default_profile
+crates/raul-jobs/src/sort/tests.rs::a_sort_writes_the_order_it_showed_and_one_rollback_takes_it_back	mods.sort.preview_apply_undo

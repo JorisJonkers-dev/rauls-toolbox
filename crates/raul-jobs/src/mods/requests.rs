@@ -396,6 +396,10 @@ pub struct ModLine {
     pub group: Option<String>,
     /// Its categories, the main one first.
     pub categories: Vec<CategoryLine>,
+    /// Its version, when its archive or a page said one.
+    pub version: Option<String>,
+    /// Its note.
+    pub note: Option<String>,
     /// Whether Raul generated the Mod, as it does for the far view.
     pub generated: bool,
 }

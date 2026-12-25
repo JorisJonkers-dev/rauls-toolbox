@@ -1166,6 +1166,12 @@ pub struct CategorisedRow {
     pub row: crate::mods::ModRow,
     /// The categories in `meta.ini`, the primary one first.
     pub categories: Vec<CategoryRef>,
+    /// The version in `meta.ini`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
+    /// The note in `meta.ini`, else its comment.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
     /// Whether the Mod is generated (its `meta.ini` carries the marker of the Toolbox's generated LOD Mod). Such a
     /// Mod is left out of update checks and conflict results. Only written when true.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
@@ -1186,12 +1192,15 @@ pub fn list_categorised(
     crate::mods::list(instance, profile)
         .into_iter()
         .map(|row| {
-            let ids = (row.kind == "mod")
+            let fields = (row.kind == "mod")
                 .then(|| folder_of(&mods, &row.name))
                 .flatten()
                 .and_then(|f| read_limited(&mods.join(f).join("meta.ini")).ok())
-                .and_then(|b| MetaIni::parse(&b).fields().category)
+                .map_or_default(|b| MetaIni::parse(&b).fields());
+            let ids = fields
+                .category
                 .map_or_default(|c| nvmod_mo2::categories::parse_ids(&c));
+            let said = |text: Option<String>| text.filter(|t| !t.trim().is_empty());
             let categories = ids
                 .into_iter()
                 .map(|id| CategoryRef {
@@ -1205,6 +1214,8 @@ pub fn list_categorised(
             CategorisedRow {
                 row,
                 categories,
+                version: said(fields.version),
+                note: said(fields.notes).or_else(|| said(fields.comments)),
                 generated,
             }
         })

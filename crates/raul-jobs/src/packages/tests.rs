@@ -558,6 +558,14 @@ fn a_download_is_listed_installed_hidden_and_forgotten() {
 }
 
 #[test]
+fn an_archive_that_is_not_there_is_refused_before_anything_is_written() {
+    let world = World::new();
+    let gone = json!({"archive": world.folder().join("gone.zip")});
+    let why = world.refused(&["mods", "install"], gone);
+    assert!(why.contains("gone.zip"), "{why}");
+}
+
+#[test]
 fn undo_goes_back_one_change_at_a_time_and_ends_with_a_refusal() {
     let world = World::new();
     let before = world.text("profiles/Default/modlist.txt");

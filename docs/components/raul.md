@@ -96,8 +96,6 @@ a job has started a program through the seam, `raul` waits until that has ended,
 | [`raul-bench`](../../crates/raul-bench/) | seeded | The raul bench suite: load-order sort, plugin reading and a mod install timed on synthetic fixtures. |
 | [`raul-core`](../../crates/raul-core/) | seeded | Orchestration of Raul: game detection, the setup pipeline and its journal, configuration, the pinned masterlist, update and self-update, contracts. Tokens are not stored in a secret store on Linux in this build (three unmaintained packages behind the Secret Service store); see its README. |
 | [`raul-cli-legacy`](../../crates/raul-cli-legacy/) | app | The command line of the old Toolbox (program `raul-legacy`), kept beside `raul-cli`; `raul scene` and `raul bench game` wait for the engine's scene library. |
-| [`raul-ui-model`](../../crates/raul-ui-model/) | service | The toolkit-free view model of the window: pages, wizard state machines, palette, keymap, job table. |
-| [`raul-ui-service`](../../crates/raul-ui-service/) | seeded | The service seam of the Toolbox window: a trait whose real implementation runs the command line of the old Toolbox and reads its `--json` output, a scripted fake, the direct Component jobs and the registry that ties every window action to a command line. The scene-driven jobs (benchmark, stability sweep, location pictures) are behind a `scene` feature that does not build yet. |
 | [`raul-testkit`](../../crates/raul-testkit/) | testkit | The ids of the feature catalogue `catalogue/raul/`, for `covers(...)` in tests. |
 
 ## Tests

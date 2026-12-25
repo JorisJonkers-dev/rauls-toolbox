@@ -16,7 +16,7 @@ change it by hand with `raul plugins`.
 ## How to use it
 
 ```sh
-raul mods list                                      # --category <id> keeps one category
+raul mods list                                      # with version, categories and note; --category <id> keeps one category
 raul mods disable "Pretty Rocks" "Old Roads"        # raul mods enable works the same
 raul mods reorder "Pretty Rocks" --after "Better Roads"    # --top --bottom --before --position <n>
 raul mods conflicts                                 # the files that several Mods have, and who wins; --only <mod>

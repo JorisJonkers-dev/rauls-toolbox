@@ -68,7 +68,7 @@ fn list_shows_the_mods_in_the_order_of_their_priority() {
     assert_eq!(
         done.value["mods"][2],
         json!({"position": 3, "name": "Gamma", "state": "disabled", "kind": "mod", "installed": true,
-               "group": null, "categories": [], "generated": false})
+               "group": null, "categories": [], "version": null, "note": null, "generated": false})
     );
     let none = world.ok(&["mods", "list"], json!({"category": 7}));
     assert_eq!(none.value["mods"], json!([]));
@@ -208,7 +208,8 @@ fn a_mod_is_made_renamed_annotated_and_copied() {
         done.value["changes"],
         json!(["write the note of the Mod `Named`"])
     );
-    assert!(world.text("mods/Named/meta.ini").contains("a made-up note"));
+    let row = world.ok(&["mods", "list"], json!({})).value["mods"][3].clone();
+    assert_eq!(row["note"], "a made-up note");
     let done = world.ok(&["mods", "note"], json!({"name": "Named"}));
     assert_eq!(
         done.value["changes"],
@@ -322,6 +323,44 @@ fn remove_moves_a_mod_to_the_trash_with_its_plugins() {
 }
 
 #[test]
+fn the_list_has_the_version_and_the_note_of_a_mod() {
+    let world = World::new();
+    world.write(
+        "mods/Alpha/meta.ini",
+        b"[General]\nversion=1.2\nnotes=above Beta\n",
+    );
+    world.write(
+        "mods/Beta/meta.ini",
+        b"[General]\nversion=\ncomments=from a friend\n",
+    );
+    let done = world.ok(&["mods", "list"], json!({}));
+    assert_eq!(
+        done.text.lines().skip(1).collect::<Vec<_>>(),
+        [
+            "   1 + Alpha 1.2  note: above Beta",
+            "   2 + Beta  note: from a friend",
+            "   3 - Gamma"
+        ]
+    );
+    assert_eq!(done.value["mods"][0]["version"], "1.2");
+}
+
+#[test]
+fn a_removal_says_how_many_saved_versions_still_list_the_mod() {
+    let world = World::new();
+    world.ok(&["profile", "versions", "save"], json!({"name": "Before"}));
+    let plan = world.plan(&["mods", "remove"], json!({"name": "alpha"}));
+    assert_eq!(
+        plan.changes.last().map(String::as_str),
+        Some("saved versions of the Profile `Default` that need it: 1")
+    );
+    assert!(matches!(
+        world.apply(&["mods", "remove"], plan),
+        Outcome::Completed(_)
+    ));
+}
+
+#[test]
 fn a_plan_to_remove_is_out_of_date_when_the_mod_was_renamed_since() {
     let world = made_up();
     let plan = world.plan(&["mods", "remove"], json!({"name": "Gamma"}));
@@ -398,7 +437,9 @@ fn category_set_changes_the_category_and_nothing_else_and_one_undo_takes_it_back
     assert_eq!(of_roads.value["mods"][0]["name"], "Alpha");
     // `mods.lifecycle.list_priority` and `mods.lifecycle.categories`.
     assert!(
-        of_roads.text.ends_with("\n   1 + Alpha  [Rocks, Roads]"),
+        of_roads
+            .text
+            .ends_with("\n   1 + Alpha 1.0  [Rocks, Roads]"),
         "{}",
         of_roads.text
     );
