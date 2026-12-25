@@ -156,6 +156,33 @@ Three things followed from the first measurement:
 - **Only a run on `main` can fill the cache of the fuzz targets**, so the nightly run has the job as well. The same holds
   for the front end, and for the window since #463.
 
+### When a group fails
+
+A pull request that fails in the queue holds up all that wait behind it: their groups are built anew without it, from the
+start. GitHub takes it out only when `Pipeline Complete` is red, and that waits for every job. Of the 70 runs up to
+25 December 2026, 16:47 UTC, 10 failed:
+
+| Run | First job that failed | End of the run | macOS machine minutes in between |
+| --- | --- | --- | --- |
+| 51811876066 (#461) | after 8 min | after 34 min | 65 |
+| 51747899659 (#412) | after 4 min | after 15 min | 18 |
+| 51746277099 (#406) | after 5 min | after 17 min | 14 |
+| 51696169016 (#365) | after 12 min | after 20 min | 13 |
+| The six others | after 9 to 14 min | after 13 to 17 min | 0 to 6 |
+
+So the tests, the window and the front end are one matrix of jobs, and the first that fails stops the others.
+`Pipeline Complete` is red as before, only sooner. What is lost is a part of the report: a job that was stopped does not say
+what else would have failed. Its own tests a job runs to the end. To see everything at once, set the label `all-os` and run
+all jobs of the pull request again. Clippy and Guard stop nothing. They end within 9 minutes, and in none of the ten runs was
+it one of them that failed.
+
+In two of the ten a test failed that passed in the next run with the same change:
+
+| Test | Where | Why, and its repair |
+| --- | --- | --- |
+| `raul-jobs play::tests::needs::the_raul_that_waits_for_a_game_hears_that_it_has_to_stop` | Linux, #461. It passed on all three systems in the group of #465, which holds #461 | The wish to stop came 200 ms after the start, on a slow machine before the game ran (#475) |
+| `loot-api::api_control a_sort_cancelled_at_its_first_progress_report_stops_within_a_second_and_writes_nothing` | Windows, #424, beside a real failure of the group before it | It took 1.016 s, and its bound was one second (#480) |
+
 ### Runs of groups that the queue gave up
 
 When a pull request leaves the queue, GitHub deletes the branches of its group and of those behind it, and builds the ones

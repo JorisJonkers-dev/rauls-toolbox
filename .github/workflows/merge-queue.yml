@@ -93,10 +93,15 @@ jobs:
         run: bash "$GITHUB_WORKSPACE/.github/scripts/clippy-other-systems.sh"
 
   test:
-    name: Tests (${{ matrix.slice.workspace }} ${{ matrix.slice.part }} of ${{ matrix.slice.parts }}, ${{ matrix.os }})
+    name: >-
+      ${{ matrix.slice.workspace == 'front-end' && 'Front end'
+      || matrix.slice.workspace == 'window' && format('Window ({0})', matrix.os)
+      || format('Tests ({0} {1} of {2}, {3})', matrix.slice.workspace, matrix.slice.part, matrix.slice.parts, matrix.os) }}
     runs-on: ${{ matrix.os }}
     strategy:
-      fail-fast: false
+      # One failure and the pull request drops out, and every group behind it is built anew. That should not wait for macOS
+      # machines. So the first failure stops the others, and that is why the window and the front end are in this matrix too.
+      fail-fast: true
       matrix:
         # Windows needs the most time to build and run the root tests, so they have three parts there.
         include:
@@ -110,6 +115,11 @@ jobs:
           - { os: windows-latest, slice: { workspace: root, part: 2, parts: 3 } }
           - { os: windows-latest, slice: { workspace: root, part: 3, parts: 3 } }
           - { os: windows-latest, slice: { workspace: engine, part: 1, parts: 1 } }
+          # The window itself: built with the front end on every system, and opened on Linux.
+          - { os: ubuntu-latest, slice: { workspace: window } }
+          - { os: macos-latest, slice: { workspace: window } }
+          - { os: windows-latest, slice: { workspace: window } }
+          - { os: ubuntu-latest, slice: { workspace: front-end } }
     env:
       DIR: ${{ matrix.slice.workspace == 'root' && '.' || 'engine' }}
     defaults:
@@ -119,11 +129,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup
+      - if: matrix.slice.workspace == 'window'
+        uses: ./.github/actions/window
+        with:
+          program: "true"
+      - if: matrix.slice.workspace == 'front-end'
+        uses: ./.github/actions/front-end
+      # Everything that is not one of the two is tests, so an entry with a mistake in it fails for want of its part.
+      - if: matrix.slice.workspace != 'window' && matrix.slice.workspace != 'front-end'
+        uses: ./.github/actions/setup
         with:
           tools: aqua:nextest-rs/nextest/cargo-nextest
           cache-key: ${{ matrix.slice.workspace }}
       - name: Tests
+        if: matrix.slice.workspace != 'window' && matrix.slice.workspace != 'front-end'
         working-directory: ${{ env.DIR }}
         run: |
           packages=$(cargo metadata --no-deps --format-version 1 --locked |
@@ -132,36 +151,11 @@ jobs:
           cargo nextest run "${packages[@]}" --tests --cargo-profile ci --profile ci \
             --config-file "$GITHUB_WORKSPACE/.config/nextest.toml"
 
-  front-end:
-    name: Front end
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/front-end
-
-  # The window itself: built with the front end on every system, and opened on Linux.
-  window:
-    name: Window (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/window
-        with:
-          program: "true"
-
   complete:
     # The same name as in pr.yml, so one required check covers both events.
     name: Pipeline Complete
     if: always()
-    needs: [guard, clippy, test, front-end, window]
+    needs: [guard, clippy, test]
     runs-on: ubuntu-latest
     steps:
       - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
