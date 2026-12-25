@@ -6,19 +6,20 @@ use std::sync::Arc;
 
 use nvdata_resolve::{FormId, LocalId};
 use nvsim_core::{
-    Answer, Change, CommandEnvelope, CommandSource, EventSeq, FormKinds, FormTable, Grants,
-    Guarded, PeerId, Permission, Refusal, Schedule, SimLoop, SimWorld, Start, StoreKey, Stores,
-    TickClock,
+    Access, Answer, Change, CommandEnvelope, CommandSource, EventSeq, FormKinds, FormTable, Grants,
+    Guarded, HashState, PeerId, Permission, Refusal, Schedule, SimLoop, SimSystem, SimWorld, Start,
+    StateHash, StoreKey, Stores, SystemId, TickClock,
 };
 use nvsim_testkit::{Plugin, Plugins, schema};
 pub use nvsim_testkit::{id, object, placed};
-use nvsim_world::stores::positions::POSITIONS;
+use nvsim_world::commands::move_;
+use nvsim_world::stores::positions::{POSITIONS, move_reference};
 use nvsim_world::{WorldCommand, WorldEvent};
 
 use crate::commands::{join, leave, steer};
 use crate::stores::players::{PLAYERS, body_of};
-use crate::stores::wishes::halt;
-use crate::{ActorCommand, ActorEvent, Character, CharacterId, Walk};
+use crate::stores::wishes::{WISHES, bodies, halt};
+use crate::{ActorCommand, ActorEvent, Character, CharacterId, Motion, Velocity, Walk};
 
 macro_rules! joined {
     ($($name:ident($command:ty, $event:ty)),*) => {
@@ -130,6 +131,97 @@ pub const fn wants(walk: Walk, around: u16, jump: bool) -> steer::Command {
     }
 }
 
+/// Puts a reference somewhere else, as a door or a script would.
+pub fn puts(reference: FormId, to: [f32; 3]) -> WorldCommand {
+    move_::Command { reference, to }.into()
+}
+
+/// A mover of the tests. Full speed is 2 units in a tick, the ground is at 0 everywhere, and a jump lasts some ticks.
+struct Mover;
+
+/// What the mover keeps of a body.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Moves {
+    way: [f32; 3],
+    on_ground: bool,
+}
+
+/// How the bodies of the last tick moved.
+const MOVES: StoreKey<Moves> = StoreKey::new("test.moves");
+
+impl HashState for Moves {
+    fn hash_state(&self, hash: &mut StateHash) {
+        for number in &self.way {
+            hash.put(number);
+        }
+        hash.put(&self.on_ground);
+    }
+}
+
+impl SimSystem<Event> for Mover {
+    fn id(&self) -> SystemId {
+        SystemId("test.move")
+    }
+
+    fn access(&self) -> Access {
+        let access = Access::new().reads(WISHES).reads(RESTS);
+        access.writes(POSITIONS).writes(MOVES)
+    }
+
+    fn run(&self, change: &mut Change<'_, Event>) {
+        if rests(change) {
+            return;
+        }
+        let bodies = bodies(change);
+        let known = change.read(MOVES).iter().map(|(body, _)| body);
+        let gone: Vec<_> = known
+            .filter(|body| !bodies.iter().any(|(other, ..)| other == body))
+            .collect();
+        for body in gone {
+            change.write(MOVES).remove(body);
+        }
+        for (body, position, wish) in bodies {
+            let before = change.read(MOVES).get(body).copied();
+            let [x, y, z] = position.xyz();
+            let up = match before {
+                Some(before) if before.on_ground && wish.jump => 4.0,
+                Some(before) if !before.on_ground => before.way[2] - 0.25,
+                _ => -0.25,
+            };
+            let [ahead_x, ahead_y] = wish.over_ground().map(|part| part * 2.0);
+            let on_ground = z + up <= 0.0;
+            let up = if on_ground { -z } else { up };
+            move_reference(change, body, [x + ahead_x, y + ahead_y, z + up]).unwrap();
+            let moves = Moves {
+                way: [ahead_x, ahead_y, up],
+                on_ground,
+            };
+            if before != Some(moves) {
+                change.write(MOVES).insert(body, moves);
+            }
+        }
+    }
+}
+
+fn rests(change: &Change<'_, Event>) -> bool {
+    change.read(RESTS).iter().any(|(_, rests)| *rests)
+}
+
+/// What the crate that joins the domains answers for the mover.
+fn motion(change: &Change<'_, Event>, body: FormId) -> Motion {
+    let moves = change.read(MOVES).get(body);
+    let way = moves.map_or([0.0; 3], |moves| moves.way);
+    let velocity = if rests(change) {
+        Velocity::default()
+    } else {
+        Velocity::new(way.map(|units| units * 60.0)).unwrap()
+    };
+    Motion {
+        velocity,
+        on_ground: moves.is_none_or(|moves| moves.on_ground),
+    }
+}
+
 /// A game that starts from generated plugins. What a player may do in a session is granted to every player, and the
 /// rest to the host alone.
 pub struct Game {
@@ -156,14 +248,10 @@ impl Game {
             .with(CommandSource::Input, crate::WRITE)
             .with_everything(CommandSource::Peer(ANN))
             .with_everything(CommandSource::Lab);
-        let world = SimWorld::new(
-            stores(&Arc::new(table)),
-            Schedule::default(),
-            apply,
-            gate,
-            4,
-        )
-        .unwrap();
+        let mut systems = crate::systems(Access::new().reads(MOVES).reads(RESTS), motion);
+        systems.push(Box::new(Mover));
+        let schedule = Schedule::new(systems).unwrap();
+        let world = SimWorld::new(stores(&Arc::new(table)), schedule, apply, gate, 4).unwrap();
         Self {
             sim: SimLoop::new(world, TickClock::default(), Vec::new()),
             sent: 0,
@@ -247,5 +335,6 @@ fn stores(table: &Arc<FormTable>) -> Stores {
     nvsim_world::stores::register(&mut start);
     crate::stores::register(&mut start);
     start.store(RESTS, []);
+    start.store(MOVES, []);
     start.finish().unwrap()
 }

@@ -7,25 +7,28 @@
 //!
 //! A player and the game move a person in the same way: both say with a [`Wish`] what it wants, and one mover reads it.
 //!
-//! What the picture gets of a person is a [`PersonRow`](rows::person::PersonRow).
+//! What the picture gets of a person is a [`PersonRow`].
 
 #![forbid(unsafe_code)]
 
 mod character;
 mod look;
 mod player;
+mod show;
 #[cfg(test)]
 mod testing;
 mod velocity;
 mod wish;
 
-use nvsim_core::{Level, Permission};
+use nvsim_core::{Access, Level, Permission, SimSystem};
 
 pub use character::{Character, CharacterId};
 pub use commands::ActorCommand;
 pub use events::ActorEvent;
 pub use look::{Look, NotALook};
 pub use player::{FIRST, player_of};
+pub use rows::person::{Happened, PersonRow};
+pub use show::{Motion, MotionOf, Show};
 pub use velocity::{NotAVelocity, Velocity};
 pub use wish::{Walk, Wish};
 
@@ -35,6 +38,13 @@ pub const WRITE: Permission = Permission::new("actors", Level::Write);
 /// The permission to say who plays and as whom, `actors.run`. Whoever starts the game has it, and in a session the host
 /// alone.
 pub const RUN: Permission = Permission::new("actors", Level::Run);
+
+/// The systems that a game needs for this domain. `motion` asks the mover about a body, and `mover` states the stores that
+/// it reads for that.
+#[must_use]
+pub fn systems<E: 'static>(mover: Access, motion: MotionOf<E>) -> Vec<Box<dyn SimSystem<E>>> {
+    vec![Box::new(Show::new(mover, motion))]
+}
 
 /// The state of this domain, with the functions that change it: one module per file of `src/stores/`.
 pub mod stores {

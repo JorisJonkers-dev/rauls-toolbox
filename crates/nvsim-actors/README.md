@@ -13,6 +13,7 @@ Role: `domain`. No file, no clock of the machine, no process. The plan is in [co
 | `src/commands/`, `src/events/` | One file for each command and event |
 | `src/rows/person.rs` | `PersonRow`: what the picture gets of a person |
 | `src/stores/persons.rs` | The rows of all people in the world, put together for whoever reads them |
+| `src/show.rs` | `Show`, the system that writes the rows, and `Motion`, what it asks the mover |
 | `src/look.rs` | `Look`: how a body is turned and where it looks, in whole steps |
 | `src/velocity.rs` | `Velocity`: how fast a body moves |
 | `src/player.rs` | Which player sends a command, and the number of the one who is alone |
@@ -78,4 +79,4 @@ A player and the game move a person in the same way: both say what it wants, and
 - **More fields come**, such as how a person sits, sneaks or aims, or how fast the feet go on something that carries the body. The row can only be made with `PersonRow::standing`, whose fields are then set, so a new field breaks no reader and no example.
 - **The rows are no state.** Everything in them follows from stores that are hashed, compared and saved, but for the counters, which are for the readers of one machine. So the rows are in no comparison and in no save. One system of this crate writes the store `PERSONS`, and nothing else may.
 
-Nothing fills the rows yet. Until then a test or an example writes them into the store by hand, as the test in `src/rows/person.rs` does.
+That system is `actors.show`. It runs after the mover and writes only the rows in which something changed, so nobody is told of a person who stands still. This crate does not know the mover, so whoever joins the domains gives `systems` a function that says how a body moved, and the stores that it reads for that. While the world rests that function has to say that nothing moves, also for a body in the air, because a picture would carry it further. The mover keeps the motion for when the world goes on.

@@ -155,9 +155,8 @@ fn take_out<E: From<ActorEvent>>(change: &mut Change<'_, E>, body: FormId) {
 mod tests {
     use super::*;
     use crate::ActorCommand;
-    use crate::testing::{ANN, BOB, CID, FIGURE, Game, STONE, id, joins, leaves, made};
+    use crate::testing::{ANN, BOB, CID, FIGURE, Game, STONE, id, joins, leaves, made, puts};
     use nvsim_core::CommandSource;
-    use nvsim_world::commands::move_;
 
     fn names(game: &Game) -> Vec<String> {
         let named = |event: ActorEvent| match event {
@@ -167,20 +166,14 @@ mod tests {
         game.said().into_iter().map(named).collect()
     }
 
-    /// Moves a body, as a door or a script would.
-    fn put(game: &mut Game, reference: FormId, to: [f32; 3]) {
-        let command = nvsim_world::WorldCommand::from(move_::Command { reference, to });
-        game.host(command).unwrap();
-    }
-
     #[test]
     fn every_player_gets_a_body_in_the_same_way() {
         let mut game = Game::new();
         for (number, player) in [ANN, BOB, CID].into_iter().enumerate() {
             let number = u32::try_from(number).unwrap();
-            let body = game.host(joins(player, 70 + u64::from(number), [2.0, 3.0, 4.0]));
+            let body = game.host(joins(player, 70 + u64::from(number), [2.0, 3.0, 0.0]));
             assert_eq!(body, Ok(Some(made(number))));
-            assert_eq!(game.at(made(number)), Some([2.0, 3.0, 4.0]));
+            assert_eq!(game.at(made(number)), Some([2.0, 3.0, 0.0]));
             assert_eq!(game.body(player), Some(made(number)));
             let form = game.stores().forms().get::<ReferenceForm>(made(number));
             assert_eq!(form.unwrap().base, id(0, FIGURE));
@@ -189,7 +182,7 @@ mod tests {
             player: CID,
             character: CharacterId(72),
             body: made(2),
-            at: Position::new([2.0, 3.0, 4.0]).unwrap(),
+            at: Position::new([2.0, 3.0, 0.0]).unwrap(),
             is_new: true,
         };
         assert_eq!(game.said().last(), Some(&joined.into()));
@@ -198,25 +191,21 @@ mod tests {
     #[test]
     fn a_player_who_leaves_comes_back_where_they_were_and_nobody_else_moves() {
         let mut game = Game::new();
-        game.host(joins(ANN, 70, [1.0; 3])).unwrap();
-        game.host(joins(BOB, 71, [2.0; 3])).unwrap();
+        game.host(joins(ANN, 70, [1.0, 0.0, 0.0])).unwrap();
+        game.host(joins(BOB, 71, [2.0, 0.0, 0.0])).unwrap();
         let (ann, bob) = (made(0), made(1));
-        put(&mut game, bob, [5.0, 6.0, 7.0]);
+        game.host(puts(bob, [5.0, 6.0, 0.0])).unwrap();
         game.host(leaves(BOB)).unwrap();
         assert_eq!((game.at(bob), game.body(BOB)), (None, None));
-        assert_eq!(game.at(ann), Some([1.0; 3]));
+        assert_eq!(game.at(ann), Some([1.0, 0.0, 0.0]));
         // The reference is there all the time, and nothing can move it.
         let forms = game.stores().forms();
         assert!(forms.get::<ReferenceForm>(bob).is_some());
-        let away = nvsim_world::WorldCommand::from(move_::Command {
-            reference: bob,
-            to: [0.0; 3],
-        });
-        assert!(game.host(away).is_err());
+        assert!(game.host(puts(bob, [0.0; 3])).is_err());
 
         // In the next session the same person has another number.
-        assert_eq!(game.host(joins(CID, 71, [9.0; 3])), Ok(None));
-        assert_eq!(game.at(bob), Some([5.0, 6.0, 7.0]));
+        assert_eq!(game.host(joins(CID, 71, [9.0, 0.0, 0.0])), Ok(None));
+        assert_eq!(game.at(bob), Some([5.0, 6.0, 0.0]));
         assert_eq!(game.body(CID), Some(bob));
         assert_eq!(game.character(bob).look, Look::level(100));
         let last = ["1 out FF000001", "2 in FF000001"];
@@ -226,13 +215,16 @@ mod tests {
     #[test]
     fn a_player_who_joins_twice_is_in_the_world_once() {
         let mut game = Game::new();
-        game.host(joins(BOB, 71, [2.0; 3])).unwrap();
-        assert_eq!(game.host(joins(BOB, 71, [9.0; 3])), Ok(None));
-        assert_eq!(game.at(made(0)), Some([2.0; 3]));
+        game.host(joins(BOB, 71, [2.0, 0.0, 0.0])).unwrap();
+        assert_eq!(game.host(joins(BOB, 71, [9.0, 0.0, 0.0])), Ok(None));
+        assert_eq!(game.at(made(0)), Some([2.0, 0.0, 0.0]));
         assert_eq!(names(&game), ["1 in FF000000"]);
 
         // As somebody else: the first character leaves.
-        assert_eq!(game.host(joins(BOB, 72, [9.0; 3])), Ok(Some(made(1))));
+        assert_eq!(
+            game.host(joins(BOB, 72, [9.0, 0.0, 0.0])),
+            Ok(Some(made(1)))
+        );
         assert_eq!((game.at(made(0)), game.body(BOB)), (None, Some(made(1))));
         assert_eq!(game.stores().get(PLAYERS).len(), 2);
     }
@@ -240,24 +232,25 @@ mod tests {
     #[test]
     fn two_players_cannot_play_one_character() {
         let mut game = Game::new();
-        game.host(joins(BOB, 71, [2.0; 3])).unwrap();
+        game.host(joins(BOB, 71, [2.0, 0.0, 0.0])).unwrap();
         // From another window on the same machine, or after the link was lost and is back.
-        assert_eq!(game.host(joins(CID, 71, [9.0; 3])), Ok(None));
+        assert_eq!(game.host(joins(CID, 71, [9.0, 0.0, 0.0])), Ok(None));
         assert_eq!((game.body(BOB), game.body(CID)), (None, Some(made(0))));
-        assert_eq!(game.at(made(0)), Some([2.0; 3]));
+        assert_eq!(game.at(made(0)), Some([2.0, 0.0, 0.0]));
         assert_eq!(names(&game).len(), 3);
         assert_eq!(
             game.host(leaves(BOB)).unwrap_err(),
             "this player has no body in the world"
         );
-        assert_eq!(game.at(made(0)), Some([2.0; 3]));
+        assert_eq!(game.at(made(0)), Some([2.0, 0.0, 0.0]));
     }
 
     #[test]
     fn another_player_goes_on_as_host_with_the_characters_of_the_last_session() {
         let mut game = Game::new();
         for (player, character) in [(ANN, 70), (BOB, 71), (CID, 72)] {
-            game.host(joins(player, character, [2.0; 3])).unwrap();
+            game.host(joins(player, character, [2.0, 0.0, 0.0]))
+                .unwrap();
         }
         // The one who was CID is the host now, with the number of the host. First everybody leaves, or the numbers of the
         // new session would be taken for those of the old one.
@@ -267,8 +260,11 @@ mod tests {
         for player in there {
             game.host(leaves(player)).unwrap();
         }
-        assert_eq!(game.host(joins(ANN, 72, [9.0; 3])), Ok(None));
-        assert_eq!(game.host(joins(BOB, 73, [9.0; 3])), Ok(Some(made(3))));
+        assert_eq!(game.host(joins(ANN, 72, [9.0, 0.0, 0.0])), Ok(None));
+        assert_eq!(
+            game.host(joins(BOB, 73, [9.0, 0.0, 0.0])),
+            Ok(Some(made(3)))
+        );
         assert_eq!(game.body(ANN), Some(made(2)));
         // The two who are not back are not in the world.
         assert_eq!((game.at(made(0)), game.at(made(1))), (None, None));
@@ -277,7 +273,7 @@ mod tests {
     #[test]
     fn what_is_no_place_or_no_object_is_refused_and_nobody_leaves() {
         let mut game = Game::new();
-        game.host(joins(BOB, 71, [2.0; 3])).unwrap();
+        game.host(joins(BOB, 71, [2.0, 0.0, 0.0])).unwrap();
         for bad in [f32::NAN, f32::INFINITY] {
             let refused = game.host(joins(BOB, 72, [0.0, bad, 0.0])).unwrap_err();
             assert!(refused.contains("is not a position"), "{refused}");
@@ -297,7 +293,7 @@ mod tests {
     #[test]
     fn only_the_host_says_who_plays() {
         let mut game = Game::new();
-        game.host(joins(BOB, 71, [2.0; 3])).unwrap();
+        game.host(joins(BOB, 71, [2.0, 0.0, 0.0])).unwrap();
         for command in [
             joins(CID, 71, [0.0; 3]),
             joins(CID, 9, [0.0; 3]),
