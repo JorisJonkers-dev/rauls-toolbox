@@ -1,6 +1,6 @@
 # Mod lists and Nexus collections
 
-Summary: read, plan and export a Mod list or a Nexus collection and get its archives with `raul modlist`, and install one with the old `raul-legacy modlist`.
+Summary: read, plan, export, get and install a Mod list or a Nexus collection with `raul modlist`.
 
 A Mod list is a file (`raul-modlist/1`) that names Mods in the order they go in, where to get each one and, for a Mod
 with an installer, the choices to answer. Raul carries four lists and reads others from a file. It says what a Profile has
@@ -8,9 +8,8 @@ and lacks, and writes a Profile as a list. A list holds names, numbers and pages
 
 ## State
 
-The new `raul` lists, shows, plans and exports, reads a collection, shows and keeps the answers for installers, and gets the
-archives. Installing a list is still in `raul-legacy`, the old Toolbox command line, which also keeps its copy of the commands
-that `raul` has now.
+The new `raul` does all of it. `raul-legacy`, the old Toolbox command line, still has its own copy of these commands. The two
+keep one note of what a list put into a Profile, so the new one goes on where the old one ended.
 
 ## How to use it
 
@@ -28,13 +27,10 @@ raul modlist choices essentials --mod paint          # the questions of one Mod,
 raul modlist choices essentials --mod paint --choose "Look/Style=Blue"                  # your answer; --clear drops it
 raul modlist fetch essentials --open                 # download what Raul may download, and open the pages of the rest
 raul modlist watch essentials                        # take over what you download, until nothing is missing
-```
-
-The commands that are still in the old program take the folder of the Instance:
-
-```sh
-raul-legacy modlist install my-list.toml --instance ~/raul/inst --dry-run
-raul-legacy modlist fill my-list.toml --instance ~/raul/inst    # download with a Premium key, then install
+raul modlist install essentials --dry-run            # what an install would do; without --dry-run it asks first
+raul modlist install essentials --only paint --again # install one Mod again; its files of now go to the trash
+raul modlist fill essentials                         # fetch and install in one run; the same command goes on after a stop
+raul modlist enable essentials --off                 # switch the Mods of the list off together, and on without --off
 ```
 
 A `raul` command takes the name of a list, as `raul modlist list` shows it, or `--file` with a file. It works on the current
@@ -76,21 +72,34 @@ assistant that uses Raul's tool server cannot name a file of your machine, so it
   version or its size. One with another size or checksum than the list says is not taken, and the message says what differs
   (exit 1). Your own file stays. `--also <folder>` looks into another folder too, `--once` takes what is there and ends, and
   `--scan-existing` also takes what was there before the watch. No server is asked about the files in your folders.
-- `fill` fetches the files the list wants from Nexus Mods (a Premium key downloads them; any other answer names each file's page
-  for a hand download), then runs `install`. Finished files are not fetched again, so a run is safe to repeat. A file is
-  tried three times, each with a fresh link; one that was cut off goes on where it ended. Until a file is whole and checked
-  its name ends in `.raul-part`. A stop is heard while a file comes, and removes the part.
-- `install` installs each Mod whose archive is in the downloads folder, in the list's order and names; a Mod with no
-  archive is reported and left. An installer is answered with the list's recommended choices when they still match;
-  otherwise, and with `--fomod ask`, it waits for your choices (`needs-answers`) and the rest goes on. When the list says
-  `plugins = loot`, the Plugins are then sorted with loot-rs (`--no-sort` skips that). `--dry-run` writes nothing.
-- `enable <list> [--off]` switches on or off the Mods of the list the Profile has, as one change.
+- `install` puts in each Mod that the Profile lacks and whose archive is in the downloads folder, in the order and under the
+  names of the list. An archive that does not have the size and the checksum of the list is not installed. An installer gets the answers
+  that `choices` shows; when it asks something else the Mod waits, says what it was asked, and the rest goes on. With `--ask` a
+  Mod waits for your own answers where only the list has some. A Mod that the list has switched off goes in switched off. Then
+  what is new goes into the groups of the list, and the Load order is sorted by the rules of the masterlist (`--no-sort` leaves
+  it). Exit code 1 when a Mod could not be installed, or the groups or the sort did not come.
+- `install` leaves alone what is there: a Mod that you changed, moved, switched off or added stays as it is, and so does a folder
+  that the Profile does not list. `--only <id> --again` installs one Mod again, at the place and in the state that it has.
+- `install` can be stopped at any time. Ctrl-C ends it after the step that it is at. When the program was cut off, the next run
+  puts the change that was not finished back first, says so in its plan, and goes on. The end is the same as without the stop.
+  Each Mod is a change of its own in the history of the Instance, and `raul instance undo` takes back the last one.
+- A list that needs Tale of Two Wastelands is refused as long as the Instance has none, before anything is downloaded or
+  installed; the message names `raul ttw install`. When its folder is there and the Profile does not list it, `install` lists it.
+- `fill` does what `fetch` does and then what `install` does. Before the first download the plan says what keeps a Mod out, as far
+  as that can be known without its archive. A file that did not come does not keep the others out. A file that came stays, so
+  the same command goes on after a stop, and after you got a file yourself.
+- `enable` switches on the Mods of the list that the Profile has, as one change; with `--off` it switches them off. A Mod that the
+  list itself has switched off stays off, and the command names it.
 
 ## Limits and known faults
 
 - A download from Nexus Mods needs an API key (`raul account nexus-key set`) and an account with Premium. Others download by
   hand. The key goes to Nexus Mods in a header and to no other server, and is in no message, no `--json` and no file of a list.
 - `modlist nexus` reads a New Vegas collection only.
+- What a list only describes is not done by `install`, and its plan names it: files of a Mod to hide, and files to pick out of an
+  archive.
+- An archive for which the list gives no size and no checksum is known by its name, so another file of that name goes in, too.
+- To know what an installer asks, its archive is unpacked. The plan of a list with large archives takes a while for that.
 
 ## Where it lives
 

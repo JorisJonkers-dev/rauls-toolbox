@@ -28,7 +28,7 @@ Partly built. The new `raul` is built from a registry of jobs ([ADR 0056](../adr
 | `raul picks` | [asset-groups-and-picks.md](asset-groups-and-picks.md) |
 | `raul play` | [launch-and-run.md](launch-and-run.md) |
 | `raul plugins` | [plugin-order.md](plugin-order.md) |
-| `raul profile` | [profiles.md](profiles.md), [staging.md](staging.md) |
+| `raul profile` | [profiles.md](profiles.md), [staging.md](staging.md), [profile-launch.md](profile-launch.md), [engines-and-versions.md](engines-and-versions.md) |
 | `raul report` | [bug-report.md](bug-report.md) |
 | `raul run` | [launch-and-run.md](launch-and-run.md) |
 | `raul saves` | [saves.md](saves.md) |

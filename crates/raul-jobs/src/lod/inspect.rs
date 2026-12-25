@@ -286,22 +286,30 @@ fn verify_folder(env: &Env, asked: LodVerifyIn) -> Result<VerifyDoc, Failure> {
             folder
         }
     };
-    verify::verify(&verify::VerifyRequest {
-        folder,
+    let checked = verify::verify(&verify::VerifyRequest {
+        folder: folder.clone(),
         reference: asked.reference,
         water_iou: asked.water_iou,
         height_tolerance: asked.height_tolerance,
         known_differences: asked.known_differences,
         allow_in_repo: asked.allow_in_repo,
     })
-    .map_err(|e| failure(&e))
+    .map_err(|e| failure(&e))?;
+    if verify::is_empty(&checked) {
+        return Err(Failure::refused(format!(
+            "{} holds no LOD, neither loose nor in an archive, so nothing was checked; `raul lod generate` builds it",
+            folder.display()
+        )));
+    }
+    Ok(checked)
 }
 
 const VERIFY_HELP: &str = "Reads every file of generated LOD again and checks it: the blocks, their textures, the names \
-and the settings of the worlds. Without a folder it checks the LOD that was generated for a Profile. With --reference \
-it also compares the folder with another one: the names, the blocks, the water and the heights. The exit code is 1 when \
-it finds an error, or a difference that is not accepted. It reads only. It says that the files are well formed, not \
-that the game draws them well.";
+and the settings of the worlds. The files in an archive are checked too, and nothing is unpacked for it. Without a \
+folder it checks the LOD that was generated for a Profile. With --reference it also compares the folder with another \
+one: the names, the blocks, the water and the heights. The exit code is 1 when it finds an error, or a difference that \
+is not accepted, and 2 when the folder holds no LOD. It reads only. It says that the files are well formed, not that \
+the game draws them well.";
 
 fn verify_job(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let mut draft = JobSpec::of::<LodVerifyIn, VerifyDoc>(

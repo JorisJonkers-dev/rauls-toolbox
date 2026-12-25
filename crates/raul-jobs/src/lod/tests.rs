@@ -650,9 +650,6 @@ fn the_lod_of_a_profile_is_checked_and_a_broken_file_is_a_problem() {
     assert_eq!(broken.code, ExitCode::Problem, "{broken:?}");
     assert!(broken.stdout.contains("1 errors"), "{}", broken.stdout);
 
-    done(run(&s.generate(), json!({})));
-    let own = s.printed(&["lod", "verify"], json!({}));
-    assert_eq!(own.code, ExitCode::Ok, "{own:?}");
     for wrong in [
         json!({"folder": folder, "profile": "Default"}),
         json!({"folder": folder, "water_iou": 0.9}),
@@ -661,6 +658,75 @@ fn the_lod_of_a_profile_is_checked_and_a_broken_file_is_a_problem() {
     ] {
         let why = refusal(run(&s.job(&["lod", "verify"]), wrong.clone()));
         assert_eq!(why.kind, FailureKind::Invalid, "{wrong}");
+    }
+}
+
+#[test]
+fn packed_lod_is_checked_in_its_archive_and_a_folder_without_lod_is_no_success() {
+    let s = Scratch::new();
+    done(run(&s.generate(), json!({})));
+    let folder = raul_drivers::lod::on_folder::ProfileLod::open(&s.instance(), None)
+        .unwrap()
+        .output_dir();
+    let archive = folder.join("Lodwright LOD.bsa");
+    assert!(archive.is_file() && !folder.join("meshes").exists());
+    let own = s.printed(&["lod", "verify"], json!({}));
+    assert_eq!(own.code, ExitCode::Ok, "{own:?}");
+    assert!(
+        own.stdout.starts_with("4 terrain blocks, ") && own.stdout.contains(" 0 errors"),
+        "{}",
+        own.stdout
+    );
+
+    let bytes = std::fs::read(&archive).unwrap();
+    std::fs::write(&archive, &bytes[..bytes.len() / 2]).unwrap();
+    let broken = s.printed(&["lod", "verify"], json!({}));
+    assert_eq!(broken.code, ExitCode::Problem, "{broken:?}");
+    assert!(
+        broken
+            .stdout
+            .contains("Lodwright LOD.bsa: not a readable archive: "),
+        "{}",
+        broken.stdout
+    );
+
+    let empty = s.path("empty");
+    std::fs::create_dir(&empty).unwrap();
+    let nothing = s.printed(&["lod", "verify"], json!({"folder": empty}));
+    assert_eq!(nothing.code, ExitCode::Refused, "{nothing:?}");
+    assert!(
+        nothing
+            .stderr
+            .contains("<temp>/empty holds no LOD, neither loose nor in an archive"),
+        "{}",
+        nothing.stderr
+    );
+}
+
+#[test]
+fn a_run_for_a_profile_tells_what_the_generator_left_out() {
+    let s = Scratch::new();
+    // The land textures of the made-up world do not exist.
+    s.settings("[output]\nobjects = false\ntrees = false\n");
+    let made = done(run(&s.generate(), json!({})));
+    let warnings: Vec<&str> = made.value["warnings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|w| w.as_str().unwrap())
+        .collect();
+    assert!(
+        warnings
+            .iter()
+            .any(|w| w.contains("texture") && w.contains("not found")),
+        "{warnings:?}"
+    );
+    for warning in warnings {
+        assert!(
+            made.text.contains(&format!("\nwarning: {warning}")),
+            "{}",
+            made.text
+        );
     }
 }
 

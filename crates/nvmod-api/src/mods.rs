@@ -4,9 +4,10 @@
 
 use crate::{CancelToken, ErrorKind, Event, JobError, Outcome, Progress};
 pub use nvmod_install::lifecycle::Report as EditReport;
-pub use nvmod_install::lifecycle::{CategorisedRow, UnlistedRow};
+pub use nvmod_install::lifecycle::{CategorisedRow, CategoryRef, UnlistedRow};
 use nvmod_install::mods::{self as inner, ModsError};
 pub use nvmod_install::mods::{ModRow, Report};
+use nvmod_mo2::categories::Category;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
@@ -17,6 +18,7 @@ const UNLISTED: &str = "mods.unlisted";
 const SEPARATOR: &str = "mods.separator";
 const ADOPT: &str = "mods.adopt";
 const EDIT: &str = "mods.edit";
+const CATEGORIES: &str = "mods.categories";
 
 /// What [`list`] needs.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -520,6 +522,12 @@ pub enum Edit {
         /// The text.
         text: String,
     },
+    /// Set the categories of the Mod.
+    Categories {
+        /// Their numbers in the `categories.dat` of the Instance, the main one first ([`find_categories`] knows them by
+        /// name). None clears them.
+        ids: Vec<u32>,
+    },
 }
 
 /// What [`edit`] needs.
@@ -539,8 +547,109 @@ pub struct EditRequest {
     pub dry_run: bool,
 }
 
-/// Rename, create, copy or annotate a Mod, or hide one of its files, as `nvmod mods rename|create|clone|hide|unhide|
-/// note` do. One journal entry per change, so one `nvmod rollback` takes it back. The token is checked before the
+/// The categories that the Instance knows, from its `categories.dat`; none without the file.
+fn known_categories(
+    instance: &nvmod_instance::NvmodInstance,
+    job: &'static str,
+) -> Result<Vec<Category>, JobError> {
+    nvmod_mo2::categories_in(&instance.root).map_err(|e| {
+        JobError::new(
+            ErrorKind::Refused,
+            job,
+            format!("the file `categories.dat` of the Instance cannot be read: {e}"),
+        )
+    })
+}
+
+/// What [`find_categories`] needs.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CategoriesRequest {
+    /// The Instance folder.
+    pub instance: PathBuf,
+    /// Each category by its number or its name. Upper and lower case are the same.
+    pub wanted: Vec<String>,
+}
+
+/// How many categories a refusal names.
+const NAMED: usize = 20;
+
+/// The category of `known` that `wanted` means, by its number or its name.
+fn category(known: &[Category], wanted: &str) -> Result<CategoryRef, String> {
+    let wanted = wanted.trim();
+    let id = wanted.parse::<u32>().ok();
+    let by_id = known.iter().find(|c| Some(c.id) == id);
+    let name = wanted.to_lowercase();
+    let named = || {
+        known
+            .iter()
+            .filter(|c| c.name.trim().to_lowercase() == name)
+    };
+    let found: Vec<&Category> = by_id.map_or_else(|| named().collect(), |found| vec![found]);
+    match found.as_slice() {
+        [one] => Ok(CategoryRef {
+            id: one.id,
+            name: Some(one.name.clone()),
+        }),
+        [] if known.is_empty() => Err(format!(
+            "the Instance knows no category `{wanted}`: it has no `categories.dat` with their names. Copy that file into the \
+             folder of the Instance from the folder of Mod Organizer 2"
+        )),
+        [] => {
+            let mut all: Vec<String> = known
+                .iter()
+                .take(NAMED)
+                .map(|c| format!("{} ({})", c.name, c.id))
+                .collect();
+            if known.len() > NAMED {
+                all.push(format!("and {} more", known.len() - NAMED));
+            }
+            Err(format!(
+                "the Instance knows no category `{wanted}`; its `categories.dat` has {}",
+                all.join(", ")
+            ))
+        }
+        several => Err(format!(
+            "`{wanted}` is the name of several categories; give its number: {}",
+            several
+                .iter()
+                .map(|c| c.id.to_string())
+                .collect::<Vec<_>>()
+                .join(", ")
+        )),
+    }
+}
+
+/// The categories of the Instance that a person names, in that order and each once: their numbers are what
+/// [`Edit::Categories`] takes. Reads only.
+///
+/// # Errors
+/// [`ErrorKind::Refused`] when the folder is not an Instance, its `categories.dat` cannot be read, or a category is not
+/// in it.
+pub fn find_categories(
+    request: &CategoriesRequest,
+    progress: &mut dyn Progress,
+    cancel: &CancelToken,
+) -> Result<Outcome<Vec<CategoryRef>>, JobError> {
+    let _scope = cancel.scope();
+    if cancel.is_cancelled() {
+        return Ok(Outcome::Cancelled);
+    }
+    progress.report(&Event::step("read-categories", "mods.categories.reading"));
+    let instance = crate::open(&request.instance, false, CATEGORIES)?;
+    let known = known_categories(&instance, CATEGORIES)?;
+    let mut found: Vec<CategoryRef> = Vec::new();
+    for wanted in &request.wanted {
+        let one = category(&known, wanted)
+            .map_err(|why| JobError::new(ErrorKind::Refused, CATEGORIES, why))?;
+        if found.iter().all(|before| before.id != one.id) {
+            found.push(one);
+        }
+    }
+    Ok(Outcome::Done(found))
+}
+
+/// Rename, create, copy or annotate a Mod, set its categories, or hide one of its files, as `nvmod mods rename|create|
+/// clone|hide|unhide|note|category set` do. One journal entry per change, so one `nvmod rollback` takes it back. The token is checked before the
 /// change starts; once the journaled change has begun it runs to its end.
 ///
 /// # Errors
@@ -575,6 +684,13 @@ pub fn edit(
         Edit::Hide { path } => Action::Hide { path: path.clone() },
         Edit::Unhide { path } => Action::Unhide { path: path.clone() },
         Edit::Note { text } => Action::Note { text: text.clone() },
+        Edit::Categories { ids } => Action::Categories {
+            ids: ids.clone(),
+            known: known_categories(&instance, EDIT)?
+                .iter()
+                .map(|category| category.id)
+                .collect(),
+        },
     };
     progress.report(&Event::step("edit-mod", "mods.edit.writing"));
     lifecycle::apply(&instance, &profile, &request.name, &action, request.dry_run)
@@ -588,6 +704,39 @@ mod tests {
     use crate::NoProgress;
     use nvdata_testkit::TempDir;
     use nvmod_testkit::{BaseBuilder, snapshot};
+
+    #[test]
+    fn a_category_is_found_by_its_number_or_its_name_once() {
+        let temp = TempDir::new("mods-categories");
+        let root = instance(&temp);
+        let find = |wanted: &[&str]| {
+            let request = CategoriesRequest {
+                instance: root.clone(),
+                wanted: wanted.iter().map(|w| (*w).to_owned()).collect(),
+            };
+            match find_categories(&request, &mut NoProgress, &CancelToken::new()) {
+                Ok(Outcome::Done(found)) => Ok(found.iter().map(|c| c.id).collect::<Vec<_>>()),
+                Ok(Outcome::Cancelled) => panic!("cancelled"),
+                Err(e) => Err(e.summary),
+            }
+        };
+        assert_eq!(find(&[]), Ok(Vec::new()));
+        assert!(find(&["1"]).unwrap_err().contains("no `categories.dat`"));
+        let file = b"1|Roads||0\r\n2|Rocks||0\r\n3|Rocks||1\r\n7|2||0\r\n";
+        std::fs::write(root.join("categories.dat"), file).unwrap();
+        assert_eq!(find(&["2", " roads ", "1"]), Ok(vec![2, 1]));
+        let several = find(&["rocks"]).unwrap_err();
+        assert!(several.ends_with("give its number: 2, 3"), "{several}");
+        let none = find(&["1", "Trees"]).unwrap_err();
+        assert!(none.contains("no category `Trees`"), "{none}");
+        assert!(none.contains("Roads (1), Rocks (2)"), "{none}");
+        std::fs::remove_file(root.join("categories.dat")).unwrap();
+        std::fs::create_dir(root.join("categories.dat")).unwrap();
+        let unreadable = find(&["1"]).unwrap_err();
+        assert!(
+            unreadable.starts_with("the file `categories.dat` of the Instance cannot be read: ")
+        );
+    }
 
     fn instance(temp: &TempDir) -> PathBuf {
         let base = temp.path().join("base");

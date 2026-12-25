@@ -55,7 +55,8 @@ While that file is there and cannot be read, `prune` is refused (exit 2), names 
   every change of those lists, `rollback` and `profile apply` stop and say so (exit 2 or 4, nothing changed). They name the
   snapshot from before the restore: `backup restore` with it puts the lists back, and with the first snapshot it finishes
   the restore. `prune` keeps both. To keep the lists as they are, delete `restore.journal.json` in the folder of the snapshots.
-- `prune` keeps the newest few, the newest of each recent day and every pinned snapshot; a pinned snapshot does not
+- `prune` keeps the newest few, the newest of each recent day and every pinned snapshot. `--days 14` means the last 14
+  days, today included, and of each of them the newest one: with `--keep 1`, the other snapshots of those days go for good. A pinned snapshot does not
   use up a place of the newest few, and neither does one whose manifest cannot be read. `--dry-run` names what would go
   and removes nothing.
 - A pin file is written through a temporary file and a rename: a crash cannot leave half a pin file. Before this change

@@ -109,7 +109,7 @@ fn placed_in_prefix(instance: &NvmodInstance, profile: &str) -> Option<String> {
         };
         if state.get("profile").and_then(serde_json::Value::as_str) == Some(profile) {
             return Some(format!(
-                "the files of `{profile}` are placed in a Wine prefix; run `nvmod profile finish` first"
+                "the files of `{profile}` are placed in a Wine prefix; run `raul profile finish` first"
             ));
         }
     }

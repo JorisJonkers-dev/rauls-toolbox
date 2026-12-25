@@ -48,6 +48,43 @@ fn exported(root: &Path) -> Result<String> {
     String::from_utf8(output.stdout).context("`raul schema` did not print UTF-8")
 }
 
+/// The document as the copy has it: one line for each part of a job. In the wide layout of `raul schema` it would be over
+/// the size that `cargo xtask guard` allows, and in one line a diff would not show which part changed.
+fn laid_out(exported: &str) -> Result<String> {
+    /// The document, the list of jobs and a job.
+    const OPEN: usize = 3;
+    fn put(value: &Value, depth: usize, out: &mut String) {
+        let indent = "  ".repeat(depth + 1);
+        let (ends, items): (_, Vec<(String, &Value)>) = match value {
+            Value::Object(map) if depth < OPEN && !map.is_empty() => {
+                let key = |key: &String| format!("{}: ", Value::from(key.as_str()));
+                (['{', '}'], map.iter().map(|(k, v)| (key(k), v)).collect())
+            }
+            Value::Array(list) if depth < OPEN && !list.is_empty() => (
+                ['[', ']'],
+                list.iter().map(|v| (String::new(), v)).collect(),
+            ),
+            _ => return out.push_str(&value.to_string()),
+        };
+        out.push(ends[0]);
+        for (at, (key, value)) in items.iter().enumerate() {
+            out.push_str(if at == 0 { "\n" } else { ",\n" });
+            out.push_str(&indent);
+            out.push_str(key);
+            put(value, depth + 1, out);
+        }
+        out.push('\n');
+        out.push_str(&indent[2..]);
+        out.push(ends[1]);
+    }
+    let document: Value =
+        serde_json::from_str(exported).context("`raul schema` did not print a JSON document")?;
+    let mut out = String::new();
+    put(&document, 0, &mut out);
+    out.push('\n');
+    Ok(out)
+}
+
 /// The parts of a document by name: each job, and every other key.
 fn parts(document: &Value) -> BTreeMap<String, &Value> {
     let mut found = BTreeMap::new();
@@ -71,7 +108,7 @@ fn has_named_jobs(document: &Value) -> bool {
 }
 
 /// What differs between the copy and what `raul schema` prints, in words; empty when they are the
-/// same text.
+/// same text. Both have the layout of the copy.
 fn differences(copy: &str, exported: &str) -> Result<Vec<String>> {
     if copy == exported {
         return Ok(Vec::new());
@@ -107,7 +144,7 @@ fn differences(copy: &str, exported: &str) -> Result<Vec<String>> {
 /// Writes or checks the copy.
 pub fn run(args: &UiSchemaArgs) -> Result<()> {
     let root = git::root()?;
-    let exported = exported(&root)?;
+    let exported = laid_out(&exported(&root)?)?;
     let path = root.join(COPY);
     let copy = std::fs::read_to_string(&path).unwrap_or_default();
     let found = differences(&copy, &exported)?;
@@ -182,6 +219,38 @@ mod tests {
             differences(&packed, &new).unwrap(),
             ["only the layout of the text differs"]
         );
+    }
+
+    #[test]
+    fn the_copy_has_one_line_for_each_part_of_a_job() {
+        let document = json!({
+            "jobs": [{"name": "demo", "params": [{"name": "a"}, "b \"c\""]}, {"name": "empty"}],
+            "none": [],
+            "run_event": {"title": "RunEvent", "type": {}},
+        });
+        let laid = laid_out(&document.to_string()).unwrap();
+        assert_eq!(serde_json::from_str::<Value>(&laid).unwrap(), document);
+        assert_eq!(
+            laid,
+            r#"{
+  "jobs": [
+    {
+      "name": "demo",
+      "params": [{"name":"a"},"b \"c\""]
+    },
+    {
+      "name": "empty"
+    }
+  ],
+  "none": [],
+  "run_event": {
+    "title": "RunEvent",
+    "type": {}
+  }
+}
+"#
+        );
+        assert!(laid_out("warning: no").is_err());
     }
 
     #[test]

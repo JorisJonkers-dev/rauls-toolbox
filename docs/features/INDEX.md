@@ -12,7 +12,7 @@ One line per page, sorted by title.
 - [Damaged files](damaged-files.md): what the readers of game files, plugins, saves, textures, meshes and lists do with a file that is damaged, cut off or made to do harm.
 - [Development lab](lab.md): a small command line (`lab`) and tool server that make synthetic plugins and check an engine, keeping results outside the repository.
 - [Editing the Plugin list by hand](plugin-order.md): list the Plugins of a Profile, turn them on and off, move one, or hold one at a place in the Load order.
-- [Engines, saved versions and stable points](engines-and-versions.md): choose and update the engine program, save and restore versions of a Profile, mark a stable point, update the LOOT rules, and keep Raul's add-ons (`raul-legacy engine`, `versions`, `stable`, `loot rules`, `addons`).
+- [Engines, saved versions and stable points](engines-and-versions.md): save and restore versions of a Profile and mark a stable point (`raul profile versions`, `raul profile stable`); choose and update the engine program, update the LOOT rules, and keep Raul's add-ons (`raul-legacy engine`, `loot rules`, `addons`).
 - [Feature catalogues](feature-catalogues.md): list what each program must do, tag the tests that prove it, and count how far each product is.
 - [Finding the game and the Toolbox settings](game-discovery.md): find the game copies on this machine, check the free space, and keep the folders Raul needs (`raul game find`, `raul config`, `raul-legacy detect`, `raul-legacy space`).
 - [Game display and options settings](game-settings.md): show and change a Profile's display settings and game options in the INI files the game reads (`raul settings display`, `raul settings game`).
@@ -24,7 +24,7 @@ One line per page, sorted by title.
 - [Instances and profiles](profiles.md): make an Instance from a game copy, then make, list, copy, rename, delete and select its Profiles, and choose what it runs on.
 - [Ledger of ported pieces](ledger.md): record every piece taken from another project, and check the record against the repository.
 - [Load order sorting](load-order-sorting.md): sort the plugins of a Profile by the masterlist, with no limit on their number.
-- [Mod lists and Nexus collections](mod-lists-and-collections.md): read, plan and export a Mod list or a Nexus collection and get its archives with `raul modlist`, and install one with the old `raul-legacy modlist`.
+- [Mod lists and Nexus collections](mod-lists-and-collections.md): read, plan, export, get and install a Mod list or a Nexus collection with `raul modlist`.
 - [Names in an archive](archive-names.md): one rule spells the path of every file of a BSA archive, in every reader of `nvdata-bsa`, and `get_bsa_file_sizes` reads through the same reader.
 - [Overwrite and sweep](overwrite-folder.md): take what a program wrote into the Staging tree into the Overwrite folder, then keep it, give it to a Mod or delete it.
 - [Pinned tools](pinned-tools.md): list, fetch, verify, trust and run the external tools and data files that `tools.lock.toml` pins, each checked by SHA-256, with `raul tools`; make the small add-on Mods of Raul with `raul addons`.

@@ -359,6 +359,120 @@ fn unlisted_finds_a_folder_the_profile_does_not_list_and_adopt_lists_it() {
 }
 
 #[test]
+fn category_set_changes_the_category_and_nothing_else_and_one_undo_takes_it_back() {
+    let world = World::new();
+    let set = ["mods", "category", "set"];
+    let why = world.refused(&set, json!({"name": "Alpha", "categories": ["Roads"]}));
+    assert!(why.contains("knows no category"), "{why}");
+    world.write("categories.dat", b"4|Roads||0\r\n9|Rocks||0\r\n");
+    world.write("mods/Alpha/meta.ini", b"[General]\r\nversion=1.0\r\n");
+    let why = world.refused(&set, json!({"name": "Alpha", "categories": ["Trees"]}));
+    assert!(why.ends_with("has Roads (4), Rocks (9)"), "{why}");
+    let before = (list(&world), active_plugins(&world));
+    let plan = world.plan(&set, json!({"name": "Alpha", "categories": ["9", "roads"]}));
+    assert_eq!(
+        plan.changes,
+        ["set the categories of the Mod `Alpha` to Rocks (9), Roads (4)"]
+    );
+    let Outcome::Completed(done) = world.apply(&set, plan) else {
+        panic!("not applied");
+    };
+    assert!(
+        done.text.ends_with(&format!("undo with `{UNDO}`")),
+        "{}",
+        done.text
+    );
+    assert_eq!(before, (list(&world), active_plugins(&world)));
+    let meta = world.text("mods/Alpha/meta.ini");
+    assert!(
+        meta.contains("version=1.0\n") && meta.contains("category=\"9,4,\""),
+        "{meta}"
+    );
+    let of_roads = world.ok(&["mods", "list"], json!({"category": 4}));
+    assert_eq!(of_roads.value["mods"][0]["name"], "Alpha");
+    let again = world.ok(&set, json!({"name": "Alpha", "categories": ["9", "4"]}));
+    assert_eq!(again.text, "nothing to change");
+    world.ok(&["instance", "undo"], json!({}));
+    assert_eq!(
+        world.text("mods/Alpha/meta.ini"),
+        "[General]\nversion=1.0\n"
+    );
+
+    world.ok(&set, json!({"name": "Alpha", "categories": ["4"]}));
+    let cleared = world.ok(&set, json!({"name": "Alpha"}));
+    assert!(
+        cleared
+            .text
+            .starts_with("done: clear the categories of the Mod `Alpha`")
+    );
+    assert!(!world.text("mods/Alpha/meta.ini").contains("category"));
+}
+
+#[test]
+fn the_text_of_the_conflicts_has_the_archives_with_their_files_and_who_wins() {
+    let world = World::new();
+    let archive = |file: &str| {
+        nvdata_testkit::lod_bsa::BsaBuilder::new()
+            .file(file, b"made up")
+            .build()
+    };
+    world.write("mods/Alpha/Alpha.bsa", &archive("textures\\packed.txt"));
+    world.write("mods/Beta/Beta.bsa", &archive("textures\\packed.txt"));
+    world.write("mods/Beta/Beta - Broken.bsa", b"no archive");
+    let without = world.ok(&["mods", "conflicts"], json!({}));
+    assert!(!without.text.contains("archive"), "{}", without.text);
+    let found = world.ok(&["mods", "conflicts"], json!({"archives": true}));
+    for line in [
+        "3 archive(s) are loaded, and 1 file(s) in them come from more than one source (",
+        "  Alpha.bsa of Alpha: 1 file(s), loaded by plugin Alpha.esp",
+        "  Beta - Broken.bsa of Beta: its files are not in this list: ",
+        "  textures/packed.txt: Beta (Beta.bsa) over Alpha (Alpha.bsa)",
+        "do not turn on bInvalidateOlderFiles",
+        "To make a Mod's file win",
+    ] {
+        assert!(found.text.contains(line), "{line}\n{}", found.text);
+    }
+
+    // No loose file is in two Mods now, and the archives are shown all the same; another Mod's archives are not.
+    world.ok(
+        &["mods", "hide"],
+        json!({"name": "Beta", "file": "textures/shared.txt"}),
+    );
+    let one = world.ok(
+        &["mods", "conflicts"],
+        json!({"only": "Alpha", "archives": true}),
+    );
+    assert!(
+        one.text.starts_with("no loose file of the Mod `Alpha` "),
+        "{}",
+        one.text
+    );
+    assert!(
+        one.text
+            .contains("1 archive(s) of the Mod `Alpha` are loaded, and 1 file(s)"),
+        "{}",
+        one.text
+    );
+    assert!(!one.text.contains("Broken"), "{}", one.text);
+    let listed = one.value["report"]["archives"]["archives"]
+        .as_array()
+        .unwrap();
+    assert_eq!(listed.len(), 1, "the document says the same as the text");
+}
+
+#[test]
+fn the_text_of_the_conflicts_says_when_the_asset_rules_of_the_player_are_not_used() {
+    let world = World::new();
+    world.write("asset-rules.toml", b"not [ rules");
+    let found = world.ok(&["mods", "conflicts"], json!({}));
+    let note = found.text.lines().nth(1).unwrap();
+    assert!(
+        note.starts_with("note: asset-rules.toml of the Instance is not used"),
+        "{note}"
+    );
+}
+
+#[test]
 fn conflicts_and_tree_read_only_and_refuse_a_mod_that_is_not_enabled() {
     let world = World::new();
     let found = world.ok(&["mods", "conflicts"], json!({"only": "Beta"}));
@@ -369,7 +483,7 @@ fn conflicts_and_tree_read_only_and_refuse_a_mod_that_is_not_enabled() {
     );
     assert!(
         found.text.starts_with(
-            "1 file(s) of the Mod `Beta` in the Profile `Default` come from more than one source; the first one \
+            "1 loose file(s) of the Mod `Beta` in the Profile `Default` come from more than one source; the first one \
              named wins\n"
         ),
         "{}",
@@ -380,7 +494,7 @@ fn conflicts_and_tree_read_only_and_refuse_a_mod_that_is_not_enabled() {
     let none = world.ok(&["mods", "conflicts"], json!({}));
     assert_eq!(
         none.text,
-        "no file of the Profile `Default` comes from more than one source"
+        "no loose file of the Profile `Default` comes from more than one source"
     );
     let tree = world.ok(&["mods", "tree"], json!({"under": "textures"}));
     let files: Vec<&Value> = tree.value["files"].as_array().unwrap().iter().collect();

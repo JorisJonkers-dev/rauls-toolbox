@@ -16,7 +16,7 @@ use crate::seams::Fetches;
 
 /// The pinned masterlist, what fetches it, and where the record of its last update is.
 #[derive(Clone)]
-pub(super) struct Source {
+pub(crate) struct Source {
     /// Which masterlist, and the store of the files that Raul pins.
     pub pin: MasterlistPin,
     /// Fetches it. None in a program that must not fetch.

@@ -287,6 +287,23 @@ pub struct ModNoteRequest {
     pub text: Option<String>,
 }
 
+/// What `mods category set` is asked.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CategorySetRequest {
+    /// The name of the Instance. Without it, the current Instance.
+    #[serde(default)]
+    pub instance: Option<String>,
+    /// The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.
+    #[serde(default)]
+    pub profile: Option<String>,
+    /// The Mod, by the name of its folder.
+    pub name: String,
+    /// The categories, each by its name or its number, the main one first. Without any, the Mod gets none.
+    #[serde(default)]
+    pub categories: Vec<String>,
+}
+
 /// What `mods separator remove` is asked.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -314,7 +331,7 @@ pub struct ConflictsRequest {
     pub profile: Option<String>,
     /// Only what involves this enabled Mod.
     pub only: Option<String>,
-    /// Also say which archives load, and where an archive collides with a loose file or another archive.
+    /// Also show the archives that the game loads, and the files in them that another source has too.
     pub archives: bool,
 }
 
@@ -335,6 +352,7 @@ names_instance!(
     OfProfileRequest,
     ModsNamedRequest,
     ReorderRequest,
+    CategorySetRequest,
     ModCreateRequest,
     AdoptRequest,
     SeparatorAddRequest,
@@ -421,6 +439,9 @@ pub struct ConflictsFound {
     /// The whole report: each Mod with what it wins and loses, each contested file with its winner, and the
     /// archives when they were asked for.
     pub report: Value,
+    /// What is not in the report, and why; the report has it too.
+    #[serde(skip)]
+    pub notes: Vec<String>,
     /// The report as lines.
     #[serde(skip)]
     pub lines: Vec<String>,

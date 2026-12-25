@@ -29,7 +29,7 @@ use crate::instance::UNDO;
 use crate::nvmod::carry;
 use crate::on_instance::{NamesInstance, on_instance};
 use says::RulesSay;
-use source::Source;
+pub(crate) use source::Source;
 
 /// The feature page of every job here.
 const PAGE: &str = "load-order-sorting";

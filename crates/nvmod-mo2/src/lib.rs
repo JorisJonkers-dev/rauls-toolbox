@@ -5,18 +5,21 @@
 //! The MO2 instance is only read. The nvmod Instance is built in a new folder: the profile's `modlist.txt`,
 //! `plugins.txt` and `loadorder.txt` are copied together, byte for byte (so `plugins.txt` keeps its Windows code
 //! page), and every Mod folder the profile lists is mirrored with hard links, or copies where a link cannot be
-//! made. When the three profile files disagree the import is refused and nothing is written.
+//! made. When the three profile files disagree the import is refused and nothing is written. [`plan()`] says before
+//! what an import would bring over.
 #![forbid(unsafe_code)]
 
 pub mod categories;
 pub mod instance;
 pub mod metaini;
 pub mod modlist;
+mod plan;
 pub mod version;
 pub mod winpath;
 
 pub use instance::{Executable, Mo2Error, Mo2Instance, Mo2Profile, ModMeta};
 pub use modlist::{EntryKind, ModState, Modlist, ModlistEntry};
+pub use plan::{Plan, plan};
 
 use nvmod_core::{Finding, PROFILE_SCHEMA_VERSION, Profile, ProfileMod, Severity};
 use nvmod_instance::{InstanceError as NvmodError, NvmodInstance, PROFILE_FILE};
@@ -24,6 +27,9 @@ use serde::Serialize;
 use std::collections::HashSet;
 use std::fs;
 use std::path::Path;
+
+/// The file of an MO2 instance with the names of the categories.
+const CATEGORIES_FILE: &str = "categories.dat";
 
 /// What to import.
 #[derive(Debug, Clone)]
@@ -172,6 +178,44 @@ pub fn disagreements(mo2: &Mo2Instance, profile: &Mo2Profile) -> Vec<Finding> {
     out
 }
 
+/// The categories that `categories.dat` in `folder` has; none without the file.
+///
+/// # Errors
+/// The file is there and cannot be read.
+pub fn categories_in(folder: &Path) -> std::io::Result<Vec<categories::Category>> {
+    match fs::read(folder.join(CATEGORIES_FILE)) {
+        Ok(bytes) => Ok(categories::Categories::parse(&bytes).entries),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
+        Err(e) => Err(e),
+    }
+}
+
+/// The names in `folder`, sorted.
+fn names_in(folder: &Path) -> Result<Vec<String>, String> {
+    let entries = fs::read_dir(folder).map_err(|e| io(folder, &e))?;
+    let mut names: Vec<String> = entries
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    Ok(names)
+}
+
+/// Counts the files below `folder` that `mirror` brings over.
+fn count(folder: &Path, files: &mut usize, bytes: &mut u64) -> std::io::Result<()> {
+    for entry in fs::read_dir(folder)? {
+        let entry = entry?;
+        let kind = entry.file_type()?;
+        if kind.is_dir() {
+            count(&entry.path(), files, bytes)?;
+        } else if kind.is_file() {
+            *files += 1;
+            *bytes += entry.metadata()?.len();
+        }
+    }
+    Ok(())
+}
+
 fn mirror(
     from: &Path,
     to: &Path,
@@ -221,22 +265,6 @@ fn is_inside(inner: &Path, outer: &Path) -> bool {
     abs(inner).starts_with(abs(outer))
 }
 
-fn pick_profile(mo2: &Mo2Instance, wanted: Option<&str>) -> Result<String, ImportError> {
-    if let Some(name) = wanted {
-        return Ok(name.to_owned());
-    }
-    let names = mo2.profile_names().map_err(|e| map_mo2(&e))?;
-    match (&mo2.selected_profile, names.as_slice()) {
-        (Some(sel), _) if names.contains(sel) => Ok(sel.clone()),
-        (_, [only]) => Ok(only.clone()),
-        (_, []) => Err(refuse("the MO2 instance has no profile")),
-        _ => Err(refuse(&format!(
-            "the MO2 instance has several profiles ({}); name one with --profile",
-            names.join(", ")
-        ))),
-    }
-}
-
 /// Import the MO2 profile of `request` into a new nvmod Instance.
 ///
 /// # Errors
@@ -244,23 +272,12 @@ fn pick_profile(mo2: &Mo2Instance, wanted: Option<&str>) -> Result<String, Impor
 /// that exists or lies inside the MO2 instance, or an unusable base copy. `Disagree` when the profile files
 /// contradict each other. `Failed` when writing fails; the new folder is removed again.
 pub fn import(request: &Request<'_>) -> Result<Report, ImportError> {
-    let mo2 = Mo2Instance::open(request.mo2).map_err(|e| map_mo2(&e))?;
-    let name = pick_profile(&mo2, request.profile)?;
-    let profile = mo2.load_profile(&name).map_err(|e| map_mo2(&e))?;
-    let bad = disagreements(&mo2, &profile);
-    if !bad.is_empty() {
-        return Err(ImportError::Disagree(bad));
-    }
-    if is_inside(request.instance, request.mo2) {
-        return Err(refuse(
-            "the new Instance would lie inside the MO2 instance; choose another folder",
-        ));
-    }
+    let reading = plan::read(request)?;
     let instance = NvmodInstance::create(request.instance, request.base).map_err(|e| match e {
         NvmodError::Refused(why) => ImportError::Refused(why),
         other => ImportError::Failed(other.to_string()),
     })?;
-    build(&mo2, &profile, &instance, request.copy_only).map_err(|why| {
+    build(&reading, &instance, request.copy_only).map_err(|why| {
         let _ = fs::remove_dir_all(&instance.root);
         ImportError::Failed(why)
     })
@@ -292,69 +309,31 @@ fn write_record(profile: &Mo2Profile, dest: &Path) -> Result<(), String> {
 }
 
 fn build(
-    mo2: &Mo2Instance,
-    profile: &Mo2Profile,
+    reading: &plan::Reading,
     instance: &NvmodInstance,
     copy_only: bool,
 ) -> Result<Report, String> {
-    let mut unmapped = Vec::new();
+    let plan::Reading { mo2, profile, .. } = reading;
     let dest = instance.profile_dir(&profile.name);
     fs::create_dir_all(&dest).map_err(|e| io(&dest, &e))?;
-    for file in ["modlist.txt", "plugins.txt", "loadorder.txt"] {
+    for file in plan::LISTS {
         let from = profile.dir.join(file);
         fs::copy(&from, dest.join(file)).map_err(|e| io(&from, &e))?;
     }
     write_record(profile, &dest)?;
-    let others = fs::read_dir(&profile.dir).map_err(|e| io(&profile.dir, &e))?;
-    let mut left: Vec<String> = others
-        .flatten()
-        .map(|e| e.file_name().to_string_lossy().into_owned())
-        .filter(|n| !["modlist.txt", "plugins.txt", "loadorder.txt"].contains(&n.as_str()))
-        .collect();
-    left.sort();
-    for file in left {
-        unmapped.push(Finding::new(
-            "import.profile-file-not-imported",
-            Severity::Info,
-            file,
-            "a profile file nvmod does not use yet; it stays in the MO2 instance",
-        ));
+    // The `meta.ini` of a Mod has the numbers of its categories; this file has their names.
+    let categories = mo2.root.join(CATEGORIES_FILE);
+    if categories.is_file() {
+        fs::copy(&categories, instance.root.join(CATEGORIES_FILE))
+            .map_err(|e| io(&categories, &e))?;
     }
     let mut counts = (0, 0);
-    let mut mods = 0;
-    for entry in &profile.modlist.entries {
+    for name in &reading.folders {
         nvmod_instance::cancel::step_point("import-mod")?;
-        if entry.state == ModState::Foreign {
-            unmapped.push(Finding::new(
-                "import.foreign-entry",
-                Severity::Info,
-                &entry.name,
-                "an unmanaged MO2 entry (such as a DLC); it has no folder and is not imported",
-            ));
-            continue;
-        }
-        let from = mo2.mod_dir(&entry.name);
-        if !from.is_dir() {
-            unmapped.push(Finding::new(
-                "import.mod-folder-missing",
-                Severity::Warning,
-                &entry.name,
-                "listed in modlist.txt but has no folder in the MO2 mods folder; not imported",
-            ));
-            continue;
-        }
-        let to = instance.mod_dir(&entry.name);
-        mirror(&from, &to, copy_only, &mut counts).map_err(|e| io(&to, &e))?;
-        mods += 1;
+        let to = instance.mod_dir(name);
+        mirror(&mo2.mod_dir(name), &to, copy_only, &mut counts).map_err(|e| io(&to, &e))?;
     }
-    if fs::read_dir(&mo2.overwrite_dir).is_ok_and(|mut d| d.next().is_some()) {
-        unmapped.push(Finding::new(
-            "import.overwrite-not-imported",
-            Severity::Warning,
-            "overwrite",
-            "the MO2 overwrite folder holds files (generated output); move them into a Mod first if they matter",
-        ));
-    }
+    let mut unmapped = reading.left_out.clone();
     if counts.1 > 0 && !copy_only {
         unmapped.push(Finding::new(
             "import.copied",
@@ -366,27 +345,14 @@ fn build(
             ),
         ));
     }
-    for issue in &mo2.issues {
-        unmapped.push(Finding::new(
-            "import.unmapped-path",
-            Severity::Warning,
-            "ModOrganizer.ini",
-            issue.clone(),
-        ));
-    }
+    unmapped.extend(reading.issues());
     Ok(Report {
         instance: instance.root.display().to_string(),
         profile: profile.name.clone(),
-        enabled_mods: profile
-            .modlist
-            .entries
-            .iter()
-            .filter(|e| e.kind == EntryKind::Mod && e.state == ModState::Enabled)
-            .map(|e| e.name.clone())
-            .collect(),
+        enabled_mods: reading.enabled_mods(),
         plugins: profile.plugins.clone().unwrap_or_default(),
         load_order: profile.load_order.clone().unwrap_or_default(),
-        mods,
+        mods: reading.folders.len(),
         linked: counts.0,
         copied: counts.1,
         unmapped,

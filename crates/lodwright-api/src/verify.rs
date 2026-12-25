@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: lodwright-rs/lodwright-cli
 //! Checking a generated LOD folder: every file against the game's formats, and, with a reference folder, the two
-//! against each other. Reads only.
+//! against each other. The files in the archives at the top of a folder count as files of it. Reads only.
 
 mod document;
 pub mod known;
@@ -71,6 +71,19 @@ impl VerifyRequest {
 #[must_use]
 pub fn is_clean(doc: &VerifyDoc) -> bool {
     doc.ok && doc.differences.is_empty()
+}
+
+/// Whether the folder had no file of LOD at all, so that a verification without errors says nothing.
+#[must_use]
+pub fn is_empty(doc: &VerifyDoc) -> bool {
+    let counted = [
+        doc.terrain_blocks,
+        doc.object_blocks,
+        doc.tree_blocks,
+        doc.textures,
+        doc.settings,
+    ];
+    counted.iter().all(|count| *count == 0) && doc.errors.is_empty()
 }
 
 /// Read a list of known differences.
@@ -194,4 +207,23 @@ pub fn bands_text(doc: &BandsDoc) -> String {
             );
             text
         })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_verification_that_read_nothing_is_empty_and_one_with_an_error_is_not() {
+        let mut doc = VerifyDoc::new();
+        assert!(is_empty(&doc));
+        doc.settings = 1;
+        assert!(!is_empty(&doc));
+        doc.settings = 0;
+        doc.errors = vec![lodwright_contract::VerifyFinding {
+            path: "Made up.bsa".into(),
+            problem: "not a readable archive".into(),
+        }];
+        assert!(!is_empty(&doc));
+    }
 }

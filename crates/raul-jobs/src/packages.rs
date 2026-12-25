@@ -22,6 +22,8 @@ mod undo;
 pub(crate) use install::some_of;
 pub(crate) use requests::answers;
 
+pub(crate) use undo::{undo_lines, when};
+
 const PAGE: &str = "mod-install";
 const DOWNLOADS: &str = "downloads";
 const OVERWRITE: &str = "overwrite-folder";

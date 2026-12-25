@@ -22,7 +22,24 @@ use crate::instance::{Changed, Shown, changing, clean, json, names_instance, rea
 use crate::nvmod::carry;
 use crate::on_instance::on_instance;
 
+#[cfg(test)]
+mod kept_tests;
+mod prefix;
+mod stable;
+mod versions;
+
 const PAGE: &str = "profiles";
+/// The page of the versions and the stable point.
+const VERSIONS: &str = "engines-and-versions";
+
+/// A sentence of the rules as `raul` says it: it starts with a lower case letter and has no stop at its end.
+fn lower(sentence: &str) -> String {
+    let sentence = sentence.trim_end_matches('.');
+    let mut letters = sentence.chars();
+    letters.next().map_or_else(String::new, |first| {
+        first.to_lowercase().chain(letters).collect()
+    })
+}
 
 /// What `profile list` is asked.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -749,10 +766,18 @@ fn stage(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
 
 /// The jobs and the groups of this family.
 pub(crate) fn family(env: &Env) -> Result<Family, SpecError> {
-    Ok(Family::new()
+    let family = Family::new()
         .group(
             &["profile"],
-            "Make, copy, select and stage the Profiles of an Instance.",
+            "Make, copy, select, stage and place the Profiles of an Instance.",
+        )
+        .group(
+            &["profile", "versions"],
+            "Save a Profile as a named version, and take it back to one.",
+        )
+        .group(
+            &["profile", "stable"],
+            "Record that a Profile runs well, and take it back to there.",
         )
         .job(list(env)?)
         .job(create(env)?)
@@ -761,7 +786,12 @@ pub(crate) fn family(env: &Env) -> Result<Family, SpecError> {
         .job(delete(env)?)
         .job(select(env)?)
         .job(set(env)?)
-        .job(stage(env)?))
+        .job(stage(env)?);
+    Ok(versions::jobs(env)?
+        .into_iter()
+        .chain(stable::jobs(env)?)
+        .chain(prefix::jobs(env)?)
+        .fold(family, Family::job))
 }
 
 #[cfg(test)]

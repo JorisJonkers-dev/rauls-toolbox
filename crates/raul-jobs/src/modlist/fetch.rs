@@ -61,12 +61,16 @@ fn text(done: &ListFetched) -> String {
 }
 
 /// A file that did not come, or a run that ended early, is a problem. A file for a person is none.
-fn verdict(done: &ListFetched) -> Verdict {
-    if done.fetched.failed.is_empty() && done.fetched.paused.is_none() {
+pub(super) fn whole(fetched: &Fetched) -> Verdict {
+    if fetched.failed.is_empty() && fetched.paused.is_none() {
         Verdict::Clean
     } else {
         Verdict::Problem
     }
+}
+
+fn verdict(done: &ListFetched) -> Verdict {
+    whole(&done.fetched)
 }
 
 /// `modlist fetch`.
