@@ -1,0 +1,23 @@
+[package]
+name = "nvsim-physics"
+description = "What holds a body in the world: the ground, the walls and the steps, with the same answer on every system"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+
+[package.metadata.raul]
+role = "domain"
+
+[dependencies]
+parry3d.workspace = true
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+nvbase-digest = { path = "../nvbase-digest" }
+nvdata-testkit = { path = "../nvdata-testkit" }
+
+[lints]
+workspace = true
