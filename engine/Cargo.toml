@@ -20,6 +20,8 @@ bevy = { version = "0.20", default-features = false }
 serde = { version = "1", features = ["derive"] }
 toml = "1"
 tracing = "0.1.44"
+# The graphics library itself, in the version that Bevy uses. Raise the two together.
+wgpu = { version = "30", default-features = false }
 # The names of texture formats, in the version that Bevy uses. Raise the two together.
 wgpu-types = { version = "30", default-features = false }
 

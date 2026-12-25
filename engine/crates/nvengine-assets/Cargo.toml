@@ -11,10 +11,12 @@ version.workspace = true
 role = "adapter"
 
 [dependencies]
-bevy = { workspace = true, features = ["bevy_asset", "bevy_image", "multi_threaded"] }
+bevy = { workspace = true, features = ["bevy_asset", "bevy_color", "bevy_image", "bevy_mesh", "multi_threaded"] }
 nvdata-bsa = { path = "../../../crates/nvdata-bsa" }
 nvdata-dds = { path = "../../../crates/nvdata-dds" }
+nvdata-nif = { path = "../../../crates/nvdata-nif" }
 nvdata-vfs = { path = "../../../crates/nvdata-vfs" }
+nvengine-world = { path = "../nvengine-world" }
 tracing.workspace = true
 wgpu-types.workspace = true
 

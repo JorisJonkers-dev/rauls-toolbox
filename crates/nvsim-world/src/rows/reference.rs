@@ -2,10 +2,13 @@
 
 //! What readers outside the simulation get of a placed reference.
 
+use std::sync::Arc;
+
 use nvdata_resolve::FormId;
 use nvsim_core::{Forms, Projection, StoreKey};
 
 use crate::Position;
+use crate::forms::object;
 use crate::forms::reference::ReferenceForm;
 use crate::stores::positions::POSITIONS;
 
@@ -14,6 +17,9 @@ use crate::stores::positions::POSITIONS;
 pub struct ReferenceRow {
     /// The base object: what kind of thing it is.
     pub base: FormId,
+    /// The file with the model of the base object, by its path in the game. A reference without one is seen as nothing.
+    /// That the game does the same is a `[hypothesis]`.
+    pub model: Option<Arc<str>>,
     /// Where it stands.
     pub position: Position,
 }
@@ -29,8 +35,10 @@ impl Projection for ReferenceRow {
     /// that, so it is a fault in the code of this crate.
     fn row(id: FormId, position: &Position, forms: Forms<'_>) -> Self {
         let form = forms.get::<ReferenceForm>(id);
+        let base = form.expect("what has a position is a reference").base;
         Self {
-            base: form.expect("what has a position is a reference").base,
+            base,
+            model: object::model(forms, base),
             position: *position,
         }
     }
@@ -58,7 +66,13 @@ mod tests {
 
     fn row(local: u32, base: u32, xyz: [f32; 3]) -> (FormId, ReferenceRow) {
         let (base, position) = (id(0, base), Position::new(xyz).unwrap());
-        (id(0, local), ReferenceRow { base, position })
+        let model = (base == id(0, 7)).then(|| "meshes\\made\\up.nif".into());
+        let row = ReferenceRow {
+            base,
+            model,
+            position,
+        };
+        (id(0, local), row)
     }
 
     fn send(sim: &mut SimLoop<WorldCommand, WorldEvent>, seq: u64, command: WorldCommand) {
@@ -77,7 +91,7 @@ mod tests {
     #[test]
     fn a_reader_gets_every_reference_and_then_those_that_moved_and_the_new_one() {
         let records = [
-            object(7),
+            object(7).sub(b"MODL", b"made\\up.nif\0"),
             placed(0x12, 9, [3.0; 3]),
             placed(0x10, 7, [1.0; 3]),
             placed(0x11, 8, [2.0; 3]),

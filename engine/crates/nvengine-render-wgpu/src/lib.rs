@@ -1,0 +1,109 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! The backend that draws, with Bevy's renderer on wgpu.
+//!
+//! [`WgpuBackend`] takes the [`SceneFrame`](nvengine_render::SceneFrame) of each frame like every
+//! other backend, and brings the entities that Bevy draws up to date with it. Those entities are
+//! its own: no other crate sees them, or any other part of Bevy's renderer.
+//!
+//! What it draws is plain: one sun, one light from the whole sky, one camera, and materials with a
+//! colour texture. It has no shadows and no effects, and smooths no edges.
+//!
+//! [`WgpuPlugins`] is this crate's one plugin group. Ask [`adapter`] first whether there is anything
+//! to draw with.
+
+#![forbid(unsafe_code)]
+
+mod adapter;
+mod backend;
+mod draw;
+mod picture;
+
+use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder, TaskPoolOptions, TaskPoolPlugin};
+use bevy::camera::CameraPlugin;
+use bevy::core_pipeline::CorePipelinePlugin;
+use bevy::diagnostic::FrameCountPlugin;
+use bevy::light::LightPlugin;
+use bevy::pbr::PbrPlugin;
+use bevy::render::RenderPlugin;
+use bevy::transform::TransformPlugin;
+use bevy::window::{ExitCondition, Window, WindowPlugin};
+use nvengine_render::Renderer;
+
+pub use adapter::adapter;
+pub use backend::WgpuBackend;
+pub use picture::Picture;
+
+/// Where the pictures go.
+#[derive(Debug, Clone)]
+pub enum Target {
+    /// To a window that opens when the app starts. What opens it is `WinitPlugin` of Bevy, which the
+    /// program adds before this group.
+    Window(Box<Window>),
+    /// To memory, and there is no window. That is for checks: nothing is drawn until
+    /// [`Picture::of`] asks for it.
+    Memory {
+        /// Pixels from left to right.
+        width: u32,
+        /// Pixels from top to bottom.
+        height: u32,
+    },
+}
+
+/// The plugin group of this crate, with the parts of Bevy that draw. It switches [`WgpuBackend`] on.
+///
+/// `AssetPlugins` of `nvengine-assets` has to be in the app before it. `EnginePlugins` does not list
+/// this group, because a program that draws nothing gets no renderer.
+#[derive(Debug, Clone)]
+pub struct WgpuPlugins(pub Target);
+
+impl PluginGroup for WgpuPlugins {
+    fn build(self) -> PluginGroupBuilder {
+        let (window, exit_condition) = match &self.0 {
+            Target::Window(window) => (Some((**window).clone()), ExitCondition::OnAllClosed),
+            Target::Memory { .. } => (None, ExitCondition::DontExit),
+        };
+        let mut tasks = TaskPoolOptions::default();
+        if window.is_none() {
+            // A check waits for the shaders, and with some drivers that is most of its time. So every
+            // core compiles them.
+            tasks.async_compute.max_threads = usize::MAX;
+            tasks.async_compute.percent = 1.0;
+        }
+        PluginGroupBuilder::start::<Self>()
+            .add(TaskPoolPlugin {
+                task_pool_options: tasks,
+            })
+            .add(FrameCountPlugin)
+            .add(TransformPlugin)
+            .add(WindowPlugin {
+                primary_window: window,
+                exit_condition,
+                ..WindowPlugin::default()
+            })
+            .add(RenderPlugin::default())
+            .add(CameraPlugin)
+            .add(LightPlugin)
+            .add(CorePipelinePlugin)
+            .add(PbrPlugin::default())
+            .add(BackendPlugin(self.0))
+    }
+}
+
+/// Switches the backend on.
+struct BackendPlugin(Target);
+
+impl Plugin for BackendPlugin {
+    fn build(&self, app: &mut App) {
+        let backend = WgpuBackend::default();
+        draw::add(app, &backend);
+        draw::add_view(app);
+        if let Target::Memory { width, height } = self.0 {
+            picture::add(app, width, height);
+        }
+        app.init_resource::<Renderer>();
+        app.world_mut()
+            .resource_mut::<Renderer>()
+            .switch_to(backend);
+    }
+}

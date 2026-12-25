@@ -1,6 +1,6 @@
 # nvengine-render
 
-What is drawn, as plain data that a test can read, and the seam that a graphics backend implements. Nothing is drawn yet: there is no backend with a graphics library.
+What is drawn, as plain data that a test can read, and the seam that a graphics backend implements. [nvengine-render-wgpu](../nvengine-render-wgpu) is the backend that draws.
 
 Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-side.md#rendering).
 
@@ -12,12 +12,14 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 | `Scene` | Resource: the `SceneFrame` of this frame, to read it |
 | `CameraState` | Resource: where the scene is seen from. Nothing moves it yet. |
 | `RenderBackend`, `RenderCaps` | The seam: what draws takes a `SceneFrame`, and says what it can do |
+| `MaterialModel` | A way in which a surface takes the light. A backend lists those that it has. |
 | `Renderer` | Resource: the backend that is switched on. There is none at first. |
 
 ## A frame
 
 Everything is in the stage `Present`, after the mirrors. The scene of the last frame is brought up to date from the components of [nvengine-world](../nvengine-world) and the last two rows that [nvengine-mirror](../nvengine-mirror) keeps, and then the backend gets it.
 
+- A mesh is a placed reference whose object has a model, and `MeshState` names the file of it. A reference without a model is seen as nothing, so it is not in the frame. That the game does the same is a `[hypothesis]`.
 - A mesh has its state after the last tick and after the one before it. `fraction` says how far the frame is between the two, so what moves is drawn that far between them. A frame without a tick changes `fraction` and nothing else.
 - `changed` names what is new, what has other states than in the last frame, and what is gone. What is gone has no state. So a backend uploads only that and needs to look at nothing else.
 - For a backend that was just switched on, everything is new, whether it is the first or takes the place of another.
@@ -46,7 +48,6 @@ Lights, skins, sky and effects join with the first crate that fills them: a fiel
 
 ## Open
 
-- **There is nothing to see.** `MeshState` names the base object of a reference, and no crate gives a mesh for it.
 - **The camera stands still.** It belongs to the player, and the simulation has none yet. Then a mirror writes it.
 - **A reference does not turn**, as in [nvengine-world](../nvengine-world#open).
-- `RenderCaps` says nothing about materials and effects, because there are none. What a backend tells after a frame, such as how long it took, joins with the first one that has something to tell.
+- `RenderCaps` says nothing about effects, because there are none. What a backend tells after a frame, such as how long it took, joins with the first one that has something to tell.

@@ -9,9 +9,10 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 
 use bevy::app::{App, Plugin, PreUpdate};
-use bevy::asset::{AssetId, Assets, Handle};
+use bevy::asset::{AssetApp, AssetId, AssetTrackingSystems, Assets, Handle};
 use bevy::ecs::resource::Resource;
-use bevy::ecs::system::{Res, ResMut, SystemParam};
+use bevy::ecs::schedule::IntoScheduleConfigs;
+use bevy::ecs::system::{Res, ResMut, StaticSystemParam, SystemParam};
 use bevy::tasks::{IoTaskPool, Task, TaskPool, block_on};
 use nvdata_vfs::VPath;
 
@@ -139,16 +140,18 @@ fn finish<A: EngineAsset>(
     mut loads: ResMut<Loads<A>>,
     mut assets: ResMut<Assets<A>>,
     mut report: ResMut<AssetReport>,
+    mut needs: StaticSystemParam<A::Needs>,
 ) {
     if loads.loading.is_empty() {
         return;
     }
     let Loads { loading, known, .. } = &mut *loads;
     for Loading { key, task } in loading.extract_if(.., |one| one.task.is_finished()) {
-        let asset = block_on(task).unwrap_or_else(|problem| {
+        let mut asset = block_on(task).unwrap_or_else(|problem| {
             report.add(problem);
             A::placeholder(key.1)
         });
+        asset.complete(&mut needs);
         let Some(Known::Loading(handle)) = known.get(&key) else {
             continue;
         };
@@ -159,7 +162,7 @@ fn finish<A: EngineAsset>(
     }
 }
 
-/// Adds one converter. `C::Out` has to be an asset of the app already.
+/// Adds one converter, and its kind of asset when the app does not have that yet.
 pub struct ConverterPlugin<C>(PhantomData<fn() -> C>);
 
 impl<C> Default for ConverterPlugin<C> {
@@ -171,8 +174,14 @@ impl<C> Default for ConverterPlugin<C> {
 impl<C: Converter> Plugin for ConverterPlugin<C> {
     fn build(&self, app: &mut App) {
         if !app.world().contains_resource::<Loads<C::Out>>() {
+            if !app.world().contains_resource::<Assets<C::Out>>() {
+                app.init_asset::<C::Out>();
+            }
+            // After Bevy let go of what nobody holds: an asset stays for the frame in which it is
+            // ready, so that whoever asks in every frame gets it.
+            let finish = finish::<C::Out>.after(AssetTrackingSystems);
             app.init_resource::<Loads<C::Out>>()
-                .add_systems(PreUpdate, finish::<C::Out>);
+                .add_systems(PreUpdate, finish);
         }
         let mut loads = app.world_mut().resource_mut::<Loads<C::Out>>();
         loads.converters.insert(C::EXTENSION, C::convert);
@@ -189,8 +198,9 @@ mod tests {
     use std::thread::{self, ThreadId};
 
     use bevy::app::Update;
-    use bevy::asset::{Asset, AssetApp};
+    use bevy::asset::Asset;
     use bevy::image::Image;
+    use bevy::mesh::Mesh;
     use bevy::reflect::TypePath;
     use nvdata_testkit::TempDir;
     use nvdata_testkit::dds::{Layout, masked_file};
@@ -198,7 +208,7 @@ mod tests {
 
     use super::*;
     use crate::source::Layers;
-    use crate::{AssetPlugins, TextureKind};
+    use crate::{AssetPlugins, Model, Part, TextureKind};
 
     const FILE: &str = "textures/made/up.dds";
 
@@ -360,6 +370,72 @@ mod tests {
         assert_eq!(problems(&app).len(), 1);
     }
 
+    /// The file of a triangle with this texture.
+    fn model(texture: &str) -> Vec<u8> {
+        let part = nvdata_nif::model::ModelPart {
+            positions: vec![[0.0; 3], [70.0, 0.0, 0.0], [0.0, 70.0, 0.0]],
+            triangles: vec![[0, 1, 2]],
+            textures: vec![texture.to_owned()],
+            ..Default::default()
+        };
+        let model = nvdata_nif::model::Model {
+            parts: vec![part],
+            left_out: Vec::new(),
+        };
+        model.to_file().unwrap().write().unwrap()
+    }
+
+    /// The parts of a model that was loaded, and how many corners each has.
+    fn parts(app: &App, handle: &Handle<Model>) -> (Vec<Part>, Vec<usize>) {
+        let models = app.world().resource::<Assets<Model>>();
+        let meshes = app.world().resource::<Assets<Mesh>>();
+        let parts = models.get(handle).unwrap().parts.clone();
+        let corners = |part: &Part| meshes.get(&part.mesh).unwrap().indices().unwrap().len();
+        let corners = parts.iter().map(corners).collect();
+        (parts, corners)
+    }
+
+    #[test]
+    fn a_model_comes_with_its_mesh_and_asks_for_its_texture() {
+        let dir = TempDir::new("loader-model");
+        let (model, texture) = (model("Textures\\Made\\UP.dds"), texture(10));
+        let files: &[(&str, &[u8])] = &[("meshes/made/up.nif", &model), (FILE, &texture)];
+        let mut app = app(&dir, &[("Game", files)]);
+        let handle = load::<Model>(&mut app, "meshes\\made\\up.nif", ());
+        settle::<Model>(&mut app);
+        settle::<Image>(&mut app);
+        let (parts, corners) = parts(&app, &handle);
+        assert_eq!(corners, [3]);
+        let colour = parts[0].colour.clone().unwrap();
+        assert_eq!(red(&app, &colour), 10);
+        // Whoever else wants that texture gets the same one.
+        assert_eq!(load(&mut app, FILE, TextureKind::Colour), colour);
+        assert_eq!(problems(&app), []);
+    }
+
+    #[test]
+    fn a_model_that_is_missing_or_damaged_is_a_cube_and_one_without_its_texture_is_there() {
+        let dir = TempDir::new("loader-model-placeholder");
+        let whole = model("textures/gone.dds");
+        let files: &[(&str, &[u8])] = &[
+            ("meshes/whole.nif", &whole),
+            ("meshes/damaged.nif", &whole[..whole.len() - 9]),
+        ];
+        let mut app = app(&dir, &[("Game", files)]);
+        let handles = ["meshes/gone.nif", "meshes/damaged.nif", "meshes/whole.nif"]
+            .map(|path| load::<Model>(&mut app, path, ()));
+        settle::<Model>(&mut app);
+        settle::<Image>(&mut app);
+        let corners = handles.each_ref().map(|handle| parts(&app, handle).1);
+        assert_eq!(corners, [[36], [36], [3]]);
+        let texture = parts(&app, &handles[2]).0[0].colour.clone().unwrap();
+        assert!(is_placeholder(&app, &texture));
+        let mut told: Vec<_> = problems(&app).into_iter().map(|one| one.path).collect();
+        told.sort();
+        let expected = ["meshes/damaged.nif", "meshes/gone.nif", "textures/gone.dds"];
+        assert_eq!(told, expected);
+    }
+
     /// SYNTHETIC. An asset of a made-up format that says where it was made, and whose converter
     /// panics on an empty file.
     #[derive(Asset, TypePath)]
@@ -367,6 +443,7 @@ mod tests {
 
     impl EngineAsset for Made {
         type Kind = ();
+        type Needs = ();
         fn placeholder((): ()) -> Self {
             Self(None)
         }

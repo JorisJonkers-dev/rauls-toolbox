@@ -1,0 +1,279 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! Models from NIF files. `nvdata-nif` reads them.
+
+use bevy::asset::RenderAssetUsages;
+use bevy::color::{ColorToComponents, LinearRgba, Srgba};
+use bevy::math::Vec3;
+use bevy::mesh::{Indices, Mesh, PrimitiveTopology};
+use nvdata_nif::model::{self, Alpha, COLOUR_SLOT, ModelPart, Transform};
+use nvengine_world::axes::{direction_to_bevy, to_bevy};
+
+use super::{ConvertCtx, Converter};
+use crate::model::{AlphaUse, Draft, Look, Model};
+
+/// Reads `.nif` files.
+///
+/// The place of each part is worked into its vertices, because nothing moves within a model yet.
+#[derive(Debug, Clone, Copy)]
+pub struct NifConverter;
+
+impl Converter for NifConverter {
+    const EXTENSION: &'static str = "nif";
+    type Out = Model;
+
+    fn convert(bytes: &[u8], _: &ConvertCtx<()>) -> Result<Model, String> {
+        let model = model::Model::read(bytes).map_err(|error| error.to_string())?;
+        let drafts = model.parts.iter().map(draft);
+        drafts.collect::<Result<_, _>>().map(Model::of)
+    }
+}
+
+fn draft(part: &ModelPart) -> Result<Draft, String> {
+    let transform = &part.transform;
+    let place = |v: &[f32; 3]| to_bevy(transform.point(*v));
+    let places: Vec<Vec3> = part.positions.iter().map(place).collect();
+    if !places.iter().all(|place| place.is_finite()) {
+        return Err("a vertex is too far away".to_owned());
+    }
+    let mut mesh = Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::default(),
+    );
+    mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, places);
+
+    let mirrored = is_mirrored(transform);
+    let corners = part.triangles.iter().flat_map(|&[a, b, c]| {
+        // In a mirror the corners go round the other way.
+        if mirrored { [a, c, b] } else { [a, b, c] }
+    });
+    mesh.insert_indices(Indices::U16(corners.collect()));
+
+    if let Some(normals) = &part.normals {
+        let side = if transform.scale < 0.0 { -1.0 } else { 1.0 };
+        let normal = |v: &[f32; 3]| {
+            let turned = direction_to_bevy(transform.direction(*v)) * side;
+            // A vertex without a direction gets one, because the light needs it.
+            turned.normalize_or(Vec3::Y)
+        };
+        let normals: Vec<Vec3> = normals.iter().map(normal).collect();
+        mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
+    } else {
+        mesh.compute_normals();
+    }
+    if let Some(uv) = &part.uv {
+        mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uv.clone());
+    }
+    if let Some(colours) = &part.colours {
+        // `[hypothesis]`: they are stored like the colours of a texture.
+        let linear =
+            |&[r, g, b, a]: &[f32; 4]| LinearRgba::from(Srgba::new(r, g, b, a)).to_f32_array();
+        let colours: Vec<[f32; 4]> = colours.iter().map(linear).collect();
+        mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colours);
+    }
+    Ok(Draft {
+        mesh,
+        colour: part.texture(COLOUR_SLOT).map(str::to_owned),
+        look: Look {
+            unlit: part.unlit,
+            double_sided: part.double_sided,
+            alpha: alpha_use(part.alpha),
+        },
+    })
+}
+
+/// Whether left and right change places.
+fn is_mirrored(transform: &Transform) -> bool {
+    let [a, b, c] = transform.rotation.map(Vec3::from_array);
+    a.cross(b).dot(c) * transform.scale < 0.0
+}
+
+/// A part with both a test and a mixture is cut, because then it does not matter in which order
+/// things are drawn.
+fn alpha_use(alpha: Alpha) -> AlphaUse {
+    /// The comparisons "greater" and "greater or equal": `[documented]`, claim M8 of `nvdata-nif`.
+    const GREATER: [u8; 2] = [4, 6];
+    match alpha.test {
+        Some(test) if GREATER.contains(&test.function) => {
+            AlphaUse::Cut(f32::from(test.threshold) / 255.0)
+        }
+        _ if alpha.blend => AlphaUse::Blend,
+        _ => AlphaUse::Opaque,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use bevy::mesh::VertexAttributeValues;
+    use nvdata_nif::model::AlphaTest;
+
+    use super::*;
+
+    /// A triangle that lies flat in the file, with its front up, a metre along each side.
+    fn flat() -> ModelPart {
+        ModelPart {
+            positions: vec![[0.0; 3], [70.0, 0.0, 0.0], [0.0, 70.0, 0.0]],
+            triangles: vec![[0, 1, 2]],
+            ..ModelPart::default()
+        }
+    }
+
+    fn convert(part: ModelPart) -> Draft {
+        let model = model::Model {
+            parts: vec![part],
+            left_out: Vec::new(),
+        };
+        let bytes = model.to_file().unwrap().write().unwrap();
+        let mut model = NifConverter::convert(&bytes, &ConvertCtx::new(())).unwrap();
+        model.take_drafts().remove(0)
+    }
+
+    fn vectors(draft: &Draft, attribute: bevy::mesh::MeshVertexAttribute) -> Vec<Vec3> {
+        match draft.mesh.attribute(attribute) {
+            Some(VertexAttributeValues::Float32x3(values)) => {
+                values.iter().copied().map(Vec3::from_array).collect()
+            }
+            other => panic!("{other:?}"),
+        }
+    }
+
+    fn places(draft: &Draft) -> Vec<Vec3> {
+        vectors(draft, Mesh::ATTRIBUTE_POSITION)
+    }
+
+    fn normals(draft: &Draft) -> Vec<Vec3> {
+        vectors(draft, Mesh::ATTRIBUTE_NORMAL)
+    }
+
+    /// The side from which the first triangle is seen, by the way its corners go round.
+    fn front(draft: &Draft) -> Vec3 {
+        let places = places(draft);
+        let corners: Vec<usize> = draft.mesh.indices().unwrap().iter().take(3).collect();
+        let [a, b, c] = [0, 1, 2].map(|at| places[corners[at]]);
+        (b - a).cross(c - a).normalize()
+    }
+
+    #[test]
+    fn a_part_has_the_axes_and_the_unit_of_the_engine() {
+        let draft = convert(ModelPart {
+            normals: Some(vec![[0.0, 0.0, 2.0]; 3]),
+            ..flat()
+        });
+        assert_eq!(places(&draft), [Vec3::ZERO, Vec3::X, Vec3::NEG_Z]);
+        assert_eq!(normals(&draft), [Vec3::Y; 3]);
+        assert_eq!(front(&draft), Vec3::Y);
+    }
+
+    #[test]
+    fn the_place_of_a_part_in_its_model_is_in_its_vertices() {
+        let draft = convert(ModelPart {
+            transform: Transform {
+                // A quarter turn about the axis that is up.
+                rotation: [[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]],
+                scale: 2.0,
+                translation: [0.0, 0.0, 70.0],
+            },
+            ..flat()
+        });
+        let up = Vec3::Y;
+        assert_eq!(
+            places(&draft),
+            [up, up + Vec3::NEG_Z * 2.0, up + Vec3::NEG_X * 2.0]
+        );
+        assert_eq!(front(&draft), Vec3::Y);
+    }
+
+    #[test]
+    fn a_part_in_a_mirror_keeps_its_front_outside() {
+        let up = Some(vec![[0.0, 0.0, 1.0]; 3]);
+        for (rotation, scale) in [
+            ([[-1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]], 1.0),
+            ([[-1.0, 0.0, 0.0], [0.0, -1.0, 0.0], [0.0, 0.0, -1.0]], 1.0),
+            ([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]], -1.0),
+        ] {
+            let draft = convert(ModelPart {
+                transform: Transform {
+                    rotation,
+                    scale,
+                    ..Transform::default()
+                },
+                normals: up.clone(),
+                ..flat()
+            });
+            assert_eq!(front(&draft), normals(&draft)[0], "{rotation:?} {scale}");
+        }
+    }
+
+    #[test]
+    fn directions_that_are_missing_are_made() {
+        assert_eq!(normals(&convert(flat())), [Vec3::Y; 3]);
+        let none = convert(ModelPart {
+            normals: Some(vec![[0.0; 3]; 3]),
+            ..flat()
+        });
+        assert_eq!(normals(&none), [Vec3::Y; 3]);
+    }
+
+    #[test]
+    fn texture_places_colours_and_the_path_are_handed_on() {
+        let uv = vec![[0.0, 0.0], [2.0, 0.0], [0.0, 1.0]];
+        let draft = convert(ModelPart {
+            uv: Some(uv.clone()),
+            colours: Some(vec![[1.0, 0.0, 0.5, 0.25]; 3]),
+            textures: vec!["Textures\\Made\\Up.dds".to_owned()],
+            double_sided: true,
+            ..flat()
+        });
+        let Some(VertexAttributeValues::Float32x2(places)) =
+            draft.mesh.attribute(Mesh::ATTRIBUTE_UV_0)
+        else {
+            panic!("places in the texture")
+        };
+        assert_eq!(*places, uv);
+        let Some(VertexAttributeValues::Float32x4(colours)) =
+            draft.mesh.attribute(Mesh::ATTRIBUTE_COLOR)
+        else {
+            panic!("colours")
+        };
+        let [red, green, blue, alpha] = colours[0];
+        assert_eq!(
+            [red, green, alpha].map(f32::to_bits),
+            [1.0, 0.0, 0.25].map(f32::to_bits)
+        );
+        assert!((blue - 0.214).abs() < 0.001, "{blue}");
+        assert_eq!(draft.colour.as_deref(), Some("Textures\\Made\\Up.dds"));
+        assert!(draft.look.double_sided && !draft.look.unlit);
+    }
+
+    #[test]
+    fn alpha_is_cut_where_it_is_tested_and_mixed_where_it_is_not() {
+        let test = |function| {
+            Some(AlphaTest {
+                function,
+                threshold: 51,
+            })
+        };
+        for (blend, test, expected) in [
+            (false, None, AlphaUse::Opaque),
+            (true, None, AlphaUse::Blend),
+            (true, test(4), AlphaUse::Cut(0.2)),
+            (false, test(6), AlphaUse::Cut(0.2)),
+            // It draws everything.
+            (true, test(0), AlphaUse::Blend),
+        ] {
+            assert_eq!(alpha_use(Alpha { blend, test }), expected);
+        }
+    }
+
+    #[test]
+    fn what_is_no_model_and_a_vertex_beyond_all_numbers_are_refused() {
+        let refused =
+            |bytes: &[u8]| NifConverter::convert(bytes, &ConvertCtx::new(())).unwrap_err();
+        assert!(refused(b"made up").contains("Gamebryo"));
+        let mut far = flat();
+        far.positions[1][0] = f32::MAX;
+        far.transform.scale = 70.0;
+        let error = draft(&far).unwrap_err();
+        assert_eq!(error, "a vertex is too far away");
+    }
+}

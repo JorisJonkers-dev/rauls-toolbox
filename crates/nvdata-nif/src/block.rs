@@ -339,7 +339,7 @@ impl Body {
 }
 
 // source: nif-objectnet-avobject-ninode
-fn read_net(r: &mut Reader<'_>) -> Result<ObjectNet> {
+pub(crate) fn read_net(r: &mut Reader<'_>) -> Result<ObjectNet> {
     let name = r.i32()?;
     let n = r.count32("extra data links", 4)?;
     let extra_data = r.i32s(n)?;
@@ -412,7 +412,7 @@ fn write_av(out: &mut Vec<u8>, av: &AvObject, p: Profile) -> Result<()> {
 }
 
 // source: nif-objectnet-avobject-ninode
-fn read_node(r: &mut Reader<'_>, p: Profile) -> Result<NiNode> {
+pub(crate) fn read_node(r: &mut Reader<'_>, p: Profile) -> Result<NiNode> {
     let av = read_av(r, p)?;
     let n = r.count32("children", 4)?;
     let children = r.i32s(n)?;
@@ -441,7 +441,7 @@ fn write_node(out: &mut Vec<u8>, node: &NiNode, p: Profile) -> Result<()> {
 }
 
 // source: nif-trishape-geometry
-fn read_tri_shape(r: &mut Reader<'_>, p: Profile) -> Result<NiTriShape> {
+pub(crate) fn read_tri_shape(r: &mut Reader<'_>, p: Profile) -> Result<NiTriShape> {
     let av = read_av(r, p)?;
     let data = r.i32()?;
     let skin_instance = r.i32()?;

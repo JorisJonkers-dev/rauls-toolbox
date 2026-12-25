@@ -90,6 +90,7 @@ mod tests {
             id(0x10),
             ReferenceRow {
                 base: id(7),
+                model: None,
                 position,
             },
         )
