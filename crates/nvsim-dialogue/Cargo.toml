@@ -1,0 +1,38 @@
+[package]
+name = "nvsim-dialogue"
+description = "Conversations: who talks to whom and who leads, which line is said, which answers are open, and what a choice does"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+build = "build.rs"
+
+[package.metadata.raul]
+role = "domain"
+
+[dependencies]
+nvbase-digest = { path = "../nvbase-digest" }
+nvdata-records = { path = "../nvdata-records" }
+nvdata-resolve = { path = "../nvdata-resolve" }
+nvdata-script = { path = "../nvdata-script" }
+nvsim-conditions = { path = "../nvsim-conditions" }
+nvsim-core = { path = "../nvsim-core" }
+nvsim-quests = { path = "../nvsim-quests" }
+nvsim-save = { path = "../nvsim-save" }
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[build-dependencies]
+nvbase-discover = { path = "../nvbase-discover" }
+
+[dev-dependencies]
+nvdata-testkit = { path = "../nvdata-testkit" }
+nvsim-testkit = { path = "../nvsim-testkit" }
+
+[[bench]]
+name = "tick"
+harness = false
+
+[lints]
+workspace = true
