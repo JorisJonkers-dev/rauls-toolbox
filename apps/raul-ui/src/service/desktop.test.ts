@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import type { DesktopWire, Shell } from './desktop'
 import assert from 'node:assert/strict'
+import { text } from 'node:stream/consumers'
 import { it } from 'node:test'
+import { getHeapSnapshot } from 'node:v8'
 import { desktopWire } from './desktop'
+import { mockWire } from './mock'
 import { pagesOver } from './runs'
 import { StartError } from './types'
 
@@ -126,6 +129,83 @@ it('what the runner refuses is a StartError, and what the shell cannot do is not
     await assert.rejects(refusing(error).describe(), /closing|allowed/)
   }
   await assert.rejects(wireTo(() => null).wire.start('doctor', {}, () => {}), /no id/)
+})
+
+/* a text and the same backwards, so that a test can look for one of which it holds only the other */
+const turned = (x: string): string => Array.from(x).reverse().join('')
+const SAVED = {
+  event: 'finished',
+  result: {
+    status: 'completed',
+    value: { used: 'keyring' },
+    text: 'the key is saved in the keyring of the system',
+    exit_code: 0,
+  },
+}
+
+it('the key of Nexus Mods goes beside every request, and its run says how it went', async () => {
+  let send: Send = () => {}
+  const { wire, calls } = wireTo((_, on) => {
+    send = on
+    return 'run-1'
+  })
+  const { saveNexusKey, useRun, changes } = pagesOver(wire)
+  const run = useRun('account_nexus_key_set')
+  assert.equal(await saveNexusKey?.('made-up-key'), true)
+  assert.deepEqual(calls, [
+    [
+      'save_nexus_key',
+      { key: 'made-up-key' },
+    ],
+  ])
+  assert.equal(await saveNexusKey?.('another'), false, 'one is being saved')
+  send({ event: 'started', job: 'account_nexus_key_set', changes: true })
+  assert.deepEqual(run.value.request, {})
+  send(SAVED)
+  assert.equal(run.value.value?.used, 'keyring')
+  assert.equal(changes.value, 1, 'what was read about the account is old')
+  assert.ok(!JSON.stringify(run.value).includes('made-up-key'))
+})
+
+it('a key that is not taken is not repeated by the page', async () => {
+  const { wire } = wireTo(() => Promise.reject(Object.assign(new Error('x'), { kind: 'unable', message: 'Raul is closing' })))
+  const { saveNexusKey, useRun } = pagesOver(wire)
+  await saveNexusKey?.('made-up-key')
+  const { value } = useRun('account_nexus_key_set')
+  assert.equal(value.failure?.summary, 'Raul is closing')
+  assert.ok(!JSON.stringify(value).includes('made-up-key'))
+})
+
+it('the page holds the key no longer than the call', async () => {
+  const ends: Send[] = []
+  const lengths: number[] = []
+  class Channel {
+    onmessage: Send = () => {}
+  }
+  const wire = desktopWire({
+    Channel,
+    invoke: async (_, { key, events } = {}) => {
+      lengths.push(String(key).length)
+      assert.ok(events instanceof Channel)
+      ends.push((event) => events.onmessage(event))
+      return 'run-1'
+    },
+  })
+  const pages = pagesOver(wire)
+  const first = `yek-${Math.random()}`
+  const kept = turned(`dloh-${Math.random()}`)
+  await pages.saveNexusKey?.(turned(first))
+  assert.deepEqual(lengths, [first.length])
+  assert.equal(pages.useRun('account_nexus_key_set').value.phase, 'running')
+  const memory = await text(getHeapSnapshot())
+  assert.ok(memory.includes(kept), 'what is held is found')
+  assert.ok(!memory.includes(turned(first)))
+  ends[0]?.(SAVED)
+  assert.equal(pages.useRun('account_nexus_key_set').value.phase, 'completed')
+})
+
+it('nobody types a key into the demo', () => {
+  assert.equal(pagesOver(mockWire()).saveNexusKey, null)
 })
 
 it('there is no wire outside of the window', () => {

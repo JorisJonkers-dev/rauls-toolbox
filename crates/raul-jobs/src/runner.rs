@@ -21,6 +21,10 @@ use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::Value;
 
+use crate::BuildError;
+use crate::account::{self, TypedKey};
+use crate::env::Env;
+
 /// How a run ended, for the window.
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 #[serde(tag = "status", rename_all = "snake_case")]
@@ -127,6 +131,7 @@ impl std::error::Error for StartError {}
 /// A run in progress.
 #[derive(Debug)]
 pub struct RunHandle {
+    job: String,
     events: Receiver<RunEvent>,
     cancel: CancelToken,
     writes: bool,
@@ -138,6 +143,12 @@ impl RunHandle {
     #[must_use]
     pub fn events(&self) -> &Receiver<RunEvent> {
         &self.events
+    }
+
+    /// The name of the job.
+    #[must_use]
+    pub fn job(&self) -> &str {
+        &self.job
     }
 
     /// Asks the job to stop at its next safe point.
@@ -172,6 +183,8 @@ impl RunHandle {
 #[derive(Debug, Clone)]
 pub struct Runner {
     registry: Arc<Registry>,
+    /// What the jobs need of the machine. None for jobs that a test made up.
+    env: Option<Env>,
 }
 
 /// How a run ended that did the work of its job.
@@ -234,7 +247,22 @@ impl Runner {
     /// A runner over `registry`.
     #[must_use]
     pub fn new(registry: Arc<Registry>) -> Self {
-        Self { registry }
+        Self {
+            registry,
+            env: None,
+        }
+    }
+
+    /// A runner over every job of the player's build, on `env`.
+    ///
+    /// # Errors
+    ///
+    /// Fails as [`crate::registry`] does.
+    pub fn over(env: &Env) -> Result<Self, BuildError> {
+        Ok(Self {
+            registry: Arc::new(crate::registry(env)?),
+            env: Some(env.clone()),
+        })
     }
 
     /// Every spec the window shows, as the document `raul schema` prints.
@@ -298,6 +326,22 @@ impl Runner {
             done(apply_guarded(job, plan, progress, cancel))
         }))
     }
+
+    /// Saves the key of Nexus Mods that the player typed into the window, as `raul account nexus-key set` does with the one
+    /// from standard input. A request may be kept, shown and logged, so the key is in none: it is only handed over here.
+    ///
+    /// # Errors
+    ///
+    /// Fails when this runner is over jobs without a machine ([`Runner::new`]).
+    pub fn save_nexus_key(&self, key: TypedKey) -> Result<RunHandle, StartError> {
+        let env = self.env.as_ref();
+        let job = env.and_then(|env| account::set_typed(env, key).ok());
+        let job = job.ok_or_else(|| StartError::UnknownJob("account_nexus_key_set".to_owned()))?;
+        Ok(spawn(job, true, |job, progress, cancel| {
+            let request = Value::Object(serde_json::Map::new());
+            done(run_guarded(job, request, progress, cancel))
+        }))
+    }
 }
 
 /// `request` as the job reads it, when the window may give it.
@@ -314,6 +358,7 @@ fn spawn(
     let (sender, events) = channel();
     let cancel = CancelToken::new();
     let token = cancel.clone();
+    let name = job.spec().name.clone();
     let thread = std::thread::spawn(move || {
         let mut events = Events(sender);
         events.send(RunEvent::Started {
@@ -324,6 +369,7 @@ fn spawn(
         events.send(RunEvent::Finished { result });
     });
     RunHandle {
+        job: name,
         events,
         cancel,
         writes,

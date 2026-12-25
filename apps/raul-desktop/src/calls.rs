@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! What the page may ask for, and the runs that it started. The page names a job and gives its request; the runner of
-//! `raul-jobs` checks both as the command line does. Nothing else is taken from it: a plan is only applied when this
-//! window made it, because a plan holds more than a request may.
+//! `raul-jobs` checks both as the command line does. Nothing else is taken from it but the key of Nexus Mods, which has a
+//! call of its own so that no request holds it. A plan is only applied when this window made it, because a plan holds more
+//! than a request may.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
@@ -10,7 +11,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use nvbase_jobs::CancelToken;
-use raul_jobs::{Plan, RunEvent, RunResult, Runner, StartError};
+use raul_jobs::{Plan, RunEvent, RunHandle, RunResult, Runner, StartError, TypedKey};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -40,15 +41,6 @@ pub enum Ask {
         /// The plan, as it came.
         plan: Plan,
     },
-}
-
-impl Ask {
-    fn job(&self) -> &str {
-        match self {
-            Self::Run { job, .. } | Self::Plan { job, .. } => job,
-            Self::Apply { plan } => &plan.job,
-        }
-    }
 }
 
 /// Why nothing was started, for the page.
@@ -197,28 +189,47 @@ impl Calls {
     pub fn start(
         self: &Arc<Self>,
         ask: Ask,
+        on: impl FnMut(RunEvent) + Send + 'static,
+    ) -> Result<String, Refused> {
+        self.begin(on, |runner, plans| match ask {
+            Ask::Run { job, request } => Ok(runner.start(&job, &request)?),
+            Ask::Plan { job, request } => Ok(runner.plan(&job, &request)?),
+            Ask::Apply { plan } if plans.contains(&plan.token) => Ok(runner.apply(plan)?),
+            Ask::Apply { .. } => Err(Refused {
+                kind: Why::Request,
+                message: "this window did not make the plan: plan it again".to_owned(),
+            }),
+        })
+    }
+
+    /// Saves the key of Nexus Mods that the player typed, and gives the id of the run as [`Calls::start`] does. The key is in
+    /// no event and in no line of the log.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the window is closing, or when the jobs of this build do not fit together. Then no event comes.
+    pub fn save_nexus_key(
+        self: &Arc<Self>,
+        key: TypedKey,
+        on: impl FnMut(RunEvent) + Send + 'static,
+    ) -> Result<String, Refused> {
+        self.begin(on, |runner, _| Ok(runner.save_nexus_key(key)?))
+    }
+
+    /// Starts a run with `start`, which also gets the tokens of the plans that were made here.
+    fn begin(
+        self: &Arc<Self>,
         mut on: impl FnMut(RunEvent) + Send + 'static,
+        start: impl FnOnce(&Runner, &BTreeSet<String>) -> Result<RunHandle, Refused>,
     ) -> Result<String, Refused> {
         let runner = (self.jobs)().map_err(Refused::unable)?;
-        let job = ask.job().to_owned();
         // Held over the start, so that no run begins behind the back of a window that closes.
         let mut state = self.state();
         if state.closing.is_some() {
             return Err(Refused::unable("Raul is closing"));
         }
-        if let Ask::Apply { plan } = &ask
-            && !state.plans.contains(&plan.token)
-        {
-            return Err(Refused {
-                kind: Why::Request,
-                message: "this window did not make the plan: plan it again".to_owned(),
-            });
-        }
-        let handle = match ask {
-            Ask::Run { job, request } => runner.start(&job, &request),
-            Ask::Plan { job, request } => runner.plan(&job, &request),
-            Ask::Apply { plan } => runner.apply(plan),
-        }?;
+        let handle = start(&runner, &state.plans)?;
+        let job = handle.job().to_owned();
         state.started += 1;
         let id = format!("run-{}", state.started);
         let running = Running::new(&job, handle.writes());

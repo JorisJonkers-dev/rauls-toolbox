@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /* The jobs behind the window of Raul (apps/raul-desktop). It is the only file that knows the desktop shell: the page reaches it
-   through a global that the shell puts there, so there is no package for it, and its types are written here. The shell has three
-   commands, and refuses every other: `describe`, `start` with a channel for the events, and `cancel`. */
+   through a global that the shell puts there, so there is no package for it, and its types are written here. The shell has four
+   commands, and refuses every other: `describe`, `start` with a channel for the events, `save_nexus_key` with a channel too, and
+   `cancel`. */
 import type { RunEventPlan } from './jobs.gen'
 import type { Wire } from './types'
 import { isFields } from './event'
@@ -19,6 +20,8 @@ export interface DesktopWire extends Wire {
   plan: (job: string, request: Record<string, unknown>, on: (event: unknown) => void) => Promise<string | null>
   /** Does what a plan lists. The plan goes back as it came. */
   apply: (plan: RunEventPlan, on: (event: unknown) => void) => Promise<string>
+  /** Saves the key of Nexus Mods. It goes beside every request, and into nothing that is kept here. */
+  saveNexusKey: (key: string, on: (event: unknown) => void) => Promise<string>
 }
 
 function isShell(x: unknown): x is Shell {
@@ -54,13 +57,14 @@ function failed(error: unknown): never {
 }
 
 export function desktopWire(shell: Shell = shellOf(globalThis)): DesktopWire {
-  async function start(ask: Record<string, unknown>, on: (event: unknown) => void): Promise<string> {
+  async function run(command: string, args: Record<string, unknown>, on: (event: unknown) => void): Promise<string> {
     const events = new shell.Channel()
     events.onmessage = on
-    const id = await shell.invoke('start', { ask, events })
+    const id = await shell.invoke(command, { ...args, events })
     if (typeof id !== 'string') throw new TypeError('the run has no id')
     return id
   }
+  const start = (ask: Record<string, unknown>, on: (event: unknown) => void): Promise<string> => run('start', { ask }, on)
   return {
     madeUp: false,
     describe: () => shell.invoke('describe').catch(failed),
@@ -70,8 +74,9 @@ export function desktopWire(shell: Shell = shellOf(globalThis)): DesktopWire {
         ? null
         : failed(error)),
     apply: (plan, on) => start({ phase: 'apply', plan }, on).catch(failed),
-    cancel: async (run) => {
-      await shell.invoke('cancel', { run }).catch(failed)
+    saveNexusKey: (key, on) => run('save_nexus_key', { key }, on).catch(failed),
+    cancel: async (id) => {
+      await shell.invoke('cancel', { run: id }).catch(failed)
     },
   }
 }

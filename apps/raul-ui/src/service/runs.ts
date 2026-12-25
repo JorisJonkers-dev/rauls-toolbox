@@ -123,8 +123,9 @@ function messageOf(error: unknown): string {
     : String(error)
 }
 
+type Call<N extends string> = (on: (event: JobEvent<OutcomeOf<N>>) => void) => Promise<string | null>
 /* changed is called when a run ends that may have changed something */
-function runOf<N extends string>(service: RaulService, job: N, changed: () => void): Run<N> {
+function runOf<N extends string>(service: RaulService, job: N, changed: () => void): Run<N> & { begin: (request: unknown, call: Call<N>) => Promise<boolean> } {
   const state = shallowRef<RunState<OutcomeOf<N>>>(IDLE)
   /* the start that the state is about. What comes from an earlier one is late: its id, its events, its failure. */
   let current: { id: string | null } | null = null
@@ -147,8 +148,7 @@ function runOf<N extends string>(service: RaulService, job: N, changed: () => vo
     }
   }
   /* begins a run with one of the three calls of the service; one that only plans changes nothing */
-  type Call = (on: (event: JobEvent<OutcomeOf<N>>) => void) => Promise<string | null>
-  async function begin(request: unknown, call: Call, plans = false): Promise<boolean> {
+  async function begin(request: unknown, call: Call<N>, plans = false): Promise<boolean> {
     if (isBusy(state.value.phase)) return false
     const start: { id: string | null } = { id: null }
     let changes = false
@@ -194,6 +194,7 @@ function runOf<N extends string>(service: RaulService, job: N, changed: () => vo
     return true
   }
   return {
+    begin,
     get value() {
       return state.value
     },
@@ -218,11 +219,13 @@ function runOf<N extends string>(service: RaulService, job: N, changed: () => vo
 /* the typed service over a wire. The only place that takes the word of the Rust side for a type: readEvent checks an event, but
    that a completed run gives the outcome of the job that was asked for is what jobs.gen.ts says. */
 export function serviceOver(wire: Wire): RaulService {
-  type On = (event: JobEvent<unknown>) => void
-  const reader = (on: On) => (raw: unknown): void => {
+  type On<T = unknown> = (event: JobEvent<T>) => void
+  const reader = <T>(on: On<T>) => (raw: unknown): void => {
     const event = readEvent(raw)
-    if (event) on(event)
+    // eslint-disable-next-line ts/consistent-type-assertions
+    if (event) on(event as JobEvent<T>)
   }
+  const { saveNexusKey } = wire
   const calls = {
     start: (job: string, request: Record<string, unknown>, on: On) => wire.start(job, request, reader(on)),
     plan: (job: string, request: Record<string, unknown>, on: On) => wire.plan(job, request, reader(on)),
@@ -233,6 +236,9 @@ export function serviceOver(wire: Wire): RaulService {
     // eslint-disable-next-line ts/consistent-type-assertions
     ...calls as Pick<RaulService, keyof typeof calls>,
     cancel: (run) => wire.cancel(run),
+    ...(saveNexusKey && {
+      saveNexusKey: (key, on) => saveNexusKey(key, reader(on)),
+    }),
   }
 }
 
@@ -247,6 +253,11 @@ export interface Pages {
   newRun: <N extends string>(job: N) => Run<N>
   /** Goes up when a run ends that may have changed something. What was read before that is old then. */
   changes: Readonly<Ref<number>>
+  /**
+   * Saves the key of Nexus Mods that the player typed; null when nobody can. What comes of it is the run of the job that saves one,
+   * which is not told the key: once the call is made, nothing here holds it.
+   */
+  saveNexusKey: ((key: string) => Promise<boolean>) | null
   /** The jobs; null until they are there. They are asked for once, and again when that failed. */
   useJobs: () => Readonly<ShallowRef<Jobs | null>>
 }
@@ -260,9 +271,17 @@ export function pagesOver(wire: Wire): Pages {
     changes.value++
   })
   let asked = false
+  const { saveNexusKey } = service
+  const saving = runOf(service, 'account_nexus_key_set', () => {
+    changes.value++
+  })
+  runs.set('account_nexus_key_set', saving)
   return {
     newRun,
     changes,
+    saveNexusKey: saveNexusKey
+      ? (key) => saving.begin({}, (on) => saveNexusKey(key, on))
+      : null,
     useRun<N extends string>(job: N) {
       const known = runs.get(job)
       // eslint-disable-next-line ts/consistent-type-assertions
@@ -312,5 +331,7 @@ export const useRun: Pages['useRun'] = (job) => pages().useRun(job)
 export const newRun: Pages['newRun'] = (job) => pages().newRun(job)
 export const useChanges = (): Pages['changes'] => pages().changes
 export const useJobs: Pages['useJobs'] = () => pages().useJobs()
+/* what saves the key of Nexus Mods that the player typed; null when nobody can, as in the demo */
+export const useSaveNexusKey = (): Pages['saveNexusKey'] => pages().saveNexusKey
 /* whether the jobs are made up, so that the window says it */
 export const isMadeUp = (): boolean => pages().madeUp
