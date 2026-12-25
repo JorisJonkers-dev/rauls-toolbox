@@ -136,7 +136,7 @@ pub(crate) fn data_value(value: &Value) -> Option<DataValue> {
         Value::Int(number) => Some(DataValue::Int(*number)),
         Value::Float(number) => Some(DataValue::Float(*number)),
         Value::Text(text) => Some(DataValue::Text(text.clone())),
-        Value::Nothing => None,
+        Value::Form(_) | Value::Nothing => None,
     }
 }
 

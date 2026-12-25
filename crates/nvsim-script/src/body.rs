@@ -4,6 +4,7 @@
 
 use std::fmt;
 
+use nvdata_resolve::FormId;
 use nvdata_script::Capability;
 use nvsim_core::Origin;
 
@@ -22,6 +23,7 @@ pub type Body = fn(ctx: &mut BodyCtx<'_>, args: &[Value]) -> Result<Value, CallE
 pub struct BodyCtx<'a> {
     log: &'a mut dyn Log,
     origin: &'a Origin,
+    reference: Option<FormId>,
     ui: Option<&'a mut dyn Ui>,
     sound: Option<&'a mut dyn Sound>,
 }
@@ -44,9 +46,17 @@ impl<'a> BodyCtx<'a> {
         Self {
             log,
             origin,
+            reference: None,
             ui: None,
             sound: None,
         }
+    }
+
+    /// The same for a call on this reference.
+    #[must_use]
+    pub const fn on(mut self, reference: FormId) -> Self {
+        self.reference = Some(reference);
+        self
     }
 
     /// The same with messages for the player.
@@ -88,6 +98,7 @@ impl<'a> BodyCtx<'a> {
     /// The same context with only the capabilities that a row names, for the call of its body.
     pub(crate) fn only(&mut self, needs: &[Capability]) -> BodyCtx<'_> {
         let mut ctx = BodyCtx::new(&mut *self.log, self.origin);
+        ctx.reference = self.reference;
         if let Some(ui) = &mut self.ui
             && needs.contains(&Capability::Ui)
         {
@@ -110,6 +121,17 @@ impl<'a> BodyCtx<'a> {
     #[must_use]
     pub const fn origin(&self) -> &Origin {
         self.origin
+    }
+
+    /// The reference that the function acts on: the one that the call names, or else the one that the script runs on.
+    /// `[documented]`: claims C14 and C15 of `specs/script/language-expressions-and-calls.md`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CallError::Failed`] when there is neither, as in a script that runs on no reference.
+    pub fn reference(&self) -> Result<FormId, CallError> {
+        let reference = self.reference;
+        reference.ok_or_else(|| CallError::Failed("it is called on no reference".to_owned()))
     }
 
     /// Messages for the player.

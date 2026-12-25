@@ -1,9 +1,10 @@
 # nvsim-script
 
-The table that binds script function rows to their bodies, and the capabilities those bodies are given.
+Runs compiled scripts, and holds the table that binds script functions to their bodies and the capabilities those bodies are given.
 
 | Item | Purpose |
 | --- | --- |
+| `vm` | Runs one event of a decoded script over a small `Host`. The rules of the language are one function each in `vm::rules`. |
 | `FunctionTable` | Joins the rows of `nvdata-script` to bodies by name or alias, checks every call against its row, and reports where rows, bodies and capabilities do not fit together |
 | `Body` | The type of a body: `fn(&mut BodyCtx, &[Value]) -> Result<Value, CallError>` |
 | `BodyCtx` | What a body is given: the log, the `Origin` of the call, and the capabilities that its row names |
@@ -13,6 +14,14 @@ The table that binds script function rows to their bodies, and the capabilities 
 | `functions` | The bodies whose domain is scripting itself: one module per file of `src/functions/`, found by the build |
 
 This crate never links Bevy and needs no GPU.
+
+## Running a script
+
+`vm::Plan` is a decoded program as a list of steps, and `vm::run` goes through it for one event. Everything else comes from a `Host`: the variables, the globals, the forms that there are, and the functions. It has no clock and no state, and it uses no rounding or other function of the platform, so a run gives the same on every machine.
+
+- **Every rule names its claim.** `vm::rules` has one function for each rule of the language, with the claim of `specs/script/` that it follows. A rule that no page settles says `[hypothesis]` there and names the observation request that waits for a measurement, so a measurement changes one function.
+- **A script that cannot go on stops where it is.** `Ran::stop` has the number of the statement and `Why`: a form that is not there, a wrong type, a function without a body, bytes that nobody can read. What it did before stays done.
+- **A run is bounded.** `Limits` counts steps and waiting values, and not time. A script that never ends stops at the same step everywhere.
 
 ## Capabilities
 
@@ -40,7 +49,7 @@ Most rows come from documentation and have no body. Such a row does not say `bui
 
 ## State
 
-The table, the capabilities and their bridges are real. The one body here is a synthetic example. The virtual machine that runs compiled scripts is not here yet; it will call `FunctionTable::call_opcode`. Then `ScriptEvent` joins the events of `nvsim-game`.
+The table, the capabilities and their bridges are real. The one body here is a synthetic example. The interpreter is real, and no game runs it yet: `ScriptEvent` joins the events of `nvsim-game` when one does.
 
 `cargo fmt` does not find the files of `src/functions/`, because only generated code declares them. Format one with `rustfmt --edition 2024 <file>`.
 

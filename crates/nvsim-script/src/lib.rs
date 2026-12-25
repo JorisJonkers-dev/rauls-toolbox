@@ -23,6 +23,7 @@ pub mod capabilities;
 mod event;
 mod table;
 mod value;
+pub mod vm;
 
 pub use body::{Body, BodyCtx, Recording};
 pub use event::ScriptEvent;

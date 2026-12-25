@@ -20,5 +20,8 @@ workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
 [build-dependencies]
 nvbase-discover = { path = "../nvbase-discover" }
 
+[dev-dependencies]
+nvsim-testkit = { path = "../nvsim-testkit" }
+
 [lints]
 workspace = true

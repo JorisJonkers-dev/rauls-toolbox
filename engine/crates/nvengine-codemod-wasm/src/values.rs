@@ -118,7 +118,8 @@ pub enum WitReply {
 impl From<Value> for WitValue {
     fn from(value: Value) -> Self {
         match value {
-            Value::Nothing => Self::Nothing,
+            // The interface has no forms, so a mod gets nothing in the place of one.
+            Value::Form(_) | Value::Nothing => Self::Nothing,
             Value::Int(int) => Self::Int(int),
             Value::Float(float) => Self::Float(float),
             Value::Text(text) => Self::Text(text),
