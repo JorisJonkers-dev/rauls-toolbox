@@ -168,6 +168,10 @@ pub trait FileSystem {
         Ok(bytes)
     }
 
+    /// Removes the temporary files in the folder `dir` that a program left when it was killed: [`crate::Atomic`] calls it
+    /// before a write. A file of a program that may still run stays, and a file that cannot be removed is no error.
+    fn clear_leftovers(&self, dir: &Path);
+
     /// A name part that no other call of this process, and no other process, gets: for temporary files.
     fn unique(&self) -> String;
 }
@@ -237,6 +241,10 @@ impl<T: FileSystem + ?Sized> FileSystem for &T {
         (**self).read_prefix(path, max)
     }
 
+    fn clear_leftovers(&self, dir: &Path) {
+        (**self).clear_leftovers(dir);
+    }
+
     fn unique(&self) -> String {
         (**self).unique()
     }
@@ -263,6 +271,10 @@ mod tests {
         by_ref
             .create_new(Path::new("/r/n"), b"n", false, true)
             .unwrap();
+        let left = Path::new("/r/a.4242-1-1.tmp");
+        by_ref.create_new(left, b"", false, false).unwrap();
+        by_ref.clear_leftovers(Path::new("/r"));
+        assert!(by_ref.lstat(left).is_err());
         by_ref
             .copy_permissions(Path::new("/r/a"), Path::new("/r/n"))
             .unwrap();

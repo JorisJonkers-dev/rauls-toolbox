@@ -30,6 +30,9 @@ pub fn move_to(fs: &dyn FileSystem, from: &Path, to: &Path) -> Result<(), WriteE
     if fs.lstat(to).is_ok() {
         return Err(fail("rename", to, io::ErrorKind::AlreadyExists.into()));
     }
+    if let Some(parent) = to.parent() {
+        fs.clear_leftovers(parent);
+    }
     let temp = temporary(to, &fs.unique());
     let copied = copy(fs, from, &temp)
         .and_then(|()| fs.rename(&temp, to).map_err(|e| fail("rename", to, e)));

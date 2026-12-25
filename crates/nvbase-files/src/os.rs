@@ -2,12 +2,17 @@
 
 //! The disk. The edge file of this crate: the only one that touches `std::fs`.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Mutex, PoisonError};
+
+use nvbase_process::{HostProcesses, PidCheck, find_pid};
 
 use crate::busy;
+use crate::leftover;
 use crate::system::{DirEntry, FileSystem, Kind, Meta};
 
 /// Does `change`, and on Windows does it again for about a second while another program holds the file.
@@ -268,6 +273,19 @@ impl FileSystem for OsFs {
         writable_file(path).map_or(Ok(()), |file| flush(&file))
     }
 
+    fn clear_leftovers(&self, dir: &Path) {
+        // Once for each folder: what is there comes from programs that ran before, and a folder can hold thousands of files.
+        static SEEN: Mutex<BTreeSet<PathBuf>> = Mutex::new(BTreeSet::new());
+        let mut seen = SEEN.lock().unwrap_or_else(PoisonError::into_inner);
+        if !seen.insert(dir.to_path_buf()) {
+            return;
+        }
+        drop(seen);
+        let names = fs::read_dir(dir).into_iter().flatten().flatten();
+        let runs = |pid| find_pid(&HostProcesses, pid) != PidCheck::NotRunning;
+        leftover::clear(self, dir, names.map(|entry| entry.file_name()), runs);
+    }
+
     fn unique(&self) -> String {
         static COUNTER: AtomicU64 = AtomicU64::new(0);
         let nanos = std::time::SystemTime::now()
@@ -498,6 +516,25 @@ mod tests {
         fs::set_permissions(&file, closed).unwrap();
         OsFs.sync_name(&file).unwrap();
         assert_ne!(OsFs.unique(), OsFs.unique());
+    }
+
+    #[test]
+    fn a_write_on_the_disk_removes_the_temporary_file_of_a_program_that_is_gone() {
+        let dir = disk();
+        // No system gives a process this number.
+        let gone = dir.path().join("a.txt.4294967290-81-3.tmp");
+        let running = dir
+            .path()
+            .join(format!("a.txt.{}-81-3.tmp", std::process::id()));
+        let write = || crate::Atomic::new().write(&OsFs, &dir.path().join("a.txt"), b"new");
+        fs::write(&gone, b"ne").unwrap();
+        fs::write(&running, b"ne").unwrap();
+        write().unwrap();
+        assert!(!gone.exists() && running.exists());
+        // A folder is looked through once.
+        fs::write(&gone, b"ne").unwrap();
+        write().unwrap();
+        assert!(gone.exists());
     }
 
     #[test]

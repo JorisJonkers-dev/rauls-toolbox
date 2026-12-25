@@ -12,6 +12,8 @@ Folders and files behind one trait.
   The new file and the backup have the permissions of the file they come from. A read-only file is refused. A link is
   replaced by a file, and what it pointed to is not touched. `over_read_only` replaces a read-only file too.
   The new content is on the disk before the backup is touched, so a full disk costs neither the file nor its backup.
+  A program that is killed between the write and the rename leaves its temporary file. The first write of a later program into
+  the folder removes it, and a `Walk` never finds one.
 - `SystemLock`: a lock between programs that the system drops with the program that holds it, also after a crash.
 - `FileSystem::copy_new`: a copy of a file under a new name, flushed: for what an undo needs. Flush the folder too
   (`sync_dir`) before the original changes.
@@ -23,6 +25,6 @@ Folders and files behind one trait.
 - `find_ci`, `resolve_ci`, `find_path_ci`: case-insensitive lookup of a name, a relative path or a whole path.
   An exact-case match always wins; otherwise the first name in sorted order.
 
-No game knowledge. No dependencies.
+No game knowledge. It depends on `nvbase-process` only, to know whether the program that made a temporary file still runs.
 
 The crate changes rarely: every change rebuilds the families above it. Keep its public surface small.

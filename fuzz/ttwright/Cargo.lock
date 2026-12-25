@@ -973,6 +973,7 @@ dependencies = [
 name = "nvbase-files"
 version = "0.0.0"
 dependencies = [
+ "nvbase-process",
  "workspace-hack",
 ]
 
@@ -989,6 +990,15 @@ dependencies = [
 name = "nvbase-paths"
 version = "0.0.0"
 dependencies = [
+ "workspace-hack",
+]
+
+[[package]]
+name = "nvbase-process"
+version = "0.0.0"
+dependencies = [
+ "nix",
+ "sysinfo",
  "workspace-hack",
 ]
 

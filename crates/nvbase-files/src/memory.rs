@@ -11,6 +11,7 @@ use std::io;
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
+use crate::leftover;
 use crate::system::{DirEntry, FileSystem, Kind, Meta, not_a_file};
 
 const MAX_HOPS: usize = 40;
@@ -73,6 +74,7 @@ pub struct MemFs {
     bad_entries: BTreeSet<PathBuf>,
     failing: BTreeSet<(Op, PathBuf)>,
     drives: BTreeSet<PathBuf>,
+    programs: BTreeSet<u32>,
     size: Option<u64>,
 }
 
@@ -84,6 +86,7 @@ impl Clone for MemFs {
             bad_entries: self.bad_entries.clone(),
             failing: self.failing.clone(),
             drives: self.drives.clone(),
+            programs: self.programs.clone(),
             size: self.size,
         }
     }
@@ -329,6 +332,13 @@ impl MemFs {
         self
     }
 
+    /// Says that the process `pid` runs, so that its temporary files are no leftovers. No other process does.
+    #[must_use]
+    pub fn program(mut self, pid: u32) -> Self {
+        self.programs.insert(pid);
+        self
+    }
+
     /// Makes the folder `dir` another drive: nothing is renamed between it and the rest.
     #[must_use]
     pub fn drive(mut self, dir: impl AsRef<Path>) -> Self {
@@ -571,6 +581,12 @@ impl FileSystem for MemFs {
 
     fn sync_dir(&self, dir: &Path) -> io::Result<()> {
         self.check(Op::SyncDir, dir)
+    }
+
+    fn clear_leftovers(&self, dir: &Path) {
+        let entries = self.list(dir).unwrap_or_default().into_iter().flatten();
+        let runs = |pid| self.programs.contains(&pid);
+        leftover::clear(self, dir, entries.map(|entry| entry.name), runs);
     }
 
     fn unique(&self) -> String {

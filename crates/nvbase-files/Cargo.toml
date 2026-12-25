@@ -15,9 +15,9 @@ edge = ["src/held.rs", "src/os.rs"]
 workspace = true
 
 [dependencies]
+nvbase-process = { path = "../nvbase-process" }
 workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
 
 [dev-dependencies]
-nvbase-process = { path = "../nvbase-process" }
 proptest.workspace = true
 tempfile.workspace = true

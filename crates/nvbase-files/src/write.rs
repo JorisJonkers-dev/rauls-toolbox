@@ -10,7 +10,8 @@ use crate::system::{FileSystem, Kind};
 
 /// How [`Atomic::write`] writes. The default writes to a new temporary file next to the target, flushes it, and
 /// renames it over the target. The new file has the permissions of the file it replaces; a read-only file is refused. A
-/// link at the path is replaced by a file, and what it pointed to is not touched.
+/// link at the path is replaced by a file, and what it pointed to is not touched. Temporary files that a program left in the
+/// folder when it was killed are removed.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Atomic {
     private: bool,
@@ -151,6 +152,7 @@ impl Atomic {
         if let Some(parent) = parent {
             fs.create_dir_all(parent)
                 .map_err(|e| fail("create folder", parent, e))?;
+            fs.clear_leftovers(parent);
         }
         if !self.over_read_only {
             writable(fs, path)?;
