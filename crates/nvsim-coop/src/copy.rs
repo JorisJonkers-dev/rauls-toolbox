@@ -36,6 +36,11 @@ impl Sending {
         })
     }
 
+    /// The copy is the state at the end of this tick.
+    pub const fn tick(&self) -> Tick {
+        self.tick
+    }
+
     /// Sends pieces until as many bytes as `ahead` wait for the link, so that a large copy does not fill the memory of
     /// the transport. Says whether all are sent.
     pub fn go_on(&mut self, to: LinkId, link: &mut dyn Transport, ahead: usize) -> bool {

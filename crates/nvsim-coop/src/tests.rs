@@ -2,5 +2,8 @@
 
 //! Whole sessions, which no single file can show.
 
+mod joining;
+mod leaving;
+mod losing;
 mod ordering;
 mod repairing;

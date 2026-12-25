@@ -32,9 +32,12 @@ pub struct Numbers {
     pub commands_waiting: usize,
     /// How many dropped commands of one player can wait until a batch names them. Who sends more is out.
     pub dropped_waiting: usize,
-    /// How many batches a machine keeps, because it has not made their ticks or waits for a copy of the state. With more
+    /// How many batches a machine keeps: those whose tick it has not made, and those after its last checkpoint. With more
     /// it gives up.
     pub batches_kept: usize,
+    /// After how many ticks a machine makes a save to which it can go back when the host is gone. A quarter of
+    /// `batches_kept` is the most that counts.
+    pub checkpoint_every: u64,
     /// After how many ticks a machine says how far it is, when no command says it.
     pub report_every: u64,
     /// How many ticks a machine may be away from the host, as far as the host knows, before it counts as behind. That
@@ -42,6 +45,20 @@ pub struct Numbers {
     pub behind: u64,
     /// The most ticks that a machine makes in one call to catch up.
     pub catch_up: u32,
+    /// How much of the time between two calls counts when a machine waits for another one. Of a longer time only this
+    /// much does: this machine slept then, and that is not the fault of the others.
+    pub longest_pause: Duration,
+    /// How long a newcomer can take to read the rules and to agree.
+    pub knocking: Duration,
+    /// How many newcomers can read the rules at the same time.
+    pub links_without_a_player: usize,
+    /// How long a newcomer that agreed can take until it plays.
+    pub arriving_at_most: Duration,
+    /// How many copies of the state a newcomer gets before the host gives up.
+    pub copies_at_most: u32,
+    /// After how many ticks a copy for a newcomer that is not sent yet is too old, so that a newer one takes its place.
+    /// It is less than `batches_kept`, because the newcomer keeps the batches after it.
+    pub copy_too_old: u64,
 }
 
 impl Default for Numbers {
@@ -59,9 +76,16 @@ impl Default for Numbers {
             commands_waiting: 64,
             dropped_waiting: 4096,
             batches_kept: 7200,
+            checkpoint_every: 1800,
             report_every: 10,
             behind: 90,
             catch_up: 8,
+            longest_pause: Duration::from_secs(1),
+            knocking: Duration::from_mins(3),
+            links_without_a_player: 16,
+            arriving_at_most: Duration::from_mins(5),
+            copies_at_most: 4,
+            copy_too_old: 3600,
         }
     }
 }

@@ -7,16 +7,18 @@ use std::time::Duration;
 use nvbase_digest::Sha256;
 use nvdata_resolve::{FormId, LoadOrder, LocalId};
 use nvdata_testkit::rng::Rng;
-use nvsim_core::{Access, Change, CommandSource, Grants, Precision, SimSystem, SystemId, Tick};
+use nvsim_core::{
+    Access, Change, CommandSource, Grants, PeerId, Precision, SimSystem, SystemId, Tick,
+};
 use nvsim_game::{Command, Event, Setup, Simulation};
-use nvsim_net::LinkId;
+use nvsim_net::{Channel, LinkId, Loopback, Message, Transport as _, loopback};
 pub use nvsim_testkit::id;
 use nvsim_testkit::{ChaosNet, ChaosTransport, Plugins, Weather, object, placed, schema, systems};
 use nvsim_world::commands::{move_, place};
 use nvsim_world::stores::positions::POSITIONS;
 use nvsim_world::{Position, WorldCommand};
 
-use crate::{Host, HostSetup, Peer, Session, SessionEvent};
+use crate::{Characters, Host, HostSetup, JoinSetup, Peer, Session, SessionEvent};
 
 pub fn order(plugins: &[&str]) -> LoadOrder {
     LoadOrder::from_names(plugins).unwrap()
@@ -123,6 +125,25 @@ pub fn at(simulation: &Simulation, reference: FormId) -> Option<[f32; 3]> {
     positions.get(reference).map(|position| position.xyz())
 }
 
+/// The character of each player is a reference to the object 2 that stands at the place of their number, and goes far
+/// away when they leave.
+pub struct Figures;
+
+impl Characters for Figures {
+    fn enter(&mut self, peer: PeerId) -> Option<Command> {
+        Some(placed_at(id(0, 2), [f32::from(peer.0), 0.0, 0.0]))
+    }
+
+    fn leave(&mut self, peer: PeerId, character: Option<FormId>) -> Option<Command> {
+        Some(moved(character?, [f32::from(peer.0), 0.0, -9000.0]))
+    }
+}
+
+/// The reference that was made in play with this number.
+pub fn made(number: u32) -> FormId {
+    FormId::run_time(LocalId::new(number).unwrap())
+}
+
 /// One machine at the table.
 pub struct Seat {
     pub session: Session,
@@ -134,6 +155,29 @@ pub struct Seat {
     next: Duration,
     /// Nobody calls this machine any more.
     pub gone: bool,
+    /// The player agrees to the rules as soon as they are there.
+    pub agrees: bool,
+}
+
+impl Seat {
+    pub fn poll(&mut self, now: Duration) {
+        let said = self.session.poll(now, &mut self.link);
+        if self.agrees
+            && said
+                .iter()
+                .any(|event| matches!(event, SessionEvent::Offered(_)))
+        {
+            self.session.accept(&mut self.link);
+        }
+        self.said.extend(said);
+    }
+
+    /// The player at this seat, who is not the host's, plays.
+    pub fn plays(&self) -> bool {
+        self.said
+            .iter()
+            .any(|event| matches!(event, SessionEvent::Joined(_)))
+    }
 }
 
 /// A host, which is the first seat, and its players.
@@ -156,7 +200,8 @@ impl Table {
         table
     }
 
-    fn sit(&mut self, session: Session, link: ChaosTransport) {
+    /// Puts a machine at the table. Returns the seat.
+    pub fn sit(&mut self, session: Session, link: ChaosTransport) -> usize {
         // Frames from 5 to 25 milliseconds, so that no two machines run alike.
         let frame = Duration::from_micros((5000 + self.rng.below(20_000)).into());
         self.seats.push(Seat {
@@ -166,7 +211,9 @@ impl Table {
             frame,
             next: self.net.now(),
             gone: false,
+            agrees: true,
         });
+        self.seats.len() - 1
     }
 
     pub fn host(&mut self) -> &mut Host {
@@ -190,15 +237,26 @@ impl Table {
         (there, back, link)
     }
 
-    /// A player who has this game, which is the one of the host before the first tick. Returns the seat.
+    /// A machine with this game that asks the host whether it may join. Returns the seat.
+    pub fn knock(&mut self, game: Simulation) -> usize {
+        let (_, back, link) = self.connect();
+        let setup = JoinSetup {
+            numbers: self.host().numbers().clone(),
+            ..JoinSetup::default()
+        };
+        self.sit(Session::join(game, back, setup), link)
+    }
+
+    /// A player who joins with this game, and who plays when this returns. Returns the seat.
     pub fn add(&mut self, game: Simulation) -> usize {
-        let (there, back, link) = self.connect();
-        let host = self.host();
-        let me = host.seat(there);
-        let (rules, numbers) = (host.rules().clone(), host.numbers().clone());
-        let peer = Peer::seated(game, back, me, rules, numbers);
-        self.sit(Session::Peer(Box::new(peer)), link);
-        self.seats.len() - 1
+        let seat = self.knock(game);
+        let end = self.net.now() + Duration::from_secs(30);
+        while !self.seats[seat].plays() {
+            assert!(self.net.now() < end, "{:?}", self.seats[seat].said);
+            self.step();
+        }
+        self.seats[seat].said.clear();
+        seat
     }
 
     /// Lets a millisecond pass. Every machine whose frame begins then is called.
@@ -208,8 +266,7 @@ impl Table {
         for seat in &mut self.seats {
             if now >= seat.next && !seat.gone {
                 seat.next = now + seat.frame;
-                let said = seat.session.poll(now, &mut seat.link);
-                seat.said.extend(said);
+                seat.poll(now);
             }
         }
     }
@@ -248,7 +305,7 @@ impl Table {
             let mut done = true;
             for seat in self.seats.iter_mut().filter(|seat| !seat.gone) {
                 if tick(seat.session.simulation()) < last {
-                    seat.said.extend(seat.session.poll(now, &mut seat.link));
+                    seat.poll(now);
                     done = false;
                 }
             }
@@ -262,6 +319,68 @@ impl Table {
             .map(|simulation| (tick(simulation), state(simulation)))
             .collect()
     }
+}
+
+/// A host and one other machine on a link that is always fine. The test says what else goes over it.
+pub struct Pair {
+    pub host: Host,
+    pub here: Loopback,
+    pub other: Session,
+    pub there: Loopback,
+    pub now: Duration,
+}
+
+impl Pair {
+    /// The other machine has not said anything yet.
+    pub fn new(setup: HostSetup, joins: JoinSetup) -> Self {
+        let (here, there) = loopback();
+        Self {
+            host: Host::new(game(Vec::new()), setup),
+            here,
+            other: Session::join(game(Vec::new()), Loopback::LINK, joins),
+            there,
+            now: Duration::ZERO,
+        }
+    }
+
+    /// The other machine plays already.
+    pub fn playing(setup: HostSetup, joins: JoinSetup) -> Self {
+        let mut pair = Self::new(setup, joins);
+        for _ in 0..100 {
+            let (_, said) = pair.frame();
+            if matches!(said[..], [SessionEvent::Offered(_)]) {
+                pair.other.accept(&mut pair.there);
+            } else if matches!(said[..], [SessionEvent::Joined(_)]) {
+                return pair;
+            }
+        }
+        panic!("the other machine does not play");
+    }
+
+    /// Lets 20 milliseconds pass, and gives what the host and the other machine said.
+    pub fn frame(&mut self) -> (Vec<SessionEvent>, Vec<SessionEvent>) {
+        self.now += Duration::from_millis(20);
+        let of_host = self.host.poll(self.now, &mut self.here);
+        let of_other = self.other.poll(self.now, &mut self.there);
+        (of_host, of_other)
+    }
+
+    /// Says this to the host as if the other machine did, and gives what the host says to that.
+    pub fn tell_host(&mut self, message: &Message) -> Vec<SessionEvent> {
+        tell(&mut self.there, message);
+        self.host.poll(self.now, &mut self.here)
+    }
+
+    /// Says this to the other machine as if the host did, and gives what that one says to it.
+    pub fn tell_other(&mut self, message: &Message) -> Vec<SessionEvent> {
+        tell(&mut self.here, message);
+        self.other.poll(self.now, &mut self.there)
+    }
+}
+
+pub fn tell(link: &mut Loopback, message: &Message) {
+    let bytes = message.to_bytes().unwrap();
+    link.send(Loopback::LINK, Channel::Ordered, bytes);
 }
 
 /// Moves a reference or places one, or asks for what cannot be done.

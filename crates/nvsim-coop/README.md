@@ -8,8 +8,9 @@ Role: `domain`. No socket, no file, no clock: the time and a `Transport` of [nvs
 | --- | --- |
 | `Session` | One machine of a session, whichever role it has: `poll` once in every frame, `send` for a command of the player there, `leave` |
 | `Host`, `HostSetup` | The machine that orders the commands, and how it starts |
-| `Peer` | A machine that follows the host. `waits` says how long it stands still for want of a batch |
-| `SessionEvent`, `Outcome` | What the program has to know: the answer to each command, who joins and leaves, that the session is over |
+| `Joining`, `JoinSetup` | A machine that asks whether it may join, and what it brings. `Session::join` starts it, `Session::accept` agrees to the rules of the host |
+| `Peer` | A machine that follows the host. `waits` says how long it stands still for want of a batch, and `confirmed` to which tick it can go back |
+| `SessionEvent`, `Outcome` | What the program has to know: the rules that a host offers or why it refuses, the answer to each command, who joins and leaves, that the session is over |
 | `Repair`, `Repaired` | A repair of this machine, as one line for the run log |
 | `Characters` | Which commands bring the character of a player into the world and take it out again. `()` gives nobody one |
 | `Numbers` | Everything that a session is tuned with. All of it is a first guess |
@@ -20,7 +21,31 @@ A machine sends a command at once, with the number that its player gave it. The 
 
 Every command that was sent has one answer: what the simulation said, `Dropped` when its player had too many waiting, or `Lost` when the session was over before its tick.
 
-A peer without a batch waits and does not guess. When more batches wait than the host keeps ahead, the peer is behind, and makes several ticks in one call. The host does not wait for anybody. A machine that stays too far behind for too long is dropped, and its character leaves with a command in a batch, in the same tick for all.
+A peer without a batch waits and does not guess. When more batches wait than the host keeps ahead, the peer is behind, and makes several ticks in one call. The host does not wait for anybody.
+
+## Joining
+
+1. The newcomer says which launch plan and which mods it has. The host answers with its rules, or with what differs, and that ends it. A host of another version of the protocol is named with its version.
+2. The player reads the rules and agrees, or leaves. That can take some minutes. Only so many newcomers can read at the same time.
+3. The host gives the machine a number, and sends a copy of the state after its last tick and every batch after that tick. A copy that is too old before all of it is sent gives way to a newer one.
+4. The newcomer puts the copy in the place of its own state and makes the ticks after it. When it has caught up and its hashes are those of the host, it says for which tick. The host looks up whether it had the same, and answers with the same message, or with a newer copy.
+5. With that answer the player plays: the host brings in the character with a command, so it comes in the same tick for all.
+
+Joining costs nobody else anything: the host goes on, and it does not wait for a machine that is getting the state. That machine has a time and a number of copies until it has to be done. Nothing else puts a player into a session.
+
+## Leaving
+
+A player leaves, or the host goes on without them: `Host::send_away`, a link that is gone, a machine that says nothing for as long as the rules allow, one that stays too far behind for that time, or one that sends what makes no sense. Each side tells the other why. A machine that stands still, because it waits for a batch or a part of the state, says that it is there all the same.
+
+The character leaves with a command in a batch, so it goes in the same tick for all, also when it was only on its way into the world. Commands that are in no batch yet are not done any more. Who comes back joins like anybody else, on a new link and with a new number. Which character belongs to whom is up to `Characters`.
+
+## Going on without the host
+
+A tick is confirmed on a machine when the machine has made it and its hashes were those of the host. Every so often a machine makes a save of such a tick, and it keeps the batches and the repairs that came after it. So it can go back to the last confirmed tick, whenever the host goes away: it takes the save and makes the ticks after it again. A copy of the whole state is confirmed by itself.
+
+`Session::into_simulation` gives that state, also when the session ended for another reason. The program saves it, plays on alone, or makes a `Host` of it that the others join. What happened after the confirmed tick is lost, also when its batch is there, because nobody knows who else has it. Two players can have different ticks: `Peer::confirmed` says which, so that the newest is proposed.
+
+A machine that was not compared for too long ends the session while it still can go back.
 
 ## Comparing and repairing
 
@@ -35,13 +60,20 @@ A session should need no repair: equal commands give equal states. Repairs are f
 
 The hashes of all shards are worked out anew each time and sent in full. That is the simplest way and not the cheapest: a world with many cells needs a measurement first.
 
+## Time
+
+The time is handed in, and a tick is due when its time has come. A host that cannot keep up makes a few ticks in one call and leaves the rest of the time out, so the game runs behind the clock on the wall and nobody has to make up for it.
+
+A machine that sleeps for minutes finds that time gone at its next call. Nothing could arrive in it, so whenever this crate waits for another machine, a long time between two calls counts as a short one.
+
 ## A stranger's bytes
 
-Whose command it is follows from the link on which it came, and no message can say otherwise. A message that cannot be read, a command that is none, a number that does not rise or a tick that was never closed ends the session for the machine that sent it, and for nobody else. What a player may do is up to the `Grants` of the simulation, on every machine alike.
+Whose command it is follows from the link on which it came, and no message can say otherwise. A message that cannot be read, a command that is none, a number that does not rise or a tick that was never closed ends the session for the machine that sent it, and for nobody else. A newcomer costs the host a line in a short list until its player agrees. The rules of a host have limits as well. What a player may do is up to the `Grants` of the simulation, on every machine alike.
 
 ## Not here yet
 
-- **Joining** a session that runs, and going on without the host (#405). Until then `Host::seat` and `Peer::seated` put a player who starts from the same state into the session before its first tick. They ask nothing, so only a test may use them.
+- **Which player goes on** when several have a save, and how the others find them: the lobby.
+- **A save outside of `poll`**: the copy for a newcomer and the saves to go back to are made inside of the call. A large game needs a measurement first.
 - **What players share**, such as quests, rewards and conversations: domains of their own beside the others, and commands like any other. The session needs nothing for them.
 - **Prediction** of a player's own movement: the program that draws keeps it, from the commands in flight. The simulation never holds a guess.
 - **Presence**, such as where another player looks: a message on `Latest` in nvsim-net, past the simulation.

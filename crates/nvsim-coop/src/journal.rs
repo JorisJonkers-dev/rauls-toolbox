@@ -8,7 +8,7 @@ use nvsim_core::{
     Answered, CommandEnvelope, CommandSource, NotTaken, PeerId, SaveCommand as _, Tick,
 };
 use nvsim_game::{Command, Simulation};
-use nvsim_net::{Batch, Ordered};
+use nvsim_net::{Batch, Message, Ordered};
 use nvsim_save::{
     SaveError, SaveFile, SaveHeader, SaveSection, Section, SectionId, SectionReader, SectionWriter,
     SessionKeys,
@@ -88,6 +88,23 @@ impl Closed {
             commands: commands.collect::<Result<_, _>>()?,
             dropped: batch.dropped,
         })
+    }
+
+    /// The same as a message, for a machine that was not there when it was closed.
+    pub fn to_message(&self, keys: SessionKeys<'_>) -> Result<Message, SaveError> {
+        let commands = self.commands.iter().map(|(peer, seq, command)| {
+            Ok(Ordered {
+                peer: *peer,
+                seq: *seq,
+                command: written(command, keys)?,
+            })
+        });
+        Ok(Message::Batch(Batch {
+            tick: self.tick,
+            delay: self.delay,
+            commands: commands.collect::<Result<_, _>>()?,
+            dropped: self.dropped.clone(),
+        }))
     }
 
     /// Makes the tick of this batch and gives the answers to its commands. The inbox of the simulation puts them in one
@@ -197,6 +214,14 @@ mod tests {
         let bytes = written(&moved(id(0, 0x10), [1.0, f32::INFINITY, -0.5]), here).unwrap();
         let command = read(bytes.clone(), there).unwrap();
         assert_eq!(command, moved(id(1, 0x10), [1.0, f32::INFINITY, -0.5]));
+        let mut batch = closed(5);
+        batch.commands.push((PeerId(2), 9, command));
+        batch.dropped.push((PeerId(1), 3));
+        let Ok(Message::Batch(message)) = batch.to_message(there) else {
+            panic!("a batch is a message");
+        };
+        assert_eq!(message.commands[0].command, bytes);
+        assert_eq!(Closed::read(message, there), Ok(batch));
         let object = written(&placed_at(id(1, 7), [0.0; 3]), here).unwrap();
         assert_eq!(read(object, there).unwrap(), placed_at(id(0, 7), [0.0; 3]));
         for end in 0..bytes.len() {

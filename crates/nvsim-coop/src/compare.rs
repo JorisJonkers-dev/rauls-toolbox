@@ -67,6 +67,15 @@ pub enum Finding {
     RepairAll,
 }
 
+/// A comparison of one tick.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Compared {
+    pub tick: Tick,
+    /// The digest of the hashes of this machine.
+    pub state: Sha256,
+    pub finding: Finding,
+}
+
 /// The hashes of the host for one tick, as far as they are here.
 #[derive(Debug)]
 struct Parts {
@@ -141,7 +150,7 @@ impl Compare {
     }
 
     /// Compares the next tick of which both hashes are here.
-    pub fn next(&mut self, shards: &ShardMap) -> Option<(Tick, Finding)> {
+    pub fn next(&mut self, shards: &ShardMap) -> Option<Compared> {
         let mut both = self.ours.keys().copied();
         let tick = both.find(|tick| {
             let theirs = self.theirs.get(tick);
@@ -151,7 +160,11 @@ impl Compare {
         let theirs = self.theirs.remove(&tick)?.here.into_values().flatten();
         self.forget(tick);
         let differs = ours.differing(&theirs.collect());
-        Some((tick, self.judge(differs, shards)))
+        Some(Compared {
+            tick,
+            state: ours.digest(),
+            finding: self.judge(differs, shards),
+        })
     }
 
     fn judge(&mut self, differs: BTreeSet<ShardId>, shards: &ShardMap) -> Finding {
@@ -246,9 +259,10 @@ mod tests {
                 };
                 compare.heard(&hashes, &stores).unwrap();
             }
-            let (compared, finding) = compare.next(&shards).unwrap();
-            assert_eq!(compared, tick);
-            findings.push(finding);
+            let compared = compare.next(&shards).unwrap();
+            assert_eq!(compared.tick, tick);
+            assert_eq!(compared.state, hashes(&[]).digest());
+            findings.push(compared.finding);
         }
         findings
     }
@@ -313,7 +327,12 @@ mod tests {
         }
         assert_eq!(compare.next(&shards), None);
         compare.heard(&part(20, 0, named(&forms)), &stores).unwrap();
-        assert_eq!(compare.next(&shards), Some((Tick(20), Finding::Same)));
+        let compared = Compared {
+            tick: Tick(20),
+            state: forms.digest(),
+            finding: Finding::Same,
+        };
+        assert_eq!(compare.next(&shards), Some(compared));
         // The tick 10 is older, so nobody asks for it again. What comes twice is not compared twice.
         assert_eq!(compare.next(&shards), None);
         compare.heard(&part(20, 0, vec![]), &stores).unwrap();

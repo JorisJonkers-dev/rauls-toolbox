@@ -66,6 +66,6 @@ pub trait Transport {
     fn stats(&self, link: LinkId) -> LinkStats;
 
     /// Ends a link. What was sent on [`Channel::Ordered`] before still arrives, and then the other side is told that the
-    /// link is gone.
+    /// link is gone. This side hears nothing of it any more.
     fn close(&mut self, link: LinkId);
 }

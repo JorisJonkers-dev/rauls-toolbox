@@ -3,6 +3,9 @@
 //! How much one message can hold. All of it is a choice of this engine, and a change of a number is a new version of the
 //! protocol, because the other side refuses what is over its own limit.
 
+use std::ops::RangeInclusive;
+use std::time::Duration;
+
 /// The most bytes of a message. A longer one is refused before it is looked at.
 pub const MESSAGE_BYTES: usize = 256 * 1024;
 
@@ -47,3 +50,9 @@ pub const STORE_BYTES: usize = 64;
 
 /// The longest delay in ticks between closing a batch and making its tick that a host can ask for.
 pub const DELAY: u16 = 600;
+
+/// The most ticks in a second that a host can ask for.
+pub const TICK_RATE: u32 = 240;
+
+/// How long a host can let a machine stay behind or say nothing.
+pub const DROP_AFTER: RangeInclusive<Duration> = Duration::from_secs(1)..=Duration::from_mins(10);

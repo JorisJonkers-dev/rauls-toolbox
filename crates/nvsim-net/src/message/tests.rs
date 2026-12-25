@@ -146,7 +146,7 @@ fn a_message_that_was_cut_anywhere_or_goes_on_is_refused() {
 
 #[test]
 fn another_version_is_refused_whatever_follows() {
-    for version in [0_u32, 2, u32::MAX] {
+    for version in [0, 1, Message::CURRENT + 1, u32::MAX] {
         let mut bytes = version.to_le_bytes().to_vec();
         bytes.extend_from_slice(&[0xff; 9]);
         let error = Message::read(&bytes).unwrap_err();
@@ -241,6 +241,18 @@ fn a_value_that_cannot_be_is_refused() {
             ..rules()
         };
         assert!(refused(Message::Offer(rules)).starts_with("a delay cannot have"));
+    }
+    let too_fast = Rules {
+        tick_rate: NonZeroU32::new(limits::TICK_RATE + 1).unwrap(),
+        ..rules()
+    };
+    assert!(refused(Message::Offer(too_fast)).starts_with("a second cannot have"));
+    for millis in [0, 999, 600_001] {
+        let rules = Rules {
+            drop_after: Duration::from_millis(millis),
+            ..rules()
+        };
+        assert!(refused(Message::Offer(rules)).starts_with("nobody waits this long"));
     }
 }
 

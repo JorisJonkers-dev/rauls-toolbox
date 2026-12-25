@@ -6,13 +6,13 @@ use std::collections::BTreeMap;
 use std::time::Duration;
 
 use nvsim_core::{Answer, PeerId, Refusal, Tick};
-use nvsim_net::{Channel, Loopback, Message, Transport as _, WhyOver, loopback};
+use nvsim_net::{Channel, Message, Transport as _, WhyOver};
 use nvsim_testkit::Weather;
 
 use crate::testing::{
-    REFERENCES, Table, at, busy_game, game, id, moved, placed_at, reference, tick,
+    Pair, REFERENCES, Table, at, busy_game, game, id, moved, placed_at, reference, tell, tick,
 };
-use crate::{Characters, HOST, Host, HostSetup, NotSent, Outcome, Peer, SessionEvent};
+use crate::{HOST, HostSetup, JoinSetup, Outcome, SessionEvent};
 
 /// A host and three players in a storm, who play for this long.
 fn a_party(seed: u64, time: Duration) -> Table {
@@ -76,35 +76,19 @@ fn a_seed_gives_the_same_session_again() {
 
 #[test]
 fn a_command_applies_in_one_tick_for_all_and_its_player_gets_the_answer() {
-    let (mut here, mut there) = loopback();
-    let mut host = Host::new(game(Vec::new()), HostSetup::default());
-    let me = host.seat(Loopback::LINK);
-    let rules = host.rules().clone();
-    let mut peer = Peer::seated(
-        game(Vec::new()),
-        Loopback::LINK,
-        me,
-        rules,
-        host.numbers().clone(),
-    );
-    let second = Duration::from_secs(1);
-    assert_eq!(
-        host.poll(second, &mut here),
-        [SessionEvent::Joined(PeerId(1))]
-    );
-    assert_eq!(peer.poll(second, &mut there), []);
-
-    assert_eq!(host.send(&moved(reference(0), [1.0; 3])), Ok(1));
-    assert_eq!(peer.send(&moved(reference(0), [2.0; 3])), Ok(1));
-    assert_eq!(peer.send(&placed_at(id(0, 1), [3.0; 3])), Ok(2));
+    let mut pair = Pair::playing(HostSetup::default(), JoinSetup::default());
+    assert_eq!(pair.host.send(&moved(reference(0), [1.0; 3])), Ok(1));
+    assert_eq!(pair.other.send(&moved(reference(0), [2.0; 3])), Ok(1));
+    assert_eq!(pair.other.send(&placed_at(id(0, 1), [3.0; 3])), Ok(2));
+    pair.other.poll(pair.now, &mut pair.there);
     let (mut to_host, mut to_peer) = (Vec::new(), Vec::new());
-    for frame in 1..=10 {
-        let now = second + Duration::from_millis(20) * frame;
-        to_peer.extend(peer.poll(now, &mut there));
-        to_host.extend(host.poll(now, &mut here));
+    for _ in 1..=10 {
+        let (of_host, of_peer) = pair.frame();
+        to_host.extend(of_host);
+        to_peer.extend(of_peer);
     }
     // The number of a player settles who comes first in a tick, so the second one has the last word.
-    for simulation in [host.simulation(), peer.simulation()] {
+    for simulation in [pair.host.simulation(), pair.other.simulation()] {
         assert_eq!(at(simulation, reference(0)), Some([2.0; 3]));
     }
     let Outcome::Answer(Answer::Applied {
@@ -162,89 +146,6 @@ fn a_machine_without_a_batch_waits_and_then_catches_up() {
     assert_eq!(states[0], states[1]);
 }
 
-/// The character of each player is a reference to the object 2 that stands at the place of their number, and goes far
-/// away when they leave.
-struct Figures;
-
-impl Characters for Figures {
-    fn enter(&mut self, peer: PeerId) -> Option<nvsim_game::Command> {
-        Some(placed_at(id(0, 2), [f32::from(peer.0), 0.0, 0.0]))
-    }
-
-    fn leave(
-        &mut self,
-        peer: PeerId,
-        character: Option<nvdata_resolve::FormId>,
-    ) -> Option<nvsim_game::Command> {
-        Some(moved(character?, [f32::from(peer.0), 0.0, -9000.0]))
-    }
-}
-
-#[test]
-fn a_machine_that_stays_behind_is_dropped_with_a_command() {
-    let setup = HostSetup {
-        characters: Box::new(Figures),
-        ..HostSetup::default()
-    };
-    let mut table = Table::new(4, Weather::STORM, game(Vec::new()), setup);
-    let stays = table.add(game(Vec::new()));
-    let stops = table.add(game(Vec::new()));
-    table.run(Duration::from_secs(2));
-    let figure =
-        |number| nvdata_resolve::FormId::run_time(nvdata_resolve::LocalId::new(number).unwrap());
-    let stands = |table: &mut Table, seat: usize, number| {
-        let simulation = table.seats[seat].session.simulation();
-        at(simulation, figure(number)).map(|[_, _, z]| z)
-    };
-    assert_eq!(stands(&mut table, stays, 1), Some(0.0));
-
-    // Its program hangs. After ten seconds the others go on without it.
-    table.seats[stops].gone = true;
-    table.run(Duration::from_secs(9));
-    assert!(
-        !table.seats[0]
-            .said
-            .contains(&SessionEvent::Left(PeerId(2), WhyOver::Behind))
-    );
-    table.run(Duration::from_secs(5));
-    let said: Vec<_> = table.seats[0]
-        .said
-        .iter()
-        .filter(|event| !matches!(event, SessionEvent::Answered { .. }))
-        .cloned()
-        .collect();
-    assert_eq!(
-        said,
-        [
-            SessionEvent::Joined(PeerId(1)),
-            SessionEvent::Joined(PeerId(2)),
-            SessionEvent::Left(PeerId(2), WhyOver::Behind),
-        ]
-    );
-    for seat in [0, stays] {
-        assert_eq!(stands(&mut table, seat, 0), Some(0.0));
-        assert_eq!(stands(&mut table, seat, 1), Some(-9000.0));
-    }
-    // When it wakes up it hears why.
-    table.seats[stops].gone = false;
-    let sent = table
-        .peer(stops)
-        .send(&moved(reference(0), [0.0; 3]))
-        .unwrap();
-    table.run(Duration::from_secs(1));
-    let outcome = Outcome::Lost;
-    let end = [
-        SessionEvent::Answered { seq: sent, outcome },
-        SessionEvent::Over(WhyOver::Behind),
-    ];
-    assert_eq!(table.seats[stops].said, end);
-    let again = table.peer(stops).send(&moved(reference(0), [0.0; 3]));
-    assert_eq!(again, Err(NotSent::NotPlaying));
-    table.seats[stops].gone = true;
-    let states = table.states();
-    assert_eq!(states[0], states[1]);
-}
-
 #[test]
 fn who_sends_too_much_or_nonsense_costs_only_themselves() {
     let mut table = Table::new(5, Weather::FINE, game(Vec::new()), HostSetup::default());
@@ -277,7 +178,7 @@ fn who_sends_too_much_or_nonsense_costs_only_themselves() {
 
     let host = table.peer(broken).host();
     let link = &mut table.seats[broken].link;
-    link.send(host, Channel::Ordered, vec![1, 0, 0, 0, 200]);
+    link.send(host, Channel::Ordered, vec![2, 0, 0, 0, 200]);
     table.run(Duration::from_secs(1));
     let left = SessionEvent::Left(PeerId(2), WhyOver::Broken);
     assert!(table.seats[0].said.contains(&left));
@@ -315,57 +216,43 @@ fn who_never_stops_sending_is_out() {
 
 #[test]
 fn a_machine_does_not_keep_batches_without_end() {
-    let (mut here, mut there) = loopback();
-    let host = Host::new(game(Vec::new()), HostSetup::default());
-    let numbers = crate::Numbers {
-        batches_kept: 20,
-        ..crate::Numbers::default()
+    let joins = JoinSetup {
+        numbers: crate::Numbers {
+            batches_kept: 100,
+            ..crate::Numbers::default()
+        },
+        ..JoinSetup::default()
     };
-    let rules = host.rules().clone();
-    let game = game(Vec::new());
-    let mut peer = Peer::seated(game, Loopback::LINK, PeerId(1), rules, numbers);
-    let mut send = |ticks: std::ops::RangeInclusive<u64>| {
-        for tick in ticks.map(Tick) {
-            let batch = Message::Batch(nvsim_net::Batch {
-                tick,
-                delay: 1,
-                commands: vec![],
-                dropped: vec![],
-            });
-            let bytes = batch.to_bytes().unwrap();
-            here.send(Loopback::LINK, Channel::Ordered, bytes);
+    let mut pair = Pair::playing(HostSetup::default(), joins);
+    // The host goes on and nobody calls the other machine.
+    let frames = |pair: &mut Pair, frames| {
+        for _ in 0..frames {
+            pair.now += Duration::from_millis(20);
+            pair.host.poll(pair.now, &mut pair.here);
         }
+        pair.other.poll(pair.now, &mut pair.there)
     };
-    send(1..=20);
-    assert_eq!(peer.poll(Duration::ZERO, &mut there), []);
-    send(21..=60);
-    let said = peer.poll(Duration::ZERO, &mut there);
+    assert_eq!(frames(&mut pair, 40), []);
+    let said = frames(&mut pair, 80);
     assert_eq!(said, [SessionEvent::Over(WhyOver::Behind)]);
 }
 
 #[test]
 fn what_a_player_who_is_gone_still_wanted_is_not_done() {
-    let (mut here, mut there) = loopback();
-    let mut host = Host::new(game(Vec::new()), HostSetup::default());
-    let peer = host.seat(Loopback::LINK);
+    let mut pair = Pair::playing(HostSetup::default(), JoinSetup::default());
     let command = moved(reference(0), [7.0; 3]);
-    let command = crate::journal::written(&command, host.simulation().keys()).unwrap();
+    let command = crate::journal::written(&command, pair.host.simulation().keys()).unwrap();
     let commands = vec![nvsim_net::Numbered { seq: 1, command }];
-    let made = Tick(0);
+    let made = tick(pair.other.simulation());
     let wish = Message::Commands(nvsim_net::Commands { made, commands });
-    for message in [wish, Message::Leave(WhyOver::Left)] {
-        there.send(
-            Loopback::LINK,
-            Channel::Ordered,
-            message.to_bytes().unwrap(),
-        );
+    tell(&mut pair.there, &wish);
+    let said = pair.tell_host(&Message::Leave(WhyOver::Left));
+    assert_eq!(said, [SessionEvent::Left(PeerId(1), WhyOver::Left)]);
+    for _ in 0..10 {
+        pair.frame();
     }
-    for frame in 0..10 {
-        host.poll(Duration::from_millis(20) * frame, &mut here);
-    }
-    assert!(tick(host.simulation()) > Tick(5));
-    let stands = at(host.simulation(), reference(0));
-    assert_eq!(stands, Some(crate::testing::first_place(0)), "{peer:?}");
+    let stands = at(pair.host.simulation(), reference(0));
+    assert_eq!(stands, Some(crate::testing::first_place(0)));
 }
 
 /// What only a broken program sends: numbers that do not rise, a tick that was never closed, and what is not for a host.
@@ -389,33 +276,26 @@ fn a_host_believes_no_number() {
         seq: 1,
         command: vec![7; 9],
     };
+    let playing = Pair::playing(HostSetup::default(), JoinSetup::default());
+    let made = tick(playing.other.simulation()).0;
     let unreadable = Message::Commands(nvsim_net::Commands {
-        made: Tick(0),
+        made: Tick(made),
         commands: vec![nonsense],
     });
     let cases = [
-        commands(0, &[1, 1]),
-        commands(0, &[3, 2]),
+        commands(made, &[1, 1]),
+        commands(made, &[3, 2]),
         commands(4000, &[]),
+        commands(1, &[]),
         unreadable,
         Message::Accept,
         Message::Admit(HOST),
     ];
     for message in cases {
-        let (mut here, mut there) = loopback();
-        let mut host = Host::new(game(Vec::new()), HostSetup::default());
-        host.seat(Loopback::LINK);
-        there.send(
-            Loopback::LINK,
-            Channel::Ordered,
-            message.to_bytes().unwrap(),
-        );
-        let said = host.poll(Duration::ZERO, &mut here);
-        assert_eq!(
-            said[1],
-            SessionEvent::Left(PeerId(1), WhyOver::Broken),
-            "{message:?}"
-        );
+        let mut pair = Pair::playing(HostSetup::default(), JoinSetup::default());
+        let said = pair.tell_host(&message);
+        let left = SessionEvent::Left(PeerId(1), WhyOver::Broken);
+        assert_eq!(said, [left], "{message:?}");
     }
 }
 
@@ -482,33 +362,5 @@ fn a_batch_that_is_full_leaves_the_rest_to_the_next_one() {
     assert_eq!(
         at(table.peer(seat).simulation(), reference(0)),
         Some([2499.0, 0.0, 0.0])
-    );
-}
-
-#[test]
-fn who_leaves_is_gone_and_when_the_host_leaves_it_is_over_for_all() {
-    let mut table = Table::new(8, Weather::STORM, game(Vec::new()), HostSetup::default());
-    let (first, second) = (table.add(game(Vec::new())), table.add(game(Vec::new())));
-    table.run(Duration::from_secs(1));
-    let seat = &mut table.seats[first];
-    let said = seat.session.leave(&mut seat.link);
-    assert_eq!(said, [SessionEvent::Over(WhyOver::Left)]);
-    assert_eq!(seat.session.leave(&mut seat.link), []);
-    table.run(Duration::from_secs(1));
-    let left = SessionEvent::Left(PeerId(1), WhyOver::Left);
-    assert_eq!(table.seats[0].said.last(), Some(&left));
-
-    let seq = table.host().send(&moved(reference(0), [0.0; 3])).unwrap();
-    let seat = &mut table.seats[0];
-    let said = seat.session.leave(&mut seat.link);
-    let outcome = Outcome::Lost;
-    let lost = SessionEvent::Answered { seq, outcome };
-    assert_eq!(said, [lost, SessionEvent::Over(WhyOver::Left)]);
-    let refused = seat.session.send(&moved(reference(0), [0.0; 3]));
-    assert_eq!(refused, Err(NotSent::NotPlaying));
-    table.run(Duration::from_secs(1));
-    assert_eq!(
-        table.seats[second].said,
-        [SessionEvent::Over(WhyOver::Left)]
     );
 }

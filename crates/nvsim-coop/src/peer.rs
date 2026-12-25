@@ -10,37 +10,44 @@ use std::time::Duration;
 use nvsim_core::{Answer, Answered, CommandSource, PeerId, ShardId, ShardMap, ShardSnapshot, Tick};
 use nvsim_game::{Command, Simulation};
 use nvsim_net::{
-    Batch, Channel, Commands, Incoming, LinkId, Message, Numbered, RepairRequest, Rules, Transport,
-    Wanted, WhyOver, limits,
+    Arrived, Batch, Channel, Commands, Incoming, LinkId, Message, Numbered, Refusal, RepairRequest,
+    Rules, Transport, Wanted, WhyOver, limits,
 };
 use nvsim_save::SaveFile;
 
-use crate::compare::{Compare, Finding, name_of};
-
+use crate::compare::{Compare, Compared, Finding, is_compared, name_of};
+use crate::confirmed::Confirmed;
 use crate::event::{NotSent, Outcome, SessionEvent};
 use crate::host::send;
 use crate::journal::{BatchJournal, Closed, written};
 use crate::mend::{Come, Mend};
 use crate::numbers::Numbers;
-use crate::pace::Pace;
+use crate::pace::{Awake, Pace};
 use crate::shards::shards;
 
 /// A machine that follows the host.
 ///
 /// It makes a tick when the batch of the host is there and its time has come. Without the batch it waits. When more
 /// batches wait than the host keeps ahead it is behind, and makes several ticks in one call until it is not.
+///
+/// It begins as a newcomer that has no state of the host. When a copy of that is here it catches up and compares, and
+/// plays as soon as the host says that it has the same.
 pub struct Peer {
     simulation: Simulation,
     numbers: Numbers,
     host: LinkId,
     rules: Rules,
-    /// The number of the player at this machine.
-    me: PeerId,
+    /// The number of the player at this machine. The host has not said it at first.
+    me: Option<PeerId>,
+    /// How far this machine is with joining. Nothing when it plays.
+    arrival: Option<Arrival>,
     pace: Pace,
+    awake: Awake,
     /// When something was heard of the host last.
     heard: Option<Duration>,
-    /// The batches whose tick is not made, and those that are needed again after a repair of the whole state.
+    /// The batches whose tick is not made, and those after the last checkpoint.
     journal: BatchJournal,
+    confirmed: Confirmed,
     shards: ShardMap,
     compare: Compare,
     mend: Mend,
@@ -50,12 +57,22 @@ pub struct Peer {
     unanswered: BTreeSet<u64>,
     /// The commands that were not sent yet.
     unsent: Vec<Numbered>,
-    /// The last tick that the host was told.
+    /// The last tick that the host was told, and when.
     reported: Tick,
+    spoke: Duration,
     /// Since when a tick is due that cannot be made.
     waits: Option<Duration>,
-    over: Option<WhyOver>,
+    over: bool,
     events: Vec<SessionEvent>,
+}
+
+/// How far a newcomer is.
+#[derive(Debug, Default)]
+struct Arrival {
+    /// The last comparison that says something about that copy.
+    compared: Option<Arrived>,
+    /// What the host was told. It has not answered.
+    told: Option<Arrived>,
 }
 
 impl fmt::Debug for Peer {
@@ -69,36 +86,38 @@ impl fmt::Debug for Peer {
 }
 
 impl Peer {
-    /// A player whose machine starts from the same state as the host, before the first tick of the session.
-    ///
-    /// It stands in for joining, which takes it out (#405): it checks nothing, so only a test may use it.
-    #[must_use]
-    pub fn seated(
+    /// A newcomer whose player agreed to these rules, before anything of the host is here.
+    pub(crate) fn new(
         simulation: Simulation,
         host: LinkId,
-        me: PeerId,
         rules: Rules,
         numbers: Numbers,
     ) -> Self {
-        let tick = simulation.sim().world().tick();
+        let mut mend = Mend::default();
+        mend.ask(Tick(0), None);
         Self {
-            pace: pace(&rules),
+            // It never makes more ticks for the time that passed than for catching up.
+            pace: Pace::new(rules.tick_rate, NonZeroU32::MAX),
+            awake: Awake::default(),
             shards: shards(),
-            compare: Compare::new(rules.hash_every, &numbers, tick),
-            mend: Mend::default(),
-            reported: tick,
+            compare: Compare::new(rules.hash_every, &numbers, Tick(0)),
+            mend,
+            reported: Tick(0),
+            spoke: Duration::ZERO,
             simulation,
             numbers,
             host,
             rules,
-            me,
+            me: None,
+            arrival: Some(Arrival::default()),
             heard: None,
             journal: BatchJournal::default(),
+            confirmed: Confirmed::default(),
             seq: 0,
             unanswered: BTreeSet::new(),
             unsent: Vec::new(),
             waits: None,
-            over: None,
+            over: false,
             events: Vec::new(),
         }
     }
@@ -109,9 +128,49 @@ impl Peer {
         &self.simulation
     }
 
+    /// The number of the player at this machine, when the host has given one.
+    #[must_use]
+    pub const fn me(&self) -> Option<PeerId> {
+        self.me
+    }
+
+    /// How many batches are kept.
+    #[cfg(test)]
+    pub(crate) fn batches(&self) -> usize {
+        self.journal.len()
+    }
+
     #[cfg(test)]
     pub(crate) const fn host(&self) -> LinkId {
         self.host
+    }
+
+    /// The last tick that is confirmed: this machine has made it, and had the same state as the host then. Nothing as long
+    /// as no state of the host was here.
+    ///
+    /// When the host is gone, players can have different ones. Whoever goes on with the newest loses the least.
+    #[must_use]
+    pub fn confirmed(&self) -> Option<Tick> {
+        self.confirmed.tick()
+    }
+
+    /// The simulation as it was after the last tick that is [confirmed](Peer::confirmed), to go on without the host.
+    ///
+    /// The batches after that tick are left out, because nobody knows whether another player has them too. What came of
+    /// them is lost, also when its command was answered.
+    #[must_use]
+    pub fn into_confirmed(self) -> Option<Simulation> {
+        let Self {
+            mut simulation,
+            confirmed,
+            journal,
+            shards,
+            ..
+        } = self;
+        let known = confirmed.tick().is_some();
+        let there = confirmed.go_back(&mut simulation, &journal, &shards);
+        debug_assert_eq!(known, there.is_some(), "a tick can be made again");
+        there.map(|()| simulation)
     }
 
     /// How long a tick is due that cannot be made, because the batch of the host is not there. The program shows the last
@@ -128,14 +187,15 @@ impl Peer {
 
     /// See [`Session::poll`](crate::Session::poll).
     pub fn poll(&mut self, now: Duration, link: &mut dyn Transport) -> Vec<SessionEvent> {
+        let awake = self.awake.until(now, self.numbers.longest_pause);
         for incoming in link.poll() {
-            if self.over.is_some() {
+            if self.over {
                 break;
             }
             match incoming {
                 Incoming::Message { from, bytes, .. } if from == self.host => {
-                    self.heard = Some(now);
-                    if self.hear(&bytes).is_none() {
+                    self.heard = Some(awake);
+                    if self.hear(&bytes, link).is_none() {
                         self.give_up(WhyOver::Broken, link);
                     }
                 }
@@ -143,22 +203,30 @@ impl Peer {
                 _ => {}
             }
         }
-        if self.over.is_none() {
-            let heard = *self.heard.get_or_insert(now);
-            if now.saturating_sub(heard) > self.rules.drop_after {
+        if !self.over {
+            self.forget_batches();
+            // The first message can come only when the host has heard that the player agrees.
+            let first = awake + self.rules.drop_after;
+            let heard = *self.heard.get_or_insert(first);
+            if awake.saturating_sub(heard) > self.rules.drop_after {
                 self.give_up(WhyOver::Silent, link);
             } else if self.journal.len() > self.numbers.batches_kept {
-                let waits_for_all = self.mend.needs_after().is_some();
-                let why = if waits_for_all {
+                let not_made = self.journal.after(self.tick()).len();
+                let why = if self.arrival.is_some() || self.mend.needs_after().is_some() {
                     WhyOver::TooSlow
-                } else {
+                } else if not_made > self.journal.len() / 2 {
                     WhyOver::Behind
+                } else {
+                    // The ticks were made. What is missing is a comparison, so that they can be forgotten.
+                    WhyOver::Unconfirmed
                 };
                 self.give_up(why, link);
             } else if self.make_ticks(now, link).is_none() {
                 self.give_up(WhyOver::Broken, link);
+            } else if self.arrival.is_some() {
+                self.tell(link);
             } else {
-                self.report(link);
+                self.report(awake, link);
             }
         }
         std::mem::take(&mut self.events)
@@ -170,7 +238,7 @@ impl Peer {
     ///
     /// Returns [`NotSent`].
     pub fn send(&mut self, command: &Command) -> Result<u64, NotSent> {
-        if self.over.is_some() {
+        if self.over || self.arrival.is_some() {
             return Err(NotSent::NotPlaying);
         }
         let command = written(command, self.simulation.keys()).ok();
@@ -185,7 +253,7 @@ impl Peer {
 
     /// See [`Session::leave`](crate::Session::leave).
     pub fn leave(&mut self, link: &mut dyn Transport) -> Vec<SessionEvent> {
-        if self.over.is_none() {
+        if !self.over {
             self.give_up(WhyOver::Left, link);
         }
         std::mem::take(&mut self.events)
@@ -200,7 +268,7 @@ impl Peer {
     }
 
     fn end(&mut self, why: WhyOver) {
-        self.over = Some(why);
+        self.over = true;
         self.waits = None;
         self.unsent.clear();
         for seq in std::mem::take(&mut self.unanswered) {
@@ -214,8 +282,18 @@ impl Peer {
     }
 
     /// Reads a message of the host. One that makes no sense gives nothing.
-    fn hear(&mut self, bytes: &[u8]) -> Option<()> {
+    fn hear(&mut self, bytes: &[u8], link: &mut dyn Transport) -> Option<()> {
         match Message::read(bytes).ok()? {
+            Message::Admit(peer) if self.me.is_none() => {
+                self.me = Some(peer);
+                Some(())
+            }
+            // The last place went to somebody else while the player read the rules.
+            Message::Refuse(reasons) if self.me.is_none() => {
+                self.refused(reasons, link);
+                Some(())
+            }
+            Message::Arrived(arrived) => self.play(arrived),
             Message::Batch(batch) => self.take_batch(batch),
             Message::Hashes(hashes) => {
                 let stores = self.simulation.sim().world().stores();
@@ -230,6 +308,25 @@ impl Peer {
         }
     }
 
+    fn refused(&mut self, reasons: Vec<Refusal>, link: &mut dyn Transport) {
+        link.close(self.host);
+        self.over = true;
+        self.events.push(SessionEvent::Refused(reasons));
+    }
+
+    /// The host says that this machine has the same state after the tick that it was told.
+    fn play(&mut self, arrived: Arrived) -> Option<()> {
+        let me = self.me?;
+        let _ = self
+            .arrival
+            .take_if(|arrival| arrival.told == Some(arrived))?;
+        // It gave this answer in the place of a newer copy.
+        self.mend.forget();
+        self.reported = arrived.tick;
+        self.events.push(SessionEvent::Joined(me));
+        Some(())
+    }
+
     fn take_batch(&mut self, batch: Batch) -> Option<()> {
         let batch = Closed::read(batch, self.simulation.keys()).ok()?;
         self.journal.push(batch).ok()
@@ -241,6 +338,10 @@ impl Peer {
         for _ in 0..self.numbers.catch_up {
             self.compare(link);
             self.put_right()?;
+            if self.confirmed.tick().is_none() {
+                // There is no state of the host here from which a tick could be made.
+                return Some(());
+            }
             let waiting = self.journal.after(self.tick());
             let behind = waiting.clone().next_back();
             let behind = behind.is_some_and(|last| waiting.len() > usize::from(last.delay));
@@ -259,9 +360,12 @@ impl Peer {
     }
 
     fn make_tick(&mut self) -> Option<()> {
-        let batch = self.journal.after(self.tick()).next()?;
+        let next = self.simulation.sim().next_tick();
+        let batch = self.journal.after(self.tick()).next();
+        let batch = batch.filter(|batch| batch.tick == next)?;
         let answers = batch.make(&mut self.simulation).ok()?;
-        let dropped = batch.dropped.iter().filter(|(peer, _)| *peer == self.me);
+        let me = self.me?;
+        let dropped = batch.dropped.iter().filter(|(peer, _)| *peer == me);
         let dropped: Vec<u64> = dropped.map(|(_, seq)| *seq).collect();
         for seq in dropped {
             if self.unanswered.remove(&seq) {
@@ -274,23 +378,49 @@ impl Peer {
             answer,
         } in answers
         {
-            if source == CommandSource::Peer(self.me) && self.unanswered.remove(&seq) {
+            if source == CommandSource::Peer(me) && self.unanswered.remove(&seq) {
                 self.answer(seq, Outcome::Answer(answer));
             }
         }
         let tick = self.tick();
         let stores = self.simulation.sim().world().stores();
         self.compare.made(tick, &self.shards, stores);
-        let needed = self.mend.needs_after().unwrap_or(tick);
-        self.journal.drop_through(tick.min(needed));
+        if is_compared(tick, self.rules.hash_every) {
+            let most = u64::try_from(self.numbers.batches_kept / 4).unwrap_or(u64::MAX);
+            let every = self.numbers.checkpoint_every.min(most);
+            let save = || self.simulation.save().ok();
+            self.confirmed.made(tick, every, save);
+        }
+        self.forget_batches();
         Some(())
+    }
+
+    /// Forgets the batches that no tick is made from any more. A copy that is asked for is of a later tick than the
+    /// checkpoint, so the batches after that are enough for it too.
+    fn forget_batches(&mut self) {
+        let checkpoint = self.confirmed.checkpoint();
+        if let Some(needed) = checkpoint.or(self.mend.needs_after()) {
+            self.journal.drop_through(needed);
+        }
     }
 
     /// Compares with the host, and asks for a repair when something differs again.
     fn compare(&mut self, link: &mut dyn Transport) {
         while !self.mend.waits()
-            && let Some((_, finding)) = self.compare.next(&self.shards)
+            && let Some(compared) = self.compare.next(&self.shards)
         {
+            let Compared {
+                tick,
+                state,
+                finding,
+            } = compared;
+            self.confirmed.compared(tick, finding == Finding::Same);
+            if let Some(arrival) = &mut self.arrival {
+                // A newcomer asks for no repair. It says what it has, and when that is wrong, it gets a newer copy.
+                let says = finding != Finding::Differs;
+                arrival.compared = says.then_some(Arrived { tick, state });
+                continue;
+            }
             match finding {
                 Finding::Same | Finding::Differs => {}
                 Finding::Repair(shards) => self.ask(Some(shards), link),
@@ -326,32 +456,75 @@ impl Peer {
 
     /// Puts a copy in the place of the state here when it is there and its tick is made.
     fn put_right(&mut self) -> Option<()> {
-        let repair = match self.mend.ready(self.tick()) {
+        // What a newcomer has is worth nothing until a copy is right, so it does not wait for the tick of the copy.
+        let made = if self.arrival.is_some() {
+            Tick(u64::MAX)
+        } else {
+            self.tick()
+        };
+        let repair = match self.mend.ready(made) {
             None => return Some(()),
-            Some(Come::Whole(bytes)) => {
-                self.simulation.join(SaveFile::read(&bytes).ok()?).ok()?;
-                self.mend.mended_all(self.tick())
+            Some(Come::Whole(tick, bytes)) => {
+                let save = SaveFile::read(&bytes).ok()?;
+                let fits = save.header.plan_digest == self.rules.plan_digest;
+                self.simulation.join(save.clone()).ok()?;
+                if !fits || save.header.tick != tick.0 || self.tick() != tick {
+                    return None;
+                }
+                self.confirmed.copied(save);
+                if let Some(arrival) = &mut self.arrival {
+                    *arrival = Arrival::default();
+                    None
+                } else {
+                    Some(self.mend.mended_all(tick))
+                }
             }
             Some(Come::Shards(shards, bytes)) => {
                 let snapshot = ShardSnapshot::read(&bytes).ok()?;
                 let report = self.simulation.repair(&self.shards, &snapshot).ok()?;
-                self.mend.mended(self.tick(), shards, report)
+                self.confirmed.repaired(self.tick(), snapshot);
+                Some(self.mend.mended(self.tick(), shards, report))
             }
         };
         self.compare.repaired(self.tick());
-        self.events.push(SessionEvent::Repaired(repair));
+        self.events.extend(repair.map(SessionEvent::Repaired));
         Some(())
     }
 
-    /// Sends the new commands at once, and every few ticks how far this machine is.
-    fn report(&mut self, link: &mut dyn Transport) {
+    /// Tells the host what a newcomer has, once for each copy and as soon as it has caught up.
+    fn tell(&mut self, link: &mut dyn Transport) {
+        let mut waiting = self.journal.after(self.simulation.sim().world().tick());
+        let (ahead, last) = (waiting.len(), waiting.next_back());
+        if last.is_some_and(|last| ahead > usize::from(last.delay)) {
+            return;
+        }
+        let Some(arrival) = &mut self.arrival else {
+            return;
+        };
+        if arrival.told.is_none()
+            && let Some(arrived) = arrival.compared
+        {
+            arrival.told = Some(arrived);
+            // The answer is the same message, or a newer copy.
+            self.mend.ask(arrived.tick, None);
+            let message = Message::Arrived(arrived);
+            send(link, self.host, Channel::Ordered, &message);
+        }
+    }
+
+    /// Sends the new commands at once, and every few ticks how far this machine is. It says that also while it makes no
+    /// tick, so that the host does not take it for gone.
+    fn report(&mut self, now: Duration, link: &mut dyn Transport) {
         // After a repair of the whole state this machine makes some ticks again.
         let made = self.tick().max(self.reported);
         let unsent = std::mem::take(&mut self.unsent);
-        if unsent.is_empty() && made.0 < self.reported.0 + self.numbers.report_every {
+        let more = made.0 >= self.reported.0 + self.numbers.report_every;
+        let long_ago = now.saturating_sub(self.spoke) >= self.rules.drop_after / 4;
+        if unsent.is_empty() && !more && !long_ago {
             return;
         }
         self.reported = made;
+        self.spoke = now;
         let mut unsent = unsent.into_iter().peekable();
         loop {
             let some = unsent.by_ref().take(limits::COMMANDS_PER_MESSAGE);
@@ -363,9 +536,4 @@ impl Peer {
             }
         }
     }
-}
-
-/// The pace of a session. A machine never makes more ticks for the time that passed than for catching up.
-fn pace(rules: &Rules) -> Pace {
-    Pace::new(rules.tick_rate, NonZeroU32::MAX)
 }

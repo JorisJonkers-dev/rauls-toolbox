@@ -29,7 +29,8 @@ pub enum Message {
     Refuse(Vec<Refusal>),
     /// The newcomer is this player from now on. A copy of the state and every batch after it follow.
     Admit(PeerId),
-    /// The newcomer has caught up.
+    /// The newcomer has caught up. The host says the same back when its state was that one too, and the newcomer plays
+    /// from then on. If not, a newer copy follows.
     Arrived(Arrived),
     /// What a player asks for, and how far their machine is.
     Commands(Commands),
@@ -48,7 +49,7 @@ pub enum Message {
 /// Both sides run the same version of the engine, and a difference would only hide a fault.
 impl Contract for Message {
     const NAME: &'static str = "co-op protocol";
-    const CURRENT: u32 = 1;
+    const CURRENT: u32 = 2;
     const POLICY: ReadPolicy = ReadPolicy::ExactlyCurrent;
 }
 
@@ -81,11 +82,12 @@ pub struct Rules {
     pub gameplay_mods: Vec<ModPin>,
     /// Whether a player may have mods of their own that only show something.
     pub display_mods_allowed: bool,
-    /// How many ticks a second has.
+    /// How many ticks a second has, at most [`limits::TICK_RATE`].
     pub tick_rate: NonZeroU32,
     /// The most ticks between closing a batch and making its tick, at least 1.
     pub max_delay: u16,
-    /// How long a machine may stay behind, or say nothing, before the session goes on without it.
+    /// How long a machine may stay behind, or say nothing, before the session goes on without it. One of
+    /// [`limits::DROP_AFTER`].
     pub drop_after: Duration,
     /// How many players there can be, the one at the host included.
     pub max_peers: u8,
@@ -129,7 +131,7 @@ impl fmt::Display for Refusal {
     }
 }
 
-/// How far a newcomer is, for the host to compare.
+/// How far a newcomer is, for the host to compare. It says this once for every copy that it got.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Arrived {
     /// The last tick that it made.
@@ -263,6 +265,8 @@ pub enum WhyOver {
     Broken,
     /// No state was compared for too long, so nothing is known to be right.
     Unconfirmed,
+    /// The player at the host sent this one away.
+    SentAway,
 }
 
 impl fmt::Display for WhyOver {
@@ -275,6 +279,7 @@ impl fmt::Display for WhyOver {
             Self::LinkGone => "the link was closed",
             Self::Broken => "a message made no sense",
             Self::Unconfirmed => "the game was not compared with the host's for too long",
+            Self::SentAway => "the host sent the player away",
         })
     }
 }
@@ -479,19 +484,32 @@ impl Rules {
     }
 
     fn read(input: &mut Reader<'_>) -> Result<Self, Malformed> {
-        let above_0 = |input: &mut Reader<'_>| {
-            NonZeroU32::new(input.u32()?).ok_or(input.wrong("a rule is 0 that cannot be"))
-        };
         Ok(Self {
             plan_digest: input.digest()?,
             gameplay_mods: read_pins(input)?,
             display_mods_allowed: input.bool()?,
-            tick_rate: above_0(input)?,
+            tick_rate: read_rate(input)?,
             max_delay: read_delay(input)?,
-            drop_after: Duration::from_millis(input.u32()?.into()),
+            drop_after: read_drop_after(input)?,
             max_peers: input.u8()?,
-            hash_every: above_0(input)?,
+            hash_every: NonZeroU32::new(input.u32()?)
+                .ok_or(input.wrong("a rule is 0 that cannot be"))?,
         })
+    }
+}
+
+fn read_rate(input: &mut Reader<'_>) -> Result<NonZeroU32, Malformed> {
+    let rate = NonZeroU32::new(input.u32()?);
+    let rate = rate.filter(|rate| rate.get() <= limits::TICK_RATE);
+    rate.ok_or(input.wrong("a second cannot have this many ticks"))
+}
+
+fn read_drop_after(input: &mut Reader<'_>) -> Result<Duration, Malformed> {
+    let time = Duration::from_millis(input.u32()?.into());
+    if limits::DROP_AFTER.contains(&time) {
+        Ok(time)
+    } else {
+        Err(input.wrong("nobody waits this long for a machine"))
     }
 }
 
@@ -738,7 +756,7 @@ impl RepairRequest {
 
 impl WhyOver {
     /// Every reason. Its place, counted from 1, is its number in a message.
-    const ALL: [Self; 7] = [
+    const ALL: [Self; 8] = [
         Self::Left,
         Self::Behind,
         Self::TooSlow,
@@ -746,6 +764,7 @@ impl WhyOver {
         Self::LinkGone,
         Self::Broken,
         Self::Unconfirmed,
+        Self::SentAway,
     ];
 
     fn number(self) -> u8 {
