@@ -292,7 +292,8 @@ impl Hull {
     }
 }
 
-/// The nearest points of two lines.
+/// The nearest points of two lines. When they meet it is one point, twice: this question of the library says nothing of
+/// lines that meet, and gives them like all others. So there is nothing only for what is no number.
 pub(crate) fn nearest_of_lines(line: &Segment, other: &Segment) -> Option<(Vector, Vector)> {
     match closest_points_segment_segment(&Pose::IDENTITY, line, other, f32::MAX) {
         ClosestPoints::WithinMargin(one, other) => Some((one, other)),
