@@ -2,6 +2,8 @@
 
 //! Which cells somebody was in, and when each is reset.
 
+use std::collections::BTreeSet;
+
 use nvdata_resolve::FormId;
 use nvsim_core::{Change, HashState, Refusal, Start, StateHash, StoreKey, Tick};
 
@@ -102,6 +104,32 @@ pub fn leave_cell<E>(change: &mut Change<'_, E>, cell: FormId) -> Result<(), Ref
     Ok(())
 }
 
+/// Says in which cells somebody is now, and that nobody is in any other. A cell that is new in the list is entered, like
+/// with [`enter_cell`], and one that is not in it any more is left.
+///
+/// It compares the list with [`CELLS`] and asks for no arrivals, so what a load or a missing plugin did meanwhile is put
+/// right as well. Whoever knows where the players are calls it in every tick. A form that is no cell is passed over.
+pub fn only_in<E: From<TimeEvent>>(change: &mut Change<'_, E>, now: &BTreeSet<FormId>) {
+    let visits = change.read(CELLS).iter();
+    let inside = visits.filter(|(_, visit)| visit.inside > 0);
+    let inside: BTreeSet<FormId> = inside.map(|(cell, _)| cell).collect();
+    for cell in inside.difference(now) {
+        let hours = clock(change).now().whole_hours();
+        let visit = change.read(CELLS).get(*cell).copied().unwrap_or_default();
+        let (inside, left) = (0, Some(hours));
+        let visit = Visit {
+            inside,
+            left,
+            ..visit
+        };
+        change.write(CELLS).insert(*cell, visit);
+    }
+    for cell in now.difference(&inside) {
+        // It is refused only for what is no cell, and then there is nothing to reset.
+        let _ = enter_cell(change, *cell);
+    }
+}
+
 /// Marks a cell as expired. Nothing happens to it before somebody enters it the next time: `[documented]`, claim C12 of
 /// `specs/world/time-and-cell-reset.md`. A cell that nobody was in cannot expire by claim C10, so its mark is dropped.
 ///
@@ -131,9 +159,10 @@ mod tests {
     use super::*;
     use crate::TimeCommand;
     use crate::commands::{enter, expire, leave, pass, set_scale};
+    use crate::stores::clock::pass;
     use crate::testing::Game;
     use nvdata_testkit::plugin_file::RecordSpec;
-    use nvsim_core::EventSeq;
+    use nvsim_core::{EventLog, EventSeq, Origin, SystemId};
     use nvsim_testkit::id;
 
     /// A cell without a zone, one in a zone that never resets, and one in a zone that does.
@@ -217,6 +246,45 @@ mod tests {
             wait(&mut game, 1000.0);
             assert_eq!(enter(&mut game, cell), resets);
         }
+    }
+
+    #[test]
+    fn whoever_knows_all_cells_with_players_enters_and_leaves_what_changed() {
+        let game = game();
+        let mut stores = game.first_stores();
+        let mut events = EventLog::<TimeEvent>::new(4, EventSeq(0));
+        let mut in_tick = |tick, hours, cells: &[u32]| {
+            let origin = Origin::System(SystemId("a test"));
+            let mut change = Change::new(&mut stores, &mut events, Tick(tick), origin);
+            pass(&mut change, hours).unwrap();
+            only_in(
+                &mut change,
+                &cells.iter().map(|cell| id(0, *cell)).collect(),
+            );
+            let cells = change.read(CELLS);
+            [CELL, ZONED].map(|cell| cells.get(id(0, cell)).copied())
+        };
+        let entered = Visit {
+            inside: 1,
+            ..Visit::default()
+        };
+        // The zone is no cell, and nobody is told so in every tick.
+        assert_eq!(in_tick(1, 0.0, &[CELL, 0x20]), [Some(entered), None]);
+        assert_eq!(in_tick(2, 5.0, &[CELL]), [Some(entered), None]);
+        let left = Visit {
+            left: Some(5),
+            ..Visit::default()
+        };
+        assert_eq!(in_tick(3, 0.0, &[ZONED]), [Some(left), Some(entered)]);
+        assert_eq!(in_tick(4, 71.0, &[ZONED]), [Some(left), Some(entered)]);
+        let reset = Visit {
+            reset_in: Some(Tick(5)),
+            ..entered
+        };
+        assert_eq!(in_tick(5, 1.0, &[CELL, ZONED])[0], Some(reset));
+        let said = events.since(EventSeq(0)).unwrap();
+        let resets = said.filter(|said| matches!(said.event, TimeEvent::Reset(_)));
+        assert_eq!(resets.count(), 1);
     }
 
     #[test]

@@ -100,6 +100,11 @@ impl Game {
         Ok(())
     }
 
+    /// The stores with which this game started.
+    pub fn first_stores(&self) -> Stores {
+        stores(&self.table)
+    }
+
     pub fn clock(&self) -> Clock {
         clock_in(self.sim.world().stores())
     }

@@ -9,7 +9,7 @@ use nvsim_save::{SaveError, SectionReader, SectionWriter, SessionKeys};
 use crate::TimeEvent;
 use crate::stores::cells::enter_cell;
 
-/// A player is in this cell from now on. Whoever moves the player sends it.
+/// A player is in this cell from now on. A test or a tool sends it: in a game [`only_in`](crate::stores::cells::only_in) says so.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Command {
     /// Which one.
