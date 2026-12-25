@@ -65,6 +65,8 @@ When a job is added or its request or outcome changes:
 - A page reads with `useRead(job, request)`. The answer is kept by the job and its request, so two pages that ask the same share it. It is asked again after a job that changed something, and never on a timer.
 - The open Instance and Profile come from `useOpened()`. Each request names both.
 - A page changes something with `changes.ask({ job, request, title })`. The one dialog (`src/dialogs/PlanDialog.vue`) shows the plan, asks the questions that belong to it, and applies it after the yes. A refusal is shown in the words of the job. No page has a dialog of its own for this.
+- A refusal has the button that helps. The job that comes first is in the failure (`first`), which the job in Rust sets; without one the page that asks can name another page (`helps`). A finding of the
+  Doctor gets its page from its code, in `src/parts/helps.ts`. Home and the Doctor share that table.
 - A run that is long closes the dialog at the yes (`long`), and every page that calls `useRun(job)` sees it.
 - Texts of mods, lists and files are only ever shown as text.
 
@@ -84,7 +86,7 @@ policy that names no other host.
 ## The flows
 
 `flows/demo.flow.ts` does what [the page of the demo](../features/front-end-demo.md) promises, with the mouse and the keyboard in a
-browser: it is the acceptance test of the front end. `flows/pages.flow.ts` and `more-pages.flow.ts` do the same for each page that runs on the jobs. `flows/look.flow.ts` opens every page and
+browser: it is the acceptance test of the front end. `flows/pages.flow.ts`, `more-pages.flow.ts` and `ways-back.flow.ts` do the same for each page that runs on the jobs; `flows/onDemo.ts` has what they share. `flows/look.flow.ts` opens every page and
 tab at the least size of the window, at a usual one and at a large one, where nothing may be cut off, and measures whether each text can be read on what is behind it.
 `flows/site.flow.ts` opens the pages of the site with made-up data. After each flow it also checks that the page logged no error and asked no
 other host for anything. `pnpm flows` runs them on what `pnpm build` made, in under a minute; `pnpm verify` does not.

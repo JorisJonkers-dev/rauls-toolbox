@@ -16,7 +16,8 @@ Partly built. It has the pages that work on the jobs:
 - **Versions** saves the Profile under a name and opens a version again.
 - **Game settings** has the settings of the game that Raul knows, for this Profile.
 - **Distant land** builds the [LOD](lod-generation.md) and shows what of it is there.
-- **Doctor** runs the checks of [`raul doctor`](doctor.md) and shows what they found.
+- **Doctor** runs the checks of [`raul doctor`](doctor.md) and shows what they found, and which commands can start now. A finding has a button to the page that helps
+  with it, and a command that waits for something has one for what comes first.
 - **Commands** lists everything that Raul can do from a window, with a form for the options of each command.
 - **System** has the engines, the updates of Raul, the trash, the run logs, and the file for a bug report.
 - **Settings** has the folders of the game, the free space, and the account of Nexus Mods, for which it [saves the key](nexus-key.md). Under More are how the
@@ -71,6 +72,10 @@ that says it is done.
 Profile that was never put together does not have. The window then says so and has a button for what comes first. It shows what that would change, does it after your
 yes, and then asks again about the change that you wanted. The pages Load order and LOD offer it too, in the place of what they cannot show yet.
 
+**When Play is refused.** The window says why, and has the button that helps beside the reason: for an engine that cannot play, the one that goes back to the game's own engine,
+which then asks about Play again; for anything else, the Doctor. Nothing is started and nothing is changed until your yes.
+
+
 **Which Instance.** The window opens the current Instance and its active Profile, as a command does that names neither. The only Instance is the current one. The bar at the
 top changes the Profile, and with several Instances also the Instance. `raul config set instance <name>` does the same.
 
@@ -102,7 +107,6 @@ the net, to files or to other programs, it loads nothing from outside, and the w
 ## Limits and known faults
 
 - A page that is loaded again, from the menu of the web view, loses its results. What it had started is asked to stop, but for the game.
-- When Play is refused, the window says why and what works instead, but has no button for it. Home names what is in the way, with a button to the page that helps.
 - A folder or a file is typed: there is no button to look for one.
 - Backups, saves, tools and programs have no page of their own. Their commands are on the page Commands.
 - When you add an Instance while the window is open, the log shows its folder by its path until the window is opened again. The home folder is always replaced.

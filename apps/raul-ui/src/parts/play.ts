@@ -27,6 +27,11 @@ export function playButton(opened: Opened): PlayButton {
     icon: 'play',
     dis: !opened.of,
     title: 'Shows what a start does, then starts the game',
-    run: () => changeProfile(opened, 'play', {}, 'Start the game?', { ok: 'Play', long: true }),
+    run: () => changeProfile(opened, 'play', {}, 'Start the game?', {
+      ok: 'Play',
+      long: true,
+      /* it looks at all that a start needs, and has the button for what is wrong */
+      helps: { label: 'Open the Doctor', page: 'doctor' },
+    }),
   }
 }

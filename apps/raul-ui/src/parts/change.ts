@@ -6,6 +6,7 @@
    is planned again. */
 import type { ShallowRef } from 'vue'
 import type { First, JobName, JobSpec, OutcomeOf, Pages, Plan, RequestOf, Run, RunState } from '../service'
+import type { Help } from './helps'
 import { shallowRef } from 'vue'
 import { isBusy, newRun, plainText, useJobs, useRun } from '../service'
 import { tell } from './toasts'
@@ -31,6 +32,8 @@ export interface Ask<N extends string = string> {
   ok?: string
   danger?: boolean
   questions?: Question[]
+  /** The page that helps when the job refuses and names no job that comes first. */
+  helps?: Help
   /** The run is long and its page shows it, so the dialog closes at the yes. */
   long?: boolean
   /** Called when the change is made. */
@@ -51,6 +54,8 @@ export interface Change {
   readonly again: string
   /** The job to do first, when the window can offer it and it was not done for this change before. */
   readonly first: First | null
+  /** The page that helps when nothing comes first. */
+  readonly helps: Help | null
   /** The title of the change that this one was offered for, which is planned after it. */
   readonly next: string
   /** The run that plans it or makes it. */
@@ -151,6 +156,7 @@ export function changesOver(pages: Pick<Pages, 'newRun' | 'useRun' | 'useJobs'>,
       plan: null,
       again,
       first: null,
+      helps: ask.helps ?? null,
       next: wish.then?.ask.title ?? '',
       run,
     }

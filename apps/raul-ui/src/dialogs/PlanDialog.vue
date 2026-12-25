@@ -1,8 +1,8 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!-- The one dialog for every change (parts/change.ts): what would change, one line each, what the job wants to know, and the
      button that does it. While Raul makes the plan, and while it makes the change, a bar shows how far it is. A plan that was out
-     of date is shown again with the reason. When the job says that another one comes first, the button is for that one. Closing it
-     while the change is made lets the change go on. -->
+     of date is shown again with the reason. When the job says that another one comes first, the button is for that one; without one it
+     opens the page that helps, when there is one. Closing it while the change is made lets the change go on. -->
 <script setup lang="ts">
 import type { Question } from '../parts/change'
 import { computed } from 'vue'
@@ -32,6 +32,9 @@ const v = computed(() => {
       ? endOf(run)
       : null,
     first: changes.titleOf(change.first),
+    helps: change.step === 'refused'
+      ? change.helps
+      : null,
     again: plainText(change.again),
     questions: change.step === 'doing'
       ? []
@@ -80,8 +83,9 @@ function chosen(q: Question): string {
       </template>
       <template v-else-if="(v.nothing && !c.next) || v.end">
         <UiButton v-if="v.end" kind="ghost" label="Try again" @click="changes.retry()" />
-        <UiButton :kind="v.first ? 'ghost' : 'primary'" label="Close" @click="changes.close()" />
+        <UiButton :kind="v.first || v.helps ? 'ghost' : 'primary'" label="Close" @click="changes.close()" />
         <UiButton v-if="v.first" kind="primary" :label="`${v.first}…`" data-test="do-first" @click="changes.doFirst()" />
+        <UiButton v-else-if="v.helps" kind="primary" :label="v.helps.label" act="nav" :arg="v.helps.page" @click="changes.close()" />
       </template>
       <template v-else>
         <UiButton kind="ghost" label="Cancel" @click="changes.close()" />
