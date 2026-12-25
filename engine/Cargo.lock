@@ -2690,9 +2690,50 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvdata-esm"
+version = "0.0.0"
+dependencies = [
+ "nvbase-jobs",
+ "nvdata-inflate",
+ "nvdata-resolve",
+ "nvdata-script",
+ "nvdata-text",
+ "workspace-hack",
+]
+
+[[package]]
+name = "nvdata-inflate"
+version = "0.0.0"
+dependencies = [
+ "flate2",
+ "workspace-hack",
+]
+
+[[package]]
 name = "nvdata-precedence"
 version = "0.0.0"
 dependencies = [
+ "workspace-hack",
+]
+
+[[package]]
+name = "nvdata-records"
+version = "0.0.0"
+dependencies = [
+ "nvbase-discover",
+ "nvdata-esm",
+ "nvdata-resolve",
+ "nvdata-text",
+ "serde",
+ "serde_json",
+ "workspace-hack",
+]
+
+[[package]]
+name = "nvdata-resolve"
+version = "0.0.0"
+dependencies = [
+ "serde",
  "workspace-hack",
 ]
 
@@ -2777,6 +2818,7 @@ dependencies = [
  "nvdiag-contract",
  "nvdiag-log",
  "nvengine-extenders",
+ "nvengine-loop",
  "nvplay-contract",
  "tracing",
 ]
@@ -2814,6 +2856,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvengine-loop"
+version = "0.0.0"
+dependencies = [
+ "bevy",
+ "nvdata-resolve",
+ "nvsim-core",
+ "nvsim-game",
+ "nvsim-save",
+ "nvsim-testkit",
+ "nvsim-world",
+ "tracing",
+]
+
+[[package]]
 name = "nvengine-modsdk"
 version = "0.0.0"
 
@@ -2848,11 +2904,73 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvsim-core"
+version = "0.0.0"
+dependencies = [
+ "nvbase-digest",
+ "nvdata-esm",
+ "nvdata-records",
+ "nvdata-resolve",
+ "nvsim-save",
+ "workspace-hack",
+]
+
+[[package]]
+name = "nvsim-game"
+version = "0.0.0"
+dependencies = [
+ "nvbase-digest",
+ "nvbase-discover",
+ "nvdata-records",
+ "nvdata-resolve",
+ "nvsim-core",
+ "nvsim-save",
+ "nvsim-world",
+ "workspace-hack",
+]
+
+[[package]]
+name = "nvsim-save"
+version = "0.0.0"
+dependencies = [
+ "nvbase-digest",
+ "nvbase-schema",
+ "nvdata-resolve",
+ "workspace-hack",
+]
+
+[[package]]
 name = "nvsim-script"
 version = "0.0.0"
 dependencies = [
  "nvbase-discover",
  "nvdata-script",
+ "workspace-hack",
+]
+
+[[package]]
+name = "nvsim-testkit"
+version = "0.0.0"
+dependencies = [
+ "nvbase-digest",
+ "nvdata-records",
+ "nvdata-resolve",
+ "nvdata-testkit",
+ "nvsim-core",
+ "nvsim-game",
+ "nvsim-world",
+ "workspace-hack",
+]
+
+[[package]]
+name = "nvsim-world"
+version = "0.0.0"
+dependencies = [
+ "nvbase-discover",
+ "nvdata-records",
+ "nvdata-resolve",
+ "nvsim-core",
+ "nvsim-save",
  "workspace-hack",
 ]
 

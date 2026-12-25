@@ -1,0 +1,26 @@
+[package]
+name = "nvengine-loop"
+description = "The engine steps the simulation: the four stages of a frame, the game that runs, and what its ticks gave"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[package.metadata.raul]
+role = "adapter"
+
+[dependencies]
+bevy.workspace = true
+nvsim-core = { path = "../../../crates/nvsim-core" }
+nvsim-game = { path = "../../../crates/nvsim-game" }
+nvsim-save = { path = "../../../crates/nvsim-save" }
+tracing.workspace = true
+
+[dev-dependencies]
+nvdata-resolve = { path = "../../../crates/nvdata-resolve" }
+nvsim-testkit = { path = "../../../crates/nvsim-testkit" }
+nvsim-world = { path = "../../../crates/nvsim-world" }
+
+[lints]
+workspace = true

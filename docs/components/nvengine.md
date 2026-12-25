@@ -8,6 +8,7 @@ The engine product, the `nvengine-` family (a placeholder prefix; the engine has
 | --- | --- |
 | [`nvengine`](../../engine/crates/nvengine/) | The engine program |
 | [`nvengine-app`](../../engine/crates/nvengine-app/) | The plugin wiring of the engine, and the start of its run log |
+| [`nvengine-loop`](../../engine/crates/nvengine-loop/) | The stages of a frame, the game that runs, and what its ticks gave |
 | [`nvengine-assets`](../../engine/crates/nvengine-assets/) | Files of the game as engine assets, with a placeholder for what is missing |
 | [`nvengine-systest`](../../engine/crates/nvengine-systest/) | Test level T2 for the engine workspace: headless runs of the engine wiring |
 | [`nvengine-extenders`](../../engine/crates/nvengine-extenders/) | Script function bodies that need the client, and the plugin that builds the function table |

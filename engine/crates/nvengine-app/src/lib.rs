@@ -11,6 +11,7 @@ pub mod run_log;
 
 use bevy::app::{PluginGroup, PluginGroupBuilder};
 use nvengine_extenders::ExtenderPlugins;
+use nvengine_loop::LoopPlugins;
 
 /// Every plugin group of the engine, in the order they are added.
 ///
@@ -21,7 +22,9 @@ pub struct EnginePlugins;
 
 impl PluginGroup for EnginePlugins {
     fn build(self) -> PluginGroupBuilder {
-        PluginGroupBuilder::start::<Self>().add_group(ExtenderPlugins)
+        PluginGroupBuilder::start::<Self>()
+            .add_group(LoopPlugins)
+            .add_group(ExtenderPlugins)
     }
 }
 

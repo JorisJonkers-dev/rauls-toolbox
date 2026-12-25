@@ -1,0 +1,262 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! The game that runs.
+
+use std::fmt;
+use std::time::Duration;
+
+use bevy::ecs::resource::Resource;
+use nvsim_core::{Answer, Answered, CommandEnvelope, CommandSource, EventSeq};
+use nvsim_game::{Command, Simulation};
+use nvsim_save::{SaveError, SaveFile};
+
+use crate::deltas::Moment;
+use crate::{Frame, GameWorld};
+
+/// How many refused commands get a line of their own in the run log. A mod that asks for the same
+/// in every tick would fill the log otherwise. After that the log says how many there are, once for
+/// every so many more.
+pub const LOG_LIMIT: u64 = 100;
+
+/// The game that runs: a [`Simulation`] in the hands of the engine. Put it into the app to start a
+/// game, and take it out to end one.
+///
+/// Only [`Stage::Step`](crate::Stage::Step) makes ticks. Everyone else can read the world, send
+/// commands, and save and load between two ticks.
+///
+/// This is the one resource of the engine without a mark of D18 in `docs/design/README.md`: it holds
+/// the simulation itself, which is no mirror and no presentation.
+#[derive(Resource, Debug)]
+pub struct RunningGame {
+    simulation: Simulation,
+    /// The next event that no frame has yet.
+    next_event: EventSeq,
+    /// How many commands were not applied.
+    refused: u64,
+}
+
+/// A source has used up the numbers of its commands, so this one was not sent.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NoNumberLeft(pub CommandSource);
+
+impl fmt::Display for NoNumberLeft {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "there is no number left for a command of {:?}", self.0)
+    }
+}
+
+impl std::error::Error for NoNumberLeft {}
+
+impl RunningGame {
+    /// The game goes on from where the simulation is.
+    #[must_use]
+    pub const fn new(simulation: Simulation) -> Self {
+        let next_event = simulation.sim().world().events().end();
+        Self {
+            simulation,
+            next_event,
+            refused: 0,
+        }
+    }
+
+    /// The world, to read it.
+    #[must_use]
+    pub const fn world(&self) -> &GameWorld {
+        self.simulation.sim().world()
+    }
+
+    /// Sends a command for the next tick and returns its number, which is one above the highest that
+    /// the simulation took from this source. So it also goes on behind the numbers of a save. The
+    /// answer is in the [`Frame`] that makes the tick.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`NoNumberLeft`] when that number would not fit any more.
+    ///
+    /// # Panics
+    ///
+    /// Never: the number is new and the tick is still to come.
+    pub fn send(
+        &mut self,
+        source: CommandSource,
+        command: impl Into<Command>,
+    ) -> Result<u64, NoNumberLeft> {
+        let sim = self.simulation.sim_mut();
+        let mut taken = sim.inbox().highest();
+        let highest = taken.find(|(from, _)| **from == source);
+        let Some(seq) = highest.map_or(0, |(_, seq)| seq).checked_add(1) else {
+            return Err(NoNumberLeft(source));
+        };
+        drop(taken);
+        let tick = sim.next_tick();
+        let command = command.into();
+        let sent = sim.queue(CommandEnvelope {
+            source,
+            seq,
+            tick,
+            command,
+        });
+        sent.expect("the number is new and the tick is still to come");
+        Ok(seq)
+    }
+
+    /// The present state as a save. See [`Simulation::save`].
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SaveError`] like [`Simulation::save`].
+    pub fn save(&self) -> Result<SaveFile, SaveError> {
+        self.simulation.save()
+    }
+
+    /// Goes on from a save. The next frame shows it, also when it makes no tick.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SaveError`] like [`Simulation::load`]. The game is as it was then.
+    pub fn load(&mut self, save: SaveFile) -> Result<(), SaveError> {
+        self.simulation.load(save)?;
+        self.next_event = self.world().events().end();
+        Ok(())
+    }
+
+    /// Makes the ticks that are due after this much wall time. `tell` gets the world before the
+    /// first and after each one.
+    pub(crate) fn advance(&mut self, wall: Duration, mut tell: impl FnMut(Moment<'_>)) -> Frame {
+        tell(Moment::Start(Some(self.world())));
+        let mut frame = Frame::default();
+        let next_event = &mut self.next_event;
+        let advance = self.simulation.sim_mut().advance(wall, |stepped| {
+            tell(Moment::Tick(stepped.world));
+            let log = stepped.world.events();
+            let new = log.since(*next_event);
+            let new = new.expect("the events are read after every tick");
+            frame.events.extend(new.cloned());
+            *next_event = log.end();
+            frame.answers.extend(stepped.report.answers);
+        });
+        frame.ticks = advance.ticks;
+        frame.fraction = advance.fraction;
+        for answered in &frame.answers {
+            log(answered, &mut self.refused);
+        }
+        frame
+    }
+}
+
+/// Writes a command that was not applied to the run log.
+fn log(answered: &Answered, refused: &mut u64) {
+    let reason = match &answered.answer {
+        Answer::Applied { .. } => return,
+        Answer::Refused(refusal) => refusal.to_string(),
+        Answer::Dropped => "its source sent too many commands in one tick".to_owned(),
+    };
+    *refused += 1;
+    if *refused <= LOG_LIMIT {
+        tracing::warn!(source = ?answered.source, seq = answered.seq, reason, "a command was refused");
+    } else if refused.is_multiple_of(LOG_LIMIT) {
+        tracing::warn!(commands = *refused, "so many commands were refused");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use nvsim_core::{Refusal, Tick};
+    use nvsim_testkit::id;
+
+    use super::*;
+    use crate::testing::{logged, moved, simulation, there};
+
+    /// The time of one tick and a little.
+    const ONE: Duration = Duration::from_millis(17);
+
+    #[test]
+    fn a_command_gets_the_next_number_of_its_source_also_after_a_load() {
+        let mut game = RunningGame::new(simulation(false));
+        let to = moved(there(), [1.0; 3]);
+        assert_eq!(game.send(CommandSource::Lab, to.clone()), Ok(1));
+        assert_eq!(game.send(CommandSource::Lab, to.clone()), Ok(2));
+        assert_eq!(game.send(CommandSource::Input, to.clone()), Ok(1));
+        game.advance(ONE, |_| ());
+        let save = game.save().unwrap();
+        assert_eq!(game.send(CommandSource::Lab, to.clone()), Ok(3));
+
+        let mut other = RunningGame::new(simulation(false));
+        other.load(save).unwrap();
+        assert_eq!(other.send(CommandSource::Lab, to.clone()), Ok(3));
+        assert_eq!(other.send(CommandSource::Input, to), Ok(2));
+        let answers = other.advance(ONE, |_| ()).answers;
+        assert_eq!(answers.len(), 2);
+    }
+
+    #[test]
+    fn a_command_behind_the_last_number_is_not_sent() {
+        let mut simulation = simulation(false);
+        let last = CommandEnvelope {
+            source: CommandSource::Lab,
+            seq: u64::MAX,
+            tick: Tick(1),
+            command: moved(there(), [1.0; 3]),
+        };
+        simulation.sim_mut().queue(last).unwrap();
+        let mut game = RunningGame::new(simulation);
+        let refused = game.send(CommandSource::Lab, moved(there(), [2.0; 3]));
+        let refused = refused.unwrap_err();
+        assert_eq!(refused, NoNumberLeft(CommandSource::Lab));
+        let told = "there is no number left for a command of Lab";
+        assert_eq!(refused.to_string(), told);
+        assert_eq!(game.advance(ONE, |_| ()).answers.len(), 1);
+    }
+
+    #[test]
+    fn a_refused_command_is_in_the_run_log_with_its_sender_and_reason() {
+        let mut game = RunningGame::new(simulation(false));
+        let nowhere = moved(id(0, 0x99), [1.0; 3]);
+        game.send(CommandSource::Lab, nowhere).unwrap();
+        game.send(CommandSource::Lab, moved(there(), [1.0; 3]))
+            .unwrap();
+        // The player has no grant in this game.
+        game.send(CommandSource::Input, moved(there(), [1.0; 3]))
+            .unwrap();
+        let lines = logged(|| assert_eq!(game.advance(ONE, |_| ()).answers.len(), 3));
+        assert_eq!(
+            lines,
+            [
+                "message=a command was refused;source=Input;seq=1;\
+                 reason=\"the permission `world.write` is missing\";",
+                "message=a command was refused;source=Lab;seq=1;\
+                 reason=\"there is no placed reference with the id 00000099\";",
+            ]
+        );
+    }
+
+    #[test]
+    fn many_refused_commands_are_counted_and_not_logged_one_by_one() {
+        let mut refused = 0;
+        let reason = String::new();
+        let answers = [
+            Answer::Refused(Refusal::Impossible { reason }),
+            Answer::Dropped,
+            Answer::Applied {
+                tick: Tick(1),
+                created: None,
+            },
+        ];
+        let lines = logged(|| {
+            for answer in answers.iter().cycle().take(3 * 104) {
+                let answered = Answered {
+                    source: CommandSource::Lab,
+                    seq: 1,
+                    answer: answer.clone(),
+                };
+                log(&answered, &mut refused);
+            }
+        });
+        assert_eq!((refused, lines.len()), (208, 101));
+        assert!(lines[1].contains("too many commands in one tick"));
+        assert_eq!(
+            lines[100],
+            "message=so many commands were refused;commands=200;"
+        );
+    }
+}

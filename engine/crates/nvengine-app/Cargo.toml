@@ -14,6 +14,7 @@ role = "app"
 bevy.workspace = true
 nvdiag-log = { path = "../../../crates/nvdiag-log" }
 nvengine-extenders = { path = "../nvengine-extenders" }
+nvengine-loop = { path = "../nvengine-loop" }
 nvplay-contract = { path = "../../../crates/nvplay-contract" }
 tracing.workspace = true
 
