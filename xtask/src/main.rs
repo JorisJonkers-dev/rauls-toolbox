@@ -36,6 +36,7 @@ mod pull_request;
 mod quarantine;
 mod quoted_text;
 mod roles;
+mod site_data;
 mod specs;
 mod state_marks;
 mod sync_workspace;
@@ -112,6 +113,8 @@ enum Task {
     Synth(synth::SynthArgs),
     /// Run a command of the development lab (`status`, `runs list`, `fixture generate`, `engine check`).
     Lab(lab::LabArgs),
+    /// Write the roadmap and the releases that the site shows, from what GitHub answers.
+    SiteData(site_data::SiteDataArgs),
     /// Run a command of the feature catalogue tool (`check`, `report`, `refs`, `ingest`, `ids`, `doc`).
     Tally(tally::TallyArgs),
     /// Write the job descriptions the front end is built with from `raul schema`; with `--check`, only compare.
@@ -163,6 +166,7 @@ fn run(task: &Task) -> Result<()> {
         Task::Lab(_) | Task::Tally(_) => {
             unreachable!("main runs the lab and tally and returns their exit codes")
         }
+        Task::SiteData(args) => site_data::run(args),
         Task::UiSchema(args) => ui_schema::run(args),
         Task::Bench(args) => bench::run(args),
     }
