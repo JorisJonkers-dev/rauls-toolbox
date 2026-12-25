@@ -1,0 +1,196 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! What every mod keeps.
+
+use std::collections::BTreeMap;
+
+use nvdata_resolve::{FormId, FormKey};
+use nvsim_core::{CommandSource, HashState, ModId, StateHash};
+
+use crate::ModDataEvent;
+use crate::data::{CameFrom, Data, Place, Used};
+use crate::events::{changed, opened};
+use crate::problem::DataProblem;
+use crate::value::DataValue;
+
+/// The data of every mod, by the id of the mod.
+///
+/// A mod that is not there now keeps its data here: it sleeps, because nobody asks for it and nobody changes it.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ModData {
+    mods: BTreeMap<ModId, Data>,
+}
+
+/// What there is of one mod, for whoever shows it to the player.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct About {
+    /// The mod.
+    pub id: ModId,
+    /// The version of its data.
+    pub schema: u32,
+    /// Where it came from.
+    pub came_from: CameFrom,
+    /// How much it keeps.
+    pub used: Used,
+    /// The forms that it keeps something about, in the order of their ids.
+    pub forms: Vec<FormId>,
+    /// The forms that it keeps something about and that are not there now.
+    pub gone: Vec<FormKey>,
+}
+
+/// A change that was checked. It fits the data that it was checked against.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum Step {
+    /// Everything is as it was asked for already.
+    Nothing,
+    /// The mod gives a value.
+    Put(ModId, Place, String, DataValue),
+    /// The mod takes a value away.
+    Take(ModId, Place, String),
+    /// The mod has this data from now on.
+    Open(ModId, Box<Data>),
+}
+
+impl ModData {
+    /// The data of a mod.
+    #[must_use]
+    pub fn of(&self, id: &ModId) -> Option<&Data> {
+        self.mods.get(id)
+    }
+
+    /// The data of a mod that wants to use it.
+    pub(crate) fn needed(&self, id: &ModId) -> Result<&Data, DataProblem> {
+        self.of(id).ok_or(DataProblem::NoData)
+    }
+
+    /// The value that the mod `id` keeps under a name: that of the game, or that of a form. `None` when there is none
+    /// yet.
+    ///
+    /// Whoever runs the mods says which mod asks. A mod never does.
+    ///
+    /// # Errors
+    ///
+    /// Returns the [`DataProblem`] when the mod has no data, or did not declare the name like that.
+    pub fn get(
+        &self,
+        id: &ModId,
+        form: Option<FormId>,
+        name: &str,
+    ) -> Result<Option<&DataValue>, DataProblem> {
+        self.needed(id)?.get(form, name)
+    }
+
+    /// What there is of every mod, in the order of their ids.
+    pub fn about(&self) -> impl Iterator<Item = About> {
+        self.mods.iter().map(|(id, data)| {
+            let (mut forms, mut gone) = (Vec::new(), Vec::new());
+            for place in data.values().keys() {
+                match place {
+                    Place::Game => {}
+                    Place::Form(form) => forms.push(*form),
+                    Place::Gone(key) => gone.push(key.clone()),
+                }
+            }
+            About {
+                id: id.clone(),
+                schema: data.schema().version(),
+                came_from: data.came_from().clone(),
+                used: data.used(),
+                forms,
+                gone,
+            }
+        })
+    }
+
+    /// Makes a change that was checked against this, and says what happened.
+    pub(crate) fn make(&mut self, step: Step) -> Option<ModDataEvent> {
+        match step {
+            Step::Nothing => None,
+            Step::Put(id, place, name, value) => {
+                if let Some(data) = self.mods.get_mut(&id) {
+                    data.put(place.clone(), &name, value);
+                }
+                Some(changed::Event::new(id, &place, name).into())
+            }
+            Step::Take(id, place, name) => {
+                if let Some(data) = self.mods.get_mut(&id) {
+                    data.take(&place, &name);
+                }
+                Some(changed::Event::new(id, &place, name).into())
+            }
+            Step::Open(id, data) => {
+                let to = data.schema().version();
+                let before = self.mods.insert(id.clone(), *data);
+                let from = before.map(|data| data.schema().version());
+                Some(opened::Event { id, from, to }.into())
+            }
+        }
+    }
+}
+
+/// The mod that sent a command. Nobody else has data here, whatever they may do otherwise.
+pub(crate) fn code_mod(by: &CommandSource) -> Result<&ModId, DataProblem> {
+    match by {
+        CommandSource::CodeMod(id) => Ok(id),
+        _ => Err(DataProblem::NoMod),
+    }
+}
+
+impl HashState for ModData {
+    fn hash_state(&self, hash: &mut StateHash) {
+        hash.len(self.mods.len());
+        for (id, data) in &self.mods {
+            hash.put(id.as_str());
+            hash.put(data);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::DataValue::{Float, Int, Text};
+    use crate::rows::kept::KeptRow;
+    use crate::stores::kept::HOME;
+    use crate::testing::{Play, id, limits, source};
+    use nvsim_core::Projection;
+
+    /// Mods that declare their data in this order, and then change it in this order.
+    fn played(mods: [&str; 3]) -> Play {
+        let mut play = Play::new();
+        for id in mods {
+            play.open(id, limits(10, 1000));
+        }
+        for id in mods {
+            let words = Text(format!("of {id}"));
+            play.set(id, None, "words", words).unwrap();
+            play.set(id, Some(0x10), "weight", Float(0.5)).unwrap();
+        }
+        play
+    }
+
+    #[test]
+    fn the_order_of_the_mods_changes_no_hash() {
+        let digest_of = |play: &Play, id| play.data(id).unwrap().digest();
+        let mut one = played(["a", "b", "c"]);
+        let other = played(["c", "a", "b"]);
+        assert_eq!(one.digest(), other.digest());
+        assert_eq!(digest_of(&one, "b"), digest_of(&other, "b"));
+        one.set("b", None, "visits", Int(0)).unwrap();
+        assert_ne!(one.digest(), other.digest());
+        assert_eq!(digest_of(&one, "a"), digest_of(&other, "a"));
+        assert_ne!(digest_of(&one, "b"), digest_of(&other, "b"));
+    }
+
+    #[test]
+    fn a_reader_sees_what_there_is_and_no_value() {
+        let play = played(["a", "b", "c"]);
+        let row = KeptRow::row(HOME, play.kept(), play.stores.forms());
+        let ids: Vec<&str> = row.mods.iter().map(|about| about.id.as_str()).collect();
+        assert_eq!(ids, ["a", "b", "c"]);
+        let about = &row.mods[1];
+        assert_eq!((about.schema, &about.came_from), (1, &source("a page")));
+        assert_eq!((about.used.values, about.used.bytes), (2, 5 + 4 + 6 + 8));
+        assert_eq!(about.forms, [id(0, 0x10)]);
+        assert_eq!(about.gone, []);
+    }
+}
