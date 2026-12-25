@@ -175,10 +175,8 @@ impl<'a> Far<'a> {
     /// How high the land is there.
     fn land(self, at: Vector) -> Option<f32> {
         let [x, y, z] = self.eye;
-        let place = [x + at.x, y + at.y, z];
-        let land = self.solids.iter();
-        let land = land.filter_map(|solids| solids.ground_below(place));
-        land.map(|land| land - z).next()
+        let land = super::land_at([x + at.x, y + at.y, z], self.solids);
+        land.map(|land| land - z)
     }
 }
 
@@ -262,6 +260,36 @@ mod tests {
             ground > 10.0 && (0.0..10.0).contains(&(body.at[2] - ground)),
             "{body:?} {ground}"
         );
+    }
+
+    /// On the border of two cells one says that the land is high and the other that it is low.
+    #[test]
+    fn where_two_cells_do_not_agree_the_higher_land_counts() {
+        let west = World::new(Some(crate::testing::land(|_, _| 0.0)), &[]);
+        let hill = crate::testing::land(|_, _| 400.0);
+        let world = west.with([1, 0], Some(hill), &[]);
+        let mut solids = world.solids([4096.0, 1000.0, 0.0]);
+        for _ in 0..2 {
+            solids.reverse();
+            for (x, high) in [(4095.0, 0.0), (4096.0, 400.0), (4097.0, 400.0)] {
+                let (eye, rules, solids) = ([x - 40.0, 1000.0, 10.0], &world.rules, &solids);
+                let far = super::Far { eye, rules, solids };
+                assert_eq!(far.land(Vector::X * 40.0), Some(high - 10.0), "{x}");
+                // Who fell through it is put on the same one.
+                let motion = Motion {
+                    speed: [0.0, 0.0, -rules.fastest],
+                    on_ground: false,
+                };
+                let at = [x, 1000.0, -9000.0];
+                let body = crate::mover::on_land(Body { at, motion }, rules, solids);
+                assert_eq!(body.at, [x, 1000.0, high + SKIN]);
+            }
+        }
+        // A hair to the west of the border of a cell, where the way from its corner is as long as the cell.
+        let flat = World::flat(&[]).with([-1, 0], Some(crate::testing::land(|_, _| 8.0)), &[]);
+        let at = [-1e-10, 1000.0, 0.0];
+        let land = crate::mover::land_at(at, &flat.solids(at));
+        assert_eq!(land, Some(8.0));
     }
 
     /// A room without a door, whose walls are as thin as paper. Things of any size appear in it and in its walls.

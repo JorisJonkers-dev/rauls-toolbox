@@ -52,7 +52,7 @@ Where it ends, each with a test in `src/mover/tests.rs` or `src/mover/among_shap
 | A gap in a floor that is narrower than the body | It sinks in as far as its round end does, and walks on |
 | The edge of an upright plate, met exactly in its plane | It is a wall like any other |
 | A thing with a number that is none, a box inside out, or a turn without a length | It is not solid |
-| Two cells whose heights at their border differ, as when a plugin changes only one | There is a gap without a wall, as in the picture. For who comes from the lower side it is a step, or else a wall up to his own height. When it is higher still he comes under the ground, falls for five seconds and is put on it |
+| Two cells whose heights at their border differ, as when a plugin changes only one | There is a gap without a wall, as in the picture. For who comes from the lower side it is a step, or else a wall up to his own height. When it is higher still he comes under the ground, falls for five seconds and is put on it. On the border itself the higher of the two counts, whichever comes first in a list |
 
 ## What is solid
 

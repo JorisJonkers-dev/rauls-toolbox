@@ -190,7 +190,7 @@ impl Solids {
         }
     }
 
-    /// The height of the ground under a place in the world, when it is over the ground of this cell.
+    /// The height of the ground under a place in the world, when it is over the ground of this cell or on its border.
     pub(crate) fn ground_below(&self, [x, y, _]: [f32; 3]) -> Option<f32> {
         let eye = [x, y, 0.0];
         let [west, south] = self.cell.corner();
@@ -297,14 +297,16 @@ fn seen(place: [f32; 3], eye: [f32; 3]) -> Vector {
     Vector::from_array(place) - Vector::from_array(eye)
 }
 
-/// The number of the square at this way from the corner, or nothing outside the cell.
+/// The number of the square at this way from the corner, or nothing outside the cell. The border on the far side is in the
+/// last one, so that a place is never between two cells when its number was rounded.
 fn square(along: f32) -> Option<u8> {
     #[allow(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,
         reason = "it is a whole number from 0 to 31"
     )]
-    (0.0..SIDE).contains(&along).then(|| (along / SQUARE) as u8)
+    let number = || ((along / SQUARE) as u8).min(SQUARES - 1);
+    (0.0..=SIDE).contains(&along).then(number)
 }
 
 /// How high a triangle is over the zero of its plane, when it is there.
@@ -438,6 +440,9 @@ mod tests {
         let between = slope.ground_below([300.0, 700.0, 0.0]).unwrap();
         assert!((between - 150.0).abs() < 0.01, "{between}");
         assert_eq!(slope.ground_below([-1.0, 700.0, 0.0]), None);
+        // Its border on the far side is its own as well, and nothing beyond it.
+        assert_eq!(slope.ground_below([SIDE, SIDE, 0.0]), Some(2048.0));
+        assert_eq!(slope.ground_below([SIDE + 0.001, 700.0, 0.0]), None);
         assert_eq!(solids([0, 0], None, &[]).ground_below([1.0; 3]), None);
         // A room has no ground, whatever is said of it.
         let room = CellKey {
