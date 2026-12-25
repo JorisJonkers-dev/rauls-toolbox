@@ -336,8 +336,7 @@ impl Runner {
         if call.ok_exit_codes.contains(&output.exit_code) {
             Ok(output)
         } else {
-            let stderr = &output.stderr;
-            let first_line = stderr.lines().next().unwrap_or("").trim();
+            let first_line = first_line(&output.stderr);
             Err(failed(
                 call,
                 format!("exit code {}. {first_line}", output.exit_code),
@@ -466,11 +465,10 @@ impl Runner {
                 "tool standard error"
             );
         }
-        let first_line = stderr.lines().next().unwrap_or("").trim();
         if let Some(reason) = stop {
             return Err(failed(
                 call,
-                format!("{reason}; it was stopped. {first_line}"),
+                format!("{reason}; it was stopped. {}", first_line(&stderr)),
             ));
         }
         match status.code() {
@@ -482,6 +480,12 @@ impl Runner {
             None => Err(failed(call, "it was ended by a signal".to_owned())),
         }
     }
+}
+
+/// The first line of what a program wrote to its standard error, which a message about it says; empty when there is none.
+#[must_use]
+pub fn first_line(stderr: &str) -> &str {
+    stderr.lines().next().unwrap_or("").trim()
 }
 
 #[cfg(all(test, unix))]

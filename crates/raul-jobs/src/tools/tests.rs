@@ -6,6 +6,7 @@ use std::sync::Arc;
 use nvbase_digest::Sha256;
 use nvbase_fetch::{ScriptedFetcher, Step};
 use nvbase_jobs::{FailureKind, Outcome};
+use nvmod_testkit::{covers, ids};
 use raul_drivers::addons::{known, plugin::synthetic_plugin};
 use raul_job::Verdict;
 use serde_json::{Value, json};
@@ -73,11 +74,16 @@ fn a_pinned_tool_is_fetched_once_and_run_with_its_checksum() {
 
 #[test]
 fn a_tool_that_ends_badly_is_a_problem_and_a_stored_file_that_changed_is_never_run() {
+    covers(&[ids::tools::runner::FAILURE_REPORTED]);
     let (world, programs, lock) = world(1, 7);
     let request = json!({"tool": "pinned", "lock": lock});
     let done = world.ok(&["tools", "fetch"], request.clone());
     let ran = world.ok(&["tools", "run"], request.clone());
     assert_eq!(ran.verdict, Verdict::Problem);
+    assert_eq!(
+        ran.text,
+        "pinned ended with exit code 7: a made-up complaint"
+    );
     std::fs::write(done.value["path"].as_str().unwrap(), b"another file").unwrap();
     let states = json!({"lock": lock});
     let list = world.ok(&["tools", "list"], states.clone());
@@ -93,6 +99,26 @@ fn a_tool_that_ends_badly_is_a_problem_and_a_stored_file_that_changed_is_never_r
     };
     assert_eq!(failure.kind, FailureKind::Corrupt);
     assert_eq!(programs.asked.lock().unwrap().len(), 1);
+}
+
+#[test]
+fn a_tool_runs_as_long_as_it_takes_or_as_long_as_the_person_says() {
+    covers(&[ids::tools::runner::TIME_AND_OUTPUT_LIMITS]);
+    let (world, programs, lock) = world(1, 0);
+    let request = |limit: Option<u64>| json!({"tool": "pinned", "lock": lock, "time_limit": limit});
+    world.ok(&["tools", "fetch"], json!({"tool": "pinned", "lock": lock}));
+    world.ok(&["tools", "run"], request(None));
+    world.ok(&["tools", "run"], request(Some(90)));
+    let limits: Vec<_> = programs
+        .asked
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|asked| asked.time_limit)
+        .collect();
+    assert_eq!(limits, [None, Some(std::time::Duration::from_secs(90))]);
+    let why = world.refused(&["tools", "run"], request(Some(0)));
+    assert!(why.contains("so it was not started"), "{why}");
 }
 
 #[test]

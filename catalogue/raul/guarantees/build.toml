@@ -52,8 +52,7 @@ status = "implemented"
 id = "timeout_kills"
 title = "Stop a program that runs too long"
 status = "implemented"
-reach = "old programs"
-notes = "`raul play` and `raul tools run` have no time limit, because a game and a tool may run for hours; Ctrl-C stops them."
+notes = "`raul tools run --time-limit` sets one. A game and a tool may run for hours, so neither has a limit that nobody asked for."
 
 [[item]]
 id = "output_cap"

@@ -263,7 +263,7 @@ impl Runner {
         }
         let stopped = match state {
             Stop::Forced(Some(reason)) => {
-                let first_line = stderr.lines().next().unwrap_or("").trim();
+                let first_line = crate::runner::first_line(&stderr);
                 return Err(failed(
                     call,
                     format!("{reason}; it was stopped. {first_line}"),

@@ -42,6 +42,8 @@ pub(super) fn program(name: &str, plan: &RunPlan) -> Program {
         whole_env: true,
         sha256: None,
         logged: false,
+        // A game runs as long as somebody plays, and a program as long as somebody works in it.
+        time_limit: None,
     }
 }
 

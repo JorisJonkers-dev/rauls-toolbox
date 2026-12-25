@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::fmt::Debug;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use nvbase_fetch::Fetcher;
 use nvbase_jobs::{CancelToken, Failure, Outcome};
@@ -116,6 +117,17 @@ pub struct Program {
     pub sha256: Option<String>,
     /// Whether what it prints also goes into the log of this run, line by line.
     pub logged: bool,
+    /// How long it may run before it is made to stop, which is a failure. None is as long as it takes.
+    pub time_limit: Option<Duration>,
+}
+
+/// How a program ended.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Exit {
+    /// Its exit code.
+    pub code: i32,
+    /// The first line of its standard error, when it wrote one.
+    pub first_error: Option<String>,
 }
 
 /// Starts programs.
@@ -130,4 +142,17 @@ pub trait Programs: Debug + Send + Sync {
         line: &mut dyn FnMut(&str),
         cancel: &CancelToken,
     ) -> Outcome<i32, Failure>;
+
+    /// As [`Programs::run`], and says what the program complained about first.
+    fn run_to_exit(
+        &self,
+        program: &Program,
+        line: &mut dyn FnMut(&str),
+        cancel: &CancelToken,
+    ) -> Outcome<Exit, Failure> {
+        self.run(program, line, cancel).map(|code| Exit {
+            code,
+            first_error: None,
+        })
+    }
 }

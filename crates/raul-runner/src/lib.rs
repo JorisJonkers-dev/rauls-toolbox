@@ -24,7 +24,7 @@ pub use owner::{OWNER_ENV, become_owner, exit_with_owner};
 pub use program::{Started, start_logged, start_program};
 pub use runner::{
     Call, EXIT_REFUSED, EXIT_TOOL_FAILED, EXIT_VERIFICATION, NETWORK_ENV, Output, Runner,
-    ToolError, programs_started,
+    ToolError, first_line, programs_started,
 };
 pub use sha256::sha256_hex;
 pub use stream::{STOP_GRACE, StopHandle, Streamed};

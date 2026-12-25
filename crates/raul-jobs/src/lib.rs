@@ -59,7 +59,7 @@ pub use nvplay_install::{Places, Platform};
 pub use on_instance::{NamesInstance, on_instance};
 pub use raul_job::Plan;
 pub use runner::{RunEvent, RunHandle, RunResult, Runner, StartError, run_event_schema};
-pub use seams::{Engines, Fetches, Held, InstanceLocks, NexusKeys, Program, Programs};
+pub use seams::{Engines, Exit, Fetches, Held, InstanceLocks, NexusKeys, Program, Programs};
 pub use verify::{VerifyRequestIn, verify_request};
 
 /// Why the registry cannot be built. A test of this crate shows that it can.

@@ -82,6 +82,10 @@ pub struct ToolRunRequest {
     /// The arguments of the tool, one word each. Those that start with a hyphen come after `--`.
     #[serde(default)]
     pub args: Vec<String>,
+    /// How many seconds the tool may run. After that it is made to stop, which is a failure. Without it, there is no
+    /// limit.
+    #[serde(default)]
+    pub time_limit: Option<u64>,
     /// The name of the Instance whose confirmed checksums count. Without it, the current Instance, if there is one.
     #[serde(default)]
     pub instance: Option<String>,
@@ -147,6 +151,18 @@ pub struct ToolRan {
     pub tool: String,
     /// Its exit code.
     pub exit_code: i32,
+    /// The first line that it wrote to its standard error, when it did not end well.
+    pub first_error: Option<String>,
+}
+
+impl ToolRan {
+    fn text(&self) -> String {
+        let ended = format!("{} ended with exit code {}", self.tool, self.exit_code);
+        match &self.first_error {
+            Some(line) => format!("{ended}: {line}"),
+            None => ended,
+        }
+    }
 }
 
 /// What a plan to confirm a checksum depends on.
@@ -481,8 +497,9 @@ fn run(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
         &["tools", "run"],
         "Run a tool that was fetched.",
         "Starts a tool from the store with the arguments after `--`, once its checksum is found right again, and waits \
-         until it has ended. It gets a small environment and no shell, and what it prints is shown. The command ends as \
-         a problem when the tool does.",
+         until it has ended, however long that takes, or until --time-limit. It gets a small environment and no shell, and \
+         what it prints is shown. The command ends as a problem when the tool does, and says the first line of its \
+         error output.",
         PAGE,
     )
     .positional("tool")
@@ -496,6 +513,11 @@ fn run(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     Ok(Arc::new(Entry::new(
         spec,
         move |request: ToolRunRequest, progress: &mut dyn ProgressSink, cancel: &CancelToken| {
+            if request.time_limit == Some(0) {
+                return Outcome::Failed(Failure::refused(
+                    "a tool cannot run for 0 seconds, so it was not started; leave --time-limit out for no limit",
+                ));
+            }
             let ready = toolbox(&env, request.instance.as_deref(), request.lock.as_deref())
                 .and_then(|toolbox| toolbox.program(&request.tool).map_err(|e| fail(&e)))
                 .and_then(|(file, sha256)| Ok((env.programs()?, file, sha256)));
@@ -508,6 +530,7 @@ fn run(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
                 file,
                 args: request.args.into_iter().map(OsString::from).collect(),
                 sha256: Some(sha256),
+                time_limit: request.time_limit.map(Duration::from_secs),
                 ..Program::default()
             };
             let mut line = |line: &str| {
@@ -517,13 +540,14 @@ fn run(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
                 });
             };
             programs
-                .run(&program, &mut line, cancel)
-                .map(|exit_code| ToolRan {
+                .run_to_exit(&program, &mut line, cancel)
+                .map(|exit| ToolRan {
                     tool: request.tool,
-                    exit_code,
+                    exit_code: exit.code,
+                    first_error: exit.first_error.filter(|_| exit.code != 0),
                 })
         },
-        |ran: &ToolRan| format!("{} ended with exit code {}", ran.tool, ran.exit_code),
+        ToolRan::text,
         |ran: &ToolRan| {
             if ran.exit_code == 0 {
                 Verdict::Clean
