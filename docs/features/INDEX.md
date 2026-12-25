@@ -7,6 +7,7 @@ One line per page, sorted by title.
 - [Asset groups and picks](asset-groups-and-picks.md): choose parts of mods per Profile (partly built).
 - [Backups of a profile](backups.md): snapshots of a Profile's lists and INIs, with restore and prune.
 - [Bug report bundle](bug-report.md): write one zip with the versions, system, folders, Mod and plugin lists, Doctor report and recent logs for a bug report, and see where to report it (`raul report bundle`, `raul report bug`).
+- [Checking a launch plan with the engine](engine-check.md): ask the engine whether it can start a game from a launch plan, and which plugins or records it would leave out, with `nvengine check`.
 - [Checking generated LOD](lod-inspection.md): check a generated LOD folder against the game's formats and inspect single files with `raul lod verify`, `probe`, `landmarks`, `bands` and `heightmap`.
 - [Contributor checks](contributor-checks.md): the `cargo xtask` commands that check a change to this repository before and in a pull request.
 - [Damaged files](damaged-files.md): what the readers of game files, plugins, saves, textures, meshes and lists do with a file that is damaged, cut off or made to do harm.

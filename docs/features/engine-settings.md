@@ -46,9 +46,9 @@ The settings that are there now:
   action has no key until you give it one.
 - **A key that you hold when a menu opens or closes does nothing** until you let it go and press it again. So the key that
   opened the menu does not press anything in it.
-- **The file is written after each change**, whole or not at all. Comments that you wrote into it are not kept. A name that the engine does not know stays in the file,
-  because it can be of a mod that is not there now. So does a value that does not fit; the default counts then, and the run
-  log says why.
+- **The file is written after each change**, whole or not at all. Comments that you wrote into it are not kept. A name that
+  the engine does not know stays in the file, because it can be of a mod that is not there now. So does a value that does
+  not fit; the default counts then, and the run log says why.
 - **A damaged file** stops nothing. The engine starts with the defaults, and keeps the damaged file as
   `engine-settings.toml.damaged` when you change something.
 - **A file of a newer engine** is not read and not replaced. What you change then holds until the engine ends.
