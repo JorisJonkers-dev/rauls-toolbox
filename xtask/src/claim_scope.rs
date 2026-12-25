@@ -351,13 +351,20 @@ mod tests {
         let problems = check(&pull);
         assert_eq!(problems.len(), 1);
         assert!(problems[0].starts_with("Cargo.lock is outside"));
-        // A manifest of the root workspace does not explain the lock file of the engine.
+        // The engine is built from crates of the root workspace, so their manifests explain its lock file too. A
+        // manifest of the engine explains none of the root workspace.
         pull.task_paths = vec!["crates/nvdata-esm/".to_owned()];
         pull.changed = vec![
             "crates/nvdata-esm/Cargo.toml".to_owned(),
             "engine/Cargo.lock".to_owned(),
         ];
-        assert!(check(&pull)[0].starts_with("engine/Cargo.lock is outside"));
+        assert_eq!(check(&pull), Vec::<String>::new());
+        pull.task_paths = vec!["engine/crates/nvengine/".to_owned()];
+        pull.changed = vec![
+            "engine/crates/nvengine/Cargo.toml".to_owned(),
+            "Cargo.lock".to_owned(),
+        ];
+        assert!(check(&pull)[0].starts_with("Cargo.lock is outside"));
     }
 
     #[test]

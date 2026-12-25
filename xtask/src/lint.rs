@@ -43,7 +43,7 @@ const SPDX_KEY: &str = "SPDX-License-Identifier: ";
 /// Checks that a crate sits where the flat layout puts it
 /// (docs/adr/0047-flat-crates-folder.md): `crates/<package-name>` in the root workspace,
 /// `engine/crates/<package-name>` in the engine workspace. The `xtask` and `workspace-hack`
-/// packages are exempt: they sit at the repository root.
+/// packages are exempt: they sit at the repository root. Raul's window sits beside its front end, in `apps/`.
 pub fn check_crate_dir(name: &str, dir: &str) -> Result<(), String> {
     let Some(family) = Family::of(name) else {
         return Err(format!("`{name}` fits no crate family"));
@@ -58,7 +58,10 @@ pub fn check_crate_dir(name: &str, dir: &str) -> Result<(), String> {
             ))
         };
     }
-    let expected = if family == Family::Engine {
+    let is_window = meta::WINDOW.strip_prefix("apps/") == Some(name);
+    let expected = if is_window {
+        meta::WINDOW.to_owned()
+    } else if family == Family::Engine {
         format!("engine/crates/{name}")
     } else {
         format!("crates/{name}")
@@ -66,7 +69,9 @@ pub fn check_crate_dir(name: &str, dir: &str) -> Result<(), String> {
     if dir == expected {
         return Ok(());
     }
-    let hint = if family == Family::Engine {
+    let hint = if is_window {
+        "Raul's window lives in `apps/`"
+    } else if family == Family::Engine {
         "an engine crate lives in `engine/crates/`"
     } else {
         "a crate of the root workspace lives in `crates/`, never in `engine/`"
@@ -247,7 +252,7 @@ fn check_files(
     }
 }
 
-/// Runs every lint over the tracked files and both workspaces.
+/// Runs every lint over the tracked files and the three workspaces.
 pub fn run() -> Result<()> {
     let root = git::root()?;
     let areas = Areas::load(&root)?;
@@ -261,7 +266,7 @@ pub fn run() -> Result<()> {
         std::fs::read_to_string(root.join(path)).ok()
     });
     check_files(&root, &tracked, &shipped, &mut problems, &mut warnings);
-    let workspaces = meta::load_all(&root)?;
+    let workspaces = meta::load_with_window(&root)?;
     let crate_names: BTreeSet<String> = workspaces
         .iter()
         .flat_map(|workspace| workspace.members.iter().map(|member| member.name.clone()))
@@ -363,6 +368,7 @@ mod tests {
         assert_eq!(check_crate_dir("loot-cli", "crates/loot-cli"), Ok(()));
         assert_eq!(check_crate_dir("xtask", "xtask"), Ok(()));
         assert_eq!(check_crate_dir("workspace-hack", "workspace-hack"), Ok(()));
+        assert_eq!(check_crate_dir("raul-desktop", "apps/raul-desktop"), Ok(()));
         assert_eq!(
             check_crate_dir("nvengine-app", "engine/crates/nvengine-app"),
             Ok(())
@@ -378,6 +384,8 @@ mod tests {
         assert!(check_crate_dir("nvdata-esm", "kernel/nvdata/parts/esm").is_err());
         assert!(check_crate_dir("nvmod-core", "mods/nvmod/core").is_err());
         assert!(check_crate_dir("raul", "apps/raul/app").is_err());
+        assert!(check_crate_dir("raul", "apps/raul").is_err());
+        assert!(check_crate_dir("raul-desktop", "crates/raul-desktop").is_err());
         assert!(check_crate_dir("nvdata-esm", "crates/data/nvdata-esm").is_err());
         assert!(check_crate_dir("nvdata-esm", "crates/nvdata-esm/inner").is_err());
         assert!(check_crate_dir("nvengine-app", "engine/app/app").is_err());

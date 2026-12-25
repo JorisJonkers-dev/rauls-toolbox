@@ -134,22 +134,26 @@ function canHoldManifest(glob, folder) {
 /** Written by `cargo xtask features` from the pages beside it; `features --check` refuses a stale one. */
 const PAGE_INDEX = 'docs/features/INDEX.md';
 
+/** The lock file of a workspace. Every one but the first is built from crates of the root workspace. */
+const LOCK_FILE = /^(?:(engine|apps\/raul-desktop|fuzz\/[^/]+|crates\/[^/]+\/fuzz)\/)?Cargo\.lock$/;
+
 /**
  * The Paths of a Task that can keep it apart from another one. The lock file of a workspace follows from its
- * manifests, so it does not count for a Task that can change one of them. It counts for a Task that names it alone,
- * such as an update of the lock file. The index of the feature pages follows from the pages in the same way.
- * `without_explained_files` in `xtask` follows the same rule.
+ * manifests and from those of the root workspace, so it does not count for a Task that can change one of them. It counts
+ * for a Task that names it alone, such as an update of the lock file. The index of the feature pages follows from the
+ * pages in the same way. `without_explained_locks` in `xtask` follows the same rule.
  */
 function pathsToCompare(paths) {
-  const folders = { 'Cargo.lock': [], 'engine/Cargo.lock': ['engine'] };
   const isIndex = (path) => !globShape(path).open && globShape(path).fixed === PAGE_INDEX;
   // A folder or a glob can hold a page; a path that names one file does when that file is a page.
   const canHoldPage = (path) => (globShape(path).open || path.trim().endsWith('.md')) && globsOverlap(path, 'docs/features/');
   return paths.filter((path) => {
     const { fixed, open } = globShape(path);
     if (isIndex(path)) return !paths.some((other) => !isIndex(other) && canHoldPage(other));
-    const folder = open ? undefined : folders[fixed];
-    return !folder || !paths.some((other) => canHoldManifest(other, folder));
+    const lock = open ? null : LOCK_FILE.exec(fixed);
+    if (!lock) return true;
+    const folders = lock[1] ? [[], lock[1].split('/')] : [[]];
+    return !paths.some((other) => folders.some((folder) => canHoldManifest(other, folder)));
   });
 }
 

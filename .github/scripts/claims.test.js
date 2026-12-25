@@ -66,6 +66,14 @@ test('a lock file does not count for a Task that can change a manifest of its wo
   for (const paths of [['engine/crates/a/'], ['engine/Cargo.toml'], ['engine/'], ['**/Cargo.toml']]) {
     assert.deepStrictEqual(pathsToCompare([...paths, './engine/Cargo.lock']), paths);
   }
+  // Every other workspace is built from crates of the root workspace.
+  const others = ['engine/Cargo.lock', 'apps/raul-desktop/Cargo.lock', 'fuzz/a/Cargo.lock', 'crates/a/fuzz/Cargo.lock'];
+  for (const lock of others) {
+    for (const own of [lock.replace('.lock', '.toml'), lock.replace('Cargo.lock', '')]) {
+      assert.deepStrictEqual(pathsToCompare([lock, own]), [own]);
+    }
+  }
+  assert.deepStrictEqual(pathsToCompare(['Cargo.lock', ...others, 'workspace-hack/Cargo.toml']), ['workspace-hack/Cargo.toml']);
 });
 
 test('a lock file counts when the Task names no manifest of its workspace', () => {
@@ -80,9 +88,14 @@ test('a lock file counts when the Task names no manifest of its workspace', () =
     ['Cargo.lock', 'crates/a/fuzz/Cargo.toml'],
     ['Cargo.lock', 'scripts/loot/oracle/a/Cargo.toml'],
     ['Cargo.lock', 'engine/crates/a/'],
-    ['engine/Cargo.lock', 'crates/a/'],
-    ['engine/Cargo.lock', 'Cargo.toml'],
-    ['fuzz/a/Cargo.lock', 'fuzz/a/Cargo.toml'],
+    ['engine/Cargo.lock', 'crates/a/src/'],
+    ['engine/Cargo.lock', 'apps/raul-desktop/'],
+    ['apps/raul-desktop/Cargo.lock', 'apps/raul-desktop/src/'],
+    ['apps/raul-desktop/Cargo.lock', 'engine/crates/a/'],
+    ['fuzz/a/Cargo.lock', 'fuzz/b/Cargo.toml'],
+    ['crates/a/fuzz/Cargo.lock', 'crates/b/fuzz/'],
+    // A program of its own that is built from no crate of the repository.
+    ['scripts/loot/oracle/a/Cargo.lock', 'scripts/loot/oracle/a/Cargo.toml'],
     // What the bot cannot read for certain does not excuse the lock file.
     ['Cargo.lock', '[a-z]*.toml'],
     ['Cargo.lock', 'crates/{a,b}/Cargo.toml'],

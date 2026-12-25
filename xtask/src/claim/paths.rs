@@ -5,6 +5,8 @@
 //! The rule lives in `.github/scripts/claims.js` and this is a copy, so that a machine can ask before anybody claims.
 //! Each function has the name of its twin there. `the_bot_and_overlap_give_the_same_answer` asks both the same pairs.
 
+use crate::pull_request::workspace_of;
+
 /// The list of the feature pages, which `cargo xtask features` writes from the pages beside it.
 const PAGE_INDEX: &str = "docs/features/INDEX.md";
 
@@ -106,8 +108,8 @@ fn can_hold_manifest(glob: &str, folder: &[&str]) -> bool {
 }
 
 /// The Paths of a Task that can keep it apart from another one. The lock file of a workspace follows from its
-/// manifests, so it does not count for a Task that can change one of them; the index of the feature pages follows from
-/// the pages in the same way. Each counts for a Task that names it alone.
+/// manifests and from those of the root workspace, so it does not count for a Task that can change one of them; the index
+/// of the feature pages follows from the pages in the same way. Each counts for a Task that names it alone.
 fn paths_to_compare(paths: &[String]) -> Vec<&str> {
     let is_index = |path: &str| {
         let shape = glob_shape(path);
@@ -124,18 +126,13 @@ fn paths_to_compare(paths: &[String]) -> Vec<&str> {
             if is_index(path) {
                 return !others().any(|other| !is_index(other) && can_hold_page(other));
             }
-            let folder: &[&str] = match glob_shape(path) {
-                Shape {
-                    fixed: "Cargo.lock",
-                    open: false,
-                } => &[],
-                Shape {
-                    fixed: "engine/Cargo.lock",
-                    open: false,
-                } => &["engine"],
-                _ => return true,
+            let shape = glob_shape(path);
+            let Some(folder) = workspace_of(shape.fixed).filter(|_| !shape.open) else {
+                return true;
             };
-            !others().any(|other| can_hold_manifest(other, folder))
+            let folder: Vec<&str> = folder.split_terminator('/').collect();
+            !others()
+                .any(|other| can_hold_manifest(other, &[]) || can_hold_manifest(other, &folder))
         })
         .collect()
 }

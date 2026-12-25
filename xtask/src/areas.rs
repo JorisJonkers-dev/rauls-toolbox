@@ -247,8 +247,13 @@ mod tests {
             touched(&["crates/a/src/lib.rs", "Cargo.lock"]),
             ["a", "build"]
         );
+        // The engine is built from crates of the root workspace, and not the other way round.
         assert_eq!(
             touched(&["crates/a/Cargo.toml", "engine/Cargo.lock"]),
+            ["a"]
+        );
+        assert_eq!(
+            touched(&["engine/Cargo.lock", "crates/a/src/lib.rs"]),
             ["a", "build"]
         );
     }
