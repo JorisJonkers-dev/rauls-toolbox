@@ -1,4 +1,19 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # The features of saving that a test shows (docs/testing.md).
 test	covers
+crates/nvsim-game/src/report.rs::a_load_names_the_plugins_that_are_gone_and_counts_what_sleeps	saves.safe.missing_plugins
+crates/nvsim-game/src/save.rs::a_load_leaves_nothing_of_the_game_before_it	saves.playing.clean_start
+crates/nvsim-game/src/save.rs::a_reference_keeps_its_place_when_the_plugins_change_order	saves.playing.save_and_load
+crates/nvsim-game/src/save.rs::what_has_no_place_is_in_every_later_save	saves.safe.missing_plugins
+crates/nvsim-game/src/save/changed_tests.rs::a_change_of_a_missing_plugin_is_counted_and_comes_back_with_it	saves.safe.missing_plugins
+crates/nvsim-game/src/save/damage_tests.rs::a_damaged_section_is_left_out_when_its_part_can_start_empty	saves.safe.damaged_part
+crates/nvsim-game/src/save/damage_tests.rs::a_part_that_cannot_start_empty_refuses_the_save_whoever_asks	saves.safe.damaged_part
+crates/nvsim-game/src/save/upgrade_tests.rs::an_older_section_is_brought_up_and_the_load_says_from_which_version	saves.safe.old_versions
+crates/nvsim-game/tests/save.rs::a_saved_and_loaded_game_has_the_same_hash	saves.playing.save_and_load
+crates/nvsim-moddata/src/commands/clean_up.rs::a_clean_up_says_what_goes_and_takes_it_from_one_mod	saves.safe.clean_up
+crates/nvsim-save/src/damaged.rs::a_damaged_section_is_left_out_by_name_and_its_bytes_are_in_every_later_save	saves.safe.damaged_part
+crates/nvsim-save/src/file.rs::a_save_of_version_1_is_read_and_written_as_ever	saves.safe.old_versions
 crates/nvsim-save/src/store.rs::whatever_step_fails_the_old_save_is_whole_and_the_next_one_is_stored	saves.safe.whole_or_nothing
+crates/nvsim-world/src/section.rs::only_a_moved_reference_is_in_the_section	saves.playing.small
+engine/crates/nvengine-loop/src/saves/tests.rs::the_game_goes_on_while_the_save_of_a_tick_is_written	saves.playing.without_stop
+engine/crates/nvengine-loop/src/saves/tests.rs::whatever_goes_wrong_the_save_before_it_is_whole	saves.safe.say_failure saves.safe.whole_or_nothing

@@ -35,8 +35,8 @@ notes = "First version. [documented] docs/design/co-op.md."
 [[item]]
 id = "smooth_others"
 title = "See the others move smoothly"
-status = "missing"
-notes = "First version. [documented] docs/design/co-op.md."
+status = "partial"
+notes = "First version. [documented] docs/design/co-op.md. Built: the picture moves every person evenly between the last two steps. Missing: a program that shows the people of a session."
 
 [[item]]
 id = "refused_action"
@@ -47,5 +47,5 @@ notes = "First version. [documented] docs/design/co-op.md."
 [[item]]
 id = "own_view"
 title = "Let each player look through an own camera and own menus"
-status = "missing"
-notes = "First version. [documented] docs/design/co-op.md. Open question for the owner: What aimed shots do in a session, because they stop the time."
+status = "partial"
+notes = "First version. [documented] docs/design/co-op.md. Built: each picture is seen from the eyes of the body of its own player. Missing: own menus in a session and a program that joins one. Open question for the owner: What aimed shots do in a session, because they stop the time."

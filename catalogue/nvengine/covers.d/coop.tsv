@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The features of co-op that a test shows (docs/testing.md).
+test	covers
+crates/nvsim-actors/src/stores/players.rs::a_player_who_leaves_comes_back_where_they_were_and_nobody_else_moves	coop.sessions.leave
+crates/nvsim-coop/src/compare.rs::the_second_difference_in_a_shard_asks_for_that_shard	coop.in_step.compare
+crates/nvsim-coop/src/door.rs::a_newcomer_is_told_what_differs_and_the_plan_first	coop.mods.display_mods coop.mods.same_mods coop.sessions.same_game
+crates/nvsim-coop/src/tests/joining.rs::a_newcomer_with_other_mods_is_told_which	coop.mods.forbid_display coop.mods.same_mods
+crates/nvsim-coop/src/tests/joining.rs::a_player_joins_in_the_middle_of_a_game_over_a_bad_link	coop.sessions.host_and_join coop.sessions.join_running
+crates/nvsim-coop/src/tests/joining.rs::two_who_join_at_once_both_play_and_a_third_has_no_place	coop.sessions.join_running
+crates/nvsim-coop/src/tests/joining.rs::who_has_another_version_is_told_so	coop.sessions.same_game
+crates/nvsim-coop/src/tests/joining.rs::who_reads_the_rules_has_time_but_not_without_end	coop.sessions.agree_first
+crates/nvsim-coop/src/tests/leaving.rs::a_machine_that_cannot_keep_up_is_dropped_although_it_speaks	coop.sessions.slow_player
+crates/nvsim-coop/src/tests/leaving.rs::who_is_sent_away_goes_everywhere_in_the_same_tick_and_can_join_again	coop.sessions.leave coop.sessions.slow_player
+crates/nvsim-coop/src/tests/leaving.rs::who_leaves_is_gone_and_when_the_host_leaves_it_is_over_for_all	coop.sessions.leave
+crates/nvsim-coop/src/tests/losing.rs::whenever_the_host_goes_each_player_can_host_the_game	coop.sessions.host_gone
+crates/nvsim-coop/src/tests/ordering.rs::a_command_applies_in_one_tick_for_all_and_its_player_gets_the_answer	coop.in_step.one_order
+crates/nvsim-coop/src/tests/ordering.rs::every_machine_makes_the_same_ticks_from_the_commands_of_all	coop.in_step.one_order coop.sharing.one_world
+crates/nvsim-coop/src/tests/repairing.rs::a_difference_that_spreads_is_repaired_while_the_game_goes_on	coop.in_step.repair
+crates/nvsim-coop/src/tests/repairing.rs::one_wrong_value_is_found_and_repaired_and_nothing_else_changes	coop.in_step.compare
+crates/nvsim-dialogue/src/system.rs::it_ends_without_a_choice_when_the_leader_leaves	coop.conversations.leader_leaves coop.conversations.one_leads coop.conversations.watch
+crates/nvsim-dialogue/src/system.rs::without_a_leader_the_first_who_answers_leads	coop.conversations.started_by_script
+crates/nvsim-dialogue/src/votes.rs::the_last_vote_of_each_counts_until_the_turn_is_over	coop.conversations.vote
+crates/nvsim-items/src/functions/vanilla_items.rs::everyone_gets_the_reward_of_a_quest_and_the_one_who_acted_pays	coop.quests.everyone_rewarded coop.quests.nobody_acted coop.quests.one_pays
+crates/nvsim-link/src/code.rs::one_wrong_letter_is_always_found	coop.connection.code
+crates/nvsim-link/src/tests/session.rs::four_machines_stay_equal_over_a_bad_network	coop.sessions.host_and_join
+crates/nvsim-link/tests/link.rs::two_machines_need_only_the_text_of_a_code	coop.connection.code
+crates/nvsim-quests/src/results.rs::a_quest_runs_from_start_to_end_and_everyone_is_rewarded_once	coop.quests.done_together coop.quests.everyone_rewarded
+engine/crates/nvengine-actors/src/tests.rs::people_stand_and_look_between_their_last_two_rows	coop.in_step.smooth_others
+engine/crates/nvengine-actors/src/tests.rs::the_picture_is_seen_from_the_eyes_of_the_own_body	coop.in_step.own_view
+engine/crates/nvengine-codemod/src/manifest/tests.rs::a_mod_with_a_hook_or_a_permission_to_change_something_is_no_display_mod	coop.mods.display_mods
