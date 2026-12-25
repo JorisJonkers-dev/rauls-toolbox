@@ -141,6 +141,8 @@ jobs:
         with:
           tools: aqua:nextest-rs/nextest/cargo-nextest
           cache-key: ${{ matrix.slice.workspace }}
+      - if: matrix.slice.workspace == 'engine'
+        uses: ./.github/actions/graphics
       - name: Tests
         if: matrix.slice.workspace != 'window' && matrix.slice.workspace != 'front-end'
         working-directory: ${{ env.DIR }}
@@ -157,6 +159,9 @@ jobs:
           fi
           cargo nextest run "${packages[@]}" "${settings[@]}" --tests --cargo-profile ci --profile ci \
             --config-file "$GITHUB_WORKSPACE/.config/nextest.toml"
+      - name: The tests that draw were not left out
+        if: matrix.slice.workspace == 'engine'
+        run: bash .github/scripts/drawn.sh
 
   complete:
     # The same name as in pr.yml, so one required check covers both events.

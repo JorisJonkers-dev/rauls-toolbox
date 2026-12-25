@@ -56,12 +56,17 @@ jobs:
         with:
           tools: aqua:nextest-rs/nextest/cargo-nextest
           cache-key: ${{ matrix.workspace }}
+      - if: matrix.workspace == 'engine'
+        uses: ./.github/actions/graphics
       # With the development lab in `raul`. Every other test run is of the player's build.
       - name: Tests
         working-directory: ${{ env.DIR }}
         run: >
           cargo nextest run --workspace --tests --cargo-profile ci --profile ci ${{ matrix.workspace == 'root' && '--features raul/lab' || '' }}
           --config-file "$GITHUB_WORKSPACE/.config/nextest.toml"
+      - name: The tests that draw were not left out
+        if: matrix.workspace == 'engine'
+        run: bash .github/scripts/drawn.sh
       # pages.yml reads these: an item counts as covered only when its test passed on all
       # three platforms.
       - name: Upload test results (numbers only)
@@ -199,6 +204,9 @@ jobs:
         with:
           tools: aqua:nextest-rs/nextest/cargo-nextest
           cache-key: mutants
+      # Without it no test notices a mutant of the code that draws.
+      - if: steps.range.outputs.changed == 'true'
+        uses: ./.github/actions/graphics
       - if: steps.range.outputs.changed == 'true'
         run: cargo install --locked --version 27.1.0 cargo-mutants
       # In place, in the checkout of this runner. A copy, the default, has no `.git`, which a test of xtask needs, and the

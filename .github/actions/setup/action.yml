@@ -73,8 +73,10 @@ runs:
     # Read by every run and written only from main. GitHub lets a run read the entries of its own branch and of
     # main, so what a pull request or the merge queue writes helps no other run and pushes out what main wrote.
     # `shared-key` leaves the job out of the name: a pull request reads what the nightly run of main saved.
+    # Saving is a step after the job. When another action of this repository uses this one (window, front-end), `inputs` is
+    # there the input of that other action, and `cache-save` is empty. So only a plain "false" may stop it.
     - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       with:
         workspaces: ${{ inputs.cargo-workspaces }}
         shared-key: ${{ inputs.cache-key }}
-        save-if: ${{ github.ref == 'refs/heads/main' && inputs.cache-save == 'true' }}
+        save-if: ${{ github.ref == 'refs/heads/main' && inputs.cache-save != 'false' }}
