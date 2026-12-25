@@ -16,6 +16,7 @@
 #![forbid(unsafe_code)]
 
 mod convert;
+mod figure;
 mod loader;
 mod model;
 mod report;
@@ -27,7 +28,10 @@ use bevy::asset::{AssetMetaCheck, AssetPlugin};
 use bevy::image::ImagePlugin;
 use bevy::mesh::MeshPlugin;
 
-pub use convert::{ConvertCtx, Converter, DdsConverter, EngineAsset, NifConverter};
+pub use convert::{
+    ConvertCtx, Converter, DdsConverter, EngineAsset, NifConverter, SkeletonConverter,
+};
+pub use figure::{Bone, Found, MAX_BONES, Place, Pose, Skeleton};
 pub use loader::{AssetLoader, ConverterPlugin, GameFiles, Loads};
 pub use model::{AlphaUse, Look, Model, ModelParts, Part};
 pub use report::{AssetReport, LOG_LIMIT};
@@ -65,5 +69,6 @@ impl PluginGroup for AssetPlugins {
             // One line for each file format.
             .add(ConverterPlugin::<DdsConverter>::default())
             .add(ConverterPlugin::<NifConverter>::default())
+            .add(ConverterPlugin::<SkeletonConverter>::default())
     }
 }
