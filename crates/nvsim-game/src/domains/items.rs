@@ -4,16 +4,26 @@
 
 pub use nvsim_items::{ItemCommand as Command, ItemEvent as Event};
 
+use nvdata_resolve::FormId;
 use nvsim_conditions::{Question, Unanswered};
 use nvsim_core::{Access, Change};
+use nvsim_items::ItemsSection;
 use nvsim_items::stores::held::HELD;
-use nvsim_items::{CellOf, ItemsSection};
+use nvsim_world::CellPlace;
+use nvsim_world::forms::reference::ReferenceForm;
+use nvsim_world::stores::attended::ATTENDED;
+use nvsim_world::stores::positions::POSITIONS;
 
 use crate::Parts;
 use crate::parts::{Kept, Phase};
 
-/// No container is filled again until a game knows which cells are near a player.
-const CELL_OF: CellOf<crate::Event> = |_, _| None;
+/// The cell in which a reference stands, when it is near a player. No other cell is reset, so nobody asks for one.
+fn cell_of(change: &Change<'_, crate::Event>, id: FormId) -> Option<FormId> {
+    let space = change.forms().get::<ReferenceForm>(id)?.space?;
+    let place = CellPlace::at(space, *change.read(POSITIONS).get(id)?)?;
+    let mut near = change.read(ATTENDED).iter();
+    near.find_map(|(cell, there)| (*there == place).then_some(cell))
+}
 
 /// How many things of one form somebody holds. What somebody has who was never looked into is drawn at the first look, and
 /// a question changes nothing, so there is no answer until then.
@@ -34,7 +44,8 @@ pub fn register(parts: &mut Parts) {
     nvsim_items::functions::register(&mut parts.functions);
     nvsim_items::forms::register(&mut parts.kinds);
     parts.stores.push(nvsim_items::stores::register);
-    for system in nvsim_items::systems(Access::new(), CELL_OF) {
+    let knows = Access::new().reads(POSITIONS).reads(ATTENDED);
+    for system in nvsim_items::systems(knows, cell_of) {
         parts.systems.push((Phase::Refill, system));
     }
     parts.answer([("GetItemCount", 47, count)]);

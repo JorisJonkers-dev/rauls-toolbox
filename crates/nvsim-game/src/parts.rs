@@ -34,10 +34,16 @@ pub struct Given<'a> {
 /// can write to every store, so nothing else could say when it runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Phase {
+    /// Who plays, as the commands of this tick have left it. That can begin or end the rest of the world.
+    Players,
     /// The clock goes on.
     Time,
+    /// Which cells are near a player, and what follows from that. Whoever joined in this tick counts.
+    Near,
     /// The scripts of the world. They see who came in this tick.
     Scripts,
+    /// Bodies move, after everything that says where to or puts something elsewhere.
+    Moves,
     /// Quests and conversations. They run scripts of their own.
     Quests,
     /// What the time does to the world besides, such as filling a container again.
@@ -50,7 +56,7 @@ impl Phase {
     /// Whether nothing of this phase happens while the world rests: P21 in `docs/design/README.md`. It is a question about
     /// the whole phase, so no system asks it, and one that joins later cannot forget to.
     pub const fn rests(self) -> bool {
-        !matches!(self, Self::Quests | Self::End)
+        !matches!(self, Self::Players | Self::Quests | Self::End)
     }
 }
 

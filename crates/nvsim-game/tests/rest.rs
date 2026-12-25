@@ -125,7 +125,7 @@ fn ends() -> DialogueCommand {
 
 /// The line that is being said.
 fn said(game: &Played) -> Option<u32> {
-    let stores = game.game.sim().world().stores();
+    let stores = game.stores();
     let talk = stores.get(TALKS).get(of(SMITH))?;
     let Now::Saying { line, .. } = talk.now else {
         return None;
@@ -182,7 +182,7 @@ fn nothing_happens_while_somebody_talks_whether_one_plays_or_four() {
             game.lab(DialogueCommand::from(heard));
             assert_eq!(said(game), None, "he waits for an answer");
             game.lab(ends());
-            assert!(!rests(game.game.sim().world().stores().get(TALKS)));
+            assert!(!rests(game.stores().get(TALKS)));
         });
     }
 }

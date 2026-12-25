@@ -9,12 +9,19 @@
 use std::collections::BTreeMap;
 
 use nvbase_digest::Sha256;
+use nvdata_land::write::{Heights, encode_vhgt};
+use nvdata_resolve::FormId;
 use nvdata_testkit::plugin_file::{GroupSpec, RecordSpec};
-use nvsim_core::{Answer, CommandEnvelope, CommandSource, Grants, Precision, Tick};
+use nvsim_actors::commands::join;
+use nvsim_actors::stores::players::{PLAYERS, body_of};
+use nvsim_actors::{ActorCommand, CharacterId};
+use nvsim_core::{Answer, CommandEnvelope, CommandSource, Grants, PeerId, Precision, Stores, Tick};
 use nvsim_game::{Command, Setup, Simulation};
 use nvsim_script::FunctionTable;
-use nvsim_testkit::{Plugins, id, schema};
+use nvsim_testkit::{CellSpec, Plugins, cell, id, schema, worldspace};
 use nvsim_time::stores::clock::clock_in;
+use nvsim_world::Space;
+use nvsim_world::stores::positions::POSITIONS;
 
 /// A topic with its lines, which stand in the group of its children.
 pub struct Topic {
@@ -99,6 +106,56 @@ pub fn objective(quest: RecordSpec, number: i32) -> RecordSpec {
     quest.sub(b"QOBJ", &number.to_le_bytes())
 }
 
+/// The worldspace of these places.
+pub const WORLD: u32 = 0x1000;
+/// The cell of the grid at 0, 0 and those east of it, one after the other. Each has a land.
+pub const FIELDS: u32 = 0x1100;
+
+/// How high the land is here. It rises to the east and to the north.
+pub fn ground([x, y, _]: [f32; 3]) -> f32 {
+    x / 16.0 + y / 8.0
+}
+
+/// The [`WORLD`]: one cell for each of these lists of references, from the west to the east.
+pub fn world(fields: impl IntoIterator<Item = Vec<RecordSpec>>) -> GroupSpec {
+    let field = |(number, mut held): (u16, Vec<RecordSpec>)| {
+        // Points are 128 units apart, and a cell has 32 of them besides its last.
+        let point = |at: usize| f32::from(u16::try_from(at).unwrap()) * 128.0;
+        let west = f32::from(number) * 4096.0;
+        let heights = Heights::from_fn(|x, y| ground([west + point(x), point(y), 0.0]));
+        let local = FIELDS + u32::from(number);
+        let land = RecordSpec::new(b"LAND", local + 0x100);
+        held.insert(0, land.sub(b"VHGT", &encode_vhgt(&heights)));
+        CellSpec::new(cell(local, Some([number.into(), 0])), held)
+    };
+    let stand_in = CellSpec::new(RecordSpec::new(b"CELL", WORLD + 1), Vec::new());
+    let world = RecordSpec::new(b"WRLD", WORLD);
+    worldspace(world, stand_in, (0..).zip(fields).map(field).collect())
+}
+
+/// The players of a game with this many of them. One who is alone sends from the machine itself.
+pub fn players(count: u16) -> Vec<CommandSource> {
+    match count {
+        1 => vec![CommandSource::Input],
+        _ => (0..count)
+            .map(|it| CommandSource::Peer(PeerId(it)))
+            .collect(),
+    }
+}
+
+/// Lets a player come into the [`WORLD`] with a character of the same number, as the person of this record.
+pub fn joins(player: u16, base: u32, at: [f32; 3]) -> ActorCommand {
+    let command = join::Command {
+        player: PeerId(player),
+        character: CharacterId(player.into()),
+        base: of(base),
+        space: Space::World(of(WORLD)),
+        at,
+        around: 0,
+    };
+    command.into()
+}
+
 /// Something that holds this many of a thing: a container or a person.
 pub fn holder(kind: [u8; 4], local: u32, thing: u32, count: i32) -> RecordSpec {
     let entry = [thing.to_le_bytes(), count.to_le_bytes()].concat();
@@ -112,13 +169,13 @@ pub struct Played {
 }
 
 impl Played {
-    /// The game of these plugins, which have no problem. The lab may do everything.
+    /// The game of these plugins, which have no problem. The lab may do everything, and every player may steer.
     pub fn start(plugins: &Plugins, functions: FunctionTable) -> Self {
+        let players = players(1).into_iter().chain(players(4));
         let grants = Grants::new().with_everything(CommandSource::Lab);
-        Self::with_grants(plugins, functions, grants)
-    }
-
-    pub fn with_grants(plugins: &Plugins, functions: FunctionTable, grants: Grants) -> Self {
+        let grants = players.fold(grants, |grants, player| {
+            grants.with(player, nvsim_actors::WRITE)
+        });
         let setup = Setup {
             order: plugins.order().clone(),
             records: plugins.records(),
@@ -175,14 +232,36 @@ impl Played {
         self.game.sim().world().tick()
     }
 
+    pub fn stores(&self) -> &Stores {
+        self.game.sim().world().stores()
+    }
+
     /// The hour of the day.
     pub fn hour(&self) -> f32 {
-        clock_in(self.game.sim().world().stores()).now().hour()
+        clock_in(self.stores()).now().hour()
+    }
+
+    /// The body of a player.
+    pub fn body(&self, player: u16) -> Option<FormId> {
+        body_of(self.stores().get(PLAYERS), PeerId(player))
+    }
+
+    /// Where the body of a player is.
+    pub fn at(&self, player: u16) -> [f32; 3] {
+        let position = self.stores().get(POSITIONS).get(self.body(player).unwrap());
+        position.unwrap().xyz()
+    }
+
+    /// The game saved, loaded into a new one of the same plugins.
+    pub fn loaded(&self, mut other: Self) -> Self {
+        other.game.load(self.game.save().unwrap()).unwrap();
+        other.seq = self.seq;
+        other
     }
 
     /// The digest of every store by its name.
     pub fn digests(&self) -> BTreeMap<&'static str, Sha256> {
-        let stores = self.game.sim().world().stores();
+        let stores = self.stores();
         let of = |store| stores.digest_of(store, Precision::Exact).unwrap();
         let ids = stores.ids();
         ids.map(|store| (store.0, of(store))).collect()
@@ -190,6 +269,6 @@ impl Played {
 }
 
 /// A form of the first plugin.
-pub fn of(local: u32) -> nvdata_resolve::FormId {
+pub fn of(local: u32) -> FormId {
     id(0, local)
 }

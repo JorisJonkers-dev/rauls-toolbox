@@ -16,11 +16,13 @@ role = "domain"
 nvbase-digest = { path = "../nvbase-digest" }
 nvdata-records = { path = "../nvdata-records" }
 nvdata-resolve = { path = "../nvdata-resolve" }
+nvsim-actors = { path = "../nvsim-actors" }
 nvsim-conditions = { path = "../nvsim-conditions" }
 nvsim-core = { path = "../nvsim-core" }
 nvsim-dialogue = { path = "../nvsim-dialogue" }
 nvsim-items = { path = "../nvsim-items" }
 nvsim-moddata = { path = "../nvsim-moddata" }
+nvsim-physics = { path = "../nvsim-physics" }
 nvsim-quests = { path = "../nvsim-quests" }
 nvsim-save = { path = "../nvsim-save" }
 nvsim-script = { path = "../nvsim-script" }
@@ -32,6 +34,7 @@ workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
 nvbase-discover = { path = "../nvbase-discover" }
 
 [dev-dependencies]
+nvdata-land = { path = "../nvdata-land", features = ["writer"] }
 nvdata-script = { path = "../nvdata-script" }
 nvdata-testkit = { path = "../nvdata-testkit" }
 nvsim-testkit = { path = "../nvsim-testkit" }

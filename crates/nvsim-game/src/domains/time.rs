@@ -8,9 +8,11 @@ use nvdata_resolve::FormId;
 use nvsim_core::{Access, Change, SimSystem, SystemId};
 use nvsim_script::stores::globals::{GLOBALS, set_global};
 use nvsim_time::forms::global::shown;
+use nvsim_time::stores::cells::{CELLS, only_in};
 use nvsim_time::stores::clock::{CLOCK, clock};
 use nvsim_time::stores::pause::close;
 use nvsim_time::{Advance, TimeGlobal, TimeSection};
+use nvsim_world::stores::attended::ATTENDED;
 
 use crate::Parts;
 use crate::parts::{Given, Kept, Phase};
@@ -61,6 +63,30 @@ impl SimSystem<crate::Event> for TimeGlobals {
     }
 }
 
+/// Says in which cells the players are: in every one that is near one of them. So a cell can only expire while nobody is
+/// near it, and it is reset in the tick in which somebody comes near it again.
+struct Visits;
+
+impl Visits {
+    const ID: SystemId = SystemId("time.cells");
+}
+
+impl SimSystem<crate::Event> for Visits {
+    fn id(&self) -> SystemId {
+        Self::ID
+    }
+
+    fn access(&self) -> Access {
+        let access = Access::new().reads(ATTENDED).reads(CLOCK);
+        access.writes(CELLS)
+    }
+
+    fn run(&self, change: &mut Change<'_, crate::Event>) {
+        let near = change.read(ATTENDED).iter().map(|(cell, _)| cell);
+        only_in(change, &near.collect());
+    }
+}
+
 /// Hands the parts of this domain over. The build calls it.
 pub fn register(parts: &mut Parts) {
     nvsim_time::forms::register(&mut parts.kinds);
@@ -68,6 +94,7 @@ pub fn register(parts: &mut Parts) {
     for system in nvsim_time::systems() {
         parts.systems.push((Phase::Time, system));
     }
+    parts.systems.push((Phase::Near, Box::new(Visits)));
     // A script of a line can set the hour, so it runs at the end, and while the world rests too.
     parts.systems_from.push((Phase::End, TimeGlobals::of));
     parts.answer([("GetCurrentTime", 18, |change, _| {

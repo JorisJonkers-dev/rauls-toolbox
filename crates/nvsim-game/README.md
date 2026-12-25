@@ -45,13 +45,16 @@ Commands apply first, in the order of their players and numbers. Then the system
 
 | Phase | Runs in it | While the world rests |
 | --- | --- | --- |
+| `Players` | Who plays, as the commands have left it | goes on, because somebody who joins or leaves can end a rest |
 | `Time` | The clock | stands still |
+| `Near` | Which cells are near a player, and which of them are reset | stands still |
 | `Scripts` | The blocks `GameMode` of the references. A game without a script has no such system | stands still |
+| `Moves` | Bodies move | stands still |
 | `Quests` | What the stages of quests start, and the conversations | goes on |
 | `Refill` | Containers that are filled again | stands still |
-| `End` | What shows the state after all others, such as the globals of the time | goes on |
+| `End` | What shows the state after all others, such as the rows of the people and the globals of the time | goes on |
 
-The systems in `Setup`, which only a test has, run last and do not rest.
+The systems in `Setup`, which only a test has, run last and do not rest. `tests/tick.rs` has the names of all systems in their order, once.
 
 ## The world at rest
 
@@ -59,7 +62,19 @@ While somebody talks to the players, nothing of the world happens: the clock sta
 
 `src/rest.rs` has the one question about it, and `Phase::rests` says who obeys. The question is asked for a whole phase, so a system that joins later cannot forget it. It counts from the moment in a tick in which the conversation begins. The answer follows from the state: from the store of the conversations, and from the store `time.pause` with the number of players. So a save has it, and so has a machine that joins. A load by the player closes the menu, because he does not see it any more.
 
+Everybody stands still in the tick in which it begins: every wish is taken back, and one that comes during the rest is taken back in its own tick. So nobody walks on afterwards with a wish from before. Players can look about. Whoever is in the air stays there and falls on after it.
+
 A conversation goes on for as long as the leader does not answer, and a player who leads and leaves ends it.
+
+## Who plays, and what is near them
+
+Whoever runs the session sends `Join` and `Leave` of [`nvsim-actors`](../nvsim-actors/README.md), and nothing else. All other domains take from the characters who plays:
+
+- `src/domains/actors.rs` tells the quests, so a reward goes to everybody who is here, and lets somebody look into what a new player has.
+- `src/domains/world.rs` tells which cells are near a player, and `src/domains/time.rs` that somebody is in them. So a cell can expire only while nobody is near it, and it is reset in the tick in which somebody comes near it again.
+- `src/domains/physics.rs` moves the bodies that are near a player over the land. Whoever is far from every player stands still. Things hold nobody yet, because the shapes in their models are not read.
+
+A body is moved 60 times in a second of the game, also when the rate of the save is another one: `nvsim-physics` does not ask for the rate yet.
 
 ## What a condition asks
 
@@ -77,7 +92,7 @@ A script that sets a stage puts the script of that stage behind itself, in the s
 
 `src/domains/time.rs` joins the clock of [`nvsim-time`](../nvsim-time/README.md) and the globals of the scripts, so a script that reads `GameHour` reads the clock. The system `time.globals` runs after the clock has moved. A number that a script or a command wrote into such a global in this tick goes to the clock first, and then every one of them shows the clock. So a script sees the time as it was at the end of the tick before, and what it writes itself at once. A game whose plugins have no such global has no such system.
 
-`src/domains/items.rs` joins what containers and people hold. No container is filled again yet, because `nvsim-world` cannot say in which cell a reference stands.
+`src/domains/items.rs` joins what containers and people hold. A container is filled again when its cell is reset.
 
 ## A new domain
 
