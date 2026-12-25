@@ -7,11 +7,13 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 | Item | Is |
 | --- | --- |
 | `RenderPlugins` | The one plugin group of this crate |
-| `SceneFrame` | Everything that is drawn in one frame: the camera, the meshes, the ground, and how far the frame is between two ticks. It holds no type of a graphics library. |
+| `SceneFrame` | Everything that is drawn in one frame: the camera, the meshes, the figures, the ground, and how far the frame is between two ticks. It holds no type of a graphics library. |
 | `Tracked` | The state of many things after the last two ticks, and a list of what changed since the last frame |
 | `Scene` | Resource: the `SceneFrame` of this frame, to read it |
 | `Sky`, `SkyState` | Resource: the sky, with the air, the sun, the moon, the planets, the stars, the Milky Way and the light that they give. Nothing in it is the plain sky, in which there is one colour. [nvengine-sky](../nvengine-sky) fills it. |
 | `GroundState`, `CellId` | The ground of one cell: 33 by 33 points, and for each quarter its textures with their opacity at each point |
+| `Figures`, `FigureState` | Resource: the people in the picture, each with where they stand in this frame and a plain figure. Whoever has the people fills it before `Present`. |
+| `PlainPart`, `Shape` | A part of a plain figure, and its corners and triangles, which many of them share |
 | `CameraState` | Resource: where the scene is seen from. Nothing moves it yet. |
 | `RenderBackend`, `RenderCaps` | The seam: what draws takes a `SceneFrame`, and says what it can do |
 | `MaterialModel` | A way in which a surface takes the light. A backend lists those that it has. |
@@ -28,6 +30,15 @@ Everything is in the stage `Present`, after the mirrors. The scene of the last f
 - For a backend that was just switched on, everything is new, whether it is the first or takes the place of another.
 - The sky is shared and not copied. As long as nobody made a new one, the frame has the same `Arc`, and by that a backend knows that there is nothing to do.
 - After a load every reference is new. Nothing glides from where it stood in the game before.
+
+## People
+
+`Figures` has a `FigureState` for each person, by the id of their reference. It is written anew in each frame, like the camera. It holds no handle and no entity, so any backend can use it.
+
+- **A pose belongs to its frame.** A figure has one state and not two. `place`, `rotation` and the parts are where they are in this frame, already between the last two ticks, and nothing is mixed on top of it. `Tracked` has the same state twice, and `fraction` does not count for it.
+- **Everybody has a plain figure**: parts with a shape, each with its place in the figure.
+- **The same `Arc` is the same thing.** Shapes are compared by it and by nothing else, so one shape has to stay one `Arc`. Who gives the same again changes nothing.
+- **Who is not near is left out**, by the same rule as a mesh. The space is that of the person's reference, and the place is that of the figure. A figure without a reference is always there, and so is one whose reference has no space.
 
 ## The ground
 

@@ -22,6 +22,7 @@ use nvengine_world::{
 };
 use nvsim_world::rows::reference::ReferenceRow;
 
+use crate::figure::Figures;
 use crate::frame::{CameraState, InstanceId, MeshState, SceneFrame};
 use crate::ground::{CellId, GroundState};
 use crate::sky::Sky;
@@ -45,6 +46,7 @@ impl Scene {
 pub struct SceneBuilder<'w, 's> {
     frame: Res<'w, Frame>,
     camera: Res<'w, CameraState>,
+    figures: Res<'w, Figures>,
     sky: Res<'w, Sky>,
     /// The mirror writes the place of a reference whenever its last two rows are others than
     /// before. Between two ticks it does so too, and then the scene sees that both are the same.
@@ -108,6 +110,31 @@ impl SceneBuilder<'_, '_> {
             self.lay(scene, &all);
         } else if let Some(new) = &new {
             self.lay(scene, new);
+        }
+        self.people(scene);
+    }
+
+    /// Shows everybody who is near, as they are in this frame.
+    fn people(&self, scene: &mut SceneFrame) {
+        let figures = &self.figures.0;
+        scene.figures.begin();
+        let near = |id: InstanceId| {
+            let Some(state) = figures.get(&id) else {
+                return false;
+            };
+            // The reference says in which space somebody is, and the figure where. Without a reference nobody says it.
+            let space = self.rows.current(id.0).and_then(|row| row.space);
+            space.is_none_or(|space| {
+                let spot = Spot::of(space, to_plugin(state.place));
+                spot.is_some() && self.near.shows(spot)
+            })
+        };
+        let gone: Vec<_> = scene.figures.keys().filter(|id| !near(*id)).collect();
+        for id in gone {
+            scene.figures.remove(id);
+        }
+        for (id, state) in figures.iter().filter(|(id, _)| near(**id)) {
+            scene.figures.set(*id, state.clone(), state.clone());
         }
     }
 

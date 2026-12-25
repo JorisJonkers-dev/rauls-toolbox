@@ -14,6 +14,7 @@
 
 mod backend;
 mod builder;
+mod figure;
 mod frame;
 mod ground;
 mod sky;
@@ -24,6 +25,7 @@ use nvengine_loop::Stage;
 
 pub use backend::{MaterialModel, RenderBackend, RenderCaps, Renderer};
 pub use builder::Scene;
+pub use figure::{FigureState, Figures, PlainPart, Shape};
 pub use frame::{CameraState, InstanceId, MeshState, SceneFrame, Tracked};
 pub use ground::{CellId, GroundPoint, GroundState, LayerState, QuarterState};
 pub use sky::{
@@ -39,6 +41,7 @@ impl Plugin for ScenePlugin {
     fn build(&self, app: &mut App) {
         let present = (builder::build, backend::submit).chain();
         app.init_resource::<CameraState>()
+            .init_resource::<Figures>()
             .init_resource::<Scene>()
             .init_resource::<Sky>()
             .init_resource::<Renderer>()

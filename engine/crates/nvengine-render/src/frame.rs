@@ -9,6 +9,7 @@ use bevy::ecs::resource::Resource;
 use bevy::math::{Quat, Vec3};
 use nvdata_resolve::FormId;
 
+use crate::figure::FigureState;
 use crate::ground::{CellId, GroundState};
 use crate::sky::SkyState;
 
@@ -26,6 +27,9 @@ pub struct SceneFrame {
     /// Every thing near the camera that has a model. One without a model is seen as nothing, so it is not
     /// here.
     pub meshes: Tracked<InstanceId, MeshState>,
+    /// Everybody near the camera. Their state is that of this frame, so both of the states here are the
+    /// same.
+    pub figures: Tracked<InstanceId, FigureState>,
     /// The ground of every cell near the camera that has a land. It does not move, so both of its states
     /// are the same.
     pub ground: Tracked<CellId, Arc<GroundState>>,
@@ -42,6 +46,7 @@ impl SceneFrame {
             fraction: self.fraction,
             camera: self.camera,
             meshes: self.meshes.all_new(),
+            figures: self.figures.all_new(),
             ground: self.ground.all_new(),
             sky: self.sky.clone(),
         }
