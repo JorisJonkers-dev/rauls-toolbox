@@ -30,7 +30,7 @@ Role: `domain`. No file, no clock, no process. The rules are in [conditions-and-
 
 ## How a conversation goes
 
-1. `start` names the one who speaks, and the player who leads when there is one. The first topic is the greeting unless another is named.
+1. `start` names the one who speaks, and the player who leads when there is one. The command needs `dialogue.run`, because it works from any distance; a player uses the person instead, which `nvsim-game` joins. The first topic is the greeting unless another is named.
 2. The system looks for a line of the topic. It takes the first one that can be said: its quest runs, the conditions of the quest and its own hold, and it was not said already when it is said once. Of a random group it draws one of those that can be said.
 3. The line begins: the event `said`, and its first script.
 4. The line goes on until `over`. How long it takes is the length of a sound file of the player, and the simulation reads none. The machine of the leader sends it when the sound has ended or when he skips the rest. While nobody leads, that of any player does, and the first one counts.

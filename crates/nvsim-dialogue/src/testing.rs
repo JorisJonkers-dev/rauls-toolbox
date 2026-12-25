@@ -335,9 +335,9 @@ impl Game {
             Command::Dialogue(command) => command.apply(change),
         };
         let peers = [1, 2, 3].map(|peer| CommandSource::Peer(PeerId(peer)));
-        let gate = peers
-            .into_iter()
-            .fold(Grants::new(), |gate, peer| gate.with(peer, crate::WRITE));
+        let gate = peers.into_iter().fold(Grants::new(), |gate, peer| {
+            gate.with(peer.clone(), crate::WRITE).with(peer, crate::RUN)
+        });
         let gate = gate.with_everything(CommandSource::Lab);
         let around = ByHand(acts);
         let systems: [Box<dyn SimSystem<Event>>; 2] =
