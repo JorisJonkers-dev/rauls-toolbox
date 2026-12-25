@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! Machines of one test, each with a real socket on this computer.
+//! Machines of one test, each with a socket that is made up.
 //!
-//! The clock is the test's. A packet that was sent counts as on its way until the other socket has read it, and
-//! [`Net::settle`] goes on until there is none. So a test does not depend on how fast the computer is, and minutes pass
-//! in no time.
+//! The clock and the network are the test's. A packet is there as soon as it was sent, and stays on its way until the other
+//! socket has read it. [`Net::settle`] goes on until there is none. So a test does the same on every system, and minutes
+//! pass in no time. Real sockets are in the tests of `wire.rs` and in `tests/link.rs`.
 
 use std::cell::{Cell, RefCell};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::io;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::rc::Rc;
@@ -19,10 +19,13 @@ use nvsim_net::{Channel, Incoming, LinkId, LinkStats, Transport};
 use crate::code::Code;
 use crate::keys::Word;
 use crate::links::{self, Links};
-use crate::wire::{Udp, Wire};
+use crate::wire::Wire;
 
 pub const HOME: IpAddr = IpAddr::V4(Ipv4Addr::LOCALHOST);
 pub const HOST: LinkId = links::HOST;
+
+/// Where a packet comes from, and what is in it.
+type Packet = (SocketAddr, Vec<u8>);
 
 /// The network of one test, and its clock.
 #[derive(Clone)]
@@ -31,8 +34,10 @@ pub struct Net(Rc<Inside>);
 struct Inside {
     started: Instant,
     now: Cell<Instant>,
-    /// How many packets are on their way to each socket at which somebody reads.
-    flying: RefCell<BTreeMap<SocketAddr, usize>>,
+    /// The packets that are on their way to each socket at which somebody reads, with where they come from.
+    flying: RefCell<BTreeMap<SocketAddr, VecDeque<Packet>>>,
+    /// The port of the next socket.
+    port: Cell<u16>,
 }
 
 /// Somebody at a socket who does what is due.
@@ -47,6 +52,7 @@ impl Net {
             started,
             now: Cell::new(started),
             flying: RefCell::default(),
+            port: Cell::new(40_000),
         }))
     }
 
@@ -59,13 +65,14 @@ impl Net {
         self.now() - self.0.started
     }
 
-    /// A socket on this computer.
+    /// A socket with a port that no other one had.
     pub fn wire(&self) -> TestWire {
-        let udp = Udp::at((HOME, 0).into()).unwrap();
-        let address = udp.address().unwrap();
-        self.0.flying.borrow_mut().insert(address, 0);
+        let port = self.0.port.get();
+        self.0.port.set(port + 1);
+        let address = (HOME, port).into();
+        let mut flying = self.0.flying.borrow_mut();
+        flying.insert(address, VecDeque::new());
         TestWire {
-            udp,
             address,
             net: self.clone(),
             mood: RefCell::new(None),
@@ -114,21 +121,9 @@ impl Net {
 
     /// Lets everybody read and answer while a packet is on its way.
     pub fn arrive(&self, all: &mut [&mut dyn Turn]) {
-        let flying = || self.0.flying.borrow().values().sum::<usize>();
-        let mut before = (flying(), Instant::now());
-        while flying() > 0 {
+        while self.0.flying.borrow().values().any(|to| !to.is_empty()) {
             for one in all.iter_mut() {
                 one.turn();
-            }
-            if flying() != before.0 {
-                before = (flying(), Instant::now());
-            } else if before.1.elapsed() > Duration::from_millis(250) {
-                // The system has lost them, as it may when a socket is full.
-                self.0
-                    .flying
-                    .borrow_mut()
-                    .values_mut()
-                    .for_each(|flying| *flying = 0);
             }
         }
     }
@@ -155,7 +150,6 @@ impl Net {
 
 /// A socket that tells the network what it sends and reads.
 pub struct TestWire {
-    udp: Udp,
     pub address: SocketAddr,
     net: Net,
     /// With this, half of the calls say that it did not work.
@@ -185,9 +179,8 @@ impl Wire for TestWire {
         if self.says_no() {
             return Err(io::ErrorKind::WouldBlock.into());
         }
-        self.udp.send(to, packet)?;
         if let Some(flying) = self.net.0.flying.borrow_mut().get_mut(&to) {
-            *flying += 1;
+            flying.push_back((self.address, packet.to_vec()));
         }
         Ok(())
     }
@@ -196,14 +189,15 @@ impl Wire for TestWire {
         if self.says_no() {
             return Err(io::ErrorKind::ConnectionReset.into());
         }
-        let read = self.udp.receive(into)?;
-        if let Some(flying) = self.net.0.flying.borrow_mut().get_mut(&self.address) {
-            *flying = flying.saturating_sub(1);
-        }
+        let mut all = self.net.0.flying.borrow_mut();
+        let flying = all.get_mut(&self.address).unwrap();
         if self.is_deaf.get() {
-            return self.receive(into);
+            flying.clear();
         }
-        Ok(read)
+        let (from, packet) = flying.pop_front().ok_or(io::ErrorKind::WouldBlock)?;
+        let len = packet.len().min(into.len());
+        into[..len].copy_from_slice(&packet[..len]);
+        Ok((len, from))
     }
 }
 

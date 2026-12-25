@@ -319,15 +319,21 @@ fn a_program_that_ends_tells_the_others() {
 
 #[test]
 fn a_link_that_is_closed_before_it_is_there_ends_at_once() {
-    let net = Net::new();
-    let (mut host, code) = net.host();
-    let mut guest = net.guest(&code);
-    guest.say(HOST, Channel::Ordered, b"hello");
-    guest.close(HOST);
-    net.pass(ms(3000), &mut [&mut host, &mut guest]);
-    assert_eq!((host.poll(), guest.poll()), (vec![], vec![]));
-    assert_eq!((host.links.lines.len(), guest.links.lines.len()), (0, 0));
-    assert_eq!(guest.links.ended(), None);
+    for has_knocked in [false, true] {
+        let net = Net::new();
+        let (mut host, code) = net.host();
+        let mut guest = net.guest(&code);
+        guest.say(HOST, Channel::Ordered, b"hello");
+        if has_knocked {
+            assert_eq!(host.poll(), []);
+            assert_eq!(host.links.lines.len(), 1);
+        }
+        guest.close(HOST);
+        net.pass(ms(5000), &mut [&mut host, &mut guest]);
+        assert_eq!((host.poll(), guest.poll()), (vec![], vec![]));
+        assert_eq!((host.links.lines.len(), guest.links.lines.len()), (0, 0));
+        assert_eq!(guest.links.ended(), None);
+    }
 }
 
 #[test]

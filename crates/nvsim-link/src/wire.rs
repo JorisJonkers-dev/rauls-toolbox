@@ -29,13 +29,17 @@ pub struct Udp {
 impl Udp {
     /// A socket that hears the whole network on this port, over IPv4 and over IPv6 when the machine has it.
     pub fn everywhere(port: u16) -> io::Result<Self> {
-        // When another program has the port for IPv4 only, it is up to the system whether a socket for both is an error.
-        // Without one nobody could join over IPv4, and nobody would know why.
-        if port != 0
-            && let Err(why) = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, port))
-            && why.kind() == io::ErrorKind::AddrInUse
-        {
-            return Err(why);
+        // When another program has the port for one version only, it is up to the system whether a socket for both is an
+        // error. Without one nobody could join over that version, and nobody would know why.
+        if port != 0 {
+            for any in [Ipv4Addr::UNSPECIFIED.into(), Ipv6Addr::UNSPECIFIED.into()] {
+                let alone = Self::bound(SocketAddr::new(any, port), true);
+                if let Err(why) = alone
+                    && why.kind() == io::ErrorKind::AddrInUse
+                {
+                    return Err(why);
+                }
+            }
         }
         match Self::at((Ipv6Addr::UNSPECIFIED, port).into()) {
             Err(why) if why.kind() != io::ErrorKind::AddrInUse => {
@@ -47,6 +51,19 @@ impl Udp {
 
     /// A socket at this address. Port 0 is any that is free.
     pub fn at(address: SocketAddr) -> io::Result<Self> {
+        let socket = Self::bound(address, !address.ip().is_unspecified())?;
+        // A system that gives less than that has slower copies, and nothing else goes wrong.
+        let _ = socket.set_recv_buffer_size(SOCKET_BYTES);
+        let _ = socket.set_send_buffer_size(SOCKET_BYTES);
+        socket.set_nonblocking(true)?;
+        Ok(Self {
+            socket: socket.into(),
+            speaks_v6: address.is_ipv6(),
+        })
+    }
+
+    /// A socket of the system at this address. One for IPv6 hears IPv4 too, unless it is `alone`.
+    fn bound(address: SocketAddr, alone: bool) -> io::Result<Socket> {
         let socket = Socket::new(
             Domain::for_address(address),
             Type::DGRAM,
@@ -54,17 +71,10 @@ impl Udp {
         )?;
         if address.is_ipv6() {
             // Windows says yes here when nobody asks, the others say no.
-            socket.set_only_v6(!address.ip().is_unspecified())?;
+            socket.set_only_v6(alone)?;
         }
-        // A system that gives less than that has slower copies, and nothing else goes wrong.
-        let _ = socket.set_recv_buffer_size(SOCKET_BYTES);
-        let _ = socket.set_send_buffer_size(SOCKET_BYTES);
-        socket.set_nonblocking(true)?;
         socket.bind(&address.into())?;
-        Ok(Self {
-            socket: socket.into(),
-            speaks_v6: address.is_ipv6(),
-        })
+        Ok(socket)
     }
 
     /// Where it hears.
@@ -104,10 +114,7 @@ mod tests {
             // This computer has no IPv6.
             return;
         }
-        let socket = Socket::new(Domain::IPV6, Type::DGRAM, None).unwrap();
-        socket.set_only_v6(true).unwrap();
-        let any = SocketAddr::from((Ipv6Addr::UNSPECIFIED, 0));
-        socket.bind(&any.into()).unwrap();
+        let socket = Udp::bound((Ipv6Addr::UNSPECIFIED, 0).into(), true).unwrap();
         let taken = socket.local_addr().unwrap().as_socket().unwrap();
         let error = Udp::everywhere(taken.port()).unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::AddrInUse);

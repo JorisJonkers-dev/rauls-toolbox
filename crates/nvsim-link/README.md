@@ -112,4 +112,4 @@ No way through a router that lets nothing in, no relay, no lobby, no list of ses
 mise exec -- cargo nextest run -p nvsim-link
 ```
 
-They use real sockets on this computer with a port that the system picks. Time is handed in, so nobody waits for it, and the network of a test is a relay that loses, repeats, delays and reorders by a seed.
+Most run over a network in memory, so they do the same on every system. Time is handed in, so nobody waits for it, and a relay loses, repeats, delays and reorders by a seed. The tests of `src/wire.rs` and `tests/link.rs` use real sockets on this computer with a port that the system picks.

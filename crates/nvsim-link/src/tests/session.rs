@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! A whole session over real sockets: a host and three players in a made-up world.
+//! A whole session over the links: a host and three players in a made-up world.
 //!
 //! The rules of a session have their tests in `nvsim-coop`. This one shows that they hold over this link, for which no
 //! test of one of the two crates is enough.
@@ -19,6 +19,7 @@ use nvsim_world::commands::{move_, place};
 
 use super::net::{HOST, Machine, Net, Relay, Turn, Weather};
 use crate::code::Code;
+use crate::ended::Ended;
 
 /// A small world in which everything moves in every tick.
 fn game() -> Simulation {
@@ -105,14 +106,24 @@ impl Table {
 
     /// Another machine joins with the code, and plays when this returns.
     fn join(&mut self) {
-        let link = self.net.guest(&self.code);
-        let session = Session::join(game(), HOST, JoinSetup::default());
-        self.seats.push(Seat::new(session, link));
-        let end = self.net.time() + Duration::from_secs(20);
+        self.knock();
+        let end = self.net.time() + Duration::from_secs(60);
         while !self.seats.last().is_some_and(Seat::plays) {
             assert!(self.net.time() < end, "it does not get in");
             self.step(|_| true);
+            // On a bad network each try to knock can be lost. Then the player tries again.
+            let last = self.seats.last().unwrap();
+            if last.link.links.ended() == Some(Ended::NoAnswer) {
+                self.seats.pop();
+                self.knock();
+            }
         }
+    }
+
+    fn knock(&mut self) {
+        let link = self.net.guest(&self.code);
+        let session = Session::join(game(), HOST, JoinSetup::default());
+        self.seats.push(Seat::new(session, link));
     }
 
     /// Lets a millisecond pass. Each of these machines has a frame every ten milliseconds, one after the other.
@@ -219,7 +230,7 @@ fn a_session(seed: u64, weather: Option<Weather>) {
 }
 
 #[test]
-fn four_machines_stay_equal_over_real_sockets() {
+fn four_machines_stay_equal_over_a_good_network() {
     a_session(1, None);
 }
 
