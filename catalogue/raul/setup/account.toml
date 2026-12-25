@@ -19,6 +19,5 @@ status = "implemented"
 [[item]]
 id = "rate_limit"
 title = "Read the Nexus rate limit from the response and report it"
-status = "implemented"
-reach = "old programs"
-notes = "`raul` sees no headers of an answer, so it does not know the limit."
+status = "partial"
+notes = "The limit is read from the headers of an answer. No command shows it yet, because `raul` gets no headers of an answer."

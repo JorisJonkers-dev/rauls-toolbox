@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: rauls-trusty-toolbox/raul-cli-legacy
 // Seeded-Long-File: 2026-12-14
-//! `raul scene` and `raul bench game`: the engine's picture, soak, sweep and bench tool, reached through the Profile.
+//! `raul-legacy scene` and `raul-legacy bench game`: the engine's picture, soak, sweep and bench tool, reached through the Profile.
 //!
 //! raul resolves what the bare tool wants by hand: the game folder (`raul config`), the Profile's Mods laid over it in
 //! priority order, its active Plugins in Load order, the output folder under raul's data folder, the label and the
@@ -14,8 +14,7 @@ use std::path::{Path, PathBuf};
 
 use fork_scene::tool;
 use nvmod_instance::NvmodInstance;
-use raul_core::config::{Config, Key};
-use raul_core::context::Context;
+use raul_core::config::{self, Config, Key};
 use raul_core::update::BenchWindow;
 
 mod benchmark;
@@ -487,13 +486,13 @@ pub fn resolve(
         Source::Profile => false,
         Source::ProfileWithoutLod => true,
     };
-    // A profile is pictured on its Staging tree, the data `raul run` plays (built again where it is out of date);
+    // A profile is pictured on its Staging tree, the data `raul-legacy run` plays (built again where it is out of date);
     // without its far view, on the same tree built without the enabled generated LOD Mods into a folder of raul's
     // own beside the Instance's data. Either way the active plugins whose files are in that tree, in Load order.
     let fail = |e: nvmod_deploy::StageError| match e {
         nvmod_deploy::StageError::Refused(w) | nvmod_deploy::StageError::Failed(w) => w,
     };
-    // Staging changes trees a running game reads: it takes the Instance lock `raul run` holds while the game plays.
+    // Staging changes trees a running game reads: it takes the Instance lock `raul-legacy run` holds while the game plays.
     let _lock =
         nvmod_plan::InstanceLock::acquire(&instance.root, &format!("scene stage {profile}"))
             .map_err(|e| {
@@ -501,8 +500,8 @@ pub fn resolve(
                     "the Instance is in use, so `{profile}` cannot be staged for pictures now: {e}"
                 )
             })?;
-    // The add-ons are checked as before `raul run`, under the lock this holds; it never stops the pictures.
-    crate::addons::before_game(&instance.root, Some(profile), false, &mut std::io::stderr());
+    // The add-ons are checked as before `raul-legacy run`, under the lock this holds; it never stops the pictures.
+    crate::addons::before_game(&instance.root, profile, &mut std::io::stderr());
     if without_lod {
         let lod: Vec<String> = raul_drivers::lod::generated_mods(instance, profile)
             .mods
@@ -754,8 +753,8 @@ fn parse(args: &[String]) -> Result<Flags, String> {
     Ok(f)
 }
 
-/// `raul scene ...`: `args` are the words after `scene`.
-pub(crate) fn run(ctx: &Context, args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> u8 {
+/// `raul-legacy scene ...`: `args` are the words after `scene`.
+pub(crate) fn run(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> u8 {
     let Some(verb) = args.first().map(String::as_str) else {
         return crate::usage(err, USAGE_LINE);
     };
@@ -766,20 +765,15 @@ pub(crate) fn run(ctx: &Context, args: &[String], out: &mut dyn Write, err: &mut
     match verb {
         "places" => places(&flags, out, err),
         "compare" => compare(&flags, out, err),
-        "run" => run_variants(ctx, &flags, out, err),
-        "soak" | "sweep" => one_start(ctx, verb, &format!("raul scene {verb}"), &flags, out, err),
+        "run" => run_variants(&flags, out, err),
+        "soak" | "sweep" => one_start(verb, &format!("raul-legacy scene {verb}"), &flags, out, err),
         _ => crate::usage(err, USAGE_LINE),
     }
 }
 
-/// `raul stability ...`: the stability test, the sweep `raul scene sweep` runs too; `args` are the words after
+/// `raul-legacy stability ...`: the stability test, the sweep `raul-legacy scene sweep` runs too; `args` are the words after
 /// `stability` (there is no verb: the command word is the action).
-pub(crate) fn stability_test(
-    ctx: &Context,
-    args: &[String],
-    out: &mut dyn Write,
-    err: &mut dyn Write,
-) -> u8 {
+pub(crate) fn stability_test(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> u8 {
     let mut flags = match parse(args) {
         Ok(f) => f,
         Err(why) => return crate::usage(err, &format!("{why}\n{STABILITY_USAGE}")),
@@ -802,7 +796,7 @@ pub(crate) fn stability_test(
             }
         },
     }
-    one_start(ctx, "sweep", "raul stability", &flags, out, err)
+    one_start("sweep", "raul-legacy stability", &flags, out, err)
 }
 
 /// The place list a stability suite loads: Rapid is the ten load zones most likely to crash, Extended the Mojave places
@@ -815,13 +809,8 @@ fn stability_suite_places(suite: &str) -> Option<&'static str> {
     }
 }
 
-/// `raul bench game ...`: `args` are the words after `game`.
-pub(crate) fn bench_game(
-    ctx: &Context,
-    args: &[String],
-    out: &mut dyn Write,
-    err: &mut dyn Write,
-) -> u8 {
+/// `raul-legacy bench game ...`: `args` are the words after `game`.
+pub(crate) fn bench_game(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> u8 {
     let flags = match parse(args) {
         Ok(f) => f,
         Err(why) => return crate::usage(err, &format!("{why}\n{USAGE_LINE}")),
@@ -851,7 +840,7 @@ pub(crate) fn bench_game(
             "bench game needs --suite route|quick|mojave|soak|capital",
         );
     }
-    one_start(ctx, "bench", "raul scene bench", &flags, out, err)
+    one_start("bench", "raul-legacy scene bench", &flags, out, err)
 }
 
 /// Runs a request and turns its result into the exit code, saying plainly what went wrong.
@@ -861,10 +850,10 @@ fn go(request: &Request, out: &mut dyn Write, err: &mut dyn Write) -> u8 {
 }
 
 fn refused(err: &mut dyn Write, verb: &str, why: &str) -> u8 {
-    refused_as(err, &format!("raul scene {verb}"), why)
+    refused_as(err, &format!("raul-legacy scene {verb}"), why)
 }
 
-/// The refusal under the command's own name, so `raul stability` does not answer as `raul scene sweep`.
+/// The refusal under the command's own name, so `raul-legacy stability` does not answer as `raul-legacy scene sweep`.
 fn refused_as(err: &mut dyn Write, name: &str, why: &str) -> u8 {
     let _ = writeln!(err, "{name}: refused: {why}");
     crate::REFUSED
@@ -875,11 +864,11 @@ fn finish(err: &mut dyn Write, result: Result<i32, String>) -> u8 {
         Ok(0) => crate::OK,
         Ok(1) => crate::FOUND,
         Ok(code) => {
-            let _ = writeln!(err, "raul scene: the tool ended with status {code}");
+            let _ = writeln!(err, "raul-legacy scene: the tool ended with status {code}");
             crate::FAILED
         }
         Err(why) => {
-            let _ = writeln!(err, "raul scene: {why}");
+            let _ = writeln!(err, "raul-legacy scene: {why}");
             crate::FAILED
         }
     }
@@ -994,11 +983,11 @@ fn run_folder(f: &Flags, who: &str) -> Result<PathBuf, String> {
 }
 
 #[allow(clippy::too_many_lines)]
-fn setup(ctx: &Context, verb: &str, f: &Flags) -> Result<Setup, String> {
+fn setup(verb: &str, f: &Flags) -> Result<Setup, String> {
     let instance_root = f.instance.clone().or_else(|| {
-        ctx.config_file()
+        config::default_file()
             .and_then(|c| Config::load(&c).ok())
-            .and_then(|c| c.get(Key::Instance))
+            .and_then(|c| c.instance())
     });
     let instance = match instance_root {
         Some(root) => {
@@ -1011,19 +1000,19 @@ fn setup(ctx: &Context, verb: &str, f: &Flags) -> Result<Setup, String> {
         }
         None if f.profile.is_some() => {
             return Err(
-                "no Instance: pass --instance <dir> or run `raul config set storage.root <dir>`"
+                "no Instance: pass --instance <dir>, one of those that `raul config list` shows"
                     .into(),
             );
         }
         None => None,
     };
-    // The game an Instance plays is its base copy, as for `raul run`; the setting is only for runs without one.
+    // The game an Instance plays is its base copy, as for `raul-legacy run`; the setting is only for runs without one.
     let game = f
         .game
         .clone()
         .or_else(|| instance.as_ref().map(|(i, _)| i.config.base.clone()))
         .or_else(|| {
-            ctx.config_file()
+            config::default_file()
                 .and_then(|c| Config::load(&c).ok())
                 .and_then(|c| c.get(Key::GameNewVegas))
         })
@@ -1099,16 +1088,17 @@ fn setup(ctx: &Context, verb: &str, f: &Flags) -> Result<Setup, String> {
             suite: f.suite.clone().unwrap_or_default(),
             baseline: f.baseline.clone(),
             save_baseline: f.save_baseline.clone(),
-            window: f.window.unwrap_or_else(|| stored_window(ctx)),
+            window: f.window.unwrap_or_else(stored_window),
             ..Start::default()
         },
     })
 }
 
 /// The benchmark window the person's settings say; minimized when they say nothing.
-fn stored_window(ctx: &Context) -> BenchWindow {
-    ctx.settings_file().map_or_else(BenchWindow::default, |f| {
-        raul_core::update::Settings::load(&f).benchmark_window
+fn stored_window() -> BenchWindow {
+    use raul_core::update::Settings;
+    Settings::default_path().map_or_else(BenchWindow::default, |f| {
+        Settings::load(&f).benchmark_window
     })
 }
 
@@ -1120,8 +1110,8 @@ fn gamerun_present() -> bool {
 }
 
 #[allow(clippy::too_many_lines)]
-fn run_variants(ctx: &Context, f: &Flags, out: &mut dyn Write, err: &mut dyn Write) -> u8 {
-    let s = match setup(ctx, "run", f) {
+fn run_variants(f: &Flags, out: &mut dyn Write, err: &mut dyn Write) -> u8 {
+    let s = match setup("run", f) {
         Ok(s) => s,
         Err(why) => return refused(err, "run", &why),
     };
@@ -1160,14 +1150,14 @@ fn run_variants(ctx: &Context, f: &Flags, out: &mut dyn Write, err: &mut dyn Wri
     }
     let _ = writeln!(
         out,
-        "raul scene run: {} variant(s), pictures under {}",
+        "raul-legacy scene run: {} variant(s), pictures under {}",
         variants.len(),
         s.run_dir.display()
     );
     if s.start.no_cap {
         let _ = writeln!(
             out,
-            "raul scene run: no memory cap on the game start (--no-cap, or the capping program is not installed)"
+            "raul-legacy scene run: no memory cap on the game start (--no-cap, or the capping program is not installed)"
         );
     }
     let mut code = crate::OK;
@@ -1188,12 +1178,12 @@ fn run_variants(ctx: &Context, f: &Flags, out: &mut dyn Write, err: &mut dyn Wri
         start.variant.clone_from(&r.name);
         start.overlays = r.overlays;
         start.plugins = r.plugins;
-        let _ = writeln!(out, "raul scene run: {} ...", r.name);
+        let _ = writeln!(out, "raul-legacy scene run: {} ...", r.name);
         let c = go(&Request::Run(start), out, err);
         if c != crate::OK {
             let _ = writeln!(
                 err,
-                "raul scene run: variant {} did not finish; its folder is {}",
+                "raul-legacy scene run: variant {} did not finish; its folder is {}",
                 r.name,
                 s.run_dir.join(&r.name).display()
             );
@@ -1265,15 +1255,8 @@ fn profile_start(s: &Setup) -> Result<Start, String> {
 
 /// A soak, a sweep or a bench: one start over the Profile as it is (or the game's own data without an Instance).
 /// `name` is the command as the player typed it, for the lines it prints.
-fn one_start(
-    ctx: &Context,
-    verb: &str,
-    name: &str,
-    f: &Flags,
-    out: &mut dyn Write,
-    err: &mut dyn Write,
-) -> u8 {
-    let s = match setup(ctx, verb, f) {
+fn one_start(verb: &str, name: &str, f: &Flags, out: &mut dyn Write, err: &mut dyn Write) -> u8 {
+    let s = match setup(verb, f) {
         Ok(s) => s,
         Err(why) => return refused_as(err, name, &why),
     };

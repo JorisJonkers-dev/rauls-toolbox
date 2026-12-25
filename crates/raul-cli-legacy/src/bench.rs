@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: rauls-trusty-toolbox/raul-cli-legacy
-//! `raul bench`: run the standard suite and write `bench.json` and `bench.md`, or compare two reports.
+//! `raul-legacy bench`: run the standard suite and write `bench.json` and `bench.md`, or compare two reports.
 
 use std::io::Write;
 use std::path::PathBuf;
@@ -32,7 +32,7 @@ pub(crate) fn run(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> 
         .and_then(|()| std::fs::write(out_dir.join("bench.json"), format!("{json}\n")))
         .and_then(|()| std::fs::write(out_dir.join("bench.md"), report.to_markdown()));
     if let Err(e) = written {
-        let _ = writeln!(err, "raul bench: {}: {e}", out_dir.display());
+        let _ = writeln!(err, "raul-legacy bench: {}: {e}", out_dir.display());
         return crate::FOUND;
     }
     crate::write_or_fail(out, err, &report.to_markdown())
@@ -62,7 +62,7 @@ fn compare_command(args: &[String], out: &mut dyn Write, err: &mut dyn Write) ->
     match (read(base), read(head)) {
         (Ok(b), Ok(h)) => crate::write_or_fail(out, err, &compare(&b, &h, threshold).to_markdown()),
         (Err(e), _) | (_, Err(e)) => {
-            let _ = writeln!(err, "raul bench compare: {e}");
+            let _ = writeln!(err, "raul-legacy bench compare: {e}");
             crate::FOUND
         }
     }

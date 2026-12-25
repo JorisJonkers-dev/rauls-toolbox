@@ -21,47 +21,7 @@ const ALLOWED: &[(&str, &str)] = &[
         "kills the built raul binary in the middle of a run",
     ),
     (
-        "raul-cli-legacy/tests/addons.rs",
-        "runs the built raul binary as a black box",
-    ),
-    (
-        "raul-cli-legacy/tests/modlist.rs",
-        "runs the built raul binary as a black box",
-    ),
-    (
-        "raul-cli-legacy/tests/stable.rs",
-        "runs the built raul binary as a black box",
-    ),
-    (
-        "raul-cli-legacy/tests/versions.rs",
-        "runs the built raul binary as a black box",
-    ),
-    (
-        "raul-cli-legacy/tests/plugins_move.rs",
-        "runs the built raul binary as a black box",
-    ),
-    (
-        "raul-cli-legacy/tests/modlist_export.rs",
-        "runs the built raul binary as a black box",
-    ),
-    (
-        "raul-cli-legacy/tests/modlist_fill.rs",
-        "runs the built raul binary as a black box",
-    ),
-    (
-        "raul-cli-legacy/tests/modlist_install.rs",
-        "runs the built raul binary as a black box",
-    ),
-    (
-        "raul-cli-legacy/tests/modlist_fomod.rs",
-        "runs the built raul binary as a black box",
-    ),
-    (
         "raul-cli-legacy/tests/cli.rs",
-        "runs the built raul binary as a black box",
-    ),
-    (
-        "raul-cli-legacy/tests/config.rs",
         "runs the built raul binary as a black box",
     ),
     (
@@ -71,30 +31,6 @@ const ALLOWED: &[(&str, &str)] = &[
     (
         "raul-cli-legacy/tests/scene.rs",
         "runs the built raul binary as a black box, with a fake scene tool",
-    ),
-    (
-        "raul-cli-legacy/tests/lod.rs",
-        "runs the built raul binary as a black box",
-    ),
-    (
-        "raul-cli-legacy/tests/staging.rs",
-        "runs the built raul binary as a black box",
-    ),
-    (
-        "raul-cli-legacy/tests/lod_generate.rs",
-        "runs the built raul binary as a black box",
-    ),
-    (
-        "raul-cli-legacy/tests/lod_settings.rs",
-        "runs the built raul binary as a black box",
-    ),
-    (
-        "raul-cli-legacy/tests/lod_stop.rs",
-        "runs the built raul binary as a black box, to make the Instance",
-    ),
-    (
-        "raul-cli-legacy/tests/ttw.rs",
-        "runs the built raul binary and sends it SIGINT to test cancellation",
     ),
 ];
 

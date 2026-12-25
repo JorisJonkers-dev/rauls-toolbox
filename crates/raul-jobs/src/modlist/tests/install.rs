@@ -646,6 +646,20 @@ fn a_mod_that_waited_goes_in_when_the_person_answered() {
 }
 
 #[test]
+fn an_answer_of_the_list_that_is_gone_waits_for_the_person_and_the_rest_goes_in() {
+    let list = five().replace("name = \"Red\"", "name = \"Green\"");
+    let world = empty_profile(&list);
+    world.write("downloads/Signs.zip", &with_plugin("Signs"));
+    world.write("downloads/Paint.zip", &paint());
+    let done = world.installs(&json!({}));
+    let waits = &done.value["waiting"][0];
+    assert_eq!(waits["id"], "paint", "{}", done.text);
+    let why = waits["why"].as_str().unwrap();
+    assert!(why.contains("no longer offers `Green`"), "{why}");
+    assert_eq!(world.lines("modlist.txt"), ["+Signs", "-Ways_separator"]);
+}
+
+#[test]
 fn an_installer_is_asked_when_its_turn_comes_and_not_only_before_the_first_mod() {
     let asks = String::from_utf8(ASKS_WITH_SIGNS.to_vec()).unwrap();
     let list = r#"

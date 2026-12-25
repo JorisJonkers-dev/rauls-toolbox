@@ -56,9 +56,6 @@ pub struct Store {
     pub schema_version: u32,
     /// The id of the version the profile is on, `None` before the first save.
     pub current: Option<String>,
-    /// `path -> SHA-256` of the tracked files as the Toolbox first saw the profile, for a profile with no version.
-    #[serde(default)]
-    pub baseline: Option<BTreeMap<String, String>>,
     /// The versions, oldest first.
     pub versions: Vec<Version>,
 }
@@ -68,7 +65,6 @@ impl Default for Store {
         Self {
             schema_version: SCHEMA,
             current: None,
-            baseline: None,
             versions: Vec::new(),
         }
     }
@@ -293,14 +289,14 @@ pub struct Status {
     pub versions: Vec<Version>,
     /// The version the profile is on.
     pub current: Option<Version>,
-    /// `Some(true)` when tracked files differ from the current version (or, before the first save, from the
-    /// baseline); `None` when there is nothing to compare with.
+    /// `Some(true)` when tracked files differ from the current version; `None` before the first save, when there is
+    /// nothing to compare with.
     pub changed: Option<bool>,
     /// The files that differ.
     pub differences: Vec<Difference>,
 }
 
-/// Compares the profile with its current version, or with its baseline before the first save. Reads only.
+/// Compares the profile with its current version. Reads only.
 ///
 /// # Errors
 /// `unreadable` for a list file or a snapshot that cannot be read, `no_profile` for an unknown profile.
@@ -315,10 +311,10 @@ pub fn status(instance: &NvmodInstance, profile: &str) -> Result<Status, Refusal
     }
     let now = hash_profile(&dir)?;
     let current = store.current_version().cloned();
-    let saved = match &current {
-        Some(v) => Some(manifest_hashes(instance, profile, &v.snapshot)?),
-        None => store.baseline.clone(),
-    };
+    let saved = current
+        .as_ref()
+        .map(|v| manifest_hashes(instance, profile, &v.snapshot))
+        .transpose()?;
     let differences = saved
         .as_ref()
         .map_or_else(Vec::new, |s| differences(s, &now));
@@ -343,20 +339,6 @@ fn manifest_hashes(
         .filter(|f| !f.path.contains('/'))
         .map(|f| (f.path, f.sha256))
         .collect())
-}
-
-/// Notes the profile as the Toolbox first saw it, for a profile with no version and no baseline yet. Nothing
-/// is made a version.
-///
-/// # Errors
-/// As [`status`].
-pub fn record_baseline(instance: &NvmodInstance, profile: &str) -> Result<(), Refusal> {
-    let mut store = load(&instance.root, profile)?;
-    if store.baseline.is_some() || !store.versions.is_empty() {
-        return Ok(());
-    }
-    store.baseline = Some(hash_profile(&instance.profile_dir(profile))?);
-    write(&instance.root, profile, &store)
 }
 
 /// The setup signature of the profile as it is now: its enabled mods in order, whether it uses TTW, and its
@@ -417,7 +399,6 @@ pub fn save(
         .and_then(|()| {
             store.versions.push(version.clone());
             store.current = Some(version.id.clone());
-            store.baseline = None;
             write(&instance.root, profile, &store)
         });
     if let Err(e) = done {
@@ -521,7 +502,7 @@ pub struct Plan {
     pub version: Version,
     /// Mods the version lists whose folder is gone from the Instance.
     pub missing_mods: Vec<String>,
-    /// Tracked files differ from the current version (or the baseline), so a revert drops those changes.
+    /// Tracked files differ from the current version, so a revert drops those changes.
     pub drops_changes: bool,
 }
 
@@ -1130,7 +1111,7 @@ mod tests {
     fn a_saved_version_is_unchanged_until_a_file_differs_and_undoing_the_edit_clears_it() {
         let f = Fixture::new();
         let i = f.instance();
-        assert_eq!(status(&i, "Default").unwrap().changed, None, "no baseline");
+        assert_eq!(status(&i, "Default").unwrap().changed, None);
         let v = save(&i, "Default", "  First setup ", T0).unwrap();
         assert_eq!(v.name, "First setup");
         let s = status(&i, "Default").unwrap();
@@ -1301,24 +1282,6 @@ mod tests {
         let f = Fixture::new();
         let i = f.instance();
         assert_eq!(discard(&i, "Default", T0).unwrap_err().code, "no_version");
-    }
-
-    #[test]
-    fn a_baseline_lets_the_first_change_show_before_any_version_exists() {
-        let f = Fixture::new();
-        let i = f.instance();
-        record_baseline(&i, "Default").unwrap();
-        assert_eq!(status(&i, "Default").unwrap().changed, Some(false));
-        f.modlist("+Beta\n");
-        assert_eq!(status(&i, "Default").unwrap().changed, Some(true));
-        record_baseline(&i, "Default").unwrap();
-        assert_eq!(
-            status(&i, "Default").unwrap().changed,
-            Some(true),
-            "a second look does not move the baseline"
-        );
-        save(&i, "Default", "First", T0).unwrap();
-        assert!(load(&f.root(), "Default").unwrap().baseline.is_none());
     }
 
     #[test]

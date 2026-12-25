@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: rauls-trusty-toolbox/raul-cli-legacy
-//! The in-engine benchmark as a call the window makes and a document the command line prints: `raul bench game` over a
+//! The in-engine benchmark as a call the window makes and a document the command line prints: `raul-legacy bench game` over a
 //! built-in suite, read back from the engine's summary file.
 //!
 //! The numbers a person wants (average frames per second, the 1 % low, the frame time) are only in the engine's
-//! `summary.json`; [`parse_summary`] reads them, and `raul bench game summary <file>` prints them as one JSON document.
+//! `summary.json`; [`parse_summary`] reads them, and `raul-legacy bench game summary <file>` prints them as one JSON document.
 
 use super::{Flags, Halt, SceneLauncher, lib_start, profile_start, setup, soak_request};
 use fork_scene::tool;
-use raul_core::context::Context;
 use raul_core::update::BenchWindow;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -237,7 +236,7 @@ pub fn parse_summary(text: &str) -> Result<BenchSummary, String> {
     })
 }
 
-/// `raul bench game summary <file>`: the numbers of a summary file as one JSON document.
+/// `raul-legacy bench game summary <file>`: the numbers of a summary file as one JSON document.
 pub(crate) fn print_summary(
     file: &Path,
     out: &mut dyn std::io::Write,
@@ -252,7 +251,7 @@ pub(crate) fn print_summary(
             crate::OK
         }
         Err(why) => {
-            let _ = writeln!(err, "raul bench game: {why}");
+            let _ = writeln!(err, "raul-legacy bench game: {why}");
             crate::REFUSED
         }
     }
@@ -274,13 +273,12 @@ pub enum BenchEnd {
 /// Why the benchmark could not be started or could not go on: no game folder, no engine in this build, the game lock is
 /// held, or the run left no summary.
 pub fn bench_built_in(
-    ctx: &Context,
     instance: Option<&Path>,
     profile: Option<&str>,
     suite: &str,
     stop: &(dyn Fn() -> bool + Sync),
 ) -> Result<BenchEnd, String> {
-    bench_built_in_observed(ctx, instance, profile, suite, stop, &mut |_, _| {})
+    bench_built_in_observed(instance, profile, suite, stop, &mut |_, _| {})
 }
 
 /// The places of the built-in `suite`, if it is one and has any.
@@ -342,7 +340,6 @@ impl Places {
 /// # Errors
 /// As [`bench_built_in`].
 pub fn bench_built_in_observed(
-    ctx: &Context,
     instance: Option<&Path>,
     profile: Option<&str>,
     suite: &str,
@@ -350,7 +347,6 @@ pub fn bench_built_in_observed(
     progress: &mut dyn FnMut(u32, u32),
 ) -> Result<BenchEnd, String> {
     bench_built_in_live(
-        ctx,
         instance,
         profile,
         suite,
@@ -370,7 +366,6 @@ pub fn bench_built_in_observed(
 /// As [`bench_built_in`].
 #[allow(clippy::too_many_arguments)]
 pub fn bench_built_in_live(
-    ctx: &Context,
     instance: Option<&Path>,
     profile: Option<&str>,
     suite: &str,
@@ -388,7 +383,7 @@ pub fn bench_built_in_live(
         settings: settings.cloned(),
         ..Flags::default()
     };
-    let s = setup(ctx, "bench", &flags)?;
+    let s = setup("bench", &flags)?;
     let start = profile_start(&s)?;
     let Some(lock) = start.lock.clone() else {
         return Err("a bench needs the game lock file (a data folder for raul)".into());
@@ -738,8 +733,7 @@ mod tests {
 
     #[test]
     fn a_benchmark_over_a_profile_that_is_not_there_is_refused_before_any_start() {
-        let ctx = Context::new();
-        let r = bench_built_in(&ctx, None, Some("nope"), "quick", &|| false);
+        let r = bench_built_in(None, Some("nope"), "quick", &|| false);
         assert!(r.is_err());
     }
 }

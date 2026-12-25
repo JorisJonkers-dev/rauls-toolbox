@@ -92,10 +92,10 @@ a job has started a program through the seam, `raul` waits until that has ended,
 | [`raul-engine-nvengine`](../../crates/raul-engine-nvengine/) | adapter | Starts an engine program that speaks `nvplay-contract`, and stops it so that the game can save. |
 | [`raul-runner`](../../crates/raul-runner/) | service | The one subprocess runner of the Toolbox: argument vector, timeout, output cap, scrubbed environment, streaming mode. The timeout and the grace period of a stop are decided by pure rules (`watch`) that read a `Monotonic` clock, so tests move time themselves. |
 | [`raul-modlist`](../../crates/raul-modlist/) | service | Mod lists: the raul-modlist/1 format, its parser, validation, export, the picks of asset groups a list carries and the install plan. |
-| [`raul-drivers`](../../crates/raul-drivers/) | seeded | The drivers of the TTW and LOD components, the add-ons, the LOD settings, the raul-events stream, and the contracts/ of Raul's documents. |
-| [`raul-bench`](../../crates/raul-bench/) | seeded | The raul bench suite: load-order sort, plugin reading and a mod install timed on synthetic fixtures. |
-| [`raul-core`](../../crates/raul-core/) | seeded | Orchestration of Raul: game detection, the setup pipeline and its journal, configuration, the pinned masterlist, update and self-update, contracts. Tokens are not stored in a secret store on Linux in this build (three unmaintained packages behind the Secret Service store); see its README. |
-| [`raul-cli-legacy`](../../crates/raul-cli-legacy/) | app | The command line of the old Toolbox (program `raul-legacy`), kept beside `raul-cli`; `raul scene` and `raul bench game` wait for the engine's scene library. |
+| [`raul-drivers`](../../crates/raul-drivers/) | seeded | The drivers of the TTW and LOD components, the add-ons and the LOD settings. |
+| [`raul-bench`](../../crates/raul-bench/) | seeded | The suite of `raul-legacy bench`: load-order sort, plugin reading and a mod install timed on synthetic fixtures. |
+| [`raul-core`](../../crates/raul-core/) | seeded | Orchestration of Raul: the setup pipeline and its journal, the pinned masterlist, engine builds, saved versions, update and self-update. Tokens are not stored in a secret store on Linux in this build (three unmaintained packages behind the Secret Service store); see its README. |
+| [`raul-cli-legacy`](../../crates/raul-cli-legacy/) | app | The program `raul-legacy`: it plays, measures and tests nv-rs until `raul play` can start that engine, and refuses every other word with the command of `raul`. `scene`, `stability` and `bench game` wait for the engine's scene library. |
 | [`raul-testkit`](../../crates/raul-testkit/) | testkit | The ids of the feature catalogue `catalogue/raul/`, for `covers(...)` in tests. |
 
 ## Tests

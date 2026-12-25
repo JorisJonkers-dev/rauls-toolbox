@@ -26,11 +26,6 @@ pub const MPI_HEADER: [u8; 4] = *b"BSA\0";
 /// Where the download comes from, for the messages.
 pub const DOWNLOAD_FROM: &str = "taleoftwowastelands.com";
 
-/// The start of the name of the download (`Tale of Two Wastelands 3.4-133-3.4.0-2026.06.11-[mod.pub].7z`), which is
-/// only a hint for finding it: a search may look at an archive with this name first, but what decides is what the
-/// archive holds.
-pub const DOWNLOAD_NAME_START: &str = "Tale of Two Wastelands";
-
 /// Decoder memory allowed while reading the names of a 7z archive, in KiB (the extractor's own bound).
 const LIST_MEMORY_KB: usize = 512 * 1024;
 

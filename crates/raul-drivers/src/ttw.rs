@@ -11,8 +11,8 @@ pub mod package;
 use std::path::PathBuf;
 
 pub use driver::{
-    Checked, DEFAULT_TIMEOUT, Outcome, TTWRIGHT, TTWRIGHT_EVENTS_VERSION, Target, TtwRequest,
-    WORK_DIR, base_of, check, exit_code, install, install_with_stop, refused, unfinished,
+    Checked, DEFAULT_TIMEOUT, Outcome, TTWRIGHT, Target, TtwRequest, WORK_DIR, base_of, check,
+    exit_code, install, install_with_stop, refused, unfinished,
 };
 pub use inspect::inspect;
 
@@ -114,10 +114,4 @@ pub enum TtwErrorCode {
     Cancelled,
     /// ttwright succeeded but adding its output to the Instance failed and was rolled back (exit code 4).
     AddModFailed,
-}
-
-/// The JSON Schema of [`TtwResult`], as `contracts/raul-ttw-result.v1.json` holds it.
-#[must_use]
-pub fn schema() -> String {
-    crate::schema_text(&schemars::schema_for!(TtwResult))
 }

@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "The command line of the old Toolbox: the Toolbox's own commands plus every nvmod command, kept beside the new raul-cli."
+description = "The program raul-legacy: it plays, tests and measures nv-rs until `raul play` can start that engine."
 
 [lib]
 name = "raul_cli_legacy"
@@ -21,45 +21,33 @@ role = "app"
 
 [features]
 default = []
-# `raul scene` and `raul bench game` need the scene library of the engine (`fork-scene`), which is not in this
-# repository. TODO(owner): bring the library, add it as a dependency and make this feature pull it in.
-scene = []
+# `raul-legacy scene`, `stability` and `bench game` need the scene library of the engine (`fork-scene`), which is not in
+# this repository. TODO(owner): bring the library, add it as a dependency and make this feature pull it in.
+scene = ["dep:nvmod-deploy", "dep:nvmod-sort", "dep:serde"]
 
 [dependencies]
-nvbase-paths = { path = "../nvbase-paths" }
-ctrlc = { workspace = true, features = ["termination"] }
-loot-core = { path = "../loot-core" }
-nvbase-fetch = { path = "../nvbase-fetch" }
-nvbase-fetch-curl = { path = "../nvbase-fetch-curl" }
-nvbase-jobs = { path = "../nvbase-jobs" }
+nvdiag-log = { path = "../nvdiag-log" }
 nvmod-api = { path = "../nvmod-api" }
-nvmod-cli = { path = "../nvmod-cli" }
-nvmod-deploy = { path = "../nvmod-deploy" }
-nvmod-install = { path = "../nvmod-install" }
+nvmod-deploy = { path = "../nvmod-deploy", optional = true }
 nvmod-instance = { path = "../nvmod-instance" }
 nvmod-plan = { path = "../nvmod-plan" }
-nvmod-sort = { path = "../nvmod-sort" }
+nvmod-profile = { path = "../nvmod-profile" }
+nvmod-sort = { path = "../nvmod-sort", optional = true }
 raul-bench = { path = "../raul-bench" }
 raul-core = { path = "../raul-core" }
 raul-drivers = { path = "../raul-drivers" }
-raul-modlist = { path = "../raul-modlist" }
 raul-runner = { path = "../raul-runner" }
-serde.workspace = true
+serde = { workspace = true, optional = true }
 serde_json.workspace = true
+tracing.workspace = true
 workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
 
 [dev-dependencies]
 nvbase-process = { path = "../nvbase-process" }
-nvbase-keys = { path = "../nvbase-keys" }
-jsonschema.workspace = true
-lodwright-api = { path = "../lodwright-api" }
-lodwright-testkit = { path = "../lodwright-testkit" }
 nvdata-testkit = { path = "../nvdata-testkit" }
 nvmod-testkit = { path = "../nvmod-testkit" }
+raul-jobs = { path = "../raul-jobs" }
 raul-testkit = { path = "../raul-testkit" }
-sevenz-rust2 = { workspace = true, features = ["compress"] }
-toml.workspace = true
-ttwright-testkit = { path = "../ttwright-testkit" }
 
 [lints]
 workspace = true

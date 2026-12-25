@@ -5,7 +5,36 @@
 use raul_testkit as _;
 
 use raul_modlist::ModList;
-use raul_modlist::install::{Place, plan_install};
+use raul_modlist::install::{Chosen, InstallPlan, Place, plan_install_with, wants_of};
+use raul_modlist::matcher::{NoLookup, assign};
+use raul_modlist::watch::Candidate;
+
+/// The steps for an Instance that has the Mods `present` and the files `archives`, which are known by their names.
+fn plan_install(list: &ModList, present: &[String], archives: &[String]) -> InstallPlan {
+    let files: Vec<Candidate> = archives
+        .iter()
+        .map(|name| Candidate {
+            name: name.clone(),
+            size: 0,
+        })
+        .collect();
+    let wants = wants_of(list);
+    let outcome = assign(&wants, &files, &mut |_| None, &NoLookup);
+    let chosen = outcome
+        .matches
+        .iter()
+        .map(|m| {
+            (
+                m.id.clone(),
+                Chosen {
+                    archive: files[m.file].name.clone(),
+                    by: m.by,
+                },
+            )
+        })
+        .collect();
+    plan_install_with(list, present, &chosen)
+}
 
 const LIST: &str = r#"
 schema = "raul-modlist/1"

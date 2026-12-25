@@ -34,9 +34,8 @@ reason = "a rule of the code, not something a player can do"
 [[item]]
 id = "no_command_text"
 title = "Show no command line on any page"
-status = "implemented"
-reach = "old programs"
-notes = "It is about the pages of the window, which works only with its demo."
+status = "missing"
+notes = "The old window had it. The window in apps/raul-desktop is checked for it page by page."
 
 [[item]]
 id = "no_shell"

@@ -31,7 +31,11 @@ pub trait NamesInstance {
 struct OnInstance {
     env: Env,
     entry: Box<dyn Job>,
+    beside: Beside,
 }
+
+/// Whether the command that holds the Instance now leaves this request alone, so that both can go on.
+pub(crate) type Beside = fn(&KnownInstance, &Value) -> bool;
 
 impl OnInstance {
     /// Writes the name of the Instance that `request` means into it. The plan then says which Instance it is for, also
@@ -49,6 +53,9 @@ impl OnInstance {
     /// The same, with the lock of that Instance.
     fn lock(&self, request: Value) -> Result<(Value, Box<dyn Held>), Failure> {
         let (request, instance) = self.named(request)?;
+        if (self.beside)(instance, &request) {
+            return Ok((request, Box::new(())));
+        }
         let held = self
             .env
             .lock(&instance.folder, &self.entry.spec().command())?;
@@ -220,6 +227,36 @@ where
     P: Serialize + DeserializeOwned + 'static,
     O: Serialize + 'static,
 {
+    on_instance_beside(env, spec, |_, _| false, plan, apply, text, verdict)
+}
+
+/// [`on_instance`] for a job that a certain long command does not keep waiting: while `beside` says that this command
+/// holds the Instance, the job runs without the lock.
+pub(crate) fn on_instance_beside<R, P, O>(
+    env: &Env,
+    spec: JobSpec,
+    beside: Beside,
+    plan: impl Fn(
+        &KnownInstance,
+        &R,
+        &mut dyn ProgressSink,
+        &CancelToken,
+    ) -> Outcome<Planned<P>, Failure>
+    + Send
+    + Sync
+    + 'static,
+    apply: impl Fn(&KnownInstance, R, P, &mut dyn ProgressSink, &CancelToken) -> Outcome<O, Failure>
+    + Send
+    + Sync
+    + 'static,
+    text: fn(&O) -> String,
+    verdict: fn(&O) -> Verdict,
+) -> Result<Arc<dyn Job>, SpecError>
+where
+    R: NamesInstance + DeserializeOwned + 'static,
+    P: Serialize + DeserializeOwned + 'static,
+    O: Serialize + 'static,
+{
     let problem = |text: &str| SpecError(format!("{}: {text}", spec.name));
     if spec.param(PARAM).is_none() {
         return Err(problem("a job on an Instance has a parameter `instance`"));
@@ -247,6 +284,7 @@ where
     Ok(Arc::new(OnInstance {
         env: env.clone(),
         entry: Box::new(entry),
+        beside,
     }))
 }
 

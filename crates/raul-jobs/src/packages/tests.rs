@@ -123,7 +123,9 @@ fn clean(world: &World, text: &str) -> String {
 fn install_shows_its_plan_installs_and_undo_removes_the_mod_again() {
     let world = World::new();
     let request = json!({"archive": world.roads()});
+    let before = nvmod_testkit::snapshot(&world.folder());
     let plan = world.plan(&["mods", "install"], request);
+    assert_eq!(nvmod_testkit::snapshot(&world.folder()), before);
     assert_eq!(
         plan.changes,
         [

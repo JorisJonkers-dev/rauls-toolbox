@@ -50,9 +50,3 @@ fn require_every_property(value: &mut serde_json::Value) {
         _ => {}
     }
 }
-
-/// The folder of nvmod's run logs: `NVMOD_STATE_DIR/logs`, or the state folder of the system.
-#[must_use]
-pub fn run_log_dir() -> std::path::PathBuf {
-    nvdiag_log::logs_dir(&nvdiag_log::state_dir())
-}

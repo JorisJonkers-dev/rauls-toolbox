@@ -24,16 +24,13 @@ nvbase-jobs = { path = "../nvbase-jobs" }
 nvbase-keys = { path = "../nvbase-keys" }
 nvbase-paths = { path = "../nvbase-paths" }
 nvdata-loadorder = { path = "../nvdata-loadorder" }
-nvdata-pe = { path = "../nvdata-pe" }
 nvdata-text = { path = "../nvdata-text" }
 nvmod-api = { path = "../nvmod-api" }
 nvmod-backup = { path = "../nvmod-backup" }
-nvmod-deploy = { path = "../nvmod-deploy" }
 nvmod-journal = { path = "../nvmod-journal" }
 nvmod-mo2 = { path = "../nvmod-mo2" }
 nvmod-instance = { path = "../nvmod-instance" }
 nvmod-plan = { path = "../nvmod-plan" }
-nvplay-contract = { path = "../nvplay-contract" }
 nvplay-install = { path = "../nvplay-install" }
 raul-drivers = { path = "../raul-drivers" }
 raul-modlist = { path = "../raul-modlist" }
@@ -63,8 +60,6 @@ serde_json.workspace = true
 [dev-dependencies]
 jsonschema.workspace = true
 nvdata-testkit = { path = "../nvdata-testkit" }
-nvmod-core = { path = "../nvmod-core" }
-nvmod-doctor = { path = "../nvmod-doctor" }
 nvmod-testkit = { path = "../nvmod-testkit" }
 raul-testkit = { path = "../raul-testkit" }
 

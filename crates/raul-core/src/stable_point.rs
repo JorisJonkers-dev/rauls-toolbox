@@ -201,21 +201,6 @@ pub fn record(root: &Path, profile: &str, now: u64) -> Result<StablePoint, Refus
     Ok(point)
 }
 
-/// [`record`] for the Instance's default profile: what a passed stability test in the window does.
-///
-/// # Errors
-/// As [`resolve_profile`] and [`record`].
-pub fn record_default(root: &Path, now: u64) -> Result<StablePoint, Refusal> {
-    let profile = resolve_profile(root, None)?;
-    record(root, &profile, now)
-}
-
-/// Whether the default profile has a stable point that a revert can reach now.
-#[must_use]
-pub fn reachable_default(root: &Path) -> bool {
-    resolve_profile(root, None).is_ok_and(|profile| plan(root, &profile).is_ok())
-}
-
 fn setup_now(root: &Path, profile: &str) -> String {
     profile_signature(&root.join("profiles").join(profile))
 }

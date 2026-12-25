@@ -103,12 +103,6 @@ impl Pattern {
         let mut taken = None;
         fit(&self.tokens, &name, &mut taken).then_some(taken)
     }
-
-    /// Whether the pattern has a `{version}` in it.
-    #[must_use]
-    pub fn has_version(&self) -> bool {
-        self.tokens.contains(&Token::Version)
-    }
 }
 
 fn fit(tokens: &[Token], name: &[char], taken: &mut Option<String>) -> bool {

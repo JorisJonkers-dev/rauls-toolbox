@@ -12,6 +12,7 @@ use lodwright_testkit::probe_nif::NifBuilder;
 use lodwright_testkit::world::{SyntheticWorld, world_plugin};
 use nvbase_jobs::{CancelToken, Event, FailureKind, NoProgress, Outcome};
 use nvmod_testkit::{BaseBuilder, snapshot};
+use raul_drivers::lod::RunLock;
 use raul_job::{Done, ExitCode, Face, Format, Job, Plan, Rendered, render, run_guarded};
 use serde_json::{Value, json};
 
@@ -646,6 +647,10 @@ fn the_generated_mod_is_listed_with_its_state() {
         "{}",
         listed.stdout
     );
+    done(run(&s.generate(), json!({})));
+    let listed = s.printed(&["lod", "mods"], json!({})).stdout;
+    assert!(listed.ends_with(", up to date\n"), "{listed}");
+    assert_eq!(listed.matches("Generated LOD").count(), 1, "{listed}");
 }
 
 #[test]
@@ -703,6 +708,130 @@ fn a_setting_is_changed_after_a_plan_and_a_reset_can_be_undone() {
     assert_eq!(s.settings_text(), kept);
     let none = s.printed(&["lod", "settings", "undo"], json!({}));
     assert_eq!(none.code, ExitCode::Refused, "{none:?}");
+}
+
+#[test]
+fn a_setting_is_changed_while_a_run_goes_and_is_for_the_next_run() {
+    let s = Scratch::new();
+    let _instance = s.env.lock(&s.instance(), "lod generate").unwrap();
+    let set = || {
+        s.printed(
+            &["lod", "settings", "set"],
+            json!({"key": "threads", "value": ["1"]}),
+        )
+    };
+    let other = set();
+    assert_eq!(other.code, ExitCode::Refused, "in use by something else");
+    let _run = RunLock::try_acquire(&s.instance(), "Default").unwrap();
+    let shown = set();
+    assert_eq!(shown.code, ExitCode::Ok, "{shown:?}");
+    assert!(
+        shown.stdout.contains("Changes apply to the next run."),
+        "{}",
+        shown.stdout
+    );
+    assert!(s.settings_text().contains("threads = 1"));
+}
+
+#[test]
+fn a_run_is_refused_in_a_git_folder_and_next_to_another_run() {
+    let s = Scratch::new();
+    let before = s.files();
+    std::fs::create_dir(s.path(".git")).unwrap();
+    let shown = s.printed(&["lod", "generate"], json!({}));
+    assert_eq!(shown.code, ExitCode::Refused, "{shown:?}");
+    assert!(shown.stderr.contains("git"), "{}", shown.stderr);
+    std::fs::remove_dir(s.path(".git")).unwrap();
+    let running = RunLock::try_acquire(&s.instance(), "Default").unwrap();
+    let why = refusal(run(&s.generate(), json!({})));
+    assert!(why.summary.contains("already going"), "{why}");
+    drop(running);
+    assert!(before == s.files());
+}
+
+#[test]
+fn a_new_lod_that_cannot_go_in_leaves_the_old_one() {
+    let s = Scratch::new();
+    done(run(&s.generate(), json!({})));
+    let list = s.instance().join("profiles/Default/modlist.txt");
+    let kept = || {
+        let list = std::fs::read_to_string(&list).unwrap();
+        (snapshot(&s.instance().join("mods")), list)
+    };
+    let before = kept();
+    // A Mod with an installer cannot go in without answers, and the generator keeps a file that it did not make.
+    write(
+        &s.instance(),
+        ".raul/lod/Default/out/fomod/ModuleConfig.xml",
+        b"<config/>",
+    );
+    s.settings("[output]\nland_textures = false\nobjects = false\ntrees = false\nwater = false\n");
+    let why = refusal(run(&s.generate(), json!({})));
+    assert_eq!(why.kind, FailureKind::Failed, "{why}");
+    assert!(before == kept(), "the old LOD is as it was");
+}
+
+#[test]
+fn a_new_lod_has_the_place_the_state_and_the_notes_of_the_one_before() {
+    let s = Scratch::new();
+    done(run(&s.generate(), json!({})));
+    let list = "profiles/Default/modlist.txt";
+    let mods = s.instance().join("mods");
+    let off = |name: &str| format!("{HEADER}+Core\r\n-{name}\r\n");
+    write(&s.instance(), list, off(MOD).as_bytes());
+    let meta = std::fs::read_to_string(mods.join(MOD).join("meta.ini")).unwrap();
+    let meta = meta.replacen("[General]", "[General]\ncategory=\"5,\"", 1);
+    write(&mods.join(MOD), "meta.ini", meta.as_bytes());
+    let again = |water: bool| {
+        s.settings(&format!(
+            "[output]\nland_textures = false\nobjects = false\ntrees = false\nwater = {water}\n"
+        ));
+        done(run(&s.generate(), json!({})));
+        let listed = std::fs::read_to_string(s.instance().join(list)).unwrap();
+        assert_eq!(listed, off(MOD));
+        let meta = std::fs::read_to_string(mods.join(MOD).join("meta.ini")).unwrap();
+        assert!(meta.contains("category=\"5,\""), "{meta}");
+    };
+    again(false);
+    // Every Profile had its LOD under one name once. That Mod becomes the one of the Profile.
+    let shared = raul_drivers::lod::LEGACY_MOD_NAME;
+    std::fs::rename(mods.join(MOD), mods.join(shared)).unwrap();
+    write(&s.instance(), list, off(shared).as_bytes());
+    again(true);
+    assert!(!mods.join(shared).exists());
+}
+
+#[test]
+fn the_plugin_of_packed_lod_stays_on_at_the_end_and_needs_a_free_place() {
+    let s = Scratch::new();
+    let file = |name: &str| s.instance().join("profiles").join("Default").join(name);
+    let last = |name: &str| {
+        let text = std::fs::read_to_string(file(name)).unwrap();
+        text.lines().last().unwrap_or_default().to_owned()
+    };
+    for water in [true, false] {
+        s.settings(&format!(
+            "[output]\nland_textures = false\nobjects = false\ntrees = false\nwater = {water}\n"
+        ));
+        done(run(&s.generate(), json!({})));
+        assert_eq!(last("plugins.txt"), "Lodwright LOD.esp");
+        assert_eq!(last("loadorder.txt"), "Lodwright LOD.esp");
+    }
+    let s = Scratch::new();
+    let many: String = (0..254).fold(String::new(), |all, n| all + &format!("Made{n}.esp\r\n"));
+    for name in ["plugins.txt", "loadorder.txt"] {
+        let text = format!("{HEADER}FalloutNV.esm\r\n{many}");
+        write(
+            &s.instance(),
+            &format!("profiles/Default/{name}"),
+            text.as_bytes(),
+        );
+    }
+    let why = refusal(
+        s.generate()
+            .plan(json!({}), &mut NoProgress, &CancelToken::new()),
+    );
+    assert!(why.summary.contains("no room"), "{why}");
 }
 
 #[test]

@@ -27,11 +27,6 @@ pub const NO_KEYRING_VAR: &str = "RAUL_NO_KEYRING";
 /// Opens the OS keyring in a debug build, which otherwise leaves it closed.
 pub const USE_KEYRING_VAR: &str = "RAUL_USE_KEYRING";
 
-/// The first argument of a `raul` that a parent started and handed the key to: the key follows on standard input as one
-/// line (an empty line says the parent has none). The flag holds no secret. A command run by hand has no such flag and
-/// reads the keyring itself.
-pub const KEY_ON_STDIN_FLAG: &str = "--key-on-stdin";
-
 /// Where a key was found, or stored.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum KeySource {
@@ -71,42 +66,6 @@ fn keyring_switched_off() -> bool {
 #[derive(Debug, Default, Clone, Copy)]
 pub struct KeyringStore;
 
-/// What the parent process handed over, set once before the keyring is first used (see [`hand_over`]).
-static HANDED: std::sync::OnceLock<Option<Secret>> = std::sync::OnceLock::new();
-
-/// Hands this process the key its parent already holds (`None`: the parent has none), so the keyring is never opened
-/// here: [`KeyringStore`] answers with it. Returns `false` when the keyring was already used or a key was already
-/// handed over, and then nothing changes.
-pub fn hand_over(answer: Option<Secret>) -> bool {
-    if KeyringStore::used() {
-        return false;
-    }
-    HANDED.set(answer).is_ok()
-}
-
-/// What a parent writes to a child's standard input to hand it the key: the key and a newline, or just a newline.
-#[must_use]
-pub fn handoff_bytes(answer: Option<&Secret>) -> Vec<u8> {
-    let mut bytes = answer.map_or_else(Vec::new, |s| s.expose().as_bytes().to_vec());
-    bytes.push(b'\n');
-    bytes
-}
-
-/// Reads what [`handoff_bytes`] wrote: one line, the key or nothing.
-///
-/// # Errors
-/// [`KeyError::Unavailable`] when standard input cannot be read, [`KeyError::Invalid`] when the line is not a key.
-pub fn read_handoff(input: &mut dyn std::io::BufRead) -> Result<Option<Secret>, KeyError> {
-    let mut line = String::new();
-    input
-        .read_line(&mut line)
-        .map_err(|e| KeyError::Unavailable(format!("the handed-over key cannot be read: {e}")))?;
-    if line.trim().is_empty() {
-        return Ok(None);
-    }
-    Secret::new(&line).map(Some)
-}
-
 /// The most of standard input that is read for a key, in bytes. No key is that long.
 const MOST_TYPED: u64 = 64 * 1024;
 
@@ -143,20 +102,9 @@ fn first_line(input: &mut dyn std::io::BufRead) -> Result<Secret, KeyError> {
 }
 
 impl KeyringStore {
-    fn slot() -> &'static std::sync::OnceLock<CachedStore<OsKeyring>> {
-        static CACHE: std::sync::OnceLock<CachedStore<OsKeyring>> = std::sync::OnceLock::new();
-        &CACHE
-    }
-
-    fn used() -> bool {
-        Self::slot().get().is_some()
-    }
-
     fn cached() -> &'static CachedStore<OsKeyring> {
-        Self::slot().get_or_init(|| match HANDED.get() {
-            Some(answer) => CachedStore::preloaded(OsKeyring, answer.clone()),
-            None => CachedStore::new(OsKeyring),
-        })
+        static CACHE: std::sync::OnceLock<CachedStore<OsKeyring>> = std::sync::OnceLock::new();
+        CACHE.get_or_init(|| CachedStore::new(OsKeyring))
     }
 }
 
@@ -430,68 +378,6 @@ mod tests {
             "{err:?}"
         );
         assert!(KeyringStore.clear().is_err());
-    }
-
-    /// A store that must never be reached.
-    struct Panicking;
-
-    impl KeyStore for Panicking {
-        fn get(&self) -> Result<Option<Secret>, KeyError> {
-            panic!("the keyring was read");
-        }
-        fn set(&self, _: &Secret) -> Result<(), KeyError> {
-            Ok(())
-        }
-        fn clear(&self) -> Result<(), KeyError> {
-            Ok(())
-        }
-    }
-
-    #[test]
-    fn a_child_given_the_key_on_stdin_never_reads_the_keyring() {
-        let bytes = handoff_bytes(Some(&secret("handed-key")));
-        assert!(!String::from_utf8_lossy(&bytes).contains(' '));
-        let handed = read_handoff(&mut bytes.as_slice()).unwrap();
-        assert_eq!(handed, Some(secret("handed-key")));
-        let store = CachedStore::preloaded(Panicking, handed);
-        let file = MemoryStore::new();
-        for _ in 0..3 {
-            let (s, source) = resolve(None, &store, &file).unwrap().unwrap();
-            assert_eq!((s.expose(), source), ("handed-key", KeySource::Keyring));
-        }
-    }
-
-    #[test]
-    fn a_parent_without_a_key_hands_over_nothing_and_the_child_does_not_ask_the_keyring() {
-        let bytes = handoff_bytes(None);
-        assert_eq!(bytes, b"\n");
-        let handed = read_handoff(&mut bytes.as_slice()).unwrap();
-        assert_eq!(handed, None);
-        let store = CachedStore::preloaded(Panicking, handed);
-        assert_eq!(store.get().unwrap(), None);
-        assert_eq!(read_handoff(&mut &b""[..]).unwrap(), None);
-    }
-
-    #[test]
-    fn a_handed_line_that_is_not_a_key_is_refused_without_echoing_it() {
-        let err = read_handoff(&mut &b"has space\n"[..]).unwrap_err();
-        assert!(matches!(err, KeyError::Invalid(_)));
-        assert!(!err.to_string().contains("has space"));
-    }
-
-    #[test]
-    fn a_handed_key_stays_redacted() {
-        let key = secret("handed-key");
-        let out = crate::nexus::redact::redact("curl: bad header handed-key", Some(&key));
-        assert!(!out.contains("handed-key"), "{out}");
-        assert!(!format!("{key:?}").contains("handed-key"));
-    }
-
-    #[test]
-    fn a_key_handed_over_after_the_keyring_was_used_is_ignored() {
-        // The test build keeps the keyring closed, but the first use still fills the process-wide slot.
-        let _ = KeyringStore.get();
-        assert!(!hand_over(Some(secret("late"))));
     }
 
     #[test]

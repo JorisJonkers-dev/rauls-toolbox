@@ -9,10 +9,9 @@ description = "The one subprocess runner of the Toolbox: argument vector, timeou
 
 [package.metadata.raul]
 role = "service"
-edge = ["src/owner.rs", "src/program.rs", "src/runner.rs", "src/stream.rs"]
+edge = ["src/program.rs", "src/runner.rs", "src/stream.rs"]
 
 [dependencies]
-nvbase-process = { path = "../nvbase-process" }
 nvbase-jobs = { path = "../nvbase-jobs" }
 nvbase-time = { path = "../nvbase-time" }
 nvdiag-log = { path = "../nvdiag-log" }

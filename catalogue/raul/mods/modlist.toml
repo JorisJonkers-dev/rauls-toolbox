@@ -40,9 +40,8 @@ status = "implemented"
 [[item]]
 id = "plan_resolver"
 title = "Look up a file that the list does not name, and plan without it when that fails"
-status = "implemented"
-reach = "old programs"
-notes = "A file id the list lacks is asked of a resolver, and the plan works without one. No program has a resolver yet."
+status = "partial"
+notes = "A file id the list lacks can be asked of a resolver, and the plan works without one. No command has a resolver yet."
 
 [[item]]
 id = "command_plan"

@@ -6,6 +6,7 @@ use std::sync::Arc;
 use nvbase_digest::Sha256;
 use nvbase_fetch::{ScriptedFetcher, Step};
 use nvbase_jobs::{FailureKind, Outcome};
+use nvdata_testkit::plugin_builder::PluginBuilder;
 use nvmod_testkit::{covers, ids};
 use raul_drivers::addons::{known, plugin::synthetic_plugin};
 use raul_job::Verdict;
@@ -203,6 +204,70 @@ fn an_add_on_is_made_when_its_plugin_is_active_and_stays_off_when_it_was_turned_
     world.ok(&["mods", "disable"], json!({"mods": [addon.name]}));
     let done = world.ok(apply, json!({}));
     assert_eq!(state(&done), "turned_off", "{}", done.text);
+    world.ok(&["mods", "remove"], json!({"name": addon.name}));
+    assert_eq!(state(&world.ok(apply, json!({}))), "turned_off");
+    assert!(!folder.exists(), "a removed one is not made again");
+}
+
+#[test]
+fn an_add_on_goes_right_above_its_mod_and_its_plugin_after_the_last_master() {
+    let world = World::new();
+    let addon = known().remove(0);
+    let trigger = addon.trigger_plugin.as_str();
+    let model = addon.records[0].model.as_str();
+    let plugin = synthetic_plugin(
+        &["FalloutNV.esm"],
+        &[("ACTI", 0x0100_0801, "MadeUp", model)],
+    );
+    world.write(&format!("mods/Alpha/{trigger}"), &plugin);
+    let later = PluginBuilder::master().build();
+    world.write("mods/Alpha/Later.esm", &later);
+    let names = json!({"plugins": [trigger, "Later.esm"]});
+    world.ok(&["plugins", "enable"], names);
+    world.ok(
+        &["plugins", "move"],
+        json!({"name": "Later.esm", "after": trigger}),
+    );
+    world.ok(&["addons", "apply"], json!({}));
+    let next = |file: &str, name: &str| {
+        let file = world.folder().join("profiles").join("Default").join(file);
+        let text = std::fs::read_to_string(file).unwrap();
+        let mut lines = text.lines().map(|l| l.trim_start_matches(['+', '-', '*']));
+        lines.find(|l| *l == name).expect("it is listed");
+        lines.next().unwrap_or_default().to_owned()
+    };
+    assert_eq!(next("modlist.txt", &addon.name), "Alpha");
+    assert_eq!(next("loadorder.txt", trigger), "Later.esm");
+    assert_eq!(next("loadorder.txt", "Later.esm"), addon.plugin);
+}
+
+#[test]
+fn an_add_on_follows_a_change_of_its_plugin_and_goes_off_and_on_with_it() {
+    let world = World::new();
+    let addon = known().remove(0);
+    let trigger = addon.trigger_plugin.as_str();
+    let model = addon.records[0].model.as_str();
+    let write = |name: &str| {
+        let plugin = synthetic_plugin(&["FalloutNV.esm"], &[("ACTI", 0x0100_0801, name, model)]);
+        world.write(&format!("mods/Alpha/{trigger}"), &plugin);
+    };
+    let apply = || {
+        let done = world.ok(&["addons", "apply"], json!({}));
+        let state = &done.value["addons"][0];
+        (state["status"].clone(), state["enabled"].clone())
+    };
+    write("MadeUp");
+    let names = json!({"plugins": [trigger]});
+    world.ok(&["plugins", "enable"], names.clone());
+    assert_eq!(apply(), (json!("added"), json!(true)));
+    write("OtherName");
+    assert_eq!(apply(), (json!("updated"), json!(true)));
+    assert_eq!(apply(), (json!("up_to_date"), json!(true)));
+    world.ok(&["mods", "disable"], json!({"mods": ["Alpha"]}));
+    assert_eq!(apply(), (json!("not_needed"), json!(false)));
+    world.ok(&["mods", "enable"], json!({"mods": ["Alpha"]}));
+    world.ok(&["plugins", "enable"], names);
+    assert_eq!(apply(), (json!("updated"), json!(true)));
 }
 
 #[test]

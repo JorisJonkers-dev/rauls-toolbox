@@ -24,14 +24,13 @@ pub use content::ContentCounts;
 pub use estimate::{LodEstimate, Raw, StepSeconds, estimate, estimate_of, raw};
 pub use generate::{
     LODWRIGHT, LodOutcome, LodRequest, generate, generate_in_folder, generate_with_blocks,
-    generate_with_cancel, generate_with_stop,
+    generate_with_cancel,
 };
 pub use include_rules::parse as include_rule;
 pub use inproc::Tell;
 pub use marker::{LEGACY_MOD_NAME, Marker, is_generated, meta_ini, mod_name, read_marker};
 pub use mods::{
-    GeneratedMod, LodMods, MODS_CONTRACT, MODS_SCHEMA_VERSION, generated_mods, mods_schema,
-    utc_minute,
+    GeneratedMod, LodMods, MODS_CONTRACT, MODS_SCHEMA_VERSION, generated_mods, utc_minute,
 };
 pub use run_lock::RunLock;
 pub use stale::{Fingerprint, Staleness, State as StaleState};
@@ -885,10 +884,4 @@ pub enum LodErrorCode {
     AddModFailed,
     /// Another run of the same Profile is going; this one did not start (exit code 2).
     RunInProgress,
-}
-
-/// The JSON Schema of [`LodResult`], as `contracts/raul-lod-result.v1.json` holds it.
-#[must_use]
-pub fn schema() -> String {
-    crate::schema_text(&schemars::schema_for!(LodResult))
 }

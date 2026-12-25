@@ -1,15 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: rauls-trusty-toolbox/raul-core
-//! The configuration file, `config.toml` in the Toolbox's configuration folder: an on-disk document with an integer
-//! `schema_version` (ADR-0009). A file with a newer version is refused and left as it is; keys this build does not
-//! know survive a write. `raul config set` is its only writer (the one-writer rule); the GUI reads it with
-//! [`Config::load`].
+//! Reading the settings file: an on-disk document with an integer `schema_version` (ADR-0009). A file with a newer
+//! version is refused. [`super::SettingsText`] writes it.
 
 use std::fmt;
 use std::path::{Path, PathBuf};
 
-use super::{Entry, ErrorCode, ErrorInfo, Key, SCHEMA_VERSION};
-use crate::detect::{Game, inspect};
+use nvplay_install::{Game, inspect_folder};
+
+use super::{Key, SCHEMA_VERSION};
 
 /// The file's name inside the configuration folder.
 pub const FILE_NAME: &str = "config.toml";
@@ -64,47 +63,8 @@ pub enum ConfigError {
     },
     /// The file cannot be read or is not a configuration file.
     Unreadable(String),
-    /// The key is derived and cannot be set.
-    ReadOnly(Key),
-    /// The value is not acceptable for the key.
-    InvalidValue {
-        /// The key.
-        key: Key,
-        /// Why, for people.
-        reason: String,
-    },
     /// The file could not be written.
     WriteFailed(String),
-}
-
-impl ConfigError {
-    /// The stable code of the error in the `raul-config` Contract.
-    #[must_use]
-    pub fn code(&self) -> ErrorCode {
-        match self {
-            ConfigError::NewerSchema { .. } => ErrorCode::NewerSchema,
-            ConfigError::Unreadable(_) => ErrorCode::Unreadable,
-            ConfigError::ReadOnly(_) => ErrorCode::ReadOnly,
-            ConfigError::InvalidValue { .. } => ErrorCode::InvalidValue,
-            ConfigError::WriteFailed(_) => ErrorCode::WriteFailed,
-        }
-    }
-
-    /// The error as the Contract carries it.
-    #[must_use]
-    pub fn info(&self) -> ErrorInfo {
-        let key = match self {
-            ConfigError::ReadOnly(key) | ConfigError::InvalidValue { key, .. } => {
-                Some(key.name().to_owned())
-            }
-            _ => None,
-        };
-        ErrorInfo {
-            code: self.code(),
-            key,
-            message: self.to_string(),
-        }
-    }
 }
 
 impl fmt::Display for ConfigError {
@@ -116,12 +76,6 @@ impl fmt::Display for ConfigError {
                 file.display()
             ),
             ConfigError::Unreadable(why) | ConfigError::WriteFailed(why) => f.write_str(why),
-            ConfigError::ReadOnly(key) => write!(
-                f,
-                "{} is derived from storage.root and cannot be set",
-                key.name()
-            ),
-            ConfigError::InvalidValue { reason, .. } => f.write_str(reason),
         }
     }
 }
@@ -135,22 +89,11 @@ pub struct Config {
     table: toml::Table,
 }
 
-/// The table and field a settable key is stored under: `game.newvegas` is `newvegas` in `[game]`.
-fn location(key: Key) -> Option<(&'static str, &'static str)> {
-    match key {
-        Key::GameNewVegas => Some(("game", "newvegas")),
-        Key::GameFallout3 => Some(("game", "fallout3")),
-        Key::TtwPackage => Some(("ttw", "package")),
-        Key::StorageRoot => Some(("storage", "root")),
-        Key::Instance => None,
-    }
-}
-
 /// The folder under `storage.root` that holds the Instance.
 pub const INSTANCE_FOLDER: &str = "instance";
 
 impl Config {
-    /// Read `file`. A missing file is an empty configuration (every key unset).
+    /// Read `file`. A missing file is an empty configuration (no key set).
     ///
     /// # Errors
     ///
@@ -195,16 +138,8 @@ impl Config {
         Ok(config)
     }
 
-    /// The file this configuration was read from and is written to.
-    #[must_use]
-    pub fn file(&self) -> &Path {
-        &self.file
-    }
-
     fn stored(&self, key: Key) -> Result<Option<PathBuf>, ConfigError> {
-        let Some((table, field)) = location(key) else {
-            return Ok(None);
-        };
+        let (table, field) = key.location();
         let Some(section) = self.table.get(table) else {
             return Ok(None);
         };
@@ -225,114 +160,22 @@ impl Config {
         }
     }
 
-    /// The value of `key`, or `None` when it is not set. `instance` is `<storage.root>/instance`.
+    /// The Instance folder, `<storage.root>/instance`, when the file names a storage folder.
+    #[must_use]
+    pub fn instance(&self) -> Option<PathBuf> {
+        Some(self.get(Key::StorageRoot)?.join(INSTANCE_FOLDER))
+    }
+
+    /// The folder of `key`, when the file names one.
     #[must_use]
     pub fn get(&self, key: Key) -> Option<PathBuf> {
-        match key {
-            Key::Instance => self
-                .get(Key::StorageRoot)
-                .map(|root| root.join(INSTANCE_FOLDER)),
-            _ => self.stored(key).ok().flatten(),
-        }
-    }
-
-    /// `key` with its value, as the Contract carries it.
-    #[must_use]
-    pub fn entry(&self, key: Key) -> Entry {
-        Entry {
-            key,
-            value: self.get(key),
-            read_only: key.read_only(),
-        }
-    }
-
-    /// Every key with its value, in the order of [`Key::ALL`].
-    #[must_use]
-    pub fn entries(&self) -> Vec<Entry> {
-        Key::ALL.into_iter().map(|k| self.entry(k)).collect()
-    }
-
-    /// Set `key` to `value` after checking it (see [`check`]); the file is not written until [`Config::save`].
-    ///
-    /// # Errors
-    ///
-    /// [`ConfigError::ReadOnly`] for `instance`, [`ConfigError::InvalidValue`] when [`check`] refuses the value.
-    pub fn set(&mut self, key: Key, value: &Path) -> Result<PathBuf, ConfigError> {
-        let (table, field) = location(key).ok_or(ConfigError::ReadOnly(key))?;
-        let value =
-            check(key, value).map_err(|reason| ConfigError::InvalidValue { key, reason })?;
-        let text = value
-            .to_str()
-            .ok_or_else(|| ConfigError::InvalidValue {
-                key,
-                reason: format!("{} is not valid Unicode", value.display()),
-            })?
-            .to_owned();
-        let section = self
-            .table
-            .entry(table)
-            .or_insert_with(|| toml::Value::Table(toml::Table::new()));
-        let toml::Value::Table(section) = section else {
-            return Err(ConfigError::Unreadable(format!(
-                "{}: [{table}] is not a table",
-                self.file.display()
-            )));
-        };
-        section.insert(field.to_owned(), toml::Value::String(text));
-        Ok(value)
-    }
-
-    /// Clear `key`; the file is not written until [`Config::save`].
-    ///
-    /// # Errors
-    ///
-    /// [`ConfigError::ReadOnly`] for `instance`.
-    pub fn unset(&mut self, key: Key) -> Result<(), ConfigError> {
-        let (table, field) = location(key).ok_or(ConfigError::ReadOnly(key))?;
-        if let Some(toml::Value::Table(section)) = self.table.get_mut(table) {
-            section.remove(field);
-            if section.is_empty() {
-                self.table.remove(table);
-            }
-        }
-        Ok(())
-    }
-
-    /// Write the configuration to its file with `schema_version = 1`, keeping every key this build does not
-    /// know. The file is replaced in one step (a temporary file next to it, then a rename), so a failed write
-    /// leaves the old file as it was.
-    ///
-    /// # Errors
-    ///
-    /// [`ConfigError::WriteFailed`] when the folder or the file cannot be written.
-    pub fn save(&self) -> Result<(), ConfigError> {
-        let failed = |e: &dyn fmt::Display, path: &Path| {
-            ConfigError::WriteFailed(format!("{}: {e}", path.display()))
-        };
-        let mut table = toml::Table::new();
-        table.insert(
-            "schema_version".into(),
-            toml::Value::Integer(i64::from(SCHEMA_VERSION)),
-        );
-        for (k, v) in &self.table {
-            if k != "schema_version" {
-                table.insert(k.clone(), v.clone());
-            }
-        }
-        let text = toml::to_string(&table).map_err(|e| failed(&e, &self.file))?;
-        // A temporary file of this process next to the real one, created new (never through an existing file
-        // or link), synced, then renamed over the real one.
-        nvbase_files::Atomic::new()
-            .write(&nvbase_files::OsFs, &self.file, text.as_bytes())
-            .map(|_| ())
-            .map_err(|e| failed(e.io(), e.path()))
+        self.stored(key).ok().flatten()
     }
 }
 
 /// Check `value` for `key` and return it as an absolute path (a relative one is taken against the working folder).
 ///
-/// - `game.newvegas` and `game.fallout3`: a folder that [`inspect`] finds that game in.
-/// - `ttw.package`: the TTW package by content: a `.mpi` file, or an archive that holds exactly one.
+/// - `game.newvegas` and `game.fallout3`: a folder that [`inspect_folder`] finds that game in.
 /// - `storage.root`: not an existing file (the folder is created when something is stored in it).
 ///
 /// # Errors
@@ -350,7 +193,7 @@ pub fn check(key: Key, value: &Path) -> Result<PathBuf, String> {
             } else {
                 (Game::Fallout3, "Fallout 3")
             };
-            match inspect(&path) {
+            match inspect_folder(&path) {
                 Some(copy) if copy.game == wanted => Ok(path),
                 Some(_) => Err(format!(
                     "{} holds the other game, not {title}",
@@ -362,16 +205,24 @@ pub fn check(key: Key, value: &Path) -> Result<PathBuf, String> {
                 )),
             }
         }
-        // The one rule of `raul ttw`: the `.mpi` itself (it starts with `BSA\0`, whatever it is called), or the archive
-        // that was downloaded, which holds it.
-        Key::TtwPackage => raul_drivers::ttw::package::inspect(&path)
-            .map(|_| path)
-            .map_err(|why| why.to_string()),
         Key::StorageRoot if path.exists() && !path.is_dir() => Err(format!(
             "{} is a file; storage.root must be a folder",
             path.display()
         )),
         Key::StorageRoot => Ok(path),
-        Key::Instance => Err(ConfigError::ReadOnly(key).to_string()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_relative_folder_is_kept_as_an_absolute_one() {
+        let folder = Path::new("made-up").join("storage");
+        let kept = check(Key::StorageRoot, &folder).unwrap();
+        assert!(kept.is_absolute() && kept.ends_with(&folder), "{kept:?}");
+        assert!(check(Key::StorageRoot, Path::new("")).is_err());
+        assert!(check(Key::GameNewVegas, &folder).is_err());
     }
 }

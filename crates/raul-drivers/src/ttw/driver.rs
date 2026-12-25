@@ -16,9 +16,6 @@ use super::{CONTRACT, MOD_NAME, SCHEMA_VERSION, TtwError, TtwErrorCode, TtwResul
 use crate::Stop;
 use crate::events::{Event, Status, ToolInfo};
 
-/// The `ttwright-events` version this build reads.
-pub const TTWRIGHT_EVENTS_VERSION: i64 = 1;
-
 /// The ttwright driver's name, as the result's `tool` block reports it.
 pub const TTWRIGHT: &str = "ttwright";
 

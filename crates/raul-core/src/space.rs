@@ -85,34 +85,6 @@ pub fn storage_of(folder: &Path) -> Result<Storage, SpaceError> {
     })
 }
 
-/// A mounted volume the person can keep mods on: its mount point and the bytes free on it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Volume {
-    /// The name the system gives it, or its mount point when it has none.
-    pub name: String,
-    /// Where the volume is mounted (`/`, `D:\`, `/Volumes/USB`).
-    pub mount: PathBuf,
-    /// Bytes a new file can use on it.
-    pub free_bytes: u64,
-}
-
-/// The mounted volumes of this machine that have a size (a pseudo file system has none).
-#[must_use]
-pub fn volumes() -> Vec<Volume> {
-    let Ok(disks) = Disks::new_with_refreshed_list() else {
-        return Vec::new();
-    };
-    disks
-        .iter()
-        .filter(|d| d.total_space() > 0)
-        .map(|d| Volume {
-            name: d.name().to_string_lossy().into_owned(),
-            mount: d.mount_point().to_path_buf(),
-            free_bytes: d.available_space(),
-        })
-        .collect()
-}
-
 /// The free bytes on the storage of `folder`, or `None` when they are not known: the form the TTW install takes its
 /// check in (`raul_drivers::ttw::FreeSpace`), where an unknown answer does not block.
 #[must_use]
@@ -172,12 +144,5 @@ mod tests {
     #[test]
     fn a_relative_path_with_no_existing_part_is_refused() {
         assert_eq!(free_space(Path::new("")).unwrap_err(), SpaceError::NoFolder);
-    }
-
-    #[test]
-    fn the_machines_volumes_are_mounted_at_absolute_paths() {
-        for volume in volumes() {
-            assert!(volume.mount.is_absolute(), "{:?}", volume.mount);
-        }
     }
 }

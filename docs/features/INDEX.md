@@ -46,7 +46,7 @@ One line per page, sorted by title.
 - [The Mod list and its priority](mod-list-and-priority.md): list the Mods of a Profile, turn them on and off, move them, group them with separators, and manage their folders.
 - [The Nexus Mods key](nexus-key.md): save, check and remove the API key with which Raul asks Nexus Mods (`raul account nexus-key set`, `status`, `clear`).
 - [The nvdata inspector](nvdata-inspector.md): look inside programs, DLLs and scripts with `raul inspect`; dump and verify plugin, archive and mesh files for mod authors (planned).
-- [The Raul program and its commands](raul-commands.md): what the new `raul` program does today, what only the old Toolbox command line (`raul-legacy`) still does, and what is a stub.
+- [The Raul program and its commands](raul-commands.md): the commands of `raul`, the player's one program, and how they behave alike; and the small program that still drives the engine nv-rs.
 - [The Raul tool server](raul-mcp.md): `raul mcp` serves the jobs of the registry to an assistant over the Model Context Protocol, read and plan only, never a file path.
 - [The real-file lane](game-data-lane.md): run every reader of game files on your own game install, and get counts and no content.
 - [The site of the project](site.md): see how far Raul and the Engine are, what comes next, how to use it all, a live demo and what there is to download, on a site that is built from this repository.

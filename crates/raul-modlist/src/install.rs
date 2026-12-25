@@ -13,9 +13,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
 
-use crate::matcher::{By, NoLookup, assign};
+use crate::matcher::By;
 use crate::model::{ModList, Source};
-use crate::watch::{Candidate, Wanted, want_of};
+use crate::watch::{Wanted, want_of};
 
 /// Where a Mod goes in `modlist.txt`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -101,36 +101,6 @@ pub struct Chosen {
 #[must_use]
 pub fn wants_of(list: &ModList) -> Vec<Wanted> {
     list.mods.iter().filter_map(want_of).collect()
-}
-
-/// The steps to install `list` into an Instance that has the Mods `present` and the archives `archives` (file names
-/// in the downloads folder), recognised by name, pattern and Nexus mod id alone (no size, md5 or lookup: use
-/// [`plan_install_with`] with the matcher's answer for those). Names are compared without regard to case.
-#[must_use]
-pub fn plan_install(list: &ModList, present: &[String], archives: &[String]) -> InstallPlan {
-    let files: Vec<Candidate> = archives
-        .iter()
-        .map(|name| Candidate {
-            name: name.clone(),
-            size: 0,
-        })
-        .collect();
-    let wants = wants_of(list);
-    let outcome = assign(&wants, &files, &mut |_| None, &NoLookup);
-    let chosen = outcome
-        .matches
-        .iter()
-        .map(|m| {
-            (
-                m.id.clone(),
-                Chosen {
-                    archive: files[m.file].name.clone(),
-                    by: m.by,
-                },
-            )
-        })
-        .collect();
-    plan_install_with(list, present, &chosen)
 }
 
 /// The steps to install `list` into an Instance that has the Mods `present`, with the archive `chosen` for each Mod id

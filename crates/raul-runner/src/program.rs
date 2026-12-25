@@ -67,7 +67,6 @@ pub fn start_program(
     #[allow(clippy::disallowed_methods)]
     let mut command = Command::new(program);
     command.args(args).envs(env).current_dir(cwd);
-    crate::owner::tie(&mut command);
     if let Some(log) = log {
         let file = std::fs::OpenOptions::new()
             .create(true)
@@ -89,7 +88,6 @@ pub fn start_program(
             command.process_group(0);
         }
     }
-    crate::runner::count_started();
     command
         .spawn()
         .map(Started)
@@ -122,8 +120,6 @@ pub fn start_logged(
     for (key, value) in env {
         command.env(key, value);
     }
-    crate::owner::tie(&mut command);
-    crate::runner::count_started();
     command
         .spawn()
         .map_err(|e| format!("could not start {}: {e}", program.to_string_lossy()))

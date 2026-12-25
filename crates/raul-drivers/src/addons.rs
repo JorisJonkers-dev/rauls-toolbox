@@ -165,12 +165,6 @@ impl AddonsReport {
     }
 }
 
-/// The JSON Schema of [`AddonsReport`], as `contracts/raul-addons.v1.json` holds it.
-#[must_use]
-pub fn schema() -> String {
-    crate::schema_text(&schemars::schema_for!(AddonsReport))
-}
-
 /// What the Profile remembers (`raul-addons.json`).
 #[derive(Debug, Default, Serialize, Deserialize)]
 struct Remembered {
@@ -246,12 +240,6 @@ fn meta_ini(previous: Option<&[u8]>, addon: &Addon, marker: &Marker) -> Vec<u8> 
         meta.set("General", "notes", &quote_value(&note));
     }
     meta.to_bytes()
-}
-
-/// Whether the Mod folder `name` of `instance` was made by raul as an add-on.
-#[must_use]
-pub fn is_addon_mod(instance: &NvmodInstance, name: &str) -> bool {
-    find_ci(&instance.root.join("mods"), name).is_some_and(|d| read_marker(&d).is_some())
 }
 
 /// The Mod's place in the Profile: `None` when it does not list it, else whether it enables it.

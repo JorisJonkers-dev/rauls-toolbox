@@ -23,8 +23,6 @@ ttwright-api = { path = "../ttwright-api" }
 ttwright-contract = { path = "../ttwright-contract" }
 ttwright-media = { path = "../ttwright-media" }
 raul-cli = { path = "../raul-cli" }
-raul-cli-legacy = { path = "../raul-cli-legacy" }
-raul-core = { path = "../raul-core" }
 nvmod-conflicts = { path = "../nvmod-conflicts" }
 nvmod-cli = { path = "../nvmod-cli" }
 nvmod-testkit = { path = "../nvmod-testkit" }
@@ -39,6 +37,7 @@ nvdata-resolve = { path = "../nvdata-resolve" }
 nvdata-script = { path = "../nvdata-script" }
 nvdata-testkit = { path = "../nvdata-testkit" }
 nvdev-synth = { path = "../nvdev-synth" }
+nvplay-install = { path = "../nvplay-install" }
 nvplay-ownership = { path = "../nvplay-ownership" }
 
 serde_json.workspace = true

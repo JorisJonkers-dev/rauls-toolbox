@@ -625,12 +625,6 @@ pub fn listed_in(table: &lodwright_contract::Defaults, d: &Descriptor) -> bool {
     own_default(d.key).is_some() || generator_key(d.key).is_some_and(|k| table.option(&k).is_some())
 }
 
-/// The release of the LOD generator whose defaults [`default_value`] reads.
-#[must_use]
-pub fn generator_version() -> &'static str {
-    &generator().version
-}
-
 /// The value an option takes when the file does not set it. `null` means the generator decides (workers) or there is
 /// none (memory budget).
 ///
@@ -952,12 +946,6 @@ pub struct SettingsDoc {
     pub change: Option<Change>,
     /// Set when the command was refused; nothing changed then.
     pub error: Option<Refusal>,
-}
-
-/// The JSON Schema of [`SettingsDoc`], as `contracts/raul-lod-settings.v1.json` holds it.
-#[must_use]
-pub fn schema() -> String {
-    crate::schema_text(&schemars::schema_for!(SettingsDoc))
 }
 
 /// The settings of one Profile: where they live.
@@ -1578,12 +1566,6 @@ pub fn document(
     doc
 }
 
-/// The refusal for an Instance that cannot be opened.
-#[must_use]
-pub fn instance_invalid(reason: String) -> Refusal {
-    Refusal::new(RefusalCode::InstanceInvalid, None, Some(reason))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1641,7 +1623,7 @@ mod tests {
         assert_eq!(default_value("levels.4.max_vertices"), Some(json!(2000)));
         assert_eq!(default_value("output.water"), Some(json!(true)));
         assert_eq!(default_value("threads"), Some(Value::Null));
-        assert_ne!(generator_version(), "");
+        assert_ne!(generator().version, "");
     }
 
     #[test]

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: rauls-trusty-toolbox/raul-cli-legacy
-//! `raul scene` and `raul bench game` on synthetic data: a fake viewer (a shell script) stands in for the game child. The
+//! `raul-legacy scene` and `raul-legacy bench game` on synthetic data: a fake viewer (a shell script) stands in for the game child. The
 //! engine's scene library runs in raul's own process; the viewer records what it was started with and makes empty
 //! "pictures" and the log lines of a soak, so what is checked is what raul resolves from the Profile: the Mods in
 //! priority order, the Plugins in Load order, the variants, the output folder, the label and the cap, and that
-//! `raul bench` itself is untouched. No game and no engine is involved.
+//! `raul-legacy bench` itself is untouched. No game and no engine is involved.
 // These tests start the built binary, which is not a tool call (see clippy.toml).
 #![allow(clippy::disallowed_methods)]
 #![cfg(unix)]
@@ -19,6 +19,8 @@ use std::process::{Command, Output};
 use nvdata_testkit::TempDir;
 use nvmod_testkit::BaseBuilder;
 
+mod world;
+
 struct Fixture {
     root: TempDir,
 }
@@ -32,20 +34,13 @@ impl Fixture {
         };
         BaseBuilder::steam().write(&f.path("FalloutNV"));
         let (base, inst) = (f.path("FalloutNV"), f.path("instance"));
-        for args in [
-            &["init", "--base", s(&base), "--instance", s(&inst)][..],
-            &["profile", "create", "--instance", s(&inst)],
-            &["mods", "create", "Textures", "--instance", s(&inst)],
-        ] {
-            let out = f.raul(args, &[]);
-            assert!(out.status.success(), "{args:?}: {out:?}");
-        }
+        world::instance(&base, &inst);
+        world::add_mod(&inst, "Textures");
         let textures = inst.join("mods").join("Textures").join("textures");
         std::fs::create_dir_all(&textures).unwrap();
         std::fs::write(textures.join("t.dds"), "x").unwrap();
         if with_lod {
-            let out = f.raul(&["mods", "create", LOD_MOD, "--instance", s(&inst)], &[]);
-            assert!(out.status.success(), "{out:?}");
+            world::add_mod(&inst, LOD_MOD);
             std::fs::write(
                 inst.join("mods").join(LOD_MOD).join("meta.ini"),
                 "[raulGeneratedLod]\ngenerated=true\nprofile=\"Default\"\nrequestDigest=\"x\"\nlodwrightVersion=\"0.15.1\"\n",
@@ -108,7 +103,7 @@ impl Fixture {
             .collect()
     }
 
-    /// `raul scene <args>` with the fake viewer, the instance, a game folder and no card to read.
+    /// `raul-legacy scene <args>` with the fake viewer, the instance, a game folder and no card to read.
     fn scene(&self, args: &[&str], extra_env: &[(&str, &str)]) -> Output {
         let viewer = self.viewer();
         let inst = self.path("instance");
@@ -260,7 +255,7 @@ fn named_variants_replace_the_default_and_a_bad_source_is_refused_before_any_sta
 }
 
 /// Regression (#613): with an Instance and no `--game`, the game folder came from the `game.newvegas` setting, so a
-/// Tale of Two Wastelands base was pictured as plain New Vegas. The base copy of the Instance is what `raul run` plays.
+/// Tale of Two Wastelands base was pictured as plain New Vegas. The base copy of the Instance is what `raul-legacy run` plays.
 #[test]
 fn without_game_the_run_pictures_the_instances_base_not_the_game_setting() {
     let f = Fixture::new("scene-base", false);
@@ -269,8 +264,13 @@ fn without_game_the_run_pictures_the_instances_base_not_the_game_setting() {
     let other = f.path("PlainNV");
     BaseBuilder::steam().write(&other);
     std::fs::write(other.join("Data").join("OnlyInTheSetting.esm"), "x").unwrap();
-    let set = f.raul(&["config", "set", "game.newvegas", s(&other)], &[]);
-    assert!(set.status.success(), "{}", text(&set));
+    let config = f.path("config");
+    std::fs::create_dir_all(&config).unwrap();
+    std::fs::write(
+        config.join("config.toml"),
+        format!("schema_version = 1\n[game]\nnewvegas = {:?}\n", s(&other)),
+    )
+    .unwrap();
     let viewer = f.viewer();
     let out = f.raul(
         &[
@@ -299,11 +299,7 @@ fn without_game_the_run_pictures_the_instances_base_not_the_game_setting() {
         "the game.newvegas folder is not pictured"
     );
     // A soak takes the same game folder: the base's plugin is in the folder the game child is started in.
-    let staged = f.raul(
-        &["stage", "--instance", s(&f.path("instance")), "--copy"],
-        &[],
-    );
-    assert!(staged.status.success(), "{staged:?}");
+    world::stage(&f.path("instance"), true);
     let soak = f.raul(
         &[
             "scene",
@@ -450,11 +446,7 @@ fn without_the_engine_or_a_viewer_the_run_is_refused() {
 fn a_soak_and_a_bench_start_once_over_the_staging_tree_and_the_bench_takes_the_lock() {
     covers(&[ids::play::scene::SOAK_AND_BENCH]);
     let f = Fixture::new("scene-soak", false);
-    let staged = f.raul(
-        &["stage", "--instance", s(&f.path("instance")), "--copy"],
-        &[],
-    );
-    assert!(staged.status.success(), "{staged:?}");
+    world::stage(&f.path("instance"), true);
     let out = f.scene(
         &["scene", "soak", "--places", "mojave-day", "--frames", "50"],
         &[],
@@ -560,8 +552,7 @@ fn a_real_profile_is_pictured_on_its_staging_tree_with_shared_folders_in_any_cas
         ("Gamma", "nvse/Plugins/d.dll.mohidden"),
     ] {
         if !inst.join("mods").join(m).is_dir() {
-            let out = f.raul(&["mods", "create", m, "--instance", s(&inst)], &[]);
-            assert!(out.status.success(), "{out:?}");
+            world::add_mod(&inst, m);
         }
         let p = inst.join("mods").join(m).join(rel);
         std::fs::create_dir_all(p.parent().unwrap()).unwrap();
@@ -631,7 +622,7 @@ fn a_sweep_names_the_lists_raul_carries_and_refuses_a_name_it_does_not() {
     assert!(text(&out).contains("--places"), "{}", text(&out));
 }
 
-/// The folder a sweep says its results are under ("raul stability: results under <dir>").
+/// The folder a sweep says its results are under ("raul-legacy stability: results under <dir>").
 fn results_dir(out: &Output) -> std::path::PathBuf {
     let t = text(out);
     let after = t.split("results under ").nth(1).expect("results under");
@@ -648,7 +639,7 @@ fn the_stability_test_takes_the_suite_rapid_or_extended() {
         let out = f.scene(&["stability", "--suite", suite], &[]);
         assert!(!f.calls().is_empty(), "{suite}: the game was started");
         assert!(
-            text(&out).contains("raul stability: results under"),
+            text(&out).contains("raul-legacy stability: results under"),
             "{}",
             text(&out)
         );
@@ -675,7 +666,7 @@ fn the_stability_test_takes_the_suite_rapid_or_extended() {
 #[test]
 fn the_stability_test_has_its_own_command_word_and_the_scene_sweep_still_runs_it() {
     let f = Fixture::new("scene-sweep-own-word", false);
-    // `raul stability` is the stability test's own command word: the same refusal of a list it does not carry.
+    // `raul-legacy stability` is the stability test's own command word: the same refusal of a list it does not carry.
     let out = f.scene(&["stability", "--places", "sweep-nowhere"], &[]);
     assert_eq!(out.status.code(), Some(2), "{}", text(&out));
     assert!(
@@ -688,18 +679,22 @@ fn the_stability_test_has_its_own_command_word_and_the_scene_sweep_still_runs_it
     assert!(!f.calls().is_empty(), "the old spelling started the game");
     assert!(!text(&out).contains("no place file"), "{}", text(&out));
     assert!(
-        text(&out).contains("raul scene sweep: results under"),
+        text(&out).contains("raul-legacy scene sweep: results under"),
         "{}",
         text(&out)
     );
     // Under its own word it answers as itself, in its results line and its usage.
     let out = f.scene(&["stability", "--places", "sweep-mojave"], &[]);
     assert!(
-        text(&out).contains("raul stability: results under"),
+        text(&out).contains("raul-legacy stability: results under"),
         "{}",
         text(&out)
     );
-    assert!(!text(&out).contains("raul scene sweep"), "{}", text(&out));
+    assert!(
+        !text(&out).contains("raul-legacy scene sweep"),
+        "{}",
+        text(&out)
+    );
     let out = f.scene(&["stability", "--bogus"], &[]);
     assert_eq!(out.status.code(), Some(5), "a usage error: {}", text(&out));
     assert!(text(&out).contains("stability takes"), "{}", text(&out));
