@@ -18,6 +18,7 @@ nvdata-records = { path = "../nvdata-records" }
 nvdata-resolve = { path = "../nvdata-resolve" }
 nvsim-core = { path = "../nvsim-core" }
 nvsim-save = { path = "../nvsim-save" }
+nvsim-script = { path = "../nvsim-script" }
 nvsim-time = { path = "../nvsim-time" }
 nvsim-world = { path = "../nvsim-world" }
 workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
@@ -26,6 +27,7 @@ workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
 nvbase-discover = { path = "../nvbase-discover" }
 
 [dev-dependencies]
+nvdata-script = { path = "../nvdata-script" }
 nvdata-testkit = { path = "../nvdata-testkit" }
 nvsim-testkit = { path = "../nvsim-testkit" }
 proptest.workspace = true

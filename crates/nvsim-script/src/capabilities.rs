@@ -7,24 +7,30 @@
 //! event log, where the engine reads it, so they need no engine and a server without a window has the same ones. The
 //! bridge of [`Log`] writes to the run log of the program and comes with the program that runs scripts.
 
+mod inventory;
 mod log;
+mod quests;
 mod sound;
 mod ui;
 mod world;
 
 use nvdata_script::Capability;
 
+pub use inventory::{Inventory, NullInventory, RecordingInventory};
 pub use log::{Log, NullLog, RecordingLog};
+pub use quests::{NullQuests, Quests, RecordingQuests};
 pub use sound::{EventSound, NullSound, RecordingSound, Sound, SoundPlayed};
 pub use ui::{EventUi, MessageShown, NullUi, RecordingUi, Ui};
 pub use world::{NullWorld, RecordingWorld, World};
 
 /// Every capability that has a trait here. A program that hands its bodies the bridges offers all of them.
-pub const WITH_A_TRAIT: [Capability; 4] = [
+pub const WITH_A_TRAIT: [Capability; 6] = [
     Capability::Log,
     Capability::Ui,
     Capability::Sound,
     Capability::World,
+    Capability::Inventory,
+    Capability::Quests,
 ];
 
 #[cfg(test)]
@@ -58,7 +64,7 @@ mod tests {
     fn shows_and_plays(mut ctx: BodyCtx<'_>) {
         let args = [Value::Int(3)];
         ctx.sound().unwrap().play(id(1), Some(id(9)));
-        ctx.ui().unwrap().show_message(id(2), &args);
+        ctx.ui().unwrap().show_message(&[id(3)], id(2), &args);
         ctx.sound().unwrap().play(id(1), None);
     }
 
@@ -85,8 +91,8 @@ mod tests {
             let sound = id(1);
             Event::Script(ScriptEvent::SoundPlayed(SoundPlayed { sound, at }))
         };
-        let (message, args) = (id(2), vec![Value::Int(3)]);
-        let shown = ScriptEvent::MessageShown(MessageShown { message, args });
+        let (to, message, args) = (vec![id(3)], id(2), vec![Value::Int(3)]);
+        let shown = ScriptEvent::MessageShown(MessageShown { to, message, args });
         let order = [
             played(Some(id(9))),
             Event::Script(shown),
@@ -124,7 +130,7 @@ mod tests {
         assert_eq!(
             format!("{ctx:?}"),
             format!(
-                "BodyCtx {{ origin: Script({:?}), has: [Log, Ui, Sound, World], .. }}",
+                "BodyCtx {{ origin: Script({:?}), has: [Log, Ui, Sound, World, Inventory, Quests], .. }}",
                 id(7)
             )
         );

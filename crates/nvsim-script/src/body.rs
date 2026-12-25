@@ -9,9 +9,10 @@ use nvdata_script::Capability;
 use nvsim_core::Origin;
 
 use crate::capabilities::{
-    Log, RecordingLog, RecordingSound, RecordingUi, RecordingWorld, Sound, Ui, World,
+    Inventory, Log, Quests, RecordingInventory, RecordingLog, RecordingQuests, RecordingSound,
+    RecordingUi, RecordingWorld, Sound, Ui, World,
 };
-use crate::{CallError, Value};
+use crate::{CallError, Players, Value, is_the_player};
 
 /// The Rust function behind a row.
 ///
@@ -19,16 +20,22 @@ use crate::{CallError, Value};
 /// capability that the row names in `needs`.
 pub type Body = fn(ctx: &mut BodyCtx<'_>, args: &[Value]) -> Result<Value, CallError>;
 
-/// The outside, as a body sees it: the log, who is calling, and the capabilities that its row names.
+/// Nobody plays.
+static NOBODY: Players = Players::new(None, Vec::new());
+
+/// The outside, as a body sees it: the log, who is calling, who plays, and the capabilities that its row names.
 ///
 /// It exists so that a body reaches nothing else. It has no global, no window and no engine.
 pub struct BodyCtx<'a> {
     log: &'a mut dyn Log,
     origin: &'a Origin,
     reference: Option<FormId>,
+    players: &'a Players,
     ui: Option<&'a mut dyn Ui>,
     sound: Option<&'a mut dyn Sound>,
     world: Option<&'a mut dyn World>,
+    inventory: Option<&'a mut dyn Inventory>,
+    quests: Option<&'a mut dyn Quests>,
 }
 
 impl fmt::Debug for BodyCtx<'_> {
@@ -50,9 +57,12 @@ impl<'a> BodyCtx<'a> {
             log,
             origin,
             reference: None,
+            players: &NOBODY,
             ui: None,
             sound: None,
             world: None,
+            inventory: None,
+            quests: None,
         }
     }
 
@@ -60,6 +70,13 @@ impl<'a> BodyCtx<'a> {
     #[must_use]
     pub const fn on(mut self, reference: FormId) -> Self {
         self.reference = Some(reference);
+        self
+    }
+
+    /// The same for a script with these players. Without them nobody plays.
+    #[must_use]
+    pub const fn with_players(mut self, players: &'a Players) -> Self {
+        self.players = players;
         self
     }
 
@@ -84,6 +101,20 @@ impl<'a> BodyCtx<'a> {
         self
     }
 
+    /// The same with what people and containers hold.
+    #[must_use]
+    pub fn with_inventory(mut self, inventory: &'a mut dyn Inventory) -> Self {
+        self.inventory = Some(inventory);
+        self
+    }
+
+    /// The same with the quests.
+    #[must_use]
+    pub fn with_quests(mut self, quests: &'a mut dyn Quests) -> Self {
+        self.quests = Some(quests);
+        self
+    }
+
     /// Whether the context holds this capability.
     #[must_use]
     pub const fn has(&self, capability: Capability) -> bool {
@@ -92,11 +123,11 @@ impl<'a> BodyCtx<'a> {
             Capability::Ui => self.ui.is_some(),
             Capability::Sound => self.sound.is_some(),
             Capability::World => self.world.is_some(),
+            Capability::Inventory => self.inventory.is_some(),
+            Capability::Quests => self.quests.is_some(),
             // These have no trait yet.
             Capability::Actors
             | Capability::Forms
-            | Capability::Inventory
-            | Capability::Quests
             | Capability::Input
             | Capability::Settings
             | Capability::Files
@@ -110,6 +141,7 @@ impl<'a> BodyCtx<'a> {
     pub(crate) fn only(&mut self, needs: &[Capability]) -> BodyCtx<'_> {
         let mut ctx = BodyCtx::new(&mut *self.log, self.origin);
         ctx.reference = self.reference;
+        ctx.players = self.players;
         if let Some(ui) = &mut self.ui
             && needs.contains(&Capability::Ui)
         {
@@ -125,6 +157,16 @@ impl<'a> BodyCtx<'a> {
         {
             ctx = ctx.with_world(&mut **world);
         }
+        if let Some(inventory) = &mut self.inventory
+            && needs.contains(&Capability::Inventory)
+        {
+            ctx = ctx.with_inventory(&mut **inventory);
+        }
+        if let Some(quests) = &mut self.quests
+            && needs.contains(&Capability::Quests)
+        {
+            ctx = ctx.with_quests(&mut **quests);
+        }
         ctx
     }
 
@@ -139,8 +181,36 @@ impl<'a> BodyCtx<'a> {
         self.origin
     }
 
+    /// Who plays. What a body starts for later is told who acted.
+    #[must_use]
+    pub const fn players(&self) -> &'a Players {
+        self.players
+    }
+
+    /// To whom a gift for this form goes. That is the form itself, and for the player one of those who play, all
+    /// of them or nobody: see [`Players::get`].
+    #[must_use]
+    pub fn who_gets(&self, form: FormId) -> Vec<FormId> {
+        if is_the_player(form) {
+            return self.players.get().to_vec();
+        }
+        vec![form]
+    }
+
+    /// From whom something is taken that this form has to give, and who is asked for something that it has: see
+    /// [`Players::pay`].
+    #[must_use]
+    pub fn who_pays(&self, form: FormId) -> Vec<FormId> {
+        if is_the_player(form) {
+            return self.players.pay().to_vec();
+        }
+        vec![form]
+    }
+
     /// The reference that the function acts on: the one that the call names, or else the one that the script runs on.
-    /// `[documented]`: claims C14 and C15 of `specs/script/language-expressions-and-calls.md`.
+    /// `[documented]`: claims C14 and C15 of `specs/script/language-expressions-and-calls.md`. It can be
+    /// [the player](is_the_player), who is nobody in the world: [`BodyCtx::who_gets`] and [`BodyCtx::who_pays`] say who
+    /// that is.
     ///
     /// # Errors
     ///
@@ -185,6 +255,30 @@ impl<'a> BodyCtx<'a> {
             None => Err(CallError::NotNamed(Capability::World)),
         }
     }
+
+    /// What people and containers hold.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CallError::NotNamed`] when the row of the function does not name `inventory` in its `needs`.
+    pub fn inventory(&mut self) -> Result<&mut dyn Inventory, CallError> {
+        match &mut self.inventory {
+            Some(inventory) => Ok(&mut **inventory),
+            None => Err(CallError::NotNamed(Capability::Inventory)),
+        }
+    }
+
+    /// The quests.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CallError::NotNamed`] when the row of the function does not name `quests` in its `needs`.
+    pub fn quests(&mut self) -> Result<&mut dyn Quests, CallError> {
+        match &mut self.quests {
+            Some(quests) => Ok(&mut **quests),
+            None => Err(CallError::NotNamed(Capability::Quests)),
+        }
+    }
 }
 
 /// The recording fakes of all capabilities, for the test of a body.
@@ -192,6 +286,8 @@ impl<'a> BodyCtx<'a> {
 pub struct Recording {
     /// Who calls the bodies.
     pub origin: Origin,
+    /// Who plays. Nobody, unless the test says so.
+    pub players: Players,
     /// What was logged.
     pub log: RecordingLog,
     /// What was shown.
@@ -200,6 +296,10 @@ pub struct Recording {
     pub sound: RecordingSound,
     /// What was moved.
     pub world: RecordingWorld,
+    /// What everybody holds.
+    pub inventory: RecordingInventory,
+    /// What was asked of the quests.
+    pub quests: RecordingQuests,
 }
 
 impl Recording {
@@ -208,18 +308,24 @@ impl Recording {
     pub fn new(origin: Origin) -> Self {
         Self {
             origin,
+            players: Players::default(),
             log: RecordingLog::default(),
             ui: RecordingUi::default(),
             sound: RecordingSound::default(),
             world: RecordingWorld::default(),
+            inventory: RecordingInventory::default(),
+            quests: RecordingQuests::default(),
         }
     }
 
     /// A context with every capability. What a body asks of it is kept here.
     pub fn ctx(&mut self) -> BodyCtx<'_> {
         BodyCtx::new(&mut self.log, &self.origin)
+            .with_players(&self.players)
             .with_ui(&mut self.ui)
             .with_sound(&mut self.sound)
             .with_world(&mut self.world)
+            .with_inventory(&mut self.inventory)
+            .with_quests(&mut self.quests)
     }
 }

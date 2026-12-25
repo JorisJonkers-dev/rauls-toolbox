@@ -14,6 +14,7 @@
 
 #![forbid(unsafe_code)]
 
+mod bridge;
 mod contents;
 mod draw;
 mod entry;
@@ -29,6 +30,7 @@ mod thing;
 
 use nvsim_core::{Level, Permission, SimSystem};
 
+pub use bridge::ScriptInventory;
 pub use commands::ItemCommand;
 pub use contents::Contents;
 pub use events::ItemEvent;
@@ -135,6 +137,11 @@ pub mod commands {
 /// What this domain says has happened: one module per file of `src/events/`.
 pub mod events {
     include!(concat!(env!("OUT_DIR"), "/events.rs"));
+}
+
+/// The bodies of the script functions about things: one module per file of `src/functions/`.
+pub mod functions {
+    include!(concat!(env!("OUT_DIR"), "/functions.rs"));
 }
 
 /// What readers outside the simulation can subscribe to: one module per file of `src/rows/`.

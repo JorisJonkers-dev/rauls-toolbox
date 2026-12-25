@@ -2,6 +2,7 @@
 
 //! What the tests of this crate share: a small game that has only this domain, and scripts written by hand.
 
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -11,14 +12,15 @@ use nvdata_script::unit::UnitOwner;
 use nvdata_testkit::plugin_file::RecordSpec;
 use nvsim_conditions::{Question, Reach, Unanswered};
 use nvsim_core::{
-    Answer, Change, CommandEnvelope, CommandSource, CoreSection, DomainSection as _, EventSeq,
-    FormKinds, FormProblem, FormTable, Grants, PeerId, Precision, Schedule, SimLoop, SimSystem,
-    SimWorld, Start, StoreKey, Stores, TickClock,
+    Answer, Change, CommandEnvelope, CommandSource, CoreSection, DomainSection as _, EventLog,
+    EventSeq, FormKinds, FormProblem, FormTable, Grants, Origin, PeerId, Precision, Schedule,
+    SimLoop, SimSystem, SimWorld, Start, StoreKey, Stores, Tick, TickClock,
 };
 use nvsim_save::{SaveError, SaveFile, SaveHeader, SaveSection as _, Section, SessionKeys};
 use nvsim_testkit::{Plugin, Plugins, id, schema};
 
 use crate::commands::{player, set_stage};
+use crate::stores::players::PLAYERS;
 use crate::stores::progress::{QUESTS, mark_objective, set_stage as reach};
 use crate::{
     Around, Mark, ObjectiveMark, Progress, QuestCommand, QuestEvent, Quests, QuestsSection, Script,
@@ -281,6 +283,24 @@ impl Game {
             Answer::Refused(refusal) => Err(refusal.to_string()),
             Answer::Dropped => panic!("nothing is dropped here"),
         }
+    }
+
+    /// Does something in the first tick of a new game of its own, in which Ann plays, as a script of somebody would.
+    /// Gives how the quest is after it, and what was said.
+    pub fn first_tick<T>(
+        &self,
+        quest: u32,
+        does: impl FnOnce(&RefCell<Change<'_, QuestEvent>>) -> T,
+    ) -> (T, Option<Progress>, Vec<QuestEvent>) {
+        let mut stores = stores(&self.table);
+        let mut events = EventLog::new(4, EventSeq(0));
+        let origin = Origin::Script(of(0x12));
+        let mut change = Change::new(&mut stores, &mut events, Tick(1), origin);
+        change.write(PLAYERS).insert(of(ANN), Seat::Peer(PeerId(1)));
+        let done = does(&RefCell::new(change));
+        let said = events.since(EventSeq(0)).unwrap();
+        let said = said.map(|record| record.event.clone()).collect();
+        (done, stores.get(QUESTS).get(of(quest)).cloned(), said)
     }
 
     pub fn progress(&self, quest: u32) -> &Progress {

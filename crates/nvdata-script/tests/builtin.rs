@@ -76,7 +76,7 @@ fn the_overview_page_is_up_to_date() {
 }
 
 #[test]
-fn the_rows_of_the_game_and_the_extenders_come_from_documentation_and_none_is_built() {
+fn the_rows_of_the_game_and_the_extenders_come_from_documentation() {
     let catalogue = Catalogue::builtin().expect("every group file reads");
     let real: Vec<_> = catalogue
         .functions()
@@ -92,14 +92,13 @@ fn the_rows_of_the_game_and_the_extenders_come_from_documentation_and_none_is_bu
             function.source
         );
         assert_eq!(function.opcode, None, "{}", function.name);
-        // No body exists in this repository for any of them. The table that binds bodies checks the same from
-        // its side (`BindProblem::BodyForUnbuiltRow`).
-        assert!(!function.built, "{}", function.name);
         assert_ne!(function.origin, "example", "{}", function.name);
     }
     let counts = counts(&catalogue);
-    let built: usize = counts.values().map(|count| count.built).sum();
-    assert_eq!(built, 0);
+    // Whether a row that says it is built has a body, the table that binds the bodies checks (`BindProblem`).
+    let built = counts.iter().filter(|(_, count)| count.built > 0);
+    let built: Vec<_> = built.map(|(origin, _)| origin.as_str()).collect();
+    assert_eq!(built, ["vanilla"], "no function of an extender has a body");
     // The origins the first rows come from.
     let origins: Vec<&str> = counts.keys().map(String::as_str).collect();
     assert_eq!(

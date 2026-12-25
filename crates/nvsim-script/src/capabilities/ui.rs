@@ -11,16 +11,19 @@ use crate::{ScriptEvent, Value};
 
 /// Shows messages to the player. Nobody waits for an answer.
 ///
-/// That a message is a form of its own is a `[hypothesis]`: no row of the catalogue takes one yet. A function whose
-/// script brings the text itself gets a method of its own together with its row.
+/// A message is a form of a plugin: `[documented]` by <https://geckwiki.com/index.php?title=Scripting_for_Beginners>. A
+/// function whose script brings the text itself gets a method of its own together with its row.
 pub trait Ui {
-    /// Shows a message with these values in it. Whoever shows it takes the text from the files of the player.
-    fn show_message(&mut self, message: FormId, args: &[Value]);
+    /// Shows a message with these values in it to these players. Whoever shows it takes the text from the files of the
+    /// player.
+    fn show_message(&mut self, to: &[FormId], message: FormId, args: &[Value]);
 }
 
 /// A script showed a message.
 #[derive(Debug, Clone, PartialEq)]
 pub struct MessageShown {
+    /// The characters of the players who see it.
+    pub to: Vec<FormId>,
     /// Which one.
     pub message: FormId,
     /// The values in it.
@@ -32,7 +35,7 @@ pub struct MessageShown {
 pub struct NullUi;
 
 impl Ui for NullUi {
-    fn show_message(&mut self, _: FormId, _: &[Value]) {}
+    fn show_message(&mut self, _: &[FormId], _: FormId, _: &[Value]) {}
 }
 
 /// Keeps every message.
@@ -43,9 +46,9 @@ pub struct RecordingUi {
 }
 
 impl Ui for RecordingUi {
-    fn show_message(&mut self, message: FormId, args: &[Value]) {
-        let args = args.to_vec();
-        self.messages.push(MessageShown { message, args });
+    fn show_message(&mut self, to: &[FormId], message: FormId, args: &[Value]) {
+        let (to, args) = (to.to_vec(), args.to_vec());
+        self.messages.push(MessageShown { to, message, args });
     }
 }
 
@@ -65,9 +68,9 @@ impl<'s, 'a, E> EventUi<'s, 'a, E> {
 }
 
 impl<E: From<ScriptEvent>> Ui for EventUi<'_, '_, E> {
-    fn show_message(&mut self, message: FormId, args: &[Value]) {
-        let args = args.to_vec();
-        let shown = ScriptEvent::MessageShown(MessageShown { message, args });
+    fn show_message(&mut self, to: &[FormId], message: FormId, args: &[Value]) {
+        let (to, args) = (to.to_vec(), args.to_vec());
+        let shown = ScriptEvent::MessageShown(MessageShown { to, message, args });
         self.0.borrow_mut().emit(shown.into());
     }
 }

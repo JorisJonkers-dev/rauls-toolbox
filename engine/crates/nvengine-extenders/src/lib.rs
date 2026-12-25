@@ -45,6 +45,8 @@ pub struct BindingProblems(pub Vec<BindProblem>);
 pub fn build_table() -> Result<FunctionTable, nvdata_script::ParseError> {
     let mut table = FunctionTable::new(Catalogue::builtin()?, &WITH_A_TRAIT);
     nvsim_script::functions::register(&mut table);
+    nvsim_items::functions::register(&mut table);
+    nvsim_quests::functions::register(&mut table);
     functions::register(&mut table);
     Ok(table)
 }

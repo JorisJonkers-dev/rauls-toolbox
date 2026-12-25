@@ -15,6 +15,7 @@ Role: `domain`. No file, no clock, no process. The rules are in [stages-and-obje
 | `src/around.rs` | `Around`: what this domain and [`nvsim-dialogue`](../nvsim-dialogue/README.md) ask of the game around them |
 | `src/commands/`, `src/events/`, `src/rows/` | One file for each command, event and row |
 | `src/section.rs` | The section `quests` of a save |
+| `src/functions/`, `src/bridge.rs` | The bodies of the script functions about quests, and `ScriptQuests`, through which they reach this domain |
 
 ## Rules of this domain
 
@@ -39,13 +40,21 @@ Role: `domain`. No file, no clock, no process. The rules are in [stages-and-obje
 
 **Who is here** says the command `player`, which needs the permission `quests.run`. Whoever runs the session sends it when the character of a player comes into the world and when it leaves. After a load the players of the save are still here until a command says otherwise, so whoever loads sends it for each of them again: a machine can have another number then. This store moves out of this crate when the players have a domain of their own.
 
+## Script functions
+
+`GetStage`, `SetStage`, `StartQuest`, `StopQuest`, `SetObjectiveDisplayed`, `SetObjectiveCompleted`, `GetObjectiveDisplayed` and `GetObjectiveCompleted` have their rows in [`vanilla_quests.toml`](../nvdata-script/catalogue/vanilla_quests.toml) and their bodies here. A body asks the capability `quests` of `nvsim-script`, and `ScriptQuests` answers with the functions of `src/stores/progress.rs`, which commands call as well. So a script cannot do what a command could not.
+
+- **A quest, a stage or an objective that is not there stops the script at the call**, with the reason that a command would get. Nothing is changed. That the original does so is a guess: the request `script-quest-functions`.
+- **A stage that was reached and a mark that is set already are no fault.** The script goes on.
+- **The stage that a script sets has the acting player of the script**, so what the stage gives and takes is for him or from him.
+
 ## What a script engine has to join
 
 `Around` is implemented once, where the domains are joined. A test of this crate has one by hand in `src/testing.rs`.
 
 1. **`run`** gets a `Script`. `owner` says which one, as `nvdata_script::unit::UnitOwner` names the scripts of a record: the quest, the stage, and the place among the scripts of that stage. The script engine makes a form of its own from the same record, with the programs in it. It runs the script to its end, in this call.
-2. **Every function that means "the player"** asks the `Script`: a gift goes to `receives()`, a cost to `pays()`. A quest item goes to the group.
-3. **The functions about quests** call `set_stage`, `mark_quest` and `mark_objective` with `Script::acting`, so that the stage that follows has the same acting player. Those that only read take `Progress`: `stage()` is the highest stage, `reached` answers for a single one, and `is_over()` is the test for a completed quest.
+2. **Every function that means "the player"** asks the context of the call, which gets `Script::who_plays`: a gift goes to `receives()`, a cost to `pays()`. A quest item goes to the group.
+3. **The functions about quests** get `ScriptQuests` in their context (`BodyCtx::with_quests`), over the same `Change` as the other bridges. A new one that only reads takes `Progress`: `reached` answers for a single stage, and `is_over()` is the test for a completed quest.
 4. **A script of another kind** that sets a stage, such as that of a trap, finds its acting player itself and hands him over. `sender` gives him for a command.
 5. **`ask`, `global` and `reach`** are the answers for conditions. A function that nobody knows is `Unanswered::UnknownFunction`. The entry is then passed over, and the event `passed` says why.
 
@@ -78,6 +87,7 @@ Each stands in one place, so a measurement changes one line.
 | A completed or hidden objective, and one of a quest that does not run, has no markers (C31) | `Objective::has_targets`, `ask_for_targets` | An observation, not requested yet |
 | The conditions of targets are asked again once a second | `TARGETS_AFTER` in `src/results.rs` | An observation, not requested yet |
 | Failing a quest does not complete it as well. The test for a completed quest gives both (C9) | `mark_quest`, `Progress::is_over` | An observation, not requested yet |
+| `GetStage` gives 0 when no stage was set, and a stage or an objective that is not there stops the script | `src/functions/vanilla_quests.rs` | The request `script-quest-functions` |
 
 ## What is missing
 

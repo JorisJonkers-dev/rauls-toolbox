@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# Functions of the game itself that show something to the player.
+#
+# The page of the function is not in the archive (docs/source-archive.md), so the `source` of the row is a page that
+# shows it in use. That page has one value behind the message. Whether there can be more is open, and no row says it
+# before a page does.
+
+origin = "vanilla"
+
+[[function]]
+name = "ShowMessage"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=Adding_an_Options_Menu"
+summary = "Shows a message of a plugin to the player. A value can stand in its text."
+params = [
+    { name = "message", type = "form" },
+    { name = "value", type = "float", optional = true },
+]
+needs = ["ui"]
+effect = "writes"
+built = true

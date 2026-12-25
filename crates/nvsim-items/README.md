@@ -12,15 +12,16 @@ Role: `domain`. No file, no clock, no process. The rules are in [stacks](../../s
 | `src/draw.rs` | What a container or a person starts with, with all rules about levelled lists |
 | `src/luck.rs`, `src/stores/luck.rs` | The random numbers, the seed and the level that counts |
 | `src/refill.rs` | The system `items.refill`, which empties the containers of a cell that is reset |
-| `src/stores/held.rs` | What everybody holds, with `look`, `add`, `remove`, `remove_any` and `move_things` |
+| `src/stores/held.rs` | What everybody holds, with `look`, `count_of`, `add`, `add_any`, `remove`, `remove_any` and `move_things` |
 | `src/stores/lying.rs` | What lies in the world other than as one plain thing, with `take_reference` and `drop_things` |
 | `src/forms/`, `src/commands/`, `src/events/`, `src/rows/` | One file for each kind of form, command, event and row |
 | `src/section.rs` | The section `items` of a save |
+| `src/functions/`, `src/bridge.rs` | The bodies of the script functions about things, and `ScriptInventory`, through which they reach this domain |
 
 ## Rules of this domain
 
 - **One set of functions.** Commands, script functions and systems call the functions in `src/stores/`. Each looks at everything first and writes after that, so a move happens whole or not at all, and a refusal has a reason.
-- **No move makes or loses a thing.** `add` makes things and `remove` destroys them. Besides them, only the first look into a holder makes things, and only the reset of a cell destroys them. A test plays random moves and counts from outside.
+- **No move makes or loses a thing.** `add` and `add_any` make things, and `remove` and `remove_any` destroy them. Besides them, only the first look into a holder makes things, and only the reset of a cell destroys them. A test plays random moves and counts from outside.
 - **Equal things are one stack.** Two things with another condition or another owner are not equal.
 - **A holder has room for 2,147,483,647 of one base form**, all stacks together, so every count is a number that a script can hold. Nothing else limits a holder yet.
 - **What lies in the world is a reference** of `nvsim-world`. Whoever takes it gets all that it stands for, and it is not in the world any more. What is dropped is a new reference for the whole count, with its details.
@@ -37,6 +38,17 @@ A container has no entry in the store until somebody looks into it. The first fu
 - **At a reset** a container with the mark respawns loses its entry, and everything in it is gone. The next look works it out anew. A container without the mark keeps what it has. The reset comes at the end of the tick in which a player enters the cell, so what is put into the container in that same tick is gone too.
 
 The system `items.refill` has to know in which cell a reference stands. `nvsim-world` cannot say it yet, so whoever joins the domains hands over a function.
+
+## Script functions
+
+`GetItemCount`, `AddItem` and `RemoveItem` have their rows in [`vanilla_items.toml`](../nvdata-script/catalogue/vanilla_items.toml) and their bodies here. A body asks the capability `inventory` of `nvsim-script`, and `ScriptInventory` answers with the functions of `src/stores/held.rs`.
+
+- **A script names a base form.** What it gives is a plain thing, or what a levelled list gives. What it takes is any of them, and `Contents::pick` says which go first.
+- **The player** is whoever [`nvsim-script`](../nvsim-script/README.md#the-player-of-a-script) says. A reward of a quest goes to everyone who is here, in full. When one of them has no room, the others still get it, and then the script stops with the reason.
+- **A question to the player** asks the one who acted. Without him the player who has the most counts. So a script that asks whether there are enough goes on when one player has them, and one that asks for none finds out that nobody has any.
+- **With or without a message:** the events `added` and `removed` have `quiet`. Whoever shows messages leaves out what is quiet. Nobody shows any of them yet.
+- **What stops a script**: a thing that nobody can hold, a holder who is none, a count below 0, and a list that contains itself. A count of 0 does nothing.
+- **A question can write.** It opens a container that nobody has looked into, like everything else that is asked about it. So the row has the effect `both`, and no code mod can call it.
 
 ## A new property of a thing
 
@@ -74,13 +86,17 @@ Each stands in one place, so a measurement changes one line.
 | A static, a movable static and a light cannot be taken up (stacks C3) | `FIXED` in `src/thing.rs` | An observation, not requested yet |
 | There is room for 2,147,483,647 of one base form, and what is more is refused (stacks C6) | `Contents::MOST` | The same |
 | When only the base form is named, plain things go first (stacks C7) | `Contents::pick` | The same |
+| A script that takes more than there is takes all, and a count of 0 does nothing | `remove_any`, `src/functions/vanilla_items.rs` | The request `script-quest-functions` |
+| The last number of `AddItem` and `RemoveItem` hides the message | `src/functions/vanilla_items.rs` | The same |
+| A list that a script gives is drawn from like the entry of a container (leveled-lists C12) | `add_any` | The request `leveled-draw` |
 | How a list is drawn from, and that nothing limits how far below the level an entry can lie (leveled-lists C8, C10 to C14) | `src/draw.rs` | The request `leveled-draw` |
 | The level that counts is 1 until a domain knows the level of the player | `Luck` in `src/luck.rs` | The request `leveled-zone-level` |
 | At a reset a container with the mark loses everything, and one without it keeps everything (time-and-cell-reset C20) | `src/refill.rs` | The request `cell-reset-contents` |
 
 ## What is missing
 
-- **The player holds nothing.** He has no reference and no record of his own in the simulation yet.
+- **The player holds nothing of his own.** He has no reference and no record of his own in the simulation yet. A script reaches the characters of those who play.
+- **Nothing belongs to the group.** A quest item belongs to all players together (P14 in [docs/design](../../docs/design/README.md)), and a script that gives one gives it to each of them. This domain does not know which things are quest items, and it has no holder that is the group.
 - **At a reset, only containers change.** What was taken does not come back and what was dropped does not go away (time-and-cell-reset C16).
 - **A template is not followed**, so somebody who has the things of another one starts with his own entries alone.
 - **A reference is one plain thing.** The count, the owner and the condition that a plugin gives it are not read, because its form belongs to `nvsim-world`.

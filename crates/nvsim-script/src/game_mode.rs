@@ -16,7 +16,7 @@ use crate::stores::next::{begin_at, next};
 use crate::stores::stops::note;
 use crate::stores::variables::{set_variable, variable};
 use crate::vm::{Held, Host, Limits, Stop, Why, rules, run};
-use crate::{Around, BodyCtx, CallError, FunctionTable, Value, script_of};
+use crate::{Around, BodyCtx, CallError, FunctionTable, Players, Value, script_of};
 
 /// How many steps the scripts of one tick may take together before the rest of them waits for the next tick. The last
 /// one that began ends all the same, so a tick can take the steps of one script more. The README has what that costs.
@@ -90,7 +90,7 @@ impl<A: Around> GameMode<A> {
 
     /// Runs one script and returns how much of the tick that took: its steps, and one for beginning. A reference that is
     /// not in the world takes nothing.
-    fn one(&self, change: &mut Change<'_, A::Event>, it: &Scripted) -> u32 {
+    fn one(&self, change: &mut Change<'_, A::Event>, it: &Scripted, players: &Players) -> u32 {
         if !A::is_placed(change, it.reference) {
             return 0;
         }
@@ -102,6 +102,7 @@ impl<A: Around> GameMode<A> {
                     change: RefCell::new(change),
                     origin,
                     functions: &self.functions,
+                    players,
                     it,
                 };
                 let references = &it.form.references;
@@ -139,6 +140,8 @@ impl<A: Around> SimSystem<A::Event> for GameMode<A> {
 
         let first = next(change).map_or(0, |id| all.partition_point(|it| it.reference < id));
         let (last, begin) = all.split_at(first);
+        // Nothing that a script does changes who is here.
+        let players = A::players(change);
         let mut left = self.steps;
         let mut waits = None;
         for it in begin.iter().chain(last) {
@@ -146,7 +149,7 @@ impl<A: Around> SimSystem<A::Event> for GameMode<A> {
                 waits = Some(it.reference);
                 break;
             }
-            left = left.saturating_sub(self.one(change, it));
+            left = left.saturating_sub(self.one(change, it, &players));
         }
         begin_at(change, waits);
     }
@@ -157,6 +160,7 @@ struct InPlay<'c, 'w, A: Around> {
     change: RefCell<Change<'w, A::Event>>,
     origin: Origin,
     functions: &'c FunctionTable,
+    players: &'c Players,
     it: &'c Scripted,
 }
 
@@ -220,13 +224,22 @@ impl<A: Around> Host for InPlay<'_, '_, A> {
     ) -> Result<Value, CallError> {
         let (mut ui, mut sound) = (EventUi::new(&self.change), EventSound::new(&self.change));
         let mut world = A::world(&self.change);
+        let mut inventory = A::inventory(&self.change);
+        let mut quests = A::quests(&self.change);
         // Nobody reads the lines for the developer yet.
         let mut log = NullLog;
         let mut ctx = BodyCtx::new(&mut log, &self.origin)
             .on(on.unwrap_or(self.it.reference))
+            .with_players(self.players)
             .with_ui(&mut ui)
             .with_sound(&mut sound)
             .with_world(&mut world);
+        if let Some(inventory) = &mut inventory {
+            ctx = ctx.with_inventory(inventory);
+        }
+        if let Some(quests) = &mut quests {
+            ctx = ctx.with_quests(quests);
+        }
         self.functions.call_opcode(&mut ctx, opcode, args)
     }
 }
@@ -235,10 +248,11 @@ impl<A: Around> Host for InPlay<'_, '_, A> {
 mod tests {
     use super::*;
     use crate::ScriptEvent;
+    use crate::capabilities::SoundPlayed;
     use crate::stores::variables::VARIABLES;
     use crate::testing::{Game, Places, change};
     use nvsim_core::Stores;
-    use nvsim_testkit::script::{Line, On, Part, Script, Var, count, num, scripted, set};
+    use nvsim_testkit::script::{Arg, Line, On, Part, Script, Var, count, num, scripted, set};
     use nvsim_testkit::{id, placed};
 
     /// The references with the ids 10 to 1A, each with the script `made`.
@@ -314,6 +328,73 @@ mod tests {
         };
         assert_eq!(stopped.stop.why, Why::NoScript(id(0, 0x20)));
         assert_eq!(said.len(), 1, "six stops at one place are said once");
+    }
+
+    /// Two functions that nobody has, with numbers that no page gave.
+    const PLAYERS_AND_DOMAINS: &str = r#"
+origin = "example"
+[[function]]
+name = "MadeUpRingAll"
+opcode = 0xFF50
+returns = "nothing"
+source = "synthetic"
+summary = "Rings at everybody who gets a gift of the one on whom it is called."
+needs = ["sound"]
+built = true
+
+[[function]]
+name = "MadeUpStageAndCount"
+opcode = 0xFF51
+returns = "int"
+source = "synthetic"
+summary = "Gives ten times the stage of a quest, and how many of it the first player has."
+params = [{ name = "quest", type = "form" }]
+needs = ["quests", "inventory"]
+built = true
+"#;
+
+    #[test]
+    fn a_script_of_a_tick_reaches_everyone_who_plays_and_every_domain() {
+        let group = nvdata_script::parse_group("made_up", PLAYERS_AND_DOMAINS).unwrap();
+        let rows = nvdata_script::Catalogue::from_groups(vec![group]);
+        let mut table = FunctionTable::new(rows, &crate::capabilities::WITH_A_TRAIT);
+        table.register("MadeUpRingAll", |ctx, _| {
+            for one in ctx.who_gets(ctx.reference()?) {
+                ctx.sound()?.play(id(0, 7), Some(one));
+            }
+            Ok(Value::Nothing)
+        });
+        table.register("MadeUpStageAndCount", |ctx, args| {
+            let quest = crate::form_at(args, 0, "quest")?;
+            let stage = ctx.quests()?.stage(quest)?.unwrap_or(0);
+            let count = ctx.inventory()?.count(id(0, 0x30), quest)?;
+            Ok(Value::Int(10 * stage + i64::from(count)))
+        });
+        let quest = vec![Arg::Ref(On::Form(7))];
+        let script = Script::new().int("n").block(
+            rules::GAME_MODE,
+            [
+                // No plugin has the player.
+                Line::Call(On::Form(0x14), 0xFF50, vec![]),
+                set("n", [Part::Call(On::Own, 0xFF51, quest)]),
+            ],
+        );
+        let records = [
+            script.record(0x20),
+            scripted(7, 0x20),
+            placed(0x10, 7, [0.0; 3]),
+        ];
+        let game = Game::new(&[("Base.esm", &[], &records)]);
+        let mut stores = game.stores();
+        let system = GameMode::<Places>::new(table, Forms::new(&game.table)).unwrap();
+        let said = change(&mut stores, |change| SimSystem::run(&system, change)).1;
+        let sound = id(0, 7);
+        let rang = [0x30, 0x31].map(|local| {
+            let at = Some(id(0, local));
+            ScriptEvent::SoundPlayed(SoundPlayed { sound, at })
+        });
+        assert_eq!(said, rang);
+        assert_eq!(counted(&stores), [(0x10, Held::Number(74.0))]);
     }
 
     #[test]

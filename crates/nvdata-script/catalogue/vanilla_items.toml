@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# Functions of the game itself that ask and change what somebody holds.
+#
+# As in vanilla_quests.toml, the `source` of a row is a saved page that shows the function in use, because the page of
+# the function itself is not in the archive. That the third number of `AddItem` can be left out and is 0 then is on
+# https://geckwiki.com/index.php?title=Scripting_for_Beginners. What it does is a `[hypothesis]`: the page of the
+# extender's twin of the function, https://geckwiki.com/index.php?title=AddItemAlt, has a number that hides the
+# message.
+
+origin = "vanilla"
+
+[[function]]
+name = "GetItemCount"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=Adding_an_Options_Menu"
+summary = "Called on a container or on somebody. Returns how many of a thing are held."
+params = [
+    { name = "item", type = "form" },
+]
+needs = ["inventory"]
+# It works out what a container starts with when nobody has looked into it before, so it can change something.
+effect = "both"
+built = true
+
+[[function]]
+name = "AddItem"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=How_to_give_an_NPC_random_but_persistent_clothing"
+summary = "Called on a container or on somebody. Gives so many of a thing, or what a levelled list gives. With 1 at the end the player sees no message."
+params = [
+    { name = "item", type = "form" },
+    { name = "count", type = "int" },
+    { name = "hideMessage", type = "int", optional = true },
+]
+needs = ["inventory"]
+effect = "writes"
+built = true
+
+[[function]]
+name = "RemoveItem"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=RemoveItemTarget"
+summary = "Called on a container or on somebody. Destroys so many of a thing that are held. With 1 at the end the player sees no message."
+params = [
+    { name = "item", type = "form" },
+    { name = "count", type = "int" },
+    { name = "hideMessage", type = "int", optional = true },
+]
+needs = ["inventory"]
+effect = "writes"
+built = true

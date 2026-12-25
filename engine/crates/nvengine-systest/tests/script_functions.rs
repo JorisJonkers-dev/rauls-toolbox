@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! Joins `nvdata-script` (rows), `nvsim-script` (table and simulation bodies),
+//! Joins `nvdata-script` (rows), `nvsim-script` (table and simulation bodies), the domains with bodies of their own,
 //! `nvengine-extenders` (client bodies) and `nvengine-app` (wiring). No lower level can show
 //! that the engine's own plugin list ends with a table in which every row that says it is built has
 //! its body and every capability it needs, and no other row has a body. The functions called here
@@ -53,8 +53,9 @@ fn no_row_counts_as_built_without_a_body_in_the_engine() {
             documented_only += 1;
         }
     }
-    // Today the bodies are the two synthetic examples, and the rows of the game and the extenders are rows only.
-    assert_eq!(built, 2);
+    // Two of them are the synthetic examples, and the others are functions of the game that a quest needs. The rows
+    // of the extenders are rows only.
+    assert_eq!(built, 15);
     assert!(documented_only >= 150, "{documented_only}");
 }
 

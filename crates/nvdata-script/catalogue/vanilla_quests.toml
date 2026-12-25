@@ -1,0 +1,113 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# Functions of the game itself that ask and change a quest.
+#
+# The archive (docs/source-archive.md) does not hold the pages of these functions. So the `source` of a row is a page
+# that shows the function in use, read as a saved copy and said in the words of this project, and the names of the
+# parameters are plain ones. What such a page leaves open is a `[hypothesis]` where the body is, and the request
+# `script-quest-functions` asks for it. No page states an opcode.
+
+origin = "vanilla"
+
+[[function]]
+name = "GetStage"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=SetStageAlt"
+summary = "Returns the highest stage of a quest that was ever set."
+params = [
+    { name = "quest", type = "form" },
+]
+needs = ["quests"]
+effect = "reads"
+built = true
+
+[[function]]
+name = "SetStage"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=Bethsoft_Tutorial_Basic_Quest"
+summary = "Sets a stage of a quest, which starts the quest and does what the stage holds."
+params = [
+    { name = "quest", type = "form" },
+    { name = "stage", type = "int" },
+]
+needs = ["quests"]
+effect = "writes"
+built = true
+
+[[function]]
+name = "StartQuest"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=Quest_scripts"
+summary = "Starts a quest."
+params = [
+    { name = "quest", type = "form" },
+]
+needs = ["quests"]
+effect = "writes"
+built = true
+
+[[function]]
+name = "StopQuest"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=Quest_scripts"
+summary = "Stops a quest. Its script runs no more."
+params = [
+    { name = "quest", type = "form" },
+]
+needs = ["quests"]
+effect = "writes"
+built = true
+
+[[function]]
+name = "GetObjectiveDisplayed"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=DecompileScript"
+summary = "Returns 1 when an objective of a quest is shown to the player, and 0 when it is not."
+params = [
+    { name = "quest", type = "form" },
+    { name = "objective", type = "int" },
+]
+needs = ["quests"]
+effect = "reads"
+built = true
+
+[[function]]
+name = "GetObjectiveCompleted"
+returns = "int"
+source = "https://geckwiki.com/index.php?title=DecompileScript"
+summary = "Returns 1 when an objective of a quest is completed, and 0 when it is not."
+params = [
+    { name = "quest", type = "form" },
+    { name = "objective", type = "int" },
+]
+needs = ["quests"]
+effect = "reads"
+built = true
+
+[[function]]
+name = "SetObjectiveDisplayed"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=Quest_and_Dialogue_Tutorial"
+summary = "Shows an objective of a quest to the player with 1, which starts the quest, and hides it with 0."
+params = [
+    { name = "quest", type = "form" },
+    { name = "objective", type = "int" },
+    { name = "displayed", type = "int" },
+]
+needs = ["quests"]
+effect = "writes"
+built = true
+
+[[function]]
+name = "SetObjectiveCompleted"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=Quest_and_Dialogue_Tutorial"
+summary = "Marks an objective of a quest as completed with 1, and takes that back with 0."
+params = [
+    { name = "quest", type = "form" },
+    { name = "objective", type = "int" },
+    { name = "completed", type = "int" },
+]
+needs = ["quests"]
+effect = "writes"
+built = true
