@@ -17,6 +17,7 @@ use std::time::{Duration, Instant};
 use lodwright_api::{
     CancelToken, Error, GenerateOutcome, GenerateRequest, ProgressEvent, Step, generate,
 };
+use lodwright_contract::Event as BlockLine;
 
 use crate::Stop;
 use crate::events::Event;
@@ -102,14 +103,17 @@ fn map(event: &ProgressEvent) -> Event {
     }
 }
 
-/// Run `job` in process, emitting its progress through `emit` while it runs. `cancel` stops the call at its next safe
+/// Who listens to a run: each event of it, and beside the event of a finished block the line of that block.
+pub type Tell<'a> = dyn FnMut(Event, Option<&BlockLine>) + 'a;
+
+/// Run `job` in process, telling its progress through `tell` while it runs. `cancel` stops the call at its next safe
 /// point, as does a stop request (`nvbase_jobs::cancel`) or `timeout`, whichever the watcher sees first.
 pub(crate) fn generate_with_events(
     job: &GenerateRequest,
     cancel: &CancelToken,
     stop: Stop<'_>,
     timeout: Duration,
-    emit: &mut dyn FnMut(Event),
+    tell: &mut Tell<'_>,
 ) -> Run {
     let done = AtomicBool::new(false);
     // The one place the reason is recorded: only the watcher writes it, once.
@@ -125,7 +129,7 @@ pub(crate) fn generate_with_events(
     std::thread::scope(|scope| {
         // The channels live in this closure, so that a panic here drops the acknowledgement sender before the scope
         // waits for the worker, which then does not wait for an acknowledgement that never comes.
-        let (tx, rx) = mpsc::channel::<Event>();
+        let (tx, rx) = mpsc::channel::<(Event, Option<BlockLine>)>();
         let (ack_tx, ack_rx) = mpsc::channel::<()>();
         scope.spawn(|| {
             while !done.load(Ordering::SeqCst) {
@@ -160,15 +164,15 @@ pub(crate) fn generate_with_events(
             };
             // Owns the senders: each event goes out, then the call waits until the caller has emitted it.
             let mut progress = move |event: &ProgressEvent| {
-                if tx.send(map(event)).is_ok() {
+                if tx.send((map(event), event.block_line())).is_ok() {
                     let _ = ack_rx.recv();
                 }
             };
             generate(job, &mut progress, cancel)
         });
 
-        for event in rx {
-            emit(event);
+        for (event, block) in rx {
+            tell(event, block.as_ref());
             let _ = ack_tx.send(());
         }
         let timed_out = fired.load(Ordering::SeqCst) == TIMED_OUT;
@@ -346,7 +350,7 @@ mod tests {
                 &cancel,
                 Stop::Process,
                 Duration::from_secs(600),
-                &mut |_| panic!("the caller's emit fails"),
+                &mut |_, _| panic!("the caller's emit fails"),
             );
         }));
         assert!(caught.is_err(), "the panic reaches the caller");

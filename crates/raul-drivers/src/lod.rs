@@ -23,9 +23,10 @@ pub mod stale;
 pub use content::ContentCounts;
 pub use estimate::{LodEstimate, Raw, StepSeconds, estimate, estimate_of, raw};
 pub use generate::{
-    LODWRIGHT, LodOutcome, LodRequest, generate, generate_in_folder, generate_with_cancel,
-    generate_with_stop,
+    LODWRIGHT, LodOutcome, LodRequest, generate, generate_in_folder, generate_with_blocks,
+    generate_with_cancel, generate_with_stop,
 };
+pub use inproc::Tell;
 pub use marker::{LEGACY_MOD_NAME, Marker, is_generated, meta_ini, mod_name, read_marker};
 pub use mods::{
     GeneratedMod, LodMods, MODS_CONTRACT, MODS_SCHEMA_VERSION, generated_mods, mods_schema,
@@ -803,6 +804,27 @@ pub struct LodError {
     pub lodwright_code: Option<String>,
     /// Prose for people; never matched on.
     pub message: String,
+}
+
+impl LodError {
+    /// The code that says the most: the one of lodwright, or the run's own.
+    #[must_use]
+    pub fn fixed_code(&self) -> String {
+        self.lodwright_code
+            .clone()
+            .unwrap_or_else(|| self.code.name())
+    }
+}
+
+impl LodErrorCode {
+    /// The code as the documents write it.
+    #[must_use]
+    pub fn name(self) -> String {
+        serde_json::to_value(self)
+            .ok()
+            .and_then(|value| value.as_str().map(str::to_owned))
+            .unwrap_or_default()
+    }
 }
 
 /// The stable error codes of `raul lod generate`. The exit code of each is in `contracts/README.md`.

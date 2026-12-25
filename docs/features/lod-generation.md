@@ -26,6 +26,7 @@ raul lod estimate                               # the expected size and time
 raul lod plan                                   # blocks, triangles and size of the terrain, for each world
 raul lod generate                               # shows the plan, asks, then builds
 raul lod generate --world MadeUpWorld --dry-run # only shows the plan
+raul lod generate --blocks                      # also a line for each block as it is done
 raul lod mods                                   # the generated LOD in the Profile, and whether it is out of date
 raul lod plan --data Data --plugins plugins.txt
 raul lod generate --data Data --plugins plugins.txt --out lod-out --leave-out trees   # no Instance
@@ -62,6 +63,14 @@ file is not an input any more: `--data`, `--plugins` and `--out` take its place.
   or `trees`. A Profile says this in its LOD settings, and packs its LOD into an archive unless `output.pack` is off.
 - What the generator left out or could not find, for example the texture of a landscape, is told as `warning:` lines after the
   outcome, and under `warnings` with `--json`. A run that finds nothing to do builds nothing, so it repeats no warning.
+- While a run goes on, a terminal shows the step, how far the run is, and how many minutes are left once it can tell.
+  `--blocks` also prints a line for each block of terrain, objects or trees. With `--json` each of them is one JSON value
+  on a line of its own, before the document at the end, so another program can follow the run.
+- After a run it says how many files of each kind it built, how many blocks of terrain it kept from the run before, how long
+  each step took, what the step wrote, and how much memory it used. The memory is known on Linux only. `--json` has this
+  for each world under `built`, `terrain_blocks`, `steps` and `peak_memory_mib`.
+- An error of the generator ends with its fixed code, such as `(error output_not_empty)`, and shows your home folder as
+  `~`, so you can copy it into a report as it is.
 - `--json` prints the outcome as one document. Exit codes: 0 done, 2 refused, 3 a file that is damaged, 4 failed or
   stopped, 5 a wrong command line.
 

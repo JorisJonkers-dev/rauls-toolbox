@@ -43,10 +43,9 @@ evidence = ["crates/lodwright-cli/src/commands.rs"]
 
 [[item]]
 id = "generate_command"
-title = "Build LOD from options or from a request file, and see counts per kind"
+title = "Build LOD from options, and see counts per kind"
 status = "implemented"
-reach = "old programs"
-notes = "generate builds the far view from flags or from a request document and reports counts per kind. `raul lod generate` reads no request file and counts all files together."
+notes = "generate builds the far view from flags and reports counts per kind, and so does `raul lod generate`. Only the old program also takes a request document, which goes with it."
 evidence = ["crates/lodwright-cli/src/generate.rs"]
 
 [[item]]

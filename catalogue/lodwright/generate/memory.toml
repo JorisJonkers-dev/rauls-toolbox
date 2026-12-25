@@ -38,8 +38,7 @@ evidence = ["crates/lodwright-core/src/worldspace.rs"]
 id = "peak_memory_on_linux"
 title = "See how much memory a run used, on Linux"
 status = "implemented"
-reach = "old programs"
-notes = "The result reports the peak memory where the platform says (Linux). `raul lod generate` does not show it."
+notes = "The result reports the peak memory where the platform says (Linux). `raul lod generate` shows it for the run and for each step."
 evidence = ["crates/lodwright-contract/src/result.rs"]
 
 [[item]]

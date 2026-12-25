@@ -9,7 +9,9 @@ use std::time::Duration;
 
 use lodwright_api::terrain_plan;
 use lodwright_api::{GenerateOutcome, GenerateRequest};
-use lodwright_contract::Request;
+use lodwright_contract::{
+    BlockCounts, Event as BlockLine, Request, ResultDoc, StepProfile, Written,
+};
 use nvbase_jobs::{CancelToken, Event, Failure, Outcome, ProgressSink};
 use raul_drivers::Stop;
 use raul_drivers::events::{Event as RunEvent, Status};
@@ -23,7 +25,7 @@ use serde_json::Value;
 
 use super::about::{estimate_text, worlds_text};
 use super::input::{Names, absolute};
-use super::{PAGE, failure, files_faces, mib};
+use super::{PAGE, failure, files_faces, mib, says};
 use crate::env::{Env, KnownInstance};
 use crate::on_instance::{NamesInstance, on_instance};
 
@@ -66,6 +68,9 @@ pub struct LodGenerateIn {
     /// Stop after this many seconds, at the most a week. Without it, two hours. The next run goes on where this one
     /// was.
     pub timeout_secs: Option<u64>,
+    /// Print a line for each block as it is done. With `--json` each is a JSON value on a line of its own, before the
+    /// result.
+    pub blocks: bool,
     /// For files: the `Data` folder with the plugins and their files.
     pub data: Option<PathBuf>,
     /// For files: the `plugins.txt` that gives the Load order.
@@ -105,7 +110,7 @@ fn is_for_files(request: &Value) -> bool {
 }
 
 /// What `lod generate` did.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Generated {
     /// The Profile. None for files.
     pub profile: Option<String>,
@@ -121,11 +126,36 @@ pub struct Generated {
     pub files: u64,
     /// The worlds that were asked for. None means every world with terrain.
     pub worlds: Vec<String>,
+    /// How many files of each kind the run built, for each world. None when nothing was built. LOD that is packed holds
+    /// them in its archive.
+    pub built: Vec<Written>,
+    /// How many blocks of terrain were built, and how many were kept from the run before. None without terrain.
+    pub terrain_blocks: Option<BlockCounts>,
+    /// The most memory that the run used, in MiB. None where the system does not say it.
+    pub peak_memory_mib: Option<u64>,
+    /// How long each step took, what it wrote and how much memory it used, in the order of the run.
+    pub steps: Vec<StepProfile>,
     /// What was left out or did not go as planned.
     pub warnings: Vec<String>,
+    /// What the run built and what it took, for a person.
+    #[serde(skip)]
+    facts: Vec<String>,
 }
 
 impl Generated {
+    /// The same with what `run` says of itself. A run that found the LOD up to date built nothing, so it says nothing.
+    fn with_run(mut self, run: Option<ResultDoc>) -> Self {
+        let Some(run) = run.filter(|_| !self.up_to_date) else {
+            return self;
+        };
+        self.facts = says::facts(&run);
+        self.built = run.written;
+        self.terrain_blocks = run.blocks;
+        self.peak_memory_mib = run.peak_memory_mib;
+        self.steps = run.steps;
+        self
+    }
+
     fn text(&self) -> String {
         let place = match (&self.mod_name, &self.folder) {
             (Some(name), _) => format!("the Mod `{name}`"),
@@ -144,7 +174,8 @@ impl Generated {
                 self.files
             )
         }];
-        lines.extend(self.warnings.iter().map(|line| format!("warning: {line}")));
+        lines.extend(self.facts.iter().cloned());
+        lines.extend(self.warnings.iter().map(|line| says::warning(line)));
         lines.join("\n")
     }
 }
@@ -265,18 +296,29 @@ fn plan_profile(
 }
 
 /// Hands an event of a run on. The text of a warning is no progress, and is given back.
-fn forward(progress: &mut dyn ProgressSink, event: RunEvent) -> Option<String> {
-    let (phase, done, of) = match event {
-        RunEvent::Phase { phase } => (phase, 0, 0),
+fn forward(
+    progress: &mut dyn ProgressSink,
+    event: RunEvent,
+    block: Option<&BlockLine>,
+) -> Option<String> {
+    if let Some(block) = block {
+        says::block(progress, block);
+    }
+    let (label, done, of) = match event {
+        RunEvent::Phase { phase } => (says::step_label(&phase, None), 0, 0),
         RunEvent::Progress {
-            phase, done, of, ..
-        } => (phase, done, of),
+            phase,
+            done,
+            of,
+            minutes_left,
+            ..
+        } => (says::step_label(&phase, minutes_left), done, of),
         RunEvent::Warning { message } => return Some(message),
         RunEvent::Started { .. } | RunEvent::Result { .. } | RunEvent::Finished { .. } => {
             return None;
         }
     };
-    progress.report(&Event::new(format!("lod.{phase}"), done, of));
+    progress.report(&Event::new(label, done, of));
     None
 }
 
@@ -301,25 +343,34 @@ fn apply_profile(
     };
     let mut warnings = Vec::new();
     let stopped = || cancel.is_cancelled();
-    let ended = lod::generate_with_stop(&run, Stop::Run(&stopped), &mut |event| {
-        warnings.extend(forward(progress, event));
+    let ended = lod::generate_with_blocks(&run, Stop::Run(&stopped), &mut |event, block| {
+        let block = block.filter(|_| request.blocks);
+        warnings.extend(forward(progress, event, block));
     });
     let result = ended.result;
     let why = result.error.map_or_else(
         || "the run ended without a reason".to_owned(),
-        |e| e.message,
+        |e| says::with_code(&e.message, &e.fixed_code()),
     );
     match result.status {
-        Status::Success => Outcome::Completed(Generated {
-            profile: Some(result.profile),
-            mod_name: result.mod_name,
-            folder: None,
-            up_to_date: result.up_to_date,
-            changed: ended.changed,
-            files: result.files.unwrap_or(0),
-            worlds: result.worlds,
-            warnings,
-        }),
+        Status::Success => {
+            let run = result
+                .lodwright
+                .and_then(|document| serde_json::from_value(document).ok());
+            Outcome::Completed(
+                Generated {
+                    profile: Some(result.profile),
+                    mod_name: result.mod_name,
+                    up_to_date: result.up_to_date,
+                    changed: ended.changed,
+                    files: result.files.unwrap_or(0),
+                    worlds: result.worlds,
+                    warnings,
+                    ..Generated::default()
+                }
+                .with_run(run),
+            )
+        }
         Status::Cancelled => Outcome::Cancelled,
         Status::Refused | Status::Unsupported => Outcome::Failed(Failure::refused(why)),
         Status::Unverifiable => Outcome::Failed(Failure::corrupt(why)),
@@ -451,16 +502,19 @@ fn apply_files(
         Err(failure) => return Outcome::Failed(failure),
     };
     let out = PathBuf::from(&plan.request.output_dir);
-    let mut emit = |event| {
-        forward(progress, event);
+    let mut tell = |event, block: Option<&BlockLine>| {
+        forward(progress, event, block.filter(|_| asked.blocks));
     };
-    let document = match lod::generate_in_folder(&plan.job(), cancel, timeout, &mut emit) {
+    let document = match lod::generate_in_folder(&plan.job(), cancel, timeout, &mut tell) {
         Ok(GenerateOutcome::Done { result }) => *result,
         Ok(GenerateOutcome::Cancelled) => return Outcome::Cancelled,
         Err(error) => return Outcome::Failed(failure(&error)),
     };
     if document.status != lodwright_contract::Status::Ok {
-        return Outcome::Failed(Failure::failed(document.reason));
+        return Outcome::Failed(Failure::failed(says::with_code(
+            &document.reason,
+            &document.code,
+        )));
     }
     let files = lod::read_manifest(&out)
         .ok()
@@ -468,16 +522,18 @@ fn apply_files(
         .and_then(|manifest| manifest["files"].as_array().map(Vec::len))
         .unwrap_or(0);
     let up_to_date = document.code == "up_to_date";
-    Outcome::Completed(Generated {
-        profile: None,
-        mod_name: None,
-        folder: Some(out),
-        up_to_date,
-        changed: !up_to_date,
-        files: files as u64,
-        worlds: plan.request.worlds.clone(),
-        warnings: document.warnings,
-    })
+    Outcome::Completed(
+        Generated {
+            folder: Some(out),
+            up_to_date,
+            changed: !up_to_date,
+            files: files as u64,
+            worlds: plan.request.worlds.clone(),
+            warnings: document.warnings.clone(),
+            ..Generated::default()
+        }
+        .with_run(Some(document)),
+    )
 }
 
 /// The two entries as one job.

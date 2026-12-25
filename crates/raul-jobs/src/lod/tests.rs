@@ -338,9 +338,23 @@ fn a_run_for_files_needs_no_instance_and_writes_only_the_folder_it_names() {
         .filter(|name| !name.ends_with('/') && *name != "manifest.json")
         .count();
     assert_eq!(made.value["files"], files, "every file but the manifest");
+    let text = s.clean(&made.text);
+    let mut lines = text.lines();
     assert_eq!(
-        s.clean(&made.text),
-        format!("wrote the LOD of Island to <temp>/out: {files} files")
+        lines.next(),
+        Some(format!("wrote the LOD of Island to <temp>/out: {files} files").as_str())
+    );
+    assert_eq!(
+        lines.next(),
+        Some("  built 4 terrain meshes, 8 terrain textures, 1 settings file")
+    );
+    assert_eq!(
+        lines.next(),
+        Some("  blocks of terrain: 4 built, 0 kept from the run before")
+    );
+    assert!(
+        text.contains("  took ") && text.contains("    terrain: "),
+        "{text}"
     );
     assert_eq!(
         done(run(&job, request)).value["up_to_date"],
@@ -348,6 +362,93 @@ fn a_run_for_files_needs_no_instance_and_writes_only_the_folder_it_names() {
         "a second run builds nothing"
     );
     assert!(before == s.files(), "it changed an Instance");
+}
+
+/// The parts of a result that came while a run went on, as a program reads them.
+#[derive(Default)]
+struct Lines(Vec<Value>);
+
+impl nvbase_jobs::ProgressSink for Lines {
+    fn report(&mut self, _: &Event) {}
+    fn part(&mut self, part: nvbase_jobs::Part<'_>) {
+        self.0.push(serde_json::from_str(part.json).unwrap());
+    }
+}
+
+/// `contract.events.block_lines`, `generate.run.step_profile` and `generate.memory.peak_memory_on_linux`.
+#[test]
+fn a_run_tells_each_block_when_asked_and_what_it_built_and_took_and_writes_the_same_files() {
+    let s = Scratch::new();
+    let told = |out: &str, blocks: bool| {
+        let request = s.files_request(&json!({"out": s.path(out), "blocks": blocks}));
+        let mut lines = Lines::default();
+        let made = done(run_guarded(
+            s.generate().as_ref(),
+            request,
+            &mut lines,
+            &CancelToken::new(),
+        ));
+        (lines.0, made.value)
+    };
+    let (quiet, plain) = told("plain", false);
+    assert_eq!(quiet, Vec::<Value>::new(), "nobody asked for the blocks");
+    let (blocks, value) = told("told", true);
+    let known: Vec<(&str, &str)> = blocks
+        .iter()
+        .map(|line| {
+            (
+                line["kind"].as_str().unwrap(),
+                line["world"].as_str().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(known, [("terrain", "Island"); 4]);
+    assert_eq!(value["terrain_blocks"]["generated"], 4);
+    let built: u64 = value["built"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|kind| kind["files"].as_u64().unwrap())
+        .sum();
+    assert_eq!(value["files"], built, "every file has its kind");
+    let steps: Vec<&str> = value["steps"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|step| step["step"].as_str().unwrap())
+        .collect();
+    assert!(steps.contains(&"read_plugins") && steps.contains(&"terrain.blocks"));
+    assert_eq!(
+        value["peak_memory_mib"].is_u64(),
+        cfg!(target_os = "linux"),
+        "{}",
+        value["peak_memory_mib"]
+    );
+    assert_eq!(plain["built"], value["built"]);
+    let files = |out: &str| {
+        let mut files = snapshot(&s.path(out));
+        files.retain(|name, _| name != "manifest.json");
+        files
+    };
+    assert!(
+        files("plain") == files("told"),
+        "the lines changed what is written"
+    );
+}
+
+/// `generate.run.typed_errors`.
+#[test]
+fn an_error_of_a_run_ends_with_its_code_in_the_text_and_in_the_json() {
+    let s = Scratch::new();
+    write(&s.path("out"), "mine.txt", b"mine");
+    let job = s.generate();
+    let outcome = run(&job, s.files_request(&json!({})));
+    for format in [Format::Text, Format::Json] {
+        let shown = render(job.spec(), &outcome, format).stderr;
+        assert!(shown.contains("(error output_not_empty)"), "{shown}");
+    }
+    let why = refusal(run(&job, json!({"timeout_secs": 1, "profile": "Gone"})));
+    assert!(!why.summary.contains("(error"), "no error of a run: {why}");
 }
 
 #[test]
