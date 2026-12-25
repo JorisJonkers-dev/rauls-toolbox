@@ -18,7 +18,12 @@ fn seeds(apart: u16) -> Vec<Vec<u8>> {
 /// `UPDATE_GOLDEN=1` writes them.
 #[test]
 fn the_committed_fuzz_seeds_are_the_generated_ones() {
-    for (target, apart) in [("model", 96), ("figure", 180), ("motion", 350)] {
+    for (target, apart) in [
+        ("model", 96),
+        ("figure", 180),
+        ("motion", 350),
+        ("solid", 270),
+    ] {
         let mut folder = Path::new(env!("CARGO_MANIFEST_DIR")).to_path_buf();
         folder.extend(["fuzz", "seeds", target]);
         for (number, bytes) in seeds(apart).iter().enumerate() {

@@ -17,8 +17,8 @@ const MAX_KIND: usize = 64;
 /// whose shapes name their textures in another way.
 const NEWEST_STREAM: u32 = 34;
 
-/// How many bytes the skins or the animations of one file may take. Many shapes may name one skin, and many targets one
-/// list of keys, so a small file could ask for any number. The number is a choice of this reader: `[hypothesis]` no
+/// How many bytes the skins, the animations or the solid shapes of one file may take. Many shapes may name one skin,
+/// many targets one list of keys, and many lists one solid shape, so a small file could ask for any number. The number is a choice of this reader: `[hypothesis]` no
 /// file of the game or of a mod comes near it.
 pub const MAX_BYTES: usize = 1 << 26;
 
