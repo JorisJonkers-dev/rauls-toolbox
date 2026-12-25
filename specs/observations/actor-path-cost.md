@@ -52,7 +52,7 @@ Plain: never the longer way. Preferred: the longer way up to a fixed ratio. Wate
 
 ## Proved wrong by
 
-A list of places that are the middles of the triangles.
+A list of places that are the middles of the triangles, or a place clearly nearer to the corner than the radius of the body.
 
 ## Result
 

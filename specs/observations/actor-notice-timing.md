@@ -33,7 +33,7 @@ A new value comes several times a second. The person acts at the first value abo
 
 ## Inputs
 
-The original game with xNVSE and the plugins that give the value and the places of a target. An enemy made for the test in an empty interior with one wall. First: put the player from behind the wall into plain sight at 500, 2,000 and 4,000 units, and read the value in every frame for 10 seconds; the same with 1 and with 20 other people in the cell. Then: let the enemy begin the fight, put the player behind the wall and then to another cell, and note what the enemy does until his fight ends. Repeat with a player who is only heard and never seen.
+The original game with xNVSE and the plugins that give the value and the places of a target. An enemy made for the test in an empty interior with one wall. First: put the player from behind the wall into plain sight at 500, 2,000 and 4,000 units, let him walk slowly to and fro there, so that the value always has a reason to change, and read it in every frame for 10 seconds; the same with 1 and with 20 other people in the cell. Then: let the enemy begin the fight, put the player behind the wall and then to another cell, and note what the enemy does until his fight ends. Repeat with a player who is only heard and never seen.
 
 ## Recorded values
 

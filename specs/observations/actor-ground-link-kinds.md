@@ -56,11 +56,11 @@ The player's plugins of New Vegas and Fallout 3, read as data. For each connecti
 
 ## Expected
 
-Kind 1 goes up, kind 2 goes down, and all borders between cells have kind 0. Meshes that are off from the start are reached by kind 3 alone. Nearly every triangle in NVCA has a side without a neighbour. All entries of the first two lists of NAVI are joined by a connection.
+Kind 1 goes up, kind 2 goes down, and all borders between cells whose two triangles lie at one height have kind 0. Meshes that are off from the start are reached by kind 3 alone. Nearly every triangle in NVCA has a side without a neighbour. All entries of the first two lists of NAVI are joined by a connection.
 
 ## Proved wrong by
 
-A border between two exterior cells with another kind than 0, a kind 3 between two meshes of different cells, or an NVCA full of triangles inside the ground.
+A border between two exterior cells without a step in height and with another kind than 0, a kind 3 between two meshes of different cells, or an NVCA full of triangles inside the ground.
 
 ## Result
 

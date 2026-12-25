@@ -33,7 +33,7 @@ He walks to the triangle of the door, is in the other cell within a second or so
 
 ## Inputs
 
-The original game with xNVSE and a person with a Travel to a marker in an interior, through a door from the cell of the player. Cases: the player outside, inside, and in a third cell; the door open, locked without a key, locked with the key in his pack, locked and owned by him, locked and owned by his faction; with and without a second door that is open and 5,000 units further. Note his place 10 times a second, and the state of the lock before and after.
+The original game with xNVSE and a person with a Travel to a marker in an interior, through a door from the cell of the player. Cases: the player outside, inside, and in a third cell; the door open, locked without a key, locked with the key in his pack, locked and owned by him, locked and owned by his faction; with and without a second door that is open and 5,000 units further. A locked door without a second one shows whether the search leaves it out (he does not set off) or only counts it as dearer (he walks up to it). Note his place 10 times a second, and the state of the lock before and after.
 
 ## Recorded values
 
@@ -46,15 +46,16 @@ The original game with xNVSE and a person with a Travel to a marker in an interi
 | gone | duration | seconds | From leaving the one cell to being in the other |
 | arrival_distance | float | units | Distance to the place of arrival in the first frame there |
 | went_through | enum | none | First door, second door or none |
+| nearest_to_door | float | units | Smallest distance to the first door, when he goes through none |
 | lock_after | bool | none | Whether the door is locked afterwards |
 
 ## Expected
 
-The arrival distance is about 0 in all cases, also with the player elsewhere.
+The arrival distance is about 0 in all cases, also with the player elsewhere. Without the key and without a second door he does not set off.
 
 ## Proved wrong by
 
-A person who waits at the door until the player goes through it.
+A person who waits at the door until the player goes through it, or one without the key who walks up to a locked door.
 
 ## Result
 

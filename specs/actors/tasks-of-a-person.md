@@ -167,7 +167,7 @@ A hypothesis here is also the choice for a first version: build it as it is writ
 
 ### C9
 
-- claim: The time is the full hour of the game clock at which a task may begin, and the duration counts hours of that clock. The schedule holds from that hour until the duration is over, also past midnight into a day on which the task may not begin. A person who comes late, for instance because his cell was not loaded, still takes the task until then.
+- claim: The time is the full hour of the game clock at which a task may begin, and the duration counts hours of that clock. The schedule holds from that hour until the duration is over, also past midnight into a day on which the task may not begin. Only a task for any time with a duration of 0 has no end (C8). A person who comes late, for instance because his cell was not loaded, still takes the task until then.
 - tag: hypothesis
 - source: none
 - method: not measured yet; the request is [actor-task-schedule](../observations/actor-task-schedule.md)

@@ -43,6 +43,7 @@ The player's plugins of New Vegas and Fallout 3, read as data. For every NAVM re
 | sides | count | none | Sides looked at |
 | neighbour_agrees | count | none | Sides whose edge number is the neighbour |
 | open_minus_one | count | none | Sides without a neighbour and with -1 |
+| mark_on_side | count | none | Sides without a neighbour whose triangle has the mark, for each of the nine pairs of a mark and a side, in triangles with one such side |
 | open_other | count | none | Sides without a neighbour, without a mark and with another number |
 | external_in_range | count | none | Sides with a mark and a number below the number of connections |
 | external_out_of_range | count | none | Sides with a mark and another number |
@@ -56,7 +57,7 @@ All sides with a neighbour agree, all open sides have -1, and no number of a mar
 
 ## Proved wrong by
 
-More than some faulty meshes in which the neighbour and the edge number differ.
+More than some faulty meshes in which the neighbour and the edge number differ, or in which a mark goes with another side than its own.
 
 ## Result
 
