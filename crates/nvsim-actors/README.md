@@ -1,6 +1,6 @@
 # nvsim-actors
 
-Who has a body in the world: the players, and later the people of the game. A person is a reference of [`nvsim-world`](../nvsim-world/README.md) that moves by itself.
+Who has a body in the world: the players, and later the people of the game. And how healthy, strong and skilled somebody is, for the players and for everybody whom a plugin puts in the world. A person is a reference of [`nvsim-world`](../nvsim-world/README.md) that moves by itself.
 
 Role: `domain`. No file, no clock of the machine, no process. The plan is in [co-op.md](../../docs/design/co-op.md), which says what each player has for themselves.
 
@@ -13,7 +13,13 @@ Role: `domain`. No file, no clock of the machine, no process. The plan is in [co
 | `src/commands/`, `src/events/` | One file for each command and event |
 | `src/rows/person.rs` | `PersonRow`: what the picture gets of a person |
 | `src/stores/persons.rs` | The rows of all people in the world, put together for whoever reads them |
-| `src/section.rs` | What a save keeps of all that |
+| `src/forms/` | What the plugins say of a person: the record, who is placed as whom, and the settings of the game |
+| `src/values.rs` | `ActorValue`: the 77 values by their number, with their limits |
+| `src/values/people.rs` | `People`: at which number a value of somebody stands |
+| `src/values/worked_out.rs` | What a value is that no record has a field for |
+| `src/stores/values.rs` | What play changed in the values of people, with `change_value` |
+| `src/values/show.rs`, `src/rows/values.rs` | `ShowValues`, the system that writes the `ValuesRow`: what a screen shows of the values of a player |
+| `src/section.rs`, `src/section/` | What a save keeps of all that |
 | `src/sharding.rs` | How two machines of a session cut the stores, to find and repair what differs |
 | `src/show.rs` | `Show`, the system that writes the rows, and `Motion`, what it asks the mover |
 | `src/look.rs` | `Look`: how a body is turned and where it looks, in whole steps |
@@ -50,11 +56,74 @@ A player and the game move a person in the same way: both say what it wants, and
   On its way the names of the command come with it. They have 9 bytes here and 10 more in a game.
 - **A wish holds for 30 ticks**, half a second at the usual rate. After that the person stands still and looks where they looked. So a player whose messages do not arrive never runs on for ever, and a program says the same again before the time is over. `HOLDS` is a choice of this engine.
 - **A jump is wanted in one tick.** Whoever asks for it in the air has asked for nothing.
-- **Of several wishes in one tick the last counts**, and a jump of any of them. Messages that come in one lump move nobody further.
+- **Of several wishes in one tick the last counts**. Of those that a player sends, a jump of any of them counts too, so that none is lost when messages come in one lump. A script that lets somebody stand with `ask` takes back a jump of the same tick.
 - **Who comes into the world wants nothing.** A player who left in the middle of a jump comes back standing at that place, and falls from there.
 - **While the world rests**, such as during a conversation, the mover does not run. Whoever brings the world to rest calls `halt` in the same tick, so that nobody walks on afterwards with a wish from before. A wish that comes during the rest is kept and moves nobody, and the newest one counts when the world goes on, as long as it holds. A player who joins during a rest gets a body like any other.
 
 `Wish::over_ground` gives the mover the walk along X and Y of the world, with the same bits on every system. `bodies` gives every body in the world with its place and its wish of this tick, in the order of the ids.
+
+## Health, attributes and skills
+
+A person is described by the record `NPC_`. A body that was made in play has it as its object, and whoever is placed by a plugin (`ACHR`) names it. Whatever else is a body has no values, and to ask for one is refused.
+
+A value has a number from 0 to 76 and a name, `ActorValue`. Three things make up where it stands:
+
+| Part | Comes from | Changed by |
+| --- | --- | --- |
+| The base | The number that was set, or else the field of the record, or else a formula | `SetBase`, and only for a value that has a field in the record. For any other it changes nothing |
+| What was added | Play | `Add`, and `Force`, which adds what is missing to the number that is asked for |
+| The damage, 0 or more | Play | `Damage` and `Restore`, which never goes past the whole |
+
+`change_value` is the one function that changes them, and `ChangeValue` is the command for it. Rules of the game and scripts use the function, in the tick.
+
+- **`People::now`** is the sum, which a script reads. It can lie outside the limits. `People::for_rules` cuts it to them, and that is the number for a rule. `People::base` and `People::whole` are the sum without the later parts.
+- **Only what differs is kept.** A person whom nobody touched is in no store, no hash and no save. One who is as the record says again is gone from there too. When a plugin changes the record, everybody whose base was not set has the new number as their base, and the damage stays.
+- **Only the host changes a value.** `ChangeValue` needs `actors.run`. A player's program cannot say how healthy anybody is, not even its own player.
+- **What is refused:** a number that is not finite, a damage or a restore below 0, a value that there is not, somebody who is no person, and to force a value whose base nobody knows. Nothing is changed then.
+- **Every machine gets the same bits.** What was added and the damage are sums in `f64`, made with additions and subtractions alone, and the changes of one tick come in the order of the commands. The numbers that somebody reads are rounded to `f32` once.
+- **Health that is gone** is the event `OutOfHealth`: who, and who caused it when that is known. It comes once, when the health was above 0 and is not any more, and again only after there was some in between. What follows from it is not decided here. No other change has an event.
+
+### What 3,000 people cost
+
+Nothing, for as long as nobody touches them: the section `actors` is 8 bytes long with them and without. A person with one changed value takes 30 bytes there: 12 for who it is, and 18 for the value. Every further value takes 18 more, and one whose base was set 4 on top of that. So 3,000 people who were all hurt are 90 kB before the save is packed. A test checks these numbers. The system that writes the rows looks at the players alone.
+
+### Which claims are built
+
+The claims are those of [actor-values.md](../../specs/actors/actor-values.md). A test names each of these:
+
+| Claims | What |
+| --- | --- |
+| C1, C2, C13 | Attributes, skills and health are fields of the record. Of C13 this part alone |
+| C5, C7 | The numbers of the values, and the parts of the body, which begin with 100 |
+| C4, C33, C34 | Action points, carry weight, the critical chance and melee damage: a base and a factor times an attribute, from the settings of the plugins |
+| C14, C15, C16, C17, C19, C20, C21 | The parts of a value and what changes them |
+| C24, C25, C26, C27 | The limits that a rule uses |
+
+These are left out, and nobody made up a number for them. `People` gives the reason, `NoNumber`, for a value that has none:
+
+- **Heal rate, and the resistances to poison and radiation** (C4, C32, C33): they follow from Endurance, and no page names their settings.
+- **Unarmed damage** (C33): it has two settings, and no page says what the second one is multiplied with.
+- **The part of health that follows from Endurance and the level** (C13, C33): a person has no level yet, and one of the three settings is not explained. The health is the number in the record alone.
+- **The part of a skill that follows from its attribute and Luck** (C3, C33, C34): no page says how that part and the number in the record go together, and no page names a setting for Survival. The skill is the number in the record alone.
+- **Inventory weight** (C22, C29, C30) comes with what a person carries.
+- **What the numbers mean for a rule**: C6 and C11 (counters and switches), C8 to C10 (crippled limbs), C12 (hardcore needs), C28 (speed) and C31 (fatigue that heals).
+- **Effects and perks**: the temporary part of C15, and C18 and C35 to C44.
+- **Events of a script about a value** (C19, C23), with the rounding in them.
+
+### What is not certain
+
+Each of these is a `[hypothesis]`, and the simplest that fits what is documented:
+
+| What | What decides it |
+| --- | --- |
+| A value is the sum of its parts (C17), and force and add work through the added part (C21) | [actor-value-sum-and-functions](../../specs/observations/actor-value-sum-and-functions.md) |
+| The four formulas, and that they use the attribute cut to its limits (C34) | [actor-value-derived-formulas](../../specs/observations/actor-value-derived-formulas.md), with an attribute above 10 too |
+| All seven attributes have the limits 1 and 10 of Charisma, and the percentages are cut to 0 and 100 | [actor-value-limits](../../specs/observations/actor-value-limits.md) |
+| A value of which no page says anything has a base of 0 | Reading the base of these values from somebody whom nothing has changed |
+| The mark of a template for the stats covers every field of `ACBS`, `DATA` and `DNAM` used here, and the one for the AI data those of `AIDT` | Reading the base values of a person with one of the marks alone, whose template has other numbers in every field |
+| Of two settings with one name that of the last plugin counts | Two plugins that each make such a record |
+
+A template that is a list of people is not followed, because nobody draws from it yet: such a person has the numbers of their own record. The marks "PC level mult" and "auto-calculate stats" are not followed either. Creatures have no values yet.
 
 ## Who owns what
 
@@ -62,7 +131,10 @@ A player and the game move a person in the same way: both say what it wants, and
 | --- | --- | --- | --- | --- |
 | `actors.players` | Every character of a player, by its body | `join` and `leave` | Yes | One shard for each player who is there, and one for all characters that nobody plays |
 | `actors.wishes` | The last wish of everybody in the world, by the body. For now these are the players | `ask`, `steer` and `halt` | Yes | One shard |
+| `actors.values` | What play changed in the values of people, by the person | `change_value`, and `join` and `leave` for who plays them | Yes | One shard for each player who is there, and one for everybody else |
+| `actors.settings` | The settings of the game that a formula uses | Nobody in play. The start fills it from the plugins | No, it is in the plugins | No |
 | `actors.persons` | The row of everybody in the world | `actors.show` alone | No, it follows from the rest | No |
+| `actors.shown-values` | The values of every player in the world | `actors.show-values` alone | No, it follows from the rest | No |
 
 Where a body stands is in `world.positions` of `nvsim-world`, which the mover writes through `move_reference`. How it moves is with the mover.
 
@@ -70,22 +142,30 @@ For themselves each player has: a number, a character with a body, a place, a lo
 
 ## The save
 
-The section `actors` holds every character, and for one that is played the place of its body, whether it stands on something, and the last wish with its tick. So a game goes on in the middle of a step or a jump.
+The section `actors` holds every character, and for one that is played the place of its body, whether it stands on something, and the last wish with its tick. So a game goes on in the middle of a step or a jump. Behind that it holds what was changed in the values of people. A save of version 1, from before the values, is brought up when it is read, and nobody in it has a changed value.
 
 - **A character whose player is not there** stays in the save for as long as the save lives, with its place and its look. Nothing removes one yet.
 - **A body whose object no plugin has any more** is not in the world after the load, and its character stays with nobody. `Join` is refused with the reason until the plugin is back. Then the character comes back where it was. The player can play another character until then.
 - **A save from another set of plugins** is the same case. The order of the plugins does not matter, because a body is named by its number and its object by the name of its plugin.
 - **A worldspace or a room that no plugin has any more** is that case too: whoever is in it is away until its plugin is back. When only a cell of a worldspace is gone, a body there stays where it is, and can stand where nothing holds it.
+- **A person whom no plugin has any more** keeps what was changed in their values, asleep in the save, until the plugin is back.
+- **A character whose place is not known**, such as in a save whose section `world` was lost, is never lost itself: it leaves from 0, 0, 0 or from where its body was put first.
+- **A wish that is newer than the save** refuses the save as a damaged part does. The section does not know the tick of the save, so whoever loads one asks `ActorsSection::check` before anything is restored.
 - **A save from before this crate** has nobody in it, and everybody who joins gets a new body.
 - **When this part is damaged the game does not load.** Going on without it would leave every body in the world as a thing that nobody plays, and everybody would get a second one.
 
 ## What is not here yet
 
 - The mover, and what holds a body: `nvsim-physics`.
-- Health, skills and what a person wears.
+- What a person wears and carries, effects and perks, levels, and death.
+- What scripts call to read and change a value. The functions for it are `People` and `change_value`.
 - People who act by themselves. They will write wishes with `ask` like a player.
 - Who brings a character number to the host. `nvsim-coop` asks the program at the host for the `Join` of a new player and gives it the number of the player, but not yet which character their machine brings.
 - How a person sits, sneaks or aims.
+
+## The row of the values
+
+`ValuesRow` is what a screen gets of the health and the skills of its player, under the id of the body. A screen takes the row whose `player` is its own. `ValuesRow::of(value)` gives where a value stands (`now`) and where it would stand without the damage (`whole`), or nothing when the number is not known. Only players who are in the world with a body that is a person have a row, and it is written only when a value changed. It is no state, like the rows below. In a session a machine has the rows of all players.
 
 ## The row of a person
 

@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 
 use nvdata_resolve::FormId;
-use nvsim_core::{Access, Change, PeerId, SimSystem, SystemId};
+use nvsim_core::{Access, Change, PeerId, SimSystem, StoreKey, SystemId};
 use nvsim_world::Position;
 use nvsim_world::stores::positions::POSITIONS;
 
@@ -64,21 +64,30 @@ impl<E> SimSystem<E> for Show<E> {
             let row = row(persons.get(body), position, wish, player, motion);
             (body, row)
         });
-        let mut rows: BTreeMap<FormId, PersonRow> = rows.collect();
-        let mut gone = Vec::new();
-        for (body, before) in persons.iter() {
-            match rows.get(&body) {
-                Some(row) if row == before => drop(rows.remove(&body)),
-                Some(_) => {}
-                None => gone.push(body),
-            }
+        let rows = rows.collect();
+        put(change, PERSONS, rows);
+    }
+}
+
+/// Puts these rows in the place of those of the last tick. One that is the same is not written, so no reader is told.
+pub(crate) fn put<E, R: PartialEq + 'static>(
+    change: &mut Change<'_, E>,
+    key: StoreKey<R>,
+    mut rows: BTreeMap<FormId, R>,
+) {
+    let mut gone = Vec::new();
+    for (body, before) in change.read(key).iter() {
+        match rows.get(&body) {
+            Some(row) if row == before => drop(rows.remove(&body)),
+            Some(_) => {}
+            None => gone.push(body),
         }
-        for body in gone {
-            change.write(PERSONS).remove(body);
-        }
-        for (body, row) in rows {
-            change.write(PERSONS).insert(body, row);
-        }
+    }
+    for body in gone {
+        change.write(key).remove(body);
+    }
+    for (body, row) in rows {
+        change.write(key).insert(body, row);
     }
 }
 
@@ -257,6 +266,6 @@ mod tests {
     fn it_runs_after_the_mover() {
         let game = Game::new();
         let order: Vec<_> = game.sim.world().schedule().order().map(|id| id.0).collect();
-        assert_eq!(order, ["test.move", "actors.show"]);
+        assert_eq!(order, ["actors.show-values", "test.move", "actors.show"]);
     }
 }

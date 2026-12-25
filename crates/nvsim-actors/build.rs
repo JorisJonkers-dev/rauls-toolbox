@@ -9,6 +9,7 @@ use nvbase_discover::{declared, joined_enum, modules};
 
 fn main() -> io::Result<()> {
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    modules(&src.join("forms"), "register", "nvsim_core::FormKinds")?.emit("forms.rs")?;
     modules(&src.join("stores"), "register", "nvsim_core::Start<'_>")?.emit("stores.rs")?;
     let commands = src.join("commands");
     declared(&commands)?

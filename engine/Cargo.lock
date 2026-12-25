@@ -4476,6 +4476,7 @@ name = "nvsim-actors"
 version = "0.0.0"
 dependencies = [
  "nvbase-discover",
+ "nvdata-records",
  "nvdata-resolve",
  "nvsim-core",
  "nvsim-save",

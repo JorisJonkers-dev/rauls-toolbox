@@ -7,7 +7,11 @@
 //!
 //! A player and the game move a person in the same way: both say with a [`Wish`] what it wants, and one mover reads it.
 //!
-//! What the picture gets of a person is a [`PersonRow`].
+//! Health, attributes and skills are [`ActorValue`]s. [`People`] says at which number one stands, and
+//! [`change_value`](stores::values::change_value) changes one.
+//!
+//! What the picture gets of a person is a [`PersonRow`], and what a screen gets of the values of its player a
+//! [`ValuesRow`].
 
 #![forbid(unsafe_code)]
 
@@ -21,6 +25,7 @@ mod sharding;
 mod show;
 #[cfg(test)]
 mod testing;
+mod values;
 mod velocity;
 mod wish;
 
@@ -32,24 +37,31 @@ pub use events::ActorEvent;
 pub use look::{Look, NotALook};
 pub use player::{FIRST, player_of};
 pub use rows::person::{Happened, PersonRow};
+pub use rows::values::{Stands, ValuesRow};
 pub use section::ActorsSection;
-pub use sharding::{Players, Wishes};
+pub use sharding::{Players, Values, Wishes};
 pub use show::{Motion, MotionOf, Show};
+pub use values::{ActorValue, NoNumber, NoSuchValue, People, ShowValues};
 pub use velocity::{NotAVelocity, Velocity};
 pub use wish::{Walk, Wish};
 
 /// The permission to steer the own body, `actors.write`. Every player has it.
 pub const WRITE: Permission = Permission::new("actors", Level::Write);
 
-/// The permission to say who plays and as whom, `actors.run`. Whoever starts the game has it, and in a session the host
-/// alone.
+/// The permission to say who plays and as whom, and to change a value of somebody, `actors.run`. Whoever starts the game
+/// has it, and in a session the host alone.
 pub const RUN: Permission = Permission::new("actors", Level::Run);
 
 /// The systems that a game needs for this domain. `motion` asks the mover about a body, and `mover` states the stores that
 /// it reads for that.
 #[must_use]
 pub fn systems<E: 'static>(mover: Access, motion: MotionOf<E>) -> Vec<Box<dyn SimSystem<E>>> {
-    vec![Box::new(Show::new(mover, motion))]
+    vec![Box::new(Show::new(mover, motion)), Box::new(ShowValues)]
+}
+
+/// What the records of the plugins become: one module per file of `src/forms/`.
+pub mod forms {
+    include!(concat!(env!("OUT_DIR"), "/forms.rs"));
 }
 
 /// The state of this domain, with the functions that change it: one module per file of `src/stores/`.

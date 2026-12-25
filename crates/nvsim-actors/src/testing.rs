@@ -291,6 +291,7 @@ impl Game {
         let plugins = Plugins::new(plugins);
         let mut kinds = FormKinds::new();
         nvsim_world::forms::register(&mut kinds);
+        crate::forms::register(&mut kinds);
         let open = |plugin: &_| plugins.open(plugin);
         let (table, problems) =
             FormTable::build(&kinds, plugins.order(), plugins.records(), schema(), open).unwrap();
@@ -356,6 +357,8 @@ impl Game {
         let keys = SessionKeys::new(self.plugins.order());
         let core = file.get::<CoreSection<Command>>(&keys).unwrap().unwrap();
         let mut stores = stores(&self.table);
+        let actors = file.get::<ActorsSection>(&keys).unwrap().unwrap();
+        actors.check(Tick(file.header.tick)).unwrap();
         restore::<WorldSection>(&mut file, &mut stores, keys);
         restore::<ActorsSection>(&mut file, &mut stores, keys);
         for (body, moves) in &save.moves {

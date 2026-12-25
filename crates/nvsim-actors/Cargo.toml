@@ -1,6 +1,6 @@
 [package]
 name = "nvsim-actors"
-description = "Who has a body in the world: the players and their bodies, what each wants to do in a tick, and the row that shows a person"
+description = "Who has a body in the world: the players and their bodies, what each wants to do in a tick, their health, attributes and skills, and the rows that show a person"
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
@@ -13,6 +13,7 @@ build = "build.rs"
 role = "domain"
 
 [dependencies]
+nvdata-records = { path = "../nvdata-records" }
 nvdata-resolve = { path = "../nvdata-resolve" }
 nvsim-core = { path = "../nvsim-core" }
 nvsim-save = { path = "../nvsim-save" }

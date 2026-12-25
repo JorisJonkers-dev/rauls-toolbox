@@ -2636,6 +2636,7 @@ version = "0.0.0"
 dependencies = [
  "nvbase-digest",
  "nvbase-discover",
+ "nvdata-records",
  "nvdata-resolve",
  "nvdata-testkit",
  "nvsim-core",

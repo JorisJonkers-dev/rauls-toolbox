@@ -9,6 +9,7 @@ use nvsim_world::stores::positions::{POSITIONS, place_reference};
 use nvsim_world::{Position, Space, WorldEvent};
 
 use crate::events::{joined, left};
+use crate::stores::values::belongs;
 use crate::stores::wishes::{begin, end};
 use crate::{ActorEvent, Character, CharacterId, CharacterState, Look};
 
@@ -28,14 +29,17 @@ pub fn body_of(players: &Store<Character>, player: PeerId) -> Option<FormId> {
     all.find_map(|(body, character)| (character.player() == Some(player)).then_some(body))
 }
 
-/// Where a body is, or where it was put first when another domain has taken it out of the world.
+/// Where a body is, or where it was put first when another domain has taken it out of the world. When no reference is this
+/// body either, as on a machine of a session whose forms differ from those of the host, it is at 0, 0, 0. So a character is
+/// never lost because nobody knows where it was.
 pub(crate) fn place_of(
     forms: Forms<'_>,
     positions: &Store<Position>,
     body: FormId,
-) -> Option<Position> {
+) -> Position {
     let first = || Some(forms.get::<ReferenceForm>(body)?.position);
-    positions.get(body).copied().or_else(first)
+    let known = positions.get(body).copied().or_else(first);
+    known.unwrap_or_else(|| Position::new([0.0; 3]).expect("0 is a number"))
 }
 
 /// The body of a character that this game knows, and who plays it now.
@@ -107,6 +111,7 @@ pub fn join<E: From<ActorEvent> + From<WorldEvent>>(
         state: CharacterState::Played(player),
     };
     change.write(PLAYERS).insert(body, plays);
+    belongs(change, body, Some(player));
     begin(change, body, look);
     let event = joined::Event {
         player,
@@ -148,16 +153,12 @@ fn take_out<E: From<ActorEvent>>(change: &mut Change<'_, E>, body: FormId) {
         return;
     };
     let look = end(change, body).unwrap_or_default();
-    let Some(at) = place_of(change.forms(), change.read(POSITIONS), body) else {
-        // No reference is this body, so nothing could come back. No state is like that, except on a machine of a session
-        // whose forms differ from those of the host, and that one gets the whole state anew.
-        change.write(PLAYERS).remove(body);
-        return;
-    };
+    let at = place_of(change.forms(), change.read(POSITIONS), body);
     change.write(POSITIONS).remove(body);
     let state = CharacterState::Away { at, look };
     let left = Character { state, ..character };
     change.write(PLAYERS).insert(body, left);
+    belongs(change, body, None);
     let event = left::Event {
         player,
         character: character.id,
@@ -178,6 +179,7 @@ mod tests {
         let named = |event: ActorEvent| match event {
             ActorEvent::Joined(joined) => format!("{} in {}", joined.player.0, joined.body),
             ActorEvent::Left(left) => format!("{} out {}", left.player.0, left.body),
+            ActorEvent::OutOfHealth(gone) => format!("{} has no health", gone.person),
         };
         game.said().into_iter().map(named).collect()
     }
@@ -225,6 +227,28 @@ mod tests {
         assert_eq!(game.body(CID), Some(bob));
         let last = ["1 out FF000001", "2 in FF000001"];
         assert_eq!(names(&game)[1..], last);
+    }
+
+    /// Such as when the section with the references was damaged, or on a machine of a session that lacks one.
+    #[test]
+    fn a_character_whose_body_is_nowhere_stays_when_its_player_leaves() {
+        let mut world = crate::values::testing::World::of(&[]);
+        let plays = Character {
+            id: CharacterId(71),
+            state: CharacterState::Played(BOB),
+        };
+        world.tick(|change| {
+            change.write(PLAYERS).insert(made(0), plays);
+            leave(change, BOB).unwrap();
+        });
+        let left = Character {
+            state: CharacterState::Away {
+                at: Position::new([0.0; 3]).unwrap(),
+                look: Look::default(),
+            },
+            ..plays
+        };
+        assert_eq!(world.stores.get(PLAYERS).get(made(0)), Some(&left));
     }
 
     #[test]
