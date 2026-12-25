@@ -34,6 +34,9 @@ pub use section::TimeSection;
 /// The permission to change the clock and what is known of the cells, `time.write`.
 pub const WRITE: Permission = Permission::new("time", Level::Write);
 
+/// The permission to stop the world, `time.run`. Whoever plays alone has it, and in a session the host.
+pub const RUN: Permission = Permission::new("time", Level::Run);
+
 /// The systems of this domain.
 #[must_use]
 pub fn systems<E>() -> Vec<Box<dyn SimSystem<E>>> {

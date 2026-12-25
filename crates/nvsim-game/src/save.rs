@@ -10,6 +10,7 @@ use nvsim_core::{
 use nvsim_save::{
     Damage, Part, SaveError, SaveFile, SaveHeader, SaveSection, SectionId, SessionKeys,
 };
+use nvsim_time::stores::rate::take_rate;
 
 use crate::parts::Met;
 use crate::simulation::first_stores;
@@ -183,6 +184,8 @@ impl Simulation {
             }
         }
         if free {
+            // The player chooses it for the next load. Whoever joins goes on at the one that the others have.
+            take_rate(&mut stores, core.per_second());
             let all = self.sections.iter().filter_map(|section| section.on_load);
             all.for_each(|on_load| on_load(&mut stores));
         }
@@ -275,6 +278,8 @@ mod damage_tests;
 mod upgrade_tests;
 #[cfg(test)]
 mod tests {
+    use std::num::NonZeroU32;
+
     use super::*;
     use crate::testing::{made, moved, one_object, room, setup, simulation, two_places};
     use nvdata_resolve::FormId;
@@ -283,6 +288,7 @@ mod tests {
     };
     use nvsim_save::Section;
     use nvsim_testkit::{Plugin, Plugins, id, object, placed};
+    use nvsim_time::stores::rate::rate_in;
     use nvsim_world::WorldSection;
     use nvsim_world::forms::reference::ReferenceForm;
     use nvsim_world::rows::reference::ReferenceRow;
@@ -314,6 +320,24 @@ mod tests {
         let mut simulation = simulation(&Plugins::new(plugins));
         simulation.load(save.clone()).unwrap();
         simulation
+    }
+
+    #[test]
+    fn a_chosen_rate_counts_from_a_load_and_a_machine_that_joins_counts_as_the_others_do() {
+        let mut first = simulation(&two_places());
+        first.sim_mut().run(3, |_| ());
+        let slower = NonZeroU32::new(30).unwrap();
+        first.sim_mut().set_rate_from_next_load(slower);
+        let save = first.save().unwrap();
+        let (mut joined, mut again) = (simulation(&two_places()), simulation(&two_places()));
+        joined.join(save.clone()).unwrap();
+        again.load(save).unwrap();
+        for game in [&mut first, &mut joined, &mut again] {
+            game.sim_mut().run(9, |_| ());
+        }
+        assert_eq!(all_of(&joined), all_of(&first));
+        let rate = |game: &Simulation| rate_in(game.sim().world().stores()).per_second();
+        assert_eq!([rate(&joined).get(), rate(&again).get()], [60, 30]);
     }
 
     #[test]

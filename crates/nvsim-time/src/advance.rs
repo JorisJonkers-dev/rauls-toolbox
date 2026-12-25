@@ -5,6 +5,7 @@
 use nvsim_core::{Access, Change, SimSystem, SystemId};
 
 use crate::stores::clock::{CLOCK, HOME, clock};
+use crate::stores::rate::{RATE, rate};
 
 /// Moves the clock one tick on, after the commands of the tick.
 #[derive(Debug, Clone, Copy)]
@@ -21,11 +22,11 @@ impl<E> SimSystem<E> for Advance {
     }
 
     fn access(&self) -> Access {
-        Access::new().writes(CLOCK)
+        Access::new().writes(CLOCK).reads(RATE)
     }
 
     fn run(&self, change: &mut Change<'_, E>) {
-        let next = clock(change).next();
+        let next = clock(change).next(rate(change));
         // A clock that stands still has not changed, and no reader is told.
         if next != clock(change) {
             change.write(CLOCK).insert(HOME, next);

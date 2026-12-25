@@ -4,10 +4,11 @@
 
 use std::fmt;
 
-use nvsim_core::{HashState, StateHash, TickClock};
+use nvsim_core::{HashState, StateHash};
 
 use crate::Moment;
 use crate::moment::SECOND;
+use crate::stores::rate::Rate;
 
 /// The time scale: how many minutes of the game pass in one real minute. `[documented]`, claim C1 of
 /// `specs/world/time-and-cell-reset.md`, with the 30 that a game has unless something changed it. With 0 the clock
@@ -96,9 +97,9 @@ impl Clock {
         self.scale
     }
 
-    /// The clock one tick later.
-    pub(crate) fn next(self) -> Self {
-        let rate = u64::from(ticks_per_second());
+    /// The clock one tick later, in a game with this rate.
+    pub(crate) fn next(self, rate: Rate) -> Self {
+        let rate = u64::from(rate.per_second().get());
         let units = u64::from(self.rest) + self.scale.units();
         Self {
             now: self.now.later(units / rate),
@@ -106,13 +107,6 @@ impl Clock {
             scale: self.scale,
         }
     }
-}
-
-/// How many ticks a real second has. The rate belongs to the save, and a system is not told it, so this is the one with
-/// which every game starts. A game with another rate has a clock that goes wrong by that much, until `nvsim-core` tells
-/// a system the rate.
-pub(crate) fn ticks_per_second() -> u32 {
-    TickClock::default().per_second().get()
 }
 
 impl HashState for Clock {
@@ -129,14 +123,14 @@ mod tests {
 
     fn after(mut clock: Clock, ticks: u32) -> Clock {
         for _ in 0..ticks {
-            clock = clock.next();
+            clock = clock.next(Rate::default());
         }
         clock
     }
 
     #[test]
     fn ten_real_minutes_are_five_hours() {
-        let clock = after(Clock::default(), 10 * 60 * ticks_per_second());
+        let clock = after(Clock::default(), 10 * 60 * 60);
         assert_eq!((clock.now.hour(), clock.rest), (5.0, 0));
     }
 
@@ -148,7 +142,7 @@ mod tests {
                 scale,
                 ..Clock::default()
             };
-            let clock = after(clock, 3600 * ticks_per_second());
+            let clock = after(clock, 3600 * 60);
             assert!((clock.now.hour() - hour).abs() < 0.0001, "{clock:?}");
         }
     }

@@ -51,4 +51,6 @@ Each stands in one place, so a measurement changes one line.
 | The hours of a cell run from the moment of leaving and not of entering: the pages say both (C8, C9) | `leave_cell` in `src/stores/cells.rs` | The request `cell-expiry-start` |
 | Setting the hour to exactly 24 gives the next midnight, and an hour below 0 is refused (C4 is silent) | `set_hour` in `src/stores/clock.rs` | The same |
 
-The clock counts with 60 ticks in a second, the rate with which every game starts. A system is not told the rate of a save, so a game with another one has a clock that is wrong by that much.
+The clock counts at the rate of the save. The loop keeps that rate and tells no system, so the store `time.rate` has it too: whoever loads a save for a player calls `stores::rate::take_rate`, and a system that counts in seconds reads `stores::rate::rate`. A game starts with 60 ticks in a second.
+
+`pause` keeps in the state whether the pause menu is open, because a choice in it can need a tick. This crate does nothing with it: whoever joins the domains knows whether the player is alone, and lets the world rest.
