@@ -1,0 +1,77 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "rendering.ray_tracing"
+title = "Ray tracing"
+origin = "ours"
+notes = "How the set is tested, its numbers, its order and its sources: docs/research/engine-map-rendering-2026-12-24.md. A row that is deferred is not part of the first usable version. Everything here is optional, starts off and comes after the normal picture is complete."
+
+[[item]]
+id = "remix_backend"
+title = "Draws the world path traced on Windows through RTX Remix"
+aliases = ["rendering.features.raytraced_backend"]
+status = "deferred"
+reason = "Later: the normal picture is the fallback, so it comes first."
+notes = "RTX: the same runtime, fed from a closed game; our engine holds the scene already and calls the runtime itself [documented] docs/PLAN.md 8.7. The runtime takes meshes, instances, two kinds of material, lights and a camera, 64-bit only, on Windows [documented] dxvk-remix README and SDK page. Needs: rendering.scene.frame_drawing, rendering.settings.additions_off."
+
+[[item]]
+id = "honest_refusal"
+title = "Says why ray tracing cannot start and draws the normal picture"
+status = "deferred"
+reason = "Later: belongs to the first traced version."
+notes = "RTX: needs an RTX card and one version of the game, and warns about some mods at start [documented] New Vegas RTX README and releases. Needs: rendering.ray_tracing.remix_backend, platform.graphics.clear_refusal."
+
+[[item]]
+id = "traced_lights"
+title = "Lights the traced picture from the sun, the sky and the lamps of the game"
+status = "deferred"
+reason = "Later: belongs to the first traced version."
+notes = "RTX: lamps, sun, moon and weather come from the game; indoor rooms no longer darken by day [documented] New Vegas RTX README and releases. The runtime cannot change a lamp; it is made again [documented] dxvk-remix SDK page. Needs: rendering.lighting.lamps, rendering.lighting.sunlight, rendering.ray_tracing.remix_backend."
+
+[[item]]
+id = "traced_actors"
+title = "Traces people, creatures and the weapon in hand with their poses"
+status = "deferred"
+reason = "Later: belongs to the first traced version."
+notes = "RTX: sends bones; the public SDK page does not describe skinning [documented] New Vegas RTX README and dxvk-remix SDK page. Needs: rendering.scene.skinned_meshes, rendering.ray_tracing.remix_backend."
+
+[[item]]
+id = "traced_textures"
+title = "Makes traced materials from the texture mods a player already uses"
+status = "deferred"
+reason = "Later: belongs to the first traced version."
+notes = "RTX: takes normal, gloss and height maps from texture mods [documented] New Vegas RTX README. Needs: rendering.materials.colour_and_shape_maps, rendering.ray_tracing.remix_backend."
+
+[[item]]
+id = "menus_over_the_trace"
+title = "Keeps the HUD and menus sharp over the traced picture"
+status = "deferred"
+reason = "Later: belongs to the first traced version."
+notes = "RTX: HUD, menus and some draws stay on the normal path [documented] New Vegas RTX README. Needs: rendering.ray_tracing.remix_backend, the UI and menus capability."
+
+[[item]]
+id = "effects_over_the_trace"
+title = "Shows fades, hit blur and night vision over the traced picture"
+status = "deferred"
+reason = "Later: belongs to the first traced version."
+notes = "RTX: added for whole-screen effects after the first release [documented] New Vegas RTX releases. Needs: rendering.screen.timed_effects, rendering.ray_tracing.remix_backend."
+
+[[item]]
+id = "traced_scopes"
+title = "Traces the view inside a scope"
+status = "deferred"
+reason = "Later: needs working scopes."
+notes = "RTX: does this [documented] New Vegas RTX README. Needs: rendering.scene.working_scopes, rendering.ray_tracing.remix_backend."
+
+[[item]]
+id = "traced_quality"
+title = "Offers quality steps for the traced picture and picks one for the card"
+status = "deferred"
+reason = "Later: after the traced picture is right."
+notes = "RTX: three cheaper steps and two full ones [documented] press article, see the note. Needs: rendering.settings.presets, rendering.ray_tracing.remix_backend."
+
+[[item]]
+id = "traced_on_any_system"
+title = "Traces shadows and reflections without RTX Remix"
+status = "deferred"
+reason = "Later: waits until wgpu offers ray queries on more than one graphics system."
+notes = "wgpu: ray queries are listed for Vulkan only, as an experiment [documented] wgpu documentation. Bevy: its own ray tracing is not ready for production and does not light from lamps yet [documented] Bevy 0.17 and 0.20 notes. Needs: rendering.shadows.sun_shadows, rendering.materials.physically_based."

@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "rendering.screen"
+title = "Effects on the whole picture"
+origin = "original"
+notes = "How the set is tested, its numbers, its order and its sources: docs/research/engine-map-rendering-2026-12-24.md. A row that is deferred is not part of the first usable version."
+
+[[item]]
+id = "eye_adaptation"
+title = "Adapts the brightness when the player walks from dark to bright"
+status = "missing"
+notes = "Original: an image space gives the speed and the limits [documented] GECK Wiki, GetImageSpaceTrait. RTX: replaces the HDR of the game [documented] New Vegas RTX README. Needs: rendering.lighting.sunlight."
+
+[[item]]
+id = "bloom"
+title = "Lets bright spots bleed into their surroundings"
+status = "missing"
+notes = "Original: [documented] GECK Wiki, GetImageSpaceTrait; it was computed at a quarter of the size [documented] Wasteland Survival Guide, ambience, on High Resolution Bloom. Needs: rendering.screen.eye_adaptation."
+
+[[item]]
+id = "colour_grading"
+title = "Gives each place and time its own colours"
+status = "missing"
+notes = "Original: an image space sets saturation, contrast, brightness and a tint [documented] GECK Wiki, GetImageSpaceTrait. RTX: first had one warm tint and now takes the grading of the game [documented] New Vegas RTX releases. Needs: world_streaming.worlds.cell_settings, rendering.sky.weather_change."
+
+[[item]]
+id = "timed_effects"
+title = "Shows blur, double vision, fades and tints for a time"
+status = "missing"
+notes = "Original: a modifier changes these over time, for hits, chems and scripted scenes [documented] GECK Wiki, GetImageSpaceModTrait. RTX: draws fades, hit blur, double vision and night vision over the traced picture [documented] New Vegas RTX releases. Needs: rendering.screen.colour_grading."
+
+[[item]]
+id = "vats_highlight"
+title = "Highlights the body part that is chosen in V.A.T.S."
+status = "missing"
+notes = "Original: a flag marks shapes for this [documented] NifTools nif.xml; the game crashed when the highlighted body was unloaded [documented] specs/original-faults/engine-bugs-tweaks-crashes.md C23. Needs: rendering.scene.skinned_meshes, the Gameplay capability."
+
+[[item]]
+id = "depth_of_field"
+title = "Blurs what is out of focus in a talk or in V.A.T.S."
+status = "deferred"
+reason = "Later: many players switch it off."
+notes = "Original: [documented] NVIDIA tweak guide, Depth of Field; the blur also covered the player's weapon [documented] Viva New Vegas, bugfix, on Depth of Field Fix. RTX: switches it off [documented] New Vegas RTX README. Bevy: has it [documented] Bevy 0.14 notes. Needs: rendering.scene.first_person_view."
+
+[[item]]
+id = "motion_blur"
+title = "Blurs the picture along its movement during an effect"
+status = "deferred"
+reason = "Later: looks only."
+notes = "Original: [documented] GECK Wiki, GetImageSpaceModTrait. Bevy: has it [documented] Bevy 0.14 notes. Needs: rendering.screen.timed_effects."
+
+[[item]]
+id = "modern_tones"
+title = "Keeps colour in very bright places as an option"
+status = "deferred"
+reason = "Later: an addition that starts off."
+origin = "ours"
+notes = "Original: bright places burn out to white [documented] Viva New Vegas, visuals, on Vanilla Plus Tonemapper. Bevy: has several tone curves [documented] Bevy documentation. Needs: rendering.screen.eye_adaptation."

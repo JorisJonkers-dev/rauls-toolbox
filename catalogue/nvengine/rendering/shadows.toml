@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "rendering.shadows"
+title = "Shadows"
+origin = "original"
+notes = "How the set is tested, its numbers, its order and its sources: docs/research/engine-map-rendering-2026-12-24.md. A row that is deferred is not part of the first usable version."
+
+[[item]]
+id = "actor_shadows"
+title = "Casts shadows of people and creatures on the ground"
+status = "missing"
+notes = "Original: only characters cast shadows, the player among them in third person; buildings and trees cast none [documented] NVIDIA tweak guide, Enable Shadows. RTX: replaces the shadows of the game with traced ones [documented] New Vegas RTX README. Needs: rendering.scene.skinned_meshes, rendering.lighting.sunlight."
+
+[[item]]
+id = "shadow_limits"
+title = "Fades shadows with distance and gives them to the people who moved last"
+status = "missing"
+notes = "Original: there is a limit for indoors and one for outdoors, beyond it the shadows go to those who moved last, and there is a fade distance [documented] NVIDIA tweak guide, Max Interior and Exterior Shadows and Shadow Fade. Needs: rendering.shadows.actor_shadows."
+
+[[item]]
+id = "soft_edges"
+title = "Softens the edges of shadows by the chosen quality"
+status = "deferred"
+reason = "Later: sharp shadows are enough to start with."
+notes = "Original: [documented] NVIDIA tweak guide, Shadow Filtering. Needs: rendering.shadows.actor_shadows."
+
+[[item]]
+id = "tree_shade"
+title = "Shades the ground under the tops of trees"
+status = "deferred"
+reason = "Later: looks only."
+notes = "Original: a world names a picture for this shade [documented] record layout WRLD; where it is drawn is [hypothesis], settled by standing under trees at noon. Needs: rendering.land.land_textures, rendering.land.trees."
+
+[[item]]
+id = "sun_shadows"
+title = "Casts shadows of buildings, rocks and land from the sun"
+status = "deferred"
+reason = "Later: an addition that starts off; the first one a player will ask for."
+origin = "ours"
+notes = "Original: has none [documented] NVIDIA tweak guide. RTX: traced for all lights [documented] New Vegas RTX README. Bevy: has shadow maps in steps of distance [documented] Bevy documentation. Needs: rendering.shadows.actor_shadows, distant_lod.land.distant_terrain."
+
+[[item]]
+id = "lamp_shadows"
+title = "Casts shadows from lamps indoors"
+status = "deferred"
+reason = "Later: an addition that starts off; costs much with many lamps."
+origin = "ours"
+notes = "Original: a lamp has a flag for a shadow from a spotlight [documented] fopdoc, LIGH; that the game uses it is [hypothesis], settled by a room with one such lamp. Bevy: has shadows for lamps and spotlights [documented] Bevy documentation. Needs: rendering.lighting.spotlights, rendering.shadows.actor_shadows."

@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "rendering.land"
+title = "Land and plants nearby"
+origin = "original"
+notes = "How the set is tested, its numbers, its order and its sources: docs/research/engine-map-rendering-2026-12-24.md. A row that is deferred is not part of the first usable version."
+
+[[item]]
+id = "land_surface"
+title = "Draws the land of the loaded cells from its heights"
+status = "missing"
+notes = "Original: a cell has 33 by 33 heights with a normal and a colour for each [documented] fopdoc, LAND. RTX: land is traced; missing blends with replaced land shaders were a fault that was fixed [documented] New Vegas RTX README and releases. Needs: rendering.materials.colour_and_shape_maps, Foundations: land records."
+
+[[item]]
+id = "land_textures"
+title = "Blends the painted textures of the land"
+status = "missing"
+notes = "Original: each quarter of a cell has a base texture and more layers with an opacity per point [documented] fopdoc, LAND; land had no shine, and its fog was computed per corner [documented] Viva New Vegas, bugfix, on Vanilla Plus Terrain. Needs: rendering.land.land_surface."
+
+[[item]]
+id = "hidden_quarters"
+title = "Leaves out the parts of the land that a cell hides, for cellars and caves"
+status = "missing"
+notes = "Original: a cell can hide each quarter of its land [documented] fopdoc, CELL. Needs: rendering.land.land_surface."
+
+[[item]]
+id = "grass"
+title = "Grows grass where the texture of the land allows it"
+status = "missing"
+notes = "Original: a land texture lists its grasses [documented] record layout LTEX, and a grass has a density, a slope range, a distance from water and a spread of size and colour [documented] GECK Wiki, GetGrassTraitNumeric. Bevy: names no grass in its documentation. Needs: rendering.land.land_textures, rendering.scene.view_culling."
+
+[[item]]
+id = "grass_distance"
+title = "Fades grass out at the distance that the player sets"
+status = "missing"
+notes = "Original: a slider from 0 to 7, where 0 removes all grass [documented] NVIDIA tweak guide, Grass Fade. Needs: rendering.land.grass, rendering.settings.draw_distances."
+
+[[item]]
+id = "trees"
+title = "Draws trees near the player"
+status = "missing"
+notes = "Original: trees can come from files of a tree program, next to normal models [documented] GECK Wiki, BSA Files; a tree record has a size for its flat picture and values for its leaves [documented] fopdoc, TREE. No public page describes the tree files, so how many trees need them is [hypothesis], settled by counting the file kinds that tree records name. Until then: the flat picture stands in. Needs: rendering.materials.transparency, Foundations: tree files (not described)."
+
+[[item]]
+id = "plants_in_the_wind"
+title = "Moves grass and leaves in the wind"
+status = "deferred"
+reason = "Later: looks only."
+notes = "Original: a grass has a wave period and a tree has a speed for its branches and its leaves [documented] GECK Wiki, GetGrassTraitNumeric, and fopdoc, TREE. Needs: rendering.land.grass, rendering.land.trees, rendering.sky.weather_choice."

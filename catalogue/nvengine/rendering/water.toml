@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[group]
+id = "rendering.water"
+title = "Water"
+origin = "original"
+notes = "How the set is tested, its numbers, its order and its sources: docs/research/engine-map-rendering-2026-12-24.md. A row that is deferred is not part of the first usable version."
+
+[[item]]
+id = "surface"
+title = "Draws water at the height that the place sets"
+aliases = ["rendering.features.water"]
+status = "missing"
+notes = "Original: a cell or a world gives the height, the kind of water and its noise texture [documented] record layouts CELL and WRLD, and GECK Wiki, GetCellWaterHeight and GetWorldspaceNoiseTexture. RTX: water is traced, and the reflections of the game are switched off [documented] New Vegas RTX README. Needs: world_streaming.worlds.cell_settings."
+
+[[item]]
+id = "waves"
+title = "Moves waves over the water in the way its kind sets"
+status = "missing"
+notes = "Original: three layers of noise, each with a direction, a speed and a size [documented] GECK Wiki, GetWaterTrait. Needs: rendering.water.surface."
+
+[[item]]
+id = "colour_by_depth"
+title = "Colours water by its depth and by the angle of view"
+status = "missing"
+notes = "Original: a shallow, a deep and a reflection colour, a strength by angle and fog above water [documented] GECK Wiki, GetWaterTrait; the depth was drawn at a low resolution, with jagged shores [documented] Viva New Vegas, visuals, on High Resolution Water Fog. Needs: rendering.water.surface."
+
+[[item]]
+id = "placed_pools"
+title = "Draws pools that an author placed as objects"
+status = "missing"
+notes = "Original: each pool names its kind of water and what it reflects and bends [documented] record layout PWAT. Needs: rendering.water.surface, world_streaming.worlds.object_placement."
+
+[[item]]
+id = "under_water"
+title = "Tints and fogs the view under water"
+status = "missing"
+notes = "Original: the kind of water has its own fog for below the surface [documented] GECK Wiki, GetWaterTrait. Needs: rendering.water.surface, physics.character.swimming."
+
+[[item]]
+id = "sky_reflection"
+title = "Reflects the sky and the sun in the water"
+status = "missing"
+notes = "Original: the sky is in most places the only thing reflected [documented] NVIDIA tweak guide, Water Reflections. Needs: rendering.water.surface, rendering.sky.sky_colours."
+
+[[item]]
+id = "object_reflections"
+title = "Reflects the land and marked objects in the water"
+status = "deferred"
+reason = "Later: needs a second view of the scene; the original shows mostly sky."
+notes = "Original: an object can be marked as reflected by water [documented] GECK Wiki, GetReferenceFlag; the settings reach from marked objects to the full scene [documented] NVIDIA tweak guide. RTX: everything is reflected [documented] New Vegas RTX README. OpenMW: offers six steps from sky only to everything [documented] OpenMW documentation. Needs: rendering.water.sky_reflection, rendering.scene.view_culling."
+
+[[item]]
+id = "refraction"
+title = "Bends what lies under the water"
+status = "deferred"
+reason = "Later: the colour by depth is enough to see the shore."
+notes = "Original: [documented] NVIDIA tweak guide, Water Refractions. Needs: rendering.water.colour_by_depth."
+
+[[item]]
+id = "ripples"
+title = "Spreads rings around bodies in the water and where rain falls"
+status = "deferred"
+reason = "Later: looks only; nothing in the rules depends on it."
+notes = "Original: the kind of water has values for rain and for displacement [documented] GECK Wiki, GetWaterTrait. Needs: rendering.water.waves, rendering.sky.rain_and_snow."
