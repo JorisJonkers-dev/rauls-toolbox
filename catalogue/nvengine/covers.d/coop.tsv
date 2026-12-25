@@ -2,6 +2,7 @@
 # The features of co-op that a test shows (docs/testing.md).
 test	covers
 crates/nvsim-actors/src/stores/players.rs::a_player_who_leaves_comes_back_where_they_were_and_nobody_else_moves	coop.sessions.leave
+crates/nvsim-actors/src/values/show.rs::a_screen_gets_the_values_of_its_player_and_is_told_when_one_changes	coop.sharing.own_things
 crates/nvsim-coop/src/compare.rs::the_second_difference_in_a_shard_asks_for_that_shard	coop.in_step.compare
 crates/nvsim-coop/src/door.rs::a_newcomer_is_told_what_differs_and_the_plan_first	coop.mods.display_mods coop.mods.same_mods coop.sessions.same_game
 crates/nvsim-coop/src/tests/joining.rs::a_newcomer_with_other_mods_is_told_which	coop.mods.forbid_display coop.mods.same_mods
