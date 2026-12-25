@@ -299,7 +299,7 @@ fn restore_refuses_while_a_run_of_the_instance_is_alive_and_ignores_other_games(
         &other,
         ".nvmod/lock",
         format!(
-            r#"{{"pid":{},"started":1,"command":"run nv-rs"}}"#,
+            r#"{{"pid":{},"started":4102444800,"command":"run nv-rs"}}"#,
             std::process::id()
         )
         .as_bytes(),
@@ -311,7 +311,7 @@ fn restore_refuses_while_a_run_of_the_instance_is_alive_and_ignores_other_games(
         &root,
         ".nvmod/lock",
         format!(
-            r#"{{"pid":{},"started":1,"command":"run raul --play-mode"}}"#,
+            r#"{{"pid":{},"started":4102444800,"command":"run raul --play-mode"}}"#,
             std::process::id()
         )
         .as_bytes(),
@@ -407,6 +407,12 @@ fn prune_keeps_the_newest_and_one_per_day() {
         (16, 24)
     );
     assert_eq!(s.ids().len(), 40, "a dry run removes nothing");
+    // A file with the wanted numbers that cannot be read does not mean the defaults.
+    write_file(&s.root(), ".nvmod/backups.json", b"{\"keep_newest\": 300");
+    let (code, _, err) = s.run(T0, &["backup", "prune"]);
+    assert!(code == 2 && err.contains("backups.json"), "{code}: {err}");
+    assert_eq!(s.ids().len(), 40);
+    std::fs::remove_file(s.root().join(".nvmod/backups.json")).unwrap();
     let (code, v) = s.json(T0, &["backup", "prune", "--keep", "5", "--days", "14"]);
     assert_eq!(code, 0);
     assert_eq!(v["removed"].as_array().unwrap().len(), 24);

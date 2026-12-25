@@ -4,6 +4,7 @@
 //! copy it points at.
 
 use crate::detect_storefront;
+use nvbase_files::{Atomic, FileSystem, OsFs};
 use nvmod_core::{Executable, Instance, LoadError, LoadedInstance, Target, load_instance};
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -102,9 +103,7 @@ impl NvmodInstance {
         let build = || -> Result<(), InstanceError> {
             std::fs::create_dir_all(root_abs.join("mods")).map_err(io)?;
             std::fs::create_dir_all(root_abs.join("profiles")).map_err(io)?;
-            let text = serde_json::to_string_pretty(&config)
-                .map_err(|e| InstanceError::Io(e.to_string()))?;
-            std::fs::write(root_abs.join(INSTANCE_FILE), text + "\n").map_err(io)
+            write_json(&OsFs, &root_abs.join(INSTANCE_FILE), &config)
         };
         if let Err(why) = build() {
             let _ = std::fs::remove_dir_all(&root_abs);
@@ -158,10 +157,11 @@ impl NvmodInstance {
         self.write_config(config)
     }
 
-    /// The active Profile: the recorded one when its folder exists, else the only Profile there is, else `None`.
+    /// The active Profile: the recorded one when its folder exists, else the only Profile there is, else `None`. Also
+    /// `None` while the Profiles cannot be read; [`NvmodInstance::resolve_profile`] says why.
     #[must_use]
     pub fn active_profile(&self) -> Option<String> {
-        let names = self.profiles();
+        let names = self.profile_names().ok()?;
         if let Some(chosen) = &self.config.selected_profile
             && names.iter().any(|n| n == chosen)
         {
@@ -174,15 +174,7 @@ impl NvmodInstance {
     }
 
     fn write_config(&mut self, config: Instance) -> Result<(), InstanceError> {
-        let io = |e: std::io::Error| InstanceError::Io(format!("{}: {e}", self.root.display()));
-        let text =
-            serde_json::to_string_pretty(&config).map_err(|e| InstanceError::Io(e.to_string()))?;
-        let temp = self.root.join(format!("{INSTANCE_FILE}.tmp"));
-        std::fs::write(&temp, text + "\n").map_err(io)?;
-        std::fs::rename(&temp, self.root.join(INSTANCE_FILE)).map_err(|e| {
-            let _ = std::fs::remove_file(&temp);
-            io(e)
-        })?;
+        write_json(&OsFs, &self.root.join(INSTANCE_FILE), &config)?;
         self.config = config;
         Ok(())
     }
@@ -213,18 +205,19 @@ impl NvmodInstance {
             masters.push_str(master);
             masters.push_str("\r\n");
         }
-        let write = || -> std::io::Result<()> {
-            std::fs::create_dir_all(&dir)?;
-            std::fs::write(dir.join("modlist.txt"), header)?;
-            for file in ["plugins.txt", "loadorder.txt"] {
-                std::fs::write(dir.join(file), &masters)?;
+        let lists = [
+            ("modlist.txt", header),
+            ("plugins.txt", &masters),
+            ("loadorder.txt", &masters),
+        ];
+        for (file, text) in lists {
+            let written = Atomic::new().write(&OsFs, &dir.join(file), text.as_bytes());
+            if let Err(why) = written {
+                let _ = std::fs::remove_dir_all(&dir);
+                return Err(InstanceError::Io(why.to_string()));
             }
-            Ok(())
-        };
-        write().map_err(|e| {
-            let _ = std::fs::remove_dir_all(&dir);
-            InstanceError::Io(format!("{}: {e}", dir.display()))
-        })
+        }
+        Ok(())
     }
 
     /// The folder of the mod `name`.
@@ -245,27 +238,54 @@ impl NvmodInstance {
         self.root.join("staging").join(name)
     }
 
-    /// The names of the profile folders, sorted.
-    #[must_use]
-    pub fn profiles(&self) -> Vec<String> {
-        let mut names: Vec<String> = std::fs::read_dir(self.root.join("profiles"))
-            .into_iter()
-            .flatten()
-            .flatten()
-            .filter(|e| e.path().is_dir())
-            .map(|e| e.file_name().to_string_lossy().into_owned())
-            .collect();
+    /// The names of the profile folders, sorted. None when the Instance has no `profiles` folder.
+    ///
+    /// # Errors
+    /// `Refused` when the folder, or something in it, cannot be read. An empty or shorter list would then say that a
+    /// Profile is gone, and what belongs to it could be removed.
+    pub fn profile_names(&self) -> Result<Vec<String>, InstanceError> {
+        use std::io::ErrorKind::NotFound;
+        let dir = self.root.join("profiles");
+        let refused = |path: &Path, e: &std::io::Error| {
+            InstanceError::Refused(format!(
+                "{}: {e}; so it is not known which Profiles the Instance has. Make it readable and try again",
+                path.display()
+            ))
+        };
+        let entries = match std::fs::read_dir(&dir) {
+            Err(e) if e.kind() == NotFound => return Ok(Vec::new()),
+            entries => entries.map_err(|e| refused(&dir, &e))?,
+        };
+        let mut names = Vec::new();
+        for entry in entries {
+            let entry = entry.map_err(|e| refused(&dir, &e))?;
+            match std::fs::metadata(entry.path()) {
+                Ok(meta) if meta.is_dir() => {
+                    names.push(entry.file_name().to_string_lossy().into_owned());
+                }
+                // A file beside the Profiles.
+                Ok(_) => {}
+                Err(e) if e.kind() == NotFound && entry.path().is_symlink() => {
+                    let why = "a link to something that is not there, maybe on a drive that is not connected";
+                    return Err(refused(&entry.path(), &std::io::Error::other(why)));
+                }
+                // Removed since the folder was listed.
+                Err(e) if e.kind() == NotFound => {}
+                Err(e) => return Err(refused(&entry.path(), &e)),
+            }
+        }
         names.sort();
-        names
+        Ok(names)
     }
 
     /// The profile a command works on: `wanted` when given and present, else the active Profile (the one
     /// `nvmod profile select` recorded, or the only profile there is).
     ///
     /// # Errors
-    /// `Refused` when `wanted` names no profile, when there is none, or when there are several and none is named.
+    /// `Refused` when `wanted` names no profile, when there is none, when there are several and none is named, or when the
+    /// Profiles cannot be read.
     pub fn resolve_profile(&self, wanted: Option<&str>) -> Result<String, InstanceError> {
-        let names = self.profiles();
+        let names = self.profile_names()?;
         match (wanted, names.as_slice()) {
             (Some(name), _) if names.iter().any(|n| n == name) => Ok(name.to_owned()),
             (Some(name), _) => Err(InstanceError::Refused(format!(
@@ -330,40 +350,64 @@ impl NvmodInstance {
 
     /// Back up the Instance file as it is, journal the migration, then replace the file with the current schema.
     fn write_migration(&self, from: u32) -> Result<(), InstanceError> {
-        let file = self.root.join(INSTANCE_FILE);
-        let io = |e: std::io::Error| InstanceError::Io(format!("{}: {e}", file.display()));
         let millis = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.as_millis());
         let id = format!("{millis:016}-{}", std::process::id());
-        let journal_dir = self.root.join(".nvmod").join("journal").join(&id);
-        let write = || -> Result<(), InstanceError> {
-            std::fs::create_dir_all(journal_dir.join("backup")).map_err(io)?;
-            std::fs::copy(&file, journal_dir.join("backup").join(INSTANCE_FILE)).map_err(io)?;
-            let journal = serde_json::json!({
-                "schema": 1,
-                "id": id,
-                "mod": "",
-                "profile": "",
-                "status": "complete",
-                "kind": KIND_MIGRATE,
-                "existed": [],
-                "staging_existed": false,
-                "from_schema": from,
-            });
-            let text = serde_json::to_string_pretty(&journal)
-                .map_err(|e| InstanceError::Io(e.to_string()))?;
-            std::fs::write(journal_dir.join("journal.json"), text + "\n").map_err(io)?;
-            let text = serde_json::to_string_pretty(&self.config)
-                .map_err(|e| InstanceError::Io(e.to_string()))?;
-            let tmp = file.with_extension("nvmod-tmp");
-            std::fs::write(&tmp, text + "\n").map_err(io)?;
-            std::fs::rename(&tmp, &file).map_err(io)
-        };
-        write().inspect_err(|_| {
-            let _ = std::fs::remove_dir_all(&journal_dir);
+        migrate(&OsFs, &self.root, &self.config, from, &id).inspect_err(|_| {
+            let _ = std::fs::remove_dir_all(journal_dir(&self.root, &id));
         })
     }
+}
+
+/// Writes `value` to `file`, on the disk when this returns: a power cut leaves the old file or the new one.
+fn write_json(
+    fs: &dyn FileSystem,
+    file: &Path,
+    value: &impl serde::Serialize,
+) -> Result<(), InstanceError> {
+    let text =
+        serde_json::to_string_pretty(value).map_err(|e| InstanceError::Io(e.to_string()))? + "\n";
+    Atomic::new()
+        .sync_dir()
+        .write(fs, file, text.as_bytes())
+        .map(|_| ())
+        .map_err(|e| InstanceError::Io(e.to_string()))
+}
+
+fn journal_dir(root: &Path, id: &str) -> PathBuf {
+    root.join(".nvmod").join("journal").join(id)
+}
+
+/// Keeps the Instance file below `root` as the journal entry `id`, then writes `config` in its place. The copy and the
+/// entry are on the disk before the file changes.
+fn migrate(
+    fs: &dyn FileSystem,
+    root: &Path,
+    config: &Instance,
+    from: u32,
+    id: &str,
+) -> Result<(), InstanceError> {
+    let file = root.join(INSTANCE_FILE);
+    let entry = journal_dir(root, id);
+    let backup = entry.join("backup");
+    fs.create_dir_all(&backup)
+        .and_then(|()| fs.copy_new(&file, &backup.join(INSTANCE_FILE), true))
+        .and_then(|()| fs.sync_dir(&backup))
+        .map_err(|e| InstanceError::Io(format!("{}: {e}", file.display())))?;
+    let journal = serde_json::json!({
+        "schema": 1,
+        "id": id,
+        "mod": "",
+        "profile": "",
+        "status": "complete",
+        "kind": KIND_MIGRATE,
+        "existed": [],
+        "staging_existed": false,
+        "from_schema": from,
+    });
+    write_json(fs, &entry.join("journal.json"), &journal)?;
+    write_json(fs, &file, config)
 }
 
 #[cfg(test)]
@@ -419,8 +463,48 @@ mod tests {
         std::fs::create_dir(i.profile_dir("B")).unwrap();
         let why = i.resolve_profile(None).unwrap_err().to_string();
         assert!(why.contains("A, B"), "{why}");
-        assert_eq!(i.profiles(), ["A", "B"]);
+        assert_eq!(i.profile_names().unwrap(), ["A", "B"]);
         assert!(i.mod_dir("M").ends_with("mods/M") && i.staging_dir("A").ends_with("staging/A"));
+    }
+
+    #[test]
+    fn profiles_that_cannot_be_read_are_not_taken_for_profiles_that_are_gone() {
+        let base = TempDir::new("inst-unread-base");
+        BaseBuilder::steam().write(base.path());
+        let scratch = TempDir::new("inst-unread");
+        let i = NvmodInstance::create(&scratch.path().join("i"), base.path()).unwrap();
+        i.create_profile("A").unwrap();
+        let dir = i.root.join("profiles");
+        // A file beside the Profiles is none.
+        std::fs::write(dir.join("notes.txt"), "mine").unwrap();
+        assert_eq!(i.profile_names().unwrap(), ["A"]);
+        let refused = |path: PathBuf| {
+            for why in [
+                i.profile_names().unwrap_err(),
+                i.resolve_profile(None).unwrap_err(),
+                i.resolve_profile(Some("A")).unwrap_err(),
+            ] {
+                assert!(matches!(why, InstanceError::Refused(_)), "{why:?}");
+                assert!(
+                    why.to_string().starts_with(&path.display().to_string()),
+                    "{why}"
+                );
+            }
+        };
+        #[cfg(unix)]
+        {
+            // One Profile that cannot be read is not left out of the list: a link to itself, and one to a drive that is not
+            // connected.
+            for target in ["Link", "nowhere"] {
+                std::os::unix::fs::symlink(target, dir.join("Link")).unwrap();
+                refused(dir.join("Link"));
+                std::fs::remove_file(dir.join("Link")).unwrap();
+            }
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(i.profile_names().unwrap(), Vec::<String>::new());
+        std::fs::write(&dir, "in the way").unwrap();
+        refused(dir);
     }
 
     #[test]
@@ -516,6 +600,42 @@ mod tests {
                 .count(),
             1
         );
+    }
+
+    #[test]
+    fn a_power_cut_after_a_migration_costs_neither_the_old_file_nor_the_new_one() {
+        use nvbase_files::{MemFs, Op};
+        let root = Path::new("/i");
+        let fs = MemFs::new().file_bytes(root.join(INSTANCE_FILE), "old");
+        let config = Instance::new("/x".into(), nvmod_core::Storefront::Gog);
+        migrate(&fs, root, &config, 1, "1-2").unwrap();
+        let after = fs.power_cut();
+        let entry = journal_dir(root, "1-2");
+        let kept = after.content(entry.join("backup").join(INSTANCE_FILE));
+        assert_eq!(kept.unwrap(), b"old");
+        for file in [entry.join("journal.json"), root.join(INSTANCE_FILE)] {
+            let text = after.content(&file).unwrap();
+            assert!(serde_json::from_slice::<serde_json::Value>(&text).is_ok());
+        }
+        // Every folder is flushed, and the one of the Instance last.
+        let flushed = fs.log().into_iter().filter(|(op, _)| *op == Op::SyncDir);
+        let flushed: Vec<_> = flushed.map(|(_, dir)| dir).collect();
+        assert_eq!(flushed, [entry.join("backup"), entry, root.into()]);
+    }
+
+    #[test]
+    fn two_writes_of_the_instance_file_do_not_share_a_temporary_file() {
+        let base = TempDir::new("inst-tmp-base");
+        BaseBuilder::steam().write(base.path());
+        let scratch = TempDir::new("inst-tmp");
+        let mut i = NvmodInstance::create(&scratch.path().join("i"), base.path()).unwrap();
+        // The name that every write used before, held by another program that writes.
+        let other = i.root.join(format!("{INSTANCE_FILE}.tmp"));
+        std::fs::write(&other, "half").unwrap();
+        i.set_selected_profile(Some("A")).unwrap();
+        assert_eq!(std::fs::read(&other).unwrap(), b"half");
+        let opened = NvmodInstance::open(&i.root).unwrap();
+        assert_eq!(opened.config.selected_profile.as_deref(), Some("A"));
     }
 
     #[test]

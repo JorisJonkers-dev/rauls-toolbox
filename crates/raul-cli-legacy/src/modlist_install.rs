@@ -363,9 +363,10 @@ fn target_profile(
 ) -> Result<(String, bool), String> {
     let instance =
         NvmodInstance::open_read_only(root).map_err(|e| format!("{}: {e}", root.display()))?;
+    let there = instance.profile_names().map_err(|e| e.to_string())?;
     match instance.resolve_profile(named) {
         Ok(profile) => return Ok((profile, true)),
-        Err(why) if named.is_none() && !instance.profiles().is_empty() => {
+        Err(why) if named.is_none() && !there.is_empty() => {
             return Err(why.to_string());
         }
         Err(_) => {}

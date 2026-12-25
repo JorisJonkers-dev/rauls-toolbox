@@ -13,12 +13,12 @@ use nvmod_api::profile_ops::{Change, ChangeRequest, SelectRequest};
 use nvmod_instance::NvmodInstance;
 
 /// The names of the profiles the Instance at `root` has; `None` when there is no Instance there yet (a first run, or
-/// a folder that is not one).
+/// a folder that is not one). An empty list when they cannot be read: making one then says why.
 #[must_use]
 pub fn instance_profiles(root: &Path) -> Option<Vec<String>> {
     NvmodInstance::open_read_only(root)
         .ok()
-        .map(|instance| instance.profiles())
+        .map(|instance| instance.profile_names().unwrap_or_default())
 }
 
 /// The names in `wanted` that the Instance at `root` lacks, in the order given. Empty when there is no Instance.

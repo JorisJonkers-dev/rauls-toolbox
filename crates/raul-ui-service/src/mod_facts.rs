@@ -71,7 +71,8 @@ pub fn removal_holders(instance: &Path, name: &str) -> Vec<Holder> {
     let Ok(open) = NvmodInstance::open_read_only(instance) else {
         return Vec::new();
     };
-    open.profiles()
+    open.profile_names()
+        .unwrap_or_default()
         .into_iter()
         .filter_map(|profile| {
             let bytes =
@@ -90,7 +91,8 @@ pub fn removal_holders(instance: &Path, name: &str) -> Vec<Holder> {
 /// the last change of the Instance, whichever profile it was made in.
 fn last_entry(instance: &Path) -> Option<nvmod_journal::EntrySummary> {
     let open = NvmodInstance::open_read_only(instance).ok()?;
-    open.profiles()
+    open.profile_names()
+        .ok()?
         .into_iter()
         .flat_map(|p| nvmod_journal::list(&open, &p))
         .filter(|e| e.status == "complete")

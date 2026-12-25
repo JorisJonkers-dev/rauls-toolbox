@@ -10,16 +10,21 @@
 #![forbid(unsafe_code)]
 
 mod busy;
+mod held;
+mod leftover;
 mod lookup;
 mod memory;
+mod moved;
 mod os;
 mod system;
 mod tree;
 mod walk;
 mod write;
 
+pub use held::SystemLock;
 pub use lookup::{CaseFold, Want, find_ci, find_path_ci, resolve_ci};
 pub use memory::{MemFs, Op};
+pub use moved::move_to;
 pub use os::OsFs;
 pub use system::{DirEntry, FileSystem, Kind, Meta};
 pub use tree::remove_tree;

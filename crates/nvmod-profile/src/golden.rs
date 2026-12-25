@@ -163,6 +163,62 @@ fn a_damaged_record_of_the_prefix_stops_a_run_and_keeps_your_own_file() {
 }
 
 #[test]
+fn a_choice_of_the_player_that_cannot_be_read_refuses_the_run_before_the_first_change() {
+    // More than nvmod reads of a text file.
+    for file in [
+        "profiles/A/settings.ini",
+        "profiles/A/modlist.txt",
+        "profiles/A/profile_tweaks.ini",
+        "mods/Low/INI Tweaks/a.ini",
+    ] {
+        let f = Fixture::new();
+        f.profile("A", "LocalSettings=true\r\n");
+        f.put("profiles/A/fallout.ini", FALLOUT_INI.as_bytes());
+        f.put("profiles/A/modlist.txt", b"+Low\r\n");
+        f.put("mods/Low/INI Tweaks/a.ini", b"[Display]\r\nfoo=low\r\n");
+        let path = f.root().join(file.split('/').collect::<PathBuf>());
+        let _ = fs::remove_file(&path);
+        fs::write(&path, vec![b';'; 17 * 1024 * 1024]).unwrap();
+        let before = snapshot(f.scratch.path());
+        for dry_run in [true, false] {
+            let result = apply(&f.instance(), "A", &f.target(), dry_run);
+            let Err(Error::Refused(why)) = result else {
+                panic!("{file}: not refused: {result:?}");
+            };
+            assert!(why.starts_with(&path.display().to_string()), "{why}");
+            assert!(why.contains("nothing was changed"), "{why}");
+        }
+        assert!(snapshot(f.scratch.path()) == before, "{file}");
+        fs::remove_file(&path).unwrap();
+        apply(&f.instance(), "A", &f.target(), false).unwrap();
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_mod_or_tweak_folder_that_cannot_be_read_refuses_the_run() {
+    for folder in ["mods/Low", "mods/Low/INI Tweaks"] {
+        let f = Fixture::new();
+        f.profile("A", "");
+        f.put("profiles/A/modlist.txt", b"+Low\r\n+Gone\r\n");
+        fs::create_dir_all(f.root().join("mods/Low")).unwrap();
+        fs::create_dir_all(f.games()).unwrap();
+        fs::write(f.games().join("fallout.ini"), FALLOUT_INI).unwrap();
+        // A Mod without a folder, and one without tweaks, are no reason to stop.
+        apply(&f.instance(), "A", &f.target(), false).unwrap();
+        let path = f.root().join(folder);
+        let _ = fs::remove_dir(&path);
+        // A link to itself is there and cannot be read.
+        std::os::unix::fs::symlink(path.file_name().unwrap(), &path).unwrap();
+        let result = apply(&f.instance(), "A", &f.target(), false);
+        assert!(
+            matches!(&result, Err(Error::Refused(why)) if why.starts_with(&path.display().to_string())),
+            "{folder}: {result:?}"
+        );
+    }
+}
+
+#[test]
 fn a_record_that_was_deleted_does_not_replace_your_own_file_with_a_placed_one() {
     let (f, record) = placed_over_an_own_file();
     fs::remove_file(&record).unwrap();
@@ -314,6 +370,25 @@ fn local_saves_without_any_ini_to_patch_are_refused_before_a_write() {
     let err = apply(&f.instance(), "A", &f.target(), false).unwrap_err();
     assert!(matches!(err, Error::Refused(_)), "{err:?}");
     assert_eq!(snapshot(f.scratch.path()), before);
+}
+
+#[test]
+fn a_profile_whose_restore_was_cut_off_is_not_placed_for_a_launch() {
+    let f = Fixture::new();
+    f.profile("A", "");
+    apply(&f.instance(), "A", &f.target(), false).unwrap();
+    f.put(
+        ".nvmod/backups/A/restore.journal.json",
+        br#"{"schema_version":1,"status":"in-progress","restoring":"1","pre_restore":"2"}"#,
+    );
+    let before = snapshot(f.scratch.path());
+    for dry_run in [true, false] {
+        let err = apply(&f.instance(), "A", &f.target(), dry_run).unwrap_err();
+        assert!(matches!(&err, Error::Refused(why) if why.contains("Restore `2`")));
+    }
+    assert_eq!(snapshot(f.scratch.path()), before);
+    // What the game changed is still collected.
+    finish(&f.instance(), &f.target(), false).unwrap();
 }
 
 #[test]
@@ -496,7 +571,10 @@ fn a_run_that_was_cut_off_is_put_back_by_the_next_one() {
         {"path": made.display().to_string(), "before": {"kind": "absent"}},
     ]});
     fs::write(jdir.join("journal.json"), journal.to_string()).unwrap();
-    assert_eq!(crate::txn::recover(&f.root()).unwrap(), 1);
+    assert_eq!(
+        crate::txn::recover(&f.root(), &[f.root(), f.prefix()]).unwrap(),
+        1
+    );
     let after = snapshot(f.scratch.path());
     assert_eq!(
         after.get("inst/profiles/A/fallout.ini"),

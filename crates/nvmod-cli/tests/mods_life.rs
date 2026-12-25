@@ -179,6 +179,55 @@ fn remove_then_rollback_restores_every_file_and_list_line() {
     assert_eq!(s.tree(), before);
 }
 
+/// The Mods are on another drive than the Instance, behind a link: the trash has to copy.
+#[test]
+#[cfg(target_os = "linux")]
+fn a_mod_on_another_drive_is_removed_or_replaced_and_comes_back() {
+    use std::os::unix::fs::{MetadataExt, symlink};
+    struct OnMemory(PathBuf);
+    impl Drop for OnMemory {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+    let drive = |path: &std::path::Path| fs::metadata(path).unwrap().dev();
+    let memory = std::path::Path::new("/dev/shm");
+    let s = Scratch::new();
+    if !memory.is_dir() || drive(memory) == drive(&s.root()) {
+        eprintln!("skipped: this machine has no second drive to test with");
+        return;
+    }
+    let other = OnMemory(memory.join(format!("nvmod-life-{}", std::process::id())));
+    fs::create_dir(&other.0).unwrap();
+    let (mods, here) = (other.0.join("mods"), s.root().join("mods"));
+    nvbase_files::move_to(&nvbase_files::OsFs, &here, &mods).unwrap();
+    symlink(&mods, &here).unwrap();
+    let before = snapshot(&mods);
+    let r = s.json(&["remove", "Plain"]);
+    let trash = format!(".nvmod/trash/{}/Plain", r["journal"].as_str().unwrap());
+    assert_eq!(s.file(&format!("{trash}/Textures/Only.dds")), "Only");
+    assert!(!mods.join("Plain").exists());
+    s.rollback();
+    assert_eq!(snapshot(&mods), before);
+    assert!(!s.root().join(trash).exists());
+
+    let zip = s.inst.path().join("Plain.zip");
+    nvmod_testkit::ZipBuilder::new()
+        .file("New.esp", b"new")
+        .write(&zip);
+    let (zip, root) = (zip.to_str().unwrap(), s.root());
+    let here = ["--instance", root.to_str().unwrap()];
+    for how in ["replace", "merge"] {
+        let args = ["install", zip, "--name", "Plain", "--on-conflict", how];
+        let (code, _, err) = nvmod_env(&[&args[..], &here].concat(), &[]);
+        assert_eq!(code, 0, "{how}: {err}");
+        let kept = mods.join("Plain/Textures/Only.dds").exists();
+        assert!(mods.join("Plain/New.esp").exists() && kept == (how == "merge"));
+        s.rollback();
+        assert_eq!(snapshot(&mods), before, "{how}");
+    }
+}
+
 #[test]
 fn removing_a_mod_other_plugins_need_names_the_dependants_and_needs_force() {
     covers(&[ids::mods::lifecycle::REMOVE_DEPENDANTS]);
@@ -560,7 +609,7 @@ fn hold(root: &std::path::Path, command: &str) {
         root,
         ".nvmod/lock",
         format!(
-            r#"{{"pid":{},"started":1,"command":"{command}"}}"#,
+            r#"{{"pid":{},"started":4102444800,"command":"{command}"}}"#,
             std::process::id()
         )
         .as_bytes(),

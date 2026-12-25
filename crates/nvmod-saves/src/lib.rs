@@ -56,6 +56,22 @@ pub(crate) struct Env<'a> {
     pub running: &'a dyn Fn() -> Option<String>,
     /// The real path of a folder (links resolved), when it can be found.
     pub canonical: &'a dyn Fn(&Path) -> Option<PathBuf>,
+    /// Takes a save folder for one command. Two Instances can keep their saves in one folder, and the lock of an Instance
+    /// says nothing about the other.
+    pub alone: &'a dyn Fn(&Path) -> Result<Alone, Error>,
+}
+
+/// A save folder that one command has for itself, until this is dropped (`None` in memory, where nobody else is).
+pub(crate) type Alone = Option<nvbase_files::SystemLock>;
+
+impl Env<'_> {
+    /// Takes the save folder `dir` to read from it. One that is not there needs no lock.
+    pub fn alone_if_there(&self, dir: &Path) -> Result<Alone, Error> {
+        if is_missing(self.fs, dir) {
+            return Ok(None);
+        }
+        (self.alone)(dir)
+    }
 }
 
 /// The save folder of the profile `profile`, whose folder is `profile_dir` and `exists`: its `saves/` with local
@@ -106,23 +122,34 @@ pub(crate) fn is_missing(fs: &dyn FileSystem, path: &Path) -> bool {
     matches!(fs.stat(path), Err(e) if e.kind() == std::io::ErrorKind::NotFound)
 }
 
+/// What is directly in a save folder (nothing in one that is not there).
+///
+/// # Errors
+/// The folder cannot be read whole.
+pub(crate) fn entries_of(
+    fs: &dyn FileSystem,
+    dir: &Path,
+) -> Result<Vec<nvbase_files::DirEntry>, Error> {
+    if is_missing(fs, dir) {
+        return Ok(Vec::new());
+    }
+    fs.list(dir)
+        .and_then(|entries| entries.into_iter().collect())
+        .map_err(|e| {
+            Error::Refused(format!(
+                "{}; the save folder cannot be read whole",
+                io(dir, &e)
+            ))
+        })
+}
+
 /// The `.fos` saves of a folder, sorted by name (a folder that is not there has none). Links are skipped.
 ///
 /// # Errors
 /// The folder cannot be read whole.
 pub(crate) fn save_files(fs: &dyn FileSystem, dir: &Path) -> Result<Vec<(String, PathBuf)>, Error> {
-    if is_missing(fs, dir) {
-        return Ok(Vec::new());
-    }
-    let unreadable = |e: std::io::Error| {
-        Error::Refused(format!(
-            "{}; the save folder cannot be read whole",
-            io(dir, &e)
-        ))
-    };
     let mut out = Vec::new();
-    for entry in fs.list(dir).map_err(unreadable)? {
-        let entry = entry.map_err(unreadable)?;
+    for entry in entries_of(fs, dir)? {
         let is_save = Path::new(&entry.name)
             .extension()
             .is_some_and(|x| x.eq_ignore_ascii_case("fos"));
@@ -170,7 +197,7 @@ pub(crate) fn copy_atomic(
 
 #[cfg(test)]
 pub(crate) mod testing {
-    use super::{Env, Location};
+    use super::{Alone, Env, Error, Location};
     use nvbase_files::MemFs;
     use std::path::{Path, PathBuf};
 
@@ -188,12 +215,18 @@ pub(crate) mod testing {
         Some(path.to_path_buf())
     }
 
+    #[allow(clippy::unnecessary_wraps)]
+    pub fn nobody_else(_: &Path) -> Result<Alone, Error> {
+        Ok(None)
+    }
+
     pub fn env(fs: &MemFs) -> Env<'_> {
         Env {
             fs,
             step: &ok_step,
             running: &no_game,
             canonical: &same,
+            alone: &nobody_else,
         }
     }
 

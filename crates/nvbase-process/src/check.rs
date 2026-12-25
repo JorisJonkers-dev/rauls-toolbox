@@ -41,6 +41,17 @@ pub struct ProcessEntry {
     pub truncated: bool,
 }
 
+/// When a process started. It tells a process from a later one that the system gives the same number.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Started {
+    /// In seconds since the Unix epoch, a second or two off. On Linux it is worked out with the clock as it is now, so
+    /// it moves when somebody sets the clock.
+    pub at: u64,
+    /// The same text for as long as the process runs, whatever happens to the clock, and another for every other process
+    /// that has this number later. It means something on this machine only.
+    pub mark: String,
+}
+
 /// Where the running programs are looked up.
 pub trait ProcessSource {
     /// Every process the system lists, or `None` when it cannot be read: the platform has no list, or the list is
@@ -64,6 +75,13 @@ pub trait ProcessSource {
             }
         }
     }
+
+    /// When the process `pid` started; `None` when it does not run or the system does not say, which on Windows is so
+    /// for a program of another user or of the system. By default nothing is known.
+    fn started(&self, pid: u32) -> Option<Started> {
+        let _ = pid;
+        None
+    }
 }
 
 impl<T: ProcessSource + ?Sized> ProcessSource for &T {
@@ -73,6 +91,10 @@ impl<T: ProcessSource + ?Sized> ProcessSource for &T {
 
     fn pid_state(&self, pid: u32) -> PidCheck {
         (**self).pid_state(pid)
+    }
+
+    fn started(&self, pid: u32) -> Option<Started> {
+        (**self).started(pid)
     }
 }
 
@@ -84,6 +106,17 @@ impl<T: ProcessSource + ?Sized> ProcessSource for Box<T> {
     fn pid_state(&self, pid: u32) -> PidCheck {
         (**self).pid_state(pid)
     }
+
+    fn started(&self, pid: u32) -> Option<Started> {
+        (**self).started(pid)
+    }
+}
+
+/// The name of the process `pid`, when `source` lists it: the file name of its program where that is known.
+#[must_use]
+pub fn name_of_pid(source: &dyn ProcessSource, pid: u32) -> Option<String> {
+    let entry = source.snapshot()?.into_iter().find(|e| e.pid == pid)?;
+    Some(entry.program.unwrap_or(entry.name))
 }
 
 /// Under which name `entry` is one of `names` (lower case), compared without regard to case. A name the system cut short
@@ -156,6 +189,7 @@ pub(crate) fn status_state(status: &str, pid: u32) -> PidCheck {
 #[derive(Debug, Clone, Default)]
 pub struct FakeProcesses {
     list: Option<Vec<ProcessEntry>>,
+    started: Vec<(u32, Started)>,
 }
 
 impl FakeProcesses {
@@ -165,13 +199,17 @@ impl FakeProcesses {
     pub fn new() -> FakeProcesses {
         FakeProcesses {
             list: Some(Vec::new()),
+            started: Vec::new(),
         }
     }
 
     /// A source that cannot read its list: every answer is "unknown".
     #[must_use]
     pub fn blind() -> FakeProcesses {
-        FakeProcesses { list: None }
+        FakeProcesses {
+            list: None,
+            started: Vec::new(),
+        }
     }
 
     fn with(mut self, entry: ProcessEntry) -> FakeProcesses {
@@ -203,6 +241,14 @@ impl FakeProcesses {
         })
     }
 
+    /// Says when the process `pid` started: `at` seconds after the Unix epoch, with this `mark`.
+    #[must_use]
+    pub fn started(mut self, pid: u32, at: u64, mark: &str) -> FakeProcesses {
+        let mark = mark.to_owned();
+        self.started.push((pid, Started { at, mark }));
+        self
+    }
+
     /// Adds a zombie.
     #[must_use]
     pub fn zombie(self, pid: u32, name: &str) -> FakeProcesses {
@@ -219,6 +265,13 @@ impl FakeProcesses {
 impl ProcessSource for FakeProcesses {
     fn snapshot(&self) -> Option<Vec<ProcessEntry>> {
         self.list.clone()
+    }
+
+    fn started(&self, pid: u32) -> Option<Started> {
+        let mut known = self.started.iter();
+        known
+            .find(|(of, _)| *of == pid)
+            .map(|(_, started)| started.clone())
     }
 }
 
@@ -345,6 +398,18 @@ mod tests {
     }
 
     #[test]
+    fn the_program_with_a_number_is_named_by_its_file_when_that_is_known() {
+        let mut source = FakeProcesses::new()
+            .running(10, "MainThread")
+            .running(11, "b");
+        source.list.as_mut().unwrap()[0].program = Some("game.exe".to_owned());
+        assert_eq!(name_of_pid(&source, 10).as_deref(), Some("game.exe"));
+        assert_eq!(name_of_pid(&source, 11).as_deref(), Some("b"));
+        assert_eq!(name_of_pid(&source, 12), None);
+        assert_eq!(name_of_pid(&FakeProcesses::blind(), 10), None);
+    }
+
+    #[test]
     fn process_id_zero_is_never_a_program_that_was_started() {
         let source = FakeProcesses::new().running(0, "idle");
         assert_eq!(find_pid(&source, 0), PidCheck::NotRunning);
@@ -353,8 +418,11 @@ mod tests {
 
     #[test]
     fn a_reference_and_a_box_of_a_source_are_sources() {
-        let source = FakeProcesses::new().running(3, "x");
+        let source = FakeProcesses::new().running(3, "x").started(3, 9, "m");
         let boxed: Box<dyn ProcessSource> = Box::new(source.clone());
+        assert_eq!((&source).started(3), boxed.started(3));
+        assert_eq!(boxed.started(3).unwrap().at, 9);
+        assert_eq!(boxed.started(4), None);
         assert_eq!(find_pid(&&source, 3), PidCheck::Running);
         assert_eq!(find_pid(&boxed, 3), PidCheck::Running);
         assert_eq!(

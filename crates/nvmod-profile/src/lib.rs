@@ -108,6 +108,18 @@ fn at(dir: &Path, name: &str) -> PathBuf {
     find_ci(dir, name).unwrap_or_else(|| dir.join(name))
 }
 
+/// The bytes of the file at `path`, `None` when there is none.
+///
+/// # Errors
+/// The file is there and cannot be read.
+fn read_if_there(path: &Path) -> Result<Option<Vec<u8>>, String> {
+    match nvdata_vfs::limited::read_limited(path) {
+        Ok(bytes) => Ok(Some(bytes)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(format!("{}: {e}", path.display())),
+    }
+}
+
 struct Run<'a> {
     instance: &'a NvmodInstance,
     target: &'a Target,
@@ -245,9 +257,8 @@ impl Run<'_> {
     }
 
     /// The text of `fallout_default.ini` of the base copy, the seed of a profile that has no INI of its own.
-    fn default_ini(&self) -> Option<Vec<u8>> {
-        let file = find_ci(&self.instance.config.base, "fallout_default.ini")?;
-        nvdata_vfs::limited::read_limited(&file).ok()
+    fn default_ini(&self) -> Result<Option<Vec<u8>>, String> {
+        read_if_there(&at(&self.instance.config.base, "fallout_default.ini"))
     }
 
     /// A profile INI that is missing is seeded from the user's own file, else from the base copy's default.
@@ -265,11 +276,10 @@ impl Run<'_> {
         } else {
             self.txn.read(&live)?
         };
-        let seed = from_user.or_else(|| {
-            name.eq_ignore_ascii_case("fallout.ini")
-                .then(|| self.default_ini())
-                .flatten()
-        });
+        let seed = match from_user {
+            None if name.eq_ignore_ascii_case("fallout.ini") => self.default_ini()?,
+            from_user => from_user,
+        };
         if let Some(bytes) = seed {
             self.txn.write(
                 &own,
@@ -389,7 +399,14 @@ impl Run<'_> {
     fn materialise(&mut self, profile: &str) -> Result<Option<bool>, Error> {
         let fail = Error::Failed;
         let pdir = self.instance.profile_dir(profile);
-        let settings = Settings::read(&pdir);
+        // What the player chose is read whole before the first change, never taken as absent.
+        let unread = |why| {
+            Error::Refused(format!(
+                "{why}; the profile was not placed and nothing was changed. Make it readable and try again"
+            ))
+        };
+        let settings = Settings::read(&pdir).map_err(unread)?;
+        let tweaks = tweaks::build(self.instance, profile).map_err(unread)?;
         self.reclaim().map_err(fail)?;
         let local = settings.local_settings;
 
@@ -444,7 +461,6 @@ impl Run<'_> {
             );
         }
         self.txn.step("initweaks").map_err(Error::Failed)?;
-        let tweaks = tweaks::build(self.instance, profile);
         if self
             .txn
             .read(&pdir.join("initweaks.ini"))
@@ -513,15 +529,20 @@ fn load_state(txn: &txn::Txn, dir: &Path) -> Result<State, String> {
     Ok(state)
 }
 
+/// The folders that a run writes in, and that the recovery of one may write in: the Instance and the named prefix.
+fn roots(instance: &NvmodInstance, target: &Target) -> Vec<PathBuf> {
+    vec![instance.root.clone(), target.root.clone()]
+}
+
 fn execute(
     instance: &NvmodInstance,
     target: &Target,
     profile: Option<&str>,
     dry_run: bool,
 ) -> Result<(Report, Vec<PathBuf>), Error> {
-    let roots = vec![instance.root.clone(), target.root.clone()];
     let dir = state_dir(instance, target);
-    let txn = txn::Txn::begin(&instance.root, roots, dry_run).map_err(Error::Failed)?;
+    let txn =
+        txn::Txn::begin(&instance.root, roots(instance, target), dry_run).map_err(Error::Failed)?;
     let state = match load_state(&txn, &dir) {
         Ok(state) => state,
         Err(why) => {
@@ -547,8 +568,9 @@ fn execute(
             .map(|()| None)
             .map_err(Error::Failed),
     };
+    // Only for the report: a run that could not read them has failed above.
     let settings = profile.map_or_else(Settings::default, |p| {
-        Settings::read(&instance.profile_dir(p))
+        Settings::read(&instance.profile_dir(p)).unwrap_or_default()
     });
     match result {
         Ok(bsa_changed) => {
@@ -616,14 +638,14 @@ fn refuse_read_only(paths: &[PathBuf]) -> Result<(), Error> {
     Ok(())
 }
 
-fn guard(instance: &NvmodInstance, dry_run: bool) -> Result<(), Error> {
+fn guard(instance: &NvmodInstance, target: &Target, dry_run: bool) -> Result<(), Error> {
     if let Some(name) = nvmod_backup::game_running(&instance.root) {
         return Err(Error::Refused(format!(
             "the game is running (`{name}`); close it first"
         )));
     }
     if !dry_run {
-        txn::recover(&instance.root).map_err(Error::Failed)?;
+        txn::recover(&instance.root, &roots(instance, target)).map_err(Error::Failed)?;
     }
     Ok(())
 }
@@ -636,7 +658,7 @@ fn guard(instance: &NvmodInstance, dry_run: bool) -> Result<(), Error> {
 /// write the record. A read-only file in the way is reported (`Refused`) before anything is written.
 ///
 /// # Errors
-/// `Refused` for a missing profile, a running game, a read-only file, a save folder that holds saves of its own or a
+/// `Refused` for a missing profile, one whose restore was cut off, a running game, a read-only file, a save folder that holds saves of its own or a
 /// record of the prefix that cannot be read (nothing was changed); `Failed` when a step fails or the run is interrupted (everything is put back).
 pub fn apply(
     instance: &NvmodInstance,
@@ -649,7 +671,8 @@ pub fn apply(
             "the Instance has no profile `{profile}`"
         )));
     }
-    guard(instance, dry_run)?;
+    nvmod_instance::restore_note::check_finished(instance, profile).map_err(Error::Refused)?;
+    guard(instance, target, dry_run)?;
     // A dry pass first: it finds every refusal and every file to be written before the first write.
     let (plan, touched) = execute(instance, target, Some(profile), true)?;
     let mut check = touched;
@@ -668,6 +691,6 @@ pub fn apply(
 /// # Errors
 /// As [`apply`].
 pub fn finish(instance: &NvmodInstance, target: &Target, dry_run: bool) -> Result<Report, Error> {
-    guard(instance, dry_run)?;
+    guard(instance, target, dry_run)?;
     execute(instance, target, None, dry_run).map(|(r, _)| r)
 }

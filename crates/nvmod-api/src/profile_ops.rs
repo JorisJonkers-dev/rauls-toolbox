@@ -101,7 +101,10 @@ pub fn list(
     progress.report(&Event::step("list-profiles", "profile.list.reading"));
     let selected = instance.active_profile();
     let mut profiles = Vec::new();
-    for name in instance.profiles() {
+    let names = instance
+        .profile_names()
+        .map_err(|e| JobError::new(ErrorKind::Refused, LIST, e.to_string()))?;
+    for name in names {
         if cancel.is_cancelled() {
             return Ok(Outcome::Cancelled);
         }
@@ -111,7 +114,8 @@ pub fn list(
             .entries
             .iter()
             .filter(|e| e.kind == EntryKind::Mod && e.state != ModState::Foreign);
-        let settings = Settings::read(&dir);
+        // One damaged file does not hide the other Profiles; `apply` names it.
+        let settings = Settings::read(&dir).unwrap_or_default();
         profiles.push(ProfileRow {
             selected: selected.as_deref() == Some(name.as_str()),
             mods_enabled: mods
@@ -140,15 +144,6 @@ fn refuse_when_in_use(instance: &NvmodInstance, job: &'static str) -> Result<(),
     let refused = |why: String| Err(JobError::new(ErrorKind::Refused, job, why));
     if let Some(busy) = nvmod_backup::in_use(&instance.root) {
         return refused(busy.to_string());
-    }
-    if let Some(holder) = nvmod_plan::InstanceLock::read(&instance.root)
-        && holder.pid != std::process::id()
-        && nvbase_process::find_pid(&nvbase_process::HostProcesses, holder.pid)
-            != nvbase_process::PidCheck::NotRunning
-    {
-        return refused(format!(
-            "the Instance is in use by {holder}; wait for it to end (a dry run is allowed)"
-        ));
     }
     Ok(())
 }
@@ -254,7 +249,9 @@ fn selection(
     instance: &nvmod_instance::NvmodInstance,
     wanted: &str,
 ) -> Result<SelectOutput, JobError> {
-    let names = instance.profiles();
+    let names = instance
+        .profile_names()
+        .map_err(|e| JobError::new(ErrorKind::Refused, SELECT, e.to_string()))?;
     let name = names
         .iter()
         .find(|n| n.as_str() == wanted)
@@ -413,7 +410,8 @@ pub fn set(
         dry_run: request.dry_run,
     };
     if request.dry_run {
-        let current = Settings::read(&dir);
+        let current =
+            Settings::read(&dir).map_err(|why| JobError::new(ErrorKind::Failed, SET, why))?;
         let now = match key {
             "LocalSaves" => current.local_saves,
             "LocalSettings" => current.local_settings,

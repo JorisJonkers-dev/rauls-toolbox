@@ -234,6 +234,18 @@ pub(crate) fn backup_on(
     location: &Location,
     now: i64,
 ) -> Result<BackupReport, Error> {
+    let _alone = env.alone_if_there(&location.dir)?;
+    backup_held(env, root, profile, location, now)
+}
+
+/// [`backup_on`] for a caller that has the save folder for itself.
+fn backup_held(
+    env: &Env<'_>,
+    root: &Path,
+    profile: &str,
+    location: &Location,
+    now: i64,
+) -> Result<BackupReport, Error> {
     let fs = env.fs;
     if !fs.stat(&location.dir).is_ok_and(|m| m.kind == Kind::Dir) {
         return Err(Error::Refused(format!(
@@ -355,6 +367,7 @@ pub(crate) fn restore_on(
             "the game is running (`{name}`); close it first"
         )));
     }
+    let _alone = (env.alone)(&location.dir)?;
     let (current, _) = walk(fs, &location.dir).map_err(|why| {
         Error::Refused(format!(
             "{why}; the save folder cannot be read whole, so it cannot be backed up first and nothing was restored"
@@ -363,7 +376,7 @@ pub(crate) fn restore_on(
     let pre_restore = if current.is_empty() {
         None
     } else {
-        Some(backup_on(env, root, profile, location, now)?.id)
+        Some(backup_held(env, root, profile, location, now)?.id)
     };
     for f in &manifest.files {
         (env.step)("saves-restore").map_err(Error::Failed)?;
@@ -853,6 +866,7 @@ mod tests {
             step: &stop,
             running: &no_game,
             canonical: &same,
+            alone: &crate::testing::nobody_else,
         };
         let got = backup_on(&e, Path::new(ROOT), "A", &at("/s"), NOW);
         assert_eq!(
@@ -1022,6 +1036,7 @@ mod tests {
             step: &ok_step,
             running: &running,
             canonical: &same,
+            alone: &crate::testing::nobody_else,
         };
         let why = refused(restore_on(&e, Path::new(ROOT), "A", &at("/s"), "B1", NOW));
         assert!(
@@ -1047,6 +1062,7 @@ mod tests {
             step: &stop,
             running: &no_game,
             canonical: &same,
+            alone: &crate::testing::nobody_else,
         };
         let got = restore_on(&e, Path::new(ROOT), "A", &at("/s"), "B1", NOW);
         assert_eq!(got, Err(Error::Failed("stop".to_owned())));

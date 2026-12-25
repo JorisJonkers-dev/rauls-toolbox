@@ -3,7 +3,7 @@
 //! `sysinfo` (a safe API); on a platform with neither, every answer is "unknown". A single process id is asked of the
 //! system itself where it can say: `/proc` and signal 0 on Linux, signal 0 on macOS, the process list on Windows.
 
-use crate::check::{PidCheck, ProcessEntry, ProcessSource};
+use crate::check::{PidCheck, ProcessEntry, ProcessSource, Started};
 use crate::folder::ProcFolder;
 
 /// The running programs of this machine.
@@ -22,6 +22,10 @@ impl ProcessSource for HostProcesses {
             return PidCheck::NotRunning;
         }
         platform::pid_state(pid)
+    }
+
+    fn started(&self, pid: u32) -> Option<Started> {
+        platform::started(pid)
     }
 }
 
@@ -60,7 +64,7 @@ fn signal_state(pid: u32) -> PidCheck {
 
 #[cfg(target_os = "linux")]
 mod platform {
-    use super::{PidCheck, ProcFolder, ProcessEntry, complete, signal_state};
+    use super::{PidCheck, ProcFolder, ProcessEntry, Started, complete, signal_state};
     use crate::check::{ProcessSource, status_state};
 
     pub(super) fn snapshot() -> Option<Vec<ProcessEntry>> {
@@ -76,10 +80,15 @@ mod platform {
             Err(_) => signal_state(pid),
         }
     }
+
+    pub(super) fn started(pid: u32) -> Option<Started> {
+        ProcFolder::new("/proc").started(pid)
+    }
 }
 
 #[cfg(target_os = "macos")]
 mod platform {
+    pub(super) use super::listed::started;
     use super::{PidCheck, ProcessEntry, signal_state};
 
     pub(super) fn snapshot() -> Option<Vec<ProcessEntry>> {
@@ -95,6 +104,7 @@ mod platform {
 
 #[cfg(windows)]
 mod platform {
+    pub(super) use super::listed::started;
     use super::{PidCheck, ProcessEntry, listed_state};
     use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System};
 
@@ -123,9 +133,13 @@ mod platform {
 
 #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
 mod platform {
-    use super::{PidCheck, ProcessEntry};
+    use super::{PidCheck, ProcessEntry, Started};
 
     pub(super) fn snapshot() -> Option<Vec<ProcessEntry>> {
+        None
+    }
+
+    pub(super) fn started(_: u32) -> Option<Started> {
         None
     }
 
@@ -147,8 +161,25 @@ fn listed_state(asked: bool, me: bool) -> PidCheck {
 /// The process list of `sysinfo`, for the platforms without `/proc`.
 #[cfg(any(target_os = "macos", windows))]
 mod listed {
-    use super::{ProcessEntry, complete};
-    use sysinfo::{ProcessRefreshKind, ProcessStatus, ProcessesToUpdate, System};
+    use super::{ProcessEntry, Started, complete};
+    use sysinfo::{Pid, ProcessRefreshKind, ProcessStatus, ProcessesToUpdate, System};
+
+    /// The system keeps the time that its clock showed when the process started, so the time is a mark too. It is zero
+    /// for a process that this user may not ask about.
+    pub(super) fn started(pid: u32) -> Option<Started> {
+        let asked = Pid::from_u32(pid);
+        let mut system = System::new().ok()?;
+        system.refresh_processes_specifics(
+            ProcessesToUpdate::Some(&[asked]),
+            true,
+            ProcessRefreshKind::nothing(),
+        );
+        let at = system.process(asked)?.start_time();
+        (at != 0).then(|| Started {
+            at,
+            mark: at.to_string(),
+        })
+    }
 
     pub(super) fn snapshot() -> Option<Vec<ProcessEntry>> {
         let mut system = System::new().ok()?;

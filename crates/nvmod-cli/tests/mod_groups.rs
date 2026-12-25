@@ -435,7 +435,7 @@ fn a_held_lock_or_a_running_game_refuses_a_move_but_not_a_dry_run() {
         &s.root(),
         ".nvmod/lock",
         format!(
-            r#"{{"pid":{},"started":1,"command":"run raul --play-mode"}}"#,
+            r#"{{"pid":{},"started":4102444800,"command":"run raul --play-mode"}}"#,
             std::process::id()
         )
         .as_bytes(),
@@ -512,6 +512,27 @@ fn all_profiles_moves_the_group_where_it_exists_in_one_undoable_step() {
     assert_eq!(r["other_profiles_unaffected"], serde_json::json!(["Alt"]));
     s.rollback();
     s.rollback();
+    assert_eq!(s.tree(), before);
+}
+
+#[cfg(unix)]
+#[test]
+fn what_needs_every_profile_is_refused_when_one_of_them_cannot_be_read() {
+    let s = Scratch::new();
+    let before = s.tree();
+    // A link to itself: a Profile that is there and cannot be read.
+    let unread = s.root().join("profiles/Loop");
+    std::os::unix::fs::symlink("Loop", &unread).unwrap();
+    for words in [
+        &["separator", "move", "Gamma", "--bottom", "--all-profiles"][..],
+        &["separator", "rename", "Alpha", "First", "--all-profiles"],
+        &["unlisted"],
+    ] {
+        let (code, _, err) = s.run(words);
+        assert_eq!(code, 2, "{err}");
+        assert!(err.contains("Loop"), "{err}");
+    }
+    std::fs::remove_file(unread).unwrap();
     assert_eq!(s.tree(), before);
 }
 
@@ -625,6 +646,22 @@ fn a_mod_goes_into_a_group_out_of_one_or_into_an_empty_one_with_one_reorder() {
         s.rollback();
         assert_eq!(s.tree(), before, "{args:?}: one rollback undoes it");
     }
+}
+
+#[test]
+fn a_list_or_a_mods_folder_that_cannot_be_read_does_not_make_a_mod_unlisted() {
+    let s = Scratch::new();
+    // A folder in the place of a file, and a file in the place of a folder.
+    let list = s.root().join("profiles").join("Alt").join("modlist.txt");
+    std::fs::remove_file(&list).unwrap();
+    std::fs::create_dir(&list).unwrap();
+    let (code, _, err) = s.run(&["unlisted"]);
+    assert_eq!(code, 2, "{err}");
+    assert!(err.contains(&list.display().to_string()), "{err}");
+    std::fs::remove_dir(&list).unwrap();
+    std::fs::remove_dir_all(s.root().join("mods")).unwrap();
+    std::fs::write(s.root().join("mods"), "in the way").unwrap();
+    assert_eq!(s.run(&["unlisted"]).0, 2);
 }
 
 #[test]

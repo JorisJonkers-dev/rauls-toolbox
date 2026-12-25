@@ -1796,6 +1796,7 @@ dependencies = [
 name = "nvbase-files"
 version = "0.0.0"
 dependencies = [
+ "nvbase-process",
  "proptest",
  "tempfile",
  "workspace-hack",
@@ -2415,6 +2416,7 @@ version = "0.0.0"
 dependencies = [
  "md-5",
  "nvbase-digest",
+ "nvbase-files",
  "nvdata-testkit",
  "nvdata-vfs",
  "nvmod-mo2",
@@ -2512,6 +2514,7 @@ dependencies = [
 name = "nvmod-plan"
 version = "0.0.0"
 dependencies = [
+ "nvbase-files",
  "nvbase-process",
  "nvdata-testkit",
  "nvmod-core",

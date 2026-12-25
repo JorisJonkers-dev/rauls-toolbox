@@ -5,12 +5,14 @@
 //! Entries and the trash they own are kept for a limited time and then removed: see [`retention`].
 #![forbid(unsafe_code)]
 
+mod made;
 pub mod retention;
 #[cfg(test)]
 mod undo_tests;
 
+use nvbase_files::{Atomic, FileSystem, Kind, OsFs};
 use nvmod_deploy::Options;
-use nvmod_instance::{INSTANCE_FILE, KIND_MIGRATE, NvmodInstance};
+use nvmod_instance::{INSTANCE_FILE, KIND_MIGRATE, NvmodInstance, restore_note};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
@@ -65,6 +67,11 @@ fn restores(kind: &str, index: usize) -> bool {
     }
 }
 
+/// Whether a change of `kind` works on the lists of its Profile. A sweep and a change of a whole Profile do not.
+fn changes_lists(kind: &str) -> bool {
+    !matches!(kind, KIND_SWEEP | KIND_PROFILE | KIND_MIGRATE)
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct Journal {
     schema: u32,
@@ -88,6 +95,9 @@ struct Journal {
     /// File operations recorded since the journal began, oldest first (lifecycle journals only).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     ops: Vec<Op>,
+    /// What an undo of this change did not remove, by its path in the trash: files that were added or changed since.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    kept: Vec<String>,
 }
 
 /// One file operation of a lifecycle change, with paths relative to the Instance folder.
@@ -125,6 +135,8 @@ pub struct Entry {
     /// The journal id.
     pub id: String,
     journal: Journal,
+    /// Whether this process began the change.
+    ours: bool,
 }
 
 impl Entry {
@@ -150,6 +162,13 @@ impl Entry {
     #[must_use]
     pub fn status(&self) -> &str {
         &self.journal.status
+    }
+
+    /// The files that an undo of this change kept because they were added or changed since: where they are now, relative
+    /// to the Instance folder.
+    #[must_use]
+    pub fn kept(&self) -> &[String] {
+        &self.journal.kept
     }
 
     /// The human-readable label for the change (empty when none was given).
@@ -206,6 +225,9 @@ pub struct RollbackReport {
     pub r#mod: String,
     /// The profile restored.
     pub profile: String,
+    /// What was not removed because someone added or changed it since: where it is now, relative to the Instance folder.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub kept: Vec<String>,
 }
 
 /// A journal id: `{millis:016}-{counter:06}-{pid}`. Two journals of one process never share an id (the counter
@@ -251,13 +273,20 @@ fn journal_root(instance: &NvmodInstance) -> PathBuf {
     instance.root.join(".nvmod").join("journal")
 }
 
-/// Write `bytes` to `path` through a unique temporary file in the same folder (created new, flushed), then rename.
+/// Write `bytes` to `path` through a unique temporary file in the same folder (created new, flushed), then rename and
+/// flush the folder. A power cut after this leaves the new content, so a journal never says `complete` or `rolled-back`
+/// about a list that is still the old one.
 ///
 /// # Errors
 /// The write or the rename failed.
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
-    nvbase_files::Atomic::new()
-        .write(&nvbase_files::OsFs, path, bytes)
+    write_on(&OsFs, path, bytes)
+}
+
+fn write_on(fs: &dyn FileSystem, path: &Path, bytes: &[u8]) -> Result<(), String> {
+    Atomic::new()
+        .sync_dir()
+        .write(fs, path, bytes)
         .map(|_| ())
         .map_err(|e| e.to_string())
 }
@@ -265,6 +294,26 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
 fn save(root: &Path, journal: &Journal) -> Result<(), String> {
     let text = serde_json::to_string_pretty(journal).map_err(|e| e.to_string())?;
     write_atomic(&root.join("journal.json"), text.as_bytes())
+}
+
+/// Keeps the file `source` as `name` in the folder `dir` of an entry, on the disk when this returns: an undo puts it
+/// back, also after a power cut. Returns whether there is a file to keep.
+///
+/// # Errors
+/// The file is there and cannot be read, or the copy cannot be written.
+fn keep(fs: &dyn FileSystem, source: &Path, dir: &Path, name: &str) -> Result<bool, String> {
+    match fs.stat(source) {
+        Ok(meta) if meta.kind != Kind::File => return Ok(false),
+        Ok(_) => {}
+        Err(e) if is_absent(&e) => return Ok(false),
+        Err(e) => return Err(format!("{}: {e}", source.display())),
+    }
+    fs.create_dir_all(dir)
+        .map_err(|e| format!("{}: {e}", dir.display()))?;
+    fs.copy_new(source, &dir.join(name), true)
+        .and_then(|()| fs.sync_dir(dir))
+        .map_err(|e| format!("backup of {}: {e}", source.display()))?;
+    Ok(true)
 }
 
 /// Whether the Staging tree of `profile` exists (what an undo of a stage must put back).
@@ -289,13 +338,17 @@ pub fn begin(instance: &NvmodInstance, profile: &str, name: &str) -> Result<Entr
 /// Like [`begin`], for a journal of the given kind (`name` is empty for a sort).
 ///
 /// # Errors
-/// A reason, when the journal or a backup could not be written (nothing else was changed).
+/// A reason, when the journal or a backup could not be written, or a restore of the Profile was cut off (nothing else
+/// was changed).
 pub fn begin_kind(
     instance: &NvmodInstance,
     profile: &str,
     name: &str,
     kind: &str,
 ) -> Result<Entry, String> {
+    if changes_lists(kind) {
+        restore_note::check_finished(instance, profile)?;
+    }
     let id = next_id();
     let root = journal_root(instance).join(&id);
     let backup = root.join("backup");
@@ -303,11 +356,7 @@ pub fn begin_kind(
     let dir = instance.profile_dir(profile);
     let mut existed = Vec::new();
     for file in FILES {
-        let source = dir.join(file);
-        existed.push(source.is_file());
-        if source.is_file() {
-            fs::copy(&source, backup.join(file)).map_err(|e| format!("backup of {file}: {e}"))?;
-        }
+        existed.push(keep(&OsFs, &dir.join(file), &backup, file)?);
     }
     let journal = Journal {
         schema: 1,
@@ -321,9 +370,17 @@ pub fn begin_kind(
         existed,
         staging_existed: staging_exists(instance, profile),
         ops: Vec::new(),
+        kept: Vec::new(),
     };
     save(&root, &journal)?;
-    Ok(Entry { id, journal })
+    let all = journal_root(instance);
+    OsFs.sync_dir(&all)
+        .map_err(|e| format!("{}: {e}", all.display()))?;
+    Ok(Entry {
+        id,
+        journal,
+        ours: true,
+    })
 }
 
 /// Like [`begin_kind`], but stores a human-readable `label` with the entry.
@@ -383,16 +440,9 @@ impl Entry {
     /// # Errors
     /// The copy or the journal could not be written.
     pub fn record_file(&mut self, instance: &NvmodInstance, path: &str) -> Result<(), String> {
-        let source = instance.root.join(path);
-        let saved = if source.is_file() {
-            let name = format!("{}", self.journal.ops.len());
-            let dir = journal_root(instance).join(&self.id).join("files");
-            fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-            fs::copy(&source, dir.join(&name)).map_err(|e| format!("backup of {path}: {e}"))?;
-            Some(name)
-        } else {
-            None
-        };
+        let name = format!("{}", self.journal.ops.len());
+        let dir = journal_root(instance).join(&self.id).join("files");
+        let saved = keep(&OsFs, &instance.root.join(path), &dir, &name)?.then_some(name);
         self.record(
             instance,
             Op::Restore {
@@ -408,13 +458,17 @@ impl Entry {
     }
 }
 
+/// Whether `error` says that nothing is at the path. `NotADirectory`: a file stands where a folder above it would be.
+fn is_absent(error: &std::io::Error) -> bool {
+    use std::io::ErrorKind::{NotADirectory, NotFound};
+    matches!(error.kind(), NotFound | NotADirectory)
+}
+
 /// Whether something is at `path`; a link counts as itself, so one that points nowhere is there too.
 fn there(path: &Path) -> Result<bool, String> {
-    use std::io::ErrorKind::{NotADirectory, NotFound};
     match fs::symlink_metadata(path) {
         Ok(_) => Ok(true),
-        // `NotADirectory`: a file stands where a folder above the path would be.
-        Err(e) if matches!(e.kind(), NotFound | NotADirectory) => Ok(false),
+        Err(e) if is_absent(&e) => Ok(false),
         Err(e) => Err(format!("{}: {e}", path.display())),
     }
 }
@@ -432,7 +486,12 @@ fn same_place(a: &Path, b: &Path) -> bool {
 
 /// Undoes the recorded operations, newest first. A step that is undone already is passed over, so an undo that
 /// stopped half way can be run again.
-fn undo_ops(instance: &NvmodInstance, journal: &Journal, root: &Path) -> Result<(), String> {
+fn undo_ops(
+    instance: &NvmodInstance,
+    journal: &Journal,
+    root: &Path,
+    made: &mut made::TakeBack,
+) -> Result<(), String> {
     for op in journal.ops.iter().rev() {
         let io = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
         match op {
@@ -449,25 +508,17 @@ fn undo_ops(instance: &NvmodInstance, journal: &Journal, root: &Path) -> Result<
                 if let Some(parent) = from.parent() {
                     fs::create_dir_all(parent).map_err(|e| io(parent, e))?;
                 }
-                fs::rename(&to, &from).map_err(|e| io(&to, e))?;
+                nvbase_files::move_to(&nvbase_files::OsFs, &to, &from)
+                    .map_err(|e| e.to_string())?;
             }
-            Op::Create { path } => {
-                let at = instance.root.join(path);
-                if at.is_dir() {
-                    fs::remove_dir_all(&at).map_err(|e| io(&at, e))?;
-                } else if at.exists() {
-                    fs::remove_file(&at).map_err(|e| io(&at, e))?;
-                }
-            }
-            Op::Restore { path, saved } => {
-                let at = instance.root.join(path);
-                if let Some(saved) = saved {
-                    let bytes = fs::read(root.join("files").join(saved))
-                        .map_err(|e| format!("saved copy of {path}: {e}"))?;
-                    write_atomic(&at, &bytes)?;
-                } else if at.exists() {
-                    fs::remove_file(&at).map_err(|e| io(&at, e))?;
-                }
+            Op::Create { path } | Op::Restore { path, saved: None } => made.remove(path)?,
+            Op::Restore {
+                path,
+                saved: Some(saved),
+            } => {
+                let bytes = fs::read(root.join("files").join(saved))
+                    .map_err(|e| format!("saved copy of {path}: {e}"))?;
+                write_atomic(&instance.root.join(path), &bytes)?;
             }
         }
     }
@@ -538,53 +589,89 @@ fn check_undo(entry: &Entry) -> Result<(), String> {
     Ok(())
 }
 
-/// Mark the install complete, then run the retention pass ([`retention::after_change`]), which removes the
-/// entries that are no longer kept with their trash. A failure of that pass is logged and does not fail this.
+/// Mark the install complete with a note of the files that it made, then run the retention pass
+/// ([`retention::after_change`]), which removes the entries that are no longer kept with their trash. A failure of the
+/// note or of that pass is logged and does not fail this: without the note an undo keeps those files in the trash.
 ///
 /// # Errors
 /// The journal could not be written.
 pub fn complete(instance: &NvmodInstance, entry: &Entry) -> Result<(), String> {
     let mut journal = entry.journal.clone();
     "complete".clone_into(&mut journal.status);
-    save(&journal_root(instance).join(&entry.id), &journal)?;
+    let root = journal_root(instance).join(&entry.id);
+    if let Err(why) = made::note(instance, &journal, &root) {
+        tracing::warn!(
+            "no note of the files that the change `{}` made: {why}",
+            entry.id
+        );
+    }
+    save(&root, &journal)?;
     retention::after_change(instance);
     Ok(())
 }
 
-/// Put the Instance back as the journal says it was, and mark the journal rolled back.
+/// Put the Instance back as the journal says it was, and mark the journal rolled back. Of what the change made, a file
+/// that was added or changed since is not removed: it goes to the trash ([`Entry::kept`]).
 ///
 /// # Errors
 /// A reason, when the journal is not one this program can follow (nothing was changed then), when a Mod is there
 /// again where an old one has to go back, or when a restore step failed.
 pub fn undo(instance: &NvmodInstance, entry: &Entry) -> Result<(), String> {
-    let journal = &entry.journal;
+    undo_keeping(instance, entry).map(|_| ())
+}
+
+/// [`undo`], with what was kept.
+fn undo_keeping(instance: &NvmodInstance, entry: &Entry) -> Result<Vec<String>, String> {
     check_undo(entry)?;
-    let root = journal_root(instance).join(&journal.id);
+    if changes_lists(&entry.journal.kind) {
+        restore_note::check_finished(instance, &entry.journal.profile)?;
+    }
+    let root = journal_root(instance).join(&entry.id);
+    let unfinished =
+        || read_journal(&root.join("journal.json")).is_ok_and(|j| j.status == "in-progress");
+    let ours = entry.ours && unfinished();
+    let mut made = made::TakeBack::new(instance, &entry.id, &root, ours);
+    let undone = undo_steps(instance, &entry.journal, &root, &mut made);
+    let mut journal = entry.journal.clone();
+    journal.kept.append(&mut made.kept);
+    match undone {
+        Ok(()) => {
+            "rolled-back".clone_into(&mut journal.status);
+            save(&root, &journal)?;
+            Ok(journal.kept)
+        }
+        Err(why) => {
+            // The next try finds these files gone, so what was kept so far is noted now.
+            if journal.kept != entry.journal.kept {
+                save(&root, &journal).map_err(|e| format!("{why}; {e}"))?;
+            }
+            Err(why)
+        }
+    }
+}
+
+fn undo_steps(
+    instance: &NvmodInstance,
+    journal: &Journal,
+    root: &Path,
+    made: &mut made::TakeBack,
+) -> Result<(), String> {
     if journal.kind == KIND_MIGRATE {
         // A schema migration only rewrote the Instance file: put the old file back.
         let old = fs::read(root.join("backup").join(INSTANCE_FILE))
             .map_err(|e| format!("backup of {INSTANCE_FILE}: {e}"))?;
-        write_atomic(&instance.root.join(INSTANCE_FILE), &old)?;
-        let mut done = journal.clone();
-        "rolled-back".clone_into(&mut done.status);
-        return save(&root, &done);
+        return write_atomic(&instance.root.join(INSTANCE_FILE), &old);
     }
     if journal.kind == KIND_PROFILE {
         // The operations hold everything a Profile change did, the Staging tree included.
-        undo_ops(instance, journal, &root)?;
-        let mut done = journal.clone();
-        "rolled-back".clone_into(&mut done.status);
-        return save(&root, &done);
+        return undo_ops(instance, journal, root, made);
     }
     let sort = journal.kind == KIND_SORT;
     let mods = journal.kind == KIND_MODS;
     if journal.kind == KIND_LIFECYCLE {
-        undo_ops(instance, journal, &root)?;
+        undo_ops(instance, journal, root, made)?;
     } else if !sort && !mods && journal.kind != KIND_PLUGINS {
-        let mod_dir = instance.mod_dir(&journal.r#mod);
-        if mod_dir.exists() {
-            fs::remove_dir_all(&mod_dir).map_err(|e| format!("{}: {e}", mod_dir.display()))?;
-        }
+        made.remove(&format!("mods/{}", journal.r#mod))?;
     }
     let dir = instance.profile_dir(&journal.profile);
     // plugins.txt before loadorder.txt, so loadorder.txt stays the newest. Each kind restores only its own files.
@@ -608,17 +695,31 @@ pub fn undo(instance: &NvmodInstance, entry: &Entry) -> Result<(), String> {
             },
         )?;
     } else {
-        let _ = fs::remove_dir_all(instance.staging_dir(&journal.profile));
-        let _ = fs::remove_file(
-            instance
-                .root
-                .join("staging")
-                .join(format!("{}.json", journal.profile)),
-        );
+        made.unstage(&journal.profile)?;
     }
-    let mut done = journal.clone();
-    "rolled-back".clone_into(&mut done.status);
-    save(&root, &done)
+    Ok(())
+}
+
+/// [`undo`] of the change `journal` that was read from the entry `id`, for a rollback.
+fn undo_read(
+    instance: &NvmodInstance,
+    id: String,
+    journal: Journal,
+) -> Result<RollbackReport, RollbackError> {
+    let entry = Entry {
+        id,
+        journal,
+        ours: false,
+    };
+    let kept = undo_keeping(instance, &entry).map_err(RollbackError::Failed)?;
+    let journal = entry.journal;
+    Ok(RollbackReport {
+        journal: journal.id,
+        kind: journal.kind,
+        r#mod: journal.r#mod,
+        profile: journal.profile,
+        kept,
+    })
 }
 
 /// Undo the newest install that is not undone yet.
@@ -634,14 +735,7 @@ pub fn rollback(instance: &NvmodInstance) -> Result<RollbackReport, RollbackErro
         if journal.status == "rolled-back" || journal.kind == KIND_SWEEP {
             continue;
         }
-        let report = RollbackReport {
-            journal: journal.id.clone(),
-            kind: journal.kind.clone(),
-            r#mod: journal.r#mod.clone(),
-            profile: journal.profile.clone(),
-        };
-        undo(instance, &Entry { id, journal }).map_err(RollbackError::Failed)?;
-        return Ok(report);
+        return undo_read(instance, id, journal);
     }
     Err(RollbackError::Refused(
         "there is no install to roll back".to_owned(),
@@ -650,16 +744,7 @@ pub fn rollback(instance: &NvmodInstance) -> Result<RollbackReport, RollbackErro
 
 /// The ids of every entry, newest first (none when no change was ever made).
 fn ids_newest_first(instance: &NvmodInstance) -> Result<Vec<String>, RollbackError> {
-    let root = journal_root(instance);
-    let failed = |e: std::io::Error| RollbackError::Failed(format!("{}: {e}", root.display()));
-    let entries = match fs::read_dir(&root) {
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-        entries => entries.map_err(failed)?,
-    };
-    let mut ids = entries
-        .map(|e| e.map(|e| e.file_name().to_string_lossy().into_owned()))
-        .collect::<Result<Vec<String>, _>>()
-        .map_err(failed)?;
+    let mut ids = read_ids(instance).map_err(RollbackError::Failed)?;
     ids.sort();
     ids.reverse();
     Ok(ids)
@@ -685,14 +770,18 @@ fn journal_of(instance: &NvmodInstance, id: &str) -> Result<Option<Journal>, Rol
     })
 }
 
-/// Read every journal id under the instance's journal root.
-fn read_ids(instance: &NvmodInstance) -> Vec<String> {
-    fs::read_dir(journal_root(instance))
-        .into_iter()
-        .flatten()
-        .flatten()
-        .map(|e| e.file_name().to_string_lossy().into_owned())
-        .collect()
+/// Read every journal id under the instance's journal root (none when no change was ever made).
+fn read_ids(instance: &NvmodInstance) -> Result<Vec<String>, String> {
+    let root = journal_root(instance);
+    let failed = |e: std::io::Error| format!("{}: {e}", root.display());
+    let entries = match fs::read_dir(&root) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        entries => entries.map_err(failed)?,
+    };
+    entries
+        .map(|e| e.map(|e| e.file_name().to_string_lossy().into_owned()))
+        .collect::<Result<_, _>>()
+        .map_err(failed)
 }
 
 /// Load and parse one journal file.
@@ -707,7 +796,7 @@ fn read_journal(path: &Path) -> Result<Journal, String> {
 #[must_use]
 pub fn list(instance: &NvmodInstance, profile: &str) -> Vec<EntrySummary> {
     let root = journal_root(instance);
-    let mut ids = read_ids(instance);
+    let mut ids = read_ids(instance).unwrap_or_default();
     ids.sort();
     ids.into_iter()
         .filter_map(|id| {
@@ -733,6 +822,7 @@ pub fn load(instance: &NvmodInstance, id: &str) -> Result<Entry, String> {
     Ok(Entry {
         id: journal.id.clone(),
         journal,
+        ours: false,
     })
 }
 
@@ -755,14 +845,7 @@ pub fn rollback_profile(
         if journal.status == "rolled-back" || journal.kind == KIND_SWEEP {
             continue;
         }
-        let report = RollbackReport {
-            journal: journal.id.clone(),
-            kind: journal.kind.clone(),
-            r#mod: journal.r#mod.clone(),
-            profile: journal.profile.clone(),
-        };
-        undo(instance, &Entry { id, journal }).map_err(RollbackError::Failed)?;
-        return Ok(report);
+        return undo_read(instance, id, journal);
     }
     Err(RollbackError::Refused(format!(
         "there is no entry to roll back for profile `{profile}`"
@@ -774,14 +857,15 @@ pub fn rollback_profile(
 /// that is still in progress is never removed.
 ///
 /// # Errors
-/// A reason, when a journal or trash folder could not be removed.
+/// A reason, when the Profiles or the journal could not be read (nothing was removed then), or a journal or trash folder
+/// could not be removed.
 pub fn prune(instance: &NvmodInstance, keep_per_profile: usize) -> Result<(), String> {
     let policy = retention::Policy {
         keep_entries: keep_per_profile,
         keep_days: 0,
     };
     let now = retention::now_ms();
-    let report = retention::pass(instance, retention::Mode::Retain(policy), now, false);
+    let report = retention::pass(instance, retention::Mode::Retain(policy), now, false)?;
     match report.failures.first() {
         Some(why) => Err(why.clone()),
         None => Ok(()),
@@ -819,21 +903,7 @@ pub fn restore_to(
         if !matches!(journal.status.as_str(), "complete" | "redone") || journal.kind == KIND_SWEEP {
             continue;
         }
-        let report = RollbackReport {
-            journal: journal.id.clone(),
-            kind: journal.kind.clone(),
-            r#mod: journal.r#mod.clone(),
-            profile: journal.profile.clone(),
-        };
-        undo(
-            instance,
-            &Entry {
-                id: candidate,
-                journal,
-            },
-        )
-        .map_err(RollbackError::Failed)?;
-        reports.push(report);
+        reports.push(undo_read(instance, candidate, journal)?);
     }
     Ok(reports)
 }

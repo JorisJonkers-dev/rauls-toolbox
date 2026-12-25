@@ -179,7 +179,11 @@ fn set_all(instance: &NvmodInstance, root: &Path, named: &Value) -> (Value, u8) 
     let mut rows = Vec::new();
     let mut failed = false;
     let mut any_changed = false;
-    for profile in instance.profiles() {
+    let profiles = match instance.profile_names() {
+        Ok(profiles) => profiles,
+        Err(e) => return refused("profiles-unreadable", &e.to_string(), root, None),
+    };
+    for profile in profiles {
         let run = nvmod_plan::run_dir(instance, &profile);
         let (changed, error) = match write_named(&run, named) {
             Ok(c) => (c, Value::Null),
@@ -276,4 +280,23 @@ pub fn answer(
     }
     let flags = parse(rest, verb == "set").ok()?;
     Some(evaluate(ctx, verb, &flags))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use nvdata_testkit::TempDir;
+
+    #[test]
+    fn options_for_all_profiles_are_refused_when_the_profiles_cannot_be_read() {
+        let (base, dir) = (TempDir::new("game-base"), TempDir::new("game"));
+        nvmod_testkit::BaseBuilder::steam().write(base.path());
+        let instance = NvmodInstance::create(&dir.path().join("i"), base.path()).unwrap();
+        let profiles = instance.root.join("profiles");
+        std::fs::remove_dir_all(&profiles).unwrap();
+        std::fs::write(&profiles, "in the way").unwrap();
+        let (doc, code) = set_all(&instance, &instance.root, &json!({}));
+        assert_eq!(code, crate::REFUSED);
+        assert_eq!(doc["error"]["code"], "profiles-unreadable");
+    }
 }

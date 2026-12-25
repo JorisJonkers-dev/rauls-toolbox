@@ -413,6 +413,22 @@ fn rollback_message(report: &nvmod_api::install::RollbackReport) -> String {
     }
 }
 
+/// The lines that name what a rollback did not remove, at most ten files.
+fn kept_lines(kept: &[String]) -> Vec<String> {
+    const SHOWN: usize = 10;
+    if kept.is_empty() {
+        return Vec::new();
+    }
+    let mut lines = vec![
+        "kept in the trash of the Instance, because it was added or changed since:".to_owned(),
+    ];
+    lines.extend(kept.iter().take(SHOWN).map(|path| format!("  {path}")));
+    if kept.len() > SHOWN {
+        lines.push(format!("  and {} more", kept.len() - SHOWN));
+    }
+    lines
+}
+
 pub(crate) fn run_rollback(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> u8 {
     let args = match Args::parse(args, &["json"], &["instance"]) {
         Ok(a) if a.positional.is_empty() && a.option("instance").is_some() => a,
@@ -438,6 +454,9 @@ pub(crate) fn run_rollback(args: &[String], out: &mut dyn Write, err: &mut dyn W
                 print_json(out, &report);
             } else {
                 let _ = writeln!(out, "{}", rollback_message(&report));
+                for line in kept_lines(&report.kept) {
+                    let _ = writeln!(out, "{line}");
+                }
             }
             OK
         }
@@ -457,7 +476,18 @@ mod tests {
             kind: kind.to_owned(),
             r#mod: name.to_owned(),
             profile: "Default".to_owned(),
+            kept: Vec::new(),
         }
+    }
+
+    #[test]
+    fn what_a_rollback_kept_is_named_up_to_ten_files() {
+        assert_eq!(kept_lines(&[]), Vec::<String>::new());
+        let files: Vec<String> = (0..12).map(|n| format!("undone/{n}.txt")).collect();
+        let lines = kept_lines(&files[..10]);
+        assert_eq!((lines.len(), lines[10].as_str()), (11, "  undone/9.txt"));
+        let lines = kept_lines(&files);
+        assert_eq!((lines.len(), lines[11].as_str()), (12, "  and 2 more"));
     }
 
     #[test]

@@ -3,9 +3,9 @@
 //! The host's answer about a process id, against real child processes: one that runs, and one that has ended and been
 //! reaped.
 
-use nvbase_process::{HostProcesses, PidCheck, ProcessCheck, find_named, find_pid};
+use nvbase_process::{HostProcesses, PidCheck, ProcessCheck, ProcessSource, find_named, find_pid};
 use std::process::Command;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// A program of the system that runs for half a minute.
 fn long() -> Command {
@@ -61,6 +61,29 @@ fn a_running_process_runs_and_a_reaped_one_is_gone() {
     done.wait().unwrap();
     drop(done);
     assert_eq!(after_its_end(pid), PidCheck::NotRunning);
+}
+
+#[test]
+fn a_process_started_when_it_was_started_and_keeps_its_mark() {
+    let now = || {
+        let since = SystemTime::now().duration_since(UNIX_EPOCH);
+        since.unwrap().as_secs()
+    };
+    let before = now();
+    let mut sleeping = long().spawn().unwrap();
+    let after = now();
+    let pid = sleeping.id();
+    let first = HostProcesses.started(pid);
+    let again = HostProcesses.started(pid);
+    let me = HostProcesses.started(std::process::id());
+    sleeping.kill().unwrap();
+    sleeping.wait().unwrap();
+    let first = first.expect("the system says when its own program started");
+    // The answer is a second or two off, however long the start took.
+    let started = before - 2..=after + 2;
+    assert!(started.contains(&first.at), "{first:?} {started:?}");
+    assert_eq!(again.unwrap().mark, first.mark);
+    assert!(me.is_some());
 }
 
 #[test]

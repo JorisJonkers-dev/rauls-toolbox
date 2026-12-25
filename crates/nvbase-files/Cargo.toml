@@ -9,12 +9,13 @@ version.workspace = true
 
 [package.metadata.raul]
 role = "service"
-edge = ["src/os.rs"]
+edge = ["src/held.rs", "src/os.rs"]
 
 [lints]
 workspace = true
 
 [dependencies]
+nvbase-process = { path = "../nvbase-process" }
 workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
 
 [dev-dependencies]

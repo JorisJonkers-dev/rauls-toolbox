@@ -37,6 +37,8 @@ The older command `nvmod saves` still exists and follows the same rules. It take
   Their plans hold the list of the saves. When a save was written or removed between the plan and the yes, the command
   refuses with "the plan is out of date" and changes nothing; run it again. A backup id that does not exist is refused
   after the yes, and nothing is written.
+- Instances that keep their saves in the same Wine prefix share one save folder. While one of them backs up, restores or
+  transfers, the same commands of the others are refused (exit 2) and change nothing; run them again when it is done.
 - The save folder is the Profile's own `saves/` when its `LocalSaves` switch is on ([Profile switches](profile-launch.md)),
   otherwise the `Saves` folder of the Wine prefix. Without local saves and without a prefix, the command is refused (exit 2);
   give `--prefix <dir>`. Links are skipped.
@@ -45,10 +47,11 @@ The older command `nvmod saves` still exists and follows the same rules. It take
 - `restore` checks the backup against its manifest first (exit 3 on a mismatch, nothing changed), refuses while the
   game runs and for a backup of another Profile, backs up the folder as it is, then writes each file through a
   temporary file and a rename. It never deletes a file that the backup lacks.
-- `backup`, `restore`, `transfer` and `check` are refused (exit 2) and write nothing when a save folder is there and
-  cannot be read whole. A `restore` could not keep the saves it is about to replace otherwise. A save folder that is not
-  there is empty, and a `restore` into it goes on. `restore latest` is refused when the backups cannot be
-  listed or the manifest of one cannot be looked at; a backup that is named by its id is still restored.
+- Every command here is refused (exit 2) and writes nothing when a save folder is there and cannot be read whole, and
+  `checksum` also when a file in it cannot be read. A `restore` could not keep the saves it is about to replace
+  otherwise. A save folder that is not there is empty, and a `restore` into it goes on. `restore latest` is refused when
+  the backups cannot be listed or the manifest of one cannot be looked at; a backup that is named by its id is still
+  restored.
 - `transfer <from> <to>` copies each save with its co-save. A save without its co-save is refused unless `--force`;
   a file that would overwrite a different file is always refused; the same two Profiles, or nothing to copy, is
   refused. When a copy fails, the files already made are removed.

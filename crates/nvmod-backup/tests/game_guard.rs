@@ -22,7 +22,7 @@ fn a_lock_of_a_live_process_names_the_run_whatever_the_program_is() {
     std::fs::write(
         dir.path().join(".nvmod/lock"),
         format!(
-            r#"{{"pid":{},"started":1,"command":"run raul --play-mode"}}"#,
+            r#"{{"pid":{},"started":4102444800,"command":"run raul --play-mode"}}"#,
             child.id()
         ),
     )

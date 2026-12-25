@@ -6,6 +6,7 @@ use std::fmt;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use crate::leftover;
 use crate::system::{FileSystem, Kind};
 
 /// How many folders deep a walk goes unless told otherwise.
@@ -89,7 +90,7 @@ impl std::error::Error for WalkError {
     }
 }
 
-/// The rules of one walk. The default follows no link, skips what it cannot read, goes
+/// The rules of one walk. The temporary files of [`crate::Atomic`] are never found. The default follows no link, skips what it cannot read, goes
 /// [`DEFAULT_MAX_DEPTH`] folders deep, caps nothing and takes every file.
 #[derive(Debug, Clone)]
 pub struct Walk {
@@ -258,6 +259,8 @@ impl Walk {
                     }
                     trail.truncate(before);
                 }
+                // A file that a program is writing, or was when it was killed, is no file of the folder.
+                Kind::File if leftover::maker(&entry.name).is_some() => {}
                 Kind::File if self.wants(&rel) => {
                     if self.max_files.is_some_and(|cap| out.files.len() >= cap) {
                         out.truncated = true;

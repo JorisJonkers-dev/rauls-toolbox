@@ -89,6 +89,8 @@ pub(crate) fn transfer_on(
             from.0, to.0
         )));
     }
+    let _from = env.alone_if_there(&from.1.dir)?;
+    let _to = (env.alone)(&to.1.dir)?;
     let saves: Vec<String> = save_files(fs, &from.1.dir)?
         .into_iter()
         .map(|(name, _)| name)
@@ -308,6 +310,7 @@ mod tests {
             step: &ok_step,
             running: &no_game,
             canonical: &canonical,
+            alone: &crate::testing::nobody_else,
         };
         let why = refused(transfer_on(&e, ("A", &at("/a")), ("B", &at("/link")), true));
         assert!(why.contains("same save folder"));
@@ -322,6 +325,7 @@ mod tests {
             step: &ok_step,
             running: &no_game,
             canonical: &unknown,
+            alone: &crate::testing::nobody_else,
         };
         assert!(transfer_on(&e, ("A", &at("/a")), ("B", &at("/b")), true).is_ok());
     }
@@ -343,6 +347,7 @@ mod tests {
             step: &stop,
             running: &no_game,
             canonical: &crate::testing::same,
+            alone: &crate::testing::nobody_else,
         };
         let got = transfer_on(&e, ("A", &at("/a")), ("B", &at("/b")), true);
         assert_eq!(got, Err(Error::Failed("stop".to_owned())));

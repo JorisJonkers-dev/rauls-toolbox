@@ -6,7 +6,7 @@
 //! the profile saves locally, or another profile's `saves/`) is not. Nothing calls the guard yet: `nvmod run` does not
 //! take or compare the checksums, and only `nvmod saves checksum` prints them.
 
-use crate::hash_file;
+use crate::{Error, entries_of, hash_file};
 use nvbase_files::{FileSystem, Kind};
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -14,18 +14,20 @@ use std::path::{Path, PathBuf};
 
 pub(crate) type Sums = BTreeMap<String, (u64, String)>;
 
-/// The size and SHA-256 of every regular file directly in `dir` (links and folders are skipped; a file that
-/// cannot be read is left out).
-pub(crate) fn checksums_on(fs: &dyn FileSystem, dir: &Path) -> Sums {
+/// The size and SHA-256 of every regular file directly in `dir` (links and folders are skipped; a folder that is not
+/// there has none).
+///
+/// # Errors
+/// The folder, or a file in it, cannot be read. Left out, a save would count as removed.
+pub(crate) fn checksums_on(fs: &dyn FileSystem, dir: &Path) -> Result<Sums, Error> {
     let mut out = Sums::new();
-    for entry in fs.list(dir).into_iter().flatten().flatten() {
-        if entry.kind == Kind::File
-            && let Ok(sum) = hash_file(fs, &dir.join(&entry.name))
-        {
+    for entry in entries_of(fs, dir)? {
+        if entry.kind == Kind::File {
+            let sum = hash_file(fs, &dir.join(&entry.name)).map_err(Error::Refused)?;
             out.insert(entry.name.to_string_lossy().into_owned(), sum);
         }
     }
-    out
+    Ok(out)
 }
 
 /// One save folder the guard watches.
@@ -147,30 +149,36 @@ pub(crate) fn warnings(changes: &[Change], profile: &str) -> Vec<String> {
 
 impl Guard {
     /// Take the checksums of `watches` on `fs`, for a run of `profile`.
-    pub(crate) fn take(fs: &dyn FileSystem, profile: &str, watches: Vec<Watch>) -> Guard {
-        Guard {
+    ///
+    /// # Errors
+    /// A folder or a file in it cannot be read.
+    pub(crate) fn take(
+        fs: &dyn FileSystem,
+        profile: &str,
+        watches: Vec<Watch>,
+    ) -> Result<Guard, Error> {
+        let taken = watches
+            .into_iter()
+            .map(|watch| checksums_on(fs, &watch.dir).map(|before| Watched { watch, before }));
+        Ok(Guard {
             profile: profile.to_owned(),
-            watched: watches
-                .into_iter()
-                .map(|watch| Watched {
-                    before: checksums_on(fs, &watch.dir),
-                    watch,
-                })
-                .collect(),
-        }
+            watched: taken.collect::<Result<_, _>>()?,
+        })
     }
 
     /// Compare with the folders as they are now on `fs`.
-    pub(crate) fn compare(&self, fs: &dyn FileSystem) -> GuardReport {
-        let changes: Vec<Change> = self
-            .watched
-            .iter()
-            .flat_map(|w| diff(&w.watch, &w.before, &checksums_on(fs, &w.watch.dir)))
-            .collect();
-        GuardReport {
+    ///
+    /// # Errors
+    /// A folder or a file in it cannot be read.
+    pub(crate) fn compare(&self, fs: &dyn FileSystem) -> Result<GuardReport, Error> {
+        let mut changes = Vec::new();
+        for w in &self.watched {
+            changes.extend(diff(&w.watch, &w.before, &checksums_on(fs, &w.watch.dir)?));
+        }
+        Ok(GuardReport {
             warnings: warnings(&changes, &self.profile),
             changes,
-        }
+        })
     }
 }
 
@@ -207,7 +215,7 @@ mod tests {
             .file_bytes("/s/sub/b.fos", "x")
             .link("/s/l.fos", "/s/a.fos")
             .other("/s/sock");
-        let got = checksums_on(&fs, Path::new("/s"));
+        let got = checksums_on(&fs, Path::new("/s")).unwrap();
         assert_eq!(got.keys().collect::<Vec<_>>(), ["a.fos"]);
         assert_eq!(got["a.fos"].0, 3);
         assert_eq!(
@@ -217,22 +225,25 @@ mod tests {
     }
 
     #[test]
-    fn a_file_that_cannot_be_read_is_left_out_of_the_checksums() {
-        let fs = MemFs::new()
-            .file("/s/a", 1)
-            .file("/s/b", 1)
-            .fail(nvbase_files::Op::Read, "/s/b");
-        assert_eq!(
-            checksums_on(&fs, Path::new("/s"))
-                .keys()
-                .collect::<Vec<_>>(),
-            ["a"]
-        );
+    fn a_folder_or_a_file_that_cannot_be_read_is_named_and_not_left_out_of_the_checksums() {
+        let saves = || MemFs::new().file("/s/a", 1).file("/s/b", 1);
+        for (fs, named) in [
+            (saves().unreadable("/s"), "/s: "),
+            (saves().bad_entry("/s/b"), "/s: "),
+            (saves().fail(nvbase_files::Op::Read, "/s/b"), "/s/b: "),
+        ] {
+            let got = checksums_on(&fs, Path::new("/s"));
+            assert!(
+                matches!(&got, Err(Error::Refused(why)) if why.replace('\\', "/").starts_with(named)),
+                "{got:?}"
+            );
+        }
     }
 
     #[test]
     fn a_folder_that_is_not_there_has_no_checksums() {
-        assert!(checksums_on(&MemFs::new(), Path::new("/none")).is_empty());
+        let got = checksums_on(&MemFs::new(), Path::new("/none")).unwrap();
+        assert!(got.is_empty());
     }
 
     #[test]
@@ -402,14 +413,20 @@ mod tests {
             "A",
             &profiles(&["A", "B"]),
         );
-        let guard = Guard::take(&fs, "A", plan);
-        let quiet = guard.compare(&fs);
+        let guard = Guard::take(&fs, "A", plan.clone()).unwrap();
+        let quiet = guard.compare(&fs).unwrap();
         assert!(quiet.changes.is_empty() && quiet.warnings.is_empty());
         let after = fs
             .clone()
             .file_bytes("/p/A/saves/two.fos", "2")
             .file_bytes("/p/B/saves/other.fos", "changed");
-        let report = guard.compare(&after);
+        let unread = fs.clone().unreadable("/p/B/saves");
+        assert!(Guard::take(&unread, "A", plan).is_err());
+        assert!(
+            guard.compare(&unread).is_err(),
+            "not every save was removed"
+        );
+        let report = guard.compare(&after).unwrap();
         assert_eq!(report.changes.len(), 2);
         assert_eq!(report.changes[0].folder, "active");
         assert!(report.changes[0].expected);

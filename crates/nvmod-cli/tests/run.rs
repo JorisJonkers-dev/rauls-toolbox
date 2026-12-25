@@ -593,10 +593,11 @@ fn a_live_lock_refuses_every_writing_command_and_a_dead_one_is_taken_over() {
     let tool = s.tool("t.exe");
     s.exec_add("T", &tool, &[]);
     let me = std::process::id();
+    // The time of the lock is not before the start of its process, which would be another one then.
     write_file(
         &s.root(),
         ".nvmod/lock",
-        format!(r#"{{"pid":{me},"started":1,"command":"run holder"}}"#).as_bytes(),
+        format!(r#"{{"pid":{me},"started":4102444800,"command":"run holder"}}"#).as_bytes(),
     );
     let r = s.r();
     for args in [

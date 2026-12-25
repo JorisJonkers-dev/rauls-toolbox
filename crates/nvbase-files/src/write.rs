@@ -10,13 +10,15 @@ use crate::system::{FileSystem, Kind};
 
 /// How [`Atomic::write`] writes. The default writes to a new temporary file next to the target, flushes it, and
 /// renames it over the target. The new file has the permissions of the file it replaces; a read-only file is refused. A
-/// link at the path is replaced by a file, and what it pointed to is not touched.
+/// link at the path is replaced by a file, and what it pointed to is not touched. Temporary files that a program left in the
+/// folder when it was killed are removed.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Atomic {
     private: bool,
     sync: Sync,
     backup: Option<String>,
     skip_unchanged: bool,
+    over_read_only: bool,
 }
 
 /// What is flushed to the disk.
@@ -38,7 +40,7 @@ pub struct WriteError {
 
 impl WriteError {
     /// What was being done: `"read"`, `"create folder"`, `"replace"` (the file is read-only), `"write"`, `"back up"`,
-    /// `"rename"` or `"sync folder"`.
+    /// `"rename"`, `"sync folder"`, `"copy"` or `"remove"` (the last two by [`crate::move_to`] only).
     #[must_use]
     pub fn op(&self) -> &'static str {
         self.op
@@ -69,7 +71,7 @@ impl std::error::Error for WriteError {
     }
 }
 
-fn fail(op: &'static str, path: &Path, source: io::Error) -> WriteError {
+pub(crate) fn fail(op: &'static str, path: &Path, source: io::Error) -> WriteError {
     WriteError {
         op,
         path: path.to_path_buf(),
@@ -121,6 +123,14 @@ impl Atomic {
         self
     }
 
+    /// Replaces a read-only file too, and the new file is read-only again: for a file that has to hold what someone chose
+    /// elsewhere, and that a player marks so that a program does not change it.
+    #[must_use]
+    pub fn over_read_only(mut self) -> Self {
+        self.over_read_only = true;
+        self
+    }
+
     /// Writes `bytes` to `path`, making its folder if needed. Returns whether it wrote: `false` only with
     /// [`Atomic::skip_unchanged`] when the file already held the bytes.
     ///
@@ -142,8 +152,11 @@ impl Atomic {
         if let Some(parent) = parent {
             fs.create_dir_all(parent)
                 .map_err(|e| fail("create folder", parent, e))?;
+            fs.clear_leftovers(parent);
         }
-        writable(fs, path)?;
+        if !self.over_read_only {
+            writable(fs, path)?;
+        }
         let backup = self.old_content(fs, path)?;
         // The new content is on the disk before the backup is touched: a write that a full disk stops costs neither.
         let temp = self.beside(fs, path, bytes, path)?;
@@ -164,11 +177,9 @@ impl Atomic {
         } else {
             swap(fs, &temp, path)?;
         }
-        if self.sync == Sync::FileAndFolder
-            && let Some(parent) = parent
-        {
-            fs.sync_dir(parent)
-                .map_err(|e| fail("sync folder", parent, e))?;
+        if self.sync == Sync::FileAndFolder {
+            fs.sync_name(path)
+                .map_err(|e| fail("sync folder", parent.unwrap_or(path), e))?;
         }
         Ok(true)
     }
@@ -249,7 +260,7 @@ const LONGEST_NAME: usize = 255;
 
 /// The path of the temporary file for `path`: the name of the file and `.{unique}.tmp`. A name that is too long with
 /// that added loses its end, so that every name that can be written can be written this way.
-fn temporary(path: &Path, unique: &str) -> PathBuf {
+pub(crate) fn temporary(path: &Path, unique: &str) -> PathBuf {
     let ending = format!(".{unique}.tmp");
     let room = LONGEST_NAME.saturating_sub(ending.len());
     let mut name = path.file_name().unwrap_or_default().to_owned();
@@ -439,6 +450,16 @@ mod tests {
         assert_eq!((err.op(), err.path()), ("back up", Path::new("/d/a.bak")));
         assert_eq!(fs.content("/d/a").unwrap(), b"v2");
         assert_eq!(fs.content("/d/a.bak").unwrap(), b"v1");
+    }
+
+    #[test]
+    fn a_read_only_file_is_replaced_when_asked_and_stays_read_only() {
+        let fs = MemFs::new().file_bytes("/d/a", "old").mode("/d/a", 0o444);
+        assert!(Atomic::new().write(&fs, Path::new("/d/a"), b"new").is_err());
+        let how = Atomic::new().over_read_only();
+        how.write(&fs, Path::new("/d/a"), b"new").unwrap();
+        assert_eq!(fs.content("/d/a").unwrap(), b"new");
+        assert_eq!(fs.mode_of("/d/a"), Some(0o444));
     }
 
     #[test]

@@ -8,14 +8,33 @@ use crate::check::{CheckReport, check_on};
 use crate::guard::{Guard, GuardReport, Sums, checksums_on, watch_plan};
 use crate::list::{SaveInfo, list_on};
 use crate::transfer::{TransferReport, transfer_on};
-use crate::{Env, Error, Location, decide_location, shared_saves};
-use nvbase_files::OsFs;
+use crate::{Alone, Env, Error, Location, decide_location, io, shared_saves};
+use nvbase_files::{OsFs, SystemLock};
 use nvmod_instance::NvmodInstance;
 use nvmod_profile::{Settings, Target};
 use std::path::{Path, PathBuf};
 
 fn root(instance: &NvmodInstance) -> PathBuf {
     instance.root.join(".nvmod").join("saves-backup")
+}
+
+/// The save folder `dir` for this command alone. The lock is a file next to the folder and not in it, so that it is never
+/// taken for a save. The system drops it when the program ends.
+fn alone(dir: &Path) -> Result<Alone, Error> {
+    let real = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
+    let (Some(parent), Some(name)) = (real.parent(), real.file_name()) else {
+        return Ok(None);
+    };
+    std::fs::create_dir_all(parent).map_err(|e| Error::Failed(io(parent, &e)))?;
+    let lock = parent.join(format!(".{}.nvmod-lock", name.to_string_lossy()));
+    match SystemLock::try_take(&lock).map_err(|e| Error::Failed(io(&lock, &e)))? {
+        Some(held) => Ok(Some(held)),
+        None => Err(Error::Refused(format!(
+            "another program is working with the saves in {}, maybe for another Instance; nothing was changed, wait for \
+             it to end and try again",
+            dir.display()
+        ))),
+    }
 }
 
 fn with_env<R>(instance_root: &Path, f: impl FnOnce(&Env<'_>) -> R) -> R {
@@ -26,6 +45,7 @@ fn with_env<R>(instance_root: &Path, f: impl FnOnce(&Env<'_>) -> R) -> R {
         step: &nvmod_instance::cancel::step_point,
         running: &running,
         canonical: &canonical,
+        alone: &alone,
     })
 }
 
@@ -33,7 +53,8 @@ fn with_env<R>(instance_root: &Path, f: impl FnOnce(&Env<'_>) -> R) -> R {
 /// `target`.
 ///
 /// # Errors
-/// `Refused` when the profile does not exist, or it uses the shared folder and no prefix was found.
+/// `Refused` when the profile does not exist, its `settings.ini` cannot be read, or it uses the shared folder and no
+/// prefix was found.
 pub fn locate(
     instance: &NvmodInstance,
     profile: &str,
@@ -41,19 +62,22 @@ pub fn locate(
 ) -> Result<Location, Error> {
     let dir = instance.profile_dir(profile);
     let exists = dir.is_dir();
+    let local = exists && Settings::read(&dir).map_err(Error::Refused)?.local_saves;
     decide_location(
         profile,
         &dir,
         exists,
-        exists && Settings::read(&dir).local_saves,
+        local,
         target.map(|t| t.my_games.as_path()),
     )
 }
 
 /// The saves in `dir`, sorted by name. A save whose header cannot be read is listed as `unreadable`.
-#[must_use]
-pub fn list(dir: &Path) -> Vec<SaveInfo> {
-    let mut saves = list_on(&OsFs, dir);
+///
+/// # Errors
+/// `Refused` when the folder is there and cannot be read whole.
+pub fn list(dir: &Path) -> Result<Vec<SaveInfo>, Error> {
+    let mut saves = list_on(&OsFs, dir)?;
     for save in &mut saves {
         save.modified = std::fs::metadata(dir.join(&save.name))
             .and_then(|m| m.modified())
@@ -61,7 +85,7 @@ pub fn list(dir: &Path) -> Vec<SaveInfo> {
             .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
             .and_then(|d| i64::try_from(d.as_secs()).ok());
     }
-    saves
+    Ok(saves)
 }
 
 /// Check every save of `location` against the active plugins of `profile`.
@@ -130,19 +154,30 @@ pub fn transfer(
 }
 
 /// The size and SHA-256 of every regular file directly in `dir` (links and folders are skipped).
-#[must_use]
-pub fn checksums(dir: &Path) -> Sums {
+///
+/// # Errors
+/// `Refused` when the folder, or a file in it, cannot be read.
+pub fn checksums(dir: &Path) -> Result<Sums, Error> {
     checksums_on(&OsFs, dir)
 }
 
 impl Guard {
     /// Take the checksums for a run of `profile`: the folder it saves to, the shared `Saves` folder when it
     /// saves locally, and the `saves/` of every other profile.
-    #[must_use]
-    pub fn before(instance: &NvmodInstance, profile: &str, target: Option<&Target>) -> Guard {
+    ///
+    /// # Errors
+    /// The Profiles, a save folder or the settings of `profile` cannot be read.
+    pub fn before(
+        instance: &NvmodInstance,
+        profile: &str,
+        target: Option<&Target>,
+    ) -> Result<Guard, Error> {
+        let dir = instance.profile_dir(profile);
+        Settings::read(&dir).map_err(Error::Refused)?;
         let active = locate(instance, profile, target).ok();
         let profiles: Vec<(String, PathBuf)> = instance
-            .profiles()
+            .profile_names()
+            .map_err(|e| Error::Refused(e.to_string()))?
             .into_iter()
             .map(|name| {
                 let dir = instance.profile_dir(&name);
@@ -159,8 +194,92 @@ impl Guard {
     }
 
     /// Compare with the folders as they are now.
-    #[must_use]
-    pub fn after(&self) -> GuardReport {
+    ///
+    /// # Errors
+    /// A save folder cannot be read.
+    pub fn after(&self) -> Result<GuardReport, Error> {
         self.compare(&OsFs)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use nvdata_testkit::{TempDir, write_file};
+    use std::cell::RefCell;
+
+    const NOW: i64 = 1_794_657_600;
+
+    /// Two Instances, each with a backup of its own save, and the one folder where both keep their saves.
+    fn two_instances() -> (TempDir, Location) {
+        let dir = TempDir::new("saves-shared");
+        let location = Location {
+            dir: dir.path().join("My Games/Saves"),
+            local: false,
+        };
+        for one in ["one", "two"] {
+            write_file(&location.dir, "a.fos", one.as_bytes());
+            let made = with_env(&dir.path().join(one), |env| {
+                backup_on(env, &dir.path().join(one), "P", &location, NOW)
+            });
+            assert_eq!(made.unwrap().files, 1);
+        }
+        (dir, location)
+    }
+
+    #[test]
+    fn a_restore_waits_for_no_other_instance_that_restores_into_the_same_folder() {
+        let (dir, location) = two_instances();
+        let other = RefCell::new(None);
+        let restore = |env: &Env<'_>, one: &str| {
+            restore_on(env, &dir.path().join(one), "P", &location, "latest", NOW)
+        };
+        // The second Instance begins when the first is about to write its first save.
+        let meet = |step: &str| {
+            if step == "saves-restore" {
+                let second = with_env(&dir.path().join("two"), |env| restore(env, "two"));
+                other.borrow_mut().get_or_insert(second);
+            }
+            Ok(())
+        };
+        let first = with_env(&dir.path().join("one"), |env| {
+            let env = Env {
+                step: &meet,
+                ..*env
+            };
+            restore(&env, "one")
+        });
+        assert_eq!(first.unwrap().files, 1);
+        let Some(Err(Error::Refused(why))) = other.into_inner() else {
+            panic!("the second one is not refused");
+        };
+        assert!(why.contains("another program") && why.contains("nothing was changed"));
+        assert_eq!(std::fs::read(location.dir.join("a.fos")).unwrap(), b"one");
+        // The folder is free again, and no trace of the lock is left.
+        with_env(&dir.path().join("two"), |env| restore(env, "two")).unwrap();
+        assert_eq!(std::fs::read(location.dir.join("a.fos")).unwrap(), b"two");
+        let beside = std::fs::read_dir(dir.path().join("My Games")).unwrap();
+        assert_eq!(beside.count(), 1);
+    }
+
+    #[test]
+    fn a_backup_and_a_transfer_leave_a_folder_that_is_in_use_alone() {
+        let (dir, location) = two_instances();
+        let _held = alone(&location.dir).unwrap();
+        let root = dir.path().join("one");
+        let made = with_env(&root, |env| backup_on(env, &root, "P", &location, NOW));
+        assert!(matches!(made, Err(Error::Refused(_))));
+        let empty = Location {
+            dir: dir.path().join("other"),
+            local: true,
+        };
+        for (from, to) in [(&location, &empty), (&empty, &location)] {
+            write_file(&empty.dir, "b.fos", b"b");
+            let done = transfer(("A", from), ("B", to), true);
+            let Err(Error::Refused(why)) = done else {
+                panic!("not refused");
+            };
+            assert!(why.contains("another program"), "{why}");
+        }
     }
 }

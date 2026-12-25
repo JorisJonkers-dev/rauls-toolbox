@@ -5,6 +5,7 @@
 //! `.nvmod/apply-journal/<id>/` so a failed or interrupted run is put back (and a crashed one on the next run),
 //! and (3) in a dry run keeps the changes in memory, so later steps see them and nothing is written.
 
+use nvbase_files::{Atomic, FileSystem, OsFs};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fs;
@@ -77,6 +78,29 @@ fn lexical(path: &Path) -> bool {
     !path.components().any(|c| matches!(c, Component::ParentDir))
 }
 
+/// Whether `path` is one of `roots` or below one, however each is spelled: two runs may name the Instance in two ways, by
+/// a path from the working folder or through a link. A path with a step up is never inside.
+fn within(path: &Path, roots: &[PathBuf]) -> bool {
+    let absolute = |p: &Path| std::path::absolute(p).unwrap_or_else(|_| p.to_path_buf());
+    let real = |p: &Path| p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
+    // The folder that is there, with its links followed, and below it the rest: the last part itself can be a link that
+    // a run made.
+    let place = |p: &Path| {
+        let there = p.ancestors().skip(1).find(|above| above.exists());
+        there.map_or_else(
+            || p.to_path_buf(),
+            |above| real(above).join(p.strip_prefix(above).unwrap_or(p)),
+        )
+    };
+    lexical(path)
+        && roots.iter().any(|root| {
+            path.starts_with(root)
+                || path.is_absolute()
+                    && (absolute(path).starts_with(absolute(root))
+                        || place(path).starts_with(real(root)))
+        })
+}
+
 #[cfg(unix)]
 fn symlink_dir(target: &Path, link: &Path) -> std::io::Result<()> {
     std::os::unix::fs::symlink(target, link)
@@ -100,22 +124,49 @@ fn remove_entry(path: &Path) -> std::io::Result<()> {
     fs::remove_file(path)
 }
 
-fn atomic_write(path: &Path, bytes: &[u8]) -> Result<(), String> {
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|e| io(parent, &e))?;
+/// Writes `bytes` to `path` whole and flushed. A read-only file is replaced too: `apply` refuses one before it begins,
+/// and a collection or an undo must not stop half way at one.
+fn atomic_write(fs: &dyn FileSystem, path: &Path, bytes: &[u8]) -> Result<(), String> {
+    Atomic::new()
+        .over_read_only()
+        .write(fs, path, bytes)
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
+/// Writes the journal, which must be on the disk before the change that it describes. Its folder is flushed with it, and so
+/// are the names of the copies beside it.
+fn write_journal(fs: &dyn FileSystem, dir: &Path, journal: &Journal) -> Result<(), String> {
+    let text = serde_json::to_string(journal).map_err(|e| e.to_string())?;
+    Atomic::new()
+        .sync_dir()
+        .write(fs, &dir.join("journal.json"), text.as_bytes())
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
+/// Copies the file `path` as it is to the new file `copy`, flushed: the only way back when the run is cut off.
+fn keep(fs: &dyn FileSystem, path: &Path, copy: &Path) -> Result<(), String> {
+    fs.copy_new(path, copy, true).map_err(|e| io(path, &e))
+}
+
+/// Removes the journal folder `dir` after what it describes is on the disk: the folders of every change are flushed
+/// first, once each. Without that a power cut could keep the removal and lose a change. The journal goes before the copies
+/// that it names: one without its copies would stop every later run.
+fn drop_journal(fs: &dyn FileSystem, entries: &[Entry], dir: &Path) {
+    let changed: BTreeMap<_, &Path> = entries
+        .iter()
+        .map(|entry| Path::new(&entry.path))
+        .map(|path| (path.parent(), path))
+        .collect();
+    for path in changed.into_values() {
+        // A folder that the undo has removed cannot be flushed, and needs no flush.
+        let _ = fs.sync_name(path);
     }
-    let mut tmp = path.as_os_str().to_owned();
-    tmp.push(".nvmod-tmp");
-    let tmp = PathBuf::from(tmp);
-    fs::write(&tmp, bytes).map_err(|e| io(&tmp, &e))?;
-    // A link in the way is replaced, never written through.
-    if fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink()) {
-        remove_entry(path).map_err(|e| io(path, &e))?;
+    let journal = dir.join("journal.json");
+    if fs.remove_file(&journal).is_ok() && fs.sync_dir(dir).is_ok() {
+        let _ = nvbase_files::remove_tree(fs, dir);
     }
-    fs::rename(&tmp, path).map_err(|e| {
-        let _ = fs::remove_file(&tmp);
-        io(path, &e)
-    })
 }
 
 fn id() -> String {
@@ -137,7 +188,7 @@ fn undo_entries(entries: &[Entry], dir: &Path) -> Result<(), String> {
             }
             Before::File(name) => {
                 let bytes = fs::read(dir.join(name)).map_err(|e| io(&dir.join(name), &e))?;
-                atomic_write(&path, &bytes)?;
+                atomic_write(&OsFs, &path, &bytes)?;
             }
             Before::Link(target) => {
                 if is_link || path.is_file() {
@@ -156,16 +207,65 @@ fn undo_entries(entries: &[Entry], dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// The journal of the run that was cut off in the folder `dir`, checked as a whole: every path is in one of `roots`, and
+/// every copy is one of the folder. `None` when the run stopped before its first change and has no journal.
+fn cut_off_run(dir: &Path, roots: &[PathBuf]) -> Result<Option<Journal>, String> {
+    let path = dir.join("journal.json");
+    match fs::symlink_metadata(&path) {
+        Err(e) if is_absent(&e) => return Ok(None),
+        Err(e) => return Err(io(&path, &e)),
+        Ok(_) => {}
+    }
+    let journal: Journal = fs::read(&path)
+        .map_err(|e| e.to_string())
+        .and_then(|bytes| serde_json::from_slice(&bytes).map_err(|e| e.to_string()))
+        .map_err(|why| {
+            format!(
+                "{}: {why}; a run was cut off here and cannot be put back by itself. Copies of the files as they were are in that folder, each with the name of its file: copy back what you need, delete the folder and try again",
+                path.display()
+            )
+        })?;
+    for entry in &journal.entries {
+        if !within(Path::new(&entry.path), roots) {
+            return Err(format!(
+                "{}: a run was cut off here, and it names `{}`, which is neither in this Instance nor in the prefix of this run; nothing was put back. If that run was for another prefix, run it again with that one. If the Instance was copied or moved since, copies of the files as they were are in that folder: copy back what you need, delete the folder and try again",
+                path.display(),
+                entry.path
+            ));
+        }
+        if let Before::File(name) = &entry.before
+            && !is_one_name(name)
+        {
+            return Err(format!(
+                "{}: a run was cut off here, and `{name}` is not the name of a copy in that folder; nothing was put back. Copy back what you need, delete the folder and try again",
+                path.display()
+            ));
+        }
+    }
+    Ok(Some(journal))
+}
+
+/// Whether `name` is the name of one file: no folder, no step up, no path from the root.
+fn is_one_name(name: &str) -> bool {
+    let mut parts = Path::new(name).components();
+    matches!(
+        (parts.next(), parts.next()),
+        (Some(Component::Normal(_)), None)
+    )
+}
+
 /// Put back what a run that never finished had changed (a crash, a power cut): every journal under
 /// `.nvmod/apply-journal/` is undone and removed. A folder without a `journal.json` is a run that stopped before its
 /// first change; it is only removed.
 ///
+/// A journal holds full paths, and an Instance can come from another machine or person. So every journal is checked
+/// before the first change: only what is in one of `roots` is put back.
+///
 /// # Errors
-/// A reason, when a journal cannot be read or a before image cannot be restored. The folder is kept, because it holds
-/// the only copy of the files as they were.
-pub fn recover(instance_root: &Path) -> Result<usize, String> {
+/// A reason, when a journal cannot be read, names a place outside `roots` (nothing was changed then), or a before image
+/// cannot be restored. The folder is kept, because it holds the only copy of the files as they were.
+pub fn recover(instance_root: &Path, roots: &[PathBuf]) -> Result<usize, String> {
     let root = instance_root.join(".nvmod").join(JOURNALS);
-    let mut done = 0;
     let entries = match fs::read_dir(&root) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(0),
         entries => entries.map_err(|e| io(&root, &e))?,
@@ -175,27 +275,20 @@ pub fn recover(instance_root: &Path) -> Result<usize, String> {
         .collect::<Result<Vec<PathBuf>, _>>()
         .map_err(|e| io(&root, &e))?;
     dirs.sort();
-    for dir in dirs.into_iter().rev() {
-        let path = dir.join("journal.json");
-        let begun = match fs::symlink_metadata(&path) {
-            Err(e) if is_absent(&e) => false,
-            Err(e) => return Err(io(&path, &e)),
-            Ok(_) => true,
-        };
-        if begun {
-            let journal: Journal = fs::read(&path)
-                .map_err(|e| e.to_string())
-                .and_then(|bytes| serde_json::from_slice(&bytes).map_err(|e| e.to_string()))
-                .map_err(|why| {
-                    format!(
-                        "{}: {why}; a run was cut off here and cannot be put back by itself. Copies of the files as they were are in that folder, each with the name of its file: copy back what you need, delete the folder and try again",
-                        path.display()
-                    )
-                })?;
+    let runs = dirs
+        .into_iter()
+        .rev()
+        .map(|dir| cut_off_run(&dir, roots).map(|journal| (dir, journal)))
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut done = 0;
+    for (dir, journal) in runs {
+        if let Some(journal) = journal {
             undo_entries(&journal.entries, &dir)?;
+            drop_journal(&OsFs, &journal.entries, &dir);
             done += 1;
+        } else {
+            let _ = fs::remove_dir_all(&dir);
         }
-        let _ = fs::remove_dir_all(&dir);
     }
     let _ = fs::remove_dir(&root);
     Ok(done)
@@ -244,8 +337,7 @@ impl Txn {
         let Some(dir) = &self.dir else {
             return Ok(());
         };
-        let text = serde_json::to_string(&self.journal).map_err(|e| e.to_string())?;
-        atomic_write(&dir.join("journal.json"), text.as_bytes())
+        write_journal(&OsFs, dir, &self.journal)
     }
 
     fn check(&self, path: &Path) -> Result<(), String> {
@@ -271,6 +363,8 @@ impl Txn {
         if self.dir.is_none() {
             return Ok(());
         }
+        // From the root of the disk: the next run may start in another folder.
+        let path = std::path::absolute(path).map_err(|e| io(path, &e))?;
         self.journal.entries.push(Entry {
             path: path.display().to_string(),
             before,
@@ -298,7 +392,7 @@ impl Txn {
                     .file_name()
                     .map_or_default(|n| n.to_string_lossy().chars().take(60).collect());
                 let name = format!("{:04}-{of}.bak", self.journal.entries.len());
-                fs::copy(path, dir.join(&name)).map_err(|e| io(path, &e))?;
+                keep(&OsFs, path, &dir.join(&name))?;
                 Before::File(name)
             }
             Ok(_) => return Err(format!("{} is not a file", path.display())),
@@ -381,7 +475,7 @@ impl Txn {
             self.make_dir(parent)?;
         }
         self.image(path)?;
-        atomic_write(path, bytes)
+        atomic_write(&OsFs, path, bytes)
     }
 
     /// Remove the file or link `path` (nothing when it is not there).
@@ -459,7 +553,7 @@ impl Txn {
     /// The run succeeded: drop the journal.
     pub fn commit(self) {
         if let Some(dir) = self.dir {
-            let _ = fs::remove_dir_all(&dir);
+            drop_journal(&OsFs, &self.journal.entries, &dir);
             if let Some(parent) = dir.parent() {
                 let _ = fs::remove_dir(parent);
             }
@@ -475,7 +569,7 @@ impl Txn {
             return Ok(());
         };
         undo_entries(&self.journal.entries, &dir)?;
-        let _ = fs::remove_dir_all(&dir);
+        drop_journal(&OsFs, &self.journal.entries, &dir);
         if let Some(parent) = dir.parent() {
             let _ = fs::remove_dir(parent);
         }
@@ -533,6 +627,10 @@ mod tests {
     fn begin(r: &Roots, dry: bool) -> Txn {
         let roots = vec![r.instance.clone(), r.prefix.clone()];
         Txn::begin_as(&r.instance, roots, dry, "id-1").unwrap()
+    }
+
+    fn recover_all(r: &Roots) -> Result<usize, String> {
+        recover(&r.instance, &[r.instance.clone(), r.prefix.clone()])
     }
 
     fn journal_dir(r: &Roots) -> PathBuf {
@@ -741,7 +839,7 @@ mod tests {
         std::os::unix::fs::symlink(&real, &path).unwrap();
         #[cfg(windows)]
         std::os::windows::fs::symlink_file(&real, &path).unwrap();
-        atomic_write(&path, b"new").unwrap();
+        atomic_write(&OsFs, &path, b"new").unwrap();
         assert_eq!(fs::read(&path).unwrap(), b"new");
         assert_eq!(fs::read(&real).unwrap(), b"real");
         assert!(
@@ -750,7 +848,7 @@ mod tests {
                 .file_type()
                 .is_symlink()
         );
-        assert!(!r.prefix.join("shared.txt.nvmod-tmp").exists());
+        assert_eq!(fs::read_dir(&r.prefix).unwrap().count(), 1);
     }
 
     #[test]
@@ -758,9 +856,62 @@ mod tests {
         let r = roots();
         let blocked = r.prefix.join("blocked");
         fs::create_dir(&blocked).unwrap();
-        let why = atomic_write(&blocked, b"x").unwrap_err();
+        let why = atomic_write(&OsFs, &blocked, b"x").unwrap_err();
         assert!(why.contains("blocked"), "{why}");
-        assert!(!r.prefix.join("blocked.nvmod-tmp").exists());
+        assert_eq!(fs::read_dir(&r.prefix).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn a_power_cut_empties_neither_the_copy_the_journal_nor_the_new_file() {
+        use nvbase_files::{MemFs, Op};
+        let (ini, dir) = (Path::new("/p/game.ini"), Path::new("/i/run"));
+        let fs = MemFs::new().file_bytes(ini, "old").dir(dir);
+        let journal = Journal {
+            schema: 1,
+            entries: vec![Entry {
+                path: "/p/game.ini".into(),
+                before: Before::File("0.bak".into()),
+            }],
+        };
+        keep(&fs, ini, &dir.join("0.bak")).unwrap();
+        write_journal(&fs, dir, &journal).unwrap();
+        assert_eq!(fs.log().last().unwrap(), &(Op::SyncDir, dir.into()));
+        atomic_write(&fs, ini, b"new").unwrap();
+        let after = fs.power_cut();
+        assert_eq!(after.content(dir.join("0.bak")).unwrap(), b"old");
+        assert_eq!(after.content(ini).unwrap(), b"new");
+        let text = after.content(dir.join("journal.json")).unwrap();
+        let read: Journal = serde_json::from_slice(&text).unwrap();
+        assert_eq!(read.entries.len(), 1);
+        // The folder of the change is flushed before the way back is given up.
+        drop_journal(&fs, &journal.entries, dir);
+        let end = fs.log().split_off(fs.log().len() - 5);
+        let first = [
+            (Op::SyncDir, "/p".into()),
+            // The journal goes before its copies: when the program is stopped in between, nothing is left to put back.
+            (Op::RemoveFile, dir.join("journal.json")),
+            (Op::SyncDir, dir.into()),
+        ];
+        assert_eq!(end[..3], first);
+        assert_eq!(fs.paths(), [ini]);
+    }
+
+    #[test]
+    fn a_read_only_file_is_replaced_and_put_back_read_only() {
+        let r = roots();
+        let ini = r.prefix.join("game.ini");
+        fs::write(&ini, b"old").unwrap();
+        let open = fs::metadata(&ini).unwrap().permissions();
+        let mut closed = open.clone();
+        closed.set_readonly(true);
+        fs::set_permissions(&ini, closed).unwrap();
+        let mut txn = begin(&r, false);
+        txn.write(&ini, b"new", "w").unwrap();
+        assert_eq!(fs::read(&ini).unwrap(), b"new");
+        txn.rollback().unwrap();
+        assert_eq!(fs::read(&ini).unwrap(), b"old");
+        assert!(fs::metadata(&ini).unwrap().permissions().readonly());
+        fs::set_permissions(&ini, open).unwrap();
     }
 
     #[test]
@@ -773,18 +924,106 @@ mod tests {
         txn.write(&r.prefix.join("new.txt"), b"x", "w").unwrap();
         // The process stops here: no commit, no rollback. The next run recovers.
         std::mem::forget(txn);
-        assert_eq!(recover(&r.instance), Ok(1));
+        assert_eq!(recover_all(&r), Ok(1));
         assert_eq!(fs::read(&file).unwrap(), b"original");
         assert!(!r.prefix.join("new.txt").exists());
         assert!(!journal_dir(&r).exists());
-        assert_eq!(recover(&r.instance), Ok(0), "nothing left to put back");
+        assert_eq!(recover_all(&r), Ok(0), "nothing left to put back");
+    }
+
+    /// Leaves the journal of a run that was cut off, with `entries` and one copy `0.bak`.
+    fn cut_off(r: &Roots, id: &str, entries: Vec<Entry>) -> PathBuf {
+        let run = journal_dir(r).join(id);
+        write_file(&run, "0.bak", b"copy");
+        let journal = Journal { schema: 1, entries };
+        let text = serde_json::to_string(&journal).unwrap();
+        write_file(&run, "journal.json", text.as_bytes());
+        run
+    }
+
+    fn entry(path: &Path, before: Before) -> Entry {
+        Entry {
+            path: path.display().to_string(),
+            before,
+        }
+    }
+
+    #[test]
+    fn a_journal_that_names_a_place_elsewhere_changes_nothing_and_is_kept() {
+        let r = roots();
+        let above = r.instance.parent().unwrap();
+        let outside = above.join("elsewhere.txt");
+        let mine = r.prefix.join("mine.txt");
+        fs::write(&outside, b"theirs").unwrap();
+        fs::write(&mine, b"half way").unwrap();
+        let sneaky = r.prefix.join("../elsewhere.txt");
+        let copy = || Before::File("0.bak".to_owned());
+        for bad in [
+            entry(&outside, copy()),
+            entry(&outside, Before::Absent),
+            entry(&outside, Before::Link("/".to_owned())),
+            entry(&above.join("new"), Before::EmptyDir),
+            entry(&sneaky, Before::Absent),
+            // The copy itself must be one of this run.
+            entry(&mine, Before::File("../../../../elsewhere.txt".to_owned())),
+            entry(&mine, Before::File(outside.display().to_string())),
+        ] {
+            // The entries that are undone first are fine, in a newer journal and in this one.
+            let newer = cut_off(&r, "0002-1", vec![entry(&mine, copy())]);
+            let named = match &bad.before {
+                Before::File(name) if name != "0.bak" => name.clone(),
+                _ => bad.path.clone(),
+            };
+            let run = cut_off(&r, "0001-1", vec![bad, entry(&mine, copy())]);
+            let why = recover_all(&r).unwrap_err();
+            assert!(why.contains(&named), "{why}");
+            assert!(why.contains("nothing was put back"), "{why}");
+            assert_eq!(fs::read(&outside).unwrap(), b"theirs");
+            assert_eq!(fs::read(&mine).unwrap(), b"half way");
+            assert!(!above.join("new").exists());
+            assert!(run.join("0.bak").is_file() && newer.join("0.bak").is_file());
+        }
+    }
+
+    #[test]
+    fn a_run_is_put_back_when_the_instance_is_named_another_way() {
+        let r = roots();
+        let file = r.instance.join("f.txt");
+        fs::write(&file, b"half way").unwrap();
+        // The folder above the Instance with a step that leads nowhere, as in `--instance ./inst`.
+        let spelled = r.instance.parent().unwrap().join(".").join("inst");
+        cut_off(
+            &r,
+            "1",
+            vec![entry(&file, Before::File("0.bak".to_owned()))],
+        );
+        let named = [spelled, r.prefix.clone()];
+        assert_eq!(recover(&r.instance, &named), Ok(1));
+        assert_eq!(fs::read(&file).unwrap(), b"copy");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_run_is_put_back_through_a_link_to_the_instance() {
+        let r = roots();
+        let file = r.instance.join("f.txt");
+        fs::write(&file, b"half way").unwrap();
+        let link = r.instance.parent().unwrap().join("link");
+        std::os::unix::fs::symlink(&r.instance, &link).unwrap();
+        cut_off(
+            &r,
+            "1",
+            vec![entry(&file, Before::File("0.bak".to_owned()))],
+        );
+        assert_eq!(recover(&link, &[link.clone(), r.prefix.clone()]), Ok(1));
+        assert_eq!(fs::read(&file).unwrap(), b"copy");
     }
 
     #[test]
     fn a_run_that_stopped_before_its_journal_is_dropped_without_counting() {
         let r = roots();
         write_file(&journal_dir(&r), "0002/other.txt", b"x");
-        assert_eq!(recover(&r.instance), Ok(0));
+        assert_eq!(recover_all(&r), Ok(0));
         assert!(!journal_dir(&r).exists());
     }
 
@@ -801,14 +1040,14 @@ mod tests {
             let run = journal_dir(&r).join("id-1");
             fs::write(run.join("journal.json"), damage).unwrap();
             for _ in 0..2 {
-                let why = recover(&r.instance).unwrap_err();
+                let why = recover_all(&r).unwrap_err();
                 assert!(why.contains("journal.json"), "{why}");
                 assert_eq!(fs::read(run.join("0000-f.txt.bak")).unwrap(), b"original");
             }
             assert_eq!(fs::read(&file).unwrap(), b"half way");
             // The player copies the file back and deletes the folder, as the message says.
             fs::remove_dir_all(&run).unwrap();
-            assert_eq!(recover(&r.instance), Ok(0));
+            assert_eq!(recover_all(&r), Ok(0));
         }
     }
 
@@ -824,7 +1063,7 @@ mod tests {
         let run = journal_dir(&r).join("id-1");
         fs::remove_file(run.join("journal.json")).unwrap();
         std::os::unix::fs::symlink("gone", run.join("journal.json")).unwrap();
-        assert!(recover(&r.instance).is_err());
+        assert!(recover_all(&r).is_err());
         assert_eq!(fs::read(run.join("0000-f.txt.bak")).unwrap(), b"original");
     }
 

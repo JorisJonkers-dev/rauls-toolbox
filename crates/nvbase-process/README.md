@@ -8,6 +8,8 @@ Fixed command lines for running other programs, and the one check whether a prog
   program that is left behind with the output open does not hold the caller.
 - `find_named` and `find_pid` answer running, not running or unknown. A caller that guards a write never takes unknown for
   not running.
+- `ProcessSource::started` says when a process started, and gives a mark that no later process with the same number has.
+  On Windows there is no answer for a program of the system or of another user.
 - `ProcessSource` is where the answer comes from: `HostProcesses` on this machine, `ProcFolder` for a folder laid out like
   `/proc`, `FakeProcesses` for tests.
 

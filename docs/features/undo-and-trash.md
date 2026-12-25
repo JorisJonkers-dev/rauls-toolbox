@@ -33,11 +33,15 @@ Add `--json` to any of them. Each command takes `--instance`; `rollback` takes n
   rename and delete, Overwrite changes and the migration of an old Instance file to the current schema. What each kind
   restores differs: a sort restores only the two plugin lists and the Staging tree, an install removes the Mod and
   restores the lists, a Profile change undoes its recorded file moves.
+- An undo removes only what the change itself made. When a change ends, the size and time of every file that it made go to
+  `.nvmod/journal/<id>/made.json`. A file that was added or changed since goes to `.nvmod/trash/<id>/undone/`, under the path
+  that it had, and is named in the answer. The same holds for files that a program wrote into the first Staging tree. A
+  change that was cut off, and one of an older version, has no such list: all that it made goes to the trash.
 - `nvmod sweep` writes an entry but is never rolled back, so that what a program wrote is not lost
   (see [the Overwrite folder](overwrite-folder.md)).
 - The text line says what was undone for each kind: an install names the Mod it removed; a Mods change, Mod change, sort,
   plugins change, Profile change or migration says so, with the Profile where there is one. `--json` prints the entry's
-  kind, Mod and Profile.
+  kind, Mod and Profile, and `kept`: the paths of the files that it did not remove.
 - Before the first step an undo checks the whole entry. A kind that this version does not know (a newer one made it), and
   a Mod name, Profile name or path that is not inside the Instance, refuse the undo and change nothing.
 - When you made a Mod of the same name again after a removal, the undo stops and names both. The old Mod stays in the
@@ -53,8 +57,8 @@ Add `--json` to any of them. Each command takes `--instance`; `rollback` takes n
   Folders in `.nvmod/trash` with no journal entry go too, and so do forgotten downloads older than 14 days
   (`.nvmod/trash/downloads/`). An entry that is in progress or cannot be read is never touched. The pass skips the walk while
   the last one found that nothing can be due yet (never less than an hour) and the policy is the same.
-- Change the numbers in `.nvmod/retention.json`: `{"keep_entries": 20, "keep_days": 14}`. A missing or unreadable file
-  gives the defaults.
+- Change the numbers in `.nvmod/retention.json`: `{"keep_entries": 20, "keep_days": 14}`. Without the file the defaults
+  count. While the file cannot be read, nothing is removed: `trash` and `trash clean` are refused (exit 2) and name it.
 - `trash` with no word measures the trash and lists what the next pass would remove; it changes nothing. `trash clean`
   runs the pass now; `--keep` and `--days` set the numbers for this run only. `trash empty` removes every trash folder
   and, for each Profile, the journal entries up to the newest one that has files in the trash, because an older entry

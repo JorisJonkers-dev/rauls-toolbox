@@ -17,10 +17,13 @@ mod retention;
 #[cfg(test)]
 mod scratch;
 
+use nvbase_files::{Atomic, FileSystem, OsFs};
 use nvmod_instance::NvmodInstance;
+pub(crate) use nvmod_instance::restore_note::snapshots_dir as backups_dir;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 pub use files::{InUse, game_running, in_use, in_use_with, tracked};
 pub use pins::{PINS_FILE, PINS_SCHEMA, pin, pinned, remove, unpin};
@@ -65,13 +68,24 @@ impl Default for Config {
     }
 }
 
-/// The configuration of the Instance; the defaults when the file is missing or cannot be read.
-#[must_use]
-pub fn load_config(instance: &NvmodInstance) -> Config {
-    fs::read_to_string(instance.root.join(".nvmod").join("backups.json"))
-        .ok()
-        .and_then(|t| serde_json::from_str(&t).ok())
-        .unwrap_or_default()
+/// The configuration of the Instance; the defaults when there is no file.
+///
+/// # Errors
+/// `Refused` when the file is there and cannot be read: the player asked for other numbers than the defaults, and a
+/// `prune` with the defaults could remove what they wanted to keep.
+pub fn load_config(instance: &NvmodInstance) -> Result<Config, Error> {
+    let path = instance.root.join(".nvmod").join("backups.json");
+    let read = match fs::read(&path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Config::default()),
+        Err(e) => Err(e.to_string()),
+        Ok(bytes) => serde_json::from_slice(&bytes).map_err(|e| e.to_string()),
+    };
+    read.map_err(|why| {
+        Error::Refused(format!(
+            "{}: {why}; so it is not known which snapshots to keep, and nothing was removed. Repair the file, or delete it to use the defaults",
+            path.display()
+        ))
+    })
 }
 
 /// One file of a snapshot.
@@ -127,10 +141,6 @@ pub struct Snapshot {
     pub pinned: bool,
 }
 
-pub(crate) fn backups_dir(instance: &NvmodInstance, profile: &str) -> PathBuf {
-    instance.root.join(".nvmod").join("backups").join(profile)
-}
-
 pub(crate) fn io(path: &Path, e: &std::io::Error) -> String {
     format!("{}: {e}", path.display())
 }
@@ -173,8 +183,7 @@ pub fn create(
             "the Instance has no profile `{profile}`"
         )));
     }
-    let wanted =
-        files::collect(&nvbase_files::OsFs, &profile_dir, with_saves).map_err(Error::Refused)?;
+    let wanted = files::collect(&OsFs, &profile_dir, with_saves).map_err(Error::Refused)?;
     let parent = backups_dir(instance, profile);
     fs::create_dir_all(&parent).map_err(|e| Error::Failed(io(&parent, &e)))?;
     let base = clock::format_utc(now);
@@ -189,11 +198,13 @@ pub fn create(
     let built = (|| -> Result<Manifest, String> {
         fs::create_dir_all(&partial).map_err(|e| io(&partial, &e))?;
         let mut entries = Vec::new();
+        let mut folders = BTreeSet::new();
         for (relative, source) in &wanted {
             nvmod_instance::cancel::step_point("backup-create")?;
             let target = partial.join(relative);
             if let Some(dir) = target.parent() {
                 fs::create_dir_all(dir).map_err(|e| io(dir, &e))?;
+                folders.insert(dir.to_path_buf());
             }
             let (size, sha256) = files::copy_hashed(source, &target)?;
             entries.push(FileEntry {
@@ -212,14 +223,34 @@ pub fn create(
             files: entries,
         };
         let text = serde_json::to_string_pretty(&manifest).map_err(|e| e.to_string())?;
-        fs::write(partial.join(MANIFEST), text).map_err(|e| io(&partial, &e))?;
-        fs::rename(&partial, parent.join(&id)).map_err(|e| io(&partial, &e))?;
+        for folder in &folders {
+            OsFs.sync_dir(folder).map_err(|e| io(folder, &e))?;
+        }
+        publish(&OsFs, &partial, &parent.join(&id), text.as_bytes())?;
         Ok(manifest)
     })();
     built.map_err(|why| {
         let _ = fs::remove_dir_all(&partial);
         Error::Failed(why)
     })
+}
+
+/// Finishes the snapshot in the folder `partial`, whose files are on the disk: writes the manifest, then gives the folder
+/// its name `named`. Each step is on the disk before the next one, so a power cut never leaves a snapshot with an empty
+/// manifest.
+fn publish(
+    fs: &dyn FileSystem,
+    partial: &Path,
+    named: &Path,
+    manifest: &[u8],
+) -> Result<(), String> {
+    Atomic::new()
+        .sync_dir()
+        .write(fs, &partial.join(MANIFEST), manifest)
+        .map_err(|e| e.to_string())?;
+    fs.rename(partial, named).map_err(|e| io(partial, &e))?;
+    let above = named.parent().unwrap_or(named);
+    fs.sync_dir(above).map_err(|e| io(above, &e))
 }
 
 /// Check every file of the snapshot `id` against its manifest.
@@ -305,13 +336,15 @@ pub fn list(instance: &NvmodInstance, profile: &str) -> Vec<Snapshot> {
 /// `config.interval_secs` old, or there is none. `Ok(None)` when the newest is recent enough.
 ///
 /// # Errors
-/// As [`create`].
+/// As [`create`]; `Refused` also when a restore did not finish ([`nvmod_instance::restore_note`]), because the lists are then no state
+/// that anyone wants back.
 pub fn auto(
     instance: &NvmodInstance,
     profile: &str,
     now: i64,
     config: &Config,
 ) -> Result<Option<Manifest>, Error> {
+    nvmod_instance::restore_note::check_finished(instance, profile).map_err(Error::Refused)?;
     let newest = list(instance, profile)
         .into_iter()
         .find(|s| s.source == "nvmod" && s.problem.is_none())
@@ -475,6 +508,26 @@ mod tests {
     }
 
     #[test]
+    fn a_power_cut_never_leaves_a_snapshot_with_an_empty_manifest() {
+        use nvbase_files::{MemFs, Op};
+        let (partial, named) = (Path::new("/b/.1.partial"), Path::new("/b/1"));
+        let fs = MemFs::new().file_bytes("/b/.1.partial/modlist.txt", "+Far\n");
+        publish(&fs, partial, named, b"{}").unwrap();
+        assert_eq!(fs.power_cut().content(named.join(MANIFEST)).unwrap(), b"{}");
+        // The folder is flushed before it gets its name, and the folder above it afterwards.
+        let last: Vec<_> = fs.log().into_iter().rev().take(3).rev().collect();
+        let want = [
+            (Op::SyncDir, partial.into()),
+            (Op::Rename, named.into()),
+            (Op::SyncDir, "/b".into()),
+        ];
+        assert_eq!(last, want);
+        let full = MemFs::new().dir(partial).sized(1);
+        assert!(publish(&full, partial, named, b"{}").is_err());
+        assert!(full.stat(named).is_err());
+    }
+
+    #[test]
     fn a_manifest_with_the_wrong_schema_is_refused_and_an_unreadable_one_is_corrupt() {
         let s = scratch();
         let m = made(&s, T0, false);
@@ -609,17 +662,33 @@ mod tests {
     #[test]
     fn the_config_defaults_and_reads_what_the_instance_file_says() {
         let s = scratch();
-        assert_eq!(load_config(&s.instance), Config::default());
+        assert_eq!(load_config(&s.instance), Ok(Config::default()));
         let file = s.instance.root.join(".nvmod/backups.json");
         fs::create_dir_all(file.parent().unwrap()).unwrap();
         fs::write(&file, r#"{"keep_newest": 3}"#).unwrap();
-        let c = load_config(&s.instance);
+        let c = load_config(&s.instance).unwrap();
         assert_eq!(
             (c.keep_newest, c.interval_secs, c.daily_days),
             (3, 3600, 14)
         );
-        fs::write(&file, "garbage").unwrap();
-        assert_eq!(load_config(&s.instance), Config::default());
+    }
+
+    #[test]
+    fn a_config_that_is_there_and_cannot_be_read_is_not_taken_for_the_defaults() {
+        let s = scratch();
+        let file = s.instance.root.join(".nvmod").join("backups.json");
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        let refused = || match load_config(&s.instance).unwrap_err() {
+            Error::Refused(why) => assert!(why.starts_with(&file.display().to_string()), "{why}"),
+            other => panic!("{other:?}"),
+        };
+        for damage in [r#"{"keep_newest": 300"#, r#"{"keep_newest": "300"}"#, ""] {
+            fs::write(&file, damage).unwrap();
+            refused();
+        }
+        fs::remove_file(&file).unwrap();
+        fs::create_dir(&file).unwrap();
+        refused();
     }
 
     #[test]

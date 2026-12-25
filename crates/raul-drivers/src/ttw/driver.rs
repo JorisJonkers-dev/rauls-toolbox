@@ -1204,8 +1204,9 @@ mod no_profile_tests {
                 .join("Data/TTW.esm")
                 .is_file()
         );
-        assert!(
-            instance.profiles().is_empty(),
+        assert_eq!(
+            instance.profile_names().expect("the Profiles"),
+            Vec::<String>::new(),
             "no profile is made or changed"
         );
         assert!(

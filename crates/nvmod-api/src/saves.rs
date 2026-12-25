@@ -242,13 +242,22 @@ pub fn list(
         return Ok(Outcome::Cancelled);
     }
     progress.report(&Event::step("read-saves", "saves.list.reading"));
-    let saves = nvmod_saves::list(&dir);
+    let saves = nvmod_saves::list(&dir).map_err(|e| unread(LIST, e))?;
     Ok(Outcome::Done(ListOutput {
         profile,
         dir,
         local,
         saves,
     }))
+}
+
+/// Why the save folder could not be read.
+fn unread(job: &'static str, e: Error) -> JobError {
+    match e {
+        Error::Refused(why) => JobError::new(ErrorKind::Refused, job, why),
+        Error::Corrupt(why) => JobError::new(ErrorKind::Corrupt, job, why),
+        Error::Failed(why) => JobError::new(ErrorKind::Failed, job, why),
+    }
 }
 
 /// Check every save of a profile against its active plugins. Reads only.
@@ -343,7 +352,7 @@ pub fn checksum(
         return Ok(Outcome::Cancelled);
     }
     progress.report(&Event::step("read-saves", "saves.checksum.reading"));
-    let sums = nvmod_saves::checksums(&dir);
+    let sums = nvmod_saves::checksums(&dir).map_err(|e| unread(CHECKSUM, e))?;
     Ok(Outcome::Done(ChecksumOutput {
         profile,
         dir,

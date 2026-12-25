@@ -5,11 +5,12 @@
 //! `WritePrivateProfileString` writes: `[Section]` and `key=value` lines, CRLF, no blank lines (the live file of
 //! the owner's instance is exactly the 36 bytes of the forced key alone).
 
+use crate::read_if_there;
 use nvdata_text::{decode, encode_windows_1252, lines};
-use nvdata_vfs::limited::read_limited;
 use nvmod_instance::{NvmodInstance, find_ci};
 use nvmod_mo2::{EntryKind, ModState, Modlist};
 use std::fmt::Write;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 type Merged = Vec<(String, Vec<(String, String)>)>;
@@ -49,48 +50,58 @@ fn merge_text(merged: &mut Merged, text: &str) {
     }
 }
 
+/// The paths in the folder `dir`; none when there is no such folder.
+fn paths_in(dir: &Path) -> Result<Vec<PathBuf>, String> {
+    let entries = std::fs::read_dir(dir).and_then(|entries| {
+        entries
+            .map(|e| e.map(|e| e.path()))
+            .collect::<Result<_, _>>()
+    });
+    match entries {
+        Err(e) if matches!(e.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => {
+            Ok(Vec::new())
+        }
+        entries => entries.map_err(|e| format!("{}: {e}", dir.display())),
+    }
+}
+
 /// The `.ini` files of a Mod's `INI Tweaks` folder (any case of the name), sorted by name.
-fn tweak_files(mod_dir: &Path) -> Vec<PathBuf> {
-    let Some(dir) = find_ci(mod_dir, "INI Tweaks").filter(|p| p.is_dir()) else {
-        return Vec::new();
+fn tweak_files(mod_dir: &Path) -> Result<Vec<PathBuf>, String> {
+    // The folder of the Mod is listed first: one that cannot be read may have tweaks.
+    paths_in(mod_dir)?;
+    let Some(dir) = find_ci(mod_dir, "INI Tweaks") else {
+        return Ok(Vec::new());
     };
-    let mut files: Vec<PathBuf> = std::fs::read_dir(dir)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .map(|e| e.path())
-        .filter(|p| p.is_file() && p.extension().is_some_and(|e| e.eq_ignore_ascii_case("ini")))
-        .collect();
+    let mut files = paths_in(&dir)?;
+    files.retain(|p| !p.is_dir() && p.extension().is_some_and(|e| e.eq_ignore_ascii_case("ini")));
     files.sort_by_key(|p| {
         p.file_name()
             .map(|n| n.to_string_lossy().to_ascii_lowercase())
     });
-    files
+    Ok(files)
 }
 
 /// The bytes of `initweaks.ini` for `profile`.
-#[must_use]
-pub fn build(instance: &NvmodInstance, profile: &str) -> Vec<u8> {
+///
+/// # Errors
+/// `modlist.txt`, a file with tweaks or a folder that can hold them is there and cannot be read.
+pub fn build(instance: &NvmodInstance, profile: &str) -> Result<Vec<u8>, String> {
     let dir = instance.profile_dir(profile);
-    let list = nvdata_vfs::limited::read_limited(&dir.join("modlist.txt"))
-        .map_or_default(|b| Modlist::parse(&decode(&b)));
+    let list = read_if_there(&dir.join("modlist.txt"))?.unwrap_or_default();
+    let list = Modlist::parse(&decode(&list));
     let mut merged = Merged::new();
     // modlist.txt puts the highest priority first, and the later write wins: walk it backwards.
     for entry in list.entries.iter().rev() {
         if entry.kind != EntryKind::Mod || entry.state != ModState::Enabled {
             continue;
         }
-        for file in tweak_files(&instance.mod_dir(&entry.name)) {
-            if let Ok(bytes) = read_limited(&file) {
-                merge_text(&mut merged, &decode(&bytes));
-            }
+        for file in tweak_files(&instance.mod_dir(&entry.name))? {
+            let bytes = read_if_there(&file)?.unwrap_or_default();
+            merge_text(&mut merged, &decode(&bytes));
         }
     }
-    if let Some(file) = find_ci(&dir, "profile_tweaks.ini")
-        && let Ok(bytes) = read_limited(&file)
-    {
-        merge_text(&mut merged, &decode(&bytes));
-    }
+    let own = read_if_there(&crate::at(&dir, "profile_tweaks.ini"))?.unwrap_or_default();
+    merge_text(&mut merged, &decode(&own));
     put(&mut merged, "Archive", "bInvalidateOlderFiles", "1");
     let mut text = String::new();
     for (section, keys) in &merged {
@@ -99,7 +110,7 @@ pub fn build(instance: &NvmodInstance, profile: &str) -> Vec<u8> {
             let _ = write!(text, "{key}={value}\r\n");
         }
     }
-    encode_windows_1252(&text).unwrap_or_else(|| text.into_bytes())
+    Ok(encode_windows_1252(&text).unwrap_or_else(|| text.into_bytes()))
 }
 
 #[cfg(test)]
@@ -181,7 +192,7 @@ mod tests {
     #[test]
     fn nothing_to_merge_is_the_forced_key_alone_in_36_bytes() {
         let (_dir, instance) = instance();
-        let out = build(&instance, "Default");
+        let out = build(&instance, "Default").unwrap();
         assert_eq!(text(&out), "[Archive]\r\nbInvalidateOlderFiles=1\r\n");
         assert_eq!(out.len(), 36);
     }
@@ -196,6 +207,7 @@ mod tests {
         write_file(&m, "ini tweaks/A.ini", b"[S]\nk=a\n");
         write_file(&m, "ini tweaks/c.txt", b"[S]\nk=c\n");
         let names: Vec<String> = tweak_files(&m)
+            .unwrap()
             .iter()
             .map(|p| {
                 p.file_name()
@@ -206,7 +218,7 @@ mod tests {
             .collect();
         assert_eq!(names, ["a.ini", "b.ini"]);
         assert_eq!(
-            tweak_files(&dir.path().join("mods/none")),
+            tweak_files(&dir.path().join("mods/none")).unwrap(),
             Vec::<PathBuf>::new()
         );
     }
@@ -222,7 +234,7 @@ mod tests {
             "profiles/Default/modlist.txt",
             "+High\r\n-Off\r\n+Low\r\n-Some_separator\r\n",
         );
-        let out = text(&build(&instance, "Default"));
+        let out = text(&build(&instance, "Default").unwrap());
         assert!(
             out.contains("k=high\r\n") && out.contains("only_low=1\r\n"),
             "{out}"
@@ -232,7 +244,7 @@ mod tests {
             "a disabled mod adds nothing: {out}"
         );
         w("profiles/Default/profile_tweaks.ini", "[S]\nk=profile\n");
-        let out = text(&build(&instance, "Default"));
+        let out = text(&build(&instance, "Default").unwrap());
         assert!(
             out.contains("k=profile\r\n") && !out.contains("k=high"),
             "{out}"
@@ -247,7 +259,7 @@ mod tests {
             "profiles/Default/profile_tweaks.ini",
             b"[archive]\nbinvalidateolderfiles=0\n",
         );
-        let out = text(&build(&instance, "Default"));
+        let out = text(&build(&instance, "Default").unwrap());
         assert_eq!(out, "[archive]\r\nbinvalidateolderfiles=1\r\n");
     }
 
@@ -259,7 +271,7 @@ mod tests {
             "profiles/Default/profile_tweaks.ini",
             "[S]\nk=\u{65e5}\n".as_bytes(),
         );
-        let out = build(&instance, "Default");
+        let out = build(&instance, "Default").unwrap();
         assert!(String::from_utf8(out).unwrap().contains("k=\u{65e5}"));
     }
 }

@@ -98,7 +98,7 @@ fn saves_on_disk_are_listed_with_a_size_and_a_modification_time() {
         .build();
     f.save("A", "Save 1.fos", &good);
     f.save("A", "Save 1.nvse", b"co");
-    let saves = list(&f.loc("A").dir);
+    let saves = list(&f.loc("A").dir).unwrap();
     assert_eq!(saves.len(), 1);
     assert_eq!(
         (saves[0].status, saves[0].plugins, saves[0].cosave),
@@ -216,11 +216,11 @@ fn the_guard_watches_the_profiles_and_the_shared_folder_of_the_instance() {
     f.save("B", "Other.fos", b"other profile");
     f.save("Shared", "Shared.fos", b"shared");
     let target = f.target();
-    let guard = Guard::before(&f.instance(), "A", Some(&target));
+    let guard = Guard::before(&f.instance(), "A", Some(&target)).unwrap();
     f.save("A", "Save 2.fos", b"two");
     f.save("B", "Other.fos", b"damaged");
     f.save("Shared", "Shared.fos", b"damaged");
-    let report = guard.after();
+    let report = guard.after().unwrap();
     assert_eq!(report.changes.len(), 3);
     assert_eq!(report.warnings.len(), 2, "{:?}", report.warnings);
     assert!(report.warnings.iter().any(|w| w.contains("profile B")));
@@ -240,7 +240,7 @@ fn nothing_outside_the_save_folder_and_the_backup_folder_is_touched() {
     let id = backup(&f.instance(), "A", &f.loc("A"), NOW).unwrap().id;
     restore(&f.instance(), "A", &f.loc("A"), &id, NOW).unwrap();
     transfer(("A", &f.loc("A")), ("B", &f.loc("B")), true).unwrap();
-    let _ = list(&f.loc("A").dir);
+    let _ = list(&f.loc("A").dir).unwrap();
     let _ = check(&f.instance(), "A", &f.loc("A")).unwrap();
     assert_eq!(snapshot(&sentinel), guarded);
     let after = snapshot(&f.instance().profile_dir("A"));

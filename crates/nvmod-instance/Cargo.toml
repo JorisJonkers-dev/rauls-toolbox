@@ -17,6 +17,7 @@ edge = [
     "src/links.rs",
     "src/masters.rs",
     "src/picks.rs",
+    "src/restore_note.rs",
     "src/storefront.rs",
 ]
 
