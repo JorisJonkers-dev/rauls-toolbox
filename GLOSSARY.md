@@ -149,8 +149,8 @@ tuned to the test.
 **Golden frame**: a reference image rendered from game data, kept in the private lab store and
 never published.
 
-**Lab**: the development test bench (`lab`) that runs tests, benchmarks and comparisons on a
-developer's machine.
+**Lab**: the development test bench (`cargo xtask lab`) that runs tests, benchmarks and comparisons
+on a developer's machine.
 
 ## Progress
 

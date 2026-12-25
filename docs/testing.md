@@ -354,21 +354,17 @@ the number.
 ## Program runs
 
 How to run the built programs on real data and the workflows on your machine without touching the game, the
-mods or the network. The first end-to-end pass (2026-12-14) found that every program answered its own commands but
-that `--help` after a command was a usage error in `loot-rs`, `lodwright`, `nvmod` and `raul`; the tests of those
-fixes are `help_after_a_command_*` and `help_prints_the_usage_*`.
+mods or the network.
 
-1. **Build once:** `cargo build --release --locked -p loot-cli -p lodwright-cli -p ttwright-cli -p nvmod-cli -p raul
-   -p raul-cli-legacy -p nvdev-lab-cli`. The programs are `loot-rs`, `lodwright`, `ttwright`, `nvmod`, `raul`,
-   `raul-legacy` and `lab` in `target/release/`.
+1. **Build once:** `cargo build --release --locked -p raul -p raul-cli-legacy`. The programs are `raul` and `raul-legacy`
+   in `target/release/`. The development lab is `cargo xtask lab`, which builds its own `raul`.
 2. **One sandbox per run, outside the repository and outside every game folder.** Start each program with a
    cleared environment and these variables, as `crates/raul-testkit/src/sandbox.rs` sets them for tests: `HOME`,
    `USERPROFILE`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME`, `XDG_CACHE_HOME`, `APPDATA`, `LOCALAPPDATA`,
-   `TMPDIR`, `TMP`, `TEMP`, `RAUL_CONFIG_DIR` and `RAUL_DATA_DIR`, all inside the sandbox. `ttwright` is the
-   exception: it writes its log next to its executable (`<exe folder>/logs`), also for `--dry-run`.
+   `TMPDIR`, `TMP`, `TEMP`, `RAUL_CONFIG_DIR` and `RAUL_DATA_DIR`, all inside the sandbox.
 3. **Game and mod folders are read-only sources.** Point only inputs at them (`--data`, `--base` of a read-only
    command, `--fnv`, `--fo3`); every output, instance, staging, prefix or deploy folder is in the sandbox. Do not
-   point `nvmod stage` or `raul setup` at a real game folder: they link its files into the staging tree. Build a
+   point `raul setup` or `raul profile stage` at a real game folder: they link its files into the staging tree. Build a
    small base copy in the sandbox instead (a copied plugin or two, and the files `nvmod doctor --base` expects).
 4. **Measure** with `/usr/bin/time -l` (peak memory) and a time limit (`perl -e 'alarm N; exec @ARGV'`); keep
    the stderr tail. Report counts, verdicts, exit codes and timings, never names from a game or mod file

@@ -29,7 +29,7 @@ It also stays inside the paths of the claimed Task, which may be narrower.
 ## Checks before it reports
 
 - `mise exec -- cargo nextest run -p <crate>` passes in the engine workspace.
-- No frame, screenshot or golden frame was written into the repository or attached anywhere. Frame checks run through `lab` and report scores.
+- No frame, screenshot or golden frame was written into the repository or attached anywhere. Frame checks run through `cargo xtask lab` and report scores.
 - A new graphics option is off by default.
 - `cargo xtask guard`, `cargo xtask lint` and `cargo xtask deps` pass.
 - It reports what it verified and what it did not. It does not call work done on its own word.

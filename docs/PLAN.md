@@ -287,12 +287,13 @@ A prefix names exactly one family. The word after it names the concern. Names de
 | nvplay- | What both a launcher and an engine link: contract, ownership record, install discovery. | root |
 | nvsim- | Game simulation. Never Bevy, never a GPU. | root |
 | nvmod- | Mod management, Raul side. | root |
+| nvdiag- | Diagnostics for every product: the run log and its filter language, benchmark and stability reports, the support bundle (ADR 0046). | root |
 | raul- | The app: CLI, desktop shell, jobs, store sign-in, engine adapters. | root |
 | `loot-rs`, `lodwright-`, `ttwright-`, `tally` | Tools with their own names. | root |
 | nvengine- | The engine product. The only family that may link Bevy. | engine |
 | nvdev- | Development tooling. Never shipped, never published (`publish = false`). | root, non-default members |
 
-A family is a name prefix, not a folder: every crate sits at `crates/<package-name>/`, or at `engine/crates/<package-name>/` in the engine workspace (decision 64).
+A family is a name prefix, not a folder: every crate sits at `crates/<package-name>/`, or at `engine/crates/<package-name>/` in the engine workspace (decision 64). The one exception is the window of Raul, `apps/raul-desktop/`, a workspace of its own (section 8.4).
 
 `devkit-` from the naming proposal is not used: `devkit` is taken on crates.io (0.1.0, 2024). `nvdev-` replaces it. On crates.io, `nvbase`, `nvdata`, `nvplay`, `nvmod`, `raul`, `lodwright` and `ttwright` were free on 2026-12-13; `nvsim`, `nvdev` and `nvengine` were not checked. Reserve only what gets published. `nv*` reads close to nv-rs and to NVIDIA, but `nvmod` already has 25 crates and consistency with it is worth more.
 
@@ -316,7 +317,7 @@ Further rules:
 
 1. Nothing shipped depends on `raul-*` or `nvdev-*`. One exception: `nvengine-testctl` links `nvdev-testctl-proto` (serde types only) behind the `testctl` feature.
 2. Raul never links the engine. It drives engines as programs through `nvplay-contract`.
-3. A test fails when a crate outside `nvengine-*` resolves `bevy`. The same test covers `wgpu`. No crate needs an exemption: `raul-gui` went with the egui app (ADR 0052), and its line in the check goes with #259.
+3. A test fails when a crate outside `nvengine-*` resolves `bevy`. The same test covers `wgpu`.
 4. Each component uses the layer words `-core`, `-api` (in-process jobs: request, progress, cancel, outcome), `-contract` (versioned documents), `-cli`, `-testkit`. A layer crate is created only when a caller exists. Consumers use only `-api` and `-contract`; the old facade bypass (`raul-core` linking nine `nvmod-*` crates directly) is not repeated.
 5. No crate without a caller. The lists in 8.3 reserve names. A crate is created by the pull request that brings its first caller or seed.
 6. Features are additive only. No `test-support` features; one testkit crate per family instead.
@@ -570,10 +571,10 @@ A pull request builds and tests only what its change can affect. The merge queue
 
 | Workflow | Trigger | Jobs |
 | --- | --- | --- |
-| pr.yml | pull\_request | `plan`; `guard` (game-data guard, ledger check, upstream scan of the diff, clone check, DCO, SPDX headers, naming lint, `xtask deps`, file rules, lock-diff rule, `claim-scope`, conventional title with crate scope); `fmt`; `clippy` and `test` on Linux for affected crates; `tally check --base`; macOS and Windows tests only for affected platform-sensitive crates (render, audio, paths, store, GUI) or with the label `all-os`; `deny` when manifests or locks change; the i686 Windows build when `nvdev-harness` changes |
+| pr.yml | pull\_request | `plan`; `guard` (game-data guard, ledger check, upstream scan of the diff, clone check, DCO, SPDX headers, naming lint, `xtask deps`, file rules, lock-diff rule, `claim-scope`, conventional title with crate scope); `fmt`; `clippy` and `test` on Linux for affected crates; `cargo xtask catalogue check --base`; macOS and Windows tests only for affected platform-sensitive crates (render, audio, paths, store, GUI) or with the label `all-os`; `deny` when manifests or locks change; the i686 Windows build when `nvdev-harness` changes |
 | merge-queue.yml | merge\_group | Both workspaces, T0 to T2, on all three platforms |
 | nightly.yml | Schedule, `workflow_dispatch` | Full T0 to T2; fuzzing; cargo-mutants on crates changed in the last day; coverage; unused-dependency check; T3 on runners labelled `game-data`; T4 on `gpu-*` runners. Data lanes call `cargo xtask lab …`. |
-| pages.yml | Push to `main`, after nightly | tally ingest and reports, lab numbers, deploy to GitHub Pages (section 15) |
+| pages.yml | Push to `main`, after nightly | `cargo xtask tally ingest` and `tally site`, lab numbers, deploy to GitHub Pages (section 15) |
 | imports.yml | Daily | The scout fetches and scans every source and writes the upstream digest |
 | `claims.yml`, `digest.yml` | Issue comments, schedule | Claim bot, expiry sweep, daily digest (section 16) |
 | release.yml | release-please | Builds and signs installers per product and platform; installer smoke tests |
