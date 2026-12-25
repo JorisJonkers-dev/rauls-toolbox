@@ -12,6 +12,7 @@
 //! - Only a [`ModDataCommand`] changes it. A mod changes its own data and no other: whose data a command is about is
 //!   its source, and no command of a mod names a mod.
 //! - [`DataLimits`] says how much one mod can keep.
+//! - [`save`] and [`load`] keep all of it in one section of a save, with a part for each mod that stands alone.
 //! - A [`ModDataEvent`] says that something changed, and not what the value is.
 //!
 //! This crate knows nothing of a sandbox, a manifest or a file. Whoever runs the mods hands it their schemas.
@@ -24,6 +25,7 @@ mod limits;
 mod mods;
 mod problem;
 mod schema;
+mod section;
 #[cfg(test)]
 mod testing;
 mod value;
@@ -37,6 +39,7 @@ pub use limits::{DataLimits, MOST_NAME, MOST_NAMES, MOST_SOURCE, MOST_TEXT};
 pub use mods::{About, ModData};
 pub use problem::DataProblem;
 pub use schema::{Each, Field, Kind, Schema};
+pub use section::{ID as SECTION, VERSION as SECTION_VERSION, load, save};
 pub use stores::kept::kept;
 pub use value::DataValue;
 

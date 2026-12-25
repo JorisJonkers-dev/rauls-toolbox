@@ -38,7 +38,7 @@ impl DataLimits {
 
     /// What nobody can go over, whatever is stated. A save with more of one mod is damaged.
     pub const MOST: Self = Self {
-        values: 1024 * 1024,
+        values: 256 * 1024,
         bytes: 64 * 1024 * 1024,
     };
 

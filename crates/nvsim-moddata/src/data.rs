@@ -3,6 +3,8 @@
 //! What one mod keeps.
 
 use std::collections::BTreeMap;
+use std::fmt;
+use std::sync::Arc;
 
 use nvbase_digest::Sha256;
 use nvdata_resolve::{FormId, FormKey};
@@ -76,6 +78,28 @@ pub struct Data {
     values: Values,
     /// It follows from the values.
     used: Used,
+    as_read: AsRead,
+}
+
+/// The bytes that data was read from, until it changes. A save gets them back as they were, so what a mod left behind
+/// is the same after any number of saves, whichever plugins are there.
+///
+/// They say nothing that the values do not, so they decide neither whether data is equal nor its hash: a game that was
+/// loaded is the game that was saved.
+#[derive(Clone, Default)]
+struct AsRead(Option<Arc<[u8]>>);
+
+impl PartialEq for AsRead {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
+impl fmt::Debug for AsRead {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let length = self.0.as_ref().map(|bytes| bytes.len());
+        write!(f, "AsRead({length:?})")
+    }
 }
 
 impl Data {
@@ -95,6 +119,7 @@ impl Data {
             limits: limits.min(DataLimits::MOST),
             values: Values::new(),
             used: Used::default(),
+            as_read: AsRead::default(),
         };
         for (place, named) in values {
             for (name, value) in named {
@@ -166,6 +191,17 @@ impl Data {
         let mut hash = StateHash::new(Precision::Exact);
         hash.put(self);
         hash.finish()
+    }
+
+    /// The same data, which was read from these bytes.
+    pub(crate) fn read_from(self, bytes: &[u8]) -> Self {
+        let as_read = AsRead(Some(bytes.into()));
+        Self { as_read, ..self }
+    }
+
+    /// The bytes that it was read from, when nothing changed since.
+    pub(crate) fn as_read(&self) -> Option<&[u8]> {
+        self.as_read.0.as_deref()
     }
 
     /// Refuses a mod that has another schema than the data, or came from somewhere else.
@@ -248,6 +284,7 @@ impl Data {
 
     /// Puts a value in that was checked.
     pub(crate) fn put(&mut self, place: Place, name: &str, value: DataValue) {
+        self.as_read = AsRead::default();
         self.used = self.used.with(name, &value);
         let named = self.values.entry(place).or_default();
         if let Some(before) = named.insert(name.to_owned(), value) {
@@ -257,6 +294,7 @@ impl Data {
 
     /// Takes a value away.
     pub(crate) fn take(&mut self, place: &Place, name: &str) {
+        self.as_read = AsRead::default();
         let Some(named) = self.values.get_mut(place) else {
             return;
         };

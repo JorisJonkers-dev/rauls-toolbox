@@ -6,12 +6,12 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use nvbase_digest::Sha256;
-use nvdata_resolve::{FormKey, LocalId, PluginKey};
+use nvdata_resolve::{FormKey, LoadOrder, LocalId, PluginKey};
 use nvsim_core::{
     Change, CommandSource, EventLog, EventSeq, FormKinds, FormTable, ModId, Origin, Precision,
     Refusal, Start, Stores, Tick,
 };
-use nvsim_save::SessionKeys;
+use nvsim_save::{SessionKeys, StableKey};
 pub use nvsim_testkit::id;
 use nvsim_testkit::{Plugins, placed, schema as records};
 
@@ -59,6 +59,16 @@ impl Play {
 
     pub fn keys(&self) -> SessionKeys<'_> {
         SessionKeys::new(self.plugins.order())
+    }
+
+    /// The key of a form that need not be there.
+    pub fn key(local: u32) -> StableKey {
+        let order = LoadOrder::from_names(["Base.esm"]).unwrap();
+        SessionKeys::new(&order).to_stable(id(0, local)).unwrap()
+    }
+
+    pub fn stores_and_keys(&mut self) -> (&mut Stores, SessionKeys<'_>) {
+        (&mut self.stores, SessionKeys::new(self.plugins.order()))
     }
 
     pub fn kept(&self) -> &ModData {

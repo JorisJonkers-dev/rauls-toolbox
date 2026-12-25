@@ -3,9 +3,10 @@
 //! What every mod keeps.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
-use nvdata_resolve::{FormId, FormKey};
-use nvsim_core::{CommandSource, HashState, ModId, StateHash};
+use nvdata_resolve::FormId;
+use nvsim_core::{CommandSource, Forms, HashState, ModId, StateHash};
 
 use crate::ModDataEvent;
 use crate::data::{CameFrom, Data, Place, Used};
@@ -18,7 +19,8 @@ use crate::value::DataValue;
 /// A mod that is not there now keeps its data here: it sleeps, because nobody asks for it and nobody changes it.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ModData {
-    mods: BTreeMap<ModId, Data>,
+    /// A save copies all of it, and little of it changes.
+    mods: BTreeMap<ModId, Arc<Data>>,
 }
 
 /// What there is of one mod, for whoever shows it to the player.
@@ -34,8 +36,9 @@ pub struct About {
     pub used: Used,
     /// The forms that it keeps something about, in the order of their ids.
     pub forms: Vec<FormId>,
-    /// The forms that it keeps something about and that are not there now.
-    pub gone: Vec<FormKey>,
+    /// The forms that it keeps something about and that are not there now: their plugin is missing
+    /// ([`Place::Gone`]), or has no such form any more.
+    pub gone: Vec<Place>,
 }
 
 /// A change that was checked. It fits the data that it was checked against.
@@ -48,14 +51,28 @@ pub(crate) enum Step {
     /// The mod takes a value away.
     Take(ModId, Place, String),
     /// The mod has this data from now on.
-    Open(ModId, Box<Data>),
+    Open(ModId, Arc<Data>),
 }
 
 impl ModData {
     /// The data of a mod.
     #[must_use]
     pub fn of(&self, id: &ModId) -> Option<&Data> {
-        self.mods.get(id)
+        self.mods.get(id).map(Arc::as_ref)
+    }
+
+    /// The data of every mod, in the order of the ids.
+    pub(crate) fn all(&self) -> impl ExactSizeIterator<Item = (&ModId, &Arc<Data>)> {
+        self.mods.iter()
+    }
+
+    /// Adds the data of a mod, unless there is some already. Says whether it was added.
+    pub(crate) fn add(&mut self, id: ModId, data: Data) -> bool {
+        let free = !self.mods.contains_key(&id);
+        if free {
+            self.mods.insert(id, Arc::new(data));
+        }
+        free
     }
 
     /// The data of a mod that wants to use it.
@@ -80,15 +97,17 @@ impl ModData {
         self.needed(id)?.get(form, name)
     }
 
-    /// What there is of every mod, in the order of their ids.
-    pub fn about(&self) -> impl Iterator<Item = About> {
-        self.mods.iter().map(|(id, data)| {
+    /// What there is of every mod, in the order of their ids. `forms_now` are all forms that the game has.
+    pub fn about(&self, forms_now: Forms<'_>) -> impl Iterator<Item = About> {
+        self.mods.iter().map(move |(id, data)| {
             let (mut forms, mut gone) = (Vec::new(), Vec::new());
             for place in data.values().keys() {
                 match place {
                     Place::Game => {}
-                    Place::Form(form) => forms.push(*form),
-                    Place::Gone(key) => gone.push(key.clone()),
+                    Place::Form(form) if forms_now.record_kind(*form).is_some() => {
+                        forms.push(*form);
+                    }
+                    Place::Form(_) | Place::Gone(_) => gone.push(place.clone()),
                 }
             }
             About {
@@ -108,19 +127,19 @@ impl ModData {
             Step::Nothing => None,
             Step::Put(id, place, name, value) => {
                 if let Some(data) = self.mods.get_mut(&id) {
-                    data.put(place.clone(), &name, value);
+                    Arc::make_mut(data).put(place.clone(), &name, value);
                 }
                 Some(changed::Event::new(id, &place, name).into())
             }
             Step::Take(id, place, name) => {
                 if let Some(data) = self.mods.get_mut(&id) {
-                    data.take(&place, &name);
+                    Arc::make_mut(data).take(&place, &name);
                 }
                 Some(changed::Event::new(id, &place, name).into())
             }
             Step::Open(id, data) => {
                 let to = data.schema().version();
-                let before = self.mods.insert(id.clone(), *data);
+                let before = self.mods.insert(id.clone(), data);
                 let from = before.map(|data| data.schema().version());
                 Some(opened::Event { id, from, to }.into())
             }
@@ -141,7 +160,7 @@ impl HashState for ModData {
         hash.len(self.mods.len());
         for (id, data) in &self.mods {
             hash.put(id.as_str());
-            hash.put(data);
+            hash.put(data.as_ref());
         }
     }
 }

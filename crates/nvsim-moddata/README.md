@@ -16,7 +16,8 @@ Role: `domain`. No file, no clock, no process, and nothing of a sandbox or a man
 | `src/commands/` | `open.rs`: a mod declares its data. `set.rs`: it gives a value. `remove.rs`: it takes one away |
 | `src/events/` | `opened.rs` and `changed.rs` |
 | `src/rows/` | `kept.rs`: what there is of every mod, without a value, for a page that lists it |
-| `src/bytes.rs` | How all of it is written into a save |
+| `src/section.rs` | `save` and `load`: the section `mod-data`, with a part for each mod |
+| `src/bytes.rs` | How the values are written into a save |
 
 ## Rules of this domain
 
@@ -27,6 +28,16 @@ Role: `domain`. No file, no clock, no process, and nothing of a sandbox or a man
 - **One order.** Everything is sorted by the id of the mod, by what the value is about and by its name, so the order in which mods were loaded changes no hash.
 - **Both zeros are one number**, so equal values have equal hashes.
 - **An event says that a value changed and not what it is.** Every mod can hear events, and the data is the mod's own.
+
+## In a save
+
+The section has one part for each mod, and a part is a small save of its own: with its own digests, its own version and its own names of plugins.
+
+- **A part that nobody changed is written back byte for byte**, whichever plugins and mods are there now. So what a mod left behind waits as it was.
+- **A form whose plugin is gone keeps its data asleep** (`Place::Gone`). Nobody can name it, it counts for the limits, and it is back with the plugin.
+- **A damaged part costs that mod its data and no other.** `load` puts every whole part into the stores and names the damaged one. The player is asked, as for every section, and the bytes stay in the save. After a whole section failed its digest, `load` looks into the bytes that were left out and takes what is whole. Only a changed length or count costs more: nobody can tell where the parts behind it begin.
+- **A part from a newer program is refused**, and is not taken for a damaged one.
+- **A stranger's part is held to the limits**: at most 256 names, the largest limits (`DataLimits::MOST`), a short source, and only values that the schema in the part declares. A length that is only claimed reserves nothing.
 
 ## How to add a kind of value
 

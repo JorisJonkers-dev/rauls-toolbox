@@ -20,8 +20,8 @@ impl Projection for KeptRow {
     type Row = Self;
     const STORE: StoreKey<ModData> = KEPT;
 
-    fn row(_: FormId, kept: &ModData, _: Forms<'_>) -> Self {
-        let mods = kept.about().collect();
+    fn row(_: FormId, kept: &ModData, forms: Forms<'_>) -> Self {
+        let mods = kept.about(forms).collect();
         Self { mods }
     }
 }

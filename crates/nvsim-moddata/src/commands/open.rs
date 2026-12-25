@@ -2,6 +2,8 @@
 
 //! A mod declares its data.
 
+use std::sync::Arc;
+
 use nvbase_digest::Sha256;
 use nvsim_core::{CommandSource, Forms, Guarded, Permission, SaveCommand};
 use nvsim_save::{SaveError, SectionReader, SectionWriter, SessionKeys};
@@ -75,7 +77,7 @@ impl Command {
         Ok(if mods.of(id) == Some(&data) {
             Step::Nothing
         } else {
-            Step::Open(id.clone(), Box::new(data))
+            Step::Open(id.clone(), Arc::new(data))
         })
     }
 }
