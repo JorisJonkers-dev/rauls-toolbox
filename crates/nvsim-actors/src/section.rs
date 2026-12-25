@@ -2,16 +2,20 @@
 
 //! What a save keeps of this domain.
 
+pub(crate) mod values;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use nvsim_core::{DomainSection, PeerId, Start, Stores, Tick};
 use nvsim_save::{
-    SaveError, SaveSection, SectionId, SectionReader, SectionWriter, SessionKeys, StableKey,
+    Damage, Part, SaveError, SaveSection, SectionId, SectionReader, SectionWriter, SessionKeys,
+    StableKey, Upgrade,
 };
 use nvsim_world::Position;
 use nvsim_world::forms::reference::ReferenceForm;
 use nvsim_world::stores::positions::POSITIONS;
 
+use self::values::KeptValues;
 use crate::character::{read_position, write_position};
 use crate::rows::person::PersonRow;
 use crate::stores::persons::PERSONS;
@@ -19,13 +23,43 @@ use crate::stores::players::{PLAYERS, place_of};
 use crate::stores::wishes::{Asked, WISHES};
 use crate::{Character, CharacterId, CharacterState};
 
-/// The section `actors`: every character of a player, by its body, and what those want who play. That the body is a
-/// reference is in the section `world`.
+/// The section `actors`: every character of a player, by its body, what those want who play, and what was changed in the
+/// values of everybody. That the body is a reference is in the section `world`.
 ///
 /// It is a copy, so it can be written while the game goes on. The bodies are in the order of their numbers, so the same
 /// state gives the same bytes.
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct ActorsSection(BTreeMap<StableKey, Kept>);
+pub struct ActorsSection {
+    characters: BTreeMap<StableKey, Kept>,
+    values: KeptValues,
+}
+
+impl ActorsSection {
+    /// Checks that everybody said what they want before the game was saved. `last` is the last tick that was made then.
+    /// The section does not have it, so whoever loads a save asks this before anything is restored.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SaveError::Damaged`] when somebody did it later.
+    pub fn check(&self, last: Tick) -> Result<(), SaveError> {
+        let there = self
+            .characters
+            .values()
+            .filter_map(|kept| kept.there.as_ref());
+        let latest = there.map(|there| there.asked.at).max();
+        let Some(Tick(late)) = latest.filter(|at| *at > last) else {
+            return Ok(());
+        };
+        let problem = format!(
+            "somebody wants something in the tick {late}, and the save is of the tick {}",
+            last.0
+        );
+        Err(SaveError::Damaged {
+            part: Part::Section(Self::ID),
+            damage: Damage::Value { at: 0, problem },
+        })
+    }
+}
 
 /// A character, and what is known of its body when it is played.
 #[derive(Debug, Clone, PartialEq)]
@@ -51,7 +85,6 @@ impl DomainSection for ActorsSection {
                 CharacterState::Away { .. } => None,
                 CharacterState::Played(_) => {
                     let at = place_of(stores.forms(), stores.get(POSITIONS), body);
-                    let at = at.ok_or(SaveError::UnknownForm { id: body })?;
                     let row = stores.get(PERSONS).get(body);
                     let asked = stores.get(WISHES).get(body).copied();
                     Some(There {
@@ -63,8 +96,9 @@ impl DomainSection for ActorsSection {
             };
             let character = *character;
             let kept = Kept { character, there };
-            section.0.insert(keys.to_stable(body)?, kept);
+            section.characters.insert(keys.to_stable(body)?, kept);
         }
+        section.values.add(stores, *keys)?;
         Ok(section)
     }
 
@@ -78,7 +112,7 @@ impl DomainSection for ActorsSection {
     /// Panics when these stores were changed in a tick already.
     fn restore(mut self, stores: &mut Stores, keys: &SessionKeys<'_>) -> Self {
         let (tick, by) = (Tick(0), &Start::ORIGIN);
-        self.0.retain(|key, kept| {
+        self.characters.retain(|key, kept| {
             let Some(body) = keys.from_stable(key) else {
                 return true;
             };
@@ -111,16 +145,19 @@ impl DomainSection for ActorsSection {
             stores.get_mut(PLAYERS).at(tick, by).insert(body, character);
             false
         });
+        self.values.restore(stores, *keys);
         self
     }
 }
 
 /// Version 1 is a list. An item is a body, its character, and for a character that is played X, Y and Z of the body as
-/// `f32`, whether it stands on something as `bool`, and the last wish with its tick.
+/// `f32`, whether it stands on something as `bool`, and the last wish with its tick. Version 2 has a second list behind it:
+/// what was changed in the values of people.
 impl SaveSection for ActorsSection {
     type State = Self;
     const ID: SectionId = SectionId::new("actors");
-    const VERSION: u32 = 1;
+    const VERSION: u32 = 2;
+    const UPGRADES: &'static [Upgrade] = &[values::ADD_VALUES];
     // Yes would mean: when this section is damaged, the player may go on, and every body stands in the world for ever as
     // a thing that nobody plays, while everybody who joins gets a new one.
     const CAN_START_EMPTY: bool = false;
@@ -130,7 +167,7 @@ impl SaveSection for ActorsSection {
         _keys: &SessionKeys<'_>,
         out: &mut SectionWriter,
     ) -> Result<(), SaveError> {
-        out.list(&state.0, |out, (body, kept)| {
+        out.list(&state.characters, |out, (body, kept)| {
             out.form(body)?;
             kept.character.write(out);
             if let Some(there) = &kept.there {
@@ -139,7 +176,8 @@ impl SaveSection for ActorsSection {
                 there.asked.write(out);
             }
             Ok(())
-        })
+        })?;
+        state.values.write(out)
     }
 
     fn read(input: &mut SectionReader<'_>, _keys: &SessionKeys<'_>) -> Result<Self, SaveError> {
@@ -166,12 +204,13 @@ impl SaveSection for ActorsSection {
                     asked: Asked::read(input)?,
                 });
             }
-            if section.0.contains_key(&body) {
+            if section.characters.contains_key(&body) {
                 return Err(input.wrong(format!("{body} is the body of two characters")));
             }
-            section.0.insert(body, Kept { character, there });
+            section.characters.insert(body, Kept { character, there });
             Ok(())
         })?;
+        section.values = KeptValues::read(input)?;
         Ok(section)
     }
 }
@@ -181,7 +220,7 @@ mod tests {
     use super::*;
     use crate::commands::join;
     use crate::testing::{
-        ANN, BOB, CID, FIGURE, Game, ROOM, Rest, WORLD, id, joins, leaves, made, object, wants,
+        ANN, BOB, CID, FIGURE, Game, ROOM, WORLD, id, joins, leaves, made, object, wants,
     };
     use crate::{ActorCommand, Look, Walk};
     use nvsim_core::CommandSource;
@@ -229,6 +268,7 @@ mod tests {
             &[0],                                  // in the air,
             &[64, 255, 0, 0, 0xfe, 0xff, 1],       // and wants to go right and to jump,
             &[4, 0, 0, 0, 0, 0, 0, 0],             // since this tick.
+            &[0; 4], // Nobody has another value than their record says.
         ];
         assert_eq!(bytes(&two()), expected.concat());
     }
@@ -329,9 +369,9 @@ mod tests {
         let good = [away(body(1), 1, 0.0, 0), plays(2, 0), plays(3, 1)];
         let read = |items: &[Vec<u8>]| {
             let count = u32::try_from(items.len()).unwrap().to_le_bytes();
-            game.read([&count[..], &items.concat()].concat())
+            game.read([&count[..], &items.concat(), &[0; 4]].concat())
         };
-        assert_eq!(read(&good).unwrap().0.len(), 3);
+        assert_eq!(read(&good).unwrap().characters.len(), 3);
         for (bad, told) in [
             (
                 away(PLUGIN.to_vec(), 9, 0.0, 0),
@@ -351,41 +391,25 @@ mod tests {
         }
     }
 
-    /// The tick of a wish is a number in a file. Whatever it says, a body stops after that tick like after any other.
+    /// The tick of a wish is a number in a file. One that is still to come is in no state that a game was in.
     #[test]
-    fn a_wish_of_a_tick_that_is_still_to_come_does_not_run_for_ever() {
+    fn a_wish_of_a_tick_that_is_still_to_come_refuses_the_save() {
         let mut game = Game::new();
         game.host(joins(ANN, 1, [0.0; 3])).unwrap();
-        let mut save = game.save();
+        let save = game.save();
         let mut section = save
             .file
             .get::<ActorsSection>(&game.keys())
             .unwrap()
             .unwrap();
-        for kept in section.0.values_mut() {
-            let asked = &mut kept.there.as_mut().unwrap().asked;
-            asked.wish.walk.share = 255;
-            asked.at = Tick(50);
+        let last = Tick(save.file.header.tick);
+        assert_eq!(section.check(last), Ok(()));
+        assert_eq!(ActorsSection::default().check(Tick(0)), Ok(()));
+        for kept in section.characters.values_mut() {
+            kept.there.as_mut().unwrap().asked.at = Tick(last.0 + 1);
         }
-        save.file
-            .put::<ActorsSection>(&section, &game.keys())
-            .unwrap();
-        game.load(&save);
-        let mut walks = || {
-            let before = game.at(made(0));
-            game.tick();
-            game.at(made(0)) != before
-        };
-        let ticks = (0..120).filter(|_| walks()).count();
-        assert_eq!(ticks, 30);
-
-        // A rest clears it like any other.
-        game.load(&save);
-        game.host(Rest(true)).unwrap();
-        game.host(Rest(false)).unwrap();
-        for _ in 0..120 {
-            game.tick();
-        }
-        assert_eq!(game.at(made(0)), Some([0.0; 3]));
+        let refused = section.check(last).unwrap_err().to_string();
+        let expected = "somebody wants something in the tick 2, and the save is of the tick 1";
+        assert!(refused.contains(expected), "{refused}");
     }
 }

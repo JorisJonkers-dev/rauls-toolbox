@@ -4,11 +4,13 @@
 //! state. The rows of the people are not cut: nobody compares what is in them.
 
 use nvdata_resolve::FormId;
-use nvsim_core::{Place, Sharding, StoreKey};
+use nvsim_core::{PeerId, Place, Sharding, StoreKey};
 use nvsim_save::{SaveError, SectionId, SectionReader, SectionWriter, SessionKeys};
 
 use crate::Character;
+use crate::section::values;
 use crate::stores::players::PLAYERS;
+use crate::stores::values::{Altered, VALUES};
 use crate::stores::wishes::{Asked, WISHES};
 
 /// Every player who is there is a shard. The characters that nobody plays are one together.
@@ -58,5 +60,40 @@ impl Sharding for Wishes {
 
     fn read(input: &mut SectionReader<'_>, _: &SessionKeys<'_>) -> Result<Asked, SaveError> {
         Asked::read(input)
+    }
+}
+
+/// What was changed in the values of a player who is there is in the shard of that player. That of everybody else is one
+/// shard.
+#[derive(Debug)]
+pub struct Values;
+
+impl Sharding for Values {
+    type Value = Altered;
+    const STORE: StoreKey<Altered> = VALUES;
+    const SECTION: SectionId = SectionId::new("values");
+
+    fn place(_: FormId, altered: &Altered) -> Place {
+        altered.player.map_or(Place::Whole, Place::Player)
+    }
+
+    fn write(
+        altered: &Altered,
+        _: &SessionKeys<'_>,
+        out: &mut SectionWriter,
+    ) -> Result<(), SaveError> {
+        out.bool(altered.player.is_some());
+        if let Some(PeerId(player)) = altered.player {
+            out.u16(player);
+        }
+        values::write(&altered.values, out)
+    }
+
+    fn read(input: &mut SectionReader<'_>, _: &SessionKeys<'_>) -> Result<Altered, SaveError> {
+        let player = input.bool()?.then(|| input.u16()).transpose()?;
+        Ok(Altered {
+            player: player.map(PeerId),
+            values: values::read(input)?,
+        })
     }
 }

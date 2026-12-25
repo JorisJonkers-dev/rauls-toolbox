@@ -95,6 +95,20 @@ impl<'a> People<'a> {
         Ok(self.changed(person, value).on(base))
     }
 
+    /// The number at which a value would stand without its damage.
+    ///
+    /// # Errors
+    ///
+    /// Like [`People::base`].
+    pub fn whole(self, person: FormId, value: ActorValue) -> Result<f32, NoNumber> {
+        let base = self.base(person, value)?;
+        let whole = Alteration {
+            damage: 0.0,
+            ..self.changed(person, value)
+        };
+        Ok(whole.on(base))
+    }
+
     /// The number that a rule of the game uses: [`People::now`], cut to the limits of the value ([`ActorValue::cut`]).
     ///
     /// # Errors

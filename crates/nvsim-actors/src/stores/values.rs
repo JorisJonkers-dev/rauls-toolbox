@@ -12,7 +12,7 @@ use crate::forms::setting::Setting;
 use crate::stores::players::PLAYERS;
 use crate::values::narrow;
 use crate::events::out_of_health;
-use crate::{ActorEvent, ActorValue, Character, NoNumber, People};
+use crate::{ActorEvent, ActorValue, Character, NoNumber, People, ValuesRow};
 
 /// What differs from what the plugins say, by the reference that is the person. Whoever is as their record says has no
 /// entry, so somebody whom nobody touched costs nothing here, in a hash and in a save.
@@ -21,15 +21,25 @@ pub const VALUES: StoreKey<Altered> = StoreKey::new("actors.values");
 /// The settings of the game that a value follows from, as the plugins say them. Nothing changes them in play.
 pub(crate) const SETTINGS: StoreKey<SettingNumber> = StoreKey::new("actors.settings");
 
+/// The row of the values of every player in the world, by their body. One system of this crate writes it, in every tick, and
+/// nothing in the simulation reads it. A load puts it back.
+pub const SHOWN: StoreKey<ValuesRow> = StoreKey::new("actors.shown-values");
+
 /// Adds the stores of this file. The build calls it.
 pub fn register(start: &mut Start<'_>) {
     start.store(VALUES, []);
+    start.store(SHOWN, []);
     let forms = start.forms();
     let settings = forms.ids_of::<Setting>().filter_map(|id| {
         let (name, number) = forms.get::<Setting>(id)?.0?;
         Some((id, SettingNumber { name, number }))
     });
     start.store(SETTINGS, settings);
+}
+
+/// None of it is state: all of it follows from the other stores.
+impl HashState for ValuesRow {
+    fn hash_state(&self, _: &mut StateHash) {}
 }
 
 /// A setting of the game and its number.
@@ -218,6 +228,13 @@ pub fn change_value<E: From<ActorEvent>>(
         }
     }
     Ok(())
+}
+
+/// This player plays this person from now on, or nobody does.
+pub(crate) fn belongs<E>(change: &mut Change<'_, E>, person: FormId, player: Option<PeerId>) {
+    if let Some(altered) = change.write(VALUES).get_mut(person) {
+        altered.player = player;
+    }
 }
 
 /// Keeps what differs from the record, and nothing else.

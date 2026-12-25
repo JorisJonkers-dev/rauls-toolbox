@@ -6,6 +6,7 @@
 //! this crate builds and which it leaves out.
 
 mod people;
+mod show;
 #[cfg(test)]
 pub mod testing;
 mod worked_out;
@@ -16,6 +17,7 @@ use nvdata_resolve::FormId;
 
 pub use people::People;
 pub(crate) use people::narrow;
+pub use show::ShowValues;
 pub(crate) use worked_out::setting;
 
 /// One number of a person, by the number that the plugins and the scripts have for it.

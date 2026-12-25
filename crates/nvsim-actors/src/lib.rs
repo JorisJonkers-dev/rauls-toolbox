@@ -10,7 +10,8 @@
 //! Health, attributes and skills are [`ActorValue`]s. [`People`] says at which number one stands, and
 //! [`change_value`](stores::values::change_value) changes one.
 //!
-//! What the picture gets of a person is a [`PersonRow`].
+//! What the picture gets of a person is a [`PersonRow`], and what a screen gets of the values of its player a
+//! [`ValuesRow`].
 
 #![forbid(unsafe_code)]
 
@@ -36,10 +37,11 @@ pub use events::ActorEvent;
 pub use look::{Look, NotALook};
 pub use player::{FIRST, player_of};
 pub use rows::person::{Happened, PersonRow};
+pub use rows::values::{Stands, ValuesRow};
 pub use section::ActorsSection;
-pub use sharding::{Players, Wishes};
+pub use sharding::{Players, Values, Wishes};
 pub use show::{Motion, MotionOf, Show};
-pub use values::{ActorValue, NoNumber, NoSuchValue, People};
+pub use values::{ActorValue, NoNumber, NoSuchValue, People, ShowValues};
 pub use velocity::{NotAVelocity, Velocity};
 pub use wish::{Walk, Wish};
 
@@ -54,7 +56,7 @@ pub const RUN: Permission = Permission::new("actors", Level::Run);
 /// it reads for that.
 #[must_use]
 pub fn systems<E: 'static>(mover: Access, motion: MotionOf<E>) -> Vec<Box<dyn SimSystem<E>>> {
-    vec![Box::new(Show::new(mover, motion))]
+    vec![Box::new(Show::new(mover, motion)), Box::new(ShowValues)]
 }
 
 /// What the records of the plugins become: one module per file of `src/forms/`.
