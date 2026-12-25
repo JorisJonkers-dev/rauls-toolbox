@@ -198,7 +198,7 @@ impl FormTable {
         }))
     }
 
-    /// The kind of the form with this id, when there is one.
+    /// The kind of the form with this id, when a domain has one: [`FormTable::get`] says whether it is the one asked for.
     #[must_use]
     pub fn kind(&self, id: FormId) -> Option<FormKind> {
         let kind = self.record_kind(id)?;
@@ -268,7 +268,7 @@ impl Building<'_> {
     ) {
         let mut wrong = 0;
         for version in versions {
-            let errors = self.record(masters, &mut bodies, version);
+            let (in_part, errors) = self.record(masters, &mut bodies, version);
             if errors.is_empty() {
                 continue;
             }
@@ -280,6 +280,7 @@ impl Building<'_> {
                     fault: FormFault::Record {
                         kind: version.kind,
                         record: FormKey::new(owner.clone(), version.id.local()),
+                        in_part,
                         error,
                     },
                 });
@@ -296,32 +297,32 @@ impl Building<'_> {
         }
     }
 
-    /// Makes every form of one record. Returns what is wrong with it, each thing once.
+    /// Makes every form of one record. Returns whether one was made, and what is wrong with the record, each thing once.
     fn record<R: Read + Seek>(
         &mut self,
         masters: &MasterMap,
         bodies: &mut BodyReader<R>,
         version: &RecordVersion<RecordPlace>,
-    ) -> Vec<FormError> {
+    ) -> (bool, Vec<FormError>) {
         let body = match bodies.record(version) {
             Ok(body) => body,
-            Err(error) => return vec![FormError::Body(error)],
+            Err(error) => return (false, vec![FormError::Body(error)]),
         };
         let record = match FormRecord::new(version.id, &body, self.schema, masters) {
             Ok(record) => record,
-            Err(error) => return vec![error],
+            Err(error) => return (false, vec![error]),
         };
         let converters = self.converters.get_mut(&version.kind);
         let converters = converters.expect("only records with a kind are read");
-        let mut errors = Vec::new();
+        let (mut in_part, mut errors) = (false, Vec::new());
         for converter in converters {
-            if let Err(error) = converter.convert(&record)
-                && !errors.contains(&error)
-            {
-                errors.push(error);
+            match converter.convert(&record) {
+                Ok(()) => in_part = true,
+                Err(error) if errors.contains(&error) => {}
+                Err(error) => errors.push(error),
             }
         }
-        errors
+        (in_part, errors)
     }
 }
 

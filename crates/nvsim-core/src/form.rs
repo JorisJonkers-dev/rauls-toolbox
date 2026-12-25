@@ -218,7 +218,8 @@ impl<'a> Forms<'a> {
         }
     }
 
-    /// The kind of the form with this id, when there is one.
+    /// The kind of the form with this id, when a domain has one. A record can be damaged for one domain only, so whether
+    /// `F` is there is what [`Forms::get`] says.
     #[must_use]
     pub fn kind(self, id: FormId) -> Option<FormKind> {
         if id.is_run_time() {

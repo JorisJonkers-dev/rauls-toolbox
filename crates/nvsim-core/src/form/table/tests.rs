@@ -169,7 +169,7 @@ fn two_forms_for_one_type_of_record_are_made_from_one_reading() {
         told(&problems),
         [
             "Base.esm: CHST Base.esm:000011 is left out: DATA does not fit its layout: count: needs 4 bytes, 2 left",
-            "Base.esm: CHST Base.esm:000012 is left out: DATA weighs nothing",
+            "Base.esm: CHST Base.esm:000012 is left out in part: DATA weighs nothing",
         ]
     );
     assert_eq!(table.get::<Weight>(id(0, 0x12)), None);
@@ -287,7 +287,7 @@ fn the_problems_of_a_plugin_come_in_the_order_of_its_file_up_to_a_limit() {
         ids.map(move |local| format!("{plugin}:{local:06X}"))
     };
     let told: Vec<String> = first("Many.esm", 103)
-        .chain(["Many.esm: 3 more records are left out".to_owned()])
+        .chain(["Many.esm: 3 more records are left out or left out in part".to_owned()])
         .chain(first("Full.esp", 100))
         .collect();
     assert_eq!(records, told);
