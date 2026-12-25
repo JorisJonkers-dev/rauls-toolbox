@@ -50,8 +50,8 @@ evidence = ["crates/nvsim-game/tests/moddata.rs#fn the_data_of_a_mod_that_was_aw
 [[item]]
 id = "mod_menus"
 title = "Let a mod show menus made of ready parts"
-status = "missing"
-notes = "Later. [documented] design decision D39."
+status = "partial"
+notes = "Later. [documented] design decision D39. Built: a menu of ready parts is checked against limits and shown under the name of its mod. Missing: the calls with which a mod asks for one."
 
 [[item]]
 id = "hooks"
@@ -64,7 +64,7 @@ evidence = ["engine/crates/nvengine-codemod/tests/host/calls.rs#fn a_hook_goes_t
 id = "functions_for_scripts"
 title = "Offer functions to scripts and other mods"
 status = "partial"
-notes = "Later. [documented] design decisions D10, D32; docs/design/code-mods.md. Built: other mods can call them, and a call for a script gives a value. Missing: scripts that run."
+notes = "Later. [documented] design decisions D10, D32; docs/design/code-mods.md. Built: other mods can call them, and a call for a script gives a value. Missing: a game in which the scripts that run can reach them."
 evidence = ["engine/crates/nvengine-codemod/tests/host/nested.rs#fn a_mod_calls_a_function_of_one_that_it_needs_and_pays_for_it", "engine/crates/nvengine-codemod/tests/host/calls.rs#fn a_function_gives_a_script_its_value_and_sends_what_it_changes_as_the_mod"]
 
 [[item]]

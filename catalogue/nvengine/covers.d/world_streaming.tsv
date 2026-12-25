@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The features of the world and its streaming that a test shows (docs/testing.md).
+test	covers
+crates/nvsim-core/src/form/table/tests.rs::a_form_is_made_from_the_winning_record	world_streaming.worlds.mod_changes_combined
+crates/nvsim-items/src/section.rs::what_was_taken_and_dropped_stays_so_after_a_load	world_streaming.changes.changed_objects world_streaming.changes.new_objects
+crates/nvsim-time/src/stores/cells.rs::a_cell_expires_72_whole_hours_after_the_last_one_left	world_streaming.changes.places_that_reset
+crates/nvsim-time/src/stores/cells.rs::a_zone_can_keep_its_cell_from_being_reset	world_streaming.changes.places_that_never_reset
+crates/nvsim-world/src/attend/tests.rs::a_player_attends_five_by_five_cells_and_each_is_told_once	world_streaming.loading.cells_around_the_player
+crates/nvsim-world/src/forms/cell.rs::a_cell_is_in_a_worldspace_at_a_place_or_on_its_own	world_streaming.worlds.world_cells
+crates/nvsim-world/src/forms/land.rs::a_land_has_its_cell_its_heights_and_what_covers_it	world_streaming.worlds.world_cells
+crates/nvsim-world/src/forms/land.rs::a_land_that_cannot_be_read_is_named_and_the_others_are_there	world_streaming.loading.broken_files
+crates/nvsim-world/src/forms/object.rs::the_last_plugin_that_changes_an_object_says_what_its_model_is	world_streaming.worlds.mod_changes_combined
+crates/nvsim-world/src/forms/reference.rs::a_record_becomes_a_reference_with_its_position	world_streaming.worlds.object_placement
+crates/nvsim-world/src/section.rs::a_reference_that_was_made_in_play_is_there_again_with_its_object	world_streaming.changes.new_objects
+engine/crates/nvengine-assets/src/loader.rs::a_damaged_file_is_named_with_its_mod	world_streaming.loading.broken_files
+engine/crates/nvengine-assets/src/loader.rs::a_file_is_read_away_from_the_thread_that_draws	world_streaming.loading.steady_while_loading
+engine/crates/nvengine-assets/src/source.rs::a_damaged_archive_is_left_out_and_named_with_its_mod	world_streaming.loading.broken_files
+engine/crates/nvengine-systest/tests/ground.rs::a_camera_that_flies_over_a_hundred_cells_keeps_few_of_them	world_streaming.loading.cells_around_the_player
+engine/crates/nvengine-systest/tests/ground.rs::the_ground_and_the_things_of_near_cells_are_in_the_scene	world_streaming.worlds.world_cells
+engine/crates/nvengine-systest/tests/reference.rs::a_reference_is_loaded_moved_saved_and_loaded_again	world_streaming.changes.changed_objects world_streaming.worlds.object_placement
+engine/crates/nvengine/tests/plugins.rs::a_damaged_record_is_named_with_its_plugin	world_streaming.loading.broken_files

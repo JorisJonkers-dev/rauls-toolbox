@@ -9,20 +9,21 @@ notes = "How the set is tested, its numbers, its order and its sources: docs/res
 id = "sky_colours"
 title = "Colours the sky by the weather and the time of day"
 aliases = ["rendering.features.sky_weather"]
-status = "missing"
-notes = "Original: a weather gives ten kinds of colour, among them the upper and lower sky and the horizon, each for sunrise, day, sunset, night, noon and midnight [documented] GECK Wiki, GetWeatherRGBColor. RTX: sky and haze follow the clock and the weather, with own settings for the add-ons [documented] New Vegas RTX README and releases. Needs: Foundations: weather and climate records."
+status = "partial"
+notes = "Original: a weather gives ten kinds of colour, among them the upper and lower sky and the horizon, each for sunrise, day, sunset, night, noon and midnight [documented] GECK Wiki, GetWeatherRGBColor. RTX: sky and haze follow the clock and the weather, with own settings for the add-ons [documented] New Vegas RTX README and releases. Built: the sky of an example gets darker as the sun goes down. Missing: the weather, its colours from the plugins and a program that plays a game. Needs: Foundations: weather and climate records."
 
 [[item]]
 id = "sun_and_moon"
 title = "Moves the sun and the moon across the sky by the clock"
-status = "missing"
-notes = "Original: a climate gives the hours of sunrise and sunset, which moons there are and how long a phase lasts [documented] GECK Wiki, GetClimateTraitNumeric. NUMOS: draws moon phases [documented] NUMOS README. Needs: rendering.sky.sky_colours."
+status = "partial"
+notes = "Original: a climate gives the hours of sunrise and sunset, which moons there are and how long a phase lasts [documented] GECK Wiki, GetClimateTraitNumeric. NUMOS: draws moon phases [documented] NUMOS README. Built: in an example, the sun and the moon stand where the date, the hour and the place put them, and the moon has its phase. Missing: the clock of the game and the climate of the plugins. Needs: rendering.sky.sky_colours."
+evidence = ["engine/crates/nvengine-render-wgpu/tests/picture/sky.rs#fn bodies"]
 
 [[item]]
 id = "stars"
 title = "Shows the stars at night"
-status = "missing"
-notes = "Original: a weather gives a colour for the stars [documented] GECK Wiki, GetWeatherRGBColor. NUMOS: draws stars and the Milky Way [documented] NUMOS README. Needs: rendering.sky.sky_colours."
+status = "partial"
+notes = "Original: a weather gives a colour for the stars [documented] GECK Wiki, GetWeatherRGBColor. NUMOS: draws stars and the Milky Way [documented] NUMOS README. Built: in an example, the real stars come out as the sun goes down. Missing: the colour that a weather gives them and a program that plays a game. Needs: rendering.sky.sky_colours."
 
 [[item]]
 id = "clouds"

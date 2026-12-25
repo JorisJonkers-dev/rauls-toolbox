@@ -9,9 +9,9 @@ notes = "How the set is tested, its numbers, its order and its sources: docs/res
 id = "additions_off"
 title = "Starts with every graphics addition switched off"
 aliases = ["rendering.features.graphics_settings"]
-status = "missing"
+status = "partial"
 origin = "ours"
-notes = "Ours: the original look is the reference that tests compare with [documented] docs/PLAN.md 8.7."
+notes = "Ours: the original look is the reference that tests compare with [documented] docs/PLAN.md 8.7. Built: a setting that is declared as a graphics addition is refused unless it starts off. Missing: the real sky is not declared as one and starts on, by the owner's choice (ADR 0059)."
 
 [[item]]
 id = "display"
@@ -35,8 +35,8 @@ notes = "Original: [documented] NVIDIA tweak guide, Detail. RTX: five presets, a
 [[item]]
 id = "draw_distances"
 title = "Lets the player set how far objects, people, items, grass and lamps are drawn"
-status = "missing"
-notes = "Original: one slider for each [documented] NVIDIA tweak guide, fade sliders. Needs: rendering.scene.view_culling."
+status = "partial"
+notes = "Original: one slider for each [documented] NVIDIA tweak guide, fade sliders. Built: one setting says how many cells around the camera the ground and the things are drawn. Missing: a distance of its own for objects, people, items, grass and lamps. Needs: rendering.scene.view_culling."
 
 [[item]]
 id = "sharp_edges"

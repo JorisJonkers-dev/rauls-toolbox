@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The features of the rules of the game that a test shows (docs/testing.md).
+test	covers
+crates/nvsim-conditions/src/judge.rs::neighbours_joined_with_or_are_one_part_wherever_they_stand	gameplay.quests.conditions
+crates/nvsim-dialogue/src/lines.rs::a_line_comes_after_the_one_that_it_names_and_the_first_quest_before_the_others	gameplay.dialogue.answers
+crates/nvsim-dialogue/src/system.rs::a_conversation_with_conditions_and_a_choice_runs_to_its_goodbye	gameplay.dialogue.answers gameplay.dialogue.choices gameplay.dialogue.greeting
+crates/nvsim-dialogue/src/system.rs::a_goodbye_ends_it_and_so_does_a_line_of_the_general_goodbye	gameplay.dialogue.greeting
+crates/nvsim-dialogue/src/system.rs::a_line_is_said_once_for_all_players_when_it_says_so	gameplay.dialogue.repeats
+crates/nvsim-dialogue/src/system.rs::one_of_a_group_is_drawn_and_every_one_that_can_be_said_has_its_turn	gameplay.dialogue.repeats
+crates/nvsim-dialogue/src/system.rs::what_nobody_can_judge_is_passed_over_with_the_reason	gameplay.quests.conditions
+crates/nvsim-game/src/domains/time.rs::a_game_goes_on_from_a_save_at_the_same_time	gameplay.time.clock
+crates/nvsim-game/src/domains/time.rs::a_script_reads_the_clock_and_sets_it	gameplay.time.clock gameplay.time.pace
+crates/nvsim-items/src/contents.rs::equal_things_are_one_stack_and_others_are_not	gameplay.inventory.condition_stacks
+crates/nvsim-items/src/draw.rs::the_highest_level_that_is_not_above_counts_unless_all_levels_do	gameplay.inventory.random_contents
+crates/nvsim-items/src/functions/vanilla_items.rs::everyone_gets_the_reward_of_a_quest_and_the_one_who_acted_pays	gameplay.quests.rewards
+crates/nvsim-items/src/refill.rs::a_seed_gives_the_same_things_and_a_reset_gives_others	gameplay.inventory.refill
+crates/nvsim-items/src/refill.rs::at_a_reset_a_container_with_the_mark_loses_all_and_no_other_does	gameplay.inventory.refill
+crates/nvsim-items/src/refill.rs::the_first_move_works_out_what_was_there_and_a_refused_one_draws_nothing	gameplay.inventory.random_contents
+crates/nvsim-items/src/stores/held.rs::things_are_made_moved_and_destroyed_and_events_say_so	gameplay.inventory.containers
+crates/nvsim-items/src/stores/lying.rs::a_thing_is_taken_dropped_and_taken_again	gameplay.inventory.carry
+crates/nvsim-quests/src/functions/vanilla_quests.rs::a_script_starts_and_stops_a_quest	gameplay.quests.start_and_stop
+crates/nvsim-quests/src/results.rs::a_quest_runs_from_start_to_end_and_everyone_is_rewarded_once	gameplay.quests.objectives gameplay.quests.stages
+crates/nvsim-quests/src/results.rs::targets_are_asked_for_again_about_once_a_second	gameplay.quests.objectives
+crates/nvsim-quests/src/stores/progress.rs::a_quest_that_starts_with_the_game_runs_and_the_others_wait_for_somebody	gameplay.quests.start_and_stop
+crates/nvsim-time/src/clock.rs::ten_real_minutes_are_five_hours	gameplay.time.pace
+crates/nvsim-time/src/moment.rs::a_game_begins_on_13_october_and_the_date_goes_through_the_year	gameplay.time.clock
+crates/nvsim-time/src/stores/clock.rs::hours_pass_at_once_and_one_event_says_so	gameplay.time.wait

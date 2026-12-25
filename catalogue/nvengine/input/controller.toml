@@ -9,7 +9,7 @@ notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2
 id = "play"
 title = "Play with a controller"
 status = "partial"
-notes = "First version. [documented] specs/tweaks/settings-input.md C10, C11, C21, C24. Built: a controller alone gives the commands of actions and the steps through a menu. Missing: the menus and the actions of the game."
+notes = "First version. [documented] specs/tweaks/settings-input.md C10, C11, C21, C24. Built: a controller alone gives the commands of actions, walks and looks, and goes through the menus of the engine. Missing: a program that puts it together, and the menus and other actions of the game."
 evidence = ["engine/crates/nvengine-systest/tests/input.rs#fn a_controller_is_enough_without_a_keyboard"]
 
 [[item]]

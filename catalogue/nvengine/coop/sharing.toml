@@ -8,14 +8,14 @@ notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2
 [[item]]
 id = "one_world"
 title = "Share world, time, weather, doors and containers"
-status = "missing"
-notes = "First version. [documented] design decision D38."
+status = "partial"
+notes = "First version. [documented] design decision D38. Built: every machine of a session runs the same world, shown with things that move. Missing: weather and doors, and a test of time and containers in a session."
 
 [[item]]
 id = "own_things"
 title = "Give each player own items, level, skills and perks"
-status = "missing"
-notes = "First version. [documented] design decision D38."
+status = "partial"
+notes = "First version. [documented] design decision D38. Built: each character has its own health, attributes and skills, kept when the player leaves. Missing: own level and perks, and a game that puts characters and their things together."
 
 [[item]]
 id = "shared_companions"

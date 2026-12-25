@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The features of sound and video that a test shows (docs/testing.md).
+test	covers
+engine/crates/nvengine-audio/src/settings.rs::a_group_is_as_loud_as_its_volume_and_that_of_everything_say	audio_video.mixing.groups
+engine/crates/nvengine-audio/src/tests/forms.rs::a_folder_means_the_sounds_in_it_and_each_is_picked_as_often	audio_video.world_sounds.variety
+engine/crates/nvengine-audio/src/tests/game.rs::a_sound_moves_with_its_reference_and_is_heard_from_the_camera	audio_video.world_sounds.from_a_place
+engine/crates/nvengine-audio/src/tests/game.rs::a_sound_that_repeats_is_begun_once_for_each_reference_until_a_load	audio_video.world_sounds.loops
+engine/crates/nvengine-audio/src/tests/game.rs::ten_thousand_sounds_of_one_tick_and_two_bad_files_leave_the_engine_running	audio_video.mixing.many_shots
+engine/crates/nvengine-audio/src/tests/output.rs::a_sound_comes_from_the_side_where_its_place_is	audio_video.world_sounds.from_a_place
+engine/crates/nvengine-audio/src/tests/voices.rs::a_pause_holds_the_world_and_not_the_music_or_the_menus	audio_video.mixing.pause
+engine/crates/nvengine-audio/src/tests/voices.rs::a_sound_follows_its_reference_and_only_one_that_repeats_stops_with_it	audio_video.world_sounds.loops
+engine/crates/nvengine-audio/src/tests/voices.rs::a_sound_reaches_the_backend_once_with_what_its_distance_leaves	audio_video.voice.fade_with_distance
+engine/crates/nvengine-audio/src/tests/voices.rs::ten_thousand_requests_in_one_frame_leave_nothing_behind	audio_video.mixing.many_shots
+engine/crates/nvengine-audio/src/tests/voices.rs::the_volume_of_a_group_changes_how_loud_it_is_and_not_what_has_a_voice	audio_video.mixing.groups
+engine/crates/nvengine-audio/src/tests/voices.rs::with_too_many_sounds_the_most_important_and_then_the_loudest_are_heard	audio_video.mixing.importance

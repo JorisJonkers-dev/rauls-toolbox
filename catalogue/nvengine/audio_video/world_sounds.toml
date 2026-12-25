@@ -8,20 +8,20 @@ notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2
 [[item]]
 id = "from_a_place"
 title = "Hear where a sound comes from and how far it is"
-status = "missing"
-notes = "First version. [documented] crates/nvdata-records/layouts/fnv/soun.json SNDD, ANAM."
+status = "partial"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/soun.json SNDD, ANAM. Built: a sound is heard from the side where it is and gets quieter with distance. Missing: a program that plays a game."
 
 [[item]]
 id = "variety"
 title = "Pick one of several files and change its pitch a little"
-status = "missing"
-notes = "First version. [documented] crates/nvdata-records/layouts/fnv/soun.json SNDD, RNAM. [hypothesis] A folder as file name means any file in it."
+status = "partial"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/soun.json SNDD, RNAM. [hypothesis] A folder as file name means any file in it. Built: a record that names a folder picks one of its files. Missing: the change of pitch, and a program that plays a game."
 
 [[item]]
 id = "loops"
 title = "Play a sound for as long as its thing works"
-status = "missing"
-notes = "First version. [documented] crates/nvdata-records/layouts/fnv/soun.json SNDD; specs/original-faults/engine-bugs-open.md C29."
+status = "partial"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/soun.json SNDD; specs/original-faults/engine-bugs-open.md C29. Built: a sound that repeats goes on until it is stopped, its thing is gone or the game ends. Missing: the things of the world that start one, and a program that plays a game."
 
 [[item]]
 id = "steps"

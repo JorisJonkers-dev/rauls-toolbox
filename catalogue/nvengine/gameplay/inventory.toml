@@ -8,8 +8,8 @@ notes = "Facts, sources and tests: docs/research/engine-map-actors-and-gameplay-
 [[item]]
 id = "carry"
 title = "Pick up, carry and drop items"
-status = "missing"
-notes = "First version. [documented] official manual page 9."
+status = "partial"
+notes = "First version. [documented] official manual page 9. Built: a thing in the world is taken and dropped again, by commands of the game. Missing: a player who does it, because a player holds nothing yet."
 
 [[item]]
 id = "weight"
@@ -26,26 +26,26 @@ notes = "First version. [documented] crates/nvdata-records/layouts/fnv/armo.json
 [[item]]
 id = "condition_stacks"
 title = "Keep items of different condition apart"
-status = "missing"
-notes = "First version. [documented] specs/script/jip-inventory.md C18."
+status = "partial"
+notes = "First version. [documented] specs/script/jip-inventory.md C18. Built: things with another condition or owner are stacks of their own. Missing: a player who holds them."
 
 [[item]]
 id = "containers"
 title = "Take from and put into containers"
-status = "missing"
-notes = "First version. [documented] official manual page 20."
+status = "partial"
+notes = "First version. [documented] official manual page 20. Built: things move from one holder to another, whole or not at all. Missing: a player who opens a container."
 
 [[item]]
 id = "random_contents"
 title = "Fill containers from lists by level"
-status = "missing"
-notes = "First version. [documented] crates/nvdata-records/layouts/fnv/lvli.json LVLD, LVLF, LVLO, LVLG."
+status = "partial"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/lvli.json LVLD, LVLF, LVLO, LVLG. Built: a container is filled from its lists at the first look into it. Missing: the level of the player, which counts as 1."
 
 [[item]]
 id = "refill"
 title = "Refill containers after some days"
-status = "missing"
-notes = "Later. [documented] specs/tweaks/settings-hud-1.md C42; GECK wiki 'OnReset'."
+status = "partial"
+notes = "Later. [documented] specs/tweaks/settings-hud-1.md C42; GECK wiki 'OnReset'. Built: a reset empties a container with the mark, and the next look fills it anew. Missing: the game does not know in which cell a container stands, so none is refilled there."
 
 [[item]]
 id = "number_keys"

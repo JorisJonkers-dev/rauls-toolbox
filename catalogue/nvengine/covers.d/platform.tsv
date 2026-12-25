@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The features of the platform that a test shows (docs/testing.md).
+test	covers
+crates/nvdiag-log/tests/canary.rs::a_planted_token_and_an_outside_path_never_reach_the_run_log	platform.features.run_log
+crates/nvdiag-log/tests/rotation.rs::the_twenty_first_run_removes_the_oldest	platform.features.run_log
+crates/nvsim-core/src/clock.rs::a_machine_that_cannot_keep_up_runs_behind	platform.frame.slow_machine
+crates/nvsim-core/src/clock.rs::the_same_time_gives_the_same_ticks_however_it_is_cut	platform.frame.steady_speed
+engine/crates/nvengine-app/src/run_log.rs::the_folders_of_the_plan_have_a_name_in_the_log	platform.features.run_log
+engine/crates/nvengine-app/tests/run_log.rs::a_check_and_a_game_leave_a_log_with_what_happened_and_how_it_ended	platform.features.run_log
+engine/crates/nvengine-app/tests/run_log.rs::a_panic_ends_up_in_the_log	platform.features.crash_reports
+engine/crates/nvengine-assets/src/loader.rs::a_file_is_read_away_from_the_thread_that_draws	platform.work.background_jobs
+engine/crates/nvengine-loop/src/saves/tests.rs::the_game_goes_on_while_the_save_of_a_tick_is_written	platform.work.background_jobs
+engine/crates/nvengine-loop/src/settings.rs::a_new_limit_counts_in_the_next_frame	platform.frame.slow_machine
+engine/crates/nvengine-systest/tests/input.rs::the_same_input_gives_the_same_game_at_every_frame_rate	platform.frame.steady_speed
+engine/crates/nvengine-world/src/reference.rs::a_reference_stands_between_its_last_two_positions	platform.frame.smooth_motion
+engine/crates/nvengine/tests/contract.rs::the_program_follows_the_contract	platform.features.launch_plan platform.features.native_builds
+engine/crates/nvengine/tests/plugins.rs::a_plugin_that_is_gone_makes_the_plan_stale	platform.features.launch_plan
+engine/crates/nvengine/tests/plugins.rs::three_hundred_plugins_are_read	platform.work.many_mod_files

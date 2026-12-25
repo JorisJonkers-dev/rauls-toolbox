@@ -8,14 +8,16 @@ notes = "How the set is tested, its numbers, its order and its sources: docs/res
 [[item]]
 id = "land_surface"
 title = "Draws the land of the loaded cells from its heights"
-status = "missing"
-notes = "Original: a cell has 33 by 33 heights with a normal and a colour for each [documented] fopdoc, LAND. RTX: land is traced; missing blends with replaced land shaders were a fault that was fixed [documented] New Vegas RTX README and releases. Needs: rendering.materials.colour_and_shape_maps, Foundations: land records."
+status = "partial"
+notes = "Original: a cell has 33 by 33 heights with a normal and a colour for each [documented] fopdoc, LAND. RTX: land is traced; missing blends with replaced land shaders were a fault that was fixed [documented] New Vegas RTX README and releases. Built: the land of the cells near the camera is drawn from its heights, with its normals and colours, in an example with a made-up world. Missing: a program that plays a game. Needs: rendering.materials.colour_and_shape_maps, Foundations: land records."
+evidence = ["engine/crates/nvengine-render-wgpu/tests/picture/ground.rs#fn hills_in_place"]
 
 [[item]]
 id = "land_textures"
 title = "Blends the painted textures of the land"
-status = "missing"
-notes = "Original: each quarter of a cell has a base texture and more layers with an opacity per point [documented] fopdoc, LAND; land had no shine, and its fog was computed per corner [documented] Viva New Vegas, bugfix, on Vanilla Plus Terrain. Needs: rendering.land.land_surface."
+status = "partial"
+notes = "Original: each quarter of a cell has a base texture and more layers with an opacity per point [documented] fopdoc, LAND; land had no shine, and its fog was computed per corner [documented] Viva New Vegas, bugfix, on Vanilla Plus Terrain. Built: up to eight layers of a quarter are mixed over its base texture by their opacity, in an example with a made-up world. Missing: a program that plays a game. Needs: rendering.land.land_surface."
+evidence = ["engine/crates/nvengine-render-wgpu/tests/picture/ground.rs#fn mixed"]
 
 [[item]]
 id = "hidden_quarters"

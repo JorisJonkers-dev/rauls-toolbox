@@ -9,7 +9,7 @@ notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2
 id = "save_and_load"
 title = "Save the game and go on from it"
 status = "partial"
-notes = "First version. [documented] docs/design/data-and-identity.md. Built: everything that the rules know so far, also after the load order changed. Missing: people, quests and all other parts that are not built yet."
+notes = "First version. [documented] docs/design/data-and-identity.md. Built: places, things, the clock, scripts and the data of mods, also after the load order changed. Missing: people, quests and conversations, which the game does not have yet."
 evidence = ["crates/nvsim-game/tests/save.rs#fn a_saved_and_loaded_game_has_the_same_hash", "crates/nvsim-game/src/save.rs#fn a_reference_keeps_its_place_when_the_plugins_change_order"]
 
 [[item]]
@@ -55,5 +55,5 @@ evidence = ["crates/nvsim-game/src/save.rs#fn a_load_leaves_nothing_of_the_game_
 [[item]]
 id = "small"
 title = "Keep saves small over a long game"
-status = "missing"
-notes = "Later. [documented] specs/original-faults/actorcause-save-growth.md C2, C3, C4."
+status = "partial"
+notes = "Later. [documented] specs/original-faults/actorcause-save-growth.md C2, C3, C4. Built: a save holds only what play changed of the plugins. Missing: taking out what is done, and a measurement over a long game."

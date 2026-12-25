@@ -8,26 +8,26 @@ notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2
 [[item]]
 id = "done_together"
 title = "Let every player finish objectives"
-status = "missing"
-notes = "First version. [documented] design decision P9."
+status = "partial"
+notes = "First version. [documented] design decision P9. Built: a stage that any player reaches is reached for all, once. Missing: a game that has quests."
 
 [[item]]
 id = "everyone_rewarded"
 title = "Give the full reward to everyone in the world"
-status = "missing"
-notes = "First version. [documented] design decision P9."
+status = "partial"
+notes = "First version. [documented] design decision P9. Built: what a quest gives goes in full to every player who is here. Missing: a game that has quests."
 
 [[item]]
 id = "one_pays"
 title = "Let the one who acted pay and take the harm"
-status = "missing"
-notes = "First version. [documented] design decision P9."
+status = "partial"
+notes = "First version. [documented] design decision P9. Built: what a quest script takes, comes from the player who acted. Missing: the harm, and a game that has quests."
 
 [[item]]
 id = "nobody_acted"
 title = "Work it out for each player when nobody acted"
-status = "missing"
-notes = "First version. [documented] design decision P17."
+status = "partial"
+notes = "First version. [documented] design decision P17. Built: without somebody who acted, each player pays. Missing: conditions and harm for each player by themselves, and a game that has quests."
 
 [[item]]
 id = "late_effects"

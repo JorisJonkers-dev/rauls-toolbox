@@ -28,8 +28,8 @@ evidence = ["engine/crates/nvengine/tests/contract.rs#fn the_program_follows_the
 [[item]]
 id = "crash_reports"
 title = "Writes crash reports and offers safe-mode start after a crash"
-status = "missing"
-notes = "[documented] docs/PLAN.md 8.5"
+status = "partial"
+notes = "[documented] docs/PLAN.md 8.5. Built: a panic is written into the run log. Missing: a report of its own, and the offer to start in safe mode."
 
 [[item]]
 id = "run_log"

@@ -8,20 +8,20 @@ notes = "Facts, sources and tests: docs/research/engine-map-actors-and-gameplay-
 [[item]]
 id = "greeting"
 title = "Greet the player and say goodbye"
-status = "missing"
-notes = "First version. [documented] GECK wiki 'Quest and Dialogue Tutorial' (a page on Fallout 3); crates/nvdata-records/layouts/fnv/info.json DATA."
+status = "partial"
+notes = "First version. [documented] GECK wiki 'Quest and Dialogue Tutorial' (a page on Fallout 3); crates/nvdata-records/layouts/fnv/info.json DATA. Built: a talk begins with the greeting and ends with a goodbye. Missing: a game that has talks."
 
 [[item]]
 id = "choices"
 title = "Offer what the player may say"
-status = "missing"
-notes = "First version. [documented] GECK wiki 'Quest and Dialogue Tutorial' (a page on Fallout 3); crates/nvdata-records/layouts/fnv/info.json TCLT, TCLF, NAME."
+status = "partial"
+notes = "First version. [documented] GECK wiki 'Quest and Dialogue Tutorial' (a page on Fallout 3); crates/nvdata-records/layouts/fnv/info.json TCLT, TCLF, NAME. Built: after a line the player chooses among the topics that are open. Missing: a game that has talks."
 
 [[item]]
 id = "answers"
 title = "Pick the answer of a character by conditions"
-status = "missing"
-notes = "First version. [documented] crates/nvdata-records/layouts/fnv/dial.json PNAM, INOA, INOM; crates/nvdata-records/layouts/fnv/info.json PNAM. [hypothesis] The first line in order whose conditions hold is said, unless it is marked as random."
+status = "partial"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/dial.json PNAM, INOA, INOM; crates/nvdata-records/layouts/fnv/info.json PNAM. [hypothesis] The first line in order whose conditions hold is said, unless it is marked as random. Built: that rule. Missing: the answers to most functions that conditions ask, and a game that has talks."
 
 [[item]]
 id = "skill_checks"
@@ -50,8 +50,8 @@ notes = "First version. [documented] crates/nvdata-records/layouts/fnv/dial.json
 [[item]]
 id = "repeats"
 title = "Say a line once, once a day or by chance"
-status = "missing"
-notes = "Later. [documented] crates/nvdata-records/layouts/fnv/info.json DATA."
+status = "partial"
+notes = "Later. [documented] crates/nvdata-records/layouts/fnv/info.json DATA. Built: a line is said once, or drawn by chance from its group. Missing: once a day, and a game that has talks."
 
 [[item]]
 id = "among_themselves"

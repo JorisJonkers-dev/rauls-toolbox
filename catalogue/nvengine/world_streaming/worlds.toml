@@ -9,8 +9,8 @@ notes = "How the set is tested, its numbers, its order and its sources: docs/res
 id = "world_cells"
 title = "Builds the playable world from its worlds and cells"
 aliases = ["world_streaming.features.world_cells"]
-status = "missing"
-notes = "Original: the outdoors is a grid of cells of 4096 by 4096 units, and a room or a building is a cell of its own [documented] GECK Wiki, GetExteriorCellState and OnLoad. Needs: Foundations: plugins (cells and worlds)."
+status = "partial"
+notes = "Original: the outdoors is a grid of cells of 4096 by 4096 units, and a room or a building is a cell of its own [documented] GECK Wiki, GetExteriorCellState and OnLoad. Built: worlds, rooms, cells and their land are read, and the ground is shown. Missing: a game in which one walks through it. Needs: Foundations: plugins (cells and worlds)."
 
 [[item]]
 id = "object_placement"
@@ -24,7 +24,7 @@ evidence = ["crates/nvsim-world/src/forms/reference.rs#fn a_record_becomes_a_ref
 id = "mod_changes_combined"
 title = "Shows the winning version of each object when several mods change a cell"
 status = "partial"
-notes = "Original: a later plugin replaces a record as a whole [hypothesis] general knowledge of the load order; settled by two plugins that change the same object, one its size and the later one its place. Ours: the winner comes from the shared load-order code, the same that Raul shows. Built: the winning record of each object and each placed reference. Missing: cells, which are not read yet. Needs: world_streaming.worlds.object_placement, Foundations: load order."
+notes = "Original: a later plugin replaces a record as a whole [hypothesis] general knowledge of the load order; settled by two plugins that change the same object, one its size and the later one its place. Ours: the winner comes from the shared load-order code, the same that Raul shows. Built: the winning record of each object and each placed reference. Missing: the same shown for a cell and its land. Needs: world_streaming.worlds.object_placement, Foundations: load order."
 evidence = ["crates/nvsim-core/src/form/table/tests.rs#fn a_form_is_made_from_the_winning_record", "crates/nvsim-world/src/forms/object.rs#fn the_last_plugin_that_changes_an_object_says_what_its_model_is"]
 
 [[item]]

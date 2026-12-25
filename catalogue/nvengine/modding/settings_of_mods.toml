@@ -8,14 +8,14 @@ notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2
 [[item]]
 id = "mod_pages"
 title = "Show the settings pages of mods in the pause menu"
-status = "missing"
-notes = "First version. [documented] specs/mcm/menu-protocol.md C4, C5, C8, C16, C28; specs/mcm/option-traits.md C1, C6, C8."
+status = "partial"
+notes = "First version. [documented] specs/mcm/menu-protocol.md C4, C5, C8, C16, C28; specs/mcm/option-traits.md C1, C6, C8. Built: the settings page gives every mod a page of its own. Missing: a way for a mod to declare its settings."
 
 [[item]]
 id = "option_kinds"
 title = "Offer switches, lists, sliders, keys and texts"
-status = "missing"
-notes = "First version. [documented] specs/mcm/option-traits.md C3, C8; specs/mcm/menu-protocol.md C32."
+status = "partial"
+notes = "First version. [documented] specs/mcm/option-traits.md C3, C8; specs/mcm/menu-protocol.md C32. Built: the settings page shows switches, sliders, lists and texts. Missing: keys as a kind of their own, and a way for a mod to declare its settings."
 
 [[item]]
 id = "mod_files"

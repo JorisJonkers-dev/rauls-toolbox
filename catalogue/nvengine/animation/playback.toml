@@ -32,14 +32,14 @@ notes = "First version. [documented] specs/knvse/animation-folders.md C7, C8."
 [[item]]
 id = "soft_changes"
 title = "Change softly from one animation into the next"
-status = "missing"
-notes = "First version. [documented] specs/knvse/text-keys.md C14. [documented] specs/original-faults/engine-bugs-tweaks-gameplay.md C1."
+status = "partial"
+notes = "First version. [documented] specs/knvse/text-keys.md C14. [documented] specs/original-faults/engine-bugs-tweaks-gameplay.md C1. Built: two poses go over into each other. Missing: playing them on a body in the game."
 
 [[item]]
 id = "upper_body"
 title = "Move the arms while the legs do something else"
-status = "missing"
-notes = "First version. [documented] specs/tweaks/settings-combat-2.md C1."
+status = "partial"
+notes = "First version. [documented] specs/tweaks/settings-combat-2.md C1. Built: a second animation moves its own bones only. Missing: playing them on a body in the game."
 
 [[item]]
 id = "speeds"
@@ -56,5 +56,5 @@ notes = "First version. [documented] crates/nvdata-records/layouts/fnv/idle.json
 [[item]]
 id = "no_frame_link"
 title = "Play at the same speed at any frame rate"
-status = "missing"
-notes = "First version. [documented] specs/original-faults/timing-and-stutter.md C2."
+status = "partial"
+notes = "First version. [documented] specs/original-faults/timing-and-stutter.md C2. Built: a pose follows from the time and the speed in the file, not from a count of frames. Missing: playing it in the game."

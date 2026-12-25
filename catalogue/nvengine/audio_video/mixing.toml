@@ -8,20 +8,20 @@ notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2
 [[item]]
 id = "groups"
 title = "Set the loudness of effects, voice, music, radio and steps"
-status = "missing"
-notes = "First version. [documented] specs/script/jip-recipes-and-sounds.md C13; official manual page 24."
+status = "partial"
+notes = "First version. [documented] specs/script/jip-recipes-and-sounds.md C13; official manual page 24. Built: a volume for everything and one for each of effects, voices, music and interface. Missing: radio and steps of their own, and a program that plays a game."
 
 [[item]]
 id = "importance"
 title = "Drop the least important sounds when there are too many"
-status = "missing"
-notes = "First version. [documented] crates/nvdata-records/layouts/fnv/soun.json HNAM; docs/design/engine-side.md."
+status = "partial"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/soun.json HNAM; docs/design/engine-side.md. Built: with too many sounds the most important and then the loudest are heard. Missing: a program that plays a game."
 
 [[item]]
 id = "many_shots"
 title = "Keep many sounds at once from stopping the game"
-status = "missing"
-notes = "First version. [documented] specs/original-faults/engine-bugs-jip-jg-ttw.md C9."
+status = "partial"
+notes = "First version. [documented] specs/original-faults/engine-bugs-jip-jg-ttw.md C9. Built: in tests, ten thousand sounds at once leave the engine running. Missing: a program that plays a game."
 
 [[item]]
 id = "rooms"
@@ -32,8 +32,8 @@ notes = "Later. [documented] crates/nvdata-records/layouts/fnv/cell.json XCAS; c
 [[item]]
 id = "pause"
 title = "Quiet the world in menus and when the window loses the focus"
-status = "missing"
-notes = "First version. [documented] specs/tweaks/settings-misc.md C3."
+status = "partial"
+notes = "First version. [documented] specs/tweaks/settings-misc.md C3. Built: a pause that holds effects and voices while music and menus go on. Missing: menus and the window that call it."
 
 [[item]]
 id = "device_change"

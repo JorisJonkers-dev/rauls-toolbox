@@ -20,9 +20,9 @@ notes = "First version. [documented] specs/mcm/commands.md C3; specs/knvse/text-
 [[item]]
 id = "missing_function"
 title = "Go on when a function is missing, and say so once"
-status = "missing"
+status = "partial"
 origin = "ours"
-notes = "First version. [documented] docs/design/code-mods.md."
+notes = "First version. [documented] docs/design/code-mods.md. Built: a script that calls a function without a body stops there, the others go on, and it is named at the first, tenth and hundredth time. Missing: going on inside the script."
 
 [[item]]
 id = "values_on_things"

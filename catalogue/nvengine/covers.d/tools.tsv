@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The features of tools that a test shows (docs/testing.md).
+test	covers
+crates/nvsim-game/tests/replay.rs::a_replay_gives_the_committed_hashes	tools.test_control.replay
+engine/crates/nvengine-input/src/plugin.rs::a_recording_has_the_tick_of_every_change_and_is_heard_instead_of_the_devices	tools.test_control.replay
