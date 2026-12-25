@@ -54,8 +54,9 @@ active Profile. One that changes something shows what it would do and asks `Go o
   comparing the SHA-256 of each tracked file. `discard` and `revert` put a version's files back after a snapshot of the
   present state, and build the Staging tree again when there is one. The plan names each file that is put back, removed or
   brought back, and the Mods of the version that the Instance no longer has; the outcome names the snapshot that
-  `raul backup restore` takes to bring the state before back. They hold the Instance lock and refuse while the game runs. No
-  version command is a change of the history, so `raul instance undo` does not take one back.
+  `raul backup restore` takes to bring the state before back. The Profile then still counts as on the version it went to, so
+  save it as a new version; `update` would put it in the place of that one. `discard` and `revert` hold the Instance lock and
+  refuse while the game runs. No version command is a change of the history, so `raul instance undo` does not take one back.
   The list is `<instance>/.raul/versions/<profile>.json`.
 - `update` moves the version to the present state, and what it was before is gone for good. When the version has the setup
   that was recorded as stable and the Mods or plugins differ now, `update` refuses (exit 2) unless `--replace-stable` is given;

@@ -9,7 +9,7 @@ plugins of the Profile and their Load order. Every change is journaled, so `raul
 
 ## State
 
-Built. `raul mods` has every command of `nvmod mods` except `category set`, which only the older command has. The
+Built. `raul mods` has every command of `nvmod mods`. The
 `mods` commands do not change the Load order: sort it afterwards ([Load order sorting](load-order-sorting.md)), or
 change it by hand with `raul plugins`.
 
@@ -30,6 +30,7 @@ raul mods rename "Pretty Rocks" "Stones"
 raul mods clone Stones --to "Stones copy"           # --hardlink
 raul mods hide Stones textures/rock01.txt           # raul mods unhide undoes it
 raul mods note Stones "from the old list"
+raul mods category set Stones "Models and Textures" 5   # by name or number, the main one first; none clears them
 raul mods remove "Stones copy"                      # --force
 raul mods unlisted                                  # folders the Profile does not list
 raul mods adopt "Stray Folder" --enabled --top
@@ -46,7 +47,7 @@ the command refuses (exit 2) unless one of the two is given. An assistant that u
 these commands and cannot apply them.
 
 The older commands `nvmod mods` and `nvmod plugins` still exist and follow the same rules. They take the folder of the
-Instance (`--instance <dir>`) and do not ask; `nvmod mods category set <mod> <id>...` exists only there.
+Instance (`--instance <dir>`) and do not ask, and `nvmod mods category set` takes numbers only.
 
 `list` prints one line per entry: the position, `+` enabled, `-` disabled or `*` for others, the name, and
 `(separator)` or `(folder missing)` where it applies.
@@ -74,7 +75,10 @@ Instance (`--instance <dir>`) and do not ask; `nvmod mods category set <mod> <id
 - `remove` moves the folder to `.nvmod/trash`. It is refused when active Plugins of other Mods need a Plugin of
   the Mod, unless `--force`. `rename`, `clone` and `create` refuse a name that exists, and a name that ends in
   `_separator`. A clone whose name ends in `backup` is a backup and is not listed. `hide` renames a file of the Mod to `<name>.mohidden` (`meta.ini` cannot be hidden).
-- `nvmod mods category set <mod> <id>...` is refused when an id is not in the Instance's `categories.dat`.
+- `category set` replaces the categories of a Mod and changes nothing else of it. The categories that exist are those in the
+  `categories.dat` of the Instance, the file that Mod Organizer 2 keeps them in. Another one is refused (exit 2) and the
+  answer names those there are. Without that file no category can be set. A name that two categories have is refused too:
+  give the number.
 - A note or a category is refused (exit 2) when the `meta.ini` of the Mod is there and cannot be read: writing it again
   would lose what it holds.
 - `adopt` lists an installed folder that `modlist.txt` lacks, disabled and at the bottom unless `--enabled` or a place
@@ -85,7 +89,6 @@ Instance (`--instance <dir>`) and do not ask; `nvmod mods category set <mod> <id
 
 ## Limits and known faults
 
-- `raul mods category set` does not exist yet: no job reads the categories that the Instance knows.
 - The commands work on one Profile at a time (`--profile`, else the only one there is); only separators have
   `--all-profiles`.
 - Priority is by Mod. Choosing one mod's files for one kind of thing in the world, whatever the priority, is

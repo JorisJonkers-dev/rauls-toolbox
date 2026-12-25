@@ -12,7 +12,7 @@ One line per page, sorted by title.
 - [Damaged files](damaged-files.md): what the readers of game files, plugins, saves, textures, meshes and lists do with a file that is damaged, cut off or made to do harm.
 - [Development lab](lab.md): a small command line (`lab`) and tool server that make synthetic plugins and check an engine, keeping results outside the repository.
 - [Editing the Plugin list by hand](plugin-order.md): list the Plugins of a Profile, turn them on and off, move one, or hold one at a place in the Load order.
-- [Engines, saved versions and stable points](engines-and-versions.md): choose and update the engine program, save and restore versions of a Profile, mark a stable point, update the LOOT rules, and keep Raul's add-ons (`raul-legacy engine`, `versions`, `stable`, `loot rules`, `addons`).
+- [Engines, saved versions and stable points](engines-and-versions.md): save and restore versions of a Profile and mark a stable point (`raul profile versions`, `raul profile stable`); choose and update the engine program, update the LOOT rules, and keep Raul's add-ons (`raul-legacy engine`, `loot rules`, `addons`).
 - [Feature catalogues](feature-catalogues.md): list what each program must do, tag the tests that prove it, and count how far each product is.
 - [Finding the game and the Toolbox settings](game-discovery.md): find the game copies on this machine, check the free space, and keep the folders Raul needs (`raul game find`, `raul config`, `raul-legacy detect`, `raul-legacy space`).
 - [Game display and options settings](game-settings.md): show and change a Profile's display settings and game options in the INI files the game reads (`raul settings display`, `raul settings game`).

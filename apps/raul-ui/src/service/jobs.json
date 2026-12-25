@@ -1079,7 +1079,7 @@
         "window",
         "mcp"
       ],
-      "help": "Removes old snapshots of a Profile. The newest --keep snapshots stay, and so does every snapshot younger than --days days and every pinned one. A removed snapshot is gone: there is no undo. The command shows which snapshots it would remove and asks first; --yes does not ask and --dry-run only shows.",
+      "help": "Removes old snapshots of a Profile. What stays is the newest --keep snapshots, the newest snapshot of each of the last --days days (today is the first of them), and every pinned one. The other snapshots of those days go too: with --keep 1 --days 14, a day with five snapshots keeps one. Without the two options the Instance says how many. A removed snapshot is gone: there is no undo. The command shows which snapshots it would remove and asks first; --yes does not ask and --dry-run only shows.",
       "name": "backup_prune",
       "outcome_schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1124,7 +1124,7 @@
             "window",
             "mcp"
           ],
-          "help": "Also keep every snapshot that is younger than this many days. Without it, the number the Instance is set to.",
+          "help": "Also keep the newest snapshot of each of the last this many days, today included; the others of those days go.\nWithout it, the number the Instance is set to.",
           "kind": "integer",
           "long": "days",
           "name": "days",
@@ -1186,7 +1186,7 @@
         "properties": {
           "days": {
             "default": null,
-            "description": "Also keep every snapshot that is younger than this many days. Without it, the number the Instance is set to.",
+            "description": "Also keep the newest snapshot of each of the last this many days, today included; the others of those days go.\nWithout it, the number the Instance is set to.",
             "format": "uint64",
             "minimum": 0,
             "type": [
@@ -4016,12 +4016,12 @@
         "cli",
         "window"
       ],
-      "help": "Makes an Instance from one Profile of a Mod Organizer 2 instance: its Mods, its Mod list and its Load order. The Mod Organizer 2 instance (--mo2) and the copy of the game (--game) are only read. The new Instance goes to the folder the settings give for the name (--instance, or the current Instance), which must not exist yet and must not lie inside the Mod Organizer 2 instance. Files become hard links where the disk allows it, and copies otherwise or with --copy. The command shows what it would do and asks first. Exit code 1 when the files of the Profile contradict each other, 2 when the folders do not allow it; nothing was written in both cases.",
+      "help": "Makes an Instance from one Profile of a Mod Organizer 2 instance: its Mods, its Mod list and its Load order. The Mod Organizer 2 instance (--mo2) and the copy of the game (--game) are only read. The new Instance goes to the folder the settings give for the name (--instance, or the current Instance), which must not exist yet and must not lie inside the Mod Organizer 2 instance. Files become hard links where the disk allows it, and copies otherwise or with --copy. The command first reads the Profile and shows what it would bring over and what not, and asks; --yes does not ask and --dry-run only shows. Exit code 2 when the files of the Profile contradict each other, which the command names before it asks, or when the folders do not allow it; nothing was written in both cases.",
       "name": "instance_import_mo2",
       "outcome_schema": {
         "$defs": {
           "ImportFinding": {
-            "description": "Something that the import could not bring over, or two files of the Profile that contradict each other.",
+            "description": "Something that the import does not bring over.",
             "properties": {
               "code": {
                 "description": "The stable identifier of the finding.",
@@ -4032,7 +4032,7 @@
                 "type": "string"
               },
               "severity": {
-                "description": "How serious it is: `info`, `warning` or `error`.",
+                "description": "How serious it is: `info` or `warning`.",
                 "type": "string"
               },
               "subject": {
@@ -4066,7 +4066,7 @@
             "type": "array"
           },
           "findings": {
-            "description": "What was left out, or, when nothing was imported, where the files of the Profile contradict each other.",
+            "description": "What was left out.",
             "items": {
               "$ref": "#/$defs/ImportFinding"
             },
@@ -4075,10 +4075,6 @@
           "folder": {
             "description": "The folder of the new Instance.",
             "type": "string"
-          },
-          "imported": {
-            "description": "Whether the Profile was imported. When not, its files contradict each other and nothing was written.",
-            "type": "boolean"
           },
           "linked": {
             "description": "How many files are hard links to the files of Mod Organizer 2.",
@@ -4105,16 +4101,13 @@
           },
           "profile": {
             "description": "The Profile that was imported.",
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           }
         },
         "required": [
-          "imported",
           "name",
           "folder",
+          "profile",
           "mods",
           "enabled_mods",
           "load_order",
@@ -10722,7 +10715,7 @@
         "window",
         "mcp"
       ],
-      "help": "Reads every file of generated LOD again and checks it: the blocks, their textures, the names and the settings of the worlds. Without a folder it checks the LOD that was generated for a Profile. With --reference it also compares the folder with another one: the names, the blocks, the water and the heights. The exit code is 1 when it finds an error, or a difference that is not accepted. It reads only. It says that the files are well formed, not that the game draws them well.",
+      "help": "Reads every file of generated LOD again and checks it: the blocks, their textures, the names and the settings of the worlds. The files in an archive are checked too, and nothing is unpacked for it. Without a folder it checks the LOD that was generated for a Profile. With --reference it also compares the folder with another one: the names, the blocks, the water and the heights. The exit code is 1 when it finds an error, or a difference that is not accepted, and 2 when the folder holds no LOD. It reads only. It says that the files are well formed, not that the game draws them well.",
       "name": "lod_verify",
       "outcome_schema": {
         "$defs": {
@@ -15147,6 +15140,159 @@
         "window",
         "mcp"
       ],
+      "help": "Sets the categories of a Mod to the ones given, by name or by number, the main one first. The categories that it had are replaced; without any it has none. The Instance knows its categories from the `categories.dat` of Mod Organizer 2, and another category is refused. Nothing but the category of the Mod changes. The command shows what it would change and asks first; --yes does not ask and --dry-run only shows. One undo takes the change back.",
+      "name": "mods_category_set",
+      "outcome_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What a job that changes an Instance did.",
+        "properties": {
+          "changes": {
+            "description": "What was changed, one line each. Empty when there was nothing to change.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "profile": {
+            "description": "The Profile that was changed, when the change was to one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "report": {
+            "description": "The whole report of the change, as the rules of the mod manager return it."
+          },
+          "undo": {
+            "description": "Whether the change is in the journal of the Instance, so that one undo takes it back.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "changes",
+          "undo",
+          "report"
+        ],
+        "title": "Changed",
+        "type": "object"
+      },
+      "page": "mod-list-and-priority",
+      "params": [
+        {
+          "default": [],
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The categories, each by its name or its number, the main one first. Without any, the Mod gets none.",
+          "kind": "text",
+          "long": "categories",
+          "name": "categories",
+          "place": 2,
+          "repeated": true,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The Mod, by the name of its folder.",
+          "kind": "text",
+          "long": "name",
+          "name": "name",
+          "place": 1,
+          "repeated": false,
+          "required": true
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+          "kind": "text",
+          "long": "profile",
+          "name": "profile",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "mods",
+        "category",
+        "set"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `mods category set` is asked.",
+        "properties": {
+          "categories": {
+            "default": [],
+            "description": "The categories, each by its name or its number, the main one first. Without any, the Mod gets none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "The Mod, by the name of its folder.",
+            "type": "string"
+          },
+          "profile": {
+            "default": null,
+            "description": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "CategorySetRequest",
+        "type": "object"
+      },
+      "summary": "Set the categories of a Mod.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
       "help": "Copies the folder of a Mod. Without --to the copy is called `<name> backup`; a copy with such a name is a backup and is not listed in the Mod list. --hardlink makes hard links where the disk allows it. The command shows what it would change and asks first; --yes does not ask and --dry-run only shows. One undo takes the change back.",
       "name": "mods_clone",
       "outcome_schema": {
@@ -15317,7 +15463,7 @@
         "window",
         "mcp"
       ],
-      "help": "Shows every file that more than one enabled Mod of a Profile has, or a Mod and the game, and whose copy the game will see: the one of the Mod with the highest priority. Each Mod is listed with how many files it wins and loses. --only shows what involves one Mod, and --archives adds the archives. It reads only; change the outcome with `raul mods reorder` or `raul mods hide`.",
+      "help": "Shows every file that more than one enabled Mod of a Profile has, or a Mod and the game, and whose copy the game will see: the one of the Mod with the highest priority. Each Mod is listed with how many files it wins and loses. --only shows what involves one Mod. --archives adds the archives that the game loads, and the files in them that another source has too. It reads only; change the outcome with `raul mods reorder` or `raul mods hide`.",
       "name": "mods_conflicts",
       "outcome_schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -15361,7 +15507,7 @@
             "window",
             "mcp"
           ],
-          "help": "Also say which archives load, and where an archive collides with a loose file or another archive.",
+          "help": "Also show the archives that the game loads, and the files in them that another source has too.",
           "kind": "switch",
           "long": "archives",
           "name": "archives",
@@ -15423,7 +15569,7 @@
         "properties": {
           "archives": {
             "default": false,
-            "description": "Also say which archives load, and where an archive collides with a loose file or another archive.",
+            "description": "Also show the archives that the game loads, and the files in them that another source has too.",
             "type": "boolean"
           },
           "instance": {
@@ -24450,6 +24596,116 @@
         "window",
         "mcp"
       ],
+      "help": "Places the settings files, the plugin lists and the saves of a Profile where the game reads them in the Wine prefix of the Instance, as each start of the game does. It is for a program that you start in that prefix yourself; `raul profile finish` collects afterwards what it changed. What the game changed since the last time is collected first, and files of your own are kept beside the Instance. The command shows each file and asks first; --yes does not ask and --dry-run only shows. Exit code 2 when the Instance has no Wine prefix yet, as before the first start and on Windows, or while the game runs.",
+      "name": "profile_apply",
+      "outcome_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What `profile apply` or `profile finish` did.",
+        "properties": {
+          "changes": {
+            "description": "What was changed, one line each. Empty when there was nothing to change.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "notes": {
+            "description": "What was left alone, and why.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "profile": {
+            "description": "The Profile that is in the Wine prefix. None when none is.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "report": {
+            "description": "The whole report."
+          }
+        },
+        "required": [
+          "changes",
+          "notes",
+          "report"
+        ],
+        "title": "PrefixChanged",
+        "type": "object"
+      },
+      "page": "profile-launch",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+          "kind": "text",
+          "long": "profile",
+          "name": "profile",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "profile",
+        "apply"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `profile apply` is asked.",
+        "properties": {
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "profile": {
+            "default": null,
+            "description": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "title": "ProfileApplyRequest",
+        "type": "object"
+      },
+      "summary": "Place a Profile in the Wine prefix of the Instance.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
       "help": "Copies a Profile to a new one: its Mod list, its Load order and its settings files, and with --with-saves its saves. It never copies a Mod. The command shows what it would do and asks first; --yes does not ask and --dry-run only shows. Exit code 2 when the name is taken or not usable, or while the game or Mod Organizer 2 runs.",
       "name": "profile_copy",
       "outcome_schema": {
@@ -24783,6 +25039,94 @@
         "type": "object"
       },
       "summary": "Move a Profile to the trash.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Copies back what the game or another program changed in the settings files and the plugin lists in the Wine prefix, into the Profile that `raul profile apply` or the last start of the game placed there. Saves need no copy: the game writes them where they belong. The command shows each file and asks first; --yes does not ask and --dry-run only shows. Exit code 2 when the Instance has no Wine prefix yet, or while the game runs.",
+      "name": "profile_finish",
+      "outcome_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What `profile apply` or `profile finish` did.",
+        "properties": {
+          "changes": {
+            "description": "What was changed, one line each. Empty when there was nothing to change.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "notes": {
+            "description": "What was left alone, and why.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "profile": {
+            "description": "The Profile that is in the Wine prefix. None when none is.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "report": {
+            "description": "The whole report."
+          }
+        },
+        "required": [
+          "changes",
+          "notes",
+          "report"
+        ],
+        "title": "PrefixChanged",
+        "type": "object"
+      },
+      "page": "profile-launch",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "profile",
+        "finish"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `profile finish` is asked.",
+        "properties": {
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "title": "ProfileFinishRequest",
+        "type": "object"
+      },
+      "summary": "Collect what the game changed in the Wine prefix into its Profile.",
       "tool_set": "player"
     },
     {
@@ -25355,6 +25699,342 @@
         "window",
         "mcp"
       ],
+      "help": "Remembers that the Profile runs well as it is now, so that `raul profile stable revert` can take it back to here. It takes your word for it and tests nothing. A Profile has one stable point: the one before is forgotten. The command shows what it would do and asks first; --yes does not ask and --dry-run only shows.",
+      "name": "profile_stable_record",
+      "outcome_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What a job that changes an Instance did.",
+        "properties": {
+          "changes": {
+            "description": "What was changed, one line each. Empty when there was nothing to change.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "profile": {
+            "description": "The Profile that was changed, when the change was to one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "report": {
+            "description": "The whole report of the change, as the rules of the mod manager return it."
+          },
+          "undo": {
+            "description": "Whether the change is in the journal of the Instance, so that one undo takes it back.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "changes",
+          "undo",
+          "report"
+        ],
+        "title": "Changed",
+        "type": "object"
+      },
+      "page": "engines-and-versions",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+          "kind": "text",
+          "long": "profile",
+          "name": "profile",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "profile",
+        "stable",
+        "record"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What the commands of `profile stable` are asked.",
+        "properties": {
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "profile": {
+            "default": null,
+            "description": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "title": "StableRequest",
+        "type": "object"
+      },
+      "summary": "Record that a Profile is stable as it is now.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Undoes every change to the Instance since the Profile was recorded as stable, the newest first, as `raul instance undo` does one at a time. An undone change can only be made again by hand. The command shows what it would do and asks first; --yes does not ask and --dry-run only shows. Exit code 2 when the Profile has no stable point, or cannot be taken back to it: a change since belongs to another Profile, or the history no longer reaches it.",
+      "name": "profile_stable_revert",
+      "outcome_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What a job that changes an Instance did.",
+        "properties": {
+          "changes": {
+            "description": "What was changed, one line each. Empty when there was nothing to change.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "profile": {
+            "description": "The Profile that was changed, when the change was to one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "report": {
+            "description": "The whole report of the change, as the rules of the mod manager return it."
+          },
+          "undo": {
+            "description": "Whether the change is in the journal of the Instance, so that one undo takes it back.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "changes",
+          "undo",
+          "report"
+        ],
+        "title": "Changed",
+        "type": "object"
+      },
+      "page": "engines-and-versions",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+          "kind": "text",
+          "long": "profile",
+          "name": "profile",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "profile",
+        "stable",
+        "revert"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What the commands of `profile stable` are asked.",
+        "properties": {
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "profile": {
+            "default": null,
+            "description": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "title": "StableRequest",
+        "type": "object"
+      },
+      "summary": "Take a Profile back to where it was recorded as stable.",
+      "tool_set": "player"
+    },
+    {
+      "changes": false,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Shows the last time that `raul profile stable record` recorded a Profile as stable, and every change since that `raul profile stable revert` would undo. It says why when the Profile cannot be taken back. It reads only.",
+      "name": "profile_stable_show",
+      "outcome_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "The stable point of a Profile.",
+        "properties": {
+          "problem": {
+            "description": "Why the Profile cannot be taken back to it. None when it can.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "profile": {
+            "description": "The Profile.",
+            "type": "string"
+          },
+          "recorded_at": {
+            "description": "When it was recorded as stable, in seconds since 1970. None when it never was.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "same_setup": {
+            "description": "Whether the Mods and plugins of now are those of the stable point. None when that is not known.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "since": {
+            "description": "The changes since, the newest first: what `profile stable revert` undoes.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "profile",
+          "since"
+        ],
+        "title": "StableShown",
+        "type": "object"
+      },
+      "page": "engines-and-versions",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+          "kind": "text",
+          "long": "profile",
+          "name": "profile",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "profile",
+        "stable",
+        "show"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What the commands of `profile stable` are asked.",
+        "properties": {
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "profile": {
+            "default": null,
+            "description": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "title": "StableRequest",
+        "type": "object"
+      },
+      "summary": "Show when a Profile was recorded as stable, and what changed since.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
       "help": "Builds the Staging tree of a Profile: the files of the game and of the enabled Mods as one folder, the way the game will see them. A file that several Mods have comes from the Mod of the highest priority. Files are hard links where the disk allows it, and copies otherwise or with --copy. Only what differs from the last time is changed, unless --full builds the whole tree again. The old tree stays until the new one is complete. The game and the Mods are only read. The command shows what it would do and asks first; --yes does not ask and --dry-run only shows.",
       "name": "profile_stage",
       "outcome_schema": {
@@ -25521,6 +26201,832 @@
         "type": "object"
       },
       "summary": "Build the Staging tree of a Profile.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Deletes a version with its snapshot. It is gone for good. The Profile stays as it is, and the version that it is on is refused. The command shows what it would do and asks first; --yes does not ask and --dry-run only shows.",
+      "name": "profile_versions_delete",
+      "outcome_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What a job that changes an Instance did.",
+        "properties": {
+          "changes": {
+            "description": "What was changed, one line each. Empty when there was nothing to change.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "profile": {
+            "description": "The Profile that was changed, when the change was to one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "report": {
+            "description": "The whole report of the change, as the rules of the mod manager return it."
+          },
+          "undo": {
+            "description": "Whether the change is in the journal of the Instance, so that one undo takes it back.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "changes",
+          "undo",
+          "report"
+        ],
+        "title": "Changed",
+        "type": "object"
+      },
+      "page": "engines-and-versions",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the version, or its id. Upper and lower case are the same in a name.",
+          "kind": "text",
+          "long": "name",
+          "name": "name",
+          "place": 1,
+          "repeated": false,
+          "required": true
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+          "kind": "text",
+          "long": "profile",
+          "name": "profile",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "profile",
+        "versions",
+        "delete"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `profile versions revert` and `profile versions delete` are asked.",
+        "properties": {
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "The name of the version, or its id. Upper and lower case are the same in a name.",
+            "type": "string"
+          },
+          "profile": {
+            "default": null,
+            "description": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "VersionRequest",
+        "type": "object"
+      },
+      "summary": "Delete a saved version of a Profile.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Puts the lists and the settings files of a Profile back as the version has them that the Profile is on. No Mod is changed or removed. The state of now is kept as a new snapshot first, so `raul backup restore` brings it back. The command shows what it would do and asks first; --yes does not ask and --dry-run only shows. Exit code 2 when the Profile is on no version, or while the game runs.",
+      "name": "profile_versions_discard",
+      "outcome_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What a job that changes an Instance did.",
+        "properties": {
+          "changes": {
+            "description": "What was changed, one line each. Empty when there was nothing to change.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "profile": {
+            "description": "The Profile that was changed, when the change was to one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "report": {
+            "description": "The whole report of the change, as the rules of the mod manager return it."
+          },
+          "undo": {
+            "description": "Whether the change is in the journal of the Instance, so that one undo takes it back.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "changes",
+          "undo",
+          "report"
+        ],
+        "title": "Changed",
+        "type": "object"
+      },
+      "page": "engines-and-versions",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+          "kind": "text",
+          "long": "profile",
+          "name": "profile",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "profile",
+        "versions",
+        "discard"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `profile versions list` and `profile versions discard` are asked.",
+        "properties": {
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "profile": {
+            "default": null,
+            "description": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "title": "VersionsRequest",
+        "type": "object"
+      },
+      "summary": "Drop what changed in a Profile since its version.",
+      "tool_set": "player"
+    },
+    {
+      "changes": false,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Lists the versions of a Profile that were saved: when, how many Mods and plugins each has, and how large its snapshot is. A star marks the version that the Profile is on, and `stable` the one with the setup that was recorded as stable. The first line says whether the Profile changed since its version, and in which files. It reads only.",
+      "name": "profile_versions_list",
+      "outcome_schema": {
+        "$defs": {
+          "FileDifference": {
+            "description": "How a file of the Profile differs from a version.",
+            "properties": {
+              "file": {
+                "description": "The file, relative to the folder of the Profile.",
+                "type": "string"
+              },
+              "how": {
+                "description": "`added`, `changed` or `removed` since the version.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "file",
+              "how"
+            ],
+            "type": "object"
+          },
+          "VersionLine": {
+            "description": "A saved version.",
+            "properties": {
+              "bytes": {
+                "description": "The size of its snapshot in bytes.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "current": {
+                "description": "Whether the Profile is on it.",
+                "type": "boolean"
+              },
+              "enabled": {
+                "description": "How many of them are enabled.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "id": {
+                "description": "Its id, which never changes.",
+                "type": "string"
+              },
+              "mods": {
+                "description": "How many Mods it lists.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "name": {
+                "description": "Its name.",
+                "type": "string"
+              },
+              "plugins": {
+                "description": "How many plugins are active in it.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "saved_at": {
+                "description": "When it was saved or last updated, in seconds since 1970.",
+                "format": "int64",
+                "type": "integer"
+              },
+              "stable": {
+                "description": "Whether it has the Mods and plugins that were recorded as stable.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "saved_at",
+              "current",
+              "stable",
+              "mods",
+              "enabled",
+              "plugins",
+              "bytes"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "The versions of a Profile.",
+        "properties": {
+          "changed": {
+            "description": "Whether the Profile changed since that version. None when it is on none.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "current": {
+            "description": "The name of the version it is on. None before the first one is saved.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "differences": {
+            "description": "The files that differ from that version.",
+            "items": {
+              "$ref": "#/$defs/FileDifference"
+            },
+            "type": "array"
+          },
+          "profile": {
+            "description": "The Profile.",
+            "type": "string"
+          },
+          "versions": {
+            "description": "The versions, the oldest first.",
+            "items": {
+              "$ref": "#/$defs/VersionLine"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "profile",
+          "differences",
+          "versions"
+        ],
+        "title": "VersionsListed",
+        "type": "object"
+      },
+      "page": "engines-and-versions",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+          "kind": "text",
+          "long": "profile",
+          "name": "profile",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "profile",
+        "versions",
+        "list"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `profile versions list` and `profile versions discard` are asked.",
+        "properties": {
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "profile": {
+            "default": null,
+            "description": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "title": "VersionsRequest",
+        "type": "object"
+      },
+      "summary": "List the saved versions of a Profile.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Puts the lists and the settings files of a Profile back as a version has them, and the Profile is on that version then. No Mod is changed or removed; the command names the Mods of the version that the Instance no longer has. The state of now is kept as a new snapshot first, so `raul backup restore` brings it back. The command shows what it would do and asks first; --yes does not ask and --dry-run only shows. Exit code 2 when there is no such version, or while the game runs.",
+      "name": "profile_versions_revert",
+      "outcome_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What a job that changes an Instance did.",
+        "properties": {
+          "changes": {
+            "description": "What was changed, one line each. Empty when there was nothing to change.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "profile": {
+            "description": "The Profile that was changed, when the change was to one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "report": {
+            "description": "The whole report of the change, as the rules of the mod manager return it."
+          },
+          "undo": {
+            "description": "Whether the change is in the journal of the Instance, so that one undo takes it back.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "changes",
+          "undo",
+          "report"
+        ],
+        "title": "Changed",
+        "type": "object"
+      },
+      "page": "engines-and-versions",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the version, or its id. Upper and lower case are the same in a name.",
+          "kind": "text",
+          "long": "name",
+          "name": "name",
+          "place": 1,
+          "repeated": false,
+          "required": true
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+          "kind": "text",
+          "long": "profile",
+          "name": "profile",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "profile",
+        "versions",
+        "revert"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `profile versions revert` and `profile versions delete` are asked.",
+        "properties": {
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "The name of the version, or its id. Upper and lower case are the same in a name.",
+            "type": "string"
+          },
+          "profile": {
+            "default": null,
+            "description": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "VersionRequest",
+        "type": "object"
+      },
+      "summary": "Take a Profile back to a saved version.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Keeps the Profile as it is now under a name: its Mod list, its Load order, its settings files and its switches, but no Mod and no saved game. The Profile is on that version then. A version stays until it is deleted; `raul backup prune` leaves it alone. The command shows what it would do and asks first; --yes does not ask and --dry-run only shows. Exit code 2 when the name is taken or not usable.",
+      "name": "profile_versions_save",
+      "outcome_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What a job that changes an Instance did.",
+        "properties": {
+          "changes": {
+            "description": "What was changed, one line each. Empty when there was nothing to change.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "profile": {
+            "description": "The Profile that was changed, when the change was to one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "report": {
+            "description": "The whole report of the change, as the rules of the mod manager return it."
+          },
+          "undo": {
+            "description": "Whether the change is in the journal of the Instance, so that one undo takes it back.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "changes",
+          "undo",
+          "report"
+        ],
+        "title": "Changed",
+        "type": "object"
+      },
+      "page": "engines-and-versions",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the new version, at most 60 characters. No other version of the Profile has it.",
+          "kind": "text",
+          "long": "name",
+          "name": "name",
+          "place": 1,
+          "repeated": false,
+          "required": true
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+          "kind": "text",
+          "long": "profile",
+          "name": "profile",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "profile",
+        "versions",
+        "save"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `profile versions save` is asked.",
+        "properties": {
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "The name of the new version, at most 60 characters. No other version of the Profile has it.",
+            "type": "string"
+          },
+          "profile": {
+            "default": null,
+            "description": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "VersionSaveRequest",
+        "type": "object"
+      },
+      "summary": "Save a Profile as a named version.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Changes the version that the Profile is on to the Profile as it is now. What the version was before is gone for good. A version with the setup that was recorded as stable is only updated to other Mods or plugins with --replace-stable, and its old snapshot stays. The command shows what it would do and asks first; --yes does not ask and --dry-run only shows. Exit code 2 when the Profile is on no version.",
+      "name": "profile_versions_update",
+      "outcome_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What a job that changes an Instance did.",
+        "properties": {
+          "changes": {
+            "description": "What was changed, one line each. Empty when there was nothing to change.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "profile": {
+            "description": "The Profile that was changed, when the change was to one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "report": {
+            "description": "The whole report of the change, as the rules of the mod manager return it."
+          },
+          "undo": {
+            "description": "Whether the change is in the journal of the Instance, so that one undo takes it back.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "changes",
+          "undo",
+          "report"
+        ],
+        "title": "Changed",
+        "type": "object"
+      },
+      "page": "engines-and-versions",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+          "kind": "text",
+          "long": "profile",
+          "name": "profile",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": false,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Update the version also when it is the setup that was recorded as stable.",
+          "kind": "switch",
+          "long": "replace-stable",
+          "name": "replace_stable",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "profile",
+        "versions",
+        "update"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `profile versions update` is asked.",
+        "properties": {
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "profile": {
+            "default": null,
+            "description": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "replace_stable": {
+            "default": false,
+            "description": "Update the version also when it is the setup that was recorded as stable.",
+            "type": "boolean"
+          }
+        },
+        "title": "VersionUpdateRequest",
+        "type": "object"
+      },
+      "summary": "Make the version of a Profile what the Profile is now.",
       "tool_set": "player"
     },
     {

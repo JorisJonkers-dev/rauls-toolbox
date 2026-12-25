@@ -232,7 +232,7 @@ export interface BackupPinOutcome {
 
 /** What `backup prune` is asked. */
 export interface BackupPruneRequest {
-  /** Also keep every snapshot that is younger than this many days. Without it, the number the Instance is set to. */
+  /** Also keep the newest snapshot of each of the last this many days, today included; the others of those days go. Without it, the number the Instance is set to. */
   days?: number | null
   /** The name of the Instance. Without it, the current Instance. */
   instance?: string | null
@@ -812,13 +812,13 @@ export interface InstanceImportMo2Request {
   profile?: string | null
 }
 
-/** Something that the import could not bring over, or two files of the Profile that contradict each other. */
+/** Something that the import does not bring over. */
 export interface InstanceImportMo2OutcomeImportFinding {
   /** The stable identifier of the finding. */
   code: string
   /** What was found. */
   message: string
-  /** How serious it is: `info`, `warning` or `error`. */
+  /** How serious it is: `info` or `warning`. */
   severity: string
   /** What it is about: a file, a Mod or a plugin. */
   subject: string
@@ -830,12 +830,10 @@ export interface InstanceImportMo2Outcome {
   copied: number
   /** The enabled Mods, the highest priority first. */
   enabled_mods: string[]
-  /** What was left out, or, when nothing was imported, where the files of the Profile contradict each other. */
+  /** What was left out. */
   findings: InstanceImportMo2OutcomeImportFinding[]
   /** The folder of the new Instance. */
   folder: string
-  /** Whether the Profile was imported. When not, its files contradict each other and nothing was written. */
-  imported: boolean
   /** How many files are hard links to the files of Mod Organizer 2. */
   linked: number
   /** Every plugin, in the Load order. */
@@ -845,7 +843,7 @@ export interface InstanceImportMo2Outcome {
   /** The name of the new Instance. */
   name: string
   /** The Profile that was imported. */
-  profile?: string | null
+  profile: string
 }
 
 /** What `instance init` is asked. */
@@ -3318,6 +3316,30 @@ export interface ModsAdoptOutcome {
   undo: boolean
 }
 
+/** What `mods category set` is asked. */
+export interface ModsCategorySetRequest {
+  /** The categories, each by its name or its number, the main one first. Without any, the Mod gets none. */
+  categories?: string[]
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The Mod, by the name of its folder. */
+  name: string
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** What a job that changes an Instance did. */
+export interface ModsCategorySetOutcome {
+  /** What was changed, one line each. Empty when there was nothing to change. */
+  changes: string[]
+  /** The Profile that was changed, when the change was to one. */
+  profile?: string | null
+  /** The whole report of the change, as the rules of the mod manager return it. */
+  report: unknown
+  /** Whether the change is in the journal of the Instance, so that one undo takes it back. */
+  undo: boolean
+}
+
 /** What `mods clone` is asked. */
 export interface ModsCloneRequest {
   /** Make hard links where the disk allows it, and copies elsewhere. */
@@ -3346,7 +3368,7 @@ export interface ModsCloneOutcome {
 
 /** What `mods conflicts` is asked. */
 export interface ModsConflictsRequest {
-  /** Also say which archives load, and where an archive collides with a loose file or another archive. */
+  /** Also show the archives that the game loads, and the files in them that another source has too. */
   archives?: boolean
   /** The name of the Instance. Without it, the current Instance. */
   instance?: string | null
@@ -4851,6 +4873,26 @@ export interface PluginsUnlockOutcome {
   undo: boolean
 }
 
+/** What `profile apply` is asked. */
+export interface ProfileApplyRequest {
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** What `profile apply` or `profile finish` did. */
+export interface ProfileApplyOutcome {
+  /** What was changed, one line each. Empty when there was nothing to change. */
+  changes: string[]
+  /** What was left alone, and why. */
+  notes: string[]
+  /** The Profile that is in the Wine prefix. None when none is. */
+  profile?: string | null
+  /** The whole report. */
+  report: unknown
+}
+
 /** What `profile copy` is asked. */
 export interface ProfileCopyRequest {
   /** The name of the Instance. Without it, the current Instance. */
@@ -4907,6 +4949,24 @@ export interface ProfileDeleteOutcome {
   report: unknown
   /** Whether the change is in the journal of the Instance, so that one undo takes it back. */
   undo: boolean
+}
+
+/** What `profile finish` is asked. */
+export interface ProfileFinishRequest {
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+}
+
+/** What `profile apply` or `profile finish` did. */
+export interface ProfileFinishOutcome {
+  /** What was changed, one line each. Empty when there was nothing to change. */
+  changes: string[]
+  /** What was left alone, and why. */
+  notes: string[]
+  /** The Profile that is in the Wine prefix. None when none is. */
+  profile?: string | null
+  /** The whole report. */
+  report: unknown
 }
 
 /** What `profile list` is asked. */
@@ -5015,6 +5075,68 @@ export interface ProfileSetOutcome {
   undo: boolean
 }
 
+/** What the commands of `profile stable` are asked. */
+export interface ProfileStableRecordRequest {
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** What a job that changes an Instance did. */
+export interface ProfileStableRecordOutcome {
+  /** What was changed, one line each. Empty when there was nothing to change. */
+  changes: string[]
+  /** The Profile that was changed, when the change was to one. */
+  profile?: string | null
+  /** The whole report of the change, as the rules of the mod manager return it. */
+  report: unknown
+  /** Whether the change is in the journal of the Instance, so that one undo takes it back. */
+  undo: boolean
+}
+
+/** What the commands of `profile stable` are asked. */
+export interface ProfileStableRevertRequest {
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** What a job that changes an Instance did. */
+export interface ProfileStableRevertOutcome {
+  /** What was changed, one line each. Empty when there was nothing to change. */
+  changes: string[]
+  /** The Profile that was changed, when the change was to one. */
+  profile?: string | null
+  /** The whole report of the change, as the rules of the mod manager return it. */
+  report: unknown
+  /** Whether the change is in the journal of the Instance, so that one undo takes it back. */
+  undo: boolean
+}
+
+/** What the commands of `profile stable` are asked. */
+export interface ProfileStableShowRequest {
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** The stable point of a Profile. */
+export interface ProfileStableShowOutcome {
+  /** Why the Profile cannot be taken back to it. None when it can. */
+  problem?: string | null
+  /** The Profile. */
+  profile: string
+  /** When it was recorded as stable, in seconds since 1970. None when it never was. */
+  recorded_at?: number | null
+  /** Whether the Mods and plugins of now are those of the stable point. None when that is not known. */
+  same_setup?: boolean | null
+  /** The changes since, the newest first: what `profile stable revert` undoes. */
+  since: string[]
+}
+
 /** What `profile stage` is asked. */
 export interface ProfileStageRequest {
   /** Copy every file and make no hard link. */
@@ -5047,6 +5169,166 @@ export interface ProfileStageOutcome {
   report: unknown
   /** The folder of the tree. */
   tree: string
+}
+
+/** What `profile versions revert` and `profile versions delete` are asked. */
+export interface ProfileVersionsDeleteRequest {
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The name of the version, or its id. Upper and lower case are the same in a name. */
+  name: string
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** What a job that changes an Instance did. */
+export interface ProfileVersionsDeleteOutcome {
+  /** What was changed, one line each. Empty when there was nothing to change. */
+  changes: string[]
+  /** The Profile that was changed, when the change was to one. */
+  profile?: string | null
+  /** The whole report of the change, as the rules of the mod manager return it. */
+  report: unknown
+  /** Whether the change is in the journal of the Instance, so that one undo takes it back. */
+  undo: boolean
+}
+
+/** What `profile versions list` and `profile versions discard` are asked. */
+export interface ProfileVersionsDiscardRequest {
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** What a job that changes an Instance did. */
+export interface ProfileVersionsDiscardOutcome {
+  /** What was changed, one line each. Empty when there was nothing to change. */
+  changes: string[]
+  /** The Profile that was changed, when the change was to one. */
+  profile?: string | null
+  /** The whole report of the change, as the rules of the mod manager return it. */
+  report: unknown
+  /** Whether the change is in the journal of the Instance, so that one undo takes it back. */
+  undo: boolean
+}
+
+/** What `profile versions list` and `profile versions discard` are asked. */
+export interface ProfileVersionsListRequest {
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** How a file of the Profile differs from a version. */
+export interface ProfileVersionsListOutcomeFileDifference {
+  /** The file, relative to the folder of the Profile. */
+  file: string
+  /** `added`, `changed` or `removed` since the version. */
+  how: string
+}
+
+/** A saved version. */
+export interface ProfileVersionsListOutcomeVersionLine {
+  /** The size of its snapshot in bytes. */
+  bytes: number
+  /** Whether the Profile is on it. */
+  current: boolean
+  /** How many of them are enabled. */
+  enabled: number
+  /** Its id, which never changes. */
+  id: string
+  /** How many Mods it lists. */
+  mods: number
+  /** Its name. */
+  name: string
+  /** How many plugins are active in it. */
+  plugins: number
+  /** When it was saved or last updated, in seconds since 1970. */
+  saved_at: number
+  /** Whether it has the Mods and plugins that were recorded as stable. */
+  stable: boolean
+}
+
+/** The versions of a Profile. */
+export interface ProfileVersionsListOutcome {
+  /** Whether the Profile changed since that version. None when it is on none. */
+  changed?: boolean | null
+  /** The name of the version it is on. None before the first one is saved. */
+  current?: string | null
+  /** The files that differ from that version. */
+  differences: ProfileVersionsListOutcomeFileDifference[]
+  /** The Profile. */
+  profile: string
+  /** The versions, the oldest first. */
+  versions: ProfileVersionsListOutcomeVersionLine[]
+}
+
+/** What `profile versions revert` and `profile versions delete` are asked. */
+export interface ProfileVersionsRevertRequest {
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The name of the version, or its id. Upper and lower case are the same in a name. */
+  name: string
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** What a job that changes an Instance did. */
+export interface ProfileVersionsRevertOutcome {
+  /** What was changed, one line each. Empty when there was nothing to change. */
+  changes: string[]
+  /** The Profile that was changed, when the change was to one. */
+  profile?: string | null
+  /** The whole report of the change, as the rules of the mod manager return it. */
+  report: unknown
+  /** Whether the change is in the journal of the Instance, so that one undo takes it back. */
+  undo: boolean
+}
+
+/** What `profile versions save` is asked. */
+export interface ProfileVersionsSaveRequest {
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The name of the new version, at most 60 characters. No other version of the Profile has it. */
+  name: string
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** What a job that changes an Instance did. */
+export interface ProfileVersionsSaveOutcome {
+  /** What was changed, one line each. Empty when there was nothing to change. */
+  changes: string[]
+  /** The Profile that was changed, when the change was to one. */
+  profile?: string | null
+  /** The whole report of the change, as the rules of the mod manager return it. */
+  report: unknown
+  /** Whether the change is in the journal of the Instance, so that one undo takes it back. */
+  undo: boolean
+}
+
+/** What `profile versions update` is asked. */
+export interface ProfileVersionsUpdateRequest {
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+  /** Update the version also when it is the setup that was recorded as stable. */
+  replace_stable?: boolean
+}
+
+/** What a job that changes an Instance did. */
+export interface ProfileVersionsUpdateOutcome {
+  /** What was changed, one line each. Empty when there was nothing to change. */
+  changes: string[]
+  /** The Profile that was changed, when the change was to one. */
+  profile?: string | null
+  /** The whole report of the change, as the rules of the mod manager return it. */
+  report: unknown
+  /** Whether the change is in the journal of the Instance, so that one undo takes it back. */
+  undo: boolean
 }
 
 /** What `report bug` is asked: nothing. */
@@ -6410,6 +6692,7 @@ export interface JobTypes {
   modlist_show: { request: ModlistShowRequest; outcome: ModlistShowOutcome }
   modlist_watch: { request: ModlistWatchRequest; outcome: ModlistWatchOutcome }
   mods_adopt: { request: ModsAdoptRequest; outcome: ModsAdoptOutcome }
+  mods_category_set: { request: ModsCategorySetRequest; outcome: ModsCategorySetOutcome }
   mods_clone: { request: ModsCloneRequest; outcome: ModsCloneOutcome }
   mods_conflicts: { request: ModsConflictsRequest; outcome: ModsConflictsOutcome }
   mods_create: { request: ModsCreateRequest; outcome: ModsCreateOutcome }
@@ -6456,14 +6739,25 @@ export interface JobTypes {
   plugins_lock: { request: PluginsLockRequest; outcome: PluginsLockOutcome }
   plugins_move: { request: PluginsMoveRequest; outcome: PluginsMoveOutcome }
   plugins_unlock: { request: PluginsUnlockRequest; outcome: PluginsUnlockOutcome }
+  profile_apply: { request: ProfileApplyRequest; outcome: ProfileApplyOutcome }
   profile_copy: { request: ProfileCopyRequest; outcome: ProfileCopyOutcome }
   profile_create: { request: ProfileCreateRequest; outcome: ProfileCreateOutcome }
   profile_delete: { request: ProfileDeleteRequest; outcome: ProfileDeleteOutcome }
+  profile_finish: { request: ProfileFinishRequest; outcome: ProfileFinishOutcome }
   profile_list: { request: ProfileListRequest; outcome: ProfileListOutcome }
   profile_rename: { request: ProfileRenameRequest; outcome: ProfileRenameOutcome }
   profile_select: { request: ProfileSelectRequest; outcome: ProfileSelectOutcome }
   profile_set: { request: ProfileSetRequest; outcome: ProfileSetOutcome }
+  profile_stable_record: { request: ProfileStableRecordRequest; outcome: ProfileStableRecordOutcome }
+  profile_stable_revert: { request: ProfileStableRevertRequest; outcome: ProfileStableRevertOutcome }
+  profile_stable_show: { request: ProfileStableShowRequest; outcome: ProfileStableShowOutcome }
   profile_stage: { request: ProfileStageRequest; outcome: ProfileStageOutcome }
+  profile_versions_delete: { request: ProfileVersionsDeleteRequest; outcome: ProfileVersionsDeleteOutcome }
+  profile_versions_discard: { request: ProfileVersionsDiscardRequest; outcome: ProfileVersionsDiscardOutcome }
+  profile_versions_list: { request: ProfileVersionsListRequest; outcome: ProfileVersionsListOutcome }
+  profile_versions_revert: { request: ProfileVersionsRevertRequest; outcome: ProfileVersionsRevertOutcome }
+  profile_versions_save: { request: ProfileVersionsSaveRequest; outcome: ProfileVersionsSaveOutcome }
+  profile_versions_update: { request: ProfileVersionsUpdateRequest; outcome: ProfileVersionsUpdateOutcome }
   report_bug: { request: ReportBugRequest; outcome: ReportBugOutcome }
   report_bundle: { request: ReportBundleRequest; outcome: ReportBundleOutcome }
   run: { request: RunRequest; outcome: RunOutcome }

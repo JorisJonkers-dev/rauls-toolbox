@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use nvbase_jobs::{CancelToken, Outcome, ProgressSink};
-use nvmod_api::import_mo2::{ImportOutput, ImportRequest};
+use nvmod_api::import_mo2::{ImportOutput, ImportRequest, PlanOutput, Report};
 use nvmod_api::init::CreateRequest;
 use nvmod_api::{JobError, Progress};
 use raul_job::{Entry, Face, Faces, Job, JobSpec, Planned, SpecError, Verdict};
@@ -24,6 +24,7 @@ use crate::env::{Env, KnownInstance};
 use crate::family::Family;
 use crate::nvmod::carry;
 use crate::on_instance::{NamesInstance, on_instance};
+use crate::packages::size;
 
 /// How a job of `nvmod-api` ends.
 pub(crate) type Ran<T> = Result<nvmod_api::Outcome<T>, JobError>;
@@ -241,12 +242,12 @@ pub struct ImportMo2Request {
 
 names_instance!(InitRequest, ImportMo2Request);
 
-/// Something that the import could not bring over, or two files of the Profile that contradict each other.
+/// Something that the import does not bring over.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct ImportFinding {
     /// The stable identifier of the finding.
     pub code: String,
-    /// How serious it is: `info`, `warning` or `error`.
+    /// How serious it is: `info` or `warning`.
     pub severity: String,
     /// What it is about: a file, a Mod or a plugin.
     pub subject: String,
@@ -257,14 +258,12 @@ pub struct ImportFinding {
 /// What `instance import-mo2` did.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Mo2Imported {
-    /// Whether the Profile was imported. When not, its files contradict each other and nothing was written.
-    pub imported: bool,
     /// The name of the new Instance.
     pub name: String,
     /// The folder of the new Instance.
     pub folder: PathBuf,
     /// The Profile that was imported.
-    pub profile: Option<String>,
+    pub profile: String,
     /// How many Mod folders were brought over.
     pub mods: u64,
     /// The enabled Mods, the highest priority first.
@@ -275,7 +274,7 @@ pub struct Mo2Imported {
     pub linked: u64,
     /// How many files were copied.
     pub copied: u64,
-    /// What was left out, or, when nothing was imported, where the files of the Profile contradict each other.
+    /// What was left out.
     pub findings: Vec<ImportFinding>,
 }
 
@@ -365,77 +364,130 @@ fn finding(found: &nvmod_api::import_mo2::Finding) -> ImportFinding {
     }
 }
 
-fn imported(instance: &KnownInstance, output: ImportOutput) -> Mo2Imported {
-    let empty = Mo2Imported {
-        imported: false,
+fn imported(instance: &KnownInstance, report: Report) -> Mo2Imported {
+    Mo2Imported {
         name: instance.name.clone(),
         folder: instance.folder.clone(),
-        profile: None,
-        mods: 0,
-        enabled_mods: Vec::new(),
-        load_order: Vec::new(),
-        linked: 0,
-        copied: 0,
-        findings: Vec::new(),
-    };
-    match output {
-        ImportOutput::Imported(report) => Mo2Imported {
-            imported: true,
-            profile: Some(report.profile),
-            mods: report.mods as u64,
-            enabled_mods: report.enabled_mods,
-            load_order: report.load_order,
-            linked: report.linked as u64,
-            copied: report.copied as u64,
-            findings: report.unmapped.iter().map(finding).collect(),
-            ..empty
-        },
-        ImportOutput::Disagreements(found) => Mo2Imported {
-            findings: found.iter().map(finding).collect(),
-            ..empty
-        },
+        profile: report.profile,
+        mods: report.mods as u64,
+        enabled_mods: report.enabled_mods,
+        load_order: report.load_order,
+        linked: report.linked as u64,
+        copied: report.copied as u64,
+        findings: report.unmapped.iter().map(finding).collect(),
     }
+}
+
+/// What the import leaves out, or does in another way, one line each.
+fn left_out(found: &[ImportFinding]) -> impl Iterator<Item = String> + '_ {
+    found.iter().map(|found| {
+        format!(
+            "[{}] {}: {} ({})",
+            found.severity, found.subject, found.message, found.code
+        )
+    })
 }
 
 fn imported_text(done: &Mo2Imported) -> String {
-    let mut lines = vec![match &done.profile {
-        Some(profile) => format!(
-            "imported the Profile `{profile}` into the Instance `{}` in {}: {} Mod folder(s), {} enabled, {} \
-             plugin(s) in the Load order ({} hard link(s), {} copied)",
-            done.name,
-            done.folder.display(),
-            done.mods,
-            done.enabled_mods.len(),
-            done.load_order.len(),
-            done.linked,
-            done.copied
-        ),
-        None => "the files of the Profile contradict each other; nothing was written".to_owned(),
-    }];
-    let note = if done.imported { " (not imported)" } else { "" };
-    lines.extend(done.findings.iter().map(|found| {
-        format!(
-            "  [{}] {}: {}{note} ({})",
-            found.severity, found.subject, found.message, found.code
-        )
-    }));
+    let mut lines = vec![format!(
+        "imported the Profile `{}` into the Instance `{}` in {}: {} Mod folder(s), {} enabled, {} plugin(s) in the Load \
+         order ({} hard link(s), {} copied)",
+        done.profile,
+        done.name,
+        done.folder.display(),
+        done.mods,
+        done.enabled_mods.len(),
+        done.load_order.len(),
+        done.linked,
+        done.copied
+    )];
+    lines.extend(left_out(&done.findings).map(|line| format!("  {line}")));
     lines.join("\n")
 }
 
-fn imported_verdict(done: &Mo2Imported) -> Verdict {
-    if done.imported {
-        Verdict::Clean
-    } else {
-        Verdict::Problem
+/// How many contradictions a refusal names.
+const CONTRADICTIONS: usize = 8;
+
+/// Why nothing is imported: `found` is where the files of the Profile contradict each other.
+fn contradicts(found: &[nvmod_api::import_mo2::Finding]) -> JobError {
+    let mut named: Vec<String> = found
+        .iter()
+        .take(CONTRADICTIONS)
+        .map(|one| format!("{}: {} ({})", one.subject, one.message, one.code))
+        .collect();
+    if found.len() > CONTRADICTIONS {
+        named.push(format!("and {} more", found.len() - CONTRADICTIONS));
     }
+    JobError::new(
+        nvmod_api::ErrorKind::Refused,
+        "instance.import-mo2",
+        format!(
+            "the files of the Profile contradict each other, so nothing was written; open it in Mod Organizer 2 and refresh \
+             the lists: {}",
+            named.join("; ")
+        ),
+    )
+}
+
+/// What the import would do, one line each.
+fn import_lines(
+    instance: &KnownInstance,
+    request: &ImportMo2Request,
+    folders: &nvmod_api::init::PlanOutput,
+    plan: &nvmod_api::import_mo2::Plan,
+) -> Vec<String> {
+    let mut lines = vec![
+        format!(
+            "import the Profile `{}` of the Mod Organizer 2 instance in {} into a new Instance `{}` in {}, for the {} \
+             copy of the game in {}",
+            plan.profile,
+            request.mo2.display(),
+            instance.name,
+            folders.instance.display(),
+            folders.storefront,
+            folders.base.display(),
+        ),
+        format!(
+            "bring over {} Mod folder(s) with {} file(s), {} ({})",
+            plan.mods.len(),
+            plan.files,
+            size(plan.bytes),
+            if request.copy {
+                "every file is copied"
+            } else {
+                "hard links where the disk allows it"
+            }
+        ),
+        format!(
+            "the Mod list has {} Mod(s), {} enabled; the Load order has {} plugin(s), {} active",
+            plan.listed_mods,
+            plan.enabled_mods.len(),
+            plan.load_order.len(),
+            plan.plugins.len()
+        ),
+    ];
+    let findings: Vec<ImportFinding> = plan.unmapped.iter().map(finding).collect();
+    lines.extend(left_out(&findings));
+    lines
 }
 
 const IMPORT_HELP: &str = "Makes an Instance from one Profile of a Mod Organizer 2 instance: its Mods, its Mod list \
 and its Load order. The Mod Organizer 2 instance (--mo2) and the copy of the game (--game) are only read. The new \
 Instance goes to the folder the settings give for the name (--instance, or the current Instance), which must not \
 exist yet and must not lie inside the Mod Organizer 2 instance. Files become hard links where the disk allows it, and \
-copies otherwise or with --copy. The command shows what it would do and asks first. Exit code 1 when the files of the \
-Profile contradict each other, 2 when the folders do not allow it; nothing was written in both cases.";
+copies otherwise or with --copy. The command first reads the Profile and shows what it would bring over and what not, \
+and asks; --yes does not ask and --dry-run only shows. Exit code 2 when the files of the Profile contradict each other, \
+which the command names before it asks, or when the folders do not allow it; nothing was written in both cases.";
+
+fn import_request(instance: &KnownInstance, request: &ImportMo2Request) -> ImportRequest {
+    ImportRequest {
+        mo2: request.mo2.clone(),
+        instance: instance.folder.clone(),
+        base: request.game.clone(),
+        profile: request.profile.clone(),
+        copy_only: request.copy,
+    }
+}
 
 /// `instance import-mo2`: make an Instance from a Profile of Mod Organizer 2.
 fn import_mo2(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
@@ -454,55 +506,44 @@ fn import_mo2(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
         env,
         spec,
         |instance, request: &ImportMo2Request, progress, cancel| {
-            let profile = request.profile.as_ref().map_or_else(
-                || "the selected Profile".to_owned(),
-                |name| format!("the Profile `{name}`"),
-            );
-            // The folders are checked as for `instance init`. What the Profile holds is read by the import itself.
-            let folders = CreateRequest {
-                instance: instance.folder.clone(),
-                base: request.game.clone(),
-            };
+            let import = import_request(instance, request);
             carry(
                 progress,
                 cancel,
-                |progress, cancel| nvmod_api::init::plan(&folders, progress, cancel),
-                |found| Planned {
-                    changes: vec![format!(
-                        "import {profile} of the Mod Organizer 2 instance in {} into a new Instance `{}` in {}, for \
-                         the {} copy of the game in {} ({})",
-                        request.mo2.display(),
-                        instance.name,
-                        found.instance.display(),
-                        found.storefront,
-                        found.base.display(),
-                        if request.copy {
-                            "every file is copied"
-                        } else {
-                            "hard links where the disk allows it"
-                        }
-                    )],
-                    data: json(&found),
+                |progress, cancel| match nvmod_api::import_mo2::plan(&import, progress, cancel)? {
+                    nvmod_api::Outcome::Done(PlanOutput::Ready { folders, plan }) => {
+                        Ok(nvmod_api::Outcome::Done((folders, plan)))
+                    }
+                    nvmod_api::Outcome::Done(PlanOutput::Disagreements(found)) => {
+                        Err(contradicts(&found))
+                    }
+                    nvmod_api::Outcome::Cancelled => Ok(nvmod_api::Outcome::Cancelled),
+                },
+                |(folders, plan)| Planned {
+                    changes: import_lines(instance, request, &folders, &plan),
+                    data: json(&(folders, plan)),
                 },
             )
         },
         |instance, request: ImportMo2Request, _found: Value, progress, cancel| {
-            let import = ImportRequest {
-                mo2: request.mo2.clone(),
-                instance: instance.folder.clone(),
-                base: request.game.clone(),
-                profile: request.profile.clone(),
-                copy_only: request.copy,
-            };
+            let import = import_request(instance, &request);
             carry(
                 progress,
                 cancel,
-                |progress, cancel| nvmod_api::import_mo2::import(&import, progress, cancel),
-                |output| imported(instance, output),
+                |progress, cancel| match nvmod_api::import_mo2::import(&import, progress, cancel)? {
+                    nvmod_api::Outcome::Done(ImportOutput::Imported(report)) => {
+                        Ok(nvmod_api::Outcome::Done(report))
+                    }
+                    nvmod_api::Outcome::Done(ImportOutput::Disagreements(found)) => {
+                        Err(contradicts(&found))
+                    }
+                    nvmod_api::Outcome::Cancelled => Ok(nvmod_api::Outcome::Cancelled),
+                },
+                |report| imported(instance, report),
             )
         },
         imported_text,
-        imported_verdict,
+        clean,
     )
 }
 
@@ -827,17 +868,22 @@ pub(crate) mod tests {
             "instance": "second", "mo2": world.root().join("mo2"), "game": world.game(), "profile": "Default"
         });
         let plan = world.plan(&["instance", "import-mo2"], second.clone());
-        assert_eq!(plan.changes.len(), 1);
         assert!(
             plan.changes[0]
                 .starts_with("import the Profile `Default` of the Mod Organizer 2 instance in "),
             "{}",
             plan.changes[0]
         );
-        assert!(plan.changes[0].ends_with("(hard links where the disk allows it)"));
+        assert_eq!(
+            &plan.changes[1..3],
+            [
+                "bring over 3 Mod folder(s) with 8 file(s), 49 bytes (hard links where the disk allows it)",
+                "the Mod list has 3 Mod(s), 2 enabled; the Load order has 3 plugin(s), 3 active"
+            ]
+        );
         let done = world.ok(&["instance", "import-mo2"], second);
         assert_eq!(done.verdict, Verdict::Clean);
-        assert_eq!(done.value["imported"], true);
+        assert_eq!(done.value["profile"], "Default");
         assert_eq!(done.value["mods"], 3);
         assert_eq!(done.value["enabled_mods"], json!(["Alpha", "Beta"]));
         assert!(
@@ -855,7 +901,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn import_mo2_of_a_profile_that_contradicts_itself_is_a_problem_and_writes_nothing() {
+    fn import_mo2_of_a_profile_that_contradicts_itself_is_refused_before_anyone_is_asked() {
         let world = World::new();
         // An active plugin that the Load order does not list.
         std::fs::write(
@@ -863,21 +909,37 @@ pub(crate) mod tests {
             "FalloutNV.esm\r\nElsewhere.esp\r\n",
         )
         .unwrap();
-        let before = snapshot(&world.root());
         let request =
             json!({"instance": "second", "mo2": world.root().join("mo2"), "game": world.game()});
-        let done = world.ok(&["instance", "import-mo2"], request);
-        assert_eq!(done.verdict, Verdict::Problem);
-        assert_eq!(done.value["imported"], false);
-        assert_ne!(done.value["findings"], json!([]));
+        let import = &["instance", "import-mo2"];
+        let why = world.no_plan(import, request.clone());
         assert!(
-            done.text.starts_with(
-                "the files of the Profile contradict each other; nothing was written\n  ["
-            ),
-            "{}",
-            done.text
+            why.starts_with(
+                "the files of the Profile contradict each other, so nothing was written; "
+            ) && why.contains("Elsewhere.esp: plugins.txt activates this plugin"),
+            "{why}"
         );
-        assert_eq!(snapshot(&world.root()), before);
+        assert_eq!(world.refused(import, request), why);
+    }
+
+    #[test]
+    fn the_plan_of_an_import_names_what_stays_behind_and_is_out_of_date_when_the_list_changed() {
+        let world = World::new();
+        let mo2 = world.root().join("mo2");
+        let list = mo2.join("profiles/Default/modlist.txt");
+        std::fs::write(&list, "+Alpha\r\n+Beta\r\n+Gone\r\n").unwrap();
+        let request = json!({"instance": "second", "mo2": mo2, "game": world.game()});
+        let import = &["instance", "import-mo2"];
+        let plan = world.plan(import, request);
+        let gone = "[warning] Gone: listed in modlist.txt but has no folder in the MO2 mods folder";
+        assert!(
+            plan.changes.iter().any(|line| line.starts_with(gone)),
+            "{:?}",
+            plan.changes
+        );
+        std::fs::write(&list, "+Beta\r\n+Alpha\r\n").unwrap();
+        assert!(world.out_of_date(import, plan));
+        assert!(!world.root().join("instances/second").exists());
     }
 
     #[test]

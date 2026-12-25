@@ -23,7 +23,7 @@ const ASKS: &str = "The command shows what it would do and asks first; --yes doe
 
 /// The time `at_ms`, in milliseconds since 1970, for a person: `2023-11-14 22:13 UTC`. It is the same at every look, so a
 /// plan may hold it.
-fn when(at_ms: u64) -> String {
+pub(crate) fn when(at_ms: u64) -> String {
     let minutes = at_ms / 60_000;
     let (year, month, day) =
         civil_from_days(i64::try_from(minutes / (24 * 60)).unwrap_or_default());
@@ -32,7 +32,7 @@ fn when(at_ms: u64) -> String {
 }
 
 /// What the undo of a change does, one line each.
-fn undo_lines(next: &NextUndo) -> Vec<String> {
+pub(crate) fn undo_lines(next: &NextUndo) -> Vec<String> {
     let of = format!("in the Profile `{}`", next.profile);
     let what = match next.kind.as_str() {
         "install" => format!(
