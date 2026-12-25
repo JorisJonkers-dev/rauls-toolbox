@@ -18,6 +18,7 @@ mod export;
 pub mod fomod;
 pub mod groups;
 pub mod install;
+pub mod installed;
 pub mod library;
 pub mod masters;
 pub mod matcher;

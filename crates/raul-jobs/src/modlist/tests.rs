@@ -2,11 +2,12 @@
 
 //! The jobs of the Mod lists on a made-up Instance.
 
+#[cfg(test)]
 use std::path::PathBuf;
 
 use nvdata_testkit::plugin_builder::PluginBuilder;
 use raul_modlist::ModList;
-use raul_modlist::library::write_text;
+use raul_modlist::library::{read_list, write_text};
 use serde_json::{Value, json};
 
 use crate::instance::tests::World;
@@ -184,4 +185,80 @@ fn a_master_that_is_not_there_is_named_with_the_mod_that_brings_it() {
     let text = world.said(&masters, json!({}));
     assert!(text.contains("Roads.esm: needed by Alpha.esp"), "{text}");
     assert!(!text.contains("brings it"), "{text}");
+}
+
+#[test]
+fn a_profile_becomes_a_list_that_can_be_read_back_and_the_instance_stays_as_it_is() {
+    let world = world_with(MODS);
+    let meta = b"[General]\nmodid=9\nfileid=90\nversion=2.0\ninstallationFile=Alpha-9-2-0.zip\n";
+    world.write("mods/Alpha/meta.ini", meta);
+    let answers = br#"{"answers": {"Look/Style": ["Red"]}}"#;
+    world.write("mods/Alpha/.nvmod/fomod-answers.json", answers);
+    let file = world.root().join("mine.toml");
+    let before = nvmod_testkit::snapshot(&world.folder());
+    let export = ["modlist", "export"];
+
+    let printed = world.said(&export, json!({}));
+    assert!(printed.contains("schema = \"raul-modlist/1\""), "{printed}");
+    assert!(world.plan(&export, json!({})).changes.is_empty());
+
+    let request = json!({"output": file, "id": "mine", "name": "Mine"});
+    let plan = world.plan(&export, request.clone());
+    assert!(plan.changes[0].contains("the list `mine` with 3 Mods"));
+    assert!(!plan.changes[0].contains("in the place of"));
+    let done = world.ok(&export, request.clone());
+    assert!(done.text.contains("Beta, Gamma") || done.text.contains("Gamma, Beta"));
+    assert_eq!(nvmod_testkit::snapshot(&world.folder()), before);
+
+    let list = read_list(&file).unwrap();
+    assert_eq!((list.id.as_str(), list.name.as_str()), ("mine", "Mine"));
+    // The Mod with the highest priority goes in last.
+    let names: Vec<&str> = list.mods.iter().map(|entry| entry.name.as_str()).collect();
+    assert_eq!(names, ["Gamma", "Beta", "Alpha"]);
+    assert!(!list.mods[0].enabled && list.mods[2].enabled);
+    let choices = list.mods[2].fomod.as_ref().unwrap();
+    assert_eq!(choices.answers()["Look/Style"], ["Red"]);
+    assert_eq!(list.mods[2].version.as_deref(), Some("2.0"));
+
+    let plan = world.plan(&export, request);
+    assert!(plan.changes[0].ends_with("in the place of the file that is there"));
+    let why = world.refused(&export, json!({"profile": "Nobody"}));
+    assert!(why.contains("Nobody"), "{why}");
+}
+
+#[test]
+fn an_export_keeps_what_the_list_it_came_from_says_of_a_choice() {
+    let world = world_with(
+        r#"
+[[mods]]
+id = "alpha"
+name = "Alpha"
+source = { type = "manual" }
+[[mods.fomod.choices]]
+step = "Look"
+group = "Style"
+options = [{ name = "Red", why = "fits the roads" }]
+"#,
+    );
+    let answers = br#"{"answers": {"Look/Style": ["Red"], "Look/Size": ["Big"]}}"#;
+    world.write("mods/Alpha/.nvmod/fomod-answers.json", answers);
+    let text = world.said(&["modlist", "export"], json!({"notes": "made-up"}));
+    assert!(text.contains("why = \"fits the roads\""), "{text}");
+    assert!(text.contains("name = \"Big\""), "{text}");
+}
+
+#[test]
+fn an_export_says_whose_answers_it_cannot_read() {
+    let world = world_with(MODS);
+    world.write("mods/Alpha/.nvmod/fomod-answers.json", b"{\"answers\": {");
+    let request = json!({"output": world.root().join("mine.toml")});
+    let export = ["modlist", "export"];
+    let plan = world.plan(&export, request.clone());
+    assert!(plan.changes[0].contains("cannot be read"), "{plan:?}");
+    let done = world.ok(&export, request);
+    assert_eq!(done.value["damaged"], json!(["Alpha"]));
+    assert!(
+        done.text
+            .contains("cannot be read, so the list has none for them: Alpha")
+    );
 }

@@ -18,6 +18,7 @@ use crate::env::Env;
 use crate::family::Family;
 use crate::instance::{Ran, WITH_PATHS};
 
+mod export;
 mod read;
 #[cfg(test)]
 mod tests;
@@ -31,7 +32,8 @@ pub(crate) fn family(env: &Env) -> Result<Family, SpecError> {
         .job(read::list(env)?)
         .job(read::show(env)?)
         .job(read::plan(env)?)
-        .job(read::masters(env)?))
+        .job(read::masters(env)?)
+        .job(export::export(env)?))
 }
 
 fn refused(why: impl Into<String>) -> JobError {

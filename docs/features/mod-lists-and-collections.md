@@ -1,15 +1,15 @@
 # Mod lists and Nexus collections
 
-Summary: read and plan a Mod list with `raul modlist`, and export, fetch and install one with the old `raul-legacy modlist`.
+Summary: read, plan and export a Mod list with `raul modlist`, and fetch and install one with the old `raul-legacy modlist`.
 
 A Mod list is a file (`raul-modlist/1`) that names Mods in the order they go in, where to get each one and, for a Mod
 with an installer, the choices to answer. Raul carries four lists and reads others from a file. It says what a Profile has
-and lacks. A list holds names, numbers and pages, and never a file of a Mod.
+and lacks, and writes a Profile as a list. A list holds names, numbers and pages, and never a file of a Mod.
 
 ## State
 
-The new `raul` lists, shows and plans. Writing a list, fetching the archives and installing are still in `raul-legacy`, the old
-Toolbox command line, which also keeps its copy of the commands that `raul` has now.
+The new `raul` lists, shows, plans and exports. Fetching the archives and installing a list are still in `raul-legacy`, the
+old Toolbox command line, which also keeps its copy of the commands that `raul` has now.
 
 ## How to use it
 
@@ -19,12 +19,13 @@ raul modlist show essentials                         # what a list holds, in ord
 raul modlist show --file my-list.toml                # the same for a list in a file
 raul modlist plan essentials                         # what the active Profile has and lacks, and where to get the rest
 raul modlist masters essentials                      # plugins that wait for one that is not there; exit 1 when there are any
+raul modlist export --output my-list.toml            # write the active Profile as a list; without --output it is printed
+raul modlist export --output my-list.toml --id my-list --name "My list" --notes essentials
 ```
 
 The commands that are still in the old program take the folder of the Instance:
 
 ```sh
-raul-legacy modlist export --instance ~/raul/inst --profile Default --id my-list -o my-list.toml
 raul-legacy modlist fetch my-list.toml --open --limit 5 --instance ~/raul/inst
 raul-legacy modlist watch my-list.toml --install --instance ~/raul/inst            # recognise archives you download
 raul-legacy modlist install my-list.toml --instance ~/raul/inst --dry-run
@@ -44,9 +45,11 @@ assistant that uses Raul's tool server cannot name a file of your machine, so it
   Mod it prints the page or the address, the name of the file, and what the list says about getting it.
 - `masters` names each plugin that an active plugin needs and that is not there or not active, and with a list the Mod that
   brings it.
-- `raul-legacy modlist export` writes a Profile as a list: Mods in order, enabled state, plugins and, from `meta.ini`, the Nexus
-  ids. A Mod with no Nexus id is listed as by hand with a note. A Mod installed from an installer carries its choices. The
-  Instance is only read.
+- `export` writes a Profile as a list: the Mods in order, whether they are on, their plugins and, from `meta.ini`, the numbers
+  of Nexus Mods. A Mod without such a number is one that a person has to find, and the command names those. A Mod with an installer
+  carries its answers; `--notes <list>` keeps what the list that the Profile came from says about them. When the
+  saved answers of a Mod cannot be read, the list has none for it and the command names the Mod. A Profile with Tale of Two
+  Wastelands gives a list that needs it. The Instance is only read. When the output file is there already, the plan says so.
 - In the old program, `fetch`, `nexus` (without `--save`) and `choices` (without `--set`, `--clear`, `--reinstall`) write nothing.
 - `watch` watches your download folders and the Instance's downloads folder and recognises an archive by file name, then
   size, then md5. A match is copied into the Instance's downloads folder; your file stays. `--once` scans and stops;

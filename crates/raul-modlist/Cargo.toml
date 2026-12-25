@@ -9,7 +9,7 @@ description = "Mod lists (ADR-0023 of the old repository): the raul-modlist/1 fo
 
 [package.metadata.raul]
 role = "service"
-edge = ["src/export.rs", "src/library.rs", "src/store.rs", "src/watch.rs"]
+edge = ["src/export.rs", "src/installed.rs", "src/library.rs", "src/store.rs", "src/watch.rs"]
 
 [dependencies]
 md-5.workspace = true
