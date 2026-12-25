@@ -36,7 +36,9 @@ maps of the moon that are made for such pictures.
 ## Consequences
 
 - The first image in the repository that is not the project's own. Rule 1 in [LEGAL.md](../../LEGAL.md) forbids content of the game,
-  and this is none, but it speaks of an allow-list of "the project's own images". See below.
+  and this is none, but its allow-list was one of "the project's own images". The owner agreed on 2026-12-25 that it also holds
+  images "of a named public source with its notice", and the rule says so in LEGAL.md and in the plan. Each one is listed by itself,
+  with its source, its credit and its terms under `notices/`. Pictures of the game stay forbidden.
 - Whoever ships the engine ships the notice with it.
 - Sunrise, the length of a night and the phase of the moon differ from the original game. That is why the setting starts off, and why
   no check of parity may run with it.
@@ -45,8 +47,6 @@ maps of the moon that are made for such pictures.
 
 ## For the owner
 
-- The words of rule 1 in LEGAL.md and in the plan: "the project's own images" does not cover this map. Proposed: "the project's own
-  images and those of a named public source with its notice".
 - Whether the real sky starts on, once there is a program that plays a game.
 
 ## Alternatives considered
