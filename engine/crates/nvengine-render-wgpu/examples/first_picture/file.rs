@@ -57,6 +57,8 @@ pub struct View {
     /// The settings of the sky, by their names without `sky.`.
     taste: [(&'static str, i64); 4],
     lens: bool,
+    /// Whether the sky is the real one.
+    real: bool,
 }
 
 impl View {
@@ -73,6 +75,7 @@ impl View {
                 ("milky-way", 100),
             ],
             lens: false,
+            real: true,
         }
     }
 
@@ -82,6 +85,7 @@ impl View {
             "up" => self.up = Some(number.into()),
             "wide" => self.wide = f32::from(number).clamp(1.0, 150.0),
             "lens" => self.lens = number > 0,
+            "real" => self.real = number > 0,
             _ => {
                 let mut taste = self.taste.iter_mut();
                 let taste = taste.find(|taste| taste.0.trim_end_matches("-size") == name)?;
@@ -247,6 +251,10 @@ impl Studio {
 pub fn picture(file: &Path, clock: Clock, view: &View) -> std::io::Result<()> {
     let mut studio = Studio::new(1600, 900);
     clock.set(&mut studio.app);
+    real(
+        &mut studio.app.world_mut().resource_mut::<Settings>(),
+        view.real,
+    );
     let space = match view.from {
         From::Room => Room.space(),
         From::Street | From::Hills(_) => Hills.space(),
@@ -281,13 +289,17 @@ pub fn picture(file: &Path, clock: Clock, view: &View) -> std::io::Result<()> {
     let side = (-to.x).atan2(-to.z).to_degrees();
     let side = (720.0 - side) % 360.0;
     let [sun_size, moon_size, stars, milky_way] = view.taste.map(|taste| taste.1);
-    let words = format!(
-        "{}\nLooking {}, {up:.0} degrees up. Sun x{sun_size}, moon x{moon_size}, stars {stars} %, Milky Way {milky_way} %",
-        clock.words(),
-        side_of(side),
-    );
+    let looking = format!("Looking {}, {up:.0} degrees up.", side_of(side));
+    let words = if view.real {
+        format!(
+            "{}\n{looking} Sun x{sun_size}, moon x{moon_size}, stars {stars} %, Milky Way {milky_way} %",
+            clock.words(),
+        )
+    } else {
+        format!("The plain sky\n{looking}")
+    };
     let mut sheet = studio.draw(camera, words);
-    if view.lens && moon.y > 0.0 {
+    if view.real && view.lens && moon.y > 0.0 {
         let lens = through_lens(&sky, studio.app.world().resource::<Settings>());
         let lens = studio.draw(lens, String::new());
         let side = lens.height / 3;

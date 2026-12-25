@@ -42,7 +42,8 @@ mise exec -- cargo run -p nvengine-render-wgpu --example first_picture -- moons 
 
 - `picture` is the world under the sky, seen towards the `sun`, the `moon` or a side in degrees from north. Words with a number
   change the view: `up=20` is how high it looks and `wide=60` how much it shows, both in degrees, and `lens=1` puts the moon through
-  a lens into a corner. `sun=5`, `moon=5`, `stars=200` and `milky-way=100` are the settings below.
+  a lens into a corner. `sun=5`, `moon=5`, `stars=200` and `milky-way=100` are the settings below, and `real=0` is the plain
+  sky.
 - `map` is the whole sky, with the horizon as a circle and the names of what is bright. North is at the top and **east is on
   the left**, as for somebody who lies on the ground and looks up.
 - `moons` is the moon on each day of a year.

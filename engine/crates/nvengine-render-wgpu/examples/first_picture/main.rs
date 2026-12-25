@@ -50,7 +50,8 @@ A place is las-vegas or washington, a date is 2281-10-19, a time is 13:00 (the s
 place), and ahead is sun, moon, or degrees from north over the east. More are any of these, with other
 numbers: up=20 (degrees), wide=50 (degrees from the lower edge to the upper one), sun=5 and moon=5 (times
 the real size), stars=200 and milky-way=100 (percent), lens=1 (the moon through a lens, in a corner),
-from=room, and from=80,-60 (a place on the hills, metres to the east and to the north of the street).";
+real=0 (the plain sky), from=room, and from=80,-60 (a place on the hills, metres to the east and to the
+north of the street).";
 
 fn main() -> ExitCode {
     let Some(adapter) = adapter() else {
