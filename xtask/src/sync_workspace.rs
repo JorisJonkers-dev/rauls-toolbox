@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `cargo xtask sync-workspace --check`: the two workspaces cannot share their settings, so
-//! this compares them (docs/PLAN.md, section 8.4), and checks that every crate of both
+//! `cargo xtask sync-workspace --check`: the workspaces cannot share their settings, so
+//! this compares them (docs/PLAN.md, section 8.4), and checks that every crate of the first two
 //! inherits them: `version`, `edition` and `rust-version` always, `license` unless the crate
 //! states a combined expression that still contains the workspace licence (several kernel
 //! crates carry one on purpose, ADR 0048), and `publish` unless it is `false`. nvmod-rs checked
@@ -98,6 +98,74 @@ pub fn differences(root: &Table, engine: &Table) -> Vec<String> {
     found
 }
 
+/// The settings of the window's crate, which has no workspace table to inherit from: its key in the manifest, and the key in
+/// the root manifest that it must equal.
+const WINDOW_SAME: &[(&[&str], &[&str])] = &[
+    (
+        &["package", "edition"],
+        &["workspace", "package", "edition"],
+    ),
+    (
+        &["package", "license"],
+        &["workspace", "package", "license"],
+    ),
+    (
+        &["package", "publish"],
+        &["workspace", "package", "publish"],
+    ),
+    (
+        &["package", "rust-version"],
+        &["workspace", "package", "rust-version"],
+    ),
+    // Without the table of Cargo's own lints: it is about `workspace-hack`, which the window does not use.
+    (&["lints", "rust"], &["workspace", "lints", "rust"]),
+    (&["lints", "clippy"], &["workspace", "lints", "clippy"]),
+    (&["profile", "dev"], &["profile", "dev"]),
+    (&["profile", "ci"], &["profile", "ci"]),
+];
+
+/// The version that a dependency asks for, or `None` for a crate of this repository.
+fn version_of(spec: &toml::Value) -> Option<&str> {
+    spec.as_str()
+        .or_else(|| spec.as_table()?.get("version")?.as_str())
+}
+
+/// Compares the manifest of the window with the root manifest and returns what differs. The window may ask for other
+/// features of a dependency, but not for another version: what it shares with `raul` is compiled in both.
+pub fn window_differences(root: &Table, window: &Table) -> Vec<String> {
+    let manifest = format!("{}/Cargo.toml", crate::meta::WINDOW);
+    let mut found = Vec::new();
+    for (own, shared) in WINDOW_SAME {
+        if lookup(window, own) != lookup(root, shared) {
+            found.push(format!(
+                "[{}] in {manifest} differs from [{}] in Cargo.toml",
+                own.join("."),
+                shared.join(".")
+            ));
+        }
+    }
+    let shared = lookup(root, &["workspace", "dependencies"]).and_then(toml::Value::as_table);
+    for table in ["dependencies", "dev-dependencies", "build-dependencies"] {
+        for (name, spec) in window
+            .get(table)
+            .and_then(toml::Value::as_table)
+            .into_iter()
+            .flatten()
+        {
+            let (own, root) = (
+                version_of(spec),
+                shared.and_then(|all| version_of(all.get(name)?)),
+            );
+            if own.is_some() && root.is_some() && own != root {
+                found.push(format!(
+                    "dependency `{name}` has another version in {manifest} than in Cargo.toml"
+                ));
+            }
+        }
+    }
+    found
+}
+
 fn lookup<'a>(table: &'a Table, path: &[&str]) -> Option<&'a toml::Value> {
     let (first, rest) = path.split_first()?;
     let value = table.get(*first)?;
@@ -120,7 +188,7 @@ fn dependency_names(manifest: &str) -> Vec<&str> {
         .collect()
 }
 
-/// Runs the comparison on the repository's two manifests.
+/// Runs the comparison on the manifests of the repository.
 pub fn run() -> Result<()> {
     let root = git::root()?;
     let read = |path: &str| -> Result<Table> {
@@ -130,6 +198,10 @@ pub fn run() -> Result<()> {
             .with_context(|| format!("{path} is not valid TOML"))
     };
     let mut found = differences(&read("Cargo.toml")?, &read("engine/Cargo.toml")?);
+    found.extend(window_differences(
+        &read("Cargo.toml")?,
+        &read(&format!("{}/Cargo.toml", crate::meta::WINDOW))?,
+    ));
     for path in ["Cargo.toml", "engine/Cargo.toml"] {
         let text = std::fs::read_to_string(root.join(path))?;
         if !dependency_names(&text).is_sorted() {
@@ -157,7 +229,7 @@ pub fn run() -> Result<()> {
     for difference in &found {
         eprintln!("refused: {difference}");
     }
-    bail!("the two workspaces are out of step");
+    bail!("the workspaces are out of step");
 }
 
 #[cfg(test)]
@@ -175,6 +247,30 @@ mod tests {
             "[package]\nname = \"x\"\nversion.workspace = true\nedition.workspace = true\n\
              rust-version.workspace = true\npublish.workspace = true\n{extra}"
         )
+    }
+
+    #[test]
+    fn the_window_repeats_the_settings_of_the_root_and_its_versions() {
+        let root = table(
+            "[workspace.package]\nedition = \"2024\"\nlicense = \"X\"\n[workspace.lints.rust]\nunsafe_code = \"forbid\"\n\
+             [workspace.dependencies]\na = { version = \"1\", features = [\"x\"] }\nb = { path = \"crates/b\" }\n\
+             [profile.dev]\nopt-level = 1\n[profile.debugging]\ndebug = true\n",
+        );
+        let window = |edition: &str, lint: &str, a: &str, level: u8| {
+            table(&format!(
+                "[package]\nname = \"w\"\nedition = \"{edition}\"\nlicense = \"X\"\n[lints.rust]\nunsafe_code = \"{lint}\"\n\
+                 [dependencies]\na = \"{a}\"\nb = {{ path = \"../../crates/b\" }}\nown = \"9\"\n\
+                 [profile.dev]\nopt-level = {level}\n"
+            ))
+        };
+        let found = |edition, lint, a, level| {
+            window_differences(&root, &window(edition, lint, a, level)).join("\n")
+        };
+        assert_eq!(found("2024", "forbid", "1", 1), "");
+        assert!(found("2021", "forbid", "1", 1).contains("[package.edition]"));
+        assert!(found("2024", "deny", "1", 1).contains("[lints.rust]"));
+        assert!(found("2024", "forbid", "2", 1).contains("dependency `a`"));
+        assert!(found("2024", "forbid", "1", 0).contains("[profile.dev]"));
     }
 
     const MIT_COMBINED: &str = "license = \"GPL-3.0-only AND MIT\"\n";

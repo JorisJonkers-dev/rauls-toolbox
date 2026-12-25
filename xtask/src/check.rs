@@ -30,8 +30,8 @@ pub enum Step {
 /// The options of `cargo xtask check`.
 #[derive(Debug, Args)]
 pub struct CheckArgs {
-    /// The component: the name prefix of its crates (`nvmod`, `loot`, `raul`, ...), or `engine`
-    /// for every crate of the engine workspace. Leave out to list the components.
+    /// The component: the name prefix of its crates (`nvmod`, `loot`, `raul`, ...), `engine` for every crate of the
+    /// engine workspace, or `raul-desktop` for the window. Leave out to list the components.
     component: Option<String>,
     /// Check exactly the crates `cargo xtask affected` computes for the working tree (committed,
     /// staged, unstaged and new files) against `--base`, in the workspace each belongs to.
@@ -60,13 +60,19 @@ pub fn component_of(package: &str) -> Option<String> {
     Some(package.split('-').next().unwrap_or(package).to_owned())
 }
 
-/// Every component with its workspace folder and its crates.
+/// Every component with its workspace folder and its crates. The window is a component of its own, `raul-desktop`: its crate
+/// stands in another workspace than the other crates of `raul`.
 #[must_use]
 pub fn components(workspaces: &[meta::Workspace]) -> BTreeMap<String, (&'static str, Vec<String>)> {
     let mut found: BTreeMap<String, (&'static str, Vec<String>)> = BTreeMap::new();
     for workspace in workspaces {
         for member in &workspace.members {
-            if let Some(component) = component_of(&member.name) {
+            let component = if workspace.dir == meta::WINDOW {
+                Some(member.name.clone())
+            } else {
+                component_of(&member.name)
+            };
+            if let Some(component) = component {
                 found
                     .entry(component)
                     .or_insert_with(|| (workspace.dir, Vec::new()))
@@ -126,7 +132,7 @@ pub fn changed_selection(
 }
 
 /// The cargo arguments of one step for a set of crates in one workspace. `Rules` runs no cargo
-/// command. The engine workspace has no nextest configuration of its own, so it reads the root one.
+/// command. Only the root workspace has a nextest configuration, so the others read that one.
 #[must_use]
 pub fn cargo_args(
     step: Step,
@@ -154,8 +160,12 @@ pub fn cargo_args(
             // `--tests` selects the same test binaries as the default but does not build the examples
             // (`cargo test` does). Nextest never runs doctests, so none can run twice.
             let mut args = words(&["nextest", "run", "--locked", "--tests", "--no-tests=pass"]);
-            if workspace == "engine" {
-                args.extend(words(&["--config-file", "../.config/nextest.toml"]));
+            if !workspace.is_empty() {
+                let up = "../".repeat(workspace.split('/').count());
+                args.extend([
+                    "--config-file".to_owned(),
+                    format!("{up}.config/nextest.toml"),
+                ]);
             }
             args.extend(packages);
             args.extend(nextest.iter().cloned());
@@ -206,7 +216,7 @@ fn run_steps(
 /// Runs the check.
 pub fn run(args: &CheckArgs) -> Result<()> {
     let root = git::root()?;
-    let workspaces = meta::load_all(&root)?;
+    let workspaces = meta::load_with_window(&root)?;
     let steps: &[Step] = if args.only.is_empty() {
         &[Step::Fmt, Step::Clippy, Step::Test, Step::Rules]
     } else {
@@ -286,6 +296,7 @@ mod tests {
                     ("nvengine-codemod", "engine/crates/nvengine-codemod"),
                 ],
             ),
+            workspace(meta::WINDOW, &[("raul-desktop", meta::WINDOW)]),
         ]
     }
 
@@ -317,6 +328,10 @@ mod tests {
             ("", vec!["loot-api".to_owned(), "loot-core".to_owned()])
         );
         assert_eq!(select(&all, "raul").unwrap().1, ["raul", "raul-cli"]);
+        assert_eq!(
+            select(&all, "raul-desktop").unwrap(),
+            (meta::WINDOW, vec!["raul-desktop".to_owned()])
+        );
         assert_eq!(select(&all, "nvengine").unwrap().0, "engine");
         let engine = select(&all, "engine").unwrap();
         assert_eq!(engine.0, "engine");
@@ -350,6 +365,10 @@ mod tests {
             cargo_args(Step::Test, "engine", &crates, &[]).join(" "),
             "nextest run --locked --tests --no-tests=pass --config-file ../.config/nextest.toml -p a -p b"
         );
+        assert!(
+            cargo_args(Step::Test, meta::WINDOW, &crates, &[])
+                .contains(&"../../.config/nextest.toml".to_owned())
+        );
     }
 
     fn marked(names: &[&str]) -> affected::Affected {
@@ -373,6 +392,10 @@ mod tests {
         assert_eq!(
             changed_selection(&workspaces, &marked(&["nvengine-codemod"])),
             [("engine", vec!["nvengine-codemod".to_owned()])]
+        );
+        assert_eq!(
+            changed_selection(&workspaces, &marked(&["raul-desktop"])),
+            [(meta::WINDOW, vec!["raul-desktop".to_owned()])]
         );
     }
 
