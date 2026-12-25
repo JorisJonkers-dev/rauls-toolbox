@@ -1,0 +1,90 @@
+# nvsim-ai
+
+What people do by themselves: the ground they can walk on, the way over it, the task of the hour, and the walk to its
+place. A game does not use it yet: `nvsim-game` has to answer `Around` first.
+
+Role: `domain`. No file, no clock, no process. What is known of the game stands in
+[tasks-of-a-person.md](../../specs/actors/tasks-of-a-person.md) and
+[ground-for-paths.md](../../specs/world/ground-for-paths.md), and the code names their claims and the observation requests
+for what is a hypothesis.
+
+| Part | What it is |
+| --- | --- |
+| `Mesh` | The ground of one record, checked |
+| `Grounds` | Every mesh of a game, with the joints between them and the doors |
+| `Search` | Finds the cheapest `Way` over them, some steps at a time |
+| `choose` | Takes a `Task` from the list of a person, by its `Schedule` and its conditions |
+| `Area` | The place of a task, and the one rule for who has arrived there |
+| `Round` | The markers of a patrol, in their order |
+| `numbers` | Every number that this engine chose |
+| `Around` | What this domain asks of the others |
+| `Decide` | The system `ai.decide`: gives everybody a task and lets him walk |
+| `AiSection`, `Tasks`, `Routes` | The section `ai` of a save, and how the state is cut for a repair |
+
+All but the last three are pure functions over plain data and know no store.
+
+## The way
+
+- A person crosses a side of a triangle at either end, a body's width from a corner of a wall, or in its middle. The search
+  finds the cheapest row of such places. A test compares it with a slow search on 200 random grounds.
+- **The cost** is the length in sixteenths of a unit, times 4 on ordinary ground, 3 on preferred ground and 16 in water. So
+  preferred ground is taken when it is no more than a third longer, and water when the dry way is more than four times as
+  long. It is a whole number, so no two systems judge it differently.
+- Two ways of one cost are told apart by the numbers of the meshes, the triangles and the sides.
+- The line is then pulled tight inside the triangles, and goes straight where that costs no more. On ordinary ground a way
+  is 0.7 % longer than the shortest line in the middle of 200 random grounds, and 6.4 % at worst. It keeps 24 units from a
+  corner of a wall.
+- What is not joined at all is known without a search.
+- All searches of one tick make 1,600 steps together. Whoever has made the fewest comes first. The rest goes on in the next
+  tick: the place, the goal and the number of steps are state, and the search itself is not. The first tick after a load
+  makes it again up to there, which takes up to a tenth of a second for the longest one.
+  One of more than 200,000 steps is given up.
+
+## The task
+
+- The first task of the list whose schedule and whose conditions hold is done. A person looks again every 5 seconds, each in
+  a tick of his own, and at once when a journey is done.
+- A person has arrived when he is inside the radius, as seen from above and in height. So a place that is wider than a storey
+  reaches the floors above and below it. A narrow one does not.
+- Built are `Travel`, `Patrol` and `Wander`. A person without a task stands, and so does one who wanders where the place has
+  no width. A task of another kind, one whose place nobody finds, one whose place is a reference that is gone with its
+  plugin, and one with a condition that nobody can judge is left out by name in the event `chosen`, and the next one is
+  taken.
+- Whoever has to go to a cell goes to the middle of its largest mesh.
+- Whoever wanders draws a point of the ground inside the radius from the tick, his own id and the task, as `nvsim-dialogue`
+  draws a line. So there is no state of a random stream.
+
+## The walk
+
+- `ai.decide` writes one wish for each person into the wishes of `nvsim-actors`, as a player does. **The mover runs after
+  it**, so where a person is here is where the last tick left him.
+- Whoever has not come 32 units nearer in a second looks for a new way. After 5 ways to one goal he gives up.
+- Whoever gives up stands, the event `gave_up` names the reason, and he tries again after 10 seconds. On a patrol he goes on
+  with the next marker.
+- **In a cell that nobody attends a person stands still** and goes on from there later (claim C30). He does not catch up.
+- At a door `Around::through` puts him behind it. Where it cannot, he gives up.
+- When a plugin is gone, its people are not in a save any more, and whoever had a task, a marker or a door of it chooses
+  again.
+- Whoever takes a person out of the world calls `stores::tasks::forget`.
+
+## Not here yet
+
+Locked doors are walls, also for whoever has the key. Nobody jumps from a ledge, steps aside for another person or knows of
+things that lie in the way. Large creatures take the ways of a person. Meshes are not switched or cut in play. A list of
+levels as a template gives no tasks, and the marks of a task, its second place and its targets are not used. Where a door
+leads only one way and the goal lies on the wrong side of it, the whole ground is searched before a person gives up.
+
+## What it costs
+
+`cargo bench -p nvsim-ai --bench walkers`, on 16 threads of a Ryzen 7 5800X3D that other builds kept busy (load 12):
+
+| | Middle | 99 of 100 | Worst |
+| --- | --- | --- | --- |
+| A tick of 50 people who wander | 0.03 ms | 0.66 ms | 4.2 ms |
+| The same with their bodies and the clock | 0.07 ms | 0.70 ms | 4.3 ms |
+| 1,600 steps of a search | 1.1 ms | 2.8 ms | 4.8 ms |
+| The longest way over 20,000 triangles, corner to corner | 115 ms | 147 ms | 191 ms |
+| The grounds of 20,000 triangles, once at the start | 4.8 ms | 9.6 ms | 11.3 ms |
+
+The worst tick is the first one, in which all 50 set out. The longest way takes 161,888 steps, so a person stands 102 ticks
+before he goes: the search looks at nearly all of the ground, because preferred ground could be anywhere.

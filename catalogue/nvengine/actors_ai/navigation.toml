@@ -8,20 +8,23 @@ notes = "Facts, sources and tests: docs/research/engine-map-actors-and-gameplay-
 [[item]]
 id = "walkable_ground"
 title = "Walk only where the data allows it"
-status = "missing"
-notes = "First version. [documented] GECK wiki 'Bethsoft Tutorial Navmesh' (a page on Fallout 3); crates/nvdata-records/layouts/fnv/navm.json."
+status = "partial"
+notes = "First version. [documented] GECK wiki 'Bethsoft Tutorial Navmesh' (a page on Fallout 3); crates/nvdata-records/layouts/fnv/navm.json. Built: the ground of the plugins, with its joints and its borders, and ways that stay on it. No game uses it yet."
+evidence = ["crates/nvsim-ai/tests/ways.rs#fn in_a_mesh_with_a_hole_the_way_stays_on_the_ground", "crates/nvsim-ai/tests/ways.rs#fn a_way_goes_over_the_border_of_two_cells_where_they_are_joined"]
 
 [[item]]
 id = "paths"
 title = "Find a way between two places, also through doors"
-status = "missing"
-notes = "First version. [documented] crates/nvdata-records/layouts/fnv/navm.json; crates/nvdata-records/layouts/fnv/navi.json."
+status = "partial"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/navm.json; crates/nvdata-records/layouts/fnv/navi.json. Built: the cheapest way over the ground and through doors, pulled tight. No game uses it yet."
+evidence = ["crates/nvsim-ai/tests/ways.rs#fn on_two_hundred_grounds_the_search_finds_the_cost_of_a_slow_one", "crates/nvsim-ai/tests/ways.rs#fn a_way_leads_through_a_door_into_another_room_and_back"]
 
 [[item]]
 id = "floors"
 title = "Tell floors above each other apart"
-status = "missing"
-notes = "First version. [documented] specs/original-faults/engine-bugs-jip-jg-ttw.md C27."
+status = "partial"
+notes = "First version. [documented] specs/original-faults/engine-bugs-jip-jg-ttw.md C27. Built: a person stands on the nearest floor, and at a narrow place nobody arrives on another one. No game uses it yet."
+evidence = ["crates/nvsim-ai/src/grounds.rs#fn a_place_stands_on_the_nearest_floor_and_not_on_one_that_is_far", "crates/nvsim-ai/src/area.rs#fn who_is_inside_the_radius_has_arrived"]
 
 [[item]]
 id = "avoidance"
@@ -32,8 +35,9 @@ notes = "First version. [hypothesis] Characters step aside for each other and fo
 [[item]]
 id = "blocked"
 title = "Go on with the next task when the way is blocked"
-status = "missing"
-notes = "First version. [documented] GECK wiki 'OnPackageDone'; crates/nvdata-records/layouts/fnv/pack.json PKDT."
+status = "partial"
+notes = "First version. [documented] GECK wiki 'OnPackageDone'; crates/nvdata-records/layouts/fnv/pack.json PKDT. Built: who is held takes other ways, gives up with a reason and tries again. The next task does not come sooner for that. No game uses it yet."
+evidence = ["crates/nvsim-ai/src/decide/tests.rs#fn who_is_held_takes_other_ways_and_gives_up_after_a_while", "crates/nvsim-ai/src/decide/tests.rs#fn who_cannot_get_there_says_why_and_tries_again"]
 
 [[item]]
 id = "doors"

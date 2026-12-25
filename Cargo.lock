@@ -2647,6 +2647,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvsim-ai"
+version = "0.0.0"
+dependencies = [
+ "nvbase-digest",
+ "nvbase-discover",
+ "nvdata-records",
+ "nvdata-resolve",
+ "nvdata-testkit",
+ "nvsim-actors",
+ "nvsim-conditions",
+ "nvsim-core",
+ "nvsim-physics",
+ "nvsim-save",
+ "nvsim-testkit",
+ "nvsim-time",
+ "nvsim-world",
+ "workspace-hack",
+]
+
+[[package]]
 name = "nvsim-almanac"
 version = "0.0.0"
 dependencies = [

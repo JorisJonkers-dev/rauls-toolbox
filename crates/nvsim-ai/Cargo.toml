@@ -1,0 +1,40 @@
+[package]
+name = "nvsim-ai"
+description = "What people do by themselves: the ground they can walk on, the way over it, the task of the hour, and the walk to its place"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+build = "build.rs"
+
+[package.metadata.raul]
+role = "domain"
+
+[dependencies]
+nvbase-digest = { path = "../nvbase-digest" }
+nvdata-records = { path = "../nvdata-records" }
+nvdata-resolve = { path = "../nvdata-resolve" }
+nvsim-actors = { path = "../nvsim-actors" }
+nvsim-conditions = { path = "../nvsim-conditions" }
+nvsim-core = { path = "../nvsim-core" }
+nvsim-save = { path = "../nvsim-save" }
+nvsim-time = { path = "../nvsim-time" }
+nvsim-world = { path = "../nvsim-world" }
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[build-dependencies]
+nvbase-discover = { path = "../nvbase-discover" }
+
+[dev-dependencies]
+nvdata-testkit = { path = "../nvdata-testkit" }
+nvsim-physics = { path = "../nvsim-physics" }
+nvsim-testkit = { path = "../nvsim-testkit" }
+
+[[bench]]
+name = "walkers"
+harness = false
+
+[lints]
+workspace = true
