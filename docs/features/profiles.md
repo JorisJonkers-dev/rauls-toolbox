@@ -84,10 +84,7 @@ folder of the Instance (`--instance <dir>`) and do not ask.
 
 - Fault: the text of `nvmod rollback` after a Profile change names no Mod and reads "removed `` and restored profile"
   (see [Undo and the trash](undo-and-trash.md)).
-- No `raul` command adds an Instance to the settings yet, or places a Profile in a Wine prefix (`nvmod profile apply`
-  and `finish`), or sets the target (`nvmod target`).
-- A plan of `raul instance init` does not see an Instance folder inside the base copy; the command refuses it after the
-  yes, and nothing is written.
+- No `raul` command adds an Instance to the settings yet.
 - Storefront markers are unverified against every edition of the game copy (a comment in `storefront.rs`).
 - `copy` never takes the Mods, only the Profile's own files.
 

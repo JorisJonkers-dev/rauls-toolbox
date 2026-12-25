@@ -24,6 +24,7 @@ use crate::on_instance::on_instance;
 
 #[cfg(test)]
 mod kept_tests;
+mod prefix;
 mod stable;
 mod versions;
 
@@ -768,7 +769,7 @@ pub(crate) fn family(env: &Env) -> Result<Family, SpecError> {
     let family = Family::new()
         .group(
             &["profile"],
-            "Make, copy, select and stage the Profiles of an Instance.",
+            "Make, copy, select, stage and place the Profiles of an Instance.",
         )
         .group(
             &["profile", "versions"],
@@ -789,6 +790,7 @@ pub(crate) fn family(env: &Env) -> Result<Family, SpecError> {
     Ok(versions::jobs(env)?
         .into_iter()
         .chain(stable::jobs(env)?)
+        .chain(prefix::jobs(env)?)
         .fold(family, Family::job))
 }
 

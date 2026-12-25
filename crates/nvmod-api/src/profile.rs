@@ -1,14 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: nvmod-rs/nvmod-api
 //! Making an empty profile in an Instance: the three list files of MO2's format, with the base copy's masters as
-//! the only plugins.
+//! the only plugins. And placing a profile in the Wine prefix of its Instance, and collecting what the game changed
+//! there.
 
 use crate::{CancelToken, ErrorKind, Event, JobError, Outcome, Progress};
-use nvmod_instance::InstanceError;
+use nvmod_instance::{InstanceError, NvmodInstance};
+use nvmod_profile::Target;
+pub use nvmod_profile::{Action, Report as PrefixReport};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
 const CREATE: &str = "profile.create";
+const PLACE: &str = "profile.place";
+const COLLECT: &str = "profile.collect";
 
 /// The name of the profile a request without one makes, as the command line defaults to.
 pub const DEFAULT_NAME: &str = "Default";
@@ -105,6 +110,97 @@ pub fn plan(
     }))
 }
 
+/// What [`place`] needs.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlaceRequest {
+    /// The Instance folder.
+    pub instance: PathBuf,
+    /// The profile, `None` for the active or the only one.
+    pub profile: Option<String>,
+    /// Plan only: nothing is written.
+    #[serde(default)]
+    pub dry_run: bool,
+}
+
+/// What [`collect`] needs.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CollectRequest {
+    /// The Instance folder.
+    pub instance: PathBuf,
+    /// Plan only: nothing is written.
+    #[serde(default)]
+    pub dry_run: bool,
+}
+
+/// Places a profile in the Wine prefix of its Instance, as a start of the game does: its INIs, its plugin lists and its
+/// saves. What the game changed there since the last time is collected first, into the profile that was placed then.
+///
+/// # Errors
+/// [`ErrorKind::Refused`] when the folder is not an Instance, the profile cannot be chosen, the Instance has no prefix,
+/// the game runs or a file is in the way, before anything was written; [`ErrorKind::Failed`] when a step failed and what
+/// was started has been put back.
+pub fn place(
+    request: &PlaceRequest,
+    progress: &mut dyn Progress,
+    cancel: &CancelToken,
+) -> Result<Outcome<PrefixReport>, JobError> {
+    let _scope = cancel.scope();
+    if cancel.is_cancelled() {
+        return Ok(Outcome::Cancelled);
+    }
+    progress.report(&Event::step("place-profile", "profile.place.placing"));
+    let instance = crate::open(&request.instance, !request.dry_run, PLACE)?;
+    let profile = crate::profile(&instance, request.profile.as_deref(), PLACE)?;
+    let prefix = prefix(&instance, PLACE)?;
+    nvmod_profile::apply(&instance, &profile, &prefix, request.dry_run)
+        .map(Outcome::Done)
+        .map_err(|e| prefix_error(e, PLACE))
+}
+
+/// Collects what the game or a tool changed in the Wine prefix of an Instance into the profile that is placed there. The
+/// report names no profile when none is.
+///
+/// # Errors
+/// As [`place`].
+pub fn collect(
+    request: &CollectRequest,
+    progress: &mut dyn Progress,
+    cancel: &CancelToken,
+) -> Result<Outcome<PrefixReport>, JobError> {
+    let _scope = cancel.scope();
+    if cancel.is_cancelled() {
+        return Ok(Outcome::Cancelled);
+    }
+    progress.report(&Event::step(
+        "collect-profile",
+        "profile.collect.collecting",
+    ));
+    let instance = crate::open(&request.instance, !request.dry_run, COLLECT)?;
+    let prefix = prefix(&instance, COLLECT)?;
+    nvmod_profile::finish(&instance, &prefix, request.dry_run)
+        .map(Outcome::Done)
+        .map_err(|e| prefix_error(e, COLLECT))
+}
+
+/// The Wine prefix of the Instance.
+fn prefix(instance: &NvmodInstance, job: &'static str) -> Result<Target, JobError> {
+    Target::from_prefix(&instance.root.join("compatdata")).map_err(|_| {
+        let why = if cfg!(windows) {
+            "there is no Wine prefix on Windows: the game reads the plugin list, the INIs and the saves of your own folders"
+        } else {
+            "the Instance has no Wine prefix yet; the first start of the game makes it"
+        };
+        JobError::new(ErrorKind::Refused, job, why)
+    })
+}
+
+fn prefix_error(e: nvmod_profile::Error, job: &'static str) -> JobError {
+    match e {
+        nvmod_profile::Error::Refused(why) => JobError::new(ErrorKind::Refused, job, why),
+        nvmod_profile::Error::Failed(why) => JobError::new(ErrorKind::Failed, job, why),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -171,5 +267,62 @@ mod tests {
             plan(&request, &mut NoProgress, &token),
             Ok(Outcome::Cancelled)
         );
+    }
+
+    #[test]
+    fn a_profile_is_placed_in_the_prefix_and_what_the_game_wrote_there_is_collected() {
+        let temp = TempDir::new("profile-place");
+        let root = instance(&temp);
+        nvmod_instance::NvmodInstance::open(&root)
+            .unwrap()
+            .create_profile(DEFAULT_NAME)
+            .unwrap();
+        let place_it = |dry_run: bool| {
+            let request = PlaceRequest {
+                instance: root.clone(),
+                profile: None,
+                dry_run,
+            };
+            place(&request, &mut NoProgress, &CancelToken::new())
+        };
+        let collect_it = |dry_run: bool| {
+            let request = CollectRequest {
+                instance: root.clone(),
+                dry_run,
+            };
+            collect(&request, &mut NoProgress, &CancelToken::new())
+        };
+        for refused in [place_it(true), place_it(false), collect_it(false)] {
+            let why = refused.unwrap_err();
+            assert_eq!(why.kind, ErrorKind::Refused);
+            assert!(why.summary.contains("no Wine prefix"), "{}", why.summary);
+        }
+        let done = |result: Result<Outcome<PrefixReport>, JobError>| match result.unwrap() {
+            Outcome::Done(report) => report,
+            Outcome::Cancelled => panic!("cancelled"),
+        };
+        let user = root.join("compatdata/pfx/drive_c/users/steamuser");
+        std::fs::create_dir_all(&user).unwrap();
+        assert_eq!(
+            done(collect_it(false)).profile,
+            None,
+            "nothing is placed yet"
+        );
+        let before = snapshot(&root);
+        let planned = done(place_it(true));
+        assert_eq!(snapshot(&root), before, "a plan writes nothing");
+        // A run also names the folders that it makes on the way.
+        let mut placing = done(place_it(false)).actions;
+        placing.retain(|action| action.action != "mkdir");
+        assert_eq!(placing, planned.actions);
+        let placed = user.join("AppData/Local/FalloutNV/plugins.txt");
+        assert!(placed.is_file());
+        assert_eq!(done(place_it(true)).actions.len(), 0, "it is in place");
+
+        std::fs::write(&placed, b"FalloutNV.esm\r\nMade up.esp\r\n").unwrap();
+        assert_ne!(done(collect_it(true)).actions.len(), 0);
+        assert_eq!(done(collect_it(false)).status, "collected");
+        let kept = std::fs::read(root.join("profiles/Default/plugins.txt")).unwrap();
+        assert_eq!(kept, b"FalloutNV.esm\r\nMade up.esp\r\n");
     }
 }

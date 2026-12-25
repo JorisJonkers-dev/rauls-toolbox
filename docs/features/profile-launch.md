@@ -8,7 +8,8 @@ INIs, a regenerated `initweaks.ini`, the local-saves redirect, `plugins.txt`, `l
 
 ## State
 
-Built. Only the write of `settings.ini` changed in this pass.
+Built. `raul profile apply` and `raul profile finish` do it for the Wine prefix of an Instance; the older `nvmod` commands
+take any prefix.
 
 ## How to use it
 
@@ -16,15 +17,29 @@ Built. Only the write of `settings.ini` changed in this pass.
 The commands below do each step alone:
 
 ```sh
+raul profile set local-saves on                  # see the page on Profiles
+raul profile apply                               # shows each file, asks, then places the active Profile
+raul profile apply --profile Testing --dry-run   # only shows
+raul profile finish                              # collects what the game changed
+
 nvmod profile set LocalSaves true --instance ~/fnv --profile Default
 nvmod profile apply --instance ~/fnv --profile Default --prefix <prefix> --dry-run
 nvmod profile apply --instance ~/fnv --profile Default --prefix <prefix>
 nvmod profile finish --instance ~/fnv --prefix <prefix>
 ```
 
+You need the two `raul` commands only for a program that you start in the prefix yourself: run `raul profile apply` before it
+and `raul profile finish` after it. They take `--instance <name>`; `--yes` does not ask, and `--json` prints the outcome.
+
 ## What happens
 
-- `set` accepts `LocalSaves`, `LocalSettings` and `AutomaticArchiveInvalidation` (any case) and edits one line of
+- `raul profile apply` and `raul profile finish` work on the prefix of the Instance (`compatdata` in its folder). When there
+  is none they are refused (exit 2): on Linux and macOS it is made at the first start of the game, and on Windows there is
+  none, because the game reads your own folders there. The plan names each file that is written, linked or removed. When the
+  lists or settings files of the Profile changed between the plan and the yes, nothing is done.
+- `raul profile finish` collects into the Profile that is placed, whichever Profile is active. With none placed there is
+  nothing to collect, and it says so.
+- `nvmod profile set` accepts `LocalSaves`, `LocalSettings` and `AutomaticArchiveInvalidation` (any case) and edits one line of
   `[General]` in the profile's `settings.ini`; every other byte stays, a missing key or file is added in CRLF, and a value
   already there writes nothing. The write goes through a temporary file with a unique name, flushed and renamed; before
   this change the temporary name was fixed (`nvmod-tmp`).
@@ -51,6 +66,7 @@ nvmod profile finish --instance ~/fnv --prefix <prefix>
 
 ## Where it lives
 
-- Crate: [`nvmod-profile`](../../crates/nvmod-profile/), the commands in
+- Crate: [`nvmod-profile`](../../crates/nvmod-profile/); the jobs in [`nvmod-api`](../../crates/nvmod-api/src/profile.rs) and
+  [`raul-jobs`](../../crates/raul-jobs/src/profile/prefix.rs), the older commands in
   [`nvmod-cli`](../../crates/nvmod-cli/src/profile_apply.rs). Component: [nvmod](../components/nvmod.md).
 - Tests: 73 unit tests in the crate (the golden cases of apply among them), one crate test of apply then finish.
