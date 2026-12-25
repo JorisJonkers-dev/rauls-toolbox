@@ -3,7 +3,8 @@
 Summary: the engine shows the sun, the moon, the planets and the stars where they really stand at a date and a place, such as Las Vegas in October 2281.
 
 The sky is worked out for a date, a time and a place on Earth: how high the sun is, how much of the moon is lit and which way
-it leans, and which stars are up. The moon has the face that NASA photographed. The places are the two cities of the games.
+it leans, and which stars are up. The moon has the face that NASA photographed, and the Milky Way is a true photograph too. The
+places are the two cities of the games.
 
 ## State
 
@@ -19,7 +20,7 @@ mise exec -- cargo run -p nvengine-render-wgpu --example first_picture
 ```
 
 A window opens on [a small made-up world](engine-first-picture.md) on 19 October 2281 at 13:00 in Las Vegas. The place, the
-date, the time and the phase of the moon are in the corner. A minute goes by in every second.
+date, the time and the phase of the moon are in the lower left corner. A minute goes by in every second.
 
 | Key | Does |
 | --- | --- |
@@ -34,32 +35,45 @@ Words after `--` write a picture to a file and open no window:
 
 ```sh
 mise exec -- cargo run -p nvengine-render-wgpu --example first_picture -- picture night.png washington 2277-08-19 22:54 moon
+mise exec -- cargo run -p nvengine-render-wgpu --example first_picture -- picture band.png las-vegas 2281-10-31 18:30 225 up=24 wide=62
 mise exec -- cargo run -p nvengine-render-wgpu --example first_picture -- map stars.png las-vegas 2281-10-19 22:00
 mise exec -- cargo run -p nvengine-render-wgpu --example first_picture -- moons year.png 2281
 ```
 
-- `picture` is the world under the sky, seen towards the `sun`, the `moon` or a side in degrees from north. When the moon is up,
-  a corner shows it through a lens.
+- `picture` is the world under the sky, seen towards the `sun`, the `moon` or a side in degrees from north. Words with a number
+  change the view: `up=20` is how high it looks and `wide=60` how much it shows, both in degrees, and `lens=1` puts the moon through
+  a lens into a corner. `sun=5`, `moon=5`, `stars=200` and `milky-way=100` are the settings below.
 - `map` is the whole sky, with the horizon as a circle and the names of what is bright. North is at the top and **east is on
   the left**, as for somebody who lies on the ground and looks up.
 - `moons` is the moon on each day of a year.
 
-In a program of the engine there are two [settings](engine-settings.md):
+In a program of the engine there are six [settings](engine-settings.md):
 
 | Setting | Values | Default |
 | --- | --- | --- |
-| `sky.real`: whether the sky is the real one | on, off | off |
+| `sky.real`: whether the sky is the real one | on, off | on |
 | `sky.place`: from where it is seen | `las-vegas`, `washington` | `las-vegas` |
+| `sky.sun-size`: how many times its real size the sun is drawn | 1 to 10 | 5 |
+| `sky.moon-size`: the same for the moon | 1 to 10 | 5 |
+| `sky.stars`: how strong the stars are, in percent. With 100 all are equally wide, and with more the bright ones get larger | 0 to 400 | 200 |
+| `sky.milky-way`: how bright the Milky Way is, in percent | 0 to 300 | 100 |
 
 ## What happens
 
 - **The time is the standard time of the place**, the whole year. There is no summer time.
-- **Sun and moon are as large as they are**, half a degree. That is smaller than most games draw them.
+- **Sun and moon are drawn five times as large as they are.** The real size, half a degree, looks lost on a screen. Only the disc is
+  larger: its middle, its phase, its lean and the light on the ground stay. With 1 in the settings they have their real size.
 - **The light on the ground comes from the sun, and at night from the moon** when it is up. Low light is red.
+- **Houses, posts and all else throw shadows** away from the sun or the moon. They are long when it is low and turn with the hours. The
+  light of the one goes out before that of the other comes. Without either there is none.
 - **Stars come out in the order of their brightness** as the sun goes down, and the full moon hides the faint ones. Nothing is
   seen through the dark side of the moon, which has a faint light of its own around a new moon.
+- **The Milky Way turns with the stars.** It is bright on a night without the moon, best in the direction of its middle: low in the
+  south in August, and in the south-west in the evening of October. Dusk and the light of the moon make it fade, and a full moon
+  nearly hides it.
 - **How bright a night is, is a choice of this engine**, so that the ground can be seen. So are all colours.
-- **The setting starts off**, because the original game has another sky. With it off, the picture is what it was.
+- **The real sky is on from the start**, as soon as a program knows the date. The original game has another sky. With the setting off,
+  the sky is the plain one, and pictures that are compared with the game are made that way.
 - Nothing in the game changes. The sky is only looked at.
 
 ## NASA's part in it
@@ -71,14 +85,27 @@ Visualization Studio** (visualizer Ernie Wright, scientist Noah Petro). It is in
 The moon was compared with NASA's [Moon Phase and Libration, 2021](https://svs.gsfc.nasa.gov/4874), for one hour of each month
 of that year. The lit part, the lean and the side that is seen agree.
 
+## ESO's part in it
+
+The Milky Way is a photograph of the whole sky, [The Milky Way panorama](https://www.eso.org/public/images/eso0932a/).
+Credit: **ESO/S. Brunier**, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). It was changed: turned to its right
+place, without its bright stars and planets, and on black. The [notice](../../notices/eso-milky-way/NOTICE.md) says each change, and
+anybody can make the picture again from ESO's file. ESO has nothing to do with this project and does not support it.
+
+A player reads both credits in the settings, in the description of `sky.real`.
+
 ## Limits and known faults
 
 - **What the original game does is left out**: when its sun rises and sets, its moon and its stars, its climates and its weather. The
   files of its sky are not read.
-- No clouds, no weather, no Milky Way, and no eclipses: the moon goes in front of the sun, but the day does not get dark.
+- No clouds, no weather, and no light of a city that hides the stars.
+- **No eclipses yet.** The moon does not cover the sun. With both drawn five times as large it would do so at many new moons at which
+  it passes the sun by in truth.
+- The photograph is of 2008 and 2009. Its faint stars stay where they were then, which nobody can see.
 - The moon is a smooth ball. Its mountains throw no shadows, which NASA's pictures show where day and night meet.
 - Below the horizon there is no ground yet, and the sky just gets darker.
-- A star is a point. It does not twinkle, and all stars are equally wide.
+- A star does not twinkle.
+- Shadows end 150 metres from the camera, and those of the sun and the moon have the same sharp edge.
 
 ## Where it lives
 

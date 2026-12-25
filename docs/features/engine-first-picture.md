@@ -30,10 +30,10 @@ The first time it builds Bevy's renderer, which takes some minutes. Then a windo
 The keys of the clock, the place and the moon are on the page of [the real sky](engine-sky.md), and so is how to write a
 picture to a file.
 
-There is a green ground with a red box that goes up and down, a blue post, a yellow board on which no light falls, and a
-white fence with holes.
+There is a dusty street with houses, two water towers, poles and crates, and in the middle of it a red box that goes up and
+down, a blue post and a white fence with holes. All of it throws shadows, which turn with the clock.
 
-To check the same world without a window:
+To check the middle of that world without a window:
 
 ```sh
 mise exec -- cargo nextest run -p nvengine-render-wgpu
@@ -56,7 +56,7 @@ This draws it into memory and compares where each thing is with where it has to 
 - It needs Vulkan on Linux, DirectX 12 or Vulkan on Windows, or Metal on macOS.
 - On Linux the window goes through X11, also in a Wayland session. Without a display the program stops with a message of
   the window library.
-- One light from the sun or the moon and one from the whole sky. No shadows, no smooth edges and no water.
+- One light from the sun or the moon and one from the whole sky. No smooth edges and no water.
 - Models rest. What a skeleton moves, particles and animation are left out, and so is every texture but the one with the
   colours.
 - Nothing turns, and nothing has a size of its own yet. The order in which the game applies the angles of a placed object is

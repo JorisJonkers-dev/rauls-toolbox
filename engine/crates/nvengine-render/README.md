@@ -10,7 +10,7 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 | `SceneFrame` | Everything that is drawn in one frame: the camera, the meshes, and how far the frame is between two ticks. It holds no type of a graphics library. |
 | `Tracked` | The state of many things after the last two ticks, and a list of what changed since the last frame |
 | `Scene` | Resource: the `SceneFrame` of this frame, to read it |
-| `Sky`, `SkyState` | Resource: the sky, with the air, the sun, the moon, the planets, the stars and the light that they give. Nothing in it is the plain sky, in which there is one colour. [nvengine-sky](../nvengine-sky) fills it. |
+| `Sky`, `SkyState` | Resource: the sky, with the air, the sun, the moon, the planets, the stars, the Milky Way and the light that they give. Nothing in it is the plain sky, in which there is one colour. [nvengine-sky](../nvengine-sky) fills it. |
 | `CameraState` | Resource: where the scene is seen from. Nothing moves it yet. |
 | `RenderBackend`, `RenderCaps` | The seam: what draws takes a `SceneFrame`, and says what it can do |
 | `MaterialModel` | A way in which a surface takes the light. A backend lists those that it has. |
@@ -41,7 +41,7 @@ The hash is the SHA-256 of `StateHash` in [nvsim-core](../../../crates/nvsim-cor
 | `fraction` | 1/1024 |
 | The two directions that a rotation gives, ahead and up | 1/4096 |
 | An angle | 1/4096 of a radian |
-| A direction in the sky | 1/4096, which is about a twentieth of the radius of the moon |
+| A direction in the sky | 1/4096, which is about a twentieth of the radius of the real moon |
 | The radius of the sun and the moon | 1/262144 of a radian |
 | A brightness, a colour and a magnitude | 1/4096 |
 
