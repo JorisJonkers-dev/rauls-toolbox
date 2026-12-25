@@ -55,8 +55,12 @@ fn id(local: u32) -> FormId {
 /// A reference that stands so many metres to the right.
 fn at(local: u32, metres: f32) -> (FormId, ReferenceRow) {
     let position = Position::new([metres * 70.0, 0.0, 0.0]).unwrap();
-    let base = id(7);
-    (id(local), ReferenceRow { base, position })
+    let row = ReferenceRow {
+        base: id(7),
+        model: Some("meshes\\made\\up.nif".into()),
+        position,
+    };
+    (id(local), row)
 }
 
 fn delta(added: &[(u32, f32)], changed: &[(u32, f32)], removed: &[u32]) -> Delta {
@@ -243,6 +247,23 @@ fn a_mesh_is_drawn_where_the_entity_of_its_reference_stands() {
     let entity = app.world().resource::<MirrorIndices>().entity(id.0);
     let place = app.world().get::<Transform>(entity.unwrap()).unwrap();
     assert_eq!(place.translation, drawn);
+}
+
+#[test]
+fn a_reference_whose_object_has_no_model_is_not_in_the_scene() {
+    let mut app = app();
+    let mut ticks = vec![delta(&[(1, 1.0), (2, 5.0)], &[], &[])];
+    ticks[0].added[0].1.model = None;
+    let scene = frame(&mut app, ticks, 0.0);
+    assert_eq!(changed(scene), [id(2)]);
+    // One that loses its model is gone.
+    let mut ticks = vec![delta(&[], &[(2, 6.0)], &[])];
+    ticks[0].changed[0].1.model = None;
+    let scene = frame(&mut app, ticks, 0.0);
+    assert_eq!(changed(scene), [id(2)]);
+    assert_eq!(scene.meshes.keys().len(), 0);
+    let scene = frame(&mut app, vec![delta(&[], &[], &[1, 2])], 0.0);
+    assert_eq!(changed(scene), []);
 }
 
 #[test]
