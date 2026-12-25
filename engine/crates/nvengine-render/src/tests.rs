@@ -1,0 +1,257 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! A made-up scene in an app without a simulation: the test hands in what the ticks of a frame gave.
+
+use bevy::app::{App, Update};
+use bevy::ecs::resource::Resource;
+use bevy::ecs::schedule::IntoScheduleConfigs;
+use bevy::ecs::system::ResMut;
+use bevy::math::Vec3;
+use bevy::transform::components::Transform;
+use nvdata_resolve::FormId;
+use nvengine_loop::{Deltas, Frame, LoopPlugins, Stage};
+use nvengine_mirror::{MirrorIndices, MirrorPlugins};
+use nvengine_world::WorldPlugins;
+use nvsim_core::{EventSeq, ProjectionDelta, Tick};
+use nvsim_world::Position;
+use nvsim_world::rows::reference::ReferenceRow;
+
+use crate::digest::{DigestBackend, Digests};
+use crate::{CameraState, InstanceId, RenderCaps, RenderPlugins, Renderer, Scene, SceneFrame};
+
+type Delta = ProjectionDelta<ReferenceRow>;
+
+/// What the next frame gets in the place of what a simulation gives.
+#[derive(Resource, Default)]
+// state: presentation
+struct Next {
+    start: Option<Delta>,
+    ticks: Vec<Delta>,
+    fraction: f32,
+}
+
+fn hand_in(
+    mut next: ResMut<'_, Next>,
+    mut deltas: ResMut<'_, Deltas<ReferenceRow>>,
+    mut frame: ResMut<'_, Frame>,
+) {
+    let next = std::mem::take(&mut *next);
+    (deltas.start, deltas.ticks) = (next.start, next.ticks);
+    frame.fraction = next.fraction;
+}
+
+fn app() -> App {
+    let mut app = App::new();
+    app.add_plugins((LoopPlugins, MirrorPlugins, WorldPlugins, RenderPlugins))
+        .init_resource::<Next>()
+        .add_systems(Update, hand_in.after(Stage::Step).before(Stage::Mirror));
+    app
+}
+
+fn id(local: u32) -> FormId {
+    FormId::from_parts(0, local).unwrap()
+}
+
+/// A reference that stands so many metres to the right.
+fn at(local: u32, metres: f32) -> (FormId, ReferenceRow) {
+    let position = Position::new([metres * 70.0, 0.0, 0.0]).unwrap();
+    let base = id(7);
+    (id(local), ReferenceRow { base, position })
+}
+
+fn delta(added: &[(u32, f32)], changed: &[(u32, f32)], removed: &[u32]) -> Delta {
+    let rows = |rows: &[(u32, f32)]| rows.iter().map(|(local, x)| at(*local, *x)).collect();
+    Delta {
+        tick: Tick(0),
+        events: EventSeq(0),
+        full: false,
+        added: rows(added),
+        changed: rows(changed),
+        removed: removed.iter().copied().map(id).collect(),
+    }
+}
+
+/// Shows a frame with these ticks, and gives the scene of it.
+fn frame(app: &mut App, ticks: Vec<Delta>, fraction: f32) -> &SceneFrame {
+    app.insert_resource(Next {
+        start: None,
+        ticks,
+        fraction,
+    });
+    app.update();
+    app.world().resource::<Scene>().frame()
+}
+
+fn changed(scene: &SceneFrame) -> Vec<FormId> {
+    scene.meshes.changed().map(|id| id.0).collect()
+}
+
+/// Where a mesh stands after the last two ticks, in metres to the right.
+fn stands(scene: &SceneFrame, local: u32) -> Option<[f32; 2]> {
+    let id = InstanceId(id(local));
+    let states = [scene.meshes.previous(id)?, scene.meshes.current(id)?];
+    Some(states.map(|state| state.place.x))
+}
+
+fn watched(app: &mut App) -> Digests {
+    let backend = DigestBackend::default();
+    let digests = backend.digests();
+    app.world_mut()
+        .resource_mut::<Renderer>()
+        .switch_to(backend);
+    digests
+}
+
+#[test]
+fn a_moved_reference_changes_the_digest_of_the_frame() {
+    let mut app = app();
+    let digests = watched(&mut app);
+    frame(&mut app, vec![delta(&[(1, 1.0), (2, 5.0)], &[], &[])], 0.0);
+    let still = digests.last();
+    frame(&mut app, vec![delta(&[], &[], &[])], 0.0);
+    assert_eq!(digests.last(), still);
+
+    frame(&mut app, vec![delta(&[], &[(1, 3.0)], &[])], 0.0);
+    let moving = digests.last();
+    assert_ne!(moving, still);
+    // Between two ticks it goes on moving, and then it is at rest in another place.
+    frame(&mut app, Vec::new(), 0.5);
+    let further = digests.last();
+    assert!(![still, moving].contains(&further));
+    frame(&mut app, vec![delta(&[], &[], &[])], 0.0);
+    assert!(![still, moving, further].contains(&digests.last()));
+    // Back where it was, everything is as at first.
+    frame(&mut app, vec![delta(&[], &[(1, 1.0)], &[])], 0.0);
+    frame(&mut app, vec![delta(&[], &[], &[])], 0.0);
+    assert_eq!(digests.last(), still);
+    assert_eq!(digests.all().len(), 7);
+}
+
+#[test]
+fn a_backend_that_joins_late_gets_everything_as_new() {
+    let ticks = [
+        delta(&[(1, 1.0), (2, 5.0), (3, 9.0)], &[], &[]),
+        delta(&[], &[(2, 6.0)], &[]),
+        delta(&[(4, 0.0)], &[(1, 2.0)], &[3]),
+        delta(&[], &[], &[]),
+        delta(&[], &[(4, 1.0)], &[]),
+    ];
+    let mut first = app();
+    let all = watched(&mut first);
+    for tick in &ticks {
+        frame(&mut first, vec![tick.clone()], 0.5);
+    }
+    let all = all.all();
+    for joins in 1..ticks.len() {
+        let mut late = app();
+        let mut digests = Digests::default();
+        for (number, tick) in ticks.iter().enumerate() {
+            if number == joins {
+                digests = watched(&mut late);
+            }
+            frame(&mut late, vec![tick.clone()], 0.5);
+        }
+        assert_eq!(digests.all(), all[joins..], "it joined at frame {joins}");
+    }
+}
+
+#[test]
+fn a_backend_that_takes_the_place_of_another_gets_everything_too() {
+    let mut app = app();
+    assert_eq!(app.world().resource::<Renderer>().capabilities(), None);
+    let first = watched(&mut app);
+    frame(&mut app, vec![delta(&[(1, 1.0)], &[], &[])], 0.0);
+    let second = watched(&mut app);
+    let can = app.world().resource::<Renderer>().capabilities();
+    assert_eq!(can, Some(RenderCaps::default()));
+    frame(&mut app, Vec::new(), 0.0);
+    assert_eq!(second.all(), first.all());
+}
+
+#[test]
+fn a_frame_lists_what_is_new_what_moves_what_came_to_rest_and_what_is_gone() {
+    let mut app = app();
+    let there = delta(&[(1, 1.0), (2, 5.0)], &[], &[]);
+    let scene = frame(&mut app, vec![there], 0.0);
+    assert_eq!(changed(scene), [id(1), id(2)]);
+    assert_eq!(stands(scene, 1), Some([1.0, 1.0]));
+
+    let scene = frame(&mut app, vec![delta(&[], &[(1, 3.0)], &[])], 0.0);
+    assert_eq!(changed(scene), [id(1)]);
+    assert_eq!(stands(scene, 1), Some([1.0, 3.0]));
+    // Without a tick only the way between the two goes on.
+    let scene = frame(&mut app, Vec::new(), 0.5);
+    assert_eq!((changed(scene), scene.fraction), (vec![], 0.5));
+
+    let scene = frame(&mut app, vec![delta(&[], &[], &[])], 0.0);
+    assert_eq!(changed(scene), [id(1)]);
+    assert_eq!(stands(scene, 1), Some([3.0, 3.0]));
+
+    let scene = frame(&mut app, vec![delta(&[], &[], &[2])], 0.0);
+    assert_eq!((changed(scene), stands(scene, 2)), (vec![id(2)], None));
+    let scene = frame(&mut app, vec![delta(&[], &[], &[])], 0.0);
+    assert_eq!(changed(scene), []);
+}
+
+#[test]
+fn several_ticks_in_one_frame_leave_the_states_of_the_last_two() {
+    let mut app = app();
+    let ticks = vec![
+        delta(&[(1, 1.0), (2, 0.0), (3, 0.0)], &[], &[]),
+        delta(&[], &[(1, 2.0), (2, 4.0)], &[]),
+        delta(&[], &[(1, 3.0)], &[3]),
+    ];
+    let scene = frame(&mut app, ticks, 0.0);
+    assert_eq!(stands(scene, 1), Some([2.0, 3.0]));
+    assert_eq!(stands(scene, 2), Some([4.0, 4.0]));
+    // It came and went within the frame, so nobody has to know.
+    assert_eq!(changed(scene), [id(1), id(2)]);
+}
+
+#[test]
+fn after_a_load_the_scene_is_that_of_the_new_game() {
+    let mut app = app();
+    let digests = watched(&mut app);
+    let there = delta(&[(1, 1.0), (2, 5.0), (3, 7.0)], &[], &[]);
+    frame(&mut app, vec![there], 0.0);
+    app.insert_resource(Next {
+        start: Some(Delta {
+            full: true,
+            ..delta(&[(1, 4.0), (3, 7.0)], &[], &[])
+        }),
+        ..Next::default()
+    });
+    app.update();
+    let scene = app.world().resource::<Scene>().frame();
+    // It has a new entity and does not glide from where it stood before.
+    assert_eq!(stands(scene, 1), Some([4.0, 4.0]));
+    assert_eq!(stands(scene, 2), None);
+    assert_eq!(changed(scene), [id(1), id(2), id(3)]);
+    assert_eq!(digests.all().len(), 2);
+}
+
+#[test]
+fn a_mesh_is_drawn_where_the_entity_of_its_reference_stands() {
+    let mut app = app();
+    frame(&mut app, vec![delta(&[(1, 1.0)], &[], &[])], 0.0);
+    let ticks = vec![delta(&[], &[(1, 3.0)], &[])];
+    let scene = frame(&mut app, ticks, 0.25);
+    let id = InstanceId(id(1));
+    let (from, to) = (scene.meshes.previous(id), scene.meshes.current(id));
+    let drawn = from.unwrap().place.lerp(to.unwrap().place, scene.fraction);
+    assert_eq!(drawn, Vec3::X * 1.5);
+    let entity = app.world().resource::<MirrorIndices>().entity(id.0);
+    let place = app.world().get::<Transform>(entity.unwrap()).unwrap();
+    assert_eq!(place.translation, drawn);
+}
+
+#[test]
+fn the_scene_is_seen_from_where_the_camera_is_in_this_frame() {
+    let mut app = app();
+    let camera = CameraState {
+        place: Vec3::new(1.0, 2.0, 3.0),
+        ..CameraState::default()
+    };
+    app.insert_resource(camera);
+    assert_eq!(frame(&mut app, Vec::new(), 0.0).camera, camera);
+}

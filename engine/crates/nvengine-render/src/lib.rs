@@ -1,0 +1,54 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! What is drawn, as plain data.
+//!
+//! In [`Stage::Present`] the components that the mirrors wrote become one [`SceneFrame`]: the
+//! camera, every mesh after the last tick and after the one before it, how far the frame is between
+//! the two, and a list of what changed. The [`Renderer`] hands it to the [`RenderBackend`] that is
+//! switched on. The frame holds no type of a graphics library, so one backend can take the place of
+//! another, and a test reads what is drawn without a graphics card.
+//!
+//! [`RenderPlugins`] is this crate's one plugin group.
+
+#![forbid(unsafe_code)]
+
+mod backend;
+mod builder;
+#[cfg(test)]
+mod digest;
+mod frame;
+#[cfg(test)]
+mod tests;
+
+use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder, Update};
+use bevy::ecs::schedule::IntoScheduleConfigs;
+use nvengine_loop::Stage;
+
+pub use backend::{RenderBackend, RenderCaps, Renderer};
+pub use builder::Scene;
+pub use frame::{CameraState, InstanceId, MeshState, SceneFrame, Tracked};
+
+/// Makes the [`Scene`] of every frame and hands it to the [`Renderer`].
+#[derive(Debug, Clone, Copy, Default)]
+pub struct ScenePlugin;
+
+impl Plugin for ScenePlugin {
+    fn build(&self, app: &mut App) {
+        let present = (builder::build, backend::submit).chain();
+        app.init_resource::<CameraState>()
+            .init_resource::<Scene>()
+            .init_resource::<Renderer>()
+            .add_systems(Update, present.in_set(Stage::Present));
+    }
+}
+
+/// The plugin group of this crate. It shows what `nvengine-world` puts into the app, so that group
+/// has to be there too.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct RenderPlugins;
+
+impl PluginGroup for RenderPlugins {
+    fn build(self) -> PluginGroupBuilder {
+        PluginGroupBuilder::start::<Self>().add(ScenePlugin)
+    }
+}

@@ -1,0 +1,26 @@
+[package]
+name = "nvengine-render"
+description = "What is drawn, as plain data that a test can read, and the seam that a graphics backend implements"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[package.metadata.raul]
+role = "adapter"
+
+[dependencies]
+bevy.workspace = true
+nvdata-resolve = { path = "../../../crates/nvdata-resolve" }
+nvengine-loop = { path = "../nvengine-loop" }
+nvengine-mirror = { path = "../nvengine-mirror" }
+nvengine-world = { path = "../nvengine-world" }
+
+[dev-dependencies]
+nvbase-digest = { path = "../../../crates/nvbase-digest" }
+nvsim-core = { path = "../../../crates/nvsim-core" }
+nvsim-world = { path = "../../../crates/nvsim-world" }
+
+[lints]
+workspace = true

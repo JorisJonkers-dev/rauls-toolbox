@@ -2893,6 +2893,20 @@ name = "nvengine-modsdk"
 version = "0.0.0"
 
 [[package]]
+name = "nvengine-render"
+version = "0.0.0"
+dependencies = [
+ "bevy",
+ "nvbase-digest",
+ "nvdata-resolve",
+ "nvengine-loop",
+ "nvengine-mirror",
+ "nvengine-world",
+ "nvsim-core",
+ "nvsim-world",
+]
+
+[[package]]
 name = "nvengine-systest"
 version = "0.0.0"
 dependencies = [
