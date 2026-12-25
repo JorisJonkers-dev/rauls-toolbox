@@ -9,8 +9,9 @@ use std::sync::Arc;
 
 use nvbase_jobs::CancelToken;
 use nvmod_api::Progress;
-use nvmod_api::mods::{self as api, Change, Edit, EditReport, SeparatorOp};
+use nvmod_api::mods::{self as api, CategoryRef, Change, Edit, EditReport, SeparatorOp};
 use raul_job::{Job, JobSpec, SpecError};
+use serde::Serialize;
 
 use crate::env::Env;
 use crate::family::Family;
@@ -22,11 +23,11 @@ mod requests;
 mod tests;
 
 use requests::{
-    AdoptRequest, CategoryLine, ModCloneRequest, ModCreateRequest, ModFileRequest, ModLine,
-    ModNoteRequest, ModRemoveRequest, ModsListRequest, ModsListed, ModsNamedRequest, ModsUnlisted,
-    OfProfileRequest, RenameRequest, ReorderRequest, SeparatorAddRequest, SeparatorMoveRequest,
-    SeparatorRemoveRequest, SeparatorRenameRequest, TreeLine, TreeRequest, TreeShown, UnlistedLine,
-    needed,
+    AdoptRequest, CategoryLine, CategorySetRequest, ModCloneRequest, ModCreateRequest,
+    ModFileRequest, ModLine, ModNoteRequest, ModRemoveRequest, ModsListRequest, ModsListed,
+    ModsNamedRequest, ModsUnlisted, OfProfileRequest, RenameRequest, ReorderRequest,
+    SeparatorAddRequest, SeparatorMoveRequest, SeparatorRemoveRequest, SeparatorRenameRequest,
+    TreeLine, TreeRequest, TreeShown, UnlistedLine, needed,
 };
 
 const PAGE: &str = "mod-list-and-priority";
@@ -639,6 +640,89 @@ fn note(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     )
 }
 
+/// What a change of the categories did, or would do.
+#[derive(Debug, Serialize)]
+struct CategoriesSet {
+    #[serde(flatten)]
+    report: EditReport,
+    /// The categories of the Mod afterwards, the main one first.
+    categories: Vec<CategoryRef>,
+}
+
+/// `mods category set`.
+fn category_set(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
+    let spec = JobSpec::of::<CategorySetRequest, Changed>(
+        &["mods", "category", "set"],
+        "Set the categories of a Mod.",
+        &help(
+            "Sets the categories of a Mod to the ones given, by name or by number, the main one first. The categories that \
+             it had are replaced; without any it has none. The Instance knows its categories from the `categories.dat` of \
+             Mod Organizer 2, and another category is refused. Nothing but the category of the Mod changes.",
+        ),
+        PAGE,
+    )
+    .positional("name")
+    .positional("categories")
+    .changes(true)
+    .finish()?;
+    changing(
+        env,
+        spec,
+        |folder, request: &CategorySetRequest, dry_run, progress, cancel| {
+            let wanted = api::CategoriesRequest {
+                instance: folder.to_owned(),
+                wanted: request.categories.clone(),
+            };
+            let categories = match api::find_categories(&wanted, progress, cancel)? {
+                nvmod_api::Outcome::Done(found) => found,
+                nvmod_api::Outcome::Cancelled => return Ok(nvmod_api::Outcome::Cancelled),
+            };
+            let set = Edit::Categories {
+                ids: categories.iter().map(|category| category.id).collect(),
+            };
+            let profile = request.profile.as_ref();
+            let done = edit(
+                folder,
+                profile,
+                &request.name,
+                set,
+                dry_run,
+                progress,
+                cancel,
+            )?;
+            Ok(match done {
+                nvmod_api::Outcome::Done(report) => {
+                    nvmod_api::Outcome::Done(CategoriesSet { report, categories })
+                }
+                nvmod_api::Outcome::Cancelled => nvmod_api::Outcome::Cancelled,
+            })
+        },
+        |set| {
+            let mut shown = edit_shown(&set.report);
+            if let Some(first) = shown.lines.first_mut() {
+                let name = &set.report.name;
+                let names: Vec<String> = set
+                    .categories
+                    .iter()
+                    .map(|category| match &category.name {
+                        Some(known) => format!("{known} ({})", category.id),
+                        None => category.id.to_string(),
+                    })
+                    .collect();
+                *first = if names.is_empty() {
+                    format!("clear the categories of the Mod `{name}`")
+                } else {
+                    format!(
+                        "set the categories of the Mod `{name}` to {}",
+                        names.join(", ")
+                    )
+                };
+            }
+            shown
+        },
+    )
+}
+
 fn unlisted_text(found: &ModsUnlisted) -> String {
     if found.mods.is_empty() {
         return format!("the Profile `{}` lists every installed Mod", found.profile);
@@ -941,6 +1025,7 @@ pub(crate) fn family(env: &Env) -> Result<Family, SpecError> {
             &["mods", "separator"],
             "Group the Mod list with separators.",
         )
+        .group(&["mods", "category"], "Say what kind of Mod a Mod is.")
         .job(list(env)?)
         .job(switch(env, true)?)
         .job(switch(env, false)?)
@@ -952,6 +1037,7 @@ pub(crate) fn family(env: &Env) -> Result<Family, SpecError> {
         .job(hide(env, true)?)
         .job(hide(env, false)?)
         .job(note(env)?)
+        .job(category_set(env)?)
         .job(unlisted(env)?)
         .job(adopt(env)?)
         .job(conflicts::job(env)?)

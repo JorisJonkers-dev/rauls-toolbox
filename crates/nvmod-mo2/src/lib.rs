@@ -25,6 +25,9 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::Path;
 
+/// The file of an MO2 instance with the names of the categories.
+const CATEGORIES_FILE: &str = "categories.dat";
+
 /// What to import.
 #[derive(Debug, Clone)]
 pub struct Request<'a> {
@@ -170,6 +173,18 @@ pub fn disagreements(mo2: &Mo2Instance, profile: &Mo2Profile) -> Vec<Finding> {
         }
     }
     out
+}
+
+/// The categories that `categories.dat` in `folder` has; none without the file.
+///
+/// # Errors
+/// The file is there and cannot be read.
+pub fn categories_in(folder: &Path) -> std::io::Result<Vec<categories::Category>> {
+    match fs::read(folder.join(CATEGORIES_FILE)) {
+        Ok(bytes) => Ok(categories::Categories::parse(&bytes).entries),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
+        Err(e) => Err(e),
+    }
 }
 
 fn mirror(

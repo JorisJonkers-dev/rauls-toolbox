@@ -287,6 +287,23 @@ pub struct ModNoteRequest {
     pub text: Option<String>,
 }
 
+/// What `mods category set` is asked.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CategorySetRequest {
+    /// The name of the Instance. Without it, the current Instance.
+    #[serde(default)]
+    pub instance: Option<String>,
+    /// The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.
+    #[serde(default)]
+    pub profile: Option<String>,
+    /// The Mod, by the name of its folder.
+    pub name: String,
+    /// The categories, each by its name or its number, the main one first. Without any, the Mod gets none.
+    #[serde(default)]
+    pub categories: Vec<String>,
+}
+
 /// What `mods separator remove` is asked.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -335,6 +352,7 @@ names_instance!(
     OfProfileRequest,
     ModsNamedRequest,
     ReorderRequest,
+    CategorySetRequest,
     ModCreateRequest,
     AdoptRequest,
     SeparatorAddRequest,
