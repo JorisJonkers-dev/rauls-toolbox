@@ -3,8 +3,8 @@
 //! People in the picture, and the player who sees through the eyes of their own body.
 //!
 //! - Every person of the simulation has an entity with a [`Person`], which stands and looks between their last two rows.
-//!   As long as nobody has a skin, a [`Figure`] stands there.
-//! - [`Moving`] says what a person does: they stand, walk, run, are in the air or land.
+//! - [`Moving`] says what a person does: they stand, walk, run, are in the air or land. Somebody who has files gets a
+//!   [`Posed`] with one place for each bone in this frame. As long as nobody has a skin, a [`Figure`] stands there.
 //! - The picture is seen from the eyes of the player's [`OwnBody`]. Where the player looks is known at once; where the
 //!   body is comes from the simulation.
 //! - The actions to walk, run, look and jump become one [`Wish`] for each tick, and only that goes to the simulation.
@@ -39,32 +39,42 @@ use nvsim_actors::rows::person::PersonRow;
 pub use figure::{Figure, FigureShapes, Shape};
 pub use own::{Me, OwnBody, WishCommand, Wishes};
 pub use person::{LooksUp, Person, PersonMirror, PlayedBy};
-pub use pose::{Does, FilesOfPeople, MoveFiles, Moving, PersonFiles, PosePlugin, Way};
+pub use pose::{Does, FilesOfPeople, MoveFiles, Moving, PersonFiles, PosePlugin, Posed, Rig, Way};
 pub use settings::{FIELD_OF_VIEW, HEIGHT_OF_EYES, INVERTED, MOUSE_SPEED, STICK_SPEED};
 pub use wish::Wish;
 
-/// Gives everybody a [`Figure`] but the player whose picture this is, and puts it where the person is.
+/// Gives a [`Figure`] to everybody who has no skin, and puts it where the person is. The player whose picture this is has
+/// none.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct FigurePlugin;
 
 impl Plugin for FigurePlugin {
     fn build(&self, app: &mut App) {
-        let stand = stand.after(Stage::Mirror).before(Stage::Present);
+        let stand = stand.after(Stage::Mirror).after(pose::go_on);
+        let stand = stand.before(Stage::Present);
         app.init_resource::<Me>().add_systems(Update, stand);
     }
 }
+
+/// A person as [`stand`] sees them.
+type Stands<'a> = (
+    Entity,
+    &'a PlayedBy,
+    &'a Transform,
+    &'a LooksUp,
+    Option<&'a Posed>,
+    Option<&'a Figure>,
+);
 
 #[expect(
     clippy::needless_pass_by_value,
     reason = "Bevy hands a system its parameters by value"
 )]
-fn stand(
-    mut commands: Commands<'_, '_>,
-    me: Res<'_, Me>,
-    people: Query<'_, '_, (Entity, &PlayedBy, &Transform, &LooksUp, Option<&Figure>)>,
-) {
-    for (entity, player, feet, looks_up, figure) in &people {
-        let stands = (player.0 != Some(me.0)).then(|| Figure::of(*feet, looks_up.0));
+fn stand(mut commands: Commands<'_, '_>, me: Res<'_, Me>, people: Query<'_, '_, Stands<'static>>) {
+    for (entity, player, feet, looks_up, posed, figure) in &people {
+        let has_skin = posed.is_some_and(|posed| !posed.files.models.is_empty());
+        let stands = player.0 != Some(me.0) && !has_skin;
+        let stands = stands.then(|| Figure::of(*feet, looks_up.0));
         match (stands, figure) {
             (Some(new), old) if old != Some(&new) => {
                 commands.entity(entity).insert(new);

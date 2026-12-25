@@ -4,16 +4,20 @@
 
 use std::collections::BTreeMap;
 use std::fmt::{self, Write};
+use std::sync::Arc;
 
-use nvengine_assets::{Animation, Moves};
+use nvengine_assets::{Animation, Moves, Skeleton};
 
 use super::does::Way::{Ahead, Back, Left, Right};
 use super::does::{Does, Takes};
-use super::files::{ALL, instead};
+use super::files::{ALL, MoveFiles, instead};
+use super::step::Step;
 
 /// What moves a person, from their files. Everybody with the same files has the same one.
 #[derive(Debug)]
 pub struct Rig {
+    files: Arc<MoveFiles>,
+    skeleton: Skeleton,
     steps: Vec<Step>,
     /// What is played for each movement. One that is not here is rest.
     played: BTreeMap<Does, Played>,
@@ -23,54 +27,67 @@ pub struct Rig {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Played {
     /// The number of the [`Step`].
-    step: usize,
+    pub step: usize,
     pub backwards: bool,
-}
-
-/// An animation on the skeleton, for the movement that it was made for.
-#[derive(Debug)]
-pub struct Step {
-    does: Does,
-    animation: Animation,
 }
 
 impl Rig {
     /// Puts the animations on the skeleton. One that moves no bone of it is as good as missing: that is so for a file that is
     /// not there, for one that is damaged, and for one of another skeleton.
-    pub fn new(animations: impl IntoIterator<Item = (Does, Animation, Moves)>) -> Self {
+    pub(super) fn new(
+        files: Arc<MoveFiles>,
+        skeleton: Skeleton,
+        animations: impl IntoIterator<Item = (Does, Animation, Moves)>,
+    ) -> Self {
         let steps = animations.into_iter();
         let steps = steps.filter(|(_, _, moves)| moves.bones().next().is_some());
-        let steps = steps.map(|(does, animation, _)| Step { does, animation });
+        let step = |(does, animation, moves)| Step::new(does, animation, moves, &skeleton);
+        let steps = steps.map(step);
         let steps: Vec<_> = steps.collect();
         let played = ALL.into_iter().filter_map(|does| {
             let mut list = instead(does).into_iter();
             let played = list.find_map(|(does, backwards)| {
-                let step = steps.iter().position(|step| step.does == does)?;
+                let step = steps.iter().position(|step| step.does() == does)?;
                 Some(Played { step, backwards })
             });
             Some((does, played?))
         });
         Self {
             played: played.collect(),
+            files,
+            skeleton,
             steps,
         }
     }
 
+    /// The names of its files.
+    #[must_use]
+    pub const fn files(&self) -> &Arc<MoveFiles> {
+        &self.files
+    }
+
+    /// The bones. A [`Pose`](nvengine_assets::Pose) has a place for each of them.
+    #[must_use]
+    pub const fn skeleton(&self) -> &Skeleton {
+        &self.skeleton
+    }
+
     /// What is played for a movement, or nothing for rest.
-    pub fn played(&self, does: Does) -> Option<Played> {
+    pub(super) fn played(&self, does: Does) -> Option<Played> {
         self.played.get(&does).copied()
     }
 
-    pub fn step(&self, played: Played) -> &Step {
+    /// That animation.
+    pub(super) fn step(&self, played: Played) -> &Step {
         &self.steps[played.step]
     }
 
     /// How long a jump and a landing take. One without an animation of its own takes no time.
-    pub fn takes(&self) -> Takes {
+    pub(super) fn takes(&self) -> Takes {
         let length = |does| {
             let mut steps = self.steps.iter();
-            let own = steps.find(|step| step.does == does);
-            own.map_or(0.0, |step| step.animation.length())
+            let own = steps.find(|step| step.does() == does);
+            own.map_or(0.0, Step::length)
         };
         Takes {
             jump: length(Does::Jumps),
@@ -80,15 +97,19 @@ impl Rig {
 
     /// The movements that have no animation of their own, each with what is played for it. It is empty when nothing is
     /// missing.
-    pub fn missing(&self) -> String {
+    pub(super) fn missing(&self) -> String {
         let mut text = String::new();
         for does in ALL {
             let and = if text.is_empty() { "" } else { ", " };
             let _ = match self.played(does) {
-                Some(played) if self.step(played).does == does => Ok(()),
+                Some(played) if self.step(played).does() == does => Ok(()),
                 Some(played) => {
                     let backwards = if played.backwards { " backwards" } else { "" };
-                    write!(text, "{and}{does} is {}{backwards}", self.step(played).does)
+                    write!(
+                        text,
+                        "{and}{does} is {}{backwards}",
+                        self.step(played).does()
+                    )
                 }
                 None => write!(text, "{and}{does} is rest"),
             };
@@ -129,7 +150,7 @@ mod tests {
         let files: Vec<_> = own.iter().map(|does| (*does, made::still(1.0))).collect();
         let rig = made::rig(&files);
         let played = rig.played(does)?;
-        Some((rig.step(played).does, played.backwards))
+        Some((rig.step(played).does(), played.backwards))
     }
 
     #[test]

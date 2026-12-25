@@ -12,7 +12,7 @@ use bevy::ecs::system::SystemState;
 use nvdata_nif::figure::{Figure, Node};
 use nvdata_nif::model::Transform;
 use nvdata_nif::motion::{
-    Channel, Curve, Key, Motion, Movement, Repeat, Sequence, Target, Track, TransformTrack,
+    Channel, Curve, Key, Motion, Movement, Repeat, Sequence, Target, Track, TransformTrack, Turning,
 };
 use nvdata_testkit::TempDir;
 use nvdata_testkit::modfolder::ModFolder;
@@ -102,10 +102,47 @@ pub fn still(seconds: f32) -> Sequence {
     sequence(seconds, vec![way(HEAD, seconds, &head)])
 }
 
+/// An animation in which nothing moves and the head is so many metres beside the hip. So a pose tells which one it is of.
+pub fn marked(seconds: f32, aside: f32) -> Sequence {
+    let head = [(0.0, [aside, 0.0, 0.6]), (1.0, [aside, 0.0, 0.6])];
+    sequence(seconds, vec![way(HEAD, seconds, &head)])
+}
+
+/// A walk that goes so many metres ahead in one run. The left foot stands on the ground in the first half, a quarter of the
+/// way ahead of where the walk began, and the right one in the second half, three quarters of it ahead.
+pub fn walk(metres: f32, seconds: f32) -> Sequence {
+    let far = metres / 4.0;
+    let left = [
+        (0.0, [-0.1, far, -1.0]),
+        (0.5, [-0.1, -far, -1.0]),
+        (1.0, [-0.1, far, -1.0]),
+    ];
+    let right = [
+        (0.0, [0.1, -far, -1.0]),
+        (0.5, [0.1, far, -1.0]),
+        (1.0, [0.1, -far, -1.0]),
+    ];
+    let hip = [(0.0, [0.0, 0.0, 1.0]), (1.0, [0.0, metres, 1.0])];
+    let tracks = vec![
+        way(HIP, seconds, &hip),
+        way(LEFT, seconds, &left),
+        way(RIGHT, seconds, &right),
+    ];
+    sequence(seconds, tracks)
+}
+
 /// The files of the figure with these animations: where they are, and how they are called.
 pub fn files(dir: &TempDir, animations: &[(Does, Sequence)]) -> (GameFiles, MoveFiles) {
+    files_on(dir, nodes(), animations)
+}
+
+fn files_on(
+    dir: &TempDir,
+    nodes: Vec<Node>,
+    animations: &[(Does, Sequence)],
+) -> (GameFiles, MoveFiles) {
     let bones = Figure {
-        nodes: nodes(),
+        nodes,
         ..Figure::default()
     };
     let bones = bones.to_file().unwrap().write().unwrap();
@@ -143,8 +180,13 @@ fn load<A: EngineAsset<Kind = ()> + Clone>(app: &mut App, path: &str) -> A {
 
 /// The figure with these animations.
 pub fn rig(animations: &[(Does, Sequence)]) -> Rig {
+    rig_on(nodes(), animations)
+}
+
+/// Another figure with these animations.
+pub fn rig_on(nodes: Vec<Node>, animations: &[(Does, Sequence)]) -> Rig {
     let dir = TempDir::new("made-rig");
-    let (game, files) = files(&dir, animations);
+    let (game, files) = files_on(&dir, nodes, animations);
     let mut app = App::new();
     app.add_plugins(AssetPlugins).insert_resource(game);
     let skeleton: Skeleton = load(&mut app, &files.skeleton);
@@ -154,5 +196,36 @@ pub fn rig(animations: &[(Does, Sequence)]) -> Rig {
         (*does, animation, moves)
     });
     let animations: Vec<_> = animations.collect();
-    Rig::new(animations)
+    Rig::new(Arc::new(files), skeleton, animations)
+}
+
+fn name(bone: usize) -> String {
+    format!("Made Bone {bone}")
+}
+
+/// So many bones, each on the one before it. The first of them is the hip.
+pub fn chain(bones: usize) -> Vec<Node> {
+    let bone = |bone: usize| node(&name(bone), bone.checked_sub(1), [0.0, 0.0, 0.01]);
+    (0..bones).map(bone).collect()
+}
+
+/// An animation of a second in which every bone of a [`chain`] turns and moves, with so many keys for each.
+pub fn busy(bones: usize, keys: u16) -> Sequence {
+    let bone = |bone: usize| {
+        let time = |key: u16| f32::from(key) / f32::from(keys - 1);
+        let turn = |key: u16| Key {
+            time: time(key),
+            value: [1.0, f32::from(key % 7), 0.5, 1.0],
+        };
+        let places = |key: u16| (time(key), [f32::from(key % 3), time(key) * 1.4, 0.01]);
+        let mut track = way(&name(bone), 1.0, &(0..keys).map(places).collect::<Vec<_>>());
+        if let Some(Movement::Transform(track)) = &mut track.movement {
+            track.rotation.curve = Some(Turning::Linear((0..keys).map(turn).collect()));
+        }
+        track
+    };
+    Sequence {
+        accumulation_root: name(0),
+        ..sequence(1.0, (0..bones).map(bone).collect())
+    }
 }

@@ -111,7 +111,7 @@ pub fn put_together(
             let moves = matcher.moves((&files.skeleton, skeleton), (path, animation));
             (does, animation.clone(), moves)
         });
-        let rig = Rig::new(on_skeleton);
+        let rig = Rig::new(Arc::clone(files), skeleton.clone(), on_skeleton);
         let missing = rig.missing();
         // Without its skeleton nothing moves at all, and the report on the files says so already.
         if !missing.is_empty() && !skeleton.stands_in() {

@@ -4,6 +4,7 @@
 //!
 //! - [`does`](mod@does) says what somebody does, from their rows alone.
 //! - [`files`] says which files somebody has, and [`rig`] which animation is played for a movement.
+//! - [`playing`] says where in it they are and how one goes over into the next, and gives the pose.
 //!
 //! These are pure functions. The simulation decides where a body is and what happens, and nothing here goes back to it.
 
@@ -12,11 +13,14 @@ mod files;
 mod load;
 #[cfg(test)]
 mod made;
+mod playing;
 mod rig;
 mod run;
+mod step;
 #[cfg(test)]
 mod tests;
 
 pub use does::{Does, Way};
 pub use files::{FilesOfPeople, MoveFiles, PersonFiles};
-pub use run::{Moving, PosePlugin};
+pub use rig::Rig;
+pub use run::{Moving, PosePlugin, Posed, go_on};
