@@ -19,11 +19,13 @@ function open(over: (wire: Wire) => Partial<Wire> = () => ({})): { changes: Chan
     ...over(wire),
   })
   const told: string[] = []
-  const changes = changesOver(pages, ({ text, undo, bad }) => {
+  const changes = changesOver(pages, ({ text, undo, bad, instance }) => {
     told.push(`${bad
       ? 'bad: '
       : ''}${text}${undo
-      ? ' (undo)'
+      ? ` (undo${instance
+        ? ` in ${instance}`
+        : ''})`
       : ''}`)
   })
   return { changes, pages, told }
@@ -78,6 +80,15 @@ it('a plan that is closed changes nothing', async () => {
   assert.deepEqual(told, [])
 })
 
+it('a dialog that is closed before the plan is there throws the plan away', async () => {
+  const { changes, told } = open()
+  const asking = changes.ask({ ...copy, questions: [] })
+  changes.close()
+  await asking
+  assert.equal(changes.open.value, null)
+  assert.deepEqual(told, [])
+})
+
 it('a job that makes no plan says why', async () => {
   const { changes } = open()
   await changes.ask({
@@ -122,6 +133,20 @@ it('a dialog that is closed while the change is made lets it go on, and a failur
   changes.close()
   await made
   assert.deepEqual(told, ['bad: the tool stopped with exit code 1'])
+})
+
+it('the note of a change names its Instance, because another one can be open when Undo is pressed', async () => {
+  const { changes, pages, told } = open()
+  const run = pages.newRun('config_list')
+  void run.start({})
+  const instance = (await run.ended()).value?.instances[0]?.name ?? ''
+  await changes.ask({
+    ...copy,
+    request: { ...copy.request, instance },
+    questions: [],
+  })
+  await changes.goOn()
+  assert.deepEqual(told, [`Done: copy the Profile Testing to Trials (undo in ${instance})`])
 })
 
 it('a job without a plan is started at the yes', async () => {

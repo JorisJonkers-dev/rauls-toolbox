@@ -66,7 +66,12 @@ export interface Changes {
 
 const BUSY = 'This is still running. Wait until it is done, or cancel it.'
 /* what the player is told about a change that is made */
-interface Told { text: string; undo: boolean }
+interface Told {
+  text: string
+  undo: boolean
+  /* the Instance that was named for the change: another one can be open when Undo is pressed */
+  instance?: string
+}
 function told(state: RunState<unknown>): Told {
   const value: unknown = state.value
   const undo = typeof value === 'object' && value !== null && 'undo' in value && value.undo === true
@@ -79,6 +84,8 @@ function told(state: RunState<unknown>): Told {
 
 export function changesOver(pages: Pick<Pages, 'newRun' | 'useRun'>, tell: (note: Told & { bad: boolean }) => void): Changes {
   const open = shallowRef<Change | null>(null)
+  /* whether the dialog is about this run: the player may have closed it, or asked for something else since */
+  const isAbout = (run: Run<string>): boolean => open.value?.run === run
   let asked: Ask | null = null
   const set = (more: Partial<Change>): void => {
     if (open.value) {
@@ -107,8 +114,7 @@ export function changesOver(pages: Pick<Pages, 'newRun' | 'useRun'>, tell: (note
     }
     void run.plan(request)
     const state = await run.ended()
-    /* another answer or another question came while this one was looked at */
-    if (open.value.run !== run) return
+    if (!isAbout(run)) return
     if (state.phase === 'planned') set({ step: 'asking', plan: state.plan })
     else if (state.phase === 'cancelled') close()
     else set({ step: 'refused' })
@@ -133,8 +139,7 @@ export function changesOver(pages: Pick<Pages, 'newRun' | 'useRun'>, tell: (note
     if (ask.long) open.value = null
     else set({ step: 'doing', run, again: '' })
     const state = await run.ended()
-    /* the player may have closed the dialog, or asked for something else since */
-    const here = open.value?.run === run
+    const here = isAbout(run)
     if (state.phase === 'failed') {
       const why = state.failure?.summary ?? ''
       /* a refusal has changed nothing, so the plan can be made again: the new one shows what is different now, or says why not */
@@ -153,9 +158,11 @@ export function changesOver(pages: Pick<Pages, 'newRun' | 'useRun'>, tell: (note
     }
     if (here) open.value = null
     if (state.phase === 'completed') {
+      const { instance } = change.request
       tell({
         ...told(state),
         bad: false,
+        ...typeof instance === 'string' && { instance },
       })
       ask.done?.(state.value)
     } else {

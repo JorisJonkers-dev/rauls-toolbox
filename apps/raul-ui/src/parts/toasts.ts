@@ -3,7 +3,14 @@
    failed after its dialog was closed. */
 import { shallowRef } from 'vue'
 
-export interface Toast { id: number; text: string; undo: boolean; bad: boolean }
+export interface Toast {
+  id: number
+  text: string
+  undo: boolean
+  bad: boolean
+  /** The Instance that was changed, when the change named one. */
+  instance?: string
+}
 
 /* a failure stays until the player closes it */
 const STAYS = 8000
