@@ -11,6 +11,7 @@ use nvdata_records::Schema;
 use nvdata_records::table::{BodyReader, LoadedTable, RecordPlace};
 use nvdata_resolve::{FormId, FormKey, LoadOrder, MasterMap, PluginKey, PluginSlot, RecordVersion};
 
+use super::overrides::Codec;
 use super::{
     Form, FormError, FormFault, FormKind, FormKinds, FormProblem, FormRecord, KindTwice, KnownKind,
 };
@@ -65,6 +66,8 @@ pub struct FormTable {
     columns: BTreeMap<FormKind, Column>,
     /// The type of every record in play, by id. Not every one has a form.
     records: Vec<(FormId, FormKind)>,
+    /// The kinds of which play can change a form.
+    changeable: BTreeMap<FormKind, Codec>,
 }
 
 impl fmt::Debug for FormTable {
@@ -144,7 +147,11 @@ impl FormTable {
         let converters = building.converters.into_iter();
         let columns = converters.map(|(kind, converter)| (kind, converter.finish()));
         let records = loaded.table.objects();
+        let changeable = kinds.by_kind.iter();
         let mut table = Self {
+            changeable: changeable
+                .filter_map(|(kind, known)| Some((*kind, known.codec?)))
+                .collect(),
             columns: columns.collect(),
             records: records.map(|version| (version.id, version.kind)).collect(),
         };
@@ -178,6 +185,16 @@ impl FormTable {
     pub fn kind(&self, id: FormId) -> Option<FormKind> {
         let kind = self.record_kind(id)?;
         self.ids(kind).binary_search(&id).is_ok().then_some(kind)
+    }
+
+    /// Whether play can change a form of this kind.
+    pub(crate) fn can_change(&self, kind: FormKind) -> bool {
+        self.changeable.contains_key(&kind)
+    }
+
+    /// How a form of this kind goes into a save, when play can change it.
+    pub(super) fn codec(&self, kind: FormKind) -> Option<Codec> {
+        self.changeable.get(&kind).copied()
     }
 
     /// The type of the record with this id, when it is in play.

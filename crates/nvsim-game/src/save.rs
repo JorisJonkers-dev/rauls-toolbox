@@ -2,18 +2,20 @@
 
 //! Saving a game and going on from it.
 
-use std::collections::BTreeSet;
-
-use nvsim_core::{CoreSection, Stores};
+use nvsim_core::{CoreSection, Overrides, OverridesSection, RestoredOverrides, Stores};
 use nvsim_save::{
     Damage, Part, SaveError, SaveFile, SaveHeader, SaveSection, SectionId, SessionKeys,
 };
 
+use crate::parts::Met;
 use crate::simulation::first_stores;
-use crate::{Command, Simulation};
+use crate::{Command, LoadReport, Simulation};
 
 /// The section of the loop.
 type Core = CoreSection<Command>;
+
+/// The section of the forms that play changed.
+type Changed = OverridesSection;
 
 impl Simulation {
     /// The present state as a save, which is a copy: the game can go on while it is written. It is the state at the end
@@ -30,8 +32,11 @@ impl Simulation {
             tick: self.sim.world().tick().0,
             ..self.asleep.header.clone()
         };
+        let stores = self.sim.world().stores();
+        let asleep = save.get::<Changed>(&keys)?.unwrap_or_default();
+        put_changed(&mut save, &Changed::of(stores, &keys, asleep)?, keys)?;
         for section in &self.sections {
-            (section.save)(&mut save, self.sim.world().stores(), &keys)?;
+            (section.save)(&mut save, stores, &keys)?;
         }
         save.put::<Core>(&self.sim.core(), &keys)?;
         Ok(save)
@@ -41,46 +46,177 @@ impl Simulation {
     /// every reader starts again.
     ///
     /// What has no place now is kept and is in every later save: the state of a form whose plugin is gone, and a
-    /// section that no domain of this program owns.
+    /// section that no domain of this program owns. The report names both. A form that play changed is as play left it,
+    /// also when its plugin has another one now.
     ///
     /// # Errors
     ///
     /// Returns a [`SaveError`] with the part that is damaged, newer than this program or missing. Then this simulation
     /// is as it was.
-    pub fn load(&mut self, mut save: SaveFile) -> Result<(), SaveError> {
+    pub fn load(&mut self, save: SaveFile) -> Result<LoadReport, SaveError> {
+        self.load_without(save, &[])
+    }
+
+    /// Goes on from a save like [`Simulation::load`], also when some of the sections `without` are damaged. Their parts
+    /// start from what the plugins say. Their bytes are in every later save, until somebody cleans up
+    /// ([`SaveFile::left_out`]).
+    ///
+    /// Read the file with the same sections ([`SaveFile::read_without`]). One that can be read is loaded, and one
+    /// whose part cannot start empty ([`Simulation::can_load_without`]) is refused by its name all the same.
+    ///
+    /// # Errors
+    ///
+    /// Like [`Simulation::load`].
+    pub fn load_without(
+        &mut self,
+        mut save: SaveFile,
+        without: &[SectionId],
+    ) -> Result<LoadReport, SaveError> {
         let keys = SessionKeys::new(&self.order);
-        // The forms made in play that something in the save names.
-        let mut named = BTreeSet::new();
-        let core = save.get_noting::<Core>(&keys, &mut named)?;
+        let may_lack = |id: &SectionId| without.contains(id) && self.can_load_without(id);
+        let mut report = LoadReport::default();
+        // What was left out when the file was read, or by a program that did not know the part, and that was not played
+        // since.
+        for damaged in save.left_out()? {
+            let id = damaged.owner();
+            if save.section(id).is_some() || report.left_out.contains(id) {
+                continue;
+            }
+            if may_lack(id) {
+                report.left_out.push(id.clone());
+            } else if self.version_of(id).is_some() {
+                return Err(SaveError::Damaged {
+                    part: Part::Section(id.clone()),
+                    damage: damaged.damage(),
+                });
+            }
+        }
+        for section in save.sections() {
+            let (id, version) = (section.owner(), section.version());
+            match self.version_of(id) {
+                Some(current) if version < current => {
+                    report.brought_up.insert(id.clone(), version);
+                }
+                None if *id != SectionId::DAMAGED => report.unknown.push(id.clone()),
+                _ => {}
+            }
+        }
+        let mut met = Met::default();
+        let core = save.get_noting::<Core>(&keys, &mut met.named)?;
         let mut core = core.ok_or(SaveError::Damaged {
             part: Part::Section(Core::ID),
             damage: Damage::Missing,
         })?;
-        let mut stores = self.first_stores();
+        // First of all, so that the domains start from the forms with which the save was made.
+        let mut changed = match self.load_changed(&mut save, keys, &mut met) {
+            Err(SaveError::Damaged { .. }) if may_lack(&Changed::ID) => {
+                save.leave_out(&Changed::ID)?;
+                report.brought_up.remove(&Changed::ID);
+                report.left_out.push(Changed::ID);
+                RestoredOverrides::default()
+            }
+            loaded => loaded?,
+        };
+        report.outdated = std::mem::take(&mut changed.outdated);
+        report.unread = std::mem::take(&mut changed.unread);
+        let mut stores = self.first_stores(&changed.overrides);
         for section in &self.sections {
-            (section.load)(&mut save, &mut stores, &keys, &mut named)?;
+            match (section.load)(&mut save, &mut stores, &keys, &mut met) {
+                Err(SaveError::Damaged { .. }) if may_lack(&section.id) => {
+                    save.leave_out(&section.id)?;
+                    report.brought_up.remove(&section.id);
+                    report.left_out.push(section.id.clone());
+                }
+                loaded => loaded?,
+            }
         }
-        // A section that nobody here can read could name any form, so none is freed then.
-        if save.sections().all(|section| self.reads(section.owner())) {
-            core.free_all_but(&named);
+        // What nobody here can read could name any form, so none is freed then.
+        let read = report.unknown.is_empty() && report.unread.is_empty();
+        if read && save.section(&SectionId::DAMAGED).is_none() {
+            core.free_all_but(&met.named);
         }
+        report.note_missing(&save, &met.asleep, &self.order);
         // Nothing fails from here on.
         save.header = self.asleep.header.clone();
         self.asleep = save;
         self.sim.load(core, stores);
-        Ok(())
+        Ok(report)
     }
 
-    /// Whether this program reads the section.
-    fn reads(&self, id: &SectionId) -> bool {
-        *id == Core::ID || self.sections.iter().any(|section| section.id == *id)
+    /// Whether a load can go on without this section when it is damaged: its part can start from what the plugins say,
+    /// or no part of this program owns it. Without the section [`SectionId::CORE`] none can.
+    #[must_use]
+    pub fn can_load_without(&self, id: &SectionId) -> bool {
+        self.owned(id)
+            .is_none_or(|(_, can_start_empty)| can_start_empty)
     }
 
-    fn first_stores(&self) -> Stores {
-        first_stores(&self.table, &self.stores).expect("the game started with these stores")
+    /// The version of the section that this program writes, when a part of it owns the section.
+    fn version_of(&self, id: &SectionId) -> Option<u32> {
+        self.owned(id).map(|(version, _)| version)
+    }
+
+    /// The version of a section that some part of this program owns, and whether the part can start empty.
+    fn owned(&self, id: &SectionId) -> Option<(u32, bool)> {
+        if *id == Core::ID {
+            return Some((Core::VERSION, Core::CAN_START_EMPTY));
+        }
+        if *id == Changed::ID {
+            return Some((Changed::VERSION, Changed::CAN_START_EMPTY));
+        }
+        let section = self.sections.iter().find(|section| section.id == *id)?;
+        Some((section.version, section.can_start_empty))
+    }
+
+    fn first_stores(&self, changed: &Overrides) -> Stores {
+        first_stores(&self.table, changed, &self.stores)
+            .expect("the game started with these stores")
+    }
+
+    /// The changed forms of a save. In the save stay those that have no place now.
+    fn load_changed(
+        &self,
+        save: &mut SaveFile,
+        keys: SessionKeys<'_>,
+        met: &mut Met,
+    ) -> Result<RestoredOverrides, SaveError> {
+        let Some(section) = save.get_noting::<Changed>(&keys, &mut met.named)? else {
+            return Ok(RestoredOverrides::default());
+        };
+        let mut restored = section.restore(&self.table, &keys)?;
+        put_changed(save, &restored.asleep, keys)?;
+        met.named.append(&mut restored.made_in_play);
+        met.asleep.append(&mut restored.missing);
+        Ok(restored)
     }
 }
 
+/// Puts the changed forms into a save. A game in which none was changed has no such section, except when a damaged one
+/// was left out: the section says that the game was played without it since.
+fn put_changed(
+    save: &mut SaveFile,
+    changed: &Changed,
+    keys: SessionKeys<'_>,
+) -> Result<(), SaveError> {
+    let left_out = save.left_out()?;
+    if changed.is_empty()
+        && left_out
+            .iter()
+            .all(|damaged| *damaged.owner() != Changed::ID)
+    {
+        save.take(&Changed::ID);
+        Ok(())
+    } else {
+        save.put::<Changed>(changed, &keys)
+    }
+}
+
+#[cfg(test)]
+mod changed_tests;
+#[cfg(test)]
+mod damage_tests;
+#[cfg(test)]
+mod upgrade_tests;
 #[cfg(test)]
 mod tests {
     use super::*;

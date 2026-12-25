@@ -22,6 +22,8 @@ pub struct SectionWriter {
     /// of a plugin and its number with the others. The names are in the section itself and not in the header, so a
     /// section that is carried along still means the same in a save with other plugins.
     plugins: HashMap<PluginKey, u32>,
+    /// The forms of plugins that were written so far, when somebody asks for them.
+    of_plugins: Option<BTreeSet<FormKey>>,
 }
 
 /// Reads the body of a section, in the order in which it was written.
@@ -37,6 +39,8 @@ pub struct SectionReader<'a> {
     named: HashSet<PluginKey>,
     /// The forms made in play that were read so far.
     pub(crate) made_in_play: BTreeSet<LocalId>,
+    /// The forms of plugins that were read so far, when somebody asks for them.
+    pub(crate) of_plugins: Option<BTreeSet<FormKey>>,
 }
 
 /// The functions of both sides for a kind of number.
@@ -69,6 +73,14 @@ macro_rules! numbers {
 numbers!(u8, u16, u32, u64, i32, i64, f32, f64);
 
 impl SectionWriter {
+    /// A writer that notes the forms of plugins.
+    pub(crate) fn noting() -> Self {
+        Self {
+            of_plugins: Some(BTreeSet::new()),
+            ..Self::default()
+        }
+    }
+
     /// Writes yes or no.
     pub fn bool(&mut self, value: bool) {
         self.u8(u8::from(value));
@@ -131,7 +143,11 @@ impl SectionWriter {
                 self.u32(0);
                 *local
             }
-            StableKey::Plugin(FormKey { plugin, local }) => {
+            StableKey::Plugin(key) => {
+                if let Some(noted) = &mut self.of_plugins {
+                    noted.insert(key.clone());
+                }
+                let FormKey { plugin, local } = key;
                 if let Some(&number) = self.plugins.get(plugin) {
                     self.u32(number);
                 } else {
@@ -150,6 +166,11 @@ impl SectionWriter {
     /// Writes bytes of a length that the reader knows.
     pub(crate) fn raw(&mut self, bytes: &[u8]) {
         self.bytes.extend_from_slice(bytes);
+    }
+
+    /// The forms of plugins, when this writer notes them.
+    pub(crate) fn noted(&mut self) -> Option<BTreeSet<FormKey>> {
+        self.of_plugins.take()
     }
 
     pub(crate) fn into_bytes(self) -> Vec<u8> {
@@ -180,6 +201,15 @@ impl<'a> SectionReader<'a> {
             plugins: Vec::new(),
             named: HashSet::new(),
             made_in_play: BTreeSet::new(),
+            of_plugins: None,
+        }
+    }
+
+    /// A reader that notes the forms of plugins.
+    pub(crate) fn noting(part: Part, bytes: &'a [u8]) -> Self {
+        Self {
+            of_plugins: Some(BTreeSet::new()),
+            ..Self::new(part, bytes)
         }
     }
 
@@ -235,6 +265,21 @@ impl<'a> SectionReader<'a> {
         Ok(items)
     }
 
+    /// Reads a list and writes one with as many items, for an [`Upgrade`](crate::Upgrade): `each` reads an old item and
+    /// writes a new one.
+    ///
+    /// # Errors
+    ///
+    /// Like [`SectionReader::list`] and [`SectionWriter::list`].
+    pub fn list_into(
+        &mut self,
+        out: &mut SectionWriter,
+        mut each: impl FnMut(&mut Self, &mut SectionWriter) -> Result<(), SaveError>,
+    ) -> Result<(), SaveError> {
+        let count = self.length()?;
+        out.list(0..count, |out, _| each(self, out))
+    }
+
     /// Reads a form. [`SessionKeys::from_stable`](crate::SessionKeys::from_stable) gives its id in this session.
     ///
     /// # Errors
@@ -264,7 +309,11 @@ impl<'a> SectionReader<'a> {
             self.made_in_play.insert(local);
             return Ok(StableKey::RunTime(local));
         };
-        Ok(StableKey::Plugin(FormKey::new(plugin, local)))
+        let key = FormKey::new(plugin, local);
+        if let Some(noted) = &mut self.of_plugins {
+            noted.insert(key.clone());
+        }
+        Ok(StableKey::Plugin(key))
     }
 
     /// Reads the name of a plugin, which is the name alone, without a folder.

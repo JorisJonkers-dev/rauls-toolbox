@@ -8,7 +8,8 @@
 //! - An **event** says what happened. The [`EventLog`] is one list for all domains, and every reader keeps its own
 //!   position in it.
 //! - A **form** is what the plugins say about one thing. Each [`Form`] is made from its record when the game starts,
-//!   and the [`FormTable`] never changes after that. Systems and scripts ask [`Forms`].
+//!   and the [`FormTable`] never changes after that. Systems and scripts ask [`Forms`]. What play changes of a form is
+//!   in the [`Overrides`], and [`Forms`] looks there first.
 //! - **State** lives in a [`Store`] per domain, and all of them are in [`Stores`]. A store knows what changed and who
 //!   changed it. [`StateHash`] turns all state into one digest that is the same on every machine. [`Start`] fills the
 //!   stores when a game starts.
@@ -49,8 +50,8 @@ pub use command::{
 };
 pub use event::{EventLog, EventRecord, EventSeq, Expired, Origin};
 pub use form::{
-    Creator, Form, FormError, FormFault, FormKind, FormKinds, FormProblem, FormRecord, FormTable,
-    Forms, KindTwice,
+    ChangeableForm, Creator, Form, FormError, FormFault, FormKind, FormKinds, FormProblem,
+    FormRecord, FormTable, Forms, KindTwice, Overrides, OverridesSection, RestoredOverrides,
 };
 pub use hash::{HashState, Precision, StateHash};
 pub use ids::{ModId, NotAModId, PeerId, StoreId, SystemId, Tick};

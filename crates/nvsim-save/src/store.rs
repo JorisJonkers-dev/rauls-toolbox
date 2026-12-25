@@ -6,7 +6,7 @@ use std::fmt;
 use std::io;
 use std::str::FromStr;
 
-use crate::{SaveError, SaveFile};
+use crate::{SaveError, SaveFile, SectionId};
 
 /// The place where saves are kept, as this crate needs it. The engine implements it on a folder; a test implements it
 /// on a map and lets every step fail. A name is the name of a file in that place, never a path.
@@ -28,7 +28,8 @@ pub trait SaveStore {
     ///
     /// # Errors
     ///
-    /// The file keeps its name, and so does the other one.
+    /// The file keeps its name, and so does the other one. There is one exception: when only the flush of the names
+    /// failed, the new file has the name already. Then a power cut can bring the old file back. Either of them is whole.
     fn rename(&mut self, from: &str, to: &str) -> io::Result<()>;
 
     /// Removes the file `name`.
@@ -178,7 +179,8 @@ impl From<SaveError> for StoreError {
 ///
 /// # Errors
 ///
-/// [`StoreError`]. Then the save that had this name is still there, unchanged.
+/// [`StoreError`]. Then the save that had this name is still there, unchanged. Only when the last flush failed, the new
+/// one can be there in its place, which is whole too ([`SaveStore::rename`]).
 pub fn save(store: &mut dyn SaveStore, name: &SaveName, save: &SaveFile) -> Result<(), StoreError> {
     let bytes = save.to_bytes()?;
     let new = name.unfinished_file();
@@ -205,6 +207,20 @@ pub fn save(store: &mut dyn SaveStore, name: &SaveName, save: &SaveFile) -> Resu
 ///
 /// [`StoreError`]. The file stays as it is.
 pub fn load(store: &dyn SaveStore, name: &SaveName) -> Result<SaveFile, StoreError> {
+    load_without(store, name, &[])
+}
+
+/// Loads the save with this name, also when some of the sections `without` are damaged
+/// ([`SaveFile::read_without`]).
+///
+/// # Errors
+///
+/// [`StoreError`]. The file stays as it is.
+pub fn load_without(
+    store: &dyn SaveStore,
+    name: &SaveName,
+    without: &[SectionId],
+) -> Result<SaveFile, StoreError> {
     let file = name.file();
     let bytes = store
         .read(&file, SaveFile::MAX_BYTES)
@@ -213,7 +229,7 @@ pub fn load(store: &dyn SaveStore, name: &SaveName) -> Result<SaveFile, StoreErr
             file,
             error,
         })?;
-    Ok(SaveFile::read(&bytes)?)
+    Ok(SaveFile::read_without(&bytes, without)?)
 }
 
 #[cfg(test)]

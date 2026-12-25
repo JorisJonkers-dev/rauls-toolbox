@@ -12,8 +12,8 @@ use proptest::collection::vec;
 use proptest::prelude::*;
 
 use crate::{
-    SaveError, SaveFile, SaveHeader, SaveSection, SaveStore, Section, SectionId, SectionReader,
-    SectionWriter, SessionKeys,
+    Packed, SaveError, SaveFile, SaveHeader, SaveSection, SaveStore, Section, SectionId,
+    SectionReader, SectionWriter, SessionKeys, Upgrade,
 };
 
 /// The plugins of the made-up game.
@@ -41,13 +41,59 @@ pub struct Stop {
     pub items: Vec<FormId>,
 }
 
-/// The made-up section. The items of a stop came with version 3.
+/// The made-up section. The balance of a stop came with version 2, and its items with version 3.
 pub struct Journey;
+
+/// Passes on what a stop has in every version before its balance.
+fn first_half(input: &mut SectionReader<'_>, out: &mut SectionWriter) -> Result<(), SaveError> {
+    out.form(&input.form()?)?;
+    for _ in 0..3 {
+        out.f32(input.f32()?);
+    }
+    out.f64(input.f64()?);
+    out.text(input.text()?)?;
+    out.bool(input.bool()?);
+    out.u8(input.u8()?);
+    out.u16(input.u16()?);
+    out.u32(input.u32()?);
+    out.u64(input.u64()?);
+    out.i32(input.i32()?);
+    Ok(())
+}
+
+/// From version 1 to version 2: nobody owed anything.
+fn add_balance(
+    input: &mut SectionReader<'_>,
+    _: SessionKeys<'_>,
+    out: &mut SectionWriter,
+) -> Result<(), SaveError> {
+    input.list_into(out, |input, out| {
+        first_half(input, out)?;
+        out.i64(0);
+        out.bytes(input.bytes()?)
+    })
+}
+
+/// From version 2 to version 3: a stop has no items yet.
+fn add_items(
+    input: &mut SectionReader<'_>,
+    _: SessionKeys<'_>,
+    out: &mut SectionWriter,
+) -> Result<(), SaveError> {
+    input.list_into(out, |input, out| {
+        first_half(input, out)?;
+        out.i64(input.i64()?);
+        out.bytes(input.bytes()?)?;
+        out.list([(); 0], |_, ()| Ok(()))
+    })
+}
 
 impl SaveSection for Journey {
     type State = Vec<Stop>;
     const ID: SectionId = SectionId::new("journey");
     const VERSION: u32 = 3;
+    const UPGRADES: &'static [Upgrade] = &[add_balance, add_items];
+    const CAN_START_EMPTY: bool = true;
 
     fn write(
         stops: &Vec<Stop>,
@@ -73,11 +119,7 @@ impl SaveSection for Journey {
         })
     }
 
-    fn read(
-        version: u32,
-        input: &mut SectionReader<'_>,
-        keys: &SessionKeys<'_>,
-    ) -> Result<Vec<Stop>, SaveError> {
+    fn read(input: &mut SectionReader<'_>, keys: &SessionKeys<'_>) -> Result<Vec<Stop>, SaveError> {
         let form = |input: &mut SectionReader<'_>| {
             let key = input.form()?;
             keys.from_stable(&key)
@@ -97,11 +139,7 @@ impl SaveSection for Journey {
                 luck: input.i32()?,
                 balance: input.i64()?,
                 drawing: input.bytes()?.to_vec(),
-                items: if version < 3 {
-                    Vec::new()
-                } else {
-                    input.list(form)?
-                },
+                items: input.list(form)?,
             })
         })
     }
@@ -144,6 +182,18 @@ pub fn sample() -> SaveFile {
 /// The fuzz seeds, by target and name. The first byte of a seed picks what the target does with the rest.
 pub fn seeds() -> Vec<(&'static str, Vec<u8>)> {
     let save = sample().to_bytes().unwrap();
+    // The last byte of the last section is another one, and then that section is left out.
+    let mut damaged = save.clone();
+    *damaged.last_mut().unwrap() ^= 1;
+    let without = SaveFile::read_without(&damaged, &[SectionId::new("weather-of-a-mod")]);
+    let without = without.unwrap().to_bytes().unwrap();
+    // The same once more, in the list of what was left out.
+    let mut twice = without.clone();
+    let at = without
+        .windows(8)
+        .rposition(|text| text == b"weather-")
+        .unwrap();
+    twice[at] ^= 0x80;
     // The length of the head is in the four bytes before it, and its digest after it.
     let head_length = usize::from(save[12]) + (usize::from(save[13]) << 8);
     let (head, bodies) = (&save[16..16 + head_length], &save[16 + head_length + 32..]);
@@ -159,9 +209,15 @@ pub fn seeds() -> Vec<(&'static str, Vec<u8>)> {
     let door = keys
         .to_stable(FormId::from_parts(1, 0x801).unwrap())
         .unwrap();
+    let doors = |out: &mut SectionWriter| {
+        out.list([&door, &door], |out, door| {
+            out.u8(11);
+            out.form(door)
+        })
+    };
     let mut values = SectionWriter::default();
     values
-        .list(0_u8..13, |out, kind| {
+        .list(0_u8..14, |out, kind| {
             out.u8(kind);
             match kind {
                 0 => out.u8(1),
@@ -176,10 +232,8 @@ pub fn seeds() -> Vec<(&'static str, Vec<u8>)> {
                 9 => out.bytes(&[1, 2, 3])?,
                 10 => out.text("Größe")?,
                 11 => out.form(&door)?,
-                _ => out.list([&door, &door], |out, door| {
-                    out.u8(11);
-                    out.form(door)
-                })?,
+                12 => doors(out)?,
+                _ => out.packed(&Packed::new(1, doors)?)?,
             }
             Ok(())
         })
@@ -193,6 +247,9 @@ pub fn seeds() -> Vec<(&'static str, Vec<u8>)> {
         ("save_file/03", [&[0], &save[..save.len() / 2]].concat()),
         ("save_file/04", framed(head, bodies)),
         ("save_file/05", framed(&many_plugins, &[])),
+        ("save_file/06", [&[0], &damaged[..]].concat()),
+        ("save_file/07", [&[0], &without[..]].concat()),
+        ("save_file/08", [&[0], &twice[..]].concat()),
         ("section/00", Vec::new()),
         ("section/01", values.clone()),
         ("section/02", values[..values.len() - 3].to_vec()),

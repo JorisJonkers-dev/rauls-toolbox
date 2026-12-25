@@ -145,6 +145,13 @@ impl RunTimeForms {
         self.forms.insert(id, Box::new(form));
     }
 
+    /// Puts a form in the place of the one with this id. Returns whether there is one of its kind.
+    pub(crate) fn replace<F: Form + HashState>(&mut self, id: FormId, form: F) -> bool {
+        let made = self.forms.get_mut(&id);
+        let made = made.filter(|made| made.kind() == F::KIND);
+        made.map(|made| *made = Box::new(form)).is_some()
+    }
+
     /// Goes on with the numbers of a save. Those of the forms that are here are spent, whatever the save says.
     pub(crate) fn go_on_with(&mut self, numbers: Numbers) {
         self.numbers = numbers;

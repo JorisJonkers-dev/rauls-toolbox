@@ -26,7 +26,7 @@ Take only the parts that the thing needs.
 4. **The function that makes the change**: one function in the file of the store. It takes a `Change`, checks everything first, then writes and then emits the event. Commands, scripts and systems all call it, so a rule stands in one place.
 5. **A command**: a file in `src/commands/` with `pub struct Command`, its `apply`, which calls that function, its `Guarded`, which names the permission it needs, and its `SaveCommand`, because a command can wait in a save. Without one of the three the crate does not compile. Its values come from outside and are not checked yet. The file `move_.rs` becomes `WorldCommand::Move`; a word of Rust gets a `_` at its end.
 6. **A row**: a file in `src/rows/` with the struct and its `Projection`. It is made from one store and from the forms.
-7. **The save**: a field in `WorldSection` for what differs from the plugin, in `of`, `restore`, `write` and `read`. That is a new `VERSION`. `read` gets the version of the section in the file and leaves the field empty when that version did not have it yet, so it goes on reading the older ones.
+7. **The save**: a field in `WorldSection` for what differs from the plugin, in `of`, `restore`, `write` and `read`. That is a new `VERSION` and one function more in `UPGRADES`, which brings the bytes of the version before it to the new one, here with an empty field. `read` gets the present version only. A field that a game cannot lose keeps `CAN_START_EMPTY` at `false`.
 
 `cargo fmt` does not find the files in these folders. Format one with `rustfmt --edition 2024 <file>`.
 

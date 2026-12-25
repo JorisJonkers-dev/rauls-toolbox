@@ -6,7 +6,7 @@ use nvdata_resolve::FormId;
 
 use crate::command::Refusal;
 use crate::event::{EventLog, EventSeq, Origin};
-use crate::form::{Creator, Form, Forms};
+use crate::form::{ChangeableForm, Creator, Form, Forms};
 use crate::hash::HashState;
 use crate::ids::Tick;
 use crate::schedule::Access;
@@ -157,6 +157,32 @@ impl<'a, E> Change<'a, E> {
         })
     }
 
+    /// Changes a form as a whole, also one of a plugin. [`Change::forms`] gives the new one from now on. What the plugin
+    /// says is never lost: a form that is made like that again counts as unchanged.
+    ///
+    /// Check first that every form that the new one names is there. In a save only such a form has a name.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Refusal::Impossible`] when there is no form of this kind with this id. Nothing is changed then.
+    ///
+    /// # Panics
+    ///
+    /// Panics when a system asks that did not state that it runs scripts, because no system states which forms it reads.
+    /// Panics also when the kind is not among those that can change
+    /// ([`FormKinds::add_changeable`](crate::FormKinds::add_changeable)).
+    pub fn change_form<F: ChangeableForm>(&mut self, id: FormId, form: F) -> Result<(), Refusal> {
+        self.assert_alone("changes a form, which needs a system that runs scripts");
+        if self.stores.change(id, form, self.tick, &self.origin) {
+            *self.wrote.flag() = true;
+            Ok(())
+        } else {
+            Err(Refusal::Impossible {
+                reason: format!("there is no form of the kind {} with the id {id}", F::KIND),
+            })
+        }
+    }
+
     /// Says what happened. The result can be the cause of later events.
     pub fn emit(&mut self, event: E) -> EventSeq {
         *self.wrote.flag() = true;
@@ -254,6 +280,53 @@ mod tests {
         };
         assert_eq!(of_the_plugin(&change), Some(3));
         assert_eq!(of_the_plugin(&change.for_script(form(1))), Some(3));
+    }
+
+    #[test]
+    fn a_changed_form_is_there_for_whoever_asks_next() {
+        let loaded = load(&[("Base.esm", &[], &[chest(0x12, 3)])]);
+        let mut stores = Stores::with_forms(Arc::new(loaded.table));
+        let mut events = EventLog::new(1, EventSeq(0));
+        let mut change: Change<'_, ()> = Change::new(&mut stores, &mut events, Tick(1), PLAYER);
+        let id = |local| FormId::from_parts(0, local).unwrap();
+        let empty = Chest {
+            count: 0,
+            lid: None,
+        };
+        let nowhere = change.change_form(id(0x13), empty.clone()).unwrap_err();
+        let told = "there is no form of the kind CHST with the id 00000013";
+        assert!(nowhere.to_string().contains(told), "{nowhere}");
+        assert!(!*change.wrote.flag());
+        let mut script = change.for_script(form(9));
+        script.change_form(id(0x12), empty.clone()).unwrap();
+        assert!(*change.wrote.flag());
+        assert_eq!(change.forms().get::<Chest>(id(0x12)), Some(&empty));
+
+        // A form that was made in play is changed where it is.
+        let own = change.make(empty.clone()).unwrap();
+        let full = Chest {
+            count: 90,
+            lid: None,
+        };
+        change.change_form(own, full.clone()).unwrap();
+        assert_eq!(change.forms().get::<Chest>(own), Some(&full));
+        assert_eq!(change.forms().get::<Chest>(id(0x12)), Some(&empty));
+    }
+
+    #[test]
+    #[should_panic(expected = "the system `rule` changes a form, which needs a system that runs")]
+    fn a_system_changes_a_form_only_when_it_runs_scripts() {
+        let mut stores = Stores::new();
+        let mut events: EventLog<()> = EventLog::new(1, EventSeq(0));
+        let access = Access::new();
+        let rule = Origin::System(SystemId("rule"));
+        let mut change = Change::new(&mut stores, &mut events, Tick(1), rule);
+        change.stated = Some(&access);
+        let chest = Chest {
+            count: 0,
+            lid: None,
+        };
+        let _ = change.change_form(form(1), chest);
     }
 
     #[test]

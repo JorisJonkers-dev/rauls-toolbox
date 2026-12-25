@@ -160,6 +160,7 @@ classDiagram
   RunTimeFormTable --> FormDef
   Forms --> FormTable
   Forms --> RunTimeFormTable
+  Forms --> Overrides : first
 ```
 
 - **A form kind is one file** in the crate of its domain: the struct, its converter and its tests.
@@ -177,7 +178,10 @@ classDiagram
   save, always holds whole values, and keeps the entries of a form whose plugin is missing. The
   table itself stays as it was. The entry holds the new value itself, not a difference, and the
   plugin's value at that time. When an update of the plugin changes that value, the entry stays in
-  force and the run log says so.
+  force and the load report says so, once for every update. A kind of form says that it can change
+  (`ChangeableForm`), because it then needs an own version and own steps in the save. The section
+  `overrides` can start empty: every form is then as its plugin has it. A save without a change has
+  no such section, and an entry of a kind that this program cannot change is kept as it is.
 
 ## Extending the data
 
@@ -214,8 +218,10 @@ classDiagram
     <<trait, one per domain>>
     +ID: SectionId
     +VERSION: u32
+    +UPGRADES: one step per version after the first
+    +CAN_START_EMPTY: bool
     +write(view: &SaveView, w: &mut SectionWriter)
-    +read(version: u32, r: &mut SectionReader, ctx: &LoadCtx) Result~LoadReport, LoadError~
+    +read(r: &mut SectionReader, keys: &SessionKeys) Result~State, SaveError~
   }
   class SaveView {
     <<unchanging copy of one tick>>
@@ -225,13 +231,14 @@ classDiagram
     +value(v: Scalar)
     +list(len) and text(t), each with its length first
   }
-  class LoadCtx {
-    +order: &LoadOrder
-    +missing: Vec~PluginKey~
-  }
   class LoadReport {
-    +asleep: Vec~StableKey~
-    +migrated_from: Option~u32~
+    <<today, one per load, in nvsim-game>>
+    +left_out: Vec~SectionId~
+    +missing: Map~PluginKey, number of forms that sleep~
+    +unknown: Vec~SectionId~
+    +outdated: Vec~FormKey~
+    +unread: Set~FormKind~
+    +brought_up: Map~SectionId, version it had~
   }
   class SaveStore {
     <<trait, seam of nvsim-save>>
@@ -241,10 +248,9 @@ classDiagram
   SaveFile *-- SaveHeader
   SaveFile *-- Section
   SaveSection ..> Section : makes and reads
-  SaveSection ..> LoadCtx
   SaveSection ..> SaveView
   SaveSection ..> SectionWriter
-  SaveSection ..> LoadReport
+  LoadReport ..> SaveFile : what of it did not fit
 ```
 
 - `nvsim-save` is a domain crate over bytes: it turns state into the bytes of a save and back, and
@@ -257,9 +263,11 @@ classDiagram
 - The bytes of a section are little-endian values, with a length before every list and every text.
   `SectionWriter` writes them, and no new dependency is needed for it (S8). The hash of the state
   is fed in the same way.
-- Every domain crate owns one section and its version (D35). `read` accepts every version since
-  1.0: each step from one version to the next is a function of its own, and they run one after
-  another on a copy. The stores change only when the whole chain has succeeded. The data of mods
+- Every domain crate owns one section and its version (D35). Every version since 1.0 is accepted:
+  each step from one version to the next is a function of its own (`Upgrade`), from the bytes of the
+  one to the bytes of the other, and they run one after another on a copy. `read` knows the present
+  version only. The stores change only when the whole chain has succeeded, and a chain that fails is
+  damage like any other, with the bytes of the old version kept. The data of mods
   migrates after that, on its own ([code-mods.md](code-mods.md#data-that-lasts-d10-d28-d30)).
 - The writer takes a `StableKey` for a form and has no way to write a `FormId`, so a section cannot
   store an id that means something else after the load order changed.
@@ -267,16 +275,23 @@ classDiagram
   synthetic data, so that an old version stays readable.
 - A section whose owner is unknown is carried along byte for byte. That is how a save survives an
   engine without a certain mod or part (D30).
-- A section with a wrong digest is refused by name. The player may then load the save without it
-  when that domain says it can start empty; the state of quests cannot, and then the save is
-  refused (P7) and its file stays as it is, for an older save or a later repair. When the save was
-  loaded without the section, the damaged bytes are carried along until the player cleans up, so
-  nothing is lost by saving again.
-- Forms of a plugin that is missing are treated like those of a missing mod: asleep, named on the
-  load screen, and back when the plugin is.
-- A save is written to a new file and then renamed, so a crash leaves the old one whole. An
-  autosave makes a `SaveView`, a copy of the state at the end of a tick, and writes it on another
-  thread.
+- A section with a wrong digest, or one that its domain cannot read, is refused by name. The player
+  may then load the save without it when that domain says it can start empty (`CAN_START_EMPTY`,
+  which every section states); the state of quests cannot, and then the save is refused (P7) and its
+  file stays as it is, for an older save or a later repair. The section `core` can never be left out.
+- When the save was loaded without the section, the damaged bytes are carried along in a section
+  `damaged` until the player cleans up, so nothing is lost by saving again. The section of the domain
+  itself holds what was played since. A damaged section of a domain that this program does not have
+  can be left out too; the program that has the domain then asks again.
+- Forms of a plugin that is missing are treated like those of a missing mod: asleep, counted on the
+  load screen under the name of the plugin, and back when the plugin is.
+- A load answers with one `LoadReport`. The engine writes it to the run log, and a load screen shows
+  it.
+- A save is written to a new file and then renamed, so a crash or a full disk leaves the old one
+  whole. An autosave copies the state at the end of a tick, and `Saves` of `nvengine-loop` turns the
+  copy into a file on another thread while the game goes on. One save is written at a time, and a
+  load and the end of the program wait for it. When the game saves by itself, and how many of those
+  it keeps, is not settled here.
 - Original saves are read only by `nvdata-fos`, on explicit import, into the same stores.
 
 ## Tests

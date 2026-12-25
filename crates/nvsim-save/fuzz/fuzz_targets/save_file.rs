@@ -2,7 +2,37 @@
 #![no_main]
 use libfuzzer_sys::fuzz_target;
 use nvbase_digest::Sha256;
-use nvsim_save::SaveFile;
+use nvsim_save::{Part, SaveError, SaveFile, SectionId};
+
+/// Reads the file without what is damaged, one section after the other as the errors name them. What was left out is in
+/// the save, and the save is one that can be read.
+fn leave_out(bytes: &[u8], mut error: SaveError) {
+    let mut without: Vec<SectionId> = Vec::new();
+    while without.len() < 4 {
+        let SaveError::Damaged {
+            part: Part::Section(id),
+            ..
+        } = error
+        else {
+            return;
+        };
+        assert!(!without.contains(&id), "{id} is refused twice");
+        without.push(id);
+        match SaveFile::read_without(bytes, &without) {
+            Ok(save) => {
+                let left_out = save.left_out().expect("a list that was just made");
+                for id in &without {
+                    assert!(left_out.iter().any(|section| section.owner() == id));
+                    assert!(save.section(id).is_none() || *id == SectionId::DAMAGED);
+                }
+                let written = save.to_bytes().expect("a small save");
+                assert!(SaveFile::read(&written).as_ref() == Ok(&save));
+                return;
+            }
+            Err(next) => error = next,
+        }
+    }
+}
 
 // The first byte picks the mode. Even: the rest is a file. Odd: the next two bytes are the length of a head, which gets
 // the frame of a file and the right digest, and what follows it are the bodies of the sections.
@@ -28,6 +58,9 @@ fuzz_target!(|data: &[u8]| {
     }
     match SaveFile::read(&bytes) {
         Ok(save) => assert!(save.to_bytes().as_deref() == Ok(&bytes[..])),
-        Err(error) => assert!(!error.to_string().is_empty()),
+        Err(error) => {
+            assert!(!error.to_string().is_empty());
+            leave_out(&bytes, error);
+        }
     }
 });

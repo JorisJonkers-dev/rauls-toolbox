@@ -9,10 +9,14 @@ use nvdata_records::table::{Limits, LoadedTable, TableLoader, scan_plugin};
 use nvdata_records::{Schema, Value};
 use nvdata_resolve::{FormId, LoadOrder, PluginKey};
 use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
+use nvsim_save::{SaveError, SectionReader, SectionWriter, SessionKeys, Upgrade};
 
 use crate::hash::{HashState, StateHash};
 
-use super::{Form, FormError, FormKind, FormKinds, FormProblem, FormRecord, FormTable};
+use super::{
+    ChangeableForm, Form, FormError, FormKind, FormKinds, FormProblem, FormRecord, FormTable,
+};
+use crate::save::{read_named, write_named};
 
 /// A chest: how many things are in it, and its lid when it has one.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -32,9 +36,9 @@ impl HashState for Chest {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Lid(pub(crate) String);
 
-/// What a file of a domain has besides its struct and its converter.
+/// What a file of a domain has besides its struct and its converter. Play can change a chest, and no lid.
 pub(crate) fn register(kinds: &mut FormKinds) {
-    kinds.add::<Chest>();
+    kinds.add_changeable::<Chest>();
     kinds.add::<Lid>();
 }
 
@@ -62,6 +66,26 @@ impl Form for Chest {
             })?,
             lid: lid.flatten(),
         })
+    }
+}
+
+/// Version 1 had no lid.
+impl ChangeableForm for Chest {
+    const UPGRADES: &'static [Upgrade] = &[|input, _, out| {
+        out.u32(input.u32()?);
+        out.u32(0);
+        Ok(())
+    }];
+
+    fn write(&self, keys: &SessionKeys<'_>, out: &mut SectionWriter) -> Result<(), SaveError> {
+        out.u32(self.count);
+        out.list(&self.lid, |out, lid| write_named(*lid, keys, out))
+    }
+
+    fn read(input: &mut SectionReader<'_>, keys: &SessionKeys<'_>) -> Result<Self, SaveError> {
+        let count = input.u32()?;
+        let lid = input.list(|input| read_named(input, keys))?.pop();
+        Ok(Self { count, lid })
     }
 }
 

@@ -3,9 +3,11 @@
 //! What the plugins say about the things of the game, as typed values that never change.
 //!
 //! A record of a plugin becomes a [`Form`] in one step, when the game starts. The [`FormTable`] holds them all, and
-//! [`Forms`] is what the simulation asks. What play changes is state in a [`Store`](crate::Store), beside the form.
+//! [`Forms`] is what the simulation asks. What play changes is state in a [`Store`](crate::Store), beside the form. A
+//! change of the form itself is state too, in the [`Overrides`], which [`Forms`] reads first.
 
 pub(crate) mod made;
+mod overrides;
 mod problem;
 mod record;
 mod table;
@@ -20,6 +22,8 @@ use nvdata_resolve::{FormId, LocalId, RecordKind};
 
 pub use made::Creator;
 use made::RunTimeForms;
+use overrides::Codec;
+pub use overrides::{ChangeableForm, Overrides, OverridesSection, RestoredOverrides};
 pub use problem::{FormError, FormFault, FormProblem};
 pub use record::FormRecord;
 pub use table::FormTable;
@@ -57,6 +61,8 @@ pub struct FormKinds {
 struct KnownKind {
     name: &'static str,
     converter: fn() -> Box<dyn Converter>,
+    /// For a kind that play can change.
+    codec: Option<Codec>,
 }
 
 impl fmt::Debug for FormKinds {
@@ -76,12 +82,23 @@ impl FormKinds {
     /// Adds a kind. A record gives one form, so two kinds for one record type are a fault in the code;
     /// [`FormTable::build`] finds it before it reads anything.
     pub fn add<F: Form>(&mut self) {
+        self.insert::<F>(None);
+    }
+
+    /// Adds a kind like [`FormKinds::add`], of which play can change a form with
+    /// [`Change::change_form`](crate::Change::change_form).
+    pub fn add_changeable<F: ChangeableForm>(&mut self) {
+        self.insert::<F>(Some(Codec::of::<F>()));
+    }
+
+    fn insert<F: Form>(&mut self, codec: Option<Codec>) {
         let name = std::any::type_name::<F>();
         match self.by_kind.entry(F::KIND) {
             Entry::Vacant(place) => {
                 place.insert(KnownKind {
                     name,
                     converter: converter::<F>,
+                    codec,
                 });
             }
             Entry::Occupied(first) => {
@@ -127,6 +144,7 @@ impl std::error::Error for KindTwice {}
 pub struct Forms<'a> {
     table: &'a FormTable,
     made: &'a RunTimeForms,
+    overrides: &'a Overrides,
 }
 
 impl fmt::Debug for Forms<'_> {
@@ -138,21 +156,36 @@ impl fmt::Debug for Forms<'_> {
 }
 
 impl<'a> Forms<'a> {
-    /// The forms of the plugins, and none that was made in play.
+    /// The forms of the plugins, and nothing of what play did.
     #[must_use]
     pub const fn new(table: &'a FormTable) -> Self {
         Self {
             table,
             made: &made::NONE,
+            overrides: &overrides::NONE,
         }
     }
 
     /// All forms of a world.
-    pub(crate) const fn of(table: &'a FormTable, made: &'a RunTimeForms) -> Self {
-        Self { table, made }
+    pub(crate) const fn of(
+        table: &'a FormTable,
+        made: &'a RunTimeForms,
+        overrides: &'a Overrides,
+    ) -> Self {
+        Self {
+            table,
+            made,
+            overrides,
+        }
     }
 
-    /// The form with this id, or nothing when there is none or it is of another kind.
+    /// The same without those that were made in play.
+    pub(crate) const fn of_plugins(table: &'a FormTable, overrides: &'a Overrides) -> Self {
+        Self::of(table, &made::NONE, overrides)
+    }
+
+    /// The form with this id, or nothing when there is none or it is of another kind. A form that play changed is as
+    /// play left it.
     ///
     /// # Panics
     ///
@@ -162,7 +195,7 @@ impl<'a> Forms<'a> {
         if id.is_run_time() {
             self.made.get(id)
         } else {
-            self.table.get(id)
+            self.overrides.get(id).or_else(|| self.table.get(id))
         }
     }
 
@@ -242,7 +275,7 @@ mod tests {
         let own = made.make(Chest { count, lid: None }, Creator::Game);
         let own = own.unwrap();
 
-        let forms = Forms::of(&loaded.table, &made);
+        let forms = Forms::of(&loaded.table, &made, &overrides::NONE);
         assert_eq!(forms.get::<Chest>(own).unwrap().count, 9);
         assert_eq!(forms.get::<Lid>(own), None);
         assert_eq!(
