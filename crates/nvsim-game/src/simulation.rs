@@ -467,7 +467,7 @@ mod tests {
         let nowhere = StoreKey::new("test.nowhere");
         let kind = refused(|parts| parts.kinds.add::<ReferenceForm>());
         assert!(matches!(kind, StartError::Kind(twice) if twice.kind == ReferenceForm::KIND));
-        let store = refused(|parts| parts.stores.push(nvsim_world::stores::register));
+        let store = refused(|parts| parts.stores.push(nvsim_world::stores::positions::register));
         assert_eq!(store, StartError::Store(StoreTwice(POSITIONS.id())));
         let section = refused(|parts| parts.sections.push(Kept::of::<WorldSection>()));
         assert_eq!(section, StartError::Section(WorldSection::ID));

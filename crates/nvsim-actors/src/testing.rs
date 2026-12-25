@@ -17,10 +17,10 @@ use nvsim_save::{
     SessionKeys,
 };
 use nvsim_testkit::{Plugin, Plugins, schema};
-pub use nvsim_testkit::{id, object, placed};
+pub use nvsim_testkit::{cell, id, object, placed};
 use nvsim_world::commands::move_;
 use nvsim_world::stores::positions::{POSITIONS, move_reference};
-use nvsim_world::{WorldCommand, WorldEvent, WorldSection};
+use nvsim_world::{Space, WorldCommand, WorldEvent, WorldSection};
 
 use crate::commands::{join, leave, steer};
 use crate::stores::players::{PLAYERS, body_of};
@@ -124,9 +124,10 @@ impl Guarded for Rest {
     }
 }
 
-/// The object that every body of the tests is, and a thing that lies in the world.
+/// The object that every body of the tests is, a thing that lies in the world, and the room in which a new body is.
 pub const FIGURE: u32 = 0x10;
 pub const STONE: u32 = 0x20;
+pub const ROOM: u32 = 0x30;
 
 /// The player at the host, and two more.
 pub const ANN: PeerId = crate::FIRST;
@@ -134,8 +135,13 @@ pub const BOB: PeerId = PeerId(1);
 pub const CID: PeerId = PeerId(2);
 
 /// The world of the tests.
-pub const WORLD: fn() -> Vec<nvdata_testkit::plugin_file::RecordSpec> =
-    || vec![object(FIGURE), placed(STONE, FIGURE, [1.0; 3])];
+pub const WORLD: fn() -> Vec<nvdata_testkit::plugin_file::RecordSpec> = || {
+    vec![
+        object(FIGURE),
+        cell(ROOM, None),
+        placed(STONE, FIGURE, [1.0; 3]),
+    ]
+};
 
 /// The reference that was made in play with this number.
 pub fn made(number: u32) -> FormId {
@@ -148,6 +154,7 @@ pub fn joins(player: PeerId, character: u64, at: [f32; 3]) -> ActorCommand {
         player,
         character: CharacterId(character),
         base: id(0, FIGURE),
+        space: Space::Inside(id(0, ROOM)),
         at,
         around: 100,
     };

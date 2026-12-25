@@ -276,7 +276,7 @@ mod upgrade_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{made, moved, one_object, setup, simulation, two_places};
+    use crate::testing::{made, moved, one_object, room, setup, simulation, two_places};
     use nvdata_resolve::FormId;
     use nvsim_core::{
         Answer, CommandEnvelope, CommandSource, Creator, NotTaken, Precision, Refusal, Tick,
@@ -515,7 +515,7 @@ mod tests {
 
     #[test]
     fn a_placed_reference_survives_a_save() {
-        let base = ("Base.esm", &[][..], &[object(7)][..]);
+        let base = ("Base.esm", &[][..], &[object(7), room()][..]);
         let lamps = ("Lamps.esp", &[][..], &[object(8)][..]);
         let mut first = simulation(&Plugins::new(&[base, lamps]));
         let chair = placed_now(&mut first, 1, id(0, 7), [1.0; 3]);

@@ -174,7 +174,9 @@ impl BatchJournal {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{id, moved, order, placed_at};
+    use crate::testing::{id, moved, order};
+    use nvsim_world::commands::place;
+    use nvsim_world::{Space, WorldCommand};
 
     fn closed(tick: u64) -> Closed {
         Closed {
@@ -222,8 +224,12 @@ mod tests {
         };
         assert_eq!(message.commands[0].command, bytes);
         assert_eq!(Closed::read(message, there), Ok(batch));
-        let object = written(&placed_at(id(1, 7), [0.0; 3]), here).unwrap();
-        assert_eq!(read(object, there).unwrap(), placed_at(id(0, 7), [0.0; 3]));
+        let places = |base, world| -> Command {
+            let (space, at) = (Space::World(world), [0.0; 3]);
+            WorldCommand::from(place::Command { base, space, at }).into()
+        };
+        let object = written(&places(id(1, 7), id(0, 9)), here).unwrap();
+        assert_eq!(read(object, there).unwrap(), places(id(0, 7), id(1, 9)));
         for end in 0..bytes.len() {
             assert!(read(bytes[..end].to_vec(), there).is_err());
         }

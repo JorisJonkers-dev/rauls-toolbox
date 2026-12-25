@@ -181,10 +181,11 @@ mod tests {
     use super::*;
     use crate::commands::join;
     use crate::testing::{
-        ANN, BOB, CID, FIGURE, Game, Rest, WORLD, id, joins, leaves, made, object, wants,
+        ANN, BOB, CID, FIGURE, Game, ROOM, Rest, WORLD, id, joins, leaves, made, object, wants,
     };
     use crate::{ActorCommand, Look, Walk};
     use nvsim_core::CommandSource;
+    use nvsim_world::Space;
 
     /// The section of a game, as bytes.
     fn bytes(game: &Game) -> Vec<u8> {
@@ -277,6 +278,7 @@ mod tests {
             player: BOB,
             character: CharacterId(71),
             base: id(1, FIGURE),
+            space: Space::Inside(id(0, ROOM)),
             at: [3.0, 0.0, 0.0],
             around: 100,
         };

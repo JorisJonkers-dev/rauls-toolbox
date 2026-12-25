@@ -42,8 +42,8 @@ use nvengine_settings::Settings;
 use nvengine_sky::REAL;
 use nvsim_core::CommandSource;
 use nvsim_testkit::id;
-use nvsim_world::WorldCommand;
 use nvsim_world::commands::place;
+use nvsim_world::{Space, WorldCommand};
 use world::{BOARD, BOX, LOST, POST};
 
 type Test = (&'static str, fn());
@@ -340,7 +340,8 @@ fn missing_model(shown: &mut Shown) {
     assert!(area(&shown.picture(), magenta).is_none());
     let place = Vec3::new(0.0, 0.5, 1.0);
     let (base, at) = (id(0, LOST), nvengine_world::axes::to_plugin(place));
-    shown.send(place::Command { base, at }.into());
+    let space = Space::World(id(0, world::FLAT));
+    shown.send(place::Command { base, space, at }.into());
     shown.pass(Duration::from_millis(50));
     let camera = *shown.app.world().resource::<CameraState>();
     let cube = area(&shown.picture(), magenta).unwrap();

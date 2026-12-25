@@ -14,8 +14,8 @@ use nvsim_core::{PeerId, Precision, Tick};
 use nvsim_game::{Command, Simulation};
 use nvsim_net::WhyOver;
 use nvsim_testkit::{Replay, id, systems};
-use nvsim_world::WorldCommand;
 use nvsim_world::commands::{move_, place};
+use nvsim_world::{Space, WorldCommand};
 
 use super::net::{HOST, Machine, Net, Relay, Turn, Weather};
 use crate::code::Code;
@@ -188,7 +188,8 @@ fn a_command(rng: &mut Rng) -> Command {
     let to = [(); 3].map(|()| f32::from(u16::try_from(rng.below(4096)).unwrap()) - 2048.0);
     if rng.below(4) == 0 {
         let base = id(0, 1);
-        return WorldCommand::from(place::Command { base, at: to }).into();
+        let (space, at) = (Space::Inside(id(0, Replay::ROOM)), to);
+        return WorldCommand::from(place::Command { base, space, at }).into();
     }
     let reference = id(0, 0x10 + rng.below(12));
     WorldCommand::from(move_::Command { reference, to }).into()

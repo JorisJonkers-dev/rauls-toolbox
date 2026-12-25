@@ -6,7 +6,7 @@ use nvdata_resolve::FormId;
 use nvsim_core::{Change, Forms, PeerId, Refusal, Start, Store, StoreKey};
 use nvsim_world::forms::reference::ReferenceForm;
 use nvsim_world::stores::positions::{POSITIONS, place_reference};
-use nvsim_world::{Position, WorldEvent};
+use nvsim_world::{Position, Space, WorldEvent};
 
 use crate::events::{joined, left};
 use crate::stores::wishes::{begin, end};
@@ -49,6 +49,8 @@ fn known(players: &Store<Character>, id: CharacterId) -> Option<(FormId, Option<
 pub struct NewBody {
     /// The object that the body is.
     pub base: FormId,
+    /// The worldspace or the room in which it is.
+    pub space: Space,
     /// Where it stands.
     pub at: Position,
     /// How it is turned.
@@ -63,8 +65,8 @@ pub struct NewBody {
 ///
 /// # Errors
 ///
-/// Returns [`Refusal::Impossible`] with the reason when no plugin has the object of the body, neither for a new character
-/// nor for one that comes back, and when there is no id left. Nothing is changed then.
+/// Returns [`Refusal::Impossible`] with the reason when no plugin has the object or the space of the body, neither for a new
+/// character nor for one that comes back, and when there is no id left. Nothing is changed then.
 pub fn join<E: From<ActorEvent> + From<WorldEvent>>(
     change: &mut Change<'_, E>,
     player: PeerId,
@@ -74,14 +76,15 @@ pub fn join<E: From<ActorEvent> + From<WorldEvent>>(
     let (body, made) = match known(change.read(PLAYERS), character) {
         Some((_, there)) if there == Some(player) => return Ok(None),
         Some((body, _)) if change.forms().get::<ReferenceForm>(body).is_none() => {
-            let reason = "the body of this character is an object that no plugin has now";
+            let reason =
+                "the body of this character is an object, or in a space, that no plugin has now";
             return Err(Refusal::Impossible {
                 reason: reason.to_owned(),
             });
         }
         Some((body, _)) => (body, None),
         None => {
-            let made = place_reference(change, new.base, new.at.xyz())?;
+            let made = place_reference(change, new.base, new.space, new.at.xyz())?;
             (made, Some(made))
         }
     };

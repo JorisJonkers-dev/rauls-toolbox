@@ -4,9 +4,9 @@
 
 use nvdata_resolve::FormId;
 use nvsim_core::{Change, FormKind, Forms, Store};
-use nvsim_world::Position;
 use nvsim_world::forms::reference::ReferenceForm;
 use nvsim_world::stores::positions::POSITIONS;
+use nvsim_world::{Position, Space};
 
 use crate::forms::person;
 
@@ -27,4 +27,10 @@ pub(crate) fn base_in(forms: Forms<'_>, positions: &Store<Position>, id: FormId)
     let base = forms.get::<ReferenceForm>(id)?.base;
     let is_there = positions.get(id).is_some();
     (is_there && forms.record_kind(base) == Some(CONTAINER)).then_some(base)
+}
+
+/// The space in which a container or a person is. Nothing for one that its plugin has in no cell.
+pub(crate) fn space_of(forms: Forms<'_>, id: FormId) -> Option<Space> {
+    let reference = |id| forms.get::<ReferenceForm>(id)?.space;
+    person::space(forms, id).or_else(|| reference(id))
 }

@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use nvbase_digest::Sha256;
 use nvdata_resolve::{FormId, LocalId};
-use nvdata_testkit::plugin_file::RecordSpec;
+use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
 use nvsim_core::{
     Answer, Change, CommandEnvelope, CommandSource, CoreSection, DomainSection, EventSeq,
     FormKinds, FormProblem, FormTable, Forms, Grants, Guarded, PeerId, Permission, Precision,
@@ -17,12 +17,12 @@ use nvsim_save::{
     SaveError, SaveFile, SaveHeader, SaveSection as _, Section, SectionReader, SectionWriter,
     SessionKeys,
 };
-use nvsim_testkit::{Plugin, Plugins, schema};
+use nvsim_testkit::{CellSpec, Plugin, Plugins, cell, inner_cells, schema};
 pub use nvsim_testkit::{id, object, placed};
 use nvsim_time::{TimeCommand, TimeEvent, TimeSection};
 use nvsim_world::forms::reference::ReferenceForm;
 use nvsim_world::stores::positions::POSITIONS;
-use nvsim_world::{WorldCommand, WorldEvent, WorldSection};
+use nvsim_world::{Space, WorldCommand, WorldEvent, WorldSection};
 
 use crate::stores::held::HELD;
 use crate::stores::lying::LYING;
@@ -100,8 +100,27 @@ pub const LAID: u32 = 0x24;
 /// Two cells.
 pub const CELL: u32 = 0x30;
 pub const OTHER_CELL: u32 = 0x31;
+/// The room in which everything of the first plugin is that is in the world.
+const ROOM: u32 = 0x32;
 /// A condition.
 pub const WORN: f32 = 0.5;
+
+pub fn room() -> Space {
+    Space::Inside(of(ROOM))
+}
+
+/// A plugin that has its references in the [`room`].
+fn in_the_room((_, masters, records): &Plugin<'_>) -> PluginFile {
+    let is_placed = |record: &RecordSpec| [*b"REFR", *b"ACHR"].contains(&record.sig);
+    let records = records.iter().cloned();
+    let (placed, others): (Vec<_>, Vec<_>) = records.partition(is_placed);
+    let start = PluginFile::new();
+    let file = masters.iter().fold(start, |file, name| file.master(name));
+    let others = others.into_iter();
+    let others = others.fold(GroupSpec::top(b"MISC"), GroupSpec::record);
+    let room = CellSpec::new(cell(ROOM, None), placed);
+    file.group(others).group(inner_cells(vec![room]))
+}
 
 /// A record without a subrecord.
 pub fn bare(kind: [u8; 4], local: u32) -> RecordSpec {
@@ -183,7 +202,8 @@ impl Game {
     }
 
     pub fn of(plugins: &[Plugin<'_>]) -> Self {
-        let plugins = Plugins::new(plugins);
+        let files = plugins.iter().map(|plugin| (plugin.0, in_the_room(plugin)));
+        let plugins = Plugins::from_files(&files.collect::<Vec<_>>());
         let mut kinds = FormKinds::new();
         nvsim_world::forms::register(&mut kinds);
         nvsim_time::forms::register(&mut kinds);

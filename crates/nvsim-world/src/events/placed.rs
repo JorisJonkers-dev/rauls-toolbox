@@ -4,7 +4,7 @@
 
 use nvdata_resolve::FormId;
 
-use crate::Position;
+use crate::{Position, Space};
 
 /// The reference was made and stands here.
 #[derive(Debug, Clone, PartialEq)]
@@ -13,6 +13,8 @@ pub struct Event {
     pub reference: FormId,
     /// The object that it is.
     pub base: FormId,
+    /// What its position counts in.
+    pub space: Space,
     /// Where it stands.
     pub at: Position,
 }

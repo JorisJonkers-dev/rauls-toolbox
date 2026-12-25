@@ -7,7 +7,7 @@ use nvsim_core::{Change, Refusal, Start, StoreKey};
 
 use crate::events::{moved, placed};
 use crate::forms::reference::{ReferenceForm, is_object};
-use crate::{Position, WorldEvent};
+use crate::{Position, Space, WorldEvent};
 
 /// The position of every placed reference, also of those that nobody has moved. A reference that has none here is not
 /// in the world.
@@ -23,19 +23,22 @@ pub fn register(start: &mut Start<'_>) {
     start.store(POSITIONS, placed);
 }
 
-/// Makes a reference to the object `base` at X, Y and Z, says so with one event, and returns its id. A command, a
-/// script and a system all place a reference with this function. From then on it is a reference like any other.
+/// Makes a reference to the object `base` in `space` at X, Y and Z, says so with one event, and returns its id. A command,
+/// a script and a system all place a reference with this function. From then on it is a reference like any other, and it
+/// stays in that space. Its cell follows from where it stands. There need not be a cell at that place.
 ///
 /// Every record that is not a reference itself counts as an object here. Which types of record the game can place is
 /// not checked, because the simulation does not know them yet.
 ///
 /// # Errors
 ///
-/// Returns [`Refusal::Impossible`] with the reason when no plugin has the object or it is a reference itself, when X, Y
-/// and Z are no position, or when there is no id left. Nothing is changed then.
+/// Returns [`Refusal::Impossible`] with the reason when no plugin has the object or it is a reference itself, when no
+/// plugin has the space or it is a cell that lies in a worldspace, when X, Y and Z are no position, or when there is no id
+/// left. Nothing is changed then.
 pub fn place_reference<E: From<WorldEvent>>(
     change: &mut Change<'_, E>,
     base: FormId,
+    space: Space,
     xyz: [f32; 3],
 ) -> Result<FormId, Refusal> {
     let impossible = |reason| Refusal::Impossible { reason };
@@ -43,17 +46,19 @@ pub fn place_reference<E: From<WorldEvent>>(
         let reason = format!("there is no object with the id {base}");
         return Err(impossible(reason));
     }
+    space.is_there(change.forms()).map_err(impossible)?;
     let at = Position::new(xyz).map_err(|error| impossible(error.to_string()))?;
     let form = ReferenceForm {
         base,
         position: at,
-        space: None,
+        space: Some(space),
     };
     let reference = change.make(form)?;
     change.write(POSITIONS).insert(reference, at);
     let placed = placed::Event {
         reference,
         base,
+        space,
         at,
     };
     change.emit(WorldEvent::from(placed).into());
