@@ -39,11 +39,12 @@ The settings that are there now:
 
 ## What happens
 
-- **One key, one action.** A key can do one thing while you play and another in a menu, but never two at a time. When you
-  choose a key that another action has, the choice is refused and you hear which one has it. When you write such a file by
-  hand, the first of the two actions in the order of their names gets the key. The other goes without, and the run log says so.
-- **Your choice comes before a default**, also before that of a mod. A mod whose default key is taken still works, and its
-  action has no key until you give it one.
+- **One key, one action.** A key can do one thing while you play and another in a menu, but never two at a time. While the
+  engine runs, a key that another action has now is refused, also when it has it by default, and you hear which one that is.
+  Take the key from that one first.
+- **In the file, your choice comes before a default**, also before that of a mod. The action whose default is taken goes
+  without a key until you give it one, and the run log says so. When you wrote the same key for two actions, the first in
+  the order of their names gets it.
 - **A key that you hold when a menu opens or closes does nothing** until you let it go and press it again. So the key that
   opened the menu does not press anything in it.
 - **The file is written after each change**, whole or not at all. Comments that you wrote into it are not kept. A name that

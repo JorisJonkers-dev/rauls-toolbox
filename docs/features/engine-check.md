@@ -27,7 +27,7 @@ From this repository, in the folder `engine/`, the program is built with
 `mise exec -- cargo build -p nvengine` and is then `target/debug/nvengine`.
 
 A try without a game: make an empty folder `game`, save this next to it as `plan.json`, and run the command in the folder
-that holds both. The digest belongs to exactly these values.
+that holds both. The digest belongs to exactly these values. The other files that it names do not have to be there.
 
 ```json
 {
@@ -69,7 +69,7 @@ The check stops at the first of these steps that fails, and names everything tha
 | --- | --- | --- |
 | 2 | The command line or the plan cannot be read, or a value of the plan cannot be right, such as a plugin that is listed twice | Read the message. Only a wrong command line gives no events at all: its message is on standard error. |
 | 3 | Nothing stops the game except the ownership check | This is the best result today. Read the warnings, if there are any. |
-| 4 | The plan is stale: it was changed after it was written, or something in it is gone from the disk | Put back what is gone, or get a new plan. Changing the plan by hand does not help, because then its digest is wrong. |
+| 4 | The plan is stale: it was changed after it was written, or something in it is gone from the disk | Put back what is gone, or have the plan made again by what made it. Changing the plan by hand does not help, because then its digest is wrong. |
 | 1 | The game cannot start from these plugins, or the answer could not be written | Read the message |
 
 - A **warning** is something wrong inside a plugin. The game would go on without that record or that plugin, so a warning

@@ -185,7 +185,8 @@ function, `call`, for every row of the function table:
 - **Something to read or to change:** add a row to the function table
   ([section 1](#1-script-function-table)) with its `needs` and its `effect`. A row that reads
   answers at once. A row that writes becomes a command, and a later delivery says what became of
-  it. A mod cannot call a row that does both.
+  it. A mod cannot call a row that does both. A row whose `needs` no permission covers yet comes with a new word in
+  `Capability` of `nvdata-script`.
 - **A kind of event or of row to follow, or a hook:** add it with its name and its permission to
   the `Offer` that starts the host.
 
