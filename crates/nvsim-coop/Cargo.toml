@@ -1,0 +1,29 @@
+[package]
+name = "nvsim-coop"
+description = "A session of a host and its peers: every machine runs the simulation, the host orders the commands, and a machine that differs is repaired"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+
+[package.metadata.raul]
+role = "domain"
+
+[dependencies]
+nvbase-digest = { path = "../nvbase-digest" }
+nvdata-resolve = { path = "../nvdata-resolve" }
+nvsim-core = { path = "../nvsim-core" }
+nvsim-game = { path = "../nvsim-game" }
+nvsim-net = { path = "../nvsim-net" }
+nvsim-save = { path = "../nvsim-save" }
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+nvdata-testkit = { path = "../nvdata-testkit" }
+nvsim-testkit = { path = "../nvsim-testkit" }
+nvsim-world = { path = "../nvsim-world" }
+
+[lints]
+workspace = true

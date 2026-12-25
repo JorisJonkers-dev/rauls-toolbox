@@ -1,0 +1,50 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! Every number that a session is tuned with.
+
+use std::num::NonZeroU32;
+use std::time::Duration;
+
+/// The numbers of a session. All of them are first guesses of this engine that nobody has measured yet, and they stand
+/// here together so that a measurement changes one file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Numbers {
+    /// The most ticks between closing a batch and making its tick. The host takes fewer when the slowest link allows it.
+    pub max_delay: u16,
+    /// How long a machine may stay behind, or say nothing, before the session goes on without it.
+    pub drop_after: Duration,
+    /// How many players there can be, the one at the host included.
+    pub max_peers: u8,
+    /// Every machine hashes its state in each tick whose number is a multiple of this.
+    pub hash_every: NonZeroU32,
+    /// How many commands of one player can wait for a batch. Those over that are dropped.
+    pub commands_waiting: usize,
+    /// How many dropped commands of one player can wait until a batch names them. Who sends more is out.
+    pub dropped_waiting: usize,
+    /// How many batches a machine keeps whose ticks it has not made. With more it gives up.
+    pub batches_kept: usize,
+    /// After how many ticks a machine says how far it is, when no command says it.
+    pub report_every: u64,
+    /// How many ticks a machine may be away from the host, as far as the host knows, before it counts as behind. That
+    /// is more than twice the time of a message.
+    pub behind: u64,
+    /// The most ticks that a machine makes in one call to catch up.
+    pub catch_up: u32,
+}
+
+impl Default for Numbers {
+    fn default() -> Self {
+        Self {
+            max_delay: 30,
+            drop_after: Duration::from_secs(10),
+            max_peers: 4,
+            hash_every: NonZeroU32::MIN.saturating_add(14),
+            commands_waiting: 64,
+            dropped_waiting: 4096,
+            batches_kept: 7200,
+            report_every: 10,
+            behind: 90,
+            catch_up: 8,
+        }
+    }
+}

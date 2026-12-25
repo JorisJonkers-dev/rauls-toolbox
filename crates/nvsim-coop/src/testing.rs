@@ -1,0 +1,246 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! A host and its players in one test, over a bad link.
+
+use std::time::Duration;
+
+use nvbase_digest::Sha256;
+use nvdata_resolve::{FormId, LoadOrder, LocalId};
+use nvdata_testkit::rng::Rng;
+use nvsim_core::{CommandSource, Grants, Precision, SimSystem, Tick};
+use nvsim_game::{Command, Event, Setup, Simulation};
+use nvsim_net::LinkId;
+pub use nvsim_testkit::id;
+use nvsim_testkit::{ChaosNet, ChaosTransport, Plugins, Weather, object, placed, schema, systems};
+use nvsim_world::WorldCommand;
+use nvsim_world::commands::{move_, place};
+use nvsim_world::stores::positions::POSITIONS;
+
+use crate::{Host, HostSetup, Peer, Session, SessionEvent};
+
+pub fn order(plugins: &[&str]) -> LoadOrder {
+    LoadOrder::from_names(plugins).unwrap()
+}
+
+/// A command that moves a reference.
+pub fn moved(reference: FormId, to: [f32; 3]) -> Command {
+    WorldCommand::from(move_::Command { reference, to }).into()
+}
+
+/// A command that places a reference.
+pub fn placed_at(base: FormId, at: [f32; 3]) -> Command {
+    WorldCommand::from(place::Command { base, at }).into()
+}
+
+/// The reference with this number, which stands in the cell `number / 4` along X.
+pub fn reference(number: u32) -> FormId {
+    id(0, 0x10 + number)
+}
+
+/// How many references the plugin places: four in each of six cells.
+pub const REFERENCES: u32 = 24;
+
+/// Where the plugin puts a reference.
+pub fn first_place(number: u32) -> [f32; 3] {
+    let steps = |number: u32| f32::from(u16::try_from(number).unwrap());
+    [steps(number) * 512.0 + 10.0, 100.0, steps(number)]
+}
+
+type Systems = Vec<Box<dyn SimSystem<Event>>>;
+
+/// The game of every machine, with these systems. The players may do everything.
+pub fn game(systems: Systems) -> Simulation {
+    let mut records = vec![object(1), object(2)];
+    records.extend((0..REFERENCES).map(|number| placed(0x10 + number, 1, first_place(number))));
+    let plugins = Plugins::new(&[("Base.esm", &[], &records)]);
+    let setup = Setup {
+        order: plugins.order().clone(),
+        records: plugins.records(),
+        schema: schema(),
+        plan_digest: [7; 32].into(),
+        mods: Vec::new(),
+        grants: Grants::new().with_everything(CommandSource::Input),
+        systems,
+    };
+    let started = Simulation::start(setup, |plugin| plugins.open(plugin));
+    let (simulation, problems) = started.unwrap();
+    assert_eq!(problems, []);
+    simulation
+}
+
+/// The game in which every reference moves in every tick and follows the one before it.
+pub fn busy_game() -> Simulation {
+    game(systems(None))
+}
+
+pub fn tick(simulation: &Simulation) -> Tick {
+    simulation.sim().world().tick()
+}
+
+/// Every bit of the state.
+pub fn state(simulation: &Simulation) -> Sha256 {
+    simulation.sim().world().hash(Precision::Exact)
+}
+
+pub fn at(simulation: &Simulation, reference: FormId) -> Option<[f32; 3]> {
+    let positions = simulation.sim().world().stores().get(POSITIONS);
+    positions.get(reference).map(|position| position.xyz())
+}
+
+/// One machine at the table.
+pub struct Seat {
+    pub session: Session,
+    pub link: ChaosTransport,
+    /// Everything that the session said.
+    pub said: Vec<SessionEvent>,
+    /// How long a frame of this machine takes, and when the next one begins.
+    pub frame: Duration,
+    next: Duration,
+    /// Nobody calls this machine any more.
+    pub gone: bool,
+}
+
+/// A host, which is the first seat, and its players.
+pub struct Table {
+    pub net: ChaosNet,
+    pub seats: Vec<Seat>,
+    pub rng: Rng,
+}
+
+impl Table {
+    pub fn new(seed: u64, weather: Weather, game: Simulation, setup: HostSetup) -> Self {
+        let net = ChaosNet::new(seed, weather);
+        let link = net.machine();
+        let mut table = Self {
+            net,
+            seats: Vec::new(),
+            rng: Rng::new(seed),
+        };
+        table.sit(Session::Host(Host::new(game, setup)), link);
+        table
+    }
+
+    fn sit(&mut self, session: Session, link: ChaosTransport) {
+        // Frames from 5 to 25 milliseconds, so that no two machines run alike.
+        let frame = Duration::from_micros((5000 + self.rng.below(20_000)).into());
+        self.seats.push(Seat {
+            session,
+            link,
+            said: Vec::new(),
+            frame,
+            next: self.net.now(),
+            gone: false,
+        });
+    }
+
+    pub fn host(&mut self) -> &mut Host {
+        let Session::Host(host) = &mut self.seats[0].session else {
+            panic!("the first seat is the host's");
+        };
+        host
+    }
+
+    pub fn peer(&mut self, seat: usize) -> &mut Peer {
+        let Session::Peer(peer) = &mut self.seats[seat].session else {
+            panic!("the seat {seat} is a player's");
+        };
+        peer
+    }
+
+    /// Another link to the host. Returns the host's end of it, and the other one with the machine there.
+    pub fn connect(&mut self) -> (LinkId, LinkId, ChaosTransport) {
+        let link = self.net.machine();
+        let (there, back) = self.net.connect(&self.seats[0].link, &link);
+        (there, back, link)
+    }
+
+    /// A player who has this game, which is the one of the host before the first tick. Returns the seat.
+    pub fn add(&mut self, game: Simulation) -> usize {
+        let (there, back, link) = self.connect();
+        let host = self.host();
+        let me = host.seat(there);
+        let (rules, numbers) = (host.rules().clone(), host.numbers().clone());
+        let peer = Peer::seated(game, back, me, rules, numbers);
+        self.sit(Session::Peer(peer), link);
+        self.seats.len() - 1
+    }
+
+    /// Lets a millisecond pass. Every machine whose frame begins then is called.
+    pub fn step(&mut self) {
+        self.net.advance(Duration::from_millis(1));
+        let now = self.net.now();
+        for seat in &mut self.seats {
+            if now >= seat.next && !seat.gone {
+                seat.next = now + seat.frame;
+                let said = seat.session.poll(now, &mut seat.link);
+                seat.said.extend(said);
+            }
+        }
+    }
+
+    pub fn run(&mut self, time: Duration) {
+        let end = self.net.now() + time;
+        while self.net.now() < end {
+            self.step();
+        }
+    }
+
+    /// Lets time pass while the players send commands.
+    pub fn play(&mut self, time: Duration, references: &[FormId]) {
+        let end = self.net.now() + time;
+        while self.net.now() < end {
+            if self.rng.below(40) == 0 {
+                let seats = u32::try_from(self.seats.len()).unwrap();
+                let seat = usize::try_from(self.rng.below(seats)).unwrap();
+                let command = a_command(&mut self.rng, references);
+                // Whoever is not in the session cannot.
+                let _ = self.seats[seat].session.send(&command);
+            }
+            self.step();
+        }
+    }
+
+    /// Goes on for a second, stops every machine at the same tick, and gives the state of each that is not gone.
+    pub fn states(&mut self) -> Vec<(Tick, Sha256)> {
+        let last = Tick(tick(self.seats[0].session.simulation()).0 + 60);
+        let end = self.net.now() + Duration::from_secs(20);
+        // A machine that is called in every millisecond makes one tick at a time.
+        loop {
+            self.net.advance(Duration::from_millis(1));
+            let now = self.net.now();
+            assert!(now < end, "a machine does not get to {last}");
+            let mut done = true;
+            for seat in self.seats.iter_mut().filter(|seat| !seat.gone) {
+                if tick(seat.session.simulation()) < last {
+                    seat.said.extend(seat.session.poll(now, &mut seat.link));
+                    done = false;
+                }
+            }
+            if done {
+                break;
+            }
+        }
+        let seats = self.seats.iter().filter(|seat| !seat.gone);
+        let simulations = seats.map(|seat| seat.session.simulation());
+        simulations
+            .map(|simulation| (tick(simulation), state(simulation)))
+            .collect()
+    }
+}
+
+/// Moves a reference or places one, or asks for what cannot be done.
+fn a_command(rng: &mut Rng, references: &[FormId]) -> Command {
+    let mut number = || {
+        let steps = u16::try_from(rng.below(1 << 13)).unwrap();
+        f32::from(steps) - 4096.0
+    };
+    let to = [number(), number(), number()];
+    let made = (0..4).map(|number| FormId::run_time(LocalId::new(number).unwrap()));
+    let any: Vec<FormId> = references.iter().copied().chain(made).collect();
+    let picked = any[rng.below(u32::try_from(any.len()).unwrap()) as usize];
+    match rng.below(8) {
+        0 => placed_at(id(0, 1 + rng.below(3)), to),
+        1 => moved(id(0, 0x99), to),
+        _ => moved(picked, to),
+    }
+}

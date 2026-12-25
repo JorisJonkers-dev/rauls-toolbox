@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! A session of a host and its peers.
+//!
+//! Every machine runs the whole simulation. The players send their commands to the [`Host`], which puts them into one
+//! batch per tick, and every machine makes the tick from that batch.
+//!
+//! A [`Session`] is one machine of it. It reads no clock and does no input and output: the time and a
+//! [`Transport`](nvsim_net::Transport) are handed in, so a host and its peers run in one test. The simulation does not
+//! know that there is a session, and the domains do not know that their state is compared.
+
+#![forbid(unsafe_code)]
+
+mod event;
+mod host;
+mod journal;
+mod numbers;
+mod pace;
+mod peer;
+mod session;
+#[cfg(test)]
+mod testing;
+#[cfg(test)]
+mod tests;
+
+pub use event::{Characters, HOST, NotSent, Outcome, SessionEvent};
+pub use host::{Host, HostSetup};
+pub use numbers::Numbers;
+pub use peer::Peer;
+pub use session::Session;

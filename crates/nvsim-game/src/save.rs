@@ -2,6 +2,7 @@
 
 //! Saving a game and going on from it.
 
+use nvbase_digest::Sha256;
 use nvsim_core::{CoreSection, Overrides, OverridesSection, RestoredOverrides, Stores};
 use nvsim_save::{
     Damage, Part, SaveError, SaveFile, SaveHeader, SaveSection, SectionId, SessionKeys,
@@ -18,6 +19,18 @@ type Core = CoreSection<Command>;
 type Changed = OverridesSection;
 
 impl Simulation {
+    /// Turns the ids of this game into keys and back, for whoever writes a form for another program.
+    #[must_use]
+    pub const fn keys(&self) -> SessionKeys<'_> {
+        SessionKeys::new(&self.order)
+    }
+
+    /// The digest of the launch plan with which the game runs.
+    #[must_use]
+    pub const fn plan_digest(&self) -> &Sha256 {
+        &self.asleep.header.plan_digest
+    }
+
     /// The present state as a save, which is a copy: the game can go on while it is written. It is the state at the end
     /// of the last tick, because nothing can ask for it within one.
     ///

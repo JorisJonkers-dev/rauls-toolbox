@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! What a session tells the program that runs it.
+
+use nvdata_resolve::FormId;
+use nvsim_core::{Answer, PeerId};
+use nvsim_game::Command;
+use nvsim_net::WhyOver;
+
+/// The player at the host.
+pub const HOST: PeerId = PeerId(0);
+
+/// Something that the program has to know. What happens in the game is in the event log of the simulation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SessionEvent {
+    /// What became of a command of the player at this machine. Every command that was sent gets one of these.
+    Answered {
+        /// The number that [`Session::send`](crate::Session::send) gave.
+        seq: u64,
+        /// What became of it.
+        outcome: Outcome,
+    },
+    /// A player is in the session now. Only the host says it.
+    Joined(PeerId),
+    /// A player is not in the session any more. Only the host says it.
+    Left(PeerId, WhyOver),
+    /// The session is over for this machine.
+    Over(WhyOver),
+}
+
+/// What became of a command.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Outcome {
+    /// The simulation answered it.
+    Answer(Answer),
+    /// The session was over before its tick.
+    Lost,
+}
+
+/// Why a command was not sent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NotSent {
+    /// This machine does not play: it is not in yet, or the session is over.
+    NotPlaying,
+    /// The command has more bytes than one can have.
+    TooLarge,
+}
+
+impl std::fmt::Display for NotSent {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::NotPlaying => "this machine is not playing in a session",
+            Self::TooLarge => "the command is too large for a session",
+        })
+    }
+}
+
+impl std::error::Error for NotSent {}
+
+/// Which commands bring the character of a player into the world and take it out again.
+///
+/// The host asks when a player joins and leaves, and puts the command into a batch as one of its own, so it applies in
+/// the same tick on every machine. The session does not know what a character is.
+pub trait Characters {
+    /// Brings the character of this player into the world.
+    fn enter(&mut self, peer: PeerId) -> Option<Command>;
+
+    /// Takes it out. `character` is the form that the command of [`Characters::enter`] made, when it made one.
+    fn leave(&mut self, peer: PeerId, character: Option<FormId>) -> Option<Command>;
+}
+
+/// Players without a character.
+impl Characters for () {
+    fn enter(&mut self, _: PeerId) -> Option<Command> {
+        None
+    }
+
+    fn leave(&mut self, _: PeerId, _: Option<FormId>) -> Option<Command> {
+        None
+    }
+}
