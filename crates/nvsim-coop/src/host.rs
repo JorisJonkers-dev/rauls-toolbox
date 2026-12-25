@@ -6,21 +6,22 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt;
 use std::time::Duration;
 
+use nvbase_digest::Sha256;
 use nvdata_resolve::FormId;
-use nvsim_core::{Answer, Answered, CommandSource, PeerId, ShardId, ShardMap, Tick};
+use nvsim_core::{Answer, Answered, CommandSource, PeerId, ShardHashes, ShardId, ShardMap, Tick};
 use nvsim_game::{Command, Simulation};
 use nvsim_net::{
-    Batch, Channel, Commands, Copied, Incoming, LinkId, Message, ModPin, Ordered, RepairRequest,
-    Rules, Transport, Wanted, WhyOver, limits,
+    Arrived, Batch, Channel, Commands, Copied, Hello, Incoming, LinkId, Message, ModPin, Ordered,
+    Refusal, RepairRequest, Rules, Transport, Unreadable, Wanted, WhyOver, limits,
 };
 
 use crate::compare::{is_compared, messages, shard_of};
 use crate::copy::Sending;
-
+use crate::door::{Door, differences};
 use crate::event::{Characters, HOST, NotSent, Outcome, SessionEvent};
 use crate::journal::{BatchJournal, Closed, read, written};
 use crate::numbers::Numbers;
-use crate::pace::Pace;
+use crate::pace::{Awake, Pace};
 use crate::shards::shards;
 
 /// How a host starts a session.
@@ -56,6 +57,7 @@ pub struct Host {
     rules: Rules,
     characters: Box<dyn Characters>,
     pace: Pace,
+    awake: Awake,
     /// The batches that are closed and whose tick is not made.
     journal: BatchJournal,
     /// The commands that wait for a batch, in the order in which they came.
@@ -66,7 +68,12 @@ pub struct Host {
     seq: u64,
     /// What the commands of this machine are for that have no answer yet.
     mine: BTreeMap<u64, Mine>,
+    door: Door,
     guests: BTreeMap<LinkId, Guest>,
+    /// The links that were closed in this call. What they sent before that can still be in it.
+    closed_now: BTreeSet<LinkId>,
+    /// The digests of the last states that newcomers can have compared.
+    digests: BTreeMap<Tick, Sha256>,
     shards: ShardMap,
     /// The highest number that a player got.
     last_peer: PeerId,
@@ -95,6 +102,8 @@ enum Mine {
 /// A player at another machine.
 struct Guest {
     peer: PeerId,
+    /// Since when the machine has been getting the state. One that plays is not doing that.
+    arriving: Option<Duration>,
     /// The number of their last command.
     seq: u64,
     /// The last tick that their machine said it has made.
@@ -114,6 +123,14 @@ struct Asked {
     after: Tick,
     /// The shards, or nothing for the whole state.
     shards: Option<BTreeSet<ShardId>>,
+}
+
+impl Asked {
+    /// The whole state after this tick.
+    const fn everything(after: Tick) -> Self {
+        let shards = None;
+        Self { after, shards }
+    }
 }
 
 enum Character {
@@ -173,12 +190,16 @@ impl Host {
             display_mods_allowed,
             tick_rate: clock.per_second(),
             max_delay: numbers.max_delay.clamp(1, limits::DELAY),
-            drop_after: numbers.drop_after,
+            drop_after: {
+                let (shortest, longest) = (limits::DROP_AFTER.start(), limits::DROP_AFTER.end());
+                numbers.drop_after.clamp(*shortest, *longest)
+            },
             max_peers: numbers.max_peers,
             hash_every: numbers.hash_every,
         };
         Self {
             pace: Pace::new(clock.per_second(), clock.most_at_once()),
+            awake: Awake::default(),
             simulation,
             numbers,
             rules,
@@ -188,7 +209,10 @@ impl Host {
             dropped: VecDeque::new(),
             seq,
             mine: BTreeMap::new(),
+            door: Door::default(),
             guests: BTreeMap::new(),
+            closed_now: BTreeSet::new(),
+            digests: BTreeMap::new(),
             shards: shards(),
             last_peer,
             over: false,
@@ -208,37 +232,11 @@ impl Host {
         self.simulation
     }
 
-    /// Lets a player in on this link who starts from the same state, before the first tick of the session. Returns the
-    /// number of the player.
-    ///
-    /// It stands in for joining, which takes it out (#405): it asks nothing, so only a test may use it.
-    pub fn seat(&mut self, from: LinkId) -> PeerId {
-        self.last_peer = PeerId(self.last_peer.0 + 1);
-        let peer = self.last_peer;
-        let guest = Guest {
-            peer,
-            seq: 0,
-            made: self.tick(),
-            behind: None,
-            character: Character::Entering,
-            asked: None,
-            sending: None,
-            copies: 0,
-            copied: self.tick(),
-        };
-        self.guests.insert(from, guest);
-        self.admitted(peer);
-        peer
-    }
-
-    /// The player plays from now on.
-    fn admitted(&mut self, peer: PeerId) {
-        self.events.push(SessionEvent::Joined(peer));
-        if let Some(command) = self.characters.enter(peer) {
-            self.order(command, Mine::Enter(peer));
-        } else if let Some(guest) = self.guests.values_mut().find(|guest| guest.peer == peer) {
-            guest.character = Character::None;
-        }
+    /// How many copies of the state each machine got.
+    #[cfg(test)]
+    pub(crate) fn copies(&self) -> BTreeMap<PeerId, u32> {
+        let guests = self.guests.values();
+        guests.map(|guest| (guest.peer, guest.copies)).collect()
     }
 
     /// The numbers with which the session runs.
@@ -265,16 +263,22 @@ impl Host {
 
     /// See [`Session::poll`](crate::Session::poll).
     pub fn poll(&mut self, now: Duration, link: &mut dyn Transport) -> Vec<SessionEvent> {
+        let awake = self.awake.until(now, self.numbers.longest_pause);
+        self.closed_now.clear();
         for incoming in link.poll() {
+            let (Incoming::Message { from, .. } | Incoming::Gone(from)) = incoming;
+            if self.over || self.closed_now.contains(&from) {
+                continue;
+            }
             match incoming {
-                _ if self.over => {}
-                Incoming::Message { from, bytes, .. } => self.hear(from, &bytes, link),
-                Incoming::Gone(from) => self.lose(from, WhyOver::LinkGone, link),
+                Incoming::Message { bytes, .. } => self.hear(from, &bytes, awake, link),
+                Incoming::Gone(_) => self.lose(from, WhyOver::LinkGone, link),
             }
         }
         if !self.over {
+            self.lose_the_slow(awake, link);
             for _ in 0..self.pace.due(now) {
-                self.make_tick(now, link);
+                self.make_tick(awake, link);
             }
             self.copy(link);
         }
@@ -311,7 +315,8 @@ impl Host {
     pub fn leave(&mut self, link: &mut dyn Transport) -> Vec<SessionEvent> {
         if !self.over {
             self.over = true;
-            for from in std::mem::take(&mut self.guests).into_keys() {
+            let guests = std::mem::take(&mut self.guests).into_keys();
+            for from in guests.chain(self.door.close()) {
                 send(link, from, Channel::Ordered, &Message::Leave(WhyOver::Left));
                 link.close(from);
             }
@@ -363,10 +368,19 @@ impl Host {
     }
 
     /// Reads a message. Whoever sends one that makes no sense is out.
-    fn hear(&mut self, from: LinkId, bytes: &[u8], link: &mut dyn Transport) {
-        let understood = match Message::read(bytes) {
-            Ok(Message::Commands(commands)) => self.take_commands(from, commands),
-            Ok(Message::Repair(request)) => self.take_request(from, request),
+    fn hear(&mut self, from: LinkId, bytes: &[u8], now: Duration, link: &mut dyn Transport) {
+        let message = Message::read(bytes);
+        let Some(guest) = self.guests.get(&from) else {
+            return self.hear_newcomer(from, message, now, link);
+        };
+        let understood = match message {
+            Ok(Message::Arrived(arrived)) => self.take_arrived(from, arrived, link),
+            Ok(Message::Commands(commands)) if guest.arriving.is_none() => {
+                self.take_commands(from, commands)
+            }
+            Ok(Message::Repair(request)) if guest.arriving.is_none() => {
+                self.take_request(from, request)
+            }
             Ok(Message::Leave(_)) => {
                 self.lose(from, WhyOver::Left, link);
                 Some(())
@@ -376,6 +390,121 @@ impl Host {
         if understood.is_none() {
             self.lose(from, WhyOver::Broken, link);
         }
+    }
+
+    /// A machine without a player. It costs the host a look at its message, and a line in a list of a set length.
+    fn hear_newcomer(
+        &mut self,
+        from: LinkId,
+        message: Result<Message, Unreadable>,
+        now: Duration,
+        link: &mut dyn Transport,
+    ) {
+        match message {
+            Ok(Message::Hello(hello)) if !self.door.has(from) => {
+                self.answer_hello(from, &hello, now, link);
+            }
+            Ok(Message::Accept) if self.door.remove(from) => self.let_in(from, now, link),
+            Ok(Message::Leave(_)) => self.lose(from, WhyOver::Left, link),
+            Err(Unreadable::Version(refused)) => {
+                self.refuse(from, vec![Refusal::Version(refused.current)], link);
+            }
+            _ => self.lose(from, WhyOver::Broken, link),
+        }
+    }
+
+    fn answer_hello(
+        &mut self,
+        from: LinkId,
+        hello: &Hello,
+        now: Duration,
+        link: &mut dyn Transport,
+    ) {
+        let mut reasons = differences(hello, &self.rules);
+        if self.next_peer().is_none() || self.door.len() >= self.numbers.links_without_a_player {
+            reasons.push(Refusal::Full);
+        }
+        reasons.truncate(limits::DIFFERENCES);
+        if reasons.is_empty() {
+            self.door.offered(from, now);
+            let offer = Message::Offer(self.rules.clone());
+            send(link, from, Channel::Ordered, &offer);
+        } else {
+            self.refuse(from, reasons, link);
+        }
+    }
+
+    /// The number of the next player. There is none when the session is full, when every number was given, and when the
+    /// game has more ticks in a second than another machine takes.
+    fn next_peer(&self) -> Option<PeerId> {
+        // The player at the host counts, and so does everybody who is getting the state.
+        let players = self.guests.len() + 1;
+        let place = players < usize::from(self.rules.max_peers);
+        let known = self.rules.tick_rate.get() <= limits::TICK_RATE;
+        let next = self.last_peer.0.checked_add(1)?;
+        (place && known).then_some(PeerId(next))
+    }
+
+    /// The player of a newcomer agreed. The machine gets a copy of the state at the end of the last tick that is made in
+    /// this call, the batches after it that are closed already, and with everybody else all that follow.
+    fn let_in(&mut self, from: LinkId, now: Duration, link: &mut dyn Transport) {
+        // Somebody else can have been faster.
+        let Some(peer) = self.next_peer() else {
+            return self.refuse(from, vec![Refusal::Full], link);
+        };
+        self.last_peer = peer;
+        send(link, from, Channel::Ordered, &Message::Admit(peer));
+        let tick = self.tick();
+        for batch in self.journal.after(tick) {
+            let batch = batch.to_message(self.simulation.keys());
+            let batch = batch.expect("the commands were written before");
+            send(link, from, Channel::Ordered, &batch);
+        }
+        let guest = Guest {
+            peer,
+            arriving: Some(now),
+            seq: 0,
+            made: tick,
+            behind: None,
+            character: Character::None,
+            asked: Some(Asked::everything(tick)),
+            sending: None,
+            copies: 0,
+            copied: tick,
+        };
+        self.guests.insert(from, guest);
+    }
+
+    /// A newcomer says that it has the state of this machine. It says that once for each copy, so there is one answer to
+    /// it: it plays, or a newer copy follows.
+    fn take_arrived(
+        &mut self,
+        from: LinkId,
+        arrived: Arrived,
+        link: &mut dyn Transport,
+    ) -> Option<()> {
+        let tick = self.tick();
+        let guest = self.guests.get_mut(&from)?;
+        let gets_a_copy = guest.asked.is_some() || guest.sending.is_some();
+        let compared = is_compared(arrived.tick, self.rules.hash_every);
+        let can_be = compared && arrived.tick > guest.copied && arrived.tick <= tick;
+        if guest.arriving.is_none() || gets_a_copy || !can_be {
+            return None;
+        }
+        if self.digests.get(&arrived.tick) != Some(&arrived.state) {
+            guest.asked = Some(Asked::everything(tick));
+            return Some(());
+        }
+        guest.arriving = None;
+        guest.made = arrived.tick;
+        let peer = guest.peer;
+        send(link, from, Channel::Ordered, &Message::Arrived(arrived));
+        self.events.push(SessionEvent::Joined(peer));
+        if let Some(command) = self.characters.enter(peer) {
+            guest.character = Character::Entering;
+            self.order(command, Mine::Enter(peer));
+        }
+        Some(())
     }
 
     fn take_commands(&mut self, from: LinkId, commands: Commands) -> Option<()> {
@@ -436,7 +565,18 @@ impl Host {
         let tick = self.tick();
         let mut failed = Vec::new();
         for (from, guest) in &mut self.guests {
+            let old = |sending: &mut Sending| {
+                tick.0.saturating_sub(sending.tick().0) > self.numbers.copy_too_old
+            };
+            // A newcomer never has all of a copy that is too old, so it takes the newer one instead.
+            if guest.arriving.is_some() && guest.sending.take_if(old).is_some() {
+                guest.asked = Some(Asked::everything(tick));
+            }
             if let Some(asked) = guest.asked.take_if(|asked| asked.after <= tick) {
+                if guest.arriving.is_some() && guest.copies >= self.numbers.copies_at_most {
+                    failed.push((*from, WhyOver::TooSlow));
+                    continue;
+                }
                 let keys = self.simulation.keys();
                 let stores = self.simulation.sim().world().stores();
                 let (of, bytes) = match asked.shards {
@@ -457,7 +597,9 @@ impl Host {
                 let bytes = bytes.ok();
                 guest.sending = bytes.and_then(|bytes| Sending::new(guest.copies, of, tick, bytes));
                 if guest.sending.is_none() {
-                    failed.push(*from);
+                    // A state that no save can hold. The machine cannot be put right, and whoever plays at the host
+                    // goes on.
+                    failed.push((*from, WhyOver::Unconfirmed));
                 }
             }
             let ahead = self.numbers.copy_ahead.max(1);
@@ -465,20 +607,35 @@ impl Host {
                 .sending
                 .take_if(|sending| sending.go_on(*from, link, ahead));
         }
-        // A state that no save can hold. The machine cannot be put right, and whoever plays at the host goes on.
-        for from in failed {
-            self.lose(from, WhyOver::Unconfirmed, link);
+        for (from, why) in failed {
+            self.lose(from, why, link);
         }
+    }
+
+    /// Does not let a newcomer in and says why.
+    fn refuse(&mut self, from: LinkId, reasons: Vec<Refusal>, link: &mut dyn Transport) {
+        send(link, from, Channel::Ordered, &Message::Refuse(reasons));
+        self.close(from, link);
+    }
+
+    fn close(&mut self, from: LinkId, link: &mut dyn Transport) {
+        link.close(from);
+        self.closed_now.insert(from);
+        self.door.remove(from);
     }
 
     /// The session goes on without a machine. When it played, its character leaves with the next batch, and what the
     /// player wanted after that is not done any more.
     fn lose(&mut self, from: LinkId, why: WhyOver, link: &mut dyn Transport) {
         send(link, from, Channel::Ordered, &Message::Leave(why));
-        link.close(from);
+        self.close(from, link);
         let Some(guest) = self.guests.remove(&from) else {
             return;
         };
+        // Nobody was told of a machine that never played.
+        if guest.arriving.is_some() {
+            return;
+        }
         self.open.retain(|open| open.peer != guest.peer);
         self.dropped.retain(|(peer, _)| *peer != guest.peer);
         if let Character::Here(form) = guest.character
@@ -504,6 +661,7 @@ impl Host {
         self.answered(answers);
         if is_compared(next, self.rules.hash_every) && !self.guests.is_empty() {
             let hashes = self.shards.hashes(self.simulation.sim().world().stores());
+            self.keep_digest(next, &hashes);
             let messages = messages(next, &hashes);
             // Of several parts one would be missing too often on a channel that loses some.
             let one = messages.len() == 1;
@@ -517,6 +675,17 @@ impl Host {
                 }
             }
         }
+    }
+
+    /// Keeps the digests of as many states as a message can be late without an end of the session.
+    fn keep_digest(&mut self, tick: Tick, hashes: &ShardHashes) {
+        if self.guests.values().all(|guest| guest.arriving.is_none()) {
+            self.digests.clear();
+            return;
+        }
+        self.digests.insert(tick, hashes.digest());
+        let late = self.pace.ticks(self.rules.drop_after);
+        self.digests.retain(|kept, _| kept.0 + late >= tick.0);
     }
 
     /// How many ticks before its tick a batch is closed: as long as a message to the slowest machine takes, and one for
@@ -614,12 +783,30 @@ impl Host {
         }
     }
 
-    /// Goes on without the machines that are behind for too long.
+    /// Goes on without the newcomers that take too long.
+    fn lose_the_slow(&mut self, now: Duration, link: &mut dyn Transport) {
+        for from in self.door.late(now, self.numbers.knocking) {
+            self.lose(from, WhyOver::Silent, link);
+        }
+        let most = self.numbers.arriving_at_most;
+        let slow = self.guests.iter().filter(|(_, guest)| {
+            let since = guest.arriving;
+            since.is_some_and(|since| now.saturating_sub(since) > most)
+        });
+        let slow: Vec<_> = slow.map(|(from, _)| *from).collect();
+        for from in slow {
+            self.lose(from, WhyOver::TooSlow, link);
+        }
+    }
+
+    /// Goes on without the machines that are behind for too long. Those that are getting the state are, and have a time of
+    /// their own.
     fn lose_those_behind(&mut self, now: Duration, link: &mut dyn Transport) {
         let tick = self.tick();
         let mut late = Vec::new();
         for (from, guest) in &mut self.guests {
-            if tick.0.saturating_sub(guest.made.0) <= self.numbers.behind {
+            let behind = tick.0.saturating_sub(guest.made.0) > self.numbers.behind;
+            if !behind || guest.arriving.is_some() {
                 guest.behind = None;
                 continue;
             }

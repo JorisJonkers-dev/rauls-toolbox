@@ -35,6 +35,25 @@ impl Pace {
     }
 }
 
+/// How long this machine was awake, for everything that waits for another machine.
+///
+/// A program that slept for minutes with its machine finds the time gone on at its next call. Nobody could have said
+/// anything to it meanwhile, so of a long time between two calls only a part counts.
+#[derive(Debug, Default)]
+pub struct Awake {
+    last: Option<Duration>,
+    time: Duration,
+}
+
+impl Awake {
+    /// The time in which the machine was awake until `now`, when a pause of more than `longest` counts as that long.
+    pub fn until(&mut self, now: Duration, longest: Duration) -> Duration {
+        let last = self.last.replace(now).unwrap_or(now);
+        self.time += now.saturating_sub(last).min(longest);
+        self.time
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -48,5 +67,16 @@ mod tests {
         assert_eq!([due(1400), due(1420)], [0, 1]);
         let ticks = |millis| pace.ticks(Duration::from_millis(millis));
         assert_eq!([ticks(0), ticks(1), ticks(20), ticks(21)], [0, 1, 1, 2]);
+    }
+
+    #[test]
+    fn the_time_in_which_a_machine_slept_counts_as_a_short_one() {
+        let mut awake = Awake::default();
+        let mut until = |seconds| {
+            let awake = awake.until(Duration::from_secs(seconds), Duration::from_secs(2));
+            awake.as_secs()
+        };
+        assert_eq!([until(100), until(101), until(103)], [0, 1, 3]);
+        assert_eq!([until(900), until(901), until(5)], [5, 6, 6]);
     }
 }

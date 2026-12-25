@@ -7,17 +7,14 @@ use std::time::Duration;
 
 use nvdata_resolve::FormId;
 use nvsim_core::{Place, ShardId, Tick};
-use nvsim_net::{
-    Channel, Copied, Hashes, Loopback, Message, Piece, RepairRequest, ShardName, Transport as _,
-    Wanted, WhyOver, loopback,
-};
+use nvsim_net::{Copied, Hashes, Message, Piece, RepairRequest, ShardName, Wanted, WhyOver};
 use nvsim_testkit::{Weather, systems};
 use nvsim_world::stores::positions::POSITIONS;
 
 use crate::testing::{
-    REFERENCES, Table, Wrong, at, busy_game, first_place, game, moved, reference, state,
+    Pair, REFERENCES, Table, Wrong, at, busy_game, first_place, game, moved, reference, state, tell,
 };
-use crate::{Host, HostSetup, Numbers, Outcome, Peer, Repair, Repaired, SessionEvent};
+use crate::{HostSetup, JoinSetup, Numbers, Outcome, Repair, Repaired, SessionEvent};
 
 fn cell(x: i32) -> ShardId {
     ShardId {
@@ -134,7 +131,7 @@ fn too_much_that_differs_ends_with_a_copy_of_the_whole_state() {
         bulk_per_second: 700,
         ..Weather::STORM
     };
-    let mut table = Table::new(13, slow, game(Vec::new()), setup);
+    let mut table = Table::new(13, Weather::STORM, game(Vec::new()), setup);
     let every: Vec<_> = (0..REFERENCES).map(reference).collect();
     let wrong = Wrong {
         first: Tick(100),
@@ -143,6 +140,7 @@ fn too_much_that_differs_ends_with_a_copy_of_the_whole_state() {
         by: 3.0,
     };
     let bad = table.add(game(vec![Box::new(wrong)]));
+    table.net.set_weather(slow);
     let end = Duration::from_secs(8);
     let mut longest = Duration::ZERO;
     while table.net.now() < end {
@@ -187,7 +185,7 @@ fn a_copy_that_takes_too_long_ends_the_session() {
         bulk_per_second: 50,
         ..Weather::FINE
     };
-    let mut table = Table::new(16, slow, game(Vec::new()), setup);
+    let mut table = Table::new(16, Weather::FINE, game(Vec::new()), setup);
     let wrong = Wrong {
         first: Tick(50),
         every: 0,
@@ -195,6 +193,7 @@ fn a_copy_that_takes_too_long_ends_the_session() {
         by: 5.0,
     };
     let bad = table.add(game(vec![Box::new(wrong)]));
+    table.net.set_weather(slow);
     table.run(Duration::from_secs(10));
     let over = SessionEvent::Over(WhyOver::TooSlow);
     assert_eq!(table.seats[bad].said, [over]);
@@ -253,35 +252,29 @@ fn who_asks_for_a_repair_out_of_turn_is_out() {
         let store = store.to_owned();
         Wanted::Shards(vec![ShardName { store, place }])
     };
-    let good = || ask(20, Wanted::Whole);
+    let good = || ask(90, Wanted::Whole);
     let cases = [
-        vec![ask(20, shards("nobody"))],
-        vec![ask(20, shards("core.forms"))],
+        vec![ask(90, shards("nobody"))],
+        vec![ask(90, shards("core.forms"))],
         vec![ask(3, Wanted::Whole)],
         vec![good(), good()],
         vec![ask(u64::MAX, Wanted::Whole), ask(u64::MAX, Wanted::Whole)],
     ];
     for messages in cases {
-        let (mut here, mut there) = loopback();
-        let mut host = Host::new(game(Vec::new()), HostSetup::default());
-        host.seat(Loopback::LINK);
-        for message in &messages {
-            there.send(
-                Loopback::LINK,
-                Channel::Ordered,
-                message.to_bytes().unwrap(),
-            );
+        let mut pair = Pair::playing(HostSetup::default(), JoinSetup::default());
+        for message in &messages[1..] {
+            tell(&mut pair.there, message);
         }
-        let said = host.poll(Duration::ZERO, &mut here);
+        let said = pair.tell_host(&messages[0]);
         let left = SessionEvent::Left(nvsim_core::PeerId(1), WhyOver::Broken);
-        assert_eq!(said.last(), Some(&left), "{messages:?}");
+        assert_eq!(said, [left], "{messages:?}");
     }
 }
 
 #[test]
 fn a_host_that_sends_what_nobody_asked_for_ends_the_session_and_leaves_the_state() {
     let piece = Piece {
-        copy: 1,
+        copy: 2,
         of: Copied::Whole,
         tick: Tick(0),
         index: 0,
@@ -295,26 +288,18 @@ fn a_host_that_sends_what_nobody_asked_for_ends_the_session_and_leaves_the_state
         shards: vec![],
     };
     for message in [Message::Piece(piece), Message::Hashes(hashes)] {
-        let (mut here, mut there) = loopback();
-        let host = Host::new(game(Vec::new()), HostSetup::default());
-        let (rules, numbers) = (host.rules().clone(), host.numbers().clone());
-        let me = nvsim_core::PeerId(1);
-        let mut peer = Peer::seated(game(Vec::new()), Loopback::LINK, me, rules, numbers);
-        let before = state(peer.simulation());
-        here.send(
-            Loopback::LINK,
-            Channel::Ordered,
-            message.to_bytes().unwrap(),
-        );
-        let said = peer.poll(Duration::ZERO, &mut there);
-        assert_eq!(said, [SessionEvent::Over(WhyOver::Broken)]);
-        assert_eq!(state(peer.simulation()), before);
+        let mut pair = Pair::playing(HostSetup::default(), JoinSetup::default());
+        let before = state(pair.other.simulation());
+        let said = pair.tell_other(&message);
+        assert_eq!(said, [SessionEvent::Over(WhyOver::Broken)], "{message:?}");
+        assert_eq!(state(pair.other.simulation()), before);
         assert!(
-            peer.send(&moved(
-                FormId::run_time(nvdata_resolve::LocalId::new(1).unwrap()),
-                [0.0; 3]
-            ))
-            .is_err()
+            pair.other
+                .send(&moved(
+                    FormId::run_time(nvdata_resolve::LocalId::new(1).unwrap()),
+                    [0.0; 3]
+                ))
+                .is_err()
         );
     }
 }

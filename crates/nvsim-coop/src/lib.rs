@@ -13,8 +13,10 @@
 
 mod compare;
 mod copy;
+mod door;
 mod event;
 mod host;
+mod joining;
 mod journal;
 mod mend;
 mod numbers;
@@ -29,6 +31,7 @@ mod tests;
 
 pub use event::{Characters, HOST, NotSent, Outcome, SessionEvent};
 pub use host::{Host, HostSetup};
+pub use joining::{JoinSetup, Joining};
 pub use mend::{Repair, Repaired};
 pub use numbers::Numbers;
 pub use peer::Peer;

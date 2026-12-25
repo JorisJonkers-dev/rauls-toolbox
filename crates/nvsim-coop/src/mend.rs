@@ -66,8 +66,8 @@ impl fmt::Display for Repair {
 /// A copy that is whole.
 #[derive(Debug)]
 pub enum Come {
-    /// The whole state, as a save.
-    Whole(Vec<u8>),
+    /// The whole state at the end of this tick, as a save.
+    Whole(Tick, Vec<u8>),
     /// These shards, as a snapshot.
     Shards(BTreeSet<ShardId>, Vec<u8>),
 }
@@ -147,8 +147,14 @@ impl Mend {
 
     /// The batches after this tick are needed again, when the whole state comes.
     pub fn needs_after(&self) -> Option<Tick> {
-        let asked = self.asked.as_ref()?;
-        asked.shards.is_none().then_some(asked.after)
+        let asked = self.asked.as_ref().filter(|asked| asked.shards.is_none())?;
+        let known = asked.arriving.as_ref().map(Arriving::tick);
+        Some(known.unwrap_or(asked.after))
+    }
+
+    /// Nobody waits for a copy any more.
+    pub fn forget(&mut self) {
+        self.asked = None;
     }
 
     /// The copy, when all of it is there and this machine has made its tick.
@@ -159,11 +165,12 @@ impl Mend {
         }
         let asked = self.asked.take()?;
         let arrived = asked.arriving?;
+        let tick = arrived.tick();
         self.last_copy = arrived.copy();
         let bytes = arrived.into_bytes();
         Some(match asked.shards {
             Some(shards) => Come::Shards(shards, bytes),
-            None => Come::Whole(bytes),
+            None => Come::Whole(tick, bytes),
         })
     }
 
@@ -261,6 +268,13 @@ mod tests {
         mend.take(piece(1, Copied::Shards, 9)).unwrap();
         mend.take(piece(2, Copied::Whole, 21)).unwrap();
         let come = mend.ready(Tick(30));
-        assert!(matches!(come, Some(Come::Whole(bytes)) if bytes == [2]));
+        assert!(matches!(come, Some(Come::Whole(Tick(21), bytes)) if bytes == [2]));
+
+        // Nobody knows the tick of the copy before its first piece is here.
+        mend.ask(Tick(40), None);
+        mend.take(piece(3, Copied::Whole, 45)).unwrap();
+        assert_eq!(mend.needs_after(), Some(Tick(45)));
+        mend.forget();
+        assert_eq!((mend.waits(), mend.needs_after()), (false, None));
     }
 }

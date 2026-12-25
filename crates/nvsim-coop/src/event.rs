@@ -5,7 +5,7 @@
 use nvdata_resolve::FormId;
 use nvsim_core::{Answer, PeerId};
 use nvsim_game::Command;
-use nvsim_net::WhyOver;
+use nvsim_net::{Refusal, Rules, WhyOver};
 
 use crate::mend::Repair;
 
@@ -22,9 +22,15 @@ pub enum SessionEvent {
         /// What became of it.
         outcome: Outcome,
     },
-    /// A player is in the session now. Only the host says it.
+    /// The host lets this machine in under these rules, when its player agrees: [`Session::accept`](crate::Session::accept)
+    /// or [`Session::leave`](crate::Session::leave).
+    Offered(Rules),
+    /// The host does not let this machine in, and these are the first reasons. That is the end: no
+    /// [`SessionEvent::Over`] follows.
+    Refused(Vec<Refusal>),
+    /// A player plays from now on. The host says it of everybody, and a peer of the player at its own machine.
     Joined(PeerId),
-    /// A player is not in the session any more. Only the host says it.
+    /// A player who has [`Joined`](SessionEvent::Joined) is not in the session any more. Only the host says it.
     Left(PeerId, WhyOver),
     /// The state of this machine differed from the host's and was put right. The program writes it into its run log. Only
     /// a peer says it.
