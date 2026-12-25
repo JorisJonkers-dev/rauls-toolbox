@@ -1,0 +1,41 @@
+[package]
+name = "nvengine-ui-bevy"
+description = "The menus on the screen: draws the tree of nvengine-ui with Bevy, and has the pause menu and the settings page"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[package.metadata.raul]
+role = "adapter"
+
+[features]
+# A controller for the example. On Linux it is built against the library libudev, which a machine that only builds and
+# checks the engine need not have.
+controller = ["bevy/bevy_gilrs"]
+
+[dependencies]
+bevy = { workspace = true, features = ["bevy_ui_render"] }
+nvengine-input = { path = "../nvengine-input" }
+nvengine-loop = { path = "../nvengine-loop" }
+nvengine-settings = { path = "../nvengine-settings" }
+nvengine-ui = { path = "../nvengine-ui" }
+tracing.workspace = true
+
+[dev-dependencies]
+# The window of the example, and the devices as the tests stand in for them. No program of the engine gets a window from
+# here.
+bevy = { workspace = true, features = ["bevy_winit", "gamepad", "keyboard", "mouse", "x11"] }
+nvdata-testkit = { path = "../../../crates/nvdata-testkit" }
+nvengine-app = { path = "../nvengine-app" }
+nvengine-assets = { path = "../nvengine-assets" }
+nvengine-render-wgpu = { path = "../nvengine-render-wgpu" }
+
+# Whether there is a graphics driver is known when it runs, and then it says which test it has.
+[[test]]
+name = "drawn"
+harness = false
+
+[lints]
+workspace = true

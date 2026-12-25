@@ -12,6 +12,8 @@ The engine product, the `nvengine-` family (a placeholder prefix; the engine has
 | [`nvengine-mirror`](../../engine/crates/nvengine-mirror/) | Entities that follow the simulation: one trait for each kind of row, and one plugin that runs them all |
 | [`nvengine-world`](../../engine/crates/nvengine-world/) | What the plugins place in the world as entities: a placed reference at its place |
 | [`nvengine-render`](../../engine/crates/nvengine-render/) | The scene of a frame as plain data, and the seam for what draws it |
+| [`nvengine-ui`](../../engine/crates/nvengine-ui/) | Every menu as one tree of parts: what a menu is, which one is open and what has the focus. It knows no Bevy. |
+| [`nvengine-ui-bevy`](../../engine/crates/nvengine-ui-bevy/) | The menus on the screen, with the pause menu and the settings page |
 | [`nvengine-assets`](../../engine/crates/nvengine-assets/) | Files of the game as engine assets, with a placeholder for what is missing |
 | [`nvengine-systest`](../../engine/crates/nvengine-systest/) | Test level T2 for the engine workspace: headless runs of the engine wiring |
 | [`nvengine-extenders`](../../engine/crates/nvengine-extenders/) | Script function bodies that need the client, and the plugin that builds the function table |
