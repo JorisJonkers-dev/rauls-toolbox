@@ -288,7 +288,7 @@ function lasted(seconds: number): string {
         </UiRows>
       </UiSection>
 
-      <UiSection v-if="game.value.value" title="Last played">
+      <UiSection v-if="game.value.value?.profile" title="Last played">
         <UiRows>
           <UiRow
             :parts="SESSIONS" :name="game.value.value.profile"
