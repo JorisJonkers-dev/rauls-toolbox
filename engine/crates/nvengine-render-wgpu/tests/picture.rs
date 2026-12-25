@@ -62,6 +62,7 @@ fn all_steps() {
     step("each thing is where the plugin puts it", each_thing);
     step("a thing that moved is somewhere else", what_moved);
     step("the picture is seen from the camera", another_camera);
+    step("shadows lie away from the sun and the moon", sky::shadows);
     step("a model that is missing is a magenta cube", missing_model);
     step(
         "a real sky that is off again leaves nothing",
@@ -119,7 +120,7 @@ impl Shown {
             width: WIDTH,
             height: HEIGHT,
         };
-        let folder = world::show(&mut app, target);
+        let folder = world::show(&mut app, target, world::More::default());
         // What `App::run` does before the first frame.
         app.finish();
         app.cleanup();

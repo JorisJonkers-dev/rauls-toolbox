@@ -10,6 +10,7 @@ mod file;
 mod fly;
 mod label;
 mod moon;
+mod street;
 mod words;
 mod world;
 
@@ -24,7 +25,7 @@ use bevy::math::Vec3;
 use bevy::window::Window;
 use bevy::winit::WinitPlugin;
 use clock::Clock;
-use file::Ahead;
+use file::{Ahead, View};
 use nvengine_loop::{RunningGame, Stage};
 use nvengine_render_wgpu::{Target, adapter};
 use nvengine_settings::Settings;
@@ -34,11 +35,13 @@ use world::BOX;
 
 const HELP: &str = "\
 Without words: a window.
-picture <file.png> [<place> [<date> [<time> [<ahead>]]]]  the world and the sky
+picture <file.png> [<place> [<date> [<time> [<ahead>]]]] [<more>]  the world and the sky
 map     <file.png> [<place> [<date> [<time>]]]            the whole sky
 moons   <file.png> [<year>]                               the moon on each day of a year
 A place is las-vegas or washington, a date is 2281-10-19, a time is 13:00 (the standard time of the
-place), and ahead is sun, moon, or degrees from north over the east.";
+place), and ahead is sun, moon, or degrees from north over the east. More are any of these, with other
+numbers: up=20 (degrees), wide=50 (degrees from the lower edge to the upper one), sun=5 and moon=5 (times
+the real size), stars=200 and milky-way=100 (percent), lens=1 (the moon through a lens, in a corner).";
 
 fn main() -> ExitCode {
     let Some(adapter) = adapter() else {
@@ -67,7 +70,9 @@ fn main() -> ExitCode {
 
 /// Does what the words say, or nothing when they are not understood.
 fn to_file(words: &[String]) -> Option<std::io::Result<()>> {
-    let word = |number: usize, or: &'static str| words.get(number).map_or(or, String::as_str);
+    let (more, words): (Vec<&String>, Vec<&String>) =
+        words.iter().partition(|word| word.contains('='));
+    let word = |number: usize, or: &'static str| words.get(number).map_or(or, |word| word.as_str());
     let file = Path::new(words.get(1)?);
     if word(0, "") == "moons" {
         let year = word(2, "2281").parse().ok()?;
@@ -87,7 +92,12 @@ fn to_file(words: &[String]) -> Option<std::io::Result<()>> {
                 "moon" => Ahead::Moon,
                 degrees => Ahead::Side(degrees.parse().ok()?),
             };
-            Some(file::picture(file, clock, ahead))
+            let mut view = View::new(ahead);
+            for word in &more {
+                let (name, number) = word.split_once('=')?;
+                view.set(name, number.parse().ok()?)?;
+            }
+            Some(file::picture(file, clock, &view))
         }
         "map" => Some(file::map(file, clock)),
         _ => None,
@@ -116,7 +126,7 @@ fn window() -> ExitCode {
     };
     let mut app = App::new();
     app.add_plugins((AccessibilityPlugin, WinitPlugin::default()));
-    let _folder = world::show(&mut app, Target::Window(Box::new(window)));
+    let _folder = world::show(&mut app, Target::Window(Box::new(window)), street::street());
     label::add(&mut app);
     clock::real(&mut app.world_mut().resource_mut::<Settings>(), true);
     let start = Clock {

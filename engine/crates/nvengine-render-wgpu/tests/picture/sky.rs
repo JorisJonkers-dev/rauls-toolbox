@@ -4,11 +4,13 @@
 //!
 //! Where a thing has to be comes from the almanac, whose own tests compare it with tables of NASA.
 
+use std::f32::consts::FRAC_PI_2;
 use std::sync::Arc;
+use std::time::Duration;
 
 use bevy::asset::RenderAssetUsages;
 use bevy::image::{CompressedImageFormats, Image, ImageSampler, ImageType};
-use bevy::math::{DMat3, DVec3, Vec2, Vec3};
+use bevy::math::{DMat3, DVec3, Quat, Vec2, Vec3};
 use bevy::transform::components::Transform;
 use nvengine_render::{CameraState, MilkyWayState, Sky, SkyState, StarState};
 use nvengine_render_wgpu::Picture;
@@ -19,7 +21,7 @@ use nvengine_sky::{
 use nvplay_contract::describe::SettingValue;
 use nvsim_almanac::{Moment, Moon, refracted, turn};
 
-use super::{HEIGHT, POST, Shown, WIDTH, moon, seen};
+use super::{BOARD, BOX, HEIGHT, POST, Shown, WIDTH, moon, seen};
 
 impl Shown {
     fn set(&mut self, name: &str, value: SettingValue) {
@@ -291,6 +293,94 @@ pub fn hidden(shown: &mut Shown) {
     assert!(in_the_middle(Vec3::Y * 500.0) > 0.3);
     assert!(in_the_middle(POST.1 - star * 3.0) < 0.1);
     shown.app.insert_resource(Sky(None));
+    shown.app.insert_resource(before);
+}
+
+/// The post throws a shadow away from the sun, and at night away from the moon. It is as long as their height
+/// says, and there is none when both are down.
+pub fn shadows(shown: &mut Shown) {
+    let before = *shown.app.world().resource::<CameraState>();
+    // These would hide a part of it, or throw one of their own there.
+    for thing in [BOX, BOARD] {
+        shown.send(thing.moved_to(Vec3::new(-5.0, -5.0, 5.0)));
+    }
+    shown.pass(Duration::from_millis(50));
+    // Straight down, with north at the top.
+    let camera = CameraState {
+        place: Vec3::new(POST.1.x, 20.0, 0.0),
+        rotation: Quat::from_rotation_x(-FRAC_PI_2),
+        field_of_view: 0.5,
+    };
+    shown.app.insert_resource(camera);
+    // How bright the ground is, in a circle of three pixels.
+    let ground = |picture: &Picture, place: Vec3| {
+        let at = seen(&camera, place);
+        let near = picture.pixels().filter(|([x, y], _)| {
+            #[allow(clippy::cast_precision_loss, reason = "a picture has few pixels")]
+            let middle = Vec2::new(*x as f32, *y as f32) + 0.5;
+            middle.distance(at) < 1.5
+        });
+        let near: Vec<f32> = near.map(|(_, colour)| f32::from(colour[1])).collect();
+        #[allow(clippy::cast_precision_loss, reason = "there are a few")]
+        let count = near.len() as f32;
+        near.iter().sum::<f32>() / count
+    };
+    let pixel = 20.0 / pixels_per_radian(&camera);
+    let foot = Vec3::new(POST.1.x, 0.0, POST.1.z);
+    let around = |picture: &Picture| {
+        let sides = [Vec3::X, Vec3::Z, Vec3::NEG_X, Vec3::NEG_Z];
+        let lights = sides.map(|side| ground(picture, foot + side * 1.5));
+        let most = lights.into_iter().fold(0.0, f32::max);
+        // Two colours make the squares of the ground, and one is up to a third darker. A shadow is far more.
+        (
+            most,
+            lights.into_iter().fold(f32::MAX, f32::min) > 0.6 * most,
+        )
+    };
+    let mut sides = Vec::new();
+    for (day, hour) in [
+        (19, 9.0),
+        (19, 11.6),
+        (19, 15.0),
+        // The moon, almost full, in the east and in the west.
+        (27, 20.5),
+        (28, 4.0),
+    ] {
+        let sky = shown.sky_at(0, civil(2281, 10, day, hour));
+        let [sun, moon] = [sky.sun.direction, sky.moon.body.direction];
+        let from = if sun[1] > 0.0 { sun } else { moon };
+        let from = DVec3::from_array(refracted(from)).as_vec3();
+        assert!(from.y > 0.1);
+        let side = Vec3::new(from.x, 0.0, from.z).normalize();
+        let picture = shown.picture();
+        let (light, _) = around(&picture);
+        assert!(light > 40.0, "{day}, {hour}: the ground is seen, {light}");
+        let is_dark = |far: f32| ground(&picture, foot - side * far) < 0.7 * light;
+        // The post is two metres high, and the shadow ends with that of the farthest edge of its top. A
+        // little outside of the post it begins.
+        let edge = 0.2 / side.x.abs().max(side.z.abs());
+        let long = 2.0 * from.with_y(0.0).length() / from.y + edge;
+        assert!(!is_dark(-edge - 3.0 * pixel), "{day}, {hour}");
+        let mut end = edge + 3.0 * pixel;
+        while end < 6.0 && is_dark(end) {
+            end += pixel / 2.0;
+        }
+        let off = (end - long) / pixel;
+        assert!(
+            off.abs() < 4.0,
+            "{day}, {hour}: {end} for {long}, {off} pixels"
+        );
+        sides.push(side);
+    }
+    // They turned with the hours.
+    assert!(sides[0].distance(sides[2]) > 1.0 && sides[3].distance(sides[4]) > 1.0);
+    // Neither of them is up.
+    shown.sky_at(0, civil(2281, 10, 19, 23.5));
+    let (light, same) = around(&shown.picture());
+    assert!(light > 8.0 && same, "{light}");
+    // The plain sky throws none either.
+    shown.real_sky(false);
+    assert!(around(&shown.picture()).1);
     shown.app.insert_resource(before);
 }
 

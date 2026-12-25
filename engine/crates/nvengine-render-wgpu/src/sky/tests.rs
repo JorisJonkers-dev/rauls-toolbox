@@ -162,6 +162,28 @@ fn another_map_takes_the_place_of_the_first() {
 }
 
 #[test]
+fn only_light_from_the_sun_or_the_moon_throws_shadows() {
+    let mut painting = Painting::new();
+    let shadows = |painting: &mut Painting| {
+        let world = painting.app.world_mut();
+        let mut suns = world.query::<&DirectionalLight>();
+        suns.single(world).unwrap().shadow_maps_enabled
+    };
+    painting.show(None);
+    assert!(!shadows(&mut painting), "the plain sky has none");
+    let [noon, _] = skies();
+    painting.show(Some(&noon));
+    assert!(shadows(&mut painting));
+    let mut dark = SkyState::clone(&noon);
+    dark.light.direct = Vec3::ZERO;
+    painting.show(Some(&Arc::new(dark)));
+    assert!(!shadows(&mut painting));
+    painting.show(Some(&noon));
+    painting.show(None);
+    assert!(!shadows(&mut painting));
+}
+
+#[test]
 fn every_star_and_every_planet_has_a_square() {
     let [sky, _] = skies();
     let squares = squares(&sky.stars);

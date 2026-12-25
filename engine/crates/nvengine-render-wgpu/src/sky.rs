@@ -299,6 +299,7 @@ fn paint(
         let (colour, strength) = apart(light.direct);
         sun.color = colour;
         sun.illuminance = strength;
+        sun.shadow_maps_enabled = strength > 0.0;
         // Light goes along -Z of the light.
         *place = Transform::default().looking_to(-light.from, light.from.any_orthonormal_vector());
     }
