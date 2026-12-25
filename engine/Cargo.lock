@@ -3499,6 +3499,7 @@ dependencies = [
  "nvengine-mirror",
  "nvengine-render",
  "nvengine-settings",
+ "nvengine-sky",
  "nvengine-world",
  "nvplay-contract",
  "tracing",
@@ -3673,6 +3674,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvengine-sky"
+version = "0.0.0"
+dependencies = [
+ "bevy",
+ "nvbase-digest",
+ "nvengine-loop",
+ "nvengine-render",
+ "nvengine-settings",
+ "nvplay-contract",
+ "nvsim-almanac",
+]
+
+[[package]]
 name = "nvengine-systest"
 version = "0.0.0"
 dependencies = [
@@ -3722,6 +3736,13 @@ dependencies = [
  "schemars",
  "serde",
  "serde_json",
+ "workspace-hack",
+]
+
+[[package]]
+name = "nvsim-almanac"
+version = "0.0.0"
+dependencies = [
  "workspace-hack",
 ]
 

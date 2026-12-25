@@ -5,5 +5,8 @@ max_file_bytes = 1048576
 
 # Every image is refused unless its path matches a glob here. List only the project's own
 # images (icons, diagrams drawn for the docs). Never an image rendered from game data.
+#
+# One image is not the project's own: NASA's map of the moon, as NASA publishes it. Its source, its
+# credit and its terms are in notices/nasa-svs/, and the reason is in docs/adr/0059.
 [images]
-allow = []
+allow = ["engine/crates/nvengine-sky/assets/lroc_color_2k.jpg"]
