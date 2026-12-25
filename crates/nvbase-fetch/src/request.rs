@@ -345,6 +345,12 @@ mod tests {
     }
 
     #[test]
+    fn a_body_is_shown_as_its_size_only() {
+        let body = Body::new("{\"key\": \"s3cret\"}").unwrap();
+        assert_eq!(format!("{body:?}"), "Body([redacted], 17 bytes)");
+    }
+
+    #[test]
     fn a_header_cannot_start_another_one() {
         for (name, value) in [("a", "b\r\nc: d"), ("a: b", "c"), ("", "c"), ("a", "b\nc")] {
             assert_eq!(Header::new(name, value), Err(BadHeader(name.to_owned())));

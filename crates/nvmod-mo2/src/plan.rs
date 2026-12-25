@@ -254,6 +254,16 @@ mod tests {
     }
 
     #[test]
+    fn an_mo2_instance_without_a_profile_is_refused_as_such() {
+        let temp = world(&[]);
+        std::fs::remove_dir_all(temp.path().join("mo2/profiles/Default")).unwrap();
+        let Err(ImportError::Refused(why)) = run(&temp, false, plan) else {
+            panic!("not refused");
+        };
+        assert!(why.contains("has no profile"), "{why}");
+    }
+
+    #[test]
     fn a_profile_that_contradicts_itself_has_no_plan() {
         let temp = world(&["FalloutNV.esm", "Beta.esp"]);
         let Err(ImportError::Disagree(found)) = run(&temp, false, plan) else {

@@ -482,6 +482,12 @@ mod tests {
     }
 
     #[test]
+    fn a_log_keeps_its_lines_and_each_is_cleaned() {
+        let log = cleaner("/home/al").log("{\"at\":\"/home/al/x\"}\ncut off in /home/al/y");
+        assert_eq!(log, "{\"at\":\"~/x\"}\ncut off in ~/y\n");
+    }
+
+    #[test]
     fn hidden_names_get_a_stable_word_and_other_words_stay() {
         let clean = cleaner("/home/al").hiding([
             (Kind::Mod, "Ash".to_owned()),

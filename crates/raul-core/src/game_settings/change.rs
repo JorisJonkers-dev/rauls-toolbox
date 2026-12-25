@@ -482,6 +482,20 @@ mod tests {
     }
 
     #[test]
+    fn a_shadow_distance_is_from_1_to_5() {
+        for (shadow, fits) in [(0, false), (1, true), (5, true), (6, false)] {
+            let named = named(
+                &["shadow"],
+                Values {
+                    shadow,
+                    ..Values::default()
+                },
+            );
+            assert_eq!(named.check().is_ok(), fits, "{shadow}");
+        }
+    }
+
+    #[test]
     fn a_change_that_must_not_be_made_is_refused_and_writes_nothing() {
         let (run, files) = run_folder("game-refused");
         let out = |id, values| plan_run(run.path(), &named(&[id], values)).unwrap_err();

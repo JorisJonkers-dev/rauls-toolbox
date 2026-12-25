@@ -89,6 +89,18 @@ fn a_change_of_an_unknown_kind_is_not_undone_as_an_install() {
 }
 
 #[test]
+fn a_rollback_of_a_migration_puts_the_old_instance_file_back() {
+    let dir = TempDir::new("jr-undo-migrate");
+    let file = dir.path().join(INSTANCE_FILE);
+    let old = r#"{"schema":1,"base":"/x","storefront":"gog"}"#;
+    fs::write(&file, old).unwrap();
+    let instance = NvmodInstance::open(dir.path()).unwrap();
+    assert_ne!(fs::read_to_string(&file).unwrap(), old);
+    rollback(&instance).unwrap();
+    assert_eq!(fs::read_to_string(&file).unwrap(), old);
+}
+
+#[test]
 fn a_sweep_is_never_undone() {
     let s = Scratch::new();
     let entry = s.written(&|j| {

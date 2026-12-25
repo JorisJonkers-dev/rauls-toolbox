@@ -73,3 +73,23 @@ pub fn check_finished(instance: &NvmodInstance, profile: &str) -> Result<(), Str
         file = path(instance, profile).display()
     ))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use nvdata_testkit::TempDir;
+
+    #[test]
+    fn a_note_that_cannot_be_read_does_not_count_as_no_note() {
+        let dir = TempDir::new("restore-note");
+        let instance = NvmodInstance {
+            root: dir.path().to_path_buf(),
+            config: nvmod_core::Instance::new("/x".into(), nvmod_core::Storefront::Gog),
+        };
+        assert!(matches!(unfinished(&instance, "Default"), Ok(None)));
+        // A folder in the place of the note: it is there, and nobody can read it.
+        std::fs::create_dir_all(path(&instance, "Default")).unwrap();
+        let why = unfinished(&instance, "Default").unwrap_err();
+        assert!(why.contains("may have been cut off"), "{why}");
+    }
+}
