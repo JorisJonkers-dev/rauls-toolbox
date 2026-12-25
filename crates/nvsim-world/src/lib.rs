@@ -12,8 +12,8 @@
 //!    [`WorldCommand`] calls them, and so does a script;
 //! 4. a [`WorldEvent`] says that it happened;
 //! 5. a [`ReferenceRow`](rows::reference::ReferenceRow) shows it to readers outside the simulation;
-//! 6. the [`WorldSection`] of a save holds the references that do not stand where they were put first, and those that
-//!    were made in play.
+//! 6. the [`WorldSection`] of a save holds the references that do not stand where they were put first, those that were
+//!    made in play, and what the players attend.
 //!
 //! What acts in the world acts near a player only. The system [`Attend`] finds the cells near the players in every tick, and
 //! [`ATTENDED`](stores::attended::ATTENDED) holds them.
@@ -30,6 +30,7 @@ mod cell_place;
 mod ground;
 mod position;
 mod section;
+mod sharding;
 mod side;
 mod space;
 #[cfg(test)]
@@ -44,6 +45,7 @@ pub use events::WorldEvent;
 pub use ground::{Ground, Layer, Quarter};
 pub use position::{NotAPosition, Position};
 pub use section::WorldSection;
+pub use sharding::{Attended, Centres};
 pub use side::{NotASide, Side};
 pub use space::Space;
 

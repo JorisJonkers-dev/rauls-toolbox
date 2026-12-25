@@ -6,10 +6,14 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use nvdata_testkit::plugin_file::{PluginFile, RecordSpec};
 use nvdata_testkit::rng::Rng;
-use nvsim_core::{CommandSource, EventLog, EventSeq, Origin, Precision, Schedule, Stores, Tick};
+use nvsim_core::{
+    CommandSource, DomainSection as _, EventLog, EventSeq, Origin, Precision, Schedule, Stores,
+    Tick,
+};
 use nvsim_testkit::{CellSpec, Plugins, cell, inner_cells, worldspace};
 
 use super::*;
+use crate::WorldSection;
 use crate::commands::set_side;
 use crate::stores::attended::Near;
 use crate::testing::{Game, Hands, id, made};
@@ -50,6 +54,7 @@ fn game() -> Game {
 
 /// One machine.
 struct Machine {
+    game: Game,
     stores: Stores,
     players: Hands,
     schedule: Schedule<WorldEvent>,
@@ -68,6 +73,7 @@ impl Machine {
             schedule: Schedule::new([system]).unwrap(),
             events: EventLog::new(4, EventSeq(0)),
             tick: Tick(0),
+            game,
             stores,
             players,
         }
@@ -133,6 +139,15 @@ impl Machine {
         let done = set_side::Command { cells }.apply(&mut change);
         done.map(|made| assert_eq!(made, None))
             .map_err(|refusal| refusal.to_string())
+    }
+
+    /// The game is saved, and the same program goes on from the save.
+    fn saves_and_loads(&mut self) {
+        let keys = self.game.keys();
+        let section = WorldSection::of(&self.stores, &keys, WorldSection::default()).unwrap();
+        self.stores = self.game.stores();
+        let asleep = section.restore(&mut self.stores, &keys);
+        assert_eq!(asleep, WorldSection::default());
     }
 }
 
@@ -374,7 +389,7 @@ fn by_the_rule(centres: &BTreeMap<FormId, (Space, [f32; 2])>, side: u8) -> Vec<F
 }
 
 #[test]
-fn random_ways_of_four_players_attend_what_the_rule_says_on_two_machines() {
+fn random_ways_of_four_players_attend_what_the_rule_says_also_after_a_load() {
     let mut rng = Rng::new(487);
     let (mut machine, mut peer) = (Machine::new(), Machine::new());
     let mut places: BTreeMap<u32, (Space, [f32; 2])> = BTreeMap::new();
@@ -419,6 +434,10 @@ fn random_ways_of_four_players_attend_what_the_rule_says_on_two_machines() {
                 machine.put(*player, *space, [*x, *y, 0.0]);
             }
             machine.sides(side).unwrap();
+        }
+        // Only one of the two machines is saved and loaded.
+        if rng.below(10) == 0 {
+            peer.saves_and_loads();
         }
 
         let before = std::mem::take(&mut centres);

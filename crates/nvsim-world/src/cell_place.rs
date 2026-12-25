@@ -4,8 +4,10 @@
 
 use nvdata_resolve::FormId;
 use nvsim_core::{HashState, StateHash};
+use nvsim_save::{SaveError, SectionReader, SectionWriter, SessionKeys};
 
 use crate::position::STEP;
+use crate::space::SpaceKey;
 use crate::{Position, Space};
 
 /// How many steps of a [`Position`] a cell of the grid is wide. Claim C2 of `specs/records/cell-world-land.md`.
@@ -68,6 +70,40 @@ impl CellPlace {
             }
             _ => self == centre,
         }
+    }
+
+    /// Writes it: 1, the worldspace and the two numbers, or 2 and the cell.
+    pub(crate) fn write(
+        self,
+        keys: SessionKeys<'_>,
+        out: &mut SectionWriter,
+    ) -> Result<(), SaveError> {
+        match self {
+            Self::Grid(world, [x, y]) => {
+                SpaceKey::of(Space::World(world), keys)?.write(out)?;
+                out.i32(x);
+                out.i32(y);
+                Ok(())
+            }
+            Self::Room(cell) => SpaceKey::of(Space::Inside(cell), keys)?.write(out),
+        }
+    }
+
+    /// Reads what [`CellPlace::write`] wrote. Nothing when its plugin is not there.
+    pub(crate) fn read(
+        input: &mut SectionReader<'_>,
+        keys: SessionKeys<'_>,
+    ) -> Result<Option<Self>, SaveError> {
+        let kind = input.u8()?;
+        let space = SpaceKey::read(kind, input)?;
+        let grid = match space {
+            SpaceKey::World(_) => [input.i32()?, input.i32()?],
+            SpaceKey::Inside(_) => [0; 2],
+        };
+        Ok(space.in_session(keys).map(|space| match space {
+            Space::World(world) => Self::Grid(world, grid),
+            Space::Inside(cell) => Self::Room(cell),
+        }))
     }
 }
 

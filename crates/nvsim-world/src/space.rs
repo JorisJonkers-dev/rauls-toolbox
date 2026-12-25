@@ -4,7 +4,7 @@
 
 use nvdata_resolve::FormId;
 use nvsim_core::{FormRecord, Forms, HashState, StateHash, read_named, write_named};
-use nvsim_save::{SaveError, SectionReader, SectionWriter, SessionKeys};
+use nvsim_save::{SaveError, SectionReader, SectionWriter, SessionKeys, StableKey};
 
 use crate::forms::cell::CellForm;
 use crate::forms::worldspace::WorldspaceForm;
@@ -126,6 +126,48 @@ impl HashState for Space {
         };
         hash.put(&kind);
         hash.put(id);
+    }
+}
+
+/// A [`Space`] by the name that its form has in a save.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum SpaceKey {
+    World(StableKey),
+    Inside(StableKey),
+}
+
+impl SpaceKey {
+    pub(crate) fn of(space: Space, keys: SessionKeys<'_>) -> Result<Self, SaveError> {
+        Ok(match space {
+            Space::World(world) => Self::World(keys.to_stable(world)?),
+            Space::Inside(cell) => Self::Inside(keys.to_stable(cell)?),
+        })
+    }
+
+    /// The space in this session, when its plugin is there.
+    pub(crate) fn in_session(&self, keys: SessionKeys<'_>) -> Option<Space> {
+        match self {
+            Self::World(world) => keys.from_stable(world).map(Space::World),
+            Self::Inside(cell) => keys.from_stable(cell).map(Space::Inside),
+        }
+    }
+
+    pub(crate) fn write(&self, out: &mut SectionWriter) -> Result<(), SaveError> {
+        let (kind, form) = match self {
+            Self::World(world) => (Space::WORLD, world),
+            Self::Inside(cell) => (Space::INSIDE, cell),
+        };
+        out.u8(kind);
+        out.form(form)
+    }
+
+    /// Reads what [`SpaceKey::write`] wrote after the byte `kind`, which was read already.
+    pub(crate) fn read(kind: u8, input: &mut SectionReader<'_>) -> Result<Self, SaveError> {
+        match kind {
+            Space::WORLD => input.form().map(Self::World),
+            Space::INSIDE => input.form().map(Self::Inside),
+            _ => Err(input.wrong(format!("there is no space of the kind {kind}"))),
+        }
     }
 }
 

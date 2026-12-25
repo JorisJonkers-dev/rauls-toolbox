@@ -13,8 +13,9 @@ This is the first domain of the simulation and the example for the next one. Eve
 | `src/commands/` | What can be asked from outside | `move_.rs`: `WorldCommand::Move`. `place.rs`: `WorldCommand::Place`. `set_side.rs`: `WorldCommand::SetSide`, how large the square around every player is |
 | `src/events/` | What has happened | `moved.rs`: `WorldEvent::Moved`. `placed.rs`: `WorldEvent::Placed`. `cell_reached.rs` and `cell_left.rs`: a cell is near a player from now on, or no longer near one |
 | `src/rows/` | What readers outside the simulation get | `reference.rs`: the base object, the file with its model, the position, and the space in which it counts. `cell.rs`: the space of a cell, its place on the grid, and its land with the files of its textures. `attended.rs`: a cell near a player |
-| `src/section.rs` | The one section of this domain in a save | The references that do not stand where they were put first, and those that were made in play |
+| `src/section.rs` | The one section of this domain in a save | The references that do not stand where they were put first, those that were made in play, and what the players attend |
 | `src/attend.rs` | The system `world.attend`, and `Around`, through which it asks where the players are | |
+| `src/sharding.rs` | How two machines repair what the players attend | |
 | `src/position.rs` | `Position`: three finite numbers, as the plugin file has them | |
 | `src/space.rs` | `Space`: what a position counts in, a worldspace or one inner cell | |
 | `src/cell_place.rs` | `CellPlace`: which cell of the grid of a worldspace, or which room | |
@@ -50,7 +51,7 @@ A new domain takes over `build.rs` and the five folder modules of `src/lib.rs`, 
 - **Cells and land are no state.** They come from the plugins and nothing in play changes them, so they are in no store, no hash and no save.
 - **A land is whole or it is not there.** When one part of its record cannot be read, the problems of the start name the record, and the cell has no land.
 - **The save holds only what differs.** A reference that was never moved, or that went back to its place, is not in it, so it follows its plugin when a new version of the plugin moves it. One that was moved stays where play put it.
-- **What is gone sleeps.** When the plugin of a saved reference is missing, or no longer has the reference or the object of one that was made in play, `WorldSection::restore` gives the entry back. `nvsim-game` keeps it and hands it to `WorldSection::of` with every save. The reference is at its place again when the plugin is back.
+- **What is gone sleeps.** When the plugin of a saved reference is missing, or no longer has the reference, or the object or the space of one that was made in play, `WorldSection::restore` gives the entry back. `nvsim-game` keeps it and hands it to `WorldSection::of` with every save. The reference is at its place again when the plugin is back.
 - **One order.** Rows come in the order of the ids, events in the order of the changes, and the forms of the section in the order of the names of their plugins and their ids there. So the section has the same bytes when the plugins change places.
 - **The land of every cell is in memory**: 4 KB of heights, up to 7 KB of normals and colours, and 300 bytes for each layer of a texture. For the 20,000 cells or more of a large game that is some hundreds of megabytes. Reading a land when a camera comes near is open.
 - **Both zeros are one number** in a `Position`, so equal positions have equal hashes.
@@ -60,10 +61,10 @@ A new domain takes over `build.rs` and the five folder modules of `src/lib.rs`, 
 A cell near a player is **attended**, and only there do things act (decision D27 in [co-op.md](../../docs/design/co-op.md)). The system `world.attend` finds the cells in every tick, after the commands. So whoever joins, leaves or goes through a door counts in the same tick.
 
 - **Out of doors** it is a square of cells with the cell of the body in the middle, 5 by 5 as the game starts. **In a room** it is that room alone. Several players attend the union.
-- **The side of the square** belongs to the session, not to a machine: an odd number from 3 to 15, which `WorldCommand::SetSide` changes. That 5 is right is a `[hypothesis]`.
-- **An arrival is told once**, with `WorldEvent::CellReached`, and `WorldEvent::CellLeft` comes when the last player is away. In one tick the cells that were left come first, each group in the order of the ids.
+- **The side of the square** belongs to the save and to the session, not to a machine: an odd number from 3 to 15, which `WorldCommand::SetSide` changes. That 5 is right is a `[hypothesis]`.
+- **An arrival is told once**, with `WorldEvent::CellReached`, and `WorldEvent::CellLeft` comes when the last player is away. In one tick the cells that were left come first, each group in the order of the ids. What is attended is in the save, so the first tick after a load tells nothing that was told before it.
 - **At a border** a body keeps its middle cell until it is 512 units, an eighth of a cell, beyond it, and has to go as far to be back. So nobody who walks along a border makes cells come and go. The size is our choice.
-- **Two machines agree.** The decision takes positions in the same steps of 1/16 of a unit in which the hash compares them, so two positions that count as equal give one cell. The middle cell of every player is state, and is in the hash.
+- **Two machines agree.** The decision takes positions in the same steps of 1/16 of a unit in which the hash compares them, so two positions that count as equal give one cell. The middle cell of every player is state, and is in the hash and in the save.
 - **Where there is no cell**, beyond the edge of a worldspace, nothing is told, but the square is there: `Near::holds` says of any place whether it is near, and what stands there acts. More than 2^24 cells from the middle of the world a player attends nothing.
 - **A door** ends one space and begins the other in one tick. There is no margin between spaces.
 - **A place that is not a number** cannot come in, because `Position` refuses it. A body in no space, or in one that no plugin has, attends nothing.
