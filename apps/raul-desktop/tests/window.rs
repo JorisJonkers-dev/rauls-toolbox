@@ -474,10 +474,8 @@ fn a_page_has_the_commands_of_the_window_and_no_way_out() {
             .filter(|text| text.ends_with('\n'))
     });
     assert_eq!(opened, "https://example.org/a?b=c&d\n");
-    assert!(
-        window.text().contains("Engine: original"),
-        "the page is still there"
-    );
+    // The page is still there, and goes on reading what it shows.
+    window.sees("body", "Engine: original");
 }
 
 #[test]
