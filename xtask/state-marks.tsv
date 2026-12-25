@@ -1,0 +1,24 @@
+# Exceptions to the marks on engine state (decision D18 of docs/design/README.md, docs/design/engine-extension.md,
+# "How the rule is enforced"). `cargo xtask lint` accepts exactly this list and refuses a line that no longer applies.
+#
+# Each line: the file, the type, what is accepted, and the reason, with a tab between them. What is accepted is
+# `unmarked`, for a component or a resource without a mark, or the number of lines on which the file writes a type
+# that is marked `mirror`.
+#
+# The simulation itself
+engine/crates/nvengine-loop/src/game.rs	RunningGame	unmarked	It holds the simulation itself, which is neither a mirror nor presentation.
+#
+# The step of the loop fills what the mirrors read, once a frame
+engine/crates/nvengine-loop/src/frame.rs	Frame	1	The step puts the frame of the simulation here. It is a copy of what the simulation answered.
+engine/crates/nvengine-loop/src/deltas.rs	Deltas	1	The follower that `follow` registers reads the rows of the simulation into it.
+#
+# The code that runs every mirror
+engine/crates/nvengine-mirror/src/run.rs	Deltas	1	`resource_scope` takes the rows out to read them while the world is written. Nothing changes them.
+engine/crates/nvengine-mirror/src/run.rs	RowHistory	3	It hands the last two rows to each mirror and keeps them.
+engine/crates/nvengine-mirror/src/run.rs	MirrorIndices	5	It keeps which entity shows which form while the mirrors run.
+engine/crates/nvengine-mirror/src/history.rs	MirrorIndices	2	The same: an entity that a mirror made or removed goes in or out here.
+#
+# Types that wait for their mark. Each is presentation.
+engine/crates/nvengine-assets/src/loader.rs	GameFiles	unmarked	Where the files of the game are. The mark comes with the next change of this crate.
+engine/crates/nvengine-assets/src/loader.rs	Loads	unmarked	What is being loaded. The mark comes with the next change of this crate.
+engine/crates/nvengine-assets/src/report.rs	AssetReport	unmarked	Which files could not be used. The mark comes with the next change of this crate.

@@ -36,6 +36,11 @@ mod quarantine;
 mod quoted_text;
 mod roles;
 mod specs;
+#[allow(
+    dead_code,
+    reason = "its tests hold the engine to the rule until `lint` calls it"
+)]
+mod state_marks;
 mod sync_workspace;
 mod synth;
 mod tally;
