@@ -2718,6 +2718,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvsim-time"
+version = "0.0.0"
+dependencies = [
+ "nvbase-digest",
+ "nvbase-discover",
+ "nvdata-resolve",
+ "nvsim-core",
+ "nvsim-save",
+ "nvsim-testkit",
+ "workspace-hack",
+]
+
+[[package]]
 name = "nvsim-world"
 version = "0.0.0"
 dependencies = [

@@ -8,8 +8,9 @@ notes = "Tags, sources and Foundations dependencies per row: docs/research/engin
 [[item]]
 id = "game_time"
 title = "Game clock and calendar that other systems read"
-status = "missing"
-notes = "[documented] docs/PLAN.md 8.3 nvsim-time"
+status = "partial"
+notes = "[documented] docs/PLAN.md 8.3 nvsim-time. The clock, the date, the time scale, waiting and the save are there. The globals of the game do not show the clock yet."
+evidence = ["crates/nvsim-time/README.md"]
 
 [[item]]
 id = "inventory"
