@@ -1,0 +1,12 @@
+# nvsim-ai
+
+What people do by themselves: the ground they can walk on, the way over it, the task of the hour, and the walk to its
+place.
+
+The rules are pure functions over plain data and know no store.
+
+| Part | What it is |
+| --- | --- |
+| `Mesh` | The ground of one record, checked |
+| `Grounds` | Every mesh of a game, with the joints between them and the doors |
+| `numbers` | Every number that this engine chose |
