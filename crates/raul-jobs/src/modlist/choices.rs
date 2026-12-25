@@ -15,13 +15,14 @@ use raul_modlist::installed::{save_own_choices, saved_answers};
 use raul_modlist::overrides::{AnsweredBy, Overrides, answered_by};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use super::scope::Scope;
 use super::{PAGE, done, names_scope, refused, with_list};
 use crate::env::Env;
 use crate::instance::{Ran, WITH_PATHS};
 use crate::nvmod::carry;
-use crate::on_instance::on_instance;
+use crate::on_instance::on_instance_beside;
 use crate::packages::answers;
 
 /// What `modlist choices` is asked.
@@ -372,6 +373,12 @@ fn verdict(shown: &ListChoices) -> Verdict {
     }
 }
 
+/// Whether `request` only asks. Its answer takes no lock then, and it can be asked while a game runs.
+fn is_question(request: &Value) -> bool {
+    let asked = serde_json::from_value::<ChoicesRequest>(request.clone());
+    asked.is_ok_and(|asked| asked.choose.is_empty() && asked.answers.is_none() && !asked.clear)
+}
+
 /// `modlist choices`.
 pub(super) fn choices(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = with_list(JobSpec::of::<ChoicesRequest, ListChoices>(
@@ -392,9 +399,10 @@ pub(super) fn choices(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     .report(true)
     .finish()?;
     let planning = env.clone();
-    on_instance(
+    on_instance_beside(
         env,
         spec,
+        |_, request| is_question(request),
         move |instance, request: &ChoicesRequest, progress, cancel| {
             carry(
                 progress,

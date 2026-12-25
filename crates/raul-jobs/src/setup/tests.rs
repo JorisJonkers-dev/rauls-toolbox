@@ -11,6 +11,7 @@ use nvdata_testkit::{PeBuilder, write_file};
 use nvmod_instance::NvmodInstance;
 use nvmod_testkit::{Mo2Builder, ModSpec, ZipBuilder, link_count, snapshot};
 use raul_core::instance_lock::InstanceGuard;
+use raul_core::instance_lock::stop::{self, Holding};
 use raul_core::journal::Journal;
 use raul_job::{Done, Format, Plan, Verdict, render};
 use serde_json::{Value, json};
@@ -37,6 +38,10 @@ impl InstanceLocks for LockFiles {
             Ok(guard) => Ok(Box::new(guard)),
             Err(refused) => Err(Failure::refused(refused.to_string())),
         }
+    }
+
+    fn holding(&self, folder: &Path) -> Result<Option<Holding>, Failure> {
+        stop::holding(folder).map_err(Failure::failed)
     }
 }
 

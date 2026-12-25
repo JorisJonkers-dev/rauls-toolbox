@@ -60,7 +60,8 @@ The window reads the same settings file as `raul`, and the first setup adds the 
 ## What happens
 
 **Commands and the window together.** You can use `raul` in a terminal while the window is open. Whoever changes an Instance first has it; the other one
-is told that it is in use and by what. An Instance that you add in a terminal is known to the next thing you start in the window.
+is told that it is in use and by what. What only reads is never in the way of a change, such as the questions that the window asks by itself and the plan
+that it shows you. An Instance that you add in a terminal is known to the next thing you start in the window.
 
 **A command that changes something.** It first makes a plan, which changes nothing, and the window shows it: what will change, and what it asks you to choose.
 Raul does what the plan lists once you agree, and refuses it when the Instance has changed since then. A change that can be taken back has Undo in the message

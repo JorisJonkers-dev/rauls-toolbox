@@ -5,7 +5,7 @@
 //! `raul_core::engine`; this is what the person asks and is told.
 
 use std::collections::BTreeSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use nvbase_jobs::{CancelToken, Event, Failure, NoProgress, Outcome, ProgressSink};
@@ -272,16 +272,16 @@ fn for_whom(players: &[String]) -> String {
     }
 }
 
-/// Takes the lock of every Instance. A game that runs holds the lock of its own, so no engine changes under it.
-fn hold_all(env: &Env, command: &str) -> Result<Vec<Box<dyn Held>>, Failure> {
+/// What `one` says of every Instance, and why the engine does not change now when it refuses one.
+fn of_all<T>(env: &Env, one: impl Fn(&Path) -> Result<T, Failure>) -> Result<Vec<T>, Failure> {
     let mut seen = BTreeSet::new();
-    let mut held = Vec::new();
+    let mut all = Vec::new();
     for instance in &env.instances {
         let folder = &instance.folder;
         if !seen.insert(folder.canonicalize().unwrap_or_else(|_| folder.clone())) {
             continue;
         }
-        held.push(env.lock(folder, command).map_err(|failure| Failure {
+        all.push(one(folder).map_err(|failure| Failure {
             summary: format!(
                 "the engine does not change while a game or a command works on the Instance `{}`: {}",
                 instance.name, failure.summary
@@ -289,7 +289,18 @@ fn hold_all(env: &Env, command: &str) -> Result<Vec<Box<dyn Held>>, Failure> {
             ..failure
         })?);
     }
-    Ok(held)
+    Ok(all)
+}
+
+/// Takes the lock of every Instance. A game that runs holds the lock of its own, so no engine changes under it.
+fn hold_all(env: &Env, command: &str) -> Result<Vec<Box<dyn Held>>, Failure> {
+    of_all(env, |folder| env.lock(folder, command))
+}
+
+/// Refuses while somebody works on an Instance. It is for a plan, which takes no lock: the change takes them all, and looks
+/// again whether the versions are still those of the plan.
+fn all_free(env: &Env) -> Result<(), Failure> {
+    of_all(env, |folder| env.is_free(folder)).map(drop)
 }
 
 /// What the versions on this machine are, with what an update would get when `releases` are to be asked.
@@ -557,7 +568,6 @@ fn update(env: &Env, releases: &Releases) -> Result<Arc<dyn Job>, SpecError> {
         (env.clone(), releases.clone()),
         (env.clone(), releases.clone()),
     );
-    let command_too = command.clone();
     Ok(changing(
         spec,
         move |request: &EngineUpdateRequest, cancel| {
@@ -566,7 +576,7 @@ fn update(env: &Env, releases: &Releases) -> Result<Arc<dyn Job>, SpecError> {
                 return Err(Failure::refused(not_for_a_checkout()));
             }
             let instance = env.resolve_instance(request.instance.as_deref())?;
-            let _held = hold_all(env, &command)?;
+            all_free(env)?;
             let status = state(env)?;
             let to = request.to.as_deref().map(version_of);
             let candidate = engine::wanted(
@@ -599,7 +609,7 @@ fn update(env: &Env, releases: &Releases) -> Result<Arc<dyn Job>, SpecError> {
                 players: wanted.players.clone(),
             };
             let instance = env.resolve_instance(Some(&wanted.instance))?;
-            let _held = hold_all(env, &command_too)?;
+            let _held = hold_all(env, &command)?;
             let status = state(env)?;
             if status.active != wanted.before {
                 return Err(Failure::refused(OUT_OF_DATE));
@@ -641,22 +651,21 @@ fn rollback(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     .finish()?;
     let command = spec.command();
     // Both phases ask what there is; the second one changes it when that is still what the plan says.
-    let look = move |env: &Env, cancel: &CancelToken| {
-        let held = hold_all(env, &command)?;
+    let look = |env: &Env, cancel: &CancelToken| {
         let folder = store(env)?;
         let back = EngineRolledBack {
             from: state(env)?.active,
             to: engine::earlier(&folder).map_err(Failure::refused)?,
             players: players(env, cancel),
         };
-        Ok::<_, Failure>((held, folder, back))
+        Ok::<_, Failure>((folder, back))
     };
-    let look_too = look.clone();
     let (planning, applying) = (env.clone(), env.clone());
     Ok(changing(
         spec,
         move |_: &EngineRollbackRequest, cancel| {
-            let (_held, _, back) = look(&planning, cancel)?;
+            all_free(&planning)?;
+            let (_, back) = look(&planning, cancel)?;
             let kept = back.from.as_ref().map_or_else(String::new, |from| {
                 format!(" in the place of {from}, which is kept to go back to")
             });
@@ -669,7 +678,8 @@ fn rollback(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
             })
         },
         move |_: EngineRollbackRequest, planned: EngineRolledBack, _, cancel| {
-            let (_held, folder, now) = look_too(&applying, cancel)?;
+            let _held = hold_all(&applying, &command)?;
+            let (folder, now) = look(&applying, cancel)?;
             if now != planned {
                 return Err(Failure::refused(OUT_OF_DATE));
             }
@@ -732,11 +742,11 @@ fn remove(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     .changes(true)
     .finish()?;
     let (planning, applying) = (env.clone(), env.clone());
-    let (command, command_too) = (spec.command(), spec.command());
+    let command = spec.command();
     Ok(changing(
         spec,
         move |request: &EngineRemoveRequest, cancel| {
-            let _held = hold_all(&planning, &command)?;
+            all_free(&planning)?;
             let status = state(&planning)?;
             let version = version_of(&request.release);
             let players = players(&planning, cancel);
@@ -762,7 +772,7 @@ fn remove(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
             })
         },
         move |_: EngineRemoveRequest, version: String, _, _| {
-            let _held = hold_all(&applying, &command_too)?;
+            let _held = hold_all(&applying, &command)?;
             if state(&applying)?.kept(&version).is_some() {
                 return Err(Failure::refused(OUT_OF_DATE));
             }
