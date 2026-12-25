@@ -92,6 +92,7 @@ mod tests {
                 base: id(7),
                 model: None,
                 position,
+                space: None,
             },
         )
     }

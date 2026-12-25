@@ -61,6 +61,7 @@ fn at(local: u32, metres: f32) -> (FormId, ReferenceRow) {
         base: id(7),
         model: Some("meshes\\made\\up.nif".into()),
         position,
+        space: None,
     };
     (id(local), row)
 }
