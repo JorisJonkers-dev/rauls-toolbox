@@ -192,6 +192,8 @@ impl Runner {
         Self::verify(call)?;
         let mut command = self.command(call);
         own_group(&mut command);
+        // Read before the program runs, so that the time limit covers all of it.
+        let started = self.clock.now();
         let mut child = spawn(&mut command).map_err(|e| {
             failed(
                 call,
@@ -213,7 +215,7 @@ impl Runner {
         };
         let out = lines(stdout_pipe, self.max_output);
         let err = drain(stderr_pipe, self.max_stderr, None);
-        let watch = Watch::new(self.clock.now(), self.timeout, self.max_output, grace);
+        let watch = Watch::new(started, self.timeout, self.max_output, grace);
         let mut stdout = String::new();
         let mut state = Stop::None;
         let mut over = false;
