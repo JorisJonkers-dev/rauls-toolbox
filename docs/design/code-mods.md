@@ -156,7 +156,9 @@ input, and a button for something the mod may not do is refused when the mod is 
 
 ## Permissions (D24)
 
-- A permission is `<capability>.<read|write|show>`, such as `actors.read` or `inventory.write`.
+- A permission is `<capability>.<read|write|show|run>`, such as `actors.read` or `inventory.write`.
+  None contains another: `actors.write` does not give `actors.read`. `run` allows to start what
+  the capability names.
   Hooks, event subscriptions and projections need one too, because a hook changes the game without
   a command.
 - Raul shows groups in plain words, such as "changes characters" or "shows windows". The engine
