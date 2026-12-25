@@ -17,6 +17,8 @@ A save is a copy of the state at the end of a tick, so the game can go on while 
 
 A load reads every section into a new state and puts it in place last. When one section cannot be read, the error names it and the game is as it was. The plugins can have another order than in the save. What has no place now is kept as it is and goes into every later save: the state of a form whose plugin is missing, and a section that no domain of this program owns.
 
+A save from before a part was joined loads: a section that it does not have starts as in a new game, and one with an older layout is brought up. `tests/old_save.rs` has one of an older program, which is never written again.
+
 The `LoadReport` names what did not fit, for the load screen, and `lines` gives it as text for a log. A form of a missing plugin counts when something that sleeps names it: a reference of that plugin that was moved, or the object of one that was made in play. So a plugin with the number 0 is missing and the save needs nothing of it.
 
 A save with a damaged section is refused by the name of the section. `load_without` then goes on without it, when its part can start empty; `can_load_without` tells that beforehand. The part starts from what the plugins say, and the damaged bytes are in every later save. A part that cannot start empty refuses the save, whatever the caller allows, and so does the section `core`. A section that no domain here owns can be left out, and the program that has its domain asks again.

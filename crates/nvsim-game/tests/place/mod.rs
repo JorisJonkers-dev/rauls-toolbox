@@ -22,7 +22,8 @@ use nvsim_world::stores::positions::POSITIONS;
 /// A game that is played with commands.
 pub struct Played {
     pub game: Simulation,
-    seq: u64,
+    /// The number of the last command that was sent.
+    pub seq: u64,
 }
 
 impl Played {
