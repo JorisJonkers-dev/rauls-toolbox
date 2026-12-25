@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 #
-# The merge queue: both workspaces, test levels T0 to T2, on all three platforms. Nothing is
+# The merge queue: every workspace, test levels T0 to T2, on all three platforms. Nothing is
 # skipped here; the pull request run is the fast one.
 name: Merge queue
 
@@ -110,11 +110,27 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/front-end
 
+  # The window itself: built with the front end on every system, and opened on Linux.
+  window:
+    name: Window (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/window
+        with:
+          program: "true"
+
   complete:
     # The same name as in pr.yml, so one required check covers both events.
     name: Pipeline Complete
     if: always()
-    needs: [guard, clippy, test, front-end]
+    needs: [guard, clippy, test, front-end, window]
     runs-on: ubuntu-latest
     steps:
       - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')

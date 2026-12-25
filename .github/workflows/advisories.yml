@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 #
-# The RustSec database against both lock files every day: a new advisory against an unchanged
+# The RustSec database against the lock files of the three workspaces every day: a new advisory against an unchanged
 # lock file is the common case. A failed run is the alert. A pull request is covered by
 # `cargo deny check` in pr.yml, which runs only when a manifest or a lock file changed. This is
 # its own workflow and not a job of nightly.yml, so that a new advisory does not hold back the
@@ -33,3 +33,4 @@ jobs:
           install_args: aqua:EmbarkStudios/cargo-deny
       - run: cargo deny check advisories
       - run: cargo deny --manifest-path engine/Cargo.toml check advisories
+      - run: cargo deny --manifest-path apps/raul-desktop/Cargo.toml check advisories

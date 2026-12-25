@@ -14,13 +14,14 @@ reasons are in section 11 of [PLAN.md](PLAN.md).
 | File | Runs on | Does |
 | --- | --- | --- |
 | `workflows/pr.yml` | Every pull request | Plans what the change affects, runs the guards, then formats, lints and tests only the affected crates, on Linux |
-| `workflows/merge-queue.yml` | The merge queue | Both workspaces in full, test levels T0 to T2, on Linux, macOS and Windows, and the front end |
+| `workflows/merge-queue.yml` | The merge queue | Every workspace in full, test levels T0 to T2, on Linux, macOS and Windows, and the front end |
 | `workflows/nightly.yml` | Nightly, or by hand | Full tests on three platforms, fuzzing, mutation testing, unused dependencies |
-| `workflows/advisories.yml` | Daily, or by hand | `cargo deny check advisories` on both lock files; its own workflow so that a new advisory does not hold back the Pages deploy |
+| `workflows/advisories.yml` | Daily, or by hand | `cargo deny check advisories` on the lock files of the three workspaces; its own workflow so that a new advisory does not hold back the Pages deploy |
 | `workflows/pages.yml` | A push to `main`, daily at 05:17 UTC, a change of a release, or by hand | Builds and deploys [the site](features/site.md); see [The site](#the-site). It does not use `workflow_run`, which zizmor refuses. |
 | `workflows/release.yml` | Weekly, or by hand | Opens one combined release pull request |
 | `workflows/release-labels.yml` | An issue gets or loses a milestone | Copies the milestone to the label `release:<product>-<version>`: `Raul 0.1` becomes `release:raul-0.1`. Any other `release:` label is taken off. It checks out nothing and may write issues only |
 | `actions/setup` | Used by the others | Pinned tools, the compiler cache and the Cargo cache |
+| `actions/window` | Pull requests and the merge queue | Format, Clippy and tests of Raul's window, and with `program` the window itself |
 | `rulesets/main.json` | Applied on 2026-12-15 | The rules for `main` |
 
 `claims.yml` answers `/claim`, `/release` and `/handoff` on issues. Its `issue_comment` trigger is the one entry in `.github/zizmor.yml` (owner's decision, 2026-12-14): the job acts only for the author associations OWNER, MEMBER and COLLABORATOR (checked in the job condition and again in `.github/scripts/claims.js`), checks out the default branch and nothing from the event, has only the permissions it uses, and puts no comment text in a `run:`.
@@ -51,7 +52,7 @@ starts the workflow again on `main`. When a run fails, the site stays as it was,
 
 1. **Plan.** `cargo xtask affected --base <rev> --github-output` compares the pull request with
    its base and writes job flags: `rust`, `root`, `engine`, `root_filter`, `engine_filter`,
-   `deny`, `fuzz` and `front_end`.
+   `deny`, `fuzz`, `front_end` and `window`.
 2. **Guard.** Always runs. It holds every check that protects the rules: game data and images,
    the sign-off, the upstream scan of the diff, the ledger, naming and file rules, the family
    dependency rules, the two workspaces staying in step, CODEOWNERS, the feature page index, the version rule of the
@@ -81,12 +82,17 @@ starts the workflow again on `main`. When a run fails, the site stays as it was,
    builds), `pnpm flows` (the demo in the Firefox that the runner has already, without a window), and
    `cargo xtask ui-schema --check`, which fails when the front end's copy of the job schema is not what
    `raul schema` prints. `apps/raul-ui/mise.toml` pins node and pnpm.
-7. **Licences and advisories.** Only when a manifest or a lock file changed.
-8. **Workflow security and secrets.** Always. `actionlint` and `zizmor --offline` (configuration
+7. **Window.** Only when `window` is true: a file of `apps/raul-desktop/` changed, or a crate that the window is built
+   from is affected. That folder is a workspace with a lock file of its own, so no other job sees that a change breaks it.
+   The job runs format, Clippy and the tests of its library with `--locked`, on Linux. They need no screen and no web view,
+   and a lock file that a manifest left behind stops here. A change of the front end alone does not start it, because the
+   job above builds the front end for the window too. With the label `all-os` the job does what the merge queue does.
+8. **Licences and advisories.** Only when a manifest or a lock file changed.
+9. **Workflow security and secrets.** Always. `actionlint` and `zizmor --offline` (configuration
    `.github/zizmor.yml`) read the workflow files; `gitleaks git` (configuration `.gitleaks.toml`)
    scans the commits of the pull request. Both tools are pinned in `mise.toml`. Neither takes a
    secret or a permission beyond `contents: read`.
-9. **Pipeline Complete.** Fails when any job failed or was cancelled. A skipped job passes: the
+10. **Pipeline Complete.** Fails when any job failed or was cancelled. A skipped job passes: the
    plan decided the change cannot affect it. This is the only required check, so the list of
    required checks never needs editing when a job is added.
 
@@ -97,9 +103,13 @@ job.
 
 | Run | Linux | macOS and Windows |
 | --- | --- | --- |
-| Pull request | Clippy, and the tests of the affected crates | Clippy, from Linux. With the label `all-os`: the tests of the affected crates |
-| Merge queue | Clippy and every test | Clippy, from Linux, and every test |
-| Nightly | Every test | Every test |
+| Pull request | Clippy, and the tests of the affected crates; for the window its library | Clippy, from Linux. With the label `all-os`: the tests of the affected crates, and the window |
+| Merge queue | Clippy and every test, also in the opened window | Clippy, from Linux, every test, and the window is built |
+| Nightly | Every test, without the window | Every test, without the window |
+
+The window is built and tested by `.github/actions/window/`. In the merge queue it builds the front end and the
+program on all three systems. On Linux it then opens the window on a virtual screen and drives its page through the
+web driver of WebKitGTK, with the packages of the runner's own system. No window is opened on macOS and Windows.
 
 A test that fails only on macOS or Windows is thus found in the merge queue, and the pull request
 drops out of it. Set the label `all-os` before the queue when a change touches paths, processes,
@@ -142,7 +152,7 @@ Three things followed from the first measurement:
 - **The store of the cache is small.** GitHub keeps 10 GB. Pull requests had filled 4.9 GB of it with copies of the tools
   that no other run can read, which pushed out what `main` had saved. Only a run on `main` writes now.
 - **Only a run on `main` can fill the cache of the fuzz targets**, so the nightly run has the job as well. The same holds
-  for the front end.
+  for the front end. The window has no such job: its build folders would take another 1.5 GB of the store.
 
 ### How a run sees the pull request
 

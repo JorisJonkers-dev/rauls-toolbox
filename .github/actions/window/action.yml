@@ -1,0 +1,71 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name: Check Raul's window
+description: Format, Clippy and tests of apps/raul-desktop, a workspace with a lock file of its own; with `program` also the window itself.
+
+inputs:
+  program:
+    description: >-
+      "true" builds the front end and the window, and on Linux opens it on a virtual screen. Otherwise only its library is
+      looked at, which needs neither a screen nor a web view.
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/setup
+      with:
+        tools: aqua:nextest-rs/nextest/cargo-nextest
+        cache-key: window
+        cargo-workspaces: apps/raul-desktop -> target
+
+    # `--locked` in every command: a lock file that a manifest left behind stops here.
+    - name: The library
+      if: inputs.program != 'true'
+      shell: bash
+      working-directory: apps/raul-desktop
+      run: |
+        cargo fmt --check
+        cargo clippy --locked --all-targets --profile ci -- -D warnings
+        cargo nextest run --locked --tests --cargo-profile ci --profile ci --config-file "$GITHUB_WORKSPACE/.config/nextest.toml"
+
+    # The web view with its headers, its web driver, and a screen for it.
+    - name: The web view of Linux
+      if: inputs.program == 'true' && runner.os == 'Linux'
+      shell: bash
+      run: |
+        sudo apt-get update -q
+        sudo apt-get install -qy --no-install-recommends libwebkit2gtk-4.1-dev webkit2gtk-driver xvfb
+
+    # The versions stand in apps/raul-ui/mise.toml.
+    - if: inputs.program == 'true'
+      uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      with:
+        working_directory: apps/raul-ui
+        install_args: node pnpm
+        cache: true
+        cache_save: ${{ github.ref == 'refs/heads/main' }}
+
+    # Only what the lock file names, and no script of a package runs.
+    - name: The front end that is built into the window
+      if: inputs.program == 'true'
+      shell: bash
+      working-directory: apps/raul-ui
+      run: |
+        pnpm install --frozen-lockfile --ignore-scripts
+        pnpm build:desktop
+
+    - name: The window builds, and the tests of its library pass
+      if: inputs.program == 'true'
+      shell: bash
+      working-directory: apps/raul-desktop
+      run: |
+        cargo nextest run --locked --features window --cargo-profile ci --profile ci --config-file "$GITHUB_WORKSPACE/.config/nextest.toml"
+
+    - name: The window on a virtual screen
+      if: inputs.program == 'true' && runner.os == 'Linux'
+      shell: bash
+      working-directory: apps/raul-desktop
+      run: |
+        cargo clippy --locked --all-targets --features window --profile ci -- -D warnings
+        xvfb-run -a cargo nextest run --locked --features window --test window --run-ignored only \
+          --cargo-profile ci --profile ci --config-file "$GITHUB_WORKSPACE/.config/nextest.toml"

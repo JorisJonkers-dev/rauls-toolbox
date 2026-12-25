@@ -37,6 +37,7 @@ jobs:
       deny: ${{ steps.affected.outputs.deny }}
       fuzz: ${{ steps.affected.outputs.fuzz }}
       front_end: ${{ steps.affected.outputs.front_end }}
+      window: ${{ steps.affected.outputs.window }}
       fast_path: ${{ steps.affected.outputs.fast_path }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -97,8 +98,9 @@ jobs:
       - name: Every dependency has a use
         run: |
           cargo machete crates xtask fuzz
-          cd engine && cargo machete
-      - name: The two workspaces agree
+          (cd engine && cargo machete)
+          cd apps/raul-desktop && cargo machete
+      - name: The workspaces agree
         run: cargo xtask sync-workspace --check
       - name: CODEOWNERS is current
         run: cargo xtask codeowners --check
@@ -338,6 +340,27 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/front-end
 
+  # Raul's window is a workspace of its own. Its library is looked at on Linux; the label `all-os` builds the window itself
+  # on all three systems, as the merge queue does.
+  window:
+    name: Window (${{ matrix.os }})
+    needs: plan
+    if: >-
+      needs.plan.outputs.window == 'true' ||
+      (needs.plan.outputs.front_end == 'true' && contains(fromJSON(needs.plan.outputs.labels), 'all-os'))
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(contains(fromJSON(needs.plan.outputs.labels), 'all-os') && '["ubuntu-latest", "macos-latest", "windows-latest"]' || '["ubuntu-latest"]') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/window
+        with:
+          program: ${{ contains(fromJSON(needs.plan.outputs.labels), 'all-os') }}
+
   deny:
     name: Licences and advisories
     needs: plan
@@ -354,6 +377,7 @@ jobs:
           cache_save: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo deny check
       - run: cargo deny --manifest-path engine/Cargo.toml check
+      - run: cargo deny --manifest-path apps/raul-desktop/Cargo.toml check
 
   # Both tools are pinned in mise.toml, as in the seed repositories (`task lint:actions` and
   # `task secrets` there). zizmor runs offline: it reads the workflow files only, and its
@@ -416,7 +440,7 @@ jobs:
   complete:
     name: Pipeline Complete
     if: always()
-    needs: [plan, guard, fmt, clippy, check, check-os, fuzz, front-end, deny, workflow-security, secrets, tally]
+    needs: [plan, guard, fmt, clippy, check, check-os, fuzz, front-end, window, deny, workflow-security, secrets, tally]
     runs-on: ubuntu-latest
     steps:
       # A skipped job is fine: the plan decided that the change cannot affect it.
