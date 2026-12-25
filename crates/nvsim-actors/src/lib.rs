@@ -5,6 +5,8 @@
 //! A person is a reference of `nvsim-world` that moves by itself. A player plays a [`Character`], and its body is such a
 //! reference, made in play. When the player leaves, the body leaves the world and the character stays in the save.
 //!
+//! A player and the game move a person in the same way: both say with a [`Wish`] what it wants, and one mover reads it.
+//!
 //! What the picture gets of a person is a [`PersonRow`](rows::person::PersonRow).
 
 #![forbid(unsafe_code)]
@@ -15,6 +17,7 @@ mod player;
 #[cfg(test)]
 mod testing;
 mod velocity;
+mod wish;
 
 use nvsim_core::{Level, Permission};
 
@@ -24,6 +27,10 @@ pub use events::ActorEvent;
 pub use look::{Look, NotALook};
 pub use player::{FIRST, player_of};
 pub use velocity::{NotAVelocity, Velocity};
+pub use wish::{Walk, Wish};
+
+/// The permission to steer the own body, `actors.write`. Every player has it.
+pub const WRITE: Permission = Permission::new("actors", Level::Write);
 
 /// The permission to say who plays and as whom, `actors.run`. Whoever starts the game has it, and in a session the host
 /// alone.

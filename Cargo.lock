@@ -2634,6 +2634,7 @@ dependencies = [
 name = "nvsim-actors"
 version = "0.0.0"
 dependencies = [
+ "nvbase-digest",
  "nvbase-discover",
  "nvdata-resolve",
  "nvdata-testkit",

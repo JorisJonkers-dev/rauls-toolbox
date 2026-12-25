@@ -7,16 +7,18 @@ use std::sync::Arc;
 use nvdata_resolve::{FormId, LocalId};
 use nvsim_core::{
     Answer, Change, CommandEnvelope, CommandSource, EventSeq, FormKinds, FormTable, Grants,
-    Guarded, PeerId, Permission, Refusal, Schedule, SimLoop, SimWorld, Start, Stores, TickClock,
+    Guarded, PeerId, Permission, Refusal, Schedule, SimLoop, SimWorld, Start, StoreKey, Stores,
+    TickClock,
 };
 use nvsim_testkit::{Plugin, Plugins, schema};
 pub use nvsim_testkit::{id, object, placed};
 use nvsim_world::stores::positions::POSITIONS;
 use nvsim_world::{WorldCommand, WorldEvent};
 
-use crate::commands::{join, leave};
+use crate::commands::{join, leave, steer};
 use crate::stores::players::{PLAYERS, body_of};
-use crate::{ActorCommand, ActorEvent, Character, CharacterId};
+use crate::stores::wishes::halt;
+use crate::{ActorCommand, ActorEvent, Character, CharacterId, Walk};
 
 macro_rules! joined {
     ($($name:ident($command:ty, $event:ty)),*) => {
@@ -51,8 +53,38 @@ macro_rules! joined {
 
 joined!(
     World(WorldCommand, WorldEvent),
-    Actors(ActorCommand, ActorEvent)
+    Actors(ActorCommand, ActorEvent),
+    Rest(Rest, Never)
 );
+
+/// The world comes to rest, or goes on. It stands for whoever does that in a game, such as a conversation.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Rest(pub bool);
+
+/// No event.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Never {}
+
+/// Whether the world rests.
+const RESTS: StoreKey<bool> = StoreKey::new("test.rests");
+
+impl Rest {
+    // Like the commands of the domains, which can be refused.
+    #[allow(clippy::unnecessary_wraps)]
+    fn apply<E>(&self, change: &mut Change<'_, E>) -> Result<Option<FormId>, Refusal> {
+        change.write(RESTS).insert(id(0, FIGURE), self.0);
+        if self.0 {
+            halt(change);
+        }
+        Ok(None)
+    }
+}
+
+impl Guarded for Rest {
+    fn permission(&self) -> Permission {
+        crate::RUN
+    }
+}
 
 /// The object that every body of the tests is, and a thing that lies in the world.
 pub const FIGURE: u32 = 0x10;
@@ -88,6 +120,16 @@ pub fn leaves(player: PeerId) -> ActorCommand {
     leave::Command { player }.into()
 }
 
+/// What a player sends who wants this and looks ahead.
+pub const fn wants(walk: Walk, around: u16, jump: bool) -> steer::Command {
+    steer::Command {
+        walk,
+        around,
+        up: 0,
+        jump,
+    }
+}
+
 /// A game that starts from generated plugins. What a player may do in a session is granted to every player, and the
 /// rest to the host alone.
 pub struct Game {
@@ -111,6 +153,7 @@ impl Game {
         assert_eq!(problems, []);
         let apply = |command: &Command, change: &mut Change<'_, Event>| command.apply(change);
         let gate = Grants::new()
+            .with(CommandSource::Input, crate::WRITE)
             .with_everything(CommandSource::Peer(ANN))
             .with_everything(CommandSource::Lab);
         let world = SimWorld::new(
@@ -192,6 +235,7 @@ impl Game {
         let from = (0..).find_map(|seq| events.since(EventSeq(seq)).ok());
         let events = from.unwrap().filter_map(|record| match &record.event {
             Event::World(_) => None,
+            Event::Rest(never) => match *never {},
             Event::Actors(event) => Some(event.clone()),
         });
         events.collect()
@@ -202,5 +246,6 @@ fn stores(table: &Arc<FormTable>) -> Stores {
     let mut start = Start::new(table);
     nvsim_world::stores::register(&mut start);
     crate::stores::register(&mut start);
+    start.store(RESTS, []);
     start.finish().unwrap()
 }

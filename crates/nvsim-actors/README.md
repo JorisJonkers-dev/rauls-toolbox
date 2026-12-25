@@ -8,6 +8,8 @@ Role: `domain`. No file, no clock of the machine, no process. The plan is in [co
 | --- | --- |
 | `src/character.rs` | `Character`: whose body it is, who plays it now, and where it left |
 | `src/stores/players.rs` | The characters of all players, with `join` and `leave` |
+| `src/wish.rs` | `Wish`: where a person wants to walk, how fast, where they look, and whether they jump |
+| `src/stores/wishes.rs` | The last wish of everybody in the world, with `ask`, `steer` and `halt`, and `bodies` for the mover |
 | `src/commands/`, `src/events/` | One file for each command and event |
 | `src/rows/person.rs` | `PersonRow`: what the picture gets of a person |
 | `src/stores/persons.rs` | The rows of all people in the world, put together for whoever reads them |
@@ -26,6 +28,30 @@ A **player** is a number that says who plays now: the one that the host has give
 - **A player who joins twice** is in the world once. With the same character nothing happens and nothing is said. With another one, the first leaves.
 - **Two players cannot play one character.** The one who comes later has it, such as after a link was lost and is back, and the other has no body until the next `Join`.
 - **A session after the last one.** When another player goes on as host, or alone, the characters of the last session still have the numbers of then. Whoever starts sends a `Leave` for every number that is in the store `PLAYERS`, and then a `Join` for each player who is there. Without the first part somebody who is not there would stand in the world, and a newcomer could get the number of somebody else.
+
+## What a person wants
+
+A player and the game move a person in the same way: both say what it wants, and one mover reads it. So nothing asks who steers. The mover is not here: this crate says where a body wants to go and never whether it gets there.
+
+- **`Steer`** says what a player wants. It names no body, because the simulation takes the body of the sender. So no player can move that of another. It needs the permission `actors.write`.
+- **It has 7 bytes**, all of them whole numbers:
+
+  | Part | Bytes | Range |
+  | --- | --- | --- |
+  | Direction, as seen from the body: 0 ahead, 64 to the right, 128 back | 1 | All |
+  | Share of the full speed, of which 255 is all | 1 | All |
+  | How the body is turned | 2 | All, 65,536 steps in a turn |
+  | How far up the person looks | 2 | -16,384 to 16,384. Another one is refused before it is stored |
+  | Whether to jump | 1 | |
+
+  On its way the names of the command come with it. They have 9 bytes here and 10 more in a game.
+- **A wish holds for 30 ticks**, half a second at the usual rate. After that the person stands still and looks where they looked. So a player whose messages do not arrive never runs on for ever, and a program says the same again before the time is over. `HOLDS` is a choice of this engine.
+- **A jump is wanted in one tick.** Whoever asks for it in the air has asked for nothing.
+- **Of several wishes in one tick the last counts**, and a jump of any of them. Messages that come in one lump move nobody further.
+- **Who comes into the world wants nothing.** A player who left in the middle of a jump comes back standing at that place, and falls from there.
+- **While the world rests**, such as during a conversation, the mover does not run. Whoever brings the world to rest calls `halt` in the same tick, so that nobody walks on afterwards with a wish from before. A wish that comes during the rest is kept and moves nobody, and the newest one counts when the world goes on. A player who joins during a rest gets a body like any other.
+
+`Wish::over_ground` gives the mover the walk along X and Y of the world, with the same bits on every system. `bodies` gives every body in the world with its place and its wish of this tick, in the order of the ids.
 
 ## The row of a person
 

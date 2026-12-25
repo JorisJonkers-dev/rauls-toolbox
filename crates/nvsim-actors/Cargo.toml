@@ -23,6 +23,7 @@ workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
 nvbase-discover = { path = "../nvbase-discover" }
 
 [dev-dependencies]
+nvbase-digest = { path = "../nvbase-digest" }
 nvdata-testkit = { path = "../nvdata-testkit" }
 nvsim-testkit = { path = "../nvsim-testkit" }
 

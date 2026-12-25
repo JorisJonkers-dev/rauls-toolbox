@@ -9,6 +9,7 @@ use nvsim_world::stores::positions::{POSITIONS, place_reference};
 use nvsim_world::{Position, WorldEvent};
 
 use crate::events::{joined, left};
+use crate::stores::wishes::{begin, end};
 use crate::{ActorEvent, Character, CharacterId, Look};
 
 /// Every character of a player, by the reference that is its body. A character has one body, and a player plays one
@@ -92,6 +93,7 @@ pub fn join<E: From<ActorEvent> + From<WorldEvent>>(
         look,
     };
     change.write(PLAYERS).insert(body, plays);
+    begin(change, body, look);
     let event = joined::Event {
         player,
         character,
@@ -132,9 +134,11 @@ fn take_out<E: From<ActorEvent>>(change: &mut Change<'_, E>, body: FormId) {
         return;
     };
     let at = change.write(POSITIONS).remove(body).unwrap_or(character.at);
+    let look = end(change, body).unwrap_or(character.look);
     let left = Character {
         player: None,
         at,
+        look,
         ..character
     };
     change.write(PLAYERS).insert(body, left);
