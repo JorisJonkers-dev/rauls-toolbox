@@ -66,7 +66,7 @@ jobs:
           --config-file "$GITHUB_WORKSPACE/.config/nextest.toml"
       - name: The tests that draw were not left out
         if: matrix.workspace == 'engine'
-        run: bash .github/scripts/drawn.sh
+        run: bash .github/scripts/drawn.sh all
       # pages.yml reads these: an item counts as covered only when its test passed on all
       # three platforms.
       - name: Upload test results (numbers only)

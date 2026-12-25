@@ -1,10 +1,17 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-only
-# After the engine tests: fails when the tests that draw were left out because no graphics driver was found. Such a run is
-# green otherwise (engine/crates/nvengine-render-wgpu/tests/picture.rs). Without a result file nothing was tested.
+# usage: drawn.sh [all], after the engine tests.
+# Fails when the tests that draw were left out because no graphics driver was found. They are one test, whose name says
+# which it was (engine/crates/nvengine-render-wgpu/tests/picture.rs), and both pass. With `all`, after a run of every
+# crate, it also fails when neither name is there.
 set -euo pipefail
-results=${1:-engine/target/nextest/ci/junit.xml}
-if [ -f "$results" ] && grep -q all_left_out_because_there_is_no_graphics_driver "$results"; then
+results=${RESULTS:-engine/target/nextest/ci/junit.xml}
+has() { [ -f "$results" ] && grep -q "$1" "$results"; }
+if has all_left_out_because_there_is_no_graphics_driver; then
   echo "::error title=Nothing was drawn::this machine has no graphics driver, so the tests that draw were left out"
+  exit 1
+fi
+if [ "${1:-}" = all ] && ! has the_made_up_world_is_in_the_picture; then
+  echo "::error title=Nothing was drawn::$results does not name the test that draws"
   exit 1
 fi

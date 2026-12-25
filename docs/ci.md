@@ -229,8 +229,9 @@ test takes about one and two minutes. The Linux machines have none, and Linux is
 December 2026 #515 passed all its checks with a fault that this test finds.
 
 The engine tests on Linux now install the software driver of Mesa first (`actions/graphics`), in pull requests, in the merge
-queue and at night, there also for the mutants. `scripts/drawn.sh` reads the results afterwards and fails when the test was
-left out all the same. With this driver and four threads the test took 11 seconds on a developer's machine.
+queue and at night, there also for the mutants. After the engine tests `scripts/drawn.sh` reads the results and fails when
+the test was left out all the same; the mutation job has no such look. With this driver and four threads the test took 11
+seconds on a developer's machine.
 
 No machine of GitHub has a graphics card, so a fault that only a real card shows is found by a person at a screen. On a
 machine of your own the test takes the driver it finds. `VK_DRIVER_FILES` with the path of `lvp_icd.x86_64.json` picks the

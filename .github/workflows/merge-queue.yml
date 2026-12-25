@@ -161,7 +161,7 @@ jobs:
             --config-file "$GITHUB_WORKSPACE/.config/nextest.toml"
       - name: The tests that draw were not left out
         if: matrix.slice.workspace == 'engine'
-        run: bash .github/scripts/drawn.sh
+        run: bash .github/scripts/drawn.sh all
 
   complete:
     # The same name as in pr.yml, so one required check covers both events.
