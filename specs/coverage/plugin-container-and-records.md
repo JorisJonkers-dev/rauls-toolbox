@@ -8,7 +8,7 @@ status: draft
 
 ## Scope
 
-The spec files of this group, counted by the rule of [the map](README.md#how-the-counts-are-made): 12 spec files, 161 claims (118 documented, 18 observed, 0 analysed, 25 hypothesis, 0 refuted). Counts, names, ids and the files' own question sentences only; what a claim says is in its spec file. Open questions are quoted from the spec files and the observation files; none is answered here.
+The spec files of this group, counted by the rule of [the map](README.md#how-the-counts-are-made): 13 spec files, 175 claims (125 documented, 18 observed, 0 analysed, 32 hypothesis, 0 refuted). Counts, names, ids and the files' own question sentences only; what a claim says is in its spec file. Open questions are quoted from the spec files and the observation files; none is answered here.
 
 ## Spec files
 
@@ -23,10 +23,11 @@ The spec files of this group, counted by the rule of [the map](README.md#how-the
 | [inflate/zlib-streams.md](../inflate/zlib-streams.md) | 8 | 5 | 2 | 0 | 1 | 0 | 1 |
 | [records/cell-world-land.md](../records/cell-world-land.md) | 27 | 21 | 1 | 0 | 5 | 0 | 6 |
 | [records/cell-world-land-oblivion.md](../records/cell-world-land-oblivion.md) | 19 | 18 | 1 | 0 | 0 | 0 | 6 |
-| [records/layouts.md](../records/layouts.md) | 15 | 0 | 3 | 0 | 12 | 0 | 0 |
+| [records/layouts.md](../records/layouts.md) | 20 | 4 | 3 | 0 | 13 | 0 | 0 |
 | [records/placed-reference.md](../records/placed-reference.md) | 12 | 7 | 0 | 0 | 5 | 0 | 4 |
 | [records/record-winner.md](../records/record-winner.md) | 9 | 9 | 0 | 0 | 0 | 0 | 4 |
-| **Total** | 161 | 118 | 18 | 0 | 25 | 0 | 42 |
+| [records/sound.md](../records/sound.md) | 9 | 3 | 0 | 0 | 6 | 0 | 4 |
+| **Total** | 175 | 125 | 18 | 0 | 32 | 0 | 46 |
 
 ## Pages cited
 
@@ -70,6 +71,13 @@ Pages the spec files of this group name in their Sources tables; the saved date 
 | fopdoc, CELL of Fallout: New Vegas | https://tes5edit.github.io/fopdoc/FalloutNV/Records/CELL.html | read 2026-12-25 | cell-world-land |
 | fopdoc, WRLD of Fallout: New Vegas | https://tes5edit.github.io/fopdoc/FalloutNV/Records/WRLD.html | read 2026-12-25 | cell-world-land |
 | fopdoc, LAND of Fallout: New Vegas | https://tes5edit.github.io/fopdoc/FalloutNV/Records/LAND.html | read 2026-12-25 | cell-world-land |
+| fopdoc, SOUN | https://tes5edit.github.io/fopdoc/Fallout3/Records/SOUN.html | read 2026-12-25 | sound |
+| GECK Wiki, GetSoundFlag | https://geckwiki.com/index.php?title=GetSoundFlag | 2026-11-21 | sound |
+| GECK Wiki, GetSoundTraitNumeric | https://geckwiki.com/index.php?title=GetSoundTraitNumeric&oldid=14011 | 2026-11-21 | sound |
+| GECK Wiki, GetSoundSourceFile | https://geckwiki.com/index.php?title=GetSoundSourceFile&oldid=30217 | 2026-11-21 | sound |
+| GECK Wiki, PlaySound3DFromPath | https://geckwiki.com/index.php?title=PlaySound3DFromPath&oldid=37648 | 2026-11-21 | sound |
+| GECK Wiki, How to Set Up a Looping Sound | https://geckwiki.com/index.php?title=How_to_Set_Up_a_Looping_Sound&oldid=37962 | 2026-11-21 | sound |
+| GECK Wiki, Weapons | https://geckwiki.com/index.php?title=Weapons | 2026-11-21 | sound |
 
 ## Observation files
 
@@ -160,15 +168,20 @@ Every bullet under "Open questions" in the spec files, by file and number, as th
 | [records/record-winner.md](../records/record-winner.md) | 2 | What becomes of a deleted version that is last, and of one that is followed by another version (claims C6 and C7)? |
 | [records/record-winner.md](../records/record-winner.md) | 3 | Does a plugin with the master flag win a placed object without naming it in ONAM (claim C9)? |
 | [records/record-winner.md](../records/record-winner.md) | 4 | Which kinds of record are the complex ones of claim C3? |
+| [records/sound.md](../records/sound.md) | 1 | Wanted for the private archive, because it probably answers claims C2, C4, C5, C7, C8 and C9. |
+| [records/sound.md](../records/sound.md) | 2 | What do the start and the stop time do? |
+| [records/sound.md](../records/sound.md) | 3 | Where does a repeating sound begin again? |
+| [records/sound.md](../records/sound.md) | 4 | What do the frequency shift, the random place, the low-frequency channel, the radius without direction and the reverb number do, and by how much? |
 
 ## Still hypothesis
 
-25 claims of this group are tagged hypothesis.
+32 claims of this group are tagged hypothesis.
 
 | Spec file | Claim ids |
 | --- | --- |
 | [esm/container.md](../esm/container.md) | C2, C3 |
 | [inflate/zlib-streams.md](../inflate/zlib-streams.md) | C8 |
-| [records/layouts.md](../records/layouts.md) | C1, C2, C3, C4, C5, C6, C7, C8, C9, C10, C11, C12 |
 | [records/cell-world-land.md](../records/cell-world-land.md) | C3, C6, C21, C26, C27 |
+| [records/layouts.md](../records/layouts.md) | C1, C2, C3, C4, C5, C6, C7, C8, C9, C10, C11, C12, C20 |
 | [records/placed-reference.md](../records/placed-reference.md) | C5, C12, C9, C10, C11 |
+| [records/sound.md](../records/sound.md) | C2, C4, C5, C7, C8, C9 |

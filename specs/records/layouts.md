@@ -11,8 +11,12 @@ status: draft
 How the subrecords of a record are read as typed fields: the primitive encodings, the shapes that build on them and the
 names of header flag bits. The records crate of the data family, with its schema, decode and encode modules and its layout data, is written from this. The container (records, groups, subrecord headers) has its own spec, `specs/esm/container.md`. What a field means in the game is not here.
 
-Every claim below is a hypothesis: the basis is the lead (the NVForever decoder and the schemas of NVForever and NVRE,
-which cite public definitions and readings of the player's own files), and no player's file was opened for this spec.
+Claims C1 to C12 are hypotheses: the basis is the lead (the NVForever decoder and the schemas of NVForever and NVRE,
+which cite public definitions and readings of the player's own files), and no player's file was opened for them. C13 to
+C15 were counted in the player's files. C16 to C19 come from the public record pages, for the records that people, their
+factions and the ground for paths need, and list the fields in the order of the bytes. C20 says where the lead knows
+more than the pages. What the fields mean is in [tasks-of-a-person](../actors/tasks-of-a-person.md),
+[factions](../actors/factions.md) and [ground-for-paths](../world/ground-for-paths.md).
 The record lane of `nvdev-systest` (`game_data_records`) decodes every record of every covered type of the player's
 plugins, counts them as in full, partial or failed, counts the fields with trailing bytes and writes the decoded
 records back; those counts are the falsifiers in practice. No layout, name or value of the game is written here.
@@ -199,3 +203,62 @@ records back; those counts are the falsifiers in practice. No layout, name or va
 - confidence: medium
 - falsified-by: A fully decoded record that encodes back to other bytes.
 
+### C16
+
+- claim: A task (PACK) has these structs. PKDT: marks of 32 bits, kind of 8 bits, one unused byte, marks for the behaviour towards others of 16 bits, marks of the kind of 16 bits, two unused bytes; the third set of marks may be absent. PSDT: month, day of the week, date and time of 8 bits each, then a duration of 32 bits. PLDT and PLD2: kind, value and radius of 32 bits each. PTDT and PTD2: kind, value, a count or distance of 32 bits each, and a float without a name. Of these PKDT and PSDT are in every task. After the other fields come three groups for the start, the end and the change, each with a marker, an idle animation, a script and a topic.
+- tag: documented
+- source: https://tes5edit.github.io/fopdoc/FalloutNV/Records/PACK.html
+- method: read 2026-12-25
+- tried: rung 1
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A PSDT of another size than 8 bytes, or a PLDT of another size than 12.
+
+### C17
+
+- claim: A mesh (NAVM) has these arrays, in this order, after its version and a DATA with the form id of the cell and five counts of 32 bits. NVVX: three floats for a corner. NVTR: 16 bytes for a triangle, which are three corner numbers and three edge numbers of 16 bits and 32 bits of marks. NVCA: numbers of 16 bits, which the page takes for triangles without being sure. NVDP: 8 bytes for a door, which are the form id of its reference, a triangle number of 16 bits and two unused bytes. NVGD: a divisor of 32 bits, two floats for the greatest distances, six floats for the box, then the lists of triangle numbers of 16 bits. NVEX: 10 bytes for a connection, which are four bytes without a name, the form id of a mesh or none, and a triangle number of 16 bits.
+- tag: documented
+- source: https://tes5edit.github.io/fopdoc/FalloutNV/Records/NAVM.html
+- method: read 2026-12-25
+- tried: rung 1
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: An NVTR whose size is no multiple of 16, or an NVEX whose size is no multiple of 10.
+
+### C18
+
+- claim: The map of all meshes (NAVI) has a version and two repeated structs. NVMI: four bytes without a name, the form id of the mesh, the form id of its cell or its worldspace, two signed numbers of 16 bits for the place in the grid of cells, and a rest without a name whose length differs. NVCI: the form id of a mesh, two lists of meshes and one of doors. The page gives neither the lengths of the lists nor what joins them. The layouts that this repository ships have no NVMI.
+- tag: documented
+- source: https://tes5edit.github.io/fopdoc/FalloutNV/Records/NAVI.html
+- method: read 2026-12-25
+- tried: rung 1
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: An NVMI whose third field is neither a cell nor a worldspace.
+
+### C19
+
+- claim: The records behind the relations of people have these structs. XNAM, in FACT and RACE: the form id of a faction or race, a signed number of 32 bits, and a reaction of 32 bits. DATA of FACT: two bytes of marks and two unused bytes. RNAM: the number of a rank in 32 bits, followed by its titles. WMI1: the form id of a REPU. DATA of REPU: one float. SNAM of a person: the form id of a faction, a rank of 8 bits, three unused bytes. AIDT of a person has 20 bytes: aggression, confidence, energy, responsibility and mood of 8 bits each, three unused bytes, 32 bits of services, the skill he teaches and its limit of 8 bits each, help and the mark for the aggro radius of 8 bits each, and the radius of 32 bits.
+- tag: documented
+- source: https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/XNAM%20(FACT,%20RACE).html
+- method: read 2026-12-25; also read https://tes5edit.github.io/fopdoc/FalloutNV/Records/FACT.html (read 2026-12-25), https://tes5edit.github.io/fopdoc/FalloutNV/Records/REPU.html (read 2026-12-25), https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/SNAM%20(CREA,%20NPC_).html (read 2026-12-25), https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/AIDT.html (read 2026-12-25)
+- tried: rung 1
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: An AIDT of another size than 20 bytes.
+
+### C20
+
+- claim: Where the shipped layouts say more than the record pages, they are right. The 32 bits of marks of a triangle are 16 bits of marks and 16 bits of cover. The marks 0x8, 0x10, 0x20 and 0x800 are deleted, no large creatures, overlapping and found. The first field of a connection is its kind (0 a border, 1 a ledge up, 2 a ledge down, 3 a border that can be switched off). NVCA lists the triangles with cover. The two lists of meshes in NVCI are those over ordinary and over preferred ground. XNDP has a triangle number of 16 bits after the mesh. The three groups at the end of a task begin with three different markers and not with the same one, and the duration of a task is in hours.
+- tag: hypothesis
+- source: lead:nvre@f77966517d914ec3c8956568763af9b1ff59608d:schemas/fnv/
+- method: compared the shipped layouts with the record pages; no player's file was opened. The request [actor-ground-link-kinds](../observations/actor-ground-link-kinds.md) asks for the part on meshes, [actor-task-schedule](../observations/actor-task-schedule.md) for the duration. The rest changes nothing that is built now and has no request
+- tried: rung 1: the record pages have these fields without a name, as other types, or not at all
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A connection with 2 as its first field whose other triangle lies higher, or a task whose second group begins with the marker of the first.

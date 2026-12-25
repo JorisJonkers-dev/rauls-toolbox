@@ -8,7 +8,7 @@ status: draft
 
 ## Scope
 
-Names or page titles of this group for which no spec file holds a claim, by the counting rule of [the map](README.md#how-the-counts-are-made). Names and titles only; what a page says is not recorded here. 46 of 84 are listed (38 have a claim).
+Names or page titles of this group for which no spec file holds a claim, by the counting rule of [the map](README.md#how-the-counts-are-made). Names and titles only; what a page says is not recorded here. 38 of 84 are listed (46 have a claim).
 
 The address is the one the manifest of the source folder records for the saved copy; the date is the day it was saved. A dash means the manifest has no row for the item.
 
@@ -37,11 +37,8 @@ Pages that a spec file cites by their saved address are no longer listed; the sp
 | Tutorials | Basic Guide: From Modeling Program to the GECK | - | 2026-11-21 | https://geckwiki.com/index.php?title=Basic_Guide:_From_Modeling_Program_to_the_GECK&oldid=35650 |
 | Tutorials | Batch Assignment | - | 2026-11-21 | https://geckwiki.com/index.php?title=Batch_Assignment&oldid=34672 |
 | Tutorials | Bethsoft Tutorial Clutter | - | 2026-11-21 | https://geckwiki.com/index.php?title=Bethsoft_Tutorial_Clutter&oldid=35637 |
-| Tutorials | Bethsoft Tutorial Finalize and Connect | - | 2026-11-21 | https://geckwiki.com/index.php?title=Bethsoft_Tutorial_Finalize_and_Connect&oldid=32819 |
 | Tutorials | Bethsoft Tutorial GECK Setup | - | 2026-11-21 | https://geckwiki.com/index.php?title=Bethsoft_Tutorial_GECK_Setup&oldid=35651 |
-| Tutorials | Bethsoft Tutorial Layout | - | 2026-11-21 | https://geckwiki.com/index.php?title=Bethsoft_Tutorial_Layout&oldid=35652 |
 | Tutorials | Bethsoft Tutorial Lighting | - | 2026-11-21 | https://geckwiki.com/index.php?title=Bethsoft_Tutorial_Lighting&oldid=16312 |
-| Tutorials | Bethsoft Tutorial Navmesh | - | 2026-11-21 | https://geckwiki.com/index.php?title=Bethsoft_Tutorial_Navmesh&oldid=38399 |
 | Tutorials | Bethsoft Tutorial Optimization | - | 2026-11-21 | https://geckwiki.com/index.php?title=Bethsoft_Tutorial_Optimization&oldid=34939 |
 | Tutorials | Bethsoft Tutorial Static Collections | - | 2026-11-21 | https://geckwiki.com/index.php?title=Bethsoft_Tutorial_Static_Collections&oldid=38886 |
 | Tutorials | Bethsoft Tutorial Traps | - | 2026-11-21 | https://geckwiki.com/index.php?title=Bethsoft_Tutorial_Traps&oldid=34657 |
@@ -52,15 +49,10 @@ Pages that a spec file cites by their saved address are no longer listed; the sp
 | Tutorials | Editing MultiBounds | - | 2026-11-21 | https://geckwiki.com/index.php?title=Editing_MultiBounds&oldid=16366 |
 | Tutorials | Export NPC Face Textures | - | 2026-11-21 | https://geckwiki.com/index.php?title=Export_NPC_Face_Textures&oldid=35997 |
 | Tutorials | How to give an NPC random but persistent clothing | - | 2026-11-21 | https://geckwiki.com/index.php?title=How_to_give_an_NPC_random_but_persistent_clothing&oldid=34728 |
-| Tutorials | How to Set Up a Looping Sound | - | 2026-11-21 | https://geckwiki.com/index.php?title=How_to_Set_Up_a_Looping_Sound&oldid=37962 |
 | Tutorials | Interior Emittance | - | 2026-11-21 | https://geckwiki.com/index.php?title=Interior_Emittance&oldid=23399 |
 | Tutorials | MCM Extender | - | 2026-11-21 | https://geckwiki.com/index.php?title=MCM_Extender&oldid=40727 |
-| Tutorials | Navmesh Creation Workflow | - | 2026-11-21 | https://geckwiki.com/index.php?title=Navmesh_Creation_Workflow&oldid=37175 |
-| Tutorials | Navmesh Disabling | - | 2026-11-21 | https://geckwiki.com/index.php?title=Navmesh_Disabling&oldid=40190 |
-| Tutorials | NavMesh Generation | - | 2026-11-21 | https://geckwiki.com/index.php?title=NavMesh_Generation&oldid=34458 |
 | Tutorials | Object palette | - | 2026-11-21 | https://geckwiki.com/index.php?title=Object_palette&oldid=35690 |
 | Tutorials | Occlusion Culling | - | 2026-11-21 | https://geckwiki.com/index.php?title=Occlusion_Culling&oldid=35003 |
-| Tutorials | Pathing Tests | - | 2026-11-21 | https://geckwiki.com/index.php?title=Pathing_Tests&oldid=16260 |
 | Tutorials | Toggling Objects Tutorial | - | 2026-11-21 | https://geckwiki.com/index.php?title=Toggling_Objects_Tutorial&oldid=8016 |
 | Tutorials | TTW Mod Conversion Package and Guidelines | - | 2026-11-21 | https://geckwiki.com/index.php?title=TTW_Mod_Conversion_Package_and_Guidelines&oldid=38484 |
 | Tutorials | Tutorial: Understanding XML | - | 2026-11-21 | https://geckwiki.com/index.php?title=Tutorial:_Understanding_XML&oldid=37201 |
