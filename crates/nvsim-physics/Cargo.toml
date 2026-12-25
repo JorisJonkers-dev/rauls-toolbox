@@ -14,6 +14,7 @@ role = "domain"
 [dependencies]
 nvdata-land = { path = "../nvdata-land" }
 nvdata-resolve = { path = "../nvdata-resolve" }
+nvsim-core = { path = "../nvsim-core" }
 parry3d.workspace = true
 workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
 

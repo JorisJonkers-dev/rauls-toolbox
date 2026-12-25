@@ -2,14 +2,18 @@
 
 //! What the tests of this crate share: a made-up world, and a body that goes through it.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use nvdata_land::heights::{CellHeights, decode_vhgt};
 use nvdata_land::write::{Heights, encode_vhgt};
 use nvdata_resolve::FormId;
 
+use crate::SolidsCache;
 use crate::cell::CellKey;
-use crate::solids::Thing;
+use crate::mover::{Body, Wish, step_body};
+use crate::rules::Rules;
+use crate::solids::{Contents, Solids, Thing};
 
 /// The worldspace of these tests.
 pub const WORLD: FormId = FormId::MAX;
@@ -33,6 +37,74 @@ pub fn block(local: u32, low: [f32; 3], high: [f32; 3]) -> Thing {
         turn: [0.0, 0.0, 0.0, 1.0],
         low,
         high,
+    }
+}
+
+/// What is in the cells of a world.
+#[derive(Default)]
+pub struct World {
+    pub cells: BTreeMap<CellKey, Contents>,
+    pub rules: Rules,
+}
+
+impl World {
+    /// One cell with this land and these things, whose corner is at zero.
+    pub fn new(land: Option<Arc<CellHeights>>, things: &[Thing]) -> Self {
+        Self::default().with([0, 0], land, things)
+    }
+
+    /// Flat land at the height 0 with these things on it.
+    pub fn flat(things: &[Thing]) -> Self {
+        Self::new(Some(land(|_, _| 0.0)), things)
+    }
+
+    pub fn with(
+        mut self,
+        grid: [i32; 2],
+        land: Option<Arc<CellHeights>>,
+        things: &[Thing],
+    ) -> Self {
+        let things = things.into();
+        self.cells.insert(at(grid), Contents { land, things });
+        self
+    }
+
+    pub fn solids(&self, at: [f32; 3]) -> Vec<Arc<Solids>> {
+        let cell = CellKey::at(WORLD, false, at).unwrap();
+        let contents = |cell| self.cells.get(&cell).cloned().unwrap_or_default();
+        SolidsCache::new().around(cell, contents)
+    }
+
+    /// The height of the ground.
+    pub fn ground(&self, at: [f32; 3]) -> Option<f32> {
+        let solids = self.solids(at);
+        solids.iter().find_map(|solids| solids.ground_below(at))
+    }
+
+    pub fn step(&self, body: Body, wish: Wish) -> Body {
+        let solids = self.solids(body.at);
+        step_body(body, wish, &self.rules, 1.0 / 60.0, &solids)
+    }
+
+    /// Every place of a body that goes one way for so many ticks.
+    pub fn go(&self, body: Body, walk: [f32; 2], ticks: usize) -> Vec<Body> {
+        let jump = false;
+        let wish = Wish { walk, jump };
+        let steps = std::iter::successors(Some(body), |body| Some(self.step(*body, wish)));
+        steps.skip(1).take(ticks).collect()
+    }
+
+    /// Where a body is after that.
+    pub fn after(&self, body: Body, walk: [f32; 2], ticks: usize) -> Body {
+        *self.go(body, walk, ticks).last().unwrap()
+    }
+
+    /// A body that was put here and has come to rest.
+    pub fn resting(&self, at: [f32; 3]) -> Body {
+        let motion = crate::Motion::default();
+        let body = self.after(Body { at, motion }, [0.0; 2], 300);
+        assert!(body.motion.on_ground, "{body:?}");
+        body
     }
 }
 

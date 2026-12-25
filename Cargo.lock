@@ -2750,6 +2750,7 @@ dependencies = [
  "nvdata-land",
  "nvdata-resolve",
  "nvdata-testkit",
+ "nvsim-core",
  "parry3d",
  "workspace-hack",
 ]

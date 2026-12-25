@@ -48,7 +48,7 @@ impl SolidsCache {
         self.held().late
     }
 
-    /// The solids of a cell and of the cells around it, in the order that the mover wants.
+    /// The solids of a cell and of the cells around it, in the order that [`step_body`](crate::step_body) wants.
     /// `contents` says what is in a cell now.
     pub fn around(
         &self,
