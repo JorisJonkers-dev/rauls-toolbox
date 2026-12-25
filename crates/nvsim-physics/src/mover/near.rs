@@ -70,11 +70,7 @@ impl Near<'_> {
     }
 
     pub(super) fn line(&self, feet: Vector) -> Segment {
-        let Rules { height, radius, .. } = *self.rules;
-        Segment::new(
-            feet + Vector::Z * radius,
-            feet + Vector::Z * (height - radius).max(radius),
-        )
+        line(self.rules, feet)
     }
 
     /// Everything that is nearer to a body than `reach` from the line in its middle, in the order of the pieces.
@@ -93,13 +89,7 @@ impl Near<'_> {
     /// the way out is a little askew. When the body is as near to the plane of the side as to its edge, it touches the
     /// side. Otherwise the edge that two triangles of one steep slope share would be a place to stand on.
     pub(super) fn faces(&self, piece: &Piece, touch: &Touch) -> Vector {
-        let least = (self.kept() - CLOSE) / touch.distance;
-        let sides = piece.sides().into_iter();
-        let nearest =
-            sides.max_by(|one, other| one.dot(touch.out).total_cmp(&other.dot(touch.out)));
-        nearest
-            .filter(|side| side.dot(touch.out) >= least)
-            .unwrap_or(touch.out)
+        faces(piece, touch, self.kept())
     }
 
     /// What a body meets first on a straight way, or nothing when the way is free. A piece in which its middle already is
@@ -115,7 +105,7 @@ impl Near<'_> {
         let mut first: Option<Hit> = None;
         for (piece, bounds) in &self.pieces {
             if bounds.intersects(&swept) {
-                let hit = self.meets(feet, ahead, length, piece);
+                let hit = self.meets(feet, ahead, length, piece, self.kept());
                 // Of two that are met at once it is the nearer one: the side of a thing and not its edge.
                 let order = |hit: &Hit| (hit.gone, hit.touch.distance);
                 first = match (first, hit) {
@@ -127,7 +117,7 @@ impl Near<'_> {
         first
     }
 
-    /// Where a body meets a piece before `end`.
+    /// Where a body meets a piece before `end`, when it keeps `kept` away from it.
     ///
     /// A piece is convex. So all of it lies behind the plane through its nearest point, and nothing can happen before the
     /// body comes to that plane. It goes there, looks again, and is never too far.
@@ -135,11 +125,18 @@ impl Near<'_> {
     /// A piece counts only when the way leads into it. Two triangles of one slope share an edge, and whoever goes along
     /// the slope touches that edge of the next one. He would hang on it. So the way is followed on to where the piece is
     /// nearer than it may be, and when it never is, there is nothing to meet.
-    fn meets(&self, feet: Vector, ahead: Vector, end: f32, piece: &Piece) -> Option<Hit> {
+    pub(super) fn meets(
+        &self,
+        feet: Vector,
+        ahead: Vector,
+        end: f32,
+        piece: &Piece,
+        kept: f32,
+    ) -> Option<Hit> {
         let mut gone = 0.0;
         let mut hit = None;
         for _ in 0..TRIES {
-            let reach = self.kept() + (end - gone) + CLOSE;
+            let reach = kept + (end - gone) + CLOSE;
             let Gap::At(touch) = gap(&self.line(feet + ahead * gone), piece, reach) else {
                 return None;
             };
@@ -147,9 +144,9 @@ impl Near<'_> {
             if nearer <= SIDEWAYS {
                 return None;
             }
-            let free = touch.distance - self.kept();
+            let free = touch.distance - kept;
             if free <= CLOSE {
-                let faces = self.faces(piece, &touch);
+                let faces = faces(piece, &touch, kept);
                 hit = hit.or(Some(Hit { gone, touch, faces }));
             }
             let free = if hit.is_some() { free + CLOSE } else { free };
@@ -164,13 +161,32 @@ impl Near<'_> {
         // It comes nearer and nearer, and less each time. Here is as good as there.
         let touch = || match gap(&self.line(feet + ahead * gone), piece, f32::MAX) {
             Gap::At(touch) => {
-                let faces = self.faces(piece, &touch);
+                let faces = faces(piece, &touch, kept);
                 Some(Hit { gone, touch, faces })
             }
             Gap::Far | Gap::Inside => None,
         };
         hit.or_else(touch)
     }
+}
+
+/// The line in the middle of a body whose feet are there.
+pub(super) fn line(rules: &Rules, feet: Vector) -> Segment {
+    let Rules { height, radius, .. } = *rules;
+    Segment::new(
+        feet + Vector::Z * radius,
+        feet + Vector::Z * (height - radius).max(radius),
+    )
+}
+
+/// See [`Near::faces`].
+fn faces(piece: &Piece, touch: &Touch, kept: f32) -> Vector {
+    let least = (kept - CLOSE) / touch.distance;
+    let sides = piece.sides().into_iter();
+    let nearest = sides.max_by(|one, other| one.dot(touch.out).total_cmp(&other.dot(touch.out)));
+    nearest
+        .filter(|side| side.dot(touch.out) >= least)
+        .unwrap_or(touch.out)
 }
 
 /// How far a piece is from the line in the middle of a body, up to `reach`.

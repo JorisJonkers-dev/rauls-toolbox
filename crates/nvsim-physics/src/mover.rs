@@ -3,6 +3,7 @@
 //! [`step_body`]: where a body is one tick later.
 
 mod near;
+mod out;
 
 use std::sync::Arc;
 
@@ -13,12 +14,11 @@ use crate::motion::Motion;
 use crate::rules::Rules;
 use crate::solids::{Piece, Solids};
 use near::{CLOSE, Gap, Hit, Near, SKIN, Touch};
+use out::Far;
 
 /// How often a way is bent by what is met on it in one tick. What is left of it after that is not gone.
 const TURNS: usize = 6;
-/// How often a body is pushed out of what it is in, in one tick.
-const PUSHES: usize = 8;
-/// A push further than this ends the tick, because what is around the new place is not known yet.
+/// A push further than this ends the tick, and what is around the new place has to be looked at first.
 const FAR_PUSH: f32 = 1.0;
 /// How far upwards the way from a thing to a body has to point so that the thing holds it. A body that comes up a stair
 /// first touches the edge of a step far out on its round lower half, so this is little.
@@ -83,10 +83,15 @@ pub fn step_body(
         flat: rules.flat(),
         near,
     };
-    let start = mover.out_of_things();
-    let (end, motion) = if start.length() > FAR_PUSH {
-        (start, Motion::default())
+    let start = mover.near.out_of_things();
+    let is_far = start.length() > FAR_PUSH;
+    let eye = body.at;
+    let far = Far { eye, rules, solids };
+    let (end, motion) = if let Some(end) = is_far.then(|| far.out()).flatten() {
+        (end, Motion::default())
     } else {
+        // Whom no way leads out for stays, and can walk out.
+        let start = if is_far { Vector::ZERO } else { start };
         let stand = body.motion.on_ground.then(|| mover.settle(start)).flatten();
         match stand {
             Some(stand) if !wish.jump => mover.walk(stand),
@@ -160,13 +165,18 @@ fn near<'a>(
     let side = rules.radius + go + x + y + 2.0 * FAR_PUSH;
     let most = z + (rules.pull * seconds + rules.jump_speed()) * seconds;
     let up = most + rules.step + 2.0 * FAR_PUSH;
-    let around = Aabb::new(
+    let area = Aabb::new(
         Vector::new(-side, -side, -up),
         Vector::new(side, side, up + rules.height),
     );
+    around(eye, &area, rules, solids)
+}
+
+/// Every piece in an area, seen from `eye`.
+fn around<'a>(eye: [f32; 3], area: &Aabb, rules: &'a Rules, solids: &[Arc<Solids>]) -> Near<'a> {
     let mut pieces = Vec::new();
     for solids in solids {
-        solids.near(eye, &around, &mut pieces);
+        solids.near(eye, area, &mut pieces);
     }
     let pieces = pieces.into_iter().map(|piece| (piece, piece.bounds()));
     Near {
@@ -185,53 +195,6 @@ struct Mover<'a> {
 }
 
 impl Mover<'_> {
-    /// Where the body is after everything in it has pushed it out, the deepest thing first. When there is no place without
-    /// anything in it, it is the best one that was found, which can be where it was.
-    fn out_of_things(&self) -> Vector {
-        let mut at = Vector::ZERO;
-        let (mut best, mut depth) = (at, f32::MAX);
-        for _ in 0..=PUSHES {
-            let pushes = self.near.touching(at, self.near.rules.radius + SKIN / 2.0);
-            let pushes = pushes.map(|(piece, gap)| match gap {
-                Gap::At(touch) => (
-                    self.near.rules.radius - touch.distance,
-                    touch.out * (self.near.kept() - touch.distance),
-                ),
-                Gap::Far | Gap::Inside => {
-                    let out = self.way_out(at, piece);
-                    (out.length(), out)
-                }
-            });
-            let Some((deepest, push)) = pushes.max_by(|one, other| one.0.total_cmp(&other.0))
-            else {
-                return at;
-            };
-            if deepest < depth {
-                (best, depth) = (at, deepest);
-            }
-            at += push;
-        }
-        best
-    }
-
-    /// The shortest way out of a piece in which the middle of the body is: over the side to which it is nearest. Ground
-    /// pushes straight up, so that nobody comes out of a hill beside it.
-    fn way_out(&self, at: Vector, piece: &Piece) -> Vector {
-        let line = self.near.line(at);
-        let ways = piece.sides().map(|side| {
-            let deepest = piece.behind(side, line.a).max(piece.behind(side, line.b));
-            (deepest + self.near.kept(), side)
-        });
-        let nearest = ways
-            .into_iter()
-            .min_by(|one, other| one.0.total_cmp(&other.0));
-        let (way, side) = nearest.expect("a piece has sides");
-        match piece {
-            Piece::Ground(_) => Vector::Z * (way / side.z),
-            Piece::Block(..) => side * way,
-        }
-    }
-
     /// Which way the thing faces that holds a body here, when one does: what is flat enough to stand on, by its side or by
     /// the round lower half of the body on it. `least` says how far upwards the way from it to the body points at least.
     fn floor(&self, at: Vector, least: f32) -> Option<Vector> {
