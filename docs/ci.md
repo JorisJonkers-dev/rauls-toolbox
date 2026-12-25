@@ -21,6 +21,7 @@ reasons are in section 11 of [PLAN.md](PLAN.md).
 | `workflows/pages.yml` | A push to `main`, daily at 05:17 UTC, a change of a release, or by hand | Builds and deploys [the site](features/site.md); see [The site](#the-site). It does not use `workflow_run`, which zizmor refuses. |
 | `workflows/release.yml` | Weekly, or by hand | Opens one combined release pull request |
 | `workflows/release-labels.yml` | An issue gets or loses a milestone | Copies the milestone to the label `release:<product>-<version>`: `Raul 0.1` becomes `release:raul-0.1`. Any other `release:` label is taken off. It checks out nothing and may write issues only |
+| `actions/graphics` | Used by the engine tests | A software graphics driver on Linux; see [The tests that draw](#the-tests-that-draw) |
 | `actions/setup` | Used by the others | Pinned tools, the Cargo cache, and the compiler cache for a job that asks for it |
 | `actions/window` | Pull requests and the merge queue | Format, Clippy and tests of Raul's window, and with `program` the window itself |
 | `rulesets/main.json` | Applied on 2026-12-15 | The rules for `main` |
@@ -187,11 +188,28 @@ Run A took 21 min 30 s and run B 30 min 46 s, because the macOS jobs waited 3 to
 machines that other groups held. No other job waited longer than half a minute. The longest jobs are now the root tests on
 Windows. A cache cannot help them any further: they compile no package of others, only our own crates, and those build
 faster [without optimisation](#our-own-crates-without-optimisation). One job of run A was refused its cache
-([why](#why-only-the-fuzz-targets-use-sccache)). Neither change is in these numbers. Measure again when both are on `main`.
+([why](#why-only-the-fuzz-targets-use-sccache)).
+
+Both changes are in the next five runs, from 20:09 to 20:36 UTC on the same day (51841340097, 51841408445, 51842071412,
+51844504277, 51844506593). They took 33, 35, 27, 14 and 21 minutes. Middle value in minutes, and the highest in brackets:
+
+| Job | Waited for a machine | Worked |
+| --- | --- | --- |
+| Engine tests on Linux, macOS, Windows | 0, 13 (23), 0 | 3 (3), 3 (3), 4 (5) |
+| Root tests on Linux, two parts | 0 | 7 (9), 8 (9) |
+| Root tests on macOS, two parts | 7 (20), 9 (17) | 7 (7), 6 (7) |
+| Root tests on Windows, three parts | 0 | 7 (8), 6 (7), 7 (8) |
+| Window on Linux, macOS, Windows | 0, 11 (25), 0 | 11 (15), 11 (13), 15 (17), all without their cache |
+| Clippy, engine and root | 0 | 5 (5), 5 (5) |
+| Front end | 0 | 10 (12), without its cache |
+
+A run needs 27 minutes of macOS machines in place of 53, and 38 of Windows in place of 86. The window should take off
+another 7 and 10: its cache and that of the front end were missing by [a fault of ours](#a-cache-that-was-never-saved). What
+is left is the wait for macOS, and only [more machines](#what-only-the-owner-can-change) or fewer runs shorten it.
 
 A run still asks for four macOS machines, two of them for the root tests. One machine for those would not help. By an
-estimate from the times above, with all three changes the last macOS job of a single group ends after 6 minutes with four
-machines and after 10 with three. With five groups at once it is 20 minutes against 22.
+estimate from the times above, the last macOS job of a single group ends after 6 minutes with four machines and after 10
+with three. With five groups at once it is 20 minutes against 22.
 
 Three things followed from the first measurement:
 
@@ -202,6 +220,22 @@ Three things followed from the first measurement:
   that no other run can read, which pushed out what `main` had saved. Only a run on `main` writes now.
 - **Only a run on `main` can fill the cache of the fuzz targets**, so the nightly run has the job as well. The same holds
   for the front end, and for the window since #463.
+
+### The tests that draw
+
+`engine/crates/nvengine-render-wgpu/tests/picture.rs` draws a made-up world and looks at the pixels. Where it finds no
+graphics driver it leaves everything out and passes. The macOS and Windows machines of GitHub have a driver, and there the
+test takes about one and two minutes. The Linux machines have none, and Linux is the only system of a pull request. So on 25
+December 2026 #515 passed all its checks with a fault that this test finds.
+
+The engine tests on Linux now install the software driver of Mesa first (`actions/graphics`), in pull requests, in the merge
+queue and at night, there also for the mutants. After the engine tests `scripts/drawn.sh` reads the results and fails when
+the test was left out all the same; the mutation job has no such look. With this driver the test took 57 seconds on a
+machine of GitHub (51848019052), and 11 seconds with four threads of a developer's machine.
+
+No machine of GitHub has a graphics card, so a fault that only a real card shows is found by a person at a screen. On a
+machine of your own the test takes the driver it finds. `VK_DRIVER_FILES` with the path of `lvp_icd.x86_64.json` picks the
+software driver of Mesa.
 
 ### What only the owner can change
 
@@ -470,10 +504,21 @@ lock file of the root workspace, the engine or the window. It counts the package
 new and changed ones, and those that depend on them. From 20 on it builds that workspace on all three systems and saves the
 result, which costs one macOS machine for each workspace. Of the 60 merges before #463 four were that large, among them
 #442 (132 packages) and #449 (78). A change of the toolchain or of the setup action can give every cache a new name, so
-then all three are filled. It can also be started by hand, on `main`.
+then all are filled. It can also be started by hand, on `main`. The front end builds a part of the root workspace on Linux
+alone and is filled together with it.
 
 It does not see a feature that is switched on in a manifest without a change of the lock file. And when it fails, the caches
 stay as they were. Both last until the next night at most.
+
+### A cache that was never saved
+
+From #489 until #463 the window and the front end compiled everything in every run, and `caches.yml` ended green all the
+while. rust-cache saves in a step after the job. The setup action gave it `save-if` with a look at its own input
+`cache-save`. The window and the front end are actions that use the setup action, and for them GitHub reads `inputs` in that
+later step from the outer action, where there is no such input. So the condition was false, and nothing said so: the step
+ends after a fifth of a second. Jobs that use the setup action themselves were not hit. The condition now stops only at a
+plain "false". After a change of these actions, look at the list of caches (`gh cache list --key v0-rust-window`) and not at
+the colour of the run.
 
 ### What the store holds
 

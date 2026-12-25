@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name: A graphics driver
+description: >-
+  Mesa's software driver for Vulkan, for the tests that draw. A Linux machine of GitHub has no driver, and then those tests
+  are left out. The macOS and Windows machines have one.
+
+runs:
+  using: composite
+  steps:
+    - if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        sudo apt-get update -q
+        sudo apt-get install -qy --no-install-recommends mesa-vulkan-drivers libvulkan1

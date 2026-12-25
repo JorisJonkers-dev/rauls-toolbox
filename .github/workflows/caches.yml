@@ -47,7 +47,7 @@ jobs:
         run: |
           import json, os, subprocess, tomllib
 
-          LOCKS = {"root": "Cargo.lock", "engine": "engine/Cargo.lock", "window": "apps/raul-desktop/Cargo.lock"}
+          LOCKS = {"root": "Cargo.lock", "engine": "engine/Cargo.lock", "window": "apps/raul-desktop/Cargo.lock", "front-end": "Cargo.lock"}
           MAKING = ["rust-toolchain.toml", ".cargo/config.toml", ".github/actions/setup", ".github/workflows/caches.yml"]
           before = os.environ["BEFORE"]
 
@@ -101,6 +101,9 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
         workspace: ${{ fromJSON(needs.plan.outputs.workspaces) }}
+        exclude:
+          - { os: macos-latest, workspace: front-end }
+          - { os: windows-latest, workspace: front-end }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -111,10 +114,13 @@ jobs:
           cache-key: ${{ matrix.workspace }}
       # The cache keeps the dependencies and none of our own crates. So these are built without optimisation, and the
       # integration tests, which need no other dependencies, are left out.
-      - if: matrix.workspace != 'window'
+      - if: matrix.workspace == 'root' || matrix.workspace == 'engine'
         shell: bash
         working-directory: ${{ matrix.workspace == 'engine' && 'engine' || '.' }}
         run: cargo test --workspace --lib --bins --no-run --locked --profile ci --config profile.ci.opt-level=0
+      # All that the front-end job builds with Cargo.
+      - if: matrix.workspace == 'front-end'
+        run: cargo xtask ui-schema --check
       - if: matrix.workspace == 'window'
         uses: ./.github/actions/window
         with:

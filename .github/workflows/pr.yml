@@ -238,6 +238,8 @@ jobs:
         with:
           tools: ${{ env.NEXTEST }}
           cache-key: ${{ matrix.slice.workspace }}
+      - if: env.AFFECTED == 'true' && matrix.slice.workspace == 'engine'
+        uses: ./.github/actions/graphics
       - name: Tests of the affected crates
         if: env.AFFECTED == 'true'
         working-directory: ${{ env.DIR }}
@@ -256,6 +258,9 @@ jobs:
           cargo nextest run "${packages[@]}" --tests --cargo-profile ci --profile ci \
             --config "$RUNNER_TEMP/unoptimised.toml" \
             --config-file "$GITHUB_WORKSPACE/.config/nextest.toml" --no-tests=pass
+      - name: The tests that draw were not left out
+        if: env.AFFECTED == 'true' && matrix.slice.workspace == 'engine'
+        run: bash .github/scripts/drawn.sh
       - name: Upload test results (numbers only)
         if: always() && env.AFFECTED == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
