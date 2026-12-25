@@ -362,7 +362,7 @@ fn manifest_findings(
             "stage.interrupted",
             Severity::Warning,
             profile,
-            "a staging run stopped half way, so the Staging tree may be part old and part new; run `nvmod stage`, which puts it right",
+            "a staging run stopped half way, so the Staging tree may be part old and part new; run `raul profile stage`, which puts it right",
         ));
     }
     match manifest {
@@ -370,7 +370,7 @@ fn manifest_findings(
             "stage.missing",
             Severity::Info,
             profile,
-            "no Staging tree has been built for this profile; run `nvmod stage`",
+            "no Staging tree has been built for this profile; run `raul profile stage`",
         )),
         Some(m) if m.copied > 0 => findings.push(Finding::new(
             "stage.degraded",
@@ -393,7 +393,7 @@ fn unswept_finding(profile: &str, count: usize) -> Finding {
         Severity::Warning,
         profile,
         format!(
-            "{count} path(s) of the Staging tree differ from what was built (a program wrote, replaced or removed them); run `nvmod sweep` to take the output into Overwrite and put the Mods' files back"
+            "{count} path(s) of the Staging tree differ from what was built (a program wrote, replaced or removed them); run `raul mods overwrite sweep` to take the output into Overwrite and put the Mods' files back"
         ),
     )
 }

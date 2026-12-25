@@ -504,7 +504,7 @@ fn every_page_shows_the_instance_of_the_settings_file() {
         ("mods", "1 of 2 enabled"),
         ("load", "FalloutNV.esm"),
         ("game", "Field of view"),
-        ("far", "No LOD yet"),
+        ("far", "Something else comes first"),
         ("vers", "No saved version yet"),
         ("colls", "Collections"),
         ("system", "Engine of"),
@@ -653,4 +653,128 @@ fn a_key_that_is_typed_is_where_keys_are_kept_and_nowhere_else() {
         refused.contains("no job"),
         "a request cannot save one: {refused}"
     );
+}
+
+/// One record of a made-up plugin, with its fields.
+fn record(signature: [u8; 4], id: u32, fields: &[([u8; 4], Vec<u8>)]) -> Vec<u8> {
+    let mut data = Vec::new();
+    for (name, bytes) in fields {
+        data.extend(name);
+        data.extend(u16::try_from(bytes.len()).unwrap().to_le_bytes());
+        data.extend(bytes);
+    }
+    let mut record = signature.to_vec();
+    record.extend(u32::try_from(data.len()).unwrap().to_le_bytes());
+    record.extend(u32::from(signature == *b"TES4").to_le_bytes());
+    record.extend(id.to_le_bytes());
+    record.extend([0; 8]);
+    record.extend(data);
+    record
+}
+
+/// One group of a made-up plugin, with what is in it.
+fn group(kind: u32, label: [u8; 4], inside: &[Vec<u8>]) -> Vec<u8> {
+    let inside = inside.concat();
+    let mut group = b"GRUP".to_vec();
+    group.extend(u32::try_from(inside.len() + 24).unwrap().to_le_bytes());
+    group.extend(label);
+    group.extend(kind.to_le_bytes());
+    group.extend([0; 8]);
+    group.extend(inside);
+    group
+}
+
+/// A made-up plugin with nothing in it but its header.
+fn empty_plugin() -> Vec<u8> {
+    let head = [1.34_f32.to_le_bytes(), [0; 4], 0x800_u32.to_le_bytes()].concat();
+    record(*b"TES4", 0, &[(*b"HEDR", head)])
+}
+
+/// A made-up world of one cell: a flat land at the height 128.
+fn small_world() -> Vec<u8> {
+    let (world, cell) = (0x800_u32, 0x801_u32);
+    let heights = [16_f32.to_le_bytes().to_vec(), vec![0; 33 * 33 + 3]].concat();
+    let land = [(*b"DATA", vec![1, 0, 0, 0]), (*b"VHGT", heights)];
+    let land = group(9, cell.to_le_bytes(), &[record(*b"LAND", 0x802, &land)]);
+    let place = [(*b"DATA", vec![0]), (*b"XCLC", vec![0; 12])];
+    let cells = [
+        record(*b"CELL", cell, &place),
+        group(6, cell.to_le_bytes(), &[land]),
+    ];
+    let block = group(4, [0; 4], &[group(5, [0; 4], &cells)]);
+    let name = [(*b"EDID", b"SmallWorld\0".to_vec())];
+    let worlds = [
+        record(*b"WRLD", world, &name),
+        group(1, world.to_le_bytes(), &[block]),
+    ];
+    [empty_plugin(), group(0, *b"WRLD", &worlds)].concat()
+}
+
+#[test]
+#[ignore = "needs a screen and the web view: docs/features/desktop-window.md has the command"]
+fn a_profile_that_was_never_put_together_is_sorted_and_gets_lod_by_clicks_alone() {
+    let window = Window::open();
+    // What curl says without a connection, so that nothing here reaches the net.
+    let curl = window.file("bin/curl");
+    std::fs::write(&curl, "#!/bin/sh\nexit 6\n").unwrap();
+    let mode = std::os::unix::fs::PermissionsExt::from_mode(0o755);
+    std::fs::set_permissions(&curl, mode).unwrap();
+    let profile = window.file("instance/profiles/Default");
+    let hills = window.file("instance/mods/Hills");
+    std::fs::create_dir(&hills).unwrap();
+    std::fs::write(window.file("game/Data/FalloutNV.esm"), empty_plugin()).unwrap();
+    std::fs::write(hills.join("Hills.esm"), small_world()).unwrap();
+    std::fs::write(profile.join("modlist.txt"), "+Hills\n-Lantern\n+Rain\n").unwrap();
+    for name in ["Patch.esm", "Base.esm"] {
+        std::fs::write(hills.join(name), empty_plugin()).unwrap();
+    }
+    let order = profile.join("loadorder.txt");
+    for list in ["plugins.txt", "loadorder.txt"] {
+        let names = "FalloutNV.esm\nHills.esm\nPatch.esm\nBase.esm\n";
+        std::fs::write(profile.join(list), names).unwrap();
+    }
+    // The test gives rules of its own, which are not the ones that Raul fetches. All else is what the page asks for.
+    let rules = window.file("rules.yaml");
+    std::fs::write(
+        &rules,
+        "plugins:\n  - {name: Patch.esm, after: [Base.esm]}\n",
+    )
+    .unwrap();
+    let script = "const [rules, send] = [arguments[0], window.fetch];\
+                  window.fetch = (to, how) => {\
+                    const sent = String(to).endsWith('/start') ? JSON.parse(how.body) : null;\
+                    if (!['sort', 'sort_check'].includes(sent?.ask.job) || !sent.ask.request) return send(to, how);\
+                    sent.ask.request.masterlist = rules;\
+                    return send(to, { ...how, body: JSON.stringify(sent) }) }; done()";
+    window.script(script, &json!([rules]));
+
+    window.page("far", "Something else comes first");
+    window.page("load", "Load order");
+    window.press("button", "Sort…");
+    window.sees("[role=dialog]", "has no Staging tree");
+    let tree = window.file("instance/staging/Default/data");
+    window.press(
+        "[role=dialog] button",
+        "Build the Staging tree of a Profile",
+    );
+    window.sees("[role=dialog]", "After it you are asked: Sort");
+    assert!(!tree.exists(), "nothing is done without a yes");
+    window.press("[role=dialog] button", "Go on");
+    window.sees("[role=dialog]", "Patch.esm");
+    assert!(tree.is_dir());
+    let sorted = || {
+        let order = std::fs::read_to_string(&order).unwrap();
+        order.find("Base.esm").unwrap() < order.find("Patch.esm").unwrap()
+    };
+    assert!(!sorted(), "a plan changes nothing");
+    window.press("[role=dialog] button", "Sort");
+    wait("the sorted Load order", || sorted().then_some(()));
+
+    window.page("far", "Not built");
+    window.press("[data-tour=lod-build]", "Build LOD");
+    window.sees("[role=dialog]", "Build the LOD?");
+    window.press("[role=dialog] button", "Build");
+    window.sees("[data-tour=lod-build]", "Rebuild");
+    window.press("button", "Check now");
+    window.sees(".ui-row", "Terrain");
 }

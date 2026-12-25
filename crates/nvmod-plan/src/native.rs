@@ -177,7 +177,7 @@ pub fn prepare_run_dir(instance: &NvmodInstance, profile: &str) -> Result<Native
 #[must_use]
 pub fn log_header(native: &Native, profile: &str, env_note: &str) -> String {
     format!(
-        "# nvmod run {}\n# build: {}\n# profile: {profile}\n# run folder: {}\n# host: {} {}; session: {}\n# {env_note}\n",
+        "# run {}\n# build: {}\n# profile: {profile}\n# run folder: {}\n# host: {} {}; session: {}\n# {env_note}\n",
         native
             .log
             .file_stem()

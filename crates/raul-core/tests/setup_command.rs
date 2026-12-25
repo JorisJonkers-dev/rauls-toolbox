@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: rauls-trusty-toolbox/raul-core
 //! `setup::execute`: the event stream the setup wizard reads, a dry run, a failed run that rolls back or is kept, a
-//! resume from the journal alone, a restart, and the takeover of an `nvmod setup` state. Synthetic fixtures only.
+//! resume from the journal alone, a restart, and the takeover of a setup of the old `nvmod`. Synthetic fixtures only.
 
 use raul_testkit::{covers, ids};
 use std::fs;

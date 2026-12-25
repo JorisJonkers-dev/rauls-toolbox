@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "ListReport",
-  "description": "`nvmod downloads list --json`.",
+  "description": "`raul mods downloads list --json`.",
   "type": "object",
   "properties": {
     "archives": {

@@ -78,7 +78,7 @@ fn a_header_cut_short_is_refused() {
 
 #[test]
 fn counts_that_do_not_fit_are_said_in_the_words_the_callers_show() {
-    // `nvmod conflicts` prints this sentence (its golden file holds it).
+    // `raul mods conflicts` prints this sentence (its golden file holds it).
     let bytes = BsaBuilder::new().file("a/b.txt", &[1, 2, 3, 4]).build();
     assert_eq!(
         read_bytes(&bytes[..40]),

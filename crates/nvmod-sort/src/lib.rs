@@ -74,12 +74,8 @@ pub struct Applied {
     pub stamped: usize,
     /// Of those, files whose hard link was replaced by a copy first.
     pub detached: usize,
-    /// The journal `nvmod rollback` uses; `None` when nothing needed to change.
+    /// The journal `raul instance undo` uses; `None` when nothing needed to change.
     pub journal: Option<String>,
-}
-
-fn refuse<T>(text: impl Into<String>) -> Result<T, Error> {
-    Err(Error::Refused(text.into()))
 }
 
 /// The plugins of `profile_dir` in `loadorder.txt` order (or `plugins.txt` order when there is no
@@ -94,17 +90,10 @@ pub fn read_slots(profile_dir: &Path) -> Result<Vec<Slot>, Error> {
 /// The `Data` folder of the Staging tree of `profile`.
 ///
 /// # Errors
-/// `Refused`, telling the user to run `nvmod stage`, when the tree does not exist.
+/// `Refused` when the tree does not exist.
 pub fn staging_data(instance: &NvmodInstance, profile: &str) -> Result<PathBuf, Error> {
-    let data = instance.staging_dir(profile).join("data");
-    if data.is_dir() {
-        Ok(data)
-    } else {
-        refuse(format!(
-            "profile `{profile}` has no Staging tree; run `nvmod stage --instance {} --profile {profile}` first",
-            instance.root.display()
-        ))
-    }
+    let data = instance.staged_data(profile);
+    data.map_err(|missing| Error::Refused(format!("{missing}; `raul profile stage` builds it")))
 }
 
 /// Read a masterlist.
@@ -228,7 +217,7 @@ fn fail_point(step: &str) -> Result<(), String> {
 
 /// Write the proposed order: `plugins.txt` and `loadorder.txt` together, then the modification times of the
 /// plugin files of the Staging tree (strictly increasing in Load order). A journal and a backup are written
-/// before the first change, so `nvmod rollback` undoes it; a step that fails puts everything back. Nothing is
+/// before the first change, so `raul instance undo` undoes it; a step that fails puts everything back. Nothing is
 /// written, and no journal made, when the files and times are already right.
 ///
 /// # Errors
@@ -304,7 +293,7 @@ pub fn write_order(
                 "{why}; the Load order change was rolled back"
             ))),
             Err(undo) => Err(Error::Failed(format!(
-                "{why}; the rollback failed too ({undo}); run `nvmod rollback`"
+                "{why}; the rollback failed too ({undo}); run `raul instance undo`"
             ))),
         },
     }
@@ -430,7 +419,7 @@ pub fn lock_findings(order: &[Slot], locks: &LockedOrder, data: Option<&Path>) -
                 Severity::Warning,
                 lock.name.clone(),
                 format!(
-                    "is locked at position {} but is at {} now; `nvmod sort --apply` moves it to {}",
+                    "is locked at position {} but is at {} now; `raul sort` moves it to {}",
                     lock.priority + 1,
                     now + 1,
                     after + 1

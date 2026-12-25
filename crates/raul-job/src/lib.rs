@@ -16,12 +16,14 @@
 mod args;
 mod exit;
 mod face;
+mod first;
 mod job;
 mod params;
 mod person;
 mod plan;
 mod registry;
 mod render;
+mod shell;
 mod spec;
 mod tool;
 
@@ -30,6 +32,7 @@ pub use args::{
 };
 pub use exit::{ExitCode, Verdict};
 pub use face::{Face, Faces, ToolSet};
+pub use first::FirstStep;
 pub use job::{
     ChangingEntry, Done, Entry, Job, Phase, apply_guarded, ask_guarded, plan_guarded,
     preview_guarded, run_guarded, run_phase,
@@ -39,5 +42,6 @@ pub use person::Person;
 pub use plan::{Plan, Planned, plan_schema};
 pub use registry::{Registry, RegistryError, plan_tool_name};
 pub use render::{Format, Rendered, render};
+pub use shell::{Shell, command_line};
 pub use spec::{JobSpec, SpecDraft, SpecError};
 pub use tool::{ToolDescription, plan_tool_description, tool_description};

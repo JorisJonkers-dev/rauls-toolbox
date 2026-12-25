@@ -139,7 +139,7 @@ pub struct ChangeRequest {
 }
 
 /// Enable, disable or move Mods of a profile. Only `modlist.txt` changes; the profile is staged again when it was
-/// staged, and `nvmod rollback` undoes the change. The token is checked before the change starts; once the
+/// staged, and `raul instance undo` undoes the change. The token is checked before the change starts; once the
 /// journaled write has begun it runs to its end, so the profile is never left half changed.
 ///
 /// # Errors
@@ -224,9 +224,9 @@ pub fn plugin_dependants(
         .collect()
 }
 
-/// Remove a Mod as `nvmod mods remove` does: the folder goes to `.nvmod/trash`, its line leaves `modlist.txt`, its
+/// Remove a Mod as `raul mods remove` does: the folder goes to `.nvmod/trash`, its line leaves `modlist.txt`, its
 /// plugins leave `plugins.txt` and `loadorder.txt`, the profile is staged again when it was staged, and
-/// `nvmod rollback` undoes it. The token is checked before the change starts; once the journaled change has begun
+/// `raul instance undo` undoes it. The token is checked before the change starts; once the journaled change has begun
 /// it runs to its end, so the Instance is never left half changed.
 ///
 /// # Errors
@@ -376,8 +376,8 @@ fn lifecycle_error(job: &'static str, e: ModsError) -> JobError {
     }
 }
 
-/// Add, rename, remove or move a separator as `nvmod mods separator` does. One journal entry per change, so one
-/// `nvmod rollback` takes it back; a move to where the group already is changes nothing and writes no journal.
+/// Add, rename, remove or move a separator as `raul mods separator` does. One journal entry per change, so one
+/// `raul instance undo` takes it back; a move to where the group already is changes nothing and writes no journal.
 /// The token is checked before the change starts; once the journaled change has begun it runs to its end.
 ///
 /// # Errors
@@ -446,9 +446,9 @@ pub struct AdoptRequest {
     pub dry_run: bool,
 }
 
-/// List an installed Mod that a profile lacks, as `nvmod mods adopt` does: one line in `modlist.txt`, disabled
+/// List an installed Mod that a profile lacks, as `raul mods adopt` does: one line in `modlist.txt`, disabled
 /// unless `enabled`, at `to` (the bottom by default). Nothing else changes (no plugin list, no file of the Mod); one
-/// `nvmod rollback` takes it back.
+/// `raul instance undo` takes it back.
 ///
 /// # Errors
 /// [`ErrorKind::Refused`] before anything was written (no Instance or profile, no such folder, a separator or backup
@@ -648,9 +648,9 @@ pub fn find_categories(
     Ok(Outcome::Done(found))
 }
 
-/// Rename, create, copy or annotate a Mod, set its categories, or hide one of its files, as `nvmod mods rename|create|
-/// clone|hide|unhide|note|category set` do. One journal entry per change, so one `nvmod rollback` takes it back. The token is checked before the
-/// change starts; once the journaled change has begun it runs to its end.
+/// Rename, create, copy or annotate a Mod, set its categories, or hide one of its files, as `raul mods rename|create|
+/// clone|hide|unhide|note|category set` do. One journal entry per change, so one `raul instance undo` takes it back.
+/// The token is checked before the change starts; once the journaled change has begun it runs to its end.
 ///
 /// # Errors
 /// [`ErrorKind::Refused`] before anything was written (no Instance or profile, an unknown Mod, a name that is exists

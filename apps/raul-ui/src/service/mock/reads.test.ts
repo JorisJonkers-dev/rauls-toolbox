@@ -121,15 +121,20 @@ it('a failure is told in the words of the job, and can be asked again', async ()
     event: 'finished',
     result: {
       status: 'failed',
-      failure: { kind: 'refused', summary: 'no `Instance`' },
+      failure: {
+        kind: 'refused',
+        summary: 'no `Instance`',
+        first: { job: 'instance_init', request: {} },
+      },
       exit_code: 2,
     },
   })
   await turn()
+  assert.equal(read?.first?.job, 'instance_init')
   assert.deepEqual([read?.value, read?.error, read?.busy], [null, 'no Instance', false])
   read?.again()
   await turn()
   await done(1, 'now')
-  assert.deepEqual([read?.value, read?.error], ['now', ''])
+  assert.deepEqual([read?.value, read?.error, read?.first], ['now', '', null])
   scope.stop()
 })

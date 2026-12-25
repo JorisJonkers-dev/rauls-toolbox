@@ -189,3 +189,78 @@ it('a setup makes a new Instance in a folder, which is the current one then', as
     { name: 'Main', folder: '/games/main', current: true },
   ])
 })
+
+/* a world with an open Profile that was never put together, and the question to sort it */
+async function neverStaged(over?: Parameters<typeof open>[0]): Promise<ReturnType<typeof open> & { sort: () => Promise<void> }> {
+  const world = open(over)
+  const of = { instance: 'Demo', profile: 'Winter' }
+  await world.changes.ask({
+    job: 'profile_create',
+    request: { instance: of.instance, name: of.profile },
+    title: 'Make a profile',
+  })
+  await world.changes.goOn()
+  world.told.length = 0
+  world.pages.useJobs()
+  return {
+    ...world,
+    sort: () => world.changes.ask({
+      job: 'sort',
+      request: of,
+      title: 'Sort the load order?',
+      questions: [],
+    }),
+  }
+}
+
+it('what comes first is offered, done after its own yes, and then the wished change is planned again', async () => {
+  const { changes, told, sort } = await neverStaged()
+  await sort()
+  assert.equal(changes.open.value?.step, 'refused')
+  assert.equal(changes.titleOf(changes.open.value.first), 'Build the Staging tree of a Profile')
+  await changes.doFirst()
+  assert.equal(changes.open.value.step, 'asking')
+  assert.equal(changes.open.value.title, 'Build the Staging tree of a Profile?')
+  assert.equal(changes.open.value.next, 'Sort the load order?')
+  assert.deepEqual(changes.open.value.plan?.changes, ['build the Staging tree of the Profile `Winter` with 12 files'])
+  assert.deepEqual(told, [], 'nothing is done without a yes')
+  await changes.goOn()
+  assert.equal(changes.open.value.title, 'Sort the load order?')
+  assert.equal(changes.open.value.step, 'asking')
+  assert.equal(changes.open.value.next, '')
+  assert.deepEqual(told, ['Done: build the Staging tree of the Profile Winter with 12 files'])
+})
+
+it('what comes first is not offered a second time, so the player does not go round in a circle', async () => {
+  const { changes, sort } = await neverStaged((wire) => ({
+    /* a staging run that says it is done and does nothing */
+    apply: (plan, on) => plan.job === 'profile_stage'
+      ? wire.start('config_list', {}, on)
+      : wire.apply(plan, on),
+  }))
+  await sort()
+  await changes.doFirst()
+  await changes.goOn()
+  assert.equal(changes.open.value?.step, 'refused')
+  assert.equal(changes.open.value.title, 'Sort the load order?')
+  assert.equal(changes.open.value.first, null)
+  assert.match(changes.open.value.run.value.failure?.summary ?? '', /has no Staging tree/)
+  await changes.retry()
+  assert.equal(changes.open.value.first, null, 'the same wish again')
+})
+
+it('a dialog that is closed at what comes first asks for nothing more', async () => {
+  const { changes, told, sort } = await neverStaged()
+  await sort()
+  await changes.doFirst()
+  changes.close()
+  await changes.goOn()
+  assert.equal(changes.open.value, null)
+  assert.deepEqual(told, [])
+})
+
+it('a job that the window does not have is not offered', async () => {
+  const { changes } = open()
+  for (const job of ['gone', 'config_list', 'game_link']) assert.equal(changes.titleOf({ job, request: {} }), null, job)
+  assert.equal(changes.titleOf(null), null)
+})

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "ListReport",
-  "description": "`nvmod profile list --json`.",
+  "description": "`raul profile list --json`.",
   "type": "object",
   "properties": {
     "profiles": {

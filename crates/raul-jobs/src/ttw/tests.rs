@@ -5,7 +5,7 @@ use std::sync::Arc;
 use nvbase_jobs::FailureKind;
 use nvmod_testkit::BaseBuilder;
 use nvplay_testkit::InstallTree;
-use raul_job::{Done, ExitCode, Job, Plan, Verdict};
+use raul_job::{Done, ExitCode, Job, Plan, Shell, Verdict};
 use serde_json::{Value, json};
 use ttwright_testkit::{Fixture, Manifest, mpi_package, write};
 
@@ -656,11 +656,9 @@ fn a_folder_that_the_package_asks_for_by_name_is_named_on_the_command_line() {
     write(&source.join("textures/a.dds"), b"synthetic");
     let mut request = json!({"package": package, "folder": machine.made.dir.join("plain")});
     let why = failure(plan(machine.install().as_ref(), request.clone()));
-    assert!(
-        why.summary.contains("--location 'Texture Source=PATH'"),
-        "{}",
-        why.summary
-    );
+    let option = install::location_option("Texture Source", Shell::here());
+    assert!(option.contains("Texture Source=PATH"), "{option}");
+    assert!(why.summary.contains(&option), "{}", why.summary);
     request["location"] = json!([format!("Texture Source={}", source.display())]);
     let Outcome::Completed(planned) = plan(machine.install().as_ref(), request.clone()) else {
         panic!("no plan");
@@ -683,11 +681,11 @@ fn the_name_of_a_location_is_safe_to_paste_into_a_shell() {
         ("$(touch pwned)", "'$(touch pwned)=PATH'"),
         ("O'Brien", "'O'\\''Brien=PATH'"),
     ] {
-        let said = install::location_option(name);
+        let said = install::location_option(name, Shell::Posix);
         assert!(said.ends_with(quoted), "{name:?}: {said}");
     }
     for name in ["Texture\nSource", "Texture\u{7}Source"] {
-        let said = install::location_option(name);
+        let said = install::location_option(name, Shell::here());
         assert!(!said.contains("Texture"), "{said:?}");
     }
 }

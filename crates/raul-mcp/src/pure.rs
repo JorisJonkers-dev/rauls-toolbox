@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use nvbase_jobs::{Failure, FailureKind, Outcome};
 use raul_job::{
-    Done, Face, Job, Phase, Registry, ToolSet, plan_tool_description, request_from_json,
+    Done, Face, Job, Phase, Registry, Shell, ToolSet, plan_tool_description, request_from_json,
     tool_description,
 };
 use rmcp::ErrorData;
@@ -116,20 +116,59 @@ pub fn prepare(
     Ok((Arc::clone(job), request, phase))
 }
 
-fn failure_text(failure: &Failure) -> String {
-    failure.to_string()
+/// The text of a failure, with the job that comes first. Only a tool of this server is told to the caller as something
+/// to call. What this server does not start is told as the command that the person at the machine can run.
+fn failure_text(registry: &Registry, tool_set: ToolSet, failure: &Failure) -> String {
+    let tool = registry.first(failure, Face::Mcp).filter(|first| {
+        let job = registry.by_name(&first.spec.name);
+        job.is_some_and(|job| listed(job.as_ref(), tool_set))
+    });
+    if let Some(first) = tool {
+        return format!(
+            "{failure}\ncall `{}` with {} first",
+            first.spec.name, first.request
+        );
+    }
+    let Some(first) = registry.first(failure, Face::Cli) else {
+        return failure.to_string();
+    };
+    // A value that a tool may not pass, such as a path, is not told to its caller either: only that it is needed.
+    let mut told = first.clone();
+    let mut hidden = Vec::new();
+    for (name, value) in told.request.as_object_mut().into_iter().flatten() {
+        let param = first.spec.param(name);
+        if !value.is_null() && param.is_none_or(|param| !param.faces.contains(Face::Mcp)) {
+            *value = Value::Null;
+            hidden.push(format!("`{name}`"));
+        }
+    }
+    let what = if hidden.is_empty() {
+        first.text(Shell::here())
+    } else {
+        let own = hidden.join(", ");
+        let line = told.line(Shell::here());
+        let line = line.unwrap_or_else(|| format!("raul {}", first.spec.command()));
+        format!("do this first, with their own {own}: {line}")
+    };
+    format!(
+        "{failure}\nthis server does not do what comes first; ask the person at the machine to {what}"
+    )
 }
 
-/// The result of a call from the outcome of the job.
+/// The result of a call to a tool of `tool_set` in `registry`, from the outcome of the job.
 ///
 /// A completed job is a result with the outcome as structured content and its text as content, also when the job
-/// found a problem. A failure the caller can read is a tool error with the text. A request that did not fit is a
-/// protocol error. A cancelled job is a tool error.
+/// found a problem. A failure the caller can read is a tool error with the text, and with the job that comes first when
+/// the failure names one. A request that did not fit is a protocol error. A cancelled job is a tool error.
 ///
 /// # Errors
 ///
 /// An invalid-params error when the job says the request was invalid.
-pub fn result_of(outcome: Outcome<Done, Failure>) -> Result<CallToolResult, ErrorData> {
+pub fn result_of(
+    registry: &Registry,
+    tool_set: ToolSet,
+    outcome: Outcome<Done, Failure>,
+) -> Result<CallToolResult, ErrorData> {
     match outcome {
         Outcome::Completed(done) => {
             let mut result = CallToolResult::success(vec![ContentBlock::text(done.text)]);
@@ -143,7 +182,7 @@ pub fn result_of(outcome: Outcome<Done, Failure>) -> Result<CallToolResult, Erro
             Err(ErrorData::invalid_params(failure.summary, None))
         }
         Outcome::Failed(failure) => Ok(CallToolResult::error(vec![ContentBlock::text(
-            failure_text(&failure),
+            failure_text(registry, tool_set, &failure),
         )])),
     }
 }
@@ -305,7 +344,7 @@ mod tests {
             text: "n=1".to_owned(),
             verdict: Verdict::Problem,
         };
-        let result = result_of(Outcome::Completed(done)).unwrap();
+        let result = result_of(&registry(), ToolSet::Player, Outcome::Completed(done)).unwrap();
         assert_eq!(result.is_error, Some(false));
         assert_eq!(result.structured_content, Some(json!({"n": 1})));
         assert_eq!(result.content.len(), 1);
@@ -317,21 +356,82 @@ mod tests {
 
     #[test]
     fn a_failure_is_a_tool_error_with_its_text_and_an_invalid_request_is_a_protocol_error() {
-        let result = result_of(Outcome::Failed(Failure::refused("no folder"))).unwrap();
+        let result = result_of(
+            &registry(),
+            ToolSet::Player,
+            Outcome::Failed(Failure::refused("no folder")),
+        )
+        .unwrap();
         assert_eq!(result.is_error, Some(true));
         assert_eq!(
             result.content[0].as_text().map(|text| text.text.as_str()),
             Some("refused: no folder")
         );
-        let error = result_of(Outcome::Failed(Failure::invalid("does not fit"))).unwrap_err();
+        let error = result_of(
+            &registry(),
+            ToolSet::Player,
+            Outcome::Failed(Failure::invalid("does not fit")),
+        )
+        .unwrap_err();
         assert_eq!(error.code, ErrorCode::INVALID_PARAMS);
         assert_eq!(error.message, "does not fit");
-        let result = result_of(Outcome::Cancelled).unwrap();
+        let result = result_of(&registry(), ToolSet::Player, Outcome::Cancelled).unwrap();
         assert_eq!(result.is_error, Some(true));
         assert_eq!(
             result.content[0].as_text().map(|text| text.text.as_str()),
             Some("the job was cancelled")
         );
+    }
+
+    #[test]
+    fn a_first_job_that_is_a_tool_is_to_call_and_any_other_is_for_the_person() {
+        let said = |set: ToolSet, job: &str, request: Value| {
+            let failure = Failure::refused("no").with_first(job, request);
+            let result = result_of(&registry(), set, Outcome::Failed(failure)).unwrap();
+            assert_eq!(result.is_error, Some(true));
+            result.content[0].as_text().unwrap().text.clone()
+        };
+        let word = || json!({"word": "w"});
+        assert_eq!(
+            said(ToolSet::Player, "read", word()),
+            "refused: no\ncall `read` with {\"word\":\"w\"} first"
+        );
+        for (set, job, line) in [
+            (ToolSet::Player, "write", "raul write --word w"),
+            (ToolSet::Player, "cli_only", "raul cli-only --word w"),
+            (ToolSet::Player, "lab_read", "raul lab-read --word w"),
+            (ToolSet::Lab, "read", "raul read --word w"),
+        ] {
+            let text = said(set, job, word());
+            assert!(!text.contains("call `"), "{text}");
+            assert!(
+                text.ends_with(&format!(
+                    "ask the person at the machine to do this first:\n  {line}"
+                )),
+                "{text}"
+            );
+        }
+        // Nothing to offer: the failure stands alone.
+        assert_eq!(said(ToolSet::Player, "gone", word()), "refused: no");
+        // A path that a tool may not pass is not in the text.
+        let text = said(ToolSet::Player, "read", json!({"folder": "/made/up"}));
+        assert!(
+            text.ends_with("do this first, with their own `folder`: raul read"),
+            "{text}"
+        );
+        // The rest of the request is.
+        let text = said(
+            ToolSet::Player,
+            "read",
+            json!({"folder": "/made/up", "word": "w"}),
+        );
+        assert!(
+            text.ends_with("with their own `folder`: raul read --word w"),
+            "{text}"
+        );
+        // One that is not given hides nothing.
+        let text = said(ToolSet::Lab, "read", json!({"folder": null, "word": "w"}));
+        assert!(text.ends_with("raul read --word w"), "{text}");
     }
 
     mod plans {

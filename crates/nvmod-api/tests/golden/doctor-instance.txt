@@ -1,4 +1,4 @@
-nvmod doctor: base copy <base> (Steam)
+raul doctor: base copy <base> (Steam)
 executable: FalloutNV.exe 1.4.0.525 (4GB/large address aware: no)
 findings: 1 error(s), 3 warning(s), 2 info
   [warning] Gone: listed in modlist.txt but has no folder in mods/; raul leaves it out of the game. Install it again, or take it off the list with `raul mods remove` (profile.mod-folder-missing)

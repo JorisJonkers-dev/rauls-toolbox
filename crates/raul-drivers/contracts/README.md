@@ -34,7 +34,7 @@ version is refused with a plain reason and the file is left as it is. Every writ
 renamed over the journal, so an interrupted write leaves the old file whole. The setup job is the only writer; the
 Toolbox has no Instance lock yet.
 
-An Instance that holds an unfinished `nvmod setup` state (`.nvmod/setup.json`) and no journal is taken over once: its
+An Instance that holds an unfinished setup of the old `nvmod` (`.nvmod/setup.json`) and no journal is taken over once: its
 finished steps become the journal's (its `nv-rs` step is `engine`), a copy of the file is kept as
 `.raul/nvmod-setup.json.bak`, and the old file is not touched. The copy stops a later takeover after the journal was removed.
 

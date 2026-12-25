@@ -16,7 +16,7 @@ pub mod failure;
 
 pub use cancel::CancelToken;
 pub use event::{Event, NoProgress, Part, ProgressSink};
-pub use failure::{Failure, FailureKind};
+pub use failure::{Failure, FailureKind, First, Given};
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: nvmod-rs/nvmod-plugins
-//! The plugin list of an nvmod profile, read and edited by hand: `nvmod plugins list|enable|disable|move|lock|unlock`.
+//! The plugin list of an nvmod profile, read and edited by hand: `raul plugins list`, `enable`, `disable`, `move`,
+//! `lock` and `unlock`.
 //!
 //! Every write goes through `nvmod_sort::write_order`: `plugins.txt` (Windows-1252), `loadorder.txt` (and
 //! `lockedorder.txt` for a lock) in one journaled step, then the file times of the staged plugins, so `nvmod
@@ -86,7 +87,7 @@ pub struct LockRow {
     pub listed: bool,
 }
 
-/// `nvmod plugins list --json`.
+/// `raul plugins list --json`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct ListReport {
     /// The version of this layout.
@@ -307,7 +308,7 @@ pub struct EditReport {
     pub lists_written: bool,
     /// Plugin files that got a new modification time.
     pub stamped: usize,
-    /// The journal `nvmod rollback` undoes; absent for a dry run or when nothing changed.
+    /// The journal `raul instance undo` undoes; absent for a dry run or when nothing changed.
     pub journal: Option<String>,
 }
 

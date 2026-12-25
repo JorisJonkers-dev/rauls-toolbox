@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: nvmod-rs/nvmod-api
-//! The staged tree job: the virtual Data folder of a profile, the file set `nvmod stage` builds and the layer that
-//! provides each path, as `nvmod tree` shows it, run in process. Read only: nothing is written.
+//! The staged tree job: the virtual Data folder of a profile, the file set `raul profile stage` builds and the layer
+//! that provides each path, as `raul mods tree` shows it, run in process. Read only: nothing is written.
 //!
 //! Cancellation is honoured before the layers are read. Reading them is not interrupted once it has started.
 

@@ -5,14 +5,15 @@ use std::sync::Arc;
 
 use nvbase_digest::Sha256;
 use nvbase_fetch::{ScriptedFetcher, Step};
-use nvbase_jobs::{FailureKind, Outcome};
+use nvbase_jobs::{Failure, FailureKind, Outcome};
 use nvdata_testkit::plugin_builder::PluginBuilder;
 use raul_drivers::addons::{known, plugin::synthetic_plugin};
-use raul_job::Verdict;
+use raul_job::{Face, Shell, Verdict};
 use serde_json::{Value, json};
 
 use crate::instance::tests::World;
 use crate::play::tests::{Pretend, with_programs};
+use crate::{Env, registry};
 
 const BODY: &[u8] = b"a made-up tool";
 
@@ -40,14 +41,25 @@ fn world(times: usize, code: i32) -> (World, Arc<Pretend>, Value) {
     (world, programs, json!(lock))
 }
 
+/// The command that `why` offers to a person in a terminal, with the path of the lock file as `LOCK`.
+fn offered(why: &Failure, lock: &Value) -> String {
+    let registry = registry(&Env::default()).unwrap();
+    let first = registry.first(why, Face::Cli).unwrap();
+    let path = Shell::here().word(lock.as_str().unwrap()).unwrap();
+    first.line(Shell::here()).unwrap().replace(&path, "LOCK")
+}
+
 #[test]
 fn a_pinned_tool_is_fetched_once_and_run_with_its_checksum() {
     let (world, programs, lock) = world(1, 0);
     let fetch = &["tools", "fetch"];
     let request = json!({"tool": "pinned", "lock": lock});
     let run = json!({"tool": "pinned", "lock": lock, "args": ["--version"]});
-    let why = world.refused(&["tools", "run"], run.clone());
-    assert_eq!(why, "pinned 2 is not fetched yet");
+    let Outcome::Failed(why) = world.run(&["tools", "run"], run.clone()) else {
+        panic!("it is not fetched")
+    };
+    assert_eq!(why.summary, "pinned 2 is not fetched yet");
+    assert_eq!(offered(&why, &lock), "raul tools fetch --lock LOCK pinned");
     let plan = world.plan(fetch, request.clone());
     assert_eq!(
         plan.changes,
@@ -123,8 +135,13 @@ fn a_tool_runs_as_long_as_it_takes_or_as_long_as_the_person_says() {
 fn a_tool_without_a_checksum_waits_until_a_person_confirms_one() {
     let (world, _, lock) = world(5, 0);
     let request = json!({"tool": "loose", "lock": lock});
-    let why = world.refused(&["tools", "fetch"], request.clone());
-    assert!(why.contains("`raul tools trust loose 3`"), "{why}");
+    for word in ["fetch", "run"] {
+        let Outcome::Failed(why) = world.run(&["tools", word], request.clone()) else {
+            panic!("nobody confirmed a checksum")
+        };
+        // The person compares the checksum, so it is not given here.
+        assert_eq!(offered(&why, &lock), "raul tools trust --lock LOCK loose 3");
+    }
     let trust = &["tools", "trust"];
     let ask = |sha256: Option<String>| json!({"tool": "loose", "tool_version": "3", "sha256": sha256, "lock": lock});
     let shown = match world.run(trust, ask(None)) {

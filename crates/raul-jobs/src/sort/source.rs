@@ -89,8 +89,9 @@ impl Source {
             return Ok((file.to_path_buf(), None));
         }
         progress.report(&Event::new("sort.rules.fetching", 0, 0));
-        let found = sort_rules::for_sort(None, root, &self.pin, self.fetcher()?)
-            .map_err(|error| fail(&error))?;
+        let found = sort_rules::for_sort(None, root, &self.pin, self.fetcher()?);
+        // `sort rules update` would do the same fetch again, so it is not named as something that helps.
+        let found = found.map_err(|error| fail(&error))?;
         if let Some(note) = &found.fallback_note {
             progress.report(&Event::new(note.clone(), 0, 0));
         }

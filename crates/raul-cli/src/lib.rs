@@ -24,7 +24,7 @@ use std::sync::Arc;
 use nvbase_jobs::{CancelToken, Failure, Outcome};
 use raul_job::{
     Done, ExitCode, Format, Job, Person, Phase, Plan, Registry, ToolSet, apply_guarded,
-    ask_guarded, plan_guarded, preview_guarded, render, request_from_args, run_phase,
+    ask_guarded, plan_guarded, preview_guarded, request_from_args, run_phase,
 };
 use serde_json::Value;
 
@@ -196,7 +196,7 @@ fn run_job(
         screen.clear();
         outcome
     };
-    let rendered = render(spec, &outcome, format);
+    let rendered = registry.render(spec, &outcome, format);
     for (stream, text) in [
         (&mut *console.out, &rendered.stdout),
         (&mut *console.err, &rendered.stderr),

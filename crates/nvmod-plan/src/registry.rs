@@ -7,7 +7,7 @@ use nvmod_core::{Executable, Finding, Severity};
 use nvmod_mo2::Mo2Instance;
 use std::path::Path;
 
-/// Titles `nvmod run` reserves for its built-in entries.
+/// The titles of the built-in entries, which start the game.
 pub const RESERVED: [&str; 2] = ["game", "nv-rs"];
 
 /// A change to an entry: a field that is `Some` is set, one that is `None` is kept. An empty string clears
@@ -44,7 +44,7 @@ fn check_title(list: &[Executable], title: &str, except: Option<usize>) -> Resul
     }
     if RESERVED.iter().any(|r| same(r, title)) {
         return Err(format!(
-            "`{title}` is a built-in entry of `nvmod run`; choose another title"
+            "`{title}` is the game, which `raul play` starts; choose another title"
         ));
     }
     if position(list, title).is_some_and(|p| Some(p) != except) {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: nvmod-rs/nvmod-api
-//! The write side of `nvmod sort`: `--keep-order` writes the Load order the profile already has, so only the plugin
+//! The write side of `raul sort`: `--keep-order` writes the Load order the profile already has, so only the plugin
 //! file times of the Staging tree change (and the lists, when their bytes differ). nv-rs orders plugins by file
 //! time until the fork has a `plugins.txt` switch (docs/DECISIONS.md), so an imported MO2 order needs this. The
 //! `--apply` path of the masterlist sort is [`crate::loadorder::sort`]; [`write_order`] writes an order that an
@@ -62,7 +62,7 @@ fn failure(job: &'static str) -> impl Fn(Error) -> JobError {
 
 /// Write the Load order of `request.profile` as it is: `plugins.txt` and `loadorder.txt` when their bytes differ,
 /// then the plugin file times of the Staging tree, strictly increasing in Load order. The write is journaled, so
-/// `nvmod rollback` undoes it, and nothing is written when the lists and the times are already right.
+/// `raul instance undo` undoes it, and nothing is written when the lists and the times are already right.
 ///
 /// # Errors
 /// [`ErrorKind::Refused`] when the Instance, the profile, the Staging tree or the lists are missing or unreadable,

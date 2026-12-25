@@ -53,7 +53,7 @@
     },
     "request": {
       "default": null,
-      "description": "The setup request the run was started with, as `raul-core` writes it (its `done` list left out), so a\nresume needs the Instance and nothing else. `null` until a run has started, and when an `nvmod setup` state\nwas taken over whose command line could not be read."
+      "description": "The setup request the run was started with, as `raul-core` writes it (its `done` list left out), so a\nresume needs the Instance and nothing else. `null` until a run has started, and when a state of the old `nvmod`\nwas taken over whose command line could not be read."
     },
     "schema_version": {
       "const": 1,
@@ -72,7 +72,7 @@
         }
       ],
       "default": null,
-      "description": "Set when the journal was made from an unfinished `nvmod setup` and not by `raul` itself."
+      "description": "Set when the journal was made from an unfinished setup of the old `nvmod` and not by `raul` itself."
     }
   },
   "required": [

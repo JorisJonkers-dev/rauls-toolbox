@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: nvmod-rs/nvmod-journal
 //! The journal and the backups of an install, under `<instance>/.nvmod/journal/<id>/`: `journal.json` and a copy
-//! of the three profile files as they were. `nvmod rollback` undoes the newest install that is not undone yet.
+//! of the three profile files as they were. `raul instance undo` undoes the newest install that is not undone yet.
 //! Entries and the trash they own are kept for a limited time and then removed: see [`retention`].
 #![forbid(unsafe_code)]
 
@@ -19,15 +19,15 @@ use std::path::{Component, Path, PathBuf};
 
 /// The kind of journal that an install writes.
 pub const KIND_INSTALL: &str = "install";
-/// The kind of journal that `nvmod sort --apply` writes: it restores `plugins.txt` and `loadorder.txt` and the
+/// The kind of journal that `raul sort` writes: it restores `plugins.txt` and `loadorder.txt` and the
 /// Staging tree, and never touches a Mod folder or `modlist.txt`.
 pub const KIND_SORT: &str = "sort";
 
-/// The kind of journal that `nvmod mods enable|disable|reorder` writes: it restores `modlist.txt` and the Staging
-/// tree, and never touches a Mod folder, `plugins.txt` or `loadorder.txt`.
+/// The kind of journal that `raul mods enable`, `disable` and `reorder` writes: it restores `modlist.txt` and the
+/// Staging tree, and never touches a Mod folder, `plugins.txt` or `loadorder.txt`.
 pub const KIND_MODS: &str = "mods";
 
-/// The kind of journal that `nvmod plugins ...` writes: it restores `plugins.txt`, `loadorder.txt` and
+/// The kind of journal that a command of `raul plugins` writes: it restores `plugins.txt`, `loadorder.txt` and
 /// `lockedorder.txt` and the Staging tree, and never touches a Mod folder or `modlist.txt`.
 pub const KIND_PLUGINS: &str = "plugins";
 
@@ -36,13 +36,13 @@ pub const KIND_PLUGINS: &str = "plugins";
 /// file operations (moves, created folders, rewritten files) in reverse, and never removes a Mod by name.
 pub const KIND_LIFECYCLE: &str = "lifecycle";
 
-/// The kind of journal that `nvmod profile copy|rename|delete` write: it undoes the recorded file operations (a
+/// The kind of journal that `raul profile copy`, `rename` and `delete` write: it undoes the recorded file operations (a
 /// copy is removed, a moved Profile folder goes back, a rewritten `profile.json` is restored) and touches no
 /// Mod folder, no list of another Profile and no Staging tree beyond them.
 pub const KIND_PROFILE: &str = "profile";
 
-/// The kind of journal that `nvmod sweep` writes. It records what was moved (for the trash and for audit) but is
-/// never rolled back: the files a program wrote are in Overwrite after it, an interrupted sweep is finished by
+/// The kind of journal that `raul mods overwrite sweep` writes. It records what was moved (for the trash and for audit)
+/// but is never rolled back: the files a program wrote are in Overwrite after it, an interrupted sweep is finished by
 /// running it again, and building the tree again would drop what the program wrote there.
 pub const KIND_SWEEP: &str = "sweep";
 

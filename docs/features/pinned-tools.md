@@ -46,12 +46,14 @@ A tool with a failed check is never used, and nothing is left of a fetch that fa
   (exit 4); a lock or trust rule that forbids it exits 2. `curl` (7.67 or newer) does the download. When the network
   fails it is tried again three times, and a download that was cut off goes on where it ended. A server that says no,
   such as with 404, is not asked again.
-- A third-party tool whose lock entry has no checksum is refused until `trust`. `trust` downloads the file, prints its
+- A third-party tool whose lock entry has no checksum is refused until `trust`, and the refusal ends with that
+  command, without the checksum: that is for you to compare. `trust` downloads the file, prints its
   SHA-256 and records nothing; run it again with `--sha256` to record that value in `tools.trust.toml` of the Instance. It
   refuses a tool that already pins a checksum.
 - `run` takes the tool by name, finds the stored file by its hash, checks the hash again, and starts it with the words
   after `--`, never through a shell, with an output cap and a scrubbed environment. It refuses a
-  tool with no pin, one that is not fetched, and one with no file for this platform.
+  tool with no pin, one that is not fetched, and one with no file for this platform. For the first two it names the
+  command that comes first.
 - `trust`, like every writing command, takes the Instance lock.
 
 ## The add-ons of Raul

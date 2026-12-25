@@ -425,6 +425,8 @@ export interface DoctorRequest {
 export interface DoctorOutcomeCommandReady {
   /** The command, as a person types it. */
   command: string
+  /** The job that makes it ready, when there is one with a known request. */
+  first?: DoctorOutcomeFirst | null
   /** What it would work with, or why it cannot. */
   says: string
   /** Whether it can do its work. */
@@ -460,6 +462,17 @@ export interface DoctorOutcomeFindings {
   worst?: string | null
 }
 
+/** A job that helps when it is done before the one that failed: put the files of a Profile together, then sort it. It names a job and nothing here knows which jobs there are, so whoever shows it checks it as any other request. */
+export interface DoctorOutcomeFirst {
+  /** The name of the job. */
+  job: string
+  /** The request to give it, complete. It is shown and written to logs, so it never holds a secret: a job that needs one asks for it itself. */
+  request: Record<string, DoctorOutcomeGiven>
+}
+
+/** One value of a request, as a person can give it on a command line. */
+export type DoctorOutcomeGiven = boolean | number | string | string[] | null
+
 /** What the Doctor says of a folder, and of what can be done with an Instance. */
 export interface DoctorOutcome {
   /** What the commands that need more than the lists can do on the Instance. Empty for a folder that is none. */
@@ -468,7 +481,7 @@ export interface DoctorOutcome {
   fail_on: string
   /** Whether a finding is at or above `fail_on`. */
   found: boolean
-  /** The whole report, as `nvmod doctor --json` prints it. */
+  /** The whole report, as `raul doctor --json` prints it. */
   report: unknown
   /** The findings, counted and listed. */
   summary: DoctorOutcomeFindings
@@ -5392,7 +5405,7 @@ export interface PluginsListOutcomePluginRow {
   provider?: string | null
 }
 
-/** `nvmod plugins list --json`. */
+/** `raul plugins list --json`. */
 export interface PluginsListOutcome {
   /** Every lock, including those of plugins that are not in the list. */
   locks: PluginsListOutcomeLockRow[]
@@ -7352,11 +7365,11 @@ export interface VerifyOutcome {
   doctor: VerifyOutcomeFindings
   /** The severity at or above which a finding of the Doctor fails the verification. */
   fail_on: string
-  /** The launch plan of the vanilla plus xNVSE path, as `nvmod verify --json` prints it. */
+  /** The launch plan of the vanilla plus xNVSE path, as `raul verify --json` prints it. */
   launch_plan: unknown
   /** The installed nv-rs against its install record. */
   nv_rs: VerifyOutcomeNvRsOut
-  /** The whole Doctor report, as `nvmod doctor --json` prints it. */
+  /** The whole Doctor report, as `raul doctor --json` prints it. */
   report: unknown
   /** Whether the install is confirmed: no finding at or above `fail_on`, and nv-rs is the file its record names. */
   verified: boolean
@@ -7377,6 +7390,8 @@ export interface VersionOutcome {
 
 /** A failed job: its kind and one line a person can read. */
 export interface RunEventFailure {
+  /** What to do first, when one job with a known request makes the failed one possible. */
+  first?: RunEventFirst | null
   /** What kind of failure. */
   kind: RunEventFailureKind
   /** One line that says what happened. No path of the machine and no text of a game file. */
@@ -7385,6 +7400,17 @@ export interface RunEventFailure {
 
 /** The kind of a failure. A caller decides what to do (an exit code, a message class) from the kind and never from the text. */
 export type RunEventFailureKind = 'invalid' | 'refused' | 'corrupt' | 'failed' | 'internal'
+
+/** A job that helps when it is done before the one that failed: put the files of a Profile together, then sort it. It names a job and nothing here knows which jobs there are, so whoever shows it checks it as any other request. */
+export interface RunEventFirst {
+  /** The name of the job. */
+  job: string
+  /** The request to give it, complete. It is shown and written to logs, so it never holds a secret: a job that needs one asks for it itself. */
+  request: Record<string, RunEventGiven>
+}
+
+/** One value of a request, as a person can give it on a command line. */
+export type RunEventGiven = boolean | number | string | string[] | null
 
 /** What a job would change, and the token that says this is the plan that was made. The token is the digest of the job, the request, the lines and the job's own data, so a plan that was edited, or is shown to another job, is refused by `apply` before anything is done. It guards against a mistake, not against someone who can write a whole plan: whoever can run `apply` can run the job. */
 export interface RunEventPlan {

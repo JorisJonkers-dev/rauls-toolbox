@@ -661,10 +661,13 @@ fn a_profile_without_a_staging_tree_is_refused_with_the_command_that_makes_it() 
         ["lod", "estimate"],
         ["lod", "masters"],
         ["lod", "generate"],
+        ["lod", "verify"],
     ] {
-        let shown = s.printed(&path, json!({}));
-        assert_eq!(shown.code, ExitCode::Refused, "{path:?} {shown:?}");
-        assert!(shown.stderr.contains("stage"), "{path:?} {}", shown.stderr);
+        let why = refusal(run(&s.job(&path), json!({})));
+        assert_eq!(why.kind, FailureKind::Refused, "{path:?} {why}");
+        let first = why.first.expect("the job that makes it");
+        assert_eq!(first.job, "profile_stage", "{path:?}");
+        assert_eq!(json!(first.request)["profile"], "Default", "{path:?}");
     }
 }
 
@@ -986,13 +989,11 @@ fn far_shapes_and_rules_of_your_own_reach_the_generator() {
 #[test]
 fn the_lod_of_a_profile_is_checked_and_a_broken_file_is_a_problem() {
     let s = Scratch::new();
-    let none = s.printed(&["lod", "verify"], json!({}));
-    assert_eq!(none.code, ExitCode::Refused);
-    assert!(
-        none.stderr.contains("`raul lod generate` builds it"),
-        "{}",
-        none.stderr
-    );
+    let none = refusal(run(&s.job(&["lod", "verify"]), json!({})));
+    assert_eq!(none.kind, FailureKind::Refused);
+    let registry = crate::registry(&Env::default()).unwrap();
+    let build = registry.first(&none, Face::Window).expect("the build");
+    assert_eq!(build.spec.name, "lod_generate");
 
     let made = done(run(&s.generate(), s.files_request(&json!({}))));
     let folder = made.value["folder"].clone();

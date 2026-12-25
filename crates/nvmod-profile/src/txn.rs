@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: nvmod-rs/nvmod-profile
-//! The one door through which `nvmod profile apply` writes. Every write, removal and link goes through a
+//! The one door through which `raul profile apply` writes. Every write, removal and link goes through a
 //! [`Txn`], which (1) refuses a path outside the Instance and the named prefix, (2) keeps a before image in
 //! `.nvmod/apply-journal/<id>/` so a failed or interrupted run is put back (and a crashed one on the next run),
 //! and (3) in a dry run keeps the changes in memory, so later steps see them and nothing is written.

@@ -17,7 +17,7 @@ use super::says::RulesFrom;
 use super::source::Source;
 use super::{FILE_PARAMS, PAGE, RulesSay, files_faces, hide_home};
 use crate::env::Env;
-use crate::nvmod::carry;
+use crate::nvmod::{carry, needs_staging};
 
 /// What `sort check` is asked: a Profile, or the files of a Load order.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -142,8 +142,14 @@ fn check_profile(
     progress: &mut dyn ProgressSink,
     cancel: &CancelToken,
 ) -> Outcome<Checked, Failure> {
-    let folder = match env.resolve_instance(request.instance.as_deref()) {
-        Ok(instance) => instance.folder.clone(),
+    // Before the rules are fetched: without the plugins they say nothing.
+    let instance = env.resolve_instance(request.instance.as_deref());
+    let staged = instance.and_then(|instance| {
+        needs_staging(instance, request.profile.as_deref())?;
+        Ok(instance.folder.clone())
+    });
+    let folder = match staged {
+        Ok(folder) => folder,
         Err(failure) => return Outcome::Failed(failure),
     };
     let (masterlist, older) =

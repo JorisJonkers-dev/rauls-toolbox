@@ -1,17 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: rauls-trusty-toolbox/raul-core
-//! `raul setup` as a job with no command line in it: a first run, a dry run, a resume or a restart of the setup of
-//! one Instance, reported as the stream of events the setup wizard reads (the stream `nvmod setup --json` printed):
-//! `plan`, `step`, `resumed`, `skipped` and `finished`, each with an increasing `seq` that starts at 1 in every
-//! call. The command line and the wizard both call [`execute`] with a typed [`Mode`]; it runs [`crate::journal::run`],
-//! so every finished step is in the Instance's journal and a resume needs the Instance only.
+//! `raul setup` as a job with no command line in it: a first run, a dry run, a resume or a restart of the setup of one
+//! Instance, reported as the stream of events the setup wizard reads (the stream that the setup of the old `nvmod`
+//! printed): `plan`, `step`, `resumed`, `skipped` and `finished`, each with an increasing `seq` that starts at 1 in
+//! every call. The command line and the wizard both call [`execute`] with a typed [`Mode`]; it runs
+//! [`crate::journal::run`], so every finished step is in the Instance's journal and a resume needs the Instance only.
 //!
-//! What it keeps from `nvmod setup`: a run is all or nothing (a failing step removes what the run made, and a run
-//! whose check fails at the end removes the Instance too) unless `keep_partial` is set; a resume always keeps the
-//! Instance; `restart` removes only an Instance with an unfinished
-//! setup, and only when confirmed. What differs: a resume trusts the journal and does not re-check the files a
-//! finished step left behind (nvmod's witnesses), and the `sort` step an imported Instance skips reports no
-//! would-change counts.
+//! What it keeps from the setup of the old `nvmod`: a run is all or nothing (a failing step removes what the run made,
+//! and a run whose check fails at the end removes the Instance too) unless `keep_partial` is set; a resume always keeps
+//! the Instance; `restart` removes only an Instance with an unfinished setup, and only when confirmed. What differs: a
+//! resume trusts the journal and does not re-check the files a finished step left behind (nvmod's witnesses), and the
+//! `sort` step an imported Instance skips reports no would-change counts.
 
 use nvbase_jobs::ProgressSink;
 use std::path::{Path, PathBuf};

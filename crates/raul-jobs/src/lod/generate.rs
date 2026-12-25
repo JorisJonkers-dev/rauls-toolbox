@@ -27,6 +27,7 @@ use super::about::{estimate_text, worlds_text};
 use super::input::{Names, absolute};
 use super::{PAGE, failure, files_faces, mib, says};
 use crate::env::{Env, KnownInstance};
+use crate::nvmod::needs_staging;
 use crate::on_instance::{NamesInstance, on_instance, or_plain};
 
 /// How long a run may take when the request does not say it.
@@ -289,6 +290,7 @@ fn plan_profile(
         ));
     }
     timeout_of(request)?;
+    needs_staging(instance, request.profile.as_deref())?;
     let profile =
         ProfileLod::open(&instance.folder, request.profile.as_deref()).map_err(Failure::refused)?;
     let plan = profile

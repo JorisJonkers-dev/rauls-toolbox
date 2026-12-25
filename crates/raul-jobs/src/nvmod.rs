@@ -8,6 +8,37 @@
 use nvbase_jobs::{CancelToken, Failure, Outcome, ProgressSink};
 use nvmod_api::uniform::failure_of;
 use nvmod_api::{JobError, Progress};
+use nvmod_instance::{NotStaged, NvmodInstance};
+use serde_json::json;
+
+use crate::env::KnownInstance;
+
+/// The failure of a job that reads the Staging tree of a Profile of the Instance called `instance`, when there is none:
+/// `profile stage` comes first.
+pub(crate) fn not_staged(instance: &str, missing: &NotStaged) -> Failure {
+    Failure::refused(missing.to_string()).with_first(
+        "profile_stage",
+        json!({"instance": instance, "profile": missing.profile}),
+    )
+}
+
+/// Refuses a Profile without a Staging tree, for a job that reads one. An Instance that cannot be opened and a Profile
+/// that is not there are left to the job, which has its own words for them.
+pub(crate) fn needs_staging(
+    instance: &KnownInstance,
+    profile: Option<&str>,
+) -> Result<(), Failure> {
+    let Ok(opened) = NvmodInstance::open_read_only(&instance.folder) else {
+        return Ok(());
+    };
+    let Ok(profile) = opened.resolve_profile(profile) else {
+        return Ok(());
+    };
+    match opened.staged_data(&profile) {
+        Ok(_) => Ok(()),
+        Err(missing) => Err(not_staged(&instance.name, &missing)),
+    }
+}
 
 /// Hands the events of a job of `nvmod-api` on. The label is the job's own (`mods.list.reading`), and a step that does
 /// not count has zero of zero.

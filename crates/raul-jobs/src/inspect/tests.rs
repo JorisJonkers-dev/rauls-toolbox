@@ -73,8 +73,10 @@ fn catalog_lists_what_provides_each_plugin_and_what_the_installed_nv_rs_has() {
 #[test]
 fn nvse_usage_counts_the_calls_of_the_active_plugins_in_the_staging_tree() {
     let world = World::new();
-    let why = world.refused(USAGE, json!({}));
-    assert!(why.contains("`raul profile stage` builds it"), "{why}");
+    let Outcome::Failed(why) = world.run(USAGE, json!({})) else {
+        panic!("there is no Staging tree")
+    };
+    assert_eq!(why.first.unwrap().job, "profile_stage");
     let script = ScdaBuilder::new().call(0x1401).call(0x1401).call(0x2201);
     let plugin = PluginBuilder::new().script(script.build(), "made-up text");
     world.write("mods/Alpha/Alpha.esp", &plugin.build());

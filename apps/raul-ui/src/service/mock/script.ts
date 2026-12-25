@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /* What a made-up job looks like: a generator that yields its progress and its parts and returns how it ends. The mock plays it
    one step at a time, so a cancel can come between any two steps. */
-import type { Failure, JobName, OutcomeOf, Part, Progress, RequestOf } from '../types'
+import type { Failure, First, JobName, OutcomeOf, Part, Progress, RequestOf } from '../types'
 
 export type Step = Omit<Progress, 'event'> | Omit<Part, 'event'>
 export type End<T> = { value: T; text: string; exit: number } | { failure: Failure }
@@ -26,9 +26,13 @@ export type Changes = { [N in JobName]?: (request: RequestOf<N>) => Change<Outco
 export function* stepsOf(labels: string[]): Generator<Step, void, void> {
   for (const [done, label] of labels.entries()) yield { label, done, total: labels.length }
 }
-export function refused(summary: string): { failure: Failure } {
+export function refused(summary: string, first?: First): { failure: Failure } {
   return {
-    failure: { kind: 'refused', summary },
+    failure: {
+      kind: 'refused',
+      summary,
+      ...first && { first },
+    },
   }
 }
 export function failed(summary: string): { failure: Failure } {

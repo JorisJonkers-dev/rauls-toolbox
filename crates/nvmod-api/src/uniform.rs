@@ -117,9 +117,9 @@ pub struct DoctorOutcome {
     pub found: bool,
     /// The findings, counted and listed.
     pub summary: Findings,
-    /// The whole report, as `nvmod doctor --json` prints it.
+    /// The whole report, as `raul doctor --json` prints it.
     pub report: Value,
-    /// The report as text, as `nvmod doctor` prints it.
+    /// The report as text, as `raul doctor` prints it.
     #[serde(skip)]
     pub text: String,
 }
@@ -190,18 +190,18 @@ pub struct VerifyOutcome {
     pub doctor: Findings,
     /// The installed nv-rs against its install record.
     pub nv_rs: NvRsOut,
-    /// The launch plan of the vanilla plus xNVSE path, as `nvmod verify --json` prints it.
+    /// The launch plan of the vanilla plus xNVSE path, as `raul verify --json` prints it.
     pub launch_plan: Value,
-    /// The whole Doctor report, as `nvmod doctor --json` prints it.
+    /// The whole Doctor report, as `raul doctor --json` prints it.
     pub report: Value,
-    /// The verification as text, as `nvmod verify` prints it.
+    /// The verification as text, as `raul verify` prints it.
     #[serde(skip)]
     pub text: String,
 }
 
 fn verify_text(done: &VerifyOutput) -> String {
     format!(
-        "{}nv-rs: {}\n{}nvmod verify: {}\n",
+        "{}nv-rs: {}\n{}raul verify: {}\n",
         done.doctor.to_text(),
         done.nv_rs.message,
         done.launch_plan.to_text(),

@@ -22,7 +22,7 @@ const MAX_PLUGIN_BYTES: u64 = 1 << 30;
 
 /// The id of the extender that has the opcode, or None for a command of the game itself.
 ///
-/// `[hypothesis]`: the ranges are those of `nvmod nvse-usage`, which names no public source for them.
+/// `[hypothesis]`: the ranges are those that the old `nvmod` had, which names no public source for them.
 fn extender_of(opcode: u16) -> Option<&'static str> {
     match opcode {
         ..0x1400 => None,

@@ -23,6 +23,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::env::Env;
 use crate::family::Family;
+use crate::nvmod::needs_staging;
 
 /// The feature page of the jobs that build LOD.
 const PAGE: &str = "lod-generation";
@@ -44,6 +45,16 @@ pub struct LodIn {
 fn opened(env: &Env, instance: Option<&str>, profile: Option<&str>) -> Result<ProfileLod, Failure> {
     let instance = env.resolve_instance(instance)?;
     ProfileLod::open(&instance.folder, profile).map_err(Failure::refused)
+}
+
+/// The same, for a job that reads the plugins of the Profile: one without a Staging tree has none to read.
+fn opened_staged(
+    env: &Env,
+    instance: Option<&str>,
+    profile: Option<&str>,
+) -> Result<ProfileLod, Failure> {
+    needs_staging(env.resolve_instance(instance)?, profile)?;
+    opened(env, instance, profile)
 }
 
 /// The failure that an error of lodwright is, with the same words and its code.

@@ -44,6 +44,8 @@ export type RequestOf<N extends string> = N extends JobName
 export type OutcomeOf<N extends string> = N extends JobName ? JobTypes[N]['outcome'] : unknown
 
 export type Failure = RunEventFailure
+/** A job that makes the failed one possible: its name and its whole request. */
+export type First = NonNullable<Failure['first']>
 /** What a job would change, one line each, and the token that ties the yes of the player to exactly that. */
 export type Plan = RunEventPlan
 export type Progress = Extract<RunEvent, { event: 'progress' }>

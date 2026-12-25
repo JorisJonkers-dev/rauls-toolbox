@@ -28,8 +28,16 @@ raul sort files --masterlist masterlist.yaml --plugins plugins.txt --data Data  
 raul sort check --masterlist masterlist.yaml --plugins plugins.txt --data Data   # check that one
 ```
 
-A sort needs the Staging tree of the Profile, because it reads the plugins there. Without one it refuses, and names the
-command that builds it. `--masterlist <file>` sorts with a file of your own in the place of the pinned one.
+A sort needs the Staging tree of the Profile, because it reads the plugins there. Without one it refuses, and ends with the
+command that builds it, for you to paste:
+
+```text
+raul sort: refused: the Profile `Default` has no Staging tree, which the plugins are read from
+raul sort: do this first:
+  raul profile stage --instance main --profile Default
+```
+
+`--masterlist <file>` sorts with a file of your own in the place of the pinned one.
 
 `raul sort files` prints the sorted order, the moves and what the rules say, and writes nothing. It and `raul sort check`
 also take `--userlist`, `--prelude`, `--game-dir`, `--extra-data`, `--language` and `--strict-groups`.

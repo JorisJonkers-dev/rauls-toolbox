@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: nvmod-rs/nvmod-run
-//! The launch plan of one `nvmod run`: what to start, with which arguments, folder and environment, and what is
+//! The launch plan of one `raul run`: what to start, with which arguments, folder and environment, and what is
 //! done to the Staging tree first. Nothing here starts a program or writes a file.
 //!
-//! The game entry comes from `nvmod_instance::launch_plan`, the same function `nvmod verify` prints, so the two
+//! The game entry comes from `nvmod_instance::launch_plan`, the same function `raul verify` prints, so the two
 //! agree by construction.
 
 use crate::launch::LaunchSpec;
@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 
 /// The game's Steam app id (Fallout: New Vegas), used when an entry names none.
 pub const GAME_APP_ID: u32 = 22380;
-/// Built-in entry: the game through xNVSE or vanilla, as `nvmod verify` plans it.
+/// Built-in entry: the game through xNVSE or vanilla, as `raul verify` plans it.
 pub const ENTRY_GAME: &str = "game";
 /// Built-in entry: the installed nv-rs program with the staged Data folder.
 pub const ENTRY_NV_RS: &str = "nv-rs";
@@ -42,7 +42,7 @@ impl Platform {
     }
 }
 
-/// What `nvmod run` does to the Staging tree before starting.
+/// What `raul run` does to the Staging tree before starting.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "action", rename_all = "kebab-case")]
 pub enum StagingAction {
@@ -394,7 +394,7 @@ fn plan_nv_rs(req: &Request) -> Result<RunPlan, String> {
         }),
         notes: vec![
             "nv-rs starts natively from the run folder: its Data is the staged tree, its FalloutNV.exe a link to the base copy's; no game file is copied and the Steam folder is not touched".to_owned(),
-            "the profile's INIs, plugins.txt and loadorder.txt are placed in the run folder's user data; plugin order comes from file times (`nvmod sort --apply` sets them)".to_owned(),
+            "the profile's INIs, plugins.txt and loadorder.txt are placed in the run folder's user data; plugin order comes from file times, which `raul sort` sets".to_owned(),
         ],
     })
 }

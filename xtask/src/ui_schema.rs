@@ -6,6 +6,9 @@
 //! The front end (`apps/raul-ui/`) is a package of its own and reads nothing outside its folder,
 //! so it holds a copy of the document. Its TypeScript types come from that copy, by a script of
 //! the package (`pnpm types`), and `pnpm check` compares the two. This task keeps the copy true.
+//!
+//! The document is also the list of the commands there are, so the task checks the commands that
+//! texts name against it (`job_texts`).
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -15,7 +18,7 @@ use anyhow::{Context, Result, bail};
 use clap::Args;
 use serde_json::Value;
 
-use crate::git;
+use crate::{git, job_texts};
 
 /// The copy of the document, from the repository root.
 const COPY: &str = "apps/raul-ui/src/service/jobs.json";
@@ -141,22 +144,35 @@ fn differences(copy: &str, exported: &str) -> Result<Vec<String>> {
     Ok(found)
 }
 
-/// Writes or checks the copy.
+/// Writes or checks the copy, and checks the commands that texts name.
 pub fn run(args: &UiSchemaArgs) -> Result<()> {
     let root = git::root()?;
     let exported = laid_out(&exported(&root)?)?;
     let path = root.join(COPY);
     let copy = std::fs::read_to_string(&path).unwrap_or_default();
     let found = differences(&copy, &exported)?;
-    if found.is_empty() {
-        return Ok(());
+    let mut problems = Vec::new();
+    if args.check && !found.is_empty() {
+        problems.push(format!(
+            "{COPY} is out of date: {}. {FIX}",
+            found.join(", ")
+        ));
+    } else if !found.is_empty() {
+        std::fs::write(&path, &exported).with_context(|| format!("cannot write {COPY}"))?;
+        println!("{COPY}: {}", found.join(", "));
+        println!("Now run `pnpm types` in apps/raul-ui.");
     }
-    if args.check {
-        bail!("{COPY} is out of date: {}. {FIX}", found.join(", "));
+    let document = serde_json::from_str(&exported).context("the document is no JSON")?;
+    let wrong = job_texts::check(&root, &git::tracked_paths(&root)?, &document);
+    if !wrong.is_empty() {
+        problems.push(format!(
+            "these texts name a command that `raul` does not have:\n  {}",
+            wrong.join("\n  ")
+        ));
     }
-    std::fs::write(&path, exported).with_context(|| format!("cannot write {COPY}"))?;
-    println!("{COPY}: {}", found.join(", "));
-    println!("Now run `pnpm types` in apps/raul-ui.");
+    if !problems.is_empty() {
+        bail!("{}", problems.join("\n"));
+    }
     Ok(())
 }
 

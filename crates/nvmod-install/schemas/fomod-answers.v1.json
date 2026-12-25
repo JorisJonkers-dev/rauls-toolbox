@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "AnswersFile",
-  "description": "The content of `.nvmod/fomod-answers.json`. `nvmod install --answers` reads the same file (it only looks at\n`answers`), so a saved file can be edited and given back.",
+  "description": "The content of `.nvmod/fomod-answers.json`. `raul mods install --answers` reads the same file (it only looks at\n`answers`), so a saved file can be edited and given back.",
   "type": "object",
   "properties": {
     "answers": {
@@ -15,7 +15,7 @@
       }
     },
     "archive": {
-      "description": "The archive (or folder) the Mod was installed from, as an absolute path. `nvmod mods reinstall` reads\nit again from there unless it is given another.",
+      "description": "The archive (or folder) the Mod was installed from, as an absolute path. `raul mods reinstall` reads\nit again from there unless it is given another.",
       "type": "string"
     },
     "module": {

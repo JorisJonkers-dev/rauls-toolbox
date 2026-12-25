@@ -2,10 +2,11 @@
 
 //! Why a job failed, in one set of kinds, so every face maps a failure the same way.
 
+use std::collections::BTreeMap;
 use std::fmt;
 
 use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::Outcome;
 
@@ -40,6 +41,34 @@ impl FailureKind {
     }
 }
 
+/// One value of a request, as a person can give it on a command line.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(untagged)]
+pub enum Given {
+    /// A switch.
+    Switch(bool),
+    /// A whole number.
+    Number(i64),
+    /// A word or a text.
+    Text(String),
+    /// Several words.
+    List(Vec<String>),
+    /// Nothing: the job uses its default.
+    Nothing,
+}
+
+/// A job that helps when it is done before the one that failed: put the files of a Profile together, then sort it.
+///
+/// It names a job and nothing here knows which jobs there are, so whoever shows it checks it as any other request.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct First {
+    /// The name of the job.
+    pub job: String,
+    /// The request to give it, complete. It is shown and written to logs, so it never holds a secret: a job that needs
+    /// one asks for it itself.
+    pub request: BTreeMap<String, Given>,
+}
+
 /// A failed job: its kind and one line a person can read.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Failure {
@@ -47,6 +76,9 @@ pub struct Failure {
     pub kind: FailureKind,
     /// One line that says what happened. No path of the machine and no text of a game file.
     pub summary: String,
+    /// What to do first, when one job with a known request makes the failed one possible.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub first: Option<First>,
 }
 
 impl Failure {
@@ -56,7 +88,23 @@ impl Failure {
         Self {
             kind,
             summary: summary.into(),
+            first: None,
         }
+    }
+
+    /// The same failure, which says that the job `job` with `request`, a JSON object, comes first. A request that a
+    /// person cannot give on a command line is left out, and the job with it.
+    #[must_use]
+    pub fn with_first<'de>(
+        mut self,
+        job: impl Into<String>,
+        request: impl Deserializer<'de>,
+    ) -> Self {
+        self.first = BTreeMap::deserialize(request).ok().map(|request| First {
+            job: job.into(),
+            request,
+        });
+        self
     }
 
     /// A wrong request.
@@ -131,6 +179,8 @@ impl<T> Outcome<T, Failure> {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
 
     #[test]
@@ -155,6 +205,31 @@ mod tests {
         let text = serde_json::to_string(&failure).unwrap();
         assert_eq!(text, r#"{"kind":"refused","summary":"no folder"}"#);
         assert_eq!(serde_json::from_str::<Failure>(&text).unwrap(), failure);
+        let failure = failure.with_first("game_find", json!({"path": ["a"]}));
+        let text = serde_json::to_string(&failure).unwrap();
+        assert_eq!(
+            text,
+            r#"{"kind":"refused","summary":"no folder","first":{"job":"game_find","request":{"path":["a"]}}}"#
+        );
+        assert_eq!(serde_json::from_str::<Failure>(&text).unwrap(), failure);
+    }
+
+    #[test]
+    fn a_request_keeps_each_value_that_a_person_can_give_and_no_other() {
+        let request = json!({"copy": true, "threads": -2, "to": "", "path": [], "profile": null});
+        let first = Failure::refused("a")
+            .with_first("move", request.clone())
+            .first;
+        assert_eq!(
+            serde_json::to_value(first.unwrap().request).unwrap(),
+            request
+        );
+        for request in [json!({"at": {"x": 1}}), json!({"at": 1.5}), json!(["at"])] {
+            assert_eq!(
+                Failure::refused("a").with_first("move", request).first,
+                None
+            );
+        }
     }
 
     #[test]

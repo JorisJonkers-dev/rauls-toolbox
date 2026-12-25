@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ported-From: nvmod-rs/nvmod-tools
-//! `tools.trust.toml` in an Instance: the checksums an owner confirmed with `nvmod tools trust` for third-party tools
+//! `tools.trust.toml` in an Instance: the checksums an owner confirmed with `raul tools trust` for third-party tools
 //! that the lock file pins no checksum for. A confirmation names one tool and one version; another version needs
 //! its own.
 

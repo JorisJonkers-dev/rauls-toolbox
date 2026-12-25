@@ -250,7 +250,8 @@ const more = computed((): MenuItem[] => [
       >
         <template #action><UiButton kind="sec" sm label="Get the rules…" @click="getRules" /></template>
       </UiNotice>
-      <UiNotice v-if="check.error && !check.busy" kind="warn" text="The rules could not be checked" :details="check.error">
+      <PageWait v-if="check.first" :wait="waitOf(check)" />
+      <UiNotice v-else-if="check.error && !check.busy" kind="warn" text="The rules could not be checked" :details="check.error">
         <template #action><UiButton kind="ghost" sm label="Try again" @click="check.again()" /></template>
       </UiNotice>
       <UiNotice v-for="one in general" :key="one.text" :kind="one.kind" :text="one.text" />

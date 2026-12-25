@@ -25,6 +25,7 @@ mod game_data;
 mod git;
 mod guard;
 mod hook;
+mod job_texts;
 mod lab;
 mod ledger;
 mod lint;
@@ -131,6 +132,8 @@ enum Task {
     /// Run a command of the feature catalogue tool (`check`, `report`, `refs`, `ingest`, `ids`, `doc`).
     Tally(tally::TallyArgs),
     /// Write the job descriptions the front end is built with from `raul schema`; with `--check`, only compare.
+    ///
+    /// Also refuses a text that names a command which is not in that list, or an option that the command does not have.
     UiSchema(ui_schema::UiSchemaArgs),
     /// Time the conflict view and the staging plan on a large synthetic mod set.
     Bench(bench::BenchArgs),

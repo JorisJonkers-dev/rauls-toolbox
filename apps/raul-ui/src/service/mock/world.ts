@@ -17,6 +17,8 @@ export interface Profile {
   lod: Lod
   /* the game settings that are not as in a new Profile */
   game?: Record<string, string>
+  /* whether its files were never put together */
+  unstaged?: boolean
 }
 /* the LOD settings that differ from the default, those before the last change, and what the last build was made from */
 export interface Lod { set: Record<string, unknown>; before: Record<string, unknown> | null; built: string | null }
@@ -377,6 +379,16 @@ export function profileOf(at: Instance, of: Of): Profile | Refusal {
   return name === null
     ? refused(`the Instance \`${at.name}\` has several Profiles and none is active: choose one`)
     : profileNamed(at, name)
+}
+
+/* why the plugins of a Profile cannot be read, and the job that changes it; null when they can */
+export function notStaged(at: Instance, { name: profile, unstaged }: Profile): Refusal | null {
+  return unstaged
+    ? refused(`the Profile \`${profile}\` has no Staging tree, which the plugins are read from`, {
+        job: 'profile_stage',
+        request: { instance: at.name, profile },
+      })
+    : null
 }
 
 export type Changed = InstanceUndoOutcome

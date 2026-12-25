@@ -14,11 +14,12 @@ use nvbase_jobs::{CancelToken, Event, Failure, Outcome, ProgressSink};
 use raul_job::{Entry, Job, JobSpec, SpecError, Verdict};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::input::{Names, absolute};
 use super::{INSPECT_PAGE, PAGE, failure, files_faces, opened, read};
 use crate::env::Env;
+use crate::nvmod::needs_staging;
 
 /// The first word of a job that reads the plugins, which takes the time.
 fn reading_plugins(progress: &mut dyn ProgressSink) {
@@ -285,13 +286,16 @@ fn verify_folder(env: &Env, asked: LodVerifyIn) -> Result<VerifyDoc, Failure> {
         }
         Some(folder) => folder,
         None => {
-            let profile = opened(env, asked.instance.as_deref(), asked.profile.as_deref())?;
+            let instance = env.resolve_instance(asked.instance.as_deref())?;
+            let profile = opened(env, Some(&instance.name), asked.profile.as_deref())?;
             let folder = profile.output_dir();
             if !folder.exists() {
-                return Err(Failure::refused(format!(
-                    "the Profile `{}` has no generated LOD; `raul lod generate` builds it",
-                    profile.profile()
-                )));
+                // The build reads the plugins of the Staging tree, so without one that comes before it.
+                needs_staging(instance, asked.profile.as_deref())?;
+                let profile = profile.profile();
+                let why = format!("the Profile `{profile}` has no generated LOD");
+                let request = json!({"instance": instance.name, "profile": profile});
+                return Err(Failure::refused(why).with_first("lod_generate", request));
             }
             folder
         }

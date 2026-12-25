@@ -107,10 +107,10 @@ pub struct Instance {
     /// What the Instance runs on. Absent in a file of schema 1, which migrates to `vanilla`.
     #[serde(default)]
     pub target: Target,
-    /// The programs `nvmod run` starts through the staged view (MO2's `customExecutables`). Absent when empty.
+    /// The programs `raul run` starts through the staged view (MO2's `customExecutables`). Absent when empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub executables: Vec<Executable>,
-    /// The Profile that is active (`nvmod profile select`). Absent until one is chosen: the only Profile there is
+    /// The Profile that is active (`raul profile select`). Absent until one is chosen: the only Profile there is
     /// is then the active one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub selected_profile: Option<String>,
@@ -119,7 +119,7 @@ pub struct Instance {
 /// One entry of an Instance's executables registry.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Executable {
-    /// The name `nvmod run` takes; unique in the Instance, compared without regard to case.
+    /// The name `raul run` takes; unique in the Instance, compared without regard to case.
     pub title: String,
     /// The program, as a path on this machine (a `.exe` runs through Proton on Linux).
     pub binary: String,

@@ -25,6 +25,10 @@ const ALLOWED: &[(&str, &str)] = &[
         "kills the built raul binary in the middle of a run",
     ),
     (
+        "raul/tests/first_job.rs",
+        "gives a line that the built raul binary prints to a shell",
+    ),
+    (
         "raul-cli-legacy/tests/cli.rs",
         "runs the built raul binary as a black box",
     ),

@@ -17,6 +17,7 @@ use raul_job::{ChangingEntry, Entry, Face, Faces, Job, JobSpec, Planned, SpecErr
 use schemars::JsonSchema;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 
 use crate::env::Env;
 use crate::family::Family;
@@ -316,9 +317,10 @@ fn failure(error: &flow::Error) -> Failure {
     use verify::Error as Release;
     let why = lower(&error.to_string());
     match error {
-        flow::Error::NothingStaged => Failure::refused(
-            "no update is downloaded, so there is nothing to install. Get one with `raul update download`",
-        ),
+        flow::Error::NothingStaged => {
+            Failure::refused("no update is downloaded, so there is nothing to install")
+                .with_first("update_download", json!({}))
+        }
         flow::Error::NotHere(_)
         | flow::Error::Verify(
             Release::NotThatRelease(_) | Release::NotNewer { .. } | Release::Missing(_),

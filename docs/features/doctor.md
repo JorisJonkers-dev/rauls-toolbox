@@ -26,7 +26,7 @@ raul doctor --masterlist masterlist.yaml            # also compare the Load orde
 Example output:
 
 ```
-nvmod doctor: base copy ~/fnv-base (Steam)
+raul doctor: base copy ~/fnv-base (Steam)
 executable: FalloutNV.exe 1.4.0.525 (4GB/large address aware: yes)
 findings: 1 error(s), 0 warning(s), 1 info
   [info] FalloutNV.exe: 4GB-patched (large address aware); nv-rs accepts it (base.exe-4gb-patched)

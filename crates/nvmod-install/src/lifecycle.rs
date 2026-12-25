@@ -3,7 +3,7 @@
 //! The life of one Mod folder: remove, rename, create empty, clone as a backup, hide and unhide a file, set a
 //! note, set categories, and the separators (a folder `<label>_separator` with a `meta.ini` and no files).
 //!
-//! Every change is journaled (kind `lifecycle`, undone by `nvmod rollback`): the four profile files are saved and
+//! Every change is journaled (kind `lifecycle`, undone by `raul instance undo`): the four profile files are saved and
 //! each file operation is recorded before it is done. A removed Mod folder is moved to
 //! `.nvmod/trash/<journal id>/`, so a rollback restores it byte for byte for as long as the journal entry is kept
 //! (`nvmod_journal::retention`). Only `modlist.txt`, `plugins.txt`,
@@ -238,7 +238,7 @@ pub struct Report {
     pub other_profiles_unaffected: Vec<String>,
     /// Files in the Staging tree after the change; `None` when it was not staged again.
     pub staged_files: Option<usize>,
-    /// The journal `nvmod rollback` uses; `None` for a dry run or when nothing changed.
+    /// The journal `raul instance undo` uses; `None` for a dry run or when nothing changed.
     pub journal: Option<String>,
 }
 
@@ -274,12 +274,12 @@ fn valid_mod_name(name: &str) -> Result<(), ModsError> {
     valid_name(name, "Mod")?;
     if name.ends_with("_separator") {
         return refuse(format!(
-            "`{name}` ends in `_separator`, which names a separator; use `nvmod mods separator add`"
+            "`{name}` ends in `_separator`, which names a separator; use `raul mods separator add`"
         ));
     }
     if is_backup_name(name) {
         return refuse(format!(
-            "`{name}` matches MO2's backup rule (ends in `backup` and digits), so it would never be listed; use `nvmod mods clone`"
+            "`{name}` matches MO2's backup rule (ends in `backup` and digits), so it would never be listed; use `raul mods clone`"
         ));
     }
     Ok(())
@@ -487,7 +487,7 @@ impl Ctx<'_> {
             let entry = &self.parsed.entries[i];
             if entry.kind == EntryKind::Separator {
                 return refuse(format!(
-                    "`{}` is a separator; use `nvmod mods separator`",
+                    "`{}` is a separator; use a command of `raul mods separator`",
                     entry.name
                 ));
             }
@@ -1070,7 +1070,7 @@ impl Ctx<'_> {
         let folder = Self::folder_or_refuse(&found)?;
         if folder.ends_with("_separator") {
             return refuse(format!(
-                "`{folder}` is a separator; use `nvmod mods separator add`"
+                "`{folder}` is a separator; use `raul mods separator add`"
             ));
         }
         if is_backup_name(folder) {
@@ -1416,14 +1416,14 @@ pub fn apply(
             Ok(report)
         }
         Err(why) if plan.sweep => Err(ModsError::Failed(format!(
-            "{why}; the sweep stopped, nothing is lost (files already moved are in Overwrite or the Mod); run `nvmod sweep` again"
+            "{why}; the sweep stopped, nothing is lost (files already moved are in Overwrite or the Mod); run `raul mods overwrite sweep` again"
         ))),
         Err(why) => match journal::undo(instance, &entry) {
             Ok(()) => Err(ModsError::Failed(format!(
                 "{why}; the change was rolled back"
             ))),
             Err(undo) => Err(ModsError::Failed(format!(
-                "{why}; the rollback failed too ({undo}); run `nvmod rollback`"
+                "{why}; the rollback failed too ({undo}); run `raul instance undo`"
             ))),
         },
     }

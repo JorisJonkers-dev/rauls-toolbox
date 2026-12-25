@@ -68,7 +68,7 @@ impl Scratch {
     }
 
     /// A completed removal of the Mod `name` made `age` before now: the Mod folder lies in the entry's trash,
-    /// as `nvmod mods remove` leaves it.
+    /// as `raul mods remove` leaves it.
     fn removal(&mut self, profile: &str, age: u64, name: &str, bytes: &[u8]) -> String {
         self.made += 1;
         let at = self.now - age;

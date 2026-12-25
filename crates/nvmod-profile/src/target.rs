@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 /// The two folders profile files are placed in, and the root nothing may be written outside of.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Target {
-    /// The prefix as named (the root under which `nvmod profile apply` may write).
+    /// The prefix as named (the root under which `raul profile apply` may write).
     pub root: PathBuf,
     /// `Documents/My Games/FalloutNV`: the game INIs and the save folder.
     pub my_games: PathBuf,

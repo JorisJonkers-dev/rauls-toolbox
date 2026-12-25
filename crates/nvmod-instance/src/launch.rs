@@ -93,7 +93,7 @@ pub fn launch_plan(instance: &NvmodInstance, proton: Option<&str>) -> LaunchPlan
                 working_dir: dir,
             },
         ],
-        nv_rs: "native nv-rs: `nvmod run nv-rs` (or `nvmod run game` on an nv-rs Instance) starts the installed nv-viewer from a run folder of the staged Data; this Proton plan is its fallback (`--via-proton`)".to_owned(),
+        nv_rs: "`raul play --engine nv-rs` starts the installed nv-viewer from a run folder of the staged Data; this plan is the one of the original engine".to_owned(),
     }
 }
 
