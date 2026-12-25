@@ -9,6 +9,7 @@ The Vue front end of Raul ([ADR 0052](../adr/0052-raul-desktop-app-with-a-shared
 | `src/ui/` | The shared components, `Ui*.vue`, exported from `src/ui/index.ts` and shown in the gallery |
 | `src/parts/` | Parts that read the state: lists, jobs, runs, the game settings rows, the toasts and the menu layer |
 | `src/dialogs/` | The dialogs, by the type of the open dialog (`DIALOGS` in `src/dialogs/index.ts`) |
+| `src/parts/change.ts`, `reads.ts`, `opened.ts` | What the pages share: the change that is asked for, with its plan; the answers of the jobs that read; the open Instance and Profile |
 | `src/pages/` | The pages drawn by Vue (`PAGES_VUE`); a page not in the map is not drawn |
 | `src/setup/` | The Setup steps drawn by Vue (`STEPS_VUE`) |
 | `src/gallery/`, `src/judge/` | The gallery and the judge page; each has its own entry HTML file |
@@ -29,12 +30,14 @@ The Vue front end of Raul ([ADR 0052](../adr/0052-raul-desktop-app-with-a-shared
 
 ## The service
 
-`RaulService` ([src/service/types.ts](../../apps/raul-ui/src/service/types.ts)) has three functions:
+`RaulService` ([src/service/types.ts](../../apps/raul-ui/src/service/types.ts)) has five functions:
 
 | Function | Does |
 | --- | --- |
 | `describe` | Gives the jobs that the window may show, each with its parameters |
 | `start` | Starts a job by name and gives the id of the run. Its events go to a callback: started, progress, parts of the result, and one finished |
+| `plan` | Asks a job that changes something what it would change. Gives no run for a job without a plan |
+| `apply` | Does what a plan says. Raul refuses a plan that is out of date |
 | `cancel` | Asks a run to stop. Its last event then says how it ended |
 
 What carries it is a `Wire`: the mock today, the desktop shell later. The entry file connects one with `connect()`, once and before the first page is drawn. Only the build with `--mode demo` may connect the mock; `main.ts` stops in any other. A wire says whether its jobs are made up (`madeUp`), and then the footer says so on every screen.
@@ -52,9 +55,17 @@ When a job is added or its request or outcome changes:
 
 1. `cargo xtask ui-schema` in the repository writes `jobs.json`. With `--check` it only compares, and CI does so for every change that can alter what `raul schema` prints.
 2. `pnpm types` in the package writes `jobs.gen.ts`.
-3. A page that uses a new job needs a made-up run of it in `src/service/mock/jobs.ts`. Without one the demo describes the job, and its run says that the demo has no answer for it.
+3. A page that uses a new job needs a made-up run of it in `src/service/mock/`, which reads and changes the made-up world of `world.ts`. Without one the demo describes the job, and its run says that the demo has no answer for it.
 
 `pnpm types` stops at a schema that the types cannot hold, such as a list with fixed first items that may be shorter or longer. A number above 2^53 loses digits in a browser. So a 64-bit number is fine for a count, a size or a time in milliseconds, and refused for a field whose name says that it is an id, a hash, a seed, a set of flags or a time in nanoseconds: send those as text.
+
+## How a page reads and changes
+
+- A page reads with `useRead(job, request)`. The answer is kept by the job and its request, so two pages that ask the same share it. It is asked again after a job that changed something, and never on a timer.
+- The open Instance and Profile come from `useOpened()`. Each request names both.
+- A page changes something with `changes.ask({ job, request, title })`. The one dialog (`src/dialogs/PlanDialog.vue`) shows the plan, asks the questions that belong to it, and applies it after the yes. A refusal is shown in the words of the job. No page has a dialog of its own for this.
+- A run that is long closes the dialog at the yes (`long`), and every page that calls `useRun(job)` sees it.
+- Texts of mods, lists and files are only ever shown as text.
 
 ## The site
 
@@ -72,8 +83,8 @@ policy that names no other host.
 ## The flows
 
 `flows/demo.flow.ts` does what [the page of the demo](../features/front-end-demo.md) promises, with the mouse and the keyboard in a
-browser: it is the acceptance test of the front end. `flows/site.flow.ts` opens the pages of the site with made-up data. After each flow it also checks that the page logged no error and asked no
-other host for anything. `pnpm flows` runs them on what `pnpm build` made, in about 20 seconds; `pnpm verify` does not.
+browser: it is the acceptance test of the front end. `flows/pages.flow.ts` does the same for each page that runs on the jobs. `flows/site.flow.ts` opens the pages of the site with made-up data. After each flow it also checks that the page logged no error and asked no
+other host for anything. `pnpm flows` runs them on what `pnpm build` made, in under a minute; `pnpm verify` does not.
 
 The browser is a Firefox that is on the machine already, started without a window. `flows/browser.ts` drives it through WebDriver
 BiDi, a standard that Firefox speaks itself, over the WebSocket of Node. So there is no package for it and no download. Set
@@ -109,5 +120,4 @@ pnpm lint         # eslint; pnpm lint:css for the styles; pnpm verify runs them 
 
 ## Known limits
 
-- The runner of the window in `raul-jobs` sends partial results and makes the plan of a job, but no page asks for a plan yet, and the runner refuses to start a job that has one without it. So before a job changes something the demo asks for a second click without showing what will change.
-- Most screens still show made-up state, and most of their actions do nothing; see [the feature page](../features/front-end-demo.md).
+- Collections, Versions, Side by side, Benchmarks, Stability, System and Setup still show made-up state, and most of their actions do nothing; see [the feature page](../features/front-end-demo.md).

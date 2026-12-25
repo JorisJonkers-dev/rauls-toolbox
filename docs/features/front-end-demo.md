@@ -8,12 +8,18 @@ Raul's screens are one set of Vue components (`apps/raul-ui/`). The demo is the 
 
 Partly built. The components of the design are in place: the shell with its sidebar and top bar, the pages Home, Installed, Collections, Load order, Versions, Game settings, Side by side, Distant land, Benchmarks, Stability, Doctor, Commands, System and Settings, the Setup steps, and the dialogs.
 
-Two pages already work the way the desktop app will:
+These work the way the desktop app will:
 
+- **Home** shows what is wrong with the open profile and the page that fixes it. **Play** starts the game.
+- **The top bar** opens another profile, and makes, copies, renames and deletes profiles.
+- **Installed** lists the mods with their switches, order, groups and conflicts, and installs a download with the questions of its installer.
+- **Load order** lists the plugins and what is wrong with them, and sorts them with the reasons.
+- **Distant land** builds the LOD, checks its files, and explains each setting. **Tale of Two Wastelands** opens from the menu of Installed.
+- **Game settings** and **Settings** change the settings of the game and of Raul.
 - **Doctor** starts the job of `raul doctor` and shows its findings.
 - **Commands** lists everything that `raul` can do from the window, with a form for the options of each command.
 
-They talk to Raul's jobs, and in the demo a stand-in in the browser plays made-up runs of them. A line at the bottom of the window says all the time that the data is made up. The other pages show a made-up state ([src/mock.ts](../../apps/raul-ui/src/mock.ts)), because their jobs do not exist yet. There, navigation and closing a dialog work; most other buttons do nothing.
+They talk to Raul's jobs, and in the demo a stand-in in the browser plays made-up runs of them, in a small made-up world: a change on one page is there on the next. A line at the bottom of the window says all the time that the data is made up. The other pages show a made-up state ([src/mock.ts](../../apps/raul-ui/src/mock.ts)). There, navigation and closing a dialog work; most other buttons do nothing.
 
 ## How to use it
 
@@ -27,7 +33,9 @@ pnpm build
 
 Then open `apps/raul-ui/dist/index.html` in a browser. The sidebar moves between the pages.
 
-An example: open Commands, click `raul logs`, switch Follow on and press Start. The lines come in one by one until you press Cancel.
+An example: open Installed, click Install mod…, choose Lantern Core and go on. Home then no longer says that a plugin needs it.
+
+Another one: open Commands, click `raul logs`, switch Follow on and press Start. The lines come in one by one until you press Cancel.
 
 `dist/gallery/gallery.html` shows every shared component on its own; `dist/judge/judge.html` shows the new components to judge, each in a few versions.
 
@@ -38,18 +46,24 @@ An example: open Commands, click `raul logs`, switch Follow on and press Start. 
 - A job stops at a point where it is safe to stop, so a cancel can take a moment. When the job has not stopped after ten seconds, or the cancel did not arrive, the page says that there is no answer yet. You can press Cancel again.
 - On the Commands page, a click on a command shows its options. A field that is left empty is not sent, so the command uses its own value. A text or a path is sent as you typed it. A wrong or missing value is named at its field, in a list at the row of the value, and nothing starts.
 - An option that takes several values has a row for each and one more for the next.
-- A command that changes something asks once more before it starts. The keyboard focus moves to the question: press Tab and Enter to go on.
+- Everything that changes something shows first what it would change, in one dialog, and does it after the yes. When something changed in the meantime, it is made again and shown again. The keyboard focus moves into the dialog: Tab goes through the lines and the buttons, Enter presses one, Escape closes it.
+- A change that Raul can take back has Undo in the message that follows it.
+- A mod or a plugin moves by dragging, or with Alt and an arrow key when its row has the focus.
+- A build of the LOD, an install of Tale of Two Wastelands and the game go on while you look at another page.
+- Game settings wait until Apply, which writes them in one change.
 - When a command cannot be shown, for example one of a newer Raul, the others stay, and the page says how many are missing and why.
 - A run ends as done, done with a problem found, done with a failed check, cancelled, or failed with the reason. The text of the result is the text that the command line prints.
 - `raul my-helper clean` on the Commands page is a made-up tool. It shows that a tool added by a player gets a form too. It fails on a plugin called `broken.esp`.
 - On the other pages, every other button, field and menu item is drawn but does nothing in the demo. A change of a value is not kept.
-- The data is the same each time the page loads, and results of runs are gone: one profile named "Demo profile", one collection of made-up mods, a finished setup.
+- The data is the same each time the page loads, and results of runs are gone. Only the choices under Appearance stay.
 
 ## Limits and known faults
 
 - The demo does not run an engine, a job or a check. Every run, finding and log line in it is made up.
 - The Doctor page has no buttons that fix a finding: the job says in words what to do.
-- The form takes a path as text. It has no button to browse for a folder yet.
+- A path is typed as text, in a form and on the pages. There is no button to browse for a folder yet.
+- The key of Nexus Mods is saved with `raul account nexus-key set` in a terminal. The Settings page checks and removes it.
+- The Load order page has no rules of your own but the lock of a plugin to its place.
 - The made-up `raul logs` cannot filter or count; it says so when you ask.
 - The keyboard shortcuts and the test situations panel show the mock data only.
 - The screens hold no game content and no picture made from game data. The place pictures are drawn vector scenes.

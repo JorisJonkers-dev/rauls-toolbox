@@ -42,7 +42,7 @@ async function openCommand(name: string): Promise<void> {
 
 it('every page of the sidebar opens and has something of its own on it', async () => {
   const ids = await browser.run(() => [
-    ...document.querySelectorAll<HTMLElement>('[data-act="nav"]'),
+    ...document.querySelectorAll<HTMLElement>('nav [data-act="nav"]'),
   ].map((item) => item.dataset.arg ?? ''))
   assert.ok(ids.length > 10, ids.join())
   const seen = new Set<string>()
@@ -108,7 +108,7 @@ it('a command that changes something asks first, and the keyboard can answer', a
   await browser.click('button', 'Start')
   await browser.shows('This changes something on your computer.', '.ui-notice')
   assert.doesNotMatch(await browser.text('.main'), /records cleaned/)
-  await browser.type(`${TAB}${ENTER}`)
+  await browser.type(`${TAB}${TAB}${ENTER}`)
   await browser.shows('Better Roads.esp: 12 records cleaned')
 })
 
