@@ -3,7 +3,7 @@
 //! Textures as engine assets, and what stands in for one.
 
 use bevy::asset::RenderAssetUsages;
-use bevy::image::Image;
+use bevy::image::{Image, ImageAddressMode, ImageSampler, ImageSamplerDescriptor};
 use wgpu_types::{Extent3d, TextureDimension, TextureFormat};
 
 use crate::convert::EngineAsset;
@@ -34,6 +34,10 @@ pub(crate) fn image(
     let mut image = Image::new_uninit(size, TextureDimension::D2, format, usage);
     image.texture_descriptor.mip_level_count = levels;
     image.data = Some(bytes);
+    // `nvdata-nif` does not read whether a part repeats its texture, so all of them do.
+    let mut sampler = ImageSamplerDescriptor::linear();
+    sampler.set_address_mode(ImageAddressMode::Repeat);
+    image.sampler = ImageSampler::Descriptor(sampler);
     image
 }
 
@@ -43,6 +47,7 @@ const SQUARE: u32 = 4;
 
 impl EngineAsset for Image {
     type Kind = TextureKind;
+    type Needs = ();
 
     /// Squares of magenta and black for colours, which nobody mistakes for a texture of a mod. For
     /// values it is a direction straight out of the surface, because squares would be read as a

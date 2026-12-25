@@ -616,6 +616,42 @@ dependencies = [
 ]
 
 [[package]]
+name = "bevy_gizmos"
+version = "0.20.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "90984fdfe73dcb1c8233f1ac91c6719b146910fe60c737e297e88fbce845ceca"
+dependencies = [
+ "bevy_app",
+ "bevy_asset",
+ "bevy_camera",
+ "bevy_color",
+ "bevy_curve",
+ "bevy_ecs",
+ "bevy_gizmos_macros",
+ "bevy_input",
+ "bevy_log",
+ "bevy_math",
+ "bevy_mesh",
+ "bevy_reflect",
+ "bevy_shape",
+ "bevy_time",
+ "bevy_transform",
+ "bevy_utils",
+ "bevy_window",
+]
+
+[[package]]
+name = "bevy_gizmos_macros"
+version = "0.20.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c4345aa000f2482d7d970200cbe835031d243b9835f7a6ee3a63bf2d17e4cee2"
+dependencies = [
+ "bevy_macro_utils",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
 name = "bevy_image"
 version = "0.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -655,6 +691,7 @@ dependencies = [
  "bevy_reflect",
  "derive_more",
  "log",
+ "smol_str",
  "thiserror 2.0.21",
 ]
 
@@ -690,10 +727,12 @@ dependencies = [
  "bevy_derive",
  "bevy_diagnostic",
  "bevy_ecs",
+ "bevy_gizmos",
  "bevy_image",
  "bevy_input",
  "bevy_input_focus",
  "bevy_math",
+ "bevy_mesh",
  "bevy_platform",
  "bevy_ptr",
  "bevy_reflect",
@@ -2940,6 +2979,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvdata-nif"
+version = "0.0.0"
+dependencies = [
+ "workspace-hack",
+]
+
+[[package]]
 name = "nvdata-precedence"
 version = "0.0.0"
 dependencies = [
@@ -3067,8 +3113,10 @@ dependencies = [
  "bevy",
  "nvdata-bsa",
  "nvdata-dds",
+ "nvdata-nif",
  "nvdata-testkit",
  "nvdata-vfs",
+ "nvengine-world",
  "tracing",
  "wgpu-types",
 ]

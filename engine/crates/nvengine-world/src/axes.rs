@@ -28,8 +28,14 @@ const UNITS_PER_METRE: f32 = 70.0;
 /// Which way X and Y point is a `[hypothesis]`. The observation request
 /// `specs/observations/placed-axes-from-map-bounds.md` settles it, and then only `AXES` changes.
 #[must_use]
-pub fn to_bevy([x, y, z]: [f32; 3]) -> Vec3 {
-    (AXES[0] * x + AXES[1] * y + AXES[2] * z) / UNITS_PER_METRE
+pub fn to_bevy(position: [f32; 3]) -> Vec3 {
+    direction_to_bevy(position) / UNITS_PER_METRE
+}
+
+/// The same for a direction, whose length stays.
+#[must_use]
+pub fn direction_to_bevy([x, y, z]: [f32; 3]) -> Vec3 {
+    AXES[0] * x + AXES[1] * y + AXES[2] * z
 }
 
 /// The position with the axes and the unit of a plugin file of a place in Bevy: the reverse of
@@ -49,6 +55,7 @@ mod tests {
         assert_eq!(to_bevy([70.0, 0.0, 0.0]), Vec3::new(1.0, 0.0, 0.0));
         assert_eq!(to_bevy([0.0, 70.0, 0.0]), Vec3::new(0.0, 0.0, -1.0));
         assert_eq!(to_bevy([0.0, 0.0, 70.0]), Vec3::new(0.0, 1.0, 0.0));
+        assert_eq!(direction_to_bevy([0.0, 0.0, 1.0]), Vec3::Y);
     }
 
     #[test]
