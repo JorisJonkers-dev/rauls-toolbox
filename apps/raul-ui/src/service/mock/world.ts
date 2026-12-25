@@ -43,6 +43,8 @@ export interface Instance {
   folder: string
   installed: Record<string, Installed>
   downloads: Download[]
+  /* the engine that plays it */
+  engine: 'nv-rs' | 'original' | 'nvengine'
   /* what changes took away, the newest last */
   trash: { about: string; bytes: number }[]
   profiles: Profile[]
@@ -68,8 +70,22 @@ export interface World {
   halfway: boolean
   /* whether the masterlist is on this machine */
   rules: boolean
-  /* the settings of Raul itself, and whether it has a key of Nexus Mods */
-  raul: { folders: Record<'game.newvegas' | 'game.fallout3', string | null>; channel: 'stable' | 'rolling'; atStart: boolean; key: boolean }
+  /* the files that were written beside the Instances */
+  written: string[]
+  raul: Raul
+}
+
+/* Raul itself: its settings, whether it has a key of Nexus Mods, its version with the one that is ready and the one before, and the
+   versions of nv-rs, the newest first */
+export interface Raul {
+  folders: Record<'game.newvegas' | 'game.fallout3', string | null>
+  channel: 'stable' | 'rolling'
+  atStart: boolean
+  key: boolean
+  version: string
+  ready: string | null
+  previous: string | null
+  engines: { active: string; previous: string | null; installed: string[] }
 }
 
 export const BASE = 'Demo Base.esm'
@@ -188,6 +204,7 @@ function demo(): Instance {
   return {
     name: 'Demo',
     folder: '/games/instances/Demo',
+    engine: 'nv-rs',
     installed: structuredClone(INSTALLED),
     downloads: structuredClone(DOWNLOADS),
     trash: [],
@@ -231,6 +248,7 @@ function spare(): Instance {
   return {
     name: 'Spare',
     folder: '/games/instances/Spare',
+    engine: 'original',
     installed: {},
     downloads: [],
     trash: [],
@@ -293,7 +311,16 @@ export function newWorld(): World {
     current: 'Demo',
     ...firstVersion(),
     rules: false,
+    written: [],
     raul: {
+      version: '0.4.0',
+      ready: null,
+      previous: null,
+      engines: {
+        active: '1.2.0',
+        previous: '1.1.0',
+        installed: ['1.2.0', '1.1.0', '1.0.0'],
+      },
       folders: { 'game.newvegas': '/games/New Vegas', 'game.fallout3': null },
       channel: 'stable',
       atStart: true,

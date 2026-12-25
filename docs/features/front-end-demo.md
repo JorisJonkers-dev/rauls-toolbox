@@ -17,6 +17,7 @@ These work the way the desktop app will:
 - **Distant land** builds the LOD, checks its files, and explains each setting. **Tale of Two Wastelands** opens from the menu of Installed.
 - **Versions** saves the open profile under a name, opens a version again and deletes one, and goes back to the point where the profile was recorded as stable. The plan names the mods of a version that are gone.
 - **Game settings** and **Settings** change the settings of the game and of Raul.
+- **System** chooses the engine that plays the instance, gets and removes versions of nv-rs, updates Raul, shows the free space and the trash, filters the run logs, and makes the file for a bug report after it has shown what goes in.
 - **Doctor** starts the job of `raul doctor` and shows its findings.
 - **Commands** lists everything that `raul` can do from the window, with a form for the options of each command.
 
@@ -65,7 +66,8 @@ Another one: open Commands, click `raul logs`, switch Follow on and press Start.
 - A path is typed as text, in a form and on the pages. There is no button to browse for a folder yet.
 - The key of Nexus Mods is saved with `raul account nexus-key set` in a terminal. The Settings page checks and removes it.
 - The Load order page has no rules of your own but the lock of a plugin to its place.
-- The made-up `raul logs` cannot filter or count; it says so when you ask.
+- The made-up `raul logs` cannot count, and knows only the filters of the System page; it says so when you ask for another.
+- The System page opens no browser: the address of the form for a bug report is there to copy.
 - The keyboard shortcuts and the test situations panel show the mock data only.
 - The screens hold no game content and no picture made from game data. The place pictures are drawn vector scenes.
 

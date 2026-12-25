@@ -1,55 +1,69 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-<!-- The bug report: what goes into the zip and what stays out, whether names are hidden, the work, and where it was saved.
-     Nothing is sent. -->
+<!-- The bug report: the steps and the address of the form, as the job says them, and the file that goes with it. Where the file goes is
+     typed here; what goes in is the plan of the job, so nothing is written before the player has seen it. Nothing is sent. -->
 <script setup lang="ts">
-import { computed } from 'vue'
-import { act, G, tick } from '../made-up'
-import { UiBar, UiButton, UiDialog, UiNotice, UiRow, UiRows, UiStatus, UiSwitch, UiTag } from '../ui'
+import type { Of } from '../parts/opened'
+import { computed, ref } from 'vue'
+import { changes } from '../parts/change'
+import { waitOf } from '../parts/opened'
+import PageWait from '../parts/PageWait.vue'
+import { useRead } from '../parts/reads'
+import { plainText } from '../service'
+import { UiButton, UiDialog, UiField, UiKv, UiLines, UiNotice } from '../ui'
 
-const m = computed(() => {
-  tick()
-  const d = G.U.dlg
-  return d
-    ? G.bundleModel(d)
-    : null
-})
+const p = defineProps<{ of: Of | null; folder: string }>()
+const emit = defineEmits<{ close: [] }>()
+const about = useRead('report_bug', () => ({}))
+/* the step that names a command is what this dialog does */
+const steps = computed(() => (about.value?.steps ?? []).map((step) => step.includes('raul report bundle')
+  ? 'make the file below: it has the versions, the lists of the instance and the last logs'
+  : plainText(step)))
+
+/* a name of its own each time: a file that is there is never replaced */
+const now = new Date()
+const two = (n: number): string => String(n).padStart(2, '0')
+const name = `raul-report-${now.getFullYear()}${two(now.getMonth() + 1)}${two(now.getDate())}-${two(now.getHours())}${two(now.getMinutes())}.zip`
+const slash = p.folder.includes('\\')
+  ? '\\'
+  : '/'
+const out = ref(p.folder && `${p.folder}${slash}${name}`)
+const file = ref('')
+function make(): void {
+  void changes.ask({
+    job: 'report_bundle',
+    request: {
+      ...p.of,
+      out: out.value.trim(),
+    },
+    title: 'Make this file?',
+    ok: 'Make it',
+    questions: [
+      {
+        param: 'hide_names',
+        label: 'Leave out the names of mods and plugins',
+        help: 'A word stands in for each, the same one each time.',
+      },
+    ],
+    done: (made) => {
+      file.value = made.file
+    },
+  })
+}
 </script>
 
 <template>
-  <UiDialog v-if="m && m.step === 'form'" title="Make a bug report" size="wide" @close="act('dlgClose')">
-    <UiRows spaced>
-      <UiRow name="What goes in" tags tw="max-content">
-        <template #tags>
-          <UiTag label="Versions" /><UiTag label="System" /><UiTag label="Mods and plugins" /><UiTag label="Doctor report" /><UiTag label="Last logs" />
-        </template>
-      </UiRow>
-      <UiRow name="What stays out" tags tw="max-content">
-        <template #tags><UiStatus kind="ok" label="Game files" /><UiStatus kind="ok" label="Your Nexus key" /></template>
-      </UiRow>
-      <UiRow
-        name="Hide mod and plugin names" sub="They are replaced by codes. Your home folder is always written as ~." click sw
-        @open="act('bundleHide')"
-      >
-        <template #sw>
-          <UiSwitch label="Hide mod and plugin names" :model-value="m.hide ?? false" @update:model-value="act('bundleHide')" />
-        </template>
-      </UiRow>
-    </UiRows>
-    <template #actions>
-      <UiButton kind="ghost" label="Cancel" act="dlgClose" />
-      <UiButton kind="primary" icon="archive" label="Save the zip" act="bundleGo" k="dlgok" />
+  <UiDialog title="Report a bug" size="wide" @close="emit('close')">
+    <PageWait v-if="!about.value" :wait="waitOf(about)" />
+    <template v-else>
+      <UiLines :lines="steps" label="What to do" />
+      <UiField id="bugForm" :model-value="about.value.address" label="Address of the form" ro mono />
+      <UiKv :items="[['Version', about.value.version], ['System', about.value.system]]" />
+      <UiNotice v-if="file" kind="ok" inline text="The file is made. Nothing was sent." :details="`Look through it before you give it to anybody: ${file}`" />
+      <UiField v-else id="bugOut" v-model="out" label="Write the file to" hint="The whole path, with the name of the file. What goes in is shown before it is written." mono />
     </template>
-  </UiDialog>
-  <UiDialog v-else-if="m && m.step === 'busy'" title="Making the bug report" size="wide" @close="act('dlgClose')">
-    <UiStatus kind="run" label="Collecting the files" />
-    <UiBar tone="ind" />
-    <template #actions><UiButton kind="ghost" label="Cancel" act="dlgClose" /></template>
-  </UiDialog>
-  <UiDialog v-else-if="m" title="Saved" size="wide" @close="act('dlgClose')">
-    <UiNotice kind="ok" inline :text="m.file ?? ''" :details="m.details" />
     <template #actions>
-      <UiButton kind="ghost" icon="folder" label="Show in folder" act="openLink" arg="browse:bundle" />
-      <UiButton kind="primary" label="Done" act="dlgClose" k="dlgok" />
+      <UiButton kind="ghost" label="Close" @click="emit('close')" />
+      <UiButton v-if="!file" kind="primary" icon="archive" label="See what goes in…" :dis="!about.value || !out.trim()" @click="make" />
     </template>
   </UiDialog>
 </template>
