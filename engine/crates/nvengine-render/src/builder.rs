@@ -3,19 +3,27 @@
 //! From the components of the mirrors to the scene of a frame.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
+use bevy::ecs::change_detection::DetectChanges;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::lifecycle::RemovedComponents;
 use bevy::ecs::query::Changed;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::system::{Local, Query, Res, ResMut, SystemParam};
 use bevy::transform::components::Transform;
+use nvdata_resolve::FormId;
 use nvengine_loop::Frame;
 use nvengine_mirror::RowHistory;
-use nvengine_world::axes::to_bevy;
-use nvengine_world::{PlacedReference, ReferenceMirror};
+use nvengine_settings::Settings;
+use nvengine_world::axes::{to_bevy, to_plugin};
+use nvengine_world::{
+    CELLS_AROUND, CameraSpace, Cells, Near, PlacedReference, ReferenceMirror, Spot, Things,
+};
+use nvsim_world::rows::reference::ReferenceRow;
 
 use crate::frame::{CameraState, InstanceId, MeshState, SceneFrame};
+use crate::ground::{CellId, GroundState};
 use crate::sky::Sky;
 
 /// The scene of this frame, to read it. It is made in
@@ -45,6 +53,14 @@ pub struct SceneBuilder<'w, 's> {
     gone: RemovedComponents<'w, 's, PlacedReference>,
     /// What the entities show, because nothing can be read of one that is gone.
     shown: Local<'s, HashMap<Entity, InstanceId>>,
+    space: Res<'w, CameraSpace>,
+    settings: Res<'w, Settings>,
+    cells: Res<'w, Cells>,
+    near: ResMut<'w, Near>,
+    /// Where each thing is that has a model.
+    things: Local<'s, Things>,
+    /// The cells whose ground is in the scene.
+    ground: Local<'s, HashMap<Spot, CellId>>,
 }
 
 impl SceneBuilder<'_, '_> {
@@ -54,32 +70,114 @@ impl SceneBuilder<'_, '_> {
         scene.camera = *self.camera;
         scene.sky.clone_from(&self.sky.0);
         scene.meshes.begin();
+        scene.ground.begin();
         // A load gives a reference a new entity, so the old one goes first.
         for entity in self.gone.read() {
             if let Some(id) = self.shown.remove(&entity) {
+                self.things.put(id.0, None);
                 scene.meshes.remove(id);
             }
         }
+        let new = self.follow();
         for (entity, reference) in &self.placed {
-            let states = [
-                self.rows.previous(reference.id),
-                self.rows.current(reference.id),
-            ];
-            let states = states.map(|row| {
-                let row = row.expect("the mirror keeps the rows of what it shows");
-                Some(MeshState {
-                    model: row.model.clone()?,
-                    place: to_bevy(row.position.xyz()),
-                })
-            });
             let id = InstanceId(reference.id);
-            let [Some(previous), Some(current)] = states else {
-                scene.meshes.remove(id);
-                continue;
-            };
             self.shown.insert(entity, id);
-            scene.meshes.set(id, previous, current);
+            let row = row(&self.rows, id.0);
+            let spot = spot(row);
+            // Something without a model is seen as nothing, wherever it is. One with a position beyond any grid is too far
+            // away from every camera.
+            let there = row.model.is_some() && (spot.is_some() || row.space.is_none());
+            let spot = spot.filter(|_| there);
+            self.things.put(id.0, spot);
+            if there && self.near.shows(spot) {
+                show(&self.rows, scene, id);
+            } else {
+                scene.meshes.remove(id);
+            }
         }
+        if let Some(new) = &new {
+            self.leave(scene);
+            for spot in new {
+                for id in self.things.at(*spot) {
+                    show(&self.rows, scene, InstanceId(id));
+                }
+            }
+        }
+        if self.cells.is_changed() {
+            let all: Vec<_> = self.near.spots().collect();
+            self.lay(scene, &all);
+        } else if let Some(new) = &new {
+            self.lay(scene, new);
+        }
+    }
+
+    /// Moves what is near to where the camera is, and gives the spots that are new.
+    fn follow(&mut self) -> Option<Vec<Spot>> {
+        let place = to_plugin(self.camera.place);
+        let camera = self.space.0.and_then(|space| Spot::of(space, place));
+        let around = u32::try_from(self.settings.get(CELLS_AROUND)).unwrap_or(0);
+        self.near.follow(camera, around)
+    }
+
+    /// Takes away what is not near any more.
+    fn leave(&mut self, scene: &mut SceneFrame) {
+        let far = |id: &InstanceId| !self.near.shows(self.things.spot(id.0));
+        let far: Vec<_> = scene.meshes.keys().filter(far).collect();
+        for id in far {
+            scene.meshes.remove(id);
+        }
+        self.ground.retain(|spot, id| {
+            let stays = self.near.shows(Some(*spot));
+            if !stays {
+                scene.ground.remove(*id);
+            }
+            stays
+        });
+    }
+
+    /// Lays the ground of these cells.
+    fn lay(&mut self, scene: &mut SceneFrame, spots: &[Spot]) {
+        for spot in spots {
+            let land = self.cells.land(*spot);
+            let id = land.map(|(id, _)| CellId(id));
+            let before = match id {
+                Some(id) => self.ground.insert(*spot, id),
+                None => self.ground.remove(spot),
+            };
+            if let Some(before) = before.filter(|before| Some(*before) != id) {
+                scene.ground.remove(before);
+            }
+            if let Some((_, land)) = land
+                && let Some(id) = id
+            {
+                let state = Arc::new(GroundState::new(spot.grid, land));
+                scene.ground.set(id, Arc::clone(&state), state);
+            }
+        }
+    }
+}
+
+type Rows = RowHistory<ReferenceMirror>;
+
+fn row(rows: &Rows, id: FormId) -> &ReferenceRow {
+    rows.current(id)
+        .expect("the mirror keeps the rows of what it shows")
+}
+
+/// Where a reference is, when somebody says so.
+fn spot(row: &ReferenceRow) -> Option<Spot> {
+    Spot::of(row.space?, row.position.xyz())
+}
+
+/// Puts a thing into the scene, or its states when it is there.
+fn show(rows: &Rows, scene: &mut SceneFrame, id: InstanceId) {
+    let states = [rows.previous(id.0), rows.current(id.0)].map(|row| {
+        let row = row?;
+        let (model, place) = (row.model.clone()?, to_bevy(row.position.xyz()));
+        Some(MeshState { model, place })
+    });
+    if let [Some(previous), Some(current)] = states {
+        scene.meshes.set(id, previous, current);
     }
 }
 

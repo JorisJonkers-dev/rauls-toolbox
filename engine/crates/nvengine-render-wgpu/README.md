@@ -25,6 +25,21 @@ Bevy draws entities. The systems of this crate run after the stage `Present` and
 
 When another backend takes its place, everything that it drew goes.
 
+## The ground
+
+Each quarter of a cell is one mesh with 512 triangles and one material. The material is Bevy's own with other colours (`src/ground.wesl`), so the ground takes the light, and shadows when a light throws them, like everything else.
+
+The colour of a pixel starts as the first texture of the quarter. Then each layer is mixed over it by its opacity at that place, in their order, and at the end it is multiplied by the colour of the points. The opacities of four layers are one picture with a pixel for each of the 17 by 17 points, which the graphics card mixes between them. So each point has what the plugin states. A layer that covers nothing at a pixel is not read there.
+
+What this engine chose, because nothing is known about the game:
+
+- **Eight layers for a quarter.** The editor makes no more, by claim C19 of [cell-world-land](../../../specs/records/cell-world-land.md). When a plugin has more, the first eight are drawn and the rest is left out.
+- **A texture is there once in 3.7 metres**, eight times along a side of a quarter.
+- Light is mixed, and not the numbers of the file. In the middle between two textures that is a little brighter.
+- A quarter without a texture has a plain colour, and so has a layer whose land texture names no file. That the ini file of the game names a texture for the first case is a `[hypothesis]` (claim C21), and it is not read yet. A file that is named and missing is seen as magenta and black squares, like on a model.
+
+A cell comes and goes as four entities, four meshes, four materials and at most eight small pictures. A test flies over a hundred cells and finds no more of them than those near the camera.
+
 ## The sky
 
 The plain sky is one colour behind everything, with a sun and a light from the whole sky that never change. It is two constants and no entity. While the real sky is switched off nothing is made, sent or drawn for it. Its two materials stay registered with Bevy.
@@ -68,12 +83,16 @@ The unit tests read the entities and need no graphics card.
 
 `tests/picture.rs` draws the made-up world of the example into memory and looks at the numbers: where the pixels of one colour are, and whether that is where the camera has to see the thing. Drivers round differently, so the edges have room for two pixels and no test compares one pixel with a number. It runs with a driver that draws without a graphics card too, such as llvmpipe of Mesa. It is one test with several steps on one app, because each app compiles its shaders anew. Its steps with the real sky are in `tests/picture/sky.rs`: the sun, the moon and a bright star are where the almanac has them, by day, at dusk and at night, at both places. The moon of one hour of each month of 2021 is compared with NASA's table: the lit part, and how much the picture is like NASA's map on a ball that is turned as the table says. It is less like it with two degrees more or less in any way. The shadow of a post is on the side away from the sun and the moon, and as long as their height says to four pixels. A bright star is wider than a faint one, unless the setting makes them alike. The Milky Way is where the almanac has the middle of the galaxy, the galaxy in Andromeda is on the right side of it, and the moon hides a part of it.
 
+Its steps with the ground are in `tests/picture/ground.rs`. A ray for each of 3,000 pixels says whether the rule that made the hills has ground there. A look straight down at the corner of four cells finds no pixel of the sky. A chart with known opacities shows that the textures mix as they have to, in each quarter and along both axes.
+
 Where there is no driver at all, this program has another test in its place, and the name says so: `all_left_out_because_there_is_no_graphics_driver`.
 
 `WGPU_ADAPTER_NAME=llvmpipe` picks a driver by a part of its name. That is a variable of Bevy.
 
 ## Open
 
+- **The ground of a far cell just ends.** There is no far view yet.
+- The parts of a cell that a plugin hides are drawn, because which bit hides which quarter is open.
 - **Nobody lists this group.** `nvengine-app` gets it with the program that plays a game.
 - A backend tells nothing after a frame, such as how long it took.
 - The moon is a smooth ball: its mountains throw no shadows.

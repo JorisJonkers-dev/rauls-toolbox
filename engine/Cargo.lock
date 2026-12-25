@@ -3652,6 +3652,7 @@ dependencies = [
  "nvdata-resolve",
  "nvengine-loop",
  "nvengine-mirror",
+ "nvengine-settings",
  "nvengine-world",
  "nvsim-core",
  "nvsim-world",
@@ -3738,6 +3739,7 @@ dependencies = [
  "nvdata-resolve",
  "nvengine-loop",
  "nvengine-mirror",
+ "nvengine-settings",
  "nvsim-core",
  "nvsim-world",
 ]

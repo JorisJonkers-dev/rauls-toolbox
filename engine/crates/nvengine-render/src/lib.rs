@@ -17,6 +17,7 @@ mod builder;
 #[cfg(test)]
 mod digest;
 mod frame;
+mod ground;
 mod sky;
 #[cfg(test)]
 mod tests;
@@ -28,6 +29,7 @@ use nvengine_loop::Stage;
 pub use backend::{MaterialModel, RenderBackend, RenderCaps, Renderer};
 pub use builder::Scene;
 pub use frame::{CameraState, InstanceId, MeshState, SceneFrame, Tracked};
+pub use ground::{CellId, GroundPoint, GroundState, LayerState, QuarterState};
 pub use sky::{
     AirState, LightState, MilkyWayState, MoonState, Sky, SkyState, StarState, StarlightState,
     SunState,
