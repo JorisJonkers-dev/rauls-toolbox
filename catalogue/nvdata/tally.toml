@@ -11,6 +11,7 @@ paths = [
   "crates/nvdata-bsa",
   "crates/nvdata-dds",
   "crates/nvdata-esm",
+  "crates/nvdata-face",
   "crates/nvdata-fos",
   "crates/nvdata-inflate",
   "crates/nvdata-ini",
@@ -39,6 +40,7 @@ name = "File readers"
 "formats.data_files" = "loading"
 "formats.data_files.save_game" = "saves"
 "formats.data_files.script_scan" = "scripts"
+"formats.faces" = "meshes"
 "formats.inflate" = "loading"
 "formats.meshes_and_images.dds_hostile_input" = "textures"
 "formats.meshes_and_images.dds_quality" = "textures"

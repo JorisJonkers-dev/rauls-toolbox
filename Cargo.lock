@@ -1892,6 +1892,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvdata-face"
+version = "0.0.0"
+dependencies = [
+ "nvdata-testkit",
+ "workspace-hack",
+]
+
+[[package]]
 name = "nvdata-fos"
 version = "0.0.0"
 dependencies = [
