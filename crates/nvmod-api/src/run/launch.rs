@@ -94,11 +94,12 @@ fn archives(instance: &NvmodInstance, profile: &str, layers: &[Layer]) -> Vec<Pa
 fn inis(
     instance: &NvmodInstance,
     profile: &str,
+    settings: &Settings,
     prefix: Option<&nvmod_profile::Target>,
 ) -> Vec<PathBuf> {
     let own = instance.profile_dir(profile);
     let folder = match prefix {
-        Some(prefix) if !Settings::read(&own).local_settings => prefix.my_games.clone(),
+        Some(prefix) if !settings.local_settings => prefix.my_games.clone(),
         _ => own,
     };
     find_ci(&instance.config.base, DEFAULT_INI)
@@ -129,6 +130,7 @@ pub fn parts(
         .clone()
         .unwrap_or_else(|| instance.root.join("compatdata"));
     let prefix = nvmod_profile::Target::from_prefix(&prefix).ok();
+    let settings = Settings::read(&instance.profile_dir(&profile)).map_err(refused)?;
     let Location { dir: saves, .. } = nvmod_saves::locate(&instance, &profile, prefix.as_ref())
         .map_err(|_| {
             refused(format!(
@@ -172,7 +174,7 @@ pub fn parts(
             .filter(|p| !p.installed)
             .map(|p| p.name.clone())
             .collect(),
-        inis: inis(&instance, &profile, prefix.as_ref()),
+        inis: inis(&instance, &profile, &settings, prefix.as_ref()),
         saves_folder: saves,
         overwrite_folder: instance.root.join(nvmod_deploy::OVERWRITE_DIR),
         picks: picks

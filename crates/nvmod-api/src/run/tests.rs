@@ -300,6 +300,45 @@ fn saves_that_the_newest_backup_holds_are_not_copied_again() {
     );
 }
 
+/// Puts a file where the save folder belongs, which no system can read as a folder.
+fn block_the_saves(world: &World) {
+    let _ = std::fs::remove_dir_all(saves(world));
+    std::fs::write(saves(world), "in the way").unwrap();
+}
+
+#[test]
+fn nothing_is_started_while_the_saves_cannot_be_read() {
+    for back_up_saves in [true, false] {
+        let world = World::new();
+        block_the_saves(&world);
+        let error = world
+            .prepare(PrepareRequest {
+                back_up_saves,
+                ..PrepareRequest::default()
+            })
+            .unwrap_err();
+        assert_eq!(error.kind, ErrorKind::Refused);
+        let why = error.to_string();
+        assert!(why.contains("nothing was started"), "{why}");
+        assert!(why.contains("saves"), "{why}");
+    }
+}
+
+#[test]
+fn saves_that_cannot_be_read_after_the_game_are_a_warning_and_not_no_change() {
+    let world = World::new();
+    write_file(&saves(&world), "Save 1.fos", b"one");
+    let prepared = world.prepare(PrepareRequest::default()).unwrap();
+    block_the_saves(&world);
+    let finished = prepared.finish();
+    assert_eq!(finished.saves, []);
+    assert!(
+        finished.warnings[0].contains("nobody can say which ones changed"),
+        "{:?}",
+        finished.warnings
+    );
+}
+
 #[test]
 fn without_a_prefix_the_profile_is_not_placed_and_that_is_said() {
     let world = World::new();

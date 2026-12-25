@@ -102,11 +102,12 @@ fn back_up_saves(
         // No prefix yet, so no save has been made in it.
         return Ok(None);
     };
-    let saves = nvmod_saves::checksums(&location.dir);
+    let saves = nvmod_saves::checksums(&location.dir).map_err(saves_failure)?;
     if saves.is_empty() {
         return Ok(None);
     }
-    let newest = nvmod_saves::find_backup(instance, profile, "latest").map(|id| {
+    // A backup that cannot be read counts as one that has none of them.
+    let newest = nvmod_saves::find_backup(instance, profile, "latest").and_then(|id| {
         let files = [".nvmod", "saves-backup", id.as_str(), "files"];
         nvmod_saves::checksums(&instance.root.join(files.iter().collect::<PathBuf>()))
     });
@@ -115,18 +116,21 @@ fn back_up_saves(
     }
     nvmod_saves::backup(instance, profile, &location, clock::now())
         .map(|made| Some(made.id))
-        .map_err(|e| {
-            let (kind, why) = match e {
-                SavesError::Refused(why) => (ErrorKind::Refused, why),
-                SavesError::Corrupt(why) => (ErrorKind::Corrupt, why),
-                SavesError::Failed(why) => (ErrorKind::Failed, why),
-            };
-            JobError::new(
-                kind,
-                PREPARE,
-                format!("the saves cannot be backed up: {why}"),
-            )
-        })
+        .map_err(saves_failure)
+}
+
+/// Why nothing was started: the saves have to be known, so that none is lost.
+fn saves_failure(e: SavesError) -> JobError {
+    let (kind, why) = match e {
+        SavesError::Refused(why) => (ErrorKind::Refused, why),
+        SavesError::Corrupt(why) => (ErrorKind::Corrupt, why),
+        SavesError::Failed(why) => (ErrorKind::Failed, why),
+    };
+    JobError::new(
+        kind,
+        PREPARE,
+        format!("the saves cannot be read or backed up, so nothing was started: {why}"),
+    )
 }
 
 /// Brings the Staging tree up to date when it is not, and returns how many files it has then.
@@ -195,6 +199,8 @@ pub fn prepare(
     } else {
         None
     };
+    // Placing the Profile moves no save, so what they are now is what the game finds.
+    let guard = Guard::before(&instance, &profile, prefix.as_ref().ok()).map_err(saves_failure)?;
     // The Profile goes into the prefix last: after it nothing can fail or be cancelled, so whatever is placed is
     // collected again by [`Prepared::finish`].
     let mut placed = None;
@@ -227,7 +233,7 @@ pub fn prepare(
     }
     let prefix = prefix.ok();
     Ok(Outcome::Done(Prepared {
-        guard: Guard::before(&instance, &profile, prefix.as_ref()),
+        guard,
         // Only what was placed is collected.
         prefix: prefix.filter(|_| placed.is_some()),
         instance,
@@ -257,11 +263,21 @@ impl Prepared {
                 }
             }
         });
-        let saves = self.guard.after();
-        warnings.extend(saves.warnings);
+        let saves = match self.guard.after() {
+            Ok(report) => {
+                warnings.extend(report.warnings);
+                report.changes
+            }
+            Err(SavesError::Refused(why) | SavesError::Corrupt(why) | SavesError::Failed(why)) => {
+                warnings.push(format!(
+                    "the saves cannot be read, so nobody can say which ones changed: {why}"
+                ));
+                Vec::new()
+            }
+        };
         Finished {
             collected,
-            saves: saves.changes,
+            saves,
             warnings,
         }
     }
