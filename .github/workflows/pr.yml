@@ -237,6 +237,9 @@ jobs:
             node "$GITHUB_WORKSPACE/.github/scripts/packages.js" ${{ matrix.slice.part }} ${{ matrix.slice.parts }})
           if [ "$packages" = none ]; then echo "Nothing to test in this part."; exit 0; fi
           read -ra packages <<<"$packages"
+          # A temporary folder has two names on macOS (`/var` is a link) and on Windows (`RUNNER~1` is a short name). With
+          # a link here as well, a test that mixes them up fails now and not in the merge queue.
+          mkdir /tmp/real && ln -s /tmp/real /tmp/link && export TMPDIR=/tmp/link
           cargo nextest run "${packages[@]}" --tests --cargo-profile ci --profile ci \
             --config-file "$GITHUB_WORKSPACE/.config/nextest.toml" --no-tests=pass
       - name: Upload test results (numbers only)

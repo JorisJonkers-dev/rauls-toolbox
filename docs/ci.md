@@ -42,7 +42,8 @@ described with them.
    (`.github/scripts/clippy-other-systems.sh`): what only macOS or Windows compiles, such as an
    import that is used on Linux alone, is refused here and not in the merge queue. The tests run
    through nextest. Two runners share the packages of the root workspace, and Cargo builds only the
-   packages of the plan (`.github/scripts/packages.js`).
+   packages of the plan (`.github/scripts/packages.js`). Their temporary folder is a link: on macOS and
+   Windows such a folder has two names, and a test that mixes them up fails here already.
 4. **macOS and Windows.** Only when the pull request carries the label `all-os`: the tests of
    the affected crates. See [Which systems run where](#which-systems-run-where).
 5. **Fuzz targets.** Only when `fuzz` is true: a file under `fuzz/` or `crates/<package>/fuzz/`
@@ -130,6 +131,21 @@ pull request was opened. A label set later starts no run: set it, then run all j
 
 The pull request title and labels are untrusted text. They reach the scripts through
 environment variables and are never written into a script by `${{ }}`.
+
+## Mutation testing at night
+
+`cargo-mutants` puts small faults into the Rust code that changed in the last day and runs the tests
+against each one ([testing.md](testing.md#mutation-testing)). What no test noticed is written to one
+issue, "Surviving mutants of the nightly runs", by `.github/scripts/mutants.js`. The script changes
+that issue every night. It opens one only when there is none and a mutant went unnoticed, and a night
+without changed code leaves the issue as it is.
+
+- The run stays green when mutants go unnoticed. It is red when the tests fail without a mutant, or
+  when the tool does.
+- The root workspace gets 150 minutes and the engine 60. On a day with more mutants than that, their
+  order is random, and the issue says how many were not tried.
+- The token that may write issues belongs to a job of its own, which runs no code that was built from
+  the repository.
 
 ## Running the pull request jobs locally with act
 
