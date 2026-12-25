@@ -3,4 +3,5 @@
 //! Links over real sockets, with a clock that the test moves.
 
 mod channels;
+mod door;
 mod net;
