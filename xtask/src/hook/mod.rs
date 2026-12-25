@@ -16,6 +16,7 @@ use anyhow::{Context, Result};
 use clap::{Args, Subcommand};
 use globset::{Glob, GlobSetBuilder};
 
+use crate::agent::real_path;
 use crate::agents::Profile;
 use crate::git;
 use crate::guard::Limits;
@@ -160,6 +161,56 @@ fn git_text(root: &Path, args: &[&str]) -> Option<String> {
         .then(|| String::from_utf8_lossy(&output.stdout).trim().to_owned())
 }
 
+/// The worktree of this clone that holds a file, and the path of the file inside it.
+///
+/// One session may write in several worktrees, so the folder it runs in does not say whose claim
+/// counts. `None` when the file is in no worktree of the clone that `root` belongs to. An error when git cannot say
+/// which clone that is, because then nobody knows whether the file is in one.
+fn worktree_of(root: &Path, raw: &str) -> Result<Option<(PathBuf, String)>> {
+    let shared_folder = |dir: &Path| {
+        let args = ["rev-parse", "--path-format=absolute", "--git-common-dir"];
+        git_text(dir, &args).map(|folder| real_path(Path::new(&folder)))
+    };
+    let clone = shared_folder(root).context("git cannot say which clone this is")?;
+    let file = real_path(&decide::resolve(root, std::env::home_dir().as_deref(), raw));
+    Ok((|| {
+        let folder = file.ancestors().skip(1).find(|folder| folder.is_dir())?;
+        let worktree = PathBuf::from(git_text(folder, &["rev-parse", "--show-toplevel"])?);
+        if shared_folder(&worktree)? != clone {
+            return None;
+        }
+        let inside = decide::relative(&real_path(&worktree), &file)?;
+        Some((worktree, inside))
+    })())
+}
+
+/// The paths that the next commit changes, with both places of a moved file.
+///
+/// For a merge these are the paths that differ from both sides: the rest is the work of others.
+fn staged(root: &Path) -> Result<Vec<String>> {
+    let differ_from = |side: &str| -> Result<Vec<String>> {
+        let args = [
+            "diff",
+            "--cached",
+            "--name-only",
+            "--no-renames",
+            "-z",
+            side,
+        ];
+        let text = git_text(root, &args).context("git cannot list the staged files")?;
+        let paths = text.split('\0').filter(|path| !path.is_empty());
+        Ok(paths.map(str::to_owned).collect())
+    };
+    let verify = |name: &str| git_text(root, &["rev-parse", "--verify", "--quiet", name]);
+    // Without a side, git compares with `HEAD`, and with nothing before the first commit.
+    let mut paths = differ_from("--")?;
+    if let Some(merged) = verify("MERGE_HEAD") {
+        let theirs = differ_from(&merged)?;
+        paths.retain(|path| theirs.contains(path));
+    }
+    Ok(paths)
+}
+
 /// The number of commits on `HEAD` that no remote has.
 fn unpushed_commits(root: &Path) -> usize {
     git_text(root, &["rev-list", "--count", "HEAD", "--not", "--remotes"])
@@ -173,18 +224,22 @@ fn no_task_marked(root: &Path) -> bool {
         .is_some_and(|dir| Path::new(&dir).join(NO_TASK_MARKER).is_file())
 }
 
+/// Decides one event. An error lets an agent's tool go on, so an edit that cannot be judged,
+/// because the claim or the profile cannot be read, is refused.
 fn decide(command: Command, root: &Path, event: &Event) -> Result<Result<(), String>> {
-    let claim = match load_claim(root) {
-        // An error lets an agent's tool go on, so a claim nobody can read refuses the edit itself.
-        Err(error) if matches!(command, Command::GuardWrite) => {
-            return Ok(Err(format!("{error:#}")));
-        }
-        claim => claim?,
-    };
+    let verdict = judge(command, root, event);
+    if matches!(command, Command::GuardWrite) {
+        return Ok(verdict.unwrap_or_else(|error| Err(format!("{error:#}"))));
+    }
+    verdict
+}
+
+fn judge(command: Command, root: &Path, event: &Event) -> Result<Result<(), String>> {
+    let claim = load_claim(root)?;
     Ok(match command {
         Command::GitPreCommit => {
             let branch = git_text(root, &["rev-parse", "--abbrev-ref", "HEAD"]);
-            decide::pre_commit(claim.as_ref(), branch.as_deref())
+            decide::pre_commit(claim.as_ref(), branch.as_deref(), &staged(root)?)
         }
         Command::GitPrePush => {
             let branch = git_text(root, &["rev-parse", "--abbrev-ref", "HEAD"]);
@@ -247,9 +302,23 @@ pub fn run(args: &HookArgs) -> Result<()> {
             .read_to_string(&mut text)
             .context("cannot read the hook event")?;
     }
-    let event = parse_event(&text)?;
-    let root = git::root()?;
-    match decide(args.command, &root, &event)? {
+    let mut event = parse_event(&text)?;
+    let mut root = git::root()?;
+    let held = match event.path.as_deref() {
+        Some(path) if matches!(args.command, Command::GuardWrite) => worktree_of(&root, path),
+        _ => Ok(None),
+    };
+    let verdict = match held {
+        Ok(found) => {
+            if let Some((worktree, inside)) = found {
+                root = worktree;
+                event.path = Some(inside);
+            }
+            decide(args.command, &root, &event)?
+        }
+        Err(error) => Err(format!("{error:#}")),
+    };
+    match verdict {
         Ok(()) => Ok(()),
         Err(reason) => {
             eprintln!("refused: {reason}");
@@ -303,7 +372,7 @@ mod tests {
     }
 
     #[test]
-    fn a_claim_file_nobody_can_read_refuses_the_edit() {
+    fn a_claim_or_a_profile_nobody_can_read_refuses_the_edit() {
         let dir = crate::agents::testdir::TestDir::new("claim-broken");
         dir.write(CLAIM_FILE, "{\"issue\": 3,");
         let event = Event {
@@ -315,5 +384,8 @@ mod tests {
             .unwrap_err();
         assert!(refusal.contains("is not a valid claim"), "{refusal}");
         assert!(decide(Command::GuardRead, dir.path(), &event).is_err());
+        let bare = crate::agents::testdir::TestDir::new("no-profile");
+        let refusal = decide(Command::GuardWrite, bare.path(), &event).unwrap();
+        assert!(refusal.is_err());
     }
 }

@@ -49,8 +49,10 @@ The task sets `NVENGINE_GAME_DATA_REQUIRED=1` itself.
 ## Limits and known faults
 
 - It needs your own game files; nothing here supplies them.
-- It prints counts, kinds, sizes, times and, for a failing file of the game's own folders, its base name. The name of a
-  file of the mods folder goes to the private report only.
+- It prints counts, kinds, sizes and times. The name of a file goes nowhere, not even into the private report. To find
+  the file that failed, look in the private report for its folder (`game`, `fo3` or `mods`) and its size in bytes, and
+  search your own folder for a file of that size.
+- When a reader panics, the lane prints the line of code and not the text of the panic, which could quote the file.
 - The script decoder runs with an empty function table, so every call counts as an opcode not in the table
   (`game_data_script_decode.rs`).
 - The test-file table in `docs/testing.md` lists every `tests/game_data*.rs` file; `cargo xtask game-data` runs the

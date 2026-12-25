@@ -5,7 +5,7 @@
 //! It checks the variables, runs `cargo nextest run --profile game-data` for every crate that has a
 //! `tests/game_data*.rs` file with `NVENGINE_GAME_DATA_REQUIRED=1`, and writes a summary of counts to the
 //! report folder. The tests write their own files there (`<test>.counts` for the runner, `<test>.txt` private,
-//! with file names); the summary holds numbers only. See `docs/testing.md`, "The game-data lane".
+//! with a line per file but no name); the summary holds numbers only. See `docs/testing.md`, "The game-data lane".
 //!
 //! The run is timed, and where the platform has a `time` program that reports the largest resident size of a
 //! process (`/usr/bin/time -l` on macOS, `-v` on Linux) the run goes through it, so that the summary can say
@@ -26,15 +26,23 @@ use crate::git;
 const ENV_GAME: &str = "NVENGINE_GAME_DATA";
 /// A Fallout 3 data folder. Optional.
 const ENV_FALLOUT3: &str = "NVENGINE_GAME_DATA_FO3";
-/// A folder of installed mods. Optional.
+/// The `mods` folder of an Instance: one sub-folder per mod. Optional.
 const ENV_MODS: &str = "NVENGINE_GAME_DATA_MODS";
 /// Set by this task: a missing required root is a failure in the tests.
 const ENV_REQUIRED: &str = "NVENGINE_GAME_DATA_REQUIRED";
 /// The folder of the private report.
 const ENV_REPORT: &str = "NVENGINE_GAME_DATA_REPORT";
 
+/// The variables, as `--help` shows them.
+const VARIABLES: &str = "Variables:
+  NVENGINE_GAME_DATA         The data folder of the game. Required.
+  NVENGINE_GAME_DATA_FO3     A Fallout 3 data folder. Optional.
+  NVENGINE_GAME_DATA_MODS    The mods folder of an Instance, with one sub-folder per mod. Optional.
+  NVENGINE_GAME_DATA_REPORT  The folder of the private report. Optional.";
+
 /// What the game-data lane runs.
 #[derive(Debug, Args)]
+#[command(after_help = VARIABLES)]
 pub struct GameDataArgs {
     /// The folder of the private report and the summary (default: `NVENGINE_GAME_DATA_REPORT`, or a folder in the
     /// system temp directory). It must not be inside the repository.
@@ -88,15 +96,20 @@ fn check_variables(
     if !is_dir(&game) {
         bail!("{ENV_GAME} does not name a folder");
     }
-    let optional = |name: &str| -> Result<Option<PathBuf>> {
+    let optional = |name: &str, what: &str| -> Result<Option<PathBuf>> {
         match set(name) {
-            Some(folder) if !is_dir(&folder) => bail!("{name} does not name a folder"),
+            Some(folder) if !is_dir(&folder) => {
+                bail!("{name} does not name a folder: it is {what}")
+            }
             other => Ok(other),
         }
     };
     Ok(Roots {
-        fallout3: optional(ENV_FALLOUT3)?,
-        mods: optional(ENV_MODS)?,
+        fallout3: optional(ENV_FALLOUT3, "a Fallout 3 data folder")?,
+        mods: optional(
+            ENV_MODS,
+            "the mods folder of an Instance, with one sub-folder per mod",
+        )?,
         game,
     })
 }
@@ -355,8 +368,12 @@ mod tests {
     fn an_optional_root_that_is_set_must_be_a_folder() {
         let pairs = [(ENV_GAME, "/g"), (ENV_MODS, "/nowhere")];
         let only_the_game = |path: &Path| path == Path::new("/g");
-        let error = check_variables(lookup(&pairs), only_the_game).unwrap_err();
-        assert!(error.to_string().contains(ENV_MODS));
+        let error = check_variables(lookup(&pairs), only_the_game)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains(ENV_MODS), "{error}");
+        assert!(error.contains("the mods folder of an Instance"), "{error}");
+        assert!(!error.contains("/nowhere"), "no path in a message: {error}");
         let all = [(ENV_GAME, "/g"), (ENV_FALLOUT3, "/f"), (ENV_MODS, "/m")];
         let roots = check_variables(lookup(&all), everything_is_a_folder).unwrap();
         assert_eq!(roots.ran(), "game ran, fo3 ran, mods ran");
@@ -376,6 +393,16 @@ mod tests {
         let given = Cli::parse_from(["x", "--report", "/r", "--", "-E", "test(a)"]);
         assert_eq!(given.args.report, Some(PathBuf::from("/r")));
         assert_eq!(given.args.nextest, ["-E", "test(a)"]);
+    }
+
+    #[test]
+    fn the_help_names_every_variable_that_a_person_sets() {
+        for name in [ENV_GAME, ENV_FALLOUT3, ENV_MODS, ENV_REPORT] {
+            assert!(
+                VARIABLES.contains(&format!("\n  {name} ")),
+                "{name} is missing"
+            );
+        }
     }
 
     #[test]

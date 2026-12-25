@@ -28,7 +28,11 @@ The session's profile is `.agents/profiles/<name>.toml`, chosen by the environme
 hold the session to that claim. A worktree with neither a `.claim.json` nor the `no-task` mark
 (the file `no-task` in the worktree's git folder, written by `cargo xtask agent new --no-task`)
 has no standing to work: `guard-write` refuses every edit of a path inside the repository.
-Paths outside the repository are not affected.
+
+`guard-write` goes by the worktree that holds the file, not by the folder the session runs in, so
+one session that writes in several worktrees needs a claim in each. The main checkout is one of
+them. A file that is in no worktree of this clone is not affected. An edit that the hook cannot
+judge, because the claim or the profile cannot be read, is refused.
 
 ## Scripts
 
@@ -39,7 +43,7 @@ Paths outside the repository are not affected.
 | `guard-git` | `xtask hook guard-git` | `git merge main` and `git merge origin/main` for everyone; with a `.claim.json`: `git commit`, `git push` or `gh pr create` on a branch other than the claim's |
 | `stop-handoff` | `xtask hook stop-handoff` | Ending a session whose `.claim.json` has no hand-off note while commits are not pushed. `cargo xtask agent handoff "<note>"` writes the note. |
 | `pre-commit` (git) | `xtask guard --staged` | Game data, images off the allow-list, oversized files |
-| `pre-commit` (git, second step) | `xtask hook git-pre-commit` | A commit on a branch other than the one `.claim.json` names |
+| `pre-commit` (git, second step) | `xtask hook git-pre-commit` | A commit on a branch other than the one `.claim.json` names, and a staged file outside its globs, whichever program wrote it. A lock file is allowed when a manifest of its workspace is staged too. In a merge commit, only a file that differs from both sides counts. A worktree with no `.claim.json` is not compared. |
 | `pre-push` (git) | `xtask hook git-pre-push` | A push when the claim in `.claim.json` is not live on GitHub (released, expired or on another branch), or when GitHub cannot be asked. Needs `gh`. The owner may set `RAUL_ALLOW_OFFLINE_PUSH=1` to push when GitHub cannot be reached; it never lets through a claim known not to be live, and nothing sets it automatically. A worktree with no `.claim.json` is not checked. |
 | `commit-msg` (git) | `xtask guard --commit-msg <file>` | A commit message without a `Signed-off-by` line |
 

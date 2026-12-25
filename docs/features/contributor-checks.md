@@ -28,14 +28,14 @@ cargo xtask title "fix(nvmod-deploy): keep the old tree on a failed step"
 | Command | Checks |
 | --- | --- |
 | `guard [--staged / --base <rev> / --commit-msg <file>]` | Refuses game file extensions (plugins, archives, meshes, textures, audio, movies, saves, executables and libraries) by name and by content, images off the allow-list, oversized files, large unmarked YAML in the loot folders, and a commit without `Signed-off-by` |
-| `lint` | Areas, SPDX header on source files, file size (a warning from 800 lines, a failure over 1,500), banned central files, crate folders and names, a README per crate, `forbid(unsafe_code)` or a reason, the process ban, dated retries, a reason on every `#[ignore]`, `Port of` marks, no quoted documentation in comments, and the specs check |
+| `lint` | Areas, SPDX header on source files, file size (a warning over 800 lines, a failure over 1,500, test code not counted), banned central files, crate folders and names, a README per crate, `forbid(unsafe_code)` or a reason, the process ban, dated retries, a reason on every `#[ignore]`, `Port of` marks, no quoted documentation in comments, and the specs check |
 | `deps` | The dependency rules between crate families; Bevy only in the engine |
 | `sync-workspace --check` | The two workspaces agree on shared settings and every crate inherits `version`, `edition`, `rust-version` and, with exceptions, `license` |
 | `areas --base <rev> [--one] [--cross-cutting]` | Prints the areas of `areas.toml` the change touches; `--one` fails on more than one |
 | `affected --base <rev> [--github-output]` | Which crates a change can affect, as nextest filtersets and job flags |
 | `title "<title>"` | A conventional commit title; a `feat`, `fix`, `perf`, `refactor` or `test` title must name a crate or an area |
-| `lock-diff --base <rev> [--deps-label]` | Lock files change only in a dependency change |
-| `claim <issue> [--agent <id>] [--type <type>] [--name <name>] [--base <rev>]` | Not a check: posts `/claim` for the Task, waits for the bot's answer, and on a thumbs up makes the worktree with its claim file (Paths read from the issue). On a refusal it prints the bot's reason and exits non-zero |
+| `lock-diff --base <rev> [--deps-label]` | Lock files change only in a dependency change: with a manifest of their workspace, or under the label `deps` |
+| `claim <issue> [--agent <id>] [--type <type>] [--name <name>] [--base <rev>] [--worktrees <folder>]` | Not a check: posts `/claim` for the Task, waits for the bot's answer, and on a thumbs up makes the worktree with its claim file (Paths read from the issue). On a refusal it prints the bot's reason and exits non-zero |
 | `claim-scope` | A pull request links a Task its author has claimed, or is a small `no-task` fix |
 | `bench [--quick] [--mods N] [--files N] [--paths N] [--iterations N]` | Not a check: times the conflict view and the staging plan on a large synthetic mod set (default 100 mods of 2,000 files over 20,000 paths) in a release build, and prints the median of each in milliseconds. The world is made by code (`crates/nvdev-systest/examples/bench`) in the temporary folder; no game file is used. Numbers compare only on one machine; nothing is tuned yet |
 | `fuzz check` / `fuzz replay` | Every fuzz target compiles; every committed seed runs through its target and a panic fails |
@@ -60,14 +60,49 @@ cargo xtask title "fix(nvmod-deploy): keep the old tree on a failed step"
 - The `agent` commands (`new`, `list`, `rm`, `doctor`, `handoff`) make and remove a worktree with its own branch, build
   output and, for a claimed Task, its claim file; `new` names the branch `task/<issue>-<name>` with a claim. `new`
   needs `--issue` with `--paths`, or `--no-task` for a fix of at most 25 lines in one area with no new file.
+- `claim` and `agent new` make the worktree outside the repository, next to the clone: a clone at `~/Projects/<owner>/<repo>`
+  gets it at `~/Projects/<owner>/worktrees/<repo>/<name>`. `--worktrees <folder>` names another folder; one inside the
+  repository or inside another worktree is refused, and so is a name that another worktree of the clone has.
+- `agent list` shows every worktree of the clone with its branch and its folder, also one at the old place
+  `.claude/worktrees/` or one that git made by hand. `agent rm <name>` removes any of them; when two have the same name it
+  asks for the folder. It never removes the main checkout, and it refuses a worktree with changes unless you add `--force`.
 - No work without a live claim: the agent write hook refuses an edit in a worktree with neither a claim file nor the
-  `no-task` mark; the git `pre-commit` hook refuses a commit on a branch other than the claim's; the git `pre-push`
-  hook asks GitHub with `gh` whether the claim is live and refuses the push when it is not, or when GitHub cannot be
-  reached. Only the owner sets `RAUL_ALLOW_OFFLINE_PUSH=1` to push without the network check.
+  `no-task` mark, whichever folder the session runs in; the git `pre-commit` hook refuses a commit on a branch other
+  than the claim's, and one with a file outside the Paths of the claim, also when a shell command wrote it; the git
+  `pre-push` hook asks GitHub with `gh` whether the claim is live and refuses the push when it is not, or when GitHub
+  cannot be reached. Only the owner sets `RAUL_ALLOW_OFFLINE_PUSH=1` to push without the network check.
 - The claim bot refuses a claim whose Paths overlap those of another live claim and names that issue.
+- `Cargo.lock` and `engine/Cargo.lock` need no line in the Paths of a Task that can change a manifest of the same workspace,
+  and do not keep two such Tasks apart. When a changed manifest explains the lock file, `claim-scope`, `areas` and the
+  `pre-commit` hook leave it out.
+- To widen the Paths of a claimed Task: edit the Task, comment `/release`, wait for the bot's answer, comment `/claim`
+  again with the same branch, and change `paths` in `.claim.json`. The bot refuses a second `/claim` while the first is live.
+
+## What `lint` reads
+
+A rule about shipped code does not read test code. Test code is a file in a `tests/` folder, a file named `tests.rs` or
+`*_tests.rs`, the file of a module under `#[cfg(test)]`, and any item under `#[cfg(test)]` in another file. The code after
+such an item is read. Rules about the repository as a whole, and rules about where text and code come from, read every file.
+
+| Rule | Reads test code | Why |
+| --- | --- | --- |
+| File size | No | A long test module does not make the shipped code harder to change |
+| Input and output only in edge files (roles) | No | A test may read files |
+| Process ban | No | A test may start a program |
+| `RawFormId` and 32-bit form ids | No | A test may build the narrow id that the shipped code refuses |
+| Areas, banned names | Yes | Every tracked file has one place |
+| SPDX header | Yes | Every source file has a licence |
+| Quoted documentation in comments | Yes | The licence of the text holds in a test too: [ADR 0048](../adr/0048-third-party-code.md), decision 7 |
+| `Port of` marks, `source:` comments of lodwright | Yes | They say where code and facts come from |
+| A test per crate, game-data tests, a reason on `#[ignore]` | Yes | They are about tests |
+| Crate folders, README, `forbid(unsafe_code)`, fuzz targets, script catalogue, workflows, specs, dated retries | Not Rust test code | They read manifests, crate roots and other files |
 
 ## Limits and known faults
 
+- `lint` finds test code in the text, not with a parser. A test attribute on a field, a variant or a statement, or one
+  that a macro writes, is read as shipped code.
+- In a merge commit, the `pre-commit` hook compares only the files that differ from both sides with the Paths; `claim-scope`
+  in CI compares the whole pull request.
 - The `pre-push` check needs `gh` signed in; a worktree with no `.claim.json` is not checked.
 - Two overlapping Tasks claimed within the same seconds can both be accepted: the claim bot handles one request at a time
   per issue, not per repository.

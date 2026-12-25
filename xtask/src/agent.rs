@@ -2,8 +2,10 @@
 
 //! `cargo xtask agent`: worktrees for agents (docs/PLAN.md, section 12.4).
 //!
-//! Each agent works in its own worktree under `.claude/worktrees/`, with its own build output
-//! and its own claim, so parallel sessions cannot disturb one another.
+//! Each agent works in its own worktree, with its own build output and its own claim, so parallel
+//! sessions cannot disturb one another. A worktree lives outside the repository, next to the
+//! clone: `<parent>/worktrees/<clone>/<name>` for a clone at `<parent>/<clone>`. `list` and `rm`
+//! go by what git knows, so they also find a worktree that is somewhere else.
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -15,8 +17,8 @@ use clap::{Args, Subcommand};
 use crate::agents;
 use crate::hook::{CLAIM_FILE, Claim, NO_TASK_MARKER};
 
-/// Where worktrees live, relative to the main checkout. Gitignored.
-const WORKTREES: &str = ".claude/worktrees";
+/// The folder next to a clone that holds the worktrees of every clone beside it.
+const WORKTREES: &str = "worktrees";
 /// The list of untracked files that every worktree gets a copy of.
 const INCLUDE_FILE: &str = ".worktreeinclude";
 
@@ -31,11 +33,11 @@ pub struct AgentArgs {
 enum Command {
     /// Create a worktree with its branch, projections and, for a claimed Task, its claim file.
     New(NewArgs),
-    /// List the agent worktrees and their branches.
+    /// List the worktrees of this clone, wherever they are: name, branch and folder.
     List,
     /// Remove a worktree. Its branch stays.
     Rm {
-        /// The worktree's name.
+        /// The worktree's name, or its folder when two worktrees have the same name.
         name: String,
         /// Remove it even when it holds changes that are not committed.
         #[arg(long)]
@@ -79,6 +81,17 @@ struct NewArgs {
     /// Build once after creating the worktree, to fill it from the shared cache.
     #[arg(long)]
     seed: bool,
+    #[command(flatten)]
+    place: PlaceArgs,
+}
+
+/// Where a new worktree goes.
+#[derive(Debug, Clone, Default, Args)]
+pub struct PlaceArgs {
+    /// The folder to make the worktree in, outside the repository: it becomes `<FOLDER>/<name>`.
+    /// Default: `worktrees/<clone>` next to the clone.
+    #[arg(long, value_name = "FOLDER")]
+    worktrees: Option<PathBuf>,
 }
 
 /// Whether a worktree name is safe as a folder name and a branch part.
@@ -165,27 +178,88 @@ fn copy_included(root: &Path, worktree: &Path) -> Result<Vec<String>> {
     Ok(copied)
 }
 
-/// The worktrees in `git worktree list --porcelain` output that live under `worktrees`.
-fn parse_worktrees(porcelain: &str, worktrees: &Path) -> Vec<(String, String)> {
+/// One worktree of this clone, as git lists it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Worktree {
+    /// The name of its folder.
+    name: String,
+    branch: String,
+    path: PathBuf,
+}
+
+/// The worktrees in `git worktree list --porcelain` output. The first entry is the main checkout
+/// and is left out.
+fn parse_worktrees(porcelain: &str) -> Vec<Worktree> {
     porcelain
+        .replace("\r\n", "\n")
         .split("\n\n")
+        .skip(1)
         .filter_map(|block| {
-            let path = block
-                .lines()
-                .find_map(|line| line.strip_prefix("worktree "))?;
-            let name = Path::new(path)
-                .strip_prefix(worktrees)
-                .ok()?
-                .to_string_lossy()
-                .into_owned();
+            let path = PathBuf::from(
+                block
+                    .lines()
+                    .find_map(|line| line.strip_prefix("worktree "))?,
+            );
             let branch = block
                 .lines()
                 .find_map(|line| line.strip_prefix("branch refs/heads/"))
                 .unwrap_or("(detached)")
                 .to_owned();
-            Some((name, branch))
+            let name = path.file_name()?.to_string_lossy().into_owned();
+            Some(Worktree { name, branch, path })
         })
         .collect()
+}
+
+/// The one worktree that `wanted` names, by its folder name or by its path.
+fn find_worktree<'a>(worktrees: &'a [Worktree], wanted: &str) -> Result<&'a Worktree> {
+    let found: Vec<&Worktree> = worktrees
+        .iter()
+        .filter(|tree| tree.name == wanted || tree.path == Path::new(wanted))
+        .collect();
+    match found[..] {
+        [one] => Ok(one),
+        [] => bail!("no worktree is called `{wanted}`; `cargo xtask agent list` shows them"),
+        _ => {
+            let places: Vec<String> = found
+                .iter()
+                .map(|tree| tree.path.display().to_string())
+                .collect();
+            bail!(
+                "{} worktrees are called `{wanted}`; give the folder of one of them: {}",
+                found.len(),
+                places.join(", ")
+            )
+        }
+    }
+}
+
+/// The folder for the worktrees of the clone at `main`, next to that clone.
+fn default_home(main: &Path) -> Result<PathBuf> {
+    match (main.parent(), main.file_name()) {
+        (Some(parent), Some(clone)) => Ok(parent.join(WORKTREES).join(clone)),
+        _ => bail!("{} has no folder next to it for worktrees", main.display()),
+    }
+}
+
+/// A path with its links resolved, also when its last parts do not exist yet.
+#[must_use]
+pub fn real_path(path: &Path) -> PathBuf {
+    let mut missing = Vec::new();
+    let mut existing = path;
+    loop {
+        if let Ok(real) = existing.canonicalize() {
+            return missing
+                .iter()
+                .rev()
+                .fold(real, |whole, part| whole.join(part));
+        }
+        let (Some(parent), Some(name)) = (existing.parent(), existing.file_name()) else {
+            return path.to_path_buf();
+        };
+        missing.push(name);
+        existing = parent;
+    }
 }
 
 fn run_in(dir: &Path, program: &str, args: &[&str]) -> Result<String> {
@@ -269,12 +343,54 @@ fn furnish(
     Ok(())
 }
 
-/// The folder a new worktree called `name` gets. Fails when the name is not usable or taken.
-pub fn free_worktree(name: &str) -> Result<PathBuf> {
+/// The worktrees that git knows, without the main checkout.
+fn worktrees(root: &Path) -> Result<Vec<Worktree>> {
+    Ok(parse_worktrees(&run_in(
+        root,
+        "git",
+        &["worktree", "list", "--porcelain"],
+    )?))
+}
+
+/// The folder a new worktree called `name` gets. Fails when the name is not usable or taken, or
+/// when the place is inside the repository or inside another worktree.
+pub fn free_worktree(name: &str, place: &PlaceArgs) -> Result<PathBuf> {
     if !valid_name(name) {
         bail!("`{name}` is not a worktree name: use lower-case letters, digits and hyphens");
     }
-    let worktree = main_root()?.join(WORKTREES).join(name);
+    let root = main_root()?;
+    let others = worktrees(&root)?;
+    if let Some(taken) = others
+        .iter()
+        .find(|tree| tree.name == name && tree.path.exists())
+    {
+        bail!(
+            "a worktree called `{name}` already exists: {}",
+            taken.path.display()
+        );
+    }
+    let home = match &place.worktrees {
+        Some(folder) => std::path::absolute(folder).context("cannot read --worktrees")?,
+        None => default_home(&root)?,
+    };
+    let worktree = home.join(name);
+    let place = real_path(&worktree);
+    if place.starts_with(real_path(&root)) {
+        bail!(
+            "{} is inside the repository; a worktree lives outside it",
+            worktree.display()
+        );
+    }
+    if let Some(around) = others
+        .iter()
+        .find(|tree| place.starts_with(real_path(&tree.path)))
+    {
+        bail!(
+            "{} is inside the worktree `{}`, and would go when that one is removed",
+            worktree.display(),
+            around.name
+        );
+    }
     if worktree.exists() {
         bail!("{} already exists", worktree.display());
     }
@@ -288,6 +404,7 @@ pub fn create_claimed(
     branch: &str,
     issue: u64,
     paths: Vec<String>,
+    place: &PlaceArgs,
 ) -> Result<()> {
     new(&NewArgs {
         name: name.to_owned(),
@@ -299,6 +416,7 @@ pub fn create_claimed(
         profile: "build".to_owned(),
         agents: 4,
         seed: false,
+        place: place.clone(),
     })
 }
 
@@ -309,7 +427,7 @@ fn new(args: &NewArgs) -> Result<()> {
              for a Task you claimed, or `--no-task` for a fix of at most 25 lines in one area"
         );
     }
-    let worktree = free_worktree(&args.name)?;
+    let worktree = free_worktree(&args.name, &args.place)?;
     let root = main_root()?;
     let branch = args
         .branch
@@ -337,7 +455,7 @@ fn new(args: &NewArgs) -> Result<()> {
     }
     println!("worktree {} on branch {branch}", worktree.display());
     println!("start an agent in it with one of:");
-    println!("  claude --worktree {}", args.name);
+    println!("  cd {path} && claude");
     println!("  cd {path} && codex");
     println!("  cd {path} && opencode");
     Ok(())
@@ -393,20 +511,15 @@ pub fn run(args: &AgentArgs) -> Result<()> {
     match &args.command {
         Command::New(args) => new(args),
         Command::List => {
-            let root = main_root()?;
-            let listing = run_in(&root, "git", &["worktree", "list", "--porcelain"])?;
-            for (name, branch) in parse_worktrees(&listing, &root.join(WORKTREES)) {
-                println!("{name}\t{branch}");
+            for tree in worktrees(&main_root()?)? {
+                println!("{}\t{}\t{}", tree.name, tree.branch, tree.path.display());
             }
             Ok(())
         }
         Command::Rm { name, force } => {
-            if !valid_name(name) {
-                bail!("`{name}` is not a worktree name");
-            }
             let root = main_root()?;
-            let path = root.join(WORKTREES).join(name);
-            let path = path.to_string_lossy();
+            let all = worktrees(&root)?;
+            let path = find_worktree(&all, name)?.path.to_string_lossy();
             let mut git_args = vec!["worktree", "remove"];
             if *force {
                 git_args.push("--force");
@@ -476,18 +589,53 @@ mod tests {
         assert!(!worktree.path().join("absent.txt").exists());
     }
 
+    const PORCELAIN: &str = "worktree /p/repo\nHEAD abc\nbranch refs/heads/main\n\n\
+                             worktree /p/worktrees/repo/esm\nHEAD def\nbranch refs/heads/task/3-esm\n\n\
+                             worktree /p/repo/.claude/worktrees/esm\nHEAD def\nbranch refs/heads/old\n\n\
+                             worktree /tmp/loose\nHEAD 123\ndetached\n";
+
     #[test]
-    fn only_worktrees_under_the_agent_folder_are_listed() {
-        let porcelain = "worktree /repo\nHEAD abc\nbranch refs/heads/main\n\n\
-                         worktree /repo/.claude/worktrees/esm\nHEAD def\nbranch refs/heads/task/3-esm\n\n\
-                         worktree /repo/.claude/worktrees/loose\nHEAD 123\ndetached\n";
-        let found = parse_worktrees(porcelain, Path::new("/repo/.claude/worktrees"));
+    fn every_worktree_but_the_main_checkout_is_listed_wherever_it_is() {
+        let tree = |name: &str, branch: &str, path: &str| Worktree {
+            name: name.to_owned(),
+            branch: branch.to_owned(),
+            path: PathBuf::from(path),
+        };
         assert_eq!(
-            found,
+            parse_worktrees(PORCELAIN),
             [
-                ("esm".to_owned(), "task/3-esm".to_owned()),
-                ("loose".to_owned(), "(detached)".to_owned())
+                tree("esm", "task/3-esm", "/p/worktrees/repo/esm"),
+                tree("esm", "old", "/p/repo/.claude/worktrees/esm"),
+                tree("loose", "(detached)", "/tmp/loose"),
             ]
         );
+    }
+
+    #[test]
+    fn a_worktree_is_found_by_name_and_two_of_one_name_need_the_folder() {
+        let all = parse_worktrees(PORCELAIN);
+        assert_eq!(
+            find_worktree(&all, "loose").unwrap().path,
+            Path::new("/tmp/loose")
+        );
+        let error = find_worktree(&all, "esm").unwrap_err().to_string();
+        assert!(
+            error.contains("/p/worktrees/repo/esm")
+                && error.contains("/p/repo/.claude/worktrees/esm"),
+            "{error}"
+        );
+        let old = "/p/repo/.claude/worktrees/esm";
+        assert_eq!(find_worktree(&all, old).unwrap().branch, "old");
+        // The main checkout has no entry, so its name removes nothing.
+        assert!(find_worktree(&all, "repo").is_err());
+    }
+
+    #[test]
+    fn worktrees_go_next_to_the_clone() {
+        assert_eq!(
+            default_home(Path::new("/home/dev/Projects/owner/repo")).unwrap(),
+            Path::new("/home/dev/Projects/owner/worktrees/repo")
+        );
+        assert!(default_home(Path::new("/")).is_err());
     }
 }

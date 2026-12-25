@@ -57,5 +57,5 @@ per part.
   `builder`, `write`). Component: [nvdev](../components/nvdev.md); the test levels are in
   [docs/testing.md](../testing.md#synthetic-worlds).
 - Tests: unit tests in the crate and in `xtask/src/synth.rs`; program tests in `crates/nvdev-systest/tests/`
-  (`lodwright_synthetic.rs`, `loot_synthetic.rs`, `nvmod_synthetic.rs`, `raul_synthetic.rs`, `ttwright_synthetic.rs`,
-  `synth_in_repo.rs`).
+  (`lodwright_synthetic.rs`, `loot_synthetic.rs`, `nvmod_synthetic.rs`, `raul_synthetic.rs`, `ttwright_synthetic.rs`);
+  `xtask/tests/synth_in_repo.rs` runs the guard over a world in the default folder.

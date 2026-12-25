@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-only
-# Git hook: refuses game data and other rule breaks in the staged change, and a commit on a branch
-# other than the one the claim names.
+# Git hook: refuses game data and other rule breaks in the staged change, a commit on a branch other
+# than the one the claim names, and a staged file outside the paths of the claim.
 set -eu
 root=$(git rev-parse --show-toplevel)
 "$root/.agents/hooks/_xtask" guard --staged

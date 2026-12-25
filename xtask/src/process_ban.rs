@@ -10,9 +10,8 @@
 //! only allow or refuse a whole path.
 //!
 //! What is read: the Rust files in `crates/<crate>/src/` and `engine/crates/<crate>/src/` of
-//! every crate except the two allowed ones. Not read: `tests/`, `benches/` and `examples/`
-//! folders (they are not under `src/`), files named `tests.rs` or `*_tests.rs`, everything from
-//! a `#[cfg(test)]` line that is followed by `mod` to the end of the file, and comment lines.
+//! every crate except the allowed ones. Not read: `tests/`, `benches/` and `examples/` folders
+//! (they are not under `src/`), other test code ([`crate::lint::test_code`]) and comment lines.
 //! `xtask` itself, build scripts (`build.rs`) and `scripts/` are out of scope: they run on the
 //! developer's machine and in CI, and ship nowhere.
 //!
@@ -30,6 +29,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use crate::lint::test_code;
 use crate::provenance_rows::is_iso_date;
 
 /// The dated, counted list of files that start a process today.
@@ -50,30 +50,7 @@ fn source_crate(path: &str) -> Option<&str> {
     if Path::new(path).extension().is_none_or(|e| e != "rs") {
         return None;
     }
-    let name = below.rsplit('/').next().unwrap_or(below);
-    if name == "tests.rs" || name.ends_with("_tests.rs") {
-        return None;
-    }
-    Some(krate)
-}
-
-/// The lines of a file that count: up to a `#[cfg(test)]` module.
-fn shipped_lines(text: &str) -> Vec<&str> {
-    let lines: Vec<&str> = text.lines().collect();
-    let mut kept = Vec::new();
-    for (index, line) in lines.iter().enumerate() {
-        if line.trim() == "#[cfg(test)]"
-            && lines[index + 1..]
-                .iter()
-                .map(|next| next.trim())
-                .find(|next| !next.is_empty() && !next.starts_with("#["))
-                .is_some_and(|next| next.starts_with("mod ") || next.starts_with("pub mod "))
-        {
-            break;
-        }
-        kept.push(*line);
-    }
-    kept
+    (!test_code::is_test_path(below)).then_some(krate)
 }
 
 /// Whether the `use` statement that starts at `lines[at]` brings `Command` in from
@@ -108,7 +85,8 @@ fn names(line: &str, needle: &str) -> bool {
 /// The number of lines of a file's text that start a process by the std or tokio types.
 #[must_use]
 pub fn count_uses(text: &str) -> usize {
-    let lines = shipped_lines(text);
+    let text = test_code::shipped_text(text);
+    let lines: Vec<&str> = text.lines().collect();
     let code = |line: &str| !line.trim_start().starts_with("//");
     let mut hits = vec![false; lines.len()];
     let mut std_command = false;
@@ -239,10 +217,11 @@ pub fn check(files: &[(String, String)], accept: Option<&str>) -> Vec<String> {
     out
 }
 
-/// Reads the tracked sources and the accept list and checks them.
+/// Reads the sources of `shipped`, the tracked paths without the test files, and the accept list,
+/// and checks them.
 #[must_use]
-pub fn check_tracked(root: &Path, tracked: &[String]) -> Vec<String> {
-    let files: Vec<(String, String)> = tracked
+pub fn check_tracked(root: &Path, shipped: &[String]) -> Vec<String> {
+    let files: Vec<(String, String)> = shipped
         .iter()
         .filter(|path| source_crate(path).is_some())
         .filter_map(|path| Some((path.clone(), std::fs::read_to_string(root.join(path)).ok()?)))
@@ -315,9 +294,11 @@ mod tests {
         let after_attr =
             "#[cfg(test)]\n#[allow(dead_code)]\nmod t {\n use std::process::Command;\n}\n";
         assert_eq!(count_uses(after_attr), 0);
-        // `#[cfg(test)]` on a function does not end the reading.
-        let on_fn = "#[cfg(test)]\nfn helper() {}\nuse std::process::Command;\n";
-        assert_eq!(count_uses(on_fn), 1);
+        // Test code at the head of a file does not end the reading.
+        for head in ["fn helper() {}", "mod scratch;", "mod t {\n}"] {
+            let text = format!("#[cfg(test)]\n{head}\nuse std::process::Command;\n");
+            assert_eq!(count_uses(&text), 1, "{text}");
+        }
     }
 
     #[test]

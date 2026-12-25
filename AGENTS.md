@@ -69,7 +69,7 @@ Run Cargo through mise: `mise exec -- cargo …`. Never set `CARGO_TARGET_DIR`, 
 | `cargo xtask areas --base <rev> --one` | Check that a change stays inside one area |
 | `cargo xtask affected --base <rev>` | Which crates a change can affect |
 | `cargo xtask claim <issue> [--agent <id>]` | Claim a Task with the bot, wait for the answer, and make its worktree. A refusal prints the bot's reason and exits non-zero |
-| `cargo xtask agent new <name> (--issue <n> --paths <glob>… \| --no-task)` | A worktree for an agent, with its claim (or the `no-task` mark) and projections |
+| `cargo xtask agent new <name> (--issue <n> --paths <glob>… \| --no-task)` | A worktree for an agent outside the repository, with its claim (or the `no-task` mark) and projections. `agent list` and `agent rm <name>` find it again |
 | `cargo xtask features [--check]` | Write `docs/features/INDEX.md` from the feature pages, or fail when it is stale or a page lacks its title or `Summary:` line |
 | `cargo xtask agents sync` | Write the per-tool projections of `.agents/`. They are committed: change `.agents/`, run the sync, commit both. `--check` fails when one is stale |
 | `cargo xtask upstream scan <source>` | Classify a fetched source: clear, review or excluded |

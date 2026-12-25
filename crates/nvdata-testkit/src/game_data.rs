@@ -13,17 +13,20 @@
 //! * the collector of failures ([`Findings`]): a file that fails is recorded, not fatal, and the test fails at its
 //!   end with the count per error kind ([`Findings::finish`]), after the classes listed in [`EXPECTED`] are taken
 //!   out;
-//! * what may be printed: counts, verdict classes, error kinds, sizes and times, and for a failing file of the
-//!   game's own folders its base name. A file of the mods root is named in the private report only. Nothing from
-//!   inside a file is ever passed to this module, and it has no way to print it.
+//! * what may be printed: counts, verdict classes, error kinds, sizes and times. The name of a file goes nowhere,
+//!   not even into the private report, and neither does the text of a panic in a reader, which may quote the file.
+//!   Nothing from inside a file is ever passed to this module, and it has no way to print it.
 //!
-//! The private report goes to the folder [`ENV_REPORT`] names (default: a folder in the system temp directory).
+//! The private report goes to the folder [`ENV_REPORT`] names (default: a folder in the system temp directory). It
+//! holds a line per failure and per file: the root, the size in bytes, and the offsets or counts of the error.
+//! Whoever has the files finds the one that failed by its size.
 //! This module is file access and reporting for test binaries; it is not a rule module.
 
 use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::fmt::{Display, Write as _};
 use std::path::{Path, PathBuf};
+use std::sync::Once;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
@@ -91,13 +94,6 @@ impl RootKind {
             Self::Fallout3 => "fo3",
             Self::Mods => "mods",
         }
-    }
-
-    /// Whether a file name of this root may be printed. The game's own folders hold the base game and its official
-    /// add-ons; the mods root holds names of the player's mods, which go in the private report only.
-    #[must_use]
-    pub const fn names_may_be_printed(self) -> bool {
-        !matches!(self, Self::Mods)
     }
 }
 
@@ -222,7 +218,7 @@ pub struct Source {
 }
 
 impl Source {
-    /// The base name of the file (lossy), for the report.
+    /// The base name of the file (lossy), for a check that needs it, such as a load order. Never printed.
     #[must_use]
     pub fn name(&self) -> String {
         self.path
@@ -474,16 +470,16 @@ where
     done.into_iter().map(|(_, result)| result).collect()
 }
 
-/// A named failure of one file.
+/// A failure of one file. It says the size of the file and not its name.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Failure {
     /// The class of error, for example `bsa.directory.corrupt`.
     pub kind: String,
     /// The root of the file.
     pub root: RootKind,
-    /// The base name of the file.
-    pub name: String,
-    /// The kind of the error and an offset or count, never content.
+    /// The size of the file in bytes.
+    pub bytes: u64,
+    /// An offset, a count or a kind, never content and never a name.
     pub detail: String,
 }
 
@@ -496,10 +492,6 @@ pub struct Timing {
     pub total_micros: u128,
     /// The slowest file's time in microseconds.
     pub max_micros: u128,
-    /// The base name of the slowest file (private report only).
-    pub slowest: String,
-    /// The root of the slowest file.
-    pub slowest_root: Option<RootKind>,
     /// The size in bytes of the largest file.
     pub max_bytes: u64,
     /// The highest resident size of the process in KiB seen after a file (Linux only).
@@ -523,8 +515,6 @@ pub struct FileTime {
     pub class: String,
     /// The root of the file.
     pub root: RootKind,
-    /// The base name of the file.
-    pub name: String,
     /// Microseconds.
     pub micros: u128,
     /// The size in bytes.
@@ -598,13 +588,19 @@ impl Findings {
         *self.checked.entry(root).or_insert(0) += 1;
     }
 
-    /// One file failed with this kind of error; `detail` is a kind and an offset or count, never content.
+    /// One file failed with this kind of error; `detail` is a kind and an offset or count, never content. A detail
+    /// that holds the name of the file is left out.
     pub fn fail(&mut self, kind: &str, source: &Source, detail: impl Display) {
+        let mut detail = detail.to_string();
+        let name = source.name();
+        if !name.is_empty() && detail.contains(&name) {
+            "left out: it names the file".clone_into(&mut detail);
+        }
         self.failures.push(Failure {
             kind: kind.to_owned(),
             root: source.root,
-            name: source.name(),
-            detail: detail.to_string(),
+            bytes: source.len(),
+            detail,
         });
     }
 
@@ -620,17 +616,12 @@ impl Findings {
         timing.files += 1;
         timing.total_micros += micros;
         timing.max_bytes = timing.max_bytes.max(bytes);
-        if micros >= timing.max_micros {
-            timing.max_micros = micros;
-            timing.slowest = source.name();
-            timing.slowest_root = Some(source.root);
-        }
+        timing.max_micros = timing.max_micros.max(micros);
         let peak = peak_resident_kib();
         timing.peak_resident_kib = timing.peak_resident_kib.max(peak);
         self.per_file.push(FileTime {
             class: class.to_owned(),
             root: source.root,
-            name: source.name(),
             micros,
             bytes,
             peak_resident_kib: peak,
@@ -649,11 +640,7 @@ impl Findings {
         }
         for (class, theirs) in other.timings {
             let mine = self.timings.entry(class).or_default();
-            if theirs.max_micros >= mine.max_micros {
-                mine.max_micros = theirs.max_micros;
-                mine.slowest = theirs.slowest;
-                mine.slowest_root = theirs.slowest_root;
-            }
+            mine.max_micros = mine.max_micros.max(theirs.max_micros);
             mine.files += theirs.files;
             mine.total_micros += theirs.total_micros;
             mine.max_bytes = mine.max_bytes.max(theirs.max_bytes);
@@ -706,7 +693,7 @@ impl Findings {
         verdict
     }
 
-    /// The summary: counts, kinds, sizes and times. It names a failing file only when its root may be printed.
+    /// The summary: counts, kinds, sizes and times, and nothing about any one file.
     #[must_use]
     pub fn summary(&self, test: &str, roots: &Roots, verdict: &Verdict) -> String {
         let mut out = format!("game-data lane: {test}\n  roots: {}\n", roots.ran());
@@ -741,55 +728,33 @@ impl Findings {
                     .map_or_else(|| "n/a".to_owned(), |kib| format!("{kib} KiB")),
             );
         }
-        for failure in &self.failures {
-            if failure.root.names_may_be_printed() && verdict.failed.contains_key(&failure.kind) {
-                let _ = writeln!(
-                    out,
-                    "  failing file ({}): {} {} {}",
-                    failure.root.label(),
-                    failure.name,
-                    failure.kind,
-                    failure.detail
-                );
-            }
-        }
         out
     }
 
-    /// The private report: every failure with its file name and detail, and the slowest file per class.
+    /// The private report: a line for every failure and for every file that was timed. It names no file.
     #[must_use]
     pub fn private_report(&self, test: &str) -> String {
         let mut out = format!("private report of {test}\n");
         for failure in &self.failures {
             let _ = writeln!(
                 out,
-                "{}\t{}\t{}\t{}",
+                "{}\t{}\t{} bytes\t{}",
                 failure.kind,
                 failure.root.label(),
-                failure.name,
+                failure.bytes,
                 failure.detail
             );
         }
         for file in &self.per_file {
             let _ = writeln!(
                 out,
-                "time\t{}\t{}\t{}\t{} us\t{} bytes\t{}",
+                "time\t{}\t{}\t{} us\t{} bytes\t{}",
                 file.class,
                 file.root.label(),
-                file.name,
                 file.micros,
                 file.bytes,
                 file.peak_resident_kib
                     .map_or_else(|| "n/a".to_owned(), |kib| format!("{kib} KiB")),
-            );
-        }
-        for (class, timing) in &self.timings {
-            let _ = writeln!(
-                out,
-                "slowest {class}\t{}\t{}\t{} us",
-                timing.slowest_root.map_or("", RootKind::label),
-                timing.slowest,
-                timing.max_micros
             );
         }
         out
@@ -867,14 +832,45 @@ pub fn report_dir() -> PathBuf {
         .map_or_else(default_report_dir, PathBuf::from)
 }
 
-/// Run `work` on one file; a panic in it is recorded as the failure `<class>.panic` and the others go on.
+type PanicHook = Box<dyn Fn(&std::panic::PanicHookInfo<'_>) + Sync + Send>;
+
+/// The number of readers that run inside [`guarded`] now. It counts for the whole process and not for one thread,
+/// because a reader may start threads of its own.
+static READERS: AtomicUsize = AtomicUsize::new(0);
+
+/// Makes a panic while a reader runs inside [`guarded`] print the line of code it came from and not its text: the text
+/// of a panic may quote what was read, for example a string that was cut in the middle of a character. Other panics
+/// print as usual.
+fn print_no_panic_text() {
+    static ONCE: Once = Once::new();
+    ONCE.call_once(|| {
+        let usual = std::panic::take_hook();
+        std::panic::set_hook(line_only_in_a_reader(usual));
+    });
+}
+
+fn line_only_in_a_reader(usual: PanicHook) -> PanicHook {
+    Box::new(move |panic| {
+        if READERS.load(Ordering::SeqCst) == 0 {
+            usual(panic);
+        } else if let Some(at) = panic.location() {
+            eprintln!("a reader panicked at {}:{}", at.file(), at.line());
+        }
+    })
+}
+
+/// Run `work` on one file; a panic in it is recorded as the failure `<class>.panic` and the others go on. The text of
+/// the panic is not printed.
 pub fn guarded(
     findings: &mut Findings,
     class: &str,
     source: &Source,
     work: impl FnOnce(&mut Findings),
 ) {
+    print_no_panic_text();
+    READERS.fetch_add(1, Ordering::SeqCst);
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work(findings)));
+    READERS.fetch_sub(1, Ordering::SeqCst);
     if result.is_err() {
         findings.fail(&format!("{class}.panic"), source, "a reader panicked");
     }
@@ -902,6 +898,8 @@ pub fn note_caps(findings: &mut Findings, found: &Found, any: &Source) {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Mutex;
+
     use super::*;
     use crate::tempdir::{TempDir, write_file};
 
@@ -1093,36 +1091,43 @@ mod tests {
     }
 
     #[test]
-    fn the_summary_names_a_failing_game_file_but_never_a_mod_file() {
-        let mut findings = Findings::new();
-        findings.checked(RootKind::Game);
-        findings.fail("x.bad", &source(RootKind::Game, "Base.bsa"), "at 4");
-        findings.fail("x.bad", &source(RootKind::Mods, "Secret.bsa"), "at 5");
+    fn no_file_is_named_in_the_summary_the_private_report_or_the_counts() {
+        let dir = TempDir::new("game-data-names");
+        write_file(dir.path(), "Secret.bsa", b"12345");
         let roots = Roots {
             game: "/g".into(),
-            fallout3: None,
+            fallout3: Some("/f".into()),
             mods: Some("/m".into()),
         };
+        let mut findings = Findings::new();
+        for root in [RootKind::Game, RootKind::Fallout3, RootKind::Mods] {
+            let file = Source {
+                root,
+                path: dir.path().join("Secret.bsa"),
+            };
+            findings.checked(root);
+            findings.fail("x.bad", &file, "at 4");
+            findings.fail(
+                "x.io",
+                &file,
+                format!("cannot open {}", file.path.display()),
+            );
+            findings.time("dir", &file, Duration::from_micros(7), 5);
+        }
         let verdict = findings.verdict(1, &BTreeMap::new());
         let summary = findings.summary("a_test", &roots, &verdict);
-        assert!(summary.contains("Base.bsa"), "{summary}");
-        assert!(!summary.contains("Secret.bsa"), "{summary}");
-        assert!(summary.contains("FAILED x.bad: 2"), "{summary}");
         let private = findings.private_report("a_test");
-        assert!(private.contains("Secret.bsa"), "{private}");
-        findings.time(
-            "dir",
-            &source(RootKind::Mods, "Secret.bsa"),
-            Duration::from_micros(7),
-            3,
-        );
-        let private = findings.private_report("a_test");
+        for text in [&summary, &private, &findings.counts_file(&verdict)] {
+            assert!(!text.contains("Secret"), "{text}");
+        }
+        assert!(summary.contains("FAILED x.bad: 3"), "{summary}");
+        assert!(!summary.contains("at 4"), "{summary}");
+        // The size and the offset are what the owner of the file finds it by.
+        assert!(private.contains("x.bad\tmods\t5 bytes\tat 4"), "{private}");
         assert!(
-            private.contains("time\tdir\tmods\tSecret.bsa\t7 us\t3 bytes"),
+            private.contains("time\tdir\tmods\t7 us\t5 bytes"),
             "{private}"
         );
-        let summary = findings.summary("a_test", &roots, &verdict);
-        assert!(!summary.contains("Secret.bsa"), "{summary}");
     }
 
     #[test]
@@ -1194,6 +1199,26 @@ mod tests {
         guarded(&mut findings, "x", &file, |found| found.count("fine", 1));
         assert_eq!(findings.failures()[0].kind, "x.panic");
         assert_eq!(findings.counted("fine"), 1);
+    }
+
+    #[test]
+    fn the_text_of_a_panic_in_a_reader_or_in_a_thread_of_it_is_not_printed() {
+        static PRINTED: Mutex<String> = Mutex::new(String::new());
+        let usual: PanicHook = Box::new(|panic| {
+            let _ = writeln!(PRINTED.lock().unwrap(), "{panic}");
+        });
+        std::panic::set_hook(line_only_in_a_reader(usual));
+        let (mut findings, file) = (Findings::new(), source(RootKind::Game, "a.bsa"));
+        guarded(&mut findings, "x", &file, |_| panic!("Secret text"));
+        guarded(&mut findings, "x", &file, |_| {
+            let own_thread = std::thread::spawn(|| panic!("Secret text"));
+            assert!(own_thread.join().is_err());
+        });
+        assert_eq!(findings.failures.len(), 1);
+        let _ = std::panic::catch_unwind(|| panic!("text of a test"));
+        let printed = PRINTED.lock().unwrap();
+        assert!(!printed.contains("Secret text"), "{printed}");
+        assert!(printed.contains("text of a test"), "{printed}");
     }
 
     #[test]
