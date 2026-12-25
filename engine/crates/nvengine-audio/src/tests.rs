@@ -4,22 +4,32 @@
 
 mod files;
 mod forms;
+mod game;
 mod made;
 mod output;
 mod voices;
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 use std::time::Duration;
 
+use bevy::app::App;
+use bevy::ecs::world::Mut;
 use bevy::math::Vec3;
 use kira::Frame;
 use nvdata_resolve::FormId;
+use nvdata_testkit::TempDir;
+use nvdata_testkit::modfolder::ModFolder;
+use nvengine_assets::{AssetPlugins, AssetSource, GameFiles, Layers};
+use nvengine_loop::LoopPlugins;
+use nvengine_mirror::MirrorPlugins;
+use nvengine_world::WorldPlugins;
 
 use crate::file::Content;
 use crate::recording::{RecordingBackend, Told};
 use crate::{
-    Answer, Ear, Falloff, Group, Place, STRAIGHT, SoundFile, SoundFiles, SoundRequest, Sounds,
-    Speaker, Surroundings, VoiceId, Volumes,
+    Answer, AudioPlugins, Ear, Falloff, Group, Place, STRAIGHT, SoundFile, SoundFiles,
+    SoundRequest, Sounds, Speaker, Surroundings, VoiceId, Volumes,
 };
 
 pub fn form(local: u32) -> FormId {
@@ -121,4 +131,28 @@ fn repeating(request: SoundRequest) -> SoundRequest {
         repeats: true,
         ..request
     }
+}
+
+/// An app that plays the files of one made-up mod and has a fake in the place of a sound device.
+fn app(dir: &TempDir, files: &[(&str, &[u8])]) -> (App, RecordingBackend) {
+    let folder = ModFolder::new(dir.path().join("Bells"));
+    let folder = files
+        .iter()
+        .fold(folder, |folder, (path, bytes)| folder.file(path, bytes));
+    let source = AssetSource::mount(&Layers {
+        folders: vec![("Bells".to_owned(), folder.write())],
+        ..Layers::default()
+    });
+    let backend = RecordingBackend::default();
+    let mut app = App::new();
+    app.add_plugins((LoopPlugins, MirrorPlugins, WorldPlugins))
+        .add_plugins((AssetPlugins, AudioPlugins))
+        .insert_resource(GameFiles(Arc::new(source)));
+    let mut speaker = app.world_mut().resource_mut::<Speaker>();
+    speaker.switch_to(backend.clone());
+    (app, backend)
+}
+
+fn sounds(app: &mut App) -> Mut<'_, Sounds> {
+    app.world_mut().resource_mut::<Sounds>()
 }

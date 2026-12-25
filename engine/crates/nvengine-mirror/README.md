@@ -12,7 +12,7 @@ Role: `adapter`. The design is in [engine-extension.md](../../../docs/design/eng
 | `Writes` | Says that a mirror writes components of one type |
 | `MirrorWriter` | Writes entities for one mirror, and only the components that it `Writes`. Anything else does not compile. |
 | `MirrorIndices` | Resource: the entity of every form that is shown |
-| `RowHistory` | Resource: the row of every form after the last tick and after the one before it |
+| `RowHistory` | Resource: the row of every form after the last tick and after the one before it, and for the rest of the frame the last row of a form that went away in it |
 
 ## What happens in a frame
 

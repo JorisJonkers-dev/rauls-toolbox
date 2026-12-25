@@ -19,6 +19,8 @@ use nvdata_testkit::modfolder::ModFolder;
 use nvengine_assets::{AssetPlugins, AssetSource, GameFiles, Layers};
 use nvengine_audio::{AudioPlugins, Ear, Group, Place, SoundRequest, Sounds, Speaker};
 use nvengine_loop::LoopPlugins;
+use nvengine_mirror::MirrorPlugins;
+use nvengine_world::WorldPlugins;
 
 const RATE: u32 = 44_100;
 
@@ -48,7 +50,8 @@ fn main() {
         ..Layers::default()
     });
     let mut app = App::new();
-    app.add_plugins((LoopPlugins, AssetPlugins, AudioPlugins))
+    app.add_plugins((LoopPlugins, MirrorPlugins, WorldPlugins))
+        .add_plugins((AssetPlugins, AudioPlugins))
         .insert_resource(GameFiles(Arc::new(source)));
     app.update();
     if !app.world().resource::<Speaker>().is_on() {

@@ -2,21 +2,15 @@
 
 //! What is read of the files of sounds.
 
-use std::path::PathBuf;
-use std::sync::Arc;
-
-use bevy::app::App;
 use kira::sound::streaming::Decoder;
 use nvdata_testkit::TempDir;
-use nvdata_testkit::modfolder::ModFolder;
 use nvdata_testkit::rng::Rng;
-use nvengine_assets::{AssetPlugins, AssetReport, AssetSource, GameFiles, Layers};
-use nvengine_loop::LoopPlugins;
+use nvengine_assets::AssetReport;
 
 use super::made::{mp3, ogg, tone, wav, wav_of};
 use super::*;
+use crate::SHORT;
 use crate::stream::Stream;
-use crate::{AudioPlugins, SHORT};
 
 const RATE: u32 = 44_100;
 
@@ -191,31 +185,6 @@ fn a_damaged_file_is_read_as_far_as_it_goes_or_refused_and_never_more() {
             assert_eq!(stream(&file, 60_000).len(), 60_000);
         }
     }
-}
-
-/// An app that plays the files of one mod on the backend that is given.
-fn app(dir: &TempDir, files: &[(&str, &[u8])]) -> (App, RecordingBackend) {
-    let folder = ModFolder::new(dir.path().join("Bells"));
-    let folder = files
-        .iter()
-        .fold(folder, |folder, (path, bytes)| folder.file(path, bytes));
-    let root: PathBuf = folder.write();
-    let source = AssetSource::mount(&Layers {
-        folders: vec![("Bells".to_owned(), root)],
-        ..Layers::default()
-    });
-    let backend = RecordingBackend::default();
-    let mut app = App::new();
-    app.add_plugins((LoopPlugins, AssetPlugins, AudioPlugins))
-        .insert_resource(GameFiles(Arc::new(source)));
-    app.world_mut()
-        .resource_mut::<Speaker>()
-        .switch_to(backend.clone());
-    (app, backend)
-}
-
-fn sounds(app: &mut App) -> bevy::ecs::world::Mut<'_, Sounds> {
-    app.world_mut().resource_mut::<Sounds>()
 }
 
 #[test]

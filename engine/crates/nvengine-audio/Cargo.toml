@@ -21,9 +21,14 @@ nvdata-resolve = { path = "../../../crates/nvdata-resolve" }
 nvdata-vfs = { path = "../../../crates/nvdata-vfs" }
 nvengine-assets = { path = "../nvengine-assets" }
 nvengine-loop = { path = "../nvengine-loop" }
+nvengine-mirror = { path = "../nvengine-mirror" }
+nvengine-render = { path = "../nvengine-render" }
 nvengine-settings = { path = "../nvengine-settings" }
 nvengine-world = { path = "../nvengine-world" }
 nvsim-core = { path = "../../../crates/nvsim-core" }
+nvsim-game = { path = "../../../crates/nvsim-game" }
+nvsim-script = { path = "../../../crates/nvsim-script" }
+nvsim-world = { path = "../../../crates/nvsim-world" }
 # What kira decodes with, in the same version and with the same features. Raise the two together.
 symphonia = { version = "0.6", default-features = false, features = ["mp3", "ogg", "pcm", "vorbis", "wav"] }
 tracing.workspace = true

@@ -20,6 +20,7 @@ mod device;
 mod falloff;
 mod file;
 mod form;
+mod frame;
 #[cfg(any(test, feature = "device"))]
 mod output;
 #[cfg(test)]
@@ -34,13 +35,12 @@ mod tests;
 mod voices;
 
 use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder, Update};
-use bevy::asset::{AssetApp, Assets};
+use bevy::asset::AssetApp;
 use bevy::ecs::schedule::IntoScheduleConfigs;
-use bevy::ecs::system::{Res, ResMut};
-use bevy::time::{Real, Time};
 use nvengine_assets::ConverterPlugin;
-use nvengine_loop::Stage;
-use nvengine_settings::{Settings, declare};
+use nvengine_loop::{Stage, follow};
+use nvengine_settings::declare;
+use nvsim_world::rows::reference::ReferenceRow;
 
 pub use backend::{Ear, SoundBackend, Speaker, VoiceId, VoiceState};
 pub use falloff::{Falloff, STRAIGHT};
@@ -65,50 +65,27 @@ impl Plugin for SoundFilesPlugin {
     }
 }
 
-/// Holds the sounds and what plays them, declares the volumes, and lets the sounds of every frame be
-/// heard in [`Stage::Present`].
+/// Holds the sounds and what plays them, declares the volumes, and in [`Stage::Present`] lets what
+/// happened in the frame be heard.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct SoundsPlugin;
 
 impl Plugin for SoundsPlugin {
     fn build(&self, app: &mut App) {
         declare(app, settings::defs());
+        follow::<ReferenceRow>(app);
+        let present = (frame::ask, frame::listen, frame::hear, shelf::fetch);
         app.init_resource::<Ear>()
+            .init_resource::<SoundForms>()
             .init_resource::<Sounds>()
             .init_resource::<Speaker>()
-            .add_systems(Update, (hear, shelf::fetch).chain().in_set(Stage::Present));
+            .add_systems(Update, present.chain().in_set(Stage::Present));
     }
 }
 
-/// Lets the sounds of this frame be heard.
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "a system takes its parameters by value"
-)]
-fn hear(
-    time: Res<'_, Time<Real>>,
-    ear: Res<'_, Ear>,
-    settings: Res<'_, Settings>,
-    assets: Res<'_, Assets<SoundFile>>,
-    mut shelf: ResMut<'_, shelf::Shelf>,
-    mut sounds: ResMut<'_, Sounds>,
-    mut speaker: ResMut<'_, Speaker>,
-) {
-    let around = Surroundings {
-        ear: *ear,
-        volumes: Volumes::read(&settings),
-        place_of: &|_| None,
-        passed: time.delta(),
-    };
-    let mut files = shelf::Reading {
-        shelf: &mut shelf,
-        assets: &assets,
-    };
-    sounds.hear(&around, &mut files, &mut speaker);
-}
-
-/// The plugin group of this crate. The files come from `nvengine-assets` and the stages from
-/// `nvengine-loop`, so the groups of those two have to be there too.
+/// The plugin group of this crate. The files come from `nvengine-assets`, what happens from
+/// `nvengine-loop`, and the places from `nvengine-mirror` and `nvengine-world`, so their groups have
+/// to be there too.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct AudioPlugins;
 

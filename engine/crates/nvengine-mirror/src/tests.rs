@@ -354,6 +354,26 @@ fn the_history_holds_the_last_two_ticks() {
 }
 
 #[test]
+fn the_last_row_of_what_is_gone_is_there_for_one_frame() {
+    let mut app = with_cups(&[1, 2]);
+    let gone_at = |app: &App, form| {
+        let history = app.world().resource::<RowHistory<CupMirror>>();
+        history.gone(id(form)).map(|cup| cup.height)
+    };
+    // It moved in the first tick, went away in the second, and the third knows nothing of it.
+    let ticks = vec![lifted(1, 4.0), gone(&[1]), nothing()];
+    frame(&mut app, Vec::new(), ticks, 0.5);
+    assert_eq!((gone_at(&app, 1), entity(&app, 1)), (Some(4.0), None));
+    assert_eq!(gone_at(&app, 2), None, "it is still there");
+    frame(&mut app, Vec::new(), Vec::new(), 0.5);
+    assert_eq!(gone_at(&app, 1), None);
+    // What a full delivery does not have belongs to the game before.
+    let ticks = vec![gone(&[2]), full(nothing())];
+    frame(&mut app, Vec::new(), ticks, 0.5);
+    assert_eq!((gone_at(&app, 2), entity(&app, 2)), (None, None));
+}
+
+#[test]
 fn what_is_at_rest_is_not_drawn_again() {
     let mut app = with_cups(&[1, 2]);
     let cup = entity(&app, 1).unwrap();

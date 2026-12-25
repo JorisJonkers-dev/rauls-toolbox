@@ -9,20 +9,20 @@ use nvsim_testkit::{Plugins, schema};
 use super::*;
 use crate::{Group, Place, STRAIGHT, SoundForm, SoundForms};
 
-const LOOP: u32 = 1 << 4;
-const MENU: u32 = 1 << 5;
+pub const LOOP: u32 = 1 << 4;
+pub const MENU: u32 = 1 << 5;
 const EVERYWHERE: u32 = 1 << 6;
 const DIALOGUE: u32 = 1 << 8;
 
 /// The numbers of a sound that a test sets, in the places that the page on the record gives them.
 #[derive(Clone, Copy, Default)]
-struct Data {
-    near: u8,
-    far: u8,
-    flags: u32,
-    quieter: i16,
-    curve: [i16; 5],
-    priority: i32,
+pub struct Data {
+    pub near: u8,
+    pub far: u8,
+    pub flags: u32,
+    pub quieter: i16,
+    pub curve: [i16; 5],
+    pub priority: i32,
 }
 
 impl Data {
@@ -48,7 +48,7 @@ impl Data {
     }
 }
 
-fn sound(id: u32, file: &str, data: Data) -> RecordSpec {
+pub fn sound(id: u32, file: &str, data: Data) -> RecordSpec {
     let file = [file.as_bytes(), b"\0"].concat();
     let record = RecordSpec::new(b"SOUN", id);
     record.sub(b"FNAM", &file).sub(b"SNDD", &data.in_record())

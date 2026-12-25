@@ -1,6 +1,6 @@
 # nvengine-audio
 
-What is heard, as plain data that a test can read, and kira behind the seam to what plays it. No crate asks for a sound yet.
+What is heard, as plain data that a test can read, and kira behind the seam to what plays it.
 
 Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-side.md#audio-and-video).
 
@@ -19,6 +19,18 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 | `SoundForms` | The sounds that the plugins describe, and the request for each |
 | `SoundFile`, `SoundConverter` | A sound that was read, and what reads it for the loader of [nvengine-assets](../nvengine-assets) |
 
+## From the simulation to the ear
+
+In the stage `Present` of every frame, one after the other:
+
+1. When another game begins, ends or is loaded, `Sounds::end_game` stops the sounds of the one before.
+2. Every event of the frame that played a sound becomes one request. Each event is in one frame, so a sound is asked for once, however many ticks a frame has. One that repeats is not begun again from the same reference while it is on, so a script that plays it in every tick takes one voice.
+3. The ear goes where the `CameraState` of [nvengine-render](../nvengine-render) is. In an app without a camera it stays where somebody put it.
+4. `Sounds::hear` works out what is heard. A sound with a reference is where the entity of the reference is shown, and moves with it. A reference that went away in the same frame is heard where it was last.
+5. The files that were missing are asked for.
+
+Nothing goes back: no command is sent, and the simulation does not know what was heard.
+
 ## Which sounds are heard
 
 In every frame, `Sounds::hear` does the following, and tells the backend only what is other than before:
@@ -28,7 +40,7 @@ In every frame, `Sounds::hear` does the following, and tells the backend only wh
 3. The voices are given out. Sounds of an earlier group go first, in a group the more important ones, of those the louder ones, and of those the older ones. A sound that has a voice counts as 1.5 times as loud, so that two that are alike do not take it from each other in every other frame.
 4. What has a voice begins, or changes. The volumes of the player are in the loudness that the backend gets, and never decide who has a voice.
 
-A sound that is heard once and gets no voice is over. One that repeats waits, and begins from its start when it has a voice again. The same requests, places and ends give the same voices on every run.
+A sound that is heard once and gets no voice is over. One that repeats waits, and begins from its start when it has a voice again. The same requests, places and ends give the same voices on every run, when the files are there at the same time.
 
 | Limit | Is |
 | --- | --- |
@@ -42,7 +54,9 @@ All of these are choices of this engine and say nothing about a game.
 ## A pause, a load and a new game
 
 - **`Sounds::pause`** holds effects and voices where they are. Music and menus go on. What is asked for in between begins after the pause.
-- **`Sounds::end_game`** stops everything but the interface.
+- **`Sounds::end_game`** stops everything but the interface. A load, a new game and the end of a game all do this by themselves.
+
+The engine has no pause yet, so nothing calls `Sounds::pause`. A save holds no sounds: what repeated before a load is silent after it, until something asks for it again.
 
 ## A lasting sound
 
@@ -104,6 +118,12 @@ plays a quiet tone for two seconds. No check of CI builds with the feature.
 ## One more group
 
 Add it to `Group` and `Group::ALL`, at the place that says who goes first when there are too many sounds. Then the compiler asks for its line in `Group::rules` and its volume in `src/settings.rs`.
+
+## What is still missing
+
+- `nvengine-app` does not list `AudioPlugins`, and turns the feature `device` on nowhere. A program that does also reads the sound records with `SoundForms::read`, and needs the paths of the game files for it.
+- A sound that a reference makes is heard only when the reference has an entity. Whatever is no placed reference has none.
+- The fields of the record that have no effect yet are listed above.
 
 ## Tests
 

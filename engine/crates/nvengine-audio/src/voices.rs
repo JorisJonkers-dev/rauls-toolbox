@@ -34,7 +34,8 @@ const LATEST: Duration = Duration::from_secs(1);
 /// Every sound that was asked for and is not over. It decides which of them have a voice.
 ///
 /// Nobody else decides that, and nothing of it goes back to the simulation. The same requests,
-/// places and ends of sounds give the same voices on every run.
+/// places and ends of sounds give the same voices on every run, when the files are there at the same
+/// time.
 #[derive(Resource, Debug, Default)]
 // state: presentation
 pub struct Sounds {
@@ -108,7 +109,8 @@ impl Sounds {
     /// Whether a sound is not over yet. It may be without a voice.
     #[must_use]
     pub fn is_on(&self, id: VoiceId) -> bool {
-        self.kept.contains_key(&id) || self.asked.iter().any(|(asked, _)| *asked == id)
+        let known = self.kept.contains_key(&id) || self.asked.iter().any(|(asked, _)| *asked == id);
+        known && !self.stopped.contains(&id)
     }
 
     /// How many sounds are not over.
