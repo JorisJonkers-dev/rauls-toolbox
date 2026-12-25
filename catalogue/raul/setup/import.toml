@@ -33,8 +33,9 @@ status = "implemented"
 [[item]]
 id = "from_window"
 title = "Import from the window, in its own process, with no command line"
-status = "missing"
-notes = "The old window had it. The window in apps/raul-desktop is checked for it page by page."
+status = "implemented"
+notes = "The first setup of the window asks for the folder of Mod Organizer 2 and imports it in the window's own process. The proof is a flow in a browser, which tally cannot count."
+evidence = ["apps/raul-ui/flows/more-pages.flow.ts#the first setup asks its questions"]
 
 [[item]]
 id = "raul_job"

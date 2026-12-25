@@ -4,22 +4,29 @@
 id = "gui.shell"
 title = "The shell"
 origin = "ours"
-notes = "The old window had it. The window in apps/raul-desktop is checked for it page by page."
+notes = "Each item names the flow in a browser or the test in the real window that shows it. tally counts marks of Rust tests that run by default, so it cannot count those: an item without another test stays at Built."
 
 [[item]]
 id = "pages_in_order"
 title = "See every page in a fixed order"
-status = "missing"
+status = "implemented"
+evidence = [
+  "apps/raul-ui/flows/demo.flow.ts#every page of the sidebar opens",
+  "apps/raul-desktop/tests/window.rs#fn every_page_shows_the_instance_of_the_settings_file",
+]
 
 [[item]]
 id = "number_keys"
 title = "Open a page with its number key"
 status = "missing"
+notes = "Ctrl K and the first letters of its name open a page."
 
 [[item]]
 id = "fits_window"
 title = "Use every page at the smallest and at a large window size"
-status = "missing"
+status = "partial"
+notes = "At the smallest size the page Versions cuts off a button, Collections its title, and Load order the names of the plugins."
+evidence = ["apps/raul-desktop/src/size.rs#pub const LEAST"]
 
 [[item]]
 id = "snapshots"
@@ -30,20 +37,31 @@ retired = "No test compares pictures: they change with every change of the look.
 [[item]]
 id = "overlays_by_keyboard"
 title = "Open and close the palette and the list of shortcuts with the keyboard"
-status = "missing"
+status = "partial"
+notes = "Ctrl K opens the palette. There is no list of shortcuts."
+evidence = [
+  "apps/raul-ui/flows/more-pages.flow.ts#the search opens a page, a mod, a plugin and a command with the keyboard",
+]
 
 [[item]]
 id = "theme_contrast"
 title = "Read the text well on every background"
-status = "missing"
+status = "implemented"
+notes = "No test measures it yet."
+evidence = ["apps/raul-ui/src/ui/tokens.css#--muted: #A3ACB7"]
 
 [[item]]
 id = "fonts_licensed"
 title = "Ship the font together with its licence"
 status = "n/a"
-reason = "a rule of the code, not something a player can do"
+reason = "The window ships no font. It uses Inter where the computer has it, and else the font of the system."
 
 [[item]]
 id = "plain_errors"
 title = "Read every error in plain words"
-status = "missing"
+status = "implemented"
+notes = "A page shows the words that the command line prints."
+evidence = [
+  "apps/raul-ui/flows/pages.flow.ts#a job that refuses says why",
+  "apps/raul-ui/flows/demo.flow.ts#a command that fails says why",
+]
