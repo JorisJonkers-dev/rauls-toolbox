@@ -13,6 +13,8 @@ use crate::value::Value;
 pub enum Is {
     /// One of the words that the value knows.
     Word(&'static str),
+    /// It is so.
+    Yes,
 }
 
 /// For each group of parts its values. The group is the first word in the name of a part, so `answer` stands for all
@@ -29,6 +31,7 @@ impl UiModel {
             for (name, is) in lines.flat_map(|(_, values)| *values) {
                 let value: Value = match is {
                     Is::Word(word) => (*word).into(),
+                    Is::Yes => true.into(),
                 };
                 node.kind.values.set(name, value);
             }

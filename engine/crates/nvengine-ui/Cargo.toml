@@ -14,11 +14,13 @@ role = "domain"
 [dependencies]
 nvdata-resolve = { path = "../../../crates/nvdata-resolve" }
 nvsim-core = { path = "../../../crates/nvsim-core" }
+nvsim-dialogue = { path = "../../../crates/nvsim-dialogue" }
 
 [build-dependencies]
 nvbase-discover = { path = "../../../crates/nvbase-discover" }
 
 [dev-dependencies]
+nvdata-testkit = { path = "../../../crates/nvdata-testkit" }
 nvsim-testkit = { path = "../../../crates/nvsim-testkit" }
 
 [lints]
