@@ -5,14 +5,15 @@
 pub use nvsim_time::{TimeCommand as Command, TimeEvent as Event};
 
 use nvdata_resolve::FormId;
-use nvsim_core::{Access, Change, Forms, SimSystem, SystemId};
+use nvsim_core::{Access, Change, SimSystem, SystemId};
 use nvsim_script::stores::globals::{GLOBALS, set_global};
 use nvsim_time::forms::global::shown;
 use nvsim_time::stores::clock::{CLOCK, clock};
+use nvsim_time::stores::pause::close;
 use nvsim_time::{Advance, TimeGlobal, TimeSection};
 
 use crate::Parts;
-use crate::parts::Kept;
+use crate::parts::{Given, Kept, Phase};
 
 /// Keeps the clock and the globals that show it the same, at the end of every tick.
 ///
@@ -24,8 +25,8 @@ impl TimeGlobals {
     const ID: SystemId = SystemId("time.globals");
 
     /// The system for the globals of these plugins, unless none of them shows the time.
-    fn of(forms: Forms<'_>) -> Option<Box<dyn SimSystem<crate::Event>>> {
-        let all: Vec<_> = shown(forms).collect();
+    fn of(given: Given<'_>) -> Option<Box<dyn SimSystem<crate::Event>>> {
+        let all: Vec<_> = shown(given.forms).collect();
         (!all.is_empty()).then(|| Box::new(Self(all)) as Box<_>)
     }
 }
@@ -64,9 +65,18 @@ impl SimSystem<crate::Event> for TimeGlobals {
 pub fn register(parts: &mut Parts) {
     nvsim_time::forms::register(&mut parts.kinds);
     parts.stores.push(nvsim_time::stores::register);
-    parts.systems.extend(nvsim_time::systems());
-    parts.systems_from.push(TimeGlobals::of);
-    parts.sections.push(Kept::of::<TimeSection>());
+    for system in nvsim_time::systems() {
+        parts.systems.push((Phase::Time, system));
+    }
+    // A script of a line can set the hour, so it runs at the end, and while the world rests too.
+    parts.systems_from.push((Phase::End, TimeGlobals::of));
+    parts.answer([("GetCurrentTime", 18, |change, _| {
+        Ok(clock(change).now().hour())
+    })]);
+    parts.sections.push(Kept {
+        on_load: Some(close),
+        ..Kept::of::<TimeSection>()
+    });
 }
 
 #[cfg(test)]

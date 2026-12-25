@@ -2,7 +2,7 @@
 
 //! A simulation of all domains, from its start.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::io::{self, Read, Seek};
 use std::sync::Arc;
@@ -20,7 +20,8 @@ use nvsim_save::{SaveFile, SaveHeader, SaveSection as _, SectionId};
 use nvsim_script::{FunctionTable, GameMode};
 
 use crate::domains::script::References;
-use crate::parts::Kept;
+use crate::parts::{Given, Kept, Phase};
+use crate::rest::{self, rests};
 use crate::{Command, Event, Parts};
 
 /// How many ticks events and marks are remembered before the present one: a second at the usual rate. A reader that
@@ -123,10 +124,14 @@ impl Simulation {
         let (table, problems) = FormTable::build(&parts.kinds, &order, records, schema, open)?;
         let table = Arc::new(table);
         let forms = Forms::new(&table);
-        let made = parts.systems_from.iter().filter_map(|make| make(forms));
+        let answers = &Arc::new(parts.answers);
+        let made = parts.systems_from.iter();
+        let made = made.filter_map(|(phase, make)| Some((*phase, make(Given { forms, answers })?)));
         parts.systems.extend(made);
-        let scripts = GameMode::<References>::new(parts.functions, forms);
-        let schedule = Schedule::new(in_order(parts.systems, scripts, systems))?;
+        if let Some(scripts) = GameMode::<References>::new(parts.functions, forms) {
+            parts.systems.push((Phase::Scripts, Box::new(scripts)));
+        }
+        let schedule = Schedule::new(in_order(parts.systems, systems))?;
         let stores = first_stores(&table, &Overrides::default(), &parts.stores)?;
         let world = SimWorld::new(stores, schedule, Command::apply, grants, KEEP)?;
         let header = SaveHeader {
@@ -157,27 +162,50 @@ impl Simulation {
     }
 }
 
-/// The systems in the order that has to be stated: the scripts of a tick, then the systems of the domains, then those of
-/// the caller. A script may write to every store, and nobody but the caller knows what his systems do, so this is the
-/// one place that says when they run. That the scripts come first is a choice of this engine. A game without a script has
-/// no such system.
+/// The systems in the order that has to be stated: those of the domains by their [`Phase`], and then those of the caller.
+/// Nobody but the caller knows what his systems do, so they come last and do not rest.
 fn in_order(
-    domains: Vec<Box<dyn SimSystem<Event>>>,
-    scripts: Option<GameMode<References>>,
+    domains: Vec<(Phase, Box<dyn SimSystem<Event>>)>,
     callers: Vec<Box<dyn SimSystem<Event>>>,
 ) -> Vec<Box<dyn SimSystem<Event>>> {
-    let mut before: Vec<SystemId> = scripts.iter().map(|_| GameMode::ID).collect();
-    let mut all: Vec<Box<dyn SimSystem<Event>>> = Vec::new();
-    for systems in [domains, callers] {
+    let mut phases: BTreeMap<Phase, Vec<Box<dyn SimSystem<Event>>>> = BTreeMap::new();
+    for (phase, system) in domains {
+        let system = if phase.rests() {
+            Box::new(Rests(system))
+        } else {
+            system
+        };
+        phases.entry(phase).or_default().push(system);
+    }
+    let (mut before, mut all) = (Vec::new(), Vec::new());
+    for systems in phases.into_values().chain([callers]) {
         let ids: Vec<_> = systems.iter().map(|system| system.id()).collect();
         for system in systems {
             let before = before.clone();
-            all.push(Box::new(After { before, system }));
+            all.push(Box::new(After { before, system }) as Box<_>);
         }
         before.extend(ids);
     }
-    all.extend(scripts.map(|scripts| Box::new(scripts) as Box<_>));
     all
+}
+
+/// A system of the world, which stands still while the world [`rests`].
+struct Rests(Box<dyn SimSystem<Event>>);
+
+impl SimSystem<Event> for Rests {
+    fn id(&self) -> SystemId {
+        self.0.id()
+    }
+
+    fn access(&self) -> Access {
+        rest::reads(self.0.access())
+    }
+
+    fn run(&self, change: &mut Change<'_, Event>) {
+        if !rests(change) {
+            self.0.run(change);
+        }
+    }
 }
 
 /// A system that runs after others of its tick.
@@ -476,14 +504,22 @@ mod tests {
             assert_eq!(of_the_core, StartError::Section(taken));
         }
         let order = refused(|parts| {
-            parts.systems.push(Box::new(Writes("one", nowhere)));
-            parts.systems.push(Box::new(Writes("two", nowhere)));
+            parts
+                .systems
+                .push((Phase::End, Box::new(Writes("one", nowhere))));
+            parts
+                .systems
+                .push((Phase::End, Box::new(Writes("two", nowhere))));
         });
         assert!(matches!(
             order,
             StartError::Order(NoOrder::TwoWriters { .. })
         ));
-        let missing = refused(|parts| parts.systems.push(Box::new(Writes("one", nowhere))));
+        let missing = refused(|parts| {
+            parts
+                .systems
+                .push((Phase::End, Box::new(Writes("one", nowhere))));
+        });
         let (system, store) = (SystemId("one"), StoreId("test.nowhere"));
         assert_eq!(missing, StartError::NoStore(NoStore { system, store }));
         for error in [

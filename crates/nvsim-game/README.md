@@ -39,9 +39,33 @@ A domain that joins the game adds lines and changes none. When a line changes th
 UPDATE_GOLDEN=1 mise exec -- cargo nextest run -p nvsim-game the_committed_hashes
 ```
 
-## The scripts of a tick
+## One tick
 
-When a plugin has a script, the system `GameMode` of [`nvsim-script`](../nvsim-script/README.md) runs before every other system. A script can write to every store, so the order has to be stated, and `Simulation` states it for all: no system names the scripts itself. A game without a script has no such system.
+Commands apply first, in the order of their players and numbers. Then the systems run, by the `Phase` in which their domain hands them over in `src/parts.rs`. A script can write to every store, so the order has to be stated, and it is stated there and nowhere else: no system names another one.
+
+| Phase | Runs in it | While the world rests |
+| --- | --- | --- |
+| `Time` | The clock | stands still |
+| `Scripts` | The blocks `GameMode` of the references. A game without a script has no such system | stands still |
+| `Quests` | What the stages of quests start, and the conversations | goes on |
+| `Refill` | Containers that are filled again | stands still |
+| `End` | What shows the state after all others, such as the globals of the time | goes on |
+
+The systems in `Setup`, which only a test has, run last and do not rest.
+
+## The world at rest
+
+While somebody talks to the players, nothing of the world happens: the clock stands, no script of the world runs, nobody moves and nothing is filled again. The ticks go on, so commands are taken, a choice is answered, and what a line changes in the quests is done. That is so for everybody in a session (P21 in [the decisions](../../docs/design/README.md)). The same holds while a player who is alone has the pause menu open. With others the menu stops nothing.
+
+`src/rest.rs` has the one question about it, and `Phase::rests` says who obeys. The question is asked for a whole phase, so a system that joins later cannot forget it. It counts from the moment in a tick in which the conversation begins. The answer follows from the state: from the store of the conversations, and from the store `time.pause` with the number of players. So a save has it, and so has a machine that joins. A load by the player closes the menu, because he does not see it any more.
+
+A conversation goes on for as long as the leader does not answer, and a player who leads and leaves ends it.
+
+## What a condition asks
+
+`Parts::answer` adds the functions that a condition of a quest or a line can ask, each with its name and its number. Every domain adds those about itself in its own file: the hour, how many of a thing somebody holds, and how far a quest and its objectives are. A function that nobody has added gives no answer, and the quest or the conversation says so in an event. What somebody holds who was never looked into is drawn at the first look, and a question changes nothing, so there is no answer until then either.
+
+## The scripts of a tick
 
 `src/domains/script.rs` joins the scripts and the world. It says which object a reference stands for, and it lets a script move a reference with the function of the command.
 

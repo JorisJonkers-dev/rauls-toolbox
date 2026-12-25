@@ -15,6 +15,7 @@
 mod made_up;
 mod parts;
 mod report;
+mod rest;
 mod save;
 mod simulation;
 #[cfg(test)]

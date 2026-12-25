@@ -26,6 +26,7 @@ use nvsim_testkit::script::{
     set, set_global, var,
 };
 use nvsim_testkit::{Plugins, cell, id, object, placed, schema};
+use nvsim_time::Advance;
 use nvsim_world::commands::place;
 use nvsim_world::stores::positions::POSITIONS;
 use nvsim_world::{Space, WorldCommand};
@@ -415,12 +416,11 @@ impl SimSystem<Event> for Pushes {
 }
 
 #[test]
-fn the_scripts_run_before_every_other_system() {
+fn the_scripts_run_after_the_clock_and_before_the_systems_of_the_caller() {
     let mut game = start(&plugins(), vec![Box::new(Pushes)]);
     let order: Vec<_> = game.sim().world().schedule().order().collect();
-    let ends = (order.first().copied(), order.last().copied());
-    let expected = (nvsim_script::GameMode::ID, SystemId("a rule"));
-    assert_eq!(ends, (Some(expected.0), Some(expected.1)));
+    assert_eq!(order[..2], [Advance::ID, nvsim_script::GameMode::ID]);
+    assert_eq!(order.last(), Some(&SystemId("a rule")));
     game.sim_mut().run(4, |_| ());
     assert_eq!(at(&game, id(0, FIRST)), [4.0, 0.0, 0.0]);
 }
