@@ -3,10 +3,11 @@
 //! The game that runs.
 
 use std::fmt;
+use std::num::NonZeroU32;
 use std::time::Duration;
 
 use bevy::ecs::resource::Resource;
-use nvsim_core::{Answer, Answered, CommandEnvelope, CommandSource, EventSeq};
+use nvsim_core::{Answer, Answered, CommandEnvelope, CommandSource, EventSeq, Tick};
 use nvsim_game::{Command, LoadReport, Simulation};
 use nvsim_save::{SaveError, SaveFile, SectionId};
 
@@ -33,6 +34,8 @@ pub struct RunningGame {
     next_event: EventSeq,
     /// How many commands were not applied.
     refused: u64,
+    /// It was started or loaded, and the settings do not know that yet.
+    pub(crate) started: bool,
 }
 
 /// A source has used up the numbers of its commands, so this one was not sent.
@@ -56,6 +59,7 @@ impl RunningGame {
             simulation,
             next_event,
             refused: 0,
+            started: true,
         }
     }
 
@@ -65,6 +69,32 @@ impl RunningGame {
         self.simulation.sim().world()
     }
 
+    /// The next tick that will be made.
+    #[must_use]
+    pub const fn next_tick(&self) -> Tick {
+        self.simulation.sim().next_tick()
+    }
+
+    /// How many ticks a frame with this much wall time makes. The stage `Input` asks for it, so that
+    /// each of these ticks gets the input that is meant for it.
+    #[must_use]
+    pub fn ticks_due(&self, wall: Duration) -> u32 {
+        self.simulation.sim().clock().clone().advance(wall).ticks
+    }
+
+    /// How many ticks a second of this game has.
+    #[must_use]
+    pub const fn ticks_per_second(&self) -> NonZeroU32 {
+        self.simulation.sim().clock().per_second()
+    }
+
+    /// Takes the two numbers of the clock from the settings.
+    pub(crate) const fn set_clock(&mut self, rate_from_next_load: NonZeroU32, most: NonZeroU32) {
+        let sim = self.simulation.sim_mut();
+        sim.set_rate_from_next_load(rate_from_next_load);
+        sim.set_most_ticks_at_once(most);
+    }
+
     /// Sends a command for the next tick and returns its number, which is one above the highest that
     /// the simulation took from this source. So it also goes on behind the numbers of a save. The
     /// answer is in the [`Frame`] that makes the tick.
@@ -72,15 +102,31 @@ impl RunningGame {
     /// # Errors
     ///
     /// Returns [`NoNumberLeft`] when that number would not fit any more.
-    ///
-    /// # Panics
-    ///
-    /// Never: the number is new and the tick is still to come.
     pub fn send(
         &mut self,
         source: CommandSource,
         command: impl Into<Command>,
     ) -> Result<u64, NoNumberLeft> {
+        self.send_for(self.next_tick(), source, command)
+    }
+
+    /// Sends a command like [`RunningGame::send`], for this tick. When that one is over already, it is
+    /// for the next one.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`NoNumberLeft`] like [`RunningGame::send`].
+    ///
+    /// # Panics
+    ///
+    /// Never: the number is new and the tick is still to come.
+    pub fn send_for(
+        &mut self,
+        tick: Tick,
+        source: CommandSource,
+        command: impl Into<Command>,
+    ) -> Result<u64, NoNumberLeft> {
+        let tick = tick.max(self.next_tick());
         let sim = self.simulation.sim_mut();
         let mut taken = sim.inbox().highest();
         let highest = taken.find(|(from, _)| **from == source);
@@ -88,7 +134,6 @@ impl RunningGame {
             return Err(NoNumberLeft(source));
         };
         drop(taken);
-        let tick = sim.next_tick();
         let command = command.into();
         let sent = sim.queue(CommandEnvelope {
             source,
@@ -132,6 +177,7 @@ impl RunningGame {
     ) -> Result<LoadReport, SaveError> {
         let report = self.simulation.load_without(save, without)?;
         self.next_event = self.world().events().end();
+        self.started = true;
         log_report(&report);
         Ok(report)
     }
@@ -224,6 +270,24 @@ mod tests {
         assert_eq!(other.send(CommandSource::Input, to), Ok(2));
         let answers = other.advance(ONE, |_| ()).answers;
         assert_eq!(answers.len(), 2);
+    }
+
+    #[test]
+    fn a_command_can_be_for_a_later_tick_and_never_for_one_that_is_over() {
+        let mut game = RunningGame::new(simulation(false));
+        let to = moved(there(), [1.0; 3]);
+        assert_eq!((game.next_tick(), game.ticks_due(3 * ONE)), (Tick(1), 3));
+        for tick in [3, 0] {
+            game.send_for(Tick(tick), CommandSource::Lab, to.clone())
+                .unwrap();
+        }
+        let answers = |game: &mut RunningGame| {
+            let answers = game.advance(ONE, |_| ()).answers.into_iter();
+            answers.map(|answered| answered.seq).collect::<Vec<_>>()
+        };
+        assert_eq!(answers(&mut game), [2]);
+        assert_eq!(answers(&mut game), [0_u64; 0]);
+        assert_eq!(answers(&mut game), [1]);
     }
 
     #[test]

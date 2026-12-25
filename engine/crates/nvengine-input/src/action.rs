@@ -6,7 +6,7 @@ use std::borrow::Cow;
 use std::fmt;
 use std::sync::Arc;
 
-use nvengine_settings::{SettingDef, TextCheck};
+use nvengine_settings::{NotDeclared, SettingDef, TextCheck};
 use nvsim_core::ModId;
 use nvsim_game::Command;
 
@@ -188,6 +188,8 @@ pub enum NotAnAction {
     Nothing(ActionId),
     /// Two actions of the engine have the same default in the same context.
     SameDefault(Binding, [ActionId; 2]),
+    /// The setting with its keys cannot be declared, for example because the name is none.
+    Setting(NotDeclared),
 }
 
 impl fmt::Display for NotAnAction {
@@ -199,6 +201,7 @@ impl fmt::Display for NotAnAction {
             Self::SameDefault(binding, [one, other]) => {
                 write!(f, "`{binding}` is the default of `{one}` and of `{other}`")
             }
+            Self::Setting(error) => error.fmt(f),
         }
     }
 }

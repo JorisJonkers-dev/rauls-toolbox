@@ -5,6 +5,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
+use bevy::ecs::resource::Resource;
 use nvplay_contract::describe::SettingValue;
 use toml::{Table, Value};
 
@@ -18,7 +19,8 @@ use crate::{NotDeclared, Owner, SettingDef, SettingDefs, SettingKey, SettingType
 ///
 /// What a file has and what cannot count now is kept as it is ([`Settings::left_aside`]), so the
 /// file loses nothing that the player did not change.
-#[derive(Debug, Clone, Default)]
+#[derive(Resource, Debug, Clone, Default)]
+// state: presentation
 pub struct Settings {
     defs: SettingDefs,
     /// What somebody chose, by the name of the setting. Every value fits.
@@ -28,6 +30,7 @@ pub struct Settings {
     /// What the file of the player has and what does not count.
     aside: BTreeMap<String, Value>,
     revision: u64,
+    choices: u64,
 }
 
 /// Why a setting was not changed.
@@ -160,6 +163,11 @@ impl Settings {
         self.revision
     }
 
+    /// How often somebody chose something since the start.
+    pub(crate) const fn choices(&self) -> u64 {
+        self.choices
+    }
+
     /// Chooses a value, and says when it counts.
     ///
     /// # Errors
@@ -194,6 +202,7 @@ impl Settings {
 
     /// Says when a new value counts, and puts it into force when that is now.
     fn changed(&mut self, name: &str, value: SettingValue, when: TakesEffect) -> TakesEffect {
+        self.choices += 1;
         if self.in_force.get(name) == Some(&value) {
             // It was set back before the other value counted.
             return TakesEffect::AtOnce;

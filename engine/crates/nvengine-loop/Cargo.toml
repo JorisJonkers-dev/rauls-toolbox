@@ -17,6 +17,7 @@ nvbase-files = { path = "../../../crates/nvbase-files" }
 nvdata-records = { path = "../../../crates/nvdata-records" }
 nvdata-resolve = { path = "../../../crates/nvdata-resolve" }
 nvdata-vfs = { path = "../../../crates/nvdata-vfs" }
+nvengine-settings = { path = "../nvengine-settings" }
 nvplay-contract = { path = "../../../crates/nvplay-contract" }
 nvsim-core = { path = "../../../crates/nvsim-core" }
 nvsim-game = { path = "../../../crates/nvsim-game" }

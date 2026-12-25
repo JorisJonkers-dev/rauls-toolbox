@@ -6,6 +6,7 @@ use std::fmt;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use bevy::ecs::resource::Resource;
 use nvbase_files::{Atomic, FileSystem, OsFs};
 use nvbase_schema::{Contract, ReadPolicy, Refused};
 use toml::{Table, Value};
@@ -28,7 +29,8 @@ const HEAD: &str =
 ///
 /// The file is written whole. A file that is no settings file any more is kept under another name
 /// when a new one is written, and one of a newer engine is never replaced.
-#[derive(Debug, Clone)]
+#[derive(Resource, Debug, Clone)]
+// state: presentation
 pub struct SettingsFile<F = OsFs> {
     path: PathBuf,
     files: F,

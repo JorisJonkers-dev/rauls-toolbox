@@ -20,12 +20,14 @@ mod frame;
 mod game;
 mod plugins;
 mod saves;
+mod settings;
 #[cfg(test)]
 mod testing;
 
-use bevy::app::{App, Last, Plugin, PluginGroup, PluginGroupBuilder, Update};
+use bevy::app::{App, Last, Plugin, PluginGroup, PluginGroupBuilder, PreUpdate, Update};
 use bevy::ecs::schedule::{IntoScheduleConfigs, SystemSet};
 use bevy::time::TimePlugin;
+use nvengine_settings::declare;
 use nvsim_core::SimWorld;
 use nvsim_game::{Command, Event};
 
@@ -34,6 +36,7 @@ pub use frame::Frame;
 pub use game::{LOG_LIMIT, NoNumberLeft, RunningGame};
 pub use plugins::{PluginFiles, PluginFilesError, PluginProblem};
 pub use saves::{NotSaved, SaveFolder, Saved, Saves};
+pub use settings::{MOST_TICKS_PER_FRAME, TICKS_PER_SECOND};
 
 /// The world of the simulation, to read it.
 pub type GameWorld = SimWorld<Command, Event>;
@@ -53,17 +56,19 @@ pub enum Stage {
     Present,
 }
 
-/// Puts the stages into [`Update`], in their order, and makes the ticks in [`Stage::Step`]. After them
-/// it looks whether a save has ended.
+/// Puts the stages into [`Update`], in their order, and makes the ticks in [`Stage::Step`]. Before them
+/// the game gets its two settings, and after them this looks whether a save has ended.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct StepPlugin;
 
 impl Plugin for StepPlugin {
     fn build(&self, app: &mut App) {
+        declare(app, settings::defs());
         let stages = (Stage::Input, Stage::Step, Stage::Mirror, Stage::Present);
         app.init_resource::<Frame>()
             .init_resource::<deltas::Followers>()
             .configure_sets(Update, stages.chain())
+            .add_systems(PreUpdate, settings::follow)
             .add_systems(Update, frame::step.in_set(Stage::Step))
             .add_systems(Last, saves::finish);
     }

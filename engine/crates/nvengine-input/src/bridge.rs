@@ -89,6 +89,12 @@ impl InputBridge {
         self.map = map;
     }
 
+    /// Holds what the other one holds, with the keys of this one.
+    pub(crate) fn go_on_from(&mut self, other: &Self) {
+        self.held = other.held.clone();
+        self.waiting.clone_from(&other.waiting);
+    }
+
     /// What the player is doing.
     #[must_use]
     pub const fn context(&self) -> InputContext {

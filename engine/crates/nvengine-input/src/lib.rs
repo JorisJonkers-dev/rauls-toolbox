@@ -9,15 +9,19 @@
 //!
 //! The [`InputBridge`] is the one place where that becomes a command for the simulation or a
 //! [`MenuStep`].
+//!
+//! In the app the [`Controls`] are a resource. [`InputPlugins`] is this crate's one plugin group.
 
 #![forbid(unsafe_code)]
 
 mod action;
 mod bridge;
 mod control;
+mod devices;
 mod held;
 mod map;
 mod menu;
+mod plugin;
 
 pub use action::{ActionDef, ActionDefs, ActionId, InputContext, NotAnAction};
 pub use bridge::{Gives, InputBridge, MenuStep, Way};
@@ -28,3 +32,4 @@ pub use control::{
 pub use held::{ActionChange, InputChange};
 pub use map::{Conflict, InputMap, NotBound};
 pub use menu::menu_actions;
+pub use plugin::{Controls, ControlsPlugin, InputPlugins, MenuSteps, Recording, declare_actions};
