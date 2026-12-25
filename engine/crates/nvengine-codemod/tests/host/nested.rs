@@ -6,6 +6,7 @@ use nvengine_codemod::{Cost, News, Usage};
 use nvsim_script::Value;
 
 use crate::made_up::{Files, Running, asks_for_all, id, manifest, notes, rows};
+use crate::runtime::UNITS;
 
 fn needs(other: &str) -> String {
     format!("[depends]\n{other} = \"1.0\"\n")
@@ -35,7 +36,7 @@ fn a_mod_calls_a_function_of_one_that_it_needs_and_pays_for_it() {
         ),
     ]);
     assert_eq!(running.function("user:Half", 5.0), Ok(Value::Float(2.5)));
-    let spent = |name: &str| running.host.get(&id(name)).unwrap().spent();
+    let spent = |name: &str| UNITS.usage(running.host.get(&id(name)).unwrap().spent());
     let usage = Usage {
         // Each mod has its own memory, and the steps add up.
         cost: Cost {

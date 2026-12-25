@@ -10,7 +10,8 @@ use nvsim_script::Value;
 use nvsim_testkit::id as form;
 
 use crate::data::{Game, Start, VALUES, keeps};
-use crate::made_up::{Files, MadeUpRuntime, id, manifest};
+use crate::made_up::{Files, id, manifest};
+use crate::watched::Watched;
 
 /// Keeps a number, and a text about a form.
 const FIRST: &[u8] = b"[Keep]\ncall SetModDataInt visits input\ncall SetModDataText mood calm 16";
@@ -328,10 +329,7 @@ pub fn failed(save: &[u8], steps: &str, lax: bool) -> Game {
         (manifest("uses", needs), &b""[..]),
         (keeps("other", 1, VALUES, ""), FIRST),
     ];
-    let mut runtime = MadeUpRuntime {
-        lax,
-        ..MadeUpRuntime::default()
-    };
+    let mut runtime = Watched::lax(lax);
     let mut game = Game::on(&mut runtime, &Start::of(&profile));
     game.load(save);
     assert_eq!(game.open(&[]), []);

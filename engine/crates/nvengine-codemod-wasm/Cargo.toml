@@ -26,5 +26,17 @@ wasmtime = { version = "=48.0.12", default-features = false, features = [
     "runtime",
 ] }
 
+[dev-dependencies]
+nvdata-script = { path = "../../../crates/nvdata-script" }
+nvsim-game = { path = "../../../crates/nvsim-game" }
+nvsim-moddata = { path = "../../../crates/nvsim-moddata" }
+nvsim-save = { path = "../../../crates/nvsim-save" }
+nvsim-testkit = { path = "../../../crates/nvsim-testkit" }
+# The one that uses the same `wasm-encoder` as Wasmtime.
+wat = "=1.254.2"
+# Make a component from `mod.wit` itself. The versions that Wasmtime uses.
+wit-component = { version = "=0.254.2", default-features = false, features = ["dummy-module"] }
+wit-parser = { version = "=0.254.2", default-features = false }
+
 [lints]
 workspace = true
