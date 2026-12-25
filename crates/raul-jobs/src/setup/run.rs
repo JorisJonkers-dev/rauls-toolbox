@@ -303,3 +303,31 @@ pub(super) fn text(done: &SetupOutcome) -> String {
     });
     lines.join("\n")
 }
+
+#[cfg(test)]
+mod tests {
+    use nvmod_instance::NvmodInstance;
+    use nvmod_testkit::BaseBuilder;
+
+    use super::*;
+
+    #[test]
+    fn an_instance_in_which_no_step_of_a_setup_ended_is_named_as_one_to_delete() {
+        let temp = tempfile::tempdir().unwrap();
+        let instance = KnownInstance {
+            name: "main".to_owned(),
+            folder: temp.path().join("main"),
+        };
+        assert_eq!(stopped(&instance, "why"), "why\nnothing was made");
+        let base = temp.path().join("base");
+        BaseBuilder::steam().write(&base);
+        NvmodInstance::create(&instance.folder, &base).unwrap();
+        assert_eq!(
+            stopped(&instance, "why"),
+            format!(
+                "why\nno step had ended, and {} is left; delete it before you start again",
+                instance.folder.display()
+            )
+        );
+    }
+}

@@ -89,6 +89,8 @@ fn a_tool_that_ends_badly_is_a_problem_and_a_stored_file_that_changed_is_never_r
     let (world, programs, lock) = world(1, 7);
     let request = json!({"tool": "pinned", "lock": lock});
     let done = world.ok(&["tools", "fetch"], request.clone());
+    let sound = world.ok(&["tools", "verify"], json!({"lock": lock}));
+    assert_eq!(sound.verdict, Verdict::Clean, "{}", sound.text);
     let ran = world.ok(&["tools", "run"], request.clone());
     assert_eq!(ran.verdict, Verdict::Problem);
     assert_eq!(

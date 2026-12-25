@@ -595,3 +595,25 @@ pub fn put_back(undo: &NextUndo) -> String {
         ),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_change_to_a_mod_that_was_cut_off_is_named_with_the_mod() {
+        let undo = NextUndo {
+            journal: "1".to_owned(),
+            kind: "lifecycle".to_owned(),
+            r#mod: "Roads".to_owned(),
+            profile: "Default".to_owned(),
+            label: String::new(),
+            at_ms: 0,
+            cut_off: true,
+        };
+        assert_eq!(
+            put_back(&undo),
+            "put the Mod `Roads` back as it was; its last change was cut off before its end"
+        );
+    }
+}

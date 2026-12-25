@@ -287,6 +287,11 @@ fn the_pages_are_opened_in_the_browser_only_when_asked_and_only_so_many() {
         assert!(plan.changes[1].contains("in the browser, 2 at most"));
         let done = world.ok(&FETCH, request);
         assert_eq!(done.value["opened"], 2);
+        assert!(
+            done.text.contains("2 page(s) are open in the browser"),
+            "{}",
+            done.text
+        );
         let opened = browser.0.lock().unwrap();
         assert_eq!(opened.len(), 2);
         assert_eq!(opened[0].file.to_str(), Some(program));

@@ -1211,3 +1211,15 @@ fn without_a_new_setting_the_generator_is_asked_what_it_always_was() {
         "sha256:7064a02e730946cda302314a7a72ef5fa9714eba8fc98b2e2d6a5ee91bbfedbd"
     );
 }
+
+#[test]
+fn a_run_may_be_given_a_week_and_no_longer() {
+    let s = Scratch::new();
+    let job = s.generate();
+    plan(&job, s.files_request(&json!({"timeout_secs": 604_800})));
+    let why = refusal(run(
+        &job,
+        s.files_request(&json!({"timeout_secs": 604_801})),
+    ));
+    assert!(why.summary.contains("from 1 to 604800"), "{why}");
+}
