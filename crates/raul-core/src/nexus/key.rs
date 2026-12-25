@@ -107,6 +107,41 @@ pub fn read_handoff(input: &mut dyn std::io::BufRead) -> Result<Option<Secret>, 
     Secret::new(&line).map(Some)
 }
 
+/// The most of standard input that is read for a key, in bytes. No key is that long.
+const MOST_TYPED: u64 = 64 * 1024;
+
+/// Reads the key that a person types or pipes in: the first line of standard input. At a terminal it asks for it on
+/// standard error.
+///
+/// # Errors
+/// [`KeyError::Unavailable`] when standard input cannot be read, [`KeyError::Invalid`] when its first line is not a key.
+/// Neither repeats what was read.
+pub fn typed() -> Result<Secret, KeyError> {
+    use std::io::{IsTerminal, Write};
+    let input = std::io::stdin();
+    if input.is_terminal() {
+        let mut asked = std::io::stderr();
+        let _ = write!(
+            asked,
+            "Paste your Nexus API key and press Enter (it is shown as you type): "
+        );
+        let _ = asked.flush();
+    }
+    first_line(&mut input.lock())
+}
+
+fn first_line(input: &mut dyn std::io::BufRead) -> Result<Secret, KeyError> {
+    use std::io::{BufRead, Read};
+    let mut line = String::new();
+    input
+        .take(MOST_TYPED)
+        .read_line(&mut line)
+        .map_err(|error| {
+            KeyError::Unavailable(format!("standard input cannot be read: {error}"))
+        })?;
+    Secret::new(&line)
+}
+
 impl KeyringStore {
     fn slot() -> &'static std::sync::OnceLock<CachedStore<OsKeyring>> {
         static CACHE: std::sync::OnceLock<CachedStore<OsKeyring>> = std::sync::OnceLock::new();
@@ -509,6 +544,22 @@ mod tests {
             variable,
             keyring: keyring.map(|store| Box::new(store) as Box<dyn KeyStore + Send + Sync>),
             file: Some(FileStore::in_folder(folder)),
+        }
+    }
+
+    #[test]
+    fn a_typed_key_is_the_first_line_and_is_not_repeated_when_it_is_none() {
+        let read = |mut text: &[u8]| first_line(&mut text);
+        assert_eq!(read(b"  typed-key \r\nmore").unwrap().expose(), "typed-key");
+        for wrong in [
+            &b""[..],
+            b"\n",
+            b"two words\n",
+            b"\xff\xfe\n",
+            &vec![b'x'; 100_000],
+        ] {
+            let why = read(wrong).unwrap_err().to_string();
+            assert!(!why.contains("two words") && !why.contains("xxx"), "{why}");
         }
     }
 

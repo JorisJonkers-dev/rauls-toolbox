@@ -6,6 +6,9 @@
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
+use toml::Value;
+
+use crate::config::{ConfigError, SettingsText};
 
 /// The `[nexus]` table of `settings.toml`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -28,52 +31,42 @@ impl Identity {
         table.get(TABLE)?.clone().try_into().ok()
     }
 
-    /// Writes this identity into `path`, keeping every other key, and creating the folder.
+    /// Writes this identity into `path`, keeping every other line, and creating the folder.
     ///
     /// # Errors
-    /// When the file does not parse (it is left as it is) or cannot be written.
+    /// When the file cannot be read or changed (it is left as it is) or cannot be written.
     pub fn save(&self, path: &Path) -> std::io::Result<()> {
-        edit(path, |table| {
-            let value = toml::Value::try_from(self).map_err(std::io::Error::other)?;
-            table.insert(TABLE.into(), value);
-            Ok(())
-        })
+        let seconds = i64::try_from(self.validated_at).unwrap_or(i64::MAX);
+        put(
+            path,
+            [
+                Some(Value::String(self.user_name.clone())),
+                Some(Value::Boolean(self.is_premium)),
+                Some(Value::Integer(seconds)),
+            ],
+        )
     }
 
-    /// Removes the `[nexus]` table from `path`, keeping every other key; a missing file is fine.
+    /// Removes the identity from `path`, keeping every other line; a missing file is fine.
     ///
     /// # Errors
-    /// When the file does not parse or cannot be written.
+    /// When the file cannot be read or changed (it is left as it is) or cannot be written.
     pub fn forget(path: &Path) -> std::io::Result<()> {
-        if !path.exists() {
-            return Ok(());
-        }
-        edit(path, |table| {
-            table.remove(TABLE);
-            Ok(())
-        })
+        put(path, [None, None, None])
     }
 }
 
-fn edit(
-    path: &Path,
-    change: impl FnOnce(&mut toml::Table) -> std::io::Result<()>,
-) -> std::io::Result<()> {
-    let mut table = match std::fs::read_to_string(path) {
-        Ok(text) => text
-            .parse::<toml::Table>()
-            .map_err(|e| std::io::Error::other(format!("{}: {e}", path.display())))?,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => toml::Table::new(),
-        Err(e) => return Err(e),
-    };
-    change(&mut table)?;
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
+/// Sets or takes out the three keys of the table, in the order of the fields of [`Identity`].
+fn put(path: &Path, values: [Option<Value>; 3]) -> std::io::Result<()> {
+    let failed = |error: ConfigError| std::io::Error::other(error.to_string());
+    let mut text = SettingsText::read(path, "").map_err(failed)?;
+    for (key, value) in ["user_name", "is_premium", "validated_at"]
+        .into_iter()
+        .zip(values)
+    {
+        text.put(Some(TABLE), key, value.as_ref()).map_err(failed)?;
     }
-    std::fs::write(
-        path,
-        toml::to_string(&table).map_err(std::io::Error::other)?,
-    )
+    text.write().map(|_| ()).map_err(failed)
 }
 
 #[cfg(test)]
@@ -93,11 +86,14 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("raul-identity-{}", std::process::id()));
         let file = dir.join("settings.toml");
         std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(&file, "check_for_updates = true\n").unwrap();
+        std::fs::write(&file, "# mine\ncheck_for_updates = true\n").unwrap();
         identity().save(&file).unwrap();
         assert_eq!(Identity::load(&file), Some(identity()));
         let text = std::fs::read_to_string(&file).unwrap();
-        assert!(text.contains("check_for_updates = true"), "{text}");
+        assert!(
+            text.starts_with("# mine\ncheck_for_updates = true\n"),
+            "{text}"
+        );
         Identity::forget(&file).unwrap();
         assert_eq!(Identity::load(&file), None);
         assert!(
