@@ -57,6 +57,7 @@ export interface Instance {
 export interface SavedVersion { id: string; name: string; at: number; holds: { mods: ModEntry[]; plugins: PluginEntry[]; game: Record<string, string> } }
 /* a Profile as it ran well: when, which Mods and plugins were on, and how many changes its Instance had then */
 export interface StablePoint { at: number; setup: string; changes: number }
+export interface SetupRequest { game?: string | null; mo2?: string | null; profile?: string | null; package?: string | null; engine?: string | null }
 export interface World {
   instances: Instance[]
   /* the versions of each Profile, the oldest first, and the one it is on; and its stable point (keyOf) */
@@ -75,6 +76,8 @@ export interface World {
   /* the collections of Nexus Mods that were saved as a Mod list, and the answers of the player for the installers of a list's Mods */
   collections: string[]
   answers: Record<string, string[]>
+  /* a setup that stopped: what it was asked, and how many of its steps are done */
+  setup: { instance: string; request: SetupRequest; done: number } | null
   raul: Raul
 }
 
@@ -305,13 +308,29 @@ function firstVersion(): Pick<World, 'versions' | 'stable' | 'saved'> {
     saved: 1,
   }
 }
-export function newWorld(): World {
+/* an Instance that the settings name and that nobody has made yet */
+function unmade(): Instance {
   return {
-    instances: [
-      demo(),
-      spare(),
-    ],
-    current: 'Demo',
+    ...spare(),
+    name: 'default',
+    folder: '/games/instances/default',
+    profiles: [],
+    selected: null,
+  }
+}
+/* `#first` after the address is a computer on which Raul runs for the first time */
+export function newWorld(first = globalThis.location?.hash === '#first'): World {
+  return {
+    instances: first
+      ? [
+          unmade(),
+        ]
+      : [
+          demo(),
+          spare(),
+        ],
+    current: first ? 'default' : 'Demo',
+    setup: null,
     ...firstVersion(),
     rules: false,
     written: [],

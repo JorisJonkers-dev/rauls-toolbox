@@ -265,3 +265,84 @@ it('a collection of Nexus Mods becomes a list, and the profile is exported as on
   await browser.shows('Nobody knows where these came from', DIALOG)
   await browser.shows('Paper Maps', DIALOG)
 })
+
+/* the demo as a computer on which Raul runs for the first time; the way over an empty page is what loads it again */
+async function firstTime(): Promise<void> {
+  await browser.go('about:blank')
+  await browser.go(`${demo.url}#first`)
+  await browser.shows('get New Vegas ready')
+}
+async function next(label = 'Next'): Promise<void> {
+  await browser.click('[data-tour="setup-next"]', label)
+}
+
+it('the first setup asks its questions, runs while another page is open, and ends with an instance', async () => {
+  await firstTime()
+  await next('Start')
+  await browser.shows('/games/New Vegas', '[role="radio"][aria-checked="true"]')
+  await browser.keep('setup-game')
+  await next()
+  await browser.shows('Raul makes the instance default')
+  await next()
+  await browser.click('[role="radio"]', 'Mod Organizer 2')
+  await next()
+  await browser.shows('Required')
+  await browser.click('input#setupMo2')
+  await browser.type('/old/mo2')
+  await next()
+  await next()
+  await browser.click('button', 'Skip')
+  await browser.shows('The mods of /old/mo2', '.ui-kv')
+  await next('Set it up')
+  await browser.shows('import the Profile Default of /old/mo2 as the Instance default', DIALOG)
+  await yes('Set it up')
+  await next('Look around')
+  await browser.shows('Setting up')
+  await browser.click('button', 'Show')
+  await browser.shows('default is ready to play')
+  await browser.keep('setup-done')
+  await next('Done')
+  await openPage('mods')
+  await browser.shows('Old Lamps', '.ui-row')
+})
+
+it('a setup that is stopped goes on where it was, and starting over removes what it made', async () => {
+  const stop = async (): Promise<void> => {
+    await next('Start')
+    await browser.shows('/games/New Vegas', '[role="radio"][aria-checked="true"]')
+    for (const words of [
+      'Raul makes the instance default',
+      'No mods',
+      'nv-rs',
+      'Leave this out when',
+    ]) {
+      await next()
+      await browser.shows(words, '.ui-setup-card')
+    }
+    await browser.click('button', 'Skip')
+    await next('Set it up')
+    await browser.shows('check the Instance', DIALOG)
+    await yes('Set it up')
+    await browser.click('.ui-jcard button', 'Stop')
+    await browser.shows('These steps are left')
+  }
+  await firstTime()
+  await stop()
+  await browser.click('button', 'Go on')
+  await browser.shows('make the empty Profile Default', DIALOG)
+  await yes('Go on')
+  await browser.shows('default is ready to play')
+
+  await firstTime()
+  await stop()
+  await next('Back to the questions')
+  for (let i = 0; i < 6; i++) await browser.click('button', 'Back')
+  await browser.shows('The setup stopped halfway')
+  await browser.click('button', 'Start over')
+  await browser.shows('remove the Instance default', DIALOG)
+  await yes('Remove it')
+  await browser.shows('get New Vegas ready')
+  await browser.click('button', 'Not now')
+  await openPage('mods')
+  await browser.shows('No profile is open')
+})

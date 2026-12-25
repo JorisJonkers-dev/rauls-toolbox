@@ -19,11 +19,12 @@ import { useOpened } from './parts/opened'
 import { playButton } from './parts/play'
 import ProfileParts from './parts/ProfileParts.vue'
 import ScenPanel from './parts/ScenPanel.vue'
+import { step, STEPS, useFirstSetup } from './parts/setup/setup'
 import ToastLayer from './parts/ToastLayer.vue'
-import { isMadeUp } from './service'
-import { STEPS_VUE } from './setup'
+import { isBusy, isMadeUp, useRun } from './service'
+import { SETUP } from './setup'
 import { changesBar, navGroups } from './shell'
-import { UiActionBar, UiButton, UiFooter, UiHero, UiSetupLayout, UiSidebar, UiStatus, UiStepper, UiTipLayer, UiTopBar, UiWelcomeMark } from './ui'
+import { UiActionBar, UiButton, UiFooter, UiSetupLayout, UiSidebar, UiStatus, UiStepper, UiTipLayer, UiTopBar } from './ui'
 
 /* said on every screen, all the time: nobody may take the made-up results for their own */
 const DEMO = 'Demo data: nothing here is checked or changed on your computer'
@@ -31,6 +32,7 @@ const madeUp = isMadeUp()
 wearLooks()
 const opened = useOpened()
 const game = useGameDraft(opened)
+useFirstSetup(opened)
 /* the profile chip of the top bar, while its menu is open */
 const chip = shallowRef<HTMLElement | null>(null)
 /* the open dialog, when Vue draws it; the legacy overlay draws the others */
@@ -48,20 +50,14 @@ const scen = computed(() => {
 })
 const view = computed(() => {
   tick()
-  const { S, U } = G
+  const { U } = G
   if (U.quit) return { mode: 'quit' as const }
-  if (!S.wiz.done) {
-    const s = S.wiz.step
-    const vue: Component | null = STEPS_VUE[s] ?? null
-    const steps = G.wizSteps().filter(([, i]) => i > 0)
+  const at = step.value
+  if (at) {
     return {
       mode: 'setup' as const,
-      welcome: s === 0,
-      key: `wiz${s}`,
-      steps: steps.map(([t]) => t),
-      stepIds: steps.map(([, i]) => i),
-      cur: steps.findIndex(([, i]) => i === s),
-      vue,
+      at,
+      cur: STEPS.findIndex(([id]) => id === at),
     }
   }
   const page: Component | null = PAGES_VUE[U.page] ?? null
@@ -79,15 +75,12 @@ const view = computed(() => {
     changes: changesBar(),
   }
 })
-/* a finished Setup step from the stepper: back to it */
+/* a finished step of the setup from the stepper: back to it. While the setup runs there is no way back. */
+const setup = useRun('setup')
+const settingUp = computed(() => isBusy(setup.value.phase))
 function goStep(i: number): void {
-  const v = view.value
-  const id = v.mode === 'setup'
-    ? v.stepIds[i]
-    : undefined
-  if (id === undefined) return
-  G.S.wiz.step = id
-  G.commit()
+  const id = STEPS[i]?.[0]
+  if (id && !settingUp.value) step.value = id
 }
 </script>
 
@@ -103,19 +96,11 @@ function goStep(i: number): void {
   <template v-else-if="view.mode === 'setup'">
     <UiTopBar setup />
     <main id="main" class="main ui-main ui-main-setup" aria-label="Setup">
-      <UiSetupLayout :welcome="view.welcome" :page-key="view.key">
-        <template v-if="!view.welcome" #stepper>
-          <UiStepper :steps="view.steps" :cur="view.cur" @go="goStep" />
+      <UiSetupLayout :welcome="view.at === 'welcome'" :page-key="view.at">
+        <template v-if="view.at !== 'welcome'" #stepper>
+          <UiStepper :steps="STEPS.map(([, label]) => label)" :cur="view.cur" @go="goStep" />
         </template>
-        <UiHero
-          v-if="view.welcome" title="Let's get New Vegas ready."
-          lead="A few steps: find the game, install the engine, pick a starting setup. Nothing in your game folder changes."
-          note="About 5 minutes, plus the LOD build if you want it now."
-        >
-          <template #mark><UiWelcomeMark /></template>
-          <template #action><UiButton kind="primary" lg label="Start" trail="chev" act="wizNext" data-tour="setup-next" /></template>
-        </UiHero>
-        <component :is="view.vue" v-else-if="view.vue" />
+        <component :is="SETUP[view.at]" />
       </UiSetupLayout>
     </main>
     <UiFooter><UiStatus v-if="madeUp" kind="warn" :label="DEMO" /></UiFooter>
@@ -148,6 +133,9 @@ function goStep(i: number): void {
       <UiActionBar v-if="view.cur === 'game' && game.dirty" label="Unsaved settings" note="Unsaved settings" version>
         <UiButton kind="ghost" label="Revert" @click="game.revert" />
         <UiButton kind="primary" icon="check" label="Apply" data-tour="game-apply" @click="game.apply" />
+      </UiActionBar>
+      <UiActionBar v-else-if="settingUp" label="Setup" :note="`Setting up · ${setup.value.progress?.label ?? 'Starting'}`">
+        <UiButton kind="primary" label="Show" @click="step = 'run'" />
       </UiActionBar>
       <UiActionBar v-else-if="view.changes === 'profile'" label="Changes" note="Unsaved changes" version>
         <UiButton kind="ghost" label="Discard" act="vDiscard" />
