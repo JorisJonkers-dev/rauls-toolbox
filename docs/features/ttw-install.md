@@ -34,8 +34,8 @@ raul ttw extract ~/Downloads/made-up-package.mpi ~/unpacked     # every file of 
 When there is no copy or more than one, the command says so and asks for the folder.
 
 - `--folder` writes the files into a new or empty folder as they are. No Mod is made and no Instance is touched. A folder
-  with other files is refused, and so is one inside a game. `raul ttw verify --folder` looks for an install that stopped
-  there: go on with it with `--resume`, or choose another folder.
+  with other files is refused, and so is one inside a game or an Instance. `raul ttw verify --folder` looks for an
+  install that stopped there: go on with it with `--resume`, or choose another folder.
 - `--location 'NAME=PATH'` gives a folder or an archive that a package asks for by name. `raul ttw inspect` lists the
   names. The folder is only read.
 - `--allow-unsupported-version` installs a version of Tale of Two Wastelands that Raul was not tried with.

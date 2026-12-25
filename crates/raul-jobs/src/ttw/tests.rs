@@ -535,9 +535,31 @@ fn a_folder_gets_the_files_as_they_are_and_no_instance_is_touched() {
         "{}",
         why.summary
     );
+    let mut within = request.clone();
+    within["folder"] = json!(machine.folder().join("mods/New"));
+    let why = failure(plan(job.as_ref(), within));
+    assert!(
+        why.summary.contains("inside the Instance in"),
+        "{}",
+        why.summary
+    );
     request["instance"] = json!("main");
     let why = failure(plan(job.as_ref(), request));
     assert_eq!(why.kind, FailureKind::Invalid);
+}
+
+#[test]
+fn a_location_that_cannot_be_read_is_refused_before_a_download_is_unpacked() {
+    let machine = Machine::new("jobs-location", &manifest());
+    let mut request = machine.request();
+    request["package"] = json!(machine.download(&mpi_package(
+        &manifest().build(),
+        &[("new.txt", b"new synthetic file")]
+    )));
+    request["location"] = json!(["Texture Source"]);
+    let why = failure(plan(machine.install().as_ref(), request));
+    assert_eq!(why.kind, FailureKind::Invalid);
+    assert!(why.summary.contains("NAME=PATH"), "{}", why.summary);
 }
 
 #[test]

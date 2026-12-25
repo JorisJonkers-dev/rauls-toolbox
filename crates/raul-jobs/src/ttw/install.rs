@@ -284,6 +284,8 @@ pub(super) fn location_option(name: &str) -> String {
 /// A refusal of a package that Raul does not install, or that needs something that `request` does not name.
 pub(crate) fn looked(request: &InstallRequest) -> Result<Option<Inspected>, Failure> {
     let path = &request.package;
+    // Of a download too, which is unpacked before anything else reads them.
+    LocationBindings::parse(&request.location).map_err(|why| Failure::invalid(why.to_string()))?;
     if !path.is_dir()
         && let Package::Archive { .. } =
             package_at(path).map_err(|why| Failure::refused(why.to_string()))?

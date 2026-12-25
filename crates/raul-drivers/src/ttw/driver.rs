@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use nvmod_install::{InstallError, Limits, OnConflict, Placement, Request};
-use nvmod_instance::{NvmodInstance, find_ci};
+use nvmod_instance::{INSTANCE_FILE, NvmodInstance, find_ci};
 
 use super::package::{self, Package};
 use super::{CONTRACT, MOD_NAME, SCHEMA_VERSION, TtwError, TtwErrorCode, TtwResult};
@@ -255,6 +255,16 @@ fn prepare(req: &TtwRequest, profile: &mut String) -> Result<Ready, (TtwErrorCod
         }
         Target::Folder(folder) => {
             usable(folder, req.resume).map_err(|why| (MissingInput, why))?;
+            if let Some(instance) = instance_around(folder) {
+                return Err((
+                    MissingInput,
+                    format!(
+                        "{} is inside the Instance in {}; without `--folder` the files become a Mod of it",
+                        folder.display(),
+                        instance.display()
+                    ),
+                ));
+            }
             (None, None)
         }
     };
@@ -333,6 +343,18 @@ fn usable(folder: &Path, resume: bool) -> Result<(), String> {
             folder.display()
         )),
     }
+}
+
+/// The Instance that `folder` lies in, also through a link and when `folder` is not there yet: files written there
+/// would be Mods or saves that nobody added.
+fn instance_around(folder: &Path) -> Option<PathBuf> {
+    let there = folder
+        .ancestors()
+        .find_map(|above| above.canonicalize().ok())?;
+    there
+        .ancestors()
+        .find(|above| above.join(INSTANCE_FILE).is_file())
+        .map(Path::to_owned)
 }
 
 /// What an install that was asked for would work with.
