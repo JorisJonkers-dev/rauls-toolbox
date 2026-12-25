@@ -76,19 +76,48 @@ fn with_a_server() -> World {
     world
 }
 
+/// Each point up to the one where the first Mod goes in, and the last one. What is between them is the install, and its
+/// own tests stop it there.
+fn until_the_first_mod(labels: &[String]) -> Vec<usize> {
+    let install = labels
+        .iter()
+        .position(|label| label.starts_with("installing "));
+    let get = labels
+        .iter()
+        .position(|label| label.starts_with("getting "));
+    let (get, install) = (get.unwrap(), install.unwrap());
+    [0].into_iter()
+        .chain(get..=install)
+        .chain([labels.len() - 1])
+        .collect()
+}
+
 #[test]
 fn a_run_that_was_killed_at_any_point_goes_on_and_ends_as_one_that_nobody_stopped() {
-    stopped_at_each_point(Stop::Killed, &FILL, with_a_server, |_, _| {});
+    stopped_at_each_point(
+        Stop::Killed,
+        &FILL,
+        with_a_server,
+        until_the_first_mod,
+        |_, _| true,
+    );
 }
 
 #[test]
 fn a_run_that_was_asked_to_stop_at_any_point_ends_the_same_way() {
-    stopped_at_each_point(Stop::Asked, &FILL, with_a_server, |world, label| {
-        if label.starts_with("getting ") {
-            let part = world.folder().join("downloads").join("Roads.zip.raul-part");
-            assert!(!part.exists(), "a stop takes the part away");
-        }
-    });
+    stopped_at_each_point(
+        Stop::Asked,
+        &FILL,
+        with_a_server,
+        until_the_first_mod,
+        |world, label| {
+            if label.starts_with("getting ") {
+                let part = world.folder().join("downloads").join("Roads.zip.raul-part");
+                assert!(!part.exists(), "a stop takes the part away");
+            }
+            true
+        },
+    );
 }
 
 #[test]

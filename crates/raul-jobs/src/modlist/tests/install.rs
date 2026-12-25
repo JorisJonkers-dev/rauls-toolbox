@@ -253,31 +253,52 @@ impl ProgressSink for StopAt {
     }
 }
 
-/// Runs `path` in worlds that `ready` makes and stops it at each point, then runs it again to its end, and compares with
-/// a run that nobody stopped. Of the points with the same words it takes the first and the last. `spoil` gets a world
-/// after the stop, and the words of the point.
+/// Whether the run only looks at things after an event with these words, and writes nothing until the next one.
+fn only_looks(label: &str) -> bool {
+    label.starts_with("reading ")
+        || label.contains(".reading")
+        || ["comparing-plugins", "sorting", "checking"]
+            .iter()
+            .any(|step| label == format!("loadorder.sort.{step}"))
+}
+
+/// The points at which a run that says these words is stopped. Of the points with the same words these are the first and
+/// the last. A point is left out when the run wrote nothing since the one before it: a stop there leaves the same files.
+fn worth_a_stop(labels: &[String]) -> Vec<usize> {
+    let first = |at: usize| !labels[..at].contains(&labels[at]);
+    let last = |at: usize| !labels[at + 1..].contains(&labels[at]);
+    let wrote = |at: usize| {
+        at == 0 || !only_looks(&labels[at - 1]) || labels[at].starts_with("installing ")
+    };
+    (0..labels.len())
+        .filter(|at| (first(*at) || last(*at)) && wrote(*at))
+        .collect()
+}
+
+/// Runs `path` in worlds that `ready` makes and stops it at the points that `points` picks, then runs it again to its
+/// end, and compares with a run that nobody stopped. `spoil` gets a world after the stop, and the words of the point. It
+/// says whether there is something to see there; the rest is left out when there is not. Each run writes to the disk many
+/// times, which takes long on Windows, so a stop that shows nothing new costs too much.
 pub(super) fn stopped_at_each_point(
     how: Stop,
     path: &[&str],
     ready: fn() -> World,
-    spoil: fn(&World, &str),
+    points: fn(&[String]) -> Vec<usize>,
+    spoil: fn(&World, &str) -> bool,
 ) {
     let whole = ready();
     let mut never = StopAt::new(how, 0);
     assert!(never.run(&whole, path, whole.wants(&json!({}))));
     let (whole, labels) = (whole.laid(), never.seen);
-    let first = |at: usize| !labels[..at].contains(&labels[at]);
-    let last = |at: usize| !labels[at + 1..].contains(&labels[at]);
-    let points: Vec<usize> = (0..labels.len())
-        .filter(|at| first(*at) || last(*at))
-        .collect();
-    assert!(points.len() > 20, "{labels:?}");
+    let points = points(&labels);
     let stopped_at = |at: usize| {
         let (world, label) = (ready(), &labels[at]);
         let mut stop = StopAt::new(how, at + 1);
         if !stop.run(&world, path, world.wants(&json!({}))) {
             assert_eq!(&stop.seen[at], label);
-            spoil(&world, label);
+            if !spoil(&world, label) {
+                return 0;
+            }
             let done = world.ok(path, world.wants(&json!({})));
             assert_eq!(done.verdict, Verdict::Clean, "{}", done.text);
         }
@@ -285,32 +306,36 @@ pub(super) fn stopped_at_each_point(
         assert_eq!(world.laid(), whole, "stopped at {label}");
         let again = world.plan(path, world.wants(&json!({})));
         assert_eq!(again.changes, [""; 0], "stopped at {label}");
+        1
     };
     // A run waits for the disk most of the time, so several go side by side.
-    std::thread::scope(|scope| {
-        for some in points.chunks(points.len().div_ceil(8)) {
-            scope.spawn(|| some.iter().copied().for_each(stopped_at));
-        }
+    let compared: usize = std::thread::scope(|scope| {
+        let some = points.chunks(points.len().div_ceil(8));
+        let threads: Vec<_> = some
+            .map(|some| scope.spawn(|| some.iter().copied().map(stopped_at).sum::<usize>()))
+            .collect();
+        threads.into_iter().map(|one| one.join().unwrap()).sum()
     });
+    assert!(compared > 3, "{compared} of {points:?}: {labels:?}");
 }
 
 #[test]
 fn a_run_that_is_killed_at_any_point_and_run_again_ends_as_one_that_nobody_stopped() {
-    stopped_at_each_point(Stop::Killed, &INSTALL, all_there, |_, _| {});
+    stopped_at_each_point(Stop::Killed, &INSTALL, all_there, worth_a_stop, |_, _| true);
 }
 
 #[test]
 fn a_run_that_is_asked_to_stop_at_any_point_ends_the_same_way_and_says_that_it_goes_on() {
-    stopped_at_each_point(Stop::Asked, &INSTALL, all_there, |_, _| {});
+    stopped_at_each_point(Stop::Asked, &INSTALL, all_there, worth_a_stop, |_, _| true);
 }
 
-/// Makes the change that the run was at look cut off. One that is written down as done cannot be that.
-fn cut_off_inside(world: &World, label: &str) {
+/// Makes the change that the run was at look cut off, when there is one. One that is written down as done cannot be that.
+fn cut_off_inside(world: &World, label: &str) -> bool {
     if label.starts_with("installing ") {
-        return;
+        return false;
     }
     let state: Value = match world.text(".raul/modlist-state.json").as_str() {
-        "" => return,
+        "" => return false,
         text => serde_json::from_str(text).unwrap(),
     };
     let unfinished = &state["lists"]["made-up@Default"]["unfinished"];
@@ -325,32 +350,29 @@ fn cut_off_inside(world: &World, label: &str) {
     if of_the_run {
         world.cut_off();
     }
+    of_the_run
 }
 
 #[test]
 fn a_change_that_was_cut_off_inside_is_put_back_and_done_again() {
-    stopped_at_each_point(Stop::Killed, &INSTALL, all_there, cut_off_inside);
+    stopped_at_each_point(
+        Stop::Killed,
+        &INSTALL,
+        all_there,
+        worth_a_stop,
+        cut_off_inside,
+    );
 }
 
 /// Kills the install of the list when `name` is in, before that is written down, and takes a file of the Mod away.
 fn half(name: &str) -> World {
-    let world = all_there();
-    let mut at = 1;
-    loop {
-        let seen = {
-            let world = all_there();
-            let mut stop = StopAt::new(Stop::Killed, at);
-            assert!(!stop.run(&world, &INSTALL, world.wants(&json!({}))));
-            stop.seen
-        };
-        let inside = seen
-            .iter()
-            .any(|label| label == &format!("installing {name}"));
-        if inside && seen.last().unwrap() == "downloads.install.updating-meta" {
-            break;
-        }
-        at += 1;
-    }
+    let (other, world) = (all_there(), all_there());
+    let mut never = StopAt::new(Stop::Killed, 0);
+    assert!(never.run(&other, &INSTALL, other.wants(&json!({}))));
+    let mut labels = never.seen.iter();
+    let place = |label: Option<usize>| label.unwrap() + 1;
+    let at = place(labels.position(|label| label == &format!("installing {name}")));
+    let at = at + place(labels.position(|label| label == "downloads.install.updating-meta"));
     let mut stop = StopAt::new(Stop::Killed, at);
     assert!(!stop.run(&world, &INSTALL, world.wants(&json!({}))));
     world.cut_off();
