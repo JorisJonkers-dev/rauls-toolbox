@@ -9,10 +9,12 @@
 //! | --- | --- |
 //! | `work <n>`, `hold <n>` | Uses n more steps; holds n bytes |
 //! | `fail <words>` | Traps |
-//! | `call <row> <values>` | Calls a row, and keeps its value as `last` |
+//! | `call <row> <values>` | Calls a row by its name, or `#` and its number, and keeps its value as `last` |
 //! | `log <words>` | Logs a line |
-//! | `tell` | Writes down what the mod was told |
+//! | `remember` | Adds one to a number in the memory of the mod |
 //! | `give <value>` | Returns this value |
+//!
+//! A runtime that is `lax` counts, and never stops a mod itself.
 //!
 //! A value is a number, `nan`, `long` for a text that is too long, `nothing`, `input` for the value
 //! that came in, `last`, or a word. What a mod sees goes into the journal of the runtime.
@@ -25,9 +27,9 @@ use std::rc::Rc;
 use nvdata_resolve::LoadOrder;
 use nvdata_script::{Function, parse_group};
 use nvengine_codemod::{
-    Budget, CodeModHost, Delivery, EngineRows, FunctionId, GrantSet, HookId, HostCalls, Limits,
-    MOST_TEXT_BYTES, Manifest, ModFiles, ModInstance, ModRuntime, Names, News, Offer, Offered, Ran,
-    Reply, Setup, Started, Trap, Turn, Usage, parse_manifest,
+    Budget, CodeModHost, Cost, Delivery, EngineRows, FunctionId, GrantSet, HookId, HostCalls,
+    Limits, MOST_TEXT_BYTES, Manifest, ModFiles, ModInstance, ModRuntime, Names, News, Offer,
+    Offered, Ran, Refused, Reply, Setup, Started, Trap, Turn, parse_manifest,
 };
 use nvsim_core::{Answer, Guarded, Level, ModId, Permission, Tick};
 use nvsim_script::{CallError, Value};
@@ -37,7 +39,6 @@ pub type Journal = Rc<RefCell<Vec<String>>>;
 
 #[derive(Default)]
 pub struct MadeUpRuntime {
-    /// The runtime only counts, and never stops a mod itself.
     pub lax: bool,
     pub journal: Journal,
 }
@@ -46,6 +47,8 @@ struct MadeUpMod {
     id: String,
     parts: BTreeMap<String, Vec<String>>,
     functions: BTreeMap<String, FunctionId>,
+    /// The memory of the mod.
+    remembers: u64,
     lax: bool,
     journal: Journal,
 }
@@ -61,7 +64,7 @@ impl ModRuntime for MadeUpRuntime {
         let Ok(text) = std::str::from_utf8(program) else {
             let trap = Trap::Failed("the program is not text".to_owned());
             return Ran {
-                usage: Usage::default(),
+                cost: Cost::default(),
                 result: Err(trap),
             };
         };
@@ -83,12 +86,13 @@ impl ModRuntime for MadeUpRuntime {
             functions: functions
                 .map(|(name, id)| ((*name).to_owned(), *id))
                 .collect(),
+            remembers: 0,
             lax: self.lax,
             journal: Rc::clone(&self.journal),
         };
         let ran = loaded.run("load", &Value::Nothing, None, budget);
         Ran {
-            usage: ran.usage,
+            cost: ran.cost,
             result: ran.result.map(|_| Box::new(loaded) as Box<dyn ModInstance>),
         }
     }
@@ -101,6 +105,14 @@ impl MadeUpMod {
             .push(format!("{}: {what}", self.id));
     }
 
+    /// The number behind a name, or one that no row has.
+    fn function(&self, name: &str) -> FunctionId {
+        let number = name.strip_prefix('#');
+        let number = number.map(|number| FunctionId(number.parse().unwrap()));
+        let known = || self.functions.get(name).copied();
+        number.or_else(known).unwrap_or(FunctionId(u32::MAX))
+    }
+
     fn run(
         &mut self,
         part: &str,
@@ -108,7 +120,7 @@ impl MadeUpMod {
         mut host: Option<&mut dyn HostCalls>,
         budget: Budget,
     ) -> Ran<Value> {
-        let mut usage = Usage::default();
+        let mut cost = Cost::default();
         let mut last = Value::Nothing;
         let mut given = Value::Nothing;
         let value = |word: &str, last: &Value| match word {
@@ -125,27 +137,30 @@ impl MadeUpMod {
         };
         let steps = self.parts.get(part).cloned().unwrap_or_default();
         for step in steps {
-            usage.steps += 1;
+            cost.steps += 1;
             let (verb, rest) = step.split_once(' ').unwrap_or((&step, ""));
             match (verb, &mut host) {
-                ("work", _) => usage.steps += rest.parse::<u64>().unwrap(),
-                ("hold", _) => usage.memory_bytes += rest.parse::<u64>().unwrap(),
+                ("work", _) => cost.steps += rest.parse::<u64>().unwrap(),
+                ("hold", _) => cost.memory_bytes += rest.parse::<u64>().unwrap(),
                 ("fail", _) => {
                     let result = Err(Trap::Failed(rest.to_owned()));
-                    return Ran { usage, result };
+                    return Ran { cost, result };
                 }
                 ("give", _) => given = value(rest, &last),
+                ("remember", _) => {
+                    self.remembers += 1;
+                    self.see(&format!("remembers {}", self.remembers));
+                }
                 ("log", Some(host)) => {
-                    if let Err(refused) = host.log(rest) {
+                    if let Err(refused) = host.log(cost.steps, rest) {
                         self.see(&format!("refused: {refused}"));
                     }
                 }
                 ("call", Some(host)) => {
                     let mut words = rest.split(' ');
                     let name = words.next().unwrap();
-                    let function = self.functions.get(name).copied();
-                    let function = function.unwrap_or(FunctionId(u32::MAX));
-                    match host.call(function, words.map(|word| value(word, &last)).collect()) {
+                    let args = words.map(|word| value(word, &last)).collect();
+                    match host.call(cost.steps, self.function(name), args) {
                         Ok(Reply::Value(value)) => {
                             self.see(&format!("{name} = {value:?}"));
                             last = value;
@@ -153,18 +168,22 @@ impl MadeUpMod {
                         Ok(Reply::Ticket(ticket)) => {
                             self.see(&format!("{name} = ticket {}", ticket.0));
                         }
+                        Err(Refused::Stopped(over)) if !self.lax => {
+                            let result = Err(Trap::OverBudget(over));
+                            return Ran { cost, result };
+                        }
                         Err(refused) => self.see(&format!("refused: {refused}")),
                     }
                 }
                 (verb, _) => panic!("there is no step `{verb}` here"),
             }
-            if !self.lax && !usage.within(budget) {
-                let result = Err(Trap::OverBudget(usage));
-                return Ran { usage, result };
+            if let Some(over) = cost.over(budget).filter(|_| !self.lax) {
+                let result = Err(Trap::OverBudget(over));
+                return Ran { cost, result };
             }
         }
         let result = Ok(given);
-        Ran { usage, result }
+        Ran { cost, result }
     }
 }
 
@@ -194,6 +213,10 @@ fn told(delivery: &Delivery) -> String {
 }
 
 impl ModInstance for MadeUpMod {
+    fn clear(&mut self) {
+        self.remembers = 0;
+    }
+
     fn on_events(
         &mut self,
         delivery: &Delivery,
@@ -203,7 +226,7 @@ impl ModInstance for MadeUpMod {
         self.see(&told(delivery));
         let ran = self.run("events", &Value::Nothing, Some(host), budget);
         Ran {
-            usage: ran.usage,
+            cost: ran.cost,
             result: ran.result.map(|_| ()),
         }
     }
@@ -391,8 +414,20 @@ pub const SMALL: Limits = Limits {
     call: Budget {
         steps: 10,
         memory_bytes: 100,
+        commands: 2,
+        calls: 4,
     },
+    tick: Budget {
+        steps: 30,
+        memory_bytes: 100,
+        commands: 3,
+        calls: 12,
+    },
+    nesting: 1,
     delivery: 4,
+    lines: 4,
+    failures: 3,
+    failures_within: 10,
 };
 
 /// One mod of a Profile: a manifest and a program.

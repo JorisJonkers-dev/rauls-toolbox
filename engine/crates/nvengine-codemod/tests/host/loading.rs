@@ -106,11 +106,40 @@ fn a_mod_for_another_interface_or_with_another_licence_never_reaches_the_runtime
 
 #[test]
 fn a_budget_of_the_manifest_is_capped_and_may_be_smaller() {
-    let asks = "[budget]\nsteps = 1000\nmemory_bytes = 50\n";
+    let asks = "[budget]\nsteps = 1000\nmemory_bytes = 50\ncommands = 1\n";
     let running = Running::new(&[(manifest("made-up", asks), b"")]);
     let given = Budget {
         memory_bytes: 50,
+        commands: 1,
         ..SMALL.call
     };
     assert_eq!(running.host.get(&id("made-up")).unwrap().budget(), given);
+}
+
+/// Loading may run code of the program, so it has the limits of a call.
+#[test]
+fn a_program_that_fails_while_it_is_loaded_is_not_loaded() {
+    for lax in [false, true] {
+        for (step, words) in [
+            ("fail no\u{7} luck", "the mod failed: no\u{FFFD} luck"),
+            (
+                "work 10",
+                "the mod went over its budget: it did more than 10 steps of work",
+            ),
+            (
+                "hold 101",
+                "the mod went over its budget: it held more than 100 bytes of memory",
+            ),
+        ] {
+            let program = format!("[load]\n{step}");
+            let profile = [(manifest("made-up", ""), program.as_bytes())];
+            let mut runtime = MadeUpRuntime {
+                lax,
+                ..MadeUpRuntime::default()
+            };
+            let started = start(&mut runtime, &agreed(&profile), &profile);
+            assert_eq!(started.host.ids().count(), 0);
+            assert_eq!(started.not_loaded[0].why.to_string(), words);
+        }
+    }
 }

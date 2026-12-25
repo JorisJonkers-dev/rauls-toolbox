@@ -83,7 +83,7 @@ interface types {
     }
 }
 
-/// What the host offers to a mod.
+/// What the host offers to a mod. There is a limit on how often a mod calls it.
 interface host {
     use types.{number, ticket, value};
 
@@ -118,6 +118,9 @@ interface host {
 }
 
 /// What a mod offers to the host. What the manifest does not name is never called.
+///
+/// The memory of a mod is cleared before every tick, and after a call that failed. Every call has
+/// limits; one that goes over them, or traps, loses the commands it sent.
 interface guest {
     use types.{delivery, number, value};
 

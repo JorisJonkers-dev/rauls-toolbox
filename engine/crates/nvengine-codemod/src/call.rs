@@ -3,17 +3,17 @@
 //! One call into a mod, and what the mod may call while it runs.
 
 use nvdata_script::{Effect, Function};
-use nvsim_core::{ModId, Permission, Tick};
+use nvsim_core::{ModId, Permission};
 use nvsim_script::{CallError, Value};
 
 use crate::border::{check_args, cross_all, cross_as};
-use crate::note::{Note, What};
-use crate::permission::{LOG, needed};
-use crate::runtime::{FunctionId, HostCalls, Refused, Reply};
-use crate::text::shown;
-
-use crate::host::LoadedMod;
+use crate::budget::{Budget, Cost, Over, Usage};
+use crate::loaded::LoadedMod;
 use crate::news::Ticket;
+use crate::note::{Notes, What};
+use crate::permission::{LOG, needed};
+use crate::runtime::{FunctionId, HostCalls, Ran, Refused, Reply, Trap};
+use crate::text::shown;
 
 /// What stands behind the rows of the engine when a mod calls one.
 ///
@@ -28,7 +28,8 @@ pub trait EngineRows<C> {
     fn read(&mut self, row: &Function, args: &[Value]) -> Result<Value, CallError>;
 
     /// The command for a row that writes. Nothing is changed yet: the simulation applies it at the
-    /// start of the next tick, behind its gate.
+    /// start of the next tick, behind its gate. The command is lost when the call of the mod fails
+    /// later.
     ///
     /// # Errors
     ///
@@ -62,27 +63,79 @@ impl Row {
     }
 }
 
-/// One call into a mod while it runs.
+/// A mod that runs, and the steps that its program took so far.
+pub struct Frame {
+    pub at: usize,
+    pub steps: u64,
+}
+
+/// One call into a mod while it runs, with the calls from there into other mods.
 pub struct Call<'a, C> {
     pub mods: &'a mut [LoadedMod],
     pub rows: &'a [Row],
     pub engine: &'a mut dyn EngineRows<C>,
-    pub notes: &'a mut Vec<Note>,
-    pub now: Tick,
-    /// The mod that runs.
-    pub at: usize,
-    /// Whether it may call a row that writes.
+    pub notes: &'a mut Notes,
+    /// How many functions of mods can stand inside each other.
+    pub nesting: usize,
+    /// What the whole call may cost.
+    pub budget: Budget,
+    /// Whether the mod may call a row that writes.
     pub may_write: bool,
-    /// What it sent so far, each with its number.
+    /// The mod that was called, then the ones whose functions run inside each other.
+    pub frames: Vec<Frame>,
+    /// The steps of the functions of other mods that are done.
+    pub done: u64,
+    pub calls: u32,
+    /// What the mod sent so far, each with its number.
     pub commands: Vec<(u64, C)>,
+    /// The limit that the call went over. It has failed then.
+    pub stopped: Option<Over>,
 }
 
 impl<C> Call<'_, C> {
-    fn needs(&self, permissions: &[Permission]) -> Result<(), Refused> {
-        let has = &self.mods[self.at].manifest().permissions;
-        let missing = permissions
-            .iter()
-            .find(|permission| !has.contains(permission));
+    /// The mod whose program runs now.
+    fn running(&self) -> usize {
+        self.frames.last().map_or(0, |frame| frame.at)
+    }
+
+    /// The steps of the whole call so far.
+    fn steps(&self) -> u64 {
+        let open = self.frames.iter().map(|frame| frame.steps);
+        open.fold(self.done, u64::saturating_add)
+    }
+
+    /// Goes on when the call is inside its budget. The memory is not known before the end.
+    fn check(&mut self) -> Result<(), Refused> {
+        let usage = Usage {
+            cost: Cost {
+                steps: self.steps(),
+                memory_bytes: 0,
+            },
+            commands: u32::try_from(self.commands.len()).unwrap_or(u32::MAX),
+            calls: self.calls,
+        };
+        self.stopped = self.stopped.or_else(|| usage.over(self.budget));
+        self.stopped
+            .map_or(Ok(()), |over| Err(Refused::Stopped(over)))
+    }
+
+    /// Counts a call of the host.
+    fn count(&mut self, steps: u64) -> Result<(), Refused> {
+        if let Some(frame) = self.frames.last_mut() {
+            frame.steps = steps;
+        }
+        self.calls = self.calls.saturating_add(1);
+        self.check()
+    }
+
+    /// Whether the mod that runs has these permissions.
+    fn needs<'p>(
+        &self,
+        permissions: impl IntoIterator<Item = &'p Permission>,
+    ) -> Result<(), Refused> {
+        let has = &self.mods[self.running()].manifest().permissions;
+        let mut needs = permissions.into_iter();
+        let missing = needs.find(|permission| !has.contains(permission));
         missing.map_or(Ok(()), |missing| Err(Refused::NotAllowed(*missing)))
     }
 
@@ -106,39 +159,111 @@ impl<C> Call<'_, C> {
         check_args(row, args).map_err(Refused::Call)?;
         if writes {
             let command = self.engine.command(row, args).map_err(Refused::Call)?;
-            let seq = self.mods[self.at].next_seq();
+            let at = self.running();
+            let seq = self.mods[at].next_seq();
             self.commands.push((seq, command));
+            self.check()?;
             return Ok(Reply::Ticket(Ticket(seq)));
         }
         let value = self.engine.read(row, args).map_err(Refused::Call)?;
         let value = cross_as(row.returns, value).map_err(Refused::BadValue)?;
         Ok(Reply::Value(value))
     }
+
+    /// Calls a function of the mod at this place. It only reads, whatever it does otherwise. The
+    /// steps count for the mod that was called first; the memory is that of each mod itself.
+    ///
+    /// The value can hold anything that the other mod read or was told in this tick. So the caller
+    /// needs the permission for all of that, and no mod borrows the rights of another.
+    fn call_mod(
+        &mut self,
+        id: FunctionId,
+        row: &Function,
+        at: usize,
+        args: &[Value],
+    ) -> Result<Reply, Refused> {
+        if self.frames.iter().any(|frame| frame.at == at) {
+            return Err(Refused::RunsAlready);
+        }
+        let caller = self.mods[self.running()].manifest();
+        if !caller.depends.contains_key(&self.mods[at].manifest().id) {
+            return Err(Refused::NotForMods);
+        }
+        self.needs(&self.mods[at].knows)?;
+        if self.frames.len() > self.nesting {
+            return Err(Refused::TooDeep);
+        }
+        check_args(row, args).map_err(Refused::Call)?;
+        let Some(mut instance) = self.mods[at].instance.take() else {
+            return Err(Refused::NotRunning);
+        };
+        let budget = Budget {
+            steps: self.budget.steps.saturating_sub(self.steps()),
+            memory_bytes: self.mods[at].budget().memory_bytes,
+            commands: 0,
+            calls: self.budget.calls.saturating_sub(self.calls),
+        };
+        let may_write = std::mem::replace(&mut self.may_write, false);
+        self.frames.push(Frame { at, steps: 0 });
+        let ran = instance.call_function(id, args, self, budget);
+        self.frames.pop();
+        self.may_write = may_write;
+        self.done = self.done.saturating_add(ran.cost.steps);
+        let loaded = &mut self.mods[at];
+        loaded.instance = Some(instance);
+        loaded.dirty = true;
+        let value = checked(ran, budget)
+            .and_then(|value| cross_as(row.returns, value).map_err(Trap::BadValue));
+        if let Err(trap) = &value {
+            loaded.forget();
+            let (call, trap) = (row.name.clone(), trap.clone());
+            let id = &loaded.manifest().id;
+            self.notes.push_some(id, || What::Failed { call, trap });
+        }
+        self.check()?;
+        value.map(Reply::Value).map_err(|_| Refused::Failed)
+    }
 }
 
 impl<C> HostCalls for Call<'_, C> {
-    fn call(&mut self, function: FunctionId, args: Vec<Value>) -> Result<Reply, Refused> {
+    fn call(
+        &mut self,
+        steps: u64,
+        function: FunctionId,
+        args: Vec<Value>,
+    ) -> Result<Reply, Refused> {
+        self.count(steps)?;
         let args = cross_all(args).map_err(Refused::BadValue)?;
         let rows = self.rows;
         let place = usize::try_from(function.0).ok();
-        let Some(Row { function, owner }) = place.and_then(|place| rows.get(place)) else {
+        let Some(row) = place.and_then(|place| rows.get(place)) else {
             let number = format!("number {}", function.0);
             return Err(Refused::Call(CallError::UnknownFunction(number)));
         };
-        match owner {
-            Owner::Engine(permissions) => self.call_engine(function, permissions, &args),
-            // Mods do not call each other yet.
-            Owner::Mod(_) | Owner::Absent(_) => Err(Refused::NotForMods),
+        match &row.owner {
+            Owner::Engine(permissions) => self.call_engine(&row.function, permissions, &args),
+            Owner::Mod(at) => self.call_mod(function, &row.function, *at, &args),
+            Owner::Absent(_) => Err(Refused::NotRunning),
         }
     }
 
-    fn log(&mut self, line: &str) -> Result<(), Refused> {
+    fn log(&mut self, steps: u64, line: &str) -> Result<(), Refused> {
+        self.count(steps)?;
         self.needs(&[LOG])?;
-        self.notes.push(Note {
-            tick: self.now,
-            id: self.mods[self.at].manifest().id.clone(),
-            what: What::Said(shown(line)),
-        });
+        let id = &self.mods[self.running()].manifest().id;
+        self.notes.push_some(id, || What::Said(shown(line)));
         Ok(())
     }
+}
+
+/// What a program gave, when the cost that the runtime reports is inside the budget. A runtime that
+/// did not stop the mod in time is caught here.
+pub fn checked<T>(ran: Ran<T>, budget: Budget) -> Result<T, Trap> {
+    if let Some(over) = ran.cost.over(budget) {
+        return Err(Trap::OverBudget(over));
+    }
+    ran.result.map_err(|trap| match trap {
+        Trap::Failed(reason) => Trap::Failed(shown(&reason)),
+        trap => trap,
+    })
 }

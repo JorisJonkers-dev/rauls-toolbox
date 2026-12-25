@@ -280,6 +280,16 @@ impl Mailbox {
         })
     }
 
+    /// Something will never be told to the mod.
+    pub fn miss(&mut self) {
+        self.missing = true;
+    }
+
+    /// Puts in the answer to a ticket whose command the simulation never saw.
+    pub fn answer(&mut self, ticket: Ticket, answer: Answer) {
+        self.answers.push((ticket, answer));
+    }
+
     /// Everything before this is over: what waited is dropped, and the mod is told that it was.
     pub fn start_again(&mut self) {
         self.answers.clear();

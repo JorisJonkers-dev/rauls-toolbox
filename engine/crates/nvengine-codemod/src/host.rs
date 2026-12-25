@@ -5,74 +5,24 @@
 use std::collections::BTreeMap;
 
 use nvdata_script::Function;
-use nvsim_core::{CommandEnvelope, CommandSource, Grants, ModId, Tick};
+use nvsim_core::{Answer, CommandEnvelope, CommandSource, Grants, ModId, Tick};
 use nvsim_script::{CallError, Value};
 
 use crate::border::{check_args, cross, cross_all, cross_as, empty};
-use crate::budget::{Budget, Limits};
-use crate::call::{Call, EngineRows, Owner, Row};
-use crate::grant::{GrantSet, Standing};
-use crate::load::{LoadError, NotLoaded, Setup, Started};
-use crate::manifest::{Manifest, parse_manifest};
-use crate::news::{EventKind, Mailbox, News, RowKind};
-use crate::note::{Note, What};
-use crate::offer::Offered;
-use crate::order::{OrderProblem, order};
-use crate::runtime::{FunctionId, HookId, HostCalls, ModInstance, ModRuntime, Names, Ran, Trap};
-
-/// A mod the host holds.
-pub struct LoadedMod {
-    manifest: Manifest,
-    budget: Budget,
-    /// `None` while it runs.
-    instance: Option<Box<dyn ModInstance>>,
-    /// Set when a call went over budget or failed. A disabled mod is not called again.
-    disabled: Option<Trap>,
-    mail: Mailbox,
-    /// The hooks that it answers.
-    hooks: Vec<HookId>,
-    /// The number of the last command it sent.
-    seq: u64,
-}
-
-impl LoadedMod {
-    /// The mod's manifest.
-    #[must_use]
-    pub fn manifest(&self) -> &Manifest {
-        &self.manifest
-    }
-
-    /// The budget of one call: what the mod asked for, and never more than the host gives.
-    #[must_use]
-    pub fn budget(&self) -> Budget {
-        self.budget
-    }
-
-    /// Why the mod is disabled, if it is.
-    #[must_use]
-    pub fn disabled(&self) -> Option<&Trap> {
-        self.disabled.as_ref()
-    }
-
-    /// As whom the mod sends its commands.
-    #[must_use]
-    pub fn source(&self) -> CommandSource {
-        CommandSource::CodeMod(self.manifest.id.clone())
-    }
-
-    /// The number for a new command. No number is used twice, also when its command is lost.
-    pub(crate) fn next_seq(&mut self) -> u64 {
-        self.seq += 1;
-        self.seq
-    }
-}
+use crate::budget::{Budget, Cost, Limits, Usage};
+use crate::call::{Call, EngineRows, Frame, Owner, Row, checked};
+use crate::loaded::{Disabled, LoadedMod};
+use crate::news::{News, Ticket};
+use crate::note::{Note, Notes, What};
+use crate::runtime::{FunctionId, HookId, HostCalls, ModInstance, Ran, Trap};
 
 /// What a hook made of a value.
 #[derive(Debug, Clone, PartialEq)]
 pub struct HookResult {
     /// The value to go on with. Without a mod that changed it, it is the input.
     pub value: Value,
-    /// The mods that failed at it. The value went past them unchanged.
+    /// The mods that failed at it. The value went past them unchanged, as past one that was not
+    /// called because it used up what it has for the tick.
     pub failed: Vec<ModId>,
 }
 
@@ -93,192 +43,17 @@ pub struct Turn<C> {
 /// [`CodeModHost::deliver`] after it.
 pub struct CodeModHost<C> {
     /// In the order in which they run.
-    mods: Vec<LoadedMod>,
+    pub(crate) mods: Vec<LoadedMod>,
     /// The rows of the engine, then the functions of the mods.
-    rows: Vec<Row>,
-    limits: Limits,
+    pub(crate) rows: Vec<Row>,
+    pub(crate) limits: Limits,
     /// The tick that is made, or that was made last.
-    now: Tick,
-    outbox: Vec<CommandEnvelope<C>>,
-    notes: Vec<Note>,
+    pub(crate) now: Tick,
+    pub(crate) outbox: Vec<CommandEnvelope<C>>,
+    pub(crate) notes: Notes,
 }
 
 impl<C> CodeModHost<C> {
-    /// Loads the mods of a Profile. The host has them in the [`order`] in which they run. A mod that
-    /// is not loaded stops no other one, except those that need it.
-    ///
-    /// The checks on a mod run in this order, and the runtime sees its program only when all pass:
-    /// the rules of the manifest, its place in the order, what the engine offers, what the player
-    /// granted, and that every mod it needs was loaded.
-    pub fn start(runtime: &mut dyn ModRuntime, setup: &Setup<'_>) -> Started<C> {
-        let profile = setup.profile;
-        let (mut not_loaded, mut renewed) = (Vec::new(), Vec::new());
-        let mut read = Vec::new();
-        for (place, files) in profile.iter().enumerate() {
-            match parse_manifest(files.manifest) {
-                Ok(manifest) => read.push((place, manifest)),
-                Err(problems) => not_loaded.push(NotLoaded {
-                    place,
-                    id: None,
-                    why: LoadError::Manifest(problems),
-                }),
-            }
-        }
-        let mut host = Self {
-            mods: Vec::new(),
-            rows: setup
-                .offer
-                .rows
-                .iter()
-                .cloned()
-                .map(Row::of_engine)
-                .collect(),
-            limits: setup.limits,
-            now: Tick(0),
-            outbox: Vec::new(),
-            notes: Vec::new(),
-        };
-        let found = order(read.iter().map(|(_, manifest)| manifest));
-        let refused = found.refused.into_iter();
-        let mut refused: Vec<_> = refused
-            .map(|(at, problems)| (at, LoadError::Order(problems)))
-            .collect();
-        for at in found.mods {
-            let (place, manifest) = &read[at];
-            match host.load(runtime, setup, manifest, profile[*place].program) {
-                Ok(None) => {}
-                Ok(Some(renewal)) => renewed.push((manifest.id.clone(), renewal)),
-                Err(why) => refused.push((at, why)),
-            }
-        }
-        for (at, why) in refused {
-            let (place, manifest) = &read[at];
-            let (place, id) = (*place, manifest.id.clone());
-            // Scripts that call its functions still find them.
-            host.add_rows(manifest, &Owner::Absent(id.clone()));
-            let id = Some(id);
-            not_loaded.push(NotLoaded { place, id, why });
-        }
-        not_loaded.sort_by_key(|not_loaded| not_loaded.place);
-        Started {
-            host,
-            not_loaded,
-            renewed,
-        }
-    }
-
-    /// Loads a mod whose manifest is right and has its place in the order. Gives its grant when that
-    /// is a new one.
-    fn load(
-        &mut self,
-        runtime: &mut dyn ModRuntime,
-        setup: &Setup<'_>,
-        manifest: &Manifest,
-        program: &[u8],
-    ) -> Result<Option<GrantSet>, LoadError> {
-        let offer = &setup.offer;
-        let misfits = offer.misfits(manifest);
-        if !misfits.is_empty() {
-            return Err(LoadError::Misfit(misfits));
-        }
-        let granted = setup.granted.get(&manifest.id);
-        let renewal = match Standing::of(manifest, program, granted) {
-            Standing::Asks(new) => return Err(LoadError::NotGranted(new)),
-            Standing::Renewed(grant) => Some(grant),
-            Standing::Granted => None,
-        };
-        if let Some(needs) = manifest.depends.keys().find(|id| self.place(id).is_none()) {
-            let needs = needs.clone();
-            return Err(LoadError::Order(vec![OrderProblem::NotLoaded { needs }]));
-        }
-
-        let rows_before = self.rows.len();
-        self.add_rows(manifest, &Owner::Mod(self.mods.len()));
-        let hooks = numbers(&offer.hooks, manifest.hooks.iter());
-        let hooks: BTreeMap<_, _> = hooks.map(|(name, place)| (name, HookId(place))).collect();
-        let events = numbers(
-            &offer.events,
-            manifest.subscriptions.iter().map(|wish| &wish.kind),
-        );
-        let rows = numbers(
-            &offer.projections,
-            manifest.projections.iter().map(|wish| &wish.kind),
-        );
-        let names = Names {
-            functions: self.functions_for(manifest),
-            events: events
-                .map(|(name, place)| (name, EventKind(place)))
-                .collect(),
-            rows: rows.map(|(name, place)| (name, RowKind(place))).collect(),
-            hooks,
-        };
-        let budget = manifest.budget.within(self.limits.call);
-        let ran = runtime.load(manifest, program, &names, budget);
-        let hooks = names.hooks.into_values().collect();
-        let instance = match checked(ran, budget) {
-            Ok(instance) => instance,
-            Err(trap) => {
-                self.rows.truncate(rows_before);
-                return Err(LoadError::Runtime(trap));
-            }
-        };
-
-        let mut unmet = Vec::new();
-        let mail = Mailbox::new(
-            setup.plugins,
-            (&offer.events, &manifest.subscriptions),
-            (&offer.projections, &manifest.projections),
-            &mut unmet,
-        );
-        self.mods.push(LoadedMod {
-            manifest: manifest.clone(),
-            budget,
-            instance: Some(instance),
-            disabled: None,
-            mail,
-            hooks,
-            seq: 0,
-        });
-        let at = self.mods.len() - 1;
-        for scope in unmet {
-            self.note(at, What::NoPlugin(scope));
-        }
-        Ok(renewal)
-    }
-
-    /// Adds the functions of a mod to the table. One whose name is taken is left out: it belongs to
-    /// a second mod with the same id.
-    fn add_rows(&mut self, manifest: &Manifest, owner: &Owner) {
-        for function in &manifest.functions {
-            if self
-                .rows
-                .iter()
-                .all(|row| row.function.name != function.name)
-            {
-                let (function, owner) = (function.clone(), owner.clone());
-                self.rows.push(Row { function, owner });
-            }
-        }
-    }
-
-    /// The names that a mod can call: the rows of the engine, its own functions and those of the
-    /// mods that it needs.
-    fn functions_for(&self, manifest: &Manifest) -> BTreeMap<&str, FunctionId> {
-        let near = |row: &Row| match &row.owner {
-            Owner::Engine(_) => true,
-            Owner::Absent(_) => false,
-            Owner::Mod(at) => self
-                .mods
-                .get(*at)
-                .is_none_or(|other| manifest.depends.contains_key(&other.manifest.id)),
-        };
-        self.functions()
-            .zip(&self.rows)
-            .filter(|(_, row)| near(row))
-            .map(|((id, function), _)| (function.name.as_str(), id))
-            .collect()
-    }
-
     /// Every row of the function table: those of the engine, then those of the mods, also of mods
     /// that do not run. Scripts call a function of a mod by the number that stands here.
     pub fn functions(&self) -> impl Iterator<Item = (FunctionId, &Function)> {
@@ -287,7 +62,7 @@ impl<C> CodeModHost<C> {
     }
 
     /// The place of a mod in the order.
-    fn place(&self, id: &ModId) -> Option<usize> {
+    pub(crate) fn place(&self, id: &ModId) -> Option<usize> {
         self.mods
             .iter()
             .position(|loaded| loaded.manifest.id == *id)
@@ -326,11 +101,12 @@ impl<C> CodeModHost<C> {
         highest: impl IntoIterator<Item = (&'a CommandSource, u64)>,
     ) {
         self.now = tick;
+        self.notes.begin(tick);
         self.outbox.clear();
         let highest: BTreeMap<_, _> = highest.into_iter().collect();
         for loaded in &mut self.mods {
-            loaded.seq = highest.get(&loaded.source()).copied().unwrap_or(0);
-            loaded.mail.start_again();
+            let highest = highest.get(&loaded.source()).copied();
+            loaded.start_again(highest.unwrap_or(0));
         }
     }
 
@@ -340,9 +116,14 @@ impl<C> CodeModHost<C> {
         self.now
     }
 
-    /// Starts a tick. Everything until the next one counts for it.
+    /// Starts a tick. Everything until the next one counts for it. Every mod has its limits again,
+    /// and remembers nothing of the tick before.
     pub fn begin(&mut self, tick: Tick) {
         self.now = tick;
+        self.notes.begin(tick);
+        for loaded in &mut self.mods {
+            loaded.begin(tick, &self.limits);
+        }
     }
 
     /// Lets every mod that answers this hook change a value, one after the other in their order.
@@ -363,18 +144,21 @@ impl<C> CodeModHost<C> {
             };
         };
         for at in 0..self.mods.len() {
-            let loaded = &self.mods[at];
-            if loaded.disabled.is_some() || !loaded.hooks.contains(&hook) {
+            let Some(name) = self.mods[at].hooks.get(&hook) else {
                 continue;
-            }
+            };
+            let call = format!("the hook `{name}`");
+            let Some(budget) = self.ready(at) else {
+                continue;
+            };
             let ty = value.ty();
-            let changed = self.enter(engine, at, false, "a hook", |instance, host, budget| {
+            let changed = self.enter(engine, at, false, &call, budget, |instance, host| {
                 let ran = instance.on_hook(hook, &value, host, budget);
                 ran.and_then(|value| cross_as(ty, value).map_err(Trap::BadValue))
             });
             match changed {
-                Ok(changed) => value = changed,
-                Err(_) => failed.push(self.mods[at].manifest.id.clone()),
+                Some(changed) => value = changed,
+                None => failed.push(self.mods[at].manifest.id.clone()),
             }
         }
         HookResult { value, failed }
@@ -406,24 +190,22 @@ impl<C> CodeModHost<C> {
         let at = match row.owner {
             Owner::Engine(_) => return Err(unknown()),
             Owner::Absent(id) => {
-                self.notes.push(Note {
-                    tick: self.now,
-                    id,
-                    what: What::NotRunning(name.clone()),
-                });
+                let what = || What::NotRunning(name.clone());
+                self.notes.push_some(&id, what);
                 return Ok(empty(ty));
             }
             Owner::Mod(at) => at,
         };
-        if self.mods[at].disabled.is_some() {
-            self.note(at, What::NotRunning(name.clone()));
+        let Some(budget) = self.ready(at) else {
+            let id = &self.mods[at].manifest.id;
+            self.notes.push_some(id, || What::NotRunning(name.clone()));
             return Ok(empty(ty));
-        }
-        let value = self.enter(engine, at, true, name, |instance, host, budget| {
+        };
+        let value = self.enter(engine, at, true, name, budget, |instance, host| {
             let ran = instance.call_function(function, &args, host, budget);
             ran.and_then(|value| cross_as(ty, value).map_err(Trap::BadValue))
         });
-        Ok(value.unwrap_or_else(|_| empty(ty)))
+        Ok(value.unwrap_or_else(|| empty(ty)))
     }
 
     /// Tells every mod what it wants to know about the tick, in the order of the mods, and gives
@@ -434,98 +216,155 @@ impl<C> CodeModHost<C> {
         let most = self.limits.delivery;
         for at in 0..self.mods.len() {
             let loaded = &mut self.mods[at];
-            if loaded.disabled.is_some() {
+            if loaded.instance.is_none() {
                 continue;
             }
             loaded.mail.put(&loaded.source(), news, most);
-            let Some(delivery) = loaded.mail.take(self.now, most) else {
+            if !loaded.mail.has_some() {
+                continue;
+            }
+            // What a mod that rests is not told now waits for the next tick.
+            let Some(budget) = self.ready(at) else {
                 continue;
             };
-            // Why it failed is in the notes, and nobody waits for a value.
-            let _ = self.enter(engine, at, true, "the events", |instance, host, budget| {
+            let Some(delivery) = self.mods[at].mail.take(self.now, most) else {
+                continue;
+            };
+            let call = "the events";
+            self.enter(engine, at, true, call, budget, |instance, host| {
                 instance.on_events(&delivery, host, budget)
             });
         }
         Turn {
             commands: std::mem::take(&mut self.outbox),
-            notes: std::mem::take(&mut self.notes),
+            notes: self.notes.take(),
         }
     }
 
-    /// Runs one call into a mod. What it sent goes into the outbox when it did not fail.
+    /// The budget for a call into this mod. `None` when the mod does not run, or has too little left
+    /// for this tick; a note says the second once.
+    fn ready(&mut self, at: usize) -> Option<Budget> {
+        let loaded = &mut self.mods[at];
+        let ready = loaded.ready(&self.limits);
+        let runs = loaded.instance.is_some();
+        if !ready && runs && !std::mem::replace(&mut loaded.rests, true) {
+            self.notes.push(&loaded.manifest.id, What::Rests);
+        }
+        ready.then_some(loaded.budget)
+    }
+
+    /// Runs one call into a mod with this budget. What it sent goes into the outbox, and a call that
+    /// failed gives `None`.
     fn enter<T>(
         &mut self,
         engine: &mut dyn EngineRows<C>,
         at: usize,
         may_write: bool,
         call: &str,
-        run: impl FnOnce(&mut dyn ModInstance, &mut dyn HostCalls, Budget) -> Ran<T>,
-    ) -> Result<T, Trap> {
-        let budget = self.mods[at].budget;
-        let Some(mut instance) = self.mods[at].instance.take() else {
-            return Err(Trap::Failed("the mod is running already".to_owned()));
-        };
+        budget: Budget,
+        run: impl FnOnce(&mut dyn ModInstance, &mut dyn HostCalls) -> Ran<T>,
+    ) -> Option<T> {
+        let mut instance = self.mods[at].instance.take()?;
         let mut running = Call {
             mods: &mut self.mods,
             rows: &self.rows,
             engine,
             notes: &mut self.notes,
-            now: self.now,
-            at,
+            nesting: self.limits.nesting,
+            budget,
             may_write,
+            frames: vec![Frame { at, steps: 0 }],
+            done: 0,
+            calls: 0,
             commands: Vec::new(),
+            stopped: None,
         };
-        let ran = run(instance.as_mut(), &mut running, budget);
-        let commands = running.commands;
-        self.mods[at].instance = Some(instance);
-        let result = checked(ran, budget);
-        match &result {
-            Ok(_) => {
-                let source = self.mods[at].source();
-                let tick = self.now.next();
-                self.outbox
-                    .extend(commands.into_iter().map(|(seq, command)| CommandEnvelope {
-                        source: source.clone(),
-                        seq,
-                        tick,
-                        command,
-                    }));
+        let ran = run(instance.as_mut(), &mut running);
+        let Call {
+            done,
+            calls,
+            commands,
+            stopped,
+            ..
+        } = running;
+        let usage = Usage {
+            cost: Cost {
+                steps: ran.cost.steps.saturating_add(done),
+                memory_bytes: ran.cost.memory_bytes,
+            },
+            commands: u32::try_from(commands.len()).unwrap_or(u32::MAX),
+            calls,
+        };
+        let loaded = &mut self.mods[at];
+        loaded.instance = Some(instance);
+        loaded.dirty = true;
+        let sent = loaded.spent.commands;
+        loaded.spent = loaded.spent.and(usage);
+        // Once the call went over a limit it has failed, whatever the program made of that.
+        let result = match stopped.or_else(|| usage.over(budget)) {
+            Some(over) => Err(Trap::OverBudget(over)),
+            None => checked(ran, budget),
+        };
+        match result {
+            Ok(value) => {
+                self.send(at, sent, commands);
+                Some(value)
             }
             Err(trap) => {
-                self.mods[at].disabled = Some(trap.clone());
-                let (call, trap) = (call.to_owned(), trap.clone());
-                self.note(at, What::Failed { call, trap });
+                self.fail(at, call, trap);
+                None
             }
         }
-        result
     }
 
-    fn note(&mut self, at: usize, what: What) {
-        self.notes.push(Note {
-            tick: self.now,
-            id: self.mods[at].manifest.id.clone(),
-            what,
-        });
+    /// Puts the commands of a mod that sent so many before in this tick into the outbox. Those over
+    /// the limit of the tick are dropped, and the mod gets that as the answer.
+    fn send(&mut self, at: usize, sent: u32, commands: Vec<(u64, C)>) {
+        let loaded = &mut self.mods[at];
+        let left = self.limits.tick.commands.saturating_sub(sent);
+        let left = usize::try_from(left).unwrap_or(usize::MAX);
+        for (nth, (seq, command)) in commands.into_iter().enumerate() {
+            if nth < left {
+                self.outbox.push(CommandEnvelope {
+                    source: loaded.source(),
+                    seq,
+                    tick: self.now.next(),
+                    command,
+                });
+            } else {
+                loaded.mail.answer(Ticket(seq), Answer::Dropped);
+            }
+        }
     }
-}
 
-/// What a call gave, when the cost that the runtime reports is inside the budget. A runtime that
-/// did not stop the mod in time is caught here.
-fn checked<T>(ran: Ran<T>, budget: Budget) -> Result<T, Trap> {
-    if ran.usage.within(budget) {
-        ran.result
-    } else {
-        Err(Trap::OverBudget(ran.usage))
+    /// A call into this mod failed. When that was once too often, the mod is disabled, and so are
+    /// those that need it.
+    fn fail(&mut self, at: usize, call: &str, trap: Trap) {
+        let id = &self.mods[at].manifest.id;
+        let (call, last) = (call.to_owned(), trap.clone());
+        self.notes.push(id, What::Failed { call, trap });
+        if self.mods[at].fail(self.now, last.clone(), &self.limits) {
+            self.disable(at, Disabled::Failures(last));
+        }
     }
-}
 
-/// The places of these names among what the engine offers.
-fn numbers<'a>(
-    offered: &'a [Offered],
-    names: impl Iterator<Item = &'a String>,
-) -> impl Iterator<Item = (&'a str, u32)> {
-    names.filter_map(|name| {
-        let place = offered.iter().position(|offered| offered.name == name)?;
-        Some((name.as_str(), u32::try_from(place).ok()?))
-    })
+    fn disable(&mut self, at: usize, why: Disabled) {
+        let mut disabled = Vec::new();
+        let mut next = Some((at, why));
+        while let Some((at, why)) = next {
+            let loaded = &mut self.mods[at];
+            disabled.push(loaded.manifest.id.clone());
+            self.notes
+                .push(&loaded.manifest.id, What::Disabled(why.clone()));
+            loaded.disable(why);
+            // A mod stands after everything that it needs, so one way through the order finds all.
+            next = (at + 1..self.mods.len()).find_map(|at| {
+                let loaded = &self.mods[at];
+                loaded.instance.as_ref()?;
+                let mut needs = loaded.manifest.depends.keys();
+                let needs = needs.find(|needs| disabled.contains(needs))?;
+                Some((at, Disabled::Needs(needs.clone())))
+            });
+        }
+    }
 }

@@ -10,7 +10,7 @@
 //!   ask for, each with its permission;
 //! - the [`order`] in which mods run;
 //! - the [`GrantSet`], which says what the player allows one program of a mod;
-//! - the [`Budget`] of one call, and what happens when a mod exceeds it;
+//! - the [`Limits`] of every mod, and what happens when one goes over them or fails;
 //! - the [`ModRuntime`] seam: the one trait a sandbox technology implements;
 //! - the [`CodeModHost`], which loads mods through a runtime and calls them;
 //! - the [`EngineRows`], which stand behind the rows of the function table when a mod calls one;
@@ -29,6 +29,7 @@ mod call;
 mod grant;
 mod host;
 mod load;
+mod loaded;
 mod manifest;
 mod news;
 mod note;
@@ -39,11 +40,12 @@ mod runtime;
 mod text;
 
 pub use border::{BadValue, MOST_TEXT_BYTES};
-pub use budget::{AskedBudget, Budget, Limits, Usage};
+pub use budget::{AskedBudget, Budget, Cost, Limit, Limits, Over, Usage};
 pub use call::EngineRows;
 pub use grant::{GrantSet, PermissionGroup, Standing, groups};
-pub use host::{CodeModHost, HookResult, LoadedMod, Turn};
+pub use host::{CodeModHost, HookResult, Turn};
 pub use load::{LoadError, ModFiles, NotLoaded, Setup, Started};
+pub use loaded::{Disabled, LoadedMod, ModStatus};
 pub use manifest::{
     Interest, MOST_MANIFEST_BYTES, MOST_NAME, Manifest, ManifestProblem, RuntimeKind,
     SCHEMA_VERSION, Scope, license_is_compatible, parse_manifest,

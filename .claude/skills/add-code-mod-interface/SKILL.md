@@ -28,10 +28,10 @@ Only what fits neither changes the interface.
 1. Read section 4 of [docs/extension-points.md](../../../docs/extension-points.md), `engine/crates/nvengine-modsdk/README.md` and `engine/crates/nvengine-codemod/README.md`.
 2. Change `engine/crates/nvengine-modsdk/wit/mod.wit`. The comment of a host function names the permission it needs, or says that it needs none.
 3. Change the version in the `package` line and `INTERFACE_VERSION` in `nvengine-modsdk/src/lib.rs` together: minor for a new function, major for a removal or a change. A new case of a `variant` or a new field of a `record` is a change.
-4. For a host function: add the method to `HostCalls` in `nvengine-codemod/src/runtime.rs` and implement it in `src/call.rs`. The permission check comes before everything else that the function does. It is refused with a reason (`Refused`), which is no failure of the mod.
-5. For a function of the mod: add the method to `ModInstance`, and call it from `src/host.rs` through `enter`, which holds the budget and what happens after a failure. Every value it gives goes through `src/border.rs`.
+4. For a host function: add the method to `HostCalls` in `nvengine-codemod/src/runtime.rs` and implement it in `src/call.rs`. It counts the call (`count`), then checks the permission, and only then does something. A call that is refused gives a reason (`Refused`), which is no failure of the mod.
+5. For a function of the mod: add the method to `ModInstance`, and call it from `src/host.rs` through `enter`, which holds the limits and what happens after a failure. Every value it gives goes through `src/border.rs`.
 6. A permission is a capability of the function table and a level, such as `world.read`. Add a word to `Capability` in `nvdata-script` only if none fits.
-7. Teach the made-up runtime in `nvengine-codemod/tests/host/made_up.rs` to use the function. Test the granted case, the refused case, and for a function of the mod every way to fail.
+7. Teach the made-up runtime in `nvengine-codemod/tests/host/made_up.rs` to use the function. Test the granted case, the refused case, and for a function of the mod every way to fail: add it to the table in `tests/host/failing.rs`.
 8. In `engine/`: `mise exec -- cargo nextest run -p nvengine-modsdk -p nvengine-codemod`, then `cargo clippy --workspace --all-targets`.
 
 ## Rules

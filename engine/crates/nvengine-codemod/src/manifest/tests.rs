@@ -85,15 +85,11 @@ steps = 1000
         (double.required_params(), double.returns),
         (1, ValueType::Int)
     );
-    let steps = Some(1000);
-    let memory_bytes = None;
-    assert_eq!(
-        manifest.budget,
-        AskedBudget {
-            steps,
-            memory_bytes
-        }
-    );
+    let asked = AskedBudget {
+        steps: Some(1000),
+        ..AskedBudget::default()
+    };
+    assert_eq!(manifest.budget, asked);
 }
 
 #[test]

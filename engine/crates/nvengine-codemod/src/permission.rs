@@ -60,6 +60,11 @@ pub(crate) fn needed(row: &Function) -> Vec<Permission> {
     needs.collect()
 }
 
+/// Whether this is a permission to read something.
+pub(crate) fn reads(permission: Permission) -> bool {
+    matches!(parts(permission), Some((_, Level::Read)))
+}
+
 /// Whether somebody with this permission can change the game. Reading, showing and logging cannot.
 pub(crate) fn changes_the_game(permission: Permission) -> bool {
     !matches!(

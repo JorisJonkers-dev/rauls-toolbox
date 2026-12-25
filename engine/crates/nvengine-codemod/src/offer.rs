@@ -2,7 +2,7 @@
 
 //! What the engine offers to code mods.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use nvdata_script::Function;
@@ -10,6 +10,7 @@ use nvsim_core::Permission;
 use semver::{Version, VersionReq};
 
 use crate::manifest::{Manifest, plain};
+use crate::permission::reads;
 use crate::text::shown;
 
 /// A kind of event, a kind of row or a hook that mods can ask for.
@@ -135,19 +136,9 @@ impl Offer {
                 found: found.cloned(),
             })
         });
-        let events = manifest.subscriptions.iter().map(|wish| &wish.kind);
-        let projections = manifest.projections.iter().map(|wish| &wish.kind);
-        let wishes = (events.map(|name| ("event", &self.events, name)))
-            .chain(projections.map(|name| ("projection", &self.projections, name)))
-            .chain(
-                manifest
-                    .hooks
-                    .iter()
-                    .map(|name| ("hook", &self.hooks, name)),
-            );
-        let wishes = wishes.filter_map(|(what, offered, name)| {
+        let wishes = self.wishes(manifest).filter_map(|(what, name, offered)| {
             let name = name.clone();
-            let Some(offered) = offered.iter().find(|offered| offered.name == name) else {
+            let Some(offered) = offered else {
                 return Some(Misfit::NotOffered { what, name });
             };
             let permission = offered.permission;
@@ -159,6 +150,29 @@ impl Offer {
             })
         });
         packages.chain(wishes).collect()
+    }
+
+    /// The events, projections and hooks that a manifest names, with what the engine has for each.
+    fn wishes<'a>(
+        &'a self,
+        manifest: &'a Manifest,
+    ) -> impl Iterator<Item = (&'static str, &'a String, Option<&'a Offered>)> {
+        let events = manifest.subscriptions.iter().map(|wish| &wish.kind);
+        let projections = manifest.projections.iter().map(|wish| &wish.kind);
+        (events.map(|name| ("event", &self.events, name)))
+            .chain(projections.map(|name| ("projection", &self.projections, name)))
+            .chain((manifest.hooks.iter()).map(|name| ("hook", &self.hooks, name)))
+            .map(|(what, offered, name)| (what, name, offered.iter().find(|one| one.name == *name)))
+    }
+
+    /// The permissions behind everything that a mod gets to know: what it reads, and what its events,
+    /// projections and hooks tell it.
+    pub(crate) fn behind(&self, manifest: &Manifest) -> BTreeSet<Permission> {
+        let told = self.wishes(manifest).filter_map(|(.., offered)| offered);
+        let told = told.map(|offered| offered.permission);
+        let read = manifest.permissions.iter().copied();
+        let read = read.filter(|permission| reads(*permission));
+        told.chain(read).collect()
     }
 }
 
