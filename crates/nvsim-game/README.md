@@ -21,6 +21,8 @@ The `LoadReport` names what did not fit, for the load screen, and `lines` gives 
 
 A save with a damaged section is refused by the name of the section. `load_without` then goes on without it, when its part can start empty; `can_load_without` tells that beforehand. The part starts from what the plugins say, and the damaged bytes are in every later save. A part that cannot start empty refuses the save, whatever the caller allows, and so does the section `core`. A section that no domain here owns can be left out, and the program that has its domain asks again.
 
+What code mods keep is in the section `mod-data`, with a part for each mod ([`nvsim-moddata`](../nvsim-moddata/README.md)). When the player goes on without this section, only the mods whose part is damaged start without their data. The data of a mod that is not installed stays in every later save as it was, also when the plugins change.
+
 What play changed of the forms of plugins is in the section `overrides`, which a save has only when there is something in it. A load puts those changes in force before any domain fills its stores. When a plugin has another value for such a form than it had, the change of play stays and the report names the form. The next save knows the new value of the plugin, so every update is told once. This section can be left out when it is damaged: every form is then as its plugin has it.
 
 An id of a form that was made in play is free again after a load when nothing in the save names it. A save with something that no domain here can read, or with a section that was left out, frees none, because that could name any of them.

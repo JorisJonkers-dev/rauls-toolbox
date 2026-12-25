@@ -17,6 +17,7 @@ nvbase-digest = { path = "../nvbase-digest" }
 nvdata-records = { path = "../nvdata-records" }
 nvdata-resolve = { path = "../nvdata-resolve" }
 nvsim-core = { path = "../nvsim-core" }
+nvsim-moddata = { path = "../nvsim-moddata" }
 nvsim-save = { path = "../nvsim-save" }
 nvsim-world = { path = "../nvsim-world" }
 workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }

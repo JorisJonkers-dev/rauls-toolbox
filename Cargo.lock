@@ -2719,6 +2719,7 @@ dependencies = [
  "nvdata-resolve",
  "nvdata-testkit",
  "nvsim-core",
+ "nvsim-moddata",
  "nvsim-save",
  "nvsim-testkit",
  "nvsim-world",
