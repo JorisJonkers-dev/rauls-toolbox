@@ -233,7 +233,14 @@ impl<A> Decide<A> {
             let (forms, change) = (change.forms(), &*change);
             let holds = |conditions: &[_]| self.around.holds(change, person.id, conditions);
             let list = tasks(forms, person.base);
-            choose(list, |id| forms.get(id), clock(change).now(), holds)
+            let has_place = |task: &Task| self.has_place(change, person.id, task);
+            choose(
+                list,
+                |id| forms.get(id),
+                clock(change).now(),
+                holds,
+                has_place,
+            )
         };
         if is_new && choice == Choice::default() {
             return;
@@ -259,6 +266,19 @@ impl<A> Decide<A> {
             // Somebody may have pushed him away.
             doing.now = Now::Begins;
         }
+    }
+
+    /// Whether the reference that a task needs is there. A task without one has a place in any case.
+    fn has_place<E>(&self, change: &Change<'_, E>, person: FormId, task: &Task) -> bool
+    where
+        A: Around<E>,
+    {
+        let mark = match (task.kind, task.place.near) {
+            (Kind::Patrol, _) | (_, Near::Linked) => link(change.forms(), person),
+            (_, Near::Reference(id)) => Some(id),
+            _ => return true,
+        };
+        mark.is_some_and(|mark| self.around.spot(change, mark).is_some())
     }
 
     /// Takes the next step of a task.

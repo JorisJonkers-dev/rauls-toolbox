@@ -47,8 +47,10 @@ All but the last three are pure functions over plain data and know no store.
 - A person has arrived when he is inside the radius, as seen from above and in height. So a place that is wider than a storey
   reaches the floors above and below it. A narrow one does not.
 - Built are `Travel`, `Patrol` and `Wander`. A person without a task stands, and so does one who wanders where the place has
-  no width. A task of another kind, one whose place nobody finds, and one with a condition that nobody can judge is left out
-  by name in the event `chosen`, and the next one is taken.
+  no width. A task of another kind, one whose place nobody finds, one whose place is a reference that is gone with its
+  plugin, and one with a condition that nobody can judge is left out by name in the event `chosen`, and the next one is
+  taken.
+- Whoever has to go to a cell goes to the middle of its largest mesh.
 - Whoever wanders draws a point of the ground inside the radius from the tick, his own id and the task, as `nvsim-dialogue`
   draws a line. So there is no state of a random stream.
 

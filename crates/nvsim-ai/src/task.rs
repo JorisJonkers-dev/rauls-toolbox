@@ -88,6 +88,8 @@ pub enum WhyNot {
     Kind(u8),
     /// Nobody can find a place of this kind yet.
     Place(i64),
+    /// The reference that is its place is not there: its plugin is gone, or the person has no linked reference.
+    Nowhere,
     /// Nobody can say whether its conditions hold.
     Doubt(Doubt),
 }
@@ -104,6 +106,7 @@ pub fn choose<'t>(
     task: impl Fn(FormId) -> Option<&'t Task>,
     now: Moment,
     mut holds: impl FnMut(&[Condition]) -> Result<bool, Doubt>,
+    has_place: impl Fn(&Task) -> bool,
 ) -> Choice {
     let mut left_out = Vec::new();
     for &id in list {
@@ -116,6 +119,7 @@ pub fn choose<'t>(
                 Ok(true) => match (task.kind, task.place.near) {
                     (Kind::Other(kind), _) => WhyNot::Kind(kind),
                     (_, Near::Other(place)) => WhyNot::Place(place),
+                    _ if !has_place(task) => WhyNot::Nowhere,
                     _ => {
                         let task = Some(id);
                         return Choice { task, left_out };
@@ -168,7 +172,13 @@ mod tests {
             .chain(list.keys().copied())
             .collect();
         let holds = |_: &[Condition]| answers.next().expect("asked too often");
-        let choice = choose(&ids, |id| list.get(&id), Moment::default(), holds);
+        let choice = choose(
+            &ids,
+            |id| list.get(&id),
+            Moment::default(),
+            holds,
+            |task| !matches!(task.place.near, Near::Reference(gone) if gone == id(0, 0x99)),
+        );
         assert_eq!(answers.next(), None, "asked too seldom");
         choice
     }

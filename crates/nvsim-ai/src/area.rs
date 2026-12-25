@@ -2,9 +2,11 @@
 
 //! [`Area`]: the place of a task, once it is known where it is.
 
+use std::cmp::Reverse;
+
 use nvdata_resolve::FormId;
 
-use crate::grounds::{Grounds, Spot};
+use crate::grounds::{Grounds, Piece, Spot};
 use crate::lines::{Point, between, length, length_over, onto, point, stored};
 use crate::luck::Luck;
 use crate::numbers::{ARRIVED, DRAWS, STOREY};
@@ -53,15 +55,20 @@ impl Area {
         }
     }
 
-    /// Where somebody goes who has to be inside, and how near is near enough. The middle of a cell is that of its first mesh.
+    /// Where somebody goes who has to be inside, and how near is near enough. The middle of a cell is that of
+    /// its largest mesh, and of the first of several: a small one is more often a stage that nobody reaches.
     #[must_use]
     pub fn goal(&self, grounds: &Grounds) -> Option<(Spot, f32)> {
         let cell = match *self {
             Self::Round(middle, radius) => return Some((middle, radius)),
             Self::Cell(cell) => cell,
         };
-        let number = grounds.in_cell(cell).next()?;
-        let piece = grounds.pieces().get(usize::try_from(number).ok()?)?;
+        let pieces = grounds
+            .in_cell(cell)
+            .map(|number| (number, &grounds.pieces()[number as usize]));
+        let size =
+            |&(number, piece): &(u32, &Piece)| (piece.mesh.triangles().len(), Reverse(number));
+        let (_, piece) = pieces.max_by_key(size)?;
         let corners = piece.mesh.triangles().iter();
         let corners: Vec<_> = corners.map(|it| piece.mesh.corners_of(it)).collect();
         let first = corners.first()?[0];
@@ -192,6 +199,17 @@ mod tests {
         assert_eq!(cell(7).goal(&grounds), None);
         let middle = spot(9, [1.0; 3]);
         assert_eq!(Area::Round(middle, 5.0).goal(&grounds), Some((middle, 5.0)));
+    }
+
+    #[test]
+    fn the_goal_in_a_cell_of_several_meshes_is_on_the_largest() {
+        let stage = Drawn::squares(&["."], SIDE, [0.0, 0.0, 300.0]);
+        let hall = Drawn::squares(&["...", "..."], SIDE, [0.0; 3]);
+        for (first, second) in [(&stage, &hall), (&hall, &stage)] {
+            let grounds = grounds(&[(1, 9, first), (2, 9, second)], &[]);
+            let (goal, _) = Area::Cell(id(0, 9)).goal(&grounds).unwrap();
+            assert_eq!(goal.at[2], 0.0);
+        }
     }
 
     #[test]

@@ -119,6 +119,26 @@ fn a_new_task_is_told_with_those_that_were_left_out() {
 }
 
 #[test]
+fn a_task_whose_place_is_gone_leaves_the_turn_to_the_next_one() {
+    let at = place(HALL, 100.0, 100.0);
+    // A reference of a plugin that is not there, and a linked one of a person who has none.
+    let gone = [
+        (TRAVEL, (0, 0x99, 0)),
+        (TRAVEL, (6, 0, 0)),
+        (PATROL, (6, 0, 0)),
+    ];
+    for (kind, near) in gone {
+        let next = TaskSpec::new(TRAVEL, (0, RING[0], 0)).record(0x21);
+        let tasks = [TaskSpec::new(kind, near).record(TASK), next];
+        let mut game = game(&tasks, at, Fixed::default());
+        let left_out = [(TASK, WhyNot::Nowhere)];
+        assert_eq!(game.tick(), [chosen(Some(0x21), &left_out)], "{near:?}");
+        said(&mut game, 700);
+        assert!(far(&game, place(HALL, 64.0, 64.0)) <= ARRIVED, "{near:?}");
+    }
+}
+
+#[test]
 fn who_has_nothing_to_do_is_told_of_only_when_that_is_new() {
     let mut game = game(&[], place(HALL, 100.0, 100.0), Fixed::default());
     assert_eq!(said(&mut game, 400), []);
@@ -226,8 +246,6 @@ fn who_cannot_get_there_says_why_and_tries_again() {
     };
     let nowhere = place(HALL, -500.0, 100.0);
     let cases = [
-        ((6, 0, 0), at, Why::NoPlace),
-        ((0, 0x99, 0), at, Why::NoPlace),
         ((1, 0x99, 0), at, Why::NoWay(NoWay::NoGroundThere)),
         ((0, BELOW, 0), at, Why::NoWay(NoWay::NotJoined)),
         ((0, BEHIND, 0), nowhere, Why::NoWay(NoWay::NoGroundHere)),
