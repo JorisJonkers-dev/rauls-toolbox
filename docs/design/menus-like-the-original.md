@@ -644,6 +644,54 @@ gets only the boxes that are other than before, as today.
 | The example `menus` and its pictures | Kept. It gets `--look`, and writes the pictures that the owner looks at |
 | The tests of both crates | Kept. A test of drawing counts colours at the places of the arrangement |
 
+## The work
+
+Groups that can be built side by side, in the form of [first-playable.md](first-playable.md#tasks).
+Size: S about a day, M two or three parts, L four or more. Needs: `R` the root workspace only, `E`
+the engine workspace without a graphics card, `P` it draws.
+
+```mermaid
+flowchart LR
+  M1[M1 The look of both games on three screens] --> M4[M4 Files on the screen]
+  M2[M2 Reader of menu files] --> M3[M3 Tiles and values that follow]
+  M3 --> M4
+  M1 --> M6[M6 First screen, loading, credits]
+  M1 --> M7[M7 Films of ours]
+  M7 --> M8[M8 Films of the game]
+  M1 --> M9[M9 to M14: one group for each family of menus]
+  M4 --> B[Their bindings, menu by menu]
+  M9 --> B
+  M5[M5 Fonts of the game] --> M4
+  M3 --> M15[M15 Menus of mods and scripts]
+  M4 --> M15
+  O[Owner: the requests, the pages] -.-> M5 & M8 & B
+```
+
+**Three groups at once from the first day: M1, M2 and M7.** M1 gives the owner something to look at.
+
+| # | Goal | Paths | Waits for | Size | Shows that it works | Needs |
+| --- | --- | --- | --- | --- | --- | --- |
+| M1 | The pause, the settings and the first screen in the arrangement and the colours of both games, as pictures. Parts: `Arrangement` and `Shown`; drawing it; the two looks with their palettes and the roles of fonts; the three screens with their stand-ins, the pages of the original settings and ours sorted in | `engine/crates/nvengine-ui/src/arrange/`, `look/`, `screens/`, `engine/crates/nvengine-ui-bevy/src/`, `docs/features/engine-menus.md` | #499 for the folder of screens and the pause; #533 for pictures and fonts, with fills and Inter until then | L | `--example menus -- --look new-vegas --pictures <folder>` writes six pictures. A test reads the place of every entry against the shares of the spec, one walks each menu with the directions alone, one counts the tint at the places | P |
+| M2 | A menu file as a document, written from [menu-files](../../specs/menus/menu-files.md): the reader, its limits and refusals, a writer of made-up files in `nvdata-testkit`, a fuzz target, and the count of request `menu-folder-inventory` as a tool of the lab that gives numbers and names of elements only | `crates/nvdata-menu/`, `crates/nvdata-testkit/src/menu/`, `crates/nvdev-lab/` | none | M | A made-up file is written and read back the same. Every refusal names its line. The seeds of the fuzz target run in the check | R |
+| M3 | The tile tree: traits, every operator and form of `src` of the spec, the last value wins, templates and rows, values of scripts, clicks, paths for scripts, an end for circles | `crates/nvsim-menu/`, `catalogue/nvengine/ui_menus/` | the document types of M2, as its first small pull request | L | One test for each claim C6 to C24 of the spec. A property test: every made-up file settles. The bench of the aim | R |
+| M4 | A menu file on the screen: bindings as data, the arrangement from tiles, tiles as buttons, pictures and the file of several pictures through `nvengine-assets`, the palette from the player's settings, the fall back to a stand-in and the report | `engine/crates/nvengine-ui/src/tiles/`, `engine/crates/nvengine-ui-bevy/src/files/` | M1, M3 | L | A made-up menu file with made-up pictures is drawn and walked with a controller. A damaged one shows the stand-in and one line in the log. With real files the lab gives numbers only: tiles, bound parts, parts without a tile | P |
+| M5 | The fonts of the game | `specs/menus/`, `crates/nvdata-font/`, `engine/crates/nvengine-assets/src/convert/` | request `menu-font-file-layout`, on the owner's machine | M | A font made by the testkit is read and a line is measured. `sharp` breaks a text at the same places as `game` | R, then E |
+| M6 | The first screen with its pictures and music, the loading screen from the records and as a stand-in, the list of free pictures, the credits | `engine/crates/nvengine-ui/src/screens/`, `engine/crates/nvengine-ui/src/art/`, `engine/crates/nvengine-ui-bevy/assets/` (the list only) | M1; #533; #439 for the music | M | A test fails for a row without a file. A made-up world of two places shows a picture that fits each. The credits list every row | E, then P |
+| M7 | Films of ours: `FilmSource`, the player, a slide film, the film of the tests, on the screen and on a surface, with sound, ending it | `engine/crates/nvengine-video/`, `engine/crates/nvengine-render/` (the texture of a surface) | #439 for the sound; M1 for the screen | M | The film of coloured fields plays: a test compares the times of picture and sound, and that ending it frees the file | P |
+| M8 | Films of the game: the container from the public description, then the decoder by the way of P29 | `specs/menus/`, `crates/nvdata-bink/`, `ports/ledger/` | request `film-container-header`; the owner's word on P29; M7 | L | A film made by the testkit plays. With real files the lab gives the number of frames and seconds decoded, never a frame | R, then P |
+| M9 | The display while playing: the bars, the compass, the line for what can be used, messages, the target | `engine/crates/nvengine-ui/src/screens/` (one file each, as for all of M9 to M14) | M1; the rows of #506 | L | As for each of M9 to M14: the plain text of every screen from rows made by hand; a walk with the directions alone; the stand-in in both looks as pictures | E |
+| M10 | The wrist computer with all pages, repair and weapon parts | as M9 | M1; the rows of things, quests and the map | L | as M9 | E |
+| M11 | Container, trade, the box for a number, repair by a merchant, recipes, the wheel for a companion | as M9 | M1; trade and recipes in the simulation | L | as M9 | E |
+| M12 | Conversation in the look of the games, reading, waiting and sleeping, with what several players need | as M9 | #499; M1 | M | as M9, for one player, the leader and one who does not lead | E |
+| M13 | Making a character, rising a level, surgery and the barber | as M9 | M1; levels in the simulation; #504 for the figure | L | as M9 | E |
+| M14 | Locks, computers and their word game, gambling, targeting | as M9 | M1; the rules of each in the simulation, which are not there | L | as M9 | E |
+| M15 | Menus of mods: files joined from several mods, the script functions for tiles, the mod configuration menu | `crates/nvsim-menu/`, `crates/nvsim-script/`, `engine/crates/nvengine-ui/src/tiles/` | M3, M4, #436; the owner's word on P28; the page of the tool that joins files | L | Two made-up mods add to one menu in both orders. A made-up script drives a page of options through traits | R, then E |
+
+The bindings of a menu are the last part of its group in M9 to M14, after M4: request
+`menu-bound-traits` for that menu, the data file, and a test with a made-up file that has the same
+names. Of the 15 groups, 2 are `R` only, 8 end with `E` and 5 with `P`. M9 to M14 share no file, because every
+screen is one file.
+
 ## Open points
 
 Provisional, and easy to change: P24 (which look counts), P25 (a broken file), P26 and P27 (the
