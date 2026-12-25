@@ -661,6 +661,7 @@ fn a_profile_without_a_staging_tree_is_refused_with_the_command_that_makes_it() 
         ["lod", "estimate"],
         ["lod", "masters"],
         ["lod", "generate"],
+        ["lod", "verify"],
     ] {
         let why = refusal(run(&s.job(&path), json!({})));
         assert_eq!(why.kind, FailureKind::Refused, "{path:?} {why}");

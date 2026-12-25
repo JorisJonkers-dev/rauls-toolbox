@@ -19,6 +19,7 @@ use serde_json::{Value, json};
 use super::input::{Names, absolute};
 use super::{INSPECT_PAGE, PAGE, failure, files_faces, opened, read};
 use crate::env::Env;
+use crate::nvmod::needs_staging;
 
 /// The first word of a job that reads the plugins, which takes the time.
 fn reading_plugins(progress: &mut dyn ProgressSink) {
@@ -289,6 +290,8 @@ fn verify_folder(env: &Env, asked: LodVerifyIn) -> Result<VerifyDoc, Failure> {
             let profile = opened(env, Some(&instance.name), asked.profile.as_deref())?;
             let folder = profile.output_dir();
             if !folder.exists() {
+                // The build reads the plugins of the Staging tree, so without one that comes before it.
+                needs_staging(instance, asked.profile.as_deref())?;
                 let profile = profile.profile();
                 let why = format!("the Profile `{profile}` has no generated LOD");
                 let request = json!({"instance": instance.name, "profile": profile});

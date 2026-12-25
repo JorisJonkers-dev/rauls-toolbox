@@ -133,19 +133,22 @@ fn failure_text(registry: &Registry, tool_set: ToolSet, failure: &Failure) -> St
         return failure.to_string();
     };
     // A value that a tool may not pass, such as a path, is not told to its caller either: only that it is needed.
-    let given = first.request.as_object().into_iter().flatten();
-    let hidden: Vec<String> = given
-        .filter(|(name, value)| {
-            let param = first.spec.param(name);
-            !value.is_null() && param.is_none_or(|param| !param.faces.contains(Face::Mcp))
-        })
-        .map(|(name, _)| format!("`{name}`"))
-        .collect();
+    let mut told = first.clone();
+    let mut hidden = Vec::new();
+    for (name, value) in told.request.as_object_mut().into_iter().flatten() {
+        let param = first.spec.param(name);
+        if !value.is_null() && param.is_none_or(|param| !param.faces.contains(Face::Mcp)) {
+            *value = Value::Null;
+            hidden.push(format!("`{name}`"));
+        }
+    }
     let what = if hidden.is_empty() {
         first.text(Shell::here())
     } else {
-        let (command, own) = (first.spec.command(), hidden.join(", "));
-        format!("do this first, with their own {own}: raul {command}")
+        let own = hidden.join(", ");
+        let line = told.line(Shell::here());
+        let line = line.unwrap_or_else(|| format!("raul {}", first.spec.command()));
+        format!("do this first, with their own {own}: {line}")
     };
     format!(
         "{failure}\nthis server does not do what comes first; ask the person at the machine to {what}"
@@ -414,6 +417,16 @@ mod tests {
         let text = said(ToolSet::Player, "read", json!({"folder": "/made/up"}));
         assert!(
             text.ends_with("do this first, with their own `folder`: raul read"),
+            "{text}"
+        );
+        // The rest of the request is.
+        let text = said(
+            ToolSet::Player,
+            "read",
+            json!({"folder": "/made/up", "word": "w"}),
+        );
+        assert!(
+            text.ends_with("with their own `folder`: raul read --word w"),
             "{text}"
         );
         // One that is not given hides nothing.

@@ -363,13 +363,12 @@ fn a_sort_that_lacks_something_names_the_job_that_gets_it() {
             );
         }
     }
-    // The fetch fails and no older rules are here. A fetch does not help when a checksum forbids the file.
+    // The fetch fails and no older rules are here. Another command would do the same fetch, so none is named.
     let s = Scratch::new();
     let refuses = [Step::Fails(FetchError::Refused(403))];
     let no_rules = s.source("v1", SUM, refuses);
     let why = failure(run(&s.job(&["sort"], &no_rules), json!({})));
-    let first = registry.first(&why, Face::Window).unwrap();
-    assert_eq!(first.spec.name, "sort_rules_update");
+    assert_eq!(why.first, None);
     let other = s.source("v1", SUM, [Step::file(b"something else")]);
     let why = failure(run(&s.job(&["sort"], &other), json!({})));
     assert_eq!((why.kind, why.first), (FailureKind::Corrupt, None));

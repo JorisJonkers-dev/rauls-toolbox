@@ -10,7 +10,6 @@ use nvbase_jobs::{Event, Failure, ProgressSink};
 use nvbase_time::{Clock, SystemClock};
 use raul_core::pinned::{MasterlistPin, PinnedError};
 use raul_core::sort_rules;
-use serde_json::json;
 
 use crate::env::Env;
 use crate::seams::Fetches;
@@ -91,11 +90,8 @@ impl Source {
         }
         progress.report(&Event::new("sort.rules.fetching", 0, 0));
         let found = sort_rules::for_sort(None, root, &self.pin, self.fetcher()?);
-        let found = found.map_err(|error| match error {
-            // Older rules would have been used, so there are none on this machine.
-            PinnedError::Failed(_) => fail(&error).with_first("sort_rules_update", json!({})),
-            PinnedError::Refused(_) | PinnedError::Verification(_) => fail(&error),
-        })?;
+        // `sort rules update` would do the same fetch again, so it is not named as something that helps.
+        let found = found.map_err(|error| fail(&error))?;
         if let Some(note) = &found.fallback_note {
             progress.report(&Event::new(note.clone(), 0, 0));
         }

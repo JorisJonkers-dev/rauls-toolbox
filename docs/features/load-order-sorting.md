@@ -37,7 +37,6 @@ raul sort: do this first:
   raul profile stage --instance main --profile Default
 ```
 
-When the rules cannot be fetched and none are on this machine, it names `raul sort rules update` in the same way.
 `--masterlist <file>` sorts with a file of your own in the place of the pinned one.
 
 `raul sort files` prints the sorted order, the moves and what the rules say, and writes nothing. It and `raul sort check`
