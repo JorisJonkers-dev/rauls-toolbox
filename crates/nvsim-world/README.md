@@ -1,6 +1,6 @@
 # nvsim-world
 
-What a plugin places in the world, and where it stands in play: a placed reference, which is an object at a place, made from a `REFR` record. And the places themselves: worldspaces, cells and their land.
+What a plugin places in the world, and where it stands in play: a placed reference, which is a thing, a person or a creature at a place, made from a `REFR`, `ACHR` or `ACRE` record. And the places themselves: worldspaces, cells and their land.
 
 Role: `domain`. No file, no clock, no process. The design is in [engine-extension.md](../../docs/design/engine-extension.md) and [data-and-identity.md](../../docs/design/data-and-identity.md).
 
@@ -8,7 +8,7 @@ This is the first domain of the simulation and the example for the next one. Eve
 
 | Folder or file | Holds | Here |
 | --- | --- | --- |
-| `src/forms/` | What a record becomes. It never changes. | `reference.rs`: the base object, the position and the turn. `object.rs`: the file with the model of an object. `worldspace.rs`, `cell.rs`, `land.rs`: a worldspace, a cell, and the land of a cell. `land_texture.rs`: the file with the colours of a land texture |
+| `src/forms/` | What a record becomes. It never changes. | `reference.rs`: the base object, the position and the turn, and `find` and `all`, which know the people too. `person.rs`: the same from the record of a person or a creature. `object.rs`: the file with the model of an object. `worldspace.rs`, `cell.rs`, `land.rs`: a worldspace, a cell, and the land of a cell. `land_texture.rs`: the file with the colours of a land texture |
 | `src/stores/` | State in play, and the functions that change it | `positions.rs`: where every reference stands, `place_reference`, `move_reference` and `turn_reference`. `turns.rs`: how those are turned that were turned in play, and `turn_of` for any. `attended.rs`: the cells near a player, and `Near`, which says what acts |
 | `src/commands/` | What can be asked from outside | `move_.rs`: `WorldCommand::Move`. `turn.rs`: `WorldCommand::Turn`. `place.rs`: `WorldCommand::Place`. `set_side.rs`: `WorldCommand::SetSide`, how large the square around every player is |
 | `src/events/` | What has happened | `moved.rs`: `WorldEvent::Moved`. `placed.rs`: `WorldEvent::Placed`. `cell_reached.rs` and `cell_left.rs`: a cell is near a player from now on, or no longer near one |
@@ -49,6 +49,7 @@ A new domain takes over `build.rs` and the five folder modules of `src/lib.rs`, 
 - **What the three angles mean stands in one function**, `Turn::axes`, and in `turn_to_bevy` of `nvengine-world` for the picture, whose tests hold that both give the same. They are applied about the axes of the world, first Z, then Y, then X, each clockwise. The order is a `[hypothesis]`, claim C10 of [placed-reference.md](../../specs/records/placed-reference.md), which the request `placed-rotation-order` settles. That the numbers are radians is claim C11. An angle is kept as it came, also when it is more than a whole turn.
 - **Only a turn that differs from the first is in a store.** `turn_of` answers for every reference. So a world in which nothing turns costs nothing in the save, in the hash and in memory.
 - **A placed reference is a reference.** `Place` makes one to an object of a plugin, and from then on forms, stores, rows and commands treat it like those of the plugins. An object that no plugin has is refused. Every record that is not a reference counts as an object, because the simulation does not know yet which types can be placed.
+- **A person and a creature are references too.** They stand, move, turn and sleep in a save as a thing does. Their records are of other types, so `Forms::get::<ReferenceForm>` does not find them: ask `forms::reference::find`. One whose record says no place is not in the world, and that is no problem of the plugin, because other domains read who somebody is from the same record. A person has no model here, so the picture shows nothing for them.
 - **An object says what it looks like.** The record of twelve types of object names a model. The folder that this path counts from is a `[hypothesis]`: `meshes`. A weapon and an armour have more than one model, and which of them lies in the world is open, so they have none here.
 - **A reference is in a space, and its position says in which cell.** The space comes from the group in which the plugin has the reference. All persistent references of a worldspace are in one cell that stands for the whole of it, so that cell says nothing about where they are. `Place` names the space of what it makes, and a space that no plugin has is refused by name.
 - **A reference stays in its space.** Nothing moves one to another space yet, so a body cannot go through a door.

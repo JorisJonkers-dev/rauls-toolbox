@@ -6,21 +6,17 @@ use nvdata_resolve::FormId;
 use nvsim_core::{Change, Refusal, Start, StoreKey};
 
 use crate::events::{moved, placed};
-use crate::forms::reference::{ReferenceForm, is_object};
+use crate::forms::reference::{ReferenceForm, all, is_object};
 use crate::stores::turns::set_turn;
 use crate::{Position, Space, Stand, Turn, WorldEvent};
 
-/// The position of every placed reference, also of those that nobody has moved. A reference that has none here is not
-/// in the world.
+/// The position of every placed reference, of things and of people, also of those that nobody has moved. A reference that
+/// has none here is not in the world.
 pub const POSITIONS: StoreKey<Position> = StoreKey::new("world.positions");
 
 /// Adds the stores of this file. The build calls it.
 pub fn register(start: &mut Start<'_>) {
-    let forms = start.forms();
-    let placed = forms.ids_of::<ReferenceForm>().filter_map(|id| {
-        let form = forms.get::<ReferenceForm>(id)?;
-        Some((id, form.position))
-    });
+    let placed = all(start.forms()).map(|(id, form)| (id, form.position));
     start.store(POSITIONS, placed);
 }
 

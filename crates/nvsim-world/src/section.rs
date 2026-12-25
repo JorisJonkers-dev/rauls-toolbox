@@ -12,7 +12,7 @@ use nvsim_save::{
 };
 
 use crate::forms::cell::CellForm;
-use crate::forms::reference::{ReferenceForm, is_object};
+use crate::forms::reference::{ReferenceForm, find, is_object};
 use crate::space::SpaceKey;
 use crate::stores::attended::{ATTENDED, CENTRES, HOME, SIDE, side};
 use crate::stores::positions::POSITIONS;
@@ -74,7 +74,7 @@ impl DomainSection for WorldSection {
             }
         }
         for (id, position) in stores.get(POSITIONS).iter() {
-            let placed = forms.get::<ReferenceForm>(id).map(|form| form.position);
+            let placed = find(forms, id).map(|form| form.position);
             if placed != Some(*position) {
                 section.moved.insert(keys.to_stable(id)?, *position);
             }
@@ -123,7 +123,7 @@ impl DomainSection for WorldSection {
         });
         self.turned.retain(|key, turn| {
             let id = keys.from_stable(key);
-            let id = id.filter(|id| stores.forms().get::<ReferenceForm>(*id).is_some());
+            let id = id.filter(|id| find(stores.forms(), *id).is_some());
             let Some(id) = id else { return true };
             // The plugin can have turned it in the same way since.
             if turn_of(stores.forms(), stores.get(TURNS), id) != *turn {
@@ -894,6 +894,32 @@ mod tests {
         let kept = saved(&without, &stores, &asleep);
         assert_eq!(kept, bytes);
         assert_eq!(turn(&loaded(&game, &kept).0, lamp_id), [3.0, 0.0, -4.0]);
+    }
+
+    #[test]
+    fn a_person_stands_after_a_load_where_play_put_them_also_when_their_plugin_was_gone() {
+        let base = ("Base.esm", &[][..], &[object(7)][..]);
+        let people = [
+            standing(b"ACHR", 0x10, 7, [1.0; 3]),
+            standing(b"ACRE", 0x11, 7, [1.0; 3]),
+        ];
+        let whole = Game::new(&[base, ("People.esp", &[], &people)]);
+        let ids = [0x10, 0x11].map(|local| id(1, local));
+        let mut stores = whole.stores();
+        let there = Stand::turned([2.0; 3], [0.0, 0.0, 3.0]);
+        ids.map(|person| move_to(&mut stores, person, there));
+        let bytes = saved(&whole, &stores, NONE);
+        let without = Game::new(&[base]);
+        let (gone, asleep) = loaded(&without, &bytes);
+        assert!(gone.get(POSITIONS).is_empty());
+        for bytes in [&bytes, &saved(&without, &gone, &asleep)] {
+            let (again, asleep) = loaded(&whole, bytes);
+            assert_eq!(&asleep, NONE);
+            assert_eq!(ids.map(|id| at(&again, id)), [[2.0; 3]; 2]);
+            assert_eq!(ids.map(|id| turn(&again, id)), [[0.0, 0.0, 3.0]; 2]);
+            let digest = |stores: &Stores| stores.digest(Precision::Exact);
+            assert_eq!(digest(&again), digest(&stores));
+        }
     }
 
     /// A save as the program wrote it before version 3: a reference that was moved, two that were made in a room, of which

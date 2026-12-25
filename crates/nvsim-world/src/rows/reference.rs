@@ -8,7 +8,7 @@ use nvdata_resolve::FormId;
 use nvsim_core::{Forms, Projection, StoreId, StoreKey, Stores};
 
 use crate::forms::object;
-use crate::forms::reference::ReferenceForm;
+use crate::forms::reference::find;
 use crate::stores::positions::POSITIONS;
 use crate::stores::turns::{TURNS, turn_of};
 use crate::{Position, Space, Turn};
@@ -19,13 +19,15 @@ pub struct ReferenceRow {
     /// The base object: what kind of thing it is.
     pub base: FormId,
     /// The file with the model of the base object, by its path in the game. A reference without one is seen as nothing.
-    /// That the game does the same is a `[hypothesis]`.
+    /// That the game does the same is a `[hypothesis]`. A person and a creature have none here: they are put together from
+    /// parts, which this domain does not read.
     pub model: Option<Arc<str>>,
     /// Where it stands.
     pub position: Position,
     /// How it is turned.
     pub turn: Turn,
-    /// What its position counts in. Nothing for one of which nobody says it: see [`ReferenceForm::space`].
+    /// What its position counts in. Nothing for one of which nobody says it: see
+    /// [`ReferenceForm::space`](crate::forms::reference::ReferenceForm::space).
     pub space: Option<Space>,
 }
 
@@ -42,8 +44,7 @@ impl Projection for ReferenceRow {
     /// Panics when something has a position and is no reference. Every function that writes to [`POSITIONS`] keeps to
     /// that, so it is a fault in the code of this crate.
     fn row(id: FormId, position: &Position, forms: Forms<'_>) -> Self {
-        let form = forms.get::<ReferenceForm>(id);
-        let form = form.expect("what has a position is a reference");
+        let form = find(forms, id).expect("what has a position is a reference");
         let base = form.base;
         Self {
             space: form.space,
@@ -68,7 +69,8 @@ mod tests {
     use super::*;
     use crate::WorldEvent;
     use crate::commands::{move_, place, turn};
-    use crate::testing::{Game, Hands, cell, id, looped, made, object, placed, send};
+    use crate::testing::{Game, Hands, cell, id, looped, made, object, placed, send, standing};
+    use nvdata_testkit::plugin_file::RecordSpec;
 
     fn row(local: u32, base: u32, xyz: [f32; 3]) -> (FormId, ReferenceRow) {
         let (base, position) = (id(0, base), Position::new(xyz).unwrap());
@@ -148,6 +150,28 @@ mod tests {
                 (new, 4.0)
             ]
         );
+    }
+
+    #[test]
+    fn a_person_has_a_row_without_a_model_and_moves_like_a_thing() {
+        let somebody = |kind, id| standing(kind, id, 8, [1.0; 3]);
+        // Who they are has a model in its record, but it is no object that lies about.
+        let who = RecordSpec::new(b"NPC_", 8).sub(b"MODL", b"made\\up.nif\0");
+        let records = [who, somebody(b"ACHR", 0x10), somebody(b"ACRE", 0x11)];
+        let game = Game::new(&[("Base.esm", &[], &records)]);
+        let mut sim = looped(&game, Hands::default());
+        let (mut reader, first) = sim.world().subscribe::<ReferenceRow>();
+        let expected = |local, xyz| {
+            let (id, row) = row(local, 8, xyz);
+            let turn = Turn::NONE;
+            (id, ReferenceRow { turn, ..row })
+        };
+        assert_eq!(first.added, [0x10, 0x11].map(|id| expected(id, [1.0; 3])));
+        let (reference, to) = (id(0, 0x10), [2.0; 3]);
+        send(&mut sim, 1, move_::Command { reference, to }.into());
+        sim.run(1, |_| ());
+        let next = sim.world().project(&mut reader);
+        assert_eq!(next.changed, [expected(0x10, to)]);
     }
 
     #[test]

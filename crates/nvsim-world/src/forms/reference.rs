@@ -6,6 +6,7 @@ use nvdata_records::Value;
 use nvdata_resolve::FormId;
 use nvsim_core::{Form, FormError, FormKind, FormKinds, FormRecord, Forms, HashState, StateHash};
 
+use super::person;
 use crate::{Position, Space, Turn};
 
 const BASE: [u8; 4] = *b"NAME";
@@ -13,8 +14,8 @@ const POSITION: [u8; 4] = *b"DATA";
 
 /// What a plugin says about a placed reference, or whoever placed it in play. A reference is one thing at one place,
 /// and its base object is what kind of thing it is, which many references share. `[documented]` for Oblivion: claim
-/// C14 of `specs/esm/form-ids.md`, which also says that creatures and characters have records of their own; they are
-/// no `ReferenceForm`.
+/// C14 of `specs/esm/form-ids.md`, which also says that creatures and characters have records of their own. What is in
+/// such a record is a `ReferenceForm` too, but [`Forms::get`] finds it under none of those ids: ask [`find`].
 ///
 /// The fields come from the layout of `REFR` in `nvdata-records`, whose `NAME` and `DATA` are `[documented]` there by
 /// the definitions of xEdit. No page says it of `DATA`, so for the game it is a `[hypothesis]`: claim C12 of
@@ -52,10 +53,24 @@ impl HashState for ReferenceForm {
     }
 }
 
+/// The placed reference with this id, of whatever type its record is: a thing, a person or a creature.
+#[must_use]
+pub fn find(forms: Forms<'_>, id: FormId) -> Option<&ReferenceForm> {
+    let thing = forms.get::<ReferenceForm>(id);
+    thing.or_else(|| person::find(forms, id))
+}
+
+/// Every placed reference that [`find`] finds. First the things, then the people, then the creatures, each in the order of
+/// the ids.
+pub fn all(forms: Forms<'_>) -> impl Iterator<Item = (FormId, &ReferenceForm)> {
+    let ids = forms.ids_of::<ReferenceForm>().chain(person::ids(forms));
+    ids.filter_map(move |id| Some((id, find(forms, id)?)))
+}
+
 /// Whether there is an object with this id that a reference can stand for: a record that is no reference itself.
 pub(crate) fn is_object(forms: Forms<'_>, id: FormId) -> bool {
     let kind = forms.record_kind(id);
-    kind.is_some_and(|kind| kind != ReferenceForm::KIND)
+    kind.is_some_and(|kind| kind != ReferenceForm::KIND && !person::is_kind(kind))
 }
 
 /// Adds the kinds of this file. The build calls it.
@@ -69,16 +84,29 @@ impl Form for ReferenceForm {
     /// A reference without a base object or without a place is left out, because there is nothing to put anywhere. That
     /// is a choice of this engine; what the game does with such a record is not known.
     fn from_record(record: &FormRecord<'_>) -> Result<Self, FormError> {
+        let form = Self::of(record, "names no object")?;
+        form.ok_or(FormError::Missing {
+            subrecord: POSITION,
+        })
+    }
+}
+
+impl ReferenceForm {
+    /// What a record says that puts something into the world, or nothing when it says no place. `no_base` is what is
+    /// wrong with one that names no base object.
+    pub(super) fn of(record: &FormRecord<'_>, no_base: &str) -> Result<Option<Self>, FormError> {
         let base = record.form_id(BASE, &record.need(BASE)?)?;
-        let base = base.ok_or_else(|| wrong(BASE, "names no object"))?;
-        let place = record.need(POSITION)?;
+        let base = base.ok_or_else(|| wrong(BASE, no_base))?;
+        let Some(place) = record.value(POSITION)? else {
+            return Ok(None);
+        };
         let (position, turn) = stands(&place).map_err(|reason| wrong(POSITION, reason))?;
-        Ok(Self {
+        Ok(Some(Self {
             base,
             position,
             turn,
             space: Space::of_record(record),
-        })
+        }))
     }
 }
 

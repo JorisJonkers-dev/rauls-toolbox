@@ -6,7 +6,7 @@ use nvdata_resolve::FormId;
 use nvsim_core::{Change, Forms, Start, Store, StoreKey};
 
 use crate::Turn;
-use crate::forms::reference::ReferenceForm;
+use crate::forms::reference::find;
 
 /// The turn of every reference that is turned otherwise than it was put first. Any other is turned as its form says: ask
 /// [`turn_of`]. So a world in which nothing turns costs nothing here, however many references it has.
@@ -29,8 +29,7 @@ pub fn turn_of(forms: Forms<'_>, turns: &Store<Turn>, reference: FormId) -> Turn
 
 /// How a reference was turned when it was put first.
 fn first(forms: Forms<'_>, reference: FormId) -> Turn {
-    let form = forms.get::<ReferenceForm>(reference);
-    form.map_or(Turn::NONE, |form| form.turn)
+    find(forms, reference).map_or(Turn::NONE, |form| form.turn)
 }
 
 /// Turns a reference that is there, and returns whether that changed something.
