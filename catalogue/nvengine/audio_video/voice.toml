@@ -38,5 +38,5 @@ notes = "First version. [documented] specs/original-faults/engine-bugs-open.md C
 [[item]]
 id = "fade_with_distance"
 title = "Let every voice fade with distance"
-status = "missing"
-notes = "First version. [documented] specs/original-faults/engine-bugs-open.md C30."
+status = "partial"
+notes = "First version. [documented] specs/original-faults/engine-bugs-open.md C30. Built: a sound with a place gets quieter with distance, in every group. Missing: spoken lines, so no voice is played yet."
