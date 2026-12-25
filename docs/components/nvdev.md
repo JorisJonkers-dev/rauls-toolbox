@@ -1,6 +1,6 @@
 # nvdev
 
-Development tooling: the lab, the test-control wire types and the cross-family tests. Nothing here is shipped to players or published. No shipped crate depends on a crate here: `raul` links `nvdev-lab` only in a build with the feature `lab`, which no release has.
+Development tooling: the lab, the test-control wire types and the cross-family tests. Nothing here is shipped to players or published. No released program links a crate here: `raul` links `nvdev-lab` only in a build with the feature `lab`, which no release has.
 
 ## Crates
 

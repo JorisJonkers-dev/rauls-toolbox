@@ -31,8 +31,8 @@ A TTW package of another version is refused (`unsupported_version`, exit code 2)
 `--allow-unsupported-version`. Any package whose manifest uses something this build does not implement (an asset
 operation, a location, variable or check type, an audio parameter or format, a post-installation command, a
 manifest field) is refused before the package's files are written, with `unsupported_feature` naming it, for
-example `asset_op:3`. The example `contracts` of `ttwright-contract` lists the versions and every supported
-feature; `raul ttw inspect` checks a package without installing it.
+example `asset_op:3`. `cargo run -p ttwright-contract --example contracts` lists the versions and every
+supported feature; `raul ttw inspect` checks a package without installing it.
 
 Implemented: copy from a game folder or archive, new files from the package, VCDIFF (xdelta3) patches, Ogg Vorbis
 resampling, audio encoding to Ogg Vorbis, WAV and MP3, archive (BSA) writing, MD5, SHA-1 and CRC32 file checks,
@@ -55,14 +55,14 @@ raul ttw install /path/to/TTW.mpi --fallout3 /path/to/Fallout3 --new-vegas /path
 raul ttw install /path/to/other.mpi --folder /path/to/output \
   --location "TEXTURE SOURCE=/path/to/downloaded/textures"
 
-# Continue an install that was cancelled (Ctrl+C) or interrupted
-raul ttw install /path/to/TTW.mpi --resume
+# Continue an install that was cancelled (Ctrl+C) or interrupted, with the options that it began with
+raul ttw install /path/to/TTW.mpi --folder /path/to/output --resume
 
 # Check a package and the game copies without writing anything
 raul ttw inspect /path/to/TTW.mpi
 raul ttw install /path/to/TTW.mpi --dry-run
 
-# Does a folder hold an install that did not finish? (exit 3 when it does)
+# Does a folder hold an install that did not finish? (exit 3 when it does, and when a game copy is missing)
 raul ttw verify --folder /path/to/output
 
 # Every file of the package, for a look at its parts
@@ -92,9 +92,9 @@ reports `ttwright-events` while it runs. It never looks for game copies: pass ev
 | `success` | installed |
 | `failed` | see `error.code` |
 | `unsupported` | `unsupported_feature` or `unsupported_version`; no files were installed |
-| `cancelled` | cancelled; `--resume` continues |
+| `cancelled` | cancelled; a call with `resume` continues |
 
-`raul ttw install` ends with 0 when it is installed, 2 when it was refused before anything was written, 3 for a damaged package
+`raul ttw install` ends with 0 when it is installed, 2 when something is missing or not supported, 3 for a damaged package
 or a game copy that is not the expected one, 4 when it failed or was stopped, and 5 for a wrong command line.
 
 The error codes are stable: `usage`, `mpi_not_found`, `mpi_invalid`, `not_a_package`, `manifest_missing`, `manifest_invalid`,

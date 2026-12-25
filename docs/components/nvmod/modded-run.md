@@ -15,7 +15,8 @@ only read.
 2. Install or import your mods and make a profile (`raul instance import-mo2`, `raul mods install`, `raul profile create`).
 3. Order the plugins: `raul sort`. nv-rs orders by file time and this
    sets the times.
-4. Name the program to start with `--viewer <path>`, or in `NV_VIEWER`, in steps 5 and 6.
+4. Name the program to start with `--viewer <path>`, or in `NV_VIEWER`, in steps 5 and 6. There `--instance` takes the folder
+   of the Instance, not its name.
 5. See the plan: `raul-legacy run nv-rs --instance <dir> --viewer <path> --dry-run`. It names the viewer, the run folder, the user data, the
    environment and the log, and writes nothing.
 6. Start: `raul-legacy run nv-rs --instance <dir> --viewer <path> --wait` (without `--wait` the Instance stays locked until the game ends).

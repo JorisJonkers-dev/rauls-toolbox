@@ -58,7 +58,7 @@ raul sort check --masterlist <masterlist.yaml> --plugins <plugins.txt> --data <D
 * `--userlist`: a userlist merged over the masterlist.
 * `--prelude`: a file that replaces the masterlist's `prelude:` section.
 * `--language`: a language for the message texts, most wanted first. It can be given more than once.
-* `--json`: one document for programs instead of text. `raul schema "sort check"` prints its JSON Schema.
+* `--json`: one document for programs instead of text. `raul schema sort_check` prints its JSON Schema.
 
 It prints, for every installed plugin of the load order that has something to report:
 
@@ -76,7 +76,7 @@ undefined groups count too). `2`: an input that cannot be read. `5`: a wrong com
 
 ## What it does NOT do
 
-* Nothing here writes `plugins.txt`, `loadorder.txt` or anything else. `sort` (command line and library) sorts: it is a
+* The library, `raul sort files` and `raul sort check` write no `plugins.txt`, no `loadorder.txt` and nothing else; only `raul sort` writes, after it asked. `sort` (command line and library) sorts: it is a
   port of libloot's plugin graph (masters, `req`, `after`, groups, record overlap, archive (BSA) overlap, tie-breaks),
   and `dirty` / `clean` CRCs are compared with the installed files. What is ported and what is not is listed in
   [COMPATIBILITY.md](COMPATIBILITY.md).

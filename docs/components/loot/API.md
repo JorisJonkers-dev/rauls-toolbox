@@ -258,7 +258,7 @@ The messages LOOT's application generates when it checks an install are returned
 
 ## Minimal-change sort
 
-`SortOptions::with_mode(SortMode::MinimalChange)` (`raul sort --mode minimal`) is for an order that is already valid
+`SortOptions::with_mode(SortMode::MinimalChange)` (`--mode minimal` of `raul sort` and `raul sort files`) is for an order that is already valid
 for the game but not LOOT-sorted, for example a mod manager's own order. The full sort reorders plugins that no rule
 relates, by the order it was given and by record overlap; this mode keeps the given order wherever no hard constraint is
 violated and moves the fewest plugins that fix the violations. The default mode, the order it returns and the JSON of a
@@ -296,7 +296,7 @@ same against libloot itself on synthetic worlds (see [ORACLE.md](ORACLE.md)).
 Each move has a reason: the class of the first violated constraint that forced it, in the order of the classes
 (hardcoded, master-flag, header-master, req, after, group), a directly stated constraint before one that follows from a
 chain (`indirect`), and `other`, the plugin on the other side. `from` and `to` are positions among the installed plugins.
-The JSON has two more keys, `mode` (`minimal`) and `moves`, only for this mode.
+The JSON of the feature `serde` has two more keys, `mode` (`minimal`) and `moves`, only for this mode.
 `SortMode` and `MoveReason` are `#[non_exhaustive]`.
 
 ## Guarantees
@@ -358,7 +358,7 @@ not change, but `PluginResult` and `SortOutput` (both `#[non_exhaustive]`) gaine
 With the cargo feature `serde` a `SortOutput` writes itself as JSON, with keys such as `sorted`, `plugins`, `rules`,
 `explanations` and `hard_violations`. The example `sort_json` prints it for the comparison with libloot
 ([ORACLE.md](ORACLE.md)). It carries no version. `raul sort check --json` and `raul sort files --json` have a form of their own:
-`raul schema "sort check"` prints the JSON Schema.
+`raul schema sort_check` and `raul schema sort_files` print the JSON Schemas.
 
 ## Helpers for a mod manager
 

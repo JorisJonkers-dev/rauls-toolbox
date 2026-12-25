@@ -45,7 +45,8 @@ raul instance trash                                      # the size of the trash
 raul --help                                              # every command
 ```
 
-They work on the current Instance; `--instance <name>` names another one.
+They work on the current Instance; `--instance <name>` names another one. A command that changes something asks first;
+`--yes` does not ask, and `--dry-run` only shows.
 
 What a change removes or replaces (a removed Mod, a deleted Profile with its Staging tree, a replaced folder, a
 forgotten download, files of Overwrite) is not deleted at once: it moves to `.nvmod/trash` in the Instance, so

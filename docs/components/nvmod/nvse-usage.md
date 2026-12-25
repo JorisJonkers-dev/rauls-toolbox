@@ -52,7 +52,7 @@ was installed there. Without it, or without `--names`, every row is `unchecked`.
 
 `--names <file>` has one `opcode<TAB>name` per line, the opcode in hex with or without `0x`. Lines starting with `#`,
 lines that do not parse, empty names and extra columns are ignored. When a file names an opcode twice, the first name is
-shown, and each of them counts for the status.
+shown, and the command is `built` when nv-rs has one of the names.
 
 Exit codes follow the other commands: 0 done, 2 refused (Instance, Profile, Staging tree or the
 list of names not readable), 5 command line not understood. A plugin that cannot be read, or only in part, is named and
@@ -60,4 +60,4 @@ does not stop the scan.
 
 The `--json` output has `capabilities` (`used`, `missing` or `invalid`), the counts of plugins and scripts, and `commands`,
 a list sorted by `calls` (most first) of `{opcode, extender, name, in_nv_rs, calls, plugins}`; `in_nv_rs` is the status.
-`raul schema "inspect nvse-usage"` prints its JSON Schema.
+`raul schema inspect_nvse_usage` prints its JSON Schema.

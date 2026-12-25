@@ -356,7 +356,7 @@ Formats not yet placed (fonts, audio, video, lip, SpeedTree, FaceGen) get a crat
 
 **`nvmod-`** (seed: nvmod-rs, 25 crates): `-core`, `-api`, `-contract`, `-instance`, `-profile`, `-install` (FOMOD), `-downloads`, `-deploy` (writes the VFS view to disk, only for engines that need placed files), `-conflicts` (file and record view), `-sort` (the job that sorts a profile: loot-rs, journal, file times), `-saves`, `-backup`, `-journal`, `-mo2`, `-modlist`, `-compat` (verdicts), `-plan` (profile to LaunchPlan), `-catalog`, `-doctor`, `-testkit`. No `nvmod-vortex`: no Vortex code exists.
 
-**`raul-`**: `raul` (binary), `-cli`, `-desktop` (the window: `apps/raul-desktop/`, a workspace of its own around the front end `apps/raul-ui/`; every GUI action is a CLI command), `-jobs` (orchestration through `-api` crates), `-setup`, `-bench`, `-update`, `-contract`, `-systest`, `-store-steam` (steamroom, SteamCMD), `-store-gog` (lgogdownloader, innoextract), and one crate per engine adapter so the adapters do not become a hotspot: `-engine-nvengine`, `-engine-nvrs` (nv-rs releases), `-engine-original` (the original game, optionally with New Vegas RTX).
+**`raul-`**: `raul` (binary), `-cli`, `-mcp` (the tool server), `-job` (the types of the job registry), `-engine` (one trait for every engine), `-modlist`, `-desktop` (the window: `apps/raul-desktop/`, a workspace of its own around the front end `apps/raul-ui/`; every GUI action is a CLI command), `-jobs` (orchestration through `-api` crates), `-setup`, `-bench`, `-update`, `-contract`, `-systest`, `-store-steam` (steamroom, SteamCMD), `-store-gog` (lgogdownloader, innoextract), and one crate per engine adapter so the adapters do not become a hotspot: `-engine-nvengine`, `-engine-nvrs` (nv-rs releases), `-engine-original` (the original game, optionally with New Vegas RTX).
 
 **`nvengine-`**
 
@@ -385,12 +385,13 @@ There is no engine API crate. Ported pieces meet the engine through `nvsim` host
 
 ### 8.4 Workspaces and lock files
 
-There are two Cargo workspaces in one repository.
+There are three Cargo workspaces in one repository.
 
 | Workspace | Contains | Lock |
 | --- | --- | --- |
 | Root | Every Bevy-free crate: `crates/`, `xtask/` | Cargo.lock |
 | engine/ | `nvengine-*`. Path-depends on root crates. | engine/Cargo.lock |
+| apps/raul-desktop/ | The window of Raul. Path-depends on root crates. | apps/raul-desktop/Cargo.lock |
 
 Reason: the format, simulation and manager crates and their CI never compile Bevy. Measured lock sizes show the isolation is real: the old toolbox root lock has 394 packages and its nested GUI lock 795; NVForever has 627 in its root lock and 906 in its engine lock.
 
@@ -673,7 +674,7 @@ Rules for every agent, stated in `AGENTS.md`: always run `mise exec -- cargo …
 
 ### 12.4 Worktrees: `cargo xtask agent`
 
-Worktrees live outside the repository, next to the clone: `<parent>/worktrees/<clone>/<name>/` for a clone at `<parent>/<clone>` (changed 2026-12-24; first `.claude/worktrees/` inside the clone). `--worktrees <folder>` names another folder. The command does this from #96 on; until then it still makes them in `.claude/worktrees/`. The branch name comes from the claim (section 16): `<type>/<issue>-<slug>`.
+Worktrees live outside the repository, next to the clone: `<parent>/worktrees/<clone>/<name>/` for a clone at `<parent>/<clone>` (changed 2026-12-24; first `.claude/worktrees/` inside the clone). `--worktrees <folder>` names another folder. The branch name comes from the claim (section 16): `<type>/<issue>-<slug>`.
 
 `cargo xtask agent new <name> [--base <ref>]`:
 

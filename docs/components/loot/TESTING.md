@@ -11,7 +11,7 @@ cargo xtask check loot --only test  # the tests only
 
 The rules for tests in this repository are in [docs/testing.md](../../testing.md). This page lists what the tests of loot
 check. It came with the code from the repository `loot-rs`: the counts, the coverage table and the measurements are from
-there and were not counted again. The tests of the readers in `nvdata-*` run with `cargo xtask check nvdata`.
+there. Only the rows of the golden cases, the commands, the resource limits, the real data and the fuzz targets were counted again. The tests of the readers in `nvdata-*` run with `cargo xtask check nvdata`.
 
 ## Inventory
 
@@ -63,7 +63,8 @@ explore other cases locally.
 
 `crates/loot-api/tests/golden_check/<case>/` holds `masterlist.yaml`, `plugins.txt`, `data.txt` (the `Data` directory to build: synthetic
 plugins and small files), optional `args`, `covers.toml` (the features that the case shows) and
-`expected.txt`. `UPDATE_GOLDEN=1 cargo nextest run -p loot-api --test golden` rewrites the expected files; read the diff, because a golden file
+`expected.txt`. `UPDATE_GOLDEN=1 cargo nextest run -p loot-api --test golden` rewrites the expected files, also those of
+`golden_sort/<case>/`, which has the same files; read the diff, because a golden file
 is a claim about LOOT's rules.
 
 | Rule kind | Cases |

@@ -7,6 +7,7 @@ tool that must never hold game data. It came with the code from the repository `
 ```sh
 cargo xtask check lodwright              # format, clippy, tests and the rules for the lodwright crates
 cargo xtask check lodwright --only test  # the tests only
+cargo xtask check raul                   # the crates of raul, with the tests of `raul lod`
 ```
 
 ## The rule
