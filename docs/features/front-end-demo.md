@@ -17,7 +17,7 @@ They talk to Raul's jobs, and in the demo a stand-in in the browser plays made-u
 
 ## How to use it
 
-Open the demo file, or run the package in its folder:
+Open [the site](site.md) at Live demo, or run the package in its folder:
 
 ```
 cd apps/raul-ui
@@ -53,7 +53,6 @@ An example: open Commands, click `raul logs`, switch Follow on and press Start. 
 - The made-up `raul logs` cannot filter or count; it says so when you ask.
 - The keyboard shortcuts and the test situations panel show the mock data only.
 - The screens hold no game content and no picture made from game data. The place pictures are drawn vector scenes.
-- The page for the site (Home, Progress, Roadmap, Guide, Live demo, Download) is not built yet.
 
 ## Where it lives
 

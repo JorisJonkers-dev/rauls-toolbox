@@ -8,16 +8,21 @@ import { renderToString } from 'vue/server-renderer'
 import { collect, EXAMPLE } from '../../../scripts/site'
 import { SITE } from '../data'
 import CapabilityPage from './CapabilityPage.vue'
+import DemoPage from './DemoPage.vue'
 import DownloadPage from './DownloadPage.vue'
+import GuideIndexPage from './GuideIndexPage.vue'
+import GuidePage from './GuidePage.vue'
+import HomePage from './HomePage.vue'
 import ProgressPage from './ProgressPage.vue'
 import RoadmapPage from './RoadmapPage.vue'
 
-const example = collect(EXAMPLE, true)
+const example = collect(EXAMPLE, EXAMPLE, true)
 const nothing: SiteData = {
   madeUp: false,
   progress: null,
   roadmap: null,
   releases: [],
+  guide: [],
   files: [],
 }
 
@@ -110,4 +115,46 @@ it('the newest release of a product is open, with its files', async () => {
   assert.equal(page.match(/<details[^>]* open/g)?.length, 1)
   assert.match(page, /raul-linux\.tar\.gz<\/a> <span class="s-quiet">12\.3 MB/)
   assert.match(page, /This release has no file to download\./)
+})
+
+it('the first page leads on, with and without data', async () => {
+  const empty = await draw(HomePage, nothing)
+  assert.match(empty, /There is no release yet/)
+  assert.doesNotMatch(empty, /How far it is|What comes next/)
+  const page = await draw(HomePage, example)
+  assert.doesNotMatch(page, /There is no release yet/)
+  assert.match(page, /href="#\/progress\/raul"/)
+  assert.match(page, /<b>Raul 0\.2<\/b>/)
+  assert.doesNotMatch(page, /Raul 0\.3/)
+})
+
+it('the guide lists its pages in their groups', async () => {
+  assert.match(await draw(GuideIndexPage, nothing), /There is no page yet\./)
+  const page = await draw(GuideIndexPage, example)
+  assert.ok(page.indexOf('Start here') < page.indexOf('href="#/guide/profiles"'))
+  assert.ok(page.indexOf('For mod authors and contributors') < page.indexOf('href="#/guide/trash"'))
+  assert.doesNotMatch(page, /How to write a page/)
+})
+
+it('a page of the guide is drawn as text, with links that lead somewhere', async () => {
+  assert.match(await draw(GuidePage, example, { name: 'gone' }), /This page does not exist/)
+  const page = await draw(GuidePage, example, { name: 'profiles' })
+  for (const words of [
+    '<h1>Profiles</h1>',
+    '<h2 id="t-how-to-use-it">How to use it</h2>',
+    'an empty Profile, &lt;name&gt; in quotes',
+    '<ol><li><p>Make a Profile.</p></li>',
+    '<th scope="col">Command</th>',
+    '<blockquote><p>A quote holds text of its own.</p></blockquote>',
+    'href="#/guide/trash"',
+    'href="https://github.com/JorisJonkers-dev/rauls-toolbox/blob/main/docs/adr/README.md"',
+    '&lt;b onclick=&quot;alert(1)&quot;&gt;not bold&lt;/b&gt;, and no link.',
+  ]) {
+    assert.ok(page.includes(words), words)
+  }
+  assert.doesNotMatch(page, /<b onclick|javascript:/)
+})
+
+it('the demo stands in a frame of the site itself', async () => {
+  assert.match(await draw(DemoPage, nothing), /<iframe src="\.\/demo\/"/)
 })

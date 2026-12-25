@@ -11,7 +11,7 @@
     "dev": "vite --mode demo",
     "dev:site": "vite --mode site-example --open /site.html",
     "build": "vue-tsc --noEmit && vite build --mode demo && vite build --mode judge && vite build --mode gallery && vite build --mode site-example && node scripts/check-site.ts dist/site-example",
-    "build:site": "vite build --mode site && node scripts/check-site.ts dist/site",
+    "build:site": "vite build --mode demo && vite build --mode site && node scripts/check-site.ts dist/site",
     "lint": "eslint . --max-warnings 0",
     "lint:fix": "eslint . --fix",
     "typecheck": "vue-tsc --noEmit",

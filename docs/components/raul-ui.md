@@ -19,10 +19,11 @@ The Vue front end of Raul ([ADR 0052](../adr/0052-raul-desktop-app-with-a-shared
 | `src/site/` | The site: its frame, its pages and parts, its look (`site.css`), and made-up data for the checks (`example/`) |
 | `src/bridge.ts`, `src/mock.ts`, `src/legacy.ts` | Behind `made-up.ts`: the click and input handlers, the made-up state, and its types |
 | `src/shell.ts`, `src/tour.ts`, `src/App.vue`, `src/main.ts` | The app shell, the Play button and sidebar data, the guided-tour hook |
-| `flows/` | The flows of the demo in a browser: the checks, the driver of the browser and the server |
+| `flows/` | The flows of the demo and of the site in a browser: the checks, the driver of the browser and the server |
 | `scripts/check-components.ts` | Part of `pnpm check`: every shared component is exported, shown in the gallery and used; class names are the component's own |
 | `scripts/gen-types.ts`, `schema-types.ts` | `pnpm types`, and the other part of `pnpm check`: `jobs.gen.ts` fits `jobs.json` |
-| `scripts/site.ts` | Puts the data of the site into its page: the folder in `SITE_DATA`, or the made-up data |
+| `scripts/site.ts` | Puts the data of the site into its page: the folder in `SITE_DATA`, or the made-up data; and the demo next to it |
+| `scripts/guide.ts`, `markdown.ts` | Make the guide from the Markdown of the repository: a tree of texts, never HTML. Notes of a release go the same way |
 | `scripts/check-site.ts`, `site-rules.ts` | Reads a built site and refuses whatever would ask another host for something, and a link to a file that is not there |
 | `scripts/test.ts` | `pnpm test`: runs every `*.test.ts` with the test runner of Node, loaded through Vite |
 
@@ -59,7 +60,9 @@ When a job is added or its request or outcome changes:
 
 `site.html` is the page of the site and `src/site/main.ts` its entry. The build writes the data into the page as a block of
 JSON, so nothing is loaded after it and no page has a state for that. `data.ts` has the types of the documents; `scripts/site.ts`
-reads them and stops when one has another form. The address of a page stands after the `#` (`route.ts`), so the pages that tally
+reads them and stops when one has another form. The guide is a part of that data: `scripts/markdown.ts` reads the Markdown at build
+time, and `parts/MarkdownText.ts` draws its tree. It is our own reader of under 400 lines and not a package, because it has to know only what
+our pages use, and it cannot put out HTML. The address of a page stands after the `#` (`route.ts`), so the pages that tally
 writes keep their own addresses in the same folder. The pages use the tokens and some components of `src/ui/`; `site.css` adds
 light colours, because the window of Raul is dark only.
 
@@ -69,8 +72,8 @@ policy that names no other host.
 ## The flows
 
 `flows/demo.flow.ts` does what [the page of the demo](../features/front-end-demo.md) promises, with the mouse and the keyboard in a
-browser: it is the acceptance test of the front end. After each flow it also checks that the page logged no error and asked no
-other host for anything. `pnpm flows` runs them on what `pnpm build` made, in about 15 seconds; `pnpm verify` does not.
+browser: it is the acceptance test of the front end. `flows/site.flow.ts` opens the pages of the site with made-up data. After each flow it also checks that the page logged no error and asked no
+other host for anything. `pnpm flows` runs them on what `pnpm build` made, in about 20 seconds; `pnpm verify` does not.
 
 The browser is a Firefox that is on the machine already, started without a window. `flows/browser.ts` drives it through WebDriver
 BiDi, a standard that Firefox speaks itself, over the WebSocket of Node. So there is no package for it and no download. Set
@@ -83,7 +86,7 @@ only.
 - A page reaches Raul through `src/service` only. The lint refuses a page that imports the mock, `bridge.ts` or the desktop shell, or that calls `fetch`.
 - Made-up state comes from `src/made-up.ts`, so the import shows what is not real yet. A page stops importing it when its jobs exist.
 - The package holds no game art, no picture made from game data and no screenshot. Icons are drawn in code; the UI font is named, not bundled.
-- The package is self-contained: nothing outside `apps/raul-ui/` is read by a build or a check, but for the data of the real site (`pnpm build:site`). That is why it holds a copy of what `raul schema` prints.
+- The package is self-contained: nothing outside `apps/raul-ui/` is read by a build or a check, but for the data and the guide of the real site (`pnpm build:site`). That is why it holds a copy of what `raul schema` prints.
 
 ## Commands
 

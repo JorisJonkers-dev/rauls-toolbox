@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /* The words of the site. For progress they are those of the pages that tally writes (crates/tally/docs/SITE.md): somebody who
    comes from one to the other reads the same thing. */
-import type { Counts, Feature, FeatureSet, Stage } from './data'
+import type { Block, Counts, Feature, FeatureSet, GuidePage, Inline, Stage } from './data'
 
 /* from what is not there to what is proven, the order of a legend and of a table */
 export const STAGES: readonly Stage[] = [
@@ -94,4 +94,40 @@ export function size(bytes: number): string {
   return `${unit && value < 100
     ? value.toFixed(1)
     : Math.round(value)} ${units[unit]}`
+}
+
+/* the words of a line without its links and marks */
+export function plain(inlines: Inline[]): string {
+  return inlines.map((one) => typeof one === 'string'
+    ? one
+    : one.is === 'code'
+      ? one.text
+      : plain(one.in)).join('')
+}
+
+function wordsOf(one: Block): string {
+  switch (one.is) {
+    case 'heading':
+    case 'paragraph':
+      return plain(one.in)
+    case 'code':
+      return one.text
+    case 'list':
+      return one.items.flat().map(wordsOf).join('\n')
+    case 'table':
+      return [one.head, ...one.rows].flat().map(plain).join('\n')
+    case 'quote':
+      return one.in.map(wordsOf).join('\n')
+    case 'line':
+      return ''
+  }
+}
+
+/* everything that a page of the guide says, in small letters, to search in */
+export function textOf(page: GuidePage): string {
+  return [
+    page.title,
+    plain(page.summary),
+    ...page.text.map(wordsOf),
+  ].join('\n').toLowerCase()
 }

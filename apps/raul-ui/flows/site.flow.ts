@@ -1,0 +1,110 @@
+// SPDX-License-Identifier: GPL-3.0-only
+/* The flows of the site (docs/features/site.md), on its build with made-up data. */
+import type { Served } from './serve.ts'
+import assert from 'node:assert/strict'
+import { after, afterEach, before, it } from 'node:test'
+import { Browser } from './browser.ts'
+import { serve } from './serve.ts'
+
+const PAGES = [
+  '',
+  'progress',
+  'progress/raul',
+  'progress/raul/mods',
+  'roadmap',
+  'guide',
+  'guide/profiles',
+  'demo',
+  'download',
+]
+
+let site: Served
+let browser: Browser
+before(async () => {
+  site = await serve('dist/site-example')
+  browser = await Browser.open()
+})
+after(async () => {
+  await browser?.close()
+  await site?.close()
+})
+
+/* no page has a fault, and none makes the browser ask another host for anything */
+afterEach(() => {
+  assert.deepEqual(browser.errors.splice(0), [])
+  assert.deepEqual(browser.askedElsewhere(site.url), [])
+})
+
+it('every section opens from the header, under a title of its own', async () => {
+  await browser.go(site.url)
+  await browser.shows('Mods and a new engine', 'h1')
+  const titles = new Set([await browser.run(() => document.title)])
+  for (const section of [
+    'Progress',
+    'Roadmap',
+    'Guide',
+    'Live demo',
+    'Download',
+  ]) {
+    await browser.click('.s-head nav a', section)
+    await browser.shows(section, 'h1')
+    await browser.shows(section, '.s-head [aria-current]')
+    titles.add(await browser.run(() => document.title))
+  }
+  assert.equal(titles.size, 6)
+  await browser.click('.s-brand')
+  await browser.shows('Mods and a new engine', 'h1')
+})
+
+it('no page is wider than its window, wide or narrow, light or dark', async () => {
+  for (const [scheme, width] of [
+    ['dark', 1280],
+    ['dark', 390],
+    ['light', 1280],
+    ['light', 390],
+  ] as const) {
+    const window = await Browser.open({ scheme, width })
+    try {
+      for (const page of PAGES) {
+        await window.go(`${site.url}#/${page}`)
+        await window.until(`the page ${page} is there`, (hash) => location.hash === hash && !!document.querySelector('h1')
+          && [
+            ...document.querySelectorAll('iframe'),
+          ].every((frame) =>
+            !frame.offsetParent || !!frame.contentDocument?.querySelector('[data-act="nav"]')), `#/${page}`)
+        assert.ok(await window.run(() => document.documentElement.scrollWidth <= innerWidth), `${page} at ${width}`)
+        await window.keep([
+          'site',
+          ...page.split('/'),
+          scheme,
+          width,
+        ].filter(Boolean).join('-'))
+      }
+      assert.deepEqual(window.errors, [])
+      assert.deepEqual(window.askedElsewhere(site.url), [])
+    } finally {
+      await window.close()
+    }
+  }
+})
+
+it('a link in the guide opens the page at its heading, and the search finds a word in the text', async () => {
+  await browser.go(`${site.url}#/guide/profiles`)
+  await browser.click('main a', 'the limits')
+  await browser.until('the heading is in sight', () => {
+    const at = document.getElementById('t-limits-and-known-faults')?.getBoundingClientRect()
+    return !!at && at.top >= 0 && at.bottom <= innerHeight
+  })
+  await browser.click('main a', 'Guide')
+  await browser.shows('The trash')
+  await browser.click('main input')
+  await browser.type('second')
+  await browser.until('one page is left', () => document.querySelectorAll('.s-pages a').length === 1)
+  await browser.shows('Profiles', '.s-pages')
+})
+
+it('the demo runs inside the site', async () => {
+  await browser.go(`${site.url}#/demo`)
+  await browser.until('the window of Raul is drawn', () =>
+    !!document.querySelector('iframe')?.contentDocument?.querySelector('[data-act="nav"]'))
+})

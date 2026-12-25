@@ -32,16 +32,17 @@ it('files that are missing or empty are data that nobody wrote yet', () => {
     progress: null,
     roadmap: null,
     releases: [],
+    guide: [],
     files: [],
   }
-  assert.deepEqual(within({}, (folder) => collect(folder, false)), none)
+  assert.deepEqual(within({}, (folder) => collect(folder, folder, false)), none)
   const empty = { 'roadmap.json': '', 'releases.json': '[]\n', 'progress/progress.json': '\n' }
-  assert.deepEqual(within(empty, (folder) => collect(folder, false)), none)
+  assert.deepEqual(within(empty, (folder) => collect(folder, folder, false)), none)
 })
 
 it('the pages and pictures of tally are listed, its data is not', () => {
   const files = { 'progress/index.html': '', 'progress/raul/trend-dark.svg': '', 'progress/history.json': '{}' }
-  assert.deepEqual(within(files, (folder) => collect(folder, false).files), ['progress/index.html', 'progress/raul/trend-dark.svg'])
+  assert.deepEqual(within(files, (folder) => collect(folder, folder, false).files), ['progress/index.html', 'progress/raul/trend-dark.svg'])
 })
 
 it('data in another form stops the build', () => {
@@ -51,8 +52,8 @@ it('data in another form stops the build', () => {
     { 'progress/progress.json': '{}' },
     { 'releases.json': '{}' },
   ]
-  for (const files of wrong) assert.throws(() => within(files, (folder) => collect(folder, false)), JSON.stringify(files))
-  assert.throws(() => collect(join(EXAMPLE, 'gone'), false), /there is no folder/)
+  for (const files of wrong) assert.throws(() => within(files, (folder) => collect(folder, folder, false)), JSON.stringify(files))
+  assert.throws(() => collect(join(EXAMPLE, 'gone'), EXAMPLE, false), /there is no folder/)
 })
 
 it('the real site is never built with made-up data', () => {

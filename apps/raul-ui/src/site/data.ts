@@ -80,6 +80,36 @@ export interface Roadmap {
   tracks: { id: string; title: string; not_planned: number; without_version: number }[]
 }
 
+/* the text of the guide and of notes: a tree of texts that scripts/markdown.ts makes of Markdown when the site is built */
+export type Inline
+  = | string
+    | { is: 'code'; text: string }
+    | { is: 'strong' | 'em' | 'plain'; in: Inline[] }
+    | { is: 'link'; href: string; in: Inline[] }
+
+export type Block
+  = | { is: 'heading'; level: number; id: string; in: Inline[] }
+    | { is: 'paragraph'; in: Inline[] }
+    | { is: 'code'; text: string }
+  /* from: the first number, or null for a list with dots */
+    | { is: 'list'; from: number | null; items: Block[][] }
+    | { is: 'table'; head: Inline[][]; rows: Inline[][][] }
+    | { is: 'quote'; in: Block[] }
+    | { is: 'line' }
+
+/* a page of the guide; its name is the last part of its address */
+export interface GuidePage {
+  name: string
+  title: string
+  summary: Inline[]
+  text: Block[]
+}
+
+export interface GuideGroup {
+  title: string
+  pages: GuidePage[]
+}
+
 export interface Release {
   tag: string
   title: string
@@ -87,7 +117,7 @@ export interface Release {
   version?: string
   prerelease: boolean
   date: string
-  notes: string
+  notes: Block[]
   files: { name: string; bytes: number; url: string; digest?: string }[]
 }
 
@@ -98,6 +128,7 @@ export interface SiteData {
   progress: Progress | null
   roadmap: Roadmap | null
   releases: Release[]
+  guide: GuideGroup[]
   /* what tally wrote next to its data: its own pages and its pictures */
   files: string[]
 }

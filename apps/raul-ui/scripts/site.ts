@@ -2,17 +2,22 @@
 /* Puts the data of the site into its page: a plugin for `vite build --mode site` and `--mode site-example`.
 
    `site` is the real one. It reads the folder in SITE_DATA, which `cargo xtask tally site` and `cargo xtask site-data` wrote,
-   and stops without it, so made-up numbers are never published. `site-example` takes the made-up data of this package. */
+   and stops without it, so made-up numbers are never published. Its guide is the Markdown of this repository. `site-example`
+   takes the made-up data and the made-up guide of this package. Both take the demo that `--mode demo` built before. */
 import type { Plugin } from 'vite'
 import type { Progress, Release, Roadmap, SiteData } from '../src/site/data'
 import { cpSync, existsSync, globSync, readFileSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import process from 'node:process'
 import { DATA_ID } from '../src/site/data.ts'
+import { guide, notes } from './guide.ts'
 
 const ROOT = new URL('..', import.meta.url).pathname
 /* the made-up data, in the same places as the real one */
 export const EXAMPLE = join(ROOT, 'src/site/example')
+const REPOSITORY = join(ROOT, '../..')
+/* the demo, one file with everything in it */
+const DEMO = join(ROOT, 'dist/index.html')
 
 /* The rule that a visitor's browser asks no other host, said to the browser itself. A style may stand in the page, because Vue
    sets the width of a bar there; a script may not. */
@@ -47,15 +52,20 @@ function inForm<T extends { schema: string }>(document: unknown, schema: string)
   return found
 }
 
-export function collect(folder: string, madeUp: boolean): SiteData {
+/* everything the pages show: the data of a folder, and the guide of a repository */
+export function collect(folder: string, repository: string, madeUp: boolean): SiteData {
   if (!existsSync(folder) || !statSync(folder).isDirectory()) throw new Error(`there is no folder ${folder}`)
-  const releases: Release[] | null = JSON.parse(JSON.stringify(read(folder, 'releases.json')))
+  const releases: (Omit<Release, 'notes'> & { notes: string })[] | null = JSON.parse(JSON.stringify(read(folder, 'releases.json')))
   if (releases && !Array.isArray(releases)) throw new Error('the releases are no list')
   return {
     madeUp,
     progress: inForm<Progress>(read(folder, 'progress/progress.json'), 'tally-progress.v1'),
     roadmap: inForm<Roadmap>(read(folder, 'roadmap.json'), 'site-roadmap.v1'),
-    releases: releases ?? [],
+    releases: (releases ?? []).map((release) => ({
+      ...release,
+      notes: notes(release.notes),
+    })),
+    guide: guide(repository),
     files: globSync('progress/**/*.{html,svg}', { cwd: folder }).map((path) => path.replaceAll('\\', '/')).sort(),
   }
 }
@@ -85,7 +95,7 @@ export function site(mode: string): Plugin[] {
         build = config.command === 'build'
       },
       transformIndexHtml() {
-        const data = inPage(collect(folder, !real))
+        const data = inPage(collect(folder, real ? REPOSITORY : EXAMPLE, !real))
         return [
           /* the server of `pnpm dev:site` puts scripts of its own into the page */
           ...(build
@@ -113,6 +123,8 @@ export function site(mode: string): Plugin[] {
       },
       /* the pages and pictures of tally keep their addresses next to the page, and the data can be read by others */
       writeBundle() {
+        if (!existsSync(DEMO)) throw new Error('the site shows the demo: run `vite build --mode demo` first')
+        cpSync(DEMO, join(out, 'demo/index.html'))
         for (const name of ['progress', 'roadmap.json', 'releases.json']) {
           if (existsSync(join(folder, name))) cpSync(join(folder, name), join(out, name), { recursive: true })
         }

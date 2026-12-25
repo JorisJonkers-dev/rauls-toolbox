@@ -4,6 +4,7 @@
 import { computed } from 'vue'
 import { UiEmpty, UiTag } from '../../ui'
 import { useSite } from '../data'
+import { MarkdownText } from '../parts/MarkdownText'
 import { to } from '../route'
 import { day, size } from '../words'
 
@@ -37,7 +38,7 @@ const releases = computed(() => site.releases.map((release, i) => ({
       </li>
     </ul>
     <h3>What is new</h3>
-    <p v-if="!release.notes.trim()" class="s-quiet">Nothing is written down about it.</p>
-    <p v-else class="s-notes">{{ release.notes }}</p>
+    <p v-if="!release.notes.length" class="s-quiet">Nothing is written down about it.</p>
+    <MarkdownText v-else :text="release.notes" :shift="2" />
   </details>
 </template>

@@ -1,13 +1,18 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!-- The frame of the site: the header with its sections, the page of the address, and the foot. -->
 <script setup lang="ts">
-import { computed, nextTick, useTemplateRef, watchEffect } from 'vue'
+import { computed, nextTick, onMounted, useTemplateRef, watchEffect } from 'vue'
 import { UiIcon, UiNotice } from '../ui'
 import { useSite } from './data'
 import CapabilityPage from './pages/CapabilityPage.vue'
+import DemoPage from './pages/DemoPage.vue'
 import DownloadPage from './pages/DownloadPage.vue'
+import GuideIndexPage from './pages/GuideIndexPage.vue'
+import GuidePage from './pages/GuidePage.vue'
+import HomePage from './pages/HomePage.vue'
 import ProgressPage from './pages/ProgressPage.vue'
 import RoadmapPage from './pages/RoadmapPage.vue'
+import { headingId } from './parts/MarkdownText'
 import MissingPage from './parts/MissingPage.vue'
 import { to, useRoute } from './route'
 
@@ -15,24 +20,37 @@ const REPOSITORY = 'https://github.com/JorisJonkers-dev/rauls-toolbox'
 const SECTIONS = [
   { id: 'progress', title: 'Progress' },
   { id: 'roadmap', title: 'Roadmap' },
+  { id: 'guide', title: 'Guide' },
+  { id: 'demo', title: 'Live demo' },
   { id: 'download', title: 'Download' },
 ]
 
 const site = useSite()
 const main = useTemplateRef<HTMLElement>('main')
 
-/* a new page starts at its top, and a screen reader goes on there */
+/* a new page starts at its top, or at the heading that the address names, and a screen reader goes on there */
 const route = useRoute(() => {
   void nextTick(() => {
-    scrollTo(0, 0)
     main.value?.focus({ preventScroll: true })
+    show()
   })
 })
-const section = computed(() => route.value[0] ?? 'progress')
+function show(): void {
+  const [first, , heading] = route.value
+  const at = first === 'guide' && heading
+    ? document.getElementById(headingId(heading))
+    : null
+  if (at) at.scrollIntoView()
+  else scrollTo(0, 0)
+}
+onMounted(show)
+
+const section = computed(() => route.value[0] ?? '')
 /* what the page of the address is, and what it gets */
 const page = computed(() => {
   const [, first, second, ...more] = route.value
-  if (more.length) return { is: MissingPage, props: {} }
+  const missing = { is: MissingPage, props: {} }
+  if (more.length) return missing
   if (section.value === 'progress') {
     return first && second
       ? {
@@ -44,16 +62,37 @@ const page = computed(() => {
           props: { only: first },
         }
   }
-  if (section.value === 'roadmap' && !first) return { is: RoadmapPage, props: {} }
-  if (section.value === 'download' && !first) return { is: DownloadPage, props: {} }
-  return { is: MissingPage, props: {} }
+  if (section.value === 'guide') {
+    return first
+      ? {
+          is: GuidePage,
+          props: { name: first },
+        }
+      : { is: GuideIndexPage, props: {} }
+  }
+  const single = {
+    '': HomePage,
+    'roadmap': RoadmapPage,
+    'demo': DemoPage,
+    'download': DownloadPage,
+  }[section.value]
+  return single && !first
+    ? { is: single, props: {} }
+    : missing
 })
 const plainPages = computed(() => site.files.includes('progress/index.html'))
 const tools = computed(() => site.files.includes('progress/tooling/index.html'))
 
 watchEffect(() => {
-  const title = SECTIONS.find((one) => one.id === section.value)?.title
-  document.title = [title, "Raul's Toolbox"].filter(Boolean).join(' - ')
+  const [, first, second] = route.value
+  const track = site.progress?.tracks.find((one) => section.value === 'progress' && one.id === first)
+  document.title = [
+    track?.capabilities.find((one) => one.id === second)?.title,
+    track?.title,
+    site.guide.flatMap((group) => group.pages).find((one) => section.value === 'guide' && one.name === first)?.title,
+    SECTIONS.find((one) => one.id === section.value)?.title,
+    "Raul's Toolbox",
+  ].filter(Boolean).join(' - ')
 })
 </script>
 

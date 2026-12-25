@@ -1,21 +1,25 @@
 # SPDX-License-Identifier: GPL-3.0-only
 #
-# The progress site. tally reads the catalogues and the nightly test results, renders reports
-# and this workflow deploys them to GitHub Pages. Nothing is committed and no bot pushes to
-# `main`. The site shows numbers only: no frames, no images made from game data.
-#
-# The build job does nothing, and nothing is deployed, in a checkout without the `tally` crate.
+# The site of the project (docs/features/site.md): what is built, what comes next, the guide, the demo and the releases.
+# Its data is counted and read here and goes into the build. Nothing is committed and no bot pushes to `main`.
 name: Pages
 
 # Not `workflow_run`: that trigger runs with the repository's token and secrets on the result of another
 # workflow and is the one zizmor refuses. A push to `main` and a daily schedule (after the nightly run) take its place;
-# the latest green nightly results are looked up below instead of being handed over by the event.
+# the newest nightly results are looked up below instead of being handed over by the event.
 on:
   push:
     branches: [main]
   schedule:
     - cron: "17 5 * * *"
+  release:
+    types: [published, edited, unpublished, deleted]
   workflow_dispatch:
+    inputs:
+      new-history:
+        description: Start a new history of the counts. The one on the site is lost.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -25,102 +29,140 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
-    name: Render the reports
+  # A release runs this workflow on its tag, and only `main` may deploy. So a release asks for a run on `main`.
+  release:
+    name: Build again for a release
+    if: github.event_name == 'release'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run pages.yml --ref main
+
+  build:
+    name: Build the site
+    if: github.event_name != 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
+      # the results of the nightly run
       actions: read
-    outputs:
-      built: ${{ steps.tally.outputs.present }}
+      # the milestones and the Tasks of the roadmap
+      issues: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - id: tally
-        run: echo "present=${{ hashFiles('crates/tally*/Cargo.toml') != '' }}" >> "$GITHUB_OUTPUT"
-      - if: steps.tally.outputs.present == 'true'
-        uses: ./.github/actions/setup
+      - uses: ./.github/actions/setup
         with:
           cache-key: tally
-      # Test results of the latest green nightly run on `main`, one file per platform. Without one (the first days, or
-      # a red nightly run) the reports show nothing as passing, as for a manual run before.
+      # Its answer names the address of the site.
+      - id: pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+
+      # The newest finished nightly run whose tests ran on all three systems, whatever became of its other jobs: a run is
+      # red for one failed test or for a fuzz target, and its results are still the truth. A run whose tests did not start on
+      # a system has no results of that system. Without such a run nothing counts as tested, and the pages say so.
       - id: nightly
-        if: steps.tally.outputs.present == 'true'
+        name: Find the newest test results
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          id=$(gh run list --workflow nightly.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
-          echo "run=$id" >> "$GITHUB_OUTPUT"
-      - if: steps.tally.outputs.present == 'true' && steps.nightly.outputs.run != ''
+          runs=$(gh run list --workflow nightly.yml --branch main --status completed --limit 20 \
+            --json databaseId --jq '.[].databaseId')
+          for run in $runs; do
+            systems=$(gh api "repos/$GH_REPO/actions/runs/$run/artifacts?per_page=100" \
+              --jq '[.artifacts[] | select((.expired | not) and (.name | startswith("junit-root-")))
+                | .name] | unique | length')
+            if [ "$systems" -ge 3 ]; then
+              echo "The results are those of the nightly run $run."
+              echo "run=$run" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo "::notice title=No test results::none of the last nightly runs has the results of all three systems"
+      - if: steps.nightly.outputs.run != ''
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: junit-*
           path: junit
           run-id: ${{ steps.nightly.outputs.run }}
           github-token: ${{ github.token }}
-      # One results file for all catalogues: every junit file of the nightly run, with the platform it ran on.
-      # With no green nightly run there are no results, so the reports then show nothing as passing.
-      - name: Ingest the test results
-        if: steps.tally.outputs.present == 'true'
+
+      # The counts of every day so far stand on the site that is live now, and nowhere else. A site that is there without
+      # them starts a new series. Any other answer stops this run, and the site stays as it is: a day that is lost does not
+      # come back. The input `new-history` is the way out when there is no site, or when its history cannot be read.
+      - name: Fetch the history of the counts
+        env:
+          SITE: ${{ steps.pages.outputs.base_url }}
+          NEW: ${{ inputs.new-history }}
         run: |
-          mkdir -p site
+          mkdir -p data
+          if [ "$NEW" = true ]; then
+            echo "::notice title=History::a new one starts today, as this run was asked to"
+            exit 0
+          fi
+          answer() {
+            curl --silent --show-error --location --retry 3 --output "$2" --write-out '%{http_code}' "$SITE/$1?run=$GITHUB_RUN_ID"
+          }
+          code=$(answer progress/history.json history.json)
+          if [ "$code" = 404 ] && [ "$(answer "" /dev/null)" = 200 ]; then
+            rm -f history.json
+            echo "::notice title=History::the site has none yet; a new one starts today"
+          elif [ "$code" != 200 ]; then
+            echo "::error title=History::the site answered $code; run this by hand with new-history to go on without it"
+            exit 1
+          fi
+
+      - name: Count the progress
+        run: |
           for pair in linux:ubuntu-latest windows:windows-latest macos:macos-latest; do
             for workspace in root engine; do
               file="junit/junit-$workspace-${pair#*:}/junit.xml"
               if [ -f "$file" ]; then
-                cargo xtask tally ingest --junit "$file" --os "${pair%%:*}" \
-                  --out site/tally-results.json --append
+                cargo xtask tally ingest --junit "$file" --os "${pair%%:*}" --out results.json --append
               fi
             done
           done
-      - name: Report, one catalogue per product
-        if: steps.tally.outputs.present == 'true'
-        run: |
           # Files that a catalogue reads and a command writes (the ttwright contracts).
           cargo xtask catalogue prepare
-          results=()
-          if [ -f site/tally-results.json ]; then results=(--results site/tally-results.json); fi
-          for catalogue in catalogue/*/; do
-            product=$(basename "$catalogue")
-            # Paths in a catalogue are relative to its root. tally's own is read from its crate.
-            root=.; folder="$catalogue"
-            if [ "$product" = tally ]; then root=crates/tally; folder=../../catalogue/tally; fi
-            for format in md json svg; do
-              cargo xtask tally report --root "$root" --catalogue "$folder" \
-                --format "$format" "${results[@]}" > "site/$product.$format"
-            done
-          done
-      # The front page: without an index.html the address of the site answers 404 although every report is
-      # published. One heading and picture per catalogue, until `tally site` writes the real pages.
-      - name: Front page
-        if: steps.tally.outputs.present == 'true'
-        run: |
-          {
-            echo '<!doctype html><html lang="en"><meta charset="utf-8">'
-            echo '<meta name="viewport" content="width=device-width, initial-scale=1">'
-            echo '<meta name="color-scheme" content="light dark"><title>rauls-toolbox: progress</title>'
-            echo '<body style="font-family:system-ui,sans-serif;max-width:60rem;margin:2rem auto;padding:0 1rem">'
-            echo '<h1>rauls-toolbox: progress</h1>'
-            for picture in site/*.svg; do
-              product=$(basename "$picture" .svg)
-              echo "<h2>$product</h2><p><a href=\"$product.md\">report</a>, <a href=\"$product.json\">data</a></p>"
-              echo "<img src=\"$product.svg\" alt=\"Progress of $product\" style=\"max-width:100%\">"
-            done
-            echo '</body></html>'
-          } > site/index.html
-      - if: steps.tally.outputs.present == 'true'
-        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
-      - if: steps.tally.outputs.present == 'true'
-        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+          known=()
+          if [ -f results.json ]; then known+=(--results results.json); fi
+          if [ -f history.json ]; then known+=(--history history.json); fi
+          cargo xtask tally site --out data --date "$(date --utc +%F)" "${known[@]}"
+
+      - name: Read the roadmap and the releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: cargo xtask site-data --out data --repo "$GITHUB_REPOSITORY"
+
+      # As in .github/actions/front-end: the versions stand in apps/raul-ui/mise.toml, only what the lock file names is
+      # installed, and no script of a package runs. No cache here: what this job builds is published.
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          path: site
+          working_directory: apps/raul-ui
+          install_args: node pnpm
+          cache: false
+      - name: Build the pages
+        working-directory: apps/raul-ui
+        env:
+          SITE_DATA: ${{ github.workspace }}/data
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm build:site
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: apps/raul-ui/dist/site
 
   deploy:
     name: Deploy
     needs: build
-    if: needs.build.outputs.built == 'true'
     runs-on: ubuntu-latest
     permissions:
       pages: write
