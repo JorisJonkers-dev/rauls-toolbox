@@ -2722,6 +2722,7 @@ name = "nvsim-world"
 version = "0.0.0"
 dependencies = [
  "nvbase-discover",
+ "nvdata-land",
  "nvdata-records",
  "nvdata-resolve",
  "nvdata-testkit",

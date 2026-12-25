@@ -6,7 +6,7 @@ use nvdata_records::Value;
 use nvdata_resolve::FormId;
 use nvsim_core::{Form, FormError, FormKind, FormKinds, FormRecord, Forms, HashState, StateHash};
 
-use crate::Position;
+use crate::{Position, Space};
 
 const BASE: [u8; 4] = *b"NAME";
 const POSITION: [u8; 4] = *b"DATA";
@@ -26,13 +26,25 @@ pub struct ReferenceForm {
     pub base: FormId,
     /// Where it was put first.
     pub position: Position,
+    /// What its position counts in: the worldspace or the inner cell in which its plugin has it. Nothing for one that was
+    /// made in play, because nobody says yet where that is, and for one of a plugin that has it in no cell.
+    ///
+    /// Which cell of a worldspace it is in follows from its position alone, also at the start: all persistent references
+    /// of a worldspace are in the one cell that stands for the whole of it (`[documented]` for Oblivion: claim C9 of
+    /// `specs/esm/group-hierarchy.md`).
+    pub space: Option<Space>,
 }
 
-/// A reference that was made in play is state.
+/// A reference that was made in play is state. It has no space.
 impl HashState for ReferenceForm {
     fn hash_state(&self, hash: &mut StateHash) {
-        hash.put(&self.base);
-        hash.put(&self.position);
+        let Self {
+            base,
+            position,
+            space: _,
+        } = self;
+        hash.put(base);
+        hash.put(position);
     }
 }
 
@@ -57,6 +69,8 @@ impl Form for ReferenceForm {
         Ok(Self {
             base: base.ok_or_else(|| wrong(BASE, "names no object"))?,
             position: position(&record.need(POSITION)?)?,
+            // In a damaged plugin the cell can be lost and the worldspace is still known.
+            space: (record.world().map(Space::World)).or(record.cell().map(Space::Inside)),
         })
     }
 }
@@ -82,7 +96,7 @@ fn wrong(subrecord: [u8; 4], reason: impl Into<String>) -> FormError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{Game, id, placed};
+    use crate::testing::{Game, cell, id, placed, small_world};
     use nvdata_testkit::plugin_file::RecordSpec;
 
     #[test]
@@ -105,6 +119,7 @@ mod tests {
         let form = |base, xyz| ReferenceForm {
             base,
             position: Position::new(xyz).unwrap(),
+            space: None,
         };
         assert_eq!(
             reference(id(2, 0x10)),
@@ -148,6 +163,30 @@ mod tests {
         }
         let left: Vec<_> = game.table.ids_of::<ReferenceForm>().collect();
         assert_eq!(left, [id(0, 6)]);
+    }
+
+    #[test]
+    fn a_reference_knows_its_worldspace_or_its_inner_cell() {
+        let near = placed(0x11, 7, [5.0, 5.0, 0.0]);
+        let game = small_world(vec![(cell(0x20, Some([0, 0])), vec![near])]);
+        let space = |local| {
+            let form = game.table.get::<ReferenceForm>(id(0, local)).unwrap();
+            form.space.unwrap()
+        };
+        // The persistent one is in the cell that stands for the whole worldspace.
+        assert_eq!([space(0x11), space(0x12)], [Space::World(id(0, 1)); 2]);
+        assert_eq!(space(0x13), Space::Inside(id(0, 3)));
+    }
+
+    #[test]
+    fn a_reference_whose_cell_is_lost_is_still_in_its_worldspace() {
+        // The group names an object and no cell.
+        let game = small_world(vec![(
+            RecordSpec::new(b"STAT", 0x20),
+            vec![placed(0x11, 7, [0.0; 3])],
+        )]);
+        let form = game.table.get::<ReferenceForm>(id(0, 0x11));
+        assert_eq!(form.unwrap().space, Some(Space::World(id(0, 1))));
     }
 
     #[test]

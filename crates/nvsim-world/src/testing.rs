@@ -5,13 +5,14 @@
 use std::sync::Arc;
 
 use nvdata_resolve::{FormId, LocalId};
+use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
 use nvsim_core::{
     Change, EventLog, EventSeq, FormKinds, FormProblem, FormTable, Origin, Start, Stores, SystemId,
     Tick,
 };
 use nvsim_save::SessionKeys;
-use nvsim_testkit::{Plugin, Plugins, schema};
-pub use nvsim_testkit::{id, object, placed};
+use nvsim_testkit::{CellSpec, Plugin, Plugins, inner_cells, schema, worldspace};
+pub use nvsim_testkit::{cell, id, land_texture, object, placed};
 
 use crate::WorldEvent;
 use crate::stores::positions::{move_reference, place_reference};
@@ -25,7 +26,10 @@ pub struct Game {
 
 impl Game {
     pub fn new(plugins: &[Plugin<'_>]) -> Self {
-        let plugins = Plugins::new(plugins);
+        Self::of(Plugins::new(plugins))
+    }
+
+    fn of(plugins: Plugins) -> Self {
         let mut kinds = FormKinds::new();
         crate::forms::register(&mut kinds);
         let open = |plugin: &_| plugins.open(plugin);
@@ -48,6 +52,24 @@ impl Game {
         crate::stores::register(&mut start);
         start.finish().unwrap()
     }
+}
+
+/// A game of the worldspace 1 with these cells and what is in each. The cell 2 stands for the whole worldspace, the cell 3
+/// is an inner one, and 0x50 is a land texture.
+pub fn small_world(cells: Vec<(RecordSpec, Vec<RecordSpec>)>) -> Game {
+    let cells = cells.into_iter();
+    let cells = cells.map(|(record, held)| CellSpec::new(record, held));
+    let mut stand_in = CellSpec::new(RecordSpec::new(b"CELL", 2), Vec::new());
+    stand_in.persistent = vec![placed(0x12, 7, [-1.0, 4096.0, 0.0])];
+    let world = RecordSpec::new(b"WRLD", 1);
+    let inner = CellSpec::new(cell(3, None), vec![placed(0x13, 7, [0.0; 3])]);
+    let [texture, set] = land_texture(0x50, "made\\sand.dds");
+    let file = PluginFile::new()
+        .group(GroupSpec::top(b"LTEX").record(texture))
+        .group(GroupSpec::top(b"TXST").record(set))
+        .group(inner_cells(vec![inner]))
+        .group(worldspace(world, stand_in, cells.collect()));
+    Game::of(Plugins::from_files(&[("Base.esm", file)]))
 }
 
 /// A log without an event.

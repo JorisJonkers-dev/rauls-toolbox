@@ -44,7 +44,12 @@ pub fn place_reference<E: From<WorldEvent>>(
         return Err(impossible(reason));
     }
     let at = Position::new(xyz).map_err(|error| impossible(error.to_string()))?;
-    let reference = change.make(ReferenceForm { base, position: at })?;
+    let form = ReferenceForm {
+        base,
+        position: at,
+        space: None,
+    };
+    let reference = change.make(form)?;
     change.write(POSITIONS).insert(reference, at);
     let placed = placed::Event {
         reference,
