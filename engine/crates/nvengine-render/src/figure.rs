@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use bevy::ecs::resource::Resource;
-use bevy::math::{Quat, Vec3};
+use bevy::math::{Affine3A, Quat, Vec3};
 
 use crate::frame::InstanceId;
 
@@ -28,8 +28,38 @@ pub struct FigureState {
     pub place: Vec3,
     /// How it is turned. Without a turn it looks along -Z.
     pub rotation: Quat,
-    /// What is seen of somebody without a skin.
+    /// What is seen of somebody without a skin, and of somebody whose skin is not there yet. So whoever has a skin has
+    /// this too.
     pub plain: Arc<[PlainPart]>,
+    /// The skin, for who has files.
+    pub skin: Option<SkinState>,
+}
+
+/// A skeleton in the pose of one frame, and the models that it moves.
+///
+/// Every path is one of the game. A backend reads the files with the `AssetLoader` of `nvengine-assets`, and finds the
+/// bones of a model in the skeleton by their names. A file or a bone that is missing is no reason to show nobody.
+#[derive(Debug, Clone)]
+pub struct SkinState {
+    /// The file with the bones.
+    pub skeleton: Arc<str>,
+    /// The files with the body and the clothes. Without any there is no skin.
+    pub models: Arc<[Arc<str>]>,
+    /// The place of each bone of the skeleton in the figure, in the order of the file and in the pose of this frame. A bone
+    /// that has none is at rest.
+    pub bones: Arc<[Affine3A]>,
+}
+
+impl PartialEq for SkinState {
+    /// Who has the same lists as before is not compared bone by bone.
+    fn eq(&self, other: &Self) -> bool {
+        fn same<T: PartialEq + ?Sized>(one: &Arc<T>, other: &Arc<T>) -> bool {
+            Arc::ptr_eq(one, other) || one == other
+        }
+        same(&self.skeleton, &other.skeleton)
+            && same(&self.models, &other.models)
+            && same(&self.bones, &other.bones)
+    }
 }
 
 /// A part of a plain figure. Parts with one [`Shape`] share it, and a backend uploads it once.
