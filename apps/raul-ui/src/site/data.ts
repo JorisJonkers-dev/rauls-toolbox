@@ -26,6 +26,16 @@ export interface Feature {
   works_another_way?: boolean
   needs_game?: boolean
   reach?: string
+  /* the id of the source its code came from; absent for the project's own work */
+  ported_from?: string
+}
+
+/* the features whose code came from one source, or the project's own work, which has no id and no licence */
+export interface Source {
+  id?: string
+  name: string
+  license?: string
+  counts: Counts
 }
 
 export interface FeatureSet {
@@ -57,6 +67,7 @@ export interface Progress {
   date?: string
   results: boolean
   tracks: Track[]
+  sources?: Source[]
 }
 
 export interface PlannedVersion {

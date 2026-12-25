@@ -3,18 +3,22 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useSite } from '../data'
+import FeatureTable from '../parts/FeatureTable.vue'
 import MissingPage from '../parts/MissingPage.vue'
 import StageBar from '../parts/StageBar.vue'
-import StageMark from '../parts/StageMark.vue'
 import TitleText from '../parts/TitleText.vue'
 import { to } from '../route'
-import { hints, inOrder, nOfM, notes, stageOf } from '../words'
+import { inOrder, nOfM, notes } from '../words'
 
 const p = defineProps<{ track: string; part: string }>()
 const site = useSite()
 const track = computed(() => site.progress?.tracks.find((one) => one.id === p.track))
 const part = computed(() => track.value?.capabilities.find((one) => one.id === p.part))
-const rows = computed(() => inOrder(part.value?.feature_sets ?? []))
+const rows = computed(() => inOrder(part.value?.feature_sets ?? []).map(({ set, feature }) => ({
+  key: `${set.catalogue}.${feature.id}`,
+  feature,
+  place: set.title,
+})))
 </script>
 
 <template>
@@ -34,20 +38,6 @@ const rows = computed(() => inOrder(part.value?.feature_sets ?? []))
       </li>
     </ul>
     <h2>Features</h2>
-    <table class="s-table">
-      <thead>
-        <tr><th scope="col">Feature</th><th scope="col" class="s-wide">Group</th><th scope="col">Stage</th></tr>
-      </thead>
-      <tbody>
-        <tr v-for="{ set, feature } in rows" :key="`${set.catalogue}.${feature.id}`">
-          <th scope="row"><TitleText :title="feature.title" /><small class="s-narrow"><TitleText :title="set.title" /></small></th>
-          <td class="s-wide"><TitleText :title="set.title" /></td>
-          <td>
-            <StageMark :stage="feature.stage" :words="stageOf(feature)" />
-            <small v-for="hint in hints(feature)" :key="hint">{{ hint }}</small>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+    <FeatureTable heading="Group" :rows="rows" />
   </template>
 </template>

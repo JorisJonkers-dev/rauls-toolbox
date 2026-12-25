@@ -7,10 +7,10 @@ import { UiEmpty } from '../../ui'
 import { useSite } from '../data'
 import MissingPage from '../parts/MissingPage.vue'
 import StageBar from '../parts/StageBar.vue'
-import StageMark from '../parts/StageMark.vue'
+import StageLegend from '../parts/StageLegend.vue'
 import TrackCards from '../parts/TrackCards.vue'
 import { to } from '../route'
-import { day, nOfM, notes, STAGE_MEANS, STAGES } from '../words'
+import { day, nOfM, notes } from '../words'
 
 const p = defineProps<{ only?: string | undefined }>()
 const site = useSite()
@@ -19,6 +19,9 @@ const one = computed(() => all.value.find((track) => track.id === p.only))
 const shown = computed(() => one.value
   ? [one.value]
   : all.value)
+
+/* there is something to say about where code came from when a feature has a source */
+const ported = computed(() => site.progress?.sources?.some((source) => source.id !== undefined))
 
 /* the picture that tally draws of the days so far; a new site has none */
 function trend(track: Track, theme: string): string | undefined {
@@ -34,6 +37,7 @@ function trend(track: Track, theme: string): string | undefined {
     <p v-if="!one" class="s-lead">
       What works today. Every number is counted from the list of features and the tests that check them.
     </p>
+    <p v-if="!one && ported"><a :href="to('sources')">Where the code comes from</a></p>
     <UiEmpty v-if="!all.length" text="The progress has not been counted yet." />
 
     <section v-for="track in shown" :key="track.id">
@@ -54,15 +58,7 @@ function trend(track: Track, theme: string): string | undefined {
       </template>
     </section>
 
-    <section v-if="all.length">
-      <h2>What the stages mean</h2>
-      <dl class="s-stages">
-        <div v-for="stage in STAGES" :key="stage">
-          <dt><StageMark :stage="stage" /></dt>
-          <dd>{{ STAGE_MEANS[stage] }}</dd>
-        </div>
-      </dl>
-    </section>
+    <StageLegend v-if="all.length" />
     <p v-if="site.progress && !site.progress.results" class="s-small">No test results yet, so nothing counts as proven.</p>
     <p v-if="site.progress?.date" class="s-small">Counted on {{ day(site.progress.date) }}.</p>
   </template>

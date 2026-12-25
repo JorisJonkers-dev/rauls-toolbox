@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /* The words of the site. For progress they are those of the pages that tally writes (crates/tally/docs/SITE.md): somebody who
    comes from one to the other reads the same thing. */
-import type { Block, Counts, Feature, FeatureSet, GuidePage, Inline, Stage } from './data'
+import type { Block, Capability, Counts, Feature, FeatureSet, GuidePage, Inline, Stage, Track } from './data'
 
 /* from what is not there to what is proven, the order of a legend and of a table */
 export const STAGES: readonly Stage[] = [
@@ -56,10 +56,25 @@ export function hints(feature: Feature): string[] {
   ].filter((hint) => typeof hint === 'string')
 }
 
-/* the features of all sets, those that are not built first; inside a stage in the order of the document */
+/* those that are not built first; inside a stage in the order they came in */
+function byStage<T extends { feature: Feature }>(rows: T[]): T[] {
+  return STAGES.flatMap((stage) => rows.filter((row) => row.feature.stage === stage))
+}
+
+/* the features of all sets */
 export function inOrder(sets: FeatureSet[]): { set: FeatureSet; feature: Feature }[] {
-  const all = sets.flatMap((set) => set.features.map((feature) => ({ set, feature })))
-  return STAGES.flatMap((stage) => all.filter((row) => row.feature.stage === stage))
+  return byStage(sets.flatMap((set) => set.features.map((feature) => ({ set, feature }))))
+}
+
+/* the features of the tracks whose code came from a source, each with its part; no id asks for the project's own work */
+export function fromSource(tracks: Track[], id: string | undefined): { track: Track; part: Capability; set: FeatureSet; feature: Feature }[] {
+  return byStage(tracks.flatMap((track) => track.capabilities.flatMap((part) => part.feature_sets.flatMap((set) =>
+    set.features.filter((feature) => feature.ported_from === id).map((feature) => ({
+      track,
+      part,
+      set,
+      feature,
+    }))))))
 }
 
 /* the title of an issue for a reader: `feat(raul): sort the plugins` is `Sort the plugins` */

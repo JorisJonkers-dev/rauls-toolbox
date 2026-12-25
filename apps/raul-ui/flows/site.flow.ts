@@ -11,6 +11,7 @@ const PAGES = [
   'progress',
   'progress/raul',
   'progress/raul/mods',
+  'sources',
   'roadmap',
   'guide',
   'guide/profiles',
@@ -54,6 +55,20 @@ it('every section opens from the header, under a title of its own', async () => 
   assert.equal(titles.size, 6)
   await browser.click('.s-brand')
   await browser.shows('Mods and a new engine', 'h1')
+})
+
+it('the sources are reached from the progress, and their features open with the keyboard', async () => {
+  await browser.go(`${site.url}#/progress`)
+  await browser.click('main a', 'Where the code comes from')
+  await browser.shows('Where the code comes from', 'h1')
+  await browser.shows('Progress', '.s-head [aria-current]')
+  /* from the text of the page the Tab key finds the first list, and Enter opens it */
+  await browser.until('the page has the focus', () => document.activeElement?.id === 'main')
+  const focused = (): string => document.activeElement?.tagName ?? ''
+  for (let presses = 0; presses < 4 && await browser.run(focused) !== 'SUMMARY'; presses++) await browser.type('\uE004')
+  await browser.type('\uE007')
+  await browser.shows('Install a mod from a zip file', 'details[open]')
+  assert.equal(await browser.run(() => document.querySelectorAll('details[open]').length), 1)
 })
 
 it('no page is wider than its window, wide or narrow, light or dark', async () => {
