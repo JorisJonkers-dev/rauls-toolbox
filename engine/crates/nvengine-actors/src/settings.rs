@@ -94,3 +94,13 @@ impl Speeds {
         }
     }
 }
+
+/// The value of a setting. All of them are small.
+pub fn number(setting: i64) -> f32 {
+    f32::from(u16::try_from(setting).unwrap_or(u16::MAX))
+}
+
+/// How long a tick is.
+pub fn seconds_of_a_tick(settings: &Settings) -> f32 {
+    1.0 / number(settings.get(TICKS_PER_SECOND).max(1))
+}

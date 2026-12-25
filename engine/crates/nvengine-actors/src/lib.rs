@@ -4,6 +4,7 @@
 //!
 //! - Every person of the simulation has an entity with a [`Person`], which stands and looks between their last two rows.
 //!   As long as nobody has a skin, a [`Figure`] stands there.
+//! - [`Moving`] says what a person does: they stand, walk, run, are in the air or land.
 //! - The picture is seen from the eyes of the player's [`OwnBody`]. Where the player looks is known at once; where the
 //!   body is comes from the simulation.
 //! - The actions to walk, run, look and jump become one [`Wish`] for each tick, and only that goes to the simulation.
@@ -16,6 +17,7 @@ mod eyes;
 mod figure;
 mod own;
 mod person;
+mod pose;
 mod settings;
 #[cfg(test)]
 mod tests;
@@ -37,6 +39,7 @@ use nvsim_actors::rows::person::PersonRow;
 pub use figure::{Figure, FigureShapes, Shape};
 pub use own::{Me, OwnBody, WishCommand, Wishes};
 pub use person::{LooksUp, Person, PersonMirror, PlayedBy};
+pub use pose::{Does, Moving, PosePlugin, Way};
 pub use settings::{FIELD_OF_VIEW, HEIGHT_OF_EYES, INVERTED, MOUSE_SPEED, STICK_SPEED};
 pub use wish::Wish;
 
@@ -107,6 +110,7 @@ impl PluginGroup for ActorPlugins {
         PluginGroupBuilder::start::<Self>()
             .add(MirrorPlugin::<PersonMirror>::default())
             .add(FigurePlugin)
+            .add(PosePlugin)
             .add(OwnBodyPlugin)
     }
 }

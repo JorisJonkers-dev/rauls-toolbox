@@ -44,15 +44,15 @@ use nvsim_world::{Position, WorldCommand};
 
 use super::*;
 
-type Rows = Vec<(FormId, PersonRow)>;
-type Delta = ProjectionDelta<PersonRow>;
+pub type Rows = Vec<(FormId, PersonRow)>;
+pub type Delta = ProjectionDelta<PersonRow>;
 
-const ANNA: u32 = 0x10;
-const BEN: u32 = 0x11;
+pub const ANNA: u32 = 0x10;
+pub const BEN: u32 = 0x11;
 /// In the unit of a plugin file.
-const METRE: f32 = 70.0;
+pub const METRE: f32 = 70.0;
 
-fn person(local: u32, place: [f32; 3], around: u16) -> (FormId, PersonRow) {
+pub fn person(local: u32, place: [f32; 3], around: u16) -> (FormId, PersonRow) {
     let place = Position::new(place).unwrap();
     (
         id(0, local),
@@ -61,7 +61,7 @@ fn person(local: u32, place: [f32; 3], around: u16) -> (FormId, PersonRow) {
 }
 
 /// The same, played by this player.
-fn played(player: PeerId, (id, row): (FormId, PersonRow)) -> (FormId, PersonRow) {
+pub fn played(player: PeerId, (id, row): (FormId, PersonRow)) -> (FormId, PersonRow) {
     let mut row = row;
     row.player = Some(player);
     (id, row)
@@ -78,15 +78,15 @@ fn delta<R>(added: Vec<(FormId, R)>, changed: Vec<(FormId, R)>) -> ProjectionDel
     }
 }
 
-fn come(rows: Rows) -> Delta {
+pub fn come(rows: Rows) -> Delta {
     delta(rows, Vec::new())
 }
 
-fn go_on(rows: Rows) -> Delta {
+pub fn go_on(rows: Rows) -> Delta {
     delta(Vec::new(), rows)
 }
 
-fn leave(locals: &[u32]) -> Delta {
+pub fn leave(locals: &[u32]) -> Delta {
     let removed = locals.iter().map(|local| id(0, *local)).collect();
     Delta {
         removed,
@@ -95,7 +95,7 @@ fn leave(locals: &[u32]) -> Delta {
 }
 
 /// What a load gives: everything that is there now.
-fn load(rows: Rows) -> Delta {
+pub fn load(rows: Rows) -> Delta {
     Delta {
         full: true,
         ..come(rows)
@@ -123,7 +123,7 @@ fn hand_in(
 }
 
 /// The engine as far as this crate needs it, without a game.
-fn app() -> App {
+pub fn app() -> App {
     let mut app = App::new();
     app.add_plugins((LoopPlugins, InputPlugins, MirrorPlugins))
         .add_plugins((WorldPlugins, RenderPlugins, ActorPlugins))
@@ -136,7 +136,7 @@ fn app() -> App {
 }
 
 /// Shows a frame with these ticks, so far after the last of them.
-fn frame(app: &mut App, people: Vec<Delta>, fraction: f32) {
+pub fn frame(app: &mut App, people: Vec<Delta>, fraction: f32) {
     app.insert_resource(Next {
         people,
         fraction,
@@ -145,7 +145,7 @@ fn frame(app: &mut App, people: Vec<Delta>, fraction: f32) {
     app.update();
 }
 
-fn entity(app: &mut App, local: u32) -> Option<Entity> {
+pub fn entity(app: &mut App, local: u32) -> Option<Entity> {
     let mut people = app.world_mut().query::<(Entity, &Person)>();
     let mut people = people.iter(app.world());
     let found = people.find(|(_, person)| person.0 == id(0, local));
