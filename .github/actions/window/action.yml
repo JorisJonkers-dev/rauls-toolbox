@@ -34,7 +34,7 @@ runs:
       shell: bash
       run: |
         sudo apt-get update -q
-        sudo apt-get install -qy --no-install-recommends libwebkit2gtk-4.1-dev webkit2gtk-driver xvfb
+        sudo apt-get install -qy --no-install-recommends libwebkit2gtk-4.1-dev webkitgtk-webdriver xvfb
 
     # The versions stand in apps/raul-ui/mise.toml.
     - if: inputs.program == 'true'
