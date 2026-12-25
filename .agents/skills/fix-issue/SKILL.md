@@ -18,8 +18,8 @@ Load the `copyright-rules` skill first. Its stop conditions apply to every step 
 2. Get the Task for the fix. A Bug has no Area, Lane or Paths, because the person who reports it cannot know them, so the bot refuses a claim on it.
    - Look for a Task that names the Bug already: `gh issue list --state open --search '"#<n>" in:body'`. Use it when there is one.
    - Otherwise find the area and the files that hold the fault, by reading only. Then file a Task with the Task form (`.github/ISSUE_TEMPLATE/task.yml`): the goal names the Bug as `#<n>`, the Lane is `agent`, and the Paths hold the fix and its test.
-   - A fix of at most 25 lines in one area with no new file needs no Task and no claim. Its pull request carries the label `no-task` and links the Bug alone, with `Fixes #<bug>`. Skip step 3.
-3. Claim the Task, not the Bug, with the `claim` skill. Write nothing before the thumbs up.
+   - A fix of at most 25 lines in one area with no new file needs no Task and no claim. Its pull request carries the label `no-task` and links the Bug alone, with `Fixes #<bug>`. Skip step 3. When the fix grows past those limits, stop and file the Task then.
+3. Claim the Task, not the Bug, with the `claim` skill. Write no code before the thumbs up.
 4. Reproduce the fault with a test at the lowest test level that shows it. The test fails now.
 5. If you cannot reproduce it, say so on the Bug with what you tried, release the claim, close the Task and stop.
 6. Fix the cause in one area. If the cause sits in another area, say so on the Bug, release the claim and change the Task or file another one. Do not reach across.
