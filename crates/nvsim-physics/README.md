@@ -9,7 +9,7 @@ Role: `domain`. No file, no clock, no process. The design is in [engine-extensio
 | `src/cell.rs` | `CellKey`: a square of a worldspace, or a room of its own |
 | `src/solids.rs` | `Contents`: what a cell has, the heights of its land and `Thing`s with a box. `Solids`: what is solid in it, made from that and from nothing else |
 | `src/cache.rs` | `SolidsCache`: the solids that were made already |
-| `src/mover.rs` | `step_body`: where a body is one tick later. `src/mover/near.rs` finds what it meets |
+| `src/mover.rs` | `step_body`: where a body is one tick later. `src/mover/near.rs` finds what it meets, and `src/mover/out.rs` the way out of what it is in |
 | `src/rules.rs` | `Rules`: the numbers of a body |
 | `src/around.rs` | `Around`: what this domain asks of the others. `Move`: the system `physics.move` |
 | `src/stores/motion.rs` | How every body moves, with `throw`. The command and the event are in `src/commands/` and `src/events/` |
@@ -20,7 +20,7 @@ Role: `domain`. No file, no clock, no process. The design is in [engine-extensio
 
 A body is a post with a round end above and below. `step_body(body, wish, rules, seconds, solids)` is a pure function:
 
-1. Whoever is in something is pushed out, out of the deepest thing first, 8 times at most.
+1. Whoever is in something is pushed out, out of the deepest thing first, 8 times at most. A push further than one unit leads to where the tick has not looked. So the way there and its end are looked at too, and the 6 shortest ways out are tried.
 2. Who stood before stands on what is up to one step below him. So he goes down a stair and a hill without a fall.
 3. A wish is a way as seen from above. The ground lifts it, so a slope makes nobody slower.
 4. What is flat enough bends the way upwards. Everything else is a wall: the way goes on along the crease between it and the ground, or along the edge between two walls.
@@ -41,7 +41,7 @@ Where it ends, each with a test in `src/mover/tests.rs`:
 | Between slopes that are all too steep | It stands, can jump, and can walk along the bottom, also up and down. Where the bottom is too steep as well it slides down |
 | A wall that leans over | It falls past the upper edge as past an upright wall |
 | A jump against a slope that is too steep | It gets as high as any jump and slides back, whether the body runs or presses on |
-| It starts inside something | It comes out on the nearest side, out of the ground always upwards. Where there is no room at all it stays, and it can walk out |
+| It starts inside something, or something appears around it | It comes out on the nearest side that has room and to which no wall bars the way, out of the ground always upwards. Where there is none it stays, and it can walk out. No way out is longer than a cell |
 | A very fast fall | It meets even a floor without any thickness |
 | A thing with a number that is none, a box inside out, or a turn without a length | It is not solid |
 | Two cells whose heights at their border differ, as when a plugin changes only one | There is a gap without a wall, as in the picture. For who comes from the lower side it is a step, or else a wall up to his own height. When it is higher still he comes under the ground, falls for five seconds and is put on it |
