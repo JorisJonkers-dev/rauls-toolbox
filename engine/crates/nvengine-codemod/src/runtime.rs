@@ -26,7 +26,7 @@ impl fmt::Display for Trap {
             Self::OverBudget(usage) => write!(
                 f,
                 "the mod went over its budget ({} steps, {} bytes)",
-                usage.fuel, usage.memory_bytes
+                usage.steps, usage.memory_bytes
             ),
             Self::Denied(function) => write!(f, "the mod has no permission for `{function}`"),
             Self::Failed(reason) => write!(f, "the mod failed: {reason}"),

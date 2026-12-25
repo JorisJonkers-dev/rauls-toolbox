@@ -1,0 +1,243 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! What the engine offers to code mods.
+
+use std::collections::BTreeMap;
+use std::fmt;
+
+use nvsim_core::Permission;
+use semver::{Version, VersionReq};
+
+use crate::manifest::{Manifest, plain};
+use crate::text::shown;
+
+/// A kind of event, a kind of row or a hook that mods can ask for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Offered {
+    /// The name that a manifest writes.
+    pub name: &'static str,
+    /// The permission without which a mod does not get it.
+    pub permission: Permission,
+}
+
+/// Something that a manifest asks for and this engine does not have, or not for this mod. As text it
+/// is fit to be shown, whatever the manifest holds.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Misfit {
+    /// The engine does not have the package, or in another version.
+    Interface {
+        /// The package.
+        package: String,
+        /// The version the mod was built for.
+        wanted: VersionReq,
+        /// The version of the engine.
+        found: Option<Version>,
+    },
+    /// The engine does not have this event, projection or hook.
+    NotOffered {
+        /// Which of the three.
+        what: &'static str,
+        /// The name.
+        name: String,
+    },
+    /// An event, a projection or a hook needs a permission that the manifest does not list.
+    NeedsPermission {
+        /// Which of the three.
+        what: &'static str,
+        /// The name.
+        name: String,
+        /// The permission.
+        permission: Permission,
+    },
+}
+
+impl fmt::Display for Misfit {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Interface {
+                package,
+                wanted,
+                found,
+            } => {
+                let package = shown(package);
+                match found {
+                    None => write!(f, "this engine has no interface `{package}`"),
+                    Some(found) => write!(
+                        f,
+                        "the mod was built for version {} of `{package}`; this engine has {found}",
+                        plain(wanted)
+                    ),
+                }
+            }
+            Self::NotOffered { what, name } => {
+                write!(f, "this engine has no {what} `{}`", shown(name))
+            }
+            Self::NeedsPermission {
+                what,
+                name,
+                permission,
+            } => write!(
+                f,
+                "the {what} `{}` needs the permission `{permission}`, which `permissions` does not \
+                 list",
+                shown(name)
+            ),
+        }
+    }
+}
+
+/// Everything that this engine offers to code mods.
+///
+/// It exists so that a manifest is checked before the game starts, by the engine and by a tool
+/// that only wants to say whether a mod fits. Whoever starts the host fills it in.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Offer {
+    /// The packages of the interface, each with its version.
+    pub packages: BTreeMap<String, Version>,
+    /// The kinds of events.
+    pub events: Vec<Offered>,
+    /// The kinds of rows.
+    pub projections: Vec<Offered>,
+    /// The hooks.
+    pub hooks: Vec<Offered>,
+}
+
+impl Default for Offer {
+    /// The interface of the SDK, and nothing that a mod could ask for.
+    fn default() -> Self {
+        let (major, minor, patch) = nvengine_modsdk::INTERFACE_VERSION;
+        let version = Version::new(major.into(), minor.into(), patch.into());
+        Self {
+            packages: BTreeMap::from([(nvengine_modsdk::PACKAGE.to_owned(), version)]),
+            events: Vec::new(),
+            projections: Vec::new(),
+            hooks: Vec::new(),
+        }
+    }
+}
+
+impl Offer {
+    /// What stands between this manifest and this engine: an interface that the engine does not
+    /// have, a name that it does not know, and a wish without its permission.
+    #[must_use]
+    pub fn misfits(&self, manifest: &Manifest) -> Vec<Misfit> {
+        let packages = manifest.requires.iter().filter_map(|(package, wanted)| {
+            let found = self.packages.get(package);
+            let fits = found.is_some_and(|found| wanted.matches(found));
+            (!fits).then(|| Misfit::Interface {
+                package: package.clone(),
+                wanted: wanted.clone(),
+                found: found.cloned(),
+            })
+        });
+        let events = manifest.subscriptions.iter().map(|wish| &wish.kind);
+        let projections = manifest.projections.iter().map(|wish| &wish.kind);
+        let wishes = (events.map(|name| ("event", &self.events, name)))
+            .chain(projections.map(|name| ("projection", &self.projections, name)))
+            .chain(
+                manifest
+                    .hooks
+                    .iter()
+                    .map(|name| ("hook", &self.hooks, name)),
+            );
+        let wishes = wishes.filter_map(|(what, offered, name)| {
+            let name = name.clone();
+            let Some(offered) = offered.iter().find(|offered| offered.name == name) else {
+                return Some(Misfit::NotOffered { what, name });
+            };
+            let permission = offered.permission;
+            let asked = manifest.permissions.contains(&permission);
+            (!asked).then_some(Misfit::NeedsPermission {
+                what,
+                name,
+                permission,
+            })
+        });
+        packages.chain(wishes).collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::manifest::parse_manifest;
+    use crate::manifest::tests::with;
+    use nvsim_core::Level;
+
+    fn offer() -> Offer {
+        let offered = |name, permission| vec![Offered { name, permission }];
+        let read = Permission::new("world", Level::Read);
+        Offer {
+            events: offered("moved", read),
+            projections: offered("references", read),
+            hooks: offered("weight", Permission::new("actors", Level::Write)),
+            ..Offer::default()
+        }
+    }
+
+    fn problems(more: &str) -> Vec<String> {
+        let manifest = parse_manifest(&with(more)).unwrap();
+        let problems = offer().misfits(&manifest);
+        problems.iter().map(ToString::to_string).collect()
+    }
+
+    const WISHES: &str = "hooks = [\"weight\"]\n[[subscription]]\nkind = \"moved\"\n\
+                          [[projection]]\nkind = \"references\"\n";
+
+    #[test]
+    fn a_wish_with_its_permission_fits() {
+        let permissions = "permissions = [\"world.read\", \"actors.write\"]\n";
+        assert_eq!(problems(&format!("{permissions}{WISHES}")), [""; 0]);
+    }
+
+    #[test]
+    fn events_projections_and_hooks_need_their_permission_like_everything_else() {
+        assert_eq!(
+            problems(&format!("permissions = [\"world.write\"]\n{WISHES}")),
+            [
+                "the event `moved` needs the permission `world.read`, which `permissions` does not list",
+                "the projection `references` needs the permission `world.read`, which `permissions` \
+                 does not list",
+                "the hook `weight` needs the permission `actors.write`, which `permissions` does not list",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_name_that_the_engine_does_not_have_is_named() {
+        assert_eq!(
+            problems("hooks = [\"references\"]\n[[subscription]]\nkind = \"weight\"\n"),
+            [
+                "this engine has no event `weight`",
+                "this engine has no hook `references`"
+            ]
+        );
+    }
+
+    #[test]
+    fn an_interface_package_has_to_be_there_in_a_version_that_fits() {
+        let mut offer = offer();
+        offer
+            .packages
+            .insert("made-up:one".to_owned(), Version::new(1, 4, 2));
+        offer
+            .packages
+            .insert("made-up:zero".to_owned(), Version::new(0, 3, 1));
+        let fits = |package: &str, wanted: &str| {
+            let text = with(&format!("[requires]\n\"{package}\" = \"{wanted}\"\n"));
+            offer.misfits(&parse_manifest(&text).unwrap()).is_empty()
+        };
+        for (package, wanted, runs) in [
+            ("made-up:one", "1.4", true),
+            ("made-up:one", "1.2.7", true),
+            ("made-up:one", "1.5", false),
+            ("made-up:one", "2.0", false),
+            ("made-up:zero", "0.3", true),
+            // While the first number is 0, the second one has to be the same.
+            ("made-up:zero", "0.2", false),
+            ("made-up:none", "1.0", false),
+        ] {
+            assert_eq!(fits(package, wanted), runs, "{package} {wanted}");
+        }
+    }
+}

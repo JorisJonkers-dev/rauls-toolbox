@@ -1,0 +1,67 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! The permissions of a code mod: which words there are, and what they mean.
+//!
+//! The type is that of the simulation, [`Permission`]. The capabilities are those that the rows of
+//! the function table name, so there is one list of them.
+
+use nvdata_script::Capability;
+use nvsim_core::{Level, Permission};
+
+/// The levels with the word that a manifest has for each.
+const LEVELS: [(&str, Level); 4] = [
+    ("read", Level::Read),
+    ("write", Level::Write),
+    ("show", Level::Show),
+    ("run", Level::Run),
+];
+
+/// To write a line into the run log.
+pub const LOG: Permission = Permission::new("log", Level::Write);
+
+/// The capabilities that a code mod may ask for. It gets no files, whatever it asks for (D24).
+fn for_mods() -> impl Iterator<Item = Capability> {
+    let all = Capability::ALL.iter().copied();
+    all.filter(|capability| *capability != Capability::Files)
+}
+
+/// Reads a permission as a manifest writes it, such as `world.read`. `None` when there is no such
+/// permission for a code mod.
+#[must_use]
+pub fn parse_permission(text: &str) -> Option<Permission> {
+    let (word, level) = text.split_once('.')?;
+    let capability = for_mods().find(|capability| capability.name() == word)?;
+    let (_, level) = LEVELS.into_iter().find(|(word, _)| *word == level)?;
+    Some(Permission::new(capability.name(), level))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_permission_reads_back_as_it_is_written() {
+        for capability in for_mods() {
+            for (_, level) in LEVELS {
+                let permission = Permission::new(capability.name(), level);
+                assert_eq!(parse_permission(&permission.to_string()), Some(permission));
+            }
+        }
+        assert_eq!(LOG.to_string(), "log.write");
+    }
+
+    #[test]
+    fn a_word_that_is_none_and_files_are_no_permission_of_a_mod() {
+        for text in [
+            "log",
+            "network.read",
+            "world.all",
+            "World.read",
+            "files.read",
+            "world.",
+            "",
+        ] {
+            assert_eq!(parse_permission(text), None, "{text}");
+        }
+    }
+}

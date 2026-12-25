@@ -2,11 +2,15 @@
 
 //! The host: it loads mods through a runtime and calls them inside policy and budget.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
+use nvsim_core::Permission;
+
 use crate::budget::{Budget, Usage};
-use crate::manifest::{InterfaceVersion, Manifest, ManifestProblem, Permission, parse_manifest};
+use crate::manifest::{Manifest, ManifestProblem, parse_manifest};
+use crate::offer::{Misfit, Offer};
+use crate::permission::LOG;
 use crate::runtime::{HostCalls, ModInstance, ModRuntime, Trap};
 
 /// What the player allows.
@@ -33,13 +37,8 @@ impl Default for Policy {
 pub enum LoadError {
     /// The manifest breaks a rule.
     Manifest(Vec<ManifestProblem>),
-    /// The mod was built for an interface version this host cannot run.
-    Interface {
-        /// The version the mod was built for.
-        wanted: InterfaceVersion,
-        /// The version of this host.
-        host: InterfaceVersion,
-    },
+    /// The manifest asks for what this engine does not have.
+    Misfit(Vec<Misfit>),
     /// The mod asks for a permission the policy does not grant.
     NotGranted(Permission),
     /// A mod with this id is already loaded.
@@ -51,16 +50,10 @@ pub enum LoadError {
 impl fmt::Display for LoadError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Manifest(problems) => {
-                let lines: Vec<String> = problems.iter().map(ToString::to_string).collect();
-                f.write_str(&lines.join("; "))
-            }
-            Self::Interface { wanted, host } => write!(
-                f,
-                "the mod was built for interface {wanted}; this engine has {host}"
-            ),
+            Self::Manifest(problems) => f.write_str(&each(problems)),
+            Self::Misfit(misfits) => f.write_str(&each(misfits)),
             Self::NotGranted(permission) => {
-                write!(f, "the mod asks for {permission:?}, which is not granted")
+                write!(f, "the mod asks for `{permission}`, which is not granted")
             }
             Self::AlreadyLoaded(id) => write!(f, "a mod `{id}` is already loaded"),
             Self::Runtime(trap) => trap.fmt(f),
@@ -69,6 +62,12 @@ impl fmt::Display for LoadError {
 }
 
 impl std::error::Error for LoadError {}
+
+/// Every problem in one line.
+fn each(problems: &[impl fmt::Display]) -> String {
+    let lines: Vec<String> = problems.iter().map(ToString::to_string).collect();
+    lines.join("; ")
+}
 
 /// A mod the host holds.
 pub struct LoadedMod {
@@ -102,13 +101,13 @@ impl LoadedMod {
 /// The host functions as one mod may use them: every call checks the mod's permissions.
 struct Gate<'a> {
     id: &'a str,
-    permissions: &'a [Permission],
+    permissions: &'a BTreeSet<Permission>,
     log: &'a mut Vec<String>,
 }
 
 impl HostCalls for Gate<'_> {
     fn log(&mut self, message: &str) -> Result<(), Trap> {
-        if !self.permissions.contains(&Permission::Log) {
+        if !self.permissions.contains(&LOG) {
             return Err(Trap::Denied("log"));
         }
         self.log.push(format!("[{}] {message}", self.id));
@@ -119,6 +118,7 @@ impl HostCalls for Gate<'_> {
 /// Loads code mods through a runtime and calls them.
 pub struct CodeModHost<R> {
     runtime: R,
+    offer: Offer,
     policy: Policy,
     mods: BTreeMap<String, LoadedMod>,
     log: Vec<String>,
@@ -126,9 +126,10 @@ pub struct CodeModHost<R> {
 
 impl<R: ModRuntime> CodeModHost<R> {
     /// A host with no mod loaded.
-    pub fn new(runtime: R, policy: Policy) -> Self {
+    pub fn new(runtime: R, offer: Offer, policy: Policy) -> Self {
         Self {
             runtime,
+            offer,
             policy,
             mods: BTreeMap::new(),
             log: Vec::new(),
@@ -138,18 +139,16 @@ impl<R: ModRuntime> CodeModHost<R> {
     /// Loads a mod from the text of its manifest and the bytes of its program.
     ///
     /// The checks run in this order, and the runtime sees the program only when all pass:
-    /// manifest rules, interface version, permissions against the policy, id not yet loaded.
+    /// manifest rules, what the engine offers, permissions against the policy, id not yet loaded.
     ///
     /// # Errors
     ///
     /// Returns the [`LoadError`] of the first check that fails.
     pub fn load(&mut self, manifest: &str, program: &[u8]) -> Result<&LoadedMod, LoadError> {
         let manifest = parse_manifest(manifest).map_err(LoadError::Manifest)?;
-        if !InterfaceVersion::HOST.runs(manifest.interface) {
-            return Err(LoadError::Interface {
-                wanted: manifest.interface,
-                host: InterfaceVersion::HOST,
-            });
+        let misfits = self.offer.misfits(&manifest);
+        if !misfits.is_empty() {
+            return Err(LoadError::Misfit(misfits));
         }
         if let Some(permission) = manifest
             .permissions
@@ -158,17 +157,15 @@ impl<R: ModRuntime> CodeModHost<R> {
         {
             return Err(LoadError::NotGranted(*permission));
         }
-        if self.mods.contains_key(&manifest.id) {
-            return Err(LoadError::AlreadyLoaded(manifest.id));
+        if self.mods.contains_key(manifest.id.as_str()) {
+            return Err(LoadError::AlreadyLoaded(manifest.id.to_string()));
         }
         let instance = self
             .runtime
             .load(&manifest, program)
             .map_err(LoadError::Runtime)?;
-        let budget = manifest
-            .budget
-            .map_or(self.policy.budget, |asked| asked.min(self.policy.budget));
-        let id = manifest.id.clone();
+        let budget = manifest.budget.within(self.policy.budget);
+        let id = manifest.id.to_string();
         Ok(self.mods.entry(id).or_insert(LoadedMod {
             manifest,
             budget,
@@ -212,7 +209,7 @@ impl<R: ModRuntime> CodeModHost<R> {
             return Err(trap.clone());
         }
         let mut gate = Gate {
-            id: &loaded.manifest.id,
+            id: loaded.manifest.id.as_str(),
             permissions: &loaded.manifest.permissions,
             log: &mut self.log,
         };

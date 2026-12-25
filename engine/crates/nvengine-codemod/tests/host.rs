@@ -3,9 +3,10 @@
 //! The host's promises, shown with a fake runtime. A real runtime must keep every one of them.
 
 use nvengine_codemod::{
-    Budget, CodeModHost, HostCalls, InterfaceVersion, LoadError, Manifest, ModInstance, ModRuntime,
-    Permission, Policy, Trap, Usage,
+    Budget, CodeModHost, HostCalls, LOG, LoadError, Manifest, ModInstance, ModRuntime, Offer,
+    Policy, Trap, Usage,
 };
+use nvsim_core::Permission;
 
 /// A fake program: its "bytes" are lines of text, one step each.
 ///
@@ -49,12 +50,12 @@ impl ModInstance for FakeInstance {
             let (verb, rest) = step.split_once(' ').unwrap_or((step, ""));
             match verb {
                 "log" => host.log(rest)?,
-                "work" => usage.fuel += rest.parse::<u64>().unwrap_or(0),
+                "work" => usage.steps += rest.parse::<u64>().unwrap_or(0),
                 "hold" => usage.memory_bytes = usage.memory_bytes.max(rest.parse().unwrap_or(0)),
                 "fail" => return Err(Trap::Failed("the program failed".to_owned())),
                 _ => {}
             }
-            usage.fuel += 1;
+            usage.steps += 1;
             if !self.lax && !usage.within(budget) {
                 return Err(Trap::OverBudget(usage));
             }
@@ -64,16 +65,19 @@ impl ModInstance for FakeInstance {
 }
 
 fn manifest(id: &str, extra: &str) -> String {
+    let interface = Offer::default().packages[nvengine_modsdk::PACKAGE].clone();
     format!(
-        "id = \"{id}\"\nname = \"Made-up mod\"\nversion = \"1.0.0\"\nlicense = \"GPL-3.0-only\"\n\
-         interface = \"{}\"\nruntime = \"component\"\nprogram = \"made_up.wasm\"\n{extra}",
-        InterfaceVersion::HOST
+        "schema_version = 2\nid = \"{id}\"\nname = \"Made-up mod\"\nversion = \"1.0.0\"\nlicense = \"GPL-3.0-only\"\n\
+         runtime = \"component\"\nprogram = \"made_up.wasm\"\n\
+         requires = {{ \"{}\" = \"{interface}\" }}\n{extra}",
+        nvengine_modsdk::PACKAGE
     )
 }
 
 fn host(grant: &[Permission], budget: Budget) -> CodeModHost<FakeRuntime> {
     CodeModHost::new(
         FakeRuntime { lax: false },
+        Offer::default(),
         Policy {
             grant: grant.to_vec(),
             budget,
@@ -82,22 +86,22 @@ fn host(grant: &[Permission], budget: Budget) -> CodeModHost<FakeRuntime> {
 }
 
 const SMALL: Budget = Budget {
-    fuel: 10,
+    steps: 10,
     memory_bytes: 100,
 };
 
 #[test]
 fn a_mod_with_a_granted_permission_loads_runs_and_logs_under_its_id() {
-    let mut host = host(&[Permission::Log], SMALL);
+    let mut host = host(&[LOG], SMALL);
     host.load(
-        &manifest("made-up", "permissions = [\"log\"]\n"),
+        &manifest("made-up", "permissions = [\"log.write\"]\n"),
         b"log hello\nwork 3",
     )
     .expect("loads");
     assert_eq!(
         host.call("made-up", "on-load"),
         Ok(Usage {
-            fuel: 5,
+            steps: 5,
             memory_bytes: 0
         })
     );
@@ -108,17 +112,14 @@ fn a_mod_with_a_granted_permission_loads_runs_and_logs_under_its_id() {
 #[test]
 fn a_mod_that_asks_for_a_permission_the_policy_does_not_grant_is_not_loaded() {
     let mut host = host(&[], SMALL);
-    let result = host.load(&manifest("made-up", "permissions = [\"log\"]\n"), b"");
-    assert!(matches!(
-        result,
-        Err(LoadError::NotGranted(Permission::Log))
-    ));
+    let result = host.load(&manifest("made-up", "permissions = [\"log.write\"]\n"), b"");
+    assert!(matches!(result, Err(LoadError::NotGranted(LOG))));
     assert!(host.get("made-up").is_none());
 }
 
 #[test]
 fn a_mod_that_calls_a_host_function_it_did_not_ask_for_is_stopped_and_disabled() {
-    let mut host = host(&[Permission::Log], SMALL);
+    let mut host = host(&[LOG], SMALL);
     host.load(&manifest("made-up", ""), b"log sneaky")
         .expect("loads");
     assert_eq!(host.call("made-up", "on-load"), Err(Trap::Denied("log")));
@@ -131,9 +132,9 @@ fn a_mod_that_calls_a_host_function_it_did_not_ask_for_is_stopped_and_disabled()
 
 #[test]
 fn a_mod_over_its_budget_is_stopped_and_not_called_again() {
-    let mut host = host(&[Permission::Log], SMALL);
+    let mut host = host(&[LOG], SMALL);
     host.load(
-        &manifest("greedy", "permissions = [\"log\"]\n"),
+        &manifest("greedy", "permissions = [\"log.write\"]\n"),
         b"work 50\nlog after",
     )
     .expect("loads");
@@ -156,6 +157,7 @@ fn a_mod_over_its_budget_is_stopped_and_not_called_again() {
 fn the_host_checks_usage_even_when_the_runtime_does_not_stop_the_mod() {
     let mut host = CodeModHost::new(
         FakeRuntime { lax: true },
+        Offer::default(),
         Policy {
             grant: Vec::new(),
             budget: SMALL,
@@ -165,7 +167,7 @@ fn the_host_checks_usage_even_when_the_runtime_does_not_stop_the_mod() {
     assert_eq!(
         host.call("big", "on-load"),
         Err(Trap::OverBudget(Usage {
-            fuel: 1,
+            steps: 1,
             memory_bytes: 101
         }))
     );
@@ -174,14 +176,14 @@ fn the_host_checks_usage_even_when_the_runtime_does_not_stop_the_mod() {
 #[test]
 fn a_manifest_budget_is_capped_by_the_policy_and_may_be_smaller() {
     let mut host = host(&[], SMALL);
-    let asked_more = "[budget]\nfuel = 1000\nmemory_bytes = 50\n";
+    let asked_more = "[budget]\nsteps = 1000\nmemory_bytes = 50\n";
     let loaded = host
         .load(&manifest("made-up", asked_more), b"")
         .expect("loads");
     assert_eq!(
         loaded.budget(),
         Budget {
-            fuel: 10,
+            steps: 10,
             memory_bytes: 50
         }
     );
@@ -190,12 +192,13 @@ fn a_manifest_budget_is_capped_by_the_policy_and_may_be_smaller() {
 #[test]
 fn a_mod_for_another_interface_version_is_refused_before_the_runtime_sees_it() {
     let mut host = host(&[], SMALL);
-    let text = manifest("made-up", "").replace(&InterfaceVersion::HOST.to_string(), "9.0.0");
+    let here = Offer::default().packages[nvengine_modsdk::PACKAGE].to_string();
+    let text = manifest("made-up", "").replace(&here, "9.0.0");
     // The program is not text, so the fake runtime would fail on it; the error shows that
     // the version check came first.
     assert!(matches!(
         host.load(&text, &[0xFF, 0xFE]),
-        Err(LoadError::Interface { .. })
+        Err(LoadError::Misfit(_))
     ));
 }
 
@@ -238,7 +241,7 @@ fn a_failing_mod_is_disabled_and_a_missing_function_or_mod_is_not_a_reason_to_di
     assert_eq!(
         host.call("fine", "on-load"),
         Ok(Usage {
-            fuel: 2,
+            steps: 2,
             memory_bytes: 0
         })
     );

@@ -20,7 +20,7 @@ Role: builder.
 2. Add the function to `engine/crates/nvengine-modsdk/wit/mod.wit`. Its comment names the permission it needs.
 3. Change the version in the `package` line and `INTERFACE_VERSION` in `nvengine-modsdk/src/lib.rs` together: minor for an addition, major for a removal or a change.
 4. For a host function: add the method to `HostCalls` in `nvengine-codemod/src/runtime.rs` and implement it in the gate in `src/host.rs`. The permission check is the first statement.
-5. Add a new permission to `Permission` in `src/manifest.rs` only if no existing one fits.
+5. The permission is a capability of the function table and a level, such as `world.read`. Add a word to `Capability` in `nvdata-script` only if none fits.
 6. Teach the fake runtime in `nvengine-codemod/tests/host.rs` to call the function. Test the granted case and the refused case.
 7. In `engine/`: `mise exec -- cargo nextest run -p nvengine-modsdk -p nvengine-codemod`, then `cargo clippy --workspace --all-targets`.
 

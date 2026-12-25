@@ -6,22 +6,64 @@ This crate holds everything that does not depend on the sandbox technology.
 
 | Item | Purpose |
 | --- | --- |
-| `Manifest`, `parse_manifest` | The `mod.toml` a mod ships, and its rules: id, licence, plain program file name, no permission twice |
+| `Manifest`, `parse_manifest` | The `mod.toml` a mod ships, and its rules |
+| `Offer` | What this engine offers: the interface, the events, the rows and the hooks, each with its permission |
 | `license_is_compatible` | Whether an SPDX expression names only licences compatible with GPL-3.0 |
-| `InterfaceVersion` | The version of the interface, and whether this host runs a mod built for another one |
-| `Permission`, `Policy` | What a mod asks for and what the player grants. Nothing is granted by default. |
+| `parse_permission`, `Policy` | What a mod can ask for, and what the player allows. Nothing is granted by default. |
 | `Budget`, `Usage` | What one call may cost and what it did cost |
 | `ModRuntime`, `ModInstance`, `HostCalls` | The seam: the one trait a sandbox technology implements |
 | `CodeModHost` | Loads mods through a runtime and calls them inside policy and budget |
 
 The host is headless: it links no Bevy and needs no game.
 
+## The manifest
+
+```toml
+schema_version = 2
+id = "made-up-mod"
+name = "Made-up mod"
+version = "1.0.0"
+license = "GPL-3.0-or-later"
+runtime = "component"                      # or "luau"
+program = "made_up.wasm"                   # a file next to this one
+permissions = ["world.read", "log.write"]  # <capability>.<read|write|show|run>
+hooks = []
+
+[requires]                                 # the interface the program was built for
+"nvengine:mod" = "0.1"
+
+[depends]                                  # other mods; 1.2 means 1.2 or newer, below 2.0
+made-up-library = "1.2"
+
+[[subscription]]                           # events to be told about
+kind = "moved"
+scope = "all"                              # or one form: "Made Up.esp:000801"
+
+[[projection]]                             # rows whose changes to be told about
+kind = "references"
+
+[[function]]                               # what scripts and other mods may call
+name = "Double"                            # its row is `made-up-mod:Double`
+summary = "Twice a number."
+returns = "int"
+params = [{ name = "number", type = "int" }]
+
+[budget]                                   # less than the host gives, never more
+steps = 100000
+```
+
+- The capabilities are the words that the rows of the function table name in `needs`. There is no
+  permission for files, and none for the network or the clock of the computer.
+- An event, a projection and a hook need a permission too. It has to be in `permissions`.
+- A manifest of the format before this one is refused, with what its author has to change.
+
 ## Promises of the host
 
-- The runtime sees a program only after the manifest, the interface version, the permissions and the id all pass.
+- The runtime sees a program only after the manifest, what it names of the engine, the permissions and the id all pass.
 - A mod never gets a permission the policy does not grant, and never more budget than the policy allows.
 - Every host function checks the calling mod's permissions.
 - A mod whose call fails or goes over budget is disabled and not called again. The usage a runtime reports is checked again by the host.
+- A text of a mod is cut and cleaned before anybody sees it.
 
 `tests/host.rs` shows each promise with a fake runtime. A real runtime must pass the same tests.
 

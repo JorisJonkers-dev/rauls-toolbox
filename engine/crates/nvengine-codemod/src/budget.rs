@@ -6,11 +6,10 @@ use serde::Deserialize;
 
 /// The limits of one call into a mod. The units are the runtime's own, counted the same way
 /// on every machine, so that a mod behaves the same for every player.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Budget {
     /// The most steps of work in one call.
-    pub fuel: u64,
+    pub steps: u64,
     /// The most memory the mod may hold, in bytes.
     pub memory_bytes: u64,
 }
@@ -18,17 +17,29 @@ pub struct Budget {
 impl Budget {
     /// The limits a mod gets when the host's policy states none.
     pub const DEFAULT: Self = Self {
-        fuel: 1_000_000,
+        steps: 1_000_000,
         memory_bytes: 16 * 1024 * 1024,
     };
+}
 
-    /// The smaller of two budgets, limit by limit. A mod never gets more than the policy
-    /// allows, whatever its manifest asks for.
+/// The limits that a manifest asks for. What it does not name is left to the host.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AskedBudget {
+    /// The most steps of work in one call.
+    pub steps: Option<u64>,
+    /// The most memory the mod may hold, in bytes.
+    pub memory_bytes: Option<u64>,
+}
+
+impl AskedBudget {
+    /// The budget of the mod: what it asks for, and never more than `most`.
     #[must_use]
-    pub fn min(self, other: Self) -> Self {
-        Self {
-            fuel: self.fuel.min(other.fuel),
-            memory_bytes: self.memory_bytes.min(other.memory_bytes),
+    pub fn within(self, most: Budget) -> Budget {
+        let or = |asked: Option<u64>, most: u64| asked.map_or(most, |asked| asked.min(most));
+        Budget {
+            steps: or(self.steps, most.steps),
+            memory_bytes: or(self.memory_bytes, most.memory_bytes),
         }
     }
 }
@@ -37,7 +48,7 @@ impl Budget {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Usage {
     /// The steps of work used.
-    pub fuel: u64,
+    pub steps: u64,
     /// The most memory held during the call, in bytes.
     pub memory_bytes: u64,
 }
@@ -46,7 +57,7 @@ impl Usage {
     /// Whether the usage stays inside a budget.
     #[must_use]
     pub fn within(self, budget: Budget) -> bool {
-        self.fuel <= budget.fuel && self.memory_bytes <= budget.memory_bytes
+        self.steps <= budget.steps && self.memory_bytes <= budget.memory_bytes
     }
 }
 
@@ -55,47 +66,43 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_smaller_limit_wins_limit_by_limit() {
-        let asked = Budget {
-            fuel: 10,
-            memory_bytes: 900,
-        };
-        let allowed = Budget {
-            fuel: 50,
+    fn a_mod_gets_what_it_asks_for_and_never_more_than_the_host_gives() {
+        let most = Budget {
+            steps: 50,
             memory_bytes: 100,
         };
-        assert_eq!(
-            asked.min(allowed),
-            Budget {
-                fuel: 10,
-                memory_bytes: 100
-            }
-        );
+        let asked = AskedBudget {
+            steps: Some(10),
+            memory_bytes: Some(900),
+        };
+        let given = Budget { steps: 10, ..most };
+        assert_eq!(asked.within(most), given);
+        assert_eq!(AskedBudget::default().within(most), most);
     }
 
     #[test]
     fn usage_at_the_limit_is_inside_and_one_over_is_not() {
         let budget = Budget {
-            fuel: 10,
+            steps: 10,
             memory_bytes: 100,
         };
         assert!(
             Usage {
-                fuel: 10,
+                steps: 10,
                 memory_bytes: 100
             }
             .within(budget)
         );
         assert!(
             !Usage {
-                fuel: 11,
+                steps: 11,
                 memory_bytes: 100
             }
             .within(budget)
         );
         assert!(
             !Usage {
-                fuel: 10,
+                steps: 10,
                 memory_bytes: 101
             }
             .within(budget)
