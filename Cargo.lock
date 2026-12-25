@@ -2649,6 +2649,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvsim-conditions"
+version = "0.0.0"
+dependencies = [
+ "nvdata-records",
+ "nvdata-resolve",
+ "nvdata-testkit",
+ "nvsim-core",
+ "nvsim-testkit",
+ "proptest",
+ "workspace-hack",
+]
+
+[[package]]
 name = "nvsim-coop"
 version = "0.0.0"
 dependencies = [
