@@ -3803,6 +3803,8 @@ dependencies = [
  "nvdata-resolve",
  "nvdata-script",
  "nvsim-core",
+ "nvsim-items",
+ "nvsim-quests",
  "nvsim-script",
 ]
 
@@ -4002,6 +4004,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvsim-conditions"
+version = "0.0.0"
+dependencies = [
+ "nvdata-records",
+ "nvdata-resolve",
+ "nvsim-core",
+ "workspace-hack",
+]
+
+[[package]]
 name = "nvsim-core"
 version = "0.0.0"
 dependencies = [
@@ -4066,6 +4078,21 @@ dependencies = [
  "nvbase-digest",
  "nvbase-schema",
  "nvsim-core",
+ "workspace-hack",
+]
+
+[[package]]
+name = "nvsim-quests"
+version = "0.0.0"
+dependencies = [
+ "nvbase-discover",
+ "nvdata-records",
+ "nvdata-resolve",
+ "nvdata-script",
+ "nvsim-conditions",
+ "nvsim-core",
+ "nvsim-save",
+ "nvsim-script",
  "workspace-hack",
 ]
 
