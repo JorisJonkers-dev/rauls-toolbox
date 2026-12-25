@@ -1,0 +1,399 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! Models that are made here, with made-up paths.
+
+use super::*;
+use crate::block::{NiTriStripsData, names};
+use crate::file::Block;
+
+/// A quarter turn about Z: X goes to Y.
+const QUARTER: [[f32; 3]; 3] = [[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]];
+
+fn triangle() -> ModelPart {
+    ModelPart {
+        positions: vec![[0.0; 3], [8.0, 0.0, 0.0], [0.0, 8.0, 0.5]],
+        triangles: vec![[0, 1, 2]],
+        ..ModelPart::default()
+    }
+}
+
+fn everything() -> ModelPart {
+    ModelPart {
+        transform: Transform {
+            rotation: QUARTER,
+            scale: 2.0,
+            translation: [1.0, 2.0, 3.0],
+        },
+        normals: Some(vec![[0.0, 0.0, 1.0]; 3]),
+        uv: Some(vec![[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]]),
+        colours: Some(vec![[1.0, 0.5, 0.25, 1.0]; 3]),
+        textures: vec![
+            "textures\\made\\up.dds".to_owned(),
+            String::new(),
+            "textures\\made\\up_g.dds".to_owned(),
+        ],
+        double_sided: true,
+        alpha: Alpha {
+            blend: true,
+            test: Some(AlphaTest {
+                function: 4,
+                threshold: 128,
+            }),
+        },
+        ..triangle()
+    }
+}
+
+fn model(parts: &[ModelPart]) -> Model {
+    Model {
+        parts: parts.to_vec(),
+        left_out: Vec::new(),
+    }
+}
+
+/// The file of one triangle: the node is block 0, the shader 1, the geometry 2 and the shape 3.
+fn file() -> NifFile {
+    model(&[triangle()]).to_file().unwrap()
+}
+
+fn shape(file: &mut NifFile) -> &mut NiTriShape {
+    let Body::TriShape(shape) = &mut file.blocks[3].body else {
+        panic!("the shape")
+    };
+    shape
+}
+
+/// Adds a block and gives the link to it.
+fn add(file: &mut NifFile, kind: &[u8], body: Body) -> i32 {
+    file.header.block_types.push(kind.to_vec());
+    let type_index = u16::try_from(file.header.block_types.len() - 1).unwrap();
+    file.blocks.push(Block { type_index, body });
+    i32::try_from(file.blocks.len() - 1).unwrap()
+}
+
+fn node(at: [f32; 3], children: &[i32]) -> NiNode {
+    let mut av = shape(&mut file()).av.clone();
+    av.properties.clear();
+    av.translation = at;
+    NiNode {
+        av,
+        children: children.to_vec(),
+        effects: Vec::new(),
+    }
+}
+
+fn left_out(file: &NifFile) -> Vec<(String, Why)> {
+    let model = Model::of(file).unwrap();
+    model
+        .left_out
+        .into_iter()
+        .map(|one| (one.kind, one.why))
+        .collect()
+}
+
+fn said(file: &NifFile) -> String {
+    Model::of(file).unwrap_err().to_string()
+}
+
+#[test]
+fn a_model_comes_back_from_its_file_with_all_that_it_had() {
+    let unlit = ModelPart {
+        unlit: true,
+        textures: vec!["textures\\made\\lamp.dds".to_owned()],
+        ..triangle()
+    };
+    let made = model(&[everything(), triangle(), unlit]);
+    let bytes = made.to_file().unwrap().write().unwrap();
+    assert_eq!(Model::read(&bytes).unwrap(), made);
+    // The game ignores what follows the footer.
+    assert_eq!(Model::read(&[&bytes[..], b"more"].concat()).unwrap(), made);
+
+    let read = &made.parts[0];
+    assert_eq!(read.texture(COLOUR_SLOT), Some("textures\\made\\up.dds"));
+    assert_eq!((read.texture(NORMAL_SLOT), read.texture(9)), (None, None));
+}
+
+#[test]
+fn the_place_of_a_part_is_that_of_the_nodes_above_it_and_its_own() {
+    let mut file = model(&[everything()]).to_file().unwrap();
+    let last = i32::try_from(file.blocks.len() - 1).unwrap();
+    let mut inner = node([10.0, 0.0, 0.0], &[last]);
+    inner.av.scale = 3.0;
+    inner.av.rotation = [0.0, -1.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0];
+    let inner = add(&mut file, names::NODE, Body::Node(inner));
+    let outer = add(
+        &mut file,
+        names::NODE,
+        Body::Node(node([0.0, 0.0, 5.0], &[inner])),
+    );
+    file.roots = vec![outer];
+    let part = &Model::of(&file).unwrap().parts[0];
+    // The part turns X to Y, doubles and moves by (1, 2, 3). The node turns that once more, triples and moves on.
+    assert_eq!(part.transform.point([1.0, 0.0, 0.0]), [-2.0, 3.0, 14.0]);
+    assert_eq!(part.transform.point([0.0; 3]), [4.0, 3.0, 14.0]);
+    assert_eq!(part.transform.direction([1.0, 0.0, 0.0]), [-1.0, 0.0, 0.0]);
+    assert!((part.transform.scale - 6.0).abs() < f32::EPSILON);
+}
+
+#[test]
+fn strips_and_segmented_shapes_give_triangles_like_any_shape() {
+    let mut strips = file();
+    let Body::TriShapeData(data) = strips.blocks[2].body.clone() else {
+        panic!("the geometry")
+    };
+    let as_strips = NiTriStripsData {
+        geometry: data.geometry,
+        num_triangles: 1,
+        strips: Some(vec![vec![0, 1, 2]]),
+    };
+    let data = add(
+        &mut strips,
+        names::TRI_STRIPS_DATA,
+        Body::TriStripsData(as_strips),
+    );
+    shape(&mut strips).data = data;
+    let whole = model(&[triangle()]);
+    assert_eq!(Model::of(&strips).unwrap(), whole);
+
+    let mut segmented = file();
+    let mut bytes = segmented.blocks[3]
+        .body
+        .write(segmented.header.profile())
+        .unwrap();
+    bytes.extend_from_slice(&[0; 13]);
+    let link = add(&mut segmented, SEGMENTED_SHAPE, Body::Opaque(bytes));
+    segmented.roots = vec![link];
+    assert_eq!(Model::of(&segmented).unwrap(), whole);
+}
+
+#[test]
+fn what_is_not_known_is_named_and_the_rest_is_there() {
+    let mut file = file();
+    let mut opaque = |kind: &[u8]| add(&mut file, kind, Body::Opaque(vec![1, 2, 3]));
+    let (particles, collision, controller, property, skin) = (
+        opaque(b"NiParticleSystem"),
+        opaque(b"bhkCollisionObject"),
+        opaque(b"NiTransformController"),
+        opaque(b"MadeUpProperty"),
+        opaque(b"NiSkinInstance"),
+    );
+    let mut skinned = shape(&mut file).clone();
+    skinned.skin_instance = skin;
+    let skinned = add(&mut file, names::TRI_SHAPE, Body::TriShape(skinned));
+    let mut empty = shape(&mut file).clone();
+    empty.data = -1;
+    let empty = add(&mut file, names::TRI_SHAPE, Body::TriShape(empty));
+    let mut hidden = node([0.0; 3], &[particles]);
+    hidden.av.flags |= 1;
+    let hidden = add(&mut file, names::NODE, Body::Node(hidden));
+    let mut root = node([0.0; 3], &[particles, 3, -1, skinned, empty, hidden]);
+    root.av.collision_object = collision;
+    root.av.properties = vec![property];
+    let root = add(&mut file, names::NODE, Body::Node(root));
+    file.roots = vec![root];
+    let shape = shape(&mut file);
+    shape.av.net.controller = controller;
+    shape.av.properties.push(property);
+
+    assert_eq!(Model::of(&file).unwrap().parts, [triangle()]);
+    let named = [
+        ("bhkCollisionObject", Why::Physics),
+        ("MadeUpProperty", Why::Property),
+        ("NiParticleSystem", Why::Unknown),
+        ("NiTransformController", Why::Movement),
+        ("NiTriShape", Why::Skin),
+        ("NiTriShape", Why::Empty),
+        ("NiNode", Why::Hidden),
+    ];
+    assert_eq!(
+        left_out(&file),
+        named.map(|(kind, why)| (kind.to_owned(), why))
+    );
+}
+
+#[test]
+fn colours_count_only_when_the_shader_asks_for_them() {
+    let mut file = file();
+    let Body::TriShapeData(data) = &mut file.blocks[2].body else {
+        panic!("the geometry")
+    };
+    data.geometry.vertex_colors = Some(vec![[0.5; 4]; 3]);
+    assert_eq!(Model::of(&file).unwrap().parts[0].colours, None);
+}
+
+#[test]
+fn a_tree_that_goes_in_a_circle_is_refused() {
+    let mut file = file();
+    let itself = i32::try_from(file.blocks.len()).unwrap();
+    file.roots = vec![add(
+        &mut file,
+        names::NODE,
+        Body::Node(node([0.0; 3], &[itself])),
+    )];
+    assert_eq!(said(&file), "block 4 is in the tree twice");
+}
+
+#[test]
+fn a_block_that_does_not_say_what_it_should_is_named() {
+    type Damage = fn(&mut NifFile);
+    let damages: [(Damage, &str); 10] = [
+        (
+            |file| file.roots = vec![9],
+            "block 0 names a block that is not there",
+        ),
+        (
+            |file| file.roots = vec![-2],
+            "block 0 names a block that is not there",
+        ),
+        (
+            |file| shape(file).data = 1,
+            "block 3 names no geometry as its data",
+        ),
+        (
+            |file| shape(file).av.scale = f32::INFINITY,
+            "block 3 has a place that is no number",
+        ),
+        (
+            |file| shape(file).av.properties = vec![1; 65],
+            "block 3 has more properties than are read",
+        ),
+        (
+            |file| file.blocks[0].body = Body::Opaque(vec![0; 20]),
+            "block 0 does not have the fields of its type",
+        ),
+        (
+            |file| file.blocks[1].body = Body::Opaque(vec![0; 20]),
+            "block 1 does not have the fields of its type",
+        ),
+        (
+            |file| {
+                let Body::Opaque(shader) = &mut file.blocks[1].body else {
+                    panic!("the shader")
+                };
+                shader[34..38].copy_from_slice(&2_i32.to_le_bytes());
+            },
+            "block 2 is no set of textures",
+        ),
+        (
+            |file| {
+                let Body::TriShapeData(data) = &mut file.blocks[2].body else {
+                    panic!("the geometry")
+                };
+                data.geometry.vertices.as_mut().unwrap()[1][2] = f32::NAN;
+            },
+            "block 2 has a vertex with something that is no number",
+        ),
+        (
+            |file| {
+                let Body::TriShapeData(data) = &mut file.blocks[2].body else {
+                    panic!("the geometry")
+                };
+                data.triangles.as_mut().unwrap()[0][1] = 3;
+            },
+            "block 2 has a triangle with a vertex that is not there",
+        ),
+    ];
+    for (damage, expected) in damages {
+        let mut file = file();
+        damage(&mut file);
+        assert_eq!(said(&file), expected);
+    }
+}
+
+#[test]
+fn a_path_that_is_too_long_is_refused_and_a_zero_ends_one() {
+    let with = |path: String| {
+        let part = ModelPart {
+            textures: vec![path],
+            ..triangle()
+        };
+        Model::of(&model(&[part]).to_file().unwrap())
+    };
+    assert_eq!(
+        with("a".repeat(513)).unwrap_err().to_string(),
+        "block 1 has no texture paths where they should be"
+    );
+    let read = with("made.dds\0".to_owned()).unwrap();
+    assert_eq!(read.parts[0].textures, ["made.dds"]);
+}
+
+#[test]
+fn a_small_file_cannot_ask_for_any_amount_of_memory() {
+    // Every shape names the same geometry of 60,000 vertices.
+    let large = ModelPart {
+        positions: vec![[1.0; 3]; 60_000],
+        ..triangle()
+    };
+    let mut file = model(&[large]).to_file().unwrap();
+    let copy = Body::TriShape(shape(&mut file).clone());
+    let shapes: Vec<_> = (0..40)
+        .map(|_| add(&mut file, names::TRI_SHAPE, copy.clone()))
+        .collect();
+    file.roots = vec![add(
+        &mut file,
+        names::NODE,
+        Body::Node(node([0.0; 3], &shapes)),
+    )];
+    assert_eq!(
+        said(&file),
+        "block 38 gives the model more geometry than is read"
+    );
+}
+
+#[test]
+fn a_file_of_a_later_game_is_told() {
+    let mut file = file();
+    file.header.bethesda.as_mut().unwrap().0 = 83;
+    assert_eq!(Model::of(&file), Err(ModelError::LaterGame(83)));
+    assert!(said(&file).contains("a later game"));
+}
+
+#[test]
+fn a_model_that_does_not_fit_a_file_is_refused() {
+    let unlit = ModelPart {
+        unlit: true,
+        ..triangle()
+    };
+    let large = ModelPart {
+        positions: vec![[0.0; 3]; 70_000],
+        ..triangle()
+    };
+    let short = ModelPart {
+        normals: Some(vec![[0.0; 3]; 2]),
+        ..triangle()
+    };
+    for part in [unlit, large] {
+        assert!(matches!(
+            model(&[part]).to_file(),
+            Err(NifError::Inconsistent(_))
+        ));
+    }
+    assert!(model(&[short]).to_file().unwrap().write().is_err());
+}
+
+/// The empty name of a block is one too: a file made in code can have a number without a type.
+#[test]
+fn a_type_without_a_name_is_left_out() {
+    let mut file = file();
+    file.blocks[0].type_index = 99;
+    assert_eq!(left_out(&file), [(String::new(), Why::Unknown)]);
+}
+
+#[test]
+fn a_damaged_file_never_stops_the_program_and_gives_only_what_can_be_drawn() {
+    let whole = model(&[everything()]).to_file().unwrap().write().unwrap();
+    for at in 0..whole.len() {
+        for bit in 0..8 {
+            let mut damaged = whole.clone();
+            damaged[at] ^= 1 << bit;
+            let Ok(model) = Model::read(&damaged) else {
+                continue;
+            };
+            for part in model.parts {
+                let corners = part.triangles.as_flattened().iter();
+                let last = corners.copied().max().map_or(0, usize::from);
+                assert!(last < part.positions.len(), "bit {bit} of byte {at}");
+            }
+        }
+        assert!(Model::read(&whole[..at]).is_err());
+    }
+}
