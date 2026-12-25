@@ -1,0 +1,36 @@
+# nvengine-mirror
+
+Entities that follow the simulation. The simulation owns every value that a script, a save, another player or a test can observe, and an entity only shows it. This crate has the one way in which that happens.
+
+Role: `adapter`. The design is in [engine-extension.md](../../../docs/design/engine-extension.md#the-engine-mirror-d15).
+
+| Item | Is |
+| --- | --- |
+| `MirrorPlugins` | The one plugin group of this crate |
+| `Mirror` | The trait: how one kind of row becomes entities. The crate that shows a kind of row implements it once. |
+| `MirrorPlugin` | Runs one `Mirror`. The crate of the mirror has it in its plugin group. |
+| `Writes` | Says that a mirror writes components of one type |
+| `MirrorWriter` | Writes entities for one mirror, and only the components that it `Writes`. Anything else does not compile. |
+| `MirrorIndices` | Resource: the entity of every form that is shown |
+| `RowHistory` | Resource: the row of every form after the last tick and after the one before it |
+
+## What happens in a frame
+
+Everything is in the stage `Mirror`, after all ticks of the frame. The ticks are applied one after the other, the oldest first. In each one:
+
+1. Entities of forms that are gone are removed, children before their parents.
+2. Entities of new forms are made, parents before their children.
+3. Rows that changed change their entity.
+
+After the last tick, `Mirror::between` gets the last two rows of every form that moves, and how far the frame is between the two. That is also so in a frame without a tick. A form that is at rest costs nothing.
+
+A full delivery, as after a load, removes every entity of the mirror and makes new ones. Nothing glides from where it stood in the game before.
+
+## How to show one more kind of row
+
+1. Write a component for what is shown, with the line `// state: mirror` directly above the type.
+2. Write a type with `impl Mirror`, and `impl Writes<…>` for every component it writes. `spawn` makes the entity, `update` changes it, and `between` is for what stands between two ticks, such as a place.
+3. Name the mirrors whose entities yours looks up in `PARENTS`.
+4. Add `MirrorPlugin` of your type to the plugin group of your crate.
+
+A form has one entity, so two mirrors cannot show the same form. That, two mirrors with one name and mirrors that are parents of each other in a circle are faults in the code: the engine stops in the first frame that has them and names them.

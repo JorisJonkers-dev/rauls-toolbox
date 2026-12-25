@@ -2870,6 +2870,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvengine-mirror"
+version = "0.0.0"
+dependencies = [
+ "bevy",
+ "nvdata-resolve",
+ "nvengine-loop",
+ "nvsim-core",
+]
+
+[[package]]
 name = "nvengine-modsdk"
 version = "0.0.0"
 

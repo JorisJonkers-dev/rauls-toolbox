@@ -1,0 +1,154 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! The last two rows of every form that a mirror shows.
+
+use std::collections::BTreeMap;
+use std::fmt;
+
+use bevy::ecs::entity::Entity;
+use bevy::ecs::resource::Resource;
+use bevy::ecs::world::World;
+use nvdata_resolve::FormId;
+use nvsim_core::ProjectionDelta;
+
+use crate::{Mirror, MirrorIndices, MirrorWriter, Row};
+
+/// The row of every form after the last tick and after the one before it, so that drawing can stand
+/// between the two without asking the simulation.
+#[derive(Resource)]
+// state: mirror
+pub struct RowHistory<M: Mirror> {
+    rows: BTreeMap<FormId, Kept<Row<M>>>,
+    /// The forms whose row the last tick changed. All others have two equal rows.
+    moving: Vec<FormId>,
+    /// The forms that were added or came to rest since they were last shown.
+    fresh: Vec<FormId>,
+}
+
+struct Kept<R> {
+    entity: Entity,
+    previous: R,
+    current: R,
+}
+
+impl<M: Mirror> Default for RowHistory<M> {
+    fn default() -> Self {
+        Self {
+            rows: BTreeMap::new(),
+            moving: Vec::new(),
+            fresh: Vec::new(),
+        }
+    }
+}
+
+impl<M: Mirror> fmt::Debug for RowHistory<M> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("RowHistory")
+            .field("mirror", &M::ID)
+            .field("rows", &self.rows.len())
+            .finish_non_exhaustive()
+    }
+}
+
+impl<M: Mirror> RowHistory<M> {
+    /// The row after the tick before the last one. For a form that is new it is the present row.
+    #[must_use]
+    pub fn previous(&self, id: FormId) -> Option<&Row<M>> {
+        self.rows.get(&id).map(|kept| &kept.previous)
+    }
+
+    /// The row after the last tick.
+    #[must_use]
+    pub fn current(&self, id: FormId) -> Option<&Row<M>> {
+        self.rows.get(&id).map(|kept| &kept.current)
+    }
+
+    /// Begins a tick: what the last one changed is at rest, unless this one changes it again.
+    pub(crate) fn begin(&mut self) {
+        for id in &self.moving {
+            if let Some(kept) = self.rows.get_mut(id) {
+                kept.previous = kept.current.clone();
+            }
+        }
+        self.fresh.append(&mut self.moving);
+    }
+
+    /// Takes the entities away of the forms that are gone, and of all when the delivery is full.
+    pub(crate) fn remove(
+        &mut self,
+        delta: &ProjectionDelta<Row<M>>,
+        index: &mut MirrorIndices,
+        world: &mut World,
+    ) {
+        let gone: Vec<FormId> = if delta.full {
+            self.rows.keys().copied().collect()
+        } else {
+            delta.removed.clone()
+        };
+        for id in gone {
+            if let Some(kept) = self.rows.remove(&id) {
+                M::remove(kept.entity, &mut MirrorWriter::new(world));
+                index.remove(id);
+            }
+        }
+    }
+
+    /// Makes the entities of the forms that are new.
+    pub(crate) fn add(
+        &mut self,
+        delta: &ProjectionDelta<Row<M>>,
+        index: &mut MirrorIndices,
+        world: &mut World,
+    ) {
+        for (id, row) in &delta.added {
+            let entity = M::spawn(*id, row, index, &mut MirrorWriter::new(world));
+            index.add(*id, entity, M::ID);
+            let kept = Kept {
+                entity,
+                previous: row.clone(),
+                current: row.clone(),
+            };
+            self.rows.insert(*id, kept);
+            self.fresh.push(*id);
+        }
+    }
+
+    /// Changes the entities of the forms whose row changed.
+    pub(crate) fn change(
+        &mut self,
+        delta: &ProjectionDelta<Row<M>>,
+        index: &MirrorIndices,
+        world: &mut World,
+    ) {
+        for (id, new) in &delta.changed {
+            let kept = self.rows.get_mut(id);
+            let kept = kept.expect("the simulation adds a row before it changes it");
+            let mut out = MirrorWriter::new(world);
+            M::update(kept.entity, &kept.current, new, index, &mut out);
+            kept.current = new.clone();
+            self.moving.push(*id);
+        }
+    }
+
+    /// Shows the place between the last two ticks of every form that is not at rest, and of those
+    /// that are new or came to rest.
+    pub(crate) fn show(&mut self, fraction: f32, world: &mut World) {
+        let mut due = std::mem::take(&mut self.fresh);
+        due.extend(&self.moving);
+        due.sort_unstable();
+        due.dedup();
+        for id in due {
+            // A form can be gone again within the frame.
+            if let Some(kept) = self.rows.get(&id) {
+                let mut out = MirrorWriter::new(world);
+                M::between(
+                    kept.entity,
+                    &kept.previous,
+                    &kept.current,
+                    fraction,
+                    &mut out,
+                );
+            }
+        }
+    }
+}
