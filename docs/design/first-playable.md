@@ -109,6 +109,8 @@ classDiagram
   the cell in this moment, so it never finds those from before a door opened. When they are missing
   in a tick, the tick makes them and is slow. It never goes on without them, so nobody falls
   through ground that is on its way.
+- **Bodies are no solids.** The solids of a cell hold the land and things. People walk through each
+  other until a later Task says otherwise.
 - **A question about space knows no cell.** It asks the solids of every cell that the moving shape
   touches, attended or not, so a wall just behind the edge of a cell holds.
 - **What the models give.** Models of Fallout 3 and New Vegas hold solid shapes beside what is
@@ -245,13 +247,14 @@ provisional until a bench has run.
 
 **The world at rest.** While a conversation runs, the world rests for everybody, alone and in a
 session, and every player is in the conversation (P21). A choice in it is a command and needs a
-tick, so a pause cannot be a loop that stops: rest is state, a flag in `nvsim-time`. A conversation
-sets it when it begins and takes it back however it ends, also when its leader leaves; the pause
-menu of a player who is alone does the same by a command. Rows 2 to 6 obey it, and so does the
+tick, so a pause cannot be a loop that stops. Rest follows from state: from the conversations that
+are open or wait, and from the pause menu of a player who is alone, which is a command. So a save
+holds them and no flag that could stay behind, and a conversation ends in the tick in which its
+leader is gone, also when their link was lost. It counts at once: what runs later in the tick in
+which a conversation begins rests already. Rows 2 to 6 obey it, and so does the
 refill of containers in row 7. The commands of row 1, answers and what they change in quests go on.
 When rest begins, every wish is cleared, and prediction stops: nobody walks on in the picture, and
-nobody starts to walk by themselves when the world goes on. When another conversation waits, rest
-stays. Other menus do not stop the time in a session
+nobody starts to walk by themselves when the world goes on. Other menus do not stop the time in a session
 ([co-op.md](co-op.md#what-is-shared-d38)).
 
 ## Starting a game
