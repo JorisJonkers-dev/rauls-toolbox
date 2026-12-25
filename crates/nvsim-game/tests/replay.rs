@@ -2,30 +2,48 @@
 
 //! The same commands give the same state after every tick, on every machine.
 
-use std::fmt::Write as _;
-use std::path::Path;
+mod hashes;
 
-use nvdata_testkit::golden::assert_golden;
-use nvsim_core::Tick;
+use hashes::Hashes;
+use nvsim_core::{SimSystem, Tick};
+use nvsim_game::Event;
 use nvsim_testkit::{Replay, systems};
 
 const SEEDS: [u64; 3] = [1, 2, 3];
 
-/// When these hashes change, every machine of a session and every replay needs the new program. The merge queue
-/// compares them on Linux, macOS and Windows. After a change that is meant to change them, `UPDATE_GOLDEN=1` with this
-/// test writes the file again.
+/// Plays a game to its end.
+fn played(replay: &Replay, systems: Vec<Box<dyn SimSystem<Event>>>) -> Hashes {
+    let mut game = replay.start(systems);
+    let mut hashes = Hashes::default();
+    for _ in 0..Replay::TICKS {
+        replay.run(&mut game, 1);
+        hashes.add(&game);
+    }
+    hashes
+}
+
 #[test]
 fn a_replay_gives_the_committed_hashes() {
-    let mut text = String::new();
     for seed in SEEDS {
-        let replay = Replay::from_seed(seed);
-        let hashes = replay.run(&mut replay.start(systems(None)), Replay::TICKS);
-        for (tick, hash) in (1..).zip(hashes) {
-            writeln!(text, "seed {seed} tick {tick}: {hash}").unwrap();
-        }
+        let hashes = played(&Replay::from_seed(seed), systems(None));
+        hashes.compare(&format!("replay-{seed}"));
     }
-    let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/replay.txt");
-    assert_golden(&file, &text);
+}
+
+/// So the line that differs names the store in which something went wrong.
+#[test]
+fn a_changed_value_shows_in_the_line_of_its_store_and_in_no_other() {
+    let replay = Replay::from_seed(1);
+    let [good, bad] = [None, Some(Tick(20))].map(|slip| played(&replay, systems(slip)).text());
+    let both = good.lines().zip(bad.lines());
+    let differ: Vec<_> = both.filter(|(good, bad)| good != bad).collect();
+    let [(good, bad)] = differ[..] else {
+        panic!("{differ:?}")
+    };
+    let store = "world.positions: ";
+    assert!(good.starts_with(store) && bad.starts_with(store), "{good}");
+    let after_ten = store.len() + 16;
+    assert_eq!(good[..after_ten], bad[..after_ten], "it slips in tick 20");
 }
 
 #[test]

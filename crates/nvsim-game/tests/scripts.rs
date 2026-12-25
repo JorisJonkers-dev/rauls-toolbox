@@ -2,13 +2,12 @@
 
 //! Scripts of placed references run in every tick, and a save changes nothing of what they do.
 
-use std::fmt::Write as _;
-use std::path::Path;
+mod hashes;
 
+use hashes::Hashes;
 use nvbase_digest::Sha256;
 use nvdata_resolve::{FormId, LocalId};
 use nvdata_script::{Catalogue, parse_group};
-use nvdata_testkit::golden::assert_golden;
 use nvsim_core::{
     Access, Change, CommandEnvelope, CommandSource, EventSeq, Grants, Origin, Precision, SimSystem,
     SystemId, Tick,
@@ -305,18 +304,15 @@ fn saved_at_any_time(plugins: &Plugins, ticks: &[usize]) {
     }
 }
 
-/// When these hashes change, every machine of a session needs the new program. The merge queue compares them on Linux,
-/// macOS and Windows. After a change that is meant to change them, `UPDATE_GOLDEN=1` with this test writes the file
-/// again.
 #[test]
 fn a_replay_with_scripts_gives_the_committed_hashes() {
     let mut game = start(&plugins(), Vec::new());
-    let mut text = String::new();
-    for at in 1..=40 {
-        writeln!(text, "tick {at}: {}", tick(&mut game)).unwrap();
+    let mut hashes = Hashes::default();
+    for _ in 0..40 {
+        tick(&mut game);
+        hashes.add(&game);
     }
-    let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/scripts.txt");
-    assert_golden(&file, &text);
+    hashes.compare("scripts");
 }
 
 #[test]

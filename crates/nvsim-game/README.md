@@ -29,7 +29,11 @@ An id of a form that was made in play is free again after a load when nothing in
 
 ## The same on every machine
 
-`tests/replay.rs` plays games that a seed decides and compares the hash after every tick with [tests/golden/replay.txt](tests/golden/replay.txt). The merge queue does that on Linux, macOS and Windows. A tick that depends on anything but its commands, such as the order of a hash map or a function of the system's library, fails there. `tests/scripts.rs` does the same for a game with scripts and [tests/golden/scripts.txt](tests/golden/scripts.txt). After a change that is meant to change the hashes, write the files again:
+`tests/replay.rs` plays games that a seed decides, `tests/scripts.rs` one with scripts, and each scenario has a file in `tests/golden/` with one line for each store. A line has the digest of what the store was after every tick up to 10, 20, and so on, so a difference names its store and has a tick near it. The line `core.forms` is what is in no store: the forms that were made in play and those that play changed.
+
+The merge queue compares the files on Linux, macOS and Windows. A tick that depends on anything but its commands, such as the order of a hash map or a function of the system's library, fails there.
+
+A domain that joins the game adds lines and changes none. When a line changes that was there before, the change says why: every machine of a session needs the new program then. After such a change, write the files again:
 
 ```sh
 UPDATE_GOLDEN=1 mise exec -- cargo nextest run -p nvsim-game the_committed_hashes
