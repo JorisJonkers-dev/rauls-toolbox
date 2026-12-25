@@ -20,6 +20,8 @@ const p = defineProps<{
   state: 'ok' | 'warn' | 'err' | 'run' | 'off'
   /* fixed: the Toolbox decides this folder; it shows and opens, it is not typed in or picked */
   fixed?: boolean | undefined
+  /* typed: nothing here can look for a folder, pick one or open it, so the field has no buttons */
+  typed?: boolean | undefined
   /* divided: a line and room above, for a section after another in a card */
   divided?: boolean | undefined
   none?: string | undefined
@@ -32,12 +34,17 @@ const emit = defineEmits<{ commit: [path: string]; browse: []; find: []; open: [
 /* in a card the folder has no block of its own; in a list of rows it is one row */
 const where = inject(PLACE, undefined)
 const draft = ref(p.path)
+/* leaving the field commits what was typed once: the page may ask first, and a no must not bring the question back each time */
+let sent = ''
 watch(() => p.path, (v) => {
   draft.value = v
+  sent = ''
 })
-function commit(): void {
+function commit(again: boolean): void {
   const v = draft.value.trim()
-  if (v !== p.path) emit('commit', v)
+  if (v === p.path || (v === sent && !again)) return
+  sent = v
+  emit('commit', v)
 }
 const drive = computed(() => /^[a-z](?=:)/i.exec(p.path)?.[0].toUpperCase() ?? (p.path.split(/[\\/]/).find(Boolean) ?? ''))
 const low = computed(() => !!p.space && p.space.free < p.space.need * 1.5)
@@ -61,14 +68,14 @@ const parts = computed(() => {
   <div class="ui-folder" :class="[{ 'ui-folder-low': low, 'ui-folder-divided': divided }, toValue(where) === 'panel' && 'ui-folder-bare', toValue(where) === 'grouped' && 'ui-folder-in-group']">
     <UiField
       :id="id" v-model="draft" :label="label" mono :ro="fixed" :error="state === 'err' ? why : undefined"
-      :hint="state === 'err' ? undefined : !path && none ? none : why" @enter="commit" @blur="commit"
+      :hint="state === 'err' ? undefined : !path && none ? none : why" @enter="commit(true)" @blur="commit(false)"
     >
       <template #lead><UiStatus :kind="state === 'off' ? 'wait' : state" :title="why" /></template>
       <template #trail>
         <UiButton v-if="find" kind="ghost" sm icon="search" title="Look for it on the drives" :busy="state === 'run'" @click="emit('find')" />
         <slot name="extra" />
-        <UiButton v-if="!fixed" kind="ghost" sm icon="folder" title="Browse for the folder" @click="emit('browse')" />
-        <UiButton kind="ghost" sm icon="ext" title="Open the folder in the file manager" :dis="!path || state === 'err'" @click="emit('open')" />
+        <UiButton v-if="!fixed && !typed" kind="ghost" sm icon="folder" title="Browse for the folder" @click="emit('browse')" />
+        <UiButton v-if="!typed" kind="ghost" sm icon="ext" title="Open the folder in the file manager" :dis="!path || state === 'err'" @click="emit('open')" />
       </template>
     </UiField>
     <slot />

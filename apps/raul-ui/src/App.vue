@@ -12,20 +12,25 @@ import PlanDialog from './dialogs/PlanDialog.vue'
 import ZoomLayer from './dialogs/ZoomLayer.vue'
 import { G, tick } from './made-up'
 import { PAGES_VUE } from './pages'
+import { useGameDraft } from './parts/gameOptions'
+import { wearLooks } from './parts/looks'
 import MenuLayer from './parts/MenuLayer.vue'
 import { useOpened } from './parts/opened'
+import { playButton } from './parts/play'
 import ProfileParts from './parts/ProfileParts.vue'
 import ScenPanel from './parts/ScenPanel.vue'
 import ToastLayer from './parts/ToastLayer.vue'
 import { isMadeUp } from './service'
 import { STEPS_VUE } from './setup'
-import { changesBar, navGroups, playButton } from './shell'
+import { changesBar, navGroups } from './shell'
 import { UiActionBar, UiButton, UiFooter, UiHero, UiSetupLayout, UiSidebar, UiStatus, UiStepper, UiTipLayer, UiTopBar, UiWelcomeMark } from './ui'
 
 /* said on every screen, all the time: nobody may take the made-up results for their own */
 const DEMO = 'Demo data: nothing here is checked or changed on your computer'
 const madeUp = isMadeUp()
+wearLooks()
 const opened = useOpened()
+const game = useGameDraft(opened)
 /* the profile chip of the top bar, while its menu is open */
 const chip = shallowRef<HTMLElement | null>(null)
 /* the open dialog, when Vue draws it; the legacy overlay draws the others */
@@ -68,7 +73,7 @@ const view = computed(() => {
     key: U.page,
     canBack: G.HIST.back.length > 0,
     canFwd: G.HIST.fwd.length > 0,
-    play: playButton(),
+    play: playButton(opened),
     nav: navGroups(),
     cur: U.page,
     changes: changesBar(),
@@ -129,8 +134,8 @@ function goStep(i: number): void {
     >
       <template #play>
         <UiButton
-          :kind="view.play.kind" :icon="view.play.icon" :label="view.play.label" :act="view.play.act"
-          :busy="view.play.busy" :dis="view.play.dis" :title="view.play.title" k="play:"
+          :kind="view.play.kind" :icon="view.play.icon" :label="view.play.label" :dis="view.play.dis"
+          :title="view.play.title" k="play:" @click="view.play.run"
         />
       </template>
     </UiTopBar>
@@ -140,9 +145,9 @@ function goStep(i: number): void {
       <div class="mscroll ui-scroll-area">
         <component :is="view.page" v-if="view.page" :key="view.key" />
       </div>
-      <UiActionBar v-if="view.changes === 'game'" label="Unsaved settings" note="Unsaved settings" version>
-        <UiButton kind="ghost" label="Revert" act="gsDiscard" />
-        <UiButton kind="primary" icon="check" label="Apply" act="gsSave" data-tour="game-apply" />
+      <UiActionBar v-if="view.cur === 'game' && game.dirty" label="Unsaved settings" note="Unsaved settings" version>
+        <UiButton kind="ghost" label="Revert" @click="game.revert" />
+        <UiButton kind="primary" icon="check" label="Apply" data-tour="game-apply" @click="game.apply" />
       </UiActionBar>
       <UiActionBar v-else-if="view.changes === 'profile'" label="Changes" note="Unsaved changes" version>
         <UiButton kind="ghost" label="Discard" act="vDiscard" />

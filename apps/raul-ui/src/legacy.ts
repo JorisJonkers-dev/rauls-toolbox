@@ -1,22 +1,18 @@
-import type { RunItem } from './ui/UiDownloadRun.vue'
 // SPDX-License-Identifier: GPL-3.0-only
 /* The state the components read: the shapes of the state and the models of the demo, typed here. The mock of mock.ts provides
    them. A screen whose jobs exist reads the generated types of src/service instead. Only what is used is typed here. */
+import type { RunItem } from './ui/UiDownloadRun.vue'
+
 export interface MenuItem { title?: string | undefined; head?: string; label?: string; note?: string; icon?: string; act?: string; arg?: string; dis?: boolean | number; cur?: boolean; danger?: number; sep?: number }
 /* the open menu: what it is for, the data-k of its trigger, which edge it lines up with, and its items */
 interface MenuModel { id: string; anchor: string; alignLeft: boolean; scroll: boolean; label: string; items: MenuItem[] }
 interface GameSettings {
-  hc?: boolean
-  motion?: boolean
-  big?: boolean
   gamePath?: string
   gameOk?: boolean
   fo3Path?: string
   storePath?: string
   storeFree?: number
   ttwInstalled?: boolean
-  autoCheck?: boolean
-  engChan?: string
   scen: { game?: boolean; fo3?: boolean; disk?: boolean; ttwFile?: boolean; dev?: boolean; docSample?: boolean; runSample?: boolean }
   ttwFile?: string
   ttwVer?: string
@@ -27,7 +23,6 @@ interface GameSettings {
   tbPrev?: string | null
   mlNew?: boolean
   mlAt: number
-  sessions: Session[]
   /* the game window of a benchmark: head, min or full */
   benchWin?: string
 }
@@ -93,17 +88,13 @@ interface UiState {
   scen?: boolean
   run?: { start: number; pid: string } | null
   play?: { state: string; i?: number; list?: HomeCheck[]; why?: string; stopAt?: number } | null
-  gsDraft?: unknown
   vbarGone?: string | null
   updErr?: boolean
   engErr?: boolean
   justUpdated?: boolean
   vopen?: string | null
   doc?: unknown
-  gadv?: boolean
   sortPrev?: SortPreview | null
-  iniFile?: string
-  iniQ?: string
   hl?: string | null
   stabPick?: string | null
   stabSuite?: string
@@ -124,8 +115,6 @@ interface UiState {
 /* one check of the Home page and of the check before play: st is ok, warn, fail, info, off, run or wait; fix is a button
    (label, action, argument); go the page a failed check opens when it is not the usual one */
 export interface HomeCheck { id: string; n: string; st: string; t: string; why?: string; fix?: [label: string, act: string, arg: string]; chip?: string; go?: string }
-/* one session of the game: when it began, how long it lasted, and its profile */
-interface Session { t: number; mins: number; pid: string }
 /* one part of the System page: the Toolbox or the engine, with the releases it knows */
 export interface Part { id: string; n: string; role: string; icon: string; cur: string; nw: string; v: [version: string, date: string, lines: [kind: 'feat' | 'fix', text: string][]][] }
 /* a running legacy job: progress 0 to 1, its start, the estimate of its total length */
@@ -283,8 +272,6 @@ export interface GsField {
   names?: string[]
   keys: [file: string, section: string, key: string][]
 }
-/* a line of an INI file: set by an option (ui), edited as text (ini), a line with no option (raw), or a mod's (mod) */
-export interface GsLine { sec: string; key: string; val: string; own: 'ui' | 'ini' | 'raw' | 'mod'; f?: GsField | undefined; id?: string }
 /* a location of a stability test: its load time (s), its hitches, and whether the log warns about it */
 interface StabPlace { n: string; reg: string; s: number; h: number; issue: boolean }
 /* a line of the stability log: k is info, warn or err */
@@ -309,7 +296,6 @@ export interface Legacy {
   histTrack: () => void
   P: () => Profile | undefined
   hm: (mins: number) => string
-  sinceMins: (t: number) => number
   wizSteps: () => [string, number][]
   render: () => void
   pageTitle: () => string
@@ -423,7 +409,6 @@ export interface Legacy {
   gameOk: () => boolean
   SEED: { id: string; name: string; blurb: string; on: string[]; ttw: boolean; stable: boolean }[]
   mlBeautiful: () => { mods: { on: boolean }[] }
-  storeLow: () => boolean
   nxState: () => NexusState
   /* the Mods step: the list the profile installs, the profile it goes into, and where each mod stands */
   wizListOf: (w: WizState) => ModList | null
@@ -486,11 +471,6 @@ export interface Legacy {
   bsDesc: (set: unknown) => string
   bsChanges: (runs: unknown[]) => (string | null)[]
   /* Home: the checks shown, one check made short, the page each check opens, a day's name, a profile by id */
-  homeChecks: (p: unknown) => HomeCheck[]
-  homeRows: (p: unknown) => HomeCheck[]
-  shortRow: (c: HomeCheck, p: unknown) => HomeCheck
-  ROWNAV: Record<string, string | undefined>
-  dayLabel: (t: number) => string
   prof: (id: string) => { name: string }
   /* System */
   isDev: () => boolean
@@ -513,20 +493,10 @@ export interface Legacy {
   sig: (p: Profile) => string
   /* Game settings */
   GS_FIELDS: GsField[]
-  GS_FILES: string[]
-  GS_GROUPS: Record<string, [string, string[]][] | undefined>
-  GS_GAMES: [id: string, name: string, deg: number][]
-  GS_MODINIS: [id: string, file: string, lines: [section: string, key: string, value: string][]][]
   gsVal: (p: unknown, f: { id: string; def: string | number | boolean; type?: string }) => string | number | boolean
   /* the saved game settings by option id */
   gsSaved: () => Record<string, string | number | boolean | undefined>
-  gsRaw: (p: unknown, f: GsField) => string[] | undefined
-  gsPreset: (p: unknown) => string
   gsSizes: () => string[]
-  gsSens: () => { game: string; sens: string; dpi: string; applied: string | null }
-  gsMatch: () => { cm: number; val: number; clamped: boolean } | null
-  gsFile: (p: unknown, file: string) => GsLine[]
-  gsModFiles: (p: unknown) => Legacy['GS_MODINIS']
   /* Installed: the mods in group order, the search and filter, and what a mod needs */
   ftime: (t: number) => string
   /* Versions */

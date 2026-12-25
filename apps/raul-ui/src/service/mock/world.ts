@@ -15,6 +15,8 @@ export interface Profile {
   mods: ModEntry[]
   plugins: PluginEntry[]
   lod: Lod
+  /* the game settings that are not as in a new Profile */
+  game?: Record<string, string>
 }
 /* the LOD settings that differ from the default, those before the last change, and what the last build was made from */
 export interface Lod { set: Record<string, unknown>; before: Record<string, unknown> | null; built: string | null }
@@ -57,6 +59,8 @@ export interface World {
   halfway: boolean
   /* whether the masterlist is on this machine */
   rules: boolean
+  /* the settings of Raul itself, and whether it has a key of Nexus Mods */
+  raul: { folders: Record<'game.newvegas' | 'game.fallout3', string | null>; channel: 'stable' | 'rolling'; atStart: boolean; key: boolean }
 }
 
 export const BASE = 'Demo Base.esm'
@@ -246,6 +250,12 @@ export function newWorld(): World {
     ],
     current: 'Demo',
     rules: false,
+    raul: {
+      folders: { 'game.newvegas': '/games/New Vegas', 'game.fallout3': null },
+      channel: 'stable',
+      atStart: true,
+      key: true,
+    },
     halfway: false,
   }
 }

@@ -16,13 +16,9 @@ export const tick = (): number => tickRef.value
 
 export const G: Legacy = reactive<Legacy>(createMock())
 
-/* after each render: the settings that the page reflects as attributes, the focus a dialog asked for, the top of the page */
+/* after each render: the focus a dialog asked for, the top of the page */
 export function afterRender(): void {
-  const { S, U } = G
-  const d = document.documentElement
-  d.dataset.hc = S.g.hc ? '1' : '0'
-  d.dataset.motion = S.g.motion ? '1' : '0'
-  d.dataset.fs = S.g.big ? 'l' : 'm'
+  const { U } = G
   if (U.focus) {
     const el = document.querySelector<HTMLElement>(`[data-k="${CSS.escape(U.focus)}"]`)
     U.focus = null

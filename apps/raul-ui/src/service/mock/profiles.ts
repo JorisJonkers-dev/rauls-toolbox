@@ -28,8 +28,8 @@ export function profileReads(world: World): Scripts {
           file: '/home/demo/raul/config.toml',
           instances,
           settings: [
-            { key: 'game.newvegas', value: '/games/New Vegas' },
-            { key: 'game.fallout3', value: null },
+            { key: 'game.newvegas', value: world.raul.folders['game.newvegas'] },
+            { key: 'game.fallout3', value: world.raul.folders['game.fallout3'] },
             { key: 'instance', value: world.current },
           ],
         },
@@ -86,24 +86,6 @@ export function profileReads(world: World): Scripts {
 
 export function profileChanges(world: World): Changes {
   return {
-    config_set: ({ key, value }) => {
-      if (key !== 'instance') return refused('this demo can change only the current Instance')
-      const at = instanceOf(world, { instance: value })
-      if (isRefusal(at)) return at
-      const old = world.current
-      return {
-        changes: at.name === old
-          ? []
-          : [`change \`instance\` from \`${old}\` to \`${at.name}\``],
-        make: () => {
-          world.current = at.name
-          return {
-            value: { key, old, new: at.name },
-            text: `instance is \`${at.name}\` now`,
-          }
-        },
-      }
-    },
     profile_select: (request) => {
       const at = instanceOf(world, request)
       if (isRefusal(at)) return at

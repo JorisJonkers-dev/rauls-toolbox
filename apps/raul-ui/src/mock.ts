@@ -215,16 +215,11 @@ export function createMock(): Legacy {
   const mock: Legacy = {
     S: {
       g: {
-        hc: false,
-        motion: true,
-        big: false,
         gamePath: 'Demo folder',
         gameOk: true,
         storePath: 'Demo store',
         storeFree: 120,
         ttwInstalled: false,
-        autoCheck: true,
-        engChan: 'stable',
         scen: {
           game: true,
           fo3: false,
@@ -239,9 +234,6 @@ export function createMock(): Legacy {
         tbVer: '0.23.0',
         tbPrev: null,
         mlAt: NOW - HOUR,
-        sessions: [
-          { t: NOW - 3 * HOUR, mins: 42, pid: 'demo' },
-        ],
       },
       wiz: doneSetup,
     },
@@ -284,7 +276,6 @@ export function createMock(): Legacy {
     histTrack: nop,
     P: () => p,
     hm: (mins) => `${Math.floor(mins / 60)}:${String(mins % 60).padStart(2, '0')}`,
-    sinceMins: () => 0,
     wizSteps: () => [
       ['Game', 1],
       ['Storage', 2],
@@ -375,7 +366,6 @@ export function createMock(): Legacy {
     gameOk: () => true,
     SEED: [],
     mlBeautiful: () => ({ mods: [] }),
-    storeLow: () => false,
     nxState: () => ({ check: null }),
     wizListOf: () => null,
     wizTargetOf: () => null,
@@ -486,11 +476,6 @@ export function createMock(): Legacy {
     bsCfg: () => ({ custom: false }),
     bsDesc: () => 'Demo settings',
     bsChanges: () => [],
-    homeChecks: () => [],
-    homeRows: () => [],
-    shortRow: (c) => c,
-    ROWNAV: {},
-    dayLabel: () => 'Today',
     prof: (id) => ({
       name: id === p.id
         ? p.name
@@ -526,26 +511,9 @@ export function createMock(): Legacy {
     lastStable: () => null,
     sig: (pr) => pr.id,
     GS_FIELDS: [],
-    GS_FILES: [],
-    GS_GROUPS: {},
-    GS_GAMES: [
-      ['demo', 'Demo game', 0],
-    ],
-    GS_MODINIS: [],
     gsVal: (_pr, f) => f.def,
     gsSaved: () => ({}),
-    gsRaw: () => undefined,
-    gsPreset: () => 'Balanced',
     gsSizes: () => ['1920 × 1080'],
-    gsSens: () => ({
-      game: 'Demo',
-      sens: '1.0',
-      dpi: '800',
-      applied: null,
-    }),
-    gsMatch: () => null,
-    gsFile: () => [],
-    gsModFiles: () => [],
     ftime: () => '12:00',
     GB: (x) => `${x.toFixed(1)} GB`,
     vName: (v) => v.name ?? v.id,
