@@ -312,6 +312,102 @@ export interface InstanceInitOutcome {
   storefront: string
 }
 
+/** What `instance trash` and `instance trash clean` are asked. */
+export interface InstanceTrashRequest {
+  /** How many days a change is kept, this time only. */
+  days?: number | null
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** How many of the newest changes of each Profile are kept however old they are, this time only. */
+  keep?: number | null
+}
+
+/** Something in the trash that is no longer kept. */
+export interface InstanceTrashOutcomeTrashLine {
+  /** What it is, in words. */
+  about: string
+  /** The size of its files in bytes. */
+  bytes: number
+  /** Its name in the trash. */
+  id: string
+}
+
+/** The trash of an Instance. */
+export interface InstanceTrashOutcome {
+  /** The size of its files in bytes. Files that are links to the files of Mods count too. */
+  bytes: number
+  /** How many changes the Instance remembers. */
+  changes: number
+  /** How many days a change is kept. */
+  days: number
+  /** What is no longer kept, and goes at the next change or with `trash clean`. */
+  due: InstanceTrashOutcomeTrashLine[]
+  /** How many files it holds. */
+  files: number
+  /** How many of the newest changes of each Profile are kept however old they are. */
+  keep: number
+  /** The changes that are left alone, because they were cut off or cannot be read. */
+  left_alone: string[]
+}
+
+/** What `instance trash` and `instance trash clean` are asked. */
+export interface InstanceTrashCleanRequest {
+  /** How many days a change is kept, this time only. */
+  days?: number | null
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** How many of the newest changes of each Profile are kept however old they are, this time only. */
+  keep?: number | null
+}
+
+/** What a job that changes an Instance did. */
+export interface InstanceTrashCleanOutcome {
+  /** What was changed, one line each. Empty when there was nothing to change. */
+  changes: string[]
+  /** The Profile that was changed, when the change was to one. */
+  profile?: string | null
+  /** The whole report of the change, as the rules of the mod manager return it. */
+  report: unknown
+  /** Whether the change is in the journal of the Instance, so that one undo takes it back. */
+  undo: boolean
+}
+
+/** What a job on an Instance that needs nothing else is asked: `instance undo` and `instance trash empty`. */
+export interface InstanceTrashEmptyRequest {
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+}
+
+/** What a job that changes an Instance did. */
+export interface InstanceTrashEmptyOutcome {
+  /** What was changed, one line each. Empty when there was nothing to change. */
+  changes: string[]
+  /** The Profile that was changed, when the change was to one. */
+  profile?: string | null
+  /** The whole report of the change, as the rules of the mod manager return it. */
+  report: unknown
+  /** Whether the change is in the journal of the Instance, so that one undo takes it back. */
+  undo: boolean
+}
+
+/** What a job on an Instance that needs nothing else is asked: `instance undo` and `instance trash empty`. */
+export interface InstanceUndoRequest {
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+}
+
+/** What a job that changes an Instance did. */
+export interface InstanceUndoOutcome {
+  /** What was changed, one line each. Empty when there was nothing to change. */
+  changes: string[]
+  /** The Profile that was changed, when the change was to one. */
+  profile?: string | null
+  /** The whole report of the change, as the rules of the mod manager return it. */
+  report: unknown
+  /** Whether the change is in the journal of the Instance, so that one undo takes it back. */
+  undo: boolean
+}
+
 /** What `lod bands` is asked. */
 export interface LodBandsRequest {
   /** The answers of `raul lod verify --json`, one file each. */
@@ -2191,6 +2287,217 @@ export interface ModsDisableOutcome {
   undo: boolean
 }
 
+/** What `mods downloads hide`, `unhide` and `forget` are asked. */
+export interface ModsDownloadsForgetRequest {
+  /** The name of the archive in the downloads folder. */
+  archive: string
+  /** Another downloads folder than `downloads` of the Instance. */
+  downloads?: string | null
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+}
+
+/** What a job that changes an Instance did. */
+export interface ModsDownloadsForgetOutcome {
+  /** What was changed, one line each. Empty when there was nothing to change. */
+  changes: string[]
+  /** The Profile that was changed, when the change was to one. */
+  profile?: string | null
+  /** The whole report of the change, as the rules of the mod manager return it. */
+  report: unknown
+  /** Whether the change is in the journal of the Instance, so that one undo takes it back. */
+  undo: boolean
+}
+
+/** What `mods downloads hide`, `unhide` and `forget` are asked. */
+export interface ModsDownloadsHideRequest {
+  /** The name of the archive in the downloads folder. */
+  archive: string
+  /** Another downloads folder than `downloads` of the Instance. */
+  downloads?: string | null
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+}
+
+/** What a job that changes an Instance did. */
+export interface ModsDownloadsHideOutcome {
+  /** What was changed, one line each. Empty when there was nothing to change. */
+  changes: string[]
+  /** The Profile that was changed, when the change was to one. */
+  profile?: string | null
+  /** The whole report of the change, as the rules of the mod manager return it. */
+  report: unknown
+  /** Whether the change is in the journal of the Instance, so that one undo takes it back. */
+  undo: boolean
+}
+
+/** What to do when the Instance has a Mod of that name. */
+export type ModsDownloadsInstallRequestSameName = 'refuse' | 'replace' | 'merge' | 'rename'
+
+/** What `mods downloads install` is asked. */
+export interface ModsDownloadsInstallRequest {
+  /** Put the Mod just below this entry of the Mod list. Without a place it goes to the top, the highest priority. */
+  after?: string | null
+  /** A JSON file with answers to the questions of the installer. An answer of --choose is used in the place of it. */
+  answers?: string | null
+  /** The name of the archive in the downloads folder. */
+  archive: string
+  /** An answer to a question of the installer: "Step/Group=Option". Give it once for each answer. */
+  choose?: string[]
+  /** Another downloads folder than `downloads` of the Instance. */
+  downloads?: string | null
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The most bytes that the archive may unpack to. Without it, 32 GiB. */
+  max_extract_bytes?: number | null
+  /** How many folders deep a file of the archive may be. Without it, 64. */
+  max_extract_depth?: number | null
+  /** The most files and folders that the archive may hold. Without it, 500000. */
+  max_extract_entries?: number | null
+  /** The most bytes that one file of the archive may unpack to. Without it, 8 GiB. */
+  max_extract_entry_bytes?: number | null
+  /** The most steps of work that unpacking may take. Without it, 4000000. */
+  max_extract_operations?: number | null
+  /** How many times larger than the archive its files may be. Without it, 500. */
+  max_extract_ratio?: number | null
+  /** The most seconds that unpacking may take. Without it, 30 minutes. */
+  max_extract_seconds?: number | null
+  /** The name of the Mod. Without it, the name of the archive without its ending. */
+  name?: string | null
+  /** What to do when the Instance has a Mod of that name. */
+  on_conflict?: ModsDownloadsInstallRequestSameName
+  /** Put the Mod at this position of the Mod list, counted from 1 at the top. */
+  position?: number | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** What a job that changes an Instance did. */
+export interface ModsDownloadsInstallOutcome {
+  /** What was changed, one line each. Empty when there was nothing to change. */
+  changes: string[]
+  /** The Profile that was changed, when the change was to one. */
+  profile?: string | null
+  /** The whole report of the change, as the rules of the mod manager return it. */
+  report: unknown
+  /** Whether the change is in the journal of the Instance, so that one undo takes it back. */
+  undo: boolean
+}
+
+/** What `mods downloads list` is asked. */
+export interface ModsDownloadsListRequest {
+  /** Another downloads folder than `downloads` of the Instance. */
+  downloads?: string | null
+  /** Show the checksums of each archive too. The first time this reads every archive. */
+  hash?: boolean
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** Only the archives that belong to no Mod, and the Mods that have no archive. */
+  unmatched?: boolean
+}
+
+/** An archive of the downloads folder. */
+export interface ModsDownloadsListOutcomeDownload {
+  /** The name of the file. */
+  file: string
+  /** The Mod that came from it. */
+  installed_as?: string | null
+  /** The MD5 checksum, when it was asked for. */
+  md5?: string | null
+  /** The name that its page gives it. */
+  name?: string | null
+  /** The newest version that was known when the file beside it was written. */
+  newest_version?: string | null
+  /** The number of the file at Nexus Mods, as text. */
+  nexus_file?: string | null
+  /** The number of the Mod at Nexus Mods, as text. */
+  nexus_mod?: string | null
+  /** The SHA-256 checksum, when it was asked for. */
+  sha256?: string | null
+  /** Its size in bytes. */
+  size: number
+  /** What became of it. */
+  state: ModsDownloadsListOutcomeDownloadState
+  /** Its version. */
+  version?: string | null
+}
+
+/** What became of an archive. */
+export type ModsDownloadsListOutcomeDownloadState = 'installed' | 'not-installed' | 'hidden' | 'unfinished'
+
+/** The downloads folder of an Instance. */
+export interface ModsDownloadsListOutcome {
+  /** The archives, sorted by name. */
+  archives: ModsDownloadsListOutcomeDownload[]
+  /** Where the folder is. */
+  folder: string
+  /** With `unmatched`, the Mods that none of the archives belongs to. */
+  mods_without_archive: string[]
+}
+
+/** What `mods downloads show` is asked. */
+export interface ModsDownloadsShowRequest {
+  /** The name of the archive in the downloads folder. */
+  archive: string
+  /** Another downloads folder than `downloads` of the Instance. */
+  downloads?: string | null
+  /** Show the checksums of the archive too, which reads all of it the first time. */
+  hash?: boolean
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+}
+
+/** What became of an archive. */
+export type ModsDownloadsShowOutcomeDownloadState = 'installed' | 'not-installed' | 'hidden' | 'unfinished'
+
+/** An archive of the downloads folder. */
+export interface ModsDownloadsShowOutcome {
+  /** The name of the file. */
+  file: string
+  /** The Mod that came from it. */
+  installed_as?: string | null
+  /** The MD5 checksum, when it was asked for. */
+  md5?: string | null
+  /** The name that its page gives it. */
+  name?: string | null
+  /** The newest version that was known when the file beside it was written. */
+  newest_version?: string | null
+  /** The number of the file at Nexus Mods, as text. */
+  nexus_file?: string | null
+  /** The number of the Mod at Nexus Mods, as text. */
+  nexus_mod?: string | null
+  /** The SHA-256 checksum, when it was asked for. */
+  sha256?: string | null
+  /** Its size in bytes. */
+  size: number
+  /** What became of it. */
+  state: ModsDownloadsShowOutcomeDownloadState
+  /** Its version. */
+  version?: string | null
+}
+
+/** What `mods downloads hide`, `unhide` and `forget` are asked. */
+export interface ModsDownloadsUnhideRequest {
+  /** The name of the archive in the downloads folder. */
+  archive: string
+  /** Another downloads folder than `downloads` of the Instance. */
+  downloads?: string | null
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+}
+
+/** What a job that changes an Instance did. */
+export interface ModsDownloadsUnhideOutcome {
+  /** What was changed, one line each. Empty when there was nothing to change. */
+  changes: string[]
+  /** The Profile that was changed, when the change was to one. */
+  profile?: string | null
+  /** The whole report of the change, as the rules of the mod manager return it. */
+  report: unknown
+  /** Whether the change is in the journal of the Instance, so that one undo takes it back. */
+  undo: boolean
+}
+
 /** What `mods enable` and `mods disable` are asked. */
 export interface ModsEnableRequest {
   /** The name of the Instance. Without it, the current Instance. */
@@ -2227,6 +2534,57 @@ export interface ModsHideRequest {
 
 /** What a job that changes an Instance did. */
 export interface ModsHideOutcome {
+  /** What was changed, one line each. Empty when there was nothing to change. */
+  changes: string[]
+  /** The Profile that was changed, when the change was to one. */
+  profile?: string | null
+  /** The whole report of the change, as the rules of the mod manager return it. */
+  report: unknown
+  /** Whether the change is in the journal of the Instance, so that one undo takes it back. */
+  undo: boolean
+}
+
+/** What to do when the Instance has a Mod of that name. */
+export type ModsInstallRequestSameName = 'refuse' | 'replace' | 'merge' | 'rename'
+
+/** What `mods install` is asked. */
+export interface ModsInstallRequest {
+  /** Put the Mod just below this entry of the Mod list. Without a place it goes to the top, the highest priority. */
+  after?: string | null
+  /** A JSON file with answers to the questions of the installer. An answer of --choose is used in the place of it. */
+  answers?: string | null
+  /** The archive of the Mod (zip, 7z, rar or tar), or a folder to install as it is. */
+  archive: string
+  /** An answer to a question of the installer: "Step/Group=Option". Give it once for each answer. */
+  choose?: string[]
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The most bytes that the archive may unpack to. Without it, 32 GiB. */
+  max_extract_bytes?: number | null
+  /** How many folders deep a file of the archive may be. Without it, 64. */
+  max_extract_depth?: number | null
+  /** The most files and folders that the archive may hold. Without it, 500000. */
+  max_extract_entries?: number | null
+  /** The most bytes that one file of the archive may unpack to. Without it, 8 GiB. */
+  max_extract_entry_bytes?: number | null
+  /** The most steps of work that unpacking may take. Without it, 4000000. */
+  max_extract_operations?: number | null
+  /** How many times larger than the archive its files may be. Without it, 500. */
+  max_extract_ratio?: number | null
+  /** The most seconds that unpacking may take. Without it, 30 minutes. */
+  max_extract_seconds?: number | null
+  /** The name of the Mod. Without it, the name of the archive without its ending. */
+  name?: string | null
+  /** What to do when the Instance has a Mod of that name. */
+  on_conflict?: ModsInstallRequestSameName
+  /** Put the Mod at this position of the Mod list, counted from 1 at the top. */
+  position?: number | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** What a job that changes an Instance did. */
+export interface ModsInstallOutcome {
   /** What was changed, one line each. Empty when there was nothing to change. */
   changes: string[]
   /** The Profile that was changed, when the change was to one. */
@@ -2297,6 +2655,356 @@ export interface ModsNoteRequest {
 
 /** What a job that changes an Instance did. */
 export interface ModsNoteOutcome {
+  /** What was changed, one line each. Empty when there was nothing to change. */
+  changes: string[]
+  /** The Profile that was changed, when the change was to one. */
+  profile?: string | null
+  /** The whole report of the change, as the rules of the mod manager return it. */
+  report: unknown
+  /** Whether the change is in the journal of the Instance, so that one undo takes it back. */
+  undo: boolean
+}
+
+/** What `mods overwrite create-mod` is asked. */
+export interface ModsOverwriteCreateModRequest {
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The name of the new Mod. */
+  name: string
+  /** Which files to take, as patterns: `*` is any part of a name, `**` any folders. Without one, all of them. */
+  patterns?: string[]
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** What a job that changes an Instance did. */
+export interface ModsOverwriteCreateModOutcome {
+  /** What was changed, one line each. Empty when there was nothing to change. */
+  changes: string[]
+  /** The Profile that was changed, when the change was to one. */
+  profile?: string | null
+  /** The whole report of the change, as the rules of the mod manager return it. */
+  report: unknown
+  /** Whether the change is in the journal of the Instance, so that one undo takes it back. */
+  undo: boolean
+}
+
+/** What `mods overwrite delete` is asked. */
+export interface ModsOverwriteDeleteRequest {
+  /** The files or folders inside Overwrite, written with `/`. */
+  files: string[]
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** What a job that changes an Instance did. */
+export interface ModsOverwriteDeleteOutcome {
+  /** What was changed, one line each. Empty when there was nothing to change. */
+  changes: string[]
+  /** The Profile that was changed, when the change was to one. */
+  profile?: string | null
+  /** The whole report of the change, as the rules of the mod manager return it. */
+  report: unknown
+  /** Whether the change is in the journal of the Instance, so that one undo takes it back. */
+  undo: boolean
+}
+
+/** What `mods overwrite list` is asked. */
+export interface ModsOverwriteListRequest {
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** One file of Overwrite. */
+export interface ModsOverwriteListOutcomeOverwriteLine {
+  /** The enabled Mods that have the same file, the highest priority first. */
+  also_in: string[]
+  /** The path inside Overwrite, with `/`. */
+  path: string
+  /** Its size in bytes. */
+  size: number
+}
+
+/** What is in Overwrite. */
+export interface ModsOverwriteListOutcome {
+  /** The files, sorted by path. */
+  files: ModsOverwriteListOutcomeOverwriteLine[]
+  /** The Profile whose Mods were looked at. */
+  profile: string
+}
+
+/** What `mods overwrite move` is asked. */
+export interface ModsOverwriteMoveRequest {
+  /** The file or folder inside Overwrite, written with `/`. */
+  file: string
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+  /** The Mod that gets it. */
+  to: string
+}
+
+/** What a job that changes an Instance did. */
+export interface ModsOverwriteMoveOutcome {
+  /** What was changed, one line each. Empty when there was nothing to change. */
+  changes: string[]
+  /** The Profile that was changed, when the change was to one. */
+  profile?: string | null
+  /** The whole report of the change, as the rules of the mod manager return it. */
+  report: unknown
+  /** Whether the change is in the journal of the Instance, so that one undo takes it back. */
+  undo: boolean
+}
+
+/** What `mods overwrite sweep` is asked. */
+export interface ModsOverwriteSweepRequest {
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+  /** A pattern of files that are copies in the Staging tree from now on, so that a program cannot write into a Mod. */
+  protect?: string | null
+  /** Give the files to this Mod and not to Overwrite. */
+  to?: string | null
+}
+
+/** What a job that changes an Instance did. */
+export interface ModsOverwriteSweepOutcome {
+  /** What was changed, one line each. Empty when there was nothing to change. */
+  changes: string[]
+  /** The Profile that was changed, when the change was to one. */
+  profile?: string | null
+  /** The whole report of the change, as the rules of the mod manager return it. */
+  report: unknown
+  /** Whether the change is in the journal of the Instance, so that one undo takes it back. */
+  undo: boolean
+}
+
+/** What `mods overwrite sync` is asked. */
+export interface ModsOverwriteSyncRequest {
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+  /** Only the files that this Mod has. Needed when several Mods have the same file. */
+  to?: string | null
+}
+
+/** What a job that changes an Instance did. */
+export interface ModsOverwriteSyncOutcome {
+  /** What was changed, one line each. Empty when there was nothing to change. */
+  changes: string[]
+  /** The Profile that was changed, when the change was to one. */
+  profile?: string | null
+  /** The whole report of the change, as the rules of the mod manager return it. */
+  report: unknown
+  /** Whether the change is in the journal of the Instance, so that one undo takes it back. */
+  undo: boolean
+}
+
+/** What `mods questions` is asked. */
+export interface ModsQuestionsRequest {
+  /** A JSON file with answers that are given already. */
+  answers?: string | null
+  /** The archive of the Mod, or a folder. With --installed it is only needed when the archive is no longer where the Mod was installed from. */
+  archive?: string | null
+  /** An answer that is given already: "Step/Group=Option". Give it once for each answer. */
+  choose?: string[]
+  /** Show also the questions that the installer can answer by itself. */
+  every_choice?: boolean
+  /** Ask about this Mod of the Instance again, with the answers it was installed with marked. */
+  installed?: string | null
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The most bytes that the archive may unpack to. Without it, 32 GiB. */
+  max_extract_bytes?: number | null
+  /** How many folders deep a file of the archive may be. Without it, 64. */
+  max_extract_depth?: number | null
+  /** The most files and folders that the archive may hold. Without it, 500000. */
+  max_extract_entries?: number | null
+  /** The most bytes that one file of the archive may unpack to. Without it, 8 GiB. */
+  max_extract_entry_bytes?: number | null
+  /** The most steps of work that unpacking may take. Without it, 4000000. */
+  max_extract_operations?: number | null
+  /** How many times larger than the archive its files may be. Without it, 500. */
+  max_extract_ratio?: number | null
+  /** The most seconds that unpacking may take. Without it, 30 minutes. */
+  max_extract_seconds?: number | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** A choice the installer made for a group without asking, with the reason. */
+export interface ModsQuestionsOutcomeDecided {
+  /** Why this was unambiguous. */
+  reason: string
+  /** The options chosen. */
+  selected: string[]
+}
+
+/** One group of a [`StepEvent`]. */
+export interface ModsQuestionsOutcomeGroupEvent {
+  /** True when the answers given so far answer this group. */
+  answered: boolean
+  /** Set when the installer decided the group; it needs no answer. */
+  decided?: ModsQuestionsOutcomeDecided | null
+  /** `step name/group name`, the key in the answers. */
+  id: string
+  /** The group's rule. */
+  kind: ModsQuestionsOutcomeGroupKind
+  /** The most options to choose. */
+  max: number
+  /** The fewest options to choose. */
+  min: number
+  /** The group's name. */
+  name: string
+  /** The options, in the order the FOMOD shows them. */
+  options: ModsQuestionsOutcomeOptionEvent[]
+}
+
+/** How a group limits the selection. */
+export type ModsQuestionsOutcomeGroupKind = 'SelectAny' | 'SelectAll' | 'SelectExactlyOne' | 'SelectAtMostOne' | 'SelectAtLeastOne'
+
+/** A choice made without asking. */
+export interface ModsQuestionsOutcomeInferred {
+  /** The question id it would have had. */
+  id: string
+  /** Why this was unambiguous. */
+  reason: string
+  /** The options chosen. */
+  selected: string[]
+}
+
+/** One option of a [`GroupEvent`]. */
+export interface ModsQuestionsOutcomeOptionEvent {
+  /** The author's description (empty when there is none). */
+  description: string
+  /** True when the author gave the type as a `dependencyType` with patterns, false for a fixed type. */
+  dynamic: boolean
+  /** The option's image, a path inside the archive as the FOMOD spells it. */
+  image?: string | null
+  /** The name; this is what an answer gives back. */
+  name: string
+  /** Whether to show the option ticked: the answer given, else the choice made for the group, else the previous answer, else the author's `Required` and `Recommended` options. */
+  selected: boolean
+  /** The type descriptor evaluated against the flags set so far and the active Plugins. `null` when it depends on something nothing here can see (an unanswered group of the same step, a file that is not a Plugin). */
+  type?: ModsQuestionsOutcomePluginType | null
+  /** False for a `NotUsable` option: it cannot be chosen. */
+  usable: boolean
+}
+
+/** The files the Mod will hold, and how the FOMOD was answered: the last event of a session. */
+export interface ModsQuestionsOutcomePlanEvent {
+  /** The answers that counted, the content of the `answers` of the saved answers file. Empty for an archive that is not a FOMOD. */
+  answers: Record<string, string[]>
+  /** Files of the Mod, relative paths with `/`, sorted. */
+  files: string[]
+  /** Choices the installer made without asking. */
+  inferred: ModsQuestionsOutcomeInferred[]
+}
+
+/** A plugin's type descriptor. */
+export type ModsQuestionsOutcomePluginType = 'Required' | 'Recommended' | 'Optional' | 'NotUsable' | 'CouldBeUsable'
+
+/** An install step that has a group to answer. */
+export interface ModsQuestionsOutcomeStepEvent {
+  /** Every group of the step, answered, decided and open ones together. */
+  groups: ModsQuestionsOutcomeGroupEvent[]
+  /** The step's position among all steps of the FOMOD, counting from 0. */
+  index: number
+  /** True when a condition nothing here can evaluate decides whether the step is shown at all. */
+  may_not_apply: boolean
+  /** The module's name (`moduleName`; empty when the FOMOD has none). */
+  module: string
+  /** The step's name. */
+  step: string
+}
+
+/** What the installer of a Mod asks next, or what it would install. */
+export interface ModsQuestionsOutcome {
+  /** The answers so far, by question (`step/group`). A file with this result can be given to --answers. */
+  answers: Record<string, string[]>
+  /** What would be installed. None while there is a question. */
+  plan?: ModsQuestionsOutcomePlanEvent | null
+  /** The next step with a question. None when every question has an answer. */
+  step?: ModsQuestionsOutcomeStepEvent | null
+}
+
+/** What `mods reconfigure` is asked. */
+export interface ModsReconfigureRequest {
+  /** A JSON file with new answers. An answer of --choose is used in the place of it. */
+  answers?: string | null
+  /** The archive, when it is no longer where the Mod was installed from. */
+  archive?: string | null
+  /** A new answer to a question of the installer: "Step/Group=Option". Give it once for each answer. A question without a new answer keeps the old one. */
+  choose?: string[]
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The most bytes that the archive may unpack to. Without it, 32 GiB. */
+  max_extract_bytes?: number | null
+  /** How many folders deep a file of the archive may be. Without it, 64. */
+  max_extract_depth?: number | null
+  /** The most files and folders that the archive may hold. Without it, 500000. */
+  max_extract_entries?: number | null
+  /** The most bytes that one file of the archive may unpack to. Without it, 8 GiB. */
+  max_extract_entry_bytes?: number | null
+  /** The most steps of work that unpacking may take. Without it, 4000000. */
+  max_extract_operations?: number | null
+  /** How many times larger than the archive its files may be. Without it, 500. */
+  max_extract_ratio?: number | null
+  /** The most seconds that unpacking may take. Without it, 30 minutes. */
+  max_extract_seconds?: number | null
+  /** The Mod, by the name of its folder. */
+  name: string
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** What a job that changes an Instance did. */
+export interface ModsReconfigureOutcome {
+  /** What was changed, one line each. Empty when there was nothing to change. */
+  changes: string[]
+  /** The Profile that was changed, when the change was to one. */
+  profile?: string | null
+  /** The whole report of the change, as the rules of the mod manager return it. */
+  report: unknown
+  /** Whether the change is in the journal of the Instance, so that one undo takes it back. */
+  undo: boolean
+}
+
+/** What `mods reinstall` is asked. */
+export interface ModsReinstallRequest {
+  /** The archive, when it is no longer where the Mod was installed from. */
+  archive?: string | null
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The most bytes that the archive may unpack to. Without it, 32 GiB. */
+  max_extract_bytes?: number | null
+  /** How many folders deep a file of the archive may be. Without it, 64. */
+  max_extract_depth?: number | null
+  /** The most files and folders that the archive may hold. Without it, 500000. */
+  max_extract_entries?: number | null
+  /** The most bytes that one file of the archive may unpack to. Without it, 8 GiB. */
+  max_extract_entry_bytes?: number | null
+  /** The most steps of work that unpacking may take. Without it, 4000000. */
+  max_extract_operations?: number | null
+  /** How many times larger than the archive its files may be. Without it, 500. */
+  max_extract_ratio?: number | null
+  /** The most seconds that unpacking may take. Without it, 30 minutes. */
+  max_extract_seconds?: number | null
+  /** The Mod, by the name of its folder. */
+  name: string
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** What a job that changes an Instance did. */
+export interface ModsReinstallOutcome {
   /** What was changed, one line each. Empty when there was nothing to change. */
   changes: string[]
   /** The Profile that was changed, when the change was to one. */
@@ -2581,6 +3289,178 @@ export interface ModsUnlistedOutcome {
   mods: ModsUnlistedOutcomeUnlistedLine[]
   /** The Profile. */
   profile: string
+}
+
+/** What `picks clear` is asked. */
+export interface PicksClearRequest {
+  /** The group of files, by its id, such as `roads`. */
+  group: string
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** Only the pick of this Mod. Without it, every pick of the group. */
+  name?: string | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** What a job that changes an Instance did. */
+export interface PicksClearOutcome {
+  /** What was changed, one line each. Empty when there was nothing to change. */
+  changes: string[]
+  /** The Profile that was changed, when the change was to one. */
+  profile?: string | null
+  /** The whole report of the change, as the rules of the mod manager return it. */
+  report: unknown
+  /** Whether the change is in the journal of the Instance, so that one undo takes it back. */
+  undo: boolean
+}
+
+/** What `picks groups` is asked. */
+export interface PicksGroupsRequest {
+  /** Only this group. Without it, every group that has files or picks. */
+  group?: string | null
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** How many there are of something. */
+export interface PicksGroupsOutcomeCounted {
+  /** How many. */
+  count: number
+  /** What it is. */
+  what: string
+}
+
+/** A file whose folder says one group and whose use says another. */
+export interface PicksGroupsOutcomeDisagreement {
+  /** The group its folder says. */
+  by_path: string
+  /** The group its use says. */
+  by_use: string
+  /** The path of the file. */
+  path: string
+}
+
+/** One group of files. */
+export interface PicksGroupsOutcomeGroup {
+  /** Its id. */
+  id: string
+  /** The Mods that have files in it. */
+  mods: PicksGroupsOutcomeOffer[]
+  /** The picked Mods, the strongest first. */
+  picked: string[]
+  /** Its title. */
+  title: string
+}
+
+/** What one Mod has in a group. */
+export interface PicksGroupsOutcomeOffer {
+  /** Their size in bytes. */
+  bytes: number
+  /** How many textures and meshes it has in the group. */
+  files: number
+  /** The formats of its textures, with how many there are of each. */
+  formats: PicksGroupsOutcomeCounted[]
+  /** The Mod. */
+  name: string
+  /** Its place among the picks of the group, 1 for the strongest. None when it is not picked. */
+  pick?: number | null
+  /** The sizes of its textures, as `width x height`, with how many there are of each. */
+  sizes: PicksGroupsOutcomeCounted[]
+  /** How many files of the group it wins. */
+  wins: number
+}
+
+/** What the Mods of a Profile have in each group, and who wins. */
+export interface PicksGroupsOutcome {
+  /** Files whose folder and use say different groups. */
+  disagreements: PicksGroupsOutcomeDisagreement[]
+  /** The groups that have files or picks. */
+  groups: PicksGroupsOutcomeGroup[]
+  /** Picks and rules that cannot be used, and archives that the game does not load. */
+  problems: string[]
+  /** Picks that do nothing, and meshes that may not fit the texture that wins. */
+  warnings: string[]
+}
+
+/** What `picks list` is asked. */
+export interface PicksListRequest {
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** The picks of one group. */
+export interface PicksListOutcomeGroupPicks {
+  /** The id of the group. */
+  group: string
+  /** The picked Mods, the strongest first. */
+  mods: string[]
+}
+
+/** The picks of a Profile. */
+export interface PicksListOutcome {
+  /** The groups that have a pick. */
+  picks: PicksListOutcomeGroupPicks[]
+  /** Picks that fit no group or no enabled Mod, and asset rules that are not in use, one sentence each. */
+  problems: string[]
+  /** The Profile. */
+  profile: string
+}
+
+/** What `picks rules` is asked. */
+export interface PicksRulesRequest {
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+}
+
+/** A group that can be picked. */
+export interface PicksRulesOutcomeRuleGroup {
+  /** Its id. */
+  id: string
+  /** Its title. */
+  title: string
+}
+
+/** The asset rules of an Instance. */
+export interface PicksRulesOutcome {
+  /** Whether there is such a file. */
+  exists: boolean
+  /** Where the file with your own rules is, or would be. */
+  file: string
+  /** The groups that can be picked. */
+  groups: PicksRulesOutcomeRuleGroup[]
+  /** Why the file is not in use, when it is there and has a mistake. */
+  problem?: string | null
+}
+
+/** What `picks set` is asked. */
+export interface PicksSetRequest {
+  /** Make it the weakest pick of the group, for the files that the others do not have. */
+  fallback?: boolean
+  /** The group of files, by its id, such as `roads`. */
+  group: string
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The Mod that wins the group, as the Mod list names it. */
+  name: string
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** What a job that changes an Instance did. */
+export interface PicksSetOutcome {
+  /** What was changed, one line each. Empty when there was nothing to change. */
+  changes: string[]
+  /** The Profile that was changed, when the change was to one. */
+  profile?: string | null
+  /** The whole report of the change, as the rules of the mod manager return it. */
+  report: unknown
+  /** Whether the change is in the journal of the Instance, so that one undo takes it back. */
+  undo: boolean
 }
 
 /** What `plugins disable` is asked. */
@@ -3719,6 +4599,10 @@ export interface JobTypes {
   game_find: { request: GameFindRequest; outcome: GameFindOutcome }
   instance_import_mo2: { request: InstanceImportMo2Request; outcome: InstanceImportMo2Outcome }
   instance_init: { request: InstanceInitRequest; outcome: InstanceInitOutcome }
+  instance_trash: { request: InstanceTrashRequest; outcome: InstanceTrashOutcome }
+  instance_trash_clean: { request: InstanceTrashCleanRequest; outcome: InstanceTrashCleanOutcome }
+  instance_trash_empty: { request: InstanceTrashEmptyRequest; outcome: InstanceTrashEmptyOutcome }
+  instance_undo: { request: InstanceUndoRequest; outcome: InstanceUndoOutcome }
   lod_bands: { request: LodBandsRequest; outcome: LodBandsOutcome }
   lod_estimate: { request: LodEstimateRequest; outcome: LodEstimateOutcome }
   lod_generate: { request: LodGenerateRequest; outcome: LodGenerateOutcome }
@@ -3741,10 +4625,26 @@ export interface JobTypes {
   mods_conflicts: { request: ModsConflictsRequest; outcome: ModsConflictsOutcome }
   mods_create: { request: ModsCreateRequest; outcome: ModsCreateOutcome }
   mods_disable: { request: ModsDisableRequest; outcome: ModsDisableOutcome }
+  mods_downloads_forget: { request: ModsDownloadsForgetRequest; outcome: ModsDownloadsForgetOutcome }
+  mods_downloads_hide: { request: ModsDownloadsHideRequest; outcome: ModsDownloadsHideOutcome }
+  mods_downloads_install: { request: ModsDownloadsInstallRequest; outcome: ModsDownloadsInstallOutcome }
+  mods_downloads_list: { request: ModsDownloadsListRequest; outcome: ModsDownloadsListOutcome }
+  mods_downloads_show: { request: ModsDownloadsShowRequest; outcome: ModsDownloadsShowOutcome }
+  mods_downloads_unhide: { request: ModsDownloadsUnhideRequest; outcome: ModsDownloadsUnhideOutcome }
   mods_enable: { request: ModsEnableRequest; outcome: ModsEnableOutcome }
   mods_hide: { request: ModsHideRequest; outcome: ModsHideOutcome }
+  mods_install: { request: ModsInstallRequest; outcome: ModsInstallOutcome }
   mods_list: { request: ModsListRequest; outcome: ModsListOutcome }
   mods_note: { request: ModsNoteRequest; outcome: ModsNoteOutcome }
+  mods_overwrite_create_mod: { request: ModsOverwriteCreateModRequest; outcome: ModsOverwriteCreateModOutcome }
+  mods_overwrite_delete: { request: ModsOverwriteDeleteRequest; outcome: ModsOverwriteDeleteOutcome }
+  mods_overwrite_list: { request: ModsOverwriteListRequest; outcome: ModsOverwriteListOutcome }
+  mods_overwrite_move: { request: ModsOverwriteMoveRequest; outcome: ModsOverwriteMoveOutcome }
+  mods_overwrite_sweep: { request: ModsOverwriteSweepRequest; outcome: ModsOverwriteSweepOutcome }
+  mods_overwrite_sync: { request: ModsOverwriteSyncRequest; outcome: ModsOverwriteSyncOutcome }
+  mods_questions: { request: ModsQuestionsRequest; outcome: ModsQuestionsOutcome }
+  mods_reconfigure: { request: ModsReconfigureRequest; outcome: ModsReconfigureOutcome }
+  mods_reinstall: { request: ModsReinstallRequest; outcome: ModsReinstallOutcome }
   mods_remove: { request: ModsRemoveRequest; outcome: ModsRemoveOutcome }
   mods_rename: { request: ModsRenameRequest; outcome: ModsRenameOutcome }
   mods_reorder: { request: ModsReorderRequest; outcome: ModsReorderOutcome }
@@ -3755,6 +4655,11 @@ export interface JobTypes {
   mods_tree: { request: ModsTreeRequest; outcome: ModsTreeOutcome }
   mods_unhide: { request: ModsUnhideRequest; outcome: ModsUnhideOutcome }
   mods_unlisted: { request: ModsUnlistedRequest; outcome: ModsUnlistedOutcome }
+  picks_clear: { request: PicksClearRequest; outcome: PicksClearOutcome }
+  picks_groups: { request: PicksGroupsRequest; outcome: PicksGroupsOutcome }
+  picks_list: { request: PicksListRequest; outcome: PicksListOutcome }
+  picks_rules: { request: PicksRulesRequest; outcome: PicksRulesOutcome }
+  picks_set: { request: PicksSetRequest; outcome: PicksSetOutcome }
   plugins_disable: { request: PluginsDisableRequest; outcome: PluginsDisableOutcome }
   plugins_enable: { request: PluginsEnableRequest; outcome: PluginsEnableOutcome }
   plugins_list: { request: PluginsListRequest; outcome: PluginsListOutcome }

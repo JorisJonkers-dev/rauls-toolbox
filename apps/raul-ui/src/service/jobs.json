@@ -1585,6 +1585,498 @@
       "changes": false,
       "faces": [
         "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Shows how large the trash of the Instance is and what is due to go. The trash holds what changes removed or replaced, so that `raul instance undo` can put it back. After each change, what is no longer kept is deleted by itself. It reads only.",
+      "name": "instance_trash",
+      "outcome_schema": {
+        "$defs": {
+          "TrashLine": {
+            "description": "Something in the trash that is no longer kept.",
+            "properties": {
+              "about": {
+                "description": "What it is, in words.",
+                "type": "string"
+              },
+              "bytes": {
+                "description": "The size of its files in bytes.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "id": {
+                "description": "Its name in the trash.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "about",
+              "bytes"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "The trash of an Instance.",
+        "properties": {
+          "bytes": {
+            "description": "The size of its files in bytes. Files that are links to the files of Mods count too.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "changes": {
+            "description": "How many changes the Instance remembers.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "days": {
+            "description": "How many days a change is kept.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "due": {
+            "description": "What is no longer kept, and goes at the next change or with `trash clean`.",
+            "items": {
+              "$ref": "#/$defs/TrashLine"
+            },
+            "type": "array"
+          },
+          "files": {
+            "description": "How many files it holds.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "keep": {
+            "description": "How many of the newest changes of each Profile are kept however old they are.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "left_alone": {
+            "description": "The changes that are left alone, because they were cut off or cannot be read.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "bytes",
+          "files",
+          "changes",
+          "keep",
+          "days",
+          "due",
+          "left_alone"
+        ],
+        "title": "TrashShown",
+        "type": "object"
+      },
+      "page": "undo-and-trash",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "How many days a change is kept, this time only.",
+          "kind": "integer",
+          "long": "days",
+          "name": "days",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "How many of the newest changes of each Profile are kept however old they are, this time only.",
+          "kind": "integer",
+          "long": "keep",
+          "name": "keep",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "instance",
+        "trash"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `instance trash` and `instance trash clean` are asked.",
+        "properties": {
+          "days": {
+            "default": null,
+            "description": "How many days a change is kept, this time only.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "keep": {
+            "default": null,
+            "description": "How many of the newest changes of each Profile are kept however old they are, this time only.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "title": "TrashRequest",
+        "type": "object"
+      },
+      "summary": "Show what the trash of an Instance holds.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Deletes what is no longer kept for an undo: old changes with their files, files of changes that are not known any more, and old forgotten downloads. --keep and --days set the limits for this time only. What is deleted cannot be put back. The command shows what it would do and asks first; --yes does not ask and --dry-run only shows.",
+      "name": "instance_trash_clean",
+      "outcome_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What a job that changes an Instance did.",
+        "properties": {
+          "changes": {
+            "description": "What was changed, one line each. Empty when there was nothing to change.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "profile": {
+            "description": "The Profile that was changed, when the change was to one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "report": {
+            "description": "The whole report of the change, as the rules of the mod manager return it."
+          },
+          "undo": {
+            "description": "Whether the change is in the journal of the Instance, so that one undo takes it back.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "changes",
+          "undo",
+          "report"
+        ],
+        "title": "Changed",
+        "type": "object"
+      },
+      "page": "undo-and-trash",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "How many days a change is kept, this time only.",
+          "kind": "integer",
+          "long": "days",
+          "name": "days",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "How many of the newest changes of each Profile are kept however old they are, this time only.",
+          "kind": "integer",
+          "long": "keep",
+          "name": "keep",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "instance",
+        "trash",
+        "clean"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `instance trash` and `instance trash clean` are asked.",
+        "properties": {
+          "days": {
+            "default": null,
+            "description": "How many days a change is kept, this time only.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "keep": {
+            "default": null,
+            "description": "How many of the newest changes of each Profile are kept however old they are, this time only.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "title": "TrashRequest",
+        "type": "object"
+      },
+      "summary": "Delete what the trash no longer has to keep.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Deletes every file of the trash. The changes that need one of them, and the older ones of the same Profile, can no longer be undone; newer ones can. What is deleted cannot be put back. The command shows what it would do and asks first; --yes does not ask and --dry-run only shows.",
+      "name": "instance_trash_empty",
+      "outcome_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What a job that changes an Instance did.",
+        "properties": {
+          "changes": {
+            "description": "What was changed, one line each. Empty when there was nothing to change.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "profile": {
+            "description": "The Profile that was changed, when the change was to one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "report": {
+            "description": "The whole report of the change, as the rules of the mod manager return it."
+          },
+          "undo": {
+            "description": "Whether the change is in the journal of the Instance, so that one undo takes it back.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "changes",
+          "undo",
+          "report"
+        ],
+        "title": "Changed",
+        "type": "object"
+      },
+      "page": "undo-and-trash",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "instance",
+        "trash",
+        "empty"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What a job on an Instance that needs nothing else is asked: `instance undo` and `instance trash empty`.",
+        "properties": {
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "title": "OfInstanceRequest",
+        "type": "object"
+      },
+      "summary": "Delete the whole trash of an Instance.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Takes back the last change to the Instance that is not undone yet: an install, a change of the Mod list, of a Mod, of the plugins or of a Profile, or a sort. Run it again to go one change further back. A sweep is passed over, and a change is kept for a limited time (`raul instance trash`). There is no way to do an undone change again but to make it again. The command shows what it would do and asks first; --yes does not ask and --dry-run only shows.",
+      "name": "instance_undo",
+      "outcome_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What a job that changes an Instance did.",
+        "properties": {
+          "changes": {
+            "description": "What was changed, one line each. Empty when there was nothing to change.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "profile": {
+            "description": "The Profile that was changed, when the change was to one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "report": {
+            "description": "The whole report of the change, as the rules of the mod manager return it."
+          },
+          "undo": {
+            "description": "Whether the change is in the journal of the Instance, so that one undo takes it back.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "changes",
+          "undo",
+          "report"
+        ],
+        "title": "Changed",
+        "type": "object"
+      },
+      "page": "undo-and-trash",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "instance",
+        "undo"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What a job on an Instance that needs nothing else is asked: `instance undo` and `instance trash empty`.",
+        "properties": {
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "title": "OfInstanceRequest",
+        "type": "object"
+      },
+      "summary": "Undo the last change to an Instance.",
+      "tool_set": "player"
+    },
+    {
+      "changes": false,
+      "faces": [
+        "cli",
         "window"
       ],
       "help": "Reads several answers of `raul lod verify --json` for the same plugins and prints the smallest and the largest value of every number in them. That says how much two runs may differ before it means something.",
@@ -9940,6 +10432,1350 @@
         "window",
         "mcp"
       ],
+      "help": "Moves an archive of the downloads folder to the trash of the Instance, where it stays 14 days unless the Instance says otherwise. The Mod that came from it stays, but can no longer be installed again without it. `raul instance undo` does not bring it back: move the file out of the trash yourself. The command shows what it would change and asks first; --yes does not ask and --dry-run only shows.",
+      "name": "mods_downloads_forget",
+      "outcome_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What a job that changes an Instance did.",
+        "properties": {
+          "changes": {
+            "description": "What was changed, one line each. Empty when there was nothing to change.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "profile": {
+            "description": "The Profile that was changed, when the change was to one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "report": {
+            "description": "The whole report of the change, as the rules of the mod manager return it."
+          },
+          "undo": {
+            "description": "Whether the change is in the journal of the Instance, so that one undo takes it back.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "changes",
+          "undo",
+          "report"
+        ],
+        "title": "Changed",
+        "type": "object"
+      },
+      "page": "downloads",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the archive in the downloads folder.",
+          "kind": "text",
+          "long": "archive",
+          "name": "archive",
+          "place": 1,
+          "repeated": false,
+          "required": true
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window"
+          ],
+          "help": "Another downloads folder than `downloads` of the Instance.",
+          "kind": "path",
+          "long": "downloads",
+          "name": "downloads",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "mods",
+        "downloads",
+        "forget"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `mods downloads hide`, `unhide` and `forget` are asked.",
+        "properties": {
+          "archive": {
+            "description": "The name of the archive in the downloads folder.",
+            "type": "string"
+          },
+          "downloads": {
+            "default": null,
+            "description": "Another downloads folder than `downloads` of the Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "archive"
+        ],
+        "title": "DownloadRequest",
+        "type": "object"
+      },
+      "summary": "Move a download to the trash.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Marks an archive of the downloads folder as hidden, as Mod Organizer 2 does. The archive stays where it is, and `raul mods downloads unhide` shows it again. The command shows what it would change and asks first; --yes does not ask and --dry-run only shows.",
+      "name": "mods_downloads_hide",
+      "outcome_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What a job that changes an Instance did.",
+        "properties": {
+          "changes": {
+            "description": "What was changed, one line each. Empty when there was nothing to change.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "profile": {
+            "description": "The Profile that was changed, when the change was to one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "report": {
+            "description": "The whole report of the change, as the rules of the mod manager return it."
+          },
+          "undo": {
+            "description": "Whether the change is in the journal of the Instance, so that one undo takes it back.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "changes",
+          "undo",
+          "report"
+        ],
+        "title": "Changed",
+        "type": "object"
+      },
+      "page": "downloads",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the archive in the downloads folder.",
+          "kind": "text",
+          "long": "archive",
+          "name": "archive",
+          "place": 1,
+          "repeated": false,
+          "required": true
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window"
+          ],
+          "help": "Another downloads folder than `downloads` of the Instance.",
+          "kind": "path",
+          "long": "downloads",
+          "name": "downloads",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "mods",
+        "downloads",
+        "hide"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `mods downloads hide`, `unhide` and `forget` are asked.",
+        "properties": {
+          "archive": {
+            "description": "The name of the archive in the downloads folder.",
+            "type": "string"
+          },
+          "downloads": {
+            "default": null,
+            "description": "Another downloads folder than `downloads` of the Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "archive"
+        ],
+        "title": "DownloadRequest",
+        "type": "object"
+      },
+      "summary": "Hide a download in the list.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Installs the Mod in an archive of the downloads folder, as `raul mods install` does with the path of it, and marks the archive as installed. When the installer of the Mod asks something, nothing is installed and the questions are listed (exit code 2): answer them with --choose or --answers. The command shows what it would change and asks first; --yes does not ask and --dry-run only shows. `raul instance undo` removes the Mod again.",
+      "name": "mods_downloads_install",
+      "outcome_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What a job that changes an Instance did.",
+        "properties": {
+          "changes": {
+            "description": "What was changed, one line each. Empty when there was nothing to change.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "profile": {
+            "description": "The Profile that was changed, when the change was to one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "report": {
+            "description": "The whole report of the change, as the rules of the mod manager return it."
+          },
+          "undo": {
+            "description": "Whether the change is in the journal of the Instance, so that one undo takes it back.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "changes",
+          "undo",
+          "report"
+        ],
+        "title": "Changed",
+        "type": "object"
+      },
+      "page": "downloads",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Put the Mod just below this entry of the Mod list. Without a place it goes to the top, the highest priority.",
+          "kind": "text",
+          "long": "after",
+          "name": "after",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window"
+          ],
+          "help": "A JSON file with answers to the questions of the installer. An answer of --choose is used in the place of it.",
+          "kind": "path",
+          "long": "answers",
+          "name": "answers",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the archive in the downloads folder.",
+          "kind": "text",
+          "long": "archive",
+          "name": "archive",
+          "place": 1,
+          "repeated": false,
+          "required": true
+        },
+        {
+          "default": [],
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "An answer to a question of the installer: \"Step/Group=Option\". Give it once for each answer.",
+          "kind": "text",
+          "long": "choose",
+          "name": "choose",
+          "repeated": true,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window"
+          ],
+          "help": "Another downloads folder than `downloads` of the Instance.",
+          "kind": "path",
+          "long": "downloads",
+          "name": "downloads",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The most bytes that the archive may unpack to. Without it, 32 GiB.",
+          "kind": "integer",
+          "long": "max-extract-bytes",
+          "name": "max_extract_bytes",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "How many folders deep a file of the archive may be. Without it, 64.",
+          "kind": "integer",
+          "long": "max-extract-depth",
+          "name": "max_extract_depth",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The most files and folders that the archive may hold. Without it, 500000.",
+          "kind": "integer",
+          "long": "max-extract-entries",
+          "name": "max_extract_entries",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The most bytes that one file of the archive may unpack to. Without it, 8 GiB.",
+          "kind": "integer",
+          "long": "max-extract-entry-bytes",
+          "name": "max_extract_entry_bytes",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The most steps of work that unpacking may take. Without it, 4000000.",
+          "kind": "integer",
+          "long": "max-extract-operations",
+          "name": "max_extract_operations",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "How many times larger than the archive its files may be. Without it, 500.",
+          "kind": "integer",
+          "long": "max-extract-ratio",
+          "name": "max_extract_ratio",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The most seconds that unpacking may take. Without it, 30 minutes.",
+          "kind": "integer",
+          "long": "max-extract-seconds",
+          "name": "max_extract_seconds",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Mod. Without it, the name of the archive without its ending.",
+          "kind": "text",
+          "long": "name",
+          "name": "name",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": "refuse",
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "What to do when the Instance has a Mod of that name.",
+          "kind": {
+            "choice": [
+              "refuse",
+              "replace",
+              "merge",
+              "rename"
+            ]
+          },
+          "long": "on-conflict",
+          "name": "on_conflict",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Put the Mod at this position of the Mod list, counted from 1 at the top.",
+          "kind": "integer",
+          "long": "position",
+          "name": "position",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+          "kind": "text",
+          "long": "profile",
+          "name": "profile",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "mods",
+        "downloads",
+        "install"
+      ],
+      "report": false,
+      "request_schema": {
+        "$defs": {
+          "SameName": {
+            "description": "What to do when the Instance has a Mod of that name.",
+            "oneOf": [
+              {
+                "const": "refuse",
+                "description": "Refuse, and change nothing.",
+                "type": "string"
+              },
+              {
+                "const": "replace",
+                "description": "Put the new Mod in the place of the old one, which goes to the trash. Its place in the Mod list stays.",
+                "type": "string"
+              },
+              {
+                "const": "merge",
+                "description": "Lay the new files over the old ones.",
+                "type": "string"
+              },
+              {
+                "const": "rename",
+                "description": "Give the new Mod the next free name.",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `mods downloads install` is asked.",
+        "properties": {
+          "after": {
+            "default": null,
+            "description": "Put the Mod just below this entry of the Mod list. Without a place it goes to the top, the highest priority.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "answers": {
+            "default": null,
+            "description": "A JSON file with answers to the questions of the installer. An answer of --choose is used in the place of it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "archive": {
+            "description": "The name of the archive in the downloads folder.",
+            "type": "string"
+          },
+          "choose": {
+            "default": [],
+            "description": "An answer to a question of the installer: \"Step/Group=Option\". Give it once for each answer.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "downloads": {
+            "default": null,
+            "description": "Another downloads folder than `downloads` of the Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "max_extract_bytes": {
+            "default": null,
+            "description": "The most bytes that the archive may unpack to. Without it, 32 GiB.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "max_extract_depth": {
+            "default": null,
+            "description": "How many folders deep a file of the archive may be. Without it, 64.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "max_extract_entries": {
+            "default": null,
+            "description": "The most files and folders that the archive may hold. Without it, 500000.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "max_extract_entry_bytes": {
+            "default": null,
+            "description": "The most bytes that one file of the archive may unpack to. Without it, 8 GiB.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "max_extract_operations": {
+            "default": null,
+            "description": "The most steps of work that unpacking may take. Without it, 4000000.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "max_extract_ratio": {
+            "default": null,
+            "description": "How many times larger than the archive its files may be. Without it, 500.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "max_extract_seconds": {
+            "default": null,
+            "description": "The most seconds that unpacking may take. Without it, 30 minutes.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "name": {
+            "default": null,
+            "description": "The name of the Mod. Without it, the name of the archive without its ending.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "on_conflict": {
+            "$ref": "#/$defs/SameName",
+            "default": "refuse",
+            "description": "What to do when the Instance has a Mod of that name."
+          },
+          "position": {
+            "default": null,
+            "description": "Put the Mod at this position of the Mod list, counted from 1 at the top.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "profile": {
+            "default": null,
+            "description": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "archive"
+        ],
+        "title": "DownloadInstallRequest",
+        "type": "object"
+      },
+      "summary": "Install a Mod from the downloads folder.",
+      "tool_set": "player"
+    },
+    {
+      "changes": false,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Lists the archives in the downloads folder of the Instance with their state and the Mod that came from each. With --unmatched, only what does not fit together: archives without a Mod, and Mods without an archive. It reads only and never uses the network.",
+      "name": "mods_downloads_list",
+      "outcome_schema": {
+        "$defs": {
+          "Download": {
+            "description": "An archive of the downloads folder.",
+            "properties": {
+              "file": {
+                "description": "The name of the file.",
+                "type": "string"
+              },
+              "installed_as": {
+                "description": "The Mod that came from it.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "md5": {
+                "description": "The MD5 checksum, when it was asked for.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "name": {
+                "description": "The name that its page gives it.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "newest_version": {
+                "description": "The newest version that was known when the file beside it was written.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "nexus_file": {
+                "description": "The number of the file at Nexus Mods, as text.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "nexus_mod": {
+                "description": "The number of the Mod at Nexus Mods, as text.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "sha256": {
+                "description": "The SHA-256 checksum, when it was asked for.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "size": {
+                "description": "Its size in bytes.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "state": {
+                "$ref": "#/$defs/DownloadState",
+                "description": "What became of it."
+              },
+              "version": {
+                "description": "Its version.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "file",
+              "size",
+              "state"
+            ],
+            "type": "object"
+          },
+          "DownloadState": {
+            "description": "What became of an archive.",
+            "oneOf": [
+              {
+                "const": "installed",
+                "description": "A Mod came from it.",
+                "type": "string"
+              },
+              {
+                "const": "not-installed",
+                "description": "No Mod came from it, or the Mod is gone.",
+                "type": "string"
+              },
+              {
+                "const": "hidden",
+                "description": "It is hidden in the list.",
+                "type": "string"
+              },
+              {
+                "const": "unfinished",
+                "description": "It is not downloaded to its end.",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "The downloads folder of an Instance.",
+        "properties": {
+          "archives": {
+            "description": "The archives, sorted by name.",
+            "items": {
+              "$ref": "#/$defs/Download"
+            },
+            "type": "array"
+          },
+          "folder": {
+            "description": "Where the folder is.",
+            "type": "string"
+          },
+          "mods_without_archive": {
+            "description": "With `unmatched`, the Mods that none of the archives belongs to.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "folder",
+          "archives",
+          "mods_without_archive"
+        ],
+        "title": "Downloads",
+        "type": "object"
+      },
+      "page": "downloads",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window"
+          ],
+          "help": "Another downloads folder than `downloads` of the Instance.",
+          "kind": "path",
+          "long": "downloads",
+          "name": "downloads",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": false,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Show the checksums of each archive too. The first time this reads every archive.",
+          "kind": "switch",
+          "long": "hash",
+          "name": "hash",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": false,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Only the archives that belong to no Mod, and the Mods that have no archive.",
+          "kind": "switch",
+          "long": "unmatched",
+          "name": "unmatched",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "mods",
+        "downloads",
+        "list"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `mods downloads list` is asked.",
+        "properties": {
+          "downloads": {
+            "default": null,
+            "description": "Another downloads folder than `downloads` of the Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hash": {
+            "default": false,
+            "description": "Show the checksums of each archive too. The first time this reads every archive.",
+            "type": "boolean"
+          },
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unmatched": {
+            "default": false,
+            "description": "Only the archives that belong to no Mod, and the Mods that have no archive.",
+            "type": "boolean"
+          }
+        },
+        "title": "DownloadsListRequest",
+        "type": "object"
+      },
+      "summary": "List the archives in the downloads folder.",
+      "tool_set": "player"
+    },
+    {
+      "changes": false,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Shows the state of one archive of the downloads folder, the Mod that came from it, and what the file beside it says about its origin. It reads only and never uses the network.",
+      "name": "mods_downloads_show",
+      "outcome_schema": {
+        "$defs": {
+          "DownloadState": {
+            "description": "What became of an archive.",
+            "oneOf": [
+              {
+                "const": "installed",
+                "description": "A Mod came from it.",
+                "type": "string"
+              },
+              {
+                "const": "not-installed",
+                "description": "No Mod came from it, or the Mod is gone.",
+                "type": "string"
+              },
+              {
+                "const": "hidden",
+                "description": "It is hidden in the list.",
+                "type": "string"
+              },
+              {
+                "const": "unfinished",
+                "description": "It is not downloaded to its end.",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "An archive of the downloads folder.",
+        "properties": {
+          "file": {
+            "description": "The name of the file.",
+            "type": "string"
+          },
+          "installed_as": {
+            "description": "The Mod that came from it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "md5": {
+            "description": "The MD5 checksum, when it was asked for.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "The name that its page gives it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "newest_version": {
+            "description": "The newest version that was known when the file beside it was written.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "nexus_file": {
+            "description": "The number of the file at Nexus Mods, as text.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "nexus_mod": {
+            "description": "The number of the Mod at Nexus Mods, as text.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sha256": {
+            "description": "The SHA-256 checksum, when it was asked for.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "size": {
+            "description": "Its size in bytes.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "state": {
+            "$ref": "#/$defs/DownloadState",
+            "description": "What became of it."
+          },
+          "version": {
+            "description": "Its version.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "file",
+          "size",
+          "state"
+        ],
+        "title": "Download",
+        "type": "object"
+      },
+      "page": "downloads",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the archive in the downloads folder.",
+          "kind": "text",
+          "long": "archive",
+          "name": "archive",
+          "place": 1,
+          "repeated": false,
+          "required": true
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window"
+          ],
+          "help": "Another downloads folder than `downloads` of the Instance.",
+          "kind": "path",
+          "long": "downloads",
+          "name": "downloads",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": false,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Show the checksums of the archive too, which reads all of it the first time.",
+          "kind": "switch",
+          "long": "hash",
+          "name": "hash",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "mods",
+        "downloads",
+        "show"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `mods downloads show` is asked.",
+        "properties": {
+          "archive": {
+            "description": "The name of the archive in the downloads folder.",
+            "type": "string"
+          },
+          "downloads": {
+            "default": null,
+            "description": "Another downloads folder than `downloads` of the Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hash": {
+            "default": false,
+            "description": "Show the checksums of the archive too, which reads all of it the first time.",
+            "type": "boolean"
+          },
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "archive"
+        ],
+        "title": "DownloadShowRequest",
+        "type": "object"
+      },
+      "summary": "Show what is known about one download.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Takes the mark off that hides an archive of the downloads folder. The command shows what it would change and asks first; --yes does not ask and --dry-run only shows.",
+      "name": "mods_downloads_unhide",
+      "outcome_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What a job that changes an Instance did.",
+        "properties": {
+          "changes": {
+            "description": "What was changed, one line each. Empty when there was nothing to change.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "profile": {
+            "description": "The Profile that was changed, when the change was to one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "report": {
+            "description": "The whole report of the change, as the rules of the mod manager return it."
+          },
+          "undo": {
+            "description": "Whether the change is in the journal of the Instance, so that one undo takes it back.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "changes",
+          "undo",
+          "report"
+        ],
+        "title": "Changed",
+        "type": "object"
+      },
+      "page": "downloads",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the archive in the downloads folder.",
+          "kind": "text",
+          "long": "archive",
+          "name": "archive",
+          "place": 1,
+          "repeated": false,
+          "required": true
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window"
+          ],
+          "help": "Another downloads folder than `downloads` of the Instance.",
+          "kind": "path",
+          "long": "downloads",
+          "name": "downloads",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "mods",
+        "downloads",
+        "unhide"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `mods downloads hide`, `unhide` and `forget` are asked.",
+        "properties": {
+          "archive": {
+            "description": "The name of the archive in the downloads folder.",
+            "type": "string"
+          },
+          "downloads": {
+            "default": null,
+            "description": "Another downloads folder than `downloads` of the Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "archive"
+        ],
+        "title": "DownloadRequest",
+        "type": "object"
+      },
+      "summary": "Show a hidden download in the list again.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
       "help": "Enables Mods of a Profile, so that their files are in the Staging tree. The plugins that were active before the Mod was disabled are active again, where they were. A Staging tree that exists is built again. The command shows what it would change and asks first; --yes does not ask and --dry-run only shows. One undo takes the change back.",
       "name": "mods_enable",
       "outcome_schema": {
@@ -10212,6 +12048,467 @@
         "type": "object"
       },
       "summary": "Hide a file of a Mod.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window"
+      ],
+      "help": "Installs a Mod from an archive (zip, 7z, rar or tar), or from a folder, into a Profile: its files become a Mod folder, the Mod is enabled at the top of the Mod list or at the place you give, its plugins are active, and the Staging tree is built again. The archive is only read. When the installer of the Mod asks something, nothing is installed and the questions are listed (exit code 2): answer them with --choose or --answers. The command shows what it would change and asks first; --yes does not ask and --dry-run only shows. `raul instance undo` takes the change back.",
+      "name": "mods_install",
+      "outcome_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What a job that changes an Instance did.",
+        "properties": {
+          "changes": {
+            "description": "What was changed, one line each. Empty when there was nothing to change.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "profile": {
+            "description": "The Profile that was changed, when the change was to one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "report": {
+            "description": "The whole report of the change, as the rules of the mod manager return it."
+          },
+          "undo": {
+            "description": "Whether the change is in the journal of the Instance, so that one undo takes it back.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "changes",
+          "undo",
+          "report"
+        ],
+        "title": "Changed",
+        "type": "object"
+      },
+      "page": "mod-install",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Put the Mod just below this entry of the Mod list. Without a place it goes to the top, the highest priority.",
+          "kind": "text",
+          "long": "after",
+          "name": "after",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "A JSON file with answers to the questions of the installer. An answer of --choose is used in the place of it.",
+          "kind": "path",
+          "long": "answers",
+          "name": "answers",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The archive of the Mod (zip, 7z, rar or tar), or a folder to install as it is.",
+          "kind": "path",
+          "long": "archive",
+          "name": "archive",
+          "place": 1,
+          "repeated": false,
+          "required": true
+        },
+        {
+          "default": [],
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "An answer to a question of the installer: \"Step/Group=Option\". Give it once for each answer.",
+          "kind": "text",
+          "long": "choose",
+          "name": "choose",
+          "repeated": true,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The most bytes that the archive may unpack to. Without it, 32 GiB.",
+          "kind": "integer",
+          "long": "max-extract-bytes",
+          "name": "max_extract_bytes",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "How many folders deep a file of the archive may be. Without it, 64.",
+          "kind": "integer",
+          "long": "max-extract-depth",
+          "name": "max_extract_depth",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The most files and folders that the archive may hold. Without it, 500000.",
+          "kind": "integer",
+          "long": "max-extract-entries",
+          "name": "max_extract_entries",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The most bytes that one file of the archive may unpack to. Without it, 8 GiB.",
+          "kind": "integer",
+          "long": "max-extract-entry-bytes",
+          "name": "max_extract_entry_bytes",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The most steps of work that unpacking may take. Without it, 4000000.",
+          "kind": "integer",
+          "long": "max-extract-operations",
+          "name": "max_extract_operations",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "How many times larger than the archive its files may be. Without it, 500.",
+          "kind": "integer",
+          "long": "max-extract-ratio",
+          "name": "max_extract_ratio",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The most seconds that unpacking may take. Without it, 30 minutes.",
+          "kind": "integer",
+          "long": "max-extract-seconds",
+          "name": "max_extract_seconds",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Mod. Without it, the name of the archive without its ending.",
+          "kind": "text",
+          "long": "name",
+          "name": "name",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": "refuse",
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "What to do when the Instance has a Mod of that name.",
+          "kind": {
+            "choice": [
+              "refuse",
+              "replace",
+              "merge",
+              "rename"
+            ]
+          },
+          "long": "on-conflict",
+          "name": "on_conflict",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Put the Mod at this position of the Mod list, counted from 1 at the top.",
+          "kind": "integer",
+          "long": "position",
+          "name": "position",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+          "kind": "text",
+          "long": "profile",
+          "name": "profile",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "mods",
+        "install"
+      ],
+      "report": false,
+      "request_schema": {
+        "$defs": {
+          "SameName": {
+            "description": "What to do when the Instance has a Mod of that name.",
+            "oneOf": [
+              {
+                "const": "refuse",
+                "description": "Refuse, and change nothing.",
+                "type": "string"
+              },
+              {
+                "const": "replace",
+                "description": "Put the new Mod in the place of the old one, which goes to the trash. Its place in the Mod list stays.",
+                "type": "string"
+              },
+              {
+                "const": "merge",
+                "description": "Lay the new files over the old ones.",
+                "type": "string"
+              },
+              {
+                "const": "rename",
+                "description": "Give the new Mod the next free name.",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `mods install` is asked.",
+        "properties": {
+          "after": {
+            "default": null,
+            "description": "Put the Mod just below this entry of the Mod list. Without a place it goes to the top, the highest priority.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "answers": {
+            "default": null,
+            "description": "A JSON file with answers to the questions of the installer. An answer of --choose is used in the place of it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "archive": {
+            "description": "The archive of the Mod (zip, 7z, rar or tar), or a folder to install as it is.",
+            "type": "string"
+          },
+          "choose": {
+            "default": [],
+            "description": "An answer to a question of the installer: \"Step/Group=Option\". Give it once for each answer.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "max_extract_bytes": {
+            "default": null,
+            "description": "The most bytes that the archive may unpack to. Without it, 32 GiB.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "max_extract_depth": {
+            "default": null,
+            "description": "How many folders deep a file of the archive may be. Without it, 64.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "max_extract_entries": {
+            "default": null,
+            "description": "The most files and folders that the archive may hold. Without it, 500000.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "max_extract_entry_bytes": {
+            "default": null,
+            "description": "The most bytes that one file of the archive may unpack to. Without it, 8 GiB.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "max_extract_operations": {
+            "default": null,
+            "description": "The most steps of work that unpacking may take. Without it, 4000000.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "max_extract_ratio": {
+            "default": null,
+            "description": "How many times larger than the archive its files may be. Without it, 500.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "max_extract_seconds": {
+            "default": null,
+            "description": "The most seconds that unpacking may take. Without it, 30 minutes.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "name": {
+            "default": null,
+            "description": "The name of the Mod. Without it, the name of the archive without its ending.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "on_conflict": {
+            "$ref": "#/$defs/SameName",
+            "default": "refuse",
+            "description": "What to do when the Instance has a Mod of that name."
+          },
+          "position": {
+            "default": null,
+            "description": "Put the Mod at this position of the Mod list, counted from 1 at the top.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "profile": {
+            "default": null,
+            "description": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "archive"
+        ],
+        "title": "InstallRequest",
+        "type": "object"
+      },
+      "summary": "Install a Mod from an archive.",
       "tool_set": "player"
     },
     {
@@ -10563,6 +12860,2214 @@
         "type": "object"
       },
       "summary": "Write the note of a Mod.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Makes a new, enabled Mod at the top of the Mod list and moves files of Overwrite into it: those that match a pattern, or all of them without one. Its plugins are listed as inactive. The command shows what it would change and asks first; --yes does not ask and --dry-run only shows. `raul instance undo` takes the change back.",
+      "name": "mods_overwrite_create_mod",
+      "outcome_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What a job that changes an Instance did.",
+        "properties": {
+          "changes": {
+            "description": "What was changed, one line each. Empty when there was nothing to change.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "profile": {
+            "description": "The Profile that was changed, when the change was to one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "report": {
+            "description": "The whole report of the change, as the rules of the mod manager return it."
+          },
+          "undo": {
+            "description": "Whether the change is in the journal of the Instance, so that one undo takes it back.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "changes",
+          "undo",
+          "report"
+        ],
+        "title": "Changed",
+        "type": "object"
+      },
+      "page": "overwrite-folder",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the new Mod.",
+          "kind": "text",
+          "long": "name",
+          "name": "name",
+          "place": 1,
+          "repeated": false,
+          "required": true
+        },
+        {
+          "default": [],
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Which files to take, as patterns: `*` is any part of a name, `**` any folders. Without one, all of them.",
+          "kind": "text",
+          "long": "patterns",
+          "name": "patterns",
+          "place": 2,
+          "repeated": true,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+          "kind": "text",
+          "long": "profile",
+          "name": "profile",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "mods",
+        "overwrite",
+        "create-mod"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `mods overwrite create-mod` is asked.",
+        "properties": {
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "The name of the new Mod.",
+            "type": "string"
+          },
+          "patterns": {
+            "default": [],
+            "description": "Which files to take, as patterns: `*` is any part of a name, `**` any folders. Without one, all of them.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "profile": {
+            "default": null,
+            "description": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "OverwriteCreateModRequest",
+        "type": "object"
+      },
+      "summary": "Make a Mod out of files of Overwrite.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Moves files or folders of Overwrite to the trash of the Instance. The command shows what it would change and asks first; --yes does not ask and --dry-run only shows. `raul instance undo` takes the change back.",
+      "name": "mods_overwrite_delete",
+      "outcome_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What a job that changes an Instance did.",
+        "properties": {
+          "changes": {
+            "description": "What was changed, one line each. Empty when there was nothing to change.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "profile": {
+            "description": "The Profile that was changed, when the change was to one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "report": {
+            "description": "The whole report of the change, as the rules of the mod manager return it."
+          },
+          "undo": {
+            "description": "Whether the change is in the journal of the Instance, so that one undo takes it back.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "changes",
+          "undo",
+          "report"
+        ],
+        "title": "Changed",
+        "type": "object"
+      },
+      "page": "overwrite-folder",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The files or folders inside Overwrite, written with `/`.",
+          "kind": "text",
+          "long": "files",
+          "name": "files",
+          "place": 1,
+          "repeated": true,
+          "required": true
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+          "kind": "text",
+          "long": "profile",
+          "name": "profile",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "mods",
+        "overwrite",
+        "delete"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `mods overwrite delete` is asked.",
+        "properties": {
+          "files": {
+            "description": "The files or folders inside Overwrite, written with `/`.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "profile": {
+            "default": null,
+            "description": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "files"
+        ],
+        "title": "OverwriteDeleteRequest",
+        "type": "object"
+      },
+      "summary": "Move files of Overwrite to the trash.",
+      "tool_set": "player"
+    },
+    {
+      "changes": false,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Lists the files of the Overwrite folder, which lie over the files of every Mod, and for each the enabled Mods that have the same file. `raul mods overwrite sweep` puts there what a program wrote into the Staging tree. It reads only.",
+      "name": "mods_overwrite_list",
+      "outcome_schema": {
+        "$defs": {
+          "OverwriteLine": {
+            "description": "One file of Overwrite.",
+            "properties": {
+              "also_in": {
+                "description": "The enabled Mods that have the same file, the highest priority first.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "path": {
+                "description": "The path inside Overwrite, with `/`.",
+                "type": "string"
+              },
+              "size": {
+                "description": "Its size in bytes.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "path",
+              "size",
+              "also_in"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What is in Overwrite.",
+        "properties": {
+          "files": {
+            "description": "The files, sorted by path.",
+            "items": {
+              "$ref": "#/$defs/OverwriteLine"
+            },
+            "type": "array"
+          },
+          "profile": {
+            "description": "The Profile whose Mods were looked at.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "profile",
+          "files"
+        ],
+        "title": "OverwriteListed",
+        "type": "object"
+      },
+      "page": "overwrite-folder",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+          "kind": "text",
+          "long": "profile",
+          "name": "profile",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "mods",
+        "overwrite",
+        "list"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `mods overwrite list` is asked.",
+        "properties": {
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "profile": {
+            "default": null,
+            "description": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "title": "OverwriteListRequest",
+        "type": "object"
+      },
+      "summary": "List what programs wrote that no Mod owns.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Moves a file or a folder of Overwrite into a Mod. It is refused, and nothing is moved, when the Mod has one of the files already. The command shows what it would change and asks first; --yes does not ask and --dry-run only shows. `raul instance undo` takes the change back.",
+      "name": "mods_overwrite_move",
+      "outcome_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What a job that changes an Instance did.",
+        "properties": {
+          "changes": {
+            "description": "What was changed, one line each. Empty when there was nothing to change.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "profile": {
+            "description": "The Profile that was changed, when the change was to one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "report": {
+            "description": "The whole report of the change, as the rules of the mod manager return it."
+          },
+          "undo": {
+            "description": "Whether the change is in the journal of the Instance, so that one undo takes it back.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "changes",
+          "undo",
+          "report"
+        ],
+        "title": "Changed",
+        "type": "object"
+      },
+      "page": "overwrite-folder",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The file or folder inside Overwrite, written with `/`.",
+          "kind": "text",
+          "long": "file",
+          "name": "file",
+          "place": 1,
+          "repeated": false,
+          "required": true
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+          "kind": "text",
+          "long": "profile",
+          "name": "profile",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The Mod that gets it.",
+          "kind": "text",
+          "long": "to",
+          "name": "to",
+          "place": 2,
+          "repeated": false,
+          "required": true
+        }
+      ],
+      "path": [
+        "mods",
+        "overwrite",
+        "move"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `mods overwrite move` is asked.",
+        "properties": {
+          "file": {
+            "description": "The file or folder inside Overwrite, written with `/`.",
+            "type": "string"
+          },
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "profile": {
+            "default": null,
+            "description": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "to": {
+            "description": "The Mod that gets it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file",
+          "to"
+        ],
+        "title": "OverwriteMoveRequest",
+        "type": "object"
+      },
+      "summary": "Move a file or folder of Overwrite into a Mod.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Finds what programs did to the Staging tree since it was built. New and replaced files go to Overwrite, or to the Mod of --to, and the tree is built again, so every Mod has its own file back. A file that a program changed inside a Mod is named and left as it is; --protect makes copies of such files from now on. There is no undo, so that what a program wrote is never lost: decide about the files with the other commands of `raul mods overwrite`. The command shows what it would change and asks first; --yes does not ask and --dry-run only shows.",
+      "name": "mods_overwrite_sweep",
+      "outcome_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What a job that changes an Instance did.",
+        "properties": {
+          "changes": {
+            "description": "What was changed, one line each. Empty when there was nothing to change.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "profile": {
+            "description": "The Profile that was changed, when the change was to one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "report": {
+            "description": "The whole report of the change, as the rules of the mod manager return it."
+          },
+          "undo": {
+            "description": "Whether the change is in the journal of the Instance, so that one undo takes it back.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "changes",
+          "undo",
+          "report"
+        ],
+        "title": "Changed",
+        "type": "object"
+      },
+      "page": "overwrite-folder",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+          "kind": "text",
+          "long": "profile",
+          "name": "profile",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "A pattern of files that are copies in the Staging tree from now on, so that a program cannot write into a Mod.",
+          "kind": "text",
+          "long": "protect",
+          "name": "protect",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Give the files to this Mod and not to Overwrite.",
+          "kind": "text",
+          "long": "to",
+          "name": "to",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "mods",
+        "overwrite",
+        "sweep"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `mods overwrite sweep` is asked.",
+        "properties": {
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "profile": {
+            "default": null,
+            "description": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "protect": {
+            "default": null,
+            "description": "A pattern of files that are copies in the Staging tree from now on, so that a program cannot write into a Mod.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "to": {
+            "default": null,
+            "description": "Give the files to this Mod and not to Overwrite.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "title": "SweepRequest",
+        "type": "object"
+      },
+      "summary": "Take what a program wrote out of the Staging tree.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Moves each file of Overwrite that one enabled Mod has too into that Mod, in the place of its own, which goes to the trash. When several Mods have a file it is refused and names them; --to says which Mod is meant. The command shows what it would change and asks first; --yes does not ask and --dry-run only shows. `raul instance undo` takes the change back.",
+      "name": "mods_overwrite_sync",
+      "outcome_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What a job that changes an Instance did.",
+        "properties": {
+          "changes": {
+            "description": "What was changed, one line each. Empty when there was nothing to change.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "profile": {
+            "description": "The Profile that was changed, when the change was to one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "report": {
+            "description": "The whole report of the change, as the rules of the mod manager return it."
+          },
+          "undo": {
+            "description": "Whether the change is in the journal of the Instance, so that one undo takes it back.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "changes",
+          "undo",
+          "report"
+        ],
+        "title": "Changed",
+        "type": "object"
+      },
+      "page": "overwrite-folder",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+          "kind": "text",
+          "long": "profile",
+          "name": "profile",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Only the files that this Mod has. Needed when several Mods have the same file.",
+          "kind": "text",
+          "long": "to",
+          "name": "to",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "mods",
+        "overwrite",
+        "sync"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `mods overwrite sync` is asked.",
+        "properties": {
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "profile": {
+            "default": null,
+            "description": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "to": {
+            "default": null,
+            "description": "Only the files that this Mod has. Needed when several Mods have the same file.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "title": "OverwriteSyncRequest",
+        "type": "object"
+      },
+      "summary": "Give files of Overwrite to the Mod that has the same file.",
+      "tool_set": "player"
+    },
+    {
+      "changes": false,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Shows the next step of the installer inside an archive that has a question, with its options. Give the answers with --choose and run it again for the step after it, until no question is open. The result with --json is a file that `raul mods install --answers` takes. With --installed it asks about a Mod that is installed. It reads only.",
+      "name": "mods_questions",
+      "outcome_schema": {
+        "$defs": {
+          "Decided": {
+            "description": "A choice the installer made for a group without asking, with the reason.",
+            "properties": {
+              "reason": {
+                "description": "Why this was unambiguous.",
+                "type": "string"
+              },
+              "selected": {
+                "description": "The options chosen.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "selected",
+              "reason"
+            ],
+            "type": "object"
+          },
+          "GroupEvent": {
+            "description": "One group of a [`StepEvent`].",
+            "properties": {
+              "answered": {
+                "description": "True when the answers given so far answer this group.",
+                "type": "boolean"
+              },
+              "decided": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Decided"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Set when the installer decided the group; it needs no answer."
+              },
+              "id": {
+                "description": "`step name/group name`, the key in the answers.",
+                "type": "string"
+              },
+              "kind": {
+                "$ref": "#/$defs/GroupKind",
+                "description": "The group's rule."
+              },
+              "max": {
+                "description": "The most options to choose.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "min": {
+                "description": "The fewest options to choose.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "name": {
+                "description": "The group's name.",
+                "type": "string"
+              },
+              "options": {
+                "description": "The options, in the order the FOMOD shows them.",
+                "items": {
+                  "$ref": "#/$defs/OptionEvent"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "kind",
+              "min",
+              "max",
+              "answered",
+              "options"
+            ],
+            "type": "object"
+          },
+          "GroupKind": {
+            "description": "How a group limits the selection.",
+            "oneOf": [
+              {
+                "const": "SelectAny",
+                "description": "`SelectAny`.",
+                "type": "string"
+              },
+              {
+                "const": "SelectAll",
+                "description": "`SelectAll`.",
+                "type": "string"
+              },
+              {
+                "const": "SelectExactlyOne",
+                "description": "`SelectExactlyOne`.",
+                "type": "string"
+              },
+              {
+                "const": "SelectAtMostOne",
+                "description": "`SelectAtMostOne`.",
+                "type": "string"
+              },
+              {
+                "const": "SelectAtLeastOne",
+                "description": "`SelectAtLeastOne`.",
+                "type": "string"
+              }
+            ]
+          },
+          "Inferred": {
+            "description": "A choice made without asking.",
+            "properties": {
+              "id": {
+                "description": "The question id it would have had.",
+                "type": "string"
+              },
+              "reason": {
+                "description": "Why this was unambiguous.",
+                "type": "string"
+              },
+              "selected": {
+                "description": "The options chosen.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "id",
+              "selected",
+              "reason"
+            ],
+            "type": "object"
+          },
+          "OptionEvent": {
+            "description": "One option of a [`GroupEvent`].",
+            "properties": {
+              "description": {
+                "description": "The author's description (empty when there is none).",
+                "type": "string"
+              },
+              "dynamic": {
+                "description": "True when the author gave the type as a `dependencyType` with patterns, false for a fixed type.",
+                "type": "boolean"
+              },
+              "image": {
+                "description": "The option's image, a path inside the archive as the FOMOD spells it.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "name": {
+                "description": "The name; this is what an answer gives back.",
+                "type": "string"
+              },
+              "selected": {
+                "description": "Whether to show the option ticked: the answer given, else the choice made for the group, else the\nprevious answer, else the author's `Required` and `Recommended` options.",
+                "type": "boolean"
+              },
+              "type": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/PluginType"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The type descriptor evaluated against the flags set so far and the active Plugins. `null` when it\ndepends on something nothing here can see (an unanswered group of the same step, a file that is not a\nPlugin)."
+              },
+              "usable": {
+                "description": "False for a `NotUsable` option: it cannot be chosen.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "name",
+              "description",
+              "dynamic",
+              "usable",
+              "selected"
+            ],
+            "type": "object"
+          },
+          "PlanEvent": {
+            "description": "The files the Mod will hold, and how the FOMOD was answered: the last event of a session.",
+            "properties": {
+              "answers": {
+                "additionalProperties": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "description": "The answers that counted, the content of the `answers` of the saved answers file. Empty for an archive\nthat is not a FOMOD.",
+                "type": "object"
+              },
+              "files": {
+                "description": "Files of the Mod, relative paths with `/`, sorted.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "inferred": {
+                "description": "Choices the installer made without asking.",
+                "items": {
+                  "$ref": "#/$defs/Inferred"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "files",
+              "inferred",
+              "answers"
+            ],
+            "type": "object"
+          },
+          "PluginType": {
+            "description": "A plugin's type descriptor.",
+            "oneOf": [
+              {
+                "const": "Required",
+                "description": "Must be installed.",
+                "type": "string"
+              },
+              {
+                "const": "Recommended",
+                "description": "Suggested by the author.",
+                "type": "string"
+              },
+              {
+                "const": "Optional",
+                "description": "Free to choose.",
+                "type": "string"
+              },
+              {
+                "const": "NotUsable",
+                "description": "Cannot be installed.",
+                "type": "string"
+              },
+              {
+                "const": "CouldBeUsable",
+                "description": "Free to choose, with a warning.",
+                "type": "string"
+              }
+            ]
+          },
+          "StepEvent": {
+            "description": "An install step that has a group to answer.",
+            "properties": {
+              "groups": {
+                "description": "Every group of the step, answered, decided and open ones together.",
+                "items": {
+                  "$ref": "#/$defs/GroupEvent"
+                },
+                "type": "array"
+              },
+              "index": {
+                "description": "The step's position among all steps of the FOMOD, counting from 0.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "may_not_apply": {
+                "description": "True when a condition nothing here can evaluate decides whether the step is shown at all.",
+                "type": "boolean"
+              },
+              "module": {
+                "description": "The module's name (`moduleName`; empty when the FOMOD has none).",
+                "type": "string"
+              },
+              "step": {
+                "description": "The step's name.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "module",
+              "step",
+              "index",
+              "may_not_apply",
+              "groups"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What the installer of a Mod asks next, or what it would install.",
+        "properties": {
+          "answers": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "description": "The answers so far, by question (`step/group`). A file with this result can be given to --answers.",
+            "type": "object"
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PlanEvent"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What would be installed. None while there is a question."
+          },
+          "step": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/StepEvent"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The next step with a question. None when every question has an answer."
+          }
+        },
+        "required": [
+          "answers"
+        ],
+        "title": "InstallerAsks",
+        "type": "object"
+      },
+      "page": "mod-install",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window"
+          ],
+          "help": "A JSON file with answers that are given already.",
+          "kind": "path",
+          "long": "answers",
+          "name": "answers",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window"
+          ],
+          "help": "The archive of the Mod, or a folder. With --installed it is only needed when the archive is no longer where the\nMod was installed from.",
+          "kind": "path",
+          "long": "archive",
+          "name": "archive",
+          "place": 1,
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": [],
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "An answer that is given already: \"Step/Group=Option\". Give it once for each answer.",
+          "kind": "text",
+          "long": "choose",
+          "name": "choose",
+          "repeated": true,
+          "required": false
+        },
+        {
+          "default": false,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Show also the questions that the installer can answer by itself.",
+          "kind": "switch",
+          "long": "every-choice",
+          "name": "every_choice",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Ask about this Mod of the Instance again, with the answers it was installed with marked.",
+          "kind": "text",
+          "long": "installed",
+          "name": "installed",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The most bytes that the archive may unpack to. Without it, 32 GiB.",
+          "kind": "integer",
+          "long": "max-extract-bytes",
+          "name": "max_extract_bytes",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "How many folders deep a file of the archive may be. Without it, 64.",
+          "kind": "integer",
+          "long": "max-extract-depth",
+          "name": "max_extract_depth",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The most files and folders that the archive may hold. Without it, 500000.",
+          "kind": "integer",
+          "long": "max-extract-entries",
+          "name": "max_extract_entries",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The most bytes that one file of the archive may unpack to. Without it, 8 GiB.",
+          "kind": "integer",
+          "long": "max-extract-entry-bytes",
+          "name": "max_extract_entry_bytes",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The most steps of work that unpacking may take. Without it, 4000000.",
+          "kind": "integer",
+          "long": "max-extract-operations",
+          "name": "max_extract_operations",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "How many times larger than the archive its files may be. Without it, 500.",
+          "kind": "integer",
+          "long": "max-extract-ratio",
+          "name": "max_extract_ratio",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The most seconds that unpacking may take. Without it, 30 minutes.",
+          "kind": "integer",
+          "long": "max-extract-seconds",
+          "name": "max_extract_seconds",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+          "kind": "text",
+          "long": "profile",
+          "name": "profile",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "mods",
+        "questions"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `mods questions` is asked.",
+        "properties": {
+          "answers": {
+            "default": null,
+            "description": "A JSON file with answers that are given already.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "archive": {
+            "default": null,
+            "description": "The archive of the Mod, or a folder. With --installed it is only needed when the archive is no longer where the\nMod was installed from.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "choose": {
+            "default": [],
+            "description": "An answer that is given already: \"Step/Group=Option\". Give it once for each answer.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "every_choice": {
+            "default": false,
+            "description": "Show also the questions that the installer can answer by itself.",
+            "type": "boolean"
+          },
+          "installed": {
+            "default": null,
+            "description": "Ask about this Mod of the Instance again, with the answers it was installed with marked.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "max_extract_bytes": {
+            "default": null,
+            "description": "The most bytes that the archive may unpack to. Without it, 32 GiB.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "max_extract_depth": {
+            "default": null,
+            "description": "How many folders deep a file of the archive may be. Without it, 64.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "max_extract_entries": {
+            "default": null,
+            "description": "The most files and folders that the archive may hold. Without it, 500000.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "max_extract_entry_bytes": {
+            "default": null,
+            "description": "The most bytes that one file of the archive may unpack to. Without it, 8 GiB.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "max_extract_operations": {
+            "default": null,
+            "description": "The most steps of work that unpacking may take. Without it, 4000000.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "max_extract_ratio": {
+            "default": null,
+            "description": "How many times larger than the archive its files may be. Without it, 500.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "max_extract_seconds": {
+            "default": null,
+            "description": "The most seconds that unpacking may take. Without it, 30 minutes.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "profile": {
+            "default": null,
+            "description": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "title": "QuestionsRequest",
+        "type": "object"
+      },
+      "summary": "Show what the installer of a Mod asks.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Installs a Mod again with other answers to the questions of its installer. `raul mods questions --installed <name> --every-choice` shows the questions and what was chosen. A question without a new answer keeps the old one. When the installer of the Mod asks something, nothing is installed and the questions are listed (exit code 2): answer them with --choose or --answers. The command shows what it would change and asks first; --yes does not ask and --dry-run only shows. `raul instance undo` takes the change back.",
+      "name": "mods_reconfigure",
+      "outcome_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What a job that changes an Instance did.",
+        "properties": {
+          "changes": {
+            "description": "What was changed, one line each. Empty when there was nothing to change.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "profile": {
+            "description": "The Profile that was changed, when the change was to one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "report": {
+            "description": "The whole report of the change, as the rules of the mod manager return it."
+          },
+          "undo": {
+            "description": "Whether the change is in the journal of the Instance, so that one undo takes it back.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "changes",
+          "undo",
+          "report"
+        ],
+        "title": "Changed",
+        "type": "object"
+      },
+      "page": "mod-install",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window"
+          ],
+          "help": "A JSON file with new answers. An answer of --choose is used in the place of it.",
+          "kind": "path",
+          "long": "answers",
+          "name": "answers",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window"
+          ],
+          "help": "The archive, when it is no longer where the Mod was installed from.",
+          "kind": "path",
+          "long": "archive",
+          "name": "archive",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": [],
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "A new answer to a question of the installer: \"Step/Group=Option\". Give it once for each answer. A question\nwithout a new answer keeps the old one.",
+          "kind": "text",
+          "long": "choose",
+          "name": "choose",
+          "repeated": true,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The most bytes that the archive may unpack to. Without it, 32 GiB.",
+          "kind": "integer",
+          "long": "max-extract-bytes",
+          "name": "max_extract_bytes",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "How many folders deep a file of the archive may be. Without it, 64.",
+          "kind": "integer",
+          "long": "max-extract-depth",
+          "name": "max_extract_depth",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The most files and folders that the archive may hold. Without it, 500000.",
+          "kind": "integer",
+          "long": "max-extract-entries",
+          "name": "max_extract_entries",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The most bytes that one file of the archive may unpack to. Without it, 8 GiB.",
+          "kind": "integer",
+          "long": "max-extract-entry-bytes",
+          "name": "max_extract_entry_bytes",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The most steps of work that unpacking may take. Without it, 4000000.",
+          "kind": "integer",
+          "long": "max-extract-operations",
+          "name": "max_extract_operations",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "How many times larger than the archive its files may be. Without it, 500.",
+          "kind": "integer",
+          "long": "max-extract-ratio",
+          "name": "max_extract_ratio",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The most seconds that unpacking may take. Without it, 30 minutes.",
+          "kind": "integer",
+          "long": "max-extract-seconds",
+          "name": "max_extract_seconds",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The Mod, by the name of its folder.",
+          "kind": "text",
+          "long": "name",
+          "name": "name",
+          "place": 1,
+          "repeated": false,
+          "required": true
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+          "kind": "text",
+          "long": "profile",
+          "name": "profile",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "mods",
+        "reconfigure"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `mods reconfigure` is asked.",
+        "properties": {
+          "answers": {
+            "default": null,
+            "description": "A JSON file with new answers. An answer of --choose is used in the place of it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "archive": {
+            "default": null,
+            "description": "The archive, when it is no longer where the Mod was installed from.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "choose": {
+            "default": [],
+            "description": "A new answer to a question of the installer: \"Step/Group=Option\". Give it once for each answer. A question\nwithout a new answer keeps the old one.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "max_extract_bytes": {
+            "default": null,
+            "description": "The most bytes that the archive may unpack to. Without it, 32 GiB.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "max_extract_depth": {
+            "default": null,
+            "description": "How many folders deep a file of the archive may be. Without it, 64.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "max_extract_entries": {
+            "default": null,
+            "description": "The most files and folders that the archive may hold. Without it, 500000.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "max_extract_entry_bytes": {
+            "default": null,
+            "description": "The most bytes that one file of the archive may unpack to. Without it, 8 GiB.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "max_extract_operations": {
+            "default": null,
+            "description": "The most steps of work that unpacking may take. Without it, 4000000.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "max_extract_ratio": {
+            "default": null,
+            "description": "How many times larger than the archive its files may be. Without it, 500.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "max_extract_seconds": {
+            "default": null,
+            "description": "The most seconds that unpacking may take. Without it, 30 minutes.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "The Mod, by the name of its folder.",
+            "type": "string"
+          },
+          "profile": {
+            "default": null,
+            "description": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "ReconfigureRequest",
+        "type": "object"
+      },
+      "summary": "Install a Mod again, with other answers.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Installs a Mod again from the archive that it came from, with the answers its installer got then. The Mod keeps its place in the Mod list, its plugins their state, and it keeps its notes. Changes that you made to its files go to the trash with the old folder. The command shows what it would change and asks first; --yes does not ask and --dry-run only shows. `raul instance undo` takes the change back.",
+      "name": "mods_reinstall",
+      "outcome_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What a job that changes an Instance did.",
+        "properties": {
+          "changes": {
+            "description": "What was changed, one line each. Empty when there was nothing to change.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "profile": {
+            "description": "The Profile that was changed, when the change was to one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "report": {
+            "description": "The whole report of the change, as the rules of the mod manager return it."
+          },
+          "undo": {
+            "description": "Whether the change is in the journal of the Instance, so that one undo takes it back.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "changes",
+          "undo",
+          "report"
+        ],
+        "title": "Changed",
+        "type": "object"
+      },
+      "page": "mod-install",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window"
+          ],
+          "help": "The archive, when it is no longer where the Mod was installed from.",
+          "kind": "path",
+          "long": "archive",
+          "name": "archive",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The most bytes that the archive may unpack to. Without it, 32 GiB.",
+          "kind": "integer",
+          "long": "max-extract-bytes",
+          "name": "max_extract_bytes",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "How many folders deep a file of the archive may be. Without it, 64.",
+          "kind": "integer",
+          "long": "max-extract-depth",
+          "name": "max_extract_depth",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The most files and folders that the archive may hold. Without it, 500000.",
+          "kind": "integer",
+          "long": "max-extract-entries",
+          "name": "max_extract_entries",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The most bytes that one file of the archive may unpack to. Without it, 8 GiB.",
+          "kind": "integer",
+          "long": "max-extract-entry-bytes",
+          "name": "max_extract_entry_bytes",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The most steps of work that unpacking may take. Without it, 4000000.",
+          "kind": "integer",
+          "long": "max-extract-operations",
+          "name": "max_extract_operations",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "How many times larger than the archive its files may be. Without it, 500.",
+          "kind": "integer",
+          "long": "max-extract-ratio",
+          "name": "max_extract_ratio",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The most seconds that unpacking may take. Without it, 30 minutes.",
+          "kind": "integer",
+          "long": "max-extract-seconds",
+          "name": "max_extract_seconds",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The Mod, by the name of its folder.",
+          "kind": "text",
+          "long": "name",
+          "name": "name",
+          "place": 1,
+          "repeated": false,
+          "required": true
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+          "kind": "text",
+          "long": "profile",
+          "name": "profile",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "mods",
+        "reinstall"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `mods reinstall` is asked.",
+        "properties": {
+          "archive": {
+            "default": null,
+            "description": "The archive, when it is no longer where the Mod was installed from.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "max_extract_bytes": {
+            "default": null,
+            "description": "The most bytes that the archive may unpack to. Without it, 32 GiB.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "max_extract_depth": {
+            "default": null,
+            "description": "How many folders deep a file of the archive may be. Without it, 64.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "max_extract_entries": {
+            "default": null,
+            "description": "The most files and folders that the archive may hold. Without it, 500000.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "max_extract_entry_bytes": {
+            "default": null,
+            "description": "The most bytes that one file of the archive may unpack to. Without it, 8 GiB.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "max_extract_operations": {
+            "default": null,
+            "description": "The most steps of work that unpacking may take. Without it, 4000000.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "max_extract_ratio": {
+            "default": null,
+            "description": "How many times larger than the archive its files may be. Without it, 500.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "max_extract_seconds": {
+            "default": null,
+            "description": "The most seconds that unpacking may take. Without it, 30 minutes.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "The Mod, by the name of its folder.",
+            "type": "string"
+          },
+          "profile": {
+            "default": null,
+            "description": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "ReinstallRequest",
+        "type": "object"
+      },
+      "summary": "Install a Mod again, with the same answers.",
       "tool_set": "player"
     },
     {
@@ -12330,6 +16835,835 @@
         "type": "object"
       },
       "summary": "List the installed Mods that a Profile does not list.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Takes the pick of one Mod for a group away, or every pick of the group when no Mod is named. The group then follows the picks that are left, and the priority of the Mods. No file of a Mod changes. The command shows what it would change and asks first; --yes does not ask and --dry-run only shows.",
+      "name": "picks_clear",
+      "outcome_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What a job that changes an Instance did.",
+        "properties": {
+          "changes": {
+            "description": "What was changed, one line each. Empty when there was nothing to change.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "profile": {
+            "description": "The Profile that was changed, when the change was to one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "report": {
+            "description": "The whole report of the change, as the rules of the mod manager return it."
+          },
+          "undo": {
+            "description": "Whether the change is in the journal of the Instance, so that one undo takes it back.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "changes",
+          "undo",
+          "report"
+        ],
+        "title": "Changed",
+        "type": "object"
+      },
+      "page": "asset-groups-and-picks",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The group of files, by its id, such as `roads`.",
+          "kind": "text",
+          "long": "group",
+          "name": "group",
+          "place": 1,
+          "repeated": false,
+          "required": true
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Only the pick of this Mod. Without it, every pick of the group.",
+          "kind": "text",
+          "long": "name",
+          "name": "name",
+          "place": 2,
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+          "kind": "text",
+          "long": "profile",
+          "name": "profile",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "picks",
+        "clear"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `picks clear` is asked.",
+        "properties": {
+          "group": {
+            "description": "The group of files, by its id, such as `roads`.",
+            "type": "string"
+          },
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "default": null,
+            "description": "Only the pick of this Mod. Without it, every pick of the group.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "profile": {
+            "default": null,
+            "description": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "group"
+        ],
+        "title": "ClearRequest",
+        "type": "object"
+      },
+      "summary": "Take the picks of a group away.",
+      "tool_set": "player"
+    },
+    {
+      "changes": false,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Reads the textures and meshes of the enabled Mods and shows them by group: how many files each Mod has, their size, the sizes and formats of the textures, and how many files of the group the Mod wins. It warns about picks that do nothing and about meshes that may not fit the texture that wins. It reads only.",
+      "name": "picks_groups",
+      "outcome_schema": {
+        "$defs": {
+          "Counted": {
+            "description": "How many there are of something.",
+            "properties": {
+              "count": {
+                "description": "How many.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "what": {
+                "description": "What it is.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "what",
+              "count"
+            ],
+            "type": "object"
+          },
+          "Disagreement": {
+            "description": "A file whose folder says one group and whose use says another.",
+            "properties": {
+              "by_path": {
+                "description": "The group its folder says.",
+                "type": "string"
+              },
+              "by_use": {
+                "description": "The group its use says.",
+                "type": "string"
+              },
+              "path": {
+                "description": "The path of the file.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "by_path",
+              "by_use"
+            ],
+            "type": "object"
+          },
+          "Group": {
+            "description": "One group of files.",
+            "properties": {
+              "id": {
+                "description": "Its id.",
+                "type": "string"
+              },
+              "mods": {
+                "description": "The Mods that have files in it.",
+                "items": {
+                  "$ref": "#/$defs/Offer"
+                },
+                "type": "array"
+              },
+              "picked": {
+                "description": "The picked Mods, the strongest first.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "title": {
+                "description": "Its title.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "picked",
+              "mods"
+            ],
+            "type": "object"
+          },
+          "Offer": {
+            "description": "What one Mod has in a group.",
+            "properties": {
+              "bytes": {
+                "description": "Their size in bytes.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "files": {
+                "description": "How many textures and meshes it has in the group.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "formats": {
+                "description": "The formats of its textures, with how many there are of each.",
+                "items": {
+                  "$ref": "#/$defs/Counted"
+                },
+                "type": "array"
+              },
+              "name": {
+                "description": "The Mod.",
+                "type": "string"
+              },
+              "pick": {
+                "description": "Its place among the picks of the group, 1 for the strongest. None when it is not picked.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "sizes": {
+                "description": "The sizes of its textures, as `width x height`, with how many there are of each.",
+                "items": {
+                  "$ref": "#/$defs/Counted"
+                },
+                "type": "array"
+              },
+              "wins": {
+                "description": "How many files of the group it wins.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "name",
+              "files",
+              "bytes",
+              "sizes",
+              "formats",
+              "wins"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What the Mods of a Profile have in each group, and who wins.",
+        "properties": {
+          "disagreements": {
+            "description": "Files whose folder and use say different groups.",
+            "items": {
+              "$ref": "#/$defs/Disagreement"
+            },
+            "type": "array"
+          },
+          "groups": {
+            "description": "The groups that have files or picks.",
+            "items": {
+              "$ref": "#/$defs/Group"
+            },
+            "type": "array"
+          },
+          "problems": {
+            "description": "Picks and rules that cannot be used, and archives that the game does not load.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "warnings": {
+            "description": "Picks that do nothing, and meshes that may not fit the texture that wins.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "groups",
+          "problems",
+          "warnings",
+          "disagreements"
+        ],
+        "title": "Offers",
+        "type": "object"
+      },
+      "page": "asset-groups-and-picks",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Only this group. Without it, every group that has files or picks.",
+          "kind": "text",
+          "long": "group",
+          "name": "group",
+          "place": 1,
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+          "kind": "text",
+          "long": "profile",
+          "name": "profile",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "picks",
+        "groups"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `picks groups` is asked.",
+        "properties": {
+          "group": {
+            "default": null,
+            "description": "Only this group. Without it, every group that has files or picks.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "profile": {
+            "default": null,
+            "description": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "title": "GroupsRequest",
+        "type": "object"
+      },
+      "summary": "Show what each Mod has in each group of files, and who wins.",
+      "tool_set": "player"
+    },
+    {
+      "changes": false,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Shows the picks of a Profile: for each group of files, such as roads or rocks, the Mods that win it whatever their priority. It also names picks that no longer fit. It reads only.",
+      "name": "picks_list",
+      "outcome_schema": {
+        "$defs": {
+          "GroupPicks": {
+            "description": "The picks of one group.",
+            "properties": {
+              "group": {
+                "description": "The id of the group.",
+                "type": "string"
+              },
+              "mods": {
+                "description": "The picked Mods, the strongest first.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "group",
+              "mods"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "The picks of a Profile.",
+        "properties": {
+          "picks": {
+            "description": "The groups that have a pick.",
+            "items": {
+              "$ref": "#/$defs/GroupPicks"
+            },
+            "type": "array"
+          },
+          "problems": {
+            "description": "Picks that fit no group or no enabled Mod, and asset rules that are not in use, one sentence each.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "profile": {
+            "description": "The Profile.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "profile",
+          "picks",
+          "problems"
+        ],
+        "title": "Listed",
+        "type": "object"
+      },
+      "page": "asset-groups-and-picks",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+          "kind": "text",
+          "long": "profile",
+          "name": "profile",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "picks",
+        "list"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `picks list` is asked.",
+        "properties": {
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "profile": {
+            "default": null,
+            "description": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "title": "ListRequest",
+        "type": "object"
+      },
+      "summary": "Show which Mods are picked for which group of files.",
+      "tool_set": "player"
+    },
+    {
+      "changes": false,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Shows which groups there are, and whether the file with your own rules is there and in use. A file with a mistake is not used at all: the command then says what is wrong and exits with 1. It reads only.",
+      "name": "picks_rules",
+      "outcome_schema": {
+        "$defs": {
+          "RuleGroup": {
+            "description": "A group that can be picked.",
+            "properties": {
+              "id": {
+                "description": "Its id.",
+                "type": "string"
+              },
+              "title": {
+                "description": "Its title.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "title"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "The asset rules of an Instance.",
+        "properties": {
+          "exists": {
+            "description": "Whether there is such a file.",
+            "type": "boolean"
+          },
+          "file": {
+            "description": "Where the file with your own rules is, or would be.",
+            "type": "string"
+          },
+          "groups": {
+            "description": "The groups that can be picked.",
+            "items": {
+              "$ref": "#/$defs/RuleGroup"
+            },
+            "type": "array"
+          },
+          "problem": {
+            "description": "Why the file is not in use, when it is there and has a mistake.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "file",
+          "exists",
+          "groups"
+        ],
+        "title": "Rules",
+        "type": "object"
+      },
+      "page": "asset-groups-and-picks",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "picks",
+        "rules"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `picks rules` is asked.",
+        "properties": {
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "title": "RulesRequest",
+        "type": "object"
+      },
+      "summary": "Show the rules that sort files into groups, and check your own.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Makes one Mod win a group of files in this Profile, such as roads or rocks, whatever its priority. Files that it does not have go to the next pick, and then to the Mod with the highest priority. `raul picks groups` shows the groups and what each Mod has in them. The command shows what it would change and asks first; --yes does not ask and --dry-run only shows. `raul picks clear` takes a pick away again.",
+      "name": "picks_set",
+      "outcome_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What a job that changes an Instance did.",
+        "properties": {
+          "changes": {
+            "description": "What was changed, one line each. Empty when there was nothing to change.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "profile": {
+            "description": "The Profile that was changed, when the change was to one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "report": {
+            "description": "The whole report of the change, as the rules of the mod manager return it."
+          },
+          "undo": {
+            "description": "Whether the change is in the journal of the Instance, so that one undo takes it back.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "changes",
+          "undo",
+          "report"
+        ],
+        "title": "Changed",
+        "type": "object"
+      },
+      "page": "asset-groups-and-picks",
+      "params": [
+        {
+          "default": false,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Make it the weakest pick of the group, for the files that the others do not have.",
+          "kind": "switch",
+          "long": "fallback",
+          "name": "fallback",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The group of files, by its id, such as `roads`.",
+          "kind": "text",
+          "long": "group",
+          "name": "group",
+          "place": 1,
+          "repeated": false,
+          "required": true
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The Mod that wins the group, as the Mod list names it.",
+          "kind": "text",
+          "long": "name",
+          "name": "name",
+          "place": 2,
+          "repeated": false,
+          "required": true
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+          "kind": "text",
+          "long": "profile",
+          "name": "profile",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "picks",
+        "set"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `picks set` is asked.",
+        "properties": {
+          "fallback": {
+            "default": false,
+            "description": "Make it the weakest pick of the group, for the files that the others do not have.",
+            "type": "boolean"
+          },
+          "group": {
+            "description": "The group of files, by its id, such as `roads`.",
+            "type": "string"
+          },
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "The Mod that wins the group, as the Mod list names it.",
+            "type": "string"
+          },
+          "profile": {
+            "default": null,
+            "description": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "group",
+          "name"
+        ],
+        "title": "SetRequest",
+        "type": "object"
+      },
+      "summary": "Pick the Mod that wins a group of files.",
       "tool_set": "player"
     },
     {

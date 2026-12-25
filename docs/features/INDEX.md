@@ -45,7 +45,7 @@ One line per page, sorted by title.
 - [The Raul program and its commands](raul-commands.md): what the new `raul` program does today, what only the old Toolbox command line (`raul-legacy`) still does, and what is a stub.
 - [The Raul tool server](raul-mcp.md): `raul mcp` serves the jobs of the registry to an assistant over the Model Context Protocol, read and plan only, never a file path.
 - [The real-file lane](game-data-lane.md): run every reader of game files on your own game install, and get counts and no content.
-- [Undo and the trash](undo-and-trash.md): undo the last change to an Instance with `nvmod rollback`, and see or empty the trash that makes undo possible.
+- [Undo and the trash](undo-and-trash.md): undo the last change to an Instance with `raul instance undo`, and see or empty the trash that makes undo possible.
 - [Updating Raul](self-update.md): look for a newer Raul release, download and verify it, install it with a check and a way back (`raul-legacy update`).
 - [Upstream scan](upstream-scan.md): fetch a source project into a cache outside the repository, and sort its files into clear, review or excluded.
 - [Verify an install](verify-install.md): confirm that an Instance is sound with `raul verify` (or `nvmod verify`), and look at one program file, the plugin catalogue and extender use with `pe`, `catalog` and `nvse-usage`.

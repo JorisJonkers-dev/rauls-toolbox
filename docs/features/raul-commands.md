@@ -14,10 +14,11 @@ Partly built. The new `raul` is built from a registry of jobs ([ADR 0056](../adr
 | `raul backup` | [backups.md](backups.md) |
 | `raul doctor` | [doctor.md](doctor.md) |
 | `raul game find` | [game-discovery.md](game-discovery.md) |
-| `raul instance` | [mo2-import.md](mo2-import.md) |
+| `raul instance` | [mo2-import.md](mo2-import.md), [undo-and-trash.md](undo-and-trash.md) |
 | `raul lod` | [lod-generation.md](lod-generation.md), [lod-inspection.md](lod-inspection.md) |
 | `raul logs` | [run-logs.md](run-logs.md) |
-| `raul mods` | [mod-list-and-priority.md](mod-list-and-priority.md), [mod-install.md](mod-install.md) |
+| `raul mods` | [mod-list-and-priority.md](mod-list-and-priority.md), [mod-install.md](mod-install.md), [downloads.md](downloads.md), [overwrite-folder.md](overwrite-folder.md) |
+| `raul picks` | [asset-groups-and-picks.md](asset-groups-and-picks.md) |
 | `raul plugins` | [plugin-order.md](plugin-order.md) |
 | `raul profile` | [profiles.md](profiles.md), [staging.md](staging.md) |
 | `raul saves` | [saves.md](saves.md) |

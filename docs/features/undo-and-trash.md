@@ -1,43 +1,50 @@
 # Undo and the trash
 
-Summary: undo the last change to an Instance with `nvmod rollback`, and see or empty the trash that makes undo possible.
+Summary: undo the last change to an Instance with `raul instance undo`, and see or empty the trash that makes undo possible.
 
-Every command of `nvmod` that changes an Instance first writes a journal entry and moves what it removes or replaces into
-`.nvmod/trash` of the Instance, so that `nvmod rollback` can put it back. The trash is kept for a limited time. `nvmod
-trash` shows how big it is and what is due to go.
+A command that changes an Instance first writes a journal entry and moves what it removes or replaces into `.nvmod/trash`
+of the Instance, so that `raul instance undo` can put it back. The trash is kept for a limited time. `raul instance trash`
+shows how big it is and what is due to go.
 
 ## State
 
-Built. `nvmod rollback` undoes the newest change that is not undone yet. `nvmod trash` reports, cleans and empties. The
-library `nvmod-journal` can also roll back to a chosen entry, roll back one Profile only and mark an entry as done again;
-the `nvmod` command line does not offer those.
+Built. `raul instance undo` undoes the newest change that is not undone yet. `raul instance trash` reports, cleans and
+empties. The library `nvmod-journal` can also roll back to a chosen entry, roll back one Profile only and mark an entry as
+done again; no command offers those.
 
 ## How to use it
 
 ```sh
-nvmod mods remove "Road Pack" --instance ~/fnv --profile Default   # a change: the Mod folder goes to the trash
-nvmod rollback --instance ~/fnv                                    # undo it; run again to undo the one before
-nvmod trash --instance ~/fnv                                       # size of the trash and what a pass would remove
-nvmod trash clean --instance ~/fnv --keep 10 --days 7 --dry-run    # say what would go; drop --dry-run to remove it
-nvmod trash empty --instance ~/fnv                                 # remove the whole trash
+raul mods remove "Road Pack"                          # a change: the Mod folder goes to the trash
+raul instance undo --dry-run                          # say which change it would undo
+raul instance undo                                    # undo it; run again to undo the one before
+raul instance trash                                   # size of the trash and what a pass would remove
+raul instance trash clean --keep 10 --days 7 --dry-run    # say what would go; drop --dry-run to remove it
+raul instance trash empty                             # remove the whole trash
 ```
 
-Add `--json` to any of them. Each command takes `--instance`; `rollback` takes no other option.
+Every command takes `--instance <name>` for an Instance other than the current one, and `--json`. A command that changes
+something shows what it would do and asks `Go on? [y/N]`; `--yes` does not ask, and `--dry-run` shows the plan and stops.
+
+The older commands `nvmod rollback` and `nvmod trash` still exist and follow the same rules. They take the folder of the
+Instance (`--instance <dir>`) and do not ask.
 
 ## What happens
 
 - A change writes `.nvmod/journal/<id>/journal.json` and a copy of the profile files it will change. What it removes goes
   to `.nvmod/trash/<id>/`. The change is marked `complete` when it ends.
-- `rollback` takes the newest entry that is not `rolled-back` and not a sweep, and undoes it. Run it again to go back one
-  more change. It covers installs, `sort --apply`, `mods` and `plugins` changes, Mod removals and renames, Profile copy,
-  rename and delete, Overwrite changes and the migration of an old Instance file to the current schema. What each kind
+- `raul instance undo` takes the newest entry that is not `rolled-back` and not a sweep, and undoes it. Its plan names the
+  change and when it was made. Run it again to go back one more change. A pick is not in the journal; take it back with
+  `raul picks clear` ([Asset groups and picks](asset-groups-and-picks.md)).
+- An undo covers installs, sorts, `mods` and `plugins` changes, Mod removals and renames, Profile copy, rename and delete,
+  Overwrite changes and the migration of an old Instance file to the current schema. What each kind
   restores differs: a sort restores only the two plugin lists and the Staging tree, an install removes the Mod and
   restores the lists, a Profile change undoes its recorded file moves.
 - An undo removes only what the change itself made. When a change ends, the size and time of every file that it made go to
   `.nvmod/journal/<id>/made.json`. A file that was added or changed since goes to `.nvmod/trash/<id>/undone/`, under the path
   that it had, and is named in the answer. The same holds for files that a program wrote into the first Staging tree. A
   change that was cut off, and one of an older version, has no such list: all that it made goes to the trash.
-- `nvmod sweep` writes an entry but is never rolled back, so that what a program wrote is not lost
+- `raul mods overwrite sweep` writes an entry but is never undone, so that what a program wrote is not lost
   (see [the Overwrite folder](overwrite-folder.md)).
 - The text line says what was undone for each kind: an install names the Mod it removed; a Mods change, Mod change, sort,
   plugins change, Profile change or migration says so, with the Profile where there is one. `--json` prints the entry's
@@ -45,13 +52,13 @@ Add `--json` to any of them. Each command takes `--instance`; `rollback` takes n
 - Before the first step an undo checks the whole entry. A kind that this version does not know (a newer one made it), and
   a Mod name, Profile name or path that is not inside the Instance, refuse the undo and change nothing.
 - When you made a Mod of the same name again after a removal, the undo stops and names both. The old Mod stays in the
-  trash and the entry stays undoable: move or rename the new Mod and roll back again.
-- An entry whose `journal.json` cannot be read stops the rollback (exit 4), because an older change is never undone
+  trash and the entry stays undoable: move or rename the new Mod and undo again.
+- An entry whose `journal.json` cannot be read stops the undo (exit 4), because an older change is never undone
   across one that is unknown. An entry folder without that file is a change that was cut off before it began; it is
   passed over.
-- `rollback` takes the Instance lock, so it is refused (exit 2) while a program started by `nvmod run` still runs.
-  Nothing to undo is also exit 2 (`there is no install to roll back`). A restore step that fails exits 4 and can be run
-  again after the cause is fixed. A folder that is not an Instance exits 2.
+- An undo takes the Instance lock, so it is refused (exit 2) while a program started by `nvmod run` still runs.
+  Nothing to undo is also exit 2 (`there is no change to undo`). A restore step that fails exits 4 and can be run
+  again after the cause is fixed.
 - Retention: after every journaled change a pass removes the journal entries, with their trash, that are older than 14
   days and not among the newest 20 of their Profile. The entries of a Profile that no longer exists follow the age alone.
   Folders in `.nvmod/trash` with no journal entry go too, and so do forgotten downloads older than 14 days
@@ -62,8 +69,7 @@ Add `--json` to any of them. Each command takes `--instance`; `rollback` takes n
 - `trash` with no word measures the trash and lists what the next pass would remove; it changes nothing. `trash clean`
   runs the pass now; `--keep` and `--days` set the numbers for this run only. `trash empty` removes every trash folder
   and, for each Profile, the journal entries up to the newest one that has files in the trash, because an older entry
-  cannot be undone across a change whose files are gone. `--keep` or `--days` with `empty`, or `--dry-run` with the
-  report, is a usage error (exit 5).
+  cannot be undone across a change whose files are gone. `--keep` or `--days` with `empty` is a usage error (exit 5).
 - Rolling back a change that the pass already removed is refused, and the message says how long changes are kept.
 
 ## Limits and known faults
@@ -76,9 +82,10 @@ Add `--json` to any of them. Each command takes `--instance`; `rollback` takes n
 
 ## Where it lives
 
-- Crates: [`nvmod-journal`](../../crates/nvmod-journal/) (journal, `retention.rs`), the jobs in
-  [`nvmod-api`](../../crates/nvmod-api/) (`install::rollback`, `trash::pass`), the commands in
+- Crates: [`nvmod-journal`](../../crates/nvmod-journal/) (journal, `retention.rs`), the rules as jobs in
+  [`nvmod-api`](../../crates/nvmod-api/) (`install::rollback`, `trash::pass`), the `raul` commands in
+  [`raul-jobs`](../../crates/raul-jobs/src/packages/undo.rs), the older ones in
   [`nvmod-cli`](../../crates/nvmod-cli/src/trash.rs). Component: [nvmod](../components/nvmod.md).
 - Decision: [trash retention](../components/nvmod/decisions/2026-12-12-trash-retention.md).
 - Tests: 49 unit and integration tests in `nvmod-journal` (`src/undo_tests.rs`, `tests/retention.rs`,
-  `tests/old_journal.rs`) and `crates/nvmod-cli/tests/trash.rs` (12 tests).
+  `tests/old_journal.rs`), `packages/tests.rs` of `raul-jobs` and `crates/nvmod-cli/tests/trash.rs` (12 tests).
