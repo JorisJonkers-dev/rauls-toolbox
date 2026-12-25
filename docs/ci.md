@@ -110,8 +110,8 @@ No rule picks the crates to test on macOS and Windows. One was measured in Decem
 
 ### Where the time goes
 
-Measured on 24 December 2026, on the pull request #346 and in the merge queue on #344, before the jobs were divided as
-they are now (#351). From the opening of a pull request to its merge it took 35 to 45 minutes.
+Measured on 24 December 2026, on the pull request #346 and in the merge queue on #344, before #351 divided the
+jobs. From the opening of a pull request to its merge it took 35 to 45 minutes.
 
 | Job that ended last, before #351 | Time | Of which |
 | --- | --- | --- |
@@ -119,7 +119,7 @@ they are now (#351). From the opening of a pull request to its merge it took 35 
 | Pull request: Clippy and tests (root) | 8 min 35 s | 1 min 2 s Clippy, 5 min 44 s to build the tests, 1 min 15 s to run them |
 | Merge queue: Tests (root, Windows) | 25 min 41 s | 3 min 28 s Clippy, 16 min 33 s to build the tests, 4 min 28 s to run them |
 
-Measured again on 25 December 2026, with the jobs as they are now:
+Measured again on 25 December 2026, with the jobs as #351 divided them:
 
 | Run | Before | After | Runs measured |
 | --- | --- | --- | --- |
@@ -129,11 +129,15 @@ Measured again on 25 December 2026, with the jobs as they are now:
 The slowest of the three queue runs waited: its last macOS job started after 9 min 34 s, because two other groups held
 the macOS runners. One group takes three of them.
 
+The merge queue waits for the root tests on Windows. In three runs on 25 December (#398, #401, #403) their first part
+took 16 min 19 s, 20 min 34 s and 20 min 6 s, and no job of another system more than 13 min 25 s. So Windows has three
+parts since #409.
+
 Three things followed from the first measurement:
 
 - **The compiler cache cannot help the tests much.** 955 of the 1,326 compile steps of the Windows job are test
-  programs, and those are never cached. So two runners share the packages (`packages.js` deals them out by the number of
-  their programs), and a job does one thing.
+  programs, and those are never cached. So several runners share the packages (`packages.js` deals them out by the
+  number of their programs), and a job does one thing.
 - **The store of the cache is small.** GitHub keeps 10 GB. Pull requests had filled 4.9 GB of it with copies of the tools
   that no other run can read, which pushed out what `main` had saved. Only a run on `main` writes now.
 - **Only a run on `main` can fill the cache of the fuzz targets**, so the nightly run has the job as well. The same holds
