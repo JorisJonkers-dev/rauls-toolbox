@@ -58,6 +58,18 @@ Commands apply first, in the order of their players and numbers. Then the system
 
 The systems in `Setup`, which only a test has, run last and do not rest. `tests/tick.rs` has the names of all systems in their order, once.
 
+How long a whole tick takes, from two runs of `cargo bench -p nvsim-game --bench tick` on a desktop with an 8-core x86-64 processor that did other work as well. The land is five cells with 400 things in each, and a script on every twentieth. The aim is 6 ms for 99 of 100 ticks.
+
+| Who is there | In the middle | 99 of 100 below |
+| --- | --- | --- |
+| Nobody | 0.05 ms | 0.07 ms |
+| One player who runs | 0.06 ms | 0.08 ms |
+| Four players who run | 0.10 ms | 0.14 ms |
+| 50 players who run | 0.6 ms | 0.9 and 1.8 ms |
+| 50 players who stand | 0.6 ms | 1.5 and 2.3 ms |
+
+A player who stands costs as much here as one who runs, and the design wants a body at rest to cost nothing. In `nvsim-physics` alone standing takes a third of the time of walking; where the rest goes was not looked into. Things hold nobody yet, so a mover that meets shapes will take longer. The crates of the domains measure their own systems; nothing measures yet how a joined tick is split between them.
+
 ## The world at rest
 
 While somebody talks to the players, nothing of the world happens: the clock stands, no script of the world runs, nobody moves and nothing is filled again. The ticks go on, so commands are taken, a choice is answered, and what a line changes in the quests is done. That is so for everybody in a session (P21 in [the decisions](../../docs/design/README.md)). The same holds while a player who is alone has the pause menu open. With others the menu stops nothing.

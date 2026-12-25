@@ -40,5 +40,9 @@ nvdata-testkit = { path = "../nvdata-testkit" }
 nvsim-testkit = { path = "../nvsim-testkit" }
 proptest.workspace = true
 
+[[bench]]
+name = "tick"
+harness = false
+
 [lints]
 workspace = true
