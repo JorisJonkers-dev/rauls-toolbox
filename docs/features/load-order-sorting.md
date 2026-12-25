@@ -23,7 +23,7 @@ raul sort --dry-run                        # only show them
 raul sort --profile Main --mode minimal    # move only the plugins that break a rule
 raul sort --mode keep                      # keep the order, and set the plugin file times to it
 raul sort check                            # what the rules say about the order as it is; exit 1 when one is broken
-raul sort rules status                     # which rules Raul pins, and how old the ones here are
+raul sort rules status                     # which rules Raul pins, how old the ones here are, and the Bash Tags they know
 raul sort rules update                     # fetch the pinned rules, so that a later sort needs no network
 raul sort files --masterlist masterlist.yaml --plugins plugins.txt --data Data   # a Load order in files
 raul sort check --masterlist masterlist.yaml --plugins plugins.txt --data Data   # check that one
@@ -49,6 +49,13 @@ A program that links `loot-api` sorts with `api::sort`. It can pass a lower limi
 - The rules are the masterlist version that Raul pins. A sort fetches it when it is not on this machine and checks its
   checksum. When the fetch fails, a sort uses an older one that is here, and a line says so. A preview may fetch the
   rules; it writes nothing in the Instance.
+- The answer of a sort and of a check ends with the masterlist that was used: its file, its version when it is the one that
+  Raul pins, the day of the update when LOOT wrote the file, and its id. The id is what `git hash-object` prints for the
+  file, and what LOOT keeps of its own masterlist, so you can compare the two.
+- Below a plugin that the rules say something about, the text shows the pages that the masterlist names for it and the
+  Bash Tags in the description of the plugin. With `--json` every plugin has them, in `links` and `tags_in_description`.
+  Only addresses with `http` and `https` are shown, and nothing opens them.
+- The texts and the errors of these commands write your home folder as `~`, so you can copy them into a report.
 - `raul sort` ends with exit code 0 also when a rule stays broken, such as a missing requirement: the text lists it. `raul
   sort check` and `raul sort files` end with 1 then.
 - Plugins with the master flag come first, then the others. Inside each part the order follows the header masters,

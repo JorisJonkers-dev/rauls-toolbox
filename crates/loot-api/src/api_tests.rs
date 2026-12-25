@@ -950,6 +950,39 @@ fn every_home_directory_of_the_text_is_written_as_a_tilde() {
 }
 
 #[test]
+fn a_masterlist_lists_the_bash_tags_that_it_knows() {
+    covers(&[ids::metadata::file::BASH_TAGS]);
+    let masterlist = Masterlist::parse("bash_tags: [Delev, Relev]\n").expect("reads");
+    assert_eq!(masterlist.bash_tags(), ["Delev", "Relev"]);
+}
+
+#[test]
+fn only_an_address_of_the_web_is_a_link_and_words_of_others_steer_no_terminal() {
+    covers(&[ids::metadata::plugin::URL]);
+    let web = |url: &str| {
+        let location = Location {
+            url: url.to_owned(),
+            name: None,
+        };
+        location.web().map(str::to_owned)
+    };
+    for url in ["https://example.invalid/a", "HTTP://example.invalid"] {
+        assert_eq!(web(&format!(" {url} ")).as_deref(), Some(url));
+    }
+    for url in [
+        "file:///made/up",
+        "javascript:alert(1)",
+        "https://",
+        "example.invalid/a",
+        "https://example.invalid/a b",
+        "https://example.invalid/\u{1b}[2J",
+    ] {
+        assert_eq!(web(url), None, "{url:?}");
+    }
+    assert_eq!(plain("a\u{1b}[2Jb\r\n\tc\u{7}"), "a[2Jb\n\tc");
+}
+
+#[test]
 fn copy_text_names_the_version_and_the_code_before_the_message() {
     let text = copy_text("internal", &"something broke");
     let lines: Vec<&str> = text.lines().collect();

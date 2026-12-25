@@ -10,7 +10,7 @@
 //! and [`moved`] names the plugins that an order moves.
 
 use crate::{CancelToken, ErrorKind, Event, JobError, Outcome, Progress};
-use loot_api::api::{CheckOutput, PluginSlot, SortError, SortOptions};
+use loot_api::api::{CheckOutput, Identity, PluginSlot, SortError, SortOptions};
 use nvmod_instance::NvmodInstance;
 use nvmod_sort::Error;
 pub use nvmod_sort::{Applied, Slot};
@@ -228,6 +228,8 @@ pub struct Checked {
     /// What the masterlist says about the order as it is, with the requirement lines made to fit the target of the
     /// Instance (see [`crate::sort_requirements`]).
     pub output: CheckOutput,
+    /// Which masterlist it was.
+    pub masterlist: Identity,
 }
 
 /// Check the Load order of a profile against a masterlist without sorting it. Reads only.
@@ -278,7 +280,11 @@ pub fn check(
         target,
         caps.as_ref(),
     );
-    Ok(Outcome::Done(Checked { profile, output }))
+    Ok(Outcome::Done(Checked {
+        profile,
+        output,
+        masterlist: masterlist.identity(),
+    }))
 }
 
 /// A plugin that an order moves, with its place before and after, from 1.

@@ -25,6 +25,8 @@ fn the_digest_of_a_masterlist_file_is_what_git_hash_object_prints() {
         masterlist.digest(),
         "4afe0338fecbc4351d02ccf3da137599ce380701"
     );
+    assert_eq!(masterlist.identity().digest, masterlist.digest());
+    assert_eq!(masterlist.identity().updated, None);
     if let Ok(output) = std::process::Command::new("git")
         .arg("hash-object")
         .arg(&path)

@@ -2,16 +2,19 @@
 
 //! `raul sort rules update` and `raul sort rules status`: the masterlist that this Raul pins.
 
+use std::fmt::Write as _;
+use std::path::Path;
 use std::sync::Arc;
 
+use loot_api::api::{Masterlist, plain};
 use nvbase_jobs::{CancelToken, Event, Failure, Outcome, ProgressSink};
 use raul_core::sort_rules::{self, Pinned, Record};
 use raul_job::{ChangingEntry, Entry, Job, JobSpec, Planned, SpecError, Verdict};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::PAGE;
 use super::source::{Source, fail};
+use super::{PAGE, hide_home};
 
 /// What `sort rules update` and `sort rules status` are asked: nothing.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -33,18 +36,29 @@ pub struct RulesStatus {
     pub messages: u64,
     /// How many of them were new.
     pub new_messages: u64,
+    /// The Bash Tags that the pinned masterlist knows. Empty when it is not on this machine or cannot be read.
+    pub bash_tags: Vec<String>,
 }
 
 impl RulesStatus {
-    fn of(pinned: Pinned, record: Option<&Record>, now: u64) -> Self {
+    fn of(pinned: &Pinned, record: Option<&Record>, now: u64) -> Self {
         Self {
-            pinned: pinned.version,
-            stored: pinned.stored,
+            pinned: pinned.version.clone(),
+            stored: pinned.file.is_some(),
+            bash_tags: Vec::new(),
             version: record.and_then(|record| record.version.clone()),
             updated_days_ago: record.map(|record| record.days_ago(now)),
             messages: record.map_or(0, |record| record.messages),
             new_messages: record.map_or(0, |record| record.new_messages),
         }
+    }
+
+    /// The same with the Bash Tags that the masterlist `file` knows. The whole file is read for it.
+    fn knowing(mut self, file: Option<&Path>) -> Self {
+        if let Some(Ok(masterlist)) = file.map(Masterlist::from_file) {
+            self.bash_tags = masterlist.bash_tags().to_vec();
+        }
+        self
     }
 
     /// Whether an update has nothing to do.
@@ -61,20 +75,35 @@ impl RulesStatus {
             ),
         };
         let pinned = &self.pinned;
-        if self.is_current() {
-            format!("{updated}\nthey are the version that this Raul pins, {pinned}")
+        let version = if self.is_current() {
+            format!("they are the version that this Raul pins, {pinned}")
         } else {
-            format!("{updated}\nthis Raul pins version {pinned}: `raul sort rules update` gets it")
+            format!("this Raul pins version {pinned}: `raul sort rules update` gets it")
+        };
+        let mut text = format!("{updated}\n{version}");
+        if !self.bash_tags.is_empty() {
+            let tags = plain(&self.bash_tags.join(", "));
+            let _ = write!(
+                text,
+                "\nthey know {} Bash Tags: {tags}",
+                self.bash_tags.len()
+            );
         }
+        text
     }
 }
 
-/// The state of the rules at `now`, and where the pinned ones are fetched from.
-fn status_of(source: &Source, now: u64) -> Result<(RulesStatus, String), Failure> {
+/// The state of the rules at `now`, without their Bash Tags, and the pinned ones.
+fn status_of(source: &Source, now: u64) -> Result<(RulesStatus, Pinned), Failure> {
     let pinned = sort_rules::pinned(&source.pin).map_err(|error| fail(&error))?;
-    let url = pinned.url.clone();
     let record = sort_rules::read_record(source.data()?).map_err(Failure::failed)?;
-    Ok((RulesStatus::of(pinned, record.as_ref(), now), url))
+    Ok((RulesStatus::of(&pinned, record.as_ref(), now), pinned))
+}
+
+/// The state of the rules now, with everything that they hold.
+fn whole_status(source: &Source) -> Result<RulesStatus, Failure> {
+    let (status, pinned) = status_of(source, source.now())?;
+    Ok(status.knowing(pinned.file.as_deref()))
 }
 
 /// What an update would do: the version it found pinned, and whether it is here already.
@@ -85,7 +114,7 @@ struct UpdatePlan {
 }
 
 fn plan(source: &Source) -> Result<Planned<UpdatePlan>, Failure> {
-    let (status, url) = status_of(source, source.now())?;
+    let (status, pinned) = status_of(source, source.now())?;
     let current = status.is_current();
     let version = status.pinned;
     let changes = if current {
@@ -95,7 +124,10 @@ fn plan(source: &Source) -> Result<Planned<UpdatePlan>, Failure> {
             "record version {version} of the rules, which is on this machine"
         )]
     } else {
-        vec![format!("fetch version {version} of the rules from {url}")]
+        vec![format!(
+            "fetch version {version} of the rules from {}",
+            pinned.url
+        )]
     };
     Ok(Planned {
         changes,
@@ -116,13 +148,13 @@ fn apply(
         ));
     }
     if plan.current {
-        return Ok(status);
+        return whole_status(source);
     }
     let data = source.data()?;
     progress.report(&Event::new("sort.rules.fetching", 0, 0));
     sort_rules::update(data, data, &source.pin, source.fetcher()?, now)
         .map_err(|error| fail(&error))?;
-    status_of(source, now).map(|(status, _)| status)
+    whole_status(source)
 }
 
 const UPDATE_HELP: &str = "Fetches the masterlist that this Raul pins, checks its checksum and keeps it, so that a \
@@ -130,7 +162,8 @@ later sort needs no network. It says how many messages the rules hold and how ma
 version of the masterlist comes with a new version of Raul, so this does nothing when the pinned one is here already.";
 
 const STATUS_HELP: &str = "Says which version of the masterlist this Raul pins, whether it is on this machine, when \
-the rules were last updated and how many messages they hold. It reads only and fetches nothing.";
+the rules were last updated, how many messages they hold and which Bash Tags they know. It reads only and fetches \
+nothing.";
 
 /// `sort rules update`: fetches the pinned masterlist.
 pub(super) fn update(source: &Source) -> Result<Arc<dyn Job>, SpecError> {
@@ -146,7 +179,7 @@ pub(super) fn update(source: &Source) -> Result<Arc<dyn Job>, SpecError> {
     Ok(Arc::new(ChangingEntry::new(
         spec,
         move |_request: &SortRulesIn, _progress: &mut dyn ProgressSink, _cancel: &CancelToken| {
-            Outcome::from_result(plan(&planning))
+            hide_home(Outcome::from_result(plan(&planning)))
         },
         move |_request: SortRulesIn,
               plan: UpdatePlan,
@@ -157,7 +190,7 @@ pub(super) fn update(source: &Source) -> Result<Arc<dyn Job>, SpecError> {
             if cancel.is_cancelled() {
                 return Outcome::Cancelled;
             }
-            Outcome::from_result(apply(&applying, &plan, progress))
+            hide_home(Outcome::from_result(apply(&applying, &plan, progress)))
         },
         RulesStatus::text,
         |_| Verdict::Clean,
@@ -177,7 +210,7 @@ pub(super) fn status(source: &Source) -> Result<Arc<dyn Job>, SpecError> {
     Ok(Arc::new(Entry::new(
         spec,
         move |_request: SortRulesIn, _progress: &mut dyn ProgressSink, _cancel: &CancelToken| {
-            Outcome::from_result(status_of(&source, source.now()).map(|(status, _)| status))
+            hide_home(Outcome::from_result(whole_status(&source)))
         },
         RulesStatus::text,
         |_| Verdict::Clean,

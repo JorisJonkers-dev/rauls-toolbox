@@ -71,6 +71,12 @@ impl Source {
             .ok_or_else(|| Failure::refused("the data folder of Raul cannot be found"))
     }
 
+    /// The version of the masterlist `file`, when it is the one that this Raul pins.
+    pub fn version_of(&self, file: &Path) -> Option<String> {
+        let pinned = sort_rules::pinned(&self.pin).ok()?;
+        (pinned.file.as_deref() == Some(file)).then_some(pinned.version)
+    }
+
     /// The masterlist that a sort uses: `given`, or the pinned one. The confirmations of the Instance in `root` count
     /// for the pinned one. With an older one, used because the fetch failed, comes a line that says so; `progress` gets it too.
     pub fn masterlist(

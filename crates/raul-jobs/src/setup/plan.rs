@@ -351,7 +351,7 @@ impl Steps<'_> {
         let file = &self.request.masterlist;
         if file.as_os_str().is_empty() {
             let pinned = sort_rules::pinned(&self.source.pin).map_err(|error| fail(&error))?;
-            if !pinned.stored {
+            if pinned.file.is_none() {
                 self.source.fetcher()?;
             }
             return Ok(format!(
