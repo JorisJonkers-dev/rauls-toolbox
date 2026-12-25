@@ -2563,6 +2563,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvsim-almanac"
+version = "0.0.0"
+dependencies = [
+ "workspace-hack",
+]
+
+[[package]]
 name = "nvsim-coop"
 version = "0.0.0"
 dependencies = [
