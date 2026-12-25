@@ -1,11 +1,17 @@
 # SPDX-License-Identifier: GPL-3.0-only
-# The feature catalogue of the nvengine component: what a New Vegas engine must do, first level only.
-# Read by tally (docs/FORMAT.md in crates/tally). Research and tags: docs/research/engine-feature-map-2026-12-15.md.
+# The feature catalogue of the nvengine component: what a New Vegas engine must do.
+# Read by tally (docs/FORMAT.md in crates/tally). Research and tags: docs/research/engine-feature-map-2026-12-15.md for the
+# first level, and docs/research/engine-map-*-2026-12-24.md for the feature sets below it.
 [repo]
 name = "nvengine"
 
 [scan]
 paths = ["catalogue/nvengine"]
+
+# The tests live in crates that other catalogues scan, or in the engine. So the lists in covers.d/ say which row a test
+# shows, and no test names a row.
+[[map]]
+files = "catalogue/nvengine/covers.d/*.tsv"
 
 [ids]
 generator = ""

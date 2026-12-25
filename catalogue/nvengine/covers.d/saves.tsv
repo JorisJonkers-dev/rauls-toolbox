@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The features of saving that a test shows (docs/testing.md).
+test	covers
+crates/nvsim-save/src/store.rs::whatever_step_fails_the_old_save_is_whole_and_the_next_one_is_stored	saves.safe.whole_or_nothing
