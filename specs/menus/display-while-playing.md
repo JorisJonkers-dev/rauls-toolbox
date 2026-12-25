@@ -295,9 +295,35 @@ What the screen shows on top of the world while the game is played in Fallout 3 
 - confidence: low
 - falsified-by: The measurement of request menu-layout-display-while-playing puts the part more than 5 percent of the height of the screen away from the place named here, or finds the parts in another order.
 
-**Hotkeys and the pointer**
+**Throwing**
 
 ### C23
+
+- claim: The fifteenth of the parts that a script can hide belongs to explosives. It shows while a thing that is thrown or laid down is held ready: a mark for where it would land or lie, and the crosshair gives way to it.
+- tag: hypothesis
+- source: none
+- method: none; a guess from how the screen is remembered, to be measured
+- tried: rung 1: the page of the function names the part and says nothing of what it shows; the manuals say only that a thrown weapon aims at the whole body in targeting. rung 3: request menu-layout-display-while-playing, not run.
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: Holding a thing to throw ready changes nothing on the display of the unchanged game.
+
+### C24
+
+- claim: A thing to throw is thrown further the longer the key for the attack is held, and the display shows nothing for how long it was held.
+- tag: hypothesis
+- source: none
+- method: none; a guess from how the screen is remembered, to be measured
+- tried: rung 1: the manuals and the saved pages of the GECK wiki do not say. rung 3: request menu-layout-display-while-playing, not run.
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A bar on the display of the unchanged game grows while the key is held.
+
+**Hotkeys and the pointer**
+
+### C25
 
 - claim: A thing can be given one of eight places for hotkeys; a script reads the place of a thing as a number from 1 to 8, with 0 for none.
 - tag: documented
@@ -309,7 +335,7 @@ What the screen shows on top of the world while the game is played in Fallout 3 
 - confidence: medium
 - falsified-by: The function gives 9 for a thing in the unchanged game.
 
-### C24
+### C26
 
 - claim: New Vegas: the number keys choose seven things, because the key 2 changes the kind of ammunition instead. Fallout 3: eight.
 - tag: documented
@@ -321,7 +347,7 @@ What the screen shows on top of the world while the game is played in Fallout 3 
 - confidence: medium
 - falsified-by: The key 2 of the unchanged New Vegas draws a weapon.
 
-### C25
+### C27
 
 - claim: There is no pointer in play. A script extension can switch one on for the display, so that the mouse moves the pointer and not the view; opening any menu switches it off.
 - tag: documented
@@ -335,7 +361,7 @@ What the screen shows on top of the world while the game is played in Fallout 3 
 
 **Targeting**
 
-### C26
+### C28
 
 - claim: Targeting is a menu with the number 1056. A script can read the target that is chosen and all targets that can be chosen.
 - tag: documented
@@ -347,7 +373,7 @@ What the screen shows on top of the world while the game is played in Fallout 3 
 - confidence: medium
 - falsified-by: The top menu during targeting is 1004.
 
-### C27
+### C29
 
 - claim: Holding the key V stops the game and looks for targets; letting go zooms on the one chosen. A left click chooses a part of the body, a click on an arrow at the left or right goes to another target, E starts the attacks, and a right click takes back the last attack or leaves.
 - tag: documented
@@ -359,7 +385,7 @@ What the screen shows on top of the world while the game is played in Fallout 3 
 - confidence: medium
 - falsified-by: Letting go of V in the unchanged game leaves targeting.
 
-### C28
+### C30
 
 - claim: The screen of targeting shows: for each part of the body of the target a small bar for its state, which is gone when the part is crippled; a bar for the action points, of which the part that the next attack needs blinks; and the health of the target. Fallout 3 shows beside each part of the body the chance to hit it in percent, and makes the part of the health blink that the attack would take.
 - tag: documented
@@ -371,7 +397,7 @@ What the screen shows on top of the world while the game is played in Fallout 3 
 - confidence: medium
 - falsified-by: The unchanged Fallout 3 shows no number at a part of the body.
 
-### C29
+### C31
 
 - claim: New Vegas shows the chance in percent at each part of the body as Fallout 3 does.
 - tag: hypothesis
@@ -383,7 +409,7 @@ What the screen shows on top of the world while the game is played in Fallout 3 
 - confidence: low
 - falsified-by: The unchanged New Vegas shows no chance at a part of the body.
 
-### C30
+### C32
 
 - claim: An attack with the fists, with a weapon for close fighting or with something thrown aims at the whole body, and no part can be chosen. New Vegas lists a special attack on this screen when the skill for close fighting is high enough.
 - tag: documented
@@ -395,7 +421,7 @@ What the screen shows on top of the world while the game is played in Fallout 3 
 - confidence: medium
 - falsified-by: A part of the body can be chosen with a thrown weapon in the unchanged game.
 
-### C31
+### C33
 
 - claim: In targeting the action points are in the lower right, the health of the target in the middle above the lower edge, and the parts of the body have their bars beside them on the picture of the target, with lines to them.
 - tag: hypothesis
@@ -409,7 +435,7 @@ What the screen shows on top of the world while the game is played in Fallout 3 
 
 **The wheel for a companion**
 
-### C32
+### C34
 
 - claim: New Vegas only: using a companion opens a wheel of orders, a menu with the number 1075. A script reads whose wheel it is.
 - tag: documented
@@ -421,7 +447,7 @@ What the screen shows on top of the world while the game is played in Fallout 3 
 - confidence: medium
 - falsified-by: Using a companion in the unchanged New Vegas opens a conversation at once.
 
-### C33
+### C35
 
 - claim: The wheel has eight orders: fight at once or only after the player; give a healing thing, with the health of the companion and the number of such things the player has; wait here or follow; talk; step back; keep far or stay near; open what the companion carries; and fight from far or close.
 - tag: documented
@@ -433,7 +459,7 @@ What the screen shows on top of the world while the game is played in Fallout 3 
 - confidence: medium
 - falsified-by: The wheel of the unchanged New Vegas has another number of orders.
 
-### C34
+### C36
 
 - claim: The eight orders stand in a circle in the middle of the screen, each as a picture, and the name of the one under the pointer shows in the middle. The world goes on being seen behind the wheel.
 - tag: hypothesis
@@ -445,7 +471,7 @@ What the screen shows on top of the world while the game is played in Fallout 3 
 - confidence: low
 - falsified-by: The measurement of request menu-layout-display-while-playing puts the part more than 5 percent of the height of the screen away from the place named here, or finds the parts in another order.
 
-### C35
+### C37
 
 - claim: Fallout 3 has no such wheel: every order to a companion is given in a conversation.
 - tag: hypothesis
