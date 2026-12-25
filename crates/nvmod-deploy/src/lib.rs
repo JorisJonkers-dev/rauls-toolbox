@@ -7,6 +7,7 @@
 //! Layout: `staging/<profile>/data/...` is the tree, `staging/<profile>.json` its manifest.
 #![forbid(unsafe_code)]
 
+mod files;
 pub mod glob;
 mod incremental;
 mod inputs;
@@ -31,10 +32,9 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+pub use files::{is_mod_metadata, mod_files};
 pub use inputs::merged_view;
-pub use plan::{
-    BASE as BASE_SOURCE, Collision, OVERWRITE as OVERWRITE_SOURCE, is_mod_metadata, mod_files,
-};
+pub use plan::{BASE as BASE_SOURCE, Collision, OVERWRITE as OVERWRITE_SOURCE};
 pub use records::Record;
 pub use sweep::PROTECT_FILE;
 

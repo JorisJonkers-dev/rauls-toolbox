@@ -250,7 +250,7 @@ fn check_mods(
             .filter(|f| !(lists_told && f.code == "profile.list-missing")),
     );
     // Without a base copy that has a `Data` folder there is no merged view, and `base.data-missing` says so.
-    if let Ok(view) = nvmod_deploy::merged_view(instance, profile) {
+    if let Ok(view) = nvmod_deploy::merged_view(instance, profile, crate::plugins::is_nvse) {
         let on_nv_rs = instance.config.target == Target::NvRs;
         crate::plugins::check(
             &view,

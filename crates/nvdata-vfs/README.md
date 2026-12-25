@@ -47,7 +47,7 @@ With no function, or one that answers `None` everywhere, nothing changes: the te
 | `loose_files`, `overwrite_files`, `overwrite_listing` | A loose folder or the overwrite folder given as a listing, with or without the place of each file on disk, for a caller that has already walked it and knows which files are game files. A listing for the overwrite folder replaces the walk of the folder given to `overwrite_folder`. |
 | `pin_on_top(names)` | The sources named stay above every rank and every unpinned source, loose or archive; only the overwrite folder is above them; among themselves the usual order holds. A generated mod is pinned. |
 | `keep_native_plugins` | `.dll` files of loose folders are mounted like any other file instead of being ignored and reported, for callers that list or deploy files and never load them. |
-| `Vfs::paths` | Every path with every copy, weakest first. |
+| `Vfs::paths`, `Vfs::into_paths` | Every path with every copy, weakest first. `into_paths` hands the copies over, for a caller that is done with the view: a long Mod list has more than a million of them. |
 
 The full order of strength of the copies of one path, weakest first: unranked copies in the usual order, ranked copies by rank (larger first), pinned copies in the usual order, the overwrite folder.
 

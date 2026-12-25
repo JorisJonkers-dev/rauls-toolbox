@@ -8,16 +8,18 @@
 //! conflicts (MO2 does not count a Mod that replaces a game file as a conflict).
 #![forbid(unsafe_code)]
 
+mod analysis;
 pub mod archives;
 mod base;
 pub mod groups;
 
+pub use analysis::{analyze, analyze_with, tree_of, tree_of_with};
 use base::collect_base;
 pub use nvdata_vfs::{Provider as FileProvider, Vfs};
 use nvmod_assets::{PickOrder, Picks, RuleSet};
 use nvmod_instance::{NvmodInstance, find_ci};
 use serde::Serialize;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::HashSet;
 
 /// The provider name of the base copy in the tree.
 pub const BASE_SOURCE: &str = "the base copy";
@@ -158,7 +160,7 @@ pub struct Tree {
 }
 
 fn unique(files: Vec<(String, std::path::PathBuf)>) -> Vec<String> {
-    let mut seen = BTreeSet::new();
+    let mut seen = HashSet::new();
     files
         .into_iter()
         .filter(|(relative, _)| seen.insert(relative.to_lowercase()))
@@ -228,36 +230,32 @@ pub fn scan(
 /// Mod, whatever its place in the list) and the picks of `order` are its override ranks. Native code plugins are
 /// mounted like any other file: this lists files, it never loads them.
 #[must_use]
-pub fn vfs_of(layers: &[Layer], order: &PickOrder) -> Vfs {
+pub fn vfs_of(layers: Vec<Layer>, order: &PickOrder) -> Vfs {
     builder_of(layers, order).build()
 }
 
 /// [`vfs_of`] with no picks: the winners of the priority order alone.
 #[must_use]
-pub fn plain_vfs_of(layers: &[Layer]) -> Vfs {
+pub fn plain_vfs_of(layers: Vec<Layer>) -> Vfs {
     vfs_of(layers, &PickOrder::none())
 }
 
-/// [`vfs_of`] before it is built, for a caller that adds archives.
-pub(crate) fn builder_of(layers: &[Layer], order: &PickOrder) -> nvdata_vfs::VfsBuilder {
+/// [`vfs_of`] before it is built, for a caller that adds archives. The lists of files go into it, not copies of them: a
+/// long Mod list has more than a million files.
+pub(crate) fn builder_of(layers: Vec<Layer>, order: &PickOrder) -> nvdata_vfs::VfsBuilder {
     let mut builder = nvdata_vfs::VfsBuilder::new().keep_native_plugins();
     // No picks, no ranks: the VFS then keeps the usual order without looking at any copy.
     if !order.is_none() {
         builder = builder.override_ranks(order.override_ranks());
     }
-    let overwrite: Vec<&Layer> = layers
-        .iter()
-        .filter(|l| l.kind == Kind::Overwrite)
-        .collect();
-    if let Some(first) = overwrite.first() {
-        builder = builder.overwrite_listing(
-            &first.name,
-            overwrite.iter().flat_map(|l| l.files.iter().cloned()),
-        );
+    let (overwrite, others): (Vec<Layer>, Vec<Layer>) =
+        layers.into_iter().partition(|l| l.kind == Kind::Overwrite);
+    if let Some(name) = overwrite.first().map(|l| l.name.clone()) {
+        builder = builder.overwrite_listing(&name, overwrite.into_iter().flat_map(|l| l.files));
     }
     // The VFS takes the lowest priority first.
-    for layer in layers.iter().rev().filter(|l| l.kind != Kind::Overwrite) {
-        builder = builder.loose_listing(&layer.name, layer.files.iter().cloned());
+    for layer in others.into_iter().rev() {
+        builder = builder.loose_listing(&layer.name, layer.files);
     }
     builder
 }
@@ -292,104 +290,6 @@ fn stored_order(
     Ok((pick_order(&picks, &rules.rule_set, layers), rules.problem))
 }
 
-/// Compute the conflicts of `layers` (highest priority first). Base layers are left out.
-#[must_use]
-pub fn analyze(profile: &str, layers: &[Layer]) -> Report {
-    analyze_with(profile, layers, &PickOrder::none())
-}
-
-/// [`analyze`] with the winners the picks of a Profile give (see [`pick_order`]).
-#[must_use]
-pub fn analyze_with(profile: &str, layers: &[Layer], order: &PickOrder) -> Report {
-    let layers: Vec<Layer> = layers
-        .iter()
-        .filter(|l| l.kind != Kind::Base)
-        .cloned()
-        .collect();
-    let vfs = vfs_of(&layers, order);
-    let mut wins: BTreeMap<&str, usize> = BTreeMap::new();
-    let mut losses: BTreeMap<&str, usize> = BTreeMap::new();
-    let mut over: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
-    let mut under: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
-    let mut conflicts = Vec::new();
-    for (key, providers) in vfs.conflicts() {
-        // The VFS lists the weakest copy first.
-        let mut strongest_first = providers.iter().rev();
-        let Some(winner) = strongest_first.next() else {
-            continue;
-        };
-        let losers: Vec<&nvdata_vfs::Provider> = strongest_first.collect();
-        *wins.entry(winner.source.as_str()).or_default() += 1;
-        for loser in &losers {
-            *losses.entry(loser.source.as_str()).or_default() += 1;
-            over.entry(winner.source.as_str())
-                .or_default()
-                .insert(loser.source.as_str());
-            under
-                .entry(loser.source.as_str())
-                .or_default()
-                .insert(winner.source.as_str());
-        }
-        let source = |p: &nvdata_vfs::Provider| Source {
-            name: p.source.clone(),
-            path: p.spelling.clone(),
-        };
-        conflicts.push(Contested {
-            path: key.to_string(),
-            winner: source(winner),
-            losers: losers.iter().map(|p| source(p)).collect(),
-        });
-    }
-    // Names in priority order for the lists of who replaces whom.
-    let rank: BTreeMap<&str, usize> = layers
-        .iter()
-        .enumerate()
-        .map(|(i, l)| (l.name.as_str(), i))
-        .collect();
-    let ordered = |set: Option<&BTreeSet<&str>>| -> Vec<String> {
-        let mut names: Vec<&str> = set.into_iter().flatten().copied().collect();
-        names.sort_by_key(|n| rank.get(n).copied().unwrap_or(usize::MAX));
-        names.into_iter().map(str::to_owned).collect()
-    };
-    let mut position = 0;
-    let mods = layers
-        .iter()
-        .map(|layer| {
-            let name = layer.name.as_str();
-            let (w, l) = (
-                wins.get(name).copied().unwrap_or(0),
-                losses.get(name).copied().unwrap_or(0),
-            );
-            let files = layer.files.len();
-            if layer.kind == Kind::Mod {
-                position += 1;
-            }
-            ModConflict {
-                name: layer.name.clone(),
-                kind: layer.kind,
-                position: (layer.kind == Kind::Mod).then_some(position),
-                files,
-                wins: w,
-                losses: l,
-                overwrites: w > 0,
-                overwritten: l > 0,
-                mixed: w > 0 && l > 0,
-                redundant: files > 0 && l == files,
-                overwrites_mods: ordered(over.get(name)),
-                overwritten_by_mods: ordered(under.get(name)),
-            }
-        })
-        .collect();
-    Report {
-        profile: profile.to_owned(),
-        mods,
-        conflicts,
-        problems: Vec::new(),
-        excluded: Vec::new(),
-        archives: None,
-    }
-}
-
 /// Take the generated Mods out of `layers` (highest priority first) and say why. A generated Mod (the Toolbox's
 /// LOD Mod) has thousands of files at the top priority and would drown the conflict view.
 fn without_generated(instance: &NvmodInstance, layers: Vec<Layer>) -> (Vec<Layer>, Vec<Excluded>) {
@@ -415,29 +315,6 @@ fn without_generated(instance: &NvmodInstance, layers: Vec<Layer>) -> (Vec<Layer
     (kept, excluded)
 }
 
-/// The virtual Data folder of `layers` (highest priority first, the base copy last).
-#[must_use]
-pub fn tree_of(profile: &str, layers: &[Layer]) -> Tree {
-    tree_of_with(profile, layers, &PickOrder::none())
-}
-
-/// [`tree_of`] with the winners the picks of a Profile give (see [`pick_order`]).
-#[must_use]
-pub fn tree_of_with(profile: &str, layers: &[Layer], order: &PickOrder) -> Tree {
-    let entries = vfs_of(layers, order)
-        .winners()
-        .map(|(key, p)| TreeEntry {
-            path: key.to_string(),
-            provider: p.source.clone(),
-            source_path: p.spelling.clone(),
-        })
-        .collect();
-    Tree {
-        profile: profile.to_owned(),
-        entries,
-    }
-}
-
 /// The file a provider of the tree stands for: in Overwrite, in the Mod's folder or in the base copy's `Data`.
 #[must_use]
 pub fn provider_file(
@@ -459,7 +336,7 @@ pub fn provider_file(
 pub fn conflicts(instance: &NvmodInstance, profile: &str) -> Result<Report, ConflictError> {
     let (layers, excluded) = without_generated(instance, scan(instance, profile, false)?);
     let (order, problem) = stored_order(instance, profile, &layers)?;
-    let mut report = analyze_with(profile, &layers, &order);
+    let mut report = analyze_with(profile, layers, &order);
     report.problems.extend(problem);
     report.excluded = excluded;
     Ok(report)
@@ -476,10 +353,11 @@ pub fn conflicts_with_archives(
 ) -> Result<Report, ConflictError> {
     let (layers, excluded) = without_generated(instance, scan(instance, profile, false)?);
     let (order, problem) = stored_order(instance, profile, &layers)?;
-    let mut report = analyze_with(profile, &layers, &order);
+    let archives = archives::archive_report(instance, profile, &layers);
+    let mut report = analyze_with(profile, layers, &order);
     report.problems.extend(problem);
     report.excluded = excluded;
-    report.archives = Some(archives::archive_report(instance, profile, &layers));
+    report.archives = Some(archives);
     Ok(report)
 }
 
@@ -505,7 +383,7 @@ pub fn audit_archives(
 pub fn tree(instance: &NvmodInstance, profile: &str) -> Result<Tree, ConflictError> {
     let layers = scan(instance, profile, true)?;
     let (order, _) = stored_order(instance, profile, &layers)?;
-    Ok(tree_of_with(profile, &layers, &order))
+    Ok(tree_of_with(profile, layers, &order))
 }
 
 impl Report {
@@ -562,13 +440,13 @@ mod tests {
 
     #[test]
     fn winners_losers_and_flags() {
-        let layers = [
+        let layers = vec![
             layer("top", &["a.nif", "Meshes/b.nif"]),
             layer("mid", &["meshes/B.nif", "c.nif", "d.nif"]),
             layer("low", &["C.nif", "d.nif", "e.nif"]),
             layer("alone", &["x.nif"]),
         ];
-        let r = analyze("P", &layers);
+        let r = analyze("P", layers.clone());
         let paths: Vec<_> = r.conflicts.iter().map(|c| c.path.as_str()).collect();
         assert_eq!(paths, ["c.nif", "d.nif", "meshes/b.nif"]);
         let b = &r.conflicts[2];
@@ -589,9 +467,9 @@ mod tests {
 
     #[test]
     fn a_mod_that_loses_everything_is_redundant() {
-        let r = analyze("P", &[layer("a", &["x", "y"]), layer("b", &["X", "Y"])]);
+        let r = analyze("P", vec![layer("a", &["x", "y"]), layer("b", &["X", "Y"])]);
         assert!(r.mods[1].redundant && !r.mods[0].redundant);
-        let empty = analyze("P", &[layer("e", &[])]);
+        let empty = analyze("P", vec![layer("e", &[])]);
         assert!(!empty.mods[0].redundant);
     }
 
@@ -602,9 +480,9 @@ mod tests {
             kind: Kind::Base,
             files: vec!["Meshes/b.nif".to_owned()],
         };
-        let layers = [layer("a", &["meshes/b.nif"]), base];
-        assert!(analyze("P", &layers).conflicts.is_empty());
-        let t = tree_of("P", &layers);
+        let layers = vec![layer("a", &["meshes/b.nif"]), base];
+        assert!(analyze("P", layers.clone()).conflicts.is_empty());
+        let t = tree_of("P", layers.clone());
         assert_eq!(t.entries[0].provider, "a");
     }
 
@@ -612,7 +490,7 @@ mod tests {
     fn tree_prefix_keeps_whole_folders() {
         let t = tree_of(
             "P",
-            &[layer(
+            vec![layer(
                 "a",
                 &["meshes/x.nif", "meshes2/y.nif", "Meshes/sub/z.nif"],
             )],
@@ -651,16 +529,16 @@ mod tests {
     #[test]
     fn a_picked_mod_wins_its_group_whatever_its_priority_and_the_other_groups_are_untouched() {
         covers(&[ids::staging::asset_groups::CONFLICTS_FOLLOW_PICKS]);
-        let layers = [
+        let layers = vec![
             layer("top", &[ROAD, WALL]),
             layer("mid", &[ROAD, WALL]),
             layer("low", &[ROAD, WALL]),
         ];
-        let plain = analyze("P", &layers);
+        let plain = analyze("P", layers.clone());
         assert_eq!(winner(&plain, "textures/landscape/roads/a.dds"), "top");
         let chosen = picks(&[("roads", "low")]);
         let order = pick_order(&chosen, &RuleSet::shipped(), &layers);
-        let picked = analyze_with("P", &layers, &order);
+        let picked = analyze_with("P", layers.clone(), &order);
         assert_eq!(winner(&picked, "textures/landscape/roads/a.dds"), "low");
         assert_eq!(
             picked
@@ -683,7 +561,7 @@ mod tests {
 
     #[test]
     fn a_pick_for_a_mod_that_lacks_the_file_falls_through_to_the_next_pick_and_then_to_priority() {
-        let layers = [
+        let layers = vec![
             layer("top", &[ROAD]),
             layer("mid", &[ROAD]),
             layer("low", &["textures/landscape/roads/other.dds"]),
@@ -695,7 +573,7 @@ mod tests {
         );
         assert_eq!(
             winner(
-                &analyze_with("P", &layers, &order),
+                &analyze_with("P", layers.clone(), &order),
                 "textures/landscape/roads/a.dds"
             ),
             "mid"
@@ -703,7 +581,7 @@ mod tests {
         let order = pick_order(&picks(&[("roads", "low")]), &RuleSet::shipped(), &layers);
         assert_eq!(
             winner(
-                &analyze_with("P", &layers, &order),
+                &analyze_with("P", layers.clone(), &order),
                 "textures/landscape/roads/a.dds"
             ),
             "top"
@@ -717,7 +595,7 @@ mod tests {
             kind: Kind::Overwrite,
             files: vec![ROAD.to_owned()],
         };
-        let layers = [
+        let layers = vec![
             overwrite,
             layer("top", &[ROAD]),
             layer("low", &[ROAD, WALL]),
@@ -727,7 +605,7 @@ mod tests {
             &RuleSet::shipped(),
             &layers,
         );
-        let tree = tree_of_with("P", &layers, &order);
+        let tree = tree_of_with("P", layers.clone(), &order);
         let provider = |path: &str| {
             tree.entries
                 .iter()
@@ -746,13 +624,13 @@ mod tests {
             kind: Kind::Base,
             files: vec![ROAD.to_owned()],
         };
-        let layers = [layer("top", &[ROAD]), base];
+        let layers = vec![layer("top", &[ROAD]), base];
         let order = pick_order(
             &picks(&[("roads", "elsewhere")]),
             &RuleSet::shipped(),
             &layers,
         );
-        let tree = tree_of_with("P", &layers, &order);
+        let tree = tree_of_with("P", layers.clone(), &order);
         assert_eq!(tree.entries[0].provider, "top");
     }
 
@@ -792,14 +670,14 @@ mod tests {
                 covers(&[ids::staging::asset_groups::NO_PICKS_CHANGES_NOTHING]);
                 let order = pick_order(&Picks::default(), &RuleSet::shipped(), &layers);
                 prop_assert!(order.is_none());
-                prop_assert_eq!(analyze("P", &layers), analyze_with("P", &layers, &order));
-                prop_assert_eq!(tree_of("P", &layers), tree_of_with("P", &layers, &order));
+                prop_assert_eq!(analyze("P", layers.clone()), analyze_with("P", layers.clone(), &order));
+                prop_assert_eq!(tree_of("P", layers.clone()), tree_of_with("P", layers.clone(), &order));
             }
         }
     }
 
     #[test]
-    #[ignore = "a wall-clock bound on a shared runner; `cargo xtask bench` measures this, and #14 tunes it"]
+    #[ignore = "a wall-clock bound on a shared runner; `cargo xtask bench` measures this"]
     fn three_hundred_mods_over_fifty_thousand_paths_are_fast() {
         let layers: Vec<Layer> = (0..300)
             .map(|m| {
@@ -817,7 +695,7 @@ mod tests {
         // Only the analysis is timed: building the 1.5 million fixture paths in a debug build took most of the 10 s on
         // the macOS runner and is not what the bound is about.
         let start = Instant::now();
-        let r = analyze("P", &layers);
+        let r = analyze("P", layers.clone());
         let took = start.elapsed();
         assert!(!r.conflicts.is_empty());
         assert!(took.as_secs() < 10, "took {took:?}");

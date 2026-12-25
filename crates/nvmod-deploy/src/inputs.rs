@@ -2,12 +2,12 @@
 // Ported-From: nvmod-rs/nvmod-stage
 //! Reading what a Staging tree is made of: the base copy, the Mods of the Profile, its picks and the Overwrite folder.
 
+use crate::files::Files;
 use crate::plan::{self, Plan};
 use crate::{OVERWRITE_DIR, StageError};
 use nvdata_vfs::Vfs;
 use nvmod_core::{Finding, Severity};
 use nvmod_instance::{NvmodInstance, find_ci};
-use std::path::{Path, PathBuf};
 
 /// Read the plan: the base `Data` files, then the active Mods from the lowest priority to the highest.
 pub(crate) fn plan_of(instance: &NvmodInstance, profile: &str) -> Result<Plan, StageError> {
@@ -28,13 +28,18 @@ pub(crate) fn plan_without(
 }
 
 /// The merged view of `profile` that its Staging tree is built from: every copy of every file, the strongest one last.
-/// The base copy is in it as [`crate::BASE_SOURCE`] and the Overwrite folder as [`crate::OVERWRITE_SOURCE`].
+/// The base copy is in it as [`crate::BASE_SOURCE`] and the Overwrite folder as [`crate::OVERWRITE_SOURCE`]. Only the
+/// loose files whose path (with `/`, as the owner spells it) is `wanted` are in it: with every file it is large.
 ///
 /// # Errors
 /// `Refused` when the profile's `modlist.txt`, its picks or the base `Data` folder cannot be read.
-pub fn merged_view(instance: &NvmodInstance, profile: &str) -> Result<Vfs, StageError> {
+pub fn merged_view(
+    instance: &NvmodInstance,
+    profile: &str,
+    wanted: impl Fn(&str) -> bool,
+) -> Result<Vfs, StageError> {
     let (inputs, order, _) = read(instance, profile, &[])?;
-    Ok(Plan::vfs_of(inputs, &order))
+    Ok(Plan::vfs_of(inputs.with_paths(&wanted), &order))
 }
 
 /// What the plan of `profile` is made of, the order its picks give, and what reading it found.
@@ -61,7 +66,7 @@ fn read(
     let picks = nvmod_instance::picks::load_picks(&nvbase_files::OsFs, &profile_dir)
         .map_err(|e| refuse(format!("{}: {e}", profile_dir.display())))?;
     let mut inputs = plan::Inputs {
-        base: walked(&data),
+        base: Files::under(&data),
         ..plan::Inputs::default()
     };
     let mut findings = Vec::new();
@@ -86,7 +91,7 @@ fn read(
         if dir.is_dir() {
             inputs.mods.push(plan::ModInput {
                 name: entry.name.clone(),
-                files: walked(&dir),
+                files: Files::under(&dir),
                 generated: is_generated,
                 archives: Vec::new(),
             });
@@ -112,7 +117,7 @@ fn read(
     // Overwrite, the folder that captures what programs write, sits above every Mod.
     let overwrite = instance.root.join(OVERWRITE_DIR);
     if overwrite.is_dir() {
-        inputs.overwrite = Some(walked(&overwrite));
+        inputs.overwrite = Some(Files::under(&overwrite));
     }
     let rules = nvmod_instance::picks::load_rules(&nvbase_files::OsFs, &instance.root);
     if let Some(why) = rules.problem {
@@ -128,16 +133,8 @@ fn read(
         &rules.rule_set,
         inputs
             .base
-            .iter()
-            .chain(inputs.mods.iter().flat_map(|m| &m.files))
-            .map(|(relative, _)| relative.as_str()),
+            .spellings()
+            .chain(inputs.mods.iter().flat_map(|m| m.files.spellings())),
     );
     Ok((inputs, order, findings))
-}
-
-/// Every file under `dir` as the plan takes it: the path as the folder spells it with `/`, and the full path.
-fn walked(dir: &Path) -> Vec<(String, PathBuf)> {
-    let mut files = Vec::new();
-    plan::walk(dir, "", &mut files);
-    files
 }

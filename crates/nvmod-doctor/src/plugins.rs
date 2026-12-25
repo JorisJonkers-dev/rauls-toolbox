@@ -153,6 +153,14 @@ fn plugin_report(
     }
 }
 
+/// Whether the file at `path` in a Mod folder can be a plugin DLL: it is below the folder `nvse`, in any case. The merged
+/// view for [`check`] needs no other file.
+pub(crate) fn is_nvse(path: &str) -> bool {
+    path.split(['/', '\\'])
+        .next()
+        .is_some_and(|folder| folder.eq_ignore_ascii_case("nvse"))
+}
+
 /// The copies of every DLL directly in the plugin folder, in path order: the strongest first, the ones it hides after.
 fn plugin_dlls(index: &Vfs) -> Vec<Vec<&Provider>> {
     let prefix = format!("{PLUGIN_DIR}/");
