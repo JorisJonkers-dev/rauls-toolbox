@@ -117,6 +117,10 @@ const WINDOW_SAME: &[(&[&str], &[&str])] = &[
         &["package", "rust-version"],
         &["workspace", "package", "rust-version"],
     ),
+    (
+        &["package", "version"],
+        &["workspace", "package", "version"],
+    ),
     // Without the table of Cargo's own lints: it is about `workspace-hack`, which the window does not use.
     (&["lints", "rust"], &["workspace", "lints", "rust"]),
     (&["lints", "clippy"], &["workspace", "lints", "clippy"]),
@@ -252,13 +256,13 @@ mod tests {
     #[test]
     fn the_window_repeats_the_settings_of_the_root_and_its_versions() {
         let root = table(
-            "[workspace.package]\nedition = \"2024\"\nlicense = \"X\"\n[workspace.lints.rust]\nunsafe_code = \"forbid\"\n\
+            "[workspace.package]\nedition = \"2024\"\nlicense = \"X\"\nversion = \"0\"\n[workspace.lints.rust]\nunsafe_code = \"forbid\"\n\
              [workspace.dependencies]\na = { version = \"1\", features = [\"x\"] }\nb = { path = \"crates/b\" }\n\
              [profile.dev]\nopt-level = 1\n[profile.debugging]\ndebug = true\n",
         );
         let window = |edition: &str, lint: &str, a: &str, level: u8| {
             table(&format!(
-                "[package]\nname = \"w\"\nedition = \"{edition}\"\nlicense = \"X\"\n[lints.rust]\nunsafe_code = \"{lint}\"\n\
+                "[package]\nname = \"w\"\nedition = \"{edition}\"\nlicense = \"X\"\nversion = \"0\"\n[lints.rust]\nunsafe_code = \"{lint}\"\n\
                  [dependencies]\na = \"{a}\"\nb = {{ path = \"../../crates/b\" }}\nown = \"9\"\n\
                  [profile.dev]\nopt-level = {level}\n"
             ))
@@ -271,6 +275,9 @@ mod tests {
         assert!(found("2024", "deny", "1", 1).contains("[lints.rust]"));
         assert!(found("2024", "forbid", "2", 1).contains("dependency `a`"));
         assert!(found("2024", "forbid", "1", 0).contains("[profile.dev]"));
+        let mut old = window("2024", "forbid", "1", 1);
+        old["package"]["version"] = "1".into();
+        assert!(window_differences(&root, &old)[0].contains("[package.version]"));
     }
 
     const MIT_COMBINED: &str = "license = \"GPL-3.0-only AND MIT\"\n";

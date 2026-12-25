@@ -18,13 +18,18 @@ runs:
         cache-key: window
         cargo-workspaces: apps/raul-desktop -> target
 
+    - name: Format
+      if: runner.os == 'Linux'
+      shell: bash
+      working-directory: apps/raul-desktop
+      run: cargo fmt --check
+
     # `--locked` in every command: a lock file that a manifest left behind stops here.
     - name: The library
       if: inputs.program != 'true'
       shell: bash
       working-directory: apps/raul-desktop
       run: |
-        cargo fmt --check
         cargo clippy --locked --all-targets --profile ci -- -D warnings
         cargo nextest run --locked --tests --cargo-profile ci --profile ci --config-file "$GITHUB_WORKSPACE/.config/nextest.toml"
 
