@@ -1,0 +1,32 @@
+[package]
+name = "nvsim-link"
+description = "A link between the machines of a session over the internet: encrypted, over UDP, with a code that a host gives to friends"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+
+[package.metadata.raul]
+role = "adapter"
+
+[dependencies]
+nvsim-net = { path = "../nvsim-net" }
+quinn-proto.workspace = true
+ring.workspace = true
+socket2.workspace = true
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+nvbase-digest = { path = "../nvbase-digest" }
+nvdata-testkit = { path = "../nvdata-testkit" }
+nvsim-coop = { path = "../nvsim-coop" }
+nvsim-core = { path = "../nvsim-core" }
+nvsim-game = { path = "../nvsim-game" }
+nvsim-testkit = { path = "../nvsim-testkit" }
+nvsim-world = { path = "../nvsim-world" }
+proptest.workspace = true
+
+[lints]
+workspace = true
