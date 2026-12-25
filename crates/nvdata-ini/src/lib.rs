@@ -4,6 +4,8 @@
 //! writes: Qt-written files are edited line by line by the installer, not re-serialised (research, 2.12 item 5).
 #![forbid(unsafe_code)]
 
+use std::collections::HashMap;
+
 /// Parsed sections and keys, in file order. Section and key lookups ignore case.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Ini {
@@ -16,7 +18,17 @@ impl Ini {
     #[must_use]
     pub fn parse(text: &str) -> Ini {
         let mut ini = Ini::default();
-        let mut current = "General".to_owned();
+        // Where each section is, by its name in lower case. Without it every line would look through all the
+        // sections before it, and a long file would take time that grows with the square of its length.
+        let mut places: HashMap<String, usize> = HashMap::new();
+        let mut place_of = |ini: &mut Ini, name: &str| {
+            *places.entry(name.to_ascii_lowercase()).or_insert_with(|| {
+                ini.sections.push((name.to_owned(), Vec::new()));
+                ini.sections.len() - 1
+            })
+        };
+        // The section the keys go to; none before the first header.
+        let mut current = None;
         for line in nvdata_text::lines(text) {
             let line = line.trim();
             if line.is_empty() || line.starts_with(';') || line.starts_with('#') {
@@ -26,16 +38,11 @@ impl Ini {
                 .strip_prefix('[')
                 .and_then(|rest| rest.strip_suffix(']'))
             {
-                name.trim().clone_into(&mut current);
-                if ini.section_index(&current).is_none() {
-                    ini.sections.push((current.clone(), Vec::new()));
-                }
+                current = Some(place_of(&mut ini, name.trim()));
             } else if let Some((key, value)) = line.split_once('=') {
-                let at = if let Some(at) = ini.section_index(&current) {
-                    at
-                } else {
-                    ini.sections.push((current.clone(), Vec::new()));
-                    ini.sections.len() - 1
+                let at = match current {
+                    Some(at) => at,
+                    None => *current.insert(place_of(&mut ini, "General")),
                 };
                 ini.sections[at]
                     .1
@@ -109,6 +116,7 @@ mod tests {
     use super::*;
     use nvdata_testkit::{covers, ids};
     use proptest::prelude::*;
+    use std::fmt::Write as _;
 
     const SAMPLE: &str = "[General]\r\ngameName=TTW\r\ngamePath=@ByteArray(Z:\\\\home\\\\u\\\\Game)\r\n; comment\r\n\r\n[Settings]\r\nbase_directory=\r\n[General]\r\nextra=1\r\n";
 
@@ -151,7 +159,76 @@ mod tests {
         assert_eq!(qt_string("plain"), "plain");
     }
 
+    /// A reader of the same rules that does nothing clever: it looks through all it has for every line.
+    fn simple_reader(text: &str) -> Vec<(String, Vec<(String, String)>)> {
+        let mut found: Vec<(String, Vec<(String, String)>)> = Vec::new();
+        let mut section = "General".to_owned();
+        for line in text.split('\n').map(str::trim) {
+            let header = line.starts_with('[') && line.ends_with(']') && line.len() > 1;
+            if header {
+                line[1..line.len() - 1].trim().clone_into(&mut section);
+            }
+            let pair = if header || line.starts_with([';', '#']) {
+                None
+            } else {
+                line.split_once('=')
+            };
+            if !header && pair.is_none() {
+                continue;
+            }
+            if !found
+                .iter()
+                .any(|(name, _)| name.eq_ignore_ascii_case(&section))
+            {
+                found.push((section.clone(), Vec::new()));
+            }
+            let (_, keys) = found
+                .iter_mut()
+                .find(|(name, _)| name.eq_ignore_ascii_case(&section))
+                .unwrap();
+            keys.extend(pair.map(|(k, v)| (k.trim().to_owned(), v.trim().to_owned())));
+        }
+        found
+    }
+
+    /// A line of an INI file: headers that differ only in case, keys with and without a section, and lines that
+    /// are neither.
+    fn line() -> impl Strategy<Value = String> {
+        prop_oneof![
+            "\\[ ?(General|general|A|a|\u{c4}|\u{e4}|)?\\] ?",
+            "[ab]{0,2} ?= ?[a-c=\\[]{0,3}",
+            "[;#\\[\\]=A \t\r]{0,4}",
+        ]
+    }
+
+    #[test]
+    fn a_long_file_is_read_in_time() {
+        const COUNT: usize = 160_000;
+        covers(&[ids::formats::data_files::INI_READER]);
+        // The reader that looked through all sections for every line took 20 s for this in a release build; the
+        // one that does not takes a tenth of a second. The limit is far from both, so a busy machine passes.
+        let mut text = String::new();
+        for n in 0..COUNT {
+            let _ = writeln!(text, "[Section{n}]\nkey={n}");
+        }
+        let start = std::time::Instant::now();
+        let ini = Ini::parse(&text);
+        let took = start.elapsed();
+        assert_eq!(ini.sections.len(), COUNT);
+        assert_eq!(ini.get("section159999", "KEY"), Some("159999"));
+        assert!(took.as_secs() < 10, "took {took:?}");
+    }
+
     proptest! {
+        #[test]
+        fn any_text_reads_as_the_simple_reader_has_it(
+            lines in proptest::collection::vec(line(), 0..24),
+            crlf in any::<bool>(),
+        ) {
+            let text = lines.join(if crlf { "\r\n" } else { "\n" });
+            prop_assert_eq!(Ini::parse(&text).sections, simple_reader(&text));
+        }
+
         #[test]
         fn parsing_never_panics(text in ".{0,300}") {
             let ini = Ini::parse(&text);

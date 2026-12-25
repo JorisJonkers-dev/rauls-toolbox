@@ -15,6 +15,18 @@ use nvdata_text::decode_windows_1252;
 use crate::schema::{Count, MAX_TYPE_DEPTH, Prim, Schema, TypeDef, sig_text};
 use crate::value::Value;
 
+/// The most values one subrecord may decode to: every number, text, struct and list counts as one, and so does every
+/// string of a list of strings and every name of a set flag. A value takes some 100 bytes of memory, also when it
+/// stands for one byte of data, and the data of a compressed record can come from a thousandth of its size.
+///
+/// `[hypothesis]` The longest list of the shipped layouts is that of the triangles of a navigation mesh: by the layout
+/// they name each other by a signed 16-bit number, so there are at most 32 768 of them. With 9 values and at most 10
+/// flag names each, that is 622 592 values.
+pub const MAX_VALUES: usize = 1 << 20;
+/// The most values all subrecords of one record may decode to, together: two of the longest. A record can be split
+/// into any number of subrecords, so the limit for one of them alone would not hold for the record.
+pub const MAX_RECORD_VALUES: usize = 2 * MAX_VALUES;
+
 /// Why a subrecord does not decode.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Fault {
@@ -49,6 +61,16 @@ pub enum Fault {
     NotInteger,
     /// Types nested deeper than the limit.
     TooDeep,
+    /// The subrecord holds more values than the limit ([`MAX_VALUES`]).
+    TooManyValues {
+        /// The limit.
+        limit: usize,
+    },
+    /// The subrecords of the record up to here hold more values than the limit ([`MAX_RECORD_VALUES`]).
+    TooManyRecordValues {
+        /// The limit.
+        limit: usize,
+    },
 }
 
 /// A decode error with the path of the field it happened in.
@@ -90,6 +112,8 @@ impl DecodeError {
             Fault::ZStringArrayNotClosed => "zstring_array_not_closed",
             Fault::NotInteger => "not_integer",
             Fault::TooDeep => "too_deep",
+            Fault::TooManyValues { .. } => "too_many_values",
+            Fault::TooManyRecordValues { .. } => "too_many_record_values",
         }
     }
 }
@@ -113,16 +137,61 @@ impl fmt::Display for DecodeError {
             }
             Fault::NotInteger => f.write_str("base is not an integer"),
             Fault::TooDeep => f.write_str("types nested too deep"),
+            Fault::TooManyValues { limit } => {
+                write!(f, "the subrecord holds more than {limit} values")
+            }
+            Fault::TooManyRecordValues { limit } => {
+                write!(f, "the record holds more than {limit} values")
+            }
         }
     }
 }
 
 impl std::error::Error for DecodeError {}
 
+/// How many values may still be made.
+struct Budget {
+    left: usize,
+    /// What to say when there are none left.
+    fault: Fault,
+}
+
+impl Budget {
+    /// For one subrecord of a record whose subrecords before it made `used` values.
+    fn after(used: usize) -> Self {
+        let left = MAX_RECORD_VALUES.saturating_sub(used);
+        if left < MAX_VALUES {
+            Self {
+                left,
+                fault: Fault::TooManyRecordValues {
+                    limit: MAX_RECORD_VALUES,
+                },
+            }
+        } else {
+            Self {
+                left: MAX_VALUES,
+                fault: Fault::TooManyValues { limit: MAX_VALUES },
+            }
+        }
+    }
+
+    /// Takes `count` values, before they are made.
+    fn take(&mut self, count: usize) -> Result<(), DecodeError> {
+        match self.left.checked_sub(count) {
+            Some(left) => {
+                self.left = left;
+                Ok(())
+            }
+            None => Err(DecodeError::new(self.fault.clone())),
+        }
+    }
+}
+
 /// A read position in a slice of bytes.
 struct Cursor<'a> {
     data: &'a [u8],
     at: usize,
+    budget: Budget,
 }
 
 impl<'a> Cursor<'a> {
@@ -224,7 +293,9 @@ fn read_prim(
             let Some(body) = rest.strip_suffix(&[0, 0]) else {
                 return Err(DecodeError::new(Fault::ZStringArrayNotClosed));
             };
-            Value::TextList(body.split(|&b| b == 0).map(decode_windows_1252).collect())
+            let strings = body.split(|&b| b == 0);
+            cursor.budget.take(strings.clone().count())?;
+            Value::TextList(strings.map(decode_windows_1252).collect())
         }
         Prim::String => Value::Text(decode_windows_1252(cursor.rest())),
         Prim::LString => {
@@ -254,6 +325,10 @@ fn decode_inner(
         },
         other => other,
     };
+    // A union gives the value of the variant it picks, and that one counts.
+    if !matches!(resolved, TypeDef::Union(_)) {
+        cursor.budget.take(1)?;
+    }
     match resolved {
         TypeDef::Prim(prim) => read_prim(*prim, cursor, on_form),
         TypeDef::FormRef(_) => read_prim(Prim::FormId, cursor, on_form),
@@ -301,6 +376,7 @@ fn decode_inner(
             let mut rest = value;
             for (bit, name) in bits {
                 if value & (1_u64 << bit) != 0 {
+                    cursor.budget.take(1)?;
                     set.push(name.clone());
                     rest &= !(1_u64 << bit);
                 }
@@ -363,7 +439,8 @@ fn decode_array(
     Ok(Value::Array(out))
 }
 
-/// Decodes `data` as `ty`, expecting it to be consumed exactly or not: the number of bytes read is returned.
+/// Decodes `data` as `ty`, expecting it to be consumed exactly or not: the number of bytes read is returned. At most
+/// [`MAX_VALUES`] values are made.
 ///
 /// # Errors
 /// [`DecodeError`] with the path of the field that does not decode.
@@ -373,9 +450,28 @@ pub fn decode_type(
     data: &[u8],
     on_form: OnFormId<'_>,
 ) -> Result<(Value, usize), DecodeError> {
-    let mut cursor = Cursor { data, at: 0 };
+    decode_within(schema, ty, data, on_form, &mut 0)
+}
+
+/// [`decode_type`] for a subrecord of a record whose subrecords before it made `used` values. The values of this one
+/// are added; one that does not decode keeps no value and adds none.
+fn decode_within(
+    schema: &Schema,
+    ty: &TypeDef,
+    data: &[u8],
+    on_form: OnFormId<'_>,
+    used: &mut usize,
+) -> Result<(Value, usize), DecodeError> {
+    let budget = Budget::after(*used);
+    let start = budget.left;
+    let mut cursor = Cursor {
+        data,
+        at: 0,
+        budget,
+    };
     let mut on_form = on_form;
     let value = decode_inner(schema, ty, &mut cursor, &mut on_form, 0)?;
+    *used += start - cursor.budget.left;
     Ok((value, cursor.at))
 }
 
@@ -424,13 +520,23 @@ pub struct DecodedSub {
     pub error: Option<DecodeError>,
 }
 
-/// Decodes one subrecord of a `rec` record.
+/// Decodes one subrecord of a `rec` record, to at most [`MAX_VALUES`] values.
 #[must_use]
 pub fn decode_sub(
     schema: &Schema,
     rec: [u8; 4],
     sub: &Subrecord,
     on_form: OnFormId<'_>,
+) -> DecodedSub {
+    decode_sub_within(schema, rec, sub, on_form, &mut 0)
+}
+
+fn decode_sub_within(
+    schema: &Schema,
+    rec: [u8; 4],
+    sub: &Subrecord,
+    on_form: OnFormId<'_>,
+    used: &mut usize,
 ) -> DecodedSub {
     let mut out = DecodedSub {
         sig: sub.sig,
@@ -446,7 +552,7 @@ pub fn decode_sub(
     };
     out.name = Some(def.name.clone());
     out.opaque = matches!(schema.resolve(&def.ty), TypeDef::Prim(Prim::Bytes));
-    match decode_type(schema, &def.ty, &sub.data, on_form) {
+    match decode_within(schema, &def.ty, &sub.data, on_form, used) {
         Ok((value, used)) => {
             out.value = Some(value);
             if used == sub.data.len() {
@@ -481,7 +587,8 @@ pub struct DecodedRecord {
     pub unreadable: Option<String>,
 }
 
-/// Decodes a whole record.
+/// Decodes a whole record, to at most [`MAX_RECORD_VALUES`] values. A subrecord over a limit is an error like any
+/// other: the ones around it are decoded, and the caller still has its bytes.
 #[must_use]
 pub fn decode_record(
     schema: &Schema,
@@ -504,14 +611,16 @@ pub fn decode_record(
     };
     match record.subrecords() {
         Ok(subs) => {
+            let mut used = 0;
             for sub in &subs {
-                out.subs.push(decode_sub(
+                out.subs.push(decode_sub_within(
                     schema,
                     sig,
                     sub,
                     on_form
                         .as_deref_mut()
                         .map(|f| f as &mut dyn FnMut(RawFormId)),
+                    &mut used,
                 ));
             }
         }

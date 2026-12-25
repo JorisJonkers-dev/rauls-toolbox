@@ -19,7 +19,6 @@ use std::collections::HashMap;
 use std::fmt;
 use std::io::{self, BufReader, Read, Seek};
 
-use crate::HeaderError;
 use crate::header::{RECORD_HEADER_SIZE, header_data_size};
 use nvbase_jobs::budget::SharedBudget;
 
@@ -34,7 +33,7 @@ pub const MAX_RECORDS_TOTAL: usize = 16_000_000;
 pub enum RecordsError {
     /// The file could not be read.
     Io(io::Error),
-    /// The first record is not a plugin header.
+    /// The file does not start with a plugin header that can be read. The text says why, without bytes of the file.
     Header(String),
     /// A record or the header announces more data than the file holds, or a header is cut off.
     Truncated,
@@ -46,7 +45,7 @@ impl fmt::Display for RecordsError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Io(error) => write!(f, "{error}"),
-            Self::Header(text) => write!(f, "not a plugin: {text}"),
+            Self::Header(text) => write!(f, "not a plugin that can be read: {text}"),
             Self::Truncated => write!(
                 f,
                 "a record is cut off or announces more data than the file holds"
@@ -146,8 +145,8 @@ pub fn read_records_shared<R: Read + Seek>(
         Some(()) => {}
         None => return Err(RecordsError::Header("the file is empty".to_string())),
     }
-    let size = header_data_size(&header)
-        .map_err(|error| RecordsError::Header(header_fault(error, &header)))?;
+    let size =
+        header_data_size(&header).map_err(|error| RecordsError::Header(error.to_string()))?;
     let mut position = RECORD_HEADER_SIZE as u64 + size as u64;
     if position > length {
         return Err(RecordsError::Truncated);
@@ -218,20 +217,6 @@ fn read_header_bytes<R: Read>(
 fn skip<R: Read + Seek>(reader: &mut BufReader<R>, bytes: u64) -> Result<(), RecordsError> {
     let bytes = i64::try_from(bytes).map_err(|_| RecordsError::Truncated)?;
     reader.seek_relative(bytes).map_err(RecordsError::Io)
-}
-
-/// The sentence for a record header that is not one: the words loot has always used, which the reader of the header
-/// (`crate::header`) no longer has.
-fn header_fault(error: HeaderError, header: &[u8; RECORD_HEADER_SIZE]) -> String {
-    match error {
-        HeaderError::NotAPlugin => format!(
-            "first record is {:?}, expected \"TES4\"",
-            String::from_utf8_lossy(&header[..4])
-        ),
-        HeaderError::Truncated | HeaderError::MissingHeaderField => {
-            "header record data is truncated or implausibly large".to_owned()
-        }
-    }
 }
 
 /// A group of records for [`synthetic_records`]: its label and `(form id, data size)` of each record.

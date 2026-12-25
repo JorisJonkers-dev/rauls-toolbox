@@ -98,7 +98,9 @@ fn fault(error: HeaderError, start: &[u8]) -> PluginError {
     match error {
         HeaderError::NotAPlugin => PluginError::BadMagic([start[0], start[1], start[2], start[3]]),
         // Rules::TOLERANT never says the header field is missing.
-        HeaderError::Truncated | HeaderError::MissingHeaderField => PluginError::Truncated,
+        HeaderError::Truncated | HeaderError::TooLarge | HeaderError::MissingHeaderField => {
+            PluginError::Truncated
+        }
     }
 }
 

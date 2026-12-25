@@ -8,6 +8,16 @@ The layout is taken from public format documentation, cited in the source with `
 
 The module `scripts` (moved from `nvmod-formats`) reads the compiled scripts (`SCDA`) of a plugin and the command opcodes they call, including compressed records. Role is unchanged: bytes in, numbers out.
 
+## The scripts of a plugin
+
+Two modules read scripts: `scripts` gives the compiled bytes from the bytes of a file, also of one the container refuses; `script_units` gives each script with its owner, header, variables, references and source text from the parsed nodes.
+
+- **One at a time or all together.** `visit_compiled_scripts` and `visit_units` give one script at a time, so the memory needed is that of the largest record. `compiled_scripts` and `read_nodes` keep them all.
+- **Limits for the whole plugin** (`ScanLimits`), beside the 64 MiB one record may inflate to: 200 000 scripts, 64 MiB of compiled scripts (128 MiB for units, which also hold the source text), and 4 GiB inflated together. The declared size of a record counts before it is inflated.
+- **What was left out is said.** `ScanReport` holds the scripts read, the records that could not be read and the first of them, and the place where the scan ended early. `ScanReport::is_whole` is true only when nothing was left out. `script_units` counts by `ReadIssueKind`; `OverLimit` is a record that was not read because the plugin passed a limit.
+- A record that is damaged costs only itself. A record or group whose size does not fit ends the group around it, and the scan goes on after that group. A limit of the whole plugin ends the scan.
+- `cargo bench -p nvdata-esm --bench scripts` measures both on a generated plugin with 200 000 references and 2 000 scripts.
+
 ## The container (ported from NVForever)
 
 Modules `container` and `plugin`, from `fnv-esm` of NVForever 0.9.2 (`raw`, `plugin`; ledger `nvforever-esm-container`, notices in `notices/nvforever/`). Layout facts and their falsifiers: `specs/esm/container.md`.
@@ -19,7 +29,7 @@ Modules `container` and `plugin`, from `fnv-esm` of NVForever 0.9.2 (`raw`, `plu
 - `Plugin::header` runs the one header reader (`read_header_with`) on the header record, so there is no second header parser; `Plugin::header_extras` gives the next object id, the `ONAM` list and the `DATA` of each master.
 - Left in NVForever, for the record schemas (`nvdata-records`): `encode` and `edit`. They depend on its schema and decode model, its load order and `serde_json`, so porting them means porting those first.
 
-Relation to the other readers in this crate: `scripts` walks records only to find compiled scripts and stops at the first fault (tolerant); its inflate now goes through `nvdata-inflate` (a stream with a missing or wrong Adler-32 and the right size now reads, as in the container). `loot_records` reads ids from a reader under a budget. Both could be rebuilt on `container` later; neither is changed here.
+Relation to the other readers in this crate: `scripts` walks records only to find compiled scripts and passes over a fault (tolerant), with a report of what it left out; its inflate now goes through `nvdata-inflate` (a stream with a missing or wrong Adler-32 and the right size now reads, as in the container). `loot_records` reads ids from a reader under a budget. Both could be rebuilt on `container` later; neither is changed here.
 
 ## Fuzzing
 

@@ -32,8 +32,12 @@ use std::path::Path;
 pub const MAGIC: &[u8; 11] = b"FO3SAVEGAME";
 /// The most of a save that is read: the header, the screenshot and the plugin block come first.
 pub const MAX_READ: u64 = 16 * 1024 * 1024;
+/// The largest width and height of the screenshot: the picture is only skipped, and one with both at the limit is
+/// already three times as long as what is read.
 const MAX_DIMENSION: u32 = 4096;
-const MAX_STRING: usize = 4096;
+/// The longest text, in bytes. A choice of this reader, with much room for a name or a title; the length field could
+/// ask for 16 times as much.
+const MAX_STRING: u16 = 4096;
 
 /// What a save header says.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -55,10 +59,26 @@ pub struct SaveHeader {
 pub enum SaveError {
     /// The file ends inside the named part.
     Truncated(&'static str),
+    /// The named part ends after the first [`MAX_READ`] bytes of the file, so it was not read whole.
+    PastLimit(&'static str),
     /// It does not start with `FO3SAVEGAME`.
     BadMagic,
-    /// A field is outside what the reader accepts (a delimiter missing, a size too large).
-    Malformed(&'static str),
+    /// The byte after a field is not the divider `|`.
+    NoDivider {
+        /// The field.
+        after: &'static str,
+        /// The offset of the byte.
+        at: usize,
+    },
+    /// A size is larger than the reader accepts.
+    TooLarge {
+        /// What the size is of.
+        what: &'static str,
+        /// The offset of the size.
+        at: usize,
+        /// The largest that is accepted.
+        limit: u32,
+    },
     /// The file could not be opened or read.
     Io(String),
 }
@@ -68,7 +88,19 @@ impl std::fmt::Display for SaveError {
         match self {
             SaveError::Truncated(part) => write!(f, "the file ends inside the {part}"),
             SaveError::BadMagic => f.write_str("not a Fallout save (no FO3SAVEGAME header)"),
-            SaveError::Malformed(why) => write!(f, "damaged header: {why}"),
+            SaveError::PastLimit(part) => write!(
+                f,
+                "the {part} ends after the first {} MiB of the file, and no more is read",
+                MAX_READ / (1024 * 1024)
+            ),
+            SaveError::NoDivider { after, at } => write!(
+                f,
+                "damaged header: expected the divider `|` after the {after}, at offset {at}"
+            ),
+            SaveError::TooLarge { what, at, limit } => write!(
+                f,
+                "damaged header: the {what}, at offset {at}, is over the limit of {limit}"
+            ),
             SaveError::Io(why) => f.write_str(why),
         }
     }
@@ -83,11 +115,20 @@ struct Cursor<'a> {
 
 impl<'a> Cursor<'a> {
     fn take(&mut self, n: usize, part: &'static str) -> Result<&'a [u8], SaveError> {
-        let end = self.at.checked_add(n).ok_or(SaveError::Truncated(part))?;
-        let slice = self
-            .bytes
-            .get(self.at..end)
-            .ok_or(SaveError::Truncated(part))?;
+        let taken = self
+            .at
+            .checked_add(n)
+            .and_then(|end| Some((end, self.bytes.get(self.at..end)?)));
+        let Some((end, slice)) = taken else {
+            // Exactly as many bytes as the limit are the start of a file (see `parse`), so they do not say that the file
+            // ends there.
+            let limited = u64::try_from(self.bytes.len()) == Ok(MAX_READ);
+            return Err(if limited {
+                SaveError::PastLimit(part)
+            } else {
+                SaveError::Truncated(part)
+            });
+        };
         self.at = end;
         Ok(slice)
     }
@@ -102,23 +143,51 @@ impl<'a> Cursor<'a> {
         let b = self.take(4, part)?;
         Ok(u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
     }
-    fn delimiter(&mut self, part: &'static str) -> Result<(), SaveError> {
-        if self.u8(part)? == b'|' {
+    fn divider(&mut self, after: &'static str) -> Result<(), SaveError> {
+        let at = self.at;
+        if self.u8(after)? == b'|' {
             Ok(())
         } else {
-            Err(SaveError::Malformed("a field delimiter is missing"))
+            Err(SaveError::NoDivider { after, at })
         }
     }
-    fn string(&mut self, part: &'static str) -> Result<String, SaveError> {
-        let len = usize::from(self.u16(part)?);
-        if len > MAX_STRING {
-            return Err(SaveError::Malformed("a string is too long"));
+    /// A number and the divider after it.
+    fn number(&mut self, part: &'static str) -> Result<u32, SaveError> {
+        let number = self.u32(part)?;
+        self.divider(part)?;
+        Ok(number)
+    }
+    /// The width or the height of the screenshot and the divider after it.
+    fn dimension(&mut self, part: &'static str) -> Result<u32, SaveError> {
+        let at = self.at;
+        let pixels = self.number(part)?;
+        if pixels > MAX_DIMENSION {
+            return Err(SaveError::TooLarge {
+                what: part,
+                at,
+                limit: MAX_DIMENSION,
+            });
         }
-        Ok(decode(self.take(len, part)?))
+        Ok(pixels)
+    }
+    /// A text and the divider after it.
+    fn string(&mut self, part: &'static str) -> Result<String, SaveError> {
+        let at = self.at;
+        let len = self.u16(part)?;
+        if len > MAX_STRING {
+            return Err(SaveError::TooLarge {
+                what: part,
+                at,
+                limit: u32::from(MAX_STRING),
+            });
+        }
+        let text = decode(self.take(usize::from(len), part)?);
+        self.divider(part)?;
+        Ok(text)
     }
 }
 
-/// Read the header of the save in `bytes` (the start of the file is enough).
+/// Read the header of the save in `bytes`: the whole file, or its first [`MAX_READ`] bytes.
 ///
 /// # Errors
 /// [`SaveError`] for a short, foreign or damaged file.
@@ -131,37 +200,25 @@ pub fn parse(bytes: &[u8]) -> Result<SaveHeader, SaveError> {
         return Err(SaveError::BadMagic);
     }
     let _header_size = c.u32("header size")?;
-    let version = c.u32("version")?;
-    c.delimiter("version")?;
-    let width = c.u32("width")?;
-    c.delimiter("width")?;
-    let height = c.u32("height")?;
-    c.delimiter("height")?;
-    let save_number = c.u32("save number")?;
-    c.delimiter("save number")?;
+    let version = c.number("version")?;
+    let width = c.dimension("width of the screenshot")?;
+    let height = c.dimension("height of the screenshot")?;
+    let save_number = c.number("save number")?;
     let player = c.string("player name")?;
-    c.delimiter("player name")?;
     let _title = c.string("title")?;
-    c.delimiter("title")?;
-    let level = c.u32("level")?;
-    c.delimiter("level")?;
+    let level = c.number("level")?;
     let _location = c.string("location")?;
-    c.delimiter("location")?;
     let _play_time = c.string("play time")?;
-    c.delimiter("play time")?;
-    if width > MAX_DIMENSION || height > MAX_DIMENSION {
-        return Err(SaveError::Malformed("the screenshot is implausibly large"));
-    }
-    let shot = usize::try_from(u64::from(width) * u64::from(height) * 3)
-        .map_err(|_| SaveError::Malformed("the screenshot is implausibly large"))?;
+    // Both are within the limit, so this is at most 48 MiB.
+    let shot =
+        usize::try_from(width * height * 3).map_err(|_| SaveError::PastLimit("screenshot"))?;
     c.take(shot, "screenshot")?;
     let _form_version = c.u8("form version")?;
     let _block = c.u32("plugin block size")?;
     let count = c.u8("plugin count")?;
     let mut plugins = Vec::with_capacity(usize::from(count));
     for _ in 0..count {
-        plugins.push(c.string("plugin list")?);
-        c.delimiter("plugin list")?;
+        plugins.push(c.string("name of a plugin")?);
     }
     Ok(SaveHeader {
         version,
@@ -245,7 +302,117 @@ mod tests {
         assert_eq!(parse(b"hello"), Err(SaveError::BadMagic));
         let mut bad = synthetic(&["A.esm"]);
         bad[19] = b'#';
-        assert!(matches!(parse(&bad), Err(SaveError::Malformed(_))));
+        assert!(matches!(parse(&bad), Err(SaveError::NoDivider { .. })));
+    }
+
+    #[test]
+    fn a_missing_divider_names_its_field() {
+        covers(&[ids::formats::data_files::SAVE_GAME]);
+        let full = synthetic(&["A.esm", "B.esp"]);
+        let mut fields = Vec::new();
+        for at in (0..full.len()).filter(|at| full[*at] == b'|') {
+            let mut bad = full.clone();
+            bad[at] = b'#';
+            match parse(&bad) {
+                Err(SaveError::NoDivider { after, at: named }) if named == at => fields.push(after),
+                other => panic!("the divider at {at}: {other:?}"),
+            }
+        }
+        assert_eq!(
+            fields,
+            [
+                "version",
+                "width of the screenshot",
+                "height of the screenshot",
+                "save number",
+                "player name",
+                "title",
+                "level",
+                "location",
+                "play time",
+                "name of a plugin",
+                "name of a plugin",
+            ]
+        );
+        let error = SaveError::NoDivider {
+            after: "level",
+            at: 61,
+        };
+        assert_eq!(
+            error.to_string(),
+            "damaged header: expected the divider `|` after the level, at offset 61"
+        );
+    }
+
+    /// The places of the width, the height and the length of the player's name.
+    const WIDTH: usize = 20;
+    const HEIGHT: usize = 25;
+    const PLAYER: usize = 35;
+
+    fn with_u32(mut bytes: Vec<u8>, at: usize, value: u32) -> Vec<u8> {
+        bytes[at..at + 4].copy_from_slice(&value.to_le_bytes());
+        bytes
+    }
+
+    #[test]
+    fn a_picture_past_what_is_read_is_not_called_the_end_of_the_file() {
+        covers(&[ids::formats::data_files::SAVE_GAME]);
+        // 4 096 by 4 096 pixels are 48 MiB.
+        let large = with_u32(synthetic(&["A.esm"]), WIDTH, MAX_DIMENSION);
+        let large = with_u32(large, HEIGHT, MAX_DIMENSION);
+        // The file does end inside it.
+        assert_eq!(parse(&large), Err(SaveError::Truncated("screenshot")));
+        // As much as is read of a longer file.
+        let mut start = large;
+        start.resize(usize::try_from(MAX_READ).unwrap(), 0);
+        let error = parse(&start).unwrap_err();
+        // A whole file that is longer than that does end inside it.
+        start.push(0);
+        assert_eq!(parse(&start), Err(SaveError::Truncated("screenshot")));
+        assert_eq!(error, SaveError::PastLimit("screenshot"));
+        assert_eq!(
+            error.to_string(),
+            "the screenshot ends after the first 16 MiB of the file, and no more is read"
+        );
+    }
+
+    #[test]
+    fn a_size_over_its_limit_names_the_field_the_place_and_the_limit() {
+        covers(&[ids::formats::data_files::SAVE_GAME]);
+        let error = |bytes: Vec<u8>| parse(&bytes).unwrap_err().to_string();
+        assert_eq!(
+            error(with_u32(synthetic(&[]), WIDTH, MAX_DIMENSION + 1)),
+            "damaged header: the width of the screenshot, at offset 20, is over the limit of 4096"
+        );
+        assert_eq!(
+            error(with_u32(synthetic(&[]), HEIGHT, u32::MAX)),
+            "damaged header: the height of the screenshot, at offset 25, is over the limit of 4096"
+        );
+        let mut long = synthetic(&[]);
+        long[PLAYER..PLAYER + 2].copy_from_slice(&(MAX_STRING + 1).to_le_bytes());
+        assert_eq!(
+            error(long),
+            "damaged header: the player name, at offset 35, is over the limit of 4096"
+        );
+    }
+
+    #[test]
+    fn one_changed_bit_is_read_or_refused_without_the_names_in_the_file() {
+        covers(&[ids::formats::data_files::SAVE_GAME]);
+        let full = synthetic(&["Madeup.esm", "Other.esp"]);
+        let mut refused = 0;
+        for bit in 0..full.len() * 8 {
+            let mut bytes = full.clone();
+            bytes[bit / 8] ^= 1 << (bit % 8);
+            let Err(error) = parse(&bytes) else { continue };
+            refused += 1;
+            let text = error.to_string();
+            for name in ["Madeup", "Other", "Title", "Courier"] {
+                assert!(!text.contains(name), "bit {bit}: {text}");
+            }
+        }
+        // At least the eleven bytes at the start and the eleven dividers.
+        assert!(refused >= 22 * 8, "{refused}");
     }
 
     proptest! {

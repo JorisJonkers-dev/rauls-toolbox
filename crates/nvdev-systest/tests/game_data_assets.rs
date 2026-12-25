@@ -38,28 +38,43 @@ fn nif_error(error: &NifError) -> (&'static str, String) {
             ("unsupported_version", format!("{version:#010x}"))
         }
         NifError::UnsupportedEndian(marker) => ("unsupported_endian", format!("{marker}")),
-        NifError::BadCount { what, count } => ("bad_count", format!("{what} {count}")),
-        NifError::BadBlockType { block, index } => {
+        NifError::BadCount { what, count, .. } => ("bad_count", format!("{what} {count}")),
+        NifError::TooManyBlocks { count, .. } => ("too_many_blocks", format!("{count}")),
+        NifError::BadBlockType { block, index, .. } => {
             ("bad_block_type", format!("block {block}, index {index}"))
         }
         NifError::BlockSizeMismatch {
             block,
             declared,
             used,
+            ..
         } => (
             "block_size_mismatch",
             format!("block {block}, declared {declared}, used {used}"),
         ),
-        NifError::BlocksOverrun => ("blocks_overrun", String::new()),
+        NifError::BlocksOverrun { block, .. } => ("blocks_overrun", format!("block {block}")),
+        NifError::InBlock { block, error, .. } => {
+            let (kind, detail) = nif_error(error);
+            (kind, format!("block {block}, {detail}"))
+        }
         NifError::TrailingBytes(count) => ("trailing_bytes", format!("{count} bytes")),
+        NifError::NamedTwice { what, block } => ("named_twice", format!("block {block}, {what}")),
         NifError::Inconsistent(what) => ("inconsistent", (*what).to_owned()),
     }
 }
 
 fn dds_error(error: &DdsError) -> (&'static str, String) {
     match error {
-        DdsError::Truncated => ("truncated", String::new()),
-        DdsError::BadHeader => ("bad_header", String::new()),
+        DdsError::Truncated {
+            part,
+            needed,
+            found,
+            ..
+        } => (
+            "truncated",
+            format!("{part}: {needed} bytes wanted, {found} there"),
+        ),
+        DdsError::BadHeader { at, .. } => ("bad_header", format!("at {at}")),
         DdsError::Dx10Header => ("dx10_header", String::new()),
         DdsError::UnsupportedDxgiFormat(format) => ("unsupported_dxgi_format", format!("{format}")),
         DdsError::UnsupportedFormat(four_cc) => {
@@ -68,7 +83,7 @@ fn dds_error(error: &DdsError) -> (&'static str, String) {
         DdsError::BadDimensions { width, height } => {
             ("bad_dimensions", format!("{width}x{height}"))
         }
-        DdsError::BadMipCount(count) => ("bad_mip_count", format!("{count}")),
+        DdsError::BadMipCount { count, .. } => ("bad_mip_count", format!("{count}")),
         _ => ("other", String::new()),
     }
 }

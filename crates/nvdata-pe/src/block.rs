@@ -201,9 +201,10 @@ fn validate_block(block: &[u8]) -> Result<(), &'static str> {
 }
 
 /// The `ProductVersion` string of a version block: the one in the first string table of the first `StringFileInfo`,
-/// as text. Every length is checked against its parent and must be at least its own header, so each step moves
-/// forward and stays inside; this is the walk the interpreter makes to the same string, where it stops. When the
-/// first table has none, the interpreter's walk is not safe to follow, so it is not asked and the answer is `None`.
+/// as text up to its first zero. Every length is checked against its parent and must be at least its own header, so
+/// each step moves forward and stays inside; this is the walk the interpreter makes to the same string, where it
+/// stops. When the first table has none, the interpreter's walk is not safe to follow, so it is not asked and the
+/// answer is `None`.
 ///
 /// # Errors
 /// A sentence when a length is too small or runs past its parent.
@@ -244,8 +245,11 @@ pub fn product_version_string(block: &[u8]) -> Result<Option<String>, &'static s
                         .iter()
                         .map(|pair| u16::from_le_bytes(*pair))
                         .collect();
-                    let text = String::from_utf16_lossy(&units);
-                    return Ok(Some(text.trim_end_matches('\0').to_owned()));
+                    // The value is a string that ends at its first zero. Some images count its length in bytes, so
+                    // the value then reaches into what stands behind the string.
+                    let end = units.iter().position(|&unit| unit == 0);
+                    let text = &units[..end.unwrap_or(units.len())];
+                    return Ok(Some(String::from_utf16_lossy(text)));
                 }
                 string += aligned(string_length);
             }

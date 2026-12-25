@@ -104,6 +104,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "nif_shapes"
+path = "fuzz_targets/nif_shapes.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "probe_nif"
 path = "fuzz_targets/probe_nif.rs"
 test = false

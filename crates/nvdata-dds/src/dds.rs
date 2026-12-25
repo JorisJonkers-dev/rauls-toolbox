@@ -115,8 +115,79 @@ impl Header {
     }
 }
 
+/// The parts that a cut-off file lacks.
+pub(crate) const EVERY_LEVEL: &str = "texture with all its levels";
+const LARGEST_LEVEL: &str = "largest level";
+
 pub(crate) fn le32(bytes: &[u8], at: usize) -> u32 {
     u32::from_le_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]])
+}
+
+/// Checks that the file has a whole header, the mark at its start and the size that every header gives of itself.
+fn check_start(bytes: &[u8]) -> Result<()> {
+    check_length(bytes, "header", 0, HEADER_LEN)?;
+    check_field(bytes, "mark", 0, u32::from_le_bytes(*b"DDS "))?;
+    check_field(bytes, "header size", 4, 124)
+}
+
+/// [`check_start`], and the size that the pixel format gives of itself.
+pub(crate) fn check_header(bytes: &[u8]) -> Result<()> {
+    check_start(bytes)?;
+    check_field(bytes, "pixel format size", 76, 32)
+}
+
+/// Checks that the `needed` bytes of a part that begins at `at` are there; the file is not shorter than `at`.
+pub(crate) fn check_length(
+    bytes: &[u8],
+    part: &'static str,
+    at: usize,
+    needed: usize,
+) -> Result<()> {
+    let found = bytes.len() - at;
+    if found < needed {
+        return Err(DdsError::Truncated {
+            part,
+            at,
+            needed,
+            found,
+        });
+    }
+    Ok(())
+}
+
+fn check_field(bytes: &[u8], field: &'static str, at: usize, expected: u32) -> Result<()> {
+    let found = le32(bytes, at);
+    if found != expected {
+        return Err(DdsError::BadHeader {
+            field,
+            at,
+            expected,
+            found,
+        });
+    }
+    Ok(())
+}
+
+/// The level count of the header (at least 1), refused when the size does not allow so many.
+pub(crate) fn level_count(bytes: &[u8], width: u32, height: u32) -> Result<u32> {
+    let count = le32(bytes, 28).max(1);
+    let most = mip_count(width, height);
+    if count > most {
+        return Err(DdsError::BadMipCount { count, most });
+    }
+    Ok(count)
+}
+
+/// The size of the largest level and the block format, without the level count or the length of the data checked.
+fn parse_block(bytes: &[u8]) -> Result<(u32, u32, Format)> {
+    check_header(bytes)?;
+    let (height, width) = (le32(bytes, 12), le32(bytes, 16));
+    check_dimensions(width, height)?;
+    if le32(bytes, 80) & 0x4 == 0 {
+        return Err(DdsError::UnsupportedFormat([0; 4]));
+    }
+    let format = Format::from_four_cc([bytes[84], bytes[85], bytes[86], bytes[87]])?;
+    Ok((width, height, format))
 }
 
 /// Read and validate the 128-byte header.
@@ -130,34 +201,14 @@ pub(crate) fn le32(bytes: &[u8], at: usize) -> u32 {
 /// [`DdsError::UnsupportedFormat`], [`DdsError::BadDimensions`] or [`DdsError::BadMipCount`].
 // source: dds-header-layout, dds-pixel-format, dds-reader-validation
 pub fn read_header(bytes: &[u8]) -> Result<Header> {
-    if bytes.len() < HEADER_LEN {
-        return Err(DdsError::Truncated);
-    }
-    if &bytes[0..4] != b"DDS " || le32(bytes, 4) != 124 || le32(bytes, 76) != 32 {
-        return Err(DdsError::BadHeader);
-    }
-    let height = le32(bytes, 12);
-    let width = le32(bytes, 16);
-    check_dimensions(width, height)?;
-    let pixel_flags = le32(bytes, 80);
-    if pixel_flags & 0x4 == 0 {
-        return Err(DdsError::UnsupportedFormat([0; 4]));
-    }
-    let format = Format::from_four_cc([bytes[84], bytes[85], bytes[86], bytes[87]])?;
-    let declared = le32(bytes, 28);
-    let mips = declared.max(1);
-    if mips > mip_count(width, height) {
-        return Err(DdsError::BadMipCount(declared));
-    }
+    let (width, height, format) = parse_block(bytes)?;
     let header = Header {
         width,
         height,
-        mip_count: mips,
+        mip_count: level_count(bytes, width, height)?,
         format,
     };
-    if bytes.len() - HEADER_LEN < header.data_bytes() {
-        return Err(DdsError::Truncated);
-    }
+    check_length(bytes, EVERY_LEVEL, HEADER_LEN, header.data_bytes())?;
     Ok(header)
 }
 
@@ -276,7 +327,7 @@ pub fn encode_with_threads(
     } else {
         vec![image.clone()]
     };
-    let levels = u32::try_from(chain.len()).map_err(|_| DdsError::BadMipCount(0))?;
+    let levels = u32::try_from(chain.len()).map_err(|e| DdsError::Container(e.to_string()))?;
     // ATI2 has no entry in the container library's format list; DXT5 has the same 16-byte block layout and
     // the same header fields, so the container is built as DXT5 and the FourCC replaced.
     let mut dds = Dds::new_d3d(NewD3dParams {
@@ -334,15 +385,8 @@ pub fn decode(bytes: &[u8]) -> Result<Decoded> {
     for level in 0..header.mip_count {
         let (w, h) = mip_size(header.width, header.height, level);
         let size = header.format.surface_bytes(w, h);
-        let mut rgba = vec![0_u8; w as usize * h as usize * 4];
-        header.format.texpresso().decompress(
-            &bytes[at..at + size],
-            w as usize,
-            h as usize,
-            &mut rgba,
-        );
+        levels.push(decode_surface(&bytes[at..at + size], w, h, header.format)?);
         at += size;
-        levels.push(Image::new(w, h, rgba)?);
     }
     Ok(Decoded {
         format: header.format,
@@ -350,13 +394,29 @@ pub fn decode(bytes: &[u8]) -> Result<Decoded> {
     })
 }
 
+/// One level of a block-compressed texture.
+fn decode_surface(data: &[u8], width: u32, height: u32, format: Format) -> Result<Image> {
+    let (w, h) = (width as usize, height as usize);
+    let mut rgba = vec![0_u8; w * h * 4];
+    format.texpresso().decompress(data, w, h, &mut rgba);
+    Image::new(width, height, rgba)
+}
+
+// source: dds-header-layout, dds-pixel-format, dds-fourcc-formats
+fn decode_block(bytes: &[u8]) -> Result<Image> {
+    let (width, height, format) = parse_block(bytes)?;
+    let size = format.surface_bytes(width, height);
+    check_length(bytes, LARGEST_LEVEL, HEADER_LEN, size)?;
+    let data = &bytes[HEADER_LEN..HEADER_LEN + size];
+    decode_surface(data, width, height, format)
+}
+
 // source: dds-header-layout, dds-pixel-format, dds-pixel-format-masks
 fn decode_masked(bytes: &[u8]) -> Result<Image> {
     let (width, height, masks) = crate::masked::parse_masked(bytes)?;
     let count = width as usize * height as usize;
-    if bytes.len() - HEADER_LEN < count * (masks.bits / 8) as usize {
-        return Err(DdsError::Truncated);
-    }
+    let size = count * (masks.bits / 8) as usize;
+    check_length(bytes, LARGEST_LEVEL, HEADER_LEN, size)?;
     Image::new(
         width,
         height,
@@ -365,8 +425,10 @@ fn decode_masked(bytes: &[u8]) -> Result<Image> {
 }
 
 // source: dds-dx10-header
-/// Bytes of the magic, the header and the 20-byte DX10 extension header: the data starts here.
-const DX10_DATA_AT: usize = HEADER_LEN + 20;
+/// Bytes of the DX10 extension header, which follows the header.
+const DX10_HEADER_LEN: usize = 20;
+/// The data starts here.
+const DX10_DATA_AT: usize = HEADER_LEN + DX10_HEADER_LEN;
 
 // source: dds-dx10-header
 /// The `DXGI_FORMAT` values of BC7 (`UNORM` and `UNORM_SRGB`), the one DX10 format the far-object resource mods ship.
@@ -375,12 +437,8 @@ const DXGI_BC7: [u32; 2] = [98, 99];
 /// Decode the largest level of a file with a DX10 extension header. Only BC7 is read; the game's own renderer cannot
 /// read such a file, so this is for reading a mod's texture (it is re-encoded into the atlas), never for writing.
 fn decode_dx10(bytes: &[u8]) -> Result<Image> {
-    if bytes.len() < DX10_DATA_AT {
-        return Err(DdsError::Truncated);
-    }
-    if &bytes[0..4] != b"DDS " || le32(bytes, 4) != 124 {
-        return Err(DdsError::BadHeader);
-    }
+    check_start(bytes)?;
+    check_length(bytes, "DX10 header", HEADER_LEN, DX10_HEADER_LEN)?;
     let (height, width) = (le32(bytes, 12), le32(bytes, 16));
     check_dimensions(width, height)?;
     let format = le32(bytes, HEADER_LEN);
@@ -389,9 +447,7 @@ fn decode_dx10(bytes: &[u8]) -> Result<Image> {
     }
     let blocks = |n: u32| (n as usize).div_ceil(4).max(1);
     let need = blocks(width) * blocks(height) * 16;
-    if bytes.len() - DX10_DATA_AT < need {
-        return Err(DdsError::Truncated);
-    }
+    check_length(bytes, LARGEST_LEVEL, DX10_DATA_AT, need)?;
     let rgba = crate::bc7::decode_surface(
         &bytes[DX10_DATA_AT..DX10_DATA_AT + need],
         width as usize,
@@ -400,24 +456,25 @@ fn decode_dx10(bytes: &[u8]) -> Result<Image> {
     Image::new(width, height, rgba)
 }
 
-/// Decode the largest level of a DDS to RGBA: a block-compressed file (as [`decode`]), an uncompressed 16, 24 or
-/// 32 bit one described by its colour masks, or a BC7 file with a DX10 extension header.
+/// Decode the largest level of a DDS to RGBA: a block-compressed file, an uncompressed 16, 24 or 32 bit one described
+/// by its colour masks, or a BC7 file with a DX10 extension header.
+///
+/// Nothing else is looked at: a file whose smaller levels are cut off, or whose level count is wrong, still gives its
+/// largest level. [`decode`] and [`decode_texture`](crate::decode_texture) refuse such a file.
 ///
 /// # Errors
-/// Anything [`read_header`] refuses, a mask format that is not 16, 24 or 32 bit RGB, or a DX10 header that names a
-/// format other than BC7 ([`DdsError::UnsupportedDxgiFormat`]).
+/// [`DdsError::Truncated`], [`DdsError::BadHeader`], [`DdsError::BadDimensions`], [`DdsError::UnsupportedFormat`],
+/// [`DdsError::UnsupportedPixelLayout`], or a DX10 header that names a format other than BC7
+/// ([`DdsError::UnsupportedDxgiFormat`]).
 pub fn decode_image(bytes: &[u8]) -> Result<Image> {
-    if bytes.len() >= 84 && le32(bytes, 80) & 0x4 == 0 {
-        return decode_masked(bytes);
+    check_length(bytes, "header", 0, HEADER_LEN)?;
+    if le32(bytes, 80) & 0x4 == 0 {
+        decode_masked(bytes)
+    } else if bytes[84..88] == *b"DX10" {
+        decode_dx10(bytes)
+    } else {
+        decode_block(bytes)
     }
-    if bytes.len() >= 88 && bytes[84..88] == *b"DX10" {
-        return decode_dx10(bytes);
-    }
-    decode(bytes)?
-        .levels
-        .into_iter()
-        .next()
-        .ok_or(DdsError::Truncated)
 }
 
 /// The mean squared error to peak signal-to-noise ratio, in decibels, over the channels in `channels` (indices

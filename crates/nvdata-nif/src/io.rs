@@ -68,11 +68,16 @@ impl<'a> Reader<'a> {
 
     /// Check that `count` elements of at least `elem` bytes each can still be read.
     pub(crate) fn check_count(&self, what: &'static str, count: u32, elem: usize) -> Result<usize> {
-        let n = usize::try_from(count).map_err(|_| NifError::BadCount { what, count })?;
-        match n.checked_mul(elem.max(1)) {
-            Some(bytes) if bytes <= self.remaining() => Ok(n),
-            _ => Err(NifError::BadCount { what, count }),
-        }
+        let room = self.remaining() / elem.max(1);
+        usize::try_from(count)
+            .ok()
+            .filter(|n| *n <= room)
+            .ok_or(NifError::BadCount {
+                what,
+                count,
+                at: self.pos,
+                room,
+            })
     }
 
     /// A `u32` count followed by that many elements of `elem` bytes (as a lower bound).

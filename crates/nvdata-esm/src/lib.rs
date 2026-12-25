@@ -132,9 +132,10 @@ impl PluginHeader {
 pub enum HeaderError {
     /// The file does not start with a header record.
     NotAPlugin,
-    /// The file ends before the header record does, or the record is larger than [`MAX_HEADER_DATA`], or (with
-    /// [`Rules::refuse_cut_field`]) a field is cut.
+    /// The file ends before the header record does, or (with [`Rules::refuse_cut_field`]) a field is cut.
     Truncated,
+    /// The header record says that it is larger than [`MAX_HEADER_DATA`].
+    TooLarge,
     /// The header record has no `HEDR` field, or the field is too short (with [`Rules::require_hedr`]).
     MissingHeaderField,
 }
@@ -144,6 +145,12 @@ impl fmt::Display for HeaderError {
         f.write_str(match self {
             Self::NotAPlugin => "the file does not start with a plugin header record",
             Self::Truncated => "the file ends inside its header record",
+            Self::TooLarge => {
+                return write!(
+                    f,
+                    "the header record says that it is larger than {MAX_HEADER_DATA} bytes, the most that is read"
+                );
+            }
             Self::MissingHeaderField => "the header record has no usable HEDR field",
         })
     }

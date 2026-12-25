@@ -21,6 +21,11 @@ const MAGIC: &[u8] = b"Gamebryo File Format, Version 20.2.0.7";
 const VERSION: u32 = 0x1402_0007;
 const MAX_MAGIC_LINE: usize = 80;
 
+/// The most blocks a file may have. A block without content takes 6 bytes in the file and some 250 in memory, so this
+/// many take 16 MiB before their content. The number is a choice of this reader: an LOD mesh that this crate writes has
+/// tens of blocks, and `[hypothesis]` no model of the game or of a mod comes near it.
+pub const MAX_BLOCKS: usize = 1 << 16;
+
 /// The export information that follows the user versions in Bethesda streams.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExportInfo {
@@ -204,6 +209,12 @@ fn read_header(r: &mut Reader<'_>) -> Result<(Header, Vec<u16>, Vec<u32>)> {
     }
     let user_version = r.u32()?;
     let num_blocks = r.u32()?;
+    if usize::try_from(num_blocks).map_or(true, |n| n > MAX_BLOCKS) {
+        return Err(NifError::TooManyBlocks {
+            count: num_blocks,
+            limit: MAX_BLOCKS,
+        });
+    }
     // The count is checked against the bytes the type indices and sizes need further on (6 per block).
     let num_blocks = r.check_count("blocks", num_blocks, 6)?;
     let bethesda = if user_version >= 3 {
@@ -236,13 +247,19 @@ fn read_header(r: &mut Reader<'_>) -> Result<(Header, Vec<u16>, Vec<u32>)> {
     };
     let n_types = r.count16("block types", 4)?;
     let block_types = (0..n_types)
-        .map(|_| r.sized_string("block type name"))
+        .map(|_| r.sized_string("bytes of a block type name"))
         .collect::<Result<Vec<_>>>()?;
     let mut type_indices = Vec::with_capacity(num_blocks);
     for block in 0..num_blocks {
+        let at = r.pos();
         let index = r.u16()?;
         if usize::from(index) >= block_types.len() {
-            return Err(NifError::BadBlockType { block, index });
+            return Err(NifError::BadBlockType {
+                block,
+                index,
+                at,
+                types: block_types.len(),
+            });
         }
         type_indices.push(index);
     }
@@ -252,7 +269,7 @@ fn read_header(r: &mut Reader<'_>) -> Result<(Header, Vec<u16>, Vec<u32>)> {
     let n_strings = r.count32("strings", 4)?;
     let _max_string_length = r.u32()?;
     let strings = (0..n_strings)
-        .map(|_| r.sized_string("string"))
+        .map(|_| r.sized_string("bytes of a string"))
         .collect::<Result<Vec<_>>>()?;
     let n_groups = r.count32("groups", 4)?;
     let groups = (0..n_groups).map(|_| r.u32()).collect::<Result<Vec<_>>>()?;
@@ -280,16 +297,28 @@ fn read_blocks(
     let profile = header.profile();
     let mut blocks = Vec::with_capacity(type_indices.len());
     for (block, (&type_index, &size)) in type_indices.iter().zip(sizes).enumerate() {
-        let declared = usize::try_from(size).map_err(|_| NifError::BlocksOverrun)?;
-        if declared > r.remaining() {
-            return Err(NifError::BlocksOverrun);
-        }
+        let start = r.pos();
+        let declared = usize::try_from(size)
+            .ok()
+            .filter(|n| *n <= r.remaining())
+            .ok_or(NifError::BlocksOverrun {
+                block,
+                at: start,
+                declared: size,
+                left: r.remaining(),
+            })?;
         let bytes = r.take(declared)?;
         let name = &header.block_types[usize::from(type_index)];
-        let (body, used) = Body::parse(name, bytes, profile)?;
+        let (body, used) =
+            Body::parse(name, bytes, profile).map_err(|error| NifError::InBlock {
+                block,
+                start,
+                error: Box::new(error),
+            })?;
         if used != declared {
             return Err(NifError::BlockSizeMismatch {
                 block,
+                at: start,
                 declared: size,
                 used,
             });

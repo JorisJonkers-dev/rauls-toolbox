@@ -22,6 +22,10 @@ workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
 nvdata-testkit = { path = "../nvdata-testkit" }
 
 [[bench]]
+name = "decode"
+harness = false
+
+[[bench]]
 name = "encode"
 harness = false
 

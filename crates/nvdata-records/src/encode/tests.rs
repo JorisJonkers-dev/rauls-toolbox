@@ -243,7 +243,11 @@ fn what_does_not_fit_is_refused_with_the_path() {
         "[2]: 40000 does not fit in I16"
     );
     assert!(refusal(&s, *b"GRID", &Value::Unsigned(1)).contains("expected an array"));
-    assert!(refusal(&s, *b"EDID", &Value::Text("\u{4e2d}".into())).contains("Windows-1252"));
+    // The place, and not the text.
+    assert_eq!(
+        refusal(&s, *b"EDID", &Value::Text("Made\u{e9}\u{4e2d}Up".into())),
+        "character 6 of the text is not one that Windows-1252 has"
+    );
     assert!(refusal(&s, *b"EDID", &Value::Unsigned(1)).contains("expected text"));
     assert!(refusal(&s, *b"EDID", &Value::Text("a\0b".into())).contains("has a NUL"));
     assert!(refusal(&s, *b"KFFZ", &Value::TextList(vec!["a\0".into()])).contains("has a NUL"));

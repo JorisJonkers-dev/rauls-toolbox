@@ -187,12 +187,30 @@ fn bad_files_are_refused_with_the_kind_of_their_fault() {
     assert!(read_texture_header(&good).is_ok());
     assert_eq!(
         read_texture_header(&good[..good.len() - 1]),
-        Err(DdsError::Truncated)
+        Err(DdsError::Truncated {
+            part: "texture with all its levels",
+            at: 128,
+            needed: 84,
+            found: 83
+        })
     );
-    assert_eq!(read_texture_header(&good[..100]), Err(DdsError::Truncated));
+    // A file without a whole header is cut off for every reader, also when it has the fields that are looked at.
+    for len in [0, 83, 84, 100, 127] {
+        let cut = Err(DdsError::Truncated {
+            part: "header",
+            at: 0,
+            needed: 128,
+            found: len,
+        });
+        assert_eq!(read_texture_header(&good[..len]), cut);
+        assert_eq!(decode_image(&good[..len]).map(|_| ()), cut.map(|_| ()));
+    }
     let mut bad = good.clone();
     put(&mut bad, 28, 4);
-    assert_eq!(read_texture_header(&bad), Err(DdsError::BadMipCount(4)));
+    assert_eq!(
+        read_texture_header(&bad),
+        Err(DdsError::BadMipCount { count: 4, most: 3 })
+    );
     let mut bad = good.clone();
     put(&mut bad, 16, 0);
     assert_eq!(
@@ -204,10 +222,16 @@ fn bad_files_are_refused_with_the_kind_of_their_fault() {
     );
     let mut bad = good.clone();
     bad[0] = b'X';
-    assert_eq!(read_texture_header(&bad), Err(DdsError::BadHeader));
+    assert!(matches!(
+        read_texture_header(&bad),
+        Err(DdsError::BadHeader { .. })
+    ));
     let mut bad = good;
     put(&mut bad, 76, 24);
-    assert_eq!(read_texture_header(&bad), Err(DdsError::BadHeader));
+    assert!(matches!(
+        read_texture_header(&bad),
+        Err(DdsError::BadHeader { .. })
+    ));
 }
 
 #[test]
@@ -247,5 +271,12 @@ fn random_bytes_and_bit_flips_never_panic_and_accepted_files_decode() {
 fn a_huge_size_with_little_data_is_refused_before_anything_is_allocated() {
     let mut file = masked_header(16384, 16384, 1, &Fixture::ARGB8888);
     file.extend_from_slice(&[0; 64]);
-    assert_eq!(read_texture_header(&file), Err(DdsError::Truncated));
+    assert!(matches!(
+        read_texture_header(&file),
+        Err(DdsError::Truncated { found: 64, .. })
+    ));
+    assert!(matches!(
+        decode_image(&file),
+        Err(DdsError::Truncated { found: 64, .. })
+    ));
 }

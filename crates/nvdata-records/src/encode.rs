@@ -121,8 +121,10 @@ fn write_base(prim: Prim, n: i128, out: &mut Vec<u8>) -> Result<(), EncodeError>
 
 fn text(value: &str) -> Result<Vec<u8>, EncodeError> {
     encode_windows_1252(value).ok_or_else(|| {
+        let fits = |c: char| encode_windows_1252(c.encode_utf8(&mut [0; 4])).is_some();
+        let place = value.chars().take_while(|c| fits(*c)).count() + 1;
         EncodeError::new(format!(
-            "{value:?} has a character Windows-1252 cannot hold"
+            "character {place} of the text is not one that Windows-1252 has"
         ))
     })
 }

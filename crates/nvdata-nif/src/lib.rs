@@ -26,9 +26,9 @@ pub use block::{
     NiTriShapeData, NiTriStripsData, NiZBufferProperty, ObjectNet, Profile, Vec3, names,
 };
 pub use error::{NifError, Result};
-pub use file::{Block, ExportInfo, Header, NifFile};
+pub use file::{Block, ExportInfo, Header, MAX_BLOCKS, NifFile};
 pub use object::{
-    FAR_LIGHTS_MARKER, FarLightsShape, ObjectBlock, ObjectShape, SEGMENTS, object_block,
-    object_block_shapes, object_block_with_lights, read_object_shapes,
+    FAR_LIGHTS_MARKER, FarLightsShape, MAX_TEXTURE_PATH, ObjectBlock, ObjectShape, SEGMENTS,
+    object_block, object_block_shapes, object_block_with_lights, read_object_shapes,
 };
 pub use terrain::{TerrainBlock, WaterShape, terrain_block};

@@ -117,13 +117,33 @@ fn header_data_size_refuses_short_foreign_and_huge_headers() {
     assert_eq!(header_data_size(&foreign), Err(HeaderError::NotAPlugin));
     let limit = u32::try_from(MAX_HEADER_DATA).expect("fits");
     assert_eq!(header_data_size(&header_bytes(limit)), Ok(MAX_HEADER_DATA));
+    for size in [limit + 1, u32::MAX] {
+        assert_eq!(
+            header_data_size(&header_bytes(size)),
+            Err(HeaderError::TooLarge)
+        );
+    }
+}
+
+#[test]
+fn a_header_over_the_limit_is_not_called_cut_off() {
+    let limit = u32::try_from(MAX_HEADER_DATA).expect("fits");
+    // Every way to read a header, for a file that ends after its first 24 bytes: at the limit it is cut off.
+    let errors = |bytes: &[u8]| {
+        let read = read_header_from(bytes, 1 << 40, Rules::TOLERANT).unwrap_err();
+        [
+            parse(bytes, Rules::STRICT).unwrap_err(),
+            *read
+                .get_ref()
+                .and_then(|e| e.downcast_ref::<HeaderError>())
+                .expect("a header error"),
+        ]
+    };
+    assert_eq!(errors(&header_bytes(limit)), [HeaderError::Truncated; 2]);
+    assert_eq!(errors(&header_bytes(limit + 1)), [HeaderError::TooLarge; 2]);
     assert_eq!(
-        header_data_size(&header_bytes(limit + 1)),
-        Err(HeaderError::Truncated)
-    );
-    assert_eq!(
-        header_data_size(&header_bytes(u32::MAX)),
-        Err(HeaderError::Truncated)
+        HeaderError::TooLarge.to_string(),
+        "the header record says that it is larger than 4194304 bytes, the most that is read"
     );
 }
 

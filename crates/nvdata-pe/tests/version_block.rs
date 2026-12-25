@@ -133,6 +133,24 @@ fn the_product_version_is_the_fixed_part_and_the_string_is_a_field_of_its_own() 
 }
 
 #[test]
+fn the_product_version_ends_at_its_first_zero() {
+    // A length field that counts bytes makes the value twice as long as its text: the text, its zero, then what
+    // stands behind it in the block.
+    for (value, text) in [
+        ("1.2.3\0\u{1}Next", "1.2.3"),
+        ("1.2.3\0\0\0", "1.2.3"),
+        ("1.2.3", "1.2.3"),
+        ("\0Next", ""),
+    ] {
+        let image = PeSpec::new([1, 2, 3, 0], value).build();
+        let report = inspect_bytes(&image).unwrap();
+        assert_eq!(report.product_version_string.as_deref(), Some(text));
+        let raw = block(&image, "version").unwrap().unwrap();
+        assert_eq!(product_version_string(&raw), Ok(Some(text.to_owned())));
+    }
+}
+
+#[test]
 fn the_report_holds_what_it_reads_beyond_the_version_and_the_block_does_not() {
     // The machine, the sections, the exports and imports and the NVSE view are in `PeReport` only; the strict read
     // returns the version block and nothing else.

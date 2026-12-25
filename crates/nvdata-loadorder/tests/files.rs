@@ -2,12 +2,15 @@
 
 //! The two files together, and round trips, through the public interface only.
 
+use nvdata_loadorder::lockedorder::LockedOrder;
 use nvdata_loadorder::{
     LoadOrder, PluginName, PluginsStyle, Problem, parse_loadorder_txt, parse_plugins_txt,
     write_loadorder_txt, write_plugins_txt,
 };
 use nvdata_testkit::loadorder::LoadOrderFiles;
 use proptest::prelude::*;
+use std::fmt::Write as _;
+use std::time::Instant;
 
 fn state(order: &LoadOrder) -> Vec<(String, bool)> {
     order
@@ -75,6 +78,30 @@ fn an_active_plugin_without_a_place_goes_last_and_is_reported() {
     );
 }
 
+#[test]
+fn a_long_list_is_read_in_time() {
+    // Readers that looked through all the names before a line took about 27 s for the list, 50 s for putting two
+    // lists together and 50 s for the locks, in a release build. These take a tenth of a second together. The limit
+    // is far from both, so a busy machine passes.
+    const COUNT: usize = 160_000;
+    let (mut list, mut locks) = (String::new(), String::new());
+    for n in 0..COUNT {
+        let _ = writeln!(list, "Plugin{n}.esp");
+        let _ = writeln!(locks, "Plugin{n}.esp|{n}");
+    }
+    let start = Instant::now();
+    let order = parse_loadorder_txt(&list).order;
+    let active = parse_plugins_txt(&list, PluginsStyle::Plain).order;
+    let (merged, problems) = LoadOrder::from_files(&order, &active);
+    let locked = LockedOrder::parse(locks.as_bytes()).unwrap();
+    let took = start.elapsed();
+    assert_eq!((merged.entries().len(), problems.len()), (COUNT, 0));
+    let end = PluginName::new("plugin159999.ESP").unwrap();
+    assert_eq!(merged.position(&end), Some(COUNT - 1));
+    assert_eq!(locked.entries.len(), COUNT);
+    assert!(took.as_secs() < 10, "took {took:?}");
+}
+
 /// Load orders with valid names, each plugin once.
 fn load_order() -> impl Strategy<Value = LoadOrder> {
     let name = "[A-Za-z0-9][A-Za-z0-9 _'()&-]{0,14}\\.(esm|esp|ESM|ESP)";
@@ -88,6 +115,29 @@ fn load_order() -> impl Strategy<Value = LoadOrder> {
 }
 
 proptest! {
+    /// The same list as a reader that looks through all it has for every line, repeats and their problems included.
+    #[test]
+    fn a_list_with_repeats_reads_as_a_simple_reader_has_it(
+        lines in prop::collection::vec("[*]?[abAB\u{c4}\u{e4}][.]es[mpP]", 0..16),
+    ) {
+        let parsed = parse_plugins_txt(&lines.join("\n"), PluginsStyle::Starred);
+        let mut entries: Vec<(String, bool)> = Vec::new();
+        let mut problems = Vec::new();
+        for (index, line) in lines.iter().enumerate() {
+            let name = line.trim_start_matches('*');
+            if entries.iter().any(|(listed, _)| listed.to_lowercase() == name.to_lowercase()) {
+                problems.push(Problem::Duplicate { name: name.to_owned(), line: index + 1 });
+            } else {
+                entries.push((name.to_owned(), line.starts_with('*')));
+            }
+        }
+        prop_assert_eq!(state(&parsed.order), entries);
+        prop_assert_eq!(parsed.problems, problems);
+        for (at, entry) in parsed.order.entries().iter().enumerate() {
+            prop_assert_eq!(parsed.order.position(&entry.name), Some(at));
+        }
+    }
+
     #[test]
     fn the_starred_file_round_trips(order in load_order()) {
         let text = write_plugins_txt(&order, PluginsStyle::Starred);

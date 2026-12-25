@@ -500,6 +500,8 @@ fn every_fault_has_a_kind_and_a_text() {
         Fault::ZStringArrayNotClosed,
         Fault::NotInteger,
         Fault::TooDeep,
+        Fault::TooManyValues { limit: 1 },
+        Fault::TooManyRecordValues { limit: 1 },
     ];
     let mut kinds = std::collections::BTreeSet::new();
     for fault in faults {
@@ -510,7 +512,102 @@ fn every_fault_has_a_kind_and_a_text() {
         assert!(e.to_string().starts_with("a: "));
         kinds.insert(e.kind());
     }
-    assert_eq!(kinds.len(), 9);
+    assert_eq!(kinds.len(), 11);
+}
+
+#[test]
+fn a_long_list_is_refused_at_the_limit() {
+    covers(&[ids::formats::record_layouts::DECODE_ERRORS]);
+    let s = layout(r#"{"array": "u8"}"#);
+    // The list is a value too.
+    let Value::Array(items) = value(&s, *b"DATA", &vec![7; MAX_VALUES - 1]) else {
+        panic!("a list");
+    };
+    assert_eq!(items.len(), MAX_VALUES - 1);
+    let refused = error(&s, *b"DATA", &vec![7; MAX_VALUES]);
+    assert_eq!(refused.fault, Fault::TooManyValues { limit: MAX_VALUES });
+    assert_eq!(refused.path, "[1048575]");
+    assert_eq!(
+        refused.to_string(),
+        "[1048575]: the subrecord holds more than 1048576 values"
+    );
+    // A count in front of the list does not help, and the field that holds it is named.
+    let s = layout(
+        r#"{"struct": [{"name": "Made up", "type": {"array": {"struct": [{"name": "a", "type": "u8"}]}, "count": "u32"}}]}"#,
+    );
+    let mut data = 600_000_u32.to_le_bytes().to_vec();
+    data.resize(4 + 600_000, 0);
+    assert_eq!(error(&s, *b"DATA", &data).path, "Made up[524287]");
+}
+
+#[test]
+fn the_limit_is_on_values_and_not_on_bytes() {
+    covers(&[ids::formats::record_layouts::DECODE_ERRORS]);
+    let s = prims();
+    let long = vec![b'x'; 4 * MAX_VALUES];
+    assert_eq!(value(&s, *b"RAW_", &long), Value::Bytes(long.clone()));
+    assert!(matches!(value(&s, *b"STR_", &long), Value::Text(t) if t.len() == long.len()));
+    // 4 MiB of numbers of 8 bytes are half as many values as the limit.
+    let s = layout(r#"{"array": "f64"}"#);
+    assert!(
+        matches!(value(&s, *b"DATA", &vec![0; 4 << 20]), Value::Array(a) if a.len() == 1 << 19)
+    );
+
+    // A string of a list, and the name of a set flag, are values, however short.
+    let s = prims();
+    let mut strings = vec![0; MAX_VALUES];
+    assert!(
+        matches!(value(&s, *b"ZARR", &strings), Value::TextList(l) if l.len() == MAX_VALUES - 1)
+    );
+    strings.push(0);
+    assert_eq!(error(&s, *b"ZARR", &strings).kind(), "too_many_values");
+    let s = layout(
+        r#"{"array": {"flags": "u8", "bits": {"0": "a", "1": "b", "2": "c", "3": "d", "4": "e", "5": "f"}}}"#,
+    );
+    let flags = |byte| one(&s, *b"DATA", &vec![byte; 200_000]).status;
+    assert_eq!(flags(0), SubStatus::Ok);
+    assert_eq!(flags(0x3F), SubStatus::Error);
+}
+
+#[test]
+fn the_subrecords_of_a_record_share_a_limit() {
+    covers(&[ids::formats::record_layouts::DECODE_ERRORS]);
+    let s = layout(r#"{"array": "u8"}"#);
+    let list = vec![1; MAX_VALUES - 1];
+    let record = |lists: usize| {
+        let record = (0..lists).fold(RecordSpec::new(b"TEST", 1), |r, _| r.sub(b"DATA", &list));
+        records_of(&s, record.sub(b"DATA", &[1]).sub(b"DATA", &[1]))
+            .pop()
+            .expect("a record")
+    };
+    let statuses =
+        |record: &DecodedRecord| record.subs.iter().map(|s| s.status).collect::<Vec<_>>();
+    assert_eq!(statuses(&record(1)), [SubStatus::Ok; 3]);
+    // Two of the longest lists use it up: what follows is refused, and says that it is the record.
+    let full = record(2);
+    assert_eq!(
+        statuses(&full),
+        [
+            SubStatus::Ok,
+            SubStatus::Ok,
+            SubStatus::Error,
+            SubStatus::Error
+        ]
+    );
+    assert_eq!(
+        full.subs[2].error.as_ref().unwrap().to_string(),
+        "the record holds more than 2097152 values"
+    );
+    // One that is refused for itself keeps no values and takes nothing from the others.
+    let mut long = RecordSpec::new(b"TEST", 1).sub(b"DATA", &vec![1; MAX_VALUES]);
+    for _ in 0..2 {
+        long = long.sub(b"DATA", &list);
+    }
+    let decoded = records_of(&s, long).pop().expect("a record");
+    assert_eq!(
+        statuses(&decoded),
+        [SubStatus::Error, SubStatus::Ok, SubStatus::Ok]
+    );
 }
 
 #[test]

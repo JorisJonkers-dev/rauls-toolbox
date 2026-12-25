@@ -76,6 +76,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "load_order_files"
+path = "fuzz_targets/load_order_files.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "winpath"
 path = "fuzz_targets/winpath.rs"
 test = false
