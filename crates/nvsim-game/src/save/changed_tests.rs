@@ -17,7 +17,7 @@ use nvsim_save::{
 use nvsim_testkit::{Plugin, Plugins, id};
 
 use crate::testing::setup;
-use crate::{Event, LoadReport, Parts, Simulation};
+use crate::{Event, LoadReport, Parts, Setup, Simulation};
 
 const CHANGED: SectionId = OverridesSection::ID;
 
@@ -102,8 +102,11 @@ fn game(plugins: &[Plugin<'_>], script: fn(&mut Change<'_, Event>)) -> Simulatio
         start.store(FIRST, sizes);
         start.store(MADE, []);
     });
-    parts.systems.push(Box::new(Script(script)));
-    let started = Simulation::of(parts, setup(&plugins), |plugin| plugins.open(plugin));
+    let setup = Setup {
+        systems: vec![Box::new(Script(script))],
+        ..setup(&plugins)
+    };
+    let started = Simulation::of(parts, setup, |plugin| plugins.open(plugin));
     let (game, problems) = started.unwrap();
     assert_eq!(problems, []);
     game

@@ -445,6 +445,30 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 - confidence: medium
 - falsified-by: A change of weather without mods that takes a minute.
 
+### C32
+
+- claim: The months have the lengths of the usual calendar, and no year is a leap year: February always has 28 days.
+- tag: hypothesis
+- source: none
+- method: not measured yet, and the request is not written yet: set the clock to the last hour of each month, and to 28 February of 2284, let two hours pass, and read GameDay, GameMonth and GameYear
+- tried: rung 1: no saved page says how many days a month has or whether there are leap years
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: The globals show 29 February at any time, or another day than the first after the last of a month above.
+
+### C33
+
+- claim: GameDaysPassed is the number of days since the first hour of 13 October 2281, with the part of the present day as its fraction, so it reaches a whole number at midnight.
+- tag: hypothesis
+- source: none
+- method: not measured yet, and the request is not written yet: read GameDaysPassed, GameHour and the date together at a few moments of a new game and after waiting
+- tried: rung 1: the page of GetGameDaysPassed gives the date from which that function counts (C2), and the list of globals says that the global and the hour change around the same midnight (C3); neither says what the global holds at the start of a game
+- date: 2026-12-25
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: The fraction of GameDaysPassed times 24 is another number than GameHour in the middle of a day.
+
 ## Open questions
 
 - From which moment the three days run (C8 and C9). Request: [cell-expiry-start](../observations/cell-expiry-start.md).
@@ -454,5 +478,6 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 - Whether the clock stands still in normal play. [jip-utility](../script/jip-utility.md) C19 describes a repair for a fault that stops days passed and hour outside of waiting, sleep and travel; that file says that the engine follows the running clock of C1. The page does not say in which games the fault appears.
 - For exterior cells no page says whether each cell has a time of its own when the player walks along its border. The function for one exterior cell suggests it.
 - How the next weather is drawn, how often, and in which order region, cell and worldspace are asked. No saved page says it, and this file therefore states no rule.
-- How many days a month has in the game, and whether leap years exist. No saved page says it.
+- How many days a month has in the game, and whether leap years exist (C32), and what GameDaysPassed holds at the start of a game (C33). No saved page says it, and no request is written yet.
+- What the clock does when a script writes the day, the month or the year. C4 has a warning and no rule. No request is written yet.
 - Whether an expired cell with a quest reference in it is reset.

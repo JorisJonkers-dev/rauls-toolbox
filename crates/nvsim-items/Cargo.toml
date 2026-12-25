@@ -1,0 +1,38 @@
+[package]
+name = "nvsim-items"
+description = "What containers and people hold: stacks of things, the one set of functions that moves them, and what a container starts with"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+build = "build.rs"
+
+[package.metadata.raul]
+role = "domain"
+
+[dependencies]
+nvbase-digest = { path = "../nvbase-digest" }
+nvdata-records = { path = "../nvdata-records" }
+nvdata-resolve = { path = "../nvdata-resolve" }
+nvsim-core = { path = "../nvsim-core" }
+nvsim-save = { path = "../nvsim-save" }
+nvsim-time = { path = "../nvsim-time" }
+nvsim-world = { path = "../nvsim-world" }
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[build-dependencies]
+nvbase-discover = { path = "../nvbase-discover" }
+
+[dev-dependencies]
+nvdata-testkit = { path = "../nvdata-testkit" }
+nvsim-testkit = { path = "../nvsim-testkit" }
+proptest.workspace = true
+
+[[bench]]
+name = "tick"
+harness = false
+
+[lints]
+workspace = true

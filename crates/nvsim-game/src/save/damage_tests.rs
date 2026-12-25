@@ -26,11 +26,16 @@ fn played() -> SaveFile {
 /// The file with one changed bit in the body of this section.
 fn spoiled(save: &SaveFile, id: &SectionId) -> Vec<u8> {
     let mut bytes = save.to_bytes().unwrap();
+    spoil(&mut bytes, save, id);
+    bytes
+}
+
+/// Changes one bit in the body of this section in the file of this save.
+fn spoil(bytes: &mut [u8], save: &SaveFile, id: &SectionId) {
     let after = save.sections().skip_while(|section| section.owner() != id);
     let after: usize = after.map(|section| section.body().len()).sum();
     let at = bytes.len() - after;
     bytes[at] ^= 1;
-    bytes
 }
 
 /// The save in which this section has a right digest and one byte too many.
@@ -169,10 +174,7 @@ fn a_damaged_section_of_a_part_that_is_not_here_waits_for_that_part() {
     let mut other = crate::testing::simulation(&two_places());
     let mut file = spoiled(&save, &HINTS_ID);
     let without = [HINTS_ID, TASKS_ID];
-    let last = file.len();
-    let after = save.section(&WEATHER).unwrap().body().len();
-    let world = save.section(&WorldSection::ID).unwrap().body().len();
-    file[last - world - after - 1] ^= 1;
+    spoil(&mut file, &save, &TASKS_ID);
     assert_eq!(refused(load(&mut other, &file, &[])).0, HINTS_ID);
     assert!(without.iter().all(|id| other.can_load_without(id)));
     let report = load(&mut other, &file, &without).unwrap();

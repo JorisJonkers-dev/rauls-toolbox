@@ -8,14 +8,16 @@ notes = "Tags, sources and Foundations dependencies per row: docs/research/engin
 [[item]]
 id = "game_time"
 title = "Game clock and calendar that other systems read"
-status = "missing"
-notes = "[documented] docs/PLAN.md 8.3 nvsim-time"
+status = "partial"
+notes = "[documented] docs/PLAN.md 8.3 nvsim-time. The clock, the date, the time scale, waiting and the save are there. The globals of the game show the clock. Nobody enters or leaves a cell yet."
+evidence = ["crates/nvsim-time/README.md"]
 
 [[item]]
 id = "inventory"
 title = "Items, containers, equipping and weight"
-status = "missing"
-notes = "[documented] docs/PLAN.md 8.3 nvsim-inventory"
+status = "partial"
+notes = "[documented] docs/PLAN.md 8.3 nvsim-inventory, here the crate nvsim-items. Things lie in stacks, go from one holder to another, into the world and back, and are saved. Nobody wears or uses a thing yet, and weight does nothing."
+evidence = ["crates/nvsim-items/README.md"]
 
 [[item]]
 id = "combat"

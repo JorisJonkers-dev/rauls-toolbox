@@ -42,7 +42,7 @@ pub struct Setup<'a> {
     /// What each source of commands may do. A code mod or a DLL that is not in it may do nothing, and neither may the
     /// player or a tool. In a session these are the grants of the host, on every machine.
     pub grants: Grants,
-    /// Systems beside those of the domains. A test brings its own here, and a game has none.
+    /// Systems beside those of the domains, which run after all of them. A test brings its own here, and a game has none.
     pub systems: Vec<Box<dyn SimSystem<Event>>>,
 }
 
@@ -120,11 +120,13 @@ impl Simulation {
             }
         }
         parts.sections.sort_by_key(|section| section.comes_last);
-        parts.systems.extend(systems);
         let (table, problems) = FormTable::build(&parts.kinds, &order, records, schema, open)?;
         let table = Arc::new(table);
-        let scripts = GameMode::<References>::new(parts.functions, Forms::new(&table));
-        let schedule = Schedule::new(in_order(parts.systems, scripts))?;
+        let forms = Forms::new(&table);
+        let made = parts.systems_from.iter().filter_map(|make| make(forms));
+        parts.systems.extend(made);
+        let scripts = GameMode::<References>::new(parts.functions, forms);
+        let schedule = Schedule::new(in_order(parts.systems, scripts, systems))?;
         let stores = first_stores(&table, &Overrides::default(), &parts.stores)?;
         let world = SimWorld::new(stores, schedule, Command::apply, grants, KEEP)?;
         let header = SaveHeader {
@@ -155,36 +157,48 @@ impl Simulation {
     }
 }
 
-/// The systems with the scripts of a tick before all others. A script may write to every store, so an order has to be
-/// stated for each system that writes, and this is the one place that does. That the scripts come first is a choice of
-/// this engine. A game without a script has no such system.
+/// The systems in the order that has to be stated: the scripts of a tick, then the systems of the domains, then those of
+/// the caller. A script may write to every store, and nobody but the caller knows what his systems do, so this is the
+/// one place that says when they run. That the scripts come first is a choice of this engine. A game without a script has
+/// no such system.
 fn in_order(
-    systems: Vec<Box<dyn SimSystem<Event>>>,
+    domains: Vec<Box<dyn SimSystem<Event>>>,
     scripts: Option<GameMode<References>>,
+    callers: Vec<Box<dyn SimSystem<Event>>>,
 ) -> Vec<Box<dyn SimSystem<Event>>> {
-    let Some(scripts) = scripts else {
-        return systems;
-    };
-    let after = systems
-        .into_iter()
-        .map(|system| Box::new(AfterScripts(system)) as Box<_>);
-    after.chain([Box::new(scripts) as Box<_>]).collect()
+    let mut before: Vec<SystemId> = scripts.iter().map(|_| GameMode::ID).collect();
+    let mut all: Vec<Box<dyn SimSystem<Event>>> = Vec::new();
+    for systems in [domains, callers] {
+        let ids: Vec<_> = systems.iter().map(|system| system.id()).collect();
+        for system in systems {
+            let before = before.clone();
+            all.push(Box::new(After { before, system }));
+        }
+        before.extend(ids);
+    }
+    all.extend(scripts.map(|scripts| Box::new(scripts) as Box<_>));
+    all
 }
 
-/// A system that runs after the scripts of its tick.
-struct AfterScripts(Box<dyn SimSystem<Event>>);
+/// A system that runs after others of its tick.
+struct After {
+    before: Vec<SystemId>,
+    system: Box<dyn SimSystem<Event>>,
+}
 
-impl SimSystem<Event> for AfterScripts {
+impl SimSystem<Event> for After {
     fn id(&self) -> SystemId {
-        self.0.id()
+        self.system.id()
     }
 
     fn access(&self) -> Access {
-        self.0.access().after(GameMode::ID)
+        // One that has the name of another is refused for that, and not because it cannot run after itself.
+        let before = self.before.iter().filter(|id| **id != self.id());
+        before.fold(self.system.access(), |access, id| access.after(*id))
     }
 
     fn run(&self, change: &mut Change<'_, Event>) {
-        self.0.run(change);
+        self.system.run(change);
     }
 }
 
@@ -294,7 +308,11 @@ mod tests {
         );
         let world = simulation.sim().world();
         assert_eq!(world.tick(), Tick(0));
-        assert_eq!(world.schedule().order().count(), 0);
+        let mut systems = world.schedule().order();
+        assert!(
+            systems.all(|system| system != GameMode::ID),
+            "no plugin has a script"
+        );
         let (_, first) = world.subscribe::<ReferenceRow>();
         let rows: Vec<_> = first
             .added
