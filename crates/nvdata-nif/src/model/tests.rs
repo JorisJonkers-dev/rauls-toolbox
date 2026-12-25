@@ -113,6 +113,18 @@ fn a_model_comes_back_from_its_file_with_all_that_it_had() {
 }
 
 #[test]
+fn a_part_that_is_mixed_and_cut_off_by_its_alpha_says_both_in_its_property() {
+    let file = model(&[everything()]).to_file().unwrap();
+    let property = file.blocks.iter().find_map(|block| match &block.body {
+        Body::AlphaProperty(property) => Some((property.flags, property.threshold)),
+        _ => None,
+    });
+    // Mixed (bit 0), the source by its alpha and what is behind by the rest (6 and 7 from bits 1 and 5), and cut off
+    // (bit 9) by function 4 (from bit 10).
+    assert_eq!(property, Some((0x12ed, 128)));
+}
+
+#[test]
 fn the_place_of_a_part_is_that_of_the_nodes_above_it_and_its_own() {
     let mut file = model(&[everything()]).to_file().unwrap();
     let last = i32::try_from(file.blocks.len() - 1).unwrap();

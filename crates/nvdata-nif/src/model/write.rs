@@ -193,12 +193,13 @@ fn shared() -> Vec<u8> {
 
 // source: nif-alpha-flags
 fn alpha_flags(alpha: Alpha) -> u16 {
-    // Mixed by its alpha: the source by it, and what is behind by the rest.
-    let blend = if alpha.blend { 1 | 6 << 1 | 7 << 5 } else { 0 };
+    // Mixed by its alpha (bit 0): the source by it (6 in bits 1 to 4), and what is behind by the rest (7 in bits 5 to 8).
+    let blend = if alpha.blend { 0x00ed } else { 0 };
+    // Cut off by its alpha (bit 9), with the function in bits 10 to 12. No two of these fields share a bit.
     let test = alpha
         .test
-        .map_or(0, |test| 1 << 9 | u16::from(test.function & 7) << 10);
-    blend | test
+        .map_or(0, |test| 0x0200 + (u16::from(test.function & 7) << 10));
+    blend + test
 }
 
 pub(crate) fn data(part: &ModelPart) -> Result<NiTriShapeData> {
