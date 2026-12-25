@@ -147,6 +147,12 @@ impl Settings {
         self.chosen.get(name).or_else(default)
     }
 
+    /// Whether somebody chose a value, also when it is that of the default.
+    #[must_use]
+    pub fn is_chosen(&self, name: &str) -> bool {
+        self.chosen.contains_key(name)
+    }
+
     /// A number that rises whenever a value comes into force. Who has to do something for a new
     /// value compares it with the last one that it saw.
     #[must_use]

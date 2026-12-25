@@ -2895,6 +2895,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvengine-input"
+version = "0.0.0"
+dependencies = [
+ "nvengine-settings",
+ "nvsim-core",
+]
+
+[[package]]
 name = "nvengine-loop"
 version = "0.0.0"
 dependencies = [

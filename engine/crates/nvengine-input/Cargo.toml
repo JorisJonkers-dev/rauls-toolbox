@@ -1,0 +1,18 @@
+[package]
+name = "nvengine-input"
+description = "From what a player presses to an action, and from an action to a command or a step in a menu"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[package.metadata.raul]
+role = "adapter"
+
+[dependencies]
+nvengine-settings = { path = "../nvengine-settings" }
+nvsim-core = { path = "../../../crates/nvsim-core" }
+
+[lints]
+workspace = true
