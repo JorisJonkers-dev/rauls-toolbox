@@ -15,10 +15,15 @@ bevy = { workspace = true, features = ["bevy_asset"] }
 # No other crate names it (docs/adr/0029-kira-for-engine-audio.md). Its default features would link the audio library of
 # the system.
 kira = { version = "0.12", default-features = false, features = ["mp3", "ogg", "pcm", "vorbis", "wav"] }
+nvbase-digest = { path = "../../../crates/nvbase-digest" }
+nvdata-records = { path = "../../../crates/nvdata-records" }
 nvdata-resolve = { path = "../../../crates/nvdata-resolve" }
+nvdata-vfs = { path = "../../../crates/nvdata-vfs" }
 nvengine-assets = { path = "../nvengine-assets" }
 nvengine-loop = { path = "../nvengine-loop" }
 nvengine-settings = { path = "../nvengine-settings" }
+nvengine-world = { path = "../nvengine-world" }
+nvsim-core = { path = "../../../crates/nvsim-core" }
 # What kira decodes with, in the same version and with the same features. Raise the two together.
 symphonia = { version = "0.6", default-features = false, features = ["mp3", "ogg", "pcm", "vorbis", "wav"] }
 tracing.workspace = true
@@ -26,6 +31,7 @@ tracing.workspace = true
 [dev-dependencies]
 mp3lame-encoder = "0.3"
 nvdata-testkit = { path = "../../../crates/nvdata-testkit" }
+nvsim-testkit = { path = "../../../crates/nvsim-testkit" }
 vorbis_rs = "0.5"
 
 [features]

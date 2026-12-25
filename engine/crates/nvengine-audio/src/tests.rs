@@ -3,6 +3,7 @@
 //! What the tests of this crate share, and those that need more than one of its files.
 
 mod files;
+mod forms;
 mod made;
 mod output;
 mod voices;

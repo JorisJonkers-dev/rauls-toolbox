@@ -19,6 +19,7 @@ mod decode;
 mod device;
 mod falloff;
 mod file;
+mod form;
 #[cfg(any(test, feature = "device"))]
 mod output;
 #[cfg(test)]
@@ -44,6 +45,7 @@ use nvengine_settings::{Settings, declare};
 pub use backend::{Ear, SoundBackend, Speaker, VoiceId, VoiceState};
 pub use falloff::{Falloff, STRAIGHT};
 pub use file::{Answer, EXTENSIONS, LARGEST, SHORT, SoundConverter, SoundFile, SoundFiles};
+pub use form::{SoundForm, SoundForms};
 pub use request::{Group, GroupRules, MOST_VOICES, Place, SoundRequest};
 pub use settings::{GROUP_VOLUMES, VOLUME, Volumes};
 pub use voices::{MOST_REPEATING, Sounds, Surroundings};

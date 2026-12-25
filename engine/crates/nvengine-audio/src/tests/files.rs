@@ -9,6 +9,7 @@ use bevy::app::App;
 use kira::sound::streaming::Decoder;
 use nvdata_testkit::TempDir;
 use nvdata_testkit::modfolder::ModFolder;
+use nvdata_testkit::rng::Rng;
 use nvengine_assets::{AssetPlugins, AssetReport, AssetSource, GameFiles, Layers};
 use nvengine_loop::LoopPlugins;
 
@@ -21,11 +22,8 @@ const RATE: u32 = 44_100;
 
 /// SYNTHETIC. Bytes that look like nothing, and are the same on every run.
 fn noise(seed: u32, length: usize) -> Vec<u8> {
-    let mut state = seed;
-    let next = || {
-        state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
-        state.to_le_bytes()[3]
-    };
+    let mut row = Rng::new(seed.into());
+    let next = || row.next_u64().to_le_bytes()[0];
     std::iter::repeat_with(next).take(length).collect()
 }
 

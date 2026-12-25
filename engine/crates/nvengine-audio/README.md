@@ -16,6 +16,7 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 | `VOLUME`, `GROUP_VOLUMES` | The volumes as settings, in percent |
 | `SoundBackend`, `Speaker` | The seam to what plays the sounds, and the resource with the one that is switched on. There is none at first. |
 | `SoundFiles` | The seam to the files, so that choosing the voices needs none |
+| `SoundForms` | The sounds that the plugins describe, and the request for each |
 | `SoundFile`, `SoundConverter` | A sound that was read, and what reads it for the loader of [nvengine-assets](../nvengine-assets) |
 
 ## Which sounds are heard
@@ -46,6 +47,24 @@ All of these are choices of this engine and say nothing about a game.
 ## A lasting sound
 
 Set `repeats` in the request. It plays until `Sounds::stop` gets the `VoiceId` that `Sounds::play` gave, until its place is gone, or until the game ends. It costs no voice while it is out of earshot.
+
+## Which file a sound is
+
+A script names a sound record of a plugin. `SoundForms::read` reads these records when a game begins, like the simulation reads its forms: of several plugins the last one counts, and a record that makes no sense is left out and told. `SoundForms::request` makes the request for one of them. What is known of the record, and from which page, is in [specs/records/sound.md](../../../specs/records/sound.md); the layout is in [nvdata-records](../../../crates/nvdata-records).
+
+| Of the record | Becomes |
+| --- | --- |
+| The file, below the folder `sound` | That file. When it is no file but a folder, one of the sound files that are straight in it, each as likely as the others and in the same row on every run |
+| The two distances and the curve | The falloff, in metres |
+| The static attenuation | How loud it is at its place |
+| The priority | The importance |
+| Loop | It repeats |
+| 2D | It is heard everywhere, also when something makes it |
+| Dialogue sound, menu sound | The group of the voices or of the interface, and without either that of the effects |
+
+The rest is read and has no effect yet: the shift of the frequency, play at random with its chance, the random location, the start at a random position, the start and stop time, the first and the last sample of a loop, the envelopes, the radius without direction, the low-frequency channel, the number for reverb, "environment ignored" and "mute when submerged".
+
+Much of this is a `[hypothesis]`: below which folder the file is, how a file of a folder is picked, what the curve and the sign of the attenuation mean, which priority wins, and which group a flag means. Each rule is in one place of `src/form.rs` or `src/falloff.rs`, with its claim next to it.
 
 ## Files
 
