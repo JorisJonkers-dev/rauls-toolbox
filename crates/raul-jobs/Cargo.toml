@@ -35,8 +35,9 @@ nvbase-time = { path = "../nvbase-time" }
 nvdata-pe = { path = "../nvdata-pe" }
 nvdiag-api = { path = "../nvdiag-api" }
 nvmod-api = { path = "../nvmod-api" }
-nvmod-catalog = { path = "../nvmod-catalog" }
+nvmod-install = { path = "../nvmod-install" }
 nvmod-instance = { path = "../nvmod-instance" }
+nvmod-catalog = { path = "../nvmod-catalog" }
 nvmod-tools = { path = "../nvmod-tools" }
 nvplay-contract = { path = "../nvplay-contract" }
 nvplay-install = { path = "../nvplay-install" }
@@ -44,6 +45,7 @@ raul-core = { path = "../raul-core" }
 raul-drivers = { path = "../raul-drivers" }
 raul-engine = { path = "../raul-engine" }
 raul-job = { path = "../raul-job" }
+raul-modlist = { path = "../raul-modlist" }
 schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -55,6 +57,7 @@ workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
 [dev-dependencies]
 insta.workspace = true
 lodwright-testkit = { path = "../lodwright-testkit" }
+nvbase-digest = { path = "../nvbase-digest" }
 nvdata-testkit = { path = "../nvdata-testkit" }
 nvmod-testkit = { path = "../nvmod-testkit" }
 nvplay-testkit = { path = "../nvplay-testkit" }

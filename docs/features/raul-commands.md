@@ -23,6 +23,7 @@ Partly built. The new `raul` is built from a registry of jobs ([ADR 0056](../adr
 | `raul instance` | [mo2-import.md](mo2-import.md), [undo-and-trash.md](undo-and-trash.md) |
 | `raul lod` | [lod-generation.md](lod-generation.md), [lod-inspection.md](lod-inspection.md) |
 | `raul logs` | [run-logs.md](run-logs.md) |
+| `raul modlist` | [mod-lists-and-collections.md](mod-lists-and-collections.md) |
 | `raul mods` | [mod-list-and-priority.md](mod-list-and-priority.md), [mod-install.md](mod-install.md), [downloads.md](downloads.md), [overwrite-folder.md](overwrite-folder.md) |
 | `raul picks` | [asset-groups-and-picks.md](asset-groups-and-picks.md) |
 | `raul play` | [launch-and-run.md](launch-and-run.md) |

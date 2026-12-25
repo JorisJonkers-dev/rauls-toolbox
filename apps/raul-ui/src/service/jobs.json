@@ -12262,6 +12262,2637 @@
         "window",
         "mcp"
       ],
+      "help": "Shows each Mod of a list whose installer asks something, and who answers it: the list, you, or nobody yet. --check compares the answers with the installers (exit code 1 when one does not fit). --mod shows the questions and the options of one Mod; with --choose or --answers it keeps your own answers for this Profile, and with --clear those of the list count again. No Mod is installed here: the answers count when the list is installed. A change is shown first and asks; --yes does not ask and --dry-run only shows.",
+      "name": "modlist_choices",
+      "outcome_schema": {
+        "$defs": {
+          "AnsweredBy": {
+            "description": "Who answers the installer of a Mod.",
+            "oneOf": [
+              {
+                "const": "list",
+                "description": "The list does.",
+                "type": "string"
+              },
+              {
+                "const": "person",
+                "description": "The person did, for this list and Profile.",
+                "type": "string"
+              },
+              {
+                "const": "installed",
+                "description": "The Mod is there, installed with other answers than those of the list.",
+                "type": "string"
+              },
+              {
+                "const": "nobody",
+                "description": "Nobody did: the installer asks when the Mod goes in.",
+                "type": "string"
+              }
+            ]
+          },
+          "ExploredGroup": {
+            "description": "One group of an explored step.",
+            "properties": {
+              "decided": {
+                "description": "Settled by the installer itself.",
+                "type": "boolean"
+              },
+              "id": {
+                "description": "The question id.",
+                "type": "string"
+              },
+              "missing": {
+                "description": "The options the list names that the installer lacks (for [`Source::Stale`]).",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "name": {
+                "description": "The group's name.",
+                "type": "string"
+              },
+              "one": {
+                "description": "At most one option.",
+                "type": "boolean"
+              },
+              "options": {
+                "description": "The options, in the installer's order.",
+                "items": {
+                  "$ref": "#/$defs/ExploredOption"
+                },
+                "type": "array"
+              },
+              "source": {
+                "$ref": "#/$defs/Source",
+                "description": "Where the chosen options come from."
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "one",
+              "decided",
+              "source",
+              "options"
+            ],
+            "type": "object"
+          },
+          "ExploredOption": {
+            "description": "One option of an explored group.",
+            "properties": {
+              "chosen": {
+                "description": "Whether it is chosen on this path.",
+                "type": "boolean"
+              },
+              "description": {
+                "description": "The author's description.",
+                "type": "string"
+              },
+              "image": {
+                "description": "The option's picture inside the archive.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lock": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Lock"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Locked by the list (chosen and kept), or ruled out by a locked option; with the reason."
+              },
+              "name": {
+                "description": "The option's name, as the installer spells it.",
+                "type": "string"
+              },
+              "usable": {
+                "description": "Whether it can be chosen.",
+                "type": "boolean"
+              },
+              "why": {
+                "description": "The list's word on it, when the list names it.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "description",
+              "usable",
+              "chosen"
+            ],
+            "type": "object"
+          },
+          "ExploredStep": {
+            "description": "One step of an explored installer.",
+            "properties": {
+              "groups": {
+                "description": "Its groups.",
+                "items": {
+                  "$ref": "#/$defs/ExploredGroup"
+                },
+                "type": "array"
+              },
+              "step": {
+                "description": "The step's name.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "step",
+              "groups"
+            ],
+            "type": "object"
+          },
+          "Lock": {
+            "description": "An option the list locks, or one that a locked option rules out, with the reason.",
+            "properties": {
+              "conflict": {
+                "description": "`false` for the locked option itself (shown chosen), `true` for one it rules out (shown not chosen).",
+                "type": "boolean"
+              },
+              "option": {
+                "description": "The option, as the installer spells it.",
+                "type": "string"
+              },
+              "reason": {
+                "description": "Why.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "option",
+              "reason",
+              "conflict"
+            ],
+            "type": "object"
+          },
+          "ModChoices": {
+            "description": "A Mod whose installer asks something.",
+            "properties": {
+              "answered_by": {
+                "$ref": "#/$defs/AnsweredBy",
+                "description": "Who answers its installer."
+              },
+              "archive": {
+                "description": "Its archive in the downloads folder.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "description": "Its name in the list, which the commands take.",
+                "type": "string"
+              },
+              "installed": {
+                "description": "Whether the Instance has the Mod.",
+                "type": "boolean"
+              },
+              "message": {
+                "description": "What the list says about the answers.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "name": {
+                "description": "The name of its folder in an Instance.",
+                "type": "string"
+              },
+              "problems": {
+                "description": "What is wrong with the answers. Only a check looks for it.",
+                "items": {
+                  "$ref": "#/$defs/Problem"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "answered_by",
+              "installed",
+              "problems"
+            ],
+            "type": "object"
+          },
+          "Problem": {
+            "description": "One thing that is wrong with the answers for an installer.",
+            "properties": {
+              "detail": {
+                "description": "What to tell a person.",
+                "type": "string"
+              },
+              "kind": {
+                "$ref": "#/$defs/ProblemKind",
+                "description": "What it is."
+              },
+              "question": {
+                "description": "The question that it is about.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "detail"
+            ],
+            "type": "object"
+          },
+          "ProblemKind": {
+            "description": "What is wrong with the answers for an installer.",
+            "oneOf": [
+              {
+                "const": "missing-option",
+                "description": "The installer has no such option any more.",
+                "type": "string"
+              },
+              {
+                "const": "unanswered",
+                "description": "The installer asks something that nobody answered.",
+                "type": "string"
+              },
+              {
+                "const": "refused",
+                "description": "The installer does not take the answers.",
+                "type": "string"
+              },
+              {
+                "const": "unreadable",
+                "description": "The archive or its installer cannot be read.",
+                "type": "string"
+              }
+            ]
+          },
+          "Source": {
+            "description": "Where the chosen options of an explored group come from.",
+            "oneOf": [
+              {
+                "const": "baked",
+                "description": "The list's choices answer it.",
+                "type": "string"
+              },
+              {
+                "const": "default",
+                "description": "The list does not answer it: the installer's own default (its ticked options).",
+                "type": "string"
+              },
+              {
+                "const": "stale",
+                "description": "The list answers it, but an option it names is not in the installer: the installer's default stands in.",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "The answers for the installers of a list.",
+        "properties": {
+          "changed": {
+            "description": "What changed.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "list": {
+            "description": "The name of the list.",
+            "type": "string"
+          },
+          "mods": {
+            "description": "The Mods whose installer asks something, or the one Mod that was asked for.",
+            "items": {
+              "$ref": "#/$defs/ModChoices"
+            },
+            "type": "array"
+          },
+          "profile": {
+            "description": "The Profile.",
+            "type": "string"
+          },
+          "steps": {
+            "description": "The questions of the one Mod, as they follow from the answers.",
+            "items": {
+              "$ref": "#/$defs/ExploredStep"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "list",
+          "profile",
+          "mods",
+          "steps"
+        ],
+        "title": "ListChoices",
+        "type": "object"
+      },
+      "page": "mod-lists-and-collections",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window"
+          ],
+          "help": "A file with your answers for the Mod, as an install keeps them.",
+          "kind": "path",
+          "long": "answers",
+          "name": "answers",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": false,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Compare the answers with the installers in the archives that are there.",
+          "kind": "switch",
+          "long": "check",
+          "name": "check",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": [],
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Your answer for the Mod: `Step/Group=Option`. Give it once for each option that you choose.",
+          "kind": "text",
+          "long": "choose",
+          "name": "choose",
+          "repeated": true,
+          "required": false
+        },
+        {
+          "default": false,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Drop your answers for the Mod, so those of the list count again.",
+          "kind": "switch",
+          "long": "clear",
+          "name": "clear",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window"
+          ],
+          "help": "Another downloads folder than `downloads` of the Instance.",
+          "kind": "path",
+          "long": "downloads",
+          "name": "downloads",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window"
+          ],
+          "help": "A file with the list, in the place of its name.",
+          "kind": "path",
+          "long": "file",
+          "name": "file",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the list, as `raul modlist list` shows it.",
+          "kind": "text",
+          "long": "list",
+          "name": "list",
+          "place": 1,
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "One Mod of the list, by its id: shows its questions, its options and what is chosen.",
+          "kind": "text",
+          "long": "mod",
+          "name": "mod",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+          "kind": "text",
+          "long": "profile",
+          "name": "profile",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "modlist",
+        "choices"
+      ],
+      "report": true,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `modlist choices` is asked.",
+        "properties": {
+          "answers": {
+            "default": null,
+            "description": "A file with your answers for the Mod, as an install keeps them.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "check": {
+            "default": false,
+            "description": "Compare the answers with the installers in the archives that are there.",
+            "type": "boolean"
+          },
+          "choose": {
+            "default": [],
+            "description": "Your answer for the Mod: `Step/Group=Option`. Give it once for each option that you choose.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "clear": {
+            "default": false,
+            "description": "Drop your answers for the Mod, so those of the list count again.",
+            "type": "boolean"
+          },
+          "downloads": {
+            "default": null,
+            "description": "Another downloads folder than `downloads` of the Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "file": {
+            "default": null,
+            "description": "A file with the list, in the place of its name.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "list": {
+            "default": null,
+            "description": "The name of the list, as `raul modlist list` shows it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mod": {
+            "default": null,
+            "description": "One Mod of the list, by its id: shows its questions, its options and what is chosen.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "profile": {
+            "default": null,
+            "description": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "title": "ChoicesRequest",
+        "type": "object"
+      },
+      "summary": "Show and change what the installers of a list's Mods are answered.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Writes the Mods of a Profile as a list that another person can install: their order, whether they are on, where each one came from and what its installer was answered. The list holds names, numbers and pages, and no file of a Mod. Without --output it prints the list. The Instance is only read. When the file is there already, the command says so and asks first; --yes does not ask and --dry-run only shows.",
+      "name": "modlist_export",
+      "outcome_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "A Profile as a list.",
+        "properties": {
+          "by_hand": {
+            "description": "The Mods that a person has to find, because nothing in the Instance says where they came from.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "damaged": {
+            "description": "The Mods whose installer was answered and whose answers cannot be read. The list has no answers for them.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "id": {
+            "description": "The name of the list.",
+            "type": "string"
+          },
+          "mods": {
+            "description": "How many Mods it names.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "profile": {
+            "description": "The Profile.",
+            "type": "string"
+          },
+          "text": {
+            "description": "The list, as the file holds it.",
+            "type": "string"
+          },
+          "written": {
+            "description": "The file that was written.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "profile",
+          "id",
+          "mods",
+          "by_hand",
+          "damaged",
+          "text"
+        ],
+        "title": "Exported",
+        "type": "object"
+      },
+      "page": "mod-lists-and-collections",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name that the commands take: small letters, digits and `-`. Without it, it is made from the name of the\nProfile.",
+          "kind": "text",
+          "long": "id",
+          "name": "id",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name for a person. Without it, the name of the Profile.",
+          "kind": "text",
+          "long": "name",
+          "name": "name",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of a list that the Profile was installed from. The new list keeps what it says about the choices of\ninstallers.",
+          "kind": "text",
+          "long": "notes",
+          "name": "notes",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window"
+          ],
+          "help": "The file to write. Without it, the command prints the list.",
+          "kind": "path",
+          "long": "output",
+          "name": "output",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+          "kind": "text",
+          "long": "profile",
+          "name": "profile",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "modlist",
+        "export"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `modlist export` is asked.",
+        "properties": {
+          "id": {
+            "default": null,
+            "description": "The name that the commands take: small letters, digits and `-`. Without it, it is made from the name of the\nProfile.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "default": null,
+            "description": "The name for a person. Without it, the name of the Profile.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notes": {
+            "default": null,
+            "description": "The name of a list that the Profile was installed from. The new list keeps what it says about the choices of\ninstallers.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "output": {
+            "default": null,
+            "description": "The file to write. Without it, the command prints the list.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "profile": {
+            "default": null,
+            "description": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "title": "ExportRequest",
+        "type": "object"
+      },
+      "summary": "Write a Profile as a Mod list.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Gets the archives of the Mods that a list names and a Profile lacks, and installs nothing. Raul downloads a file from an address that the list names with its checksum, and from Nexus Mods when you saved an API key (`raul account nexus-key set`) and your account has Premium. For every other file it names the page; --open opens those pages in the browser, 10 at a time. A file gets its name in the downloads folder only when it is whole and right, so the command can be stopped and run again. It shows what it would download and asks first; --yes does not ask and --dry-run only shows. Exit code 1 when a file did not come.",
+      "name": "modlist_fetch",
+      "outcome_schema": {
+        "$defs": {
+          "ByHand": {
+            "description": "A file that a person gets.",
+            "properties": {
+              "file": {
+                "description": "The name of the file there.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "how": {
+                "description": "What the list says about getting it.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "description": "The name of the Mod in the list.",
+                "type": "string"
+              },
+              "name": {
+                "description": "The name of its folder in an Instance.",
+                "type": "string"
+              },
+              "page": {
+                "description": "The page to open.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "why": {
+                "description": "Why Raul does not download it.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "why"
+            ],
+            "type": "object"
+          },
+          "Got": {
+            "description": "A file that Raul downloaded.",
+            "properties": {
+              "file": {
+                "description": "The name of the file in the downloads folder.",
+                "type": "string"
+              },
+              "id": {
+                "description": "The name of the Mod in the list.",
+                "type": "string"
+              },
+              "name": {
+                "description": "The name of its folder in an Instance.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "file"
+            ],
+            "type": "object"
+          },
+          "NotGot": {
+            "description": "A file that did not come.",
+            "properties": {
+              "id": {
+                "description": "The name of the Mod in the list.",
+                "type": "string"
+              },
+              "name": {
+                "description": "The name of its folder in an Instance.",
+                "type": "string"
+              },
+              "why": {
+                "description": "Why it did not.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "why"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "The archives of a list, and what is still missing.",
+        "properties": {
+          "by_hand": {
+            "description": "What a person gets.",
+            "items": {
+              "$ref": "#/$defs/ByHand"
+            },
+            "type": "array"
+          },
+          "downloads": {
+            "description": "The downloads folder.",
+            "type": "string"
+          },
+          "failed": {
+            "description": "What did not come.",
+            "items": {
+              "$ref": "#/$defs/NotGot"
+            },
+            "type": "array"
+          },
+          "got": {
+            "description": "What Raul downloaded. Each file was checked before it got its name.",
+            "items": {
+              "$ref": "#/$defs/Got"
+            },
+            "type": "array"
+          },
+          "list": {
+            "description": "The name of the list.",
+            "type": "string"
+          },
+          "opened": {
+            "description": "How many pages were opened in the browser.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "paused": {
+            "description": "Why the rest was left for a later run, when it was.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "profile": {
+            "description": "The Profile.",
+            "type": "string"
+          },
+          "there": {
+            "description": "The Mods of the list that the Profile lacks and whose archive was there already.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "list",
+          "profile",
+          "downloads",
+          "there",
+          "got",
+          "by_hand",
+          "failed",
+          "opened"
+        ],
+        "title": "ListFetched",
+        "type": "object"
+      },
+      "page": "mod-lists-and-collections",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window"
+          ],
+          "help": "Another downloads folder than `downloads` of the Instance.",
+          "kind": "path",
+          "long": "downloads",
+          "name": "downloads",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window"
+          ],
+          "help": "A file with the list, in the place of its name.",
+          "kind": "path",
+          "long": "file",
+          "name": "file",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "How many pages to open at once. Without it, 10.",
+          "kind": "integer",
+          "long": "limit",
+          "name": "limit",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the list, as `raul modlist list` shows it.",
+          "kind": "text",
+          "long": "list",
+          "name": "list",
+          "place": 1,
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Only the archive of this Mod of the list, by its id.",
+          "kind": "text",
+          "long": "only",
+          "name": "only",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": false,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Open the pages of the files that you get yourself in the browser.",
+          "kind": "switch",
+          "long": "open",
+          "name": "open",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+          "kind": "text",
+          "long": "profile",
+          "name": "profile",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "modlist",
+        "fetch"
+      ],
+      "report": true,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `modlist fetch` is asked.",
+        "properties": {
+          "downloads": {
+            "default": null,
+            "description": "Another downloads folder than `downloads` of the Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "file": {
+            "default": null,
+            "description": "A file with the list, in the place of its name.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "limit": {
+            "default": null,
+            "description": "How many pages to open at once. Without it, 10.",
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "list": {
+            "default": null,
+            "description": "The name of the list, as `raul modlist list` shows it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "only": {
+            "default": null,
+            "description": "Only the archive of this Mod of the list, by its id.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "open": {
+            "default": false,
+            "description": "Open the pages of the files that you get yourself in the browser.",
+            "type": "boolean"
+          },
+          "profile": {
+            "default": null,
+            "description": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "title": "FetchRequest",
+        "type": "object"
+      },
+      "summary": "Get the archives that a Profile lacks of a Mod list.",
+      "tool_set": "player"
+    },
+    {
+      "changes": false,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Lists the Mod lists that Raul carries, and those that `raul modlist nexus --save` saved on this machine. The first word of a line is the name that the other commands take.",
+      "name": "modlist_list",
+      "outcome_schema": {
+        "$defs": {
+          "ListLine": {
+            "description": "A list that this machine has.",
+            "properties": {
+              "bundled": {
+                "description": "Whether Raul carries it. The others were saved on this machine.",
+                "type": "boolean"
+              },
+              "id": {
+                "description": "The name that the commands take.",
+                "type": "string"
+              },
+              "mods": {
+                "description": "How many Mods it names.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "name": {
+                "description": "The name for a person.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "problem": {
+                "description": "Why the list cannot be read, when it cannot.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "mods",
+              "bundled"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "The lists that this machine has.",
+        "properties": {
+          "lists": {
+            "description": "The lists, those that Raul carries first.",
+            "items": {
+              "$ref": "#/$defs/ListLine"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "lists"
+        ],
+        "title": "Lists",
+        "type": "object"
+      },
+      "page": "mod-lists-and-collections",
+      "params": [],
+      "path": [
+        "modlist",
+        "list"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `modlist list` is asked: nothing.",
+        "title": "ListsRequest",
+        "type": "object"
+      },
+      "summary": "List the Mod lists that can be installed.",
+      "tool_set": "player"
+    },
+    {
+      "changes": false,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Names each plugin that an active plugin of the Profile needs and that is not there or not active. With a list it also says which Mod of the list brings it. The exit code is 1 when one is missing. It reads only.",
+      "name": "modlist_masters",
+      "outcome_schema": {
+        "$defs": {
+          "MissingMaster": {
+            "description": "A master that is not there.",
+            "properties": {
+              "brought_by": {
+                "description": "The Mod of the list that brings it.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "master": {
+                "description": "The plugin that is not there, or is not active.",
+                "type": "string"
+              },
+              "plugins": {
+                "description": "The active plugins that need it.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "master",
+              "plugins"
+            ],
+            "type": "object"
+          },
+          "PluginNeeds": {
+            "description": "A plugin and what it needs.",
+            "properties": {
+              "from": {
+                "description": "The Mod that it is from.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "masters": {
+                "description": "The plugins that must load before it.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "plugin": {
+                "description": "The plugin.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "plugin",
+              "masters"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What the plugins of a Profile need.",
+        "properties": {
+          "missing": {
+            "description": "What is not there.",
+            "items": {
+              "$ref": "#/$defs/MissingMaster"
+            },
+            "type": "array"
+          },
+          "plugins": {
+            "description": "The plugins that need others, in the Load order.",
+            "items": {
+              "$ref": "#/$defs/PluginNeeds"
+            },
+            "type": "array"
+          },
+          "profile": {
+            "description": "The Profile.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "profile",
+          "plugins",
+          "missing"
+        ],
+        "title": "Masters",
+        "type": "object"
+      },
+      "page": "mod-lists-and-collections",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window"
+          ],
+          "help": "A file with the list, in the place of its name.",
+          "kind": "path",
+          "long": "file",
+          "name": "file",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the list, as `raul modlist list` shows it.",
+          "kind": "text",
+          "long": "list",
+          "name": "list",
+          "place": 1,
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+          "kind": "text",
+          "long": "profile",
+          "name": "profile",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "modlist",
+        "masters"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `modlist plan` and `modlist masters` are asked.",
+        "properties": {
+          "file": {
+            "default": null,
+            "description": "A file with the list, in the place of its name.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "list": {
+            "default": null,
+            "description": "The name of the list, as `raul modlist list` shows it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "profile": {
+            "default": null,
+            "description": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "title": "ListOfProfileRequest",
+        "type": "object"
+      },
+      "summary": "Show which plugins wait for another one that is not there.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Asks Nexus Mods what a New Vegas collection holds and shows it. With --save the collection becomes a Mod list on this machine, which the other `raul modlist` commands take by its name; that is shown first and asks, --yes does not ask and --dry-run only shows. No file of a Mod is downloaded. An API key is not needed; when you saved one (`raul account nexus-key set`), it is sent along.",
+      "name": "modlist_nexus",
+      "outcome_schema": {
+        "$defs": {
+          "NexusFile": {
+            "description": "A file of a collection.",
+            "properties": {
+              "file_id": {
+                "description": "The number of the file, as text.",
+                "type": "string"
+              },
+              "mod": {
+                "description": "The name of the Mod.",
+                "type": "string"
+              },
+              "mod_id": {
+                "description": "The number of the Mod on Nexus Mods, as text.",
+                "type": "string"
+              },
+              "name": {
+                "description": "The name of the archive.",
+                "type": "string"
+              },
+              "optional": {
+                "description": "Whether the collection calls it optional. An optional Mod is switched off in the list.",
+                "type": "boolean"
+              },
+              "size": {
+                "description": "Its size in bytes.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "version": {
+                "description": "Its version.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "mod_id",
+              "file_id",
+              "mod",
+              "name",
+              "size",
+              "version",
+              "optional"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "A collection of Nexus Mods.",
+        "properties": {
+          "files": {
+            "description": "Its files, in the order in which they go in.",
+            "items": {
+              "$ref": "#/$defs/NexusFile"
+            },
+            "type": "array"
+          },
+          "id": {
+            "description": "The name that it has as a Mod list.",
+            "type": "string"
+          },
+          "name": {
+            "description": "The name for a person.",
+            "type": "string"
+          },
+          "revision": {
+            "description": "The revision.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "saved": {
+            "description": "Whether it is saved as a list.",
+            "type": "boolean"
+          },
+          "total_size": {
+            "description": "How large its files are together, in bytes.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "ttw": {
+            "description": "Whether it needs Tale of Two Wastelands.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "revision",
+          "total_size",
+          "ttw",
+          "files",
+          "saved"
+        ],
+        "title": "NexusCollection",
+        "type": "object"
+      },
+      "page": "mod-lists-and-collections",
+      "params": [
+        {
+          "default": false,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Switch on the Mods that the collection calls optional too, as a list beside the other one.",
+          "kind": "switch",
+          "long": "all-enabled",
+          "name": "all_enabled",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The address of the collection: `https://www.nexusmods.com/newvegas/collections/<name>`, with `/revisions/<n>`\nfor one revision.",
+          "kind": "text",
+          "long": "link",
+          "name": "link",
+          "place": 1,
+          "repeated": false,
+          "required": true
+        },
+        {
+          "default": false,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Save it as a Mod list, so the other commands take its name.",
+          "kind": "switch",
+          "long": "save",
+          "name": "save",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "modlist",
+        "nexus"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `modlist nexus` is asked.",
+        "properties": {
+          "all_enabled": {
+            "default": false,
+            "description": "Switch on the Mods that the collection calls optional too, as a list beside the other one.",
+            "type": "boolean"
+          },
+          "link": {
+            "description": "The address of the collection: `https://www.nexusmods.com/newvegas/collections/<name>`, with `/revisions/<n>`\nfor one revision.",
+            "type": "string"
+          },
+          "save": {
+            "default": false,
+            "description": "Save it as a Mod list, so the other commands take its name.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "link"
+        ],
+        "title": "NexusRequest",
+        "type": "object"
+      },
+      "summary": "Read a collection of Nexus Mods as a Mod list.",
+      "tool_set": "player"
+    },
+    {
+      "changes": false,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Compares a Mod list with a Profile: which of its Mods are there, which are not, and the page or the address of each one that is not. It reads only and asks no server.",
+      "name": "modlist_plan",
+      "outcome_schema": {
+        "$defs": {
+          "Counts": {
+            "description": "How many Mods are in each state.",
+            "properties": {
+              "missing": {
+                "description": "Missing.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "present": {
+                "description": "Present in the Instance.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "skipped": {
+                "description": "Switched off by the list.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "present",
+              "missing",
+              "skipped"
+            ],
+            "type": "object"
+          },
+          "Get": {
+            "description": "Where a Mod comes from.",
+            "properties": {
+              "file_id": {
+                "description": "The number of the file at Nexus Mods, as text.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "file_name": {
+                "description": "The name of the archive.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "how": {
+                "$ref": "#/$defs/GetKind",
+                "description": "Which way it is got."
+              },
+              "maker": {
+                "description": "The Component or the add-on that makes it.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "note": {
+                "description": "What to know before.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "page": {
+                "description": "The page or the address to open.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "size": {
+                "description": "Its size in bytes.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "how"
+            ],
+            "type": "object"
+          },
+          "GetKind": {
+            "description": "Which way a Mod is got.",
+            "oneOf": [
+              {
+                "const": "nexus",
+                "description": "From Nexus Mods.",
+                "type": "string"
+              },
+              {
+                "const": "link",
+                "description": "From an address.",
+                "type": "string"
+              },
+              {
+                "const": "manual",
+                "description": "The person has to find it.",
+                "type": "string"
+              },
+              {
+                "const": "tool",
+                "description": "A Component makes it from the game files of the person.",
+                "type": "string"
+              },
+              {
+                "const": "generated",
+                "description": "A Component makes it when the other Mods are in.",
+                "type": "string"
+              },
+              {
+                "const": "addon",
+                "description": "Raul makes it.",
+                "type": "string"
+              }
+            ]
+          },
+          "PlannedMod": {
+            "description": "A Mod of a list, and whether the Profile has it.",
+            "properties": {
+              "choices": {
+                "description": "Whether the list answers the questions of its installer.",
+                "type": "boolean"
+              },
+              "enabled": {
+                "description": "Whether the list wants it. One that it does not want is listed with the reason.",
+                "type": "boolean"
+              },
+              "get": {
+                "$ref": "#/$defs/Get",
+                "description": "Where it comes from."
+              },
+              "group": {
+                "description": "The heading that it stands under.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "how": {
+                "description": "What a person does to get it, in the words of the list.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "description": "Its name in the list, which the commands take.",
+                "type": "string"
+              },
+              "name": {
+                "description": "The name of its folder in an Instance.",
+                "type": "string"
+              },
+              "position": {
+                "description": "Its place in the list. 1 goes in first and loses every file conflict.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "state": {
+                "$ref": "#/$defs/State",
+                "description": "Whether the Profile has it."
+              },
+              "version": {
+                "description": "Its version.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "why_off": {
+                "description": "Why the list does not want it.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "state",
+              "position",
+              "id",
+              "name",
+              "enabled",
+              "get",
+              "choices"
+            ],
+            "type": "object"
+          },
+          "State": {
+            "description": "Where one Mod stands.",
+            "oneOf": [
+              {
+                "const": "present",
+                "description": "The Instance already has it.",
+                "type": "string"
+              },
+              {
+                "const": "missing",
+                "description": "The Instance lacks it and the list wants it.",
+                "type": "string"
+              },
+              {
+                "const": "skipped",
+                "description": "The list switches it off, so nothing is needed.",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "What a Profile has and lacks of a list.",
+        "properties": {
+          "counts": {
+            "$ref": "#/$defs/Counts",
+            "description": "How many Mods are in each state."
+          },
+          "list": {
+            "description": "The name of the list.",
+            "type": "string"
+          },
+          "mods": {
+            "description": "The Mods, in the order in which they go in.",
+            "items": {
+              "$ref": "#/$defs/PlannedMod"
+            },
+            "type": "array"
+          },
+          "profile": {
+            "description": "The Profile.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "list",
+          "profile",
+          "counts",
+          "mods"
+        ],
+        "title": "ListPlan",
+        "type": "object"
+      },
+      "page": "mod-lists-and-collections",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window"
+          ],
+          "help": "A file with the list, in the place of its name.",
+          "kind": "path",
+          "long": "file",
+          "name": "file",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the list, as `raul modlist list` shows it.",
+          "kind": "text",
+          "long": "list",
+          "name": "list",
+          "place": 1,
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+          "kind": "text",
+          "long": "profile",
+          "name": "profile",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "modlist",
+        "plan"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `modlist plan` and `modlist masters` are asked.",
+        "properties": {
+          "file": {
+            "default": null,
+            "description": "A file with the list, in the place of its name.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "list": {
+            "default": null,
+            "description": "The name of the list, as `raul modlist list` shows it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "profile": {
+            "default": null,
+            "description": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "title": "ListOfProfileRequest",
+        "type": "object"
+      },
+      "summary": "Show which Mods of a list a Profile has, and where to get the others.",
+      "tool_set": "player"
+    },
+    {
+      "changes": false,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Shows the Mods of a list in the order in which they go in, and what the list needs. With --json it also says where each one comes from. It reads only.",
+      "name": "modlist_show",
+      "outcome_schema": {
+        "$defs": {
+          "Get": {
+            "description": "Where a Mod comes from.",
+            "properties": {
+              "file_id": {
+                "description": "The number of the file at Nexus Mods, as text.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "file_name": {
+                "description": "The name of the archive.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "how": {
+                "$ref": "#/$defs/GetKind",
+                "description": "Which way it is got."
+              },
+              "maker": {
+                "description": "The Component or the add-on that makes it.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "note": {
+                "description": "What to know before.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "page": {
+                "description": "The page or the address to open.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "size": {
+                "description": "Its size in bytes.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "how"
+            ],
+            "type": "object"
+          },
+          "GetKind": {
+            "description": "Which way a Mod is got.",
+            "oneOf": [
+              {
+                "const": "nexus",
+                "description": "From Nexus Mods.",
+                "type": "string"
+              },
+              {
+                "const": "link",
+                "description": "From an address.",
+                "type": "string"
+              },
+              {
+                "const": "manual",
+                "description": "The person has to find it.",
+                "type": "string"
+              },
+              {
+                "const": "tool",
+                "description": "A Component makes it from the game files of the person.",
+                "type": "string"
+              },
+              {
+                "const": "generated",
+                "description": "A Component makes it when the other Mods are in.",
+                "type": "string"
+              },
+              {
+                "const": "addon",
+                "description": "Raul makes it.",
+                "type": "string"
+              }
+            ]
+          },
+          "ListedMod": {
+            "description": "A Mod of a list.",
+            "properties": {
+              "choices": {
+                "description": "Whether the list answers the questions of its installer.",
+                "type": "boolean"
+              },
+              "enabled": {
+                "description": "Whether the list wants it. One that it does not want is listed with the reason.",
+                "type": "boolean"
+              },
+              "get": {
+                "$ref": "#/$defs/Get",
+                "description": "Where it comes from."
+              },
+              "group": {
+                "description": "The heading that it stands under.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "how": {
+                "description": "What a person does to get it, in the words of the list.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "description": "Its name in the list, which the commands take.",
+                "type": "string"
+              },
+              "name": {
+                "description": "The name of its folder in an Instance.",
+                "type": "string"
+              },
+              "position": {
+                "description": "Its place in the list. 1 goes in first and loses every file conflict.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "version": {
+                "description": "Its version.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "why_off": {
+                "description": "Why the list does not want it.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "position",
+              "id",
+              "name",
+              "enabled",
+              "get",
+              "choices"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "A list of Mods.",
+        "properties": {
+          "description": {
+            "description": "What the list is.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "The name that the commands take.",
+            "type": "string"
+          },
+          "mods": {
+            "description": "The Mods, in the order in which they go in.",
+            "items": {
+              "$ref": "#/$defs/ListedMod"
+            },
+            "type": "array"
+          },
+          "name": {
+            "description": "The name for a person.",
+            "type": "string"
+          },
+          "requires": {
+            "description": "The games that a person must own: `fnv` and `fo3`.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "ttw": {
+            "description": "Whether the list needs Tale of Two Wastelands.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "ttw",
+          "requires",
+          "mods"
+        ],
+        "title": "ListShown",
+        "type": "object"
+      },
+      "page": "mod-lists-and-collections",
+      "params": [
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window"
+          ],
+          "help": "A file with the list, in the place of its name.",
+          "kind": "path",
+          "long": "file",
+          "name": "file",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the list, as `raul modlist list` shows it.",
+          "kind": "text",
+          "long": "list",
+          "name": "list",
+          "place": 1,
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "modlist",
+        "show"
+      ],
+      "report": false,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `modlist show` is asked.",
+        "properties": {
+          "file": {
+            "default": null,
+            "description": "A file with the list, in the place of its name.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "list": {
+            "default": null,
+            "description": "The name of the list, as `raul modlist list` shows it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "title": "ShowRequest",
+        "type": "object"
+      },
+      "summary": "Show what a Mod list holds.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
+      "help": "Watches the downloads folder of your browser and copies each archive that the list names and the Profile lacks into the downloads folder of the Instance. An archive is known by its checksum, its name, the number of its page or its size; one that differs from what the list says is not taken, and the command says why (exit code 1). Your own file stays where it is. It ends when nothing is missing any more, or with Ctrl-C; --once takes what is there now and ends. It shows what it would do and asks first; --yes does not ask and --dry-run only shows. It installs nothing.",
+      "name": "modlist_watch",
+      "outcome_schema": {
+        "$defs": {
+          "ByHand": {
+            "description": "A file that a person gets.",
+            "properties": {
+              "file": {
+                "description": "The name of the file there.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "how": {
+                "description": "What the list says about getting it.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "description": "The name of the Mod in the list.",
+                "type": "string"
+              },
+              "name": {
+                "description": "The name of its folder in an Instance.",
+                "type": "string"
+              },
+              "page": {
+                "description": "The page to open.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "why": {
+                "description": "Why Raul does not download it.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "why"
+            ],
+            "type": "object"
+          },
+          "Got": {
+            "description": "A file that Raul downloaded.",
+            "properties": {
+              "file": {
+                "description": "The name of the file in the downloads folder.",
+                "type": "string"
+              },
+              "id": {
+                "description": "The name of the Mod in the list.",
+                "type": "string"
+              },
+              "name": {
+                "description": "The name of its folder in an Instance.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "file"
+            ],
+            "type": "object"
+          },
+          "NotGot": {
+            "description": "A file that did not come.",
+            "properties": {
+              "id": {
+                "description": "The name of the Mod in the list.",
+                "type": "string"
+              },
+              "name": {
+                "description": "The name of its folder in an Instance.",
+                "type": "string"
+              },
+              "why": {
+                "description": "Why it did not.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "why"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "The archives that were taken over, and what is still missing.",
+        "properties": {
+          "downloads": {
+            "description": "The downloads folder that the archives were copied into.",
+            "type": "string"
+          },
+          "folders": {
+            "description": "The folders that were watched.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "got": {
+            "description": "The archives that were taken over.",
+            "items": {
+              "$ref": "#/$defs/Got"
+            },
+            "type": "array"
+          },
+          "list": {
+            "description": "The name of the list.",
+            "type": "string"
+          },
+          "profile": {
+            "description": "The Profile.",
+            "type": "string"
+          },
+          "refused": {
+            "description": "Files that look like an archive of the list and were not taken, and why.",
+            "items": {
+              "$ref": "#/$defs/NotGot"
+            },
+            "type": "array"
+          },
+          "waiting": {
+            "description": "What is still missing.",
+            "items": {
+              "$ref": "#/$defs/ByHand"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "list",
+          "profile",
+          "downloads",
+          "folders",
+          "got",
+          "refused",
+          "waiting"
+        ],
+        "title": "ListWatched",
+        "type": "object"
+      },
+      "page": "mod-lists-and-collections",
+      "params": [
+        {
+          "default": [],
+          "faces": [
+            "cli",
+            "window"
+          ],
+          "help": "Look in this folder too, besides those of your browser.",
+          "kind": "path",
+          "long": "also",
+          "name": "also",
+          "repeated": true,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window"
+          ],
+          "help": "Another downloads folder than `downloads` of the Instance. The archives are copied into it.",
+          "kind": "path",
+          "long": "downloads",
+          "name": "downloads",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window"
+          ],
+          "help": "A file with the list, in the place of its name.",
+          "kind": "path",
+          "long": "file",
+          "name": "file",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Instance. Without it, the current Instance.",
+          "kind": "text",
+          "long": "instance",
+          "name": "instance",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the list, as `raul modlist list` shows it.",
+          "kind": "text",
+          "long": "list",
+          "name": "list",
+          "place": 1,
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": false,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Take what is there now, and stop.",
+          "kind": "switch",
+          "long": "once",
+          "name": "once",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": null,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+          "kind": "text",
+          "long": "profile",
+          "name": "profile",
+          "repeated": false,
+          "required": false
+        },
+        {
+          "default": false,
+          "faces": [
+            "cli",
+            "window",
+            "mcp"
+          ],
+          "help": "Take what is there already too, not only what comes from now on.",
+          "kind": "switch",
+          "long": "scan-existing",
+          "name": "scan_existing",
+          "repeated": false,
+          "required": false
+        }
+      ],
+      "path": [
+        "modlist",
+        "watch"
+      ],
+      "report": true,
+      "request_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "What `modlist watch` is asked.",
+        "properties": {
+          "also": {
+            "default": [],
+            "description": "Look in this folder too, besides those of your browser.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "downloads": {
+            "default": null,
+            "description": "Another downloads folder than `downloads` of the Instance. The archives are copied into it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "file": {
+            "default": null,
+            "description": "A file with the list, in the place of its name.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "instance": {
+            "default": null,
+            "description": "The name of the Instance. Without it, the current Instance.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "list": {
+            "default": null,
+            "description": "The name of the list, as `raul modlist list` shows it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "once": {
+            "default": false,
+            "description": "Take what is there now, and stop.",
+            "type": "boolean"
+          },
+          "profile": {
+            "default": null,
+            "description": "The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scan_existing": {
+            "default": false,
+            "description": "Take what is there already too, not only what comes from now on.",
+            "type": "boolean"
+          }
+        },
+        "title": "WatchRequest",
+        "type": "object"
+      },
+      "summary": "Take over the archives of a Mod list as you download them.",
+      "tool_set": "player"
+    },
+    {
+      "changes": true,
+      "faces": [
+        "cli",
+        "window",
+        "mcp"
+      ],
       "help": "Adds a line to the Mod list of a Profile for a Mod that is installed and not listed there. The Mod is listed disabled unless --enabled is given, at the bottom unless a place is given. Nothing else changes. The command shows what it would change and asks first; --yes does not ask and --dry-run only shows. One undo takes the change back.",
       "name": "mods_adopt",
       "outcome_schema": {

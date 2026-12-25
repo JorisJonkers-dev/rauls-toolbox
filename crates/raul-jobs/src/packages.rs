@@ -19,6 +19,9 @@ mod requests;
 mod tests;
 mod undo;
 
+pub(crate) use install::some_of;
+pub(crate) use requests::answers;
+
 const PAGE: &str = "mod-install";
 const DOWNLOADS: &str = "downloads";
 const OVERWRITE: &str = "overwrite-folder";

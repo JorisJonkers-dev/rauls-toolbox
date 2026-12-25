@@ -33,7 +33,7 @@ const QUESTIONS: &str = "When the installer of the Mod asks something, nothing i
 listed (exit code 2): answer them with --choose or --answers.";
 
 /// The first names of `all`, and how many more there are.
-pub(super) fn some_of(all: &[String]) -> String {
+pub(crate) fn some_of(all: &[String]) -> String {
     let named = all.iter().take(NAMED).cloned().collect::<Vec<_>>();
     match all.len() - named.len() {
         0 => named.join(", "),

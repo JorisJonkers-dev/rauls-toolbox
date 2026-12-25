@@ -24,7 +24,7 @@ One line per page, sorted by title.
 - [Instances and profiles](profiles.md): make an Instance from a game copy, then make, list, copy, rename, delete and select its Profiles, and choose what it runs on.
 - [Ledger of ported pieces](ledger.md): record every piece taken from another project, and check the record against the repository.
 - [Load order sorting](load-order-sorting.md): sort the plugins of a Profile by the masterlist, with no limit on their number.
-- [Mod lists and Nexus collections](mod-lists-and-collections.md): read, plan, export, fetch and install a Mod list, and read a Nexus collection as one (`raul-legacy modlist`, `raul-legacy nexus key`).
+- [Mod lists and Nexus collections](mod-lists-and-collections.md): read, plan and export a Mod list or a Nexus collection and get its archives with `raul modlist`, and install one with the old `raul-legacy modlist`.
 - [Names in an archive](archive-names.md): one rule spells the path of every file of a BSA archive, in every reader of `nvdata-bsa`, and `get_bsa_file_sizes` reads through the same reader.
 - [Overwrite and sweep](overwrite-folder.md): take what a program wrote into the Staging tree into the Overwrite folder, then keep it, give it to a Mod or delete it.
 - [Pinned tools](pinned-tools.md): list, fetch, verify, trust and run the external tools and data files that `tools.lock.toml` pins, each checked by SHA-256, with `raul tools`; make the small add-on Mods of Raul with `raul addons`.

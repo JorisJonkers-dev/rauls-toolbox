@@ -22,7 +22,7 @@ pub(super) fn refused(why: impl Into<String>) -> JobError {
 
 /// The answers of a request: those of the file, and over them those given one by one. Two answers to the same
 /// question are two chosen options.
-pub(super) fn answers(file: Option<&Path>, chosen: &[String]) -> Result<Answers, JobError> {
+pub(crate) fn answers(file: Option<&Path>, chosen: &[String]) -> Result<Answers, JobError> {
     let mut given = Answers::new();
     for choice in chosen {
         let Some((question, option)) = choice.split_once('=') else {

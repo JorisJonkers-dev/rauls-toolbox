@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! A [`Transport`] over the [`Fetcher`] that the program hands in, for the requests that only read.
+//! A [`Transport`] over the [`Fetcher`] that the program hands in.
 //!
-//! A [`Fetcher`] gives a file and no headers, so an answer has none here, and [`super::RateLimit`] stays unknown. It
-//! sends no body either: the collections of Nexus are asked for with a `POST` and need another transport.
+//! A [`Fetcher`] gives a file and no headers, so an answer has none here, and [`super::RateLimit`] stays unknown.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use nvbase_fetch::{BadHeader, BadUrl, FetchError, FetchRequest, Fetcher, Header, TempFile};
+use nvbase_fetch::{
+    BadBody, BadHeader, BadUrl, Body, FetchError, FetchRequest, Fetcher, Header, TempFile,
+};
 use nvbase_jobs::{CancelToken, NoProgress};
 
 use super::client::{Request, Response, Transport, TransportError};
@@ -75,11 +76,6 @@ impl Drop for PrivateFolder {
 
 impl Transport for FetchedTransport<'_> {
     fn send(&self, request: &Request) -> Result<Response, TransportError> {
-        if request.body.is_some() {
-            return Err(TransportError(
-                "a request with a body cannot be sent this way".to_owned(),
-            ));
-        }
         let url = request
             .url
             .parse()
@@ -90,6 +86,12 @@ impl Transport for FetchedTransport<'_> {
                 Header::new(&header.name, &header.value)
                     .map_err(|error: BadHeader| TransportError(error.to_string()))?,
             );
+        }
+        if let Some(body) = &request.body {
+            // The one body that Raul sends is the question about a collection, which changes nothing.
+            let body =
+                Body::new(body.as_str()).map_err(|e: BadBody| TransportError(e.to_string()))?;
+            asked.body = Some(body.repeatable());
         }
         let kept = |error: std::io::Error| {
             TransportError(format!("the answer cannot be kept for a moment: {error}"))
@@ -155,15 +157,22 @@ mod tests {
     }
 
     #[test]
-    fn a_request_with_a_body_is_not_sent() {
-        let script = ScriptedFetcher::default();
+    fn the_body_of_a_request_is_sent_and_a_failure_does_not_repeat_it() {
+        let script = ScriptedFetcher::new([
+            Step::file("{}"),
+            Step::Fails(FetchError::Offline("no route".into())),
+        ]);
         let request = Request {
             url: "https://example.invalid/".to_owned(),
             headers: Vec::new(),
-            body: Some("{}".to_owned()),
+            body: Some("a made-up question".to_owned()),
         };
-        assert!(FetchedTransport::new(&script).send(&request).is_err());
-        assert_eq!(script.asked().len(), 0);
+        let transport = FetchedTransport::new(&script);
+        assert_eq!(transport.send(&request).unwrap().status, 200);
+        let asked = script.asked();
+        assert_eq!(asked[0].body.as_ref().unwrap().text(), "a made-up question");
+        let why = transport.send(&request).unwrap_err().to_string();
+        assert!(!why.contains("made-up"), "{why}");
     }
 
     #[test]

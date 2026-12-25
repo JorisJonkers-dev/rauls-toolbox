@@ -2705,6 +2705,585 @@ export interface LogsOutcome {
   unreadable: LogsOutcomeUnreadable[]
 }
 
+/** What `modlist choices` is asked. */
+export interface ModlistChoicesRequest {
+  /** A file with your answers for the Mod, as an install keeps them. */
+  answers?: string | null
+  /** Compare the answers with the installers in the archives that are there. */
+  check?: boolean
+  /** Your answer for the Mod: `Step/Group=Option`. Give it once for each option that you choose. */
+  choose?: string[]
+  /** Drop your answers for the Mod, so those of the list count again. */
+  clear?: boolean
+  /** Another downloads folder than `downloads` of the Instance. */
+  downloads?: string | null
+  /** A file with the list, in the place of its name. */
+  file?: string | null
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The name of the list, as `raul modlist list` shows it. */
+  list?: string | null
+  /** One Mod of the list, by its id: shows its questions, its options and what is chosen. */
+  mod?: string | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** Who answers the installer of a Mod. */
+export type ModlistChoicesOutcomeAnsweredBy = 'list' | 'person' | 'installed' | 'nobody'
+
+/** One group of an explored step. */
+export interface ModlistChoicesOutcomeExploredGroup {
+  /** Settled by the installer itself. */
+  decided: boolean
+  /** The question id. */
+  id: string
+  /** The options the list names that the installer lacks (for [`Source::Stale`]). */
+  missing?: string[]
+  /** The group's name. */
+  name: string
+  /** At most one option. */
+  one: boolean
+  /** The options, in the installer's order. */
+  options: ModlistChoicesOutcomeExploredOption[]
+  /** Where the chosen options come from. */
+  source: ModlistChoicesOutcomeSource
+}
+
+/** One option of an explored group. */
+export interface ModlistChoicesOutcomeExploredOption {
+  /** Whether it is chosen on this path. */
+  chosen: boolean
+  /** The author's description. */
+  description: string
+  /** The option's picture inside the archive. */
+  image?: string | null
+  /** Locked by the list (chosen and kept), or ruled out by a locked option; with the reason. */
+  lock?: ModlistChoicesOutcomeLock | null
+  /** The option's name, as the installer spells it. */
+  name: string
+  /** Whether it can be chosen. */
+  usable: boolean
+  /** The list's word on it, when the list names it. */
+  why?: string | null
+}
+
+/** One step of an explored installer. */
+export interface ModlistChoicesOutcomeExploredStep {
+  /** Its groups. */
+  groups: ModlistChoicesOutcomeExploredGroup[]
+  /** The step's name. */
+  step: string
+}
+
+/** An option the list locks, or one that a locked option rules out, with the reason. */
+export interface ModlistChoicesOutcomeLock {
+  /** `false` for the locked option itself (shown chosen), `true` for one it rules out (shown not chosen). */
+  conflict: boolean
+  /** The option, as the installer spells it. */
+  option: string
+  /** Why. */
+  reason: string
+}
+
+/** A Mod whose installer asks something. */
+export interface ModlistChoicesOutcomeModChoices {
+  /** Who answers its installer. */
+  answered_by: ModlistChoicesOutcomeAnsweredBy
+  /** Its archive in the downloads folder. */
+  archive?: string | null
+  /** Its name in the list, which the commands take. */
+  id: string
+  /** Whether the Instance has the Mod. */
+  installed: boolean
+  /** What the list says about the answers. */
+  message?: string | null
+  /** The name of its folder in an Instance. */
+  name: string
+  /** What is wrong with the answers. Only a check looks for it. */
+  problems: ModlistChoicesOutcomeProblem[]
+}
+
+/** One thing that is wrong with the answers for an installer. */
+export interface ModlistChoicesOutcomeProblem {
+  /** What to tell a person. */
+  detail: string
+  /** What it is. */
+  kind: ModlistChoicesOutcomeProblemKind
+  /** The question that it is about. */
+  question?: string | null
+}
+
+/** What is wrong with the answers for an installer. */
+export type ModlistChoicesOutcomeProblemKind = 'missing-option' | 'unanswered' | 'refused' | 'unreadable'
+
+/** Where the chosen options of an explored group come from. */
+export type ModlistChoicesOutcomeSource = 'baked' | 'default' | 'stale'
+
+/** The answers for the installers of a list. */
+export interface ModlistChoicesOutcome {
+  /** What changed. */
+  changed?: string | null
+  /** The name of the list. */
+  list: string
+  /** The Mods whose installer asks something, or the one Mod that was asked for. */
+  mods: ModlistChoicesOutcomeModChoices[]
+  /** The Profile. */
+  profile: string
+  /** The questions of the one Mod, as they follow from the answers. */
+  steps: ModlistChoicesOutcomeExploredStep[]
+}
+
+/** What `modlist export` is asked. */
+export interface ModlistExportRequest {
+  /** The name that the commands take: small letters, digits and `-`. Without it, it is made from the name of the Profile. */
+  id?: string | null
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The name for a person. Without it, the name of the Profile. */
+  name?: string | null
+  /** The name of a list that the Profile was installed from. The new list keeps what it says about the choices of installers. */
+  notes?: string | null
+  /** The file to write. Without it, the command prints the list. */
+  output?: string | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** A Profile as a list. */
+export interface ModlistExportOutcome {
+  /** The Mods that a person has to find, because nothing in the Instance says where they came from. */
+  by_hand: string[]
+  /** The Mods whose installer was answered and whose answers cannot be read. The list has no answers for them. */
+  damaged: string[]
+  /** The name of the list. */
+  id: string
+  /** How many Mods it names. */
+  mods: number
+  /** The Profile. */
+  profile: string
+  /** The list, as the file holds it. */
+  text: string
+  /** The file that was written. */
+  written?: string | null
+}
+
+/** What `modlist fetch` is asked. */
+export interface ModlistFetchRequest {
+  /** Another downloads folder than `downloads` of the Instance. */
+  downloads?: string | null
+  /** A file with the list, in the place of its name. */
+  file?: string | null
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** How many pages to open at once. Without it, 10. */
+  limit?: number | null
+  /** The name of the list, as `raul modlist list` shows it. */
+  list?: string | null
+  /** Only the archive of this Mod of the list, by its id. */
+  only?: string | null
+  /** Open the pages of the files that you get yourself in the browser. */
+  open?: boolean
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** A file that a person gets. */
+export interface ModlistFetchOutcomeByHand {
+  /** The name of the file there. */
+  file?: string | null
+  /** What the list says about getting it. */
+  how?: string | null
+  /** The name of the Mod in the list. */
+  id: string
+  /** The name of its folder in an Instance. */
+  name: string
+  /** The page to open. */
+  page?: string | null
+  /** Why Raul does not download it. */
+  why: string
+}
+
+/** A file that Raul downloaded. */
+export interface ModlistFetchOutcomeGot {
+  /** The name of the file in the downloads folder. */
+  file: string
+  /** The name of the Mod in the list. */
+  id: string
+  /** The name of its folder in an Instance. */
+  name: string
+}
+
+/** A file that did not come. */
+export interface ModlistFetchOutcomeNotGot {
+  /** The name of the Mod in the list. */
+  id: string
+  /** The name of its folder in an Instance. */
+  name: string
+  /** Why it did not. */
+  why: string
+}
+
+/** The archives of a list, and what is still missing. */
+export interface ModlistFetchOutcome {
+  /** What a person gets. */
+  by_hand: ModlistFetchOutcomeByHand[]
+  /** The downloads folder. */
+  downloads: string
+  /** What did not come. */
+  failed: ModlistFetchOutcomeNotGot[]
+  /** What Raul downloaded. Each file was checked before it got its name. */
+  got: ModlistFetchOutcomeGot[]
+  /** The name of the list. */
+  list: string
+  /** How many pages were opened in the browser. */
+  opened: number
+  /** Why the rest was left for a later run, when it was. */
+  paused?: string | null
+  /** The Profile. */
+  profile: string
+  /** The Mods of the list that the Profile lacks and whose archive was there already. */
+  there: string[]
+}
+
+/** What `modlist list` is asked: nothing. */
+export type ModlistListRequest = Record<string, never>
+
+/** A list that this machine has. */
+export interface ModlistListOutcomeListLine {
+  /** Whether Raul carries it. The others were saved on this machine. */
+  bundled: boolean
+  /** The name that the commands take. */
+  id: string
+  /** How many Mods it names. */
+  mods: number
+  /** The name for a person. */
+  name?: string | null
+  /** Why the list cannot be read, when it cannot. */
+  problem?: string | null
+}
+
+/** The lists that this machine has. */
+export interface ModlistListOutcome {
+  /** The lists, those that Raul carries first. */
+  lists: ModlistListOutcomeListLine[]
+}
+
+/** What `modlist plan` and `modlist masters` are asked. */
+export interface ModlistMastersRequest {
+  /** A file with the list, in the place of its name. */
+  file?: string | null
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The name of the list, as `raul modlist list` shows it. */
+  list?: string | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** A master that is not there. */
+export interface ModlistMastersOutcomeMissingMaster {
+  /** The Mod of the list that brings it. */
+  brought_by?: string | null
+  /** The plugin that is not there, or is not active. */
+  master: string
+  /** The active plugins that need it. */
+  plugins: string[]
+}
+
+/** A plugin and what it needs. */
+export interface ModlistMastersOutcomePluginNeeds {
+  /** The Mod that it is from. */
+  from?: string | null
+  /** The plugins that must load before it. */
+  masters: string[]
+  /** The plugin. */
+  plugin: string
+}
+
+/** What the plugins of a Profile need. */
+export interface ModlistMastersOutcome {
+  /** What is not there. */
+  missing: ModlistMastersOutcomeMissingMaster[]
+  /** The plugins that need others, in the Load order. */
+  plugins: ModlistMastersOutcomePluginNeeds[]
+  /** The Profile. */
+  profile: string
+}
+
+/** What `modlist nexus` is asked. */
+export interface ModlistNexusRequest {
+  /** Switch on the Mods that the collection calls optional too, as a list beside the other one. */
+  all_enabled?: boolean
+  /** The address of the collection: `https://www.nexusmods.com/newvegas/collections/<name>`, with `/revisions/<n>` for one revision. */
+  link: string
+  /** Save it as a Mod list, so the other commands take its name. */
+  save?: boolean
+}
+
+/** A file of a collection. */
+export interface ModlistNexusOutcomeNexusFile {
+  /** The number of the file, as text. */
+  file_id: string
+  /** The name of the Mod. */
+  mod: string
+  /** The number of the Mod on Nexus Mods, as text. */
+  mod_id: string
+  /** The name of the archive. */
+  name: string
+  /** Whether the collection calls it optional. An optional Mod is switched off in the list. */
+  optional: boolean
+  /** Its size in bytes. */
+  size: number
+  /** Its version. */
+  version: string
+}
+
+/** A collection of Nexus Mods. */
+export interface ModlistNexusOutcome {
+  /** Its files, in the order in which they go in. */
+  files: ModlistNexusOutcomeNexusFile[]
+  /** The name that it has as a Mod list. */
+  id: string
+  /** The name for a person. */
+  name: string
+  /** The revision. */
+  revision: number
+  /** Whether it is saved as a list. */
+  saved: boolean
+  /** How large its files are together, in bytes. */
+  total_size: number
+  /** Whether it needs Tale of Two Wastelands. */
+  ttw: boolean
+}
+
+/** What `modlist plan` and `modlist masters` are asked. */
+export interface ModlistPlanRequest {
+  /** A file with the list, in the place of its name. */
+  file?: string | null
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The name of the list, as `raul modlist list` shows it. */
+  list?: string | null
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+}
+
+/** How many Mods are in each state. */
+export interface ModlistPlanOutcomeCounts {
+  /** Missing. */
+  missing: number
+  /** Present in the Instance. */
+  present: number
+  /** Switched off by the list. */
+  skipped: number
+}
+
+/** Where a Mod comes from. */
+export interface ModlistPlanOutcomeGet {
+  /** The number of the file at Nexus Mods, as text. */
+  file_id?: string | null
+  /** The name of the archive. */
+  file_name?: string | null
+  /** Which way it is got. */
+  how: ModlistPlanOutcomeGetKind
+  /** The Component or the add-on that makes it. */
+  maker?: string | null
+  /** What to know before. */
+  note?: string | null
+  /** The page or the address to open. */
+  page?: string | null
+  /** Its size in bytes. */
+  size?: number | null
+}
+
+/** Which way a Mod is got. */
+export type ModlistPlanOutcomeGetKind = 'nexus' | 'link' | 'manual' | 'tool' | 'generated' | 'addon'
+
+/** A Mod of a list, and whether the Profile has it. */
+export interface ModlistPlanOutcomePlannedMod {
+  /** Whether the list answers the questions of its installer. */
+  choices: boolean
+  /** Whether the list wants it. One that it does not want is listed with the reason. */
+  enabled: boolean
+  /** Where it comes from. */
+  get: ModlistPlanOutcomeGet
+  /** The heading that it stands under. */
+  group?: string | null
+  /** What a person does to get it, in the words of the list. */
+  how?: string | null
+  /** Its name in the list, which the commands take. */
+  id: string
+  /** The name of its folder in an Instance. */
+  name: string
+  /** Its place in the list. 1 goes in first and loses every file conflict. */
+  position: number
+  /** Whether the Profile has it. */
+  state: ModlistPlanOutcomeState
+  /** Its version. */
+  version?: string | null
+  /** Why the list does not want it. */
+  why_off?: string | null
+}
+
+/** Where one Mod stands. */
+export type ModlistPlanOutcomeState = 'present' | 'missing' | 'skipped'
+
+/** What a Profile has and lacks of a list. */
+export interface ModlistPlanOutcome {
+  /** How many Mods are in each state. */
+  counts: ModlistPlanOutcomeCounts
+  /** The name of the list. */
+  list: string
+  /** The Mods, in the order in which they go in. */
+  mods: ModlistPlanOutcomePlannedMod[]
+  /** The Profile. */
+  profile: string
+}
+
+/** What `modlist show` is asked. */
+export interface ModlistShowRequest {
+  /** A file with the list, in the place of its name. */
+  file?: string | null
+  /** The name of the list, as `raul modlist list` shows it. */
+  list?: string | null
+}
+
+/** Where a Mod comes from. */
+export interface ModlistShowOutcomeGet {
+  /** The number of the file at Nexus Mods, as text. */
+  file_id?: string | null
+  /** The name of the archive. */
+  file_name?: string | null
+  /** Which way it is got. */
+  how: ModlistShowOutcomeGetKind
+  /** The Component or the add-on that makes it. */
+  maker?: string | null
+  /** What to know before. */
+  note?: string | null
+  /** The page or the address to open. */
+  page?: string | null
+  /** Its size in bytes. */
+  size?: number | null
+}
+
+/** Which way a Mod is got. */
+export type ModlistShowOutcomeGetKind = 'nexus' | 'link' | 'manual' | 'tool' | 'generated' | 'addon'
+
+/** A Mod of a list. */
+export interface ModlistShowOutcomeListedMod {
+  /** Whether the list answers the questions of its installer. */
+  choices: boolean
+  /** Whether the list wants it. One that it does not want is listed with the reason. */
+  enabled: boolean
+  /** Where it comes from. */
+  get: ModlistShowOutcomeGet
+  /** The heading that it stands under. */
+  group?: string | null
+  /** What a person does to get it, in the words of the list. */
+  how?: string | null
+  /** Its name in the list, which the commands take. */
+  id: string
+  /** The name of its folder in an Instance. */
+  name: string
+  /** Its place in the list. 1 goes in first and loses every file conflict. */
+  position: number
+  /** Its version. */
+  version?: string | null
+  /** Why the list does not want it. */
+  why_off?: string | null
+}
+
+/** A list of Mods. */
+export interface ModlistShowOutcome {
+  /** What the list is. */
+  description?: string | null
+  /** The name that the commands take. */
+  id: string
+  /** The Mods, in the order in which they go in. */
+  mods: ModlistShowOutcomeListedMod[]
+  /** The name for a person. */
+  name: string
+  /** The games that a person must own: `fnv` and `fo3`. */
+  requires: string[]
+  /** Whether the list needs Tale of Two Wastelands. */
+  ttw: boolean
+}
+
+/** What `modlist watch` is asked. */
+export interface ModlistWatchRequest {
+  /** Look in this folder too, besides those of your browser. */
+  also?: string[]
+  /** Another downloads folder than `downloads` of the Instance. The archives are copied into it. */
+  downloads?: string | null
+  /** A file with the list, in the place of its name. */
+  file?: string | null
+  /** The name of the Instance. Without it, the current Instance. */
+  instance?: string | null
+  /** The name of the list, as `raul modlist list` shows it. */
+  list?: string | null
+  /** Take what is there now, and stop. */
+  once?: boolean
+  /** The name of the Profile. Without it, the active Profile of the Instance, or the only one it has. */
+  profile?: string | null
+  /** Take what is there already too, not only what comes from now on. */
+  scan_existing?: boolean
+}
+
+/** A file that a person gets. */
+export interface ModlistWatchOutcomeByHand {
+  /** The name of the file there. */
+  file?: string | null
+  /** What the list says about getting it. */
+  how?: string | null
+  /** The name of the Mod in the list. */
+  id: string
+  /** The name of its folder in an Instance. */
+  name: string
+  /** The page to open. */
+  page?: string | null
+  /** Why Raul does not download it. */
+  why: string
+}
+
+/** A file that Raul downloaded. */
+export interface ModlistWatchOutcomeGot {
+  /** The name of the file in the downloads folder. */
+  file: string
+  /** The name of the Mod in the list. */
+  id: string
+  /** The name of its folder in an Instance. */
+  name: string
+}
+
+/** A file that did not come. */
+export interface ModlistWatchOutcomeNotGot {
+  /** The name of the Mod in the list. */
+  id: string
+  /** The name of its folder in an Instance. */
+  name: string
+  /** Why it did not. */
+  why: string
+}
+
+/** The archives that were taken over, and what is still missing. */
+export interface ModlistWatchOutcome {
+  /** The downloads folder that the archives were copied into. */
+  downloads: string
+  /** The folders that were watched. */
+  folders: string[]
+  /** The archives that were taken over. */
+  got: ModlistWatchOutcomeGot[]
+  /** The name of the list. */
+  list: string
+  /** The Profile. */
+  profile: string
+  /** Files that look like an archive of the list and were not taken, and why. */
+  refused: ModlistWatchOutcomeNotGot[]
+  /** What is still missing. */
+  waiting: ModlistWatchOutcomeByHand[]
+}
+
 /** What `mods adopt` is asked. */
 export interface ModsAdoptRequest {
   /** Put it just below this entry of the list. */
@@ -5821,6 +6400,15 @@ export interface JobTypes {
   lod_settings_unset: { request: LodSettingsUnsetRequest; outcome: LodSettingsUnsetOutcome }
   lod_verify: { request: LodVerifyRequest; outcome: LodVerifyOutcome }
   logs: { request: LogsRequest; outcome: LogsOutcome }
+  modlist_choices: { request: ModlistChoicesRequest; outcome: ModlistChoicesOutcome }
+  modlist_export: { request: ModlistExportRequest; outcome: ModlistExportOutcome }
+  modlist_fetch: { request: ModlistFetchRequest; outcome: ModlistFetchOutcome }
+  modlist_list: { request: ModlistListRequest; outcome: ModlistListOutcome }
+  modlist_masters: { request: ModlistMastersRequest; outcome: ModlistMastersOutcome }
+  modlist_nexus: { request: ModlistNexusRequest; outcome: ModlistNexusOutcome }
+  modlist_plan: { request: ModlistPlanRequest; outcome: ModlistPlanOutcome }
+  modlist_show: { request: ModlistShowRequest; outcome: ModlistShowOutcome }
+  modlist_watch: { request: ModlistWatchRequest; outcome: ModlistWatchOutcome }
   mods_adopt: { request: ModsAdoptRequest; outcome: ModsAdoptOutcome }
   mods_clone: { request: ModsCloneRequest; outcome: ModsCloneOutcome }
   mods_conflicts: { request: ModsConflictsRequest; outcome: ModsConflictsOutcome }
