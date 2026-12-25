@@ -17,6 +17,7 @@ pub struct Atomic {
     sync: Sync,
     backup: Option<String>,
     skip_unchanged: bool,
+    over_read_only: bool,
 }
 
 /// What is flushed to the disk.
@@ -121,6 +122,14 @@ impl Atomic {
         self
     }
 
+    /// Replaces a read-only file too, and the new file is read-only again: for a file that has to hold what someone chose
+    /// elsewhere, and that a player marks so that a program does not change it.
+    #[must_use]
+    pub fn over_read_only(mut self) -> Self {
+        self.over_read_only = true;
+        self
+    }
+
     /// Writes `bytes` to `path`, making its folder if needed. Returns whether it wrote: `false` only with
     /// [`Atomic::skip_unchanged`] when the file already held the bytes.
     ///
@@ -143,7 +152,9 @@ impl Atomic {
             fs.create_dir_all(parent)
                 .map_err(|e| fail("create folder", parent, e))?;
         }
-        writable(fs, path)?;
+        if !self.over_read_only {
+            writable(fs, path)?;
+        }
         let backup = self.old_content(fs, path)?;
         // The new content is on the disk before the backup is touched: a write that a full disk stops costs neither.
         let temp = self.beside(fs, path, bytes, path)?;
@@ -439,6 +450,16 @@ mod tests {
         assert_eq!((err.op(), err.path()), ("back up", Path::new("/d/a.bak")));
         assert_eq!(fs.content("/d/a").unwrap(), b"v2");
         assert_eq!(fs.content("/d/a.bak").unwrap(), b"v1");
+    }
+
+    #[test]
+    fn a_read_only_file_is_replaced_when_asked_and_stays_read_only() {
+        let fs = MemFs::new().file_bytes("/d/a", "old").mode("/d/a", 0o444);
+        assert!(Atomic::new().write(&fs, Path::new("/d/a"), b"new").is_err());
+        let how = Atomic::new().over_read_only();
+        how.write(&fs, Path::new("/d/a"), b"new").unwrap();
+        assert_eq!(fs.content("/d/a").unwrap(), b"new");
+        assert_eq!(fs.mode_of("/d/a"), Some(0o444));
     }
 
     #[test]

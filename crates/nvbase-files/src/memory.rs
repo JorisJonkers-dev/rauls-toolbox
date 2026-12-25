@@ -11,13 +11,18 @@ use std::io;
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use crate::system::{DirEntry, FileSystem, Kind, Meta};
+use crate::system::{DirEntry, FileSystem, Kind, Meta, not_a_file};
 
 const MAX_HOPS: usize = 40;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Node {
-    File { data: Vec<u8>, mode: u32 },
+    File {
+        data: Vec<u8>,
+        mode: u32,
+        /// Whether the content is on the disk, and not only in what the system still has to write.
+        flushed: bool,
+    },
     Dir,
     Link(PathBuf),
     Other,
@@ -36,6 +41,8 @@ pub enum Op {
     CreateDirAll,
     /// [`FileSystem::create_new`].
     CreateNew,
+    /// [`FileSystem::copy_new`], failing on the new file.
+    CopyNew,
     /// [`FileSystem::copy_permissions`], failing on the file that gets them.
     CopyPermissions,
     /// [`FileSystem::rename`], failing on its destination.
@@ -154,6 +161,17 @@ impl State {
         }
     }
 
+    /// Makes the new file `path`, when a disk of `size` bytes has room for it.
+    fn add(&mut self, path: &Path, node: Node, size: Option<u64>) -> io::Result<()> {
+        let real = self.free(path)?;
+        let used: u64 = self.nodes.values().map(|node| meta_of(node).len).sum();
+        if size.is_some_and(|size| used + meta_of(&node).len > size) {
+            return Err(io::Error::from(io::ErrorKind::StorageFull));
+        }
+        self.nodes.insert(real, node);
+        Ok(())
+    }
+
     fn has_entries(&self, real: &Path) -> bool {
         self.nodes.keys().any(|path| path.parent() == Some(real))
     }
@@ -251,6 +269,7 @@ impl MemFs {
         let node = Node::File {
             data: bytes.into(),
             mode: PLAIN,
+            flushed: true,
         };
         self.with(|s| s.put(path.as_ref(), node))
     }
@@ -312,6 +331,21 @@ impl MemFs {
     pub fn sized(mut self, bytes: u64) -> Self {
         self.size = Some(bytes);
         self
+    }
+
+    /// What a power cut now can leave: every name as it is, and nothing in a file that was not flushed. A rename that
+    /// was not flushed may be lost too; whether its folder was flushed is in the [`MemFs::log`].
+    #[must_use]
+    pub fn power_cut(&self) -> Self {
+        self.clone().with(|s| {
+            for node in s.nodes.values_mut() {
+                if let Node::File { data, flushed, .. } = node
+                    && !*flushed
+                {
+                    data.clear();
+                }
+            }
+        })
     }
 
     /// Every [`Op`] done so far with the path it was done on, in order (a rename is logged by its destination).
@@ -425,8 +459,7 @@ impl FileSystem for MemFs {
         self.check(Op::Read, path)?;
         match self.lock().node(path, true)? {
             (_, Node::File { data, .. }) => Ok(data),
-            (_, Node::Dir) => Err(io::Error::from(io::ErrorKind::IsADirectory)),
-            _ => Err(io::Error::other("not a file")),
+            (_, node) => Err(not_a_file(meta_of(&node).kind)),
         }
     }
 
@@ -435,25 +468,25 @@ impl FileSystem for MemFs {
         self.lock().create_dir_all(dir)
     }
 
-    fn create_new(&self, path: &Path, bytes: &[u8], private: bool, _sync: bool) -> io::Result<()> {
+    fn create_new(&self, path: &Path, bytes: &[u8], private: bool, sync: bool) -> io::Result<()> {
         self.check(Op::CreateNew, path)?;
+        let node = Node::File {
+            data: bytes.to_vec(),
+            mode: if private { PRIVATE } else { PLAIN },
+            flushed: sync,
+        };
+        self.lock().add(path, node, self.size)
+    }
+
+    fn copy_new(&self, from: &Path, to: &Path, sync: bool) -> io::Result<()> {
+        self.check(Op::CopyNew, to)?;
         let mut state = self.lock();
-        let real = state.free(path)?;
-        let used: u64 = state.nodes.values().map(|node| meta_of(node).len).sum();
-        if self
-            .size
-            .is_some_and(|size| used + bytes.len() as u64 > size)
-        {
-            return Err(io::Error::from(io::ErrorKind::StorageFull));
-        }
-        state.nodes.insert(
-            real,
-            Node::File {
-                data: bytes.to_vec(),
-                mode: if private { PRIVATE } else { PLAIN },
-            },
-        );
-        Ok(())
+        let mut node = state.node(from, true)?.1;
+        let Node::File { flushed, .. } = &mut node else {
+            return Err(not_a_file(meta_of(&node).kind));
+        };
+        *flushed = sync;
+        state.add(to, node, self.size)
     }
 
     fn copy_permissions(&self, from: &Path, to: &Path) -> io::Result<()> {
@@ -539,6 +572,7 @@ mod tests {
     enum Call {
         CreateDirAll(String),
         CreateNew(String),
+        CopyNew(String, String),
         Rename(String, String),
         RemoveFile(String),
         RemoveDir(String),
@@ -561,6 +595,9 @@ mod tests {
                 Self::CreateDirAll(p) => fs.create_dir_all(&at(p)).map(|()| String::new()),
                 Self::CreateNew(p) => fs
                     .create_new(&at(p), p.as_bytes(), false, false)
+                    .map(|()| String::new()),
+                Self::CopyNew(from, to) => fs
+                    .copy_new(&at(from), &at(to), false)
                     .map(|()| String::new()),
                 Self::Rename(from, to) => fs.rename(&at(from), &at(to)).map(|()| String::new()),
                 Self::RemoveFile(p) => fs.remove_file(&at(p)).map(|()| String::new()),
@@ -649,6 +686,7 @@ mod tests {
         let one = prop_oneof![
             path.clone().prop_map(Call::CreateDirAll),
             path.clone().prop_map(Call::CreateNew),
+            two.clone().prop_map(|(a, b)| Call::CopyNew(a, b)),
             two.clone().prop_map(|(a, b)| Call::Rename(a, b)),
             path.clone().prop_map(Call::RemoveFile),
             path.clone().prop_map(Call::RemoveDir),
@@ -708,6 +746,57 @@ mod tests {
                 .create_new(Path::new("/d/e"), b"x", false, false)
                 .is_err()
         );
+    }
+
+    #[test]
+    fn a_power_cut_empties_a_file_that_was_not_flushed() {
+        let fs = MemFs::new().file_bytes("/d/there", "old");
+        let new = |name, sync| {
+            fs.create_new(Path::new(name), b"new", false, sync).unwrap();
+        };
+        new("/d/flushed", true);
+        new("/d/not", false);
+        let copy = |name, sync| {
+            let there = Path::new("/d/there");
+            fs.copy_new(there, Path::new(name), sync).unwrap();
+        };
+        copy("/d/flushed copy", true);
+        copy("/d/not copied", false);
+        fs.rename(Path::new("/d/not"), Path::new("/d/moved"))
+            .unwrap();
+        let after = fs.power_cut();
+        for (name, content) in [
+            ("/d/there", "old"),
+            ("/d/flushed", "new"),
+            ("/d/moved", ""),
+            ("/d/flushed copy", "old"),
+            ("/d/not copied", ""),
+        ] {
+            assert_eq!(after.content(name).unwrap(), content.as_bytes(), "{name}");
+        }
+        assert_eq!(fs.content("/d/moved").unwrap(), b"new");
+    }
+
+    #[test]
+    fn a_copy_needs_a_file_a_free_name_and_room() {
+        let fs = MemFs::new()
+            .file("/d/a", 6)
+            .mode("/d/a", 0o600)
+            .link("/d/l", "a")
+            .sized(13);
+        let copy = |from, to| fs.copy_new(Path::new(from), Path::new(to), true);
+        copy("/d/l", "/d/b").unwrap();
+        assert_eq!(fs.mode_of("/d/b"), Some(0o600));
+        assert_eq!(
+            copy("/d/a", "/d/b").unwrap_err().kind(),
+            io::ErrorKind::AlreadyExists
+        );
+        assert_eq!(
+            copy("/d/a", "/d/c").unwrap_err().kind(),
+            io::ErrorKind::StorageFull
+        );
+        assert!(copy("/d", "/d/c").is_err() && copy("/d/none", "/d/c").is_err());
+        assert_eq!(names(&fs, "/d"), ["a", "b", "l"]);
     }
 
     #[test]

@@ -51,7 +51,9 @@ fn write_journal(
 }
 
 fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    // The folder too: the journal must not say `complete` about a list that a power cut takes back.
     nvbase_files::Atomic::new()
+        .sync_dir()
         .write(&nvbase_files::OsFs, path, bytes)
         .map(|_| ())
         .map_err(|e| e.to_string())

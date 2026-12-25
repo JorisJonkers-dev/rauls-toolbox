@@ -17,8 +17,10 @@ mod retention;
 #[cfg(test)]
 mod scratch;
 
+use nvbase_files::{Atomic, FileSystem, OsFs};
 use nvmod_instance::NvmodInstance;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -173,8 +175,7 @@ pub fn create(
             "the Instance has no profile `{profile}`"
         )));
     }
-    let wanted =
-        files::collect(&nvbase_files::OsFs, &profile_dir, with_saves).map_err(Error::Refused)?;
+    let wanted = files::collect(&OsFs, &profile_dir, with_saves).map_err(Error::Refused)?;
     let parent = backups_dir(instance, profile);
     fs::create_dir_all(&parent).map_err(|e| Error::Failed(io(&parent, &e)))?;
     let base = clock::format_utc(now);
@@ -189,11 +190,13 @@ pub fn create(
     let built = (|| -> Result<Manifest, String> {
         fs::create_dir_all(&partial).map_err(|e| io(&partial, &e))?;
         let mut entries = Vec::new();
+        let mut folders = BTreeSet::new();
         for (relative, source) in &wanted {
             nvmod_instance::cancel::step_point("backup-create")?;
             let target = partial.join(relative);
             if let Some(dir) = target.parent() {
                 fs::create_dir_all(dir).map_err(|e| io(dir, &e))?;
+                folders.insert(dir.to_path_buf());
             }
             let (size, sha256) = files::copy_hashed(source, &target)?;
             entries.push(FileEntry {
@@ -212,14 +215,34 @@ pub fn create(
             files: entries,
         };
         let text = serde_json::to_string_pretty(&manifest).map_err(|e| e.to_string())?;
-        fs::write(partial.join(MANIFEST), text).map_err(|e| io(&partial, &e))?;
-        fs::rename(&partial, parent.join(&id)).map_err(|e| io(&partial, &e))?;
+        for folder in &folders {
+            OsFs.sync_dir(folder).map_err(|e| io(folder, &e))?;
+        }
+        publish(&OsFs, &partial, &parent.join(&id), text.as_bytes())?;
         Ok(manifest)
     })();
     built.map_err(|why| {
         let _ = fs::remove_dir_all(&partial);
         Error::Failed(why)
     })
+}
+
+/// Finishes the snapshot in the folder `partial`, whose files are on the disk: writes the manifest, then gives the folder
+/// its name `named`. Each step is on the disk before the next one, so a power cut never leaves a snapshot with an empty
+/// manifest.
+fn publish(
+    fs: &dyn FileSystem,
+    partial: &Path,
+    named: &Path,
+    manifest: &[u8],
+) -> Result<(), String> {
+    Atomic::new()
+        .sync_dir()
+        .write(fs, &partial.join(MANIFEST), manifest)
+        .map_err(|e| e.to_string())?;
+    fs.rename(partial, named).map_err(|e| io(partial, &e))?;
+    let above = named.parent().unwrap_or(named);
+    fs.sync_dir(above).map_err(|e| io(above, &e))
 }
 
 /// Check every file of the snapshot `id` against its manifest.
@@ -472,6 +495,26 @@ mod tests {
             .filter(|e| e.file_name().to_string_lossy().ends_with(".partial"))
             .collect();
         assert_eq!(leftovers.len(), 0);
+    }
+
+    #[test]
+    fn a_power_cut_never_leaves_a_snapshot_with_an_empty_manifest() {
+        use nvbase_files::{MemFs, Op};
+        let (partial, named) = (Path::new("/b/.1.partial"), Path::new("/b/1"));
+        let fs = MemFs::new().file_bytes("/b/.1.partial/modlist.txt", "+Far\n");
+        publish(&fs, partial, named, b"{}").unwrap();
+        assert_eq!(fs.power_cut().content(named.join(MANIFEST)).unwrap(), b"{}");
+        // The folder is flushed before it gets its name, and the folder above it afterwards.
+        let last: Vec<_> = fs.log().into_iter().rev().take(3).rev().collect();
+        let want = [
+            (Op::SyncDir, partial.into()),
+            (Op::Rename, named.into()),
+            (Op::SyncDir, "/b".into()),
+        ];
+        assert_eq!(last, want);
+        let full = MemFs::new().dir(partial).sized(1);
+        assert!(publish(&full, partial, named, b"{}").is_err());
+        assert!(full.stat(named).is_err());
     }
 
     #[test]

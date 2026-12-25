@@ -44,6 +44,53 @@ fn meta_of(meta: &fs::Metadata) -> Meta {
     }
 }
 
+/// Does `look`, which only reads, and on Windows does it again for about a second while another program holds the file.
+fn when_readable<T>(look: impl FnMut() -> io::Result<T>) -> io::Result<T> {
+    #[cfg(windows)]
+    let held = |error: &io::Error| busy::windows_says_unreadable_now(error.raw_os_error());
+    #[cfg(not(windows))]
+    let held = |_: &io::Error| false;
+    busy::patiently(look, held, std::thread::sleep)
+}
+
+/// Whether `path` is a link to a folder, a junction too.
+#[cfg(windows)]
+fn is_link_to_folder(path: &Path) -> bool {
+    fs::symlink_metadata(path)
+        .is_ok_and(|m| std::os::windows::fs::FileTypeExt::is_symlink_dir(&m.file_type()))
+}
+
+/// Makes the new file `path`, open for writing.
+fn new_file(path: &Path, private: bool) -> io::Result<fs::File> {
+    let mut options = fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    if private {
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    }
+    #[cfg(not(unix))]
+    let _ = private;
+    options.open(path)
+}
+
+/// Takes the read-only mark off the file `path` and returns what it was, when it has one: Windows puts nothing in the place
+/// of a read-only file, which every other system does.
+#[cfg(windows)]
+fn open_up(path: &Path) -> io::Result<Option<fs::Permissions>> {
+    let closed = match fs::symlink_metadata(path) {
+        Ok(meta) if meta.is_file() && meta.permissions().readonly() => meta.permissions(),
+        _ => return Ok(None),
+    };
+    let mut open = closed.clone();
+    #[expect(
+        clippy::permissions_set_readonly_false,
+        reason = "on Windows this is one mark of the file and opens it to nobody else"
+    )]
+    open.set_readonly(false);
+    fs::set_permissions(path, open)?;
+    Ok(Some(closed))
+}
+
 impl FileSystem for OsFs {
     fn list(&self, dir: &Path) -> io::Result<Vec<io::Result<DirEntry>>> {
         Ok(fs::read_dir(dir)?
@@ -73,11 +120,7 @@ impl FileSystem for OsFs {
     }
 
     fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
-        #[cfg(windows)]
-        let held = |error: &io::Error| busy::windows_says_unreadable_now(error.raw_os_error());
-        #[cfg(not(windows))]
-        let held = |_: &io::Error| false;
-        busy::patiently(|| fs::read(path), held, std::thread::sleep)
+        when_readable(|| fs::read(path))
     }
 
     fn create_dir_all(&self, dir: &Path) -> io::Result<()> {
@@ -85,15 +128,7 @@ impl FileSystem for OsFs {
     }
 
     fn create_new(&self, path: &Path, bytes: &[u8], private: bool, sync: bool) -> io::Result<()> {
-        let mut options = fs::OpenOptions::new();
-        options.write(true).create_new(true);
-        #[cfg(unix)]
-        if private {
-            std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-        }
-        #[cfg(not(unix))]
-        let _ = private;
-        let mut file = options.open(path)?;
+        let mut file = new_file(path, private)?;
         let mut written = file.write_all(bytes);
         if written.is_ok() && sync {
             written = file.sync_all();
@@ -106,21 +141,59 @@ impl FileSystem for OsFs {
         written
     }
 
+    fn copy_new(&self, from: &Path, to: &Path, sync: bool) -> io::Result<()> {
+        let like = when_readable(|| fs::metadata(from))?;
+        if !like.is_file() {
+            // To open a pipe would wait for ever.
+            return Err(crate::system::not_a_file(kind_of(like.file_type())));
+        }
+        let mut source = when_readable(|| fs::File::open(from))?;
+        // Until the file has the permissions that it is to keep, it is closed to everyone else.
+        let mut file = new_file(to, true)?;
+        let mut written = io::copy(&mut source, &mut file).map(drop);
+        if written.is_ok() {
+            if let Ok(changed) = like.modified() {
+                let _ = file.set_modified(changed);
+            }
+            let _ = file.set_permissions(like.permissions());
+            if sync {
+                written = file.sync_all();
+            }
+        }
+        drop(file);
+        if written.is_err() {
+            let _ = self.remove_file(to);
+        }
+        written
+    }
+
     fn copy_permissions(&self, from: &Path, to: &Path) -> io::Result<()> {
         fs::set_permissions(to, fs::metadata(from)?.permissions())
     }
 
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
-        when_free(|| fs::rename(from, to))
+        when_free(|| {
+            // Windows puts no file in the place of a link to a folder, so the link goes first. The folder itself stays.
+            #[cfg(windows)]
+            if is_link_to_folder(to) && fs::symlink_metadata(from)?.is_file() {
+                fs::remove_dir(to)?;
+            }
+            #[cfg(windows)]
+            let closed = open_up(to)?;
+            let done = fs::rename(from, to);
+            #[cfg(windows)]
+            if let (Err(_), Some(closed)) = (&done, closed) {
+                let _ = fs::set_permissions(to, closed);
+            }
+            done
+        })
     }
 
     fn remove_file(&self, path: &Path) -> io::Result<()> {
         when_free(|| {
             // Windows removes a link to a folder, a junction too, only as a folder. The folder itself stays.
             #[cfg(windows)]
-            if fs::symlink_metadata(path)
-                .is_ok_and(|m| std::os::windows::fs::FileTypeExt::is_symlink_dir(&m.file_type()))
-            {
+            if is_link_to_folder(path) {
                 return fs::remove_dir(path);
             }
             fs::remove_file(path)
@@ -291,6 +364,36 @@ mod tests {
         assert!(OsFs.remove_file(&b).is_err());
     }
 
+    #[test]
+    fn a_copy_has_the_content_the_time_and_the_mark_of_its_file() {
+        let dir = disk();
+        let (from, to) = (dir.path().join("a.txt"), dir.path().join("sub/b.txt"));
+        let long_ago = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000_000);
+        let file = fs::OpenOptions::new().write(true).open(&from).unwrap();
+        file.set_modified(long_ago).unwrap();
+        let open = file.metadata().unwrap().permissions();
+        let mut closed = open.clone();
+        closed.set_readonly(true);
+        file.set_permissions(closed).unwrap();
+        OsFs.copy_new(&from, &to, true).unwrap();
+        assert_eq!(fs::read(&to).unwrap(), b"abc");
+        let copied = fs::metadata(&to).unwrap();
+        assert_eq!(copied.modified().unwrap(), long_ago);
+        assert!(copied.permissions().readonly());
+        for path in [&from, &to] {
+            fs::set_permissions(path, open.clone()).unwrap();
+        }
+        // Neither a file that is there nor a folder is copied over or copied.
+        fs::write(&from, b"new").unwrap();
+        let taken = OsFs.copy_new(&from, &to, false).unwrap_err();
+        assert_eq!(taken.kind(), io::ErrorKind::AlreadyExists);
+        assert_eq!(fs::read(&to).unwrap(), b"abc");
+        let none = dir.path().join("none");
+        assert!(OsFs.copy_new(&dir.path().join("sub"), &none, true).is_err());
+        assert!(OsFs.copy_new(&none, &dir.path().join("c"), true).is_err());
+        assert!(!dir.path().join("c").exists() && !none.exists());
+    }
+
     #[cfg(unix)]
     #[test]
     fn a_private_file_has_mode_0600_and_a_plain_one_does_not_get_it_forced() {
@@ -386,6 +489,11 @@ mod tests {
         // What the file holds already needs no write.
         let same = how.skip_unchanged().write(&OsFs, &path, b"abc");
         assert!(!same.unwrap());
+        // It is replaced when that is asked for, and is read-only again.
+        let forced = crate::Atomic::new().over_read_only();
+        assert!(forced.write(&OsFs, &path, b"new").unwrap());
+        assert_eq!(fs::read(&path).unwrap(), b"new");
+        assert!(OsFs.stat(&path).unwrap().read_only);
         #[expect(
             clippy::permissions_set_readonly_false,
             reason = "a file in a folder of this test"
@@ -442,6 +550,9 @@ mod tests {
             let big = vec![1; 100_000];
             let error = OsFs.create_new(&dir.join("new"), &big, false, true);
             assert_eq!(error.unwrap_err().kind(), io::ErrorKind::FileTooLarge);
+            let copy = OsFs.copy_new(&dir.join("big"), &dir.join("copy"), true);
+            assert_eq!(copy.unwrap_err().kind(), io::ErrorKind::FileTooLarge);
+            fs::remove_file(dir.join("big")).unwrap();
             let how = crate::Atomic::new().backup(".bak");
             assert!(how.write(&OsFs, &dir.join("a.txt"), &big).is_err());
             fs::write(dir.join("ran"), b"1").unwrap();
@@ -449,6 +560,7 @@ mod tests {
         }
         let dir = disk();
         fs::write(dir.path().join("a.txt.bak"), b"before").unwrap();
+        fs::write(dir.path().join("big"), vec![1; 100_000]).unwrap();
         let limited = std::process::Command::new("sh")
             .args(["-c", r#"trap "" XFSZ; ulimit -f 1; exec "$0" "$@""#])
             .arg(std::env::current_exe().unwrap())
@@ -491,12 +603,21 @@ mod tests {
         fs::create_dir(dir.path().join("mod")).unwrap();
         let link = dir.path().join("mod").join("link");
         // A junction: unlike a symbolic link, everyone may make one.
-        let made = std::process::Command::new("cmd")
-            .args(["/C", "mklink", "/J"])
-            .args([&link, &kept])
-            .status();
-        assert!(made.unwrap().success());
+        let junction = || {
+            let made = std::process::Command::new("cmd")
+                .args(["/C", "mklink", "/J"])
+                .args([&link, &kept])
+                .status();
+            assert!(made.unwrap().success());
+        };
+        junction();
         assert_eq!(OsFs.lstat(&link).unwrap().kind, Kind::Symlink);
+        // A file takes the place of the link.
+        crate::Atomic::new().write(&OsFs, &link, b"file").unwrap();
+        assert_eq!(fs::read(&link).unwrap(), b"file");
+        assert_eq!(fs::read(kept.join("x")).unwrap(), b"x");
+        fs::remove_file(&link).unwrap();
+        junction();
         crate::remove_tree(&OsFs, &dir.path().join("mod")).unwrap();
         assert!(OsFs.lstat(&link).is_err());
         assert_eq!(fs::read(kept.join("x")).unwrap(), b"x");

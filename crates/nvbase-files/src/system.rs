@@ -42,6 +42,14 @@ pub struct Meta {
     pub read_only: bool,
 }
 
+/// Why something of `kind` cannot be read as a file.
+pub(crate) fn not_a_file(kind: Kind) -> io::Error {
+    match kind {
+        Kind::Dir => io::Error::from(io::ErrorKind::IsADirectory),
+        _ => io::Error::other("not a file"),
+    }
+}
+
 /// The questions this crate asks of the disk. Implemented by [`crate::OsFs`] and [`crate::MemFs`].
 pub trait FileSystem {
     /// The entries of the folder `dir`, in no particular order. An entry that cannot be read is an
@@ -88,6 +96,15 @@ pub trait FileSystem {
     /// # Errors
     /// The file exists already, or cannot be written. A file that could be written in part only is removed again.
     fn create_new(&self, path: &Path, bytes: &[u8], private: bool, sync: bool) -> io::Result<()>;
+
+    /// Copies the file `from`, links followed, to a new file `to`: the content, the permissions and the time of the last
+    /// change. It flushes the new file to the disk (`sync` is `false`: does not). A file system that keeps no permissions
+    /// leaves the new file closed to everyone but its owner.
+    ///
+    /// # Errors
+    /// `to` exists already, or `from` is not a file or cannot be read, or the new file cannot be written. A file that could
+    /// be written in part only is removed again.
+    fn copy_new(&self, from: &Path, to: &Path, sync: bool) -> io::Result<()>;
 
     /// Gives the file `to` the permissions of `from`, links followed: the mode on Unix, the read-only mark on Windows.
     ///
@@ -164,6 +181,10 @@ impl<T: FileSystem + ?Sized> FileSystem for &T {
         (**self).create_new(path, bytes, private, sync)
     }
 
+    fn copy_new(&self, from: &Path, to: &Path, sync: bool) -> io::Result<()> {
+        (**self).copy_new(from, to, sync)
+    }
+
     fn copy_permissions(&self, from: &Path, to: &Path) -> io::Result<()> {
         (**self).copy_permissions(from, to)
     }
@@ -217,6 +238,10 @@ mod tests {
         by_ref
             .copy_permissions(Path::new("/r/a"), Path::new("/r/n"))
             .unwrap();
+        by_ref
+            .copy_new(Path::new("/r/a"), Path::new("/r/c"), true)
+            .unwrap();
+        assert_eq!(fs.content("/r/c").unwrap(), b"abc");
         by_ref.rename(Path::new("/r/n"), Path::new("/r/m")).unwrap();
         by_ref.remove_file(Path::new("/r/m")).unwrap();
         by_ref.sync_dir(Path::new("/r")).unwrap();

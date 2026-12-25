@@ -9,6 +9,7 @@ pub mod retention;
 #[cfg(test)]
 mod undo_tests;
 
+use nvbase_files::{Atomic, FileSystem, Kind, OsFs};
 use nvmod_deploy::Options;
 use nvmod_instance::{INSTANCE_FILE, KIND_MIGRATE, NvmodInstance};
 use serde::{Deserialize, Serialize};
@@ -251,13 +252,20 @@ fn journal_root(instance: &NvmodInstance) -> PathBuf {
     instance.root.join(".nvmod").join("journal")
 }
 
-/// Write `bytes` to `path` through a unique temporary file in the same folder (created new, flushed), then rename.
+/// Write `bytes` to `path` through a unique temporary file in the same folder (created new, flushed), then rename and
+/// flush the folder. A power cut after this leaves the new content, so a journal never says `complete` or `rolled-back`
+/// about a list that is still the old one.
 ///
 /// # Errors
 /// The write or the rename failed.
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
-    nvbase_files::Atomic::new()
-        .write(&nvbase_files::OsFs, path, bytes)
+    write_on(&OsFs, path, bytes)
+}
+
+fn write_on(fs: &dyn FileSystem, path: &Path, bytes: &[u8]) -> Result<(), String> {
+    Atomic::new()
+        .sync_dir()
+        .write(fs, path, bytes)
         .map(|_| ())
         .map_err(|e| e.to_string())
 }
@@ -265,6 +273,26 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
 fn save(root: &Path, journal: &Journal) -> Result<(), String> {
     let text = serde_json::to_string_pretty(journal).map_err(|e| e.to_string())?;
     write_atomic(&root.join("journal.json"), text.as_bytes())
+}
+
+/// Keeps the file `source` as `name` in the folder `dir` of an entry, on the disk when this returns: an undo puts it
+/// back, also after a power cut. Returns whether there is a file to keep.
+///
+/// # Errors
+/// The file is there and cannot be read, or the copy cannot be written.
+fn keep(fs: &dyn FileSystem, source: &Path, dir: &Path, name: &str) -> Result<bool, String> {
+    match fs.stat(source) {
+        Ok(meta) if meta.kind != Kind::File => return Ok(false),
+        Ok(_) => {}
+        Err(e) if is_absent(&e) => return Ok(false),
+        Err(e) => return Err(format!("{}: {e}", source.display())),
+    }
+    fs.create_dir_all(dir)
+        .map_err(|e| format!("{}: {e}", dir.display()))?;
+    fs.copy_new(source, &dir.join(name), true)
+        .and_then(|()| fs.sync_dir(dir))
+        .map_err(|e| format!("backup of {}: {e}", source.display()))?;
+    Ok(true)
 }
 
 /// Whether the Staging tree of `profile` exists (what an undo of a stage must put back).
@@ -303,11 +331,7 @@ pub fn begin_kind(
     let dir = instance.profile_dir(profile);
     let mut existed = Vec::new();
     for file in FILES {
-        let source = dir.join(file);
-        existed.push(source.is_file());
-        if source.is_file() {
-            fs::copy(&source, backup.join(file)).map_err(|e| format!("backup of {file}: {e}"))?;
-        }
+        existed.push(keep(&OsFs, &dir.join(file), &backup, file)?);
     }
     let journal = Journal {
         schema: 1,
@@ -323,6 +347,9 @@ pub fn begin_kind(
         ops: Vec::new(),
     };
     save(&root, &journal)?;
+    let all = journal_root(instance);
+    OsFs.sync_dir(&all)
+        .map_err(|e| format!("{}: {e}", all.display()))?;
     Ok(Entry { id, journal })
 }
 
@@ -383,16 +410,9 @@ impl Entry {
     /// # Errors
     /// The copy or the journal could not be written.
     pub fn record_file(&mut self, instance: &NvmodInstance, path: &str) -> Result<(), String> {
-        let source = instance.root.join(path);
-        let saved = if source.is_file() {
-            let name = format!("{}", self.journal.ops.len());
-            let dir = journal_root(instance).join(&self.id).join("files");
-            fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-            fs::copy(&source, dir.join(&name)).map_err(|e| format!("backup of {path}: {e}"))?;
-            Some(name)
-        } else {
-            None
-        };
+        let name = format!("{}", self.journal.ops.len());
+        let dir = journal_root(instance).join(&self.id).join("files");
+        let saved = keep(&OsFs, &instance.root.join(path), &dir, &name)?.then_some(name);
         self.record(
             instance,
             Op::Restore {
@@ -408,13 +428,17 @@ impl Entry {
     }
 }
 
+/// Whether `error` says that nothing is at the path. `NotADirectory`: a file stands where a folder above it would be.
+fn is_absent(error: &std::io::Error) -> bool {
+    use std::io::ErrorKind::{NotADirectory, NotFound};
+    matches!(error.kind(), NotFound | NotADirectory)
+}
+
 /// Whether something is at `path`; a link counts as itself, so one that points nowhere is there too.
 fn there(path: &Path) -> Result<bool, String> {
-    use std::io::ErrorKind::{NotADirectory, NotFound};
     match fs::symlink_metadata(path) {
         Ok(_) => Ok(true),
-        // `NotADirectory`: a file stands where a folder above the path would be.
-        Err(e) if matches!(e.kind(), NotFound | NotADirectory) => Ok(false),
+        Err(e) if is_absent(&e) => Ok(false),
         Err(e) => Err(format!("{}: {e}", path.display())),
     }
 }

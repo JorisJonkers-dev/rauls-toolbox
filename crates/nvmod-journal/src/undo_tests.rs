@@ -285,3 +285,46 @@ fn a_rename_of_letter_case_only_is_one_place_with_two_spellings() {
         &root.join("mods/Gone")
     ));
 }
+
+#[test]
+fn a_power_cut_empties_neither_a_kept_file_nor_the_journal() {
+    use nvbase_files::{MemFs, Op as Call};
+    let fs = MemFs::new().file_bytes("/p/modlist.txt", "+Kept\n");
+    let (entry, kept) = (Path::new("/j/1"), Path::new("/j/1/backup"));
+    assert!(keep(&fs, Path::new("/p/modlist.txt"), kept, "modlist.txt").unwrap());
+    write_on(&fs, &entry.join("journal.json"), b"{}").unwrap();
+    // The folders last: a name that was not flushed can be gone as well.
+    let flushed: Vec<_> = fs
+        .log()
+        .into_iter()
+        .filter(|(call, _)| *call == Call::SyncDir)
+        .collect();
+    assert_eq!(
+        flushed,
+        [(Call::SyncDir, kept.into()), (Call::SyncDir, entry.into())]
+    );
+    assert_eq!(fs.log().last(), flushed.last());
+    let after = fs.power_cut();
+    assert_eq!(after.content(kept.join("modlist.txt")).unwrap(), b"+Kept\n");
+    assert_eq!(after.content(entry.join("journal.json")).unwrap(), b"{}");
+}
+
+#[test]
+fn a_list_that_cannot_be_kept_stops_the_change_and_one_that_is_not_there_does_not() {
+    use nvbase_files::{MemFs, Op as Call};
+    let whole = || MemFs::new().file_bytes("/p/list", "x").dir("/p/folder");
+    let keep = |fs: &MemFs, name: &str| keep(fs, &Path::new("/p").join(name), Path::new("/k"), "0");
+    assert_eq!(keep(&whole(), "none"), Ok(false));
+    assert_eq!(keep(&whole(), "folder"), Ok(false));
+    assert_eq!(keep(&whole(), "list/below a file"), Ok(false));
+    for broken in [
+        whole().fail(Call::CopyNew, "/k/0"),
+        whole().fail(Call::CreateDirAll, "/k"),
+        whole().fail(Call::SyncDir, "/k"),
+        whole().sized(1),
+    ] {
+        assert!(keep(&broken, "list").is_err());
+    }
+    let loop_of_links = whole().link("/p/a", "b").link("/p/b", "a");
+    assert!(keep(&loop_of_links, "a").unwrap_err().contains("a: "));
+}

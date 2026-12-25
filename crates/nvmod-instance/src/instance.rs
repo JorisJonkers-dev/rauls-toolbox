@@ -4,6 +4,7 @@
 //! copy it points at.
 
 use crate::detect_storefront;
+use nvbase_files::{Atomic, FileSystem, OsFs};
 use nvmod_core::{Executable, Instance, LoadError, LoadedInstance, Target, load_instance};
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -102,9 +103,7 @@ impl NvmodInstance {
         let build = || -> Result<(), InstanceError> {
             std::fs::create_dir_all(root_abs.join("mods")).map_err(io)?;
             std::fs::create_dir_all(root_abs.join("profiles")).map_err(io)?;
-            let text = serde_json::to_string_pretty(&config)
-                .map_err(|e| InstanceError::Io(e.to_string()))?;
-            std::fs::write(root_abs.join(INSTANCE_FILE), text + "\n").map_err(io)
+            write_json(&OsFs, &root_abs.join(INSTANCE_FILE), &config)
         };
         if let Err(why) = build() {
             let _ = std::fs::remove_dir_all(&root_abs);
@@ -174,15 +173,7 @@ impl NvmodInstance {
     }
 
     fn write_config(&mut self, config: Instance) -> Result<(), InstanceError> {
-        let io = |e: std::io::Error| InstanceError::Io(format!("{}: {e}", self.root.display()));
-        let text =
-            serde_json::to_string_pretty(&config).map_err(|e| InstanceError::Io(e.to_string()))?;
-        let temp = self.root.join(format!("{INSTANCE_FILE}.tmp"));
-        std::fs::write(&temp, text + "\n").map_err(io)?;
-        std::fs::rename(&temp, self.root.join(INSTANCE_FILE)).map_err(|e| {
-            let _ = std::fs::remove_file(&temp);
-            io(e)
-        })?;
+        write_json(&OsFs, &self.root.join(INSTANCE_FILE), &config)?;
         self.config = config;
         Ok(())
     }
@@ -213,18 +204,19 @@ impl NvmodInstance {
             masters.push_str(master);
             masters.push_str("\r\n");
         }
-        let write = || -> std::io::Result<()> {
-            std::fs::create_dir_all(&dir)?;
-            std::fs::write(dir.join("modlist.txt"), header)?;
-            for file in ["plugins.txt", "loadorder.txt"] {
-                std::fs::write(dir.join(file), &masters)?;
+        let lists = [
+            ("modlist.txt", header),
+            ("plugins.txt", &masters),
+            ("loadorder.txt", &masters),
+        ];
+        for (file, text) in lists {
+            let written = Atomic::new().write(&OsFs, &dir.join(file), text.as_bytes());
+            if let Err(why) = written {
+                let _ = std::fs::remove_dir_all(&dir);
+                return Err(InstanceError::Io(why.to_string()));
             }
-            Ok(())
-        };
-        write().map_err(|e| {
-            let _ = std::fs::remove_dir_all(&dir);
-            InstanceError::Io(format!("{}: {e}", dir.display()))
-        })
+        }
+        Ok(())
     }
 
     /// The folder of the mod `name`.
@@ -330,40 +322,64 @@ impl NvmodInstance {
 
     /// Back up the Instance file as it is, journal the migration, then replace the file with the current schema.
     fn write_migration(&self, from: u32) -> Result<(), InstanceError> {
-        let file = self.root.join(INSTANCE_FILE);
-        let io = |e: std::io::Error| InstanceError::Io(format!("{}: {e}", file.display()));
         let millis = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.as_millis());
         let id = format!("{millis:016}-{}", std::process::id());
-        let journal_dir = self.root.join(".nvmod").join("journal").join(&id);
-        let write = || -> Result<(), InstanceError> {
-            std::fs::create_dir_all(journal_dir.join("backup")).map_err(io)?;
-            std::fs::copy(&file, journal_dir.join("backup").join(INSTANCE_FILE)).map_err(io)?;
-            let journal = serde_json::json!({
-                "schema": 1,
-                "id": id,
-                "mod": "",
-                "profile": "",
-                "status": "complete",
-                "kind": KIND_MIGRATE,
-                "existed": [],
-                "staging_existed": false,
-                "from_schema": from,
-            });
-            let text = serde_json::to_string_pretty(&journal)
-                .map_err(|e| InstanceError::Io(e.to_string()))?;
-            std::fs::write(journal_dir.join("journal.json"), text + "\n").map_err(io)?;
-            let text = serde_json::to_string_pretty(&self.config)
-                .map_err(|e| InstanceError::Io(e.to_string()))?;
-            let tmp = file.with_extension("nvmod-tmp");
-            std::fs::write(&tmp, text + "\n").map_err(io)?;
-            std::fs::rename(&tmp, &file).map_err(io)
-        };
-        write().inspect_err(|_| {
-            let _ = std::fs::remove_dir_all(&journal_dir);
+        migrate(&OsFs, &self.root, &self.config, from, &id).inspect_err(|_| {
+            let _ = std::fs::remove_dir_all(journal_dir(&self.root, &id));
         })
     }
+}
+
+/// Writes `value` to `file`, on the disk when this returns: a power cut leaves the old file or the new one.
+fn write_json(
+    fs: &dyn FileSystem,
+    file: &Path,
+    value: &impl serde::Serialize,
+) -> Result<(), InstanceError> {
+    let text =
+        serde_json::to_string_pretty(value).map_err(|e| InstanceError::Io(e.to_string()))? + "\n";
+    Atomic::new()
+        .sync_dir()
+        .write(fs, file, text.as_bytes())
+        .map(|_| ())
+        .map_err(|e| InstanceError::Io(e.to_string()))
+}
+
+fn journal_dir(root: &Path, id: &str) -> PathBuf {
+    root.join(".nvmod").join("journal").join(id)
+}
+
+/// Keeps the Instance file below `root` as the journal entry `id`, then writes `config` in its place. The copy and the
+/// entry are on the disk before the file changes.
+fn migrate(
+    fs: &dyn FileSystem,
+    root: &Path,
+    config: &Instance,
+    from: u32,
+    id: &str,
+) -> Result<(), InstanceError> {
+    let file = root.join(INSTANCE_FILE);
+    let entry = journal_dir(root, id);
+    let backup = entry.join("backup");
+    fs.create_dir_all(&backup)
+        .and_then(|()| fs.copy_new(&file, &backup.join(INSTANCE_FILE), true))
+        .and_then(|()| fs.sync_dir(&backup))
+        .map_err(|e| InstanceError::Io(format!("{}: {e}", file.display())))?;
+    let journal = serde_json::json!({
+        "schema": 1,
+        "id": id,
+        "mod": "",
+        "profile": "",
+        "status": "complete",
+        "kind": KIND_MIGRATE,
+        "existed": [],
+        "staging_existed": false,
+        "from_schema": from,
+    });
+    write_json(fs, &entry.join("journal.json"), &journal)?;
+    write_json(fs, &file, config)
 }
 
 #[cfg(test)]
@@ -516,6 +532,42 @@ mod tests {
                 .count(),
             1
         );
+    }
+
+    #[test]
+    fn a_power_cut_after_a_migration_costs_neither_the_old_file_nor_the_new_one() {
+        use nvbase_files::{MemFs, Op};
+        let root = Path::new("/i");
+        let fs = MemFs::new().file_bytes(root.join(INSTANCE_FILE), "old");
+        let config = Instance::new("/x".into(), nvmod_core::Storefront::Gog);
+        migrate(&fs, root, &config, 1, "1-2").unwrap();
+        let after = fs.power_cut();
+        let entry = journal_dir(root, "1-2");
+        let kept = after.content(entry.join("backup").join(INSTANCE_FILE));
+        assert_eq!(kept.unwrap(), b"old");
+        for file in [entry.join("journal.json"), root.join(INSTANCE_FILE)] {
+            let text = after.content(&file).unwrap();
+            assert!(serde_json::from_slice::<serde_json::Value>(&text).is_ok());
+        }
+        // Every folder is flushed, and the one of the Instance last.
+        let flushed = fs.log().into_iter().filter(|(op, _)| *op == Op::SyncDir);
+        let flushed: Vec<_> = flushed.map(|(_, dir)| dir).collect();
+        assert_eq!(flushed, [entry.join("backup"), entry, root.into()]);
+    }
+
+    #[test]
+    fn two_writes_of_the_instance_file_do_not_share_a_temporary_file() {
+        let base = TempDir::new("inst-tmp-base");
+        BaseBuilder::steam().write(base.path());
+        let scratch = TempDir::new("inst-tmp");
+        let mut i = NvmodInstance::create(&scratch.path().join("i"), base.path()).unwrap();
+        // The name that every write used before, held by another program that writes.
+        let other = i.root.join(format!("{INSTANCE_FILE}.tmp"));
+        std::fs::write(&other, "half").unwrap();
+        i.set_selected_profile(Some("A")).unwrap();
+        assert_eq!(std::fs::read(&other).unwrap(), b"half");
+        let opened = NvmodInstance::open(&i.root).unwrap();
+        assert_eq!(opened.config.selected_profile.as_deref(), Some("A"));
     }
 
     #[test]
